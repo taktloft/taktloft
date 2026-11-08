@@ -1,0 +1,15 @@
+# Real-world test files (copyrighted / private songs) never go into git
+bench/corpus/
+
+# Rust
+/target/
+
+# Node / UI
+node_modules/
+dist/
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
