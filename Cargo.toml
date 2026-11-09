@@ -1,0 +1,38 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[workspace]
+resolver = "3"
+members = ["crates/*", "tools/*"]
+
+[workspace.package]
+version = "0.0.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+rust-version = "1.88"
+publish = false
+
+[workspace.dependencies]
+# Our crates
+timing = { path = "crates/timing" }
+model = { path = "crates/model" }
+io-gp = { path = "crates/io-gp" }
+
+# Third-party (licences checked by cargo-deny, see deny.toml)
+anyhow = "1.0"
+clap = { version = "4.6", features = ["derive"] }
+roxmltree = "0.21"
+thiserror = "2.0"
+# Only DEFLATE: that is all Guitar Pro writes. The default features pull in bzip2, zstd,
+# lzma and AES, none of which we need.
+zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+[workspace.lints.rust]
+# Plan §8: `unsafe` only in the plugin and audio-device crates, which allow it themselves.
+unsafe_code = "deny"
+
+[workspace.lints.clippy]
+all = { level = "warn", priority = -1 }
+
+[profile.release]
+debug = "line-tables-only"

@@ -1,0 +1,46 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Dependency policy, checked with `cargo deny check` (plan §4.2, §8).
+
+[licenses]
+# GPL-3.0-compatible licences only (plan §4.2). Denied: GPL-2.0-only, proprietary,
+# source-available (BSL, SSPL, FSL), and AGPL outside the server (add the server crates as
+# exceptions when they exist).
+allow = [
+    "GPL-3.0-or-later",
+    "GPL-3.0-only",
+    "GPL-2.0-or-later",
+    "LGPL-2.1-or-later",
+    "LGPL-3.0-or-later",
+    "LGPL-3.0-only",
+    "MPL-2.0",
+    "Apache-2.0",
+    "Apache-2.0 WITH LLVM-exception",
+    "MIT",
+    "MIT-0",
+    "BSD-2-Clause",
+    "BSD-3-Clause",
+    "ISC",
+    "Zlib",
+    "BSL-1.0",
+    "Unicode-3.0",
+    "CC0-1.0",
+]
+confidence-threshold = 0.9
+# The list is the policy, not an inventory: licences nobody uses yet are fine.
+unused-allowed-license = "allow"
+
+[bans]
+multiple-versions = "warn"
+wildcards = "deny"
+# Our own crates are path dependencies without a version; that's fine because none of them
+# is published.
+allow-wildcard-paths = true
+
+[sources]
+unknown-registry = "deny"
+unknown-git = "deny"
+
+[advisories]
+# Security advisories from the RustSec database.

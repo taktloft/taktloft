@@ -6,44 +6,170 @@ area: formats
 # Guitar Pro file formats
 
 **Summary:** Guitar Pro 7 and 8 save `.gp` files: a ZIP that holds the score as GPIF XML plus
-GP's own view data. Identical bars, beats and notes are stored once and referenced by ID, so a
-file can show far more notes than it stores. Older versions use other containers (`.gpx`,
-`.gp3`–`.gp5`). The format is not publicly documented.
+GP's own view data. GPIF keeps each kind of object (master bars, bars, voices, beats, notes,
+rhythms) in a flat list and links them by ID; identical **beats and notes** are stored once and
+referenced many times, also across tracks, while bars and voices are not shared. A master bar
+lists one bar **per staff**. Older versions use other containers (`.gpx`, `.gp3`–`.gp5`). The
+format is not publicly documented; alphaTab's parser is the best public reference. Our importer
+(spike S0) follows the facts below and reproduces every count of the benchmark file.
 
 **Used by:** `docs/PLAN.md` §6 (benchmark findings), §13 (file formats), spike S0
+([ADR 0001](../docs/adr/0001-gp-import.md), `crates/io-gp`)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
-one reason "GP" reads as Guitar Pro)
+one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md)
+(alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with)
+
+Sources: "own analysis" = the benchmark file in `bench/corpus/` (GP 8.0.0, GPIF revision 13001),
+examined with Python and with `gpstat`, 2026-11-08 and 2026-11-09. "alphaTab" =
+[GpifParser.ts](https://github.com/CoderLine/alphaTab/blob/develop/packages/alphatab/src/importer/GpifParser.ts)
+and its neighbours (`Gp7To8Importer.ts`, `PartConfiguration.ts`, `../model/Automation.ts`) on
+the `develop` branch, read 2026-11-09 (commit not recorded). alphaTab's code is its authors'
+reading of the format, so format facts known only from it are **reported**; facts we also saw
+in the benchmark file are **verified**.
 
 ## Findings
 
-- A GP8 `.gp` file is a ZIP; the score inside is GPIF XML. The benchmark file is GPIF revision
-  13001: 227 KB compressed, 1.3 MB of score XML. **verified**: own analysis of the benchmark
-  file, 2026-11-08
-- **Deduplication:** identical bars, beats and notes are stored once and referenced by ID. In
-  the benchmark file, 904 stored beats are shown as 16,677 beats, and 406 stored notes as
-  25,407 notes. An importer must expand them into separate objects, or editing one bar would
-  change every identical copy. **verified**: own analysis, 2026-11-08
-- GP8 also stores its own view and layout data in `ScoreViews/*.gpsv` (binary, ~1.4 MB in the
-  benchmark file). It isn't needed to read the music. **verified**: own analysis, 2026-11-08
+### Container
+
+- A GP8 `.gp` file is a ZIP; the score is `Content/score.gpif`. The benchmark file is 227 kB
+  compressed, 1.3 MB of score XML. Other entries: `VERSION` ("7.0"), `meta.json`,
+  `Content/BinaryStylesheet`, `PartConfiguration`, `LayoutConfiguration`, `Preferences.json`,
+  `Stylesheets/*.gpss`, and `ScoreViews/*.gpsv` (GP's binary view cache, ~1.4 MB, not needed
+  for the music). All entries use DEFLATE. **verified**: own analysis
+- `Content/PartConfiguration` says which notation each track shows: big-endian u32 count of
+  score views; per view a bool byte (multi-rest), a u32 count and one flag byte per track (bit 0
+  standard notation, bit 1 tab, bit 2 slash, bit 3 numbered); then a u32 (active view). GP8
+  writes one view of all tracks followed by one view per track. **verified**: alphaTab
+  `PartConfiguration.ts` and own analysis (62 bytes = 8 views for 7 tracks, all flags 3)
+- GPIF has no notation visibility of its own: tab vs. standard notation per track comes from
+  `PartConfiguration`. **reported**: comment in alphaTab
 - File history: `.gp` since GP7 (April 2017); `.gpx` in GP6 (2010, a compressed container
-  holding GPIF); `.gp3`/`.gp4`/`.gp5` before that (binary formats). **reported**:
+  holding GPIF, magic bytes `BCFZ`/`BCFS`); `.gp3`/`.gp4`/`.gp5` before that (binary formats,
+  starting with "FICHIER GUITAR PRO"). **reported**:
   [docs.fileformat.com: GP file](https://docs.fileformat.com/audio/gp),
-  [fileinfo.com: .GP](https://fileinfo.com/extension/gp), checked 2026-11-09
-- The GP7/8 format is undocumented and changes between versions, so writing it is risky.
-  **unverified**: from plan v0.3, source not recorded
-- alphaTab (MPL-2.0) reads GP files and is a useful reference implementation; MPL applies only
-  to the files it covers, so it fits every business model. **unverified**: from plan v0.3,
-  source not recorded; check alphaTab's licence file and supported versions
+  [fileinfo.com: .GP](https://fileinfo.com/extension/gp), checked 2026-11-09; magic bytes
+  **unverified** (from memory, used only for a friendlier error message)
+
+### Structure and sharing
+
+- Top level of `<GPIF>`: `GPVersion` (e.g. 8.0.0), `GPRevision` (13001, attributes `required`
+  12024, `recommended` 13000), `Encoding`, `Score` (title etc. as CDATA, plus page layout),
+  `MasterTrack`, `Tracks`, `MasterBars`, `Bars`, `Voices`, `Beats`, `Notes`, `Rhythms`,
+  `ScoreViews`. **verified**: own analysis
+- References are whitespace-separated ID lists: `MasterTrack/Tracks` (track order),
+  `MasterBar/Bars`, `Bar/Voices` (four slots, `-1` = empty), `Voice/Beats`, `Beat/Notes`,
+  and `Beat/Rhythm ref="…"`. **verified**: own analysis
+- `MasterBar/Bars` has one entry **per staff**: tracks in master-track order, staves in order
+  within a track (a piano with two `<Staff>` elements takes two entries); `-1` means no bar.
+  **reported**: alphaTab `_buildModel` (all tracks in the benchmark file have one staff)
+- **Sharing:** beats and notes are deduplicated, also across tracks (241 of the benchmark's 904
+  beats are used in more than one track). Bars and voices are not: in the benchmark every bar and
+  every voice ID is referenced exactly once (2,541 bars = 363 master bars × 7 tracks; 1,553
+  voices stored and used). 904 stored beats are shown as 16,677, 406 stored notes as 25,407.
+  **verified**: own analysis. alphaTab clones beats and notes on every reference but not bars
+  or voices, which agrees. **verified**: alphaTab
+- Rhythms are shared too: 12 `<Rhythm>` elements serve all 904 beats. **verified**: own analysis
+
+### Master bars
+
+- `<Time>` "N/D"; `<Key>` with `AccidentalCount` (negative = flats) and `Mode` (Major/Minor);
+  `<Section>` with `Letter` and `Text` (CDATA, may contain surrounding newlines);
+  `XProperties` hold beaming rules. **verified**: own analysis
+- `<Repeat start="…" end="…" count="…">`; `<AlternateEndings>` is a list of pass numbers
+  ("1 2"), which alphaTab turns into a bitmask; `<Directions>` with `<Target>` (Coda,
+  DoubleCoda, Segno, SegnoSegno, Fine) and `<Jump>` (DaCapo…, DaSegno… — GP writes "DaSegno"
+  for "Dal Segno", DaCoda, DaDoubleCoda); `<TripletFeel>` (NoTripletFeel, Triplet8th,
+  Triplet16th, Dotted8th, Dotted16th, Scottish8th, Scottish16th); `<DoubleBar/>`,
+  `<FreeTime/>`; `<Fermatas>`. **reported**: alphaTab (none of these occur in the benchmark)
+- alphaTab clears the double-bar flag on the last master bar because GP sometimes sets it by
+  mistake. **reported**: comment in alphaTab
+
+### Tracks and staves
+
+- `InstrumentSet/Type` names the instrument (electricGuitar, steelGuitar, electricBass,
+  drumKit, leadSynthesizer, …). **verified**: own analysis
+- Tuning is per staff: `Staves/Staff/Properties/Property[@name="Tuning"]/Pitches`, MIDI pitches
+  **lowest string first** (drop-A 7-string: 33 40 45 50 55 59 64). `CapoFret`,
+  `PartialCapoFret`, `PartialCapoStringFlags`, chord collections, and a `<Name>` element
+  ("Standard" or empty) sit next to it. Drum kits carry a dummy tuning of zeros marked
+  `<Flat/>`. **verified**: own analysis. alphaTab also accepts a track-level tuning that applies
+  to all staves. **reported**: alphaTab
+- MIDI program: `Sounds/Sound/MIDI/Program`. **verified**: own analysis
+- Other track elements in the benchmark: Color ("r g b"), Transpose (Chromatic, Octave: guitars
+  −1 octave, i.e. written an octave higher), Lyrics, Automations, RSE, MidiConnection,
+  PlaybackState, AudioEngineState, SystemsLayout, NotationPatch. **verified**: own analysis
+
+### Rhythms and beats
+
+- `<NoteValue>`: Long, DoubleWhole, Whole, Half, Quarter, Eighth, 16th, 32nd, 64th, 128th,
+  256th; `<AugmentationDot count="n"/>`; `<PrimaryTuplet num="3" den="2"/>` = 3 in the time of
+  2. **verified**: own analysis (with this reading all 1,553 voices of the benchmark fill their
+  bars exactly) and alphaTab (value names). alphaTab doesn't read a `SecondaryTuplet`.
+  **reported**: alphaTab
+- Grace beats (`<GraceNotes>` BeforeBeat or OnBeat) don't count toward the bar length.
+  **verified**: own analysis (the bar sums only match without them)
+- Beat elements seen: Dynamic (PPP…FFF), Rhythm, Notes (missing = rest), GraceNotes, Fadding
+  (sic), Hairpin, Whammy (attributes), stem orientations, Properties (PrimaryPickupVolume,
+  PrimaryPickupTone, Slapped, Popped). **verified**: own analysis. alphaTab also reads Tremolo,
+  Chord, Arpeggio, FreeText, Legato, Ottavia, Lyrics, Slashed, DeadSlapped, Golpe, Wah, Timer,
+  Brush, PickStroke, VibratoWTremBar, Barre, Rasgueado. **reported**: alphaTab
+
+### Notes
+
+- Every note in the benchmark has `InstrumentArticulation`, `ConcertPitch`, `TransposedPitch`,
+  `Fret`, `String` and `Midi` properties. `String` 0 is the **lowest** string: for every
+  fretted note, `Midi` = tuning[String] + Fret. **verified**: own analysis (capo 0 everywhere,
+  so whether `Midi` includes a capo is unknown)
+- Pitch octaves: `<Pitch><Step>C</Step><Accidental/><Octave>3</Octave></Pitch>` is MIDI 36, so
+  MIDI = 12 × Octave + pitch class (one octave lower than scientific pitch names). **verified**:
+  own analysis
+- Ties: `<Tie origin="…" destination="…"/>`; `destination="true"` marks a note that continues
+  the previous one. alphaTab reads only the destination. **verified**: own analysis, alphaTab
+- Effects as seen: `<LetRing/>`, `<Vibrato>Slight</Vibrato>`, `<Accent>4</Accent>` (bit
+  flags), `<AntiAccent>Normal</AntiAccent>` (ghost note), properties PalmMuted, Muted, Slide
+  (`Flags`), HopoOrigin/HopoDestination, Harmonic + HarmonicType (`HType`) + HarmonicFret
+  (`HFret`), Bended + BendOrigin/Middle/Destination Offset/Value (`Float`). **verified**: own
+  analysis. Meaning of accent bits, slide flags and bend units: **unverified**
+- Drums: `InstrumentArticulation` is an index into the track's articulations, flattened in file
+  order across all `InstrumentSet/Elements/Element/Articulations` (95 in the benchmark kit).
+  Each articulation has Name, StaffLine, Noteheads, InputMidiNumbers, OutputMidiNumber,
+  OutputRSESound. Drum notes also carry String 0 and a Fret equal to the MIDI number; both mean nothing.
+  **verified**: alphaTab and own analysis. GP6-era files encode drums as `Element` +
+  `Variation` note properties instead. **reported**: alphaTab
+
+### Tempo
+
+- Tempo is a `MasterTrack/Automations/Automation` with Type `Tempo`, `Bar` (master bar index),
+  `Position` (fraction of the bar, 0 = start), `Linear` (ramp) and `Value` "bpm unit", e.g.
+  "107 2". **verified**: own analysis (6 tempo automations, all at position 0, unit 2)
+- Unit codes 1–5 multiply the value by 0.5, 1, 1.5, 2, 3 to get quarter notes per minute, i.e.
+  1 = eighth, 2 = quarter, 3 = dotted quarter, 4 = half, 5 = dotted half. A value without a unit
+  is treated as code 1 (seen in GP6 files). **reported**: alphaTab `Automation.ts`; the unit
+  names are our inference from the factors
+
+## Dead ends
+
+- `https://raw.githubusercontent.com/CoderLine/alphaTab/develop/src/importer/GpifParser.ts`:
+  404; the repository is now a monorepo, the parser is under `packages/alphatab/src/importer/`
+  (2026-11-09)
 
 ## Open questions
 
 - Which GPIF revisions do GP7.0 through the latest GP8 write, and what changes between them?
-- How does GPIF encode the things our model needs most: tunings for 7/8-string guitars, drum
-  pieces, tempo ramps, sections?
+  (needs files from other versions)
+- Does `Midi` include the capo? Meaning of accent bits, slide flags, bend value units
+  (needs files with these, compared with what GP shows)
+- `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined in
+  alphaTab yet)
+- Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
 
 ## Changelog
 
 - 2026-11-08: benchmark file analysed (recorded in `docs/PLAN.md` §6 v0.3)
 - 2026-11-09: moved into the vault, together with format facts from plan §3.7 and §13
 - 2026-11-09: took over the file-history sources from trademark-gp-abbreviation
+- 2026-11-09: spike S0: structure of GPIF from our own analysis and alphaTab's parser
+  (references, sharing, staves, rhythms, notes, drums, tempo, PartConfiguration). Corrected:
+  bars are **not** deduplicated, only beats and notes. Removed the unverified alphaTab licence
+  line (verified in open-source-licences)

@@ -1,0 +1,14 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "timing"
+description = "Exact musical time: rationals, time signatures (later: tempo map, repeat unrolling)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[lints]
+workspace = true

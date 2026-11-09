@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "gpstat"
+description = "Statistics, import timing and the monster benchmark generator for Guitar Pro files"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+io-gp.workspace = true
+model.workspace = true
+roxmltree.workspace = true
+timing.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

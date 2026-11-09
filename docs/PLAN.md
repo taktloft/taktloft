@@ -1,6 +1,7 @@
 # Taktloft — Product & Architecture Plan
 
-Status: **v0.3 draft**, 2026-11-08. Nothing is implemented yet.
+Status: **v0.3 draft**, 2026-11-08. Phase 0 has started: spike S0 (Guitar Pro import) is done
+(2026-11-09, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -456,7 +457,7 @@ unreleased band song).
 | Size | 227 KB compressed; score XML 1.3 MB |
 | Tracks | 7: three 7-string electric guitars (drop A), 6-string acoustic, 5-string bass, drums, synth sub-bass |
 | Master bars | 363; 4/4 ×305, 3/4 ×46, 7/4 ×7, 7/8 ×3, 5/4 ×1, 2/4 ×1 |
-| Structure | 39 sections, no repeats, 6 tempo changes |
+| Structure | 39 sections, no repeats, 6 tempo marks (the initial tempo + 5 changes) |
 | As displayed | 2,541 bars, 16,677 beats, **25,407 notes** |
 | As stored | 904 unique beats, 406 unique notes |
 | Notes per track | rhythm guitars ~7.0k each, drums 6.3k (4.9k beats), bass 3.3k, lead 1.2k, acoustic 458, synth 152 |
@@ -465,13 +466,15 @@ unreleased band song).
 
 **Findings** (format details: [`knowledge/gp-file-format.md`](../knowledge/gp-file-format.md))
 1. **Moderate size.** GP8's slowness here is not data volume (§3.12).
-2. **GP deduplicates content** (identical bars, beats and notes are stored once). Our importer
-   must expand them into separate objects with their own IDs; otherwise editing one bar would
-   change every identical copy.
+2. **GP deduplicates content:** identical beats and notes are stored once, also across
+   tracks; bars and voices are not shared. Our importer expands every reference into a separate
+   object with its own ID; otherwise editing one bar would change every identical copy
+   (done in S0, [ADR 0001](adr/0001-gp-import.md)).
 3. **GP8's own view/layout data** (`ScoreViews/*.gpsv`) isn't needed to import the music;
    ignored at first.
 4. **Monster benchmark:** generated from this file by multiplying tracks ×4 and bars ×2 (28
-   tracks, 726 bars, ≈ 200k notes).
+   tracks, 726 bars, 203,256 notes) with `gpstat monster` (S0). Like the song, it stays in
+   `bench/corpus/`.
 5. **What the baseline says.** GP8 most likely re-processes the whole score on every edit,
    which is exactly the cost incremental layout (§11) removes. Targets against GP8: import and
    first page **~7× faster** (3.5 s → < 0.5 s), keystroke **> 100× faster** (~1 s → < 8 ms).
@@ -865,6 +868,10 @@ Initial targets, revised after Phase 0. Reference hardware: a mid-range 4-core l
 | Memory (excluding samples) | – | < 150 MB | < 500 MB |
 | Save | – | < 100 ms | < 200 ms |
 
+**Measured so far:** import into plain structs (no CRDT, no layout) takes **14.5 ms** for the
+benchmark file and **61 ms** for the monster (S0, 2026-11-09, Linux VM;
+[ADR 0001](adr/0001-gp-import.md)).
+
 **CI gates:** benchmarks on every change with regression alerts (on the Windows test machine
 for stable numbers, §18); the 1,000-keystroke test (§5.1); golden-image rendering tests;
 property tests that random concurrent edits on several replicas converge; importer fuzzing;
@@ -883,13 +890,17 @@ that could sink a core promise goes first.
 
 | Spike | What | Why at this position | Exit |
 |---|---|---|---|
-| **S0 GP importer** | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
+| **S0 GP importer** ✔ | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
 | **S3 Audio + plugins** | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows; test set A plays; set B loads (§12.6) |
 | **S1 Model + CRDT** | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
 | **S2 Render** | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
 | **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
 Output: architecture decision records in `docs/adr/`.
+
+**S0 done (2026-11-09):** `crates/io-gp` imports the benchmark file in 14.5 ms (budget 50 ms)
+and reproduces every number of §6; `gpstat` prints them; the monster file exists. Details,
+measurements and open points: [ADR 0001](adr/0001-gp-import.md). Next: S3.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -1032,7 +1043,7 @@ and checks 1–6 are set up as the first task of M1, before the first user-facin
 taktloft/
 ├─ crates/
 │  ├─ model/          domain types, IDs, ops, CRDT binding, read model
-│  ├─ time/           rationals, tempo map, repeat unrolling
+│  ├─ timing/         rationals, tempo map, repeat unrolling
 │  ├─ layout/         engraving, display lists
 │  ├─ playback/       score → performance events
 │  ├─ audio/          engine, graph, transport, devices
@@ -1052,6 +1063,9 @@ taktloft/
 ├─ knowledge/         research vault: sourced, dated facts (decisions stay in PLAN.md)
 └─ docs/              internal: PLAN.md, adr/
 ```
+
+`crates/timing` was planned as `crates/time`; renamed in S0 because a package named `time`
+would clash with the crates.io crate of that name, which Tauri and others depend on.
 
 Crate names are generic on purpose: the product name lives in one constant, the bundle ID and
 the file extension, so the code doesn't care what the product is called.
@@ -1089,13 +1103,19 @@ the file extension, so the code doesn't care what the product is called.
    band could re-amp their own amps for NAM captures.
 3. **Free tier limits and prices** (§4.1, §4.3): the cloud quota of the free tier and the final
    prices, before the first paid release (2a).
-4. **Optional:** the 5-minute GP8 check (§6, finding 6).
+4. **Optional:** the 5-minute GP8 check (§6, finding 6). Also optional: does GP8 open the
+   monster file (`bench/corpus/monster.gp`), and how long does it take? That would give a GP8
+   baseline for the monster column of §16 (ADR 0001).
 5. **When does the repository go public?** The owner keeps it private until the legal questions
    around name and copyright are clarified (2026-11-09). Exactly which questions still has to be
    written down; likely candidates: the trademark search and registration for Taktloft
    (question 1), licence files and SPDX headers in place (§4.2), and a check that no code or
    content of unclear origin is in the history (including `bench/corpus/`, which must never be
    published).
+
+6. **More test files** for the corpus: songs from other Guitar Pro versions (7.0–8.1), one with
+   a piano or other two-staff part, one with repeats, endings or D.S./Coda. The benchmark file
+   has none of these, so those import paths are only tested on a hand-made fixture (ADR 0001).
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).

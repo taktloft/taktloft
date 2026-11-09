@@ -4,7 +4,18 @@ Taktloft is the product name (decided 2026-11-09). The repository is `taktloft` 
 `gp-studio` on 2026-11-09). "GP Studio" was the working title; don't use it in new text.
 
 The plan, decisions and open questions are in `docs/PLAN.md`. Songs in `bench/corpus/` are
-private and git-ignored: never commit, quote or upload them.
+private and git-ignored: never commit, quote or upload them. That includes their file names,
+track names and section names; `gpstat` hides track names unless given `--names`.
+
+## Code
+
+- Rust workspace: `crates/*`, `tools/*`. Conventions in `docs/PLAN.md` §8; spike results as
+  ADRs in `docs/adr/`.
+- Before calling a change done: `cargo fmt --all`, `cargo clippy --workspace --all-targets --
+  -D warnings`, `cargo test --workspace` (also imports every file in `bench/corpus/`) and
+  `cargo deny check`. CI runs the same.
+- Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
+  Strasser`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2.
 
 ## Documentation: every user-facing change updates the handbook
 

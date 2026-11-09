@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "io-gp"
+description = "Reads Guitar Pro 7/8 files (.gp) into the model types"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+roxmltree.workspace = true
+thiserror.workspace = true
+timing.workspace = true
+zip.workspace = true
+
+[lints]
+workspace = true

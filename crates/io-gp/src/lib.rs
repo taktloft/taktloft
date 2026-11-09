@@ -1,0 +1,75 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Reads Guitar Pro 7 and 8 files (`.gp`) into the [`model`] types.
+//!
+//! A `.gp` file is a ZIP archive. The music is in `Content/score.gpif`, an XML format
+//! ("GPIF") that Guitar Pro doesn't document. What we know about it, with sources, is in
+//! `knowledge/gp-file-format.md`.
+//!
+//! Guitar Pro stores identical beats and notes once and refers to them by ID from every place
+//! they occur. The importer expands those references: every occurrence becomes its own object
+//! with its own [`model::Id`] (plan §6, finding 2).
+//!
+//! **Status: spike S0.** Covers the structure of the score and the common note techniques.
+//! Everything it skips is counted in [`FileInfo::not_imported`], so running `gpstat` over a
+//! set of files shows what the importer still lacks.
+
+use std::collections::BTreeMap;
+
+use model::Score;
+
+mod container;
+mod gpif;
+
+pub use container::{SCORE_PATH, read_score_xml};
+pub use gpif::import_gpif;
+
+/// Imports a `.gp` file from its bytes.
+pub fn import(file: &[u8]) -> Result<Import, Error> {
+    let xml = read_score_xml(file)?;
+    import_gpif(&xml)
+}
+
+#[derive(Debug)]
+pub struct Import {
+    pub score: Score,
+    pub info: FileInfo,
+}
+
+/// Facts about the file itself, and what the importer could not take over.
+#[derive(Clone, Debug, Default)]
+pub struct FileInfo {
+    /// Guitar Pro version that wrote the file, e.g. "8.0.0".
+    pub gp_version: String,
+    /// GPIF format revision, e.g. "13001".
+    pub gpif_revision: String,
+    /// Objects as stored in the file, before expanding shared content.
+    pub stored: StoredCounts,
+    /// Elements and properties the importer skipped, e.g. "Beat/Whammy" → 1. Counts stored
+    /// objects, not expanded ones.
+    pub not_imported: BTreeMap<String, usize>,
+    /// Inconsistencies found while importing, with how often they occurred in the expanded
+    /// score.
+    pub warnings: BTreeMap<String, usize>,
+}
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct StoredCounts {
+    pub master_bars: usize,
+    pub bars: usize,
+    pub voices: usize,
+    pub beats: usize,
+    pub notes: usize,
+    pub rhythms: usize,
+}
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("not a Guitar Pro 7/8 file: {0}")]
+    NotGp7(String),
+    #[error("the score XML is not well-formed: {0}")]
+    Xml(#[from] roxmltree::Error),
+    #[error("unexpected content in the score: {0}")]
+    Format(String),
+}

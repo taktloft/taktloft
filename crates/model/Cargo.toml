@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "model"
+description = "Domain types of a score: master bars, tracks, staves, bars, voices, beats, notes"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+timing.workspace = true
+
+[lints]
+workspace = true
