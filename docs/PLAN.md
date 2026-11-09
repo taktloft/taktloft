@@ -9,7 +9,7 @@ Items marked **[DECIDE]** are still open (collected in §21).
 Research findings, with sources and dates, live in the knowledge vault
 ([`knowledge/`](../knowledge/README.md)); this plan keeps the decisions and links to the notes.
 2026-11-09: the product is named **Taktloft** (§4.5). "GP Studio" was the working title; the
-repository is still called `gp-studio` until the owner renames it.
+repository was renamed from `gp-studio` to `taktloft` the same day.
 2026-11-09: business model decided (open source + paid hosting, pricing sketch, §4.1) and
 licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 
@@ -1029,7 +1029,7 @@ and checks 1–6 are set up as the first task of M1, before the first user-facin
 ## 19. Proposed repository layout
 
 ```
-taktloft/                 (repository still named gp-studio until the owner renames it)
+taktloft/
 ├─ crates/
 │  ├─ model/          domain types, IDs, ops, CRDT binding, read model
 │  ├─ time/           rationals, tempo map, repeat unrolling

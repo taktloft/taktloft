@@ -1,7 +1,7 @@
 # Taktloft: instructions for Claude
 
-Taktloft is the product name (decided 2026-11-09). The repository and some paths are still
-called `gp-studio` until the owner renames them; use "Taktloft" in new text.
+Taktloft is the product name (decided 2026-11-09). The repository is `taktloft` (renamed from
+`gp-studio` on 2026-11-09). "GP Studio" was the working title; don't use it in new text.
 
 The plan, decisions and open questions are in `docs/PLAN.md`. Songs in `bench/corpus/` are
 private and git-ignored: never commit, quote or upload them.
