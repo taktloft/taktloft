@@ -17,7 +17,8 @@ criticism (Element 2023); a DCO is the low-friction alternative.
 
 **Related:** [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and SDK
 licences), [sound-content-licences](sound-content-licences.md) (content licences),
-[open-source-hosted-business](open-source-hosted-business.md) (why the server licence matters)
+[open-source-hosted-business](open-source-hosted-business.md) (why the server licence matters),
+[documentation-tooling](documentation-tooling.md) (docs licence CC-BY-4.0, tool licences)
 
 ## Findings
 
@@ -113,3 +114,4 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 
 - 2026-11-09: created (licence decision after choosing open source + hosting, PLAN §4)
 - 2026-11-09: App Store conflict explained from the GPLv3 text
+- 2026-11-09: linked to documentation-tooling

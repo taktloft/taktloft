@@ -26,6 +26,8 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 - **Business model: open source + hosted service** (decided 2026-11-09). App and engine
   GPL-3.0-or-later, sync server AGPL-3.0-or-later; income from a per-band subscription for the
   hosted collaboration service (§4).
+- **Documentation is part of every feature:** a public user handbook (Starlight site) that
+  must be current with every release; CI enforces it (§18.1).
 - **Stack:** one **Rust engine** with a **TypeScript UI** in a **Tauri** desktop app.
   **Windows first, Linux second, macOS later** (no Mac available). The repository stays private.
 - **From day one:** the document is stored in a CRDT (collaboration-ready). The audio clock
@@ -52,6 +54,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-09 | Business model | **Open source + paid hosting** (option A) | Income only from the hosted service, per band; pricing sketch §4.1 |
 | 11-09 | Licences | App/engine **GPL-3.0-or-later**, server **AGPL-3.0-or-later**, format spec CC-BY-4.0; contributions under a **DCO**, no CLA | GPL code (MuseScore, TuxGuitar) and the ASIO GPLv3 option become usable; dependency rule widened to "GPL-3.0-compatible" (§4.2) |
 | 11-09 | Development | **Claude writes the code**; the owner reviews and asks for explanations when needed | Speed first: Phase 0 spikes ordered by risk (§17); code stays plain so it can be reviewed (§8) |
+| 11-09 | Documentation | **Extensive user handbook, always up to date**; a feature isn't done without its docs | Starlight site in `handbook/`, CI gate (generated reference, coverage check, docs trailer, link check), published on GitHub Pages once the repository is public (§18.1) |
 | 11-09 | Repository | **Stays private** despite the open-source licences, until the legal questions around name and copyright are clarified | Licences apply from publication; no outside contributions until then; criteria for going public in §21 |
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
@@ -920,7 +923,7 @@ command protocol, performance CI, licence check.
 
 ---
 
-## 18. Platforms, CI and testing
+## 18. Platforms, CI, testing and documentation
 
 - **Windows (first):** regular manual test sessions on the Windows test machine (audio drivers
   WASAPI/ASIO, plugins, WebView2, keyboard layouts). Code signing before the first public
@@ -942,6 +945,68 @@ command protocol, performance CI, licence check.
     benchmark numbers (shared cloud runners vary from run to run). Only while the repository is
     private: on a public repository, anyone's pull request could run code on that machine.
   - macOS: manual trigger only.
+
+### 18.1 Documentation (decided 2026-11-09)
+
+Taktloft is for people who have never seen it: band members, many of them Guitar Pro users,
+some not technical at all. An extensive, current handbook is part of the product, not an
+extra. Sources for the tooling facts:
+[`knowledge/documentation-tooling.md`](../knowledge/documentation-tooling.md).
+
+**Rule: a user-facing change is not done until the handbook describes it**, in the same
+commit or pull request. This applies to Claude in every session (`CLAUDE.md`).
+
+**What the handbook contains** (sorted by what the reader wants to do):
+- **Getting started:** install, open a song, play it, first edit. Short, with screenshots.
+- **Coming from Guitar Pro:** where GP's features and shortcuts are in Taktloft, importing
+  `.gp` files, what is different. ("Guitar Pro" used only descriptively, never in our name or
+  logo: [`knowledge/trademark-gp-abbreviation.md`](../knowledge/trademark-gp-abbreviation.md).)
+- **How-to guides:** one task per page (enter a drum part, add a plugin, share a song with the
+  band, restore a version).
+- **Reference:** every command, shortcut, setting, technique and file format. **Generated from
+  the code** wherever possible, so it cannot go stale.
+- **Self-hosting:** running the server (Docker, backups, upgrades) for admins (§14.3).
+- **Developer docs:** architecture (this plan, ADRs), building, contributing, DCO (§4.2);
+  `rustdoc` for the crates.
+- **What's new:** user-facing release notes per version.
+
+**Tooling:** **Starlight** (Astro, MIT) in `handbook/`: Markdown pages, built-in search, i18n
+built in (a German translation later, §21), the same npm toolchain as the UI. mdBook (MPL-2.0)
+was the alternative; it is simpler, but translations need an extra tool and it suits developer
+books more than end-user manuals. Licence of the content: CC-BY-4.0 (§4.2).
+
+**Hosting:** while the repository is private, CI builds the handbook and keeps it as a
+downloadable artifact; nothing is published (on GitHub's free plan, Pages needs a public
+repository, and a Pages site is always public). Once the repository goes public: GitHub Pages,
+deployed by a GitHub Actions workflow, under a custom domain such as `docs.taktloft.<tld>`.
+GitHub forbids Pages as hosting for a commercial service, so the pricing and sign-up pages of
+the hosted service live on the service's own site, not on Pages.
+
+**CI checks** (in the Linux job, on every push):
+1. **The handbook builds**, and **lychee** finds no broken links (internal on every push,
+   external nightly so flaky sites don't block work).
+2. **Generated reference is current:** a `tools/docgen` command writes the reference pages
+   (commands and shortcuts from the engine's command registry, settings, keyboard layouts,
+   supported file formats, CLI `--help`). CI runs it and fails if the result differs from what
+   is committed.
+3. **Coverage:** every user-facing command in the registry carries a `docs` link to a handbook
+   page and anchor; CI fails if one is missing or points nowhere. This is the mechanical part
+   of "every feature is documented".
+4. **Docs trailer:** a change that touches user-facing code (`crates/engine`, `ui/`, `apps/`,
+   `server/` API) but not `handbook/` must say why in a commit trailer, e.g.
+   `Docs: none needed (internal refactor)`. CI fails otherwise. This catches the cases checks
+   2 and 3 can't (behaviour changes inside an existing command).
+5. **Examples work:** the example songs used in tutorials live in `handbook/` and are opened
+   by the test suite, so a tutorial can't refer to a file the app can no longer read.
+6. **Later (from M1):** screenshots are produced automatically from the app with Playwright on
+   a fixed demo song, so they update with the UI; and a prose linter (Vale, MIT) for consistent
+   wording.
+
+What CI cannot check is whether the text is *good* and still *true* in detail. That stays a
+review task: every pull request that changes behaviour is read against its handbook page.
+
+**When:** spikes (Phase 0) produce ADRs and READMEs, not handbook pages. The handbook skeleton
+and checks 1–5 are set up as the first task of M1, before the first user-facing feature.
 
 ---
 
@@ -966,8 +1031,10 @@ taktloft/                 (repository still named gp-studio until the owner rena
 ├─ apps/web/          web companion (Phase 2a)
 ├─ server/            (Phase 2a)
 ├─ bench/             benchmarks; bench/corpus/ is git-ignored
+├─ tools/docgen/      generates the handbook's reference pages from the code (§18.1)
+├─ handbook/          user handbook (Starlight): guides, reference, self-hosting, dev docs
 ├─ knowledge/         research vault: sourced, dated facts (decisions stay in PLAN.md)
-└─ docs/              PLAN.md, adr/
+└─ docs/              internal: PLAN.md, adr/
 ```
 
 Crate names are generic on purpose: the product name lives in one constant, the bundle ID and
@@ -1013,6 +1080,8 @@ the file extension, so the code doesn't care what the product is called.
    (question 1), licence files and SPDX headers in place (§4.2), and a check that no code or
    content of unclear origin is in the history (including `bench/corpus/`, which must never be
    published).
+6. **Handbook languages:** English first. German as the second language, and from which
+   release? (Starlight supports both; every translated page must then be kept current too.)
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2).
 Resolved in v0.3: Windows test machine (yes), GP8 baseline (3.5 s open, ~1 s per edit),

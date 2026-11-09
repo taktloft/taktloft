@@ -6,6 +6,20 @@ called `gp-studio` until the owner renames them; use "Taktloft" in new text.
 The plan, decisions and open questions are in `docs/PLAN.md`. Songs in `bench/corpus/` are
 private and git-ignored: never commit, quote or upload them.
 
+## Documentation: every user-facing change updates the handbook
+
+Taktloft is for people who don't know it yet, so the user handbook (`handbook/`, set up at the
+start of M1) is part of every feature. Details in `docs/PLAN.md` §18.1.
+
+- A change that users can see or feel (command, shortcut, setting, behaviour, file format,
+  server API, self-hosting) is not done until the handbook describes it, in the same commit.
+- Reference pages are generated (`tools/docgen`); change the code's metadata, not the
+  generated page.
+- If a user-facing change really needs no docs, say why in a commit trailer:
+  `Docs: none needed (<reason>)`.
+- Never leave the handbook describing old behaviour: when you change behaviour, search the
+  handbook for the old one.
+
 ## Knowledge vault: update it whenever you do research
 
 `knowledge/` is the project's research memory. Its conventions and index are in

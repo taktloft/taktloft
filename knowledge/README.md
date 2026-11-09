@@ -48,6 +48,7 @@ where we learned it. The plan says what we do about it and links to the note.
 | [competitor-subscription-prices](competitor-subscription-prices.md) | competitors, business | Soundslice/Noteflight/mySongBook charge $5–8 per person per month; BandLab free | 2026-11-09 |
 | [open-source-hosted-business](open-source-hosted-business.md) | business | Plausible funds itself only from its hosted cloud; ~$3.1M ARR reported 2024 | 2026-11-09 |
 | [open-source-licences](open-source-licences.md) | legal | GPLv3 absorbs MIT/Apache/MPL; GPLv3§13 allows GPL+AGPL; MuseScore GPL-3.0-only, TuxGuitar LGPL, alphaTab MPL-2.0, VST3/CLAP/NAM MIT, ASIO GPLv3 option; Ardour plugin clarification; CLA vs DCO | 2026-11-09 |
+| [documentation-tooling](documentation-tooling.md) | tooling | GitHub Pages needs a public repo on the free plan and is always public; Starlight (MIT, i18n) vs mdBook (MPL-2.0); lychee, Vale | 2026-11-09 |
 
 Areas: business, competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
 naming, platforms, rust, tooling.
