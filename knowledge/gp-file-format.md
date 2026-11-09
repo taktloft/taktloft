@@ -12,6 +12,9 @@ file can show far more notes than it stores. Older versions use other containers
 
 **Used by:** `docs/PLAN.md` §6 (benchmark findings), §13 (file formats), spike S0
 
+**Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
+one reason "GP" reads as Guitar Pro)
+
 ## Findings
 
 - A GP8 `.gp` file is a ZIP; the score inside is GPIF XML. The benchmark file is GPIF revision
@@ -24,8 +27,9 @@ file can show far more notes than it stores. Older versions use other containers
 - GP8 also stores its own view and layout data in `ScoreViews/*.gpsv` (binary, ~1.4 MB in the
   benchmark file). It isn't needed to read the music. **verified**: own analysis, 2026-11-08
 - File history: `.gp` since GP7 (April 2017); `.gpx` in GP6 (2010, a compressed container
-  holding GPIF); `.gp3`/`.gp4`/`.gp5` before that (binary formats). **reported**: see the
-  sources in [trademark-gp-abbreviation](trademark-gp-abbreviation.md)
+  holding GPIF); `.gp3`/`.gp4`/`.gp5` before that (binary formats). **reported**:
+  [docs.fileformat.com: GP file](https://docs.fileformat.com/audio/gp),
+  [fileinfo.com: .GP](https://fileinfo.com/extension/gp), checked 2026-11-09
 - The GP7/8 format is undocumented and changes between versions, so writing it is risky.
   **unverified**: from plan v0.3, source not recorded
 - alphaTab (MPL-2.0) reads GP files and is a useful reference implementation; MPL applies only
@@ -42,3 +46,4 @@ file can show far more notes than it stores. Older versions use other containers
 
 - 2026-11-08: benchmark file analysed (recorded in `docs/PLAN.md` §6 v0.3)
 - 2026-11-09: moved into the vault, together with format facts from plan §3.7 and §13
+- 2026-11-09: took over the file-history sources from trademark-gp-abbreviation

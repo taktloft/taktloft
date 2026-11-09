@@ -9,6 +9,8 @@ area: competitors | users | formats | audio | plugins | sounds | notation | coll
 
 **Used by:** `docs/PLAN.md` §x.y (the decisions that rest on this note; leave out if none yet)
 
+**Related:** [other-note](other-note.md) (what connects them); add this note to theirs too
+
 ## Findings
 
 - Fact, in one or two sentences. **verified**: [source title](https://example.com), checked YYYY-MM-DD

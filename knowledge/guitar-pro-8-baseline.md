@@ -13,6 +13,9 @@ proven.
 
 **Used by:** `docs/PLAN.md` §0 (TL;DR), §6 (benchmark), §16 (performance budgets)
 
+**Related:** [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (reviewers rarely
+mention speed, because their files are small)
+
 ## Findings
 
 - **Open time ~3.5 s**, with GP8 already running, opening the file from its start page.

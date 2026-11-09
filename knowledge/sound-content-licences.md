@@ -13,6 +13,9 @@ anything.
 
 **Used by:** `docs/PLAN.md` §12.6 (shipped sounds), §8 (default sounds), spike S4
 
+**Related:** [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
+SDK licences; the question of bundling GPL code with a closed app)
+
 ## Findings
 
 All **reported** (licence as stated by the project or a search result), checked 2026-11-08,

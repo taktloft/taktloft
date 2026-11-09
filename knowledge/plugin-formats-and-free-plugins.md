@@ -13,6 +13,9 @@ which makes bundling them with a closed-source app legally unclear.
 **Used by:** `docs/PLAN.md` §4.2 (keeping the licence choice open), §8 (tech stack), §12.6
 (recommended plugins, test sets), spike S3
 
+**Related:** [sound-content-licences](sound-content-licences.md) (licences of the sounds
+and engines we would bundle)
+
 ## Findings
 
 **SDKs**

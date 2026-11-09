@@ -28,6 +28,9 @@ where we learned it. The plan says what we do about it and links to the note.
 - **Summarize, don't copy.** Short quotes are fine; no pasting of whole articles, docs or code
   from other projects (licences, §4.2 of the plan). Nothing private either: no content from
   `bench/corpus/` songs, no credentials.
+- **Link related notes both ways.** When a note touches another note's topic, add it to the
+  "Related" line of both. If two notes state the same fact, keep it, with its sources, in the
+  note whose topic it is, and link to it from the other.
 - **Keep the index below up to date**: one row per note.
 
 ## Index
@@ -35,7 +38,7 @@ where we learned it. The plan says what we do about it and links to the note.
 | Note | Area | Summary | Updated |
 |---|---|---|---|
 | [trademark-gp-abbreviation](trademark-gp-abbreviation.md) | legal, naming | "GP" alone still risks a confusion claim from Arobas; private codename is fine | 2026-11-09 |
-| [name-candidates](name-candidates.md) | naming, legal | Six shortlisted names, domains free (except Riffwerk .com); no trademark search yet; EUIPO fees | 2026-11-09 |
+| [name-candidates](name-candidates.md) | naming, legal | Six shortlisted names, domains free (except Riffwerk .com); no trademark search yet; EUIPO fees; Taktile ruled out (Taktile GmbH mark, Korg taktile) | 2026-11-09 |
 | [guitar-pro-user-complaints](guitar-pro-user-complaints.md) | users, competitors | 16 recurring complaints from ~120 reviews; sounds and mouse editing top the list; speed rarely mentioned | 2026-11-09 |
 | [guitar-pro-8-baseline](guitar-pro-8-baseline.md) | competitors | GP8 on the benchmark song: ~3.5 s to open, ~1 s per note edit | 2026-11-09 |
 | [gp-file-format](gp-file-format.md) | formats | `.gp` = ZIP + GPIF XML; content deduplicated by ID; view data in `ScoreViews/` | 2026-11-09 |

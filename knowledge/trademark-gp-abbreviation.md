@@ -1,6 +1,6 @@
 ---
 updated: 2026-11-09
-area: legal
+area: legal, naming
 ---
 
 # Using "GP" (without "Guitar Pro") in our product name
@@ -15,6 +15,9 @@ dispute we could lose, not a certain loss. Using the name privately is fine.
 
 **Used by:** `docs/PLAN.md` §4.5 (criterion: no "GP" in the name)
 
+**Related:** [name-candidates](name-candidates.md) (the names that replace the codename, and
+their own trademark questions), [gp-file-format](gp-file-format.md) (the `.gp` extension)
+
 ## Findings
 
 - Arobas Music owns the US word mark GUITAR PRO, reg. 5940517 (serial 79236328), class 9
@@ -26,8 +29,8 @@ dispute we could lose, not a certain loss. Using the name privately is fine.
 - No registration of "GP" alone (or "GP7"/"GP8") by Arobas was found by web search.
   **unverified**: absence in search results proves little; check TMview / EUIPO eSearch /
   USPTO by owner "Arobas Music"
-- Guitar Pro 7+ saves `.gp` files (since April 2017); before that `.gpx` (GP6, 2010) and
-  `.gp3`/`.gp4`/`.gp5`. **reported**: [docs.fileformat.com: GP file](https://docs.fileformat.com/audio/gp), [fileinfo.com: .GP](https://fileinfo.com/extension/gp), checked 2026-11-09
+- Guitar Pro's file extension has been `.gp` since GP7 (April 2017), and earlier versions used
+  `.gpx` and `.gp3`–`.gp5`. **reported**: sources in [gp-file-format](gp-file-format.md)
 - A web search for "GP Studio" music/guitar software found no product of that name; every
   result was about Guitar Pro or its `.gp` files. So the search engine already reads
   "GP" + music as Guitar Pro. **reported**: own web search, 2026-11-09
@@ -61,10 +64,13 @@ dispute we could lose, not a certain loss. Using the name privately is fine.
 ## Open questions
 
 - Does Arobas hold any "GP" mark (word or figurative) in the EU, France, Germany, UK or US?
-  Search TMview by owner. Only matters if we wanted to keep "GP" anyway.
+  Search TMview by owner. Only matters if we wanted to keep "GP" anyway. Do it in the same
+  TMview session as the search for the candidate names ([name-candidates](name-candidates.md)).
 - Does Arobas itself market the product as "GP8" (site, app icon, store listings)? That would
   strengthen an unregistered-rights claim to "GP".
 
 ## Changelog
 
 - 2026-11-09: created (owner asked whether "GP" alone, without "Guitar Pro", is a legal risk)
+- 2026-11-09: linked to name-candidates and gp-file-format; the sources for the `.gp` file
+  history moved to gp-file-format
