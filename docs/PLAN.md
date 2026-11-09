@@ -1,4 +1,4 @@
-# GP Studio — Product & Architecture Plan
+# Taktloft — Product & Architecture Plan
 
 Status: **v0.3 draft**, 2026-11-08. Nothing is implemented yet.
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
@@ -8,7 +8,8 @@ and the polymeter design (§9).
 Items marked **[DECIDE]** are still open (collected in §21).
 Research findings, with sources and dates, live in the knowledge vault
 ([`knowledge/`](../knowledge/README.md)); this plan keeps the decisions and links to the notes.
-"GP Studio" is a working title; the name is being decided now (§4.5).
+2026-11-09: the product is named **Taktloft** (§4.5). "GP Studio" was the working title; the
+repository is still called `gp-studio` until the owner renames it.
 
 ---
 
@@ -45,6 +46,7 @@ Research findings, with sources and dates, live in the knowledge vault
 | 11-08 (v0.3) | Repository | **Private** for now | CI runs on private-repo minutes; Windows test machine can act as a CI runner (§18) |
 | 11-08 (v0.3) | Plugins | Prefer **free plugins that may be shipped** with the app | Built-in sound core uses only redistributable code and content; the drummer's plugin list becomes a second test set (§12.6) |
 | 11-08 (v0.3) | Name | Decide **now**, not before release | Shortlist and checks in §4.5 |
+| 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
 
 ---
@@ -252,7 +254,7 @@ and invoicing. Distribution: direct downloads with auto-update; app stores are n
 licences are sold (options B/D): self-service device management (GP has a 5-computer limit and
 no page to manage activations, §5.5).
 
-### 4.5 Name [DECIDE now]
+### 4.5 Name: Taktloft (decided 2026-11-09)
 
 A rename gets expensive once the name is in public places: domain, file extension, settings
 folder, installer and bundle ID, trademark, search results, users' memory. In the code it's
@@ -266,10 +268,28 @@ go before any release); says band or music; easy to say and spell in English
 **and** German; domains available; no music product with the same name found; not guitar-only
 (drummers, bassists and keyboardists use it too).
 
-**Shortlist.** All six passed a domain and product check on 2026-11-08 (every domain free
-except Riffwerk's .com; no music product of the same name). This was not a trademark search.
-Domain table, rejected names and costs:
+**Decision: Taktloft.** *Takt* (German for bar and beat) + *loft*: the room where the band
+writes its bars. It works in English and German, isn't tied to one instrument, and the "loft"
+says "a place where music gets made" without promising a full DAW. Checked on 2026-11-09: .com,
+.app, .io and .de free (whois for .com and .de); no product, company or band of that name
+found; no TAKTLOFT trademark in US register mirrors. Not yet checked: the EU, German and UK
+registers (TMview blocks automated search). Details:
 [`knowledge/name-candidates.md`](../knowledge/name-candidates.md).
+
+- **Spelling:** Taktloft, one word, capital T only. Code constant, bundle ID and settings folder
+  use `taktloft`.
+- **Trademark:** register the word "Taktloft" alone, without "Studio" or other add-ons. "Takt"
+  on its own is a common music word (several metronome apps, a US TAKT mark held by Upper Deck
+  for games), so the protection comes from the whole word.
+- **"Studio":** not part of the name; it would promise a DAW that only arrives in Phase 3, and
+  MuseScore's editor is, as far as we know (not checked), now called "MuseScore Studio". It may name a later edition or the recording
+  workspace.
+- **File extension [DECIDE later]:** `.taktloft` (clear) or `.tloft` (short); check neither is
+  in use before the native format ships.
+- **Sibling name:** Taktpad is also clean and could name a part of the product (e.g. the input
+  view).
+
+**Runners-up** (kept in case the register search finds a conflict; checks in the note above):
 
 | Name | Idea | Our view |
 |---|---|---|
@@ -279,17 +299,16 @@ Domain table, rejected names and costs:
 | **Riffhive** | Many members working on one song | "Hive" is common in tech names |
 | **Riffwerk** | Riff + Werk (works, factory) | No .com |
 | **Stavecraft** | Crafting notation | Notation-focused, not band-focused; "craft" is overused |
+| **Taktpad** | Takt (bar/beat) + pad: something you touch and play; fast, hands-on input | Added 2026-11-09 by the owner; domains free, no product found, no TAKTPAD mark in US register mirrors |
+| **Taktella** | Made-up word from Takt; sounds musical (tarantella, a cappella) | Added 2026-11-09 by the owner. **Likely out:** too close to TAKTELL, Wittner's well-known metronome brand (same field) |
+| **Notenloft** | Noten (notes, sheet music) + loft: the room where the band's music lives | Added 2026-11-09 by the owner; domains free; a Zurich rehearsal studio used the name (company in liquidation since 2022) |
+| **Klangtakt** | Klang (sound) + Takt (beat) | Added 2026-11-09 by the owner; domains free, no product found; "Klang" is busy: KLANG mark (Loewe, audio, class 9), klang.io (AI music software), sample libraries |
 
-**Recommendation: Tightband.** It says both promises at once (a band, and tight timing with no
-lag), works in English and German, isn't tied to one instrument, and every domain checked is
-free. Risk: "tight band" describes live music, so register the trademark for software
-(classes 9 and 42), where it is suggestive rather than descriptive, not for entertainment
-(class 41). Possible file extension: `.tband`.
-
-**To lock a name in (in this order):**
+**To lock the name in (in this order):**
 1. Say it to the bandmates once; can they spell it without seeing it?
-2. Free trademark search on **TMview** in classes 9, 41 and 42, for the EU, Germany, the UK and
-   the US. A conflict in class 9 rules a name out.
+2. Free trademark search on **TMview** (by hand) in classes 9, 41 and 42, for the EU, Germany,
+   the UK and the US: identical and similar names, especially "Takt…" marks for software or
+   music. A conflict in class 9 means falling back to a runner-up.
 3. Register the domains (.com, .app, .de) and a GitHub organization.
 4. Before the first public release: file the trademark, EU-wide (EUIPO) or Germany only (DPMA,
    cheaper). Fees are in the note above.
@@ -875,7 +894,7 @@ command protocol, performance CI, licence check.
 ## 19. Proposed repository layout
 
 ```
-gp-studio/                (renamed once the name is decided, §4.5)
+taktloft/                 (repository still named gp-studio until the owner renames it)
 ├─ crates/
 │  ├─ model/          domain types, IDs, ops, CRDT binding, read model
 │  ├─ time/           rationals, tempo map, repeat unrolling
@@ -919,15 +938,15 @@ the file extension, so the code doesn't care what the product is called.
 | GP format changes | Imports break | Corpus tests; alphaTab reference; MusicXML path |
 | Plugin crashes | Data loss | Continuous CRDT autosave; session restore; out-of-process hosting later |
 | Running a paid service alone | Outages, admin load | Managed Postgres/storage; boring tech; merchant-of-record payments |
-| Name conflict found late | Forced rename | Decide now; TMview search before registering domains; trademark before release (§4.5) |
+| Name conflict found late | Forced rename | Taktloft chosen; manual TMview search before registering domains; trademark before release; runners-up kept (§4.5) |
 | Speed matters less to casual tab users than to bands (§5.5) | Weak pitch for the mass market | Lead with "for bands"; speed is the reason to switch, sharing is the reason to stay |
 
 ---
 
 ## 21. Open questions [DECIDE]
 
-1. **Name:** pick from §4.5 (recommendation: Tightband), then run the TMview search and register
-   the domains.
+1. **Name follow-up:** Taktloft is decided (§4.5). Still open: the manual TMview search (EU,
+   Germany, UK), registering the domains and a GitHub organization, the file extension.
 2. **Plugin set B:** the drummer's list of plugins the band uses (§12.6). Also ask whether the
    band could re-amp their own amps for NAM captures.
 3. **Business model** (§4.1): before the first public beta. Free tier, pricing unit and CLA

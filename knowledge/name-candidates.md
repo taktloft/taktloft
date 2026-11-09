@@ -9,6 +9,9 @@ area: naming, legal
 .com, .app, .io and .de free, and no music product with these names was found. No trademark
 search has been done yet. Domain availability changes, so check again before registering.
 
+**Decision (2026-11-09):** the owner chose **Taktloft** (`docs/PLAN.md` §4.5). The other names
+stay as runners-up in case the EU/German register search finds a conflict.
+
 **Used by:** `docs/PLAN.md` §4.5 (name decision), §21 (open questions)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (why the codename "GP
@@ -71,6 +74,85 @@ search. **Not** a trademark search. All checked 2026-11-08.
   music product under the same name (Korg) is the collision a TMview search is meant to catch.
   No notation app named Taktile/Tactile was found. **unverified**: our assessment
 
+**Takt-based names, checked 2026-11-09** (follow-up to Taktile: keep the "Takt + hands-on" idea)
+
+- **Domain screen** (own `dig NS`/`A` on .com/.app/.io/.de, then `whois` for .com and .de,
+  2026-11-09; **reported**, availability changes). All four free, and whois confirms .com and
+  .de free: **Taktbox, Taktfeld, Taktpad, Taktella, Taktrail, Bandtakt, Taktsong, Taktmate**.
+  At least one taken: Taktwerk (all), Takto (all), Taktiko (all), Taktly, Taktilo (.de),
+  Taktor, Taktis, Taktura, Taktiv, Taktum, Taktonic, Taktwise (.com), Taktlab, Taktana,
+  Takteo, Taktica, Taktique, Taktyl, Taktrix, Taktjam, Taktband (.com), Taktfabrik, Taktkit.
+  .app/.io "free" is DNS-only: **unverified** until checked with a registrar
+- **Product search** (web search, one quoted name at a time, 2026-11-09): no product, company or
+  app found for **Taktella, Taktpad, Taktbox, Bandtakt, Taktfeld**. Near misses: TactiPad
+  (drawing board for blind users, Thinkable) and TactaPad (2005 touch device), different goods;
+  takbox.se (Swedish roof boxes). **reported**: web search, 2026-11-09
+- "Takt" alone is weak as a mark in music: several metronome apps are called Takt (Android and
+  two iOS apps), and Taktnome exists. A Takt compound gets its distinctiveness from the whole
+  word, not from "Takt". **reported**: [Google Play: Takt](https://play.google.com/store/apps/details?id=com.takt.app), [App Store: Takt Metronome](https://apps.apple.com/us/app/id6761231163), [App Store: Taktnome](https://apps.apple.com/nl/app/taktnome/id1330769282?l=en), checked 2026-11-09
+- Elektron owns DIGITAKT (US reg. 5500094) and SYNTAKT (US reg. 7141244, class 15), registered
+  in Sweden too. A "<word>takt" name for a music product follows their naming pattern; relevant
+  to Bandtakt, much less to Takt- prefixed names. **reported**: [Markinton DIGITAKT](https://markinton.com/trademark/digitakt-79227673), [Markinton SYNTAKT](https://markinton.com/trademark/syntakt-79334666), [Gearnews](https://www.gearnews.com/?p=106629), checked 2026-11-09
+- In German, "Band" also means a production line, so "Bandtakt" can read as assembly-line
+  cycle time. **unverified**: own reading plus a search summary, no source states the term
+- Not done: a TMview/EUIPO/DPMA register search for the Takt names (web search only).
+
+**Round 3: owner's picks and German–English names, checked 2026-11-09**
+
+- **Sonara**: .com/.app/.io/.de all registered; several audio apps already use the name
+  (Sonara Music, an Android YouTube Music client; a Firefox YouTube music player; Sonara Beats
+  and Sonara-AI sound apps on iOS). Out. **reported**: [AlternativeTo](https://alternativeto.net/software/sonara-music/about/), [Firefox add-on](https://addons.mozilla.org/nb-NO/firefox/addon/sonara/), [App Store: Sonara Beats](https://apps.apple.com/us/app/-/id6754093830), checked 2026-11-09
+- **Notora / Notara**: all four domains registered for both spellings; notora.com is a US RF
+  engineering firm (registered 2013). Notation space nearby: Notorio (sheet-music learning app),
+  Notera (harmonica music on Steam). Out. **reported**: own `whois`/`curl` and [App Store: Notorio](https://apps.apple.com/us/app/id6720709186), [Steam: Notera](https://store.steampowered.com/app/1241250/Notera), checked 2026-11-09
+- **Inkwell**: all four domains registered; inkwell.app is an AI screenplay editor for macOS.
+  Apple's INKWELL mark (handwriting recognition, class 9) is reported dead/cancelled 2024, yet in
+  May 2026 Apple App Review held up a Micro.blog app named Inkwell citing Apple's trademark.
+  Out. **reported**: [Wikipedia: Inkwell (Macintosh)](https://en.wikipedia.org/wiki/Inkwell_(Macintosh)), [Markinton](https://markinton.com/trademark/inkwell-78126699), [manton.org](https://manton.org/2026/05/19/why-is-inkwell-stuck-in.html), checked 2026-11-09
+- **Bandhaus**: no product found, but bandhaus.com is registered (since 2006) and bandhaus.de
+  is registered (changed 2026-01); .app/.io look free (DNS only). Usable only without the
+  .com/.de. **reported**: own `whois`, web search, 2026-11-09
+- German–English domain screen (`dig`, 2026-11-09). Taken: Liedwerk, Klangbox, Notenhaus
+  (.com and .de; notenhaus.com is a site registered 2025-10), Klangwerk, Notenwerk, Klanghaus,
+  Klangpad, Notenraum, Klangraum, Taktraum, Liedhaus (.de), Songhaus, Notenbox, Klangfeld,
+  Klangloft (.de), Notenkiste/Klangkiste/Liedkiste (.de). **All four free, .com and .de
+  confirmed by whois**: Notenloft, Taktloft, Bandklang, Klangtakt, Notenfeld, Liedraum,
+  Notenpad, Liedloft, Liedbox, Liedfeld. **reported**: own `dig`/`whois`, 2026-11-09
+- Product search, one quoted name each: no product, company or band found for **Notenloft,
+  Bandklang, Taktloft, Klangtakt**. Nearby: Takt (Copenhagen furniture brand), Klang-prefixed
+  Kontakt instrument brands (Cinematique KLANG series, Klangmacht), Bauchklang (Austrian band).
+  **reported**: web search, 2026-11-09
+- Not searched for products: Notenfeld, Liedraum, Liedloft, Liedbox, Liedfeld, Notenpad.
+  English speakers read "Lied" as the past tense of "lie", and Notenpad is close to "Notepad".
+  **unverified**: our assessment
+- Not done: TMview/EUIPO/DPMA register search for any of these.
+
+**Trademark screen of the shortlist, 2026-11-09** (web search over US register mirrors; the
+EU and German registers were **not** searched, see dead ends)
+
+- No trademark record found for the exact names TIGHTBAND, TAKTPAD, TAKTELLA, NOTENLOFT,
+  TAKTLOFT, KLANGTAKT. **reported**: web search of aggregator sites (Markinton, trademarkdir,
+  Justia), 2026-11-09; absence in search results proves little
+- **TAKTELL** is Wittner's metronome brand (Germany, metronomes since 1895), described by
+  retailers as a registered trademark with a strong reputation; a live US record (serial
+  73080175, class 9, metronomes) is listed, owner shown as GEWA Music GmbH (Wittner's
+  distributor?). Taktella = Taktell + "a", same field (music, class 9): high conflict risk.
+  **reported**: [Markinton: TAKTELL](https://markinton.com/trademark/taktell-73080175), [London Guitar Studio](https://www.londonguitarstudio.com/p/wittner-metronome-taktell-piccolo-ruby), [Chamberlain Music](https://www.chamberlainmusic.com/products/c2_bm2210_bm2210w), checked 2026-11-09
+- **TAKT** word mark, US serial 79094949 (reg. 4140712, 2012-05-15), owner Upper Deck
+  International B.V., classes 9, 28, 41 (likely a game). A Takt- compound shares only the
+  first part, which is a plain music word in German. **reported**: [Markinton: TAKT](https://markinton.com/trademark/takt-79094949), checked 2026-11-09; status unverified
+- **KLANG** word mark, US reg. 6993748 (2023-03-07), owner Loewe IP Holding AG, classes 9 and
+  20: audio hardware and software for controlling audio devices. Also **klang.io GmbH**
+  (Munich, founded 2018), an AI music software company (we believe audio-to-sheet-music/tab
+  transcription: **unverified**). Both relevant to Klangtakt. **reported**: [Justia: KLANG](https://trademark.justia.com/793/22/klang-79322995.html), [Markinton](https://markinton.com/trademark/klang-79322995), [klang.io press page](https://klang-io.hummingbirdmedia.com/), checked 2026-11-09
+- **Notenloft**: a rehearsal-studio business in Zurich (run by Cosima Bigger and Brigitte Nanz,
+  rented practice rooms to musicians, 2021); Notenloft AG has been in liquidation since
+  2022-09-21. Same name, music-adjacent, but a dissolved Swiss business, not software. The
+  earlier product search missed it. **reported**: [Moneyhouse](https://www.moneyhouse.ch/en/company/notenloft-ag-in-liquidation-19544288481), [Music Traveler blog](https://www.musictraveler.com/blog/post/200/Notenloft-Zurich), checked 2026-11-09
+- Dead end: TMview blocks automated access (direct API calls return "Request Rejected"; in a
+  headless browser the app loads but runs no search). Don't try to get around this; search
+  TMview, EUIPO eSearch and DPMAregister by hand. (2026-11-09)
+
 **Locking a name in: tools and costs**
 
 - **TMview** (tmdn.org) searches trademarks in the EU and national offices, including Germany,
@@ -82,7 +164,7 @@ search. **Not** a trademark search. All checked 2026-11-08.
 
 ## Open questions
 
-- TMview search for Tightband (and the runners-up) in classes 9, 41 and 42, for the EU,
+- TMview search for **Taktloft** first (the chosen name), then Taktpad and the runners-up in classes 9, 41 and 42, for the EU,
   Germany, the UK and the US. In the same session, search by owner "Arobas Music" for any
   "GP" mark (open question in [trademark-gp-abbreviation](trademark-gp-abbreviation.md)).
 - Can the bandmates spell the name after hearing it once?
@@ -92,5 +174,9 @@ search. **Not** a trademark search. All checked 2026-11-08.
 - 2026-11-08: domain and product check (recorded in `docs/PLAN.md` §4.5 v0.3)
 - 2026-11-09: moved into the vault
 - 2026-11-09: Taktile checked (domains, products, US trademarks): ruled out
+- 2026-11-09: 31 Takt-based names screened (domains), 5 searched for products
+- 2026-11-09: round 3: Sonara, Notora, Inkwell, Bandhaus and 30 German–English names checked
+- 2026-11-09: trademark screen of the shortlist via US register mirrors; TAKTELL conflict for Taktella; TMview blocks automation
+- 2026-11-09: owner chose Taktloft
 - 2026-11-09: cross-checked with trademark-gp-abbreviation: corrected the claim that "Guitar"
   and "Pro" are Arobas trademarks; added the two legal questions; combined the TMview searches
