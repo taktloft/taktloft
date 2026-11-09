@@ -254,10 +254,12 @@ A rename gets expensive once the name is in public places: domain, file extensio
 folder, installer and bundle ID, trademark, search results, users' memory. In the code it's
 cheap: crate names are generic (§19) and the product name lives in one constant.
 
-**Criteria:** no "GP", "Guitar" or "Pro" (Arobas trademarks; the codename must go before any
-release); says band or music; easy to say and spell in English **and** German; domains
-available; no music product with the same name found; not guitar-only (drummers, bassists and
-keyboardists use it too).
+**Criteria:** no "GP", "Guitar" or "Pro" (Arobas trademarks; "GP" alone is also out because
+guitarists read it as Guitar Pro, see
+[`knowledge/trademark-gp-abbreviation.md`](../knowledge/trademark-gp-abbreviation.md); the
+codename must go before any release); says band or music; easy to say and spell in English
+**and** German; domains available; no music product with the same name found; not guitar-only
+(drummers, bassists and keyboardists use it too).
 
 **Shortlist** (checked 2026-11-08: domains via registry lookups, web search for existing
 products and bands. **Not** a trademark search, see below):
