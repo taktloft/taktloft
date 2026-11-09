@@ -30,7 +30,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
   **Windows first, Linux second, macOS later** (no Mac available). The repository stays private.
 - **From day one:** the document is stored in a CRDT (collaboration-ready). The audio clock
   drives the transport, while notes are stored in musical time.
-- **Order:** Phase 0 spikes (doubling as a Rust learning path) → M1 Player → M2 Editor →
+- **Order:** Phase 0 spikes → M1 Player → M2 Editor →
   M3 Notation depth → **2a Cloud songs (first paid release)** → M4 Interop → M5 Sound v2 →
   M6 Audio tracks → 2b Live co-editing → Phase 3 Recording & mixing.
 
@@ -40,7 +40,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 
 | Date | Topic | Decision | What it means for the plan |
 |---|---|---|---|
-| 11-08 | Team | Solo with Claude; learning Rust | Rust engine in deliberately simple Rust; UI in TypeScript; spikes ordered from easy to hard Rust (§8, §17) |
+| 11-08 | Team | Solo with Claude | Rust engine; UI in TypeScript (§8) |
 | 11-08 | Performance focus | GP8 is slow to **open** and has **input lag**; scrolling and playback start are fine | Open time and keystroke latency are the headline budgets (§16) |
 | 11-08 | Users | Bands | Drums, bass, an arranger (section editing across all tracks), extended-range instruments and per-member tracks are first-class (§2) |
 | 11-08 | Hosting | Hosted service + self-hosting possible | Server ships as one binary: SQLite + local disk, or Postgres + object storage (§14) |
@@ -51,6 +51,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-08 (v0.3) | Name | Decide **now**, not before release | Shortlist and checks in §4.5 |
 | 11-09 | Business model | **Open source + paid hosting** (option A) | Income only from the hosted service, per band; pricing sketch §4.1 |
 | 11-09 | Licences | App/engine **GPL-3.0-or-later**, server **AGPL-3.0-or-later**, format spec CC-BY-4.0; contributions under a **DCO**, no CLA | GPL code (MuseScore, TuxGuitar) and the ASIO GPLv3 option become usable; dependency rule widened to "GPL-3.0-compatible" (§4.2) |
+| 11-09 | Development | **Claude writes the code**; the owner reviews and asks for explanations when needed | Speed first: Phase 0 spikes ordered by risk (§17); code stays plain so it can be reviewed (§8) |
 | 11-09 | Repository | **Stays private** despite the open-source licences, until the legal questions around name and copyright are clarified | Licences apply from publication; no outside contributions until then; criteria for going public in §21 |
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
@@ -196,10 +197,10 @@ how much there is. The incremental design (§11) addresses exactly this.
 The development machine runs the second-priority platform. A Windows test machine is available
 for regular sessions (audio drivers, plugins, WebView2) and can also run CI jobs (§18).
 
-### 3.14 Learning Rust on the hardest kind of Rust
-Real-time audio and plugin hosting are among the hardest Rust there is (threads, lock-free
-code, `unsafe` foreign-function calls). **Resolution:** the work is ordered so the hard parts
-come last (§17), the code style is deliberately simple (§8), and the UI is TypeScript.
+### 3.14 Real-time audio and plugin hosting are the hardest Rust in the project
+Threads, lock-free code and `unsafe` foreign-function calls into plugins, where a bug crashes
+the app or glitches the audio. **Resolution:** tackled early (spike S3, §17) because it carries
+the plugin promise; `unsafe` confined to two crates (§8); plugins later out-of-process (§3.9).
 
 ### 3.15 "Test only with free plugins we can ship"
 Right for what we **ship**, wrong as the only **test**. The plugins that break hosts are the
@@ -532,7 +533,7 @@ but JUCE needs a commercial licence for closed source and it's not Rust); an all
 (less mature widgets, second UI for the web); Electron instead of Tauri (fallback if WebKitGTK
 on Linux disappoints).
 
-**Rust conventions (chosen for a developer who is learning Rust)**
+**Rust conventions** (plain code, so every change can be reviewed quickly)
 - Plain structs, enums and functions. Generics only where they remove real duplication. No
   custom macros. No `async` in the engine (threads and channels instead); `async` only in the
   server.
@@ -540,8 +541,6 @@ on Linux disappoints).
   why it is sound.
 - `cargo fmt` and `cargo clippy -- -D warnings` on every change; tests next to the code.
 - Errors: `thiserror` in libraries, `anyhow` in binaries.
-- When a change introduces a Rust concept for the first time (ownership, borrowing, lifetimes,
-  traits, `Arc`/`Mutex`, channels, atomics…), the change summary explains it in plain words.
 
 ---
 
@@ -873,15 +872,18 @@ audio null tests; licence check (§4.2).
 
 Each step ends with something usable and measured against §16.
 
-### Phase 0: Spikes, ordered as a Rust learning path (easy → hard)
+### Phase 0: Spikes, ordered by risk
 
-| Spike | What | Rust you learn | Exit |
+S0 comes first because every other spike needs real scores to test with. After that, the spike
+that could sink a core promise goes first.
+
+| Spike | What | Why at this position | Exit |
 |---|---|---|---|
-| **S0 GP importer** | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | cargo, structs, enums, `Result`, iterators, XML parsing, tests | Benchmark file imported in < 50 ms, counts match §6 |
-| **S1 Model + CRDT** | Load the score into Loro + read model; edit ops; undo; two replicas sync | Ownership, borrowing, collections, traits | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
-| **S2 Render** | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Rust ↔ TypeScript, serialization, threads | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
-| **S3 Audio + plugins** | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Threads, atomics, lock-free queues, `unsafe` FFI | Stable at 128 samples on Windows; test set A plays; set B loads (§12.6) |
-| **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | DSP in Rust | Go/no-go on the physical model |
+| **S0 GP importer** | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
+| **S3 Audio + plugins** | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows; test set A plays; set B loads (§12.6) |
+| **S1 Model + CRDT** | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
+| **S2 Render** | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
+| **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
 Output: architecture decision records in `docs/adr/`.
 
@@ -978,7 +980,7 @@ the file extension, so the code doesn't care what the product is called.
 | Risk | Impact | Mitigation |
 |---|---|---|
 | Scope: a GP8-level feature list is many person-years, and this is one developer | Never ships | Player first; strict milestones; paid release after M3 |
-| Learning Rust on hard problems | Slow progress, fragile code | Spikes ordered easy → hard; simple Rust conventions; UI in TypeScript |
+| Code written faster than it can be reviewed | Hidden bugs, design drift | Tests, benchmarks and clippy as CI gates; an architecture decision record per spike; plain code style (§8) |
 | Guitar sound not convincing | Core promise fails | Spike S4; VSTi path; SFZ; own NAM captures |
 | VST3 hosting from Rust immature | Plugin promise fails | Spike S3; CLAP first; C++ shim around the official SDK |
 | Licence mistake (incompatible dependency, copied code without notice) | Code must be removed or rewritten | `cargo-deny`, npm licence check, `reuse lint` in CI; origin notes on copied code (§4.2) |
