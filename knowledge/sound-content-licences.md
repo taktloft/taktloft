@@ -14,7 +14,8 @@ anything.
 **Used by:** `docs/PLAN.md` §12.6 (shipped sounds), §8 (default sounds), spike S4
 
 **Related:** [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
-SDK licences; the question of bundling GPL code with a closed app)
+SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
+2026-11-09: content must allow redistribution and commercial use, no NC/ND)
 
 ## Findings
 
@@ -51,3 +52,4 @@ unless marked otherwise.
 
 - 2026-11-08: candidates collected (recorded in `docs/PLAN.md` §12.6 v0.3)
 - 2026-11-09: moved into the vault
+- 2026-11-09: linked to open-source-licences after the GPL-3.0 decision

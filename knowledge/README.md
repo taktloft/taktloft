@@ -43,9 +43,13 @@ where we learned it. The plan says what we do about it and links to the note.
 | [guitar-pro-8-baseline](guitar-pro-8-baseline.md) | competitors | GP8 on the benchmark song: ~3.5 s to open, ~1 s per note edit | 2026-11-09 |
 | [gp-file-format](gp-file-format.md) | formats | `.gp` = ZIP + GPIF XML; content deduplicated by ID; view data in `ScoreViews/` | 2026-11-09 |
 | [sound-content-licences](sound-content-licences.md) | sounds, legal | Licences of candidate drum kits, amp models, IRs and sound engines (unchecked) | 2026-11-09 |
-| [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) | plugins, legal | VST3/CLAP/ASIO SDK licences; six free plugin candidates and their licences | 2026-11-09 |
+| [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) | plugins, legal | VST3/CLAP MIT (verified), ASIO GPLv3 option; six free plugin candidates and their licences | 2026-11-09 |
+| [aws-hosting-costs](aws-hosting-costs.md) | business | AWS Frankfurt list prices (Lightsail, S3, egress, SES), Paddle fees; 100 bands ≈ $40/month scores-only, audio traffic is the cost risk | 2026-11-09 |
+| [competitor-subscription-prices](competitor-subscription-prices.md) | competitors, business | Soundslice/Noteflight/mySongBook charge $5–8 per person per month; BandLab free | 2026-11-09 |
+| [open-source-hosted-business](open-source-hosted-business.md) | business | Plausible funds itself only from its hosted cloud; ~$3.1M ARR reported 2024 | 2026-11-09 |
+| [open-source-licences](open-source-licences.md) | legal | GPLv3 absorbs MIT/Apache/MPL; GPLv3§13 allows GPL+AGPL; MuseScore GPL-3.0-only, TuxGuitar LGPL, alphaTab MPL-2.0, VST3/CLAP/NAM MIT, ASIO GPLv3 option; Ardour plugin clarification; CLA vs DCO | 2026-11-09 |
 
-Areas: competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
+Areas: business, competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
 naming, platforms, rust, tooling.
 
 ## Reminder hook

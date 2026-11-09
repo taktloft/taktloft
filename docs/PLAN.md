@@ -10,6 +10,8 @@ Research findings, with sources and dates, live in the knowledge vault
 ([`knowledge/`](../knowledge/README.md)); this plan keeps the decisions and links to the notes.
 2026-11-09: the product is named **Taktloft** (§4.5). "GP Studio" was the working title; the
 repository is still called `gp-studio` until the owner renames it.
+2026-11-09: business model decided (open source + paid hosting, pricing sketch, §4.1) and
+licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 
 ---
 
@@ -21,8 +23,9 @@ repository is still called `gp-studio` until the owner renames it.
   synthesized part with a demo recording.
 - **The gap is measured:** on the benchmark song GP8 needs **3.5 s to open** and **~1 s per
   note edit**. Targets: **< 0.5 s** to import and show the same file, **< 8 ms** per keystroke.
-- **Business model: undecided.** All licence options are kept open until the first public beta
-  by using only permissively licensed dependencies and content (§4).
+- **Business model: open source + hosted service** (decided 2026-11-09). App and engine
+  GPL-3.0-or-later, sync server AGPL-3.0-or-later; income from a per-band subscription for the
+  hosted collaboration service (§4).
 - **Stack:** one **Rust engine** with a **TypeScript UI** in a **Tauri** desktop app.
   **Windows first, Linux second, macOS later** (no Mac available). The repository stays private.
 - **From day one:** the document is stored in a CRDT (collaboration-ready). The audio clock
@@ -46,6 +49,8 @@ repository is still called `gp-studio` until the owner renames it.
 | 11-08 (v0.3) | Repository | **Private** for now | CI runs on private-repo minutes; Windows test machine can act as a CI runner (§18) |
 | 11-08 (v0.3) | Plugins | Prefer **free plugins that may be shipped** with the app | Built-in sound core uses only redistributable code and content; the drummer's plugin list becomes a second test set (§12.6) |
 | 11-08 (v0.3) | Name | Decide **now**, not before release | Shortlist and checks in §4.5 |
+| 11-09 | Business model | **Open source + paid hosting** (option A) | Income only from the hosted service, per band; pricing sketch §4.1 |
+| 11-09 | Licences | App/engine **GPL-3.0-or-later**, server **AGPL-3.0-or-later**, format spec CC-BY-4.0; contributions under a **DCO**, no CLA | GPL code (MuseScore, TuxGuitar) and the ASIO GPLv3 option become usable; dependency rule widened to "GPL-3.0-compatible" (§4.2) |
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
 
@@ -102,7 +107,7 @@ Collaboration alone is not a moat (Flat.io has it). The **combination** is the p
 **Keep from Guitar Pro:** fast keyboard-driven tab entry, beat-based editing model, effect
 palette, multitrack and horizontal views, fretboard/keyboard/drum input views, loop and speed
 trainer, stylesheets, per-track sound presets, audio-track sync (reviewers like it).
-**Keep from MuseScore (as ideas, not code, §4.2):** engraving approach (skyline collision
+**Keep from MuseScore (ideas first; code allowed with notices, §3.7):** engraving approach (skyline collision
 avoidance, spring-based spacing), command-based undo, MusicXML depth, palettes, accessibility.
 
 ---
@@ -150,11 +155,12 @@ GP import is essential; MusicXML is the real interchange format; GP8 export is r
 late); MuseScore import read-only; TuxGuitar low priority; DAWproject export in Phase 3 (§13).
 
 ### 3.7 "Take the good parts from Guitar Pro and MuseScore"
-Ideas and behaviour can be taken from anywhere; code is different. MuseScore is GPL-3.0:
-copying its code would make our app GPL for good, which would decide the business model by
-accident. **Resolution:** until the model is decided (§4), study MuseScore's approach but write
-our own code. alphaTab (MPL-2.0) is usable under any model, because MPL only applies to the
-files it covers.
+Ideas and behaviour can be taken from anywhere. Since the app is GPL-3.0 (§4.2), code can be
+taken too: MuseScore (GPL-3.0-only), TuxGuitar (LGPL) and alphaTab (MPL-2.0) are all compatible.
+**Resolution:** reuse is allowed, with the original copyright notice and a note of origin on
+every copied or ported file (§4.2). Still, porting C++ to Rust rarely pays off where speed is the
+point (§11): borrow algorithms, test files and edge cases first, whole modules only when that is
+clearly cheaper.
 
 ### 3.8 "Performance is really, really important"
 Now measured: GP8 takes 3.5 s to open the benchmark song and ~1 s to show each note edit
@@ -205,10 +211,9 @@ owns" (§12.6).
 
 ## 4. Business model, licence and name
 
-### 4.1 Business model: undecided [DECIDE before the first public beta]
+### 4.1 Business model: open source + paid hosting (decided 2026-11-09)
 
-The architecture (CRDT, sync server, desktop engine) is the same for every option, so nothing
-before M1 depends on this choice, as long as §4.2 holds.
+Option A below. Options B–D were considered in v0.3 and are kept for the record.
 
 | Option | Revenue | For | Against |
 |---|---|---|---|
@@ -223,29 +228,73 @@ paying again for mobile. Charge recurring money only for things that cost recurr
 (hosting, storage, sync), and keep a free viewer so bandmates without the app can read and play
 the song.
 
-### 4.2 Keeping the choice open (applies from the first commit)
-- **Copyright:** all code is written by the owner (with Claude). No outside contributions until
-  the model is decided; the repository is private anyway.
-- **Dependencies:** permissive licences only: MIT, Apache-2.0, BSD, ISC, Zlib, MPL-2.0,
-  Unicode. No GPL, LGPL or AGPL. Enforced in CI with `cargo-deny` (Rust) and a licence check
-  for npm packages.
-- **No copied GPL code** (MuseScore, TuxGuitar). Reading it to understand an approach is fine.
-- **Bundled content** (sounds, drum kits, amp models, IRs): MIT, BSD, CC0 or CC-BY only (§12.6).
-- **SDKs:** VST3 (MIT since 3.8) and CLAP (MIT) work with every option. The ASIO SDK is
-  available under GPLv3 or Steinberg's own licence, so it works with every option too
-  (sources still to check:
-  [`knowledge/plugin-formats-and-free-plugins.md`](../knowledge/plugin-formats-and-free-plugins.md)).
+**Decision (2026-11-09): option A**: all code open source, income from a per-band
+subscription for the hosted collaboration service.
 
-If the decision is open source, everything above remains compatible. If it is closed source,
-nothing has to be removed.
+**Pricing sketch for option A** (sources and assumptions:
+[`knowledge/aws-hosting-costs.md`](../knowledge/aws-hosting-costs.md),
+[`knowledge/competitor-subscription-prices.md`](../knowledge/competitor-subscription-prices.md),
+[`knowledge/open-source-hosted-business.md`](../knowledge/open-source-hosted-business.md)):
 
-### 4.3 If open source: the v0.2 proposal
-App and engine **GPL-3.0-or-later**, sync server **AGPL-3.0**, name and logo as a trademark
-(the only thing that stops a fork from presenting itself as the official service). Billing code
-in a private module of the hosted deployment. Outside contributions to the server need a
-**contributor licence agreement** to keep that freedom. Free tier: the complete desktop app plus
-read-only share links; paid: shared editing, comments, cloud versions, audio storage; priced
-**per band**.
+| 100 bands | Costs per month | Break-even price per band |
+|---|---|---|
+| Scores only (Phase 2a), AWS Lightsail Frankfurt | ≈ €35 AWS + ≈ €60 other fixed costs | ≈ €1.75/month or ≈ €15/year, incl. VAT and Paddle fees |
+| With audio (M6/Phase 3) | + ≈ €110 storage and download traffic | ≈ €3.10/month or ≈ €31/year |
+
+- Infrastructure is not the problem; reaching 100 paying bands is. At **€5/month** a band nets
+  ≈ €3.50 after VAT and fees, so 100 bands leave ≈ €260/month before income tax; ≈ 310 bands
+  for €1,000/month. The owner's time (support, operations, GDPR requests) is not in these numbers.
+- Comparable services charge $5–8 **per person** per month (Soundslice, Noteflight,
+  mySongBook), so €5–6 **per band** is cheap.
+- Proposed tiers: free (app, read-only share links, small cloud quota); **Band** ≈ €5/month or
+  €50/year (scores, comments, versions); **Band + Audio** ≈ €9/month with a storage cap.
+  Encourage yearly billing: Paddle's fixed $0.50 per payment is ~9% of a €5 payment.
+- Audio download traffic is the one cost that can run away ($0.09/GB beyond free allowances):
+  cap storage per tier and serve compressed playback copies.
+- Hosting on Lightsail (fixed bundles, traffic included) rather than EC2 + RDS; the server stays
+  Postgres + S3-compatible (§14.3), so moving provider later stays cheap.
+
+### 4.2 Licences (decided 2026-11-09)
+
+Facts and sources: [`knowledge/open-source-licences.md`](../knowledge/open-source-licences.md).
+
+| Part | Licence | Why |
+|---|---|---|
+| Desktop app, engine, UI, shared crates (document model, CRDT, importers), web viewer | **GPL-3.0-or-later** | Lets us reuse GPL-3.0 code (MuseScore), LGPL (TuxGuitar), MPL-2.0 (alphaTab) and the ASIO SDK's GPLv3 option; nobody can ship a closed fork |
+| Sync server, including billing and deployment code | **AGPL-3.0-or-later** | Anyone running a modified server for others must publish the changes. GPLv3 §13 explicitly allows the server to share crates with the GPL app |
+| Native file-format specification, user docs | **CC-BY-4.0** | Other tools may implement the format: bands are never locked in |
+| Bundled content (sounds, kits, IRs, models) | Its own licence | Must allow redistribution and commercial use: CC0, CC-BY, CC-BY-SA, MIT, BSD, GPL. Never NC (non-commercial) or ND (no derivatives) |
+| Name and logo "Taktloft" | Trademark, not licensed | Forks must use another name; a short trademark policy explains this. Registration: §21 |
+
+- **"Or later"** applies to our own files. Files copied from MuseScore stay GPL-3.0-only; the
+  program as a whole is then distributed under GPL-3.0.
+- **Plugins:** COPYING gets a plugin clarification like Ardour's: plugins of any licence may be
+  loaded through VST3/CLAP; the host's GPL does not extend to them.
+- **Billing code is public** like the rest of the server. Nothing in it is secret (keys live in
+  configuration). The self-hosted server has every feature; the paid service sells hosting,
+  backups and no admin work, not withheld features.
+- **Dependencies:** anything GPL-3.0-compatible: MIT, Apache-2.0, BSD, ISC, Zlib, Unicode,
+  MPL-2.0, LGPL, GPL-2.0-or-later, GPL-3.0; AGPL-3.0 only in the server. **Denied:** GPL-2.0-only
+  (incompatible with GPLv3), proprietary, source-available (BSL, SSPL, FSL), NC/ND content.
+  Enforced in CI with `cargo-deny` and an npm licence check.
+- **File headers:** every source file carries an SPDX licence identifier and copyright line
+  (`reuse lint` in CI). Copied or ported code keeps its original notice plus "ported from
+  <project>, <file>, <commit>".
+- **Contributions: DCO, no CLA.** Each commit carries `Signed-off-by`, checked by the GitHub DCO
+  app. Why no CLA: the income is hosting, not selling licence exceptions, so a CLA's main use
+  (Element 2023: selling AGPL exceptions) doesn't apply, and it puts contributors off and invites
+  "rug-pull" suspicion. Consequences, accepted: once outside code is merged, relicensing needs
+  every contributor's consent, so the licence is effectively permanent; and a native iPhone/iPad
+  app in Apple's App Store is effectively ruled out (GPL vs App Store terms, VLC 2011). The mobile
+  plan is the web viewer (§14.1) anyway. Confirmed by the owner on 2026-11-09, after weighing
+  the App Store consequence.
+- **Until the repository goes public:** all code is written by the owner (with Claude), so
+  nothing above is locked in yet.
+
+### 4.3 Free and paid
+Free: the complete desktop app, the self-hostable server with every feature, read-only share
+links and a small cloud quota. Paid, **per band**: hosted cloud songs with shared editing,
+comments, versions and notifications; audio storage in a higher tier (prices: §4.1).
 
 ### 4.4 Running a paid service from the EU
 Privacy policy and data-processing agreements (GDPR), EU data location, imprint/legal notice,
@@ -471,9 +520,9 @@ unreleased band song).
 | Plugin hosting | **VST3** (MIT since v3.8) and **CLAP** (MIT, via `clack`) | AU (macOS) and LV2 (Linux) later |
 | CRDT | **Loro** (MIT); Automerge as fallback | Movable lists/trees, version checkout, local-only undo |
 | Music font | **Bravura** (SMuFL, SIL OFL) | Standard notation font |
-| Default sounds | MuseScore General SF3 (MIT), own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under any business model (§12.6) |
+| Default sounds | MuseScore General SF3 (MIT), own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
 | Server (Phase 2) | Rust (axum); SQLite or Postgres; local disk or S3-compatible storage; WebSocket sync | One binary for hosted and self-hosted |
-| Licence policy | `cargo-deny` + npm licence check in CI | Keeps the business model open (§4.2) |
+| Licence policy | `cargo-deny` + npm licence check + `reuse lint` in CI | Only GPL-3.0-compatible dependencies; SPDX headers (§4.2) |
 
 **Alternatives considered:** C++ with JUCE + Tracktion Engine (fastest route to DAW features,
 but JUCE needs a commercial licence for closed source and it's not Rust); an all-native Rust GUI
@@ -676,10 +725,10 @@ on this in Phase 3.
 
 ### 12.6 Shipped sounds and the plugin test sets
 
-**Rule:** what we ship must be redistributable under every business model (§4.2). If the app
-is closed source, bundling GPL plugins that load into its process is legally unclear. So the
-**built-in sound core** uses MIT/BSD code and CC0/CC-BY content, and GPL plugins are offered as
-recommended downloads, not bundled.
+**Rule:** what we ship must be redistributable with a GPL-3.0 app (§4.2): code under a
+GPL-3.0-compatible licence, content that allows redistribution and commercial use (no NC/ND).
+GPL plugins may be bundled; large ones are still downloaded on demand to keep the installer
+small.
 
 Licences, sizes and open checks for everything below are in
 [`knowledge/sound-content-licences.md`](../knowledge/sound-content-licences.md) and
@@ -705,8 +754,8 @@ Check each licence file before shipping.
   redistribution).
 
 **Recommended free plugins** (one-click download; candidates for test set A): Neural Amp
-Modeler, TONE3000 plugin, AIDA-X, Surge XT, Dragonfly Reverb, Airwindows Consolidated. The GPL
-ones among them are offered as downloads, never bundled.
+Modeler, TONE3000 plugin, AIDA-X, Surge XT, Dragonfly Reverb, Airwindows Consolidated. Any of
+them may be bundled if its licence file confirms it (TONE3000: licence still unknown).
 
 **Test sets for spike S3**
 - **Set A, shippable/free:** NAM (VST3 effect, heavy processing), Surge XT loaded **both** as
@@ -929,7 +978,8 @@ the file extension, so the code doesn't care what the product is called.
 | Learning Rust on hard problems | Slow progress, fragile code | Spikes ordered easy → hard; simple Rust conventions; UI in TypeScript |
 | Guitar sound not convincing | Core promise fails | Spike S4; VSTi path; SFZ; own NAM captures |
 | VST3 hosting from Rust immature | Plugin promise fails | Spike S3; CLAP first; C++ shim around the official SDK |
-| Business model decided by accident | Can't go closed, or can't go open | Licence policy in CI; no copied GPL code; no outside contributions (§4.2) |
+| Licence mistake (incompatible dependency, copied code without notice) | Code must be removed or rewritten | `cargo-deny`, npm licence check, `reuse lint` in CI; origin notes on copied code (§4.2) |
+| Someone hosts a rival Taktloft service | Less income | AGPL server (changes must be published); trademark (forks must rename); being the original, maintained service (§4.2) |
 | macOS deferred | Code drifts into Windows/Linux-only habits | Platform code isolated in three crates; occasional macOS CI build |
 | WebKitGTK performance (Linux) | Poor Linux UX | Electron fallback |
 | CRDT overhead at open/import | Open-time promise | Read model; granularity knob; spike S1 |
@@ -949,10 +999,11 @@ the file extension, so the code doesn't care what the product is called.
    Germany, UK), registering the domains and a GitHub organization, the file extension.
 2. **Plugin set B:** the drummer's list of plugins the band uses (§12.6). Also ask whether the
    band could re-amp their own amps for NAM captures.
-3. **Business model** (§4.1): before the first public beta. Free tier, pricing unit and CLA
-   follow from it.
+3. **Free tier limits and prices** (§4.1, §4.3): the cloud quota of the free tier and the final
+   prices, before the first paid release (2a).
 4. **Optional:** the 5-minute GP8 check (§6, finding 6).
 
+Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2).
 Resolved in v0.3: Windows test machine (yes), GP8 baseline (3.5 s open, ~1 s per edit),
 public repository (no, stays private), macOS priority (last), polymeter (supported via meter
 regions, §9).
