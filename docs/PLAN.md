@@ -51,6 +51,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-08 (v0.3) | Name | Decide **now**, not before release | Shortlist and checks in §4.5 |
 | 11-09 | Business model | **Open source + paid hosting** (option A) | Income only from the hosted service, per band; pricing sketch §4.1 |
 | 11-09 | Licences | App/engine **GPL-3.0-or-later**, server **AGPL-3.0-or-later**, format spec CC-BY-4.0; contributions under a **DCO**, no CLA | GPL code (MuseScore, TuxGuitar) and the ASIO GPLv3 option become usable; dependency rule widened to "GPL-3.0-compatible" (§4.2) |
+| 11-09 | Repository | **Stays private** despite the open-source licences, until the legal questions around name and copyright are clarified | Licences apply from publication; no outside contributions until then; criteria for going public in §21 |
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
 
@@ -288,8 +289,10 @@ Facts and sources: [`knowledge/open-source-licences.md`](../knowledge/open-sourc
   app in Apple's App Store is effectively ruled out (GPL vs App Store terms, VLC 2011). The mobile
   plan is the web viewer (§14.1) anyway. Confirmed by the owner on 2026-11-09, after weighing
   the App Store consequence.
-- **Until the repository goes public:** all code is written by the owner (with Claude), so
-  nothing above is locked in yet.
+- **The repository stays private for now** (owner, 2026-11-09), although the licences are
+  decided: it goes public only once the legal questions around name and copyright are
+  clarified (§21, question 5). Until then all code is written by the owner (with Claude), there
+  are no outside contributions, and the licences take effect for others only on publication.
 
 ### 4.3 Free and paid
 Free: the complete desktop app, the self-hostable server with every feature, read-only share
@@ -1002,6 +1005,12 @@ the file extension, so the code doesn't care what the product is called.
 3. **Free tier limits and prices** (§4.1, §4.3): the cloud quota of the free tier and the final
    prices, before the first paid release (2a).
 4. **Optional:** the 5-minute GP8 check (§6, finding 6).
+5. **When does the repository go public?** The owner keeps it private until the legal questions
+   around name and copyright are clarified (2026-11-09). Exactly which questions still has to be
+   written down; likely candidates: the trademark search and registration for Taktloft
+   (question 1), licence files and SPDX headers in place (§4.2), and a check that no code or
+   content of unclear origin is in the history (including `bench/corpus/`, which must never be
+   published).
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2).
 Resolved in v0.3: Windows test machine (yes), GP8 baseline (3.5 s open, ~1 s per edit),
