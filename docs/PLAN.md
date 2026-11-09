@@ -6,6 +6,8 @@ v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), 
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
 and the polymeter design (§9).
 Items marked **[DECIDE]** are still open (collected in §21).
+Research findings, with sources and dates, live in the knowledge vault
+([`knowledge/`](../knowledge/README.md)); this plan keeps the decisions and links to the notes.
 "GP Studio" is a working title; the name is being decided now (§4.5).
 
 ---
@@ -228,7 +230,9 @@ the song.
 - **No copied GPL code** (MuseScore, TuxGuitar). Reading it to understand an approach is fine.
 - **Bundled content** (sounds, drum kits, amp models, IRs): MIT, BSD, CC0 or CC-BY only (§12.6).
 - **SDKs:** VST3 (MIT since 3.8) and CLAP (MIT) work with every option. The ASIO SDK is
-  available under GPLv3 or Steinberg's own licence, so it works with every option too.
+  available under GPLv3 or Steinberg's own licence, so it works with every option too
+  (sources still to check:
+  [`knowledge/plugin-formats-and-free-plugins.md`](../knowledge/plugin-formats-and-free-plugins.md)).
 
 If the decision is open source, everything above remains compatible. If it is closed source,
 nothing has to be removed.
@@ -261,34 +265,33 @@ codename must go before any release); says band or music; easy to say and spell 
 **and** German; domains available; no music product with the same name found; not guitar-only
 (drummers, bassists and keyboardists use it too).
 
-**Shortlist** (checked 2026-11-08: domains via registry lookups, web search for existing
-products and bands. **Not** a trademark search, see below):
+**Shortlist.** All six passed a domain and product check on 2026-11-08 (every domain free
+except Riffwerk's .com; no music product of the same name). This was not a trademark search.
+Domain table, rejected names and costs:
+[`knowledge/name-candidates.md`](../knowledge/name-candidates.md).
 
-| Name | Idea | .com | .app | .io | .de | Notes |
-|---|---|---|---|---|---|---|
-| **Tightband** | A "tight" band plays precisely together; also our no-lag promise | free | free | free | free | Works in both languages ("die Band ist tight"); drummer vocabulary; no product found |
-| **Riffloft** | The loft where the band rehearses | free | free | free | free | "Riff" leans rock/guitar; crowded prefix (Riffusion, Riffstation, Riffle) |
-| **Riffraum** | Riff + Raum (room); a nod to "riff-raff" | free | free | free | free | Fun in German; English speakers may misspell it after hearing it |
-| **Riffhive** | Many members working on one song | free | free | free | free | "Hive" is common in tech names |
-| **Riffwerk** | Riff + Werk (works, factory) | taken | free | free | free | No .com |
-| **Stavecraft** | Crafting notation | free | free | free | free | Notation-focused, not band-focused; "craft" is overused |
-
-Rejected because the .com/.app are taken or the name is in use: Backline, Woodshed, Lockstep,
-Bandroom, Riffle, Unisono, Tutti, Barline, Stagehand, Ostinato, Tabforge, Bandstack, and others.
+| Name | Idea | Our view |
+|---|---|---|
+| **Tightband** | A "tight" band plays precisely together; also our no-lag promise | Works in both languages ("die Band ist tight"); drummer vocabulary |
+| **Riffloft** | The loft where the band rehearses | "Riff" leans rock/guitar; crowded prefix |
+| **Riffraum** | Riff + Raum (room); a nod to "riff-raff" | Fun in German; English speakers may misspell it after hearing it |
+| **Riffhive** | Many members working on one song | "Hive" is common in tech names |
+| **Riffwerk** | Riff + Werk (works, factory) | No .com |
+| **Stavecraft** | Crafting notation | Notation-focused, not band-focused; "craft" is overused |
 
 **Recommendation: Tightband.** It says both promises at once (a band, and tight timing with no
 lag), works in English and German, isn't tied to one instrument, and every domain checked is
-free. Risk: "tight band" describes live music, so a trademark in class 41 (entertainment) may
-be refused or collide with bands of that name; register it for software (classes 9 and 42),
-where it is suggestive rather than descriptive. Possible file extension: `.tband`.
+free. Risk: "tight band" describes live music, so register the trademark for software
+(classes 9 and 42), where it is suggestive rather than descriptive, not for entertainment
+(class 41). Possible file extension: `.tband`.
 
 **To lock a name in (in this order):**
 1. Say it to the bandmates once; can they spell it without seeing it?
-2. Free trademark search on **TMview** (tmdn.org) in classes 9, 41 and 42, for the EU, Germany,
-   the UK and the US. A conflict in class 9 rules a name out.
-3. Register the domains (.com, .app, .de: a few tens of euros a year) and a GitHub organization.
-4. Before the first public release: file the trademark. EUIPO (whole EU) costs €850 for one
-   class online, +€50 for a second class; Germany only (DPMA) is cheaper.
+2. Free trademark search on **TMview** in classes 9, 41 and 42, for the EU, Germany, the UK and
+   the US. A conflict in class 9 rules a name out.
+3. Register the domains (.com, .app, .de) and a GitHub organization.
+4. Before the first public release: file the trademark, EU-wide (EUIPO) or Germany only (DPMA,
+   cheaper). Fees are in the note above.
 
 ---
 
@@ -334,44 +337,34 @@ tempo map, §10). Per-track volume, pan and plugin parameters use it too.
   latency compensation (§10, §12), exact tempo-map math (§10), sync points.
 - **Import and playback** move into Phase 1 (M6, GP8 parity); **recording** stays in Phase 3.
 
-### 5.5 What other Guitar Pro users complain about (research, 2026-11-08)
+### 5.5 What other Guitar Pro users complain about
 
-**Method:** about 120 Trustpilot reviews (mostly 2024–2026), Thomann and Guitar Gear Finder
-reviews, Arobas support pages and Arobas's own replies to reviews. Reddit and the KVR forum
-block automated reading, and Capterra refused access, so this is review-based. Counts are
-approximate and show tendency, not statistics. Most reviews are positive (4–5 stars); the list
-below is what the critical ones say.
+From about 120 reviews read on 2026-11-08. Evidence, quotes, counts and sources are in
+[`knowledge/guitar-pro-user-complaints.md`](../knowledge/guitar-pro-user-complaints.md); this
+table keeps only our answers. Ordered by how often the complaint came up.
 
-| # | Complaint | Evidence | Our answer | When |
-|---|---|---|---|---|
-| 1 | Built-in sounds weak or limited; no third-party plugins | Most frequent theme (~9 reviews): "the majority of the midi voices are pretty terrible"; Thomann: "RSE sounds even worse than standard MIDI"; no sound improvement over GP7 | VST3/CLAP hosting, NAM, guitar engine (§12) | S3, M1, M5 |
-| 2 | Mouse editing and selection are fiddly | ~9 reviews: "Selecting a specific group of bars is like picking a lock with your mouse cursor"; Arobas: dragging a note with the mouse is not possible; sticky mixer faders | Mouse as a full input method next to the keyboard: click to add, drag notes across strings, frets and pitches, rubber-band and shift-click selection, "select bars 17–32"; faders with fine drag and typed values | M2 |
-| 3 | UI: GP7/8 redesign disliked, no dark mode, poor 4K scaling | ~7 + ~4 reviews; Arobas: dark mode is planned, 4K scaling is limited by their UI framework (Qt) | Dark mode and HiDPI from the first UI; adjustable UI and score text size | S2, M1 |
-| 4 | Only one audio track; manual sync is hard | ~6 reviews: "getting the tempo just right is often difficult"; "Only one audio file can be added per Guitar Pro file" | §5.4: many audio tracks, sync points, later automatic tempo detection | M6 |
-| 5 | Layout control is unintuitive (line breaks, bar markings, page defaults, chord diagram size) | ~5 reviews | Explicit system and page breaks, "N bars per line", saved default page setup, movable/resizable chord diagrams | M4 |
-| 6 | Crashes; no session restore | Crash reports on Windows 11; request to reopen all open files after a crash | Continuous CRDT autosave; **session restore** (all files and views come back after a crash or restart); plugin crash isolation later | M2 |
-| 7 | Keyboard shortcuts break on non-English keyboard layouts | Trustpilot; Arobas says it is investigating | Shortcuts bound to physical keys with labels shown for the active layout; tested on German QWERTZ and French AZERTY | S2 |
-| 8 | No different meters per track at the same time (polymeter) | Arobas: "the time signature applies to the entire score" | Meter regions: a track can run in its own meter for a range of bars (§9) | model S1, editing M3 |
-| 9 | File interop: no MuseScore import; MIDI export and external-synth playback buggy for years | Trustpilot; Thomann: MIDI issues "reported by email over 4+ years" | MSCZ import, MIDI in/out with round-trip tests | M4 |
-| 10 | Drum entry is awkward for non-guitarists | Capterra review (via search summary): Sibelius felt more intuitive for drums | **Drum grid** (step-sequencer view) as an input next to notation; per-hit velocity | M2/M3 |
-| 11 | No free viewer; mobile costs extra; no iPhone | "unless the student buys the full software, I can't even share it with them" | Free share links and web viewer that works on phones (§14.1) | 2a |
-| 12 | Only shuffle, no adjustable swing | Blog comment | Swing amount and groove templates per section | M3 |
-| 13 | No Linux version | Arobas: not supported, no plans; Wine runs it unreliably | Native Linux build (it's the dev machine) | M1 |
-| 14 | Subscriptions disliked | ~8 reviews about the mySongBook subscription; one-time price praised | Business principle §4.1 | — |
-| 15 | Licences: 5-computer limit, no self-service; old versions stop working | Arobas support pages; reviews | Self-service device list if licences are sold (§4.4); never break old files: native format versioned and documented | — |
+| # | Complaint | Our answer | When |
+|---|---|---|---|
+| 1 | Built-in sounds weak or limited; no third-party plugins (most frequent) | VST3/CLAP hosting, NAM, guitar engine (§12) | S3, M1, M5 |
+| 2 | Mouse editing and selection are fiddly | Mouse as a full input method next to the keyboard: click to add, drag notes across strings, frets and pitches, rubber-band and shift-click selection, "select bars 17–32"; faders with fine drag and typed values | M2 |
+| 3 | UI: GP7/8 redesign disliked, no dark mode, poor 4K scaling | Dark mode and HiDPI from the first UI; adjustable UI and score text size | S2, M1 |
+| 4 | Only one audio track; manual sync is hard | §5.4: many audio tracks, sync points, later automatic tempo detection | M6 |
+| 5 | Layout control is unintuitive (line breaks, bar markings, page defaults, chord diagram size) | Explicit system and page breaks, "N bars per line", saved default page setup, movable/resizable chord diagrams | M4 |
+| 6 | Crashes; no session restore | Continuous CRDT autosave; **session restore** (all files and views come back after a crash or restart); plugin crash isolation later | M2 |
+| 7 | Keyboard shortcuts break on non-English keyboard layouts | Shortcuts bound to physical keys with labels shown for the active layout; tested on German QWERTZ and French AZERTY | S2 |
+| 8 | No different meters per track at the same time (polymeter) | Meter regions: a track can run in its own meter for a range of bars (§9) | model S1, editing M3 |
+| 9 | File interop: no MuseScore import; MIDI export and external-synth playback buggy for years | MSCZ import, MIDI in/out with round-trip tests | M4 |
+| 10 | Drum entry is awkward for non-guitarists | **Drum grid** (step-sequencer view) as an input next to notation; per-hit velocity | M2/M3 |
+| 11 | No free viewer; mobile costs extra; no iPhone | Free share links and web viewer that works on phones (§14.1) | 2a |
+| 12 | Only shuffle, no adjustable swing | Swing amount and groove templates per section | M3 |
+| 13 | No Linux version | Native Linux build (it's the dev machine) | M1 |
+| 14 | Subscriptions disliked; one-time price praised | Business principle §4.1 | — |
+| 15 | Licences: 5-computer limit, no self-service; old versions stop working | Self-service device list if licences are sold (§4.4); never break old files: native format versioned and documented | — |
 
-Notably rare in reviews: input lag and slow opening. Reviewers mostly work on small files; the
-problem shows up with full band arrangements like the benchmark song. So speed is the reason
-for bands to switch, but it won't be what casual tab users notice first. That favours the "for
-bands" positioning over a general "faster Guitar Pro" pitch.
-
-**Sources:** [Trustpilot](https://www.trustpilot.com/review/www.guitar-pro.com) (pages 1–4,
-6, 8), [Thomann reviews](https://www.thomannmusic.com/arobas_music_guitar_pro_8_reviews.htm),
-[Guitar Gear Finder review](https://guitargearfinder.com/reviews/guitar-pro-8-review/),
-[Capterra](https://www.capterra.com/p/166265/Guitar-Pro/reviews) (via search summaries only),
-[Arobas: Linux](https://support.guitar-pro.com/hc/en-us/articles/360000415029-GP8-Guitar-Pro-and-Linux-is-Guitar-Pro-compatible-with-Linux),
-[Arobas: activations](https://support.guitar-pro.com/hc/en-us/articles/360000573165-GP8-How-can-I-manage-my-activation-count),
-[Arobas blog: dark mode](https://www.guitar-pro.com/blog/p/48507-namm-show-2025-the-prototype-of-the-new-guitar-pro-mobile-app-unveiled).
+Input lag and slow opening hardly appear in reviews, because reviewers mostly work on small
+files; the problem shows up with full band arrangements like the benchmark song. So speed is
+the reason for bands to switch, but it won't be what casual tab users notice first. That
+favours the "for bands" positioning over a general "faster Guitar Pro" pitch.
 
 ---
 
@@ -390,27 +383,23 @@ unreleased band song).
 | As displayed | 2,541 bars, 16,677 beats, **25,407 notes** |
 | As stored | 904 unique beats, 406 unique notes |
 | Notes per track | rhythm guitars ~7.0k each, drums 6.3k (4.9k beats), bass 3.3k, lead 1.2k, acoustic 458, synth 152 |
-| **GP8 open time** | **~3.5 s** (GP8 already running, from its start page) |
-| **GP8 input lag** | **~1 s per note change**; unchanged with "play sound during editing" switched off |
+| **GP8 open time** | **~3.5 s** (measurement details: [`knowledge/guitar-pro-8-baseline.md`](../knowledge/guitar-pro-8-baseline.md)) |
+| **GP8 input lag** | **~1 s per note change**, also with sound during editing switched off |
 
-**Findings**
+**Findings** (format details: [`knowledge/gp-file-format.md`](../knowledge/gp-file-format.md))
 1. **Moderate size.** GP8's slowness here is not data volume (§3.12).
-2. **GP deduplicates content.** Identical bars, beats and notes are stored once and referenced by
-   ID (904 stored beats → 16,677 displayed). Our importer must expand them into separate objects
-   with their own IDs; otherwise editing one bar would change every identical copy.
-3. **GP8 stores its own view/layout data** (`ScoreViews/*.gpsv`, ~1.4 MB, binary). Not needed to
-   import the music; ignored at first.
+2. **GP deduplicates content** (identical bars, beats and notes are stored once). Our importer
+   must expand them into separate objects with their own IDs; otherwise editing one bar would
+   change every identical copy.
+3. **GP8's own view/layout data** (`ScoreViews/*.gpsv`) isn't needed to import the music;
+   ignored at first.
 4. **Monster benchmark:** generated from this file by multiplying tracks ×4 and bars ×2 (28
    tracks, 726 bars, ≈ 200k notes).
-5. **What the baseline says.** One second for a single note on a 25k-note song, with sound
-   switched off, means GP8 most likely re-processes the whole score (layout and/or its playback
-   model) on every edit. That is exactly the cost incremental layout (§11) removes. Targets
-   against GP8: import and first page **~7× faster** (3.5 s → < 0.5 s), keystroke **> 100×
-   faster** (~1 s → < 8 ms).
-6. **Optional 5-minute check [DECIDE: optional]:** in a *copy* of the file, delete all tracks but
-   one (or all bars after bar 40) and time a note edit again. If the lag shrinks roughly in
-   proportion, GP8's cost per edit grows with song size, which confirms finding 5. Comparing page
-   view with screen view also shows whether layout is the cause.
+5. **What the baseline says.** GP8 most likely re-processes the whole score on every edit,
+   which is exactly the cost incremental layout (§11) removes. Targets against GP8: import and
+   first page **~7× faster** (3.5 s → < 0.5 s), keystroke **> 100× faster** (~1 s → < 8 ms).
+6. **Optional 5-minute check [DECIDE: optional]:** confirms finding 5 by timing an edit in a
+   cut-down copy of the file. Steps in the baseline note.
 
 ---
 
@@ -672,36 +661,32 @@ is closed source, bundling GPL plugins that load into its process is legally unc
 **built-in sound core** uses MIT/BSD code and CC0/CC-BY content, and GPL plugins are offered as
 recommended downloads, not bundled.
 
+Licences, sizes and open checks for everything below are in
+[`knowledge/sound-content-licences.md`](../knowledge/sound-content-licences.md) and
+[`knowledge/plugin-formats-and-free-plugins.md`](../knowledge/plugin-formats-and-free-plugins.md).
+Check each licence file before shipping.
+
 **Built in (no plugin needed)**
-- General MIDI: MuseScore General SF3 (MIT).
-- Amp: a NAM model player. NAM's core is MIT; a Rust port (`nam-rs`) exists and is evaluated in
-  S4 against embedding the C++ core.
+- General MIDI: MuseScore General SF3.
+- Amp: a NAM model player. Spike S4 compares the Rust port `nam-rs` with embedding the C++
+  core.
 - Cabinet: our own impulse-response convolution.
-- Drums: our own SFZ player with a free kit (below). The `sfizz` library, the usual open SFZ
-  engine, had its main repository archived in June 2026 (search result, verify), which is one
-  more reason to own this piece.
+- Drums: our own SFZ player with a free kit (below). The usual open SFZ engine, `sfizz`, may
+  have been archived (unverified), which is one more reason to own this piece.
 
-**Content candidates (check each licence file before shipping)**
+**Content**
+- **Drum kits:** the CC0 kits (Virtuosity Drums, Big Rusty Drums); MuldjordKit (CC-BY) with a
+  credit. Large kits such as Virtuosity (~1.2 GB) are downloaded on demand, not put in the
+  installer.
+- **Amp models:** first choice is **the band's own amps, captured with NAM**: the cleanest
+  licence, a unique default sound and a good story; needs a re-amping session. TONE3000 models
+  are not shippable until their licence is clarified.
+- **Cabinet IRs:** our own, captured together with the amps (most free IR packs forbid
+  redistribution).
 
-| Content | Licence (as reported) | Note |
-|---|---|---|
-| Virtuosity Drums | CC0 | Strong acoustic kit, ~1.2 GB: download on demand, not in the installer |
-| Big Rusty Drums (Karoryfer) | CC0 | |
-| MuldjordKit | CC-BY 4.0 | Rock kit; credit Lars Muldjord |
-| Amp models from TONE3000 | Site-specific "T3K" licence, redistribution unclear | Not shippable until clarified |
-| **The band's own amps, captured with NAM** | Ours | Cleanest licence, unique default sound, good story; needs a re-amping session |
-| Cab IRs | Most free packs forbid redistribution; a few are CC (e.g. one CC-BY-SA pack) | Prefer own IRs, captured together with the amps |
-
-**Recommended free plugins (one-click download; candidates for test set A)**
-
-| Plugin | Type | Licence | Windows formats |
-|---|---|---|---|
-| Neural Amp Modeler | Amp model player | MIT | VST3 |
-| TONE3000 plugin | NAM player + tone library | Open source (licence to check) | VST3, CLAP |
-| AIDA-X | Amp model player | GPL-3.0+ | VST3, CLAP (verify the Windows release files) |
-| Surge XT | Synth + effects | GPL-3.0 | VST3, CLAP |
-| Dragonfly Reverb | Reverbs | GPL-3.0+ | VST3, CLAP |
-| Airwindows Consolidated | Hundreds of effects | MIT | VST3, CLAP |
+**Recommended free plugins** (one-click download; candidates for test set A): Neural Amp
+Modeler, TONE3000 plugin, AIDA-X, Surge XT, Dragonfly Reverb, Airwindows Consolidated. The GPL
+ones among them are offered as downloads, never bundled.
 
 **Test sets for spike S3**
 - **Set A, shippable/free:** NAM (VST3 effect, heavy processing), Surge XT loaded **both** as
@@ -907,6 +892,7 @@ gp-studio/                (renamed once the name is decided, §4.5)
 ├─ apps/web/          web companion (Phase 2a)
 ├─ server/            (Phase 2a)
 ├─ bench/             benchmarks; bench/corpus/ is git-ignored
+├─ knowledge/         research vault: sourced, dated facts (decisions stay in PLAN.md)
 └─ docs/              PLAN.md, adr/
 ```
 

@@ -1,0 +1,56 @@
+# Knowledge vault
+
+What we have learned from research, kept so it never has to be looked up twice: facts about
+Guitar Pro and other competitors, file formats, audio and plugin standards, libraries,
+licences, trademarks, prices, and our own measurements.
+
+**Facts here, decisions in [`docs/PLAN.md`](../docs/PLAN.md).** A note says what is true and
+where we learned it. The plan says what we do about it and links to the note.
+
+## How notes work
+
+- **One note per topic**, named in kebab-case: `gpif-format.md`, `clap-plugin-hosting.md`,
+  `trademark-search-eu.md`. Start from [`_template.md`](_template.md).
+- **Extend before you add.** Search the vault first (`grep -ri <term> knowledge/`); if a note
+  covers the topic, update it instead of starting a new one.
+- **Every fact has a source and a date**: a link (or "own measurement", with the command or
+  file) and the day it was checked. Prices, availability, release status and anything
+  else that changes over time must always carry a date.
+- **Mark how sure we are:**
+  - **verified**: read in a primary source (official docs, spec, licence file, source code,
+    our own measurement);
+  - **reported**: from a secondary source (review, forum, blog, search-result summary);
+  - **unverified**: seen once, needs checking before anything depends on it.
+- **Record dead ends**: sources that blocked automated access, searches that found nothing,
+  approaches that failed. They save the next session from repeating them.
+- **When a fact changes**, correct it in place and add a dated line to the note's changelog.
+  Don't keep outdated facts in the body.
+- **Summarize, don't copy.** Short quotes are fine; no pasting of whole articles, docs or code
+  from other projects (licences, §4.2 of the plan). Nothing private either: no content from
+  `bench/corpus/` songs, no credentials.
+- **Keep the index below up to date**: one row per note.
+
+## Index
+
+| Note | Area | Summary | Updated |
+|---|---|---|---|
+| [trademark-gp-abbreviation](trademark-gp-abbreviation.md) | legal, naming | "GP" alone still risks a confusion claim from Arobas; private codename is fine | 2026-11-09 |
+| [name-candidates](name-candidates.md) | naming, legal | Six shortlisted names, domains free (except Riffwerk .com); no trademark search yet; EUIPO fees | 2026-11-09 |
+| [guitar-pro-user-complaints](guitar-pro-user-complaints.md) | users, competitors | 16 recurring complaints from ~120 reviews; sounds and mouse editing top the list; speed rarely mentioned | 2026-11-09 |
+| [guitar-pro-8-baseline](guitar-pro-8-baseline.md) | competitors | GP8 on the benchmark song: ~3.5 s to open, ~1 s per note edit | 2026-11-09 |
+| [gp-file-format](gp-file-format.md) | formats | `.gp` = ZIP + GPIF XML; content deduplicated by ID; view data in `ScoreViews/` | 2026-11-09 |
+| [sound-content-licences](sound-content-licences.md) | sounds, legal | Licences of candidate drum kits, amp models, IRs and sound engines (unchecked) | 2026-11-09 |
+| [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) | plugins, legal | VST3/CLAP/ASIO SDK licences; six free plugin candidates and their licences | 2026-11-09 |
+
+Areas: competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
+naming, platforms, rust, tooling.
+
+## Reminder hook
+
+`.claude/settings.json` runs `.claude/hooks/vault-reminder.sh` after every web search, web
+fetch and research subagent, reminding Claude to record what it found here.
+
+## History
+
+The research from plan v0.3 (2026-11-08) was moved here on 2026-11-09. Facts that came without
+a recorded source are marked "from plan v0.3, source not recorded" and count as unchecked.
