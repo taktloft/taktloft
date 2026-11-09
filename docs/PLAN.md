@@ -55,6 +55,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-09 | Licences | App/engine **GPL-3.0-or-later**, server **AGPL-3.0-or-later**, format spec CC-BY-4.0; contributions under a **DCO**, no CLA | GPL code (MuseScore, TuxGuitar) and the ASIO GPLv3 option become usable; dependency rule widened to "GPL-3.0-compatible" (§4.2) |
 | 11-09 | Development | **Claude writes the code**; the owner reviews and asks for explanations when needed | Speed first: Phase 0 spikes ordered by risk (§17); code stays plain so it can be reviewed (§8) |
 | 11-09 | Documentation | **Extensive user handbook, always up to date**; a feature isn't done without its docs | Starlight site in `handbook/`, CI gate (generated reference, coverage check, docs trailer, link check), published on GitHub Pages once the repository is public (§18.1) |
+| 11-09 | Languages | **English first; translation-ready from the start; 1.0 ships in English and German** (app and handbook) | No hard-coded UI text: every string in a message catalog from M1; Starlight i18n; CI checks catalog completeness, strictly for release builds (§18.1) |
 | 11-09 | Repository | **Stays private** despite the open-source licences, until the legal questions around name and copyright are clarified | Licences apply from publication; no outside contributions until then; criteria for going public in §21 |
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
@@ -971,9 +972,21 @@ commit or pull request. This applies to Claude in every session (`CLAUDE.md`).
 - **What's new:** user-facing release notes per version.
 
 **Tooling:** **Starlight** (Astro, MIT) in `handbook/`: Markdown pages, built-in search, i18n
-built in (a German translation later, §21), the same npm toolchain as the UI. mdBook (MPL-2.0)
+built in, the same npm toolchain as the UI. mdBook (MPL-2.0)
 was the alternative; it is simpler, but translations need an extra tool and it suits developer
 books more than end-user manuals. Licence of the content: CC-BY-4.0 (§4.2).
+
+**Languages (decided 2026-11-09):** English is the main language; everything is written in
+English first. The project is **translation-ready from the start**, and **version 1.0 ships
+in English and German**, for both the app and the handbook.
+- **App:** from the first UI code in M1, no user-visible text is hard-coded; every string goes
+  through a message catalog with English as the source (library chosen at the start of M1).
+  Numbers, dates and units follow the user's locale. Layouts leave room for longer German
+  words. The language can be switched in the settings.
+- **Handbook:** Starlight's i18n, English as the default; a German page shows "not translated
+  yet" with the English text until it exists.
+- **Before 1.0, German may lag behind** so that it doesn't slow development. From 1.0 on,
+  every release must be complete in both languages.
 
 **Hosting:** while the repository is private, CI builds the handbook and keeps it as a
 downloadable artifact; nothing is published (on GitHub's free plan, Pages needs a public
@@ -998,7 +1011,10 @@ the hosted service live on the service's own site, not on Pages.
    2 and 3 can't (behaviour changes inside an existing command).
 5. **Examples work:** the example songs used in tutorials live in `handbook/` and are opened
    by the test suite, so a tutorial can't refer to a file the app can no longer read.
-6. **Later (from M1):** screenshots are produced automatically from the app with Playwright on
+6. **Translations:** every string in the English message catalog exists in the German one,
+   and every handbook page has a German version. During development a gap is only reported;
+   for a release build (from 1.0) it fails the build.
+7. **Later (from M1):** screenshots are produced automatically from the app with Playwright on
    a fixed demo song, so they update with the UI; and a prose linter (Vale, MIT) for consistent
    wording.
 
@@ -1006,7 +1022,7 @@ What CI cannot check is whether the text is *good* and still *true* in detail. T
 review task: every pull request that changes behaviour is read against its handbook page.
 
 **When:** spikes (Phase 0) produce ADRs and READMEs, not handbook pages. The handbook skeleton
-and checks 1–5 are set up as the first task of M1, before the first user-facing feature.
+and checks 1–6 are set up as the first task of M1, before the first user-facing feature.
 
 ---
 
@@ -1080,10 +1096,9 @@ the file extension, so the code doesn't care what the product is called.
    (question 1), licence files and SPDX headers in place (§4.2), and a check that no code or
    content of unclear origin is in the history (including `bench/corpus/`, which must never be
    published).
-6. **Handbook languages:** English first. German as the second language, and from which
-   release? (Starlight supports both; every translated page must then be kept current too.)
 
-Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2).
+Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
+languages (English first, translation-ready, English and German from 1.0, §18.1).
 Resolved in v0.3: Windows test machine (yes), GP8 baseline (3.5 s open, ~1 s per edit),
 public repository (no, stays private), macOS priority (last), polymeter (supported via meter
 regions, §9).

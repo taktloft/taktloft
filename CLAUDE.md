@@ -19,6 +19,9 @@ start of M1) is part of every feature. Details in `docs/PLAN.md` §18.1.
   `Docs: none needed (<reason>)`.
 - Never leave the handbook describing old behaviour: when you change behaviour, search the
   handbook for the old one.
+- No hard-coded user-visible text in the app: every string goes through the message catalog
+  (English is the source; German is required from 1.0). Write English first; add German when
+  you can, but never block on it before 1.0.
 
 ## Knowledge vault: update it whenever you do research
 
