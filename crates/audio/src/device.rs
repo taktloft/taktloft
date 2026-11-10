@@ -1,0 +1,400 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Audio output through cpal, and the engine that drives a [`Graph`] from the device callback.
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
+
+use crate::graph::{Command, Graph};
+use crate::stats::Stats;
+use crate::{Error, MAX_BLOCK, alloc};
+
+/// What the caller wants; everything left `None` uses the system default.
+#[derive(Clone, Debug, Default)]
+pub struct OutputRequest {
+    /// cpal host name, case-insensitive: "ALSA", "JACK", "WASAPI", "ASIO", …
+    pub host: Option<String>,
+    /// Part of the device name, case-insensitive.
+    pub device: Option<String>,
+    pub sample_rate: Option<u32>,
+    /// Requested buffer size in frames. Drivers may ignore it (WASAPI shared mode does).
+    pub buffer_frames: Option<u32>,
+}
+
+/// An opened (not yet running) output device and the format we will use.
+pub struct Output {
+    host_name: String,
+    device_name: String,
+    device: cpal::Device,
+    config: StreamConfig,
+    format: SampleFormat,
+    buffer_range: String,
+}
+
+/// A device as listed by [`list_devices`].
+#[derive(Clone, Debug)]
+pub struct DeviceInfo {
+    pub host: String,
+    pub name: String,
+    pub is_default: bool,
+    /// The default output format, e.g. "2 ch, 48000 Hz, F32, buffer 16–262144".
+    pub default_format: String,
+}
+
+fn find_host(name: Option<&str>) -> Result<cpal::Host, Error> {
+    let Some(name) = name else {
+        return Ok(cpal::default_host());
+    };
+    let available = cpal::available_hosts();
+    let id = available
+        .iter()
+        .find(|id| id.name().eq_ignore_ascii_case(name))
+        .ok_or_else(|| {
+            let names: Vec<&str> = available.iter().map(|id| id.name()).collect();
+            Error::UnknownHost(name.to_string(), names.join(", "))
+        })?;
+    Ok(cpal::host_from_id(*id)?)
+}
+
+fn device_name(device: &cpal::Device) -> String {
+    device
+        .description()
+        .map(|d| d.name().to_string())
+        .unwrap_or_else(|_| "(unnamed)".to_string())
+}
+
+fn describe(config: &cpal::SupportedStreamConfig) -> String {
+    let buffer = match config.buffer_size() {
+        cpal::SupportedBufferSize::Range { min, max } => format!("buffer {min}–{max}"),
+        cpal::SupportedBufferSize::Unknown => "buffer size unknown".to_string(),
+    };
+    format!(
+        "{} ch, {} Hz, {:?}, {buffer}",
+        config.channels(),
+        config.sample_rate(),
+        config.sample_format()
+    )
+}
+
+/// Lists the output devices of every available host.
+pub fn list_devices() -> Vec<DeviceInfo> {
+    let mut list = Vec::new();
+    for id in cpal::available_hosts() {
+        let Ok(host) = cpal::host_from_id(id) else {
+            continue;
+        };
+        let default_name = host.default_output_device().map(|d| device_name(&d));
+        let Ok(devices) = host.output_devices() else {
+            continue;
+        };
+        for device in devices {
+            let name = device_name(&device);
+            let default_format = device
+                .default_output_config()
+                .map(|c| describe(&c))
+                .unwrap_or_else(|e| format!("({e})"));
+            list.push(DeviceInfo {
+                host: id.name().to_string(),
+                is_default: default_name.as_deref() == Some(name.as_str()),
+                name,
+                default_format,
+            });
+        }
+    }
+    list
+}
+
+impl Output {
+    pub fn open(request: &OutputRequest) -> Result<Output, Error> {
+        let host = find_host(request.host.as_deref())?;
+        let device = match &request.device {
+            None => host
+                .default_output_device()
+                .ok_or_else(|| Error::NoDevice("(default)".to_string()))?,
+            Some(wanted) => {
+                let wanted_lower = wanted.to_lowercase();
+                host.output_devices()?
+                    .find(|d| device_name(d).to_lowercase().contains(&wanted_lower))
+                    .ok_or_else(|| Error::NoDevice(wanted.clone()))?
+            }
+        };
+        let default = device.default_output_config()?;
+        let format = default.sample_format();
+        if !matches!(
+            format,
+            SampleFormat::F32 | SampleFormat::I16 | SampleFormat::I32
+        ) {
+            return Err(Error::NoFormat(format!("{format:?}")));
+        }
+        let buffer_range = match default.buffer_size() {
+            cpal::SupportedBufferSize::Range { min, max } => format!("{min}–{max}"),
+            cpal::SupportedBufferSize::Unknown => "unknown".to_string(),
+        };
+        let mut config = default.config();
+        if let Some(rate) = request.sample_rate {
+            config.sample_rate = rate;
+        }
+        if let Some(frames) = request.buffer_frames {
+            config.buffer_size = cpal::BufferSize::Fixed(frames);
+        }
+        Ok(Output {
+            host_name: host.id().name().to_string(),
+            device_name: device_name(&device),
+            device,
+            config,
+            format,
+            buffer_range,
+        })
+    }
+
+    pub fn sample_rate(&self) -> u32 {
+        self.config.sample_rate
+    }
+
+    pub fn channels(&self) -> u16 {
+        self.config.channels
+    }
+
+    /// One line for logs, e.g. "ALSA: default, 2 ch, 48000 Hz, F32, buffer 128 (16–262144)".
+    pub fn description(&self) -> String {
+        let buffer = match self.config.buffer_size {
+            cpal::BufferSize::Fixed(n) => format!("{n} requested"),
+            cpal::BufferSize::Default => "default".to_string(),
+        };
+        format!(
+            "{}: {}, {} ch, {} Hz, {:?}, buffer {buffer} (device allows {})",
+            self.host_name,
+            self.device_name,
+            self.config.channels,
+            self.config.sample_rate,
+            self.format,
+            self.buffer_range
+        )
+    }
+}
+
+/// A running output stream that plays a [`Graph`].
+pub struct Engine {
+    stream: cpal::Stream,
+    commands: rtrb::Producer<Command>,
+    returned: rtrb::Consumer<Box<Graph>>,
+    stats: Arc<Stats>,
+    error_kinds: Arc<std::sync::atomic::AtomicU32>,
+    sample_rate: f64,
+}
+
+/// Bits for the error kinds the driver reported (see [`Engine::reported_errors`]).
+const ERROR_KIND_NAMES: [&str; 6] = [
+    "xrun",
+    "real-time scheduling refused",
+    "device not available",
+    "stream invalidated",
+    "device changed",
+    "other",
+];
+
+fn error_bit(kind: cpal::ErrorKind) -> u32 {
+    let index = match kind {
+        cpal::ErrorKind::Xrun => 0,
+        cpal::ErrorKind::RealtimeDenied => 1,
+        cpal::ErrorKind::DeviceNotAvailable => 2,
+        cpal::ErrorKind::StreamInvalidated => 3,
+        cpal::ErrorKind::DeviceChanged => 4,
+        _ => 5,
+    };
+    1 << index
+}
+
+impl Engine {
+    /// Starts the stream. The graph is paused; call [`Engine::play`].
+    pub fn start(output: &Output, graph: Graph) -> Result<Engine, Error> {
+        let (commands, command_rx) = rtrb::RingBuffer::new(64);
+        let (return_tx, returned) = rtrb::RingBuffer::new(1);
+        let stats = Arc::new(Stats::new());
+        let error_kinds = Arc::new(std::sync::atomic::AtomicU32::new(0));
+        let callback = Callback {
+            graph: Some(Box::new(graph)),
+            commands: command_rx,
+            returned: return_tx,
+            stats: stats.clone(),
+            sample_rate: f64::from(output.config.sample_rate),
+            channels: usize::from(output.config.channels),
+            left: vec![0.0; MAX_BLOCK],
+            right: vec![0.0; MAX_BLOCK],
+            last_start: None,
+            last_frames: 0,
+        };
+        let error_stats = stats.clone();
+        let error_bits = error_kinds.clone();
+        let on_error = move |e: cpal::Error| {
+            error_bits.fetch_or(error_bit(e.kind()), std::sync::atomic::Ordering::Relaxed);
+            if e.kind() == cpal::ErrorKind::Xrun {
+                error_stats.record_xrun();
+            } else {
+                error_stats.record_error();
+            }
+        };
+        let config = output.config;
+        let device = &output.device;
+        let stream = match output.format {
+            SampleFormat::F32 => {
+                device.build_output_stream(config, callback.into_fn::<f32>(), on_error, None)?
+            }
+            SampleFormat::I16 => {
+                device.build_output_stream(config, callback.into_fn::<i16>(), on_error, None)?
+            }
+            SampleFormat::I32 => {
+                device.build_output_stream(config, callback.into_fn::<i32>(), on_error, None)?
+            }
+            other => return Err(Error::NoFormat(format!("{other:?}"))),
+        };
+        stream.play()?;
+        Ok(Engine {
+            stream,
+            commands,
+            returned,
+            stats,
+            error_kinds,
+            sample_rate: f64::from(output.config.sample_rate),
+        })
+    }
+
+    pub fn stats(&self) -> &Arc<Stats> {
+        &self.stats
+    }
+
+    pub fn sample_rate(&self) -> f64 {
+        self.sample_rate
+    }
+
+    pub fn play(&mut self) {
+        let _ = self.commands.push(Command::Play);
+    }
+
+    pub fn pause(&mut self) {
+        let _ = self.commands.push(Command::Pause);
+    }
+
+    /// The kinds of errors the driver has reported so far.
+    pub fn reported_errors(&self) -> Vec<&'static str> {
+        let bits = self.error_kinds.load(std::sync::atomic::Ordering::Relaxed);
+        ERROR_KIND_NAMES
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| bits & (1 << i) != 0)
+            .map(|(_, name)| *name)
+            .collect()
+    }
+
+    /// Stops processing and returns the graph, so its processors can be released on this
+    /// thread.
+    pub fn stop(mut self) -> Result<Graph, Error> {
+        const TIMEOUT_MS: u64 = 2000;
+        let _ = self.commands.push(Command::Shutdown);
+        let deadline = Instant::now() + Duration::from_millis(TIMEOUT_MS);
+        let graph = loop {
+            if let Ok(graph) = self.returned.pop() {
+                break Some(graph);
+            }
+            if Instant::now() > deadline {
+                break None;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        };
+        drop(self.stream);
+        graph.map(|g| *g).ok_or(Error::ShutdownTimeout(TIMEOUT_MS))
+    }
+}
+
+/// State owned by the audio callback.
+struct Callback {
+    graph: Option<Box<Graph>>,
+    commands: rtrb::Consumer<Command>,
+    returned: rtrb::Producer<Box<Graph>>,
+    stats: Arc<Stats>,
+    sample_rate: f64,
+    channels: usize,
+    left: Vec<f32>,
+    right: Vec<f32>,
+    last_start: Option<Instant>,
+    last_frames: usize,
+}
+
+impl Callback {
+    fn into_fn<T>(mut self) -> impl FnMut(&mut [T], &cpal::OutputCallbackInfo) + Send + 'static
+    where
+        T: SizedSample + FromSample<f32>,
+    {
+        move |data: &mut [T], _info| self.run(data)
+    }
+
+    fn run<T>(&mut self, data: &mut [T])
+    where
+        T: SizedSample + FromSample<f32>,
+    {
+        let start = Instant::now();
+        alloc::set_audio_thread(true);
+        let frames = data.len() / self.channels;
+
+        while let Ok(command) = self.commands.pop() {
+            match command {
+                Command::Play | Command::Pause => {
+                    if let Some(graph) = &mut self.graph {
+                        graph.set_playing(command == Command::Play);
+                    }
+                }
+                Command::Shutdown => {
+                    if let Some(mut graph) = self.graph.take() {
+                        graph.stop();
+                        // Moves a pointer; the queue's slot was allocated up front.
+                        if let Err(rtrb::PushError::Full(graph)) = self.returned.push(graph) {
+                            // Cannot happen (capacity 1, pushed once); keep it rather than
+                            // freeing plugin memory on this thread.
+                            self.graph = Some(graph);
+                        }
+                    }
+                }
+            }
+        }
+
+        match &mut self.graph {
+            None => data.fill(T::EQUILIBRIUM),
+            Some(graph) => {
+                graph.start();
+                let mut done = 0;
+                while done < frames {
+                    let n = (frames - done).min(MAX_BLOCK);
+                    let (l, r) = (&mut self.left[..n], &mut self.right[..n]);
+                    let dropped = graph.render(l, r);
+                    self.stats.record_dropped_events(dropped);
+                    let out = &mut data[done * self.channels..(done + n) * self.channels];
+                    for (i, frame) in out.chunks_exact_mut(self.channels).enumerate() {
+                        frame[0] = T::from_sample(l[i]);
+                        if self.channels > 1 {
+                            frame[1] = T::from_sample(r[i]);
+                        }
+                        for sample in frame.iter_mut().skip(2) {
+                            *sample = T::EQUILIBRIUM;
+                        }
+                    }
+                    done += n;
+                }
+            }
+        }
+
+        alloc::set_audio_thread(false);
+        let late = self.last_start.is_some_and(|last| {
+            let expected = self.last_frames as f64 / self.sample_rate;
+            start.duration_since(last).as_secs_f64() > expected * 1.5 + 0.001
+        });
+        self.last_start = Some(start);
+        self.last_frames = frames;
+        let busy = start.elapsed().as_nanos() as u64;
+        self.stats
+            .record_callback(frames as u64, busy, self.sample_rate, late);
+    }
+}

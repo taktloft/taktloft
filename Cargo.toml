@@ -17,6 +17,9 @@ publish = false
 timing = { path = "crates/timing" }
 model = { path = "crates/model" }
 io-gp = { path = "crates/io-gp" }
+audio = { path = "crates/audio" }
+synth = { path = "crates/synth" }
+plugins = { path = "crates/plugins" }
 
 # Third-party (licences checked by cargo-deny, see deny.toml)
 anyhow = "1.0"
@@ -26,6 +29,38 @@ thiserror = "2.0"
 # Only DEFLATE: that is all Guitar Pro writes. The default features pull in bzip2, zstd,
 # lzma and AES, none of which we need.
 zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# Audio and plugins (spike S3, ADR 0002). On Linux, cpal always links ALSA, so building
+# needs the ALSA development package (libasound2-dev / alsa-lib-devel).
+cpal = "0.18"
+rtrb = "0.4"
+rustysynth = "1.3"
+lewton = "0.10"
+clack-host = "0.2"
+clack-extensions = { version = "0.2", features = [
+    "clack-host",
+    "audio-ports",
+    "gui",
+    "latency",
+    "log",
+    "note-ports",
+    "params",
+    "posix-fd",
+    "state",
+    "thread-check",
+    "timer",
+] }
+vst3 = "0.3"
+# Same major version as clack-host uses, so there is only one copy.
+libloading = "0.8"
+x11rb = "0.14"
+rustix = { version = "1", features = ["event"] }
+windows-sys = { version = "0.61", features = [
+    "Win32_Foundation",
+    "Win32_Graphics_Gdi",
+    "Win32_System_LibraryLoader",
+    "Win32_UI_WindowsAndMessaging",
+] }
 
 [workspace.lints.rust]
 # Plan §8: `unsafe` only in the plugin and audio-device crates, which allow it themselves.

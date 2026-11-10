@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-10
 area: rust
 ---
 
@@ -10,10 +10,13 @@ DEFLATE only), `thiserror` 2, `anyhow` 1 and `clap` 4.6; all are MIT and/or Apac
 our `cargo-deny` policy. `roxmltree` parses the 1.3 MB benchmark score in about 9 ms. The crate
 name `time` is taken by a widely used crates.io crate, so our time crate is called `timing`.
 
-**Used by:** [ADR 0001](../docs/adr/0001-gp-import.md) (S0 crate choices), `docs/PLAN.md` §8
+**Used by:** [ADR 0001](../docs/adr/0001-gp-import.md) (S0 crate choices),
+[ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices), `docs/PLAN.md` §8
 (licence policy), §19 (crate names), `deny.toml`
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
+[plugin-hosting](plugin-hosting.md) and [audio-devices-and-latency](audio-devices-and-latency.md)
+(what the S3 crates do), [soundfont-sf3](soundfont-sf3.md) (rustysynth and SF3),
 [open-source-licences](open-source-licences.md) (which licences are compatible)
 
 ## Findings
@@ -45,6 +48,39 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
   the same name would make `cargo tree -p time` and dependency specs ambiguous. **verified**:
   `cargo search` lists it; that Tauri depends on it is **unverified** (from memory)
 
+### Audio and plugin crates (spike S3, versions as resolved on 2026-11-10)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| cpal | 0.18.2 | Apache-2.0 | audio output; ALSA on Linux (via `alsa` 0.11, `alsa-sys` 0.4: MIT/Apache), WASAPI/ASIO on Windows |
+| rtrb | 0.4.1 | MIT OR Apache-2.0 | wait-free single-producer queues between main and audio thread |
+| rustysynth | 1.3.8 | MIT | SoundFont synthesizer (SF2 only) |
+| lewton | 0.10.2 | MIT OR Apache-2.0 | Ogg Vorbis decoding for SF3 (pulls `ogg` 0.8, BSD-3-Clause) |
+| clack-host, clack-extensions | 0.2.0 | MIT OR Apache-2.0 | CLAP hosting (on `clap-sys` 0.5, MIT/Apache) |
+| vst3 | 0.3.0 | MIT OR Apache-2.0 | VST3 bindings (on `com-scrape-types` 0.1.1) |
+| libloading | 0.8.9 | ISC | loading VST3 modules (0.9 exists; 0.8 is what clack-host uses) |
+| x11rb | 0.14.0 | MIT OR Apache-2.0 | X11 editor windows, pure-Rust connection |
+| rustix | 1.1.6 | Apache-2.0 WITH LLVM-exception OR Apache-2.0 OR MIT | `poll()` for the Linux main loop |
+| windows-sys | 0.61.2 | MIT OR Apache-2.0 | Win32 editor windows |
+
+**verified**: `cargo info`, `cargo deny list`, `cargo deny check` (passes), 2026-11-10
+
+- cpal's feature list: `asio`, `jack`, `pipewire`, `pulseaudio`, `realtime`,
+  `realtime-dbus`, `audioworklet`, `wasm-bindgen`, `custom`; no default features.
+  **verified**: `cargo info cpal`, 2026-11-10
+- `clack-extensions` 0.2 has one feature per CLAP extension plus `clack-host` and
+  `clack-plugin`, which enable the host- and plugin-side traits. **verified**: its
+  `Cargo.toml`, 2026-11-10
+- rustysynth renders without allocating: 0 allocations on the audio thread in every S3 run,
+  counted with our counting allocator. **verified**: own measurement, 2026-11-10
+- Considered and not used: `oxisynth` 0.1.0 (LGPL-2.1, FluidSynth port with SF3 support),
+  `ringbuf` 0.6 (rtrb is smaller and wait-free), `vst3-sys` (no longer on crates.io),
+  `winit` (the clack example host uses it; we need only bare windows and our own poll loop),
+  `assert_no_alloc` 1.1.2 (BSD-1-Clause, not in our allow-list; we wrote a counting
+  allocator instead). **verified**: `cargo info`, 2026-11-10
+- `<[T]>::as_chunks` (stable since Rust 1.88) is what clippy now suggests instead of
+  `chunks_exact` with a constant size. **verified**: clippy 1.99, 2026-11-10
+
 ### Tools
 
 - `cargo-deny` 0.20.2 (installed locally): `[licenses] unused-allowed-license = "allow"`
@@ -69,3 +105,4 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 ## Changelog
 
 - 2026-11-09: created during spike S0 (crate choices for the Guitar Pro importer)
+- 2026-11-10: audio and plugin crates of spike S3

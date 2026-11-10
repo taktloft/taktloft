@@ -1,7 +1,8 @@
 # Taktloft — Product & Architecture Plan
 
 Status: **v0.3 draft**, 2026-11-08. Phase 0 has started: spike S0 (Guitar Pro import) is done
-(2026-11-09, §17).
+(2026-11-09, §17). Spike S3 (audio + plugins) is built, and test set A passed on Linux with
+real plugins; the Windows session and set B remain (2026-11-10, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -527,11 +528,11 @@ unreleased band song).
 | Desktop shell | **Tauri 2** | Native Rust backend + system webview. On Windows the webview is WebView2 (Chromium), so the webview risk only affects Linux |
 | UI | **TypeScript** + a light framework (Solid or Svelte) | Most productive for complex panels; shared with the web companion |
 | Score canvas | Custom **WebGL2** renderer (WebGPU where available) | Instanced glyph quads from an MSDF atlas; sharp at any zoom and on HiDPI screens |
-| Audio I/O | **cpal** | WASAPI by default; ASIO optional; CoreAudio; ALSA/JACK/PipeWire |
-| Plugin hosting | **VST3** (MIT since v3.8) and **CLAP** (MIT, via `clack`) | AU (macOS) and LV2 (Linux) later |
+| Audio I/O | **cpal** | WASAPI by default (shared mode only: ~10 ms); **ASIO** optional, needed for 128-frame buffers on Windows; CoreAudio; ALSA/JACK/PipeWire (ADR 0002) |
+| Plugin hosting | **VST3** (MIT since v3.8) through the `vst3` bindings with our own host code, no C++ shim; **CLAP** (MIT) through `clack-host` | AU (macOS) and LV2 (Linux) later (ADR 0002) |
 | CRDT | **Loro** (MIT); Automerge as fallback | Movable lists/trees, version checkout, local-only undo |
 | Music font | **Bravura** (SMuFL, SIL OFL) | Standard notation font |
-| Default sounds | MuseScore General SF3 (MIT), own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
+| Default sounds | MuseScore General SF3 (MIT) on `rustysynth` with our own SF3 decoding, own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
 | Server (Phase 2) | Rust (axum); SQLite or Postgres; local disk or S3-compatible storage; WebSocket sync | One binary for hosted and self-hosted |
 | Licence policy | `cargo-deny` + npm licence check + `reuse lint` in CI | Only GPL-3.0-compatible dependencies; SPDX headers (§4.2) |
 
@@ -769,8 +770,11 @@ them may be bundled if its licence file confirms it (TONE3000: licence still unk
 **Test sets for spike S3**
 - **Set A, shippable/free:** NAM (VST3 effect, heavy processing), Surge XT loaded **both** as
   VST3 and CLAP (same plugin, two formats: a clean comparison; instrument with a complex editor
-  window), Airwindows Consolidated (CLAP effect), Dragonfly (reverb tail, latency reporting),
-  our SFZ player with a CC0 kit (large sample loading).
+  window), Airwindows Consolidated (CLAP effect), Dragonfly (reverb tail, latency reporting).
+  NAM has Windows and macOS builds only; Surge XT, Airwindows and Dragonfly have Linux builds
+  too ([`knowledge/plugin-formats-and-free-plugins.md`](../knowledge/plugin-formats-and-free-plugins.md)).
+  Our SFZ player with a CC0 kit was in this set; it moved to M5 (2026-11-10): it tests
+  sample loading, not plugin hosting.
 - **Set B, what the band owns:** the drummer's list (drum instruments, amp sims). These are the
   plugins with copy protection, big editor windows and multi-output routing that break hosts
   most often. [DECIDE: list from the drummer]
@@ -870,7 +874,11 @@ Initial targets, revised after Phase 0. Reference hardware: a mid-range 4-core l
 
 **Measured so far:** import into plain structs (no CRDT, no layout) takes **14.5 ms** for the
 benchmark file and **61 ms** for the monster (S0, 2026-11-09, Linux VM;
-[ADR 0001](adr/0001-gp-import.md)).
+[ADR 0001](adr/0001-gp-import.md)). Audio (S3, 2026-11-10, same VM,
+[ADR 0002](adr/0002-audio-and-plugins.md)): all 7 tracks of the benchmark song on the
+built-in SoundFont render at **3.3 % median, 30 % worst** of each 128-frame block, with no
+allocation on the audio thread. **Loading MuseScore General takes 1.9 s** (SF3 decoding), far
+over the "play → first sound" budget: M1 must decode lazily or cache.
 
 **CI gates:** benchmarks on every change with regression alerts (on the Windows test machine
 for stable numbers, §18); the 1,000-keystroke test (§5.1); golden-image rendering tests;
@@ -891,7 +899,7 @@ that could sink a core promise goes first.
 | Spike | What | Why at this position | Exit |
 |---|---|---|---|
 | **S0 GP importer** ✔ | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
-| **S3 Audio + plugins** | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows; test set A plays; set B loads (§12.6) |
+| **S3 Audio + plugins** ◐ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
 | **S1 Model + CRDT** | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
 | **S2 Render** | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
 | **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
@@ -901,6 +909,15 @@ Output: architecture decision records in `docs/adr/`.
 **S0 done (2026-11-09):** `crates/io-gp` imports the benchmark file in 14.5 ms (budget 50 ms)
 and reproduces every number of §6; `gpstat` prints them; the monster file exists. Details,
 measurements and open points: [ADR 0001](adr/0001-gp-import.md). Next: S3.
+
+**S3 built, set A passed on Linux (2026-11-10):** the audio engine (`crates/audio`), the
+SoundFont player (`crates/synth`) and CLAP and VST3 hosting with editor windows
+(`crates/plugins`) exist, with `audiocheck` to drive them. On Linux, Surge XT (CLAP and
+VST3), Dragonfly Reverb and Airwindows Consolidated load, play and show their editors; a
+Surge XT → Dragonfly chain costs about 2 % of a 128-frame block, and nothing allocates on the
+audio thread. Still open: the Windows session (128 frames needs ASIO; NAM is Windows-only)
+and set B. Steps in the [audiocheck README](../tools/audiocheck/README.md); details in
+[ADR 0002](adr/0002-audio-and-plugins.md). S1 can start in parallel: it doesn't depend on S3.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -941,7 +958,9 @@ command protocol, performance CI, licence check.
   WASAPI/ASIO, plugins, WebView2, keyboard layouts). Code signing before the first public
   release, to avoid SmartScreen warnings.
 - **Linux (second):** the development machine, so it gets daily use for free. Native Linux is a
-  real differentiator (GP has none, §5.5). Watch WebKitGTK performance.
+  real differentiator (GP has none, §5.5). Watch WebKitGTK performance. Building needs the
+  ALSA development package (`libasound2-dev`), because cpal always links ALSA (ADR 0002).
+  PipeWire's default quantum decides the smallest glitch-free buffer.
 - **macOS (later):** no Mac available, so no macOS testing for now. The code stays portable
   (platform code only in the audio-device, plugin and shell crates; Tauri, cpal, VST3 and CLAP
   all support macOS), and an occasional manually triggered CI build checks that it still
@@ -1053,6 +1072,7 @@ taktloft/
 │  ├─ sync/           (Phase 2)
 │  └─ engine/         command protocol; native + WASM builds
 ├─ tools/gpstat/      S0 command-line tool
+├─ tools/audiocheck/  S3 command-line tool: devices, SoundFonts, plugins, load
 ├─ ui/                shared TypeScript UI + score renderer
 ├─ apps/desktop/      Tauri shell
 ├─ apps/web/          web companion (Phase 2a)
@@ -1079,7 +1099,7 @@ the file extension, so the code doesn't care what the product is called.
 | Scope: a GP8-level feature list is many person-years, and this is one developer | Never ships | Player first; strict milestones; paid release after M3 |
 | Code written faster than it can be reviewed | Hidden bugs, design drift | Tests, benchmarks and clippy as CI gates; an architecture decision record per spike; plain code style (§8) |
 | Guitar sound not convincing | Core promise fails | Spike S4; VSTi path; SFZ; own NAM captures |
-| VST3 hosting from Rust immature | Plugin promise fails | Spike S3; CLAP first; C++ shim around the official SDK |
+| VST3 hosting from Rust immature | Plugin promise fails | Spike S3: our host on the `vst3` bindings runs Surge XT (JUCE), Dragonfly (DPF) and Airwindows with editors on Linux (ADR 0002); Windows and set B still to test. Fallback: C++ shim around the official SDK |
 | Licence mistake (incompatible dependency, copied code without notice) | Code must be removed or rewritten | `cargo-deny`, npm licence check, `reuse lint` in CI; origin notes on copied code (§4.2) |
 | Someone hosts a rival Taktloft service | Less income | AGPL server (changes must be published); trademark (forks must rename); being the original, maintained service (§4.2) |
 | macOS deferred | Code drifts into Windows/Linux-only habits | Platform code isolated in three crates; occasional macOS CI build |
@@ -1116,6 +1136,10 @@ the file extension, so the code doesn't care what the product is called.
 6. **More test files** for the corpus: songs from other Guitar Pro versions (7.0–8.1), one with
    a piano or other two-staff part, one with repeats, endings or D.S./Coda. The benchmark file
    has none of these, so those import paths are only tested on a hand-made fixture (ADR 0001).
+
+7. **Spike S3 test runs by the owner** (ADR 0002, steps in `tools/audiocheck/README.md`):
+   the Windows session (does the test machine's audio interface have an ASIO driver?) and set
+   B with the band's plugins. The Linux checks of set A passed on 2026-11-10.
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).

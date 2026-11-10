@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "audiocheck"
+description = "Audio devices, SoundFont playback and plugin hosting checks (spike S3)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+audio.workspace = true
+clap.workspace = true
+io-gp.workspace = true
+model.workspace = true
+plugins.workspace = true
+synth.workspace = true
+timing.workspace = true
+
+[features]
+asio = ["audio/asio"]
+realtime = ["audio/realtime"]
+
+[lints]
+workspace = true

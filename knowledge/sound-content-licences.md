@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-10
 area: sounds, legal
 ---
 
@@ -11,9 +11,11 @@ TONE3000 amp models and most free IR packs can't be shipped as things stand. Non
 licences has been checked against the actual licence file yet: do that before shipping
 anything.
 
-**Used by:** `docs/PLAN.md` §12.6 (shipped sounds), §8 (default sounds), spike S4
+**Used by:** `docs/PLAN.md` §12.6 (shipped sounds), §8 (default sounds), spike S4,
+[ADR 0002](../docs/adr/0002-audio-and-plugins.md) (MuseScore General in S3)
 
-**Related:** [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
+**Related:** [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
+time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
 2026-11-09: content must allow redistribution and commercial use, no NC/ND)
 
@@ -24,7 +26,11 @@ unless marked otherwise.
 
 **Engines and libraries**
 
-- MuseScore General SF3 (General MIDI SoundFont): MIT.
+- MuseScore General (General MIDI SoundFont, SF2 and SF3): MIT, version 0.2 of 13 May 2020,
+  based on FluidR3Mono and FluidR3 (Frank Wen), adapted by S. Christian Collins; a few
+  instruments from other authors. "The acknowledgements and copyright notices above must be
+  included in any derivative work": shipping it means shipping that text (e.g. in the
+  app's credits). **verified**: `MuseScore_General_License.md` on ftp.osuosl.org, 2026-11-10
 - Neural Amp Modeler (NAM) core: MIT.
 - `nam-rs`: a Rust port of NAM exists. Licence and maturity not recorded.
 - `sfizz` (the usual open-source SFZ engine): main repository archived in June 2026.
@@ -42,7 +48,7 @@ unless marked otherwise.
 
 ## Open questions
 
-- Read the licence file of each kit and engine above.
+- Read the licence file of each kit and engine above (MuseScore General done, 2026-11-10).
 - Which IR pack is CC-BY-SA, and does share-alike affect anything we bundle it with?
 - `nam-rs`: licence, accuracy against the C++ core, CPU cost (spike S4).
 - Is `sfizz` really archived, and is there an active fork?
@@ -53,3 +59,4 @@ unless marked otherwise.
 - 2026-11-08: candidates collected (recorded in `docs/PLAN.md` §12.6 v0.3)
 - 2026-11-09: moved into the vault
 - 2026-11-09: linked to open-source-licences after the GPL-3.0 decision
+- 2026-11-10: MuseScore General licence verified from its licence file (spike S3)

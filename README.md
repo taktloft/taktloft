@@ -14,7 +14,8 @@ with the band. Nothing usable yet: the project is in Phase 0 (technical spikes).
 
 ## Building
 
-Needs a current stable Rust toolchain.
+Needs a current stable Rust toolchain. On Linux also the ALSA development package
+(`libasound2-dev` on Debian, Ubuntu and Kali; `alsa-lib-devel` on Fedora).
 
 ```sh
 cargo build --release
@@ -30,7 +31,11 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 | `crates/timing` | Exact musical time: rationals, time signatures |
 | `crates/model` | Domain types of a score (plan §9) |
 | `crates/io-gp` | Guitar Pro 7/8 import |
+| `crates/audio` | Audio engine: device output (cpal), processing graph, transport, load statistics |
+| `crates/synth` | Built-in sound sources: SoundFont (SF2/SF3) player |
+| `crates/plugins` | CLAP and VST3 hosting and plugin editor windows |
 | `tools/gpstat` | Statistics, import timing and the monster benchmark generator ([README](tools/gpstat/README.md)) |
+| `tools/audiocheck` | Audio devices, SoundFont playback, plugin loading and DSP load ([README](tools/audiocheck/README.md)) |
 | `bench/corpus` | Private test songs: git-ignored, never commit them |
 
 ## Licence

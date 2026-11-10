@@ -24,6 +24,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+      # cpal always links ALSA on Linux (ADR 0002).
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
@@ -38,3 +40,21 @@ jobs:
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
       - run: cargo test --workspace
+      # audiocheck for the Windows test machine (ADR 0002): WASAPI, and ASIO for the
+      # 128-frame test. The ASIO build downloads Steinberg's SDK and needs LLVM (bindgen);
+      # it may fail without failing CI until it has been seen working.
+      - run: cargo build --release -p audiocheck
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audiocheck-windows
+          path: target/release/audiocheck.exe
+      - name: Build audiocheck with ASIO
+        continue-on-error: true
+        env:
+          LIBCLANG_PATH: C:\Program Files\LLVM\bin
+        run: cargo build --release -p audiocheck --features asio --target-dir target/asio
+      - uses: actions/upload-artifact@v4
+        continue-on-error: true
+        with:
+          name: audiocheck-windows-asio
+          path: target/asio/release/audiocheck.exe

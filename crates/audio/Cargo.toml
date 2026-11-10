@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "audio"
+description = "Audio engine: device output, processing graph, transport (spike S3)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+cpal.workspace = true
+rtrb.workspace = true
+thiserror.workspace = true
+
+[features]
+# ASIO on Windows: low-latency driver model. Needs LLVM (bindgen) at build time; asio-sys
+# downloads the ASIO SDK unless CPAL_ASIO_DIR points to it.
+asio = ["cpal/asio"]
+# Linux: ask for real-time scheduling of the audio thread (needs RLIMIT_RTPRIO).
+realtime = ["cpal/realtime"]
+
+[lints]
+workspace = true

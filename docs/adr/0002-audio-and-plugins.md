@@ -1,0 +1,133 @@
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# ADR 0002: Audio output and plugin hosting (spike S3)
+
+- **Status:** accepted for the stack, 2026-11-10. On Linux, test set A passed with real plugins
+  the same day; the Windows session (128 frames with ASIO) and set B are still to do (see
+  "Exit criteria").
+- **Spike:** S3 (plan §17)
+- **Code:** `crates/audio`, `crates/synth`, `crates/plugins`, `tools/audiocheck`
+  ([README](../../tools/audiocheck/README.md))
+
+## Context
+
+S3 retires the biggest technical risk of the plan (§20): hosting VST3 from Rust, which was
+considered immature. Exit criteria (§17): stable at 128 samples on Windows; test set A plays;
+test set B loads (§12.6). It also has to show that the engine shape of §10.3 and §12.1 (the
+audio callback is the clock; nothing allocates, locks or waits on the audio thread) works with
+real instruments.
+
+Facts used here, with sources: [`knowledge/plugin-hosting.md`](../../knowledge/plugin-hosting.md),
+[`knowledge/audio-devices-and-latency.md`](../../knowledge/audio-devices-and-latency.md),
+[`knowledge/soundfont-sf3.md`](../../knowledge/soundfont-sf3.md),
+[`knowledge/rust-crates.md`](../../knowledge/rust-crates.md).
+
+## Decisions
+
+1. **Audio I/O: cpal 0.18** (Apache-2.0). On Linux it always links ALSA, so building needs the
+   ALSA development package (CI installs `libasound2-dev`). On Windows cpal only uses WASAPI
+   **shared mode**, whose callback size is the audio engine's period (typically 10 ms), so
+   **128 frames on Windows means ASIO**: cpal's `asio` feature, exposed as `audio/asio` and
+   `audiocheck/asio`. Its build downloads Steinberg's ASIO SDK (GPLv3 option since 2025) and
+   needs LLVM. If users without ASIO drivers need lower latency than 10 ms, we write our own
+   WASAPI exclusive/low-latency backend inside `crates/audio` later; cpal doesn't offer it.
+2. **Engine shape** (`crates/audio`): the device callback owns the `Graph` (tracks: instrument
+   → inserts, summed into a master chain) and advances the transport; each track's `Sequence`
+   emits sample-accurate events for the callback's window. The main thread talks to it through
+   wait-free `rtrb` queues. On shutdown the graph travels back to the main thread, so plugins
+   are deactivated there. Device buffers are split into blocks of at most 1024 frames
+   (`MAX_BLOCK`). Statistics are atomics; a counting global allocator checks the
+   no-allocation rule for our code and for every plugin.
+3. **SoundFonts: `rustysynth`** (MIT, pure Rust) **plus our own SF3 → SF2 conversion** with
+   `lewton` (Vorbis). rustysynth rejects SF3, and MuseScore General ships as SF3. Not chosen:
+   `oxisynth` (FluidSynth port, LGPL-2.1, reads SF3): a heavier dependency for the same job.
+   rustysynth's render path didn't allocate in any run.
+4. **CLAP: `clack-host` 0.2 + `clack-extensions` 0.2** (MIT OR Apache-2.0), now released on
+   crates.io, so no git dependency. The host implements log, GUI, timer, POSIX fd, params,
+   latency, audio and note ports, state and thread check.
+5. **VST3: pure Rust on the `vst3` 0.3 bindings** (coupler-rs, MIT OR Apache-2.0), not a C++
+   shim around the SDK's hosting helpers. The bindings are generated from the SDK headers and
+   shipped pre-generated: no SDK checkout, no C++ toolchain, no bindgen. Our side is the
+   module loader, the call sequence, and the host COM objects (`IHostApplication`,
+   `IComponentHandler`, `IPlugFrame`, the Linux `IRunLoop`, `IMessage`/`IAttributeList`,
+   `IBStream`, `IEventList`, `IParameterChanges`), about 1,300 lines in
+   `crates/plugins/src/vst3/`. It runs JUCE-based (Surge XT), DPF-based (Dragonfly) and
+   Airwindows' plugins with their editors; the C++ shim stays the fallback should a plugin
+   from set B need something we can't do on this side.
+6. **Editors in their own top-level windows**: X11 (`x11rb`, pure Rust) on Linux, Win32
+   (`windows-sys`) on Windows; the plugin embeds its editor into ours. On Linux one `poll()`
+   loop on the main thread serves the X connection, CLAP's POSIX fds and timers and the VST3
+   run loop. Plugin editors on Linux are X11; under Wayland they need XWayland.
+7. **Threads**: a plugin is loaded on, and owned by, the main thread; its processor moves to
+   the audio thread. Offline rendering and `scan --load` also process on a separate thread, so
+   plugins that check their thread see what they expect.
+8. **Out of S3**: the SFZ player with a CC0 kit (listed in set A) moves to M5/S4: it is not a
+   hosting risk. Also not done: out-of-process hosting and scanning (§3.9), delay
+   compensation, automation, plugin state saving, multi-output routing (aux buses get buffers,
+   their output is discarded), HiDPI scaling of editors, macOS.
+
+## Results
+
+Measured on 2026-11-10 on the machine of ADR 0001 (KVM VM, 4 vCPUs of a Ryzen 7 3800X,
+Kali Linux, rustc 1.99.1, release build), audio through PipeWire 1.6.9's ALSA bridge on an
+emulated AC97 card. Load = processing time ÷ duration of the audio produced.
+
+| Check | Result |
+|---|---|
+| MuseScore General SF3 (39.9 MB) → SF2 in memory | 1,246 Vorbis samples, 107.7 M frames (215 MB as 16-bit), **1.9 s** on 4 threads; all loop points inside their samples |
+| Test riff, SoundFont, offline, 128-frame blocks | 241× real time, worst block 4.7 % |
+| Benchmark song, all 7 tracks on the SoundFont, offline, 128-frame blocks | 29× real time; median 3.3 %, p99 6.9 %, worst 30.4 % |
+| 8 × (SoundFont + VST3 gain insert), offline, 128-frame blocks | median 5.6 %, p99 10.1 %, worst 22.3 % |
+| Live, 128 frames, PipeWire at its configured quantum (1024) | ~47 xruns/s at 0.8 % load: the ALSA bridge, not our processing |
+| Live, 1024 or 2048 frames | 0 xruns |
+| Live, 128 frames, PipeWire quantum forced to 128 | 0 xruns in 4 s (18 late callbacks: no real-time priority in the VM) |
+| Allocations on the audio thread, all runs above | **0** |
+| Scan of Surge XT, Airwindows Consolidated, Dragonfly Reverb (Linux builds) | 14 plugins (7 CLAP, 7 VST3) in 238 ms: libraries load, factories list them |
+| VST3 test plugin (the `vst3` crate's gain example, separate controller) | loads, processes at unity gain, works as an insert live and offline, unloads |
+| Windows | compiles; clippy clean for `x86_64-pc-windows-msvc`; not run |
+
+**Test set A with real plugins (Linux builds, same machine, 2026-11-10).** Running them needed
+the owner's permission for Claude's session (a local allow rule for `audiocheck`).
+
+| Check | Result |
+|---|---|
+| `scan --load`: load, process 1 s on a separate thread, unload, all 14 plugins | **14 of 14**; Surge XT −3.1 dBFS on the test chord in both formats; Dragonfly −8.0 dBFS on clicks |
+| `scan --load --editor`: each editor opened for 2 s | **14 of 14** attach without errors; screenshots show Surge XT and Dragonfly Room Reverb fully drawn in our X11 windows, as CLAP and as VST3 |
+| Live: Surge XT → Dragonfly Room Reverb, editors open, 1024 frames, 15 s | CLAP: 0 xruns, average 3.5 %, highest callback 78.5 %; VST3: 0 xruns, 3.2 %, 40.0 %; **0 allocations** on the audio thread in both |
+| Offline, same chain, 128-frame blocks, 32 s | median 2.1 % (CLAP) / 2.2 % (VST3); **only block #0 over budget** (227 % / 209 %: the plugins' first process call); 0 allocations |
+| Offline, 8 × that chain (16 instances), 128-frame blocks | median 18–20 %; 24–25 of 6,000 blocks over budget, **every 256th block** (32,768 frames) |
+| The same with 8 × Surge XT alone / 8 × (SoundFont + Dragonfly) | Surge: median 6.6 %, nothing over budget after block #0; Dragonfly: median 19 %, the same periodic spikes: Dragonfly does extra work every 32,768 frames, and 8 instances started together line up |
+| CLAP vs VST3 audio of the same chain | same pitches (A3 arpeggio over A1 bass), RMS within 0.003, same stereo width; not sample-identical (Surge and Dragonfly randomise drift and modulation) |
+| Bug found and fixed | our VST3 teardown released the component before its processor and connection-point interfaces; DPF warned about it. The release order is now explicit |
+
+## Exit criteria
+
+| Criterion | Status |
+|---|---|
+| Stable at 128 samples on Windows | **open**: needs the Windows session, with ASIO |
+| Test set A plays | **passed on Linux** for Surge XT (CLAP and VST3), Airwindows Consolidated and Dragonfly Reverb, with editors; NAM has no Linux build, so it is part of the Windows session |
+| Test set B loads | **open**: needs the drummer's list; `audiocheck scan --load` is the check |
+
+## Consequences and open points
+
+- **Owner runs**: the Windows session and set B, as listed in the
+  [audiocheck README](../../tools/audiocheck/README.md). Results are added here.
+- **First process call**: plugins take about twice a 128-frame block on their first call. The
+  engine should run that call (and anything else that warms them up) before the transport
+  starts, so it never lands inside playback.
+- **Periodic plugin work lines up across instances** (Dragonfly every 32,768 frames). Two
+  mitigations, both planned anyway: process independent tracks in parallel (§12.1), and put
+  reverbs on buses rather than on every track.
+- **SoundFont load time** is too slow for the open-time budget (§16: first sound < 50 ms after
+  play, import < 500 ms). Options for M1: decode only the presets a song uses, in the
+  background; cache the decoded SF2 on disk after the first run; or ship the SF2 (~200 MB).
+- **Test plugins in the repository**: a small CLAP and VST3 plugin built from our own source
+  would let CI test the host on every push without third-party binaries.
+- **Linux**: try cpal's `pipewire` backend (needs `libpipewire-0.3-dev` and libclang) and the
+  `realtime` feature (real-time priority via RLIMIT_RTPRIO).
+- **Rough edges kept for now**: the CLAP log callback prints from whatever thread calls it;
+  VST3 `resizeView` is applied on the next main-loop turn rather than inside the call; plugin
+  libraries are never unloaded.

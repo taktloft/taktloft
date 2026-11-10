@@ -1,0 +1,433 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Hosting of CLAP and VST3 plugins: scanning, loading, processing and editor windows.
+//!
+//! **Status: spike S3** (plan §17, ADR 0002). One of the two crates allowed `unsafe` (plan
+//! §8); each `unsafe` block says why it is sound.
+//!
+//! Threads: a [`Plugin`] lives on the main thread (the thread that loaded it), which must
+//! also run [`MainLoop::run_once`] regularly: plugin editors, timers and callbacks are
+//! serviced there. The [`audio::Processor`] returned by [`Plugin::load`] goes to the audio
+//! engine and comes back through [`Plugin::shutdown`].
+//!
+//! Plugins run in the host's process. A crashing plugin takes the app down; running them in
+//! a separate process is planned for later (plan §3.9).
+
+use std::any::Any;
+use std::path::{Path, PathBuf};
+use std::time::{Duration, Instant};
+
+mod clap;
+mod scan;
+mod vst3;
+mod window;
+
+pub use scan::{default_paths, find_bundles, scan};
+pub use window::WindowId;
+
+use window::{WindowEvent, Windows};
+
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("cannot load {path}: {message}")]
+    Load { path: PathBuf, message: String },
+    #[error("{0}")]
+    Plugin(String),
+    #[error("{0}")]
+    Window(String),
+}
+
+/// How the host introduces itself to plugins.
+#[derive(Clone, Debug)]
+pub struct HostInfo {
+    pub name: String,
+    pub vendor: String,
+    pub url: String,
+    pub version: String,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Format {
+    Clap,
+    Vst3,
+}
+
+impl Format {
+    pub fn name(self) -> &'static str {
+        match self {
+            Format::Clap => "CLAP",
+            Format::Vst3 => "VST3",
+        }
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord, Hash)]
+pub enum Kind {
+    Instrument,
+    Effect,
+    Other,
+}
+
+/// A plugin found by [`scan`].
+#[derive(Clone, Debug)]
+pub struct PluginInfo {
+    pub format: Format,
+    /// The `.clap` file or `.vst3` bundle.
+    pub path: PathBuf,
+    /// CLAP plugin id, or the VST3 class id as 32 hex digits.
+    pub id: String,
+    pub name: String,
+    pub vendor: String,
+    pub version: String,
+    pub kind: Kind,
+    /// CLAP features or VST3 sub-categories, as the plugin states them.
+    pub categories: String,
+}
+
+/// What a plugin is activated for.
+#[derive(Clone, Copy, Debug)]
+pub struct AudioSetup {
+    pub sample_rate: f64,
+    /// The most frames per process call (the engine uses [`audio::MAX_BLOCK`]).
+    pub max_frames: u32,
+}
+
+enum Inner {
+    Clap(Box<clap::ClapPlugin>),
+    Vst3(Box<vst3::Vst3Plugin>),
+}
+
+/// A loaded, active plugin (main-thread side).
+pub struct Plugin {
+    inner: Inner,
+}
+
+impl Plugin {
+    /// Loads, instantiates and activates `info`'s plugin. The returned processor goes to the
+    /// audio engine; hand it back to [`Plugin::shutdown`] when the engine stops.
+    pub fn load(
+        info: &PluginInfo,
+        host: &HostInfo,
+        setup: AudioSetup,
+    ) -> Result<(Plugin, Box<dyn audio::Processor>), Error> {
+        Ok(match info.format {
+            Format::Clap => {
+                let (p, processor) = clap::ClapPlugin::load(info, host, setup)?;
+                (
+                    Plugin {
+                        inner: Inner::Clap(Box::new(p)),
+                    },
+                    processor,
+                )
+            }
+            Format::Vst3 => {
+                let (p, processor) = vst3::Vst3Plugin::load(info, host, setup)?;
+                (
+                    Plugin {
+                        inner: Inner::Vst3(Box::new(p)),
+                    },
+                    processor,
+                )
+            }
+        })
+    }
+
+    pub fn name(&self) -> &str {
+        match &self.inner {
+            Inner::Clap(p) => p.name(),
+            Inner::Vst3(p) => p.name(),
+        }
+    }
+
+    /// Audio ports or buses, as one line.
+    pub fn ports(&self) -> &str {
+        match &self.inner {
+            Inner::Clap(p) => p.ports(),
+            Inner::Vst3(p) => p.ports(),
+        }
+    }
+
+    /// Reported latency in frames.
+    pub fn latency(&self) -> u32 {
+        match &self.inner {
+            Inner::Clap(p) => p.latency(),
+            Inner::Vst3(p) => p.latency(),
+        }
+    }
+
+    pub fn has_editor(&self) -> bool {
+        match &self.inner {
+            Inner::Clap(p) => p.has_editor(),
+            Inner::Vst3(p) => p.has_editor(),
+        }
+    }
+
+    pub fn editor_is_open(&self) -> bool {
+        match &self.inner {
+            Inner::Clap(p) => p.editor_is_open(),
+            Inner::Vst3(p) => p.editor_is_open(),
+        }
+    }
+
+    fn editor_window(&self) -> Option<WindowId> {
+        match &self.inner {
+            Inner::Clap(p) => p.editor_window(),
+            Inner::Vst3(p) => p.editor_window(),
+        }
+    }
+
+    /// Whether `processor` (back from the audio engine) belongs to this plugin.
+    pub fn owns(&self, processor: &(dyn Any + Send)) -> bool {
+        match &self.inner {
+            Inner::Clap(p) => p.owns(processor),
+            Inner::Vst3(p) => p.owns(processor),
+        }
+    }
+
+    /// Closes the editor, deactivates and destroys the plugin. `processor` is the plugin's
+    /// processor back from the engine (if the engine handed it back).
+    pub fn shutdown(self, main_loop: &mut MainLoop, processor: Option<Box<dyn Any + Send>>) {
+        match self.inner {
+            Inner::Clap(p) => p.shutdown(&mut main_loop.windows, processor),
+            Inner::Vst3(p) => p.shutdown(&mut main_loop.windows, processor),
+        }
+    }
+}
+
+/// The main-thread loop for plugins: editor windows, plugin timers, file descriptors and
+/// callbacks.
+#[derive(Default)]
+pub struct MainLoop {
+    windows: Windows,
+}
+
+impl MainLoop {
+    pub fn new() -> MainLoop {
+        MainLoop::default()
+    }
+
+    pub fn open_editor(&mut self, plugin: &mut Plugin) -> Result<(), Error> {
+        match &mut plugin.inner {
+            Inner::Clap(p) => p.open_editor(&mut self.windows),
+            Inner::Vst3(p) => p.open_editor(&mut self.windows),
+        }
+    }
+
+    pub fn close_editor(&mut self, plugin: &mut Plugin) {
+        match &mut plugin.inner {
+            Inner::Clap(p) => p.close_editor(&mut self.windows),
+            Inner::Vst3(p) => p.close_editor(&mut self.windows),
+        }
+    }
+
+    /// Services windows and plugins, waiting at most `max_wait` for something to happen.
+    pub fn run_once(&mut self, plugins: &mut [Plugin], max_wait: Duration) {
+        let deadline = Instant::now() + max_wait;
+        let next_timer = plugins
+            .iter()
+            .filter_map(|p| match &p.inner {
+                Inner::Clap(c) => c.next_timer(),
+                Inner::Vst3(_) => None,
+            })
+            .chain(platform_next_timer())
+            .min();
+        let wake = next_timer.map_or(deadline, |t| t.min(deadline));
+        let timeout = wake.saturating_duration_since(Instant::now());
+        self.wait(plugins, timeout);
+
+        for event in self.windows.events() {
+            let (WindowEvent::CloseRequested(id) | WindowEvent::Resized(id, _, _)) = event;
+            let Some(plugin) = plugins.iter_mut().find(|p| p.editor_window() == Some(id)) else {
+                continue;
+            };
+            match (event, &mut plugin.inner) {
+                (WindowEvent::CloseRequested(_), Inner::Clap(p)) => {
+                    p.close_editor(&mut self.windows)
+                }
+                (WindowEvent::CloseRequested(_), Inner::Vst3(p)) => {
+                    p.close_editor(&mut self.windows)
+                }
+                (WindowEvent::Resized(_, w, h), Inner::Clap(p)) => {
+                    p.window_resized(&mut self.windows, w, h)
+                }
+                (WindowEvent::Resized(_, w, h), Inner::Vst3(p)) => {
+                    p.window_resized(&mut self.windows, w, h)
+                }
+            }
+        }
+        #[cfg(target_os = "linux")]
+        vst3::run_loop::fire_timers(Instant::now());
+        for plugin in plugins.iter_mut() {
+            match &mut plugin.inner {
+                Inner::Clap(p) => p.idle(&mut self.windows),
+                Inner::Vst3(p) => p.idle(&mut self.windows),
+            }
+        }
+    }
+
+    /// Linux: poll the X connection and the plugins' file descriptors.
+    #[cfg(target_os = "linux")]
+    #[allow(unsafe_code)]
+    fn wait(&mut self, plugins: &mut [Plugin], timeout: Duration) {
+        use clack_extensions::posix_fd::FdFlags;
+        use rustix::event::{PollFd, PollFlags, Timespec, poll};
+        use std::os::fd::BorrowedFd;
+
+        // (fd, owner: Some(plugin index) for CLAP, None for X11 / the VST3 run loop)
+        let mut watched: Vec<(i32, Option<usize>, bool, PollFlags)> = Vec::new();
+        if let Some(fd) = self.windows.fd() {
+            watched.push((fd, None, false, PollFlags::IN));
+        }
+        for fd in vst3::run_loop::fds() {
+            watched.push((fd, None, true, PollFlags::IN));
+        }
+        for (i, plugin) in plugins.iter().enumerate() {
+            if let Inner::Clap(p) = &plugin.inner {
+                for (fd, flags) in p.fds() {
+                    let mut events = PollFlags::empty();
+                    if flags.contains(FdFlags::READ) {
+                        events |= PollFlags::IN;
+                    }
+                    if flags.contains(FdFlags::WRITE) {
+                        events |= PollFlags::OUT;
+                    }
+                    watched.push((fd, Some(i), false, events));
+                }
+            }
+        }
+        // SAFETY: the descriptors are open for the duration of this call: the X connection
+        // is ours, and plugins unregister descriptors before closing them (CLAP posix-fd
+        // and VST3 IRunLoop contracts). Nothing runs between building and polling.
+        let borrowed: Vec<BorrowedFd<'_>> = watched
+            .iter()
+            .map(|(fd, ..)| unsafe { BorrowedFd::borrow_raw(*fd) })
+            .collect();
+        let mut fds: Vec<PollFd<'_>> = borrowed
+            .iter()
+            .zip(&watched)
+            .map(|(fd, (_, _, _, events))| PollFd::from_borrowed_fd(*fd, *events))
+            .collect();
+        let timespec = Timespec {
+            tv_sec: timeout.as_secs() as i64,
+            tv_nsec: i64::from(timeout.subsec_nanos()),
+        };
+        if poll(&mut fds, Some(&timespec)).unwrap_or(0) == 0 {
+            return;
+        }
+        let ready: Vec<(i32, Option<usize>, bool, PollFlags)> = fds
+            .iter()
+            .zip(&watched)
+            .filter(|(p, _)| !p.revents().is_empty())
+            .map(|(p, (fd, owner, vst3, _))| (*fd, *owner, *vst3, p.revents()))
+            .collect();
+        drop(fds);
+        for (fd, owner, is_vst3, revents) in ready {
+            if is_vst3 {
+                vst3::run_loop::fd_ready(fd);
+            } else if let Some(i) = owner
+                && let Inner::Clap(p) = &mut plugins[i].inner
+            {
+                let mut flags = FdFlags::empty();
+                if revents.contains(PollFlags::IN) {
+                    flags |= FdFlags::READ;
+                }
+                if revents.contains(PollFlags::OUT) {
+                    flags |= FdFlags::WRITE;
+                }
+                if revents.intersects(PollFlags::ERR | PollFlags::HUP) {
+                    flags |= FdFlags::ERROR;
+                }
+                p.on_fd(fd, flags);
+            }
+        }
+    }
+
+    /// Windows: pump window messages (ours and the plugins' child windows).
+    #[cfg(windows)]
+    fn wait(&mut self, _plugins: &mut [Plugin], timeout: Duration) {
+        self.windows.pump(timeout);
+    }
+
+    #[cfg(not(any(target_os = "linux", windows)))]
+    fn wait(&mut self, _plugins: &mut [Plugin], timeout: Duration) {
+        std::thread::sleep(timeout);
+    }
+}
+
+#[cfg(target_os = "linux")]
+fn platform_next_timer() -> Option<Instant> {
+    vst3::run_loop::next_timer()
+}
+
+#[cfg(not(target_os = "linux"))]
+fn platform_next_timer() -> Option<Instant> {
+    None
+}
+
+/// Finds plugins by a selector: a name (case-insensitive substring), optionally prefixed by
+/// `clap:` or `vst3:`. Exact name matches win over substring matches.
+pub fn select<'a>(plugins: &'a [PluginInfo], selector: &str) -> Vec<&'a PluginInfo> {
+    let (format, name) = match selector.split_once(':') {
+        Some((f, n)) if f.eq_ignore_ascii_case("clap") => (Some(Format::Clap), n),
+        Some((f, n)) if f.eq_ignore_ascii_case("vst3") => (Some(Format::Vst3), n),
+        _ => (None, selector),
+    };
+    let name = name.to_lowercase();
+    let candidates: Vec<&PluginInfo> = plugins
+        .iter()
+        .filter(|p| format.is_none_or(|f| p.format == f))
+        .collect();
+    let exact: Vec<&PluginInfo> = candidates
+        .iter()
+        .copied()
+        .filter(|p| p.name.to_lowercase() == name)
+        .collect();
+    if !exact.is_empty() {
+        return exact;
+    }
+    candidates
+        .into_iter()
+        .filter(|p| p.name.to_lowercase().contains(&name))
+        .collect()
+}
+
+/// The file name of a plugin path, for messages.
+pub fn short_path(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| path.display().to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn info(format: Format, name: &str) -> PluginInfo {
+        PluginInfo {
+            format,
+            path: PathBuf::from(name),
+            id: String::new(),
+            name: name.to_string(),
+            vendor: String::new(),
+            version: String::new(),
+            kind: Kind::Effect,
+            categories: String::new(),
+        }
+    }
+
+    #[test]
+    fn select_prefers_exact_names_and_honours_the_format() {
+        let list = vec![
+            info(Format::Clap, "Surge XT"),
+            info(Format::Vst3, "Surge XT"),
+            info(Format::Clap, "Surge XT Effects"),
+        ];
+        assert_eq!(select(&list, "surge xt").len(), 2);
+        let vst3 = select(&list, "vst3:Surge XT");
+        assert_eq!(vst3.len(), 1);
+        assert_eq!(vst3[0].format, Format::Vst3);
+        assert_eq!(select(&list, "clap:effects").len(), 1);
+        assert!(select(&list, "dragonfly").is_empty());
+    }
+}
