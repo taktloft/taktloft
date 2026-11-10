@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-10
 area: plugins, legal
 ---
 
@@ -13,7 +13,8 @@ which is fine now that the app itself is GPL.
 **Used by:** `docs/PLAN.md` §4.2 (keeping the licence choice open), §8 (tech stack), §12.6
 (recommended plugins, test sets), spike S3
 
-**Related:** [sound-content-licences](sound-content-licences.md) (licences of the sounds
+**Related:** [plugin-hosting](plugin-hosting.md) (how we host them from Rust, S3 results),
+[sound-content-licences](sound-content-licences.md) (licences of the sounds
 and engines we would bundle), [open-source-licences](open-source-licences.md) (licence
 compatibility, GPL hosts and plugins)
 
@@ -38,6 +39,18 @@ compatibility, GPL hosts and plugins)
 | Surge XT | Synth + effects | GPL-3.0 | VST3, CLAP |
 | Dragonfly Reverb | Reverbs | GPL-3.0+ | VST3, CLAP |
 | Airwindows Consolidated | Hundreds of effects | MIT | VST3, CLAP |
+
+**Releases and Linux builds** (**verified**: GitHub releases API, 2026-11-10)
+
+| Plugin | Latest release | Linux build |
+|---|---|---|
+| Surge XT | 1.3.4, 2024-08-11 (`surge-synthesizer/releases-xt`) | yes: VST3, CLAP, LV2 (`pluginsonly` tarball, 97 MB) |
+| Airwindows Consolidated | rolling "DAWPlugin" release, build 2026-11-08 (`baconpaul/airwin2rack`), version 1.2026.313 | yes: VST3, CLAP, LV2 (zip, 33 MB) |
+| Dragonfly Reverb | 3.2.10, 2023-04-23 (`michaelwillis/dragonfly-reverb`) | yes: VST3, CLAP, LV2, VST2 (four reverbs) |
+| Neural Amp Modeler | v0.7.15, 2026-06-02 (`sdatkinson/NeuralAmpModelerPlugin`); v0.7.14 and v0.7.15 have no files attached on GitHub, v0.7.13 (2024-12-21) has Windows and macOS builds | no |
+
+All three Linux builds load their shared libraries on Kali (no missing libraries in `ldd`)
+and expose 14 plugins between them (7 CLAP, 7 VST3). **verified**: own check, 2026-11-10
 
 **Hosting and licensing**
 
@@ -64,3 +77,4 @@ compatibility, GPL hosts and plugins)
 - 2026-11-08: plugin candidates collected (recorded in `docs/PLAN.md` §12.6 v0.3)
 - 2026-11-09: moved into the vault, together with the SDK licence facts from plan §4.2 and §8
 - 2026-11-09: SDK licences verified from licence files (ASIO still reported); GPL bundling question moot after the GPL decision
+- 2026-11-10: release dates and Linux builds of the test-set-A plugins (spike S3)

@@ -1,0 +1,111 @@
+---
+updated: 2026-11-10
+area: plugins, rust, platforms
+---
+
+# Hosting CLAP and VST3 plugins from Rust
+
+**Summary:** Both formats can be hosted from Rust with permissively licensed crates from
+crates.io: CLAP through `clack-host` 0.2 (safe wrapper), VST3 through the raw `vst3` 0.3
+bindings plus our own host-side COM objects. On Linux our host runs Surge XT (JUCE), Dragonfly
+Reverb (DPF) and Airwindows Consolidated as CLAP and VST3, including their editors, with no
+allocation on the audio thread. On Linux, editors need a host run loop (VST3 `IRunLoop`, CLAP
+`posix-fd` + `timer`) and an X11 parent window.
+
+**Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §12, §17 (S3), §20
+
+**Related:** [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (SDK
+licences, the plugins we test with), [rust-crates](rust-crates.md) (crate versions and
+licences), [audio-devices-and-latency](audio-devices-and-latency.md) (the audio side of S3)
+
+## Findings
+
+### CLAP
+
+- `clack-host` 0.2.0 and `clack-extensions` 0.2.0 are published on crates.io (MIT OR
+  Apache-2.0, Rust ≥ 1.85); before, clack was a git-only dependency. The host-side extension
+  traits in `clack-extensions` need its `clack-host` feature. **verified**: `cargo info`,
+  build, 2026-11-10
+- clack's repository has a complete example host (`host/examples/cpal`: cpal output, winit
+  window, timers, embedded or floating GUI) but it doesn't implement the POSIX-fd extension.
+  Example plugins (`gain`, `gain-gui`, `polysynth`, `gain-presets`) are in
+  `plugin/examples/` of the repository, not in the published crates. **verified**: source at
+  tag v0.2 via the GitHub API and raw files, 2026-11-10
+- The CLAP spec lets the host coarsen timer periods; clack's example clamps to ≥ 10 ms.
+  **verified**: clack example source, 2026-11-10
+
+### VST3
+
+- The `vst3` crate 0.3.0 (coupler-rs/vst3-rs, MIT OR Apache-2.0) contains bindings generated
+  from the SDK headers and shipped pre-generated (no build script, no SDK, no libclang), plus
+  `com-scrape-types` for COM pointers (`ComPtr`, `ComRef`) and for implementing interfaces in
+  Rust (`Class` + `ComWrapper`, multiple interfaces per object). Everything is `unsafe`; there
+  is no host abstraction. **verified**: crate source, 2026-11-10
+- The bindings' enums are `int` on Windows and `unsigned int` elsewhere (`DefaultEnumType`),
+  so casts differ per platform. **verified**: `support.rs`, 2026-11-10
+- The SDK headers in the bindings already define a `WaylandSurfaceID` platform type next to
+  `X11EmbedWindowID` and `HWND`. **verified**: `bindings.rs`, 2026-11-10
+- Module entry points: Linux exports `ModuleEntry(void* dlopen_handle)`/`ModuleExit`, Windows
+  optionally `InitDll`/`ExitDll`, all export `GetPluginFactory`. Bundle layout:
+  `Name.vst3/Contents/x86_64-linux/Name.so`, `Name.vst3/Contents/x86_64-win/Name.vst3` (or a
+  single-file `Name.vst3` on Windows). **verified**: the `vst3` crate's gain example exports
+  exactly these; Linux bundles of Surge XT, Dragonfly and Airwindows have this layout,
+  2026-11-10
+- On Linux, VST3 editors find the host run loop by querying `IRunLoop` on the `IPlugFrame`;
+  some look on the host context instead, so we offer it on both. **reported**: from
+  experience with JUCE-based plugins, not confirmed in the SDK docs this session
+- The `vst3` crate's `gain` example is a usable test plugin: a processor with a separate edit
+  controller, no editor, no connection points. Our host loads it, processes at unity gain and
+  unloads it. **verified**: own test, `audiocheck scan --load`, 2026-11-10
+
+### Measured with our host (S3)
+
+- Scanning Surge XT 1.3.4, Airwindows Consolidated (build 2026-11-08) and Dragonfly Reverb
+  3.2.10, Linux builds, CLAP and VST3: 14 plugins in 238 ms, every library loaded and every
+  factory enumerated. Kinds reported: Surge XT "instrument", the rest "audio-effect"/"Fx".
+  **verified**: own measurement, `audiocheck scan`, 2026-11-10
+
+- Load, process and unload, Linux builds: all 14 plugins pass (`audiocheck scan --load`);
+  every editor attaches (`--editor`), and screenshots show Surge XT and Dragonfly Room Reverb
+  fully drawn in our X11 windows as CLAP and as VST3. **verified**: own test, 2026-11-10
+- Surge XT → Dragonfly Room Reverb at 48 kHz: live at 1024 frames with editors open, 0 xruns
+  and 0 audio-thread allocations in either format (CLAP 3.5 %, VST3 3.2 % average load);
+  offline at 128-frame blocks, median 2.1–2.2 % per block. **verified**: own measurement,
+  2026-11-10
+- The first `process` call of these plugins costs about twice a 128-frame block (2.67 ms);
+  every later block of a single chain stays under budget. **verified**: own measurement,
+  2026-11-10
+- Dragonfly Room Reverb does extra work every 32,768 frames: 8 instances started together
+  push those blocks to 120–210 % of a 128-frame budget, while 8 Surge XT instances stay under
+  budget (median 6.6 %). **verified**: own measurement, 2026-11-10
+- DPF's VST3 wrapper (Dragonfly) counts references per interface and prints "DPF warning:
+  asked to delete component while audio processor still active" (and the same for the
+  connection points) when the host releases the component before those interfaces. Releasing
+  connection points and the processor first silences it. **verified**: own test, 2026-11-10
+- Both formats of Surge XT render the same notes at the same level through our host; the audio
+  isn't sample-identical because Surge's oscillator drift and Dragonfly's modulation are
+  randomised. **verified**: own measurement, 2026-11-10
+
+## Dead ends
+
+- Running the downloaded plugin binaries (`audiocheck scan --load`) and building clack's
+  example plugins from downloaded source were both refused by the Claude Code session's
+  auto-mode safety classifier ("Code from External"). Building the `vst3` crate's example
+  from the local cargo registry was allowed. The owner then added a local allow rule for
+  `./target/release/audiocheck` (in the git-ignored `.claude/settings.local.json`), which let
+  the plugin runs through (2026-11-10)
+
+## Open questions
+
+- Do Surge XT, Dragonfly, Airwindows and NAM process and show their editors on Windows (Win32
+  windows are untested)? Run the commands in `tools/audiocheck/README.md`.
+- Does any common plugin need `resizeView` handled synchronously (we defer it by one loop
+  turn)?
+- Which plugins need `IComponentHandler2`, `IPlugInterfaceSupport` or
+  `IPlugViewContentScaleSupport`? Find out with set B.
+
+## Changelog
+
+- 2026-11-10: created during spike S3
+- 2026-11-10: results with the real test-set-A plugins on Linux (load, editors, load figures,
+  Dragonfly's periodic work, DPF teardown warning)

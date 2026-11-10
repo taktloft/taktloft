@@ -1,0 +1,50 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The audio engine: device output, the processing graph and the transport.
+//!
+//! **Status: spike S3** (plan §17, ADR 0002). The pieces are the real design in miniature:
+//!
+//! - The audio callback is the clock (plan §10.3): each callback advances the transport by the
+//!   number of frames the device asks for, and the [`Sequence`] of each track emits the events
+//!   that fall into that window, sample-accurately.
+//! - Nothing on the audio thread allocates, locks or does I/O (plan §12.1). The main thread
+//!   talks to it through wait-free queues ([`Command`]); the graph travels back to the main
+//!   thread on shutdown so plugins are deactivated there, not on the audio thread.
+//! - [`Stats`] are updated with atomics from the callback, so the load can be watched live.
+//!
+//! Not in the spike: the playback compiler (score → performance events, plan §12.2), parallel
+//! track processing, plugin delay compensation, swapping the graph while playing.
+
+mod alloc;
+mod device;
+mod graph;
+mod processor;
+mod sequence;
+mod stats;
+
+pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
+pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
+pub use graph::{Command, Graph, Track};
+pub use processor::{Event, EventKind, Processor};
+pub use sequence::{Note, Sequence};
+pub use stats::{Stats, StatsSnapshot};
+
+/// The largest number of frames any processor is asked to process at once. Device buffers
+/// larger than this are split. Plugins are activated with this as their maximum block size.
+pub const MAX_BLOCK: usize = 1024;
+
+/// Errors of the audio engine.
+#[derive(Debug, thiserror::Error)]
+pub enum Error {
+    #[error("audio device: {0}")]
+    Device(#[from] cpal::Error),
+    #[error("no audio host named {0:?} (available: {1})")]
+    UnknownHost(String, String),
+    #[error("no output device matching {0:?}")]
+    NoDevice(String),
+    #[error("the device offers no output format we can use ({0})")]
+    NoFormat(String),
+    #[error("the audio thread did not hand back the graph within {0} ms")]
+    ShutdownTimeout(u64),
+}
