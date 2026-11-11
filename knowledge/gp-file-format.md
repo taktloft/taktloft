@@ -19,7 +19,8 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
 one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md)
 (alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with),
-[music-fonts](music-fonts.md) (how layout draws drum positions)
+[music-fonts](music-fonts.md) (how layout draws drum positions),
+[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents)
 
 Sources: "own analysis" = the benchmark file in `bench/corpus/` (GP 8.0.0, GPIF revision 13001),
 examined with Python and with `gpstat`, 2026-11-08 and 2026-11-09. "alphaTab" =
@@ -131,7 +132,18 @@ in the benchmark file are **verified**.
   flags), `<AntiAccent>Normal</AntiAccent>` (ghost note), properties PalmMuted, Muted, Slide
   (`Flags`), HopoOrigin/HopoDestination, Harmonic + HarmonicType (`HType`) + HarmonicFret
   (`HFret`), Bended + BendOrigin/Middle/Destination Offset/Value (`Float`). **verified**: own
-  analysis. Meaning of accent bits, slide flags and bend units: **unverified**
+  analysis
+- Bend values are 25 per quarter tone (100 = a whole tone, i.e. semitones = value / 50);
+  bend offsets are percent of the note's duration (0–100). Without middle offsets, alphaTab
+  puts the middle value at half the note. **reported**: alphaTab
+  [`GpifParser.ts`](https://github.com/CoderLine/alphaTab/blob/main/packages/alphatab/src/importer/GpifParser.ts)
+  (`_bendPointValueFactor` = 1/25 per quarter tone, offsets scaled from 0–100), checked
+  2026-11-11
+- Slide `Flags` bits: 1 shift slide, 2 legato slide (both to the next note), 4 slide out
+  downwards, 8 slide out upwards, 16 slide in from below, 32 slide in from above, 64 pick
+  slide down, 128 pick slide up. **reported**: alphaTab `GpifParser.ts`, checked 2026-11-11
+- `Accent` bits: 0x01 staccato, 0x04 heavy accent, 0x08 accent, 0x10 tenuto. **reported**:
+  alphaTab `GpifParser.ts`, checked 2026-11-11. Used by `crates/guitar/src/score.rs` (S4)
 - Drums: `InstrumentArticulation` is an index into the track's articulations, flattened in file
   order across all `InstrumentSet/Elements/Element/Articulations` (95 in the benchmark kit).
   Each articulation has Name, StaffLine, Noteheads, InputMidiNumbers, OutputMidiNumber,
@@ -164,8 +176,9 @@ in the benchmark file are **verified**.
 
 - Which GPIF revisions do GP7.0 through the latest GP8 write, and what changes between them?
   (needs files from other versions)
-- Does `Midi` include the capo? Meaning of accent bits, slide flags, bend value units
-  (needs files with these, compared with what GP shows)
+- Does `Midi` include the capo? (needs a file with a capo)
+- Bend units, slide and accent bits are known from alphaTab only; confirm against what GP8
+  shows for a file with each (the étude typed into GP8 in S4's listening test would do)
 - `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined in
   alphaTab yet)
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
@@ -180,3 +193,4 @@ in the benchmark file are **verified**.
   bars are **not** deduplicated, only beats and notes. Removed the unverified alphaTab licence
   line (verified in open-source-licences)
 - 2026-11-11: drum `StaffLine` meaning (spike S2)
+- 2026-11-11: bend units, slide flags and accent bits from alphaTab's parser (spike S4)

@@ -41,12 +41,15 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 | `crates/audio` | Audio engine: device output (cpal), processing graph, transport, load statistics |
 | `crates/synth` | Built-in sound sources: SoundFont (SF2/SF3) player |
 | `crates/plugins` | CLAP and VST3 hosting and plugin editor windows |
+| `crates/guitar` | Built-in guitar and bass DI engine: physical string model, score-to-string events, a technique étude |
+| `crates/amp` | Built-in amp chain: NAM amp models (NAM's C++ core, vendored in `crates/amp/vendor`, or `nam-rs`) and cabinet convolution |
 | `crates/layout` | Horizontal score layout with time-aligned spacing, display lists, the glyph atlas (fonts in `crates/layout/fonts/`) |
 | `crates/engine` | The engine behind the UI: document + layout, the binary command protocol, the demo song |
 | `apps/desktop` | The desktop app (Tauri 2) ([README](apps/desktop/README.md)) |
 | `ui` | The user interface: TypeScript, WebGL2 score canvas ([README](ui/README.md)) |
 | `tools/gpstat` | Statistics, import timing and the monster benchmark generator ([README](tools/gpstat/README.md)) |
 | `tools/audiocheck` | Audio devices, SoundFont playback, plugin loading and DSP load ([README](tools/audiocheck/README.md)) |
+| `tools/tonecheck` | Guitar sound: renders, amp models, CPU, tuning and the blind listening test ([README](tools/tonecheck/README.md)) |
 | `tools/docbench` | Times the document store on real songs: import, save, open, edit, undo, paste, sync ([README](tools/docbench/README.md)) |
 | `tools/layoutbench` | Times layout and the engine's share of a keystroke ([README](tools/layoutbench/README.md)) |
 | `tools/devserver` | Serves the UI and the engine over HTTP for browser tests ([README](tools/devserver/README.md)) |

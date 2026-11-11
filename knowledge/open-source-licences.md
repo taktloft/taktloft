@@ -21,7 +21,8 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 [documentation-tooling](documentation-tooling.md) (docs licence CC-BY-4.0, tool licences),
 [rust-crates](rust-crates.md) (licences of the crates in use), [gp-file-format](gp-file-format.md)
 (alphaTab as the format reference),
-[music-fonts](music-fonts.md) (the OFL fonts we bundle), [ui-tooling](ui-tooling.md) (npm licences)
+[music-fonts](music-fonts.md) (the OFL fonts we bundle), [ui-tooling](ui-tooling.md) (npm licences),
+[nam-inference](nam-inference.md) (licences of the NAM inference libraries)
 
 ## Findings
 
@@ -51,6 +52,7 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 | CLAP | **MIT** | **verified**: [clap LICENSE](https://github.com/free-audio/clap/blob/main/LICENSE) |
 | clack (Rust CLAP) | MIT (LICENSE-MIT present) | **verified**: [clack](https://github.com/prokopyl/clack) |
 | NeuralAmpModelerCore | **MIT** | **verified**: [LICENSE](https://github.com/sdatkinson/NeuralAmpModelerCore/blob/main/LICENSE) |
+| Eigen (NAM core's maths library) | **MPL-2.0** ("primarily"; a few files BSD/Apache/MINPACK, one LGPL-derived sparse solver NAM doesn't use): GPL-compatible | **verified**: `COPYING.README` and `COPYING.MPL2` in NAM core v0.6.0's submodule, 2026-11-11 |
 | JUCE | modules dual-licensed **AGPLv3** or commercial JUCE 9 licence | **verified**: [JUCE LICENSE.md](https://github.com/juce-framework/JUCE/blob/master/LICENSE.md) |
 | ASIO SDK | dual: Steinberg proprietary **or GPLv3**, announced 2025-10-15 (with OBS partnership) | **reported**: [heise](https://heise.de/-10963451), [CDM](https://cdm.link/open-steinberg-vst3-and-asio/), [Steinberg press release PDF](https://ocl-steinberg-live.steinberg.net/_storage/asset/808575/storage/master/Press%20Release%20-%202025-10-15%20-%20OBS%20Partnership-%20EN.pdf) |
 
@@ -120,3 +122,5 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 - 2026-11-09: linked to documentation-tooling
 - 2026-11-09: linked rust-crates and gp-file-format (spike S0)
 - 2026-11-11: links to the notes of spike S2
+- 2026-11-11: linked to nam-inference (spike S4)
+- 2026-11-11: Eigen's licence (spike S4)

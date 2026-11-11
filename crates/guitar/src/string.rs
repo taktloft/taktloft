@@ -1,0 +1,478 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! One string: a single-delay-loop waveguide (extended Karplus–Strong).
+//!
+//! The loop is a delay line of one period, read with Lagrange interpolation so its length can
+//! change smoothly (bends, slides, vibrato), followed by a loss filter (frequency-dependent
+//! decay) and a dispersion allpass (inharmonicity of a stiff string). A pluck adds a short
+//! excitation into the loop: a pulse whose width is the pick's distance from the bridge
+//! (this gives the comb-shaped spectrum of a plucked string), softened by the pick's
+//! hardness, plus a little noise. The output is taken like a magnetic pickup sees it: the
+//! loop signal minus a copy delayed by the pickup's distance from the bridge.
+
+use std::f64::consts::PI;
+
+use crate::dsp::{
+    DISPERSION_STAGES, DelayLine, Dispersion, LossFilter, Rng, allpass_phase_delay, fit_dispersion,
+    loss_coefficients, loss_phase_delay, pitch_to_hz,
+};
+use crate::{Attack, Mute};
+
+/// Samples between control updates (pitch, loss filter).
+pub const CONTROL: usize = 16;
+
+/// Frets with a precomputed dispersion coefficient; higher pitches use the last one.
+const FRETS: usize = 49;
+
+/// Physical description of one string.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StringSpec {
+    /// MIDI pitch of the open string (capo included).
+    pub open_pitch: f64,
+    /// Scale length in metres.
+    pub scale: f64,
+    /// Inharmonicity coefficient of the open string; it grows with 1/length².
+    pub inharmonicity: f64,
+    /// Decay to −60 dB of the fundamental at the open string's pitch, in seconds; higher
+    /// notes decay faster (∝ f^−0.6).
+    pub t60: f64,
+    /// Decay at 4 kHz, in seconds (wound strings lose their highs sooner).
+    pub t60_high: f64,
+    /// Where the string is plucked, in metres from the bridge.
+    pub pluck_position: f64,
+    /// The two coils of the pickup (equal for a single coil), in metres from the bridge.
+    pub pickup_positions: [f64; 2],
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Damping {
+    Ringing,
+    Palm,
+    Released,
+    Dead,
+}
+
+pub struct StringVoice {
+    spec: StringSpec,
+    fs: f64,
+    line: DelayLine,
+    loss: LossFilter,
+    dispersion: Dispersion,
+    /// Dispersion coefficient per fret.
+    dispersion_table: [f32; FRETS],
+    excitation: Vec<f32>,
+    excitation_len: usize,
+    excitation_pos: usize,
+    rng: Rng,
+
+    /// Fretted pitch (no bend, vibrato or harmonic).
+    fret_pitch: f64,
+    /// Semitones added for a harmonic (12·log2 n).
+    harmonic_offset: f64,
+    /// Pitch the glide or step is heading to (fretted, with bend).
+    target: f64,
+    /// Current smoothed pitch (fretted, with bend; no vibrato or harmonic).
+    pitch: f64,
+    glide: Option<Glide>,
+    vibrato_depth: f64,
+    vibrato_rate: f64,
+    vibrato_phase: f64,
+    vibrato_fade: f64,
+
+    damping: Damping,
+    /// Pitch and damping the loss filter was computed for.
+    loss_for: Option<(f64, Damping)>,
+    loss_a: f64,
+    dispersion_c: f64,
+
+    /// Current and per-sample change of the loop delay.
+    delay: f32,
+    delay_step: f32,
+    /// Pickup comb delays.
+    pickup: [f32; 2],
+    /// Samples of the old vibration still to be damped by the pick touching the string.
+    contact_left: usize,
+    contact_pos: usize,
+    contact_ramp: usize,
+    contact_floor: f32,
+
+    active: bool,
+    quiet_blocks: u32,
+    control_pos: usize,
+}
+
+#[derive(Clone, Copy, Debug)]
+struct Glide {
+    from: f64,
+    to: f64,
+    frames: u32,
+    done: u32,
+    stepped: bool,
+}
+
+/// Pitch smoothing time constant (fret steps of a slide, hammer-ons).
+const SMOOTH_SECONDS: f64 = 0.0015;
+
+impl StringVoice {
+    pub fn new(spec: StringSpec, fs: f64, seed: u32) -> StringVoice {
+        // Longest period: the open string dropped by an octave (whammy, detuning), at least
+        // 20 Hz.
+        let lowest = pitch_to_hz(spec.open_pitch - 12.0).max(20.0);
+        let line = DelayLine::new((fs / lowest).ceil() as usize + 8);
+        let mut dispersion_table = [0.0f32; FRETS];
+        for (fret, c) in dispersion_table.iter_mut().enumerate() {
+            let pitch = spec.open_pitch + fret as f64;
+            let f0 = pitch_to_hz(pitch);
+            let b = spec.inharmonicity * (2.0 * fret as f64 / 12.0).exp2();
+            let (_, a) = loss_for(&spec, f0, Damping::Ringing, fs);
+            *c = fit_dispersion(f0, b, fs, |w| loss_phase_delay(a, w)) as f32;
+        }
+        let excitation = vec![0.0; (fs * 0.08) as usize];
+        StringVoice {
+            spec,
+            fs,
+            line,
+            loss: LossFilter::default(),
+            dispersion: Dispersion::default(),
+            dispersion_table,
+            excitation,
+            excitation_len: 0,
+            excitation_pos: 0,
+            rng: Rng::new(seed),
+            fret_pitch: spec.open_pitch,
+            harmonic_offset: 0.0,
+            target: spec.open_pitch,
+            pitch: spec.open_pitch,
+            glide: None,
+            vibrato_depth: 0.0,
+            vibrato_rate: 0.0,
+            vibrato_phase: 0.0,
+            vibrato_fade: 0.0,
+            damping: Damping::Ringing,
+            loss_for: None,
+            loss_a: 0.0,
+            dispersion_c: 0.0,
+            delay: 2.0,
+            delay_step: 0.0,
+            pickup: [1.0; 2],
+            contact_left: 0,
+            contact_pos: 0,
+            contact_ramp: 1,
+            contact_floor: 0.0,
+            active: false,
+            quiet_blocks: 0,
+            control_pos: 0,
+        }
+    }
+
+    pub fn is_active(&self) -> bool {
+        self.active
+    }
+
+    /// Sounding pitch now (with bend, vibrato and harmonic), for tests.
+    pub fn sounding_pitch(&self) -> f64 {
+        self.pitch + self.harmonic_offset + self.vibrato_offset()
+    }
+
+    /// A new note: the pick (or finger) stops what the string was doing and excites it.
+    #[allow(clippy::too_many_arguments)]
+    pub fn pluck(
+        &mut self,
+        pitch: f64,
+        velocity: f32,
+        attack: Attack,
+        mute: Mute,
+        harmonic: u8,
+        upstroke: bool,
+    ) {
+        let was_active = self.active;
+        self.fret_pitch = pitch;
+        self.harmonic_offset = 12.0 * f64::from(harmonic.max(1)).log2();
+        self.target = pitch;
+        self.pitch = pitch;
+        self.glide = None;
+        self.vibrato_depth = 0.0;
+        self.vibrato_fade = 0.0;
+        self.damping = match mute {
+            Mute::Open => Damping::Ringing,
+            Mute::Palm => Damping::Palm,
+            Mute::Dead => Damping::Dead,
+        };
+        self.retune_now();
+        if was_active {
+            // The pick touches the string before releasing it: the old vibration mostly
+            // stops. Damp what is read during the next period, which is all of it, but none
+            // of the new excitation (it comes round only after a period).
+            self.contact_left = (self.delay as usize).saturating_sub(4);
+            self.contact_pos = 0;
+            self.contact_ramp = ((0.001 * self.fs) as usize).clamp(1, self.contact_left.max(1));
+            self.contact_floor = match attack {
+                Attack::Pick | Attack::Finger => 0.12,
+                _ => 0.3,
+            };
+        } else {
+            self.line.clear();
+            self.loss.reset();
+            self.dispersion.reset();
+        }
+        self.excite(velocity, attack, mute, harmonic, upstroke);
+        self.active = true;
+        self.quiet_blocks = 0;
+    }
+
+    /// A new pitch without picking: hammer-on, pull-off, the end of a legato slide.
+    pub fn legato(&mut self, pitch: f64, velocity: f32, attack: Attack) {
+        if !self.active {
+            self.pluck(pitch, velocity * 0.5, Attack::Tap, Mute::Open, 1, false);
+            return;
+        }
+        self.fret_pitch = pitch;
+        self.target = pitch;
+        self.glide = None;
+        self.vibrato_depth = 0.0;
+        self.damping = Damping::Ringing;
+        let level = match attack {
+            Attack::Hammer => 0.3,
+            Attack::Pull => 0.35,
+            Attack::Tap => 0.5,
+            _ => 0.0,
+        };
+        if level > 0.0 {
+            // The finger hitting (or leaving) the string adds a small pluck at the new
+            // length; computed when the pitch has arrived.
+            self.retune_target_period();
+            self.excite(velocity * level, attack, Mute::Open, 1, false);
+        }
+    }
+
+    /// Moves the pitch (fretted + bend) to `to` over `frames`; `stepped` moves fret by fret.
+    pub fn glide(&mut self, to: f64, frames: u32, stepped: bool) {
+        self.glide = Some(Glide {
+            from: self.target,
+            to,
+            frames: frames.max(1),
+            done: 0,
+            stepped,
+        });
+    }
+
+    pub fn vibrato(&mut self, depth: f64, rate: f64) {
+        if depth > 0.0 && self.vibrato_depth == 0.0 {
+            self.vibrato_phase = 0.0;
+            self.vibrato_fade = 0.0;
+        }
+        self.vibrato_depth = depth;
+        self.vibrato_rate = rate;
+    }
+
+    /// The fretting hand lets go: the note dies within a fraction of a second.
+    pub fn release(&mut self) {
+        if self.damping != Damping::Dead {
+            self.damping = Damping::Released;
+        }
+        self.vibrato_depth = 0.0;
+    }
+
+    /// Adds this string's output to `out`.
+    pub fn render(&mut self, out: &mut [f32]) {
+        if !self.active {
+            return;
+        }
+        let mut peak = 0.0f32;
+        for sample in out.iter_mut() {
+            if self.control_pos == 0 {
+                self.control();
+            }
+            self.control_pos = (self.control_pos + 1) % CONTROL;
+
+            let read = self.line.read_lagrange(self.delay);
+            self.delay += self.delay_step;
+            let mut y = self.dispersion.process(self.loss.process(read));
+            if self.contact_left > 0 {
+                let ramp = 1.0 - (self.contact_pos as f32 / self.contact_ramp as f32).min(1.0);
+                y *= self.contact_floor + (1.0 - self.contact_floor) * ramp;
+                self.contact_pos += 1;
+                self.contact_left -= 1;
+            }
+            if self.excitation_pos < self.excitation_len {
+                y += self.excitation[self.excitation_pos];
+                self.excitation_pos += 1;
+            }
+            self.line.push(y);
+            let pickup = 0.5
+                * (self.line.read_linear(self.pickup[0]) + self.line.read_linear(self.pickup[1]));
+            let v = y - pickup;
+            peak = peak.max(v.abs());
+            *sample += v;
+        }
+        // Stop processing a string that has died away.
+        if peak < 1e-5 && self.excitation_pos >= self.excitation_len {
+            self.quiet_blocks += 1;
+            if self.quiet_blocks as usize * out.len() > (0.05 * self.fs) as usize {
+                self.active = false;
+            }
+        } else {
+            self.quiet_blocks = 0;
+        }
+    }
+
+    fn vibrato_offset(&self) -> f64 {
+        // Finger vibrato only bends up from the note.
+        self.vibrato_depth * self.vibrato_fade * (0.5 - 0.5 * self.vibrato_phase.cos())
+    }
+
+    /// Advances glide and vibrato by one control period and sets the loop delay so the loop
+    /// reaches its new length at the end of the period.
+    fn control(&mut self) {
+        let dt = CONTROL as f64 / self.fs;
+        if let Some(g) = &mut self.glide {
+            g.done = (g.done + CONTROL as u32).min(g.frames);
+            let t = f64::from(g.done) / f64::from(g.frames);
+            let linear = g.from + (g.to - g.from) * t;
+            self.target = if g.stepped && g.done < g.frames {
+                // Fret by fret: the pitch moves in semitones, as a finger crosses frets.
+                g.from + (linear - g.from).trunc()
+            } else {
+                linear
+            };
+            if g.done >= g.frames {
+                self.target = g.to;
+                self.glide = None;
+            }
+        }
+        let smooth = 1.0 - (-dt / SMOOTH_SECONDS).exp();
+        self.pitch += (self.target - self.pitch) * smooth;
+        if self.vibrato_depth > 0.0 {
+            self.vibrato_phase += 2.0 * PI * self.vibrato_rate * dt;
+            self.vibrato_fade = (self.vibrato_fade + dt / 0.15).min(1.0);
+        }
+        let new_delay = self.loop_delay(self.pitch + self.harmonic_offset + self.vibrato_offset());
+        self.delay_step = (new_delay - self.delay) / CONTROL as f32;
+    }
+
+    /// Jumps the loop straight to the current target (no smoothing), for a new pluck.
+    fn retune_now(&mut self) {
+        self.pitch = self.target;
+        self.delay = self.loop_delay(self.pitch + self.harmonic_offset);
+        self.delay_step = 0.0;
+        self.control_pos = 1;
+    }
+
+    /// Recomputes the pickup comb for the target pitch (the loop follows smoothly).
+    fn retune_target_period(&mut self) {
+        let f0 = pitch_to_hz(self.target + self.harmonic_offset);
+        self.set_pickup(self.fs / f0);
+    }
+
+    /// Loop delay for a sounding `pitch`: one period minus the delay of the filters at its
+    /// frequency. Updates the loss filter and pickup when needed.
+    fn loop_delay(&mut self, pitch: f64) -> f32 {
+        let f0 = pitch_to_hz(pitch).min(0.2 * self.fs);
+        let stale = self
+            .loss_for
+            .is_none_or(|(p, d)| (pitch - p).abs() > 0.25 || d != self.damping);
+        if stale {
+            let (g, a) = loss_for(&self.spec, f0, self.damping, self.fs);
+            self.loss.set(g, a);
+            self.loss_a = a;
+            let fret = (self.fret_pitch - self.spec.open_pitch)
+                .round()
+                .clamp(0.0, (FRETS - 1) as f64);
+            self.dispersion_c = f64::from(self.dispersion_table[fret as usize]);
+            self.dispersion.set(self.dispersion_c);
+            self.loss_for = Some((pitch, self.damping));
+        }
+        let period = self.fs / f0;
+        self.set_pickup(period);
+        let w = 2.0 * PI * f0 / self.fs;
+        let filters = loss_phase_delay(self.loss_a, w)
+            + DISPERSION_STAGES as f64 * allpass_phase_delay(self.dispersion_c, w);
+        ((period - filters) as f32).clamp(2.0, self.line.capacity() as f32 - 4.0)
+    }
+
+    /// The pickup sees the string at its distance from the bridge: a comb with a delay of
+    /// that distance's share of the period (the wave travels there and back).
+    fn set_pickup(&mut self, period: f64) {
+        let length = self.vibrating_length();
+        for (delay, position) in self.pickup.iter_mut().zip(self.spec.pickup_positions) {
+            let share = (position / length).clamp(0.01, 0.5);
+            *delay = (share * period + 1.0) as f32;
+        }
+    }
+
+    /// Length of string between fret and bridge.
+    fn vibrating_length(&self) -> f64 {
+        self.spec.scale * (-(self.fret_pitch - self.spec.open_pitch).max(0.0) / 12.0).exp2()
+    }
+
+    /// Writes the excitation for a pluck into the buffer, to be added to the loop.
+    fn excite(&mut self, velocity: f32, attack: Attack, mute: Mute, harmonic: u8, upstroke: bool) {
+        let velocity = f64::from(velocity.clamp(0.0, 1.0));
+        let fretted_period = self.fs / pitch_to_hz(self.fret_pitch);
+        let loop_period = fretted_period / f64::from(harmonic.max(1));
+        let length = self.vibrating_length();
+        let position = match mute {
+            Mute::Palm => 0.035,
+            _ => self.spec.pluck_position,
+        };
+        let (cutoff, noise, level) = match attack {
+            Attack::Pick => (1200.0 + 9000.0 * velocity * velocity, 0.06, 1.0),
+            // A fingertip is wide and soft: the string rolls off it slowly.
+            Attack::Finger => (200.0 + 1200.0 * velocity * velocity, 0.01, 1.4),
+            Attack::Tap => (1500.0 + 2000.0 * velocity, 0.02, 0.7),
+            Attack::Hammer | Attack::Pull => (1500.0 + 2500.0 * velocity, 0.0, 1.0),
+            Attack::Slide => (2000.0, 0.0, 0.0),
+        };
+        let (cutoff, noise) = match mute {
+            Mute::Palm => (cutoff * 0.6, noise),
+            Mute::Dead => (cutoff * 0.8, 0.5),
+            Mute::Open => (cutoff, noise),
+        };
+        // A harmonic is nearly a sine at its pitch: a wide, soft pulse.
+        let (width, cutoff) = if harmonic > 1 {
+            (0.5 * loop_period, cutoff.min(2.0 * self.fs / loop_period))
+        } else {
+            (
+                (position / length).clamp(0.02, 0.5) * fretted_period,
+                cutoff,
+            )
+        };
+        // Level: a hard six-string strum peaks around −10 dBFS, a single note around −18 dBFS,
+        // as a humbucker into an interface whose 0 dBFS is +12 dBu (amp::DI_DBU_AT_0_DBFS).
+        let amplitude = (0.095 * velocity.powf(1.3) * level) as f32;
+        let sign = if upstroke { -1.0 } else { 1.0 };
+        let width = width.max(1.0);
+        let pole = (-2.0 * PI * cutoff.min(0.45 * self.fs) / self.fs).exp() as f32;
+        let tail = (3.0 / (1.0 - f64::from(pole)).max(1e-3)) as usize;
+        let len = ((width as usize) + tail)
+            .min(loop_period.floor() as usize)
+            .min(self.excitation.len());
+        let noise_decay = (-1.0 / (0.0015 * self.fs)) as f32;
+        let mut smoothed = 0.0f32;
+        let mut previous_noise = 0.0f32;
+        for (i, slot) in self.excitation[..len].iter_mut().enumerate() {
+            let pulse = if (i as f64) < width { amplitude } else { 0.0 };
+            smoothed = pulse + pole * (smoothed - pulse);
+            let white = self.rng.bipolar();
+            // Pick scrape: high-passed noise that dies in a millisecond or two.
+            let scrape = (white - previous_noise) * 0.5 * (noise_decay * i as f32).exp();
+            previous_noise = white;
+            *slot = sign * (smoothed + amplitude * noise as f32 * scrape);
+        }
+        self.excitation_len = len;
+        self.excitation_pos = 0;
+    }
+}
+
+/// Loss filter coefficients `(g, a)` for a loop at `f0` with the given damping.
+fn loss_for(spec: &StringSpec, f0: f64, damping: Damping, fs: f64) -> (f64, f64) {
+    let open = pitch_to_hz(spec.open_pitch);
+    let (t60, t60_high) = match damping {
+        Damping::Ringing => ((spec.t60 * (open / f0).powf(0.6)).max(0.3), spec.t60_high),
+        Damping::Palm => (0.3, 0.05),
+        Damping::Released => (0.08, 0.02),
+        Damping::Dead => (0.025, 0.008),
+    };
+    loss_coefficients(f0, t60, 4000.0, t60_high, fs)
+}

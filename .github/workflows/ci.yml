@@ -55,7 +55,9 @@ jobs:
           cd ui && CHROMIUM=$(command -v google-chrome) node scripts/keyboard.mjs
 
   windows:
-    if: github.ref == 'refs/heads/main'
+    # Also when started by hand (Actions → CI → Run workflow), to try a branch on Windows
+    # before merging, e.g. a change to the C++ build of crates/amp.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
@@ -71,8 +73,8 @@ jobs:
         run: npm ci && npm run build
       - run: cargo test --workspace
       # For the Windows test session (docs/windows-test-session.md): the desktop app (needs
-      # the WebView2 runtime, part of Windows 10 and 11) and the measuring tools of S0–S2.
-      - run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat
+      # the WebView2 runtime, part of Windows 10 and 11) and the measuring tools of S0–S4.
+      - run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat -p tonecheck
       - uses: actions/upload-artifact@v4
         with:
           name: windows-test-tools
@@ -81,6 +83,7 @@ jobs:
             target/release/layoutbench.exe
             target/release/docbench.exe
             target/release/gpstat.exe
+            target/release/tonecheck.exe
       # audiocheck for the Windows test machine (ADR 0002): WASAPI, and ASIO for the
       # 128-frame test. The ASIO build downloads Steinberg's SDK and needs LLVM (bindgen);
       # it may fail without failing CI until it has been seen working.

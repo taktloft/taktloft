@@ -23,6 +23,8 @@ plugins = { path = "crates/plugins" }
 document = { path = "crates/document" }
 layout = { path = "crates/layout" }
 engine = { path = "crates/engine" }
+guitar = { path = "crates/guitar" }
+amp = { path = "crates/amp" }
 
 # Third-party (licences checked by cargo-deny, see deny.toml)
 anyhow = "1.0"
@@ -66,6 +68,13 @@ clack-extensions = { version = "0.2", features = [
     "timer",
 ] }
 vst3 = "0.3"
+
+# The built-in amp chain (spike S4, ADR 0005): NAM inference in pure Rust, and FFTs for the
+# cabinet convolution.
+nam-rs = "0.4"
+realfft = "3.5"
+# Builds NAM's C++ core, vendored in crates/amp/vendor (ADR 0005).
+cc = { version = "1.11", features = ["parallel"] }
 # Same major version as clack-host uses, so there is only one copy.
 libloading = "0.8"
 x11rb = "0.14"

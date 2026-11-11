@@ -16,7 +16,7 @@ into one session, to be done once the last spike (S4) is finished.
 | [1](#part-1-the-document-store-s1) | S1 document store | Are opening and editing as fast on the reference machine as on Linux? | 5 min |
 | [2](#part-2-the-app-layout-and-drawing-s2) | S2 layout and rendering | Does a keystroke appear within 8 ms with WebView2 and a real graphics card? Do shortcuts work on a German keyboard? How long does the app take to start, and how much memory does it use? | 20 min |
 | [3](#part-3-audio-and-plugins-s3) | S3 audio and plugins | Does audio run without dropouts at 128 samples (ASIO)? Do our test plugins and the band's plugins load, play and show their editors? | 45 min |
-| [4](#part-4-guitar-sound-s4) | S4 guitar sound | Added when S4 is finished | – |
+| [4](#part-4-guitar-sound-s4) | S4 guitar sound | Does the built-in guitar sound as real as Guitar Pro 8's, in a blind test? How many amped guitar tracks fit on one core? | 90 min (+ listeners) |
 
 Everything you run writes text files. At the end you send those files and a few notes
 ([what to send back](#what-to-send-back)). Nothing here installs Taktloft or changes the
@@ -55,7 +55,7 @@ The programs are built by GitHub Actions on every change to `main`.
 1. On github.com, open the repository `strassan/taktloft` → tab **Actions**.
 2. Click the newest run of **CI** on branch `main` with a green tick.
 3. At the bottom of the run's page, under **Artifacts**, download:
-   - `windows-test-tools` (the app, `layoutbench`, `docbench`, `gpstat`),
+   - `windows-test-tools` (the app, `layoutbench`, `docbench`, `gpstat`, `tonecheck`),
    - `audiocheck-windows` (audio, Windows' own driver model),
    - `audiocheck-windows-asio` (audio through ASIO; if this one is missing, the ASIO build
      failed in CI: note it and skip the ASIO steps).
@@ -279,7 +279,108 @@ until xruns appear; if it already has some, lower it. Note the highest number wi
 
 ## Part 4: guitar sound (S4)
 
-Added when spike S4 is finished.
+The question: is Taktloft's built-in guitar (a physical model of the strings and pickup,
+followed by a NAM amp model and a cabinet) good enough to be the default guitar sound? Only
+ears can answer it, so this part is a **blind listening test**: the same few bars from
+several sources, matched in loudness, in random order, rated without knowing which is which.
+Background and the go/no-go rule: [ADR 0005](adr/0005-guitar-sound.md); the tool:
+[`tools/tonecheck/README.md`](../tools/tonecheck/README.md).
+
+The test doesn't need the Windows machine itself, only Guitar Pro 8 and a browser; do it
+wherever GP8 is installed. More listeners make it more reliable: if bandmates can spare 15
+minutes each, give them the finished test folder (4.6).
+
+### 4.1 An amp model and a cabinet (10 minutes)
+
+The built-in chain plays NAM amp models (`.nam` files, 48 kHz) and cabinet impulse
+responses (`.wav`). For the test, use what you have or download them for your own use:
+
+- **amp.nam**: a NAM capture of a crunch or high-gain amp, "amp only" (no cabinet), e.g. from
+  TONE3000 (tone3000.com). If you have your own captures, even better.
+- **cab.wav**: a cabinet impulse response you own (most IR packs, including free ones, may be
+  used but not passed on). Without one, `tonecheck` uses a built-in stand-in cabinet; that is
+  a weaker test, note it.
+
+Copy both into the test folder. They stay private (licences, plan §12.6); don't send them.
+
+### 4.2 Choose the excerpts (10 minutes)
+
+Pick **four to six excerpts of 2–4 bars** from songs you know well, from the benchmark song
+or other `.gp` files, so you can judge them. Cover:
+
+1. a clean or lightly crunchy part (arpeggios, chords that ring): the hardest test,
+2. palm-muted rhythm, power chords,
+3. a lead line with bends, slides, vibrato, hammer-ons,
+4. a bass line,
+5. optionally a 7-string riff and natural harmonics.
+
+If a song lacks one of these, the étude fills the gap: `.\tonecheck.exe etude --tab` prints
+short phrases for each as tab, to type into Guitar Pro (tempo 100, 4/4).
+
+Write into `notes.txt` for each excerpt: song file, track number (as in Guitar Pro, from 1),
+bars (from 1), and a short name (`clean`, `riff`, `lead`, `bass`…).
+
+### 4.3 Export from Guitar Pro 8 (20 minutes)
+
+For each excerpt's track in GP8: **solo the track** and switch off reverb, delay and any
+stereo effects in its sound settings, so all versions are compared dry. Then export audio
+(WAV) of the whole song:
+
+- `gp8-<name>.wav`: with the track's normal GP8 sound, amp included. Pick a GP8 preset close
+  to the amp model's sound (clean / crunch / high gain).
+- `gp8di-<name>.wav`: the same with GP8's amp and cabinet **switched off**, if GP8 lets you,
+  so only its sampled guitar remains (a "DI"). If GP8 doesn't allow it, skip this file and
+  note it.
+
+### 4.4 Render Taktloft's versions and run GP8's DI through the same amp (5 minutes)
+
+For each excerpt (replace song, track, bars and name):
+
+```powershell
+.\tonecheck.exe render --song benchmark.gp --track 2 --bars 9-12 --amp amp.nam --ir cab.wav --wav ours-lead.wav --di oursdi-lead.wav | Tee-Object -Append s4-render.txt
+.\tonecheck.exe amp --input gp8di-lead.wav --amp amp.nam --ir cab.wav --wav gp8diamp-lead.wav
+```
+
+The first writes our amped version and our DI; the second puts GP8's DI through exactly the
+same amp and cabinet, so the comparison is about the guitar, not the amp. Without `cab.wav`,
+leave out `--ir cab.wav` in both.
+
+**Optional, the best reference:** record the excerpt on your own guitar straight into the
+audio interface (DI, no amp, about −18 dBFS peaks on single notes), as `realdi-lead.wav`, and
+run it through the chain the same way (`realamp-lead.wav`).
+
+### 4.5 Build the test (5 minutes)
+
+Two comparisons per excerpt: amped, and DI only (the DI one is much harder on the model).
+The first `--source` is our render, from which the excerpt is cut; `tonecheck` finds the same
+bars in the GP8 exports by itself.
+
+```powershell
+.\tonecheck.exe abtest --out test --name lead-amp --source taktloft=ours-lead.wav --source gp8=gp8-lead.wav --source gp8di=gp8diamp-lead.wav | Tee-Object -Append s4-abtest.txt
+.\tonecheck.exe abtest --out test --name lead-di --source taktloft=oursdi-lead.wav --source gp8di=gp8di-lead.wav | Tee-Object -Append s4-abtest.txt
+```
+
+Add `--source real=realamp-lead.wav` (or `realdi-lead.wav`) if you recorded yourself. The
+output lists each source's offset; if an offset looks wrong (the excerpt wasn't found), add
+`--start`/`--end` in seconds to cut a shorter, more distinctive passage. Our render ends with
+two seconds of ring-out: `s4-render.txt` says where the last bar ends; pass that as `--end`.
+
+**Don't listen to the files before the test**, and don't look at their names in the folder.
+
+### 4.6 Listen (15 minutes per listener)
+
+Open `test\abtest.html` in a browser (double-click), choose all `.wav` files in `test`, and
+follow the page: headphones or good speakers, one volume for the whole test, rate every
+version (0 = clearly fake, 100 = can't tell it from a recording), pick the most real one per
+page. At the end, download the results: `listening-test-results.json`, renamed to
+`s4-results-<who>.json`. Bandmates do the same with a copy of the `test` folder.
+
+### 4.7 CPU on this machine (2 minutes)
+
+```powershell
+.\tonecheck.exe bench --amp amp.nam | Tee-Object s4-bench.txt
+.\tonecheck.exe tuning | Tee-Object s4-tuning.txt
+```
 
 ---
 
@@ -289,15 +390,16 @@ Send everything in one go (zip the folder's `.txt` files, or paste them into the
 
 | File | From step |
 |---|---|
-| `notes.txt` | 0.1 machine, 2.1 what looked wrong, 2.2 which keys did what, 2.4 memory, 3.3/3.4 clicks heard, 3.5 highest number of copies |
+| `notes.txt` | 0.1 machine, 2.1 what looked wrong, 2.2 which keys did what, 2.4 memory, 3.3/3.4 clicks heard, 3.5 highest number of copies, 4.2 excerpts, 4.3 GP8 presets used and whether its amp could be switched off, anything you noticed while listening |
 | `s1-gpstat.txt`, `s1-docbench.txt` | Part 1 |
 | `s2-keys.txt`, `s2-bench.txt`, `s2-layoutbench.txt` | Part 2 |
 | `s3-devices.txt`, `s3-devices-asio.txt`, `s3-soundfont.txt`, `s3-scan.txt`, `s3-wasapi.txt`, `s3-asio-*.txt`, `s3-copies.txt` | Part 3 |
+| `s4-render.txt`, `s4-abtest.txt`, `s4-bench.txt`, `s4-tuning.txt`, `s4-results-*.json` | Part 4 (not the audio files, the amp model or the IR) |
 
 Plus a screenshot (Win+Shift+S) of anything that looked wrong, of the **demo song only**.
 
 Claude then compares the numbers with the budgets (plan §16) and the Linux results in ADRs
-0002–0004, writes the Windows results into those ADRs, and proposes what to change where a
+0002–0005, writes the Windows results into those ADRs, and proposes what to change where a
 budget is missed.
 
 ## If something goes wrong

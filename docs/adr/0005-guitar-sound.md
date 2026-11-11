@@ -1,0 +1,214 @@
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+
+# ADR 0005: The built-in guitar sound (spike S4)
+
+- **Status:** built and measured on Linux, 2026-11-11. **The go/no-go on the physical model
+  is open**: it is the blind listening test in part 4 of the
+  [Windows test session](../windows-test-session.md). NAM implementations compared the same
+  day (owner's go to build them); NAM's C++ core is in `crates/amp` for the desktop app,
+  `nam-rs` stays for the web (decision 4, the C++ build accepted by the owner on 2026-11-11).
+- **Spike:** S4 (plan §17)
+- **Code:** `crates/guitar`, `crates/amp`, `tools/tonecheck`
+  ([README](../../tools/tonecheck/README.md))
+
+## Context
+
+Plan §12.3 makes a built-in guitar and bass engine the "core sound bet": a physical model of
+the strings, because a tab already holds what such a model needs (string, fret, bends,
+slides, legato, mutes), followed by a NAM amp model and a cabinet impulse response (§12.6).
+Guitar sound is the top complaint about Guitar Pro
+([`knowledge/guitar-pro-user-complaints.md`](../../knowledge/guitar-pro-user-complaints.md)).
+S4's exit criterion is a go/no-go on the physical model, from a blind A/B against Guitar Pro 8
+and a sampled DI; on the way it compares `nam-rs` (pure Rust) with embedding NAM's C++ core.
+
+Whether something sounds real can only be judged by listening. Claude can't listen; what this
+spike can show without ears is that the model plays everything a tab asks for, in tune, at a
+cost that fits many tracks, without breaking the audio thread's rules, and it can build a
+listening test fair enough to decide the question.
+
+Facts used here, with sources: [`knowledge/nam-inference.md`](../../knowledge/nam-inference.md),
+[`knowledge/guitar-physical-model.md`](../../knowledge/guitar-physical-model.md),
+[`knowledge/gp-file-format.md`](../../knowledge/gp-file-format.md) (bend, slide and accent
+encoding), [`knowledge/rust-crates.md`](../../knowledge/rust-crates.md).
+
+## Decisions
+
+1. **The string model** (`crates/guitar/src/string.rs`): one single-delay-loop waveguide per
+   string (extended Karplus–Strong). The loop is a delay line read with third-order Lagrange
+   interpolation, so its length can glide (bends, slides, vibrato) without clicks; a one-pole
+   loss filter whose two parameters are solved from two decay times (fundamental and 4 kHz);
+   two first-order allpasses for a stiff string's inharmonicity, fitted per fret at load time;
+   the loop delay subtracts the filters' phase delay at the fundamental, so notes are in tune
+   to within 0.02 cents. A pluck injects a pulse as wide as the pick's distance from the
+   bridge (this gives the comb spectrum of a plucked string), smoothed by the pick's hardness
+   (velocity) or a soft fingertip, plus a little pick noise; a new pluck first damps the old
+   vibration as the pick touches the string. The output is what a magnetic pickup sees: the
+   loop signal minus a copy delayed by the pickup's distance from the bridge (two coils for a
+   humbucker), then the pickup's resonance against the cable (a resonant lowpass) and a DC
+   blocker. A string is monophonic, like a real one; a silent string costs nothing.
+2. **Our own instruments get guitar events, not MIDI** (`guitar::Action`): pluck (pitch,
+   velocity, pick/finger/tap, open/palm/dead, harmonic, up- or downstroke), legato (hammer-on,
+   pull-off, slide arrival), glide (bends, slides; fret by fret for slides), vibrato, release.
+   This is §12.2's performance event for the built-in engine; MIDI stays the translation for
+   third-party instruments.
+3. **A score compiler for fretted tracks** (`guitar::score`), the spike's stand-in for the
+   playback compiler: ties, hammer-ons and pull-offs, shift and legato slides, slides in and
+   out, bend curves, vibrato, palm mute, dead and ghost notes, accents and staccato, natural and
+   artificial harmonics (node → harmonic number), tapping, let ring, grace notes; chords are
+   strummed (1.2 ms per string), down on the beat and up off it, which also alternate-picks
+   single notes; ±1.5 ms and ±5 % random variation. Like `audiocheck`: no repeats, no tempo
+   ramps, first staff, meter regions ignored.
+4. **NAM: the C++ core for the desktop app, `nam-rs` for the web.** Three
+   implementations were compared on the same model and input (results below). All three
+   compute the same thing: against the C++ core, `nam-rs` and `NeuralAmpModeler-rs` differ by
+   ~1e-10 (ESR, > 90 dB below the signal). They differ in cost and risk:
+   - **NAM core** (C++, MIT, with Eigen, MPL-2.0; 10.5k lines) is the reference everyone else
+     follows, runs on Windows (the NAM plugin ships on it), and with the fast tanh the NAM
+     plugin always uses it costs a third of `nam-rs` (SSE2) to a fifth (AVX2). It brings a C++
+     build (the `cc` crate, MSVC on Windows), Eigen's 22 MB of headers and an FFI boundary.
+     The rule set before measuring was "embed it if it is at least twice as fast": met.
+   - **`nam-rs`** 0.4 (MIT, 7k lines of safe Rust, no `unsafe`) stays: it compiles to
+     WebAssembly, needs no C++ toolchain, and remains the fallback until the C++ build has
+     passed CI on Windows. It uses the exact tanh, so its output differs very slightly from
+     the NAM plugin's (−43 dB on the standard WaveNet; whether that is audible is untested).
+   - **`NeuralAmpModeler-rs`** 2.0 (Apache-2.0) is the fastest (2.8 %) but out: it doesn't
+     compile for Windows (POSIX `mmap` mirror buffers), requires AVX2 with no fallback, and is
+     165k lines with 2,729 `unsafe`, from one author (first release July 2026, 2.0 on
+     2026-11-03).
+
+   **How it is built** (owner's OK, 2026-11-11): NAM core v0.6.0's `NAM/` sources, Eigen
+   3.5's headers (plus its FFT module) and nlohmann/json are vendored unchanged in
+   `crates/amp/vendor/` (9.7 MB; origins and update steps in its README). `build.rs` compiles
+   them with a small bridge (`cpp/nam_bridge.cpp`, an `extern "C"` load/process/free on JSON
+   text) through the `cc` crate, always at `-O3` (unoptimized Eigen is unusable even in
+   tests), and links the archive whole: NAM core registers its architectures from static
+   initializers that the linker would otherwise drop. The bridge catches every C++ exception,
+   enables the fast tanh like the plugin, and uses NAM core's default double samples (the
+   configuration it is tested with), converting to and from our f32. The `unsafe` is confined
+   to `crates/amp/src/nam_core.rs` (plan §8). The `nam-core` cargo feature (default) can be
+   turned off; then `nam-rs` runs the model, which is what the WebAssembly build does.
+   `amp::Engine` picks either at load time; `tonecheck --engine` and `tonecheck bench`
+   compare them.
+5. **Cabinet: our own convolution** (`amp::Convolver`): uniformly partitioned overlap-save on
+   `realfft` (MIT), 128-sample partitions, so 128 samples (2.7 ms) of latency. The spike ships
+   only a stand-in cabinet (a filter chain shaped like a 4×12); real impulse responses are our
+   own captures later (§12.6), or whatever the user loads.
+6. **Levels**: our DI treats 0 dBFS as +12 dBu, so a hard strum peaks near −10 dBFS and single
+   notes near −18 dBFS, like a humbucker into an interface. A model that records its capture
+   level (`input_level_dbu`) is fed at the matching level, and its output is normalized with
+   its recorded loudness to −18 dB, as the NAM plugin does.
+7. **The listening test** (`tonecheck abtest` + `abtest.html`): excerpts from the owner's own
+   songs (and the built-in étude where a technique is missing), each from several sources:
+   Taktloft, GP8 with its own amp, GP8's sampled guitar with its amp off run through *our*
+   amp and cabinet, and optionally the owner's own guitar recorded DI and run through the same
+   chain. Each excerpt also as DI only (no amp), the hardest case for the model. Sources are
+   aligned automatically, cut, mixed to mono, matched to −20 LUFS and played blind in random
+   order with seamless switching; listeners rate realism 0–100 and pick the most real one.
+
+## Go/no-go rule
+
+Decided before anyone listens. Over all listeners and excerpts, with mean ratings on the
+0–100 scale:
+
+- **Go** when Taktloft's amped versions score at least GP8's minus 5 points, and Taktloft's DI
+  versions at least GP8's DI minus 10 points.
+- **Iterate** when the amped difference is between −5 and −15 points: up to a week of tuning
+  by ear with the owner (decay times, pick and finger excitation, pickup resonance; then the
+  sampled pick excitation of §12.3), then one more test, which must reach "go".
+- **No-go** below −15 points, or when the retest fails. Then the default guitar becomes a
+  sampled DI played by our SFZ player (tier 3, §12.3) through the same NAM chain; the model may
+  still serve where samples are weak (bass, the web), decided then.
+
+The thresholds are a judgement, not measured: a few excerpts and listeners can't resolve
+small differences reliably, so a small gap shouldn't decide; and dropping the model for a
+whole other tier of work is only worth it for a clear one. A `real` source, where recorded, shows how far both are from the
+ceiling and is reported, but doesn't change the rule.
+
+## Results
+
+Measured on 2026-11-11 on the machine of ADR 0001 (KVM VM, 4 vCPUs of a Ryzen 7 3800X, Kali
+Linux, rustc 1.99.1), release build unless stated, one thread, blocks of 128 frames at
+48 kHz. Load = processing time ÷ duration of the audio produced. Commands: `tonecheck tuning`,
+`tonecheck bench --amp …`, `tonecheck etude`.
+
+| Check | Result |
+|---|---|
+| Tuning, 6- and 8-string guitar, 5-string bass, frets 0/5/12/17/24 | largest error **0.02 cents** (estimator checked against sines detuned by known amounts) |
+| Engine, étude (all seven phrases) | median **0.14 %**, p99 0.9 %, max 3.7 % of a block |
+| Engine, 8 strings sounding all the time | median **1.0 %** (≈ 0.12 % per sounding string), max 4.9 % |
+| NAM, `nam-rs`, standard WaveNet (A1, `wavenet_a1_standard.nam`) | median **21 %**, p99 30 %, max 78 %; load 31 ms (see the NAM table below) |
+| NAM small test models (LSTM, small WaveNet), `nam-rs` | 0.5–0.7 % (not representative of real captures) |
+| Cabinet, 40 ms / 500 ms impulse response | median 0.07 % / 0.5 % |
+| One amped guitar track (engine + standard WaveNet + cabinet) | ≈ 22 % of a core: **about 4 tracks per core** at 128 frames |
+| Allocations on the audio thread, every run | **0** in Rust (counting allocator); NAM core in our build: the number of C-level allocation calls of a whole `tonecheck amp` run is the same for 10 s and 40 s of input (1,103 both), so none per block |
+| NAM core built into `crates/amp`, standard WaveNet / A2 | median **7.1 %** / 7.0 % of a block (nam-rs in the same run: 22.6 % / 15.8 %); load 13 ms; the two engines differ by −42.5 dB (fast tanh) / −117 dB |
+| WebAssembly (`wasm32`, `opt-level = "s"`, LTO) | engine + compiler + étude **135 KB** (59 KB gzipped); with `nam-rs` and the convolver 526 KB (197 KB gzipped) |
+| Étude renders | no clicks (no sample-to-sample jump above 6× the local level), no DC, DI peaks −11 dBFS (strum) to −23 dBFS (harmonics) |
+| Listening-test pipeline | an excerpt found in a 44.1 kHz whole-song file at the exact offset (20.400 s); the page plays, switches seamlessly, gates "Next" until all is rated, reveals and downloads results (driven in Chromium) |
+
+The physical model is cheap; **the amp model is what limits track count**.
+
+**NAM implementations** on the same 42.8 s input (the étude's DI phrases), 128-frame blocks,
+median share of a block, same VM. Scratch builds outside the repository (`/tmp/s4`): NAM core
+v0.6.0 with g++ 16.2 `-O3` (and `-march=x86-64-v3` for AVX2), `NeuralAmpModeler-rs` 2.0.0 and
+`nam-rs` 0.4.0 with LTO and `x86-64-v3`. "Difference" is the error-to-signal ratio against
+the C++ core with exact tanh, after the first second.
+
+| Implementation, build | Standard WaveNet | A2 container | Load (WaveNet) | Difference (WaveNet) |
+|---|---|---|---|---|
+| `nam-rs`, release | 21 % | 15 % | 31 ms | – |
+| `nam-rs`, LTO + AVX2 | 18.7 % | 12.2 % | 24 ms | 2.6e-10 (96 dB below) |
+| NAM core, `-O3`, exact tanh | 11.1 % | 6.2 % | 15 ms | reference |
+| NAM core, `-O3`, fast tanh (as the NAM plugin) | **7.0 %** | 6.1 % | 11 ms | 5.4e-5 (43 dB below) |
+| NAM core, `-O3` AVX2, exact tanh | 8.4 % | 3.7 % | 12 ms | 3.4e-11 |
+| NAM core, `-O3` AVX2, fast tanh | **3.7 %** | 3.7 % | 9 ms | 5.4e-5 |
+| `NeuralAmpModeler-rs`, LTO + AVX2 | 2.8 % | 1.4 % | 1.5 ms | 7.9e-10 (91 dB below) |
+
+On the A2 model every implementation is within 2e-12 of the reference. Amped guitar tracks
+per core at 128 frames (amp + engine + cabinet): about 4 with `nam-rs`, 12 with NAM core
+(SSE2, fast tanh), 20 with NAM core (AVX2, fast tanh). `nam-rs`'s README reports ~1.9 µs per
+sample for its standard fixture; we measure 3.7–4.4 µs here.
+
+## Exit criteria
+
+| Criterion | Status |
+|---|---|
+| Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
+| NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **open**: the owner runs part 4 of the Windows test session; the rule above decides |
+
+## Consequences and open points
+
+- **NAM's cost** decides how many amped tracks play live: ~4 per core with `nam-rs`, ~12
+  with NAM core as built now (baseline x86-64, no AVX2), ~20 with AVX2. Next: parallel track
+  processing (§12.1), freezing, and lighter models (A2's width dial) for laptops. AVX2: build
+  the C++ core twice (SSE2 and AVX2) and choose at run time, or require AVX2; decide with the
+  Windows numbers.
+- **The C++ build** adds about 20 s to a clean build on 4 cores (70 s of CPU: Eigen at
+  `-O3`) and needs a C++20
+  compiler (MSVC on Windows, g++ or clang on Linux). Vendored code is updated by hand
+  (`crates/amp/vendor/README.md`).
+- **Fast tanh**: the NAM plugin always uses it, so captures are judged with it; we follow the
+  plugin. `nam-rs` (web) differs from that by −43 dB on a standard WaveNet; inaudible as far as
+  we know, not tested.
+- **Model parameters are informed guesses** (decay times, inharmonicity, pick and pickup
+  positions, pickup resonance, excitation smoothing), listed in
+  [`knowledge/guitar-physical-model.md`](../../knowledge/guitar-physical-model.md). The
+  listening test will show which matter.
+- **Not modelled yet**: the plan's sampled pick excitation (needs recordings; the excitation
+  is synthesized), the string's second polarization (beating), neck and body resonances, fret
+  buzz, finger and pick noise on slides, sympathetic strings, whammy bar, pickup
+  nonlinearity, hum and noise floor, double-tracking and stereo.
+- **Not wired into the audio engine yet**: `audio::Processor` takes MIDI-like events; the
+  guitar needs `guitar::Action`. M1's playback compiler emits them, and the engine grows a
+  performance-event type (§12.2).
+- **The cabinet's 128 samples of latency** must be reported for delay compensation, or the
+  first partition done directly (zero latency) when it matters.
+- **Score compiler gaps** (M1 playback compiler): repeats, tempo ramps, meter regions, second
+  staves, beat-level vibrato (whammy), Guitar Pro's pick-stroke marks, rasgueado, trills,
+  tremolo picking; slide and grace timings are guesses.
+- **Shipping content**: no amp model or cabinet is shippable yet; the test uses the owner's
+  private ones (§12.6, `knowledge/sound-content-licences.md`).

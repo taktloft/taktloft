@@ -1,0 +1,244 @@
+<!DOCTYPE html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!--
+Blind listening test for spike S4 (ADR 0005). Written by `tonecheck abtest` next to the
+excerpts. Runs offline: open it in a browser and load the .wav files. Nothing is uploaded.
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Taktloft listening test</title>
+<style>
+  body { font: 16px/1.5 system-ui, sans-serif; max-width: 46rem; margin: 2rem auto; padding: 0 1rem; color: #222; background: #fafafa; }
+  h1 { font-size: 1.4rem; }
+  .row { display: grid; grid-template-columns: 5rem 1fr 3rem 7rem; gap: .75rem; align-items: center; margin: .6rem 0; }
+  button { font: inherit; padding: .35rem .8rem; border: 1px solid #888; border-radius: .3rem; background: #fff; cursor: pointer; }
+  button.playing { background: #2a6; color: #fff; border-color: #2a6; }
+  button:disabled { opacity: .4; cursor: default; }
+  input[type=range] { width: 100%; }
+  .muted { color: #666; font-size: .9rem; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  td, th { border: 1px solid #ccc; padding: .3rem .6rem; text-align: left; }
+  #progress { height: .4rem; background: #2a6; width: 0; transition: width .2s; }
+  textarea { width: 100%; font: inherit; }
+</style>
+</head>
+<body>
+<h1>Blind listening test</h1>
+<div id="intro">
+  <p>Each page plays the same excerpt from several sources in a random order, labelled
+  A, B, C… Which source is which is shown only at the end.</p>
+  <ol>
+    <li>Choose all the <code>.wav</code> files of the test (they are named
+      <code>excerpt__source.wav</code>).</li>
+    <li>Use headphones or good speakers, at a comfortable level. The files are matched in
+      loudness; don't change the volume during the test.</li>
+    <li>Play the versions as often as you like. Switching keeps the position, so you can
+      compare the same moment. Keys: <b>1–9</b> play a version, <b>space</b> stops.</li>
+    <li>Rate each version: <b>how much does it sound like a real guitar (or bass) played by
+      a person?</b> 0 = clearly fake, 100 = can't tell it from a recording. Then pick the
+      one that sounds most real.</li>
+  </ol>
+  <p><input type="file" id="files" accept=".wav,audio/wav" multiple></p>
+  <p id="loadinfo" class="muted"></p>
+</div>
+<div id="test" hidden>
+  <div id="progress"></div>
+  <h2 id="title"></h2>
+  <div id="rows"></div>
+  <p><button id="stop">Stop</button> <label><input type="checkbox" id="loop" checked> loop</label></p>
+  <p><label>Notes (optional):<br><textarea id="notes" rows="2"></textarea></label></p>
+  <p><button id="next" disabled>Next</button> <span id="hint" class="muted"></span></p>
+</div>
+<div id="results" hidden>
+  <h2>Results</h2>
+  <div id="summary"></div>
+  <div id="detail"></div>
+  <p><button id="download">Download results (JSON)</button></p>
+</div>
+<script>
+"use strict";
+const ctx = new AudioContext();
+let excerpts = [];   // [{name, versions: [{source, file, buffer}]}], shuffled
+let page = 0;
+let answers = [];    // per excerpt: {excerpt, order: [source], ratings: {source: n}, best, notes}
+let playing = null;  // {index, node, startedAt, offset}
+
+function shuffle(list) {
+  const a = list.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const r = new Uint32Array(1);
+    crypto.getRandomValues(r);
+    const j = r[0] % (i + 1);
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+document.getElementById("files").addEventListener("change", async (e) => {
+  const info = document.getElementById("loadinfo");
+  const groups = new Map();
+  for (const file of e.target.files) {
+    const m = file.name.match(/^(.+?)__(.+)\.wav$/i);
+    if (!m) continue;
+    if (!groups.has(m[1])) groups.set(m[1], []);
+    groups.get(m[1]).push({ source: m[2], file });
+  }
+  const usable = [...groups].filter(([, v]) => v.length >= 2);
+  if (usable.length === 0) {
+    info.textContent = "No excerpt with at least two versions (names must be excerpt__source.wav).";
+    return;
+  }
+  info.textContent = "Loading…";
+  for (const [, versions] of usable) {
+    for (const v of versions) {
+      v.buffer = await ctx.decodeAudioData(await v.file.arrayBuffer());
+    }
+  }
+  excerpts = shuffle(usable.map(([name, versions]) => ({ name, versions: shuffle(versions) })));
+  document.getElementById("intro").hidden = true;
+  document.getElementById("test").hidden = false;
+  showPage();
+});
+
+function showPage() {
+  stop();
+  const ex = excerpts[page];
+  document.getElementById("title").textContent = `Excerpt ${page + 1} of ${excerpts.length}`;
+  document.getElementById("progress").style.width = `${(100 * page) / excerpts.length}%`;
+  document.getElementById("notes").value = "";
+  const rows = document.getElementById("rows");
+  rows.textContent = "";
+  ex.versions.forEach((v, i) => {
+    const label = String.fromCharCode(65 + i);
+    const row = document.createElement("div");
+    row.className = "row";
+    row.innerHTML =
+      `<button data-i="${i}" class="play">▶ ${label}</button>` +
+      `<input type="range" min="0" max="100" step="1" value="50" data-i="${i}" data-touched="0">` +
+      `<span class="value">–</span>` +
+      `<label><input type="radio" name="best" value="${i}"> most real</label>`;
+    rows.appendChild(row);
+  });
+  rows.querySelectorAll(".play").forEach((b) => b.addEventListener("click", () => play(+b.dataset.i)));
+  rows.querySelectorAll("input[type=range]").forEach((r) => r.addEventListener("input", () => {
+    r.dataset.touched = "1";
+    r.parentElement.querySelector(".value").textContent = r.value;
+    check();
+  }));
+  rows.querySelectorAll("input[type=radio]").forEach((r) => r.addEventListener("change", check));
+  check();
+}
+
+function check() {
+  const ranges = [...document.querySelectorAll("#rows input[type=range]")];
+  const rated = ranges.every((r) => r.dataset.touched === "1");
+  const best = document.querySelector("#rows input[name=best]:checked");
+  document.getElementById("next").disabled = !(rated && best);
+  document.getElementById("hint").textContent = !rated
+    ? "Rate every version (move each slider)."
+    : !best ? "Pick the most real one." : "";
+}
+
+function play(i) {
+  const ex = excerpts[page];
+  let offset = 0;
+  if (playing) {
+    offset = (playing.offset + ctx.currentTime - playing.startedAt) % ex.versions[playing.index].buffer.duration;
+    playing.node.stop();
+  }
+  const buffer = ex.versions[i].buffer;
+  const node = ctx.createBufferSource();
+  node.buffer = buffer;
+  node.loop = document.getElementById("loop").checked;
+  node.connect(ctx.destination);
+  offset = Math.min(offset, buffer.duration - 0.01);
+  node.start(0, offset);
+  node.onended = () => { if (playing && playing.node === node) { playing = null; mark(); } };
+  playing = { index: i, node, startedAt: ctx.currentTime, offset };
+  mark();
+}
+
+function stop() {
+  if (playing) {
+    const n = playing.node;
+    playing = null;
+    n.stop();
+  }
+  mark();
+}
+
+function mark() {
+  document.querySelectorAll("#rows .play").forEach((b) =>
+    b.classList.toggle("playing", playing !== null && +b.dataset.i === playing.index));
+}
+
+document.getElementById("stop").addEventListener("click", stop);
+document.addEventListener("keydown", (e) => {
+  if (document.getElementById("test").hidden || e.target.tagName === "TEXTAREA") return;
+  if (e.key === " ") { e.preventDefault(); playing ? stop() : play(0); }
+  const n = parseInt(e.key, 10);
+  if (n >= 1 && n <= excerpts[page].versions.length) play(n - 1);
+});
+
+document.getElementById("next").addEventListener("click", () => {
+  const ex = excerpts[page];
+  const ratings = {};
+  document.querySelectorAll("#rows input[type=range]").forEach((r) => {
+    ratings[ex.versions[+r.dataset.i].source] = +r.value;
+  });
+  const best = +document.querySelector("#rows input[name=best]:checked").value;
+  answers.push({
+    excerpt: ex.name,
+    order: ex.versions.map((v) => v.source),
+    ratings,
+    best: ex.versions[best].source,
+    notes: document.getElementById("notes").value,
+  });
+  page += 1;
+  if (page < excerpts.length) showPage(); else showResults();
+});
+
+function showResults() {
+  stop();
+  document.getElementById("test").hidden = true;
+  document.getElementById("results").hidden = false;
+  const sources = new Map();
+  for (const a of answers) {
+    for (const [s, r] of Object.entries(a.ratings)) {
+      if (!sources.has(s)) sources.set(s, { sum: 0, n: 0, best: 0 });
+      const e = sources.get(s);
+      e.sum += r; e.n += 1;
+    }
+    sources.get(a.best).best += 1;
+  }
+  const esc = (t) => t.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+  let html = "<table><tr><th>Source</th><th>Mean rating</th><th>Excerpts</th><th>Most real</th></tr>";
+  for (const [s, e] of [...sources].sort((a, b) => b[1].sum / b[1].n - a[1].sum / a[1].n)) {
+    html += `<tr><td>${esc(s)}</td><td>${(e.sum / e.n).toFixed(1)}</td><td>${e.n}</td><td>${e.best}</td></tr>`;
+  }
+  document.getElementById("summary").innerHTML = html + "</table>";
+  let detail = "<table><tr><th>Excerpt</th><th>Version</th><th>Source</th><th>Rating</th></tr>";
+  for (const a of answers) {
+    a.order.forEach((s, i) => {
+      detail += `<tr><td>${i === 0 ? esc(a.excerpt) : ""}</td><td>${String.fromCharCode(65 + i)}</td>` +
+        `<td>${esc(s)}${a.best === s ? " ★" : ""}</td><td>${a.ratings[s]}</td></tr>`;
+    });
+  }
+  document.getElementById("detail").innerHTML = detail + "</table>";
+}
+
+document.getElementById("download").addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify({ date: new Date().toISOString(), answers }, null, 2)],
+    { type: "application/json" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "listening-test-results.json";
+  a.click();
+});
+</script>
+</body>
+</html>

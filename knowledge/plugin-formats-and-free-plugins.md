@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-10
+updated: 2026-11-11
 area: plugins, legal
 ---
 
@@ -16,7 +16,8 @@ which is fine now that the app itself is GPL.
 **Related:** [plugin-hosting](plugin-hosting.md) (how we host them from Rust, S3 results),
 [sound-content-licences](sound-content-licences.md) (licences of the sounds
 and engines we would bundle), [open-source-licences](open-source-licences.md) (licence
-compatibility, GPL hosts and plugins)
+compatibility, GPL hosts and plugins), [nam-inference](nam-inference.md) (NAM inference
+libraries, what the built-in amp uses)
 
 ## Findings
 
@@ -78,3 +79,4 @@ and expose 14 plugins between them (7 CLAP, 7 VST3). **verified**: own check, 20
 - 2026-11-09: moved into the vault, together with the SDK licence facts from plan §4.2 and §8
 - 2026-11-09: SDK licences verified from licence files (ASIO still reported); GPL bundling question moot after the GPL decision
 - 2026-11-10: release dates and Linux builds of the test-set-A plugins (spike S3)
+- 2026-11-11: linked to nam-inference (spike S4)
