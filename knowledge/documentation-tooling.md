@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-11
 area: tooling
 ---
 
@@ -15,7 +15,8 @@ translations. **lychee** (MIT/Apache-2.0) checks links, **Vale** (MIT) lints pro
 **Used by:** `docs/PLAN.md` §18 (Documentation)
 
 **Related:** [open-source-licences](open-source-licences.md) (tool licences must fit the policy;
-docs are CC-BY-4.0)
+docs are CC-BY-4.0),
+[ui-tooling](ui-tooling.md) (the UI's npm toolchain)
 
 ## Findings
 
@@ -80,3 +81,4 @@ docs are CC-BY-4.0)
 ## Changelog
 
 - 2026-11-09: created (documentation requirement, PLAN §18)
+- 2026-11-11: links to the notes of spike S2

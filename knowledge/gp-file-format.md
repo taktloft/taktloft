@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-11
 area: formats
 ---
 
@@ -18,7 +18,8 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
 one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md)
-(alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with)
+(alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with),
+[music-fonts](music-fonts.md) (how layout draws drum positions)
 
 Sources: "own analysis" = the benchmark file in `bench/corpus/` (GP 8.0.0, GPIF revision 13001),
 examined with Python and with `gpstat`, 2026-11-08 and 2026-11-09. "alphaTab" =
@@ -137,6 +138,11 @@ in the benchmark file are **verified**.
   OutputRSESound. Drum notes also carry String 0 and a Fret equal to the MIDI number; both mean nothing.
   **verified**: alphaTab and own analysis. GP6-era files encode drums as `Element` +
   `Variation` note properties instead. **reported**: alphaTab
+- Drums: `StaffLine` is the staff position in steps (half staff spaces) below the top line
+  of the five-line staff: snare (MIDI 38) 3 = C5, ride (51) 0 = the top line, crash (49) −2 =
+  the first ledger line above, closed hi-hat (42) −1, kick (35) 8 = the bottom line, toms
+  (48, 47, 45, 43) 2, 4, 5, 6. Layout uses it as it is (`crates/layout`). **verified**: own
+  analysis of the benchmark song's kit (the 21 articulations it uses), 2026-11-11
 
 ### Tempo
 
@@ -173,3 +179,4 @@ in the benchmark file are **verified**.
   (references, sharing, staves, rhythms, notes, drums, tempo, PartConfiguration). Corrected:
   bars are **not** deduplicated, only beats and notes. Removed the unverified alphaTab licence
   line (verified in open-source-licences)
+- 2026-11-11: drum `StaffLine` meaning (spike S2)

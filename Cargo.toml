@@ -3,7 +3,7 @@
 
 [workspace]
 resolver = "3"
-members = ["crates/*", "tools/*"]
+members = ["crates/*", "tools/*", "apps/*"]
 
 [workspace.package]
 version = "0.0.0"
@@ -21,6 +21,8 @@ audio = { path = "crates/audio" }
 synth = { path = "crates/synth" }
 plugins = { path = "crates/plugins" }
 document = { path = "crates/document" }
+layout = { path = "crates/layout" }
+engine = { path = "crates/engine" }
 
 # Third-party (licences checked by cargo-deny, see deny.toml)
 anyhow = "1.0"
@@ -33,6 +35,15 @@ thiserror = "2.0"
 # Only DEFLATE: that is all Guitar Pro writes. The default features pull in bzip2, zstd,
 # lzma and AES, none of which we need.
 zip = { version = "9.5", default-features = false, features = ["deflate-flate2-zlib-rs"] }
+
+# Glyph atlas, made at build time by crates/layout/build.rs (spike S2, ADR 0004): multi-channel
+# signed distance fields from font outlines. Build dependencies only; none of them ships in
+# the app. `image` without default features: fdsm only needs its pixel buffers.
+fdsm = "0.8"
+fdsm-ttf-parser = "0.2"
+image = { version = "0.25", default-features = false }
+nalgebra = "0.34"
+ttf-parser = "0.25"
 
 # Audio and plugins (spike S3, ADR 0002). On Linux, cpal always links ALSA, so building
 # needs the ALSA development package (libasound2-dev / alsa-lib-devel).

@@ -10,18 +10,24 @@ with the band. Nothing usable yet: the project is in Phase 0 (technical spikes).
 
 - Plan, decisions and open questions: [`docs/PLAN.md`](docs/PLAN.md)
 - Architecture decision records: [`docs/adr/`](docs/adr/README.md)
+- Windows test session (all spikes, step by step): [`docs/windows-test-session.md`](docs/windows-test-session.md)
 - Research notes: [`knowledge/`](knowledge/README.md)
 
 ## Building
 
-Needs a current stable Rust toolchain. On Linux also the ALSA development package
-(`libasound2-dev` on Debian, Ubuntu and Kali; `alsa-lib-devel` on Fedora).
+Needs a current stable Rust toolchain and Node ≥ 22.12 with npm. On Linux also the ALSA,
+WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali: `libasound2-dev
+libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`; Fedora: `alsa-lib-devel
+webkit2gtk4.1-devel` and friends). The desktop app embeds the built UI, so build the UI
+first:
 
 ```sh
+(cd ui && npm ci && npm run build)
 cargo build --release
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check          # licence policy and security advisories (deny.toml)
+./target/release/taktloft-desktop            # the demo song; or give a .gp file
 ```
 
 ## Layout
@@ -35,12 +41,20 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 | `crates/audio` | Audio engine: device output (cpal), processing graph, transport, load statistics |
 | `crates/synth` | Built-in sound sources: SoundFont (SF2/SF3) player |
 | `crates/plugins` | CLAP and VST3 hosting and plugin editor windows |
+| `crates/layout` | Horizontal score layout with time-aligned spacing, display lists, the glyph atlas (fonts in `crates/layout/fonts/`) |
+| `crates/engine` | The engine behind the UI: document + layout, the binary command protocol, the demo song |
+| `apps/desktop` | The desktop app (Tauri 2) ([README](apps/desktop/README.md)) |
+| `ui` | The user interface: TypeScript, WebGL2 score canvas ([README](ui/README.md)) |
 | `tools/gpstat` | Statistics, import timing and the monster benchmark generator ([README](tools/gpstat/README.md)) |
 | `tools/audiocheck` | Audio devices, SoundFont playback, plugin loading and DSP load ([README](tools/audiocheck/README.md)) |
 | `tools/docbench` | Times the document store on real songs: import, save, open, edit, undo, paste, sync ([README](tools/docbench/README.md)) |
+| `tools/layoutbench` | Times layout and the engine's share of a keystroke ([README](tools/layoutbench/README.md)) |
+| `tools/devserver` | Serves the UI and the engine over HTTP for browser tests ([README](tools/devserver/README.md)) |
 | `bench/corpus` | Private test songs: git-ignored, never commit them |
 
 ## Licence
 
 GPL-3.0-or-later (plan §4.2); full text in [`LICENSES/`](LICENSES/GPL-3.0-or-later.txt).
+The fonts in `crates/layout/fonts/` (Bravura, Noto Sans) are under the SIL Open Font
+License 1.1 ([`LICENSES/OFL-1.1.txt`](LICENSES/OFL-1.1.txt)), with their own licence files.
 The repository is private for now.

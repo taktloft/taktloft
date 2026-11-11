@@ -13,7 +13,11 @@ track names and section names; `gpstat` hides track names unless given `--names`
   ADRs in `docs/adr/`.
 - Before calling a change done: `cargo fmt --all`, `cargo clippy --workspace --all-targets --
   -D warnings`, `cargo test --workspace` (also imports every file in `bench/corpus/`) and
-  `cargo deny check`. CI runs the same.
+  `cargo deny check`. CI runs the same. The desktop app embeds the built UI, so run
+  `npm ci && npm run build` in `ui/` first (it also type-checks the UI); after UI changes, also
+  `npm run test:keyboard` against a running `tools/devserver` (ADR 0004).
+- Screenshots and measurements of corpus songs stay on this machine: never commit or share
+  them (`ui/scripts/screenshots.mjs` only takes the demo song).
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
   Strasser`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2.
 

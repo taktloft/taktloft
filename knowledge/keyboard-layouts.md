@@ -1,0 +1,70 @@
+---
+updated: 2026-11-11
+area: platforms, users
+---
+
+# Keyboard layouts and shortcuts in a webview
+
+**Summary:** In the browser, `KeyboardEvent.key` is the character the layout produces and
+`KeyboardEvent.code` the physical key, named after its US QWERTY position. On German QWERTZ
+the key labelled Z has `code` "KeyY" and `key` "z"; shortcuts defined on `key` therefore
+follow the labels, which is what users expect for Ctrl+Z. AltGr types characters on many
+layouts; on Linux it arrives as its own key (`key` "AltGraph") without Ctrl or Alt, on
+Windows it is reported as Ctrl+Alt (unverified), so Ctrl+Alt must never be a shortcut.
+
+**Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `ui/src/input.ts`,
+`ui/scripts/keyboard.mjs`, `docs/PLAN.md` §5.5 (complaint 7)
+
+**Related:** [tauri-webview](tauri-webview.md) (the webviews the events come from),
+[guitar-pro-user-complaints](guitar-pro-user-complaints.md) (shortcuts breaking on
+non-English layouts)
+
+## Findings
+
+- `code` "represents a physical key on the keyboard (as opposed to the character generated
+  by pressing the key)" and "isn't altered by keyboard layout or the state of the modifier
+  keys"; to know the character, use `key`. **verified**:
+  [MDN KeyboardEvent.code](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/code),
+  checked 2026-11-11
+- `key` is "the value of the key pressed by the user, taking into consideration the state of
+  modifier keys such as Shift as well as the keyboard locale and layout". **verified**:
+  [MDN KeyboardEvent.key](https://developer.mozilla.org/en-US/docs/Web/API/KeyboardEvent/key),
+  checked 2026-11-11
+- Code names follow the US layout: KeyZ is "Labelled w on an AZERTY (e.g., French) keyboard,
+  and y on a QWERTZ (e.g., German) keyboard"; KeyY is "Labelled z on a QWERTZ" keyboard.
+  AltRight "is the only functional key that does not generate the same key value for every
+  locale": "Alt" in some, "AltGraph" in others. **verified**:
+  [UI Events code values](https://www.w3.org/TR/uievents-code/) (Recommendation 2025-04-22),
+  checked 2026-11-11
+- AltGraph is "used to enable the ISO Level 3 shift modifier"; AltGr is a glyph modifier like
+  Shift. **verified**: [UI Events key values](https://www.w3.org/TR/uievents-key/), checked
+  2026-11-11
+- Windows reports AltGr as Ctrl+Alt (a key event with both `ctrlKey` and `altKey`).
+  **unverified**: widely known, not found in either W3C spec; to confirm in the Windows test
+  session with `taktloft-desktop --keyboard-test`
+- WebKitGTK with the X11 layout "de" (real key presses through XTEST): Ctrl+Z gives `key`
+  "z", `code` "KeyY"; Ctrl+Y gives "y" / "KeyZ"; Ctrl++ gives "+" / "BracketRight"; Ctrl+-
+  gives "-" / "Slash"; AltGr+Q gives a separate "AltGraph" keydown (code "Unidentified")
+  followed by "@" / "KeyQ" with `ctrlKey` and `altKey` false; AltGr+7 gives "{", AltGr+Z
+  "←", Shift+7 "/". **verified**: own test, `taktloft-desktop --keyboard-test` with
+  `setxkbmap de` and `xdotool key`, 2026-11-11
+- On French AZERTY the top row types `& é " ' ( - è _ ç à` unshifted; digits need Shift
+  (`key` "1" with Shift on `code` "Digit1"). **reported**: common knowledge of the layout;
+  our handling tested only with synthetic events (Chromium), 2026-11-11
+
+## Dead ends
+
+- `xdotool key --window ID …` sends synthetic X events, which GTK/WebKitGTK ignore; use
+  XTEST (`xdotool key` without `--window`) after activating the window. (2026-11-11)
+
+## Open questions
+
+- Real QWERTZ and AZERTY keyboards on Windows (WebView2), including AltGr: the S2 Windows
+  session.
+- Shortcuts shown in menus need the label of the user's layout (plan §5.5); the Keyboard
+  Map API (`navigator.keyboard.getLayoutMap()`) exists in Chromium but not in WebKit
+  (unverified; to check in M1).
+
+## Changelog
+
+- 2026-11-11: created in spike S2 (shortcut rules, QWERTZ test on Linux)

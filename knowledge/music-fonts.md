@@ -1,0 +1,99 @@
+---
+updated: 2026-11-11
+area: notation, legal
+---
+
+# Music and text fonts for the score
+
+**Summary:** The score is drawn with **Bravura 1.482** (Steinberg, SMuFL reference font, SIL
+OFL 1.1 with Reserved Font Name "Bravura") for music symbols and **Noto Sans SemiBold 2.015**
+(OFL 1.1) for tab numbers and text. Both may be bundled unchanged with GPL software; an image
+made from their outlines (our glyph atlas) is not itself under the OFL. SMuFL's metadata gives
+every glyph's code point, and Bravura's metadata its bounding boxes, stem anchors and the
+engraving defaults (line thicknesses) we use.
+
+**Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8 (music
+font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
+`crates/layout/src/column.rs` (engraving constants)
+
+**Related:** [msdf-glyph-atlas](msdf-glyph-atlas.md) (how the glyphs become an atlas),
+[open-source-licences](open-source-licences.md) (licence compatibility),
+[gp-file-format](gp-file-format.md) (drum staff positions from Guitar Pro files)
+
+## Findings
+
+### Bravura
+
+- Latest release **bravura-1.482**, published 2026-08-24; assets `Bravura.otf` (889,228
+  bytes), `Bravura.woff2`, `BravuraText.otf`, `Bravura.json` (metadata, 1.26 MB),
+  `OFL.txt`, `OFL-FAQ.txt`, `FONTLOG.txt`. Repository licence OFL-1.1. **verified**: GitHub
+  API `repos/steinbergmedia/bravura/releases/latest`, 2026-11-11
+- Licence text: "Copyright © 2015, Steinberg Media Technologies GmbH, with Reserved Font
+  Name "Bravura"", SIL Open Font License 1.1. **verified**: `OFL.txt` of the release,
+  2026-11-11
+- Units: SMuFL metadata is in staff spaces; the font's em is four staff spaces (Bravura's
+  `unitsPerEm` is 1000, so 250 units per staff space). **verified**: `Bravura.json` and
+  `ttf-parser`, 2026-11-11
+- Engraving defaults from `Bravura.json` (staff spaces): staff line 0.13, stem 0.12, beam
+  0.5, beam spacing 0.25, ledger line 0.16 with extension 0.4, thin bar line 0.16, thick 0.5,
+  thin–thick separation 0.4, tie and slur mid 0.22 / ends 0.1. **verified**: `Bravura.json`
+  1.482, 2026-11-11
+- Bounding boxes (staff spaces, y up): noteheadBlack 0…1.18 × −0.5…0.5; gClef 0…2.684 ×
+  −2.632…4.392; 6stringTabClef −0.012…1.632 × −2.992…3.056; flag8thUp 0…1.056 × −3.24…0.036
+  (origin at the stem end). Stem anchors of noteheadBlack: stemUpSE (1.18, 0.168), stemDownNW
+  (0, −0.168). **verified**: `Bravura.json` 1.482, 2026-11-11
+- Code points used (all 67 checked against `glyphnames.json`): noteheads E0A0–E0B3,
+  parentheses E0F5/E0F6, clefs E050/E052/E062/E064/E05C/E069, tab clefs E06D (6 string) and
+  E06E (4 string), time signature digits E080–E089, accidentals E260–E264, rests E4E1–E4EB,
+  flags E240–E24B, augmentation dot E1E7, tuplet digits E880–E889. **verified**: SMuFL
+  `glyphnames.json` from the w3c/smufl repository, 2026-11-11
+- Bravura has no tab clef for 7 strings; we scale the 6-string one. **verified**: SMuFL
+  glyph list (only 4- and 6-string tab clefs), 2026-11-11
+
+### Noto Sans
+
+- Noto Sans 2.015 (latest release of `notofonts/latin-greek-cyrillic`, 2024-11-20) ships only
+  as a 117 MB zip; single hinted TTFs are in the `notofonts/notofonts.github.io` repository
+  under `fonts/NotoSans/hinted/ttf/`. Licence OFL-1.1, "Copyright 2022 The Noto Project
+  Authors", no Reserved Font Name in its `OFL.txt`. **verified**: GitHub API and the files,
+  2026-11-11
+- Kali has only Noto Sans Mono installed system-wide, not the proportional Noto Sans.
+  **verified**: `fc-list`, 2026-11-11
+
+### SIL Open Font License (FAQ shipped with Bravura)
+
+- FAQ 1.1: fonts may be used to make graphics; "You remain the author and copyright holder of
+  that newly derived graphic". Our glyph atlas is such a graphic. **verified**: `OFL-FAQ.txt`
+  of bravura-1.482, 2026-11-11
+- FAQ 1.4: selling software that bundles OFL fonts is allowed, unmodified or modified.
+  FAQ 1.10: a font "bundled within a program" may be distributed without the OFL text, but
+  including it is recommended. A mobile-app answer: include the copyright statement, licence
+  notice and licence text, ideally mentioned in an About box. **verified**: `OFL-FAQ.txt`,
+  2026-11-11
+- FAQ 2.5 / 2.6: subsetting or "optimizing" a font makes it a Modified Version, which must not
+  use the Reserved Font Name. So we ship Bravura unchanged and make the atlas separately.
+  **verified**: `OFL-FAQ.txt`, 2026-11-11
+
+### Guitar Pro drum positions
+
+- A drum articulation's `StaffLine` is a staff position counted in steps (half staff spaces)
+  below the top line of the five-line staff: snare (MIDI 38) 3 = C5, ride (51) 0 = top line,
+  crash (49) −2 = first ledger line above, closed hi-hat (42) −1, kick (35) 8 = bottom line.
+  **verified**: own analysis of the benchmark song's drum kit, 2026-11-11 (details in
+  [gp-file-format](gp-file-format.md))
+
+## Dead ends
+
+- `raw.githubusercontent.com/steinbergmedia/bravura/master/redist/glyphnames.json` returns
+  404; SMuFL's `glyphnames.json` is in `w3c/smufl` (`gh-pages/metadata/glyphnames.json`).
+  (2026-11-11)
+
+## Open questions
+
+- Text in arbitrary scripts (section and track names, lyrics) needs glyphs beyond the
+  Latin-1 set in the atlas: generate them on demand, or draw text another way (M1, ADR 0004).
+- An About box with font credits and licences (M1).
+
+## Changelog
+
+- 2026-11-11: created in spike S2 (fonts for the score renderer, licences, SMuFL metadata)
