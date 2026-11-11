@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-10
 area: business
 ---
 
@@ -15,7 +15,8 @@ Payment fees (Paddle: 5% + $0.50 per transaction) cost more per band than AWS do
 **Used by:** `docs/PLAN.md` §4.1 (pricing sketch)
 
 **Related:** [competitor-subscription-prices](competitor-subscription-prices.md) (what the market charges),
-[open-source-hosted-business](open-source-hosted-business.md) (the business model this prices)
+[open-source-hosted-business](open-source-hosted-business.md) (the business model this prices),
+[loro-crdt](loro-crdt.md) (measured size of a song as a document)
 
 ## Findings
 
@@ -102,8 +103,14 @@ texts (imprint, privacy policy), Windows code signing, tax advisor: ≈ €60/mo
 
 - Lightsail transfer quota per bundle in Frankfurt; CloudFront Europe price per GB.
 - Does Paddle charge its 5% on the price including VAT? (Assumed yes in the model.)
-- Real storage per song once the CRDT format exists (measure after the CRDT spike).
+- Real storage per song over its life. First measurement (spike S1, 2026-11-10, own,
+  `docbench`; details in [loro-crdt](loro-crdt.md)): the benchmark song as a document
+  snapshot with its history is 687 KB, 374 KB deflated; about 5,000 further edits added
+  roughly 200 KB; one note change is a 145-byte update. So scores are far below the 10 MB per
+  song assumed above, which leaves that figure to versions, comments and attachments; audio
+  stays the cost driver. Still unknown: growth over months of real editing.
 
 ## Changelog
 
 - 2026-11-09: created (hosting cost and break-even question for the business model, PLAN §4.1)
+- 2026-11-10: first measured document size per song (spike S1) under open questions

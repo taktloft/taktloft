@@ -1,0 +1,23 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "document"
+description = "The score as a collaborative document: CRDT store, editing operations, undo, sync and the read model"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+loro.workspace = true
+model.workspace = true
+thiserror.workspace = true
+timing.workspace = true
+
+[dev-dependencies]
+io-gp.workspace = true
+
+[lints]
+workspace = true

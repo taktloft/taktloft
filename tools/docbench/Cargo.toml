@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "docbench"
+description = "Times the document store on Guitar Pro files: building, saving, opening, editing, undo and sync"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+document.workspace = true
+io-gp.workspace = true
+model.workspace = true
+
+[lints]
+workspace = true

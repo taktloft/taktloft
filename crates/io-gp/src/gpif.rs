@@ -165,7 +165,6 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                         im.build_bar(template, &context, &store)?
                     }
                     _ => Bar {
-                        id: im.ids.next_id(),
                         clef: Clef::default(),
                         voices: Vec::new(),
                     },
@@ -606,6 +605,7 @@ impl Importer {
                             tuning,
                             capo_fret,
                             bars: Vec::new(),
+                            regions: Vec::new(),
                         });
                     }
                 }
@@ -628,6 +628,7 @@ impl Importer {
                 tuning: Vec::new(),
                 capo_fret: 0,
                 bars: Vec::new(),
+                regions: Vec::new(),
             });
         }
         for staff in &mut track.staves {
@@ -746,7 +747,6 @@ impl Importer {
         context: &NoteContext,
         store: &Store,
     ) -> Result<Bar> {
-        let id = self.ids.next_id();
         let mut voices = Vec::new();
         for (slot, &voice_id) in template.voices.iter().enumerate() {
             if voice_id < 0 {
@@ -759,7 +759,6 @@ impl Importer {
             if beat_ids.is_empty() {
                 continue;
             }
-            let voice_id = self.ids.next_id();
             let mut beats = Vec::with_capacity(beat_ids.len());
             for &beat_id in beat_ids {
                 let beat = store
@@ -769,13 +768,11 @@ impl Importer {
                 beats.push(self.build_beat(beat, context, store)?);
             }
             voices.push(Voice {
-                id: voice_id,
                 slot: slot as u8,
                 beats,
             });
         }
         Ok(Bar {
-            id,
             clef: template.clef,
             voices,
         })
@@ -920,6 +917,7 @@ fn build_tempo_changes(
         let steps = (tempo.position.clamp(0.0, 1.0) * f64::from(grid)).round() as i64;
         let offset = bar_length * Rational::new(steps, grid.into());
         changes.push(TempoChange {
+            id: im.ids.next_id(),
             bar: tempo.bar,
             offset,
             quarters_per_minute: tempo.beats_per_minute * beat_unit.to_f64() * 4.0,
