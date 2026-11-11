@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-10
+updated: 2026-11-11
 area: sounds, legal
 ---
 
@@ -17,7 +17,8 @@ anything.
 **Related:** [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
 time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
-2026-11-09: content must allow redistribution and commercial use, no NC/ND)
+2026-11-09: content must allow redistribution and commercial use, no NC/ND),
+[nam-inference](nam-inference.md) (NAM inference libraries and their cost)
 
 ## Findings
 
@@ -32,7 +33,13 @@ unless marked otherwise.
   included in any derivative work": shipping it means shipping that text (e.g. in the
   app's credits). **verified**: `MuseScore_General_License.md` on ftp.osuosl.org, 2026-11-10
 - Neural Amp Modeler (NAM) core: MIT.
-- `nam-rs`: a Rust port of NAM exists. Licence and maturity not recorded.
+- `nam-rs` 0.4.0 (pure-Rust NAM inference): MIT. **verified**: crates.io and its repository,
+  2026-11-11. In use since spike S4; details and the alternatives in
+  [nam-inference](nam-inference.md).
+- NAM's C++ core ships example models in `example_models/` (test fixtures such as
+  `wavenet_a1_standard.nam`, `lstm.nam`, `A2.nam`; no gear named except two marked as a
+  Darkglass Microtubes 900 v2 test capture). Fine for benchmarks; not amp sounds to ship.
+  **verified**: the files' metadata, v0.6.0, 2026-11-11
 - `sfizz` (the usual open-source SFZ engine): main repository archived in June 2026.
   **unverified**: search result only
 
@@ -50,7 +57,6 @@ unless marked otherwise.
 
 - Read the licence file of each kit and engine above (MuseScore General done, 2026-11-10).
 - Which IR pack is CC-BY-SA, and does share-alike affect anything we bundle it with?
-- `nam-rs`: licence, accuracy against the C++ core, CPU cost (spike S4).
 - Is `sfizz` really archived, and is there an active fork?
 - TONE3000: does the T3K licence allow bundling any models?
 
@@ -60,3 +66,5 @@ unless marked otherwise.
 - 2026-11-09: moved into the vault
 - 2026-11-09: linked to open-source-licences after the GPL-3.0 decision
 - 2026-11-10: MuseScore General licence verified from its licence file (spike S3)
+- 2026-11-11: nam-rs licence verified; NAM example models noted (spike S4)
+- 2026-11-11: nam-rs vs C++ core answered in nam-inference (same output; C++ 3–5× faster)

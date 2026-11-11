@@ -1,0 +1,28 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "amp"
+description = "Built-in amp chain: NAM amp models (NAM core or nam-rs) and cabinet convolution (spike S4)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[features]
+# NAM's C++ core (vendor/nam, built by build.rs): 3–5× faster than nam-rs with the same output
+# (ADR 0005). Needs a C++20 compiler; builds without it (WebAssembly) use nam-rs.
+default = ["nam-core"]
+nam-core = []
+
+[dependencies]
+nam-rs.workspace = true
+realfft.workspace = true
+thiserror.workspace = true
+
+[build-dependencies]
+cc.workspace = true
+
+[lints]
+workspace = true

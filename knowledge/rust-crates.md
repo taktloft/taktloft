@@ -13,7 +13,8 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 **Used by:** [ADR 0001](../docs/adr/0001-gp-import.md) (S0 crate choices),
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices),
 [ADR 0003](../docs/adr/0003-document-store.md) (S1: Loro),
-[ADR 0004](../docs/adr/0004-layout-and-rendering.md) (S2: Tauri, fdsm), `docs/PLAN.md` §8
+[ADR 0004](../docs/adr/0004-layout-and-rendering.md) (S2: Tauri, fdsm),
+[ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/PLAN.md` §8
 (licence policy), §19 (crate names), `deny.toml`
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
@@ -22,7 +23,7 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 [loro-crdt](loro-crdt.md) (the CRDT library: API facts, costs, limits),
 [open-source-licences](open-source-licences.md) (which licences are compatible),
 [tauri-webview](tauri-webview.md) (Tauri and its crates), [msdf-glyph-atlas](msdf-glyph-atlas.md)
-(fdsm and the atlas build)
+(fdsm and the atlas build), [nam-inference](nam-inference.md) (nam-rs and alternatives)
 
 ## Findings
 
@@ -133,7 +134,18 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 - No new runtime dependency in `layout` or `engine`: both use only our crates and
   `thiserror`. **verified**: `Cargo.toml`, 2026-11-11
 
-### Tools
+### The guitar sound (spike S4, versions as resolved on 2026-11-11)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| nam-rs | 0.4.0 | MIT | NAM amp model inference (`crates/amp`); depends on serde, serde_json, thiserror only |
+| realfft | 3.5.1 | MIT | real FFTs for the cabinet convolution and the listening test's alignment |
+| rustfft | 6.4.1 | MIT OR Apache-2.0 | under realfft (with primal-check, strength_reduce, transpose: MIT OR Apache-2.0) |
+
+**verified**: crates.io API and the crates' `Cargo.toml`, 2026-11-11; `cargo deny check`
+passes. Details on NAM implementations, including the ones not chosen:
+[nam-inference](nam-inference.md). `crates/guitar` has no third-party dependencies.
+
 
 - `cargo-deny` 0.20.2 (installed locally): `[licenses] unused-allowed-license = "allow"`
   silences warnings for allowed licences no dependency uses; `[bans] allow-wildcard-paths =
@@ -169,3 +181,4 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
   optimization of dependencies; wasm target
 - 2026-11-11: Tauri, fdsm and the build-time atlas crates of spike S2; three new advisory
   exceptions
+- 2026-11-11: nam-rs and realfft for spike S4

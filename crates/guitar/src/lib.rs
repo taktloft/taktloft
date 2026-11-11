@@ -1,0 +1,279 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The built-in guitar and bass DI engine: a physical model of plucked strings and a magnetic
+//! pickup (plan §12.3, tier 2).
+//!
+//! **Status: spike S4** (ADR 0005). The question is whether a physical model sounds good
+//! enough to be the default guitar sound; it is answered by a blind listening test, not by
+//! this code. What the code shows is that the model plays everything a tab asks for (bends,
+//! slides, vibrato, hammer-ons, palm mutes, dead notes, harmonics, 4–8 strings) at a cost
+//! that fits many tracks, without allocating on the audio thread.
+//!
+//! The output is a mono DI signal, like a guitar plugged straight into an audio interface.
+//! The amp and cabinet come after it (`crates/amp`).
+//!
+//! - [`string`]: one string, a waveguide with loss, dispersion and pickup comb;
+//! - [`Guitar`]: the strings of one instrument, the pickup's tone and event dispatch;
+//! - [`score`]: a score track turned into [`Event`]s (the spike's stand-in for the playback
+//!   compiler, plan §12.2).
+
+pub mod dsp;
+pub mod etude;
+pub mod score;
+pub mod string;
+
+use dsp::{Biquad, DcBlocker};
+use string::{StringSpec, StringVoice};
+
+/// What kind of instrument the strings belong to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Kind {
+    Guitar,
+    Bass,
+}
+
+/// Which pickup the DI comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Pickup {
+    BridgeHumbucker,
+    NeckHumbucker,
+    BridgeSingleCoil,
+    NeckSingleCoil,
+}
+
+impl Pickup {
+    pub const ALL: [(&str, Pickup); 4] = [
+        ("bridge-humbucker", Pickup::BridgeHumbucker),
+        ("neck-humbucker", Pickup::NeckHumbucker),
+        ("bridge-single", Pickup::BridgeSingleCoil),
+        ("neck-single", Pickup::NeckSingleCoil),
+    ];
+}
+
+/// The instrument to model.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Setup {
+    pub kind: Kind,
+    /// MIDI pitch of each open string, lowest string first (as in the score), capo included.
+    pub tuning: Vec<u8>,
+    pub pickup: Pickup,
+}
+
+impl Setup {
+    /// A guitar or bass with a sensible default pickup.
+    pub fn new(kind: Kind, tuning: Vec<u8>) -> Setup {
+        let pickup = match kind {
+            Kind::Guitar => Pickup::BridgeHumbucker,
+            Kind::Bass => Pickup::NeckSingleCoil,
+        };
+        Setup {
+            kind,
+            tuning,
+            pickup,
+        }
+    }
+
+    /// The physical description of each string. The numbers are typical values for an
+    /// electric guitar (25.5" scale, 10–46 strings) and a bass (34", roundwound 45–105),
+    /// chosen by reasoning, not measured; tuning them by ear is part of the listening test.
+    pub fn strings(&self) -> Vec<StringSpec> {
+        let longest_scale = match (self.kind, self.tuning.len()) {
+            (Kind::Bass, _) => 0.864,
+            (Kind::Guitar, n) if n >= 8 => 0.686,
+            (Kind::Guitar, _) => 0.648,
+        };
+        let pickup_positions = match (self.kind, self.pickup) {
+            (Kind::Bass, Pickup::BridgeHumbucker | Pickup::BridgeSingleCoil) => [0.04, 0.04],
+            (Kind::Bass, _) => [0.125, 0.125],
+            (_, Pickup::BridgeHumbucker) => [0.032, 0.050],
+            (_, Pickup::NeckHumbucker) => [0.145, 0.163],
+            (_, Pickup::BridgeSingleCoil) => [0.04, 0.04],
+            (_, Pickup::NeckSingleCoil) => [0.16, 0.16],
+        };
+        self.tuning
+            .iter()
+            .map(|&open| {
+                let open = f64::from(open);
+                match self.kind {
+                    Kind::Guitar => {
+                        // Below G3 the strings are wound: darker and stiffer.
+                        let wound = open < 54.0;
+                        StringSpec {
+                            open_pitch: open,
+                            scale: longest_scale,
+                            inharmonicity: if wound { 1.0e-4 } else { 1.5e-5 },
+                            t60: 10.0 * (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.6),
+                            t60_high: if wound { 0.35 } else { 0.9 },
+                            pluck_position: 0.09,
+                            pickup_positions,
+                        }
+                    }
+                    Kind::Bass => StringSpec {
+                        open_pitch: open,
+                        scale: longest_scale,
+                        inharmonicity: 1.7e-4,
+                        t60: 14.0 * (dsp::pitch_to_hz(28.0) / dsp::pitch_to_hz(open)).powf(0.6),
+                        t60_high: 0.25,
+                        pluck_position: 0.12,
+                        pickup_positions,
+                    },
+                }
+            })
+            .collect()
+    }
+}
+
+/// How a note starts.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Attack {
+    Pick,
+    Finger,
+    Tap,
+    Hammer,
+    Pull,
+    /// Legato slide: no new attack.
+    Slide,
+}
+
+/// How the string is muted while it sounds.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Mute {
+    Open,
+    Palm,
+    /// Dead note: the fretting hand mutes the string, only the attack sounds.
+    Dead,
+}
+
+/// What happens on one string. Pitches are MIDI note numbers with fractions (fretted pitch;
+/// a harmonic's overtone is added by the string).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Action {
+    Pluck {
+        pitch: f32,
+        /// 0.0–1.0
+        velocity: f32,
+        attack: Attack,
+        mute: Mute,
+        /// 1 for a normal note; n for the n-th harmonic.
+        harmonic: u8,
+        upstroke: bool,
+    },
+    /// New pitch without picking (hammer-on, pull-off, legato slide arrival).
+    Legato {
+        pitch: f32,
+        velocity: f32,
+        attack: Attack,
+    },
+    /// Move the pitch to `to` over `frames` (bend, slide); `stepped` moves fret by fret.
+    Glide { to: f32, frames: u32, stepped: bool },
+    /// Finger vibrato: depth in semitones (0 stops it), rate in Hz.
+    Vibrato { depth: f32, rate: f32 },
+    /// The note ends; the string is damped.
+    Release,
+}
+
+/// An action on a string, `frame` frames into the current block.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Event {
+    pub frame: u32,
+    pub string: u8,
+    pub action: Action,
+}
+
+/// The strings of one instrument plus its pickup: events in, mono DI out.
+pub struct Guitar {
+    strings: Vec<StringVoice>,
+    /// Pickup inductance against cable capacitance: a resonant lowpass.
+    tone: Biquad,
+    dc: DcBlocker,
+}
+
+impl Guitar {
+    pub fn new(setup: &Setup, sample_rate: u32) -> Guitar {
+        let fs = f64::from(sample_rate);
+        let strings = setup
+            .strings()
+            .into_iter()
+            .enumerate()
+            .map(|(i, spec)| StringVoice::new(spec, fs, 0x9E37_79B9 ^ ((i as u32 + 1) * 7919)))
+            .collect();
+        let (resonance, q) = match (setup.kind, setup.pickup) {
+            (Kind::Bass, _) => (2500.0, 1.2),
+            (_, Pickup::BridgeHumbucker | Pickup::NeckHumbucker) => (3000.0, 1.6),
+            _ => (4500.0, 2.2),
+        };
+        Guitar {
+            strings,
+            tone: Biquad::lowpass(fs, resonance, q),
+            dc: DcBlocker::new(fs, 10.0),
+        }
+    }
+
+    pub fn string_count(&self) -> usize {
+        self.strings.len()
+    }
+
+    /// Strings currently sounding (and costing CPU).
+    pub fn active_strings(&self) -> usize {
+        self.strings.iter().filter(|s| s.is_active()).count()
+    }
+
+    /// Renders `out.len()` frames (overwriting `out`). `events` are sorted by frame, every
+    /// frame less than `out.len()`; events for strings that don't exist are ignored.
+    pub fn process(&mut self, events: &[Event], out: &mut [f32]) {
+        out.fill(0.0);
+        let mut pos = 0;
+        for event in events {
+            let frame = (event.frame as usize).min(out.len());
+            if frame > pos {
+                self.render_strings(&mut out[pos..frame]);
+                pos = frame;
+            }
+            self.apply(event);
+        }
+        if pos < out.len() {
+            self.render_strings(&mut out[pos..]);
+        }
+        for sample in out.iter_mut() {
+            *sample = self.dc.process(self.tone.process(*sample));
+        }
+    }
+
+    fn render_strings(&mut self, out: &mut [f32]) {
+        for string in &mut self.strings {
+            string.render(out);
+        }
+    }
+
+    pub fn apply(&mut self, event: &Event) {
+        let Some(string) = self.strings.get_mut(usize::from(event.string)) else {
+            return;
+        };
+        match event.action {
+            Action::Pluck {
+                pitch,
+                velocity,
+                attack,
+                mute,
+                harmonic,
+                upstroke,
+            } => string.pluck(f64::from(pitch), velocity, attack, mute, harmonic, upstroke),
+            Action::Legato {
+                pitch,
+                velocity,
+                attack,
+            } => string.legato(f64::from(pitch), velocity, attack),
+            Action::Glide {
+                to,
+                frames,
+                stepped,
+            } => string.glide(f64::from(to), frames, stepped),
+            Action::Vibrato { depth, rate } => string.vibrato(f64::from(depth), f64::from(rate)),
+            Action::Release => string.release(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests;

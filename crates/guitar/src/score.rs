@@ -1,0 +1,564 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A fretted score track turned into string events.
+//!
+//! The spike's stand-in for the playback compiler (plan §12.2, M1): bars are played once in
+//! order (no repeats or jumps) and tempo ramps are ignored, as in `audiocheck`. Unlike there,
+//! the guitar techniques are performed: ties, hammer-ons and pull-offs, slides (shift,
+//! legato, in and out), bends with their curves, vibrato, palm mutes, dead and ghost notes,
+//! accents and staccato, harmonics, tapping and let ring. Chords are strummed (about 1 ms
+//! per string), down on the beat and up off it, and single notes are alternate-picked the
+//! same way. Timing and velocity get a little random variation.
+//!
+//! Units from the GPIF format (`knowledge/gp-file-format.md`): bend values are 25 per
+//! quarter tone (100 = a whole tone), bend offsets are percent of the note's duration; slide
+//! flags are 1 shift, 2 legato, 4 out down, 8 out up, 16 in from below, 32 in from above;
+//! accent bit 0x01 staccato, 0x04 heavy accent, 0x08 accent.
+
+use std::ops::Range;
+
+use model::{Dynamic, Grace, InstrumentKind, NotePitch, Score};
+use timing::Rational;
+
+use crate::dsp::Rng;
+use crate::{Action, Attack, Event, Guitar, Kind, Mute, Setup};
+
+#[derive(Debug)]
+pub enum Error {
+    NoTrack(usize),
+    NotFretted(usize),
+    NoBars,
+}
+
+impl std::error::Error for Error {}
+
+impl std::fmt::Display for Error {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Error::NoTrack(t) => write!(f, "the score has no track {}", t + 1),
+            Error::NotFretted(t) => write!(f, "track {} is not a fretted instrument", t + 1),
+            Error::NoBars => write!(f, "the bar range is empty"),
+        }
+    }
+}
+
+/// How to perform.
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    /// Random variation of timing (±1.5 ms) and velocity (±5 %).
+    pub humanize: bool,
+    pub seed: u32,
+    /// Seconds of silence rendered after the last bar, so notes ring out.
+    pub tail: f64,
+}
+
+impl Default for Options {
+    fn default() -> Options {
+        Options {
+            humanize: true,
+            seed: 1,
+            tail: 2.0,
+        }
+    }
+}
+
+/// The events of one track, ready to render.
+pub struct Performance {
+    pub setup: Setup,
+    pub sample_rate: u32,
+    /// (frame, string, action), sorted by frame.
+    pub events: Vec<(u64, u8, Action)>,
+    /// Frames to render, tail included.
+    pub frames: u64,
+    /// Start of each rendered bar in seconds (relative to the first), plus the end.
+    pub bar_seconds: Vec<f64>,
+    pub notes: usize,
+}
+
+impl Performance {
+    /// Renders frames `start .. start + out.len()` of the performance (they must follow on
+    /// from the previous call; `cursor` starts at 0). `scratch` must have room for the
+    /// events of one block; it is cleared, never grown beyond its capacity.
+    pub fn render_block(
+        &self,
+        guitar: &mut Guitar,
+        cursor: &mut usize,
+        start: u64,
+        out: &mut [f32],
+        scratch: &mut Vec<Event>,
+    ) {
+        scratch.clear();
+        let end = start + out.len() as u64;
+        while let Some(&(frame, string, action)) = self.events.get(*cursor) {
+            if frame >= end {
+                break;
+            }
+            if scratch.len() == scratch.capacity() {
+                // A full block: apply the rest at the block's start rather than allocate.
+                guitar.apply(&Event {
+                    frame: 0,
+                    string,
+                    action,
+                });
+            } else {
+                scratch.push(Event {
+                    frame: frame.saturating_sub(start) as u32,
+                    string,
+                    action,
+                });
+            }
+            *cursor += 1;
+        }
+        guitar.process(scratch, out);
+    }
+}
+
+/// A note on one string in seconds, before it becomes events.
+#[derive(Clone, Debug)]
+struct Played {
+    start: f64,
+    end: f64,
+    string: u8,
+    pitch: f64,
+    velocity: f32,
+    upstroke: bool,
+    tied: bool,
+    effects: model::NoteEffects,
+    /// Natural harmonic: sounds over the open string.
+    open_pitch: f64,
+}
+
+fn velocity(dynamic: Dynamic) -> f32 {
+    match dynamic {
+        Dynamic::PPP => 0.25,
+        Dynamic::PP => 0.35,
+        Dynamic::P => 0.45,
+        Dynamic::MP => 0.55,
+        Dynamic::MF => 0.65,
+        Dynamic::F => 0.75,
+        Dynamic::FF => 0.88,
+        Dynamic::FFF => 1.0,
+    }
+}
+
+/// Converts whole-note positions to seconds with a piecewise constant tempo.
+struct TempoMap {
+    /// (position in whole notes, seconds at that position, seconds per whole note)
+    segments: Vec<(Rational, f64, f64)>,
+}
+
+impl TempoMap {
+    fn new(score: &Score, bar_starts: &[Rational]) -> TempoMap {
+        let mut changes: Vec<(Rational, f64)> = score
+            .tempo_changes
+            .iter()
+            .filter_map(|t| Some((*bar_starts.get(t.bar)? + t.offset, t.quarters_per_minute)))
+            .collect();
+        changes.sort_by_key(|c| c.0);
+        if changes.first().is_none_or(|c| c.0 > Rational::ZERO) {
+            let first = changes.first().map_or(120.0, |c| c.1);
+            changes.insert(0, (Rational::ZERO, first));
+        }
+        let mut segments: Vec<(Rational, f64, f64)> = Vec::new();
+        for &(pos, qpm) in &changes {
+            let seconds = segments
+                .last()
+                .map_or(0.0, |&(p, s, rate)| s + (pos - p).to_f64() * rate);
+            segments.push((pos, seconds, 4.0 * 60.0 / qpm.max(1.0)));
+        }
+        TempoMap { segments }
+    }
+
+    fn seconds(&self, pos: Rational) -> f64 {
+        let i = self.segments.partition_point(|s| s.0 <= pos).max(1) - 1;
+        let (start, seconds, rate) = self.segments[i];
+        seconds + (pos - start).to_f64() * rate
+    }
+}
+
+/// Is this track a bass? General MIDI programs 33–40, or Guitar Pro calls it one.
+pub fn is_bass(track: &model::Track) -> bool {
+    (32..=39).contains(&track.instrument.midi_program)
+        || track.instrument.gp_type.to_lowercase().contains("bass")
+}
+
+/// The harmonic number for a node at `fret` (the string is touched at that fret's share of
+/// its length): the smallest n with a node there.
+pub fn harmonic_number(fret: f64) -> Option<u8> {
+    if fret <= 0.0 {
+        return None;
+    }
+    let share = 1.0 - (-fret / 12.0).exp2();
+    (2..=12u8).find(|&n| {
+        let m = (share * f64::from(n)).round();
+        m >= 1.0 && (share - m / f64::from(n)).abs() < 0.008
+    })
+}
+
+/// Compiles `bars` (master bar indices) of `score.tracks[track]` (first staff).
+pub fn compile(
+    score: &Score,
+    track: usize,
+    bars: Range<usize>,
+    sample_rate: u32,
+    options: &Options,
+) -> Result<Performance, Error> {
+    let t = score.tracks.get(track).ok_or(Error::NoTrack(track))?;
+    let staff = t.staves.first().ok_or(Error::NotFretted(track))?;
+    if t.instrument.kind != InstrumentKind::Fretted || staff.tuning.is_empty() {
+        return Err(Error::NotFretted(track));
+    }
+    let bars = bars.start..bars.end.min(score.master_bars.len()).min(staff.bars.len());
+    if bars.is_empty() {
+        return Err(Error::NoBars);
+    }
+    let kind = if is_bass(t) { Kind::Bass } else { Kind::Guitar };
+    let tuning: Vec<u8> = staff
+        .tuning
+        .iter()
+        .map(|&p| p.saturating_add(staff.capo_fret))
+        .collect();
+    let setup = Setup::new(kind, tuning.clone());
+
+    let mut bar_starts = Vec::with_capacity(score.master_bars.len() + 1);
+    let mut pos = Rational::ZERO;
+    for bar in &score.master_bars {
+        bar_starts.push(pos);
+        pos += bar.time_signature.bar_length();
+    }
+    bar_starts.push(pos);
+    let tempo = TempoMap::new(score, &bar_starts);
+    let origin = tempo.seconds(bar_starts[bars.start]);
+    let seconds = |p: Rational| tempo.seconds(p) - origin;
+
+    let mut rng = Rng::new(options.seed);
+    let mut jitter = |range: f32| {
+        if options.humanize {
+            rng.bipolar() * range
+        } else {
+            0.0
+        }
+    };
+
+    let mut played: Vec<Played> = Vec::new();
+    for i in bars.clone() {
+        let bar = &staff.bars[i];
+        for voice in &bar.voices {
+            let mut onset = bar_starts[i];
+            for beat in &voice.beats {
+                let length = beat.duration.length();
+                let in_bar = onset - bar_starts[i];
+                // Down on the beat, up off it; for 16ths, down on the eighths.
+                let per_whole = if length <= Rational::new(1, 16) { 8 } else { 4 };
+                let upstroke = (in_bar * Rational::integer(per_whole)).den() != 1;
+                let (start, end) = match beat.grace {
+                    Some(Grace::BeforeBeat) => (seconds(onset) - 0.06, seconds(onset)),
+                    Some(Grace::OnBeat) => (seconds(onset), seconds(onset) + 0.06),
+                    None => (seconds(onset), seconds(onset + length)),
+                };
+                let mut notes: Vec<(u8, u8, &model::Note)> = beat
+                    .notes
+                    .iter()
+                    .filter_map(|n| match n.pitch {
+                        NotePitch::Fretted { string, fret } => Some((string, fret, n)),
+                        _ => None,
+                    })
+                    .filter(|(s, _, _)| usize::from(*s) < tuning.len())
+                    .collect();
+                notes.sort_by_key(|(s, _, _)| *s);
+                if upstroke {
+                    notes.reverse();
+                }
+                let beat_jitter = f64::from(jitter(0.0015));
+                for (rank, (string, fret, note)) in notes.iter().enumerate() {
+                    let open = f64::from(tuning[usize::from(*string)]);
+                    let strum = if beat.grace.is_none() && notes.len() > 1 {
+                        rank as f64 * 0.0012
+                    } else {
+                        0.0
+                    };
+                    let mut v = velocity(beat.dynamic) * (1.0 + jitter(0.05));
+                    let mut end = end;
+                    let fx = &note.effects;
+                    if fx.ghost {
+                        v *= 0.55;
+                    }
+                    if fx.accent_flags & 0x04 != 0 {
+                        v *= 1.3;
+                    } else if fx.accent_flags & 0x08 != 0 {
+                        v *= 1.15;
+                    }
+                    if fx.accent_flags & 0x01 != 0 {
+                        end = start + 0.5 * (end - start);
+                    }
+                    if fx.dead {
+                        end = end.min(start + 0.06);
+                    }
+                    played.push(Played {
+                        start: (start + strum + beat_jitter).max(0.0),
+                        end: end.max(start + 0.005),
+                        string: *string,
+                        pitch: open + f64::from(*fret),
+                        velocity: v.clamp(0.05, 1.0),
+                        upstroke,
+                        tied: note.tied,
+                        effects: note.effects.clone(),
+                        open_pitch: open,
+                    });
+                }
+                if beat.grace.is_none() {
+                    onset += length;
+                }
+            }
+        }
+    }
+    let notes = played.len();
+    let total_seconds = seconds(bar_starts[bars.end]);
+    let bar_seconds = (bars.start..=bars.end)
+        .map(|i| seconds(bar_starts[i]))
+        .collect();
+
+    let fs = f64::from(sample_rate);
+    let frame = |s: f64| (s.max(0.0) * fs).round() as u64;
+    let mut events: Vec<(u64, u8, u8, Action)> = Vec::new();
+    let mut push = |s: f64, string: u8, action: Action| {
+        let rank = match action {
+            Action::Release => 0,
+            Action::Pluck { .. } | Action::Legato { .. } => 1,
+            Action::Glide { .. } | Action::Vibrato { .. } => 2,
+        };
+        events.push((frame(s), string, rank, action));
+    };
+
+    for string in 0..tuning.len() as u8 {
+        let mut on_string: Vec<&Played> = played.iter().filter(|p| p.string == string).collect();
+        on_string.sort_by(|a, b| a.start.total_cmp(&b.start));
+        let attack = match kind {
+            Kind::Bass => Attack::Finger,
+            Kind::Guitar => Attack::Pick,
+        };
+        for (i, note) in on_string.iter().enumerate() {
+            let prev = i.checked_sub(1).map(|j| on_string[j]);
+            let next = on_string.get(i + 1).copied();
+            let fx = &note.effects;
+            let joined = |a: &Played, b: &Played| (b.start - a.end).abs() < 0.03;
+            let pitch = note.pitch as f32;
+
+            // How the note starts.
+            let continues = note.tied && prev.is_some_and(|p| joined(p, note));
+            let slid_into = prev.filter(|p| joined(p, note) && p.effects.slide_flags & 3 != 0);
+            let hammered = prev.is_some_and(|p| p.effects.hammer_pull && joined(p, note));
+            let bend_start = fx.bend.map_or(0.0, |b| b.origin.1 / 50.0);
+            if continues {
+                // A tie: nothing to play; a bend on the tied note goes on from where it is.
+            } else if let Some(p) = slid_into {
+                if p.effects.slide_flags & 2 != 0 {
+                    push(
+                        note.start,
+                        string,
+                        Action::Legato {
+                            pitch,
+                            velocity: note.velocity,
+                            attack: Attack::Slide,
+                        },
+                    );
+                } else {
+                    push(
+                        note.start,
+                        string,
+                        Action::Pluck {
+                            pitch,
+                            velocity: note.velocity * 0.7,
+                            attack,
+                            mute: Mute::Open,
+                            harmonic: 1,
+                            upstroke: note.upstroke,
+                        },
+                    );
+                }
+            } else if hammered {
+                let up = prev.is_some_and(|p| note.pitch > p.pitch);
+                push(
+                    note.start,
+                    string,
+                    Action::Legato {
+                        pitch,
+                        velocity: note.velocity,
+                        attack: if fx.tapped {
+                            Attack::Tap
+                        } else if up {
+                            Attack::Hammer
+                        } else {
+                            Attack::Pull
+                        },
+                    },
+                );
+            } else {
+                let (base, harmonic) = match &fx.harmonic {
+                    Some(h) => {
+                        let natural = h.kind.eq_ignore_ascii_case("natural");
+                        let node = if h.fret > 0.0 {
+                            f64::from(h.fret)
+                        } else {
+                            note.pitch - note.open_pitch
+                        };
+                        match harmonic_number(node) {
+                            Some(n) if natural => (note.open_pitch, n),
+                            Some(n) => (note.pitch, n),
+                            None => (note.pitch, 1),
+                        }
+                    }
+                    None => (note.pitch, 1),
+                };
+                let below = fx.slide_flags & 16 != 0;
+                let above = fx.slide_flags & 32 != 0;
+                let from = if below {
+                    (base - 3.0).max(note.open_pitch)
+                } else if above {
+                    base + 3.0
+                } else {
+                    base
+                };
+                push(
+                    note.start,
+                    string,
+                    Action::Pluck {
+                        pitch: (from + f64::from(bend_start)) as f32,
+                        velocity: note.velocity,
+                        attack: if fx.tapped { Attack::Tap } else { attack },
+                        mute: if fx.dead {
+                            Mute::Dead
+                        } else if fx.palm_mute {
+                            Mute::Palm
+                        } else {
+                            Mute::Open
+                        },
+                        harmonic,
+                        upstroke: note.upstroke,
+                    },
+                );
+                if from != base {
+                    let time = (0.4 * (note.end - note.start)).min(0.08);
+                    push(
+                        note.start,
+                        string,
+                        Action::Glide {
+                            to: base as f32,
+                            frames: (time * fs) as u32,
+                            stepped: true,
+                        },
+                    );
+                }
+            }
+
+            // Bends: straight lines between the curve's points.
+            if let Some(b) = fx.bend {
+                let length = note.end - note.start;
+                let mut points = vec![(b.origin.0, b.origin.1)];
+                if b.middle1.0 > b.origin.0 || b.middle2.0 > b.origin.0 {
+                    for m in [b.middle1, b.middle2] {
+                        if m.0 > points.last().unwrap().0 && m.0 < b.destination.0.max(1.0) {
+                            points.push(m);
+                        }
+                    }
+                } else if b.middle1.1 != 0.0 {
+                    points.push((50.0, b.middle1.1));
+                }
+                let dest_offset = if b.destination.0 > 0.0 {
+                    b.destination.0
+                } else {
+                    100.0
+                };
+                points.push((dest_offset, b.destination.1));
+                for w in points.windows(2) {
+                    let ((o0, v0), (o1, v1)) = (w[0], w[1]);
+                    if v0 == v1 || o1 <= o0 {
+                        continue;
+                    }
+                    push(
+                        note.start + f64::from(o0) / 100.0 * length,
+                        string,
+                        Action::Glide {
+                            to: (note.pitch + f64::from(v1) / 50.0) as f32,
+                            frames: (f64::from(o1 - o0) / 100.0 * length * fs) as u32,
+                            stepped: false,
+                        },
+                    );
+                }
+            }
+            if fx.vibrato {
+                push(
+                    note.start,
+                    string,
+                    Action::Vibrato {
+                        depth: 0.3,
+                        rate: 5.5,
+                    },
+                );
+            }
+
+            // How the note ends.
+            let length = note.end - note.start;
+            let flows_on = next.is_some_and(|n| {
+                joined(note, n) && (n.tied || fx.hammer_pull || fx.slide_flags & 3 != 0)
+            });
+            if fx.slide_flags & 3 != 0
+                && let Some(n) = next.filter(|n| joined(note, n))
+            {
+                let time = (0.5 * length).min(0.12);
+                push(
+                    note.end - time,
+                    string,
+                    Action::Glide {
+                        to: n.pitch as f32,
+                        frames: (time * fs) as u32,
+                        stepped: true,
+                    },
+                );
+            }
+            if fx.slide_flags & 12 != 0 {
+                let time = (0.5 * length).min(0.2);
+                let to = if fx.slide_flags & 4 != 0 {
+                    (note.pitch - 7.0).max(note.open_pitch)
+                } else {
+                    note.pitch + 7.0
+                };
+                push(
+                    note.end - time,
+                    string,
+                    Action::Glide {
+                        to: to as f32,
+                        frames: (time * fs) as u32,
+                        stepped: true,
+                    },
+                );
+            }
+            if fx.vibrato && !flows_on {
+                push(
+                    note.end,
+                    string,
+                    Action::Vibrato {
+                        depth: 0.0,
+                        rate: 0.0,
+                    },
+                );
+            }
+            if !flows_on && !fx.let_ring {
+                push(note.end, string, Action::Release);
+            }
+        }
+    }
+    events.sort_by_key(|&(frame, _, rank, _)| (frame, rank));
+    Ok(Performance {
+        setup,
+        sample_rate,
+        events: events
+            .into_iter()
+            .map(|(frame, string, _, action)| (frame, string, action))
+            .collect(),
+        frames: frame(total_seconds + options.tail),
+        bar_seconds,
+        notes,
+    })
+}

@@ -5,7 +5,9 @@ Status: **v0.3 draft**, 2026-11-08. Phase 0 has started: spike S0 (Guitar Pro im
 real plugins; the Windows session and set B remain (2026-11-10, §17). Spike S1 (document
 store) is done: the CRDT fits the budgets with one value per beat, and undo is our own
 (2026-11-10, §9, §17). Spike S2 (layout and rendering) is built and meets the keystroke and
-first-page budgets on Linux; the Windows session remains (2026-11-11, §11, §16, §17).
+first-page budgets on Linux; the Windows session remains (2026-11-11, §11, §16, §17). Spike S4
+(guitar sound) is built: a physical string model and a NAM amp chain; the go/no-go waits for
+the owner's blind listening test against Guitar Pro 8 (2026-11-11, §12.3, §12.6, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -63,6 +65,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-09 | Languages | **English first; translation-ready from the start; 1.0 ships in English and German** (app and handbook) | No hard-coded UI text: every string in a message catalog from M1; Starlight i18n; CI checks catalog completeness, strictly for release builds (§18.1) |
 | 11-09 | Repository | **Stays private** despite the open-source licences, until the legal questions around name and copyright are clarified | Licences apply from publication; no outside contributions until then; criteria for going public in §21 |
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
+| 11-11 | NAM amp engine | **NAM's own C++ core**, vendored and built with the `cc` crate; `nam-rs` (Rust) only for the web | 3–5× cheaper with the same output (ADR 0005); a C++20 compiler becomes part of every desktop build |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
 
 ---
@@ -548,8 +551,8 @@ on Linux disappoints).
 - Plain structs, enums and functions. Generics only where they remove real duplication. No
   custom macros. No `async` in the engine (threads and channels instead); `async` only in the
   server.
-- `unsafe` only inside the plugin and audio-device crates, each block with a comment explaining
-  why it is sound.
+- `unsafe` only inside the plugin and audio-device crates and the NAM bridge of `crates/amp`
+  (`src/nam_core.rs`, ADR 0005), each block with a comment explaining why it is sound.
 - `cargo fmt` and `cargo clippy -- -D warnings` on every change; tests next to the code.
 - Errors: `thiserror` in libraries, `anyhow` in binaries.
 
@@ -751,6 +754,11 @@ edit recompiles one bar. Swing and groove templates are applied here.
 sampled pick excitation, pickup model). A tab already contains the physical parameters the model
 needs; bends, slides, vibrato and legato are natural for a model; it's small enough for the web.
 Must handle 7/8-string and 5/6-string bass ranges. Main risk: realism; spike S4 tests it.
+S4 built it (2026-11-11, [ADR 0005](adr/0005-guitar-sound.md)): a waveguide per string with
+pickup model, driven by guitar events rather than MIDI, in tune to 0.02 cents, about 0.1 % of a
+128-frame block per sounding string; the excitation is synthesized, not yet sampled. Whether
+it sounds real enough is decided by a blind listening test against GP8 (go/no-go rule in the
+ADR).
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
 
 ### 12.4 Plugins and collaboration
@@ -776,8 +784,13 @@ Check each licence file before shipping.
 
 **Built in (no plugin needed)**
 - General MIDI: MuseScore General SF3.
-- Amp: a NAM model player. Spike S4 compares the Rust port `nam-rs` with embedding the C++
-  core.
+- Amp: a NAM model player. S4 compared three implementations (ADR 0005): they produce the
+  same output, but NAM's own C++ core, with the fast tanh the NAM plugin uses, costs 7 % of a
+  128-frame block for a standard capture (3.7 % with AVX2) against ~20 % for the Rust port
+  `nam-rs`, i.e. about 12–20 amped tracks per core instead of 4. **Decided (owner,
+  2026-11-11):** the C++ core in the desktop app, vendored in `crates/amp/vendor` (with Eigen,
+  MPL-2.0) and built with the `cc` crate; `nam-rs` in the web version. See
+  [`knowledge/nam-inference.md`](../knowledge/nam-inference.md).
 - Cabinet: our own impulse-response convolution.
 - Drums: our own SFZ player with a free kit (below). The usual open SFZ engine, `sfizz`, may
   have been archived (unverified), which is one more reason to own this piece.
@@ -949,7 +962,7 @@ that could sink a core promise goes first.
 | **S3 Audio + plugins** ◐ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
 | **S1 Model + CRDT** ✔ | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
 | **S2 Render** ◐ | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
-| **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
+| **S4 Guitar sound** ◐ | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
 Output: architecture decision records in `docs/adr/`.
 
@@ -986,6 +999,18 @@ simulated AZERTY and Russian layouts; CI runs that test). Still open: the Window
 (WebView2, a real GPU, a real QWERTZ keyboard). Details in
 [ADR 0004](adr/0004-layout-and-rendering.md). Next: S4 (guitar sound). The Windows checks of
 all spikes happen in one session after S4 ([`windows-test-session.md`](windows-test-session.md)).
+
+**S4 built, listening test open (2026-11-11):** `crates/guitar` is the guitar and bass DI
+engine (a waveguide string model with pick, pickup and techniques, plus a score compiler that
+performs ties, legato, slides, bends, vibrato, mutes, harmonics and strums); `crates/amp` runs
+NAM models through `nam-rs` and convolves a cabinet; `tools/tonecheck` renders, measures and
+prepares the blind listening test, which runs in a browser page. On Linux the model plays in
+tune to 0.02 cents at 0.14 % of a 128-frame block for a typical part, and nothing allocates on
+the audio thread. The amp model is the expensive part: ~21 % of a block for a standard NAM
+capture with `nam-rs`, 7 % with NAM's C++ core (3.7 % with AVX2), which computes the same
+output; the C++ core is now built into `crates/amp` and is the default engine (owner's OK,
+2026-11-11). Still open: the go/no-go itself (the owner's blind test against GP8, part 4 of
+the Windows session; the rule is in [ADR 0005](adr/0005-guitar-sound.md)).
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -1176,7 +1201,8 @@ the file extension, so the code doesn't care what the product is called.
 |---|---|---|
 | Scope: a GP8-level feature list is many person-years, and this is one developer | Never ships | Player first; strict milestones; paid release after M3 |
 | Code written faster than it can be reviewed | Hidden bugs, design drift | Tests, benchmarks and clippy as CI gates; an architecture decision record per spike; plain code style (§8) |
-| Guitar sound not convincing | Core promise fails | Spike S4; VSTi path; SFZ; own NAM captures |
+| Guitar sound not convincing | Core promise fails | Spike S4 built the model and a blind test with a go/no-go rule (ADR 0005); fallback: sampled DI through our SFZ player and the same NAM chain; VSTi path; own NAM captures |
+| NAM amp models are expensive (~20 % of a 128-frame block each with `nam-rs`) | Few amped guitar tracks play live | NAM's C++ core, built in since S4: 3–5× cheaper, same output (ADR 0005); parallel track processing (§12.1); freeze; lighter models |
 | VST3 hosting from Rust immature | Plugin promise fails | Spike S3: our host on the `vst3` bindings runs Surge XT (JUCE), Dragonfly (DPF) and Airwindows with editors on Linux (ADR 0002); Windows and set B still to test. Fallback: C++ shim around the official SDK |
 | Licence mistake (incompatible dependency, copied code without notice) | Code must be removed or rewritten | `cargo-deny`, npm licence check, `reuse lint` in CI; origin notes on copied code (§4.2) |
 | Someone hosts a rival Taktloft service | Less income | AGPL server (changes must be published); trademark (forks must rename); being the original, maintained service (§4.2) |
@@ -1226,8 +1252,10 @@ the file extension, so the code doesn't care what the product is called.
    In the same Windows session: `docbench` on the benchmark song and the monster, for the
    S1 numbers on the reference machine (ADR 0003, `tools/docbench/README.md`), and the S2
    checks with the desktop app: keystroke and IPC benchmarks, the keyboard test on a German
-   keyboard, `layoutbench` (ADR 0004). S4's checks are added when S4 is done.
+   keyboard, `layoutbench` (ADR 0004); and part 4, S4's blind listening test against Guitar
+   Pro 8 (the go/no-go on the physical model) with `tonecheck`'s CPU numbers (ADR 0005).
 
+Resolved 2026-11-11: a C++ build for NAM's core (ADR 0005, §12.6).
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).
 Resolved in v0.3: Windows test machine (yes), GP8 baseline (3.5 s open, ~1 s per edit),
