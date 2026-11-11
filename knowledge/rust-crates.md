@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-10
+updated: 2026-11-11
 area: rust
 ---
 
@@ -12,14 +12,17 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 
 **Used by:** [ADR 0001](../docs/adr/0001-gp-import.md) (S0 crate choices),
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices),
-[ADR 0003](../docs/adr/0003-document-store.md) (S1: Loro), `docs/PLAN.md` §8
+[ADR 0003](../docs/adr/0003-document-store.md) (S1: Loro),
+[ADR 0004](../docs/adr/0004-layout-and-rendering.md) (S2: Tauri, fdsm), `docs/PLAN.md` §8
 (licence policy), §19 (crate names), `deny.toml`
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
 [plugin-hosting](plugin-hosting.md) and [audio-devices-and-latency](audio-devices-and-latency.md)
 (what the S3 crates do), [soundfont-sf3](soundfont-sf3.md) (rustysynth and SF3),
 [loro-crdt](loro-crdt.md) (the CRDT library: API facts, costs, limits),
-[open-source-licences](open-source-licences.md) (which licences are compatible)
+[open-source-licences](open-source-licences.md) (which licences are compatible),
+[tauri-webview](tauri-webview.md) (Tauri and its crates), [msdf-glyph-atlas](msdf-glyph-atlas.md)
+(fdsm and the atlas build)
 
 ## Findings
 
@@ -109,6 +112,27 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 - `unsigned::is_multiple_of` is what clippy 1.99 suggests instead of `x % n == 0`.
   **verified**: clippy 1.99, 2026-11-10
 
+### Layout and the desktop app (spike S2, versions as resolved on 2026-11-11)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| tauri | 2.12.5 | MIT OR Apache-2.0 | desktop shell (`apps/desktop`), Rust ≥ 1.90; about 440 crates with its tree |
+| tauri-build | 2.7.4 | MIT OR Apache-2.0 | build script of the desktop app |
+| serde | 1.0.229 | MIT OR Apache-2.0 | the app's small JSON config for the UI (already in Tauri's tree) |
+| fdsm | 0.8.0 | MIT | MSDF glyph atlas, build dependency of `crates/layout` |
+| fdsm-ttf-parser | 0.2.0 | MIT | glyph outlines for fdsm, build dependency |
+| ttf-parser | 0.25.1 | MIT OR Apache-2.0 | font metrics, build dependency |
+| image | 0.25 (no default features) | MIT OR Apache-2.0 | pixel buffers for fdsm, build dependency |
+| nalgebra | 0.34.2 | Apache-2.0 | transformations for fdsm, build dependency |
+
+- New "unmaintained" advisories, all ignored in `deny.toml` with reasons: `ttf-parser`
+  (RUSTSEC-2026-0192) and `paste` (RUSTSEC-2024-0436, via `simba`/`nalgebra`), both build
+  dependencies only; `proc-macro-error` (RUSTSEC-2024-0370) through `glib-macros` 0.18, the
+  GTK 3 bindings Tauri uses on Linux. Licences, bans and sources pass for the whole tree.
+  **verified**: `cargo deny check`, 2026-11-11
+- No new runtime dependency in `layout` or `engine`: both use only our crates and
+  `thiserror`. **verified**: `Cargo.toml`, 2026-11-11
+
 ### Tools
 
 - `cargo-deny` 0.20.2 (installed locally): `[licenses] unused-allowed-license = "allow"`
@@ -143,3 +167,5 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 - 2026-11-10: audio and plugin crates of spike S3
 - 2026-11-10: Loro for spike S1, its dependency footprint and advisories; dev-profile
   optimization of dependencies; wasm target
+- 2026-11-11: Tauri, fdsm and the build-time atlas crates of spike S2; three new advisory
+  exceptions

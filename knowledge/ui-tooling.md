@@ -1,0 +1,50 @@
+---
+updated: 2026-11-11
+area: tooling
+---
+
+# UI tooling: Node, Vite, TypeScript, Playwright
+
+**Summary:** The UI builds with Vite 8.3.8 (MIT) and TypeScript 7.0.2 (Apache-2.0, the native
+compiler) on Node 24; tests and measurements drive Chromium with `playwright-core` 1.65.0
+(Apache-2.0, downloads no browsers). The whole npm tree is 16 packages under MIT, Apache-2.0,
+MPL-2.0, ISC and BSD-3-Clause. Debian's Node cannot run TypeScript files directly, so the
+test scripts are plain JavaScript modules.
+
+**Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `ui/package.json`,
+`ui/scripts/`, `.github/workflows/ci.yml`
+
+**Related:** [tauri-webview](tauri-webview.md) (the app that embeds the UI),
+[documentation-tooling](documentation-tooling.md) (Starlight, same npm toolchain later),
+[open-source-licences](open-source-licences.md)
+
+## Findings
+
+- Versions on 2026-11-11: `vite` 8.3.8 (MIT, Node ^20.19 or ≥ 22.12; built on rolldown and
+  lightningcss), `typescript` 7.0.2 (Apache-2.0; `tsc` is a native binary from
+  `@typescript/typescript-linux-x64`), `playwright-core` 1.65.0 (Apache-2.0). **verified**:
+  `npm view`, 2026-11-11
+- Licences of everything `npm install` put into `ui/node_modules`: MIT ×10 (rolldown and its
+  binding, oxc types, nanoid, picomatch, fdir, …), Apache-2.0 ×3 (typescript, its binary,
+  detect-libc), MPL-2.0 ×2 (lightningcss and its binary), ISC (picocolors), BSD-3-Clause
+  (source-map-js); playwright-core adds Apache-2.0. **verified**: own scan of the
+  `package.json` files, 2026-11-11
+- Kali's `nodejs` package is 24.21.0 with npm 12.2.0. Running a `.ts` file fails with
+  `ERR_NO_TYPESCRIPT` even with `--experimental-strip-types`: Debian builds Node without the
+  bundled TypeScript stripper. **verified**: own test, 2026-11-11
+- Vite's CSS imports need `"types": ["vite/client"]` in `tsconfig.json` for `tsc`.
+  **verified**: own build, 2026-11-11
+- Python Playwright 1.55 is also installed on the VM, and Chromium 156 at `/usr/bin/chromium`;
+  `playwright-core` from npm drives that Chromium with `executablePath`. GitHub's Ubuntu
+  runners have Google Chrome at `google-chrome`. **verified**: own test (Chromium);
+  **reported** (runner image), 2026-11-11
+
+## Open questions
+
+- A UI framework for panels (Solid or Svelte, plan §8) and the message catalog library
+  (plan §18.1): M1.
+- An npm licence check in CI (plan §8): not set up yet.
+
+## Changelog
+
+- 2026-11-11: created in spike S2

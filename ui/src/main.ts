@@ -1,0 +1,289 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The spike S2 app: one score in the horizontal view, a cursor, fret entry, undo, zoom, light
+// and dark theme, and latency measurements (ADR 0004).
+
+import "./style.css";
+import { setLanguage, t } from "./i18n";
+import { resolve } from "./input";
+import { nextFrame } from "./latency";
+import { CommandKind, decodeAtlas } from "./protocol";
+import { DARK, LIGHT, Renderer } from "./renderer";
+import { connect } from "./transport";
+import { ScoreView } from "./view";
+
+setLanguage(navigator.language);
+
+const canvas = document.getElementById("score") as HTMLCanvasElement;
+const status = document.getElementById("status")!;
+const engineStatus = document.getElementById("engine-status")!;
+const latencyStatus = document.getElementById("latency")!;
+const themeButton = document.getElementById("theme") as HTMLButtonElement;
+const undoButton = document.getElementById("undo") as HTMLButtonElement;
+const redoButton = document.getElementById("redo") as HTMLButtonElement;
+const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
+const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
+const titleElement = document.getElementById("title")!;
+
+document.title = t("title");
+status.textContent = t("loading");
+undoButton.textContent = t("undo");
+redoButton.textContent = t("redo");
+zoomIn.title = t("zoomIn");
+zoomOut.title = t("zoomOut");
+themeButton.title = t("themeTooltip");
+document.getElementById("hint")!.textContent = t("hint");
+
+const transport = connect();
+const renderer = new Renderer(canvas);
+const view = new ScoreView(canvas, renderer, transport);
+const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
+
+// ---- Theme: follows the system until chosen, then remembered ---------------------------------
+
+const media = window.matchMedia("(prefers-color-scheme: dark)");
+function applyTheme(name: "light" | "dark"): void {
+  renderer.theme = name === "dark" ? DARK : LIGHT;
+  document.documentElement.dataset.theme = name;
+  themeButton.textContent = name === "dark" ? t("themeLight") : t("themeDark");
+  view.requestDraw();
+}
+const saved = localStorage.getItem("theme");
+applyTheme(saved === "dark" || saved === "light" ? saved : media.matches ? "dark" : "light");
+media.addEventListener("change", (e) => {
+  if (!localStorage.getItem("theme")) applyTheme(e.matches ? "dark" : "light");
+});
+themeButton.addEventListener("click", () => {
+  const next = renderer.theme.name === "dark" ? "light" : "dark";
+  localStorage.setItem("theme", next);
+  applyTheme(next);
+});
+
+// ---- Status ------------------------------------------------------------------------------
+
+view.onStatus = () => {
+  undoButton.disabled = !view.canUndo;
+  redoButton.disabled = !view.canRedo;
+  const timings = view.lastTimings;
+  if (timings) {
+    engineStatus.textContent = t("engine", {
+      total: timings.total.toFixed(0),
+      operation: timings.operation.toFixed(0),
+      layout: timings.layout.toFixed(0),
+      encoding: timings.encoding.toFixed(0),
+    });
+  }
+  const stats = view.latency.stats();
+  latencyStatus.textContent =
+    stats.n === 0
+      ? t("latencyNone")
+      : t("latency", { p50: format(stats.p50), p99: format(stats.p99), max: format(stats.max), n: stats.n });
+};
+
+// ---- Input -------------------------------------------------------------------------------
+
+window.addEventListener("keydown", (event) => {
+  if (event.target instanceof HTMLInputElement) return;
+  const action = resolve(event);
+  if (!action) return;
+  event.preventDefault();
+  const time = event.timeStamp;
+  switch (action.kind) {
+    case "digit":
+      void view.digit(action.digit, time);
+      break;
+    case "delete":
+      void view.remove(time);
+      break;
+    case "undo":
+      void view.history(CommandKind.Undo, time);
+      break;
+    case "redo":
+      void view.history(CommandKind.Redo, time);
+      break;
+    case "move":
+      view.move(action.dx, action.dy, action.bar);
+      break;
+    case "zoom":
+      view.setZoom(view.zoom * action.factor);
+      break;
+    case "zoomReset":
+      view.setZoom(1);
+      break;
+  }
+});
+
+canvas.addEventListener("mousedown", (event) => {
+  const rect = canvas.getBoundingClientRect();
+  view.click(event.clientX - rect.left, event.clientY - rect.top);
+  canvas.focus();
+});
+canvas.addEventListener(
+  "wheel",
+  (event) => {
+    event.preventDefault();
+    const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientWidth : 1;
+    if (event.ctrlKey) {
+      const rect = canvas.getBoundingClientRect();
+      view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
+    } else if (event.shiftKey) {
+      view.scrollBy(0, (event.deltaY * pixels) / view.scale);
+    } else {
+      view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
+    }
+  },
+  { passive: false },
+);
+undoButton.addEventListener("click", () => void view.history(CommandKind.Undo, performance.now()));
+redoButton.addEventListener("click", () => void view.history(CommandKind.Redo, performance.now()));
+zoomIn.addEventListener("click", () => view.setZoom(view.zoom * 1.25));
+zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
+new ResizeObserver(() => view.resize()).observe(canvas);
+
+// ---- The keystroke benchmark (plan §5.1) -------------------------------------------------
+
+/**
+ * Types `count` fret numbers into the notes in view, one after another, as key events that go
+ * through the same handler as real keys, and waits for each to be on screen.
+ */
+async function benchKeys(count: number) {
+  const targets = view.beatsWithNotes();
+  if (targets.length === 0) throw new Error("no notes in view");
+  view.latency.clear();
+  for (let k = 0; k < count; k++) {
+    const target = targets[k % targets.length];
+    view.setCursor({ staff: target.beat.staff, column: target.column, beat: target.beat.id, string: target.note.string });
+    const digit = (target.note.fret + 1 + (k % 9)) % 10;
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: String(digit), code: `Digit${digit}` }));
+    await view.enqueue(() => null, 0);
+    await nextFrame();
+  }
+  return {
+    keys: count,
+    transport: transport.name,
+    renderer: renderer.info,
+    userAgent: navigator.userAgent,
+    devicePixelRatio: window.devicePixelRatio,
+    canvas: [canvas.width, canvas.height],
+    frame: view.latency.stats("frame"),
+    drawn: view.latency.stats("drawn"),
+    response: view.latency.stats("response"),
+    draw: view.latency.stats("draw"),
+    engineMicros: view.latency.stats("engine"),
+  };
+}
+
+/** Round trips through the transport for messages of different sizes (columns 0..n). */
+async function benchIpc(rounds = 200) {
+  const result: Record<string, { bytes: number; p50: number; p90: number; p99: number }> = {};
+  for (const count of [0, 1, 4, 16]) {
+    const times: number[] = [];
+    let bytes = 0;
+    for (let k = 0; k < rounds; k++) {
+      const started = performance.now();
+      bytes = (await transport.columns(0, count)).byteLength;
+      times.push(performance.now() - started);
+    }
+    times.sort((a, b) => a - b);
+    const at = (q: number) => times[Math.min(times.length - 1, Math.floor(q * times.length))];
+    result[`columns ${count}`] = { bytes, p50: at(0.5), p90: at(0.9), p99: at(0.99) };
+  }
+  return result;
+}
+
+/**
+ * Keyboard test with real keys (ADR 0004): the cursor goes to the first note of a fretted
+ * staff, and every key event is reported with what the layout made of it and the fret
+ * afterwards. Run the desktop app with --keyboard-test and press keys on the keyboard to test.
+ */
+function startKeyboardTest(): void {
+  const first = view.beatsWithNotes()[0];
+  if (!first) return;
+  view.setCursor({ staff: first.beat.staff, column: first.column, beat: first.beat.id, string: first.note.string });
+  view.requestDraw();
+  const fret = () => {
+    const found = view.cursorBeat();
+    if (!found || !view.cursor) return null;
+    for (let k = 0; k < found.beat.noteCount; k++) {
+      const note = found.column.notes[found.beat.firstNote + k];
+      if (note.string === view.cursor.string) return note.fret;
+    }
+    return null;
+  };
+  void transport.report("keyboard-ready", { fret: fret(), zoom: view.zoom });
+  window.addEventListener("keydown", (event) => {
+    const action = resolve(event);
+    const record = {
+      key: event.key,
+      code: event.code,
+      ctrl: event.ctrlKey,
+      alt: event.altKey,
+      shift: event.shiftKey,
+      altGraph: event.getModifierState("AltGraph"),
+      action: action?.kind ?? null,
+    };
+    void view.enqueue(() => null, 0).then(() => transport.report("key", { ...record, fret: fret(), zoom: view.zoom }));
+  });
+}
+
+// For test harnesses (Playwright, the desktop app's --bench-keys).
+const harness = {
+  view,
+  benchKeys,
+  benchIpc,
+  firstPage: 0,
+  /** performance.now() when each step of starting finished. */
+  marks: {} as Record<string, number>,
+  ready: false,
+};
+(window as unknown as { taktloft: typeof harness }).taktloft = harness;
+
+// ---- Start: atlas and first page at the same time ----------------------------------------
+
+async function start(): Promise<void> {
+  const marks = harness.marks;
+  marks.script = performance.now();
+  view.resize();
+  const config = await transport.config();
+  marks.config = performance.now();
+  const atlasLoaded = transport.atlas().then((buffer) => {
+    marks.atlasReceived = performance.now();
+    return decodeAtlas(buffer);
+  });
+  const opened = view.open().then(() => (marks.viewDrawn = performance.now()));
+  const [atlas] = await Promise.all([atlasLoaded, opened]);
+  renderer.setAtlas(atlas);
+  view.drawNow();
+  marks.drawn = performance.now();
+  await nextFrame();
+  harness.firstPage = performance.now();
+  harness.ready = true;
+  titleElement.textContent = view.system?.title ?? "";
+  status.textContent = t("firstPage", { ms: harness.firstPage.toFixed(0) });
+  await transport.report("first-page", {
+    ms: harness.firstPage,
+    marks,
+    transport: transport.name,
+    renderer: renderer.info,
+    columns: view.columns.size,
+  });
+  view.fetchMissing();
+  view.onStatus();
+  if (config.benchIpc || config.benchKeys > 0) {
+    // Benchmarks measure the steady state, after every column has arrived.
+    while (view.allColumnsAt === 0) await new Promise((resolve) => setTimeout(resolve, 20));
+    await transport.report("all-columns", { ms: view.allColumnsAt, columns: view.columns.size });
+  }
+  if (config.keyboardTest) startKeyboardTest();
+  if (config.benchIpc) await transport.report("ipc", await benchIpc());
+  if (config.benchKeys > 0) {
+    const result = await benchKeys(config.benchKeys);
+    await transport.report("keys", result);
+  }
+}
+
+start().catch((error: unknown) => {
+  status.textContent = t("error", { message: String(error) });
+  console.error(error);
+});

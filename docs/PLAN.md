@@ -4,7 +4,8 @@ Status: **v0.3 draft**, 2026-11-08. Phase 0 has started: spike S0 (Guitar Pro im
 (2026-11-09, §17). Spike S3 (audio + plugins) is built, and test set A passed on Linux with
 real plugins; the Windows session and set B remain (2026-11-10, §17). Spike S1 (document
 store) is done: the CRDT fits the budgets with one value per beat, and undo is our own
-(2026-11-10, §9, §17).
+(2026-11-10, §9, §17). Spike S2 (layout and rendering) is built and meets the keystroke and
+first-page budgets on Linux; the Windows session remains (2026-11-11, §11, §16, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -432,7 +433,7 @@ table keeps only our answers. Ordered by how often the complaint came up.
 | 4 | Only one audio track; manual sync is hard | §5.4: many audio tracks, sync points, later automatic tempo detection | M6 |
 | 5 | Layout control is unintuitive (line breaks, bar markings, page defaults, chord diagram size) | Explicit system and page breaks, "N bars per line", saved default page setup, movable/resizable chord diagrams | M4 |
 | 6 | Crashes; no session restore | Continuous CRDT autosave; **session restore** (all files and views come back after a crash or restart); plugin crash isolation later | M2 |
-| 7 | Keyboard shortcuts break on non-English keyboard layouts | Shortcuts bound to physical keys with labels shown for the active layout; tested on German QWERTZ and French AZERTY | S2 |
+| 7 | Keyboard shortcuts break on non-English keyboard layouts | Shortcuts bound to the **character** a key types, so Ctrl+Z is the key labelled Z on every layout (physical keys only as a fallback for layouts without Latin letters); AltGr never triggers a shortcut. Changed in S2 from "bound to physical keys": that would put undo on the key labelled Y on German keyboards. Tested with German QWERTZ, French AZERTY and Russian layouts ([ADR 0004](adr/0004-layout-and-rendering.md), [keyboard note](../knowledge/keyboard-layouts.md)) | S2 |
 | 8 | No different meters per track at the same time (polymeter) | Meter regions: a track can run in its own meter for a range of bars (§9) | model S1, editing M3 |
 | 9 | File interop: no MuseScore import; MIDI export and external-synth playback buggy for years | MSCZ import, MIDI in/out with round-trip tests | M4 |
 | 10 | Drum entry is awkward for non-guitarists | **Drum grid** (step-sequencer view) as an input next to notation; per-hit velocity | M2/M3 |
@@ -528,12 +529,12 @@ unreleased band song).
 |---|---|---|
 | Engine language | **Rust** | Memory safety in a heavily concurrent app; first-class WASM target; strongest CRDT ecosystem |
 | Desktop shell | **Tauri 2** | Native Rust backend + system webview. On Windows the webview is WebView2 (Chromium), so the webview risk only affects Linux |
-| UI | **TypeScript** + a light framework (Solid or Svelte) | Most productive for complex panels; shared with the web companion |
-| Score canvas | Custom **WebGL2** renderer (WebGPU where available) | Instanced glyph quads from an MSDF atlas; sharp at any zoom and on HiDPI screens |
+| UI | **TypeScript** + a light framework (Solid or Svelte), built with **Vite** | Most productive for complex panels; shared with the web companion. S2 needed no framework (a canvas and a toolbar); the choice is made in M1 ([UI tooling](../knowledge/ui-tooling.md)) |
+| Score canvas | Custom **WebGL2** renderer (WebGPU later) | Instanced glyph quads from an MSDF atlas, made at build time; sharp at any zoom and on HiDPI screens. Built in S2 (ADR 0004) |
 | Audio I/O | **cpal** | WASAPI by default (shared mode only: ~10 ms); **ASIO** optional, needed for 128-frame buffers on Windows; CoreAudio; ALSA/JACK/PipeWire (ADR 0002) |
 | Plugin hosting | **VST3** (MIT since v3.8) through the `vst3` bindings with our own host code, no C++ shim; **CLAP** (MIT) through `clack-host` | AU (macOS) and LV2 (Linux) later (ADR 0002) |
 | CRDT | **Loro** (MIT), maps and movable lists only; one value per beat; our own undo (ADR 0003) | Fast enough at that grain (§16); version checkout for history. Its undo manager is too slow and not used. Automerge was the fallback and wasn't needed |
-| Music font | **Bravura** (SMuFL, SIL OFL) | Standard notation font |
+| Music font | **Bravura** (SMuFL, SIL OFL); **Noto Sans** (OFL) for tab numbers and text | Standard notation font; bundled unchanged ([fonts note](../knowledge/music-fonts.md)) |
 | Default sounds | MuseScore General SF3 (MIT) on `rustysynth` with our own SF3 decoding, own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
 | Server (Phase 2) | Rust (axum); SQLite or Postgres; local disk or S3-compatible storage; WebSocket sync | One binary for hosted and self-hosted |
 | Licence policy | `cargo-deny` + npm licence check + `reuse lint` in CI | Only GPL-3.0-compatible dependencies; SPDX headers (§4.2) |
@@ -706,6 +707,17 @@ display lists → draw. Budget < 8 ms.
 **Views:** horizontal continuous (ships first), page view, vertical continuous.
 **Rendering:** GPU; SMuFL glyphs in an MSDF atlas; instanced quads; only visible systems drawn;
 spatial index per system for hit-testing without a round trip; light and dark themes.
+
+**Built in S2 (2026-11-11, [ADR 0004](adr/0004-layout-and-rendering.md)):** the horizontal
+view as one system cut into **columns, one per master bar**; an edit lays out its column
+again and the columns after it only move, so steps 3–5 (breaking) wait for page view.
+Time-aligned spacing (step 2) works with meter regions: a staff's own bar lines fall between
+the other staves' beats by time. Display lists are two kinds of GPU instances (glyphs and
+quads) with colour roles, so themes switch without layout, sorted by staff so only the staves
+in view are drawn, with IDs for hit-testing. They travel as binary messages, no JSON. A whole
+column is laid out again in 0.06 ms (benchmark song) to 0.23 ms (monster), so the bar cache
+of step 1 isn't needed yet, and layout runs on the thread that holds the document. Not yet:
+page view, skylines, ties and slurs, articulations, grace notes, repeats.
 
 ---
 
@@ -905,6 +917,15 @@ are not in these numbers: they get what is left of each budget, which is most of
 built-in SoundFont render at **3.3 % median, 30 % worst** of each 128-frame block, with no
 allocation on the audio thread. **Loading MuseScore General takes 1.9 s** (SF3 decoding), far
 over the "play → first sound" budget: M1 must decode lazily or cache.
+Layout and drawing (S2, 2026-11-11, same VM without 3D acceleration, so drawing is in
+software; [ADR 0004](adr/0004-layout-and-rendering.md)): in the desktop app on WebKitGTK a
+keystroke reaches the drawn frame in **5 ms** (benchmark song) and **6 ms** (monster) at the
+99th percentile, budget 8 ms; the engine's share (document, layout, encoding) is 0.07 / 0.27
+ms median alone, most of the rest is the webview's IPC (≈ 2 ms) and drawing. Import to first
+page ≈ **90 ms** / **360 ms** (budgets 500 ms / 1.5 s); the whole song is laid out in 8 / 63 ms.
+Memory is over budget: about 300 MB / 520 MB in total, of which ~260 MB is the webview's
+baseline on this VM. Cold start (process start to first page) is about 1 s, mostly the
+webview starting; no budget covers it yet. Scrolling at 120 fps needs a real GPU to judge.
 
 **CI gates:** benchmarks on every change with regression alerts (on the Windows test machine
 for stable numbers, §18); the 1,000-keystroke test (§5.1); golden-image rendering tests;
@@ -927,7 +948,7 @@ that could sink a core promise goes first.
 | **S0 GP importer** ✔ | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
 | **S3 Audio + plugins** ◐ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
 | **S1 Model + CRDT** ✔ | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
-| **S2 Render** | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
+| **S2 Render** ◐ | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
 | **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
 Output: architecture decision records in `docs/adr/`.
@@ -953,6 +974,19 @@ paste 1.6 s, so undo is now ours (§9 rule 5). Meter regions are in the model an
 with tests. A random test with three replicas checks that concurrent edits converge. Details
 and open points: [ADR 0003](adr/0003-document-store.md). Next: S2, which now has a read model
 and a change list to lay out.
+
+**S2 built, Linux passed (2026-11-11):** `crates/layout` lays out the horizontal view with
+time-aligned spacing (tab with rhythm, standard notation, drums, meter regions); the engine
+(`crates/engine`) turns edit commands into display lists; the Tauri app (`apps/desktop`)
+draws them with WebGL2 from an MSDF atlas of Bravura and Noto Sans, in a light and a dark
+theme; `tools/devserver` runs the same UI in Chromium for tests. Click a note, type a fret,
+undo, zoom. On Linux the keystroke (5–6 ms p99 to the drawn frame) and the first page (90 /
+360 ms) are within budget, and shortcuts work on German QWERTZ with real keys (and on
+simulated AZERTY and Russian layouts; CI runs that test). Still open: the Windows session
+(WebView2, a real GPU, a real QWERTZ keyboard; steps in the
+[desktop app's README](../apps/desktop/README.md)). Details in
+[ADR 0004](adr/0004-layout-and-rendering.md). Next: S4 (guitar sound), and the Windows session
+for S1–S3.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -995,7 +1029,10 @@ command protocol, performance CI, licence check.
 - **Linux (second):** the development machine, so it gets daily use for free. Native Linux is a
   real differentiator (GP has none, §5.5). Watch WebKitGTK performance. Building needs the
   ALSA development package (`libasound2-dev`), because cpal always links ALSA (ADR 0002).
-  PipeWire's default quantum decides the smallest glitch-free buffer.
+  PipeWire's default quantum decides the smallest glitch-free buffer. The desktop app needs
+  WebKitGTK 4.1 and GTK 3 development packages and Node for the UI (ADR 0004). WebKitGTK met
+  the keystroke budget on the VM even drawing in software; its webview takes about 0.8 s to
+  start.
 - **macOS (later):** no Mac available, so no macOS testing for now. The code stays portable
   (platform code only in the audio-device, plugin and shell crates; Tauri, cpal, VST3 and CLAP
   all support macOS), and an occasional manually triggered CI build checks that it still
@@ -1099,18 +1136,20 @@ taktloft/
 │  ├─ model/          domain types, IDs, meter regions
 │  ├─ document/       CRDT store (Loro), ops, undo, sync, read model
 │  ├─ timing/         rationals, tempo map, repeat unrolling
-│  ├─ layout/         engraving, display lists
+│  ├─ layout/         engraving, display lists, glyph atlas (fonts/)
 │  ├─ playback/       score → performance events
 │  ├─ audio/          engine, graph, transport, devices
 │  ├─ plugins/        VST3 / CLAP hosting
 │  ├─ synth/          guitar engine, SF2/SFZ, NAM, IR
 │  ├─ io-gp/  io-musicxml/  io-midi/  io-mscz/  io-native/
 │  ├─ sync/           (Phase 2)
-│  └─ engine/         command protocol; native + WASM builds
+│  └─ engine/         document + layout behind the binary command protocol (native; WASM later)
 ├─ tools/gpstat/      S0 command-line tool
 ├─ tools/audiocheck/  S3 command-line tool: devices, SoundFonts, plugins, load
 ├─ tools/docbench/    S1 command-line tool: times the document store on real songs
-├─ ui/                shared TypeScript UI + score renderer
+├─ tools/layoutbench/ S2 command-line tool: times layout and the engine's share of a keystroke
+├─ tools/devserver/   S2: serves the UI and the engine over HTTP for browser tests
+├─ ui/                shared TypeScript UI + score renderer (WebGL2); scripts/ for Playwright
 ├─ apps/desktop/      Tauri shell
 ├─ apps/web/          web companion (Phase 2a)
 ├─ server/            (Phase 2a)
@@ -1143,7 +1182,8 @@ the file extension, so the code doesn't care what the product is called.
 | Licence mistake (incompatible dependency, copied code without notice) | Code must be removed or rewritten | `cargo-deny`, npm licence check, `reuse lint` in CI; origin notes on copied code (§4.2) |
 | Someone hosts a rival Taktloft service | Less income | AGPL server (changes must be published); trademark (forks must rename); being the original, maintained service (§4.2) |
 | macOS deferred | Code drifts into Windows/Linux-only habits | Platform code isolated in three crates; occasional macOS CI build |
-| WebKitGTK performance (Linux) | Poor Linux UX | Electron fallback |
+| WebKitGTK performance (Linux) | Poor Linux UX | Measured in S2: keystroke 5–6 ms p99 even drawing in software; IPC ≈ 2 ms per edit, webview start ≈ 0.8 s, ~190 MB private memory in its web process (ADR 0004). Electron stays the fallback |
+| Webview overhead (all platforms) | Cold start and memory budgets missed for reasons outside our code | Measure WebView2 in the Windows session; add a cold-start budget; keep our share small (S2: drop item data in the UI once it is on the GPU) |
 | CRDT overhead at open/import | Open-time promise | Retired by S1: with one value per beat the store takes 27 ms of the 500 ms import budget and 17 ms of the 300 ms open budget on the benchmark song (ADR 0003). Performance CI keeps watching it |
 | Dependence on Loro (about 140 crates, four unmaintained; its undo manager too slow for us) | A bug or a stall upstream hits the core of the app | Only its core is used (maps, movable lists, snapshots, sync), behind `crates/document`; undo is ours; the convergence test runs on every change; Automerge remains the fallback (ADR 0003) |
 | Polymeter support | More layout work, lossy export | Regions only on master bar lines and inside one section; time-aligned spacing from S2; editing UI not before M3 |
@@ -1182,7 +1222,9 @@ the file extension, so the code doesn't care what the product is called.
    the Windows session (does the test machine's audio interface have an ASIO driver?) and set
    B with the band's plugins. The Linux checks of set A passed on 2026-11-10.
    In the same Windows session: `docbench` on the benchmark song and the monster, for the
-   S1 numbers on the reference machine (ADR 0003, `tools/docbench/README.md`).
+   S1 numbers on the reference machine (ADR 0003, `tools/docbench/README.md`), and the S2
+   checks with the desktop app: keystroke and IPC benchmarks, the keyboard test on a German
+   keyboard, `layoutbench` (ADR 0004, `apps/desktop/README.md`).
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).

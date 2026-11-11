@@ -1,0 +1,512 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The score canvas (plan §11, "Rendering"): WebGL2, two instanced draw calls per column.
+// Glyphs are quads textured from a multi-channel signed distance field atlas, so they stay
+// sharp at any zoom and pixel density; lines, beams and rectangles are quads whose edges the
+// shader smooths itself. Item data comes from the engine in the form the GPU reads; nothing
+// is touched item by item here.
+
+import { type Atlas, GLYPH_BYTES, QUAD_BYTES } from "./protocol";
+
+/** Colour roles: crates/layout/src/display.rs `color`, plus the UI's own from 11 on. */
+export const ROLE_STAFF_LINE = 1;
+export const ROLE_CURSOR = 11;
+export const ROLE_CURSOR_EDGE = 12;
+const ROLE_COUNT = 16;
+
+type Rgba = [number, number, number, number];
+
+export interface Theme {
+  name: "light" | "dark";
+  background: Rgba;
+  /** Index = colour role. */
+  roles: Rgba[];
+}
+
+function hex(value: string, alpha = 1): Rgba {
+  const n = parseInt(value.slice(1), 16);
+  return [((n >> 16) & 255) / 255, ((n >> 8) & 255) / 255, (n & 255) / 255, alpha];
+}
+
+function theme(name: "light" | "dark", colors: Record<number, Rgba>, background: Rgba): Theme {
+  const roles: Rgba[] = [];
+  for (let i = 0; i < ROLE_COUNT; i++) roles.push(colors[i] ?? colors[0]);
+  return { name, background, roles };
+}
+
+export const LIGHT = theme(
+  "light",
+  {
+    0: hex("#1b1b1f"), // ink
+    1: hex("#9a9aa2"), // staff line
+    2: hex("#55555c"), // bar line
+    3: hex("#1b1b1f"), // tab number
+    4: hex("#45454c"), // tab rhythm
+    5: hex("#b4472f"), // bar number
+    6: hex("#1f5fae"), // section
+    7: hex("#ffffff"), // background
+    8: hex("#8a8a92"), // secondary
+    9: hex("#d0312d"), // error
+    10: hex("#7a5ab8"), // region bar line
+    11: hex("#2f7cf6", 0.18), // cursor
+    12: hex("#2f7cf6"), // cursor edge
+  },
+  hex("#ffffff"),
+);
+
+export const DARK = theme(
+  "dark",
+  {
+    0: hex("#e4e4e8"),
+    1: hex("#5f6068"),
+    2: hex("#9a9aa2"),
+    3: hex("#ececf0"),
+    4: hex("#b8b8c0"),
+    5: hex("#ef8f6a"),
+    6: hex("#7db3ff"),
+    7: hex("#1c1d21"),
+    8: hex("#8e8f98"),
+    9: hex("#ff6b5e"),
+    10: hex("#b59cf0"),
+    11: hex("#5a9bff", 0.25),
+    12: hex("#7fb0ff"),
+  },
+  hex("#1c1d21"),
+);
+
+const GLYPH_VS = `#version 300 es
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec3 a_item;     // x, y, size
+layout(location = 2) in uint a_glyph;
+layout(location = 3) in uint a_color;
+uniform vec2 u_origin;     // device pixels of the column's (0, 0)
+uniform float u_scale;     // device pixels per staff space
+uniform vec2 u_viewport;
+uniform vec2 u_atlasSize;
+uniform float u_range;
+uniform highp sampler2D u_table;
+uniform vec4 u_palette[${ROLE_COUNT}];
+out vec2 v_uv;
+out vec4 v_color;
+out float v_pxRange;
+void main() {
+  vec4 cell = texelFetch(u_table, ivec2(int(a_glyph) * 2, 0), 0);
+  vec4 plane = texelFetch(u_table, ivec2(int(a_glyph) * 2 + 1, 0), 0);
+  float size = a_item.z;
+  // Corner (0, 0) is the top left; the plane's y points up.
+  vec2 sp = vec2(a_item.x + mix(plane.x, plane.z, a_corner.x) * size,
+                 a_item.y - mix(plane.w, plane.y, a_corner.y) * size);
+  vec2 px = u_origin + sp * u_scale;
+  gl_Position = vec4(px.x / u_viewport.x * 2.0 - 1.0, 1.0 - px.y / u_viewport.y * 2.0, 0.0, 1.0);
+  v_uv = (cell.xy + a_corner * cell.zw) / u_atlasSize;
+  float quadPx = (plane.z - plane.x) * size * u_scale;
+  v_pxRange = max(u_range * quadPx / max(cell.z, 1.0), 1.0);
+  v_color = u_palette[a_color];
+}`;
+
+const GLYPH_FS = `#version 300 es
+precision highp float;
+in vec2 v_uv;
+in vec4 v_color;
+in float v_pxRange;
+uniform sampler2D u_atlas;
+out vec4 o_color;
+float median(float r, float g, float b) { return max(min(r, g), min(max(r, g), b)); }
+void main() {
+  vec3 s = texture(u_atlas, v_uv).rgb;
+  float distance = median(s.r, s.g, s.b) - 0.5;
+  float alpha = clamp(distance * v_pxRange + 0.5, 0.0, 1.0) * v_color.a;
+  if (alpha <= 0.0) discard;
+  o_color = vec4(v_color.rgb * alpha, alpha);
+}`;
+
+const QUAD_VS = `#version 300 es
+layout(location = 0) in vec2 a_corner;
+layout(location = 1) in vec4 a_points;   // x1, y1, x2, y2
+layout(location = 2) in float a_thickness;
+layout(location = 3) in uvec2 a_style;   // colour role, kind
+uniform vec2 u_origin;
+uniform float u_scale;
+uniform vec2 u_viewport;
+uniform vec4 u_palette[${ROLE_COUNT}];
+out float v_distance;
+out float v_half;
+out vec4 v_color;
+void main() {
+  vec2 p1 = u_origin + a_points.xy * u_scale;
+  vec2 p2 = u_origin + a_points.zw * u_scale;
+  float thickness = a_thickness * u_scale;
+  vec4 color = u_palette[a_style.x];
+  vec2 px;
+  if (a_style.y == 2u) {
+    // Rectangle: no smoothing, it is drawn in the page colour or as a highlight.
+    px = mix(p1, p2, a_corner);
+    v_distance = 0.0;
+    v_half = 1e6;
+  } else {
+    // Lines thinner than a pixel are drawn one pixel wide and fainter.
+    float drawn = max(thickness, 1.0);
+    color.a *= min(thickness, 1.0);
+    vec2 across;
+    if (a_style.y == 1u) {
+      across = vec2(0.0, 1.0);           // beam: thickness measured vertically
+    } else {
+      vec2 along = p2 - p1;
+      along = length(along) > 0.0 ? normalize(along) : vec2(1.0, 0.0);
+      across = vec2(-along.y, along.x);
+    }
+    float half_ = drawn * 0.5 + 1.0;      // one pixel more on each side for smoothing
+    float t = mix(-half_, half_, a_corner.y);
+    px = mix(p1, p2, a_corner.x) + across * t;
+    v_distance = t;
+    v_half = drawn * 0.5;
+  }
+  gl_Position = vec4(px.x / u_viewport.x * 2.0 - 1.0, 1.0 - px.y / u_viewport.y * 2.0, 0.0, 1.0);
+  v_color = color;
+}`;
+
+const QUAD_FS = `#version 300 es
+precision highp float;
+in float v_distance;
+in float v_half;
+in vec4 v_color;
+out vec4 o_color;
+void main() {
+  float alpha = clamp(v_half + 0.5 - abs(v_distance), 0.0, 1.0) * v_color.a;
+  if (alpha <= 0.0) discard;
+  o_color = vec4(v_color.rgb * alpha, alpha);
+}`;
+
+interface ColumnBuffers {
+  glyphVao: WebGLVertexArrayObject;
+  glyphBuffer: WebGLBuffer;
+  glyphCount: number;
+  quadVao: WebGLVertexArrayObject;
+  quadBuffer: WebGLBuffer;
+  quadCount: number;
+  /** Per drawn staff (+ 1): first item of its band. Empty: one band. */
+  glyphBands: Uint32Array;
+  quadBands: Uint32Array;
+}
+
+interface Program {
+  program: WebGLProgram;
+  uniforms: Record<string, WebGLUniformLocation | null>;
+}
+
+export interface Camera {
+  /** Device pixels per staff space. */
+  scale: number;
+  /** World position (staff spaces) at the canvas' top left corner. */
+  x: number;
+  y: number;
+  width: number; // device pixels
+  height: number;
+}
+
+/** A list of quads made by the UI itself: staff lines, the cursor. */
+export class QuadBatch {
+  private data = new ArrayBuffer(0);
+  private view = new DataView(this.data);
+  count = 0;
+  private capacity = 0;
+
+  clear(): void {
+    this.count = 0;
+  }
+
+  /** Kind 0 = line, 2 = rectangle. */
+  push(x1: number, y1: number, x2: number, y2: number, thickness: number, role: number, kind = 0): void {
+    if (this.count === this.capacity) {
+      const capacity = Math.max(64, this.capacity * 2);
+      const data = new ArrayBuffer(capacity * QUAD_BYTES);
+      new Uint8Array(data).set(new Uint8Array(this.data));
+      this.data = data;
+      this.view = new DataView(data);
+      this.capacity = capacity;
+    }
+    const o = this.count * QUAD_BYTES;
+    const v = this.view;
+    v.setFloat32(o, x1, true);
+    v.setFloat32(o + 4, y1, true);
+    v.setFloat32(o + 8, x2, true);
+    v.setFloat32(o + 12, y2, true);
+    v.setFloat32(o + 16, thickness, true);
+    v.setUint8(o + 20, role);
+    v.setUint8(o + 21, kind);
+    this.count++;
+  }
+
+  bytes(): Uint8Array {
+    return new Uint8Array(this.data, 0, this.count * QUAD_BYTES);
+  }
+}
+
+export class Renderer {
+  private readonly gl: WebGL2RenderingContext;
+  private readonly glyphProgram: Program;
+  private readonly quadProgram: Program;
+  private readonly corners: WebGLBuffer;
+  private atlasTexture: WebGLTexture | null = null;
+  private tableTexture: WebGLTexture | null = null;
+  private atlas: Atlas | null = null;
+  private readonly columns = new Map<number, ColumnBuffers>();
+  private readonly overlay: ColumnBuffers;
+  theme: Theme = LIGHT;
+  readonly info: string;
+
+  constructor(readonly canvas: HTMLCanvasElement) {
+    const gl = canvas.getContext("webgl2", {
+      alpha: false,
+      antialias: false,
+      depth: false,
+      stencil: false,
+      premultipliedAlpha: true,
+      preserveDrawingBuffer: false,
+      desynchronized: true,
+    });
+    if (!gl) throw new Error("WebGL2 is not available");
+    this.gl = gl;
+    const debug = gl.getExtension("WEBGL_debug_renderer_info");
+    this.info = String(debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+    this.glyphProgram = this.program(GLYPH_VS, GLYPH_FS, [
+      "u_origin", "u_scale", "u_viewport", "u_atlasSize", "u_range", "u_table", "u_atlas", "u_palette",
+    ]);
+    this.quadProgram = this.program(QUAD_VS, QUAD_FS, ["u_origin", "u_scale", "u_viewport", "u_palette"]);
+    this.corners = gl.createBuffer()!;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([0, 0, 1, 0, 0, 1, 1, 1]), gl.STATIC_DRAW);
+    this.overlay = this.makeBuffers();
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
+  }
+
+  private program(vs: string, fs: string, uniforms: string[]): Program {
+    const gl = this.gl;
+    const compile = (type: number, source: string) => {
+      const shader = gl.createShader(type)!;
+      gl.shaderSource(shader, source);
+      gl.compileShader(shader);
+      if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+        throw new Error(`shader: ${gl.getShaderInfoLog(shader)}`);
+      }
+      return shader;
+    };
+    const program = gl.createProgram()!;
+    gl.attachShader(program, compile(gl.VERTEX_SHADER, vs));
+    gl.attachShader(program, compile(gl.FRAGMENT_SHADER, fs));
+    gl.linkProgram(program);
+    if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+      throw new Error(`program: ${gl.getProgramInfoLog(program)}`);
+    }
+    const locations: Record<string, WebGLUniformLocation | null> = {};
+    for (const name of uniforms) locations[name] = gl.getUniformLocation(program, name);
+    return { program, uniforms: locations };
+  }
+
+  setAtlas(atlas: Atlas): void {
+    const gl = this.gl;
+    this.atlas = atlas;
+    this.atlasTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGB8, atlas.width, atlas.height, 0, gl.RGB, gl.UNSIGNED_BYTE, atlas.pixels);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    this.tableTexture = gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, this.tableTexture);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA32F, atlas.glyphCount * 2, 1, 0, gl.RGBA, gl.FLOAT, atlas.table);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  }
+
+  private makeBuffers(): ColumnBuffers {
+    const gl = this.gl;
+    const glyphBuffer = gl.createBuffer()!;
+    const glyphVao = gl.createVertexArray()!;
+    gl.bindVertexArray(glyphVao);
+    this.bindCorners();
+    for (let a = 1; a <= 3; a++) {
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribDivisor(a, 1);
+    }
+    this.pointGlyphs(glyphBuffer, 0);
+
+    const quadBuffer = gl.createBuffer()!;
+    const quadVao = gl.createVertexArray()!;
+    gl.bindVertexArray(quadVao);
+    this.bindCorners();
+    for (let a = 1; a <= 3; a++) {
+      gl.enableVertexAttribArray(a);
+      gl.vertexAttribDivisor(a, 1);
+    }
+    this.pointQuads(quadBuffer, 0);
+    gl.bindVertexArray(null);
+    const none = new Uint32Array(0);
+    return { glyphVao, glyphBuffer, glyphCount: 0, quadVao, quadBuffer, quadCount: 0, glyphBands: none, quadBands: none };
+  }
+
+  /**
+   * Points the bound vertex array's instance attributes at glyph `first` of `buffer`.
+   * WebGL2 has no base instance, so drawing a band means moving the pointers.
+   */
+  private pointGlyphs(buffer: WebGLBuffer, first: number): void {
+    const gl = this.gl;
+    const base = first * GLYPH_BYTES;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.vertexAttribPointer(1, 3, gl.FLOAT, false, GLYPH_BYTES, base);
+    gl.vertexAttribIPointer(2, 1, gl.UNSIGNED_SHORT, GLYPH_BYTES, base + 12);
+    gl.vertexAttribIPointer(3, 1, gl.UNSIGNED_BYTE, GLYPH_BYTES, base + 14);
+  }
+
+  private pointQuads(buffer: WebGLBuffer, first: number): void {
+    const gl = this.gl;
+    const base = first * QUAD_BYTES;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffer);
+    gl.vertexAttribPointer(1, 4, gl.FLOAT, false, QUAD_BYTES, base);
+    gl.vertexAttribPointer(2, 1, gl.FLOAT, false, QUAD_BYTES, base + 16);
+    gl.vertexAttribIPointer(3, 2, gl.UNSIGNED_BYTE, QUAD_BYTES, base + 20);
+  }
+
+  private bindCorners(): void {
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.corners);
+    gl.enableVertexAttribArray(0);
+    gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+  }
+
+  /** Uploads a column's items, replacing what it had. */
+  setColumn(
+    index: number,
+    glyphs: Uint8Array,
+    glyphCount: number,
+    quads: Uint8Array,
+    quadCount: number,
+    glyphBands: Uint32Array,
+    quadBands: Uint32Array,
+  ): void {
+    const gl = this.gl;
+    let buffers = this.columns.get(index);
+    if (!buffers) {
+      buffers = this.makeBuffers();
+      this.columns.set(index, buffers);
+    }
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.glyphBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, glyphs, gl.STATIC_DRAW);
+    buffers.glyphCount = glyphCount;
+    gl.bindBuffer(gl.ARRAY_BUFFER, buffers.quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, quads, gl.STATIC_DRAW);
+    buffers.quadCount = quadCount;
+    buffers.glyphBands = glyphBands;
+    buffers.quadBands = quadBands;
+  }
+
+  clearColumns(): void {
+    const gl = this.gl;
+    for (const buffers of this.columns.values()) {
+      gl.deleteBuffer(buffers.glyphBuffer);
+      gl.deleteBuffer(buffers.quadBuffer);
+      gl.deleteVertexArray(buffers.glyphVao);
+      gl.deleteVertexArray(buffers.quadVao);
+    }
+    this.columns.clear();
+  }
+
+  hasColumn(index: number): boolean {
+    return this.columns.has(index);
+  }
+
+  /**
+   * Draws a frame: the background quads (staff lines), then for every visible column the
+   * quads and glyphs of the staves `bands` (first, last), then the overlay (cursor).
+   * `columns` are (index, world x of its left edge).
+   */
+  draw(
+    camera: Camera,
+    background: QuadBatch,
+    columns: [number, number][],
+    bands: [number, number],
+    overlay: QuadBatch,
+  ): void {
+    const range = (starts: Uint32Array, count: number): [number, number] => {
+      if (starts.length === 0) return [0, count];
+      const first = Math.max(0, Math.min(bands[0], starts.length - 1));
+      const last = Math.max(0, Math.min(bands[1] + 1, starts.length - 1));
+      return [starts[first], starts[last]];
+    };
+    const gl = this.gl;
+    const palette = new Float32Array(this.theme.roles.flat());
+    gl.viewport(0, 0, camera.width, camera.height);
+    const [r, g, b] = this.theme.background;
+    gl.clearColor(r, g, b, 1);
+    gl.clear(gl.COLOR_BUFFER_BIT);
+
+    const origin = (worldX: number): [number, number] => [
+      (worldX - camera.x) * camera.scale,
+      -camera.y * camera.scale,
+    ];
+
+    // Quads: background, then each column.
+    const q = this.quadProgram;
+    gl.useProgram(q.program);
+    gl.uniform1f(q.uniforms.u_scale, camera.scale);
+    gl.uniform2f(q.uniforms.u_viewport, camera.width, camera.height);
+    gl.uniform4fv(q.uniforms.u_palette, palette);
+    this.drawBatch(background, origin(0), q);
+    for (const [index, x] of columns) {
+      const buffers = this.columns.get(index);
+      if (!buffers) continue;
+      const [first, end] = range(buffers.quadBands, buffers.quadCount);
+      if (end <= first) continue;
+      gl.uniform2f(q.uniforms.u_origin, ...origin(x));
+      gl.bindVertexArray(buffers.quadVao);
+      this.pointQuads(buffers.quadBuffer, first);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - first);
+    }
+
+    // Glyphs.
+    if (this.atlas) {
+      const p = this.glyphProgram;
+      gl.useProgram(p.program);
+      gl.uniform1f(p.uniforms.u_scale, camera.scale);
+      gl.uniform2f(p.uniforms.u_viewport, camera.width, camera.height);
+      gl.uniform2f(p.uniforms.u_atlasSize, this.atlas.width, this.atlas.height);
+      gl.uniform1f(p.uniforms.u_range, this.atlas.range);
+      gl.uniform4fv(p.uniforms.u_palette, palette);
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_2D, this.atlasTexture);
+      gl.uniform1i(p.uniforms.u_atlas, 0);
+      gl.activeTexture(gl.TEXTURE1);
+      gl.bindTexture(gl.TEXTURE_2D, this.tableTexture);
+      gl.uniform1i(p.uniforms.u_table, 1);
+      for (const [index, x] of columns) {
+        const buffers = this.columns.get(index);
+        if (!buffers) continue;
+        const [first, end] = range(buffers.glyphBands, buffers.glyphCount);
+        if (end <= first) continue;
+        gl.uniform2f(p.uniforms.u_origin, ...origin(x));
+        gl.bindVertexArray(buffers.glyphVao);
+        this.pointGlyphs(buffers.glyphBuffer, first);
+        gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - first);
+      }
+    }
+
+    // The overlay on top.
+    gl.useProgram(q.program);
+    this.drawBatch(overlay, origin(0), q);
+    gl.bindVertexArray(null);
+  }
+
+  private drawBatch(batch: QuadBatch, origin: [number, number], q: Program): void {
+    if (batch.count === 0) return;
+    const gl = this.gl;
+    gl.bindBuffer(gl.ARRAY_BUFFER, this.overlay.quadBuffer);
+    gl.bufferData(gl.ARRAY_BUFFER, batch.bytes(), gl.DYNAMIC_DRAW);
+    gl.uniform2f(q.uniforms.u_origin, ...origin);
+    gl.bindVertexArray(this.overlay.quadVao);
+    gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, batch.count);
+  }
+}

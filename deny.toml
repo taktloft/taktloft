@@ -54,4 +54,10 @@ ignore = [
     { id = "RUSTSEC-2026-0247", reason = "bitmaps: unmaintained, used by im (loro-internal)" },
     { id = "RUSTSEC-2026-0251", reason = "sized-chunks: unmaintained, used by im (loro-internal)" },
     { id = "RUSTSEC-2023-0089", reason = "atomic-polyfill: unmaintained, used by heapless 0.7 (postcard, loro-internal)" },
+    # Build time only (spike S2, ADR 0004): crates/layout/build.rs makes the glyph atlas from
+    # our own fonts with fdsm; nothing of them ships in the app.
+    { id = "RUSTSEC-2026-0192", reason = "ttf-parser: unmaintained, build dependency of crates/layout (fdsm-ttf-parser)" },
+    { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained, used by simba/nalgebra (fdsm), build dependency only" },
+    # Tauri on Linux uses the GTK 3 bindings (gtk-rs 0.18); check on every Tauri update.
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error: unmaintained, used by glib-macros 0.18 (GTK 3 bindings of Tauri on Linux)" },
 ]

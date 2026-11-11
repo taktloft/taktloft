@@ -1,0 +1,33 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Taktloft</title>
+    <link rel="icon" href="data:," />
+  </head>
+  <body>
+    <header id="toolbar">
+      <strong id="title"></strong>
+      <button id="undo" disabled></button>
+      <button id="redo" disabled></button>
+      <span class="group">
+        <button id="zoom-out">−</button>
+        <button id="zoom-in">+</button>
+      </span>
+      <button id="theme"></button>
+      <span id="hint"></span>
+    </header>
+    <canvas id="score" tabindex="0"></canvas>
+    <footer id="statusbar">
+      <span id="status"></span>
+      <span id="latency"></span>
+      <span id="engine-status"></span>
+    </footer>
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

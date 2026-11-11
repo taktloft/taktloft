@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-11
 area: legal
 ---
 
@@ -20,7 +20,8 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 [open-source-hosted-business](open-source-hosted-business.md) (why the server licence matters),
 [documentation-tooling](documentation-tooling.md) (docs licence CC-BY-4.0, tool licences),
 [rust-crates](rust-crates.md) (licences of the crates in use), [gp-file-format](gp-file-format.md)
-(alphaTab as the format reference)
+(alphaTab as the format reference),
+[music-fonts](music-fonts.md) (the OFL fonts we bundle), [ui-tooling](ui-tooling.md) (npm licences)
 
 ## Findings
 
@@ -118,3 +119,4 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 - 2026-11-09: App Store conflict explained from the GPLv3 text
 - 2026-11-09: linked to documentation-tooling
 - 2026-11-09: linked rust-crates and gp-file-format (spike S0)
+- 2026-11-11: links to the notes of spike S2

@@ -1,0 +1,268 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The binary messages between the engine and the UI (plan §7: commands go in by element
+//! ID, display lists come out).
+//!
+//! Everything is little-endian, and every section starts on a multiple of four bytes, so the
+//! UI can view the item arrays as typed arrays and copy them into GPU buffers as they are.
+//! An ID is three `u32`: origin low, origin high, counter.
+//!
+//! **Update** (engine → UI), the answer to every request:
+//!
+//! ```text
+//! "TKLU"  u32 version (1)  u32 flags  u32 view generation
+//! f32 × 4 timings in µs: operation, layout, encoding, total
+//! if flags & RESET:   f32 system height
+//!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
+//!                     u32 n, n × model staff:  id, u16 track, u8 instrument kind, u8 strings,
+//!                                              i16 standard staff, i16 tab staff
+//!                     u32 n, n × string: track names
+//!                     string: title
+//! if flags & OFFSETS: u32 n, (n + 1) × f32: left edge of every column, then the end
+//! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
+//!                     u32 notes, u32 bands (staves + 1), bands × u32 where each staff's
+//!                     glyphs start, bands × u32 where its quads start, then the five arrays
+//!                     (layout::display: 16, 24, 16, 36 and 24 bytes per item)
+//! ```
+//!
+//! A string is `u32` byte length, UTF-8, zero bytes up to the next multiple of four.
+//!
+//! **Edit command** (UI → engine), 52 bytes:
+//!
+//! ```text
+//! u8 kind  u8 voice  u8 string  u8 fret   id staff  id bar  id beat  id note (all 0xFF: none)
+//! ```
+
+use layout::display::{encode_bars, encode_beats, encode_notes};
+use layout::{Column, Layout};
+use model::{Id, InstrumentKind, Score};
+
+pub const FLAG_RESET: u32 = 1;
+pub const FLAG_OFFSETS: u32 = 2;
+pub const FLAG_CAN_UNDO: u32 = 4;
+pub const FLAG_CAN_REDO: u32 = 8;
+
+/// What a request cost inside the engine, in microseconds.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Timings {
+    pub operation: f32,
+    pub layout: f32,
+    pub encoding: f32,
+    pub total: f32,
+}
+
+pub(crate) struct Update<'a> {
+    pub flags: u32,
+    pub generation: u32,
+    pub timings: Timings,
+    pub score: &'a Score,
+    pub layout: &'a Layout,
+    pub columns: &'a [usize],
+}
+
+/// Byte offset of the timings in an update, so the total can be filled in last.
+pub(crate) const TIMINGS_OFFSET: usize = 16;
+
+pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
+    let layout = update.layout;
+    let mut out = Vec::with_capacity(4096);
+    out.extend_from_slice(b"TKLU");
+    put_u32(&mut out, 1);
+    put_u32(&mut out, update.flags);
+    put_u32(&mut out, update.generation);
+    let t = update.timings;
+    for value in [t.operation, t.layout, t.encoding, t.total] {
+        put_f32(&mut out, value);
+    }
+    if update.flags & FLAG_RESET != 0 {
+        put_f32(&mut out, layout.height());
+        put_u32(&mut out, layout.staves().len() as u32);
+        for staff in layout.staves() {
+            put_f32(&mut out, staff.top);
+            put_f32(&mut out, staff.line_spacing);
+            out.push(staff.lines);
+            out.push(match staff.kind {
+                layout::StaffKind::Standard => 0,
+                layout::StaffKind::Tab => 1,
+                layout::StaffKind::Percussion => 2,
+            });
+            out.extend_from_slice(&staff.model.to_le_bytes());
+        }
+        put_u32(&mut out, layout.model_staves().len() as u32);
+        for staff in layout.model_staves() {
+            put_id(&mut out, staff.id);
+            out.extend_from_slice(&(staff.track as u16).to_le_bytes());
+            out.push(match staff.kind {
+                InstrumentKind::Fretted => 0,
+                InstrumentKind::Drums => 1,
+                InstrumentKind::Pitched => 2,
+            });
+            let strings = update.score.tracks[staff.track].staves[staff.staff]
+                .tuning
+                .len();
+            out.push(strings.min(255) as u8);
+            let index = |i: Option<usize>| i.map_or(-1i16, |i| i as i16);
+            out.extend_from_slice(&index(staff.standard).to_le_bytes());
+            out.extend_from_slice(&index(staff.tab).to_le_bytes());
+        }
+        put_u32(&mut out, update.score.tracks.len() as u32);
+        for track in &update.score.tracks {
+            put_string(&mut out, &track.name);
+        }
+        put_string(&mut out, &update.score.meta.title);
+    }
+    if update.flags & FLAG_OFFSETS != 0 {
+        let offsets = layout.offsets();
+        put_u32(&mut out, layout.column_count() as u32);
+        for x in offsets {
+            put_f32(&mut out, x);
+        }
+    }
+    let columns: Vec<(usize, &Column)> = update
+        .columns
+        .iter()
+        .filter_map(|&i| layout.column(i).map(|c| (i, c)))
+        .collect();
+    put_u32(&mut out, columns.len() as u32);
+    for (index, column) in columns {
+        put_u32(&mut out, index as u32);
+        put_f32(&mut out, column.width);
+        put_u32(&mut out, column.display.glyphs.len() as u32);
+        put_u32(&mut out, column.display.quads.len() as u32);
+        put_u32(&mut out, column.bars.len() as u32);
+        put_u32(&mut out, column.beats.len() as u32);
+        put_u32(&mut out, column.notes.len() as u32);
+        put_u32(&mut out, column.glyph_bands.len() as u32);
+        for start in column.glyph_bands.iter().chain(&column.quad_bands) {
+            put_u32(&mut out, *start);
+        }
+        column.display.encode_glyphs(&mut out);
+        column.display.encode_quads(&mut out);
+        encode_bars(&column.bars, &mut out);
+        encode_beats(&column.beats, &mut out);
+        encode_notes(&column.notes, &mut out);
+    }
+    out
+}
+
+/// Writes the total time into an encoded update.
+pub(crate) fn set_total(message: &mut [u8], total: f32, encoding: f32) {
+    message[TIMINGS_OFFSET + 8..TIMINGS_OFFSET + 12].copy_from_slice(&encoding.to_le_bytes());
+    message[TIMINGS_OFFSET + 12..TIMINGS_OFFSET + 16].copy_from_slice(&total.to_le_bytes());
+}
+
+fn put_u32(out: &mut Vec<u8>, value: u32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn put_f32(out: &mut Vec<u8>, value: f32) {
+    out.extend_from_slice(&value.to_le_bytes());
+}
+
+fn put_id(out: &mut Vec<u8>, id: Id) {
+    put_u32(out, id.origin as u32);
+    put_u32(out, (id.origin >> 32) as u32);
+    put_u32(out, id.counter);
+}
+
+fn put_string(out: &mut Vec<u8>, text: &str) {
+    put_u32(out, text.len() as u32);
+    out.extend_from_slice(text.as_bytes());
+    while !out.len().is_multiple_of(4) {
+        out.push(0);
+    }
+}
+
+/// What an edit command asks for.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum CommandKind {
+    /// Set the fret of the note on `string` of the beat: change the note if `note` is given,
+    /// otherwise add one.
+    SetFret,
+    RemoveNote,
+    Undo,
+    Redo,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Command {
+    pub kind: CommandKind,
+    pub voice: u8,
+    pub string: u8,
+    pub fret: u8,
+    pub staff: Id,
+    pub bar: Id,
+    pub beat: Id,
+    pub note: Option<Id>,
+}
+
+pub const COMMAND_BYTES: usize = 52;
+
+pub fn decode_command(bytes: &[u8]) -> Option<Command> {
+    if bytes.len() != COMMAND_BYTES {
+        return None;
+    }
+    let kind = match bytes[0] {
+        1 => CommandKind::SetFret,
+        2 => CommandKind::RemoveNote,
+        3 => CommandKind::Undo,
+        4 => CommandKind::Redo,
+        _ => return None,
+    };
+    let id = |offset: usize| -> Option<Id> {
+        let word = |k: usize| {
+            u32::from_le_bytes(
+                bytes[offset + 4 * k..offset + 4 * k + 4]
+                    .try_into()
+                    .unwrap(),
+            )
+        };
+        let (low, high, counter) = (word(0), word(1), word(2));
+        (low != u32::MAX || high != u32::MAX || counter != u32::MAX).then_some(Id {
+            origin: u64::from(low) | (u64::from(high) << 32),
+            counter,
+        })
+    };
+    Some(Command {
+        kind,
+        voice: bytes[1],
+        string: bytes[2],
+        fret: bytes[3],
+        staff: id(4).unwrap_or(Id {
+            origin: 0,
+            counter: 0,
+        }),
+        bar: id(16).unwrap_or(Id {
+            origin: 0,
+            counter: 0,
+        }),
+        beat: id(28).unwrap_or(Id {
+            origin: 0,
+            counter: 0,
+        }),
+        note: id(40),
+    })
+}
+
+/// The command in its binary form (what the UI sends); used by tests and benchmarks.
+pub fn encode_command(command: &Command) -> Vec<u8> {
+    let mut out = Vec::with_capacity(COMMAND_BYTES);
+    out.push(match command.kind {
+        CommandKind::SetFret => 1,
+        CommandKind::RemoveNote => 2,
+        CommandKind::Undo => 3,
+        CommandKind::Redo => 4,
+    });
+    out.push(command.voice);
+    out.push(command.string);
+    out.push(command.fret);
+    for id in [command.staff, command.bar, command.beat] {
+        put_id(&mut out, id);
+    }
+    match command.note {
+        Some(id) => put_id(&mut out, id),
+        None => out.extend_from_slice(&[0xFF; 12]),
+    }
+    out
+}

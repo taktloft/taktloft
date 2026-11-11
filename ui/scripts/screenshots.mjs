@@ -1,0 +1,45 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Screenshots of the demo song for documentation (ADR 0004), at twice the pixel density.
+// Needs `tools/devserver` running with the demo song (no file): corpus songs are private
+// and must never appear in a screenshot that is committed or shared.
+//
+//   node scripts/screenshots.mjs OUTPUT_DIRECTORY [URL]
+
+import { chromium } from "playwright-core";
+
+const out = process.argv[2];
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+async function shot(name, { theme, column, zoom, width, height }) {
+  const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme });
+  await page.goto(url);
+  await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, {
+    timeout: 30000,
+  });
+  const title = await page.evaluate(() => window.taktloft.view.system.title);
+  if (title !== "Demo") throw new Error("screenshots are taken of the demo song only");
+  await page.evaluate(
+    ([column, zoom]) => {
+      const view = window.taktloft.view;
+      view.setZoom(zoom);
+      view.x = view.offsets[column] - 2;
+      view.drawNow();
+    },
+    [column, zoom],
+  );
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: `${out}/${name}.png` });
+  await page.close();
+}
+
+await shot("demo-light", { theme: "light", column: 0, zoom: 1, width: 1280, height: 760 });
+await shot("demo-dark", { theme: "dark", column: 0, zoom: 1.6, width: 1280, height: 520 });
+// Bars 16 to 20: guitar 2 plays 7/8 against everybody else's 4/4 (a meter region).
+await shot("meter-region", { theme: "light", column: 15, zoom: 1, width: 1280, height: 520 });
+await browser.close();

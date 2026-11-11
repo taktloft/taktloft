@@ -1,0 +1,20 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "devserver"
+description = "Serves the UI and the engine over HTTP, to run and test the UI in a browser (spike S2)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+engine.workspace = true
+layout.workspace = true
+
+[lints]
+workspace = true
