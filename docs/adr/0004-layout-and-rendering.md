@@ -8,7 +8,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 - **Status:** accepted for the architecture, 2026-11-11. Measured on the Linux development VM
   (WebKitGTK in the desktop app, and Chromium as a stand-in for WebView2), both drawing in
   software because the VM has no 3D acceleration. The Windows session (WebView2, a real GPU,
-  a QWERTZ keyboard) is still to do; steps in the [desktop app's README](../../apps/desktop/README.md).
+  a QWERTZ keyboard) is still to do: part 2 of the
+  [Windows test session](../windows-test-session.md), after the last spike.
 - **Spike:** S2 (plan §17)
 - **Code:** `crates/layout` (new), `crates/engine` (new), `apps/desktop` (new, Tauri), `ui/`
   (new, TypeScript), `tools/devserver` ([README](../../tools/devserver/README.md)),
@@ -218,8 +219,8 @@ and do nothing else.
 - **QWERTZ, Linux: met,** with real keys on WebKitGTK and with simulated QWERTZ, AZERTY and
   Russian layouts in Chromium.
 - **Windows: open.** WebView2 with a real GPU and a real QWERTZ keyboard, plus the AltGr
-  behaviour that is unverified so far. The CI artifact `taktloft-desktop-windows` and the
-  steps in [`apps/desktop/README.md`](../../apps/desktop/README.md) cover it.
+  behaviour that is unverified so far. The CI artifact `windows-test-tools` and part 2 of
+  the [Windows test session](../windows-test-session.md) cover it.
 
 ## Consequences and open points
 

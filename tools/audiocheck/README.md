@@ -90,16 +90,5 @@ What the numbers mean:
 
 ## Windows test session (exit criterion of S3)
 
-1. Download `audiocheck-windows` and `audiocheck-windows-asio` from the latest CI run on `main`
-   and MuseScore General (`MuseScore_General.sf3` from
-   `https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/`).
-2. Install test set A: Neural Amp Modeler, Surge XT, Airwindows Consolidated, Dragonfly
-   Reverb.
-3. `audiocheck devices` and `audiocheck scan --load --editor`.
-4. `audiocheck play --host ASIO --buffer 128 --soundfont MuseScore_General.sf3 --seconds 60`
-5. `audiocheck play --host ASIO --buffer 128 --instrument "clap:Surge XT" --effect "Neural Amp Modeler" --effect "Dragonfly Room Reverb" --editor --seconds 300`,
-   play with the editors open, then the same with `vst3:Surge XT`.
-6. Raise `--copies` until overruns appear; note the number.
-7. The same `scan --load --editor` with the band's plugins (set B).
-
-Send the output of each step; the results go into ADR 0002.
+Step by step, together with the other spikes' Windows checks:
+[`docs/windows-test-session.md`](../../docs/windows-test-session.md), part 3.

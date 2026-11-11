@@ -983,10 +983,9 @@ theme; `tools/devserver` runs the same UI in Chromium for tests. Click a note, t
 undo, zoom. On Linux the keystroke (5–6 ms p99 to the drawn frame) and the first page (90 /
 360 ms) are within budget, and shortcuts work on German QWERTZ with real keys (and on
 simulated AZERTY and Russian layouts; CI runs that test). Still open: the Windows session
-(WebView2, a real GPU, a real QWERTZ keyboard; steps in the
-[desktop app's README](../apps/desktop/README.md)). Details in
-[ADR 0004](adr/0004-layout-and-rendering.md). Next: S4 (guitar sound), and the Windows session
-for S1–S3.
+(WebView2, a real GPU, a real QWERTZ keyboard). Details in
+[ADR 0004](adr/0004-layout-and-rendering.md). Next: S4 (guitar sound). The Windows checks of
+all spikes happen in one session after S4 ([`windows-test-session.md`](windows-test-session.md)).
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -1218,13 +1217,16 @@ the file extension, so the code doesn't care what the product is called.
    a piano or other two-staff part, one with repeats, endings or D.S./Coda. The benchmark file
    has none of these, so those import paths are only tested on a hand-made fixture (ADR 0001).
 
-7. **Spike S3 test runs by the owner** (ADR 0002, steps in `tools/audiocheck/README.md`):
+7. **The Windows test session**, once, after the last spike (owner, 2026-11-11): every
+   spike's Windows checks in one sitting, step by step in
+   [`docs/windows-test-session.md`](windows-test-session.md). It covers:
+   **Spike S3 test runs by the owner** (ADR 0002):
    the Windows session (does the test machine's audio interface have an ASIO driver?) and set
    B with the band's plugins. The Linux checks of set A passed on 2026-11-10.
    In the same Windows session: `docbench` on the benchmark song and the monster, for the
    S1 numbers on the reference machine (ADR 0003, `tools/docbench/README.md`), and the S2
    checks with the desktop app: keystroke and IPC benchmarks, the keyboard test on a German
-   keyboard, `layoutbench` (ADR 0004, `apps/desktop/README.md`).
+   keyboard, `layoutbench` (ADR 0004). S4's checks are added when S4 is done.
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).

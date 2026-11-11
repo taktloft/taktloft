@@ -23,8 +23,8 @@ cargo build --release -p taktloft-desktop
 Linux needs WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali:
 `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`, plus `libasound2-dev` for the
 workspace). Windows needs the MSVC build tools and the WebView2 runtime, which comes with
-Windows 10 and 11. CI builds the Windows app on every push to `main` (artifact
-`taktloft-desktop-windows`, together with `layoutbench.exe`).
+Windows 10 and 11. CI builds the Windows app on every push to `main` (artifact `windows-test-tools`,
+together with `layoutbench`, `docbench` and `gpstat`).
 
 ## Running
 
@@ -58,20 +58,5 @@ What the numbers mean:
 
 ## Windows test session (exit criterion of S2)
 
-1. Download `taktloft-desktop-windows` from the latest CI run on `main` and unpack it.
-   Copy the benchmark song and the monster from `bench/corpus/` next to it.
-2. Start `taktloft-desktop.exe` without arguments. Check: the demo song appears, the
-   theme follows Windows' light or dark mode and the toolbar button switches it, zoom stays
-   sharp, scrolling with the mouse wheel is smooth. Note anything that looks wrong.
-3. `taktloft-desktop.exe --keyboard-test --report keys.txt` with the German keyboard layout,
-   then press, one after another: `7`, Ctrl+Z, Ctrl+Y, AltGr+Q (@), AltGr+7 ({), Ctrl++,
-   Ctrl+-, Ctrl+Shift+Z, `9`. Close the window. Expected: the fret changes with 7 and 9, Ctrl+Z
-   undoes, Ctrl+Y and Ctrl+Shift+Z redo, the zoom keys zoom, the AltGr keys do nothing.
-   `keys.txt` also shows how Windows reports AltGr (Ctrl+Alt or not).
-4. For each of the two songs:
-   `taktloft-desktop.exe --bench-ipc --bench-keys 1000 --report bench.txt SONG.gp`
-   (the window closes by itself when done).
-5. `layoutbench.exe SONG.gp` for each song (the engine alone, as in ADR 0004's first table).
-6. If the screen can do more than 60 Hz, note its refresh rate; and the graphics card.
-
-Send `keys.txt`, `bench.txt` and the `layoutbench` output; the results go into ADR 0004.
+Step by step, together with the other spikes' Windows checks:
+[`docs/windows-test-session.md`](../../docs/windows-test-session.md), part 2.

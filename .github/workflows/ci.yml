@@ -70,15 +70,17 @@ jobs:
         working-directory: ui
         run: npm ci && npm run build
       - run: cargo test --workspace
-      # For the Windows test machine (ADR 0004): the desktop app (needs the WebView2
-      # runtime, part of Windows 10 and 11) and the layout benchmark.
-      - run: cargo build --release -p taktloft-desktop -p layoutbench
+      # For the Windows test session (docs/windows-test-session.md): the desktop app (needs
+      # the WebView2 runtime, part of Windows 10 and 11) and the measuring tools of S0–S2.
+      - run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat
       - uses: actions/upload-artifact@v4
         with:
-          name: taktloft-desktop-windows
+          name: windows-test-tools
           path: |
             target/release/taktloft-desktop.exe
             target/release/layoutbench.exe
+            target/release/docbench.exe
+            target/release/gpstat.exe
       # audiocheck for the Windows test machine (ADR 0002): WASAPI, and ASIO for the
       # 128-frame test. The ASIO build downloads Steinberg's SDK and needs LLVM (bindgen);
       # it may fail without failing CI until it has been seen working.

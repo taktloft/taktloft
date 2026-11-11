@@ -10,6 +10,7 @@ with the band. Nothing usable yet: the project is in Phase 0 (technical spikes).
 
 - Plan, decisions and open questions: [`docs/PLAN.md`](docs/PLAN.md)
 - Architecture decision records: [`docs/adr/`](docs/adr/README.md)
+- Windows test session (all spikes, step by step): [`docs/windows-test-session.md`](docs/windows-test-session.md)
 - Research notes: [`knowledge/`](knowledge/README.md)
 
 ## Building

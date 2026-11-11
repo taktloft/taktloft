@@ -96,7 +96,7 @@ private memory before any score is loaded. Windows (WebView2) is not measured ye
 ## Open questions
 
 - Everything on Windows: IPC round trip in WebView2, start-up, memory, and drawing on a real
-  GPU (the S2 Windows session, `apps/desktop/README.md`).
+  GPU (the Windows test session, `docs/windows-test-session.md`).
 - Whether WebKitGTK's 2 ms edit round trip can be lowered (transport; or moving edits to a
   channel). Not needed for the budget so far.
 
