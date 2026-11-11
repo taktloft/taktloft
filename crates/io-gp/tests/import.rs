@@ -302,14 +302,13 @@ fn shared_beats_and_notes_become_separate_objects() {
     let mut ids: Vec<Id> = Vec::new();
     ids.extend(score.master_bars.iter().map(|b| b.id));
     ids.extend(score.sections.iter().map(|s| s.id));
+    ids.extend(score.tempo_changes.iter().map(|t| t.id));
     for track in &score.tracks {
         ids.push(track.id);
         for staff in &track.staves {
             ids.push(staff.id);
             for bar in &staff.bars {
-                ids.push(bar.id);
                 for voice in &bar.voices {
-                    ids.push(voice.id);
                     for beat in &voice.beats {
                         ids.push(beat.id);
                         ids.extend(beat.notes.iter().map(|n| n.id));

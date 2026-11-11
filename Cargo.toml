@@ -20,10 +20,14 @@ io-gp = { path = "crates/io-gp" }
 audio = { path = "crates/audio" }
 synth = { path = "crates/synth" }
 plugins = { path = "crates/plugins" }
+document = { path = "crates/document" }
 
 # Third-party (licences checked by cargo-deny, see deny.toml)
 anyhow = "1.0"
 clap = { version = "4.6", features = ["derive"] }
+# The CRDT store (spike S1, ADR 0003). No optional features: we only use maps and movable
+# lists.
+loro = { version = "1.17", default-features = false }
 roxmltree = "0.21"
 thiserror = "2.0"
 # Only DEFLATE: that is all Guitar Pro writes. The default features pull in bzip2, zstd,
@@ -71,3 +75,9 @@ all = { level = "warn", priority = -1 }
 
 [profile.release]
 debug = "line-tables-only"
+
+# Dependencies are optimized in debug and test builds too. Unoptimized, the CRDT store makes
+# the document tests on the corpus about ten times slower; our own crates stay unoptimized
+# and quick to rebuild.
+[profile.dev.package."*"]
+opt-level = 2

@@ -3,10 +3,11 @@
 
 //! Domain types of a score (plan §9).
 //!
-//! **Status: spike S0.** These are plain structs that importers fill. Spike S1 decides how
-//! they map to the CRDT store and the read model, and which ID scheme replaces [`Id`]. Until
-//! then nothing here is persisted, and fields are added only when an importer or a spike
-//! needs them.
+//! These are plain structs. Importers fill them, and the `document` crate keeps one `Score`
+//! up to date as the **read model** of the CRDT store (plan §9, rule 6; ADR 0003): layout and
+//! playback read it, edits go through the document's operations. Fields are added when an
+//! importer or a feature needs them; every new field also needs its encoding in
+//! `document::codec`.
 //!
 //! Shape (simplified from plan §9):
 //!
@@ -16,45 +17,89 @@
 //! ├─ master_bars        shared by all tracks: time and key signature, repeats, endings
 //! └─ tracks
 //!    └─ staves          a piano has two; tuning and capo are per staff
-//!       └─ bars         bars[i] belongs to master_bars[i]
-//!          └─ voices    up to 4
-//!             └─ beats  duration, grace, dynamic; a beat without notes is a rest
-//!                └─ notes   string + fret, pitch, or drum piece; tie; effects
+//!       ├─ bars         bars[i] belongs to master_bars[i]
+//!       │  └─ voices    up to 4
+//!       │     └─ beats  duration, grace, dynamic; a beat without notes is a rest
+//!       │        └─ notes   string + fret, pitch, or drum piece; tie; effects
+//!       └─ regions      polymeter: own bars for a range of master bars (module `meter`)
 //! ```
 //!
-//! Every object that can be edited has its own [`Id`]. Content that Guitar Pro stores once
-//! and references from many places (identical beats and notes) is expanded into separate
-//! objects with separate IDs, so editing one copy never changes another (plan §6, finding 2).
+//! Master bars, sections, tempo changes, tracks, staves, meter regions and their local bars,
+//! beats and notes each have their own [`Id`]. A bar has none: it is addressed by its staff
+//! and its master bar (or local bar), a voice by its bar and its slot. Content that Guitar Pro
+//! stores once and references from many places (identical beats and notes) is expanded into
+//! separate objects with separate IDs, so editing one copy never changes another (plan §6,
+//! finding 2).
+
+use std::fmt;
 
 use timing::{Rational, TimeSignature};
 
-/// Stable identity of an object in the score (plan §9, rule 1).
-///
-/// S0 placeholder: a counter that is unique within one score. Spike S1 replaces it with an
-/// ID that is unique across replicas (likely the CRDT's own IDs).
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
-pub struct Id(pub u64);
+mod meter;
 
-/// Hands out fresh [`Id`]s.
+pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
+
+/// Stable identity of an object in the score (plan §9, rule 1), unique across all replicas of
+/// a document.
+///
+/// `origin` says who created the object: 0 for an importer, otherwise the random number a
+/// document draws each time it is opened (the CRDT's peer ID). `counter` counts the objects
+/// that origin created. Two replicas can therefore create objects at the same time without
+/// talking to each other and never produce the same ID (ADR 0003).
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Debug)]
+pub struct Id {
+    pub origin: u64,
+    pub counter: u32,
+}
+
+impl Id {
+    /// Parses the text form written by `Display`, e.g. `"1f3a.2c"`.
+    pub fn parse(text: &str) -> Option<Id> {
+        let (origin, counter) = text.split_once('.')?;
+        Some(Id {
+            origin: u64::from_str_radix(origin, 16).ok()?,
+            counter: u32::from_str_radix(counter, 16).ok()?,
+        })
+    }
+}
+
+/// `origin.counter` in hexadecimal. Used in the names and keys of the CRDT store.
+impl fmt::Display for Id {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{:x}.{:x}", self.origin, self.counter)
+    }
+}
+
+/// Hands out fresh [`Id`]s for one origin. The default generator has origin 0 (importers).
 #[derive(Default, Debug)]
 pub struct IdGen {
-    next: u64,
+    origin: u64,
+    next: u32,
 }
 
 impl IdGen {
+    pub fn new(origin: u64) -> IdGen {
+        IdGen { origin, next: 0 }
+    }
+
+    /// # Panics
+    /// After 2³² IDs from one origin (one session creating four billion objects).
     pub fn next_id(&mut self) -> Id {
-        let id = Id(self.next);
-        self.next += 1;
+        let id = Id {
+            origin: self.origin,
+            counter: self.next,
+        };
+        self.next = self.next.checked_add(1).expect("ran out of IDs");
         id
     }
 
     /// How many IDs were handed out so far.
     pub fn count(&self) -> u64 {
-        self.next
+        u64::from(self.next)
     }
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct Score {
     pub meta: Meta,
     pub master_bars: Vec<MasterBar>,
@@ -65,7 +110,7 @@ pub struct Score {
     pub tracks: Vec<Track>,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Meta {
     pub title: String,
     pub subtitle: String,
@@ -80,7 +125,7 @@ pub struct Meta {
 }
 
 /// A bar line-to-bar line slice of the song, shared by all tracks.
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MasterBar {
     pub id: Id,
     pub time_signature: TimeSignature,
@@ -148,7 +193,7 @@ pub enum TripletFeel {
 }
 
 /// A named block of the song (Verse, Chorus, …): the arranger works on these (plan §2).
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct Section {
     pub id: Id,
     /// Index into [`Score::master_bars`].
@@ -160,6 +205,7 @@ pub struct Section {
 
 #[derive(Clone, Copy, PartialEq, Debug)]
 pub struct TempoChange {
+    pub id: Id,
     /// Index into [`Score::master_bars`].
     pub bar: usize,
     /// Where in the bar the change happens, from the bar start, in whole notes.
@@ -174,7 +220,7 @@ pub struct TempoChange {
     pub ramp_to_next: bool,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Track {
     pub id: Id,
     pub name: String,
@@ -184,7 +230,7 @@ pub struct Track {
     pub staves: Vec<Staff>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Instrument {
     pub kind: InstrumentKind,
     /// Guitar Pro's instrument type, e.g. "electricGuitar", "drumKit". Kept for display and
@@ -207,7 +253,7 @@ pub enum InstrumentKind {
 }
 
 /// One playable sound of a drum kit, e.g. "Snare (side stick)".
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 pub struct DrumPiece {
     pub name: String,
     /// Line or space on the five-line staff (Guitar Pro's numbering).
@@ -216,7 +262,7 @@ pub struct DrumPiece {
     pub midi_note: u8,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Staff {
     pub id: Id,
     /// MIDI pitch of each open string, **lowest string first**. Empty for instruments without
@@ -225,11 +271,13 @@ pub struct Staff {
     pub capo_fret: u8,
     /// One bar per master bar: `bars[i]` belongs to `Score::master_bars[i]`.
     pub bars: Vec<Bar>,
+    /// Polymeter: ranges of master bars in which this staff has its own bars. Where a region
+    /// applies, its local bars replace `bars` (see [`Score::staff_timeline`]).
+    pub regions: Vec<MeterRegion>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Bar {
-    pub id: Id,
     pub clef: Clef,
     /// Only voices that have content, ordered by slot.
     pub voices: Vec<Voice>,
@@ -246,15 +294,14 @@ pub enum Clef {
     Neutral,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Voice {
-    pub id: Id,
     /// Voice number 0–3 (Guitar Pro's voices 1–4).
     pub slot: u8,
     pub beats: Vec<Beat>,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Beat {
     pub id: Id,
     pub duration: Duration,
@@ -363,7 +410,7 @@ pub enum Dynamic {
     FFF,
 }
 
-#[derive(Clone, Debug)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Note {
     pub id: Id,
     pub pitch: NotePitch,
@@ -502,5 +549,21 @@ mod tests {
         let b = ids.next_id();
         assert_ne!(a, b);
         assert_eq!(ids.count(), 2);
+        // Another origin never collides, even with the same counters.
+        let mut other = IdGen::new(0x1f3a);
+        assert_ne!(other.next_id(), a);
+    }
+
+    #[test]
+    fn id_text_form_round_trips() {
+        let id = Id {
+            origin: 0xfedc_ba98_7654_3210,
+            counter: 0x2c,
+        };
+        assert_eq!(id.to_string(), "fedcba9876543210.2c");
+        assert_eq!(Id::parse(&id.to_string()), Some(id));
+        assert_eq!(Id::parse("0.0"), Some(IdGen::default().next_id()));
+        assert_eq!(Id::parse("12"), None);
+        assert_eq!(Id::parse("x.1"), None);
     }
 }

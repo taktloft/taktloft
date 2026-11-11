@@ -2,7 +2,9 @@
 
 Status: **v0.3 draft**, 2026-11-08. Phase 0 has started: spike S0 (Guitar Pro import) is done
 (2026-11-09, §17). Spike S3 (audio + plugins) is built, and test set A passed on Linux with
-real plugins; the Windows session and set B remain (2026-11-10, §17).
+real plugins; the Windows session and set B remain (2026-11-10, §17). Spike S1 (document
+store) is done: the CRDT fits the budgets with one value per beat, and undo is our own
+(2026-11-10, §9, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -495,8 +497,8 @@ unreleased band song).
                        │ view updates (display lists, UI state)      │ commands (element IDs)
 ┌──────────────────────┴─────────────────────────────────────────────▼─────────────────────┐
 │  ENGINE (Rust) — same code native and WASM                                                │
-│   domain ops ─▶ CRDT store (Loro) ─▶ read model (compact, cache-friendly)                 │
-│                  │ history · versions · undo          │                                    │
+│   domain ops ─▶ CRDT store (Loro) ─▶ read model (the plain score, patched per bar)        │
+│   + undo/redo    │ history · versions                 │                                    │
 │                  └─ sync client (Phase 2)             ├─▶ layout (incremental, parallel)   │
 │   file I/O: GP3–8, MusicXML, MIDI, MSCZ, native       │      └─▶ display lists per system  │
 │                                                       └─▶ playback compiler                │
@@ -530,7 +532,7 @@ unreleased band song).
 | Score canvas | Custom **WebGL2** renderer (WebGPU where available) | Instanced glyph quads from an MSDF atlas; sharp at any zoom and on HiDPI screens |
 | Audio I/O | **cpal** | WASAPI by default (shared mode only: ~10 ms); **ASIO** optional, needed for 128-frame buffers on Windows; CoreAudio; ALSA/JACK/PipeWire (ADR 0002) |
 | Plugin hosting | **VST3** (MIT since v3.8) through the `vst3` bindings with our own host code, no C++ shim; **CLAP** (MIT) through `clack-host` | AU (macOS) and LV2 (Linux) later (ADR 0002) |
-| CRDT | **Loro** (MIT); Automerge as fallback | Movable lists/trees, version checkout, local-only undo |
+| CRDT | **Loro** (MIT), maps and movable lists only; one value per beat; our own undo (ADR 0003) | Fast enough at that grain (§16); version checkout for history. Its undo manager is too slow and not used. Automerge was the fallback and wasn't needed |
 | Music font | **Bravura** (SMuFL, SIL OFL) | Standard notation font |
 | Default sounds | MuseScore General SF3 (MIT) on `rustysynth` with our own SF3 decoding, own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
 | Server (Phase 2) | Rust (axum); SQLite or Postgres; local disk or S3-compatible storage; WebSocket sync | One binary for hosted and self-hosted |
@@ -570,6 +572,7 @@ Score
 │     └─ Voices    1..4
 │        └─ Beats  ordered list: duration, dots, tuplet, rest, beat effects
 │           │      (strum, whammy curve, tremolo picking, chord ref, text, lyrics)
+│           │      ── one CRDT value per beat, notes included (rule 8) ──
 │           └─ Notes  set: string+fret | pitch | drum piece; tie; velocity; note effects
 │                     (bend curve, slide, hammer/pull, harmonic, vibrato, palm mute,
 │                      let ring, ghost, dead, accent, grace, …)
@@ -580,21 +583,35 @@ Score
 
 **Rules**
 1. Every object has a stable, globally unique ID. Edits reference IDs, never positions.
+   An ID is `(origin, counter)`: who created the object (0 for an importer, otherwise a
+   random number per editing session) and that origin's running count. Bars and voices need
+   none: a bar is (staff, master bar), a voice is (bar, slot) (S1, ADR 0003).
 2. Beat positions are **derived** (sum of preceding durations), not stored.
 3. Bars are keyed by MasterBarId, so inserting a bar inserts it in every track atomically. The
    one exception is a meter region (below), whose local bars belong to the region.
 4. Bars may be **incomplete or overfull** (GP tolerates this and marks them red). That keeps
    CRDT merges safe: a merge that overfills a bar shows a warning, never a corrupt document.
 5. All edits go through a small set of **domain ops** that translate to CRDT operations.
-   Undo/redo uses the CRDT's undo manager, which undoes only the local user's own changes.
-6. **Two representations:** the CRDT store is the source of truth; a compact **read model**
-   (arena-allocated, IDs mapped to dense indices) is updated from CRDT change events and used by
-   layout and playback.
+   **Undo/redo is our own:** every op yields the op that takes it back, by ID, and undo
+   applies that. It undoes only the local user's own changes and leaves later changes by
+   others alone. The CRDT's undo manager was measured and is far too slow on large scores
+   (S1, ADR 0003).
+6. **Two representations:** the CRDT store is the source of truth; a **read model** is
+   updated from CRDT change events and used by layout and playback. The read model is the
+   plain score structure (tracks → staves → bars → voices → beats → notes); an edit re-reads
+   one voice of one bar, in about 10 µs. The arena with dense indices proposed in v0.2 isn't
+   needed for that; layout (S2) decides whether it wants one (ADR 0003).
 7. Fretted instruments store string+fret and derive pitch from tuning and capo; others store
    pitch; drums store a drum-piece ID.
-8. **CRDT granularity is a tuning knob.** If one CRDT entry per note property makes opening or
-   importing too slow (spike S1), a note's core properties are stored as one value instead. Two
-   people editing different properties of the same note at the same moment is not a real case.
+8. **CRDT granularity: one value per beat** (decided in S1, ADR 0003). One CRDT entry per
+   note property made the monster take 2.1 s to build and 3.6 s to open; a note as one value
+   still 0.75 s and 1.1 s; a beat with its notes as one value 160 ms and 100 ms. So changes
+   to different beats of a bar merge, and two people changing the *same* beat (the same
+   chord) at the same moment don't: the later change replaces the earlier one, everywhere.
+   Rare for a band, where members mostly work on their own tracks, and live co-editing (2b)
+   shows where others are. Never silent: a merge reports every change it threw away (same
+   beat changed on both sides, or changed on one and deleted on the other), on both replicas
+   (ADR 0003, decision 14); the app shows it (§14.1).
 
 **Polymeter: meter regions** (decided 2026-11-08: supported, although the band doesn't need it
 yet; Guitar Pro can't do it).
@@ -815,6 +832,10 @@ import → export → import round trips, golden-image rendering tests.
 - **Versions:** named versions; view any version read-only; **restore** writes the old state as
   a new change (history is never rewritten); **visual diff** (changed bars highlighted, author per
   change).
+- **Merge report:** after an offline merge, list the changes the merge replaced ("your change
+  in bar 12 was replaced by Alex's"), with a jump to each bar, shown in the visual diff. The
+  document already reports them (§9 rule 8, ADR 0003 decision 14); 2a adds the names and the
+  UI.
 - **Notifications:** in-app and email digests ("bass changed in Chorus 1", "new comment").
 - **Web companion / free viewer:** open a shared link to view, play (built-in sounds) and comment,
   on a computer or a phone at rehearsal.
@@ -874,7 +895,12 @@ Initial targets, revised after Phase 0. Reference hardware: a mid-range 4-core l
 
 **Measured so far:** import into plain structs (no CRDT, no layout) takes **14.5 ms** for the
 benchmark file and **61 ms** for the monster (S0, 2026-11-09, Linux VM;
-[ADR 0001](adr/0001-gp-import.md)). Audio (S3, 2026-11-10, same VM,
+[ADR 0001](adr/0001-gp-import.md)). The document store (S1, 2026-11-10, same VM, on a day it
+ran a third slower; [ADR 0003](adr/0003-document-store.md)): import including the store
+**46 ms** / **315 ms**; opening a saved document **17 ms** / **167 ms**; a note change
+**9 µs** median and 0.1 ms at worst on both files; undo 5 µs; pasting 32 bars into all tracks
+**4.5 ms** / **16 ms**; memory 19 MB / 128 MB; saving 1–25 ms / 7–180 ms. Layout and drawing
+are not in these numbers: they get what is left of each budget, which is most of it. Audio (S3, 2026-11-10, same VM,
 [ADR 0002](adr/0002-audio-and-plugins.md)): all 7 tracks of the benchmark song on the
 built-in SoundFont render at **3.3 % median, 30 % worst** of each 128-frame block, with no
 allocation on the audio thread. **Loading MuseScore General takes 1.9 s** (SF3 decoding), far
@@ -900,7 +926,7 @@ that could sink a core promise goes first.
 |---|---|---|---|
 | **S0 GP importer** ✔ | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
 | **S3 Audio + plugins** ◐ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
-| **S1 Model + CRDT** | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
+| **S1 Model + CRDT** ✔ | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
 | **S2 Render** | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
 | **S4 Guitar sound** | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
@@ -918,6 +944,15 @@ Surge XT → Dragonfly chain costs about 2 % of a 128-frame block, and nothing a
 audio thread. Still open: the Windows session (128 frames needs ASIO; NAM is Windows-only)
 and set B. Steps in the [audiocheck README](../tools/audiocheck/README.md); details in
 [ADR 0002](adr/0002-audio-and-plugins.md). S1 can start in parallel: it doesn't depend on S3.
+
+**S1 done (2026-11-10):** `crates/document` keeps a score in Loro and as a read model, with
+editing operations, undo and redo, snapshots and sync between replicas; `docbench` measures
+it. The CRDT fits the budgets when a beat with its notes is one value (§9 rule 8; numbers in
+§16). Loro's own undo manager does not: on the monster one undo took 39–153 ms and undoing a
+paste 1.6 s, so undo is now ours (§9 rule 5). Meter regions are in the model and the store,
+with tests. A random test with three replicas checks that concurrent edits converge. Details
+and open points: [ADR 0003](adr/0003-document-store.md). Next: S2, which now has a read model
+and a change list to lay out.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -1061,7 +1096,8 @@ and checks 1–6 are set up as the first task of M1, before the first user-facin
 ```
 taktloft/
 ├─ crates/
-│  ├─ model/          domain types, IDs, ops, CRDT binding, read model
+│  ├─ model/          domain types, IDs, meter regions
+│  ├─ document/       CRDT store (Loro), ops, undo, sync, read model
 │  ├─ timing/         rationals, tempo map, repeat unrolling
 │  ├─ layout/         engraving, display lists
 │  ├─ playback/       score → performance events
@@ -1073,6 +1109,7 @@ taktloft/
 │  └─ engine/         command protocol; native + WASM builds
 ├─ tools/gpstat/      S0 command-line tool
 ├─ tools/audiocheck/  S3 command-line tool: devices, SoundFonts, plugins, load
+├─ tools/docbench/    S1 command-line tool: times the document store on real songs
 ├─ ui/                shared TypeScript UI + score renderer
 ├─ apps/desktop/      Tauri shell
 ├─ apps/web/          web companion (Phase 2a)
@@ -1083,6 +1120,9 @@ taktloft/
 ├─ knowledge/         research vault: sourced, dated facts (decisions stay in PLAN.md)
 └─ docs/              internal: PLAN.md, adr/
 ```
+
+`crates/document` was planned as part of `crates/model`; it is separate so that importers,
+layout and playback don't depend on the CRDT library (ADR 0003).
 
 `crates/timing` was planned as `crates/time`; renamed in S0 because a package named `time`
 would clash with the crates.io crate of that name, which Tauri and others depend on.
@@ -1104,7 +1144,8 @@ the file extension, so the code doesn't care what the product is called.
 | Someone hosts a rival Taktloft service | Less income | AGPL server (changes must be published); trademark (forks must rename); being the original, maintained service (§4.2) |
 | macOS deferred | Code drifts into Windows/Linux-only habits | Platform code isolated in three crates; occasional macOS CI build |
 | WebKitGTK performance (Linux) | Poor Linux UX | Electron fallback |
-| CRDT overhead at open/import | Open-time promise | Read model; granularity knob; spike S1 |
+| CRDT overhead at open/import | Open-time promise | Retired by S1: with one value per beat the store takes 27 ms of the 500 ms import budget and 17 ms of the 300 ms open budget on the benchmark song (ADR 0003). Performance CI keeps watching it |
+| Dependence on Loro (about 140 crates, four unmaintained; its undo manager too slow for us) | A bug or a stall upstream hits the core of the app | Only its core is used (maps, movable lists, snapshots, sync), behind `crates/document`; undo is ours; the convergence test runs on every change; Automerge remains the fallback (ADR 0003) |
 | Polymeter support | More layout work, lossy export | Regions only on master bar lines and inside one section; time-aligned spacing from S2; editing UI not before M3 |
 | Engraving below MuseScore/Dorico | Looks amateur | Tab-first focus; SMuFL; skylines; golden tests |
 | GP format changes | Imports break | Corpus tests; alphaTab reference; MusicXML path |
@@ -1140,6 +1181,8 @@ the file extension, so the code doesn't care what the product is called.
 7. **Spike S3 test runs by the owner** (ADR 0002, steps in `tools/audiocheck/README.md`):
    the Windows session (does the test machine's audio interface have an ASIO driver?) and set
    B with the band's plugins. The Linux checks of set A passed on 2026-11-10.
+   In the same Windows session: `docbench` on the benchmark song and the monster, for the
+   S1 numbers on the reference machine (ADR 0003, `tools/docbench/README.md`).
 
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).

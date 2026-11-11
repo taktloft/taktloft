@@ -1,0 +1,789 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where a score lives in the CRDT store, and how to write it there and read it back.
+//!
+//! ```text
+//! "meta"                       map    title, artist, … (text)
+//! "master_bars"                list   one value per master bar, with its section mark
+//! "tempo"                      map    tempo change ID → value (anchored to a master bar ID)
+//! "tracks"                     list   track IDs, in display order
+//! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs)
+//! "staff:<id>"                 map    tuning, capo,
+//!                                     b:<bar>          what the staff stores per bar (clef)
+//!                                     v:<bar>:<voice>  marker: this voice has a list
+//!                                     r:<region>       a meter region with its local bars
+//! "v:<staff>:<bar>:<voice>"    list   the beats of one voice of one bar, one value each
+//! ```
+//!
+//! All of these are *root* containers, which Loro addresses by name. That matters for the
+//! voice lists: when two people fill the same empty bar at the same time, both write into
+//! the list of that name and both sets of beats survive. A list created as a child of a map
+//! entry would exist twice, and one of them would win.
+//!
+//! `<bar>` is the ID of a master bar, or of a local bar inside a meter region. Bars are
+//! therefore never moved or copied when master bars are inserted, deleted or reordered: the
+//! list of master bars changes, and each staff finds its content by ID (plan §9, rule 3).
+//! Content whose bar no longer exists stays in the store, invisible, and comes back if the
+//! bar does (undo).
+//!
+//! Names must not contain `/` or NUL (Loro's rule); IDs are written as `origin.counter` in
+//! hexadecimal and parts are joined with `:`.
+
+use std::collections::{HashMap, HashSet};
+
+use loro::{LoroDoc, LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
+use model::{
+    Bar, Beat, Clef, Id, Instrument, InstrumentKind, MasterBar, Meta, MeterRegion, Score, Section,
+    Staff, TempoChange, Track, Voice,
+};
+
+use crate::Error;
+use crate::codec::{self, SectionMark};
+
+pub(crate) const META: &str = "meta";
+pub(crate) const MASTER_BARS: &str = "master_bars";
+pub(crate) const TEMPO: &str = "tempo";
+pub(crate) const TRACKS: &str = "tracks";
+
+/// A bar has at most this many voices (Guitar Pro's limit, and ours).
+pub(crate) const VOICES_PER_BAR: u8 = 4;
+
+pub(crate) fn track_name(track: Id) -> String {
+    format!("track:{track}")
+}
+
+pub(crate) fn staff_name(staff: Id) -> String {
+    format!("staff:{staff}")
+}
+
+pub(crate) fn voice_name(staff: Id, bar: Id, voice: u8) -> String {
+    format!("v:{staff}:{bar}:{voice}")
+}
+
+pub(crate) fn bar_key(bar: Id) -> String {
+    format!("b:{bar}")
+}
+
+pub(crate) fn voice_key(bar: Id, voice: u8) -> String {
+    format!("v:{bar}:{voice}")
+}
+
+pub(crate) fn region_key(region: Id) -> String {
+    format!("r:{region}")
+}
+
+/// What a container holds, read from its name.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum Container {
+    Meta,
+    MasterBars,
+    Tempo,
+    Tracks,
+    Track(Id),
+    Staff(Id),
+    Voice { staff: Id, bar: Id, voice: u8 },
+}
+
+pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
+    match name {
+        META => return Some(Container::Meta),
+        MASTER_BARS => return Some(Container::MasterBars),
+        TEMPO => return Some(Container::Tempo),
+        TRACKS => return Some(Container::Tracks),
+        _ => {}
+    }
+    let (kind, rest) = name.split_once(':')?;
+    match kind {
+        "track" => Some(Container::Track(Id::parse(rest)?)),
+        "staff" => Some(Container::Staff(Id::parse(rest)?)),
+        "v" => {
+            let mut parts = rest.split(':');
+            let staff = Id::parse(parts.next()?)?;
+            let bar = Id::parse(parts.next()?)?;
+            let voice = parts.next()?.parse().ok()?;
+            parts
+                .next()
+                .is_none()
+                .then_some(Container::Voice { staff, bar, voice })
+        }
+        _ => None,
+    }
+}
+
+/// What an entry of a staff map holds, read from its key.
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub(crate) enum StaffKey {
+    Tuning,
+    Capo,
+    Bar(Id),
+    Voice { bar: Id, voice: u8 },
+    Region(Id),
+}
+
+/// `None` for keys this version doesn't know; they are left alone.
+pub(crate) fn parse_staff_key(key: &str) -> Option<StaffKey> {
+    match key {
+        "tuning" => return Some(StaffKey::Tuning),
+        "capo" => return Some(StaffKey::Capo),
+        _ => {}
+    }
+    let (kind, rest) = key.split_once(':')?;
+    match kind {
+        "b" => Some(StaffKey::Bar(Id::parse(rest)?)),
+        "r" => Some(StaffKey::Region(Id::parse(rest)?)),
+        "v" => {
+            let (bar, voice) = rest.split_once(':')?;
+            Some(StaffKey::Voice {
+                bar: Id::parse(bar)?,
+                voice: voice.parse().ok()?,
+            })
+        }
+        _ => None,
+    }
+}
+
+// ---- Reading values -------------------------------------------------------------------------
+
+fn damaged(what: &'static str) -> Error {
+    Error::Damaged(what)
+}
+
+/// The bytes of a binary value; `what` names it in the error message.
+fn binary<'a>(value: &'a ValueOrContainer, what: &'static str) -> Result<&'a [u8], Error> {
+    match value {
+        ValueOrContainer::Value(LoroValue::Binary(bytes)) => Ok(bytes.as_slice()),
+        _ => Err(damaged(what)),
+    }
+}
+
+fn text(value: &ValueOrContainer, what: &'static str) -> Result<String, Error> {
+    match value {
+        ValueOrContainer::Value(LoroValue::String(text)) => Ok(text.to_string()),
+        _ => Err(damaged(what)),
+    }
+}
+
+// ---- Meta -----------------------------------------------------------------------------------
+
+/// The text fields of [`Meta`] with their keys in the store.
+fn meta_fields(meta: &mut Meta) -> [(&'static str, &mut String); 10] {
+    [
+        ("title", &mut meta.title),
+        ("subtitle", &mut meta.subtitle),
+        ("artist", &mut meta.artist),
+        ("album", &mut meta.album),
+        ("words", &mut meta.words),
+        ("music", &mut meta.music),
+        ("copyright", &mut meta.copyright),
+        ("tabber", &mut meta.tabber),
+        ("instructions", &mut meta.instructions),
+        ("notices", &mut meta.notices),
+    ]
+}
+
+pub(crate) fn read_meta(doc: &LoroDoc) -> Result<Meta, Error> {
+    let map = doc.get_map(META);
+    let mut meta = Meta::default();
+    for (key, field) in meta_fields(&mut meta) {
+        if let Some(value) = map.get(key) {
+            *field = text(&value, "song information")?;
+        }
+    }
+    Ok(meta)
+}
+
+// ---- Master bars, sections, tempo -----------------------------------------------------------
+
+/// The master bars in order, and the sections that start at them.
+pub(crate) fn read_master_bars(doc: &LoroDoc) -> Result<(Vec<MasterBar>, Vec<Section>), Error> {
+    let list = doc.get_movable_list(MASTER_BARS);
+    let mut bars = Vec::with_capacity(list.len());
+    let mut sections = Vec::new();
+    let mut seen = HashSet::with_capacity(list.len());
+    let mut result = Ok(());
+    list.for_each(|value| {
+        if result.is_err() {
+            return;
+        }
+        let decoded =
+            binary(&value, "master bar").and_then(|bytes| Ok(codec::decode_master_bar(bytes)?));
+        match decoded {
+            Ok((bar, section)) => {
+                // The same master bar twice can only come from two people undoing the same
+                // deletion at the same time. Bars are found by ID, so only one can be shown:
+                // the first, on every replica.
+                if !seen.insert(bar.id) {
+                    return;
+                }
+                if let Some(section) = section {
+                    sections.push(Section {
+                        id: section.id,
+                        first_bar: bars.len(),
+                        letter: section.letter,
+                        name: section.name,
+                    });
+                }
+                bars.push(bar);
+            }
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    Ok((bars, sections))
+}
+
+/// Master bar ID → position in the list.
+pub(crate) fn index_master_bars(bars: &[MasterBar]) -> HashMap<Id, usize> {
+    bars.iter()
+        .enumerate()
+        .map(|(index, bar)| (bar.id, index))
+        .collect()
+}
+
+/// Position of a master bar in the stored list (which can differ from the read model's index
+/// if the list holds a duplicate, see [`read_master_bars`]).
+pub(crate) fn find_master_bar(list: &LoroMovableList, bar: Id) -> Result<Option<usize>, Error> {
+    for index in 0..list.len() {
+        let Some(value) = list.get(index) else {
+            break;
+        };
+        if codec::master_bar_id(binary(&value, "master bar")?)? == bar {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
+}
+
+/// The master bar stored at a position, as its bytes (with its section mark).
+pub(crate) fn stored_master_bar(list: &LoroMovableList, index: usize) -> Result<Vec<u8>, Error> {
+    match list.get(index) {
+        Some(value) => Ok(binary(&value, "master bar")?.to_vec()),
+        None => Err(damaged("master bar")),
+    }
+}
+
+/// The ID of the master bar stored at a position; `None` behind the last one.
+pub(crate) fn master_bar_id_at(list: &LoroMovableList, index: usize) -> Result<Option<Id>, Error> {
+    match list.get(index) {
+        Some(value) => Ok(Some(codec::master_bar_id(binary(&value, "master bar")?)?)),
+        None => Ok(None),
+    }
+}
+
+/// The tempo changes whose master bar exists, ordered by position.
+pub(crate) fn read_tempo(
+    doc: &LoroDoc,
+    bar_index: &HashMap<Id, usize>,
+) -> Result<Vec<TempoChange>, Error> {
+    let map = doc.get_map(TEMPO);
+    let mut changes = Vec::with_capacity(map.len());
+    let mut result = Ok(());
+    map.for_each(|_, value| {
+        if result.is_err() {
+            return;
+        }
+        let decoded =
+            binary(&value, "tempo change").and_then(|bytes| Ok(codec::decode_tempo(bytes)?));
+        match decoded {
+            Ok(stored) => {
+                if let Some(&bar) = bar_index.get(&stored.bar) {
+                    changes.push(TempoChange {
+                        bar,
+                        ..stored.change
+                    });
+                }
+            }
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    changes.sort_by_key(|change| (change.bar, change.offset, change.id));
+    Ok(changes)
+}
+
+// ---- Tracks and staves ----------------------------------------------------------------------
+
+pub(crate) fn read_track_ids(doc: &LoroDoc) -> Result<Vec<Id>, Error> {
+    let list = doc.get_movable_list(TRACKS);
+    let mut ids = Vec::with_capacity(list.len());
+    let mut result = Ok(());
+    list.for_each(|value| {
+        if result.is_err() {
+            return;
+        }
+        match binary(&value, "track list").and_then(|bytes| Ok(codec::decode_id(bytes)?)) {
+            Ok(id) => {
+                if !ids.contains(&id) {
+                    ids.push(id);
+                }
+            }
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    Ok(ids)
+}
+
+/// A track's own properties and the IDs of its staves. Fields that are missing in the store
+/// get neutral defaults, so a half-written track still opens.
+pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec<Id>), Error> {
+    let map = doc.get_map(track_name(id));
+    let mut track = Track {
+        id,
+        name: String::new(),
+        short_name: String::new(),
+        color: [128, 128, 128],
+        instrument: Instrument {
+            kind: InstrumentKind::Pitched,
+            gp_type: String::new(),
+            midi_program: 0,
+            drum_pieces: Vec::new(),
+        },
+        staves: Vec::new(),
+    };
+    if let Some(value) = map.get("name") {
+        track.name = text(&value, "track name")?;
+    }
+    if let Some(value) = map.get("short_name") {
+        track.short_name = text(&value, "track name")?;
+    }
+    if let Some(value) = map.get("color") {
+        track.color = codec::decode_color(binary(&value, "track colour")?)?;
+    }
+    if let Some(value) = map.get("instrument") {
+        track.instrument = codec::decode_instrument(binary(&value, "instrument")?)?;
+    }
+    let staves = match map.get("staves") {
+        Some(value) => codec::decode_ids(binary(&value, "staff list")?)?,
+        None => Vec::new(),
+    };
+    Ok((track, staves))
+}
+
+pub(crate) fn read_track(
+    doc: &LoroDoc,
+    id: Id,
+    master_bars: &[MasterBar],
+    bar_index: &HashMap<Id, usize>,
+) -> Result<Track, Error> {
+    let (mut track, staves) = read_track_properties(doc, id)?;
+    for staff in staves {
+        track
+            .staves
+            .push(read_staff(doc, staff, master_bars, bar_index)?);
+    }
+    Ok(track)
+}
+
+/// A staff with all its bars, in one pass over its map.
+pub(crate) fn read_staff(
+    doc: &LoroDoc,
+    id: Id,
+    master_bars: &[MasterBar],
+    bar_index: &HashMap<Id, usize>,
+) -> Result<Staff, Error> {
+    let map = doc.get_map(staff_name(id));
+    let empty_bar = Bar {
+        clef: Clef::default(),
+        voices: Vec::new(),
+    };
+    let mut staff = Staff {
+        id,
+        tuning: Vec::new(),
+        capo_fret: 0,
+        bars: vec![empty_bar; master_bars.len()],
+        regions: Vec::new(),
+    };
+    let mut voices: Vec<(Id, u8)> = Vec::new();
+    let mut result = Ok(());
+    map.for_each(|key, value| {
+        if result.is_err() {
+            return;
+        }
+        let Some(key) = parse_staff_key(key) else {
+            return;
+        };
+        result = read_staff_entry(key, &value, &mut staff, bar_index, &mut voices);
+    });
+    result?;
+    staff.regions.sort_by_key(|region| region.id);
+
+    for (bar_id, slot) in voices {
+        let beats = read_voice(doc, id, bar_id, slot)?;
+        let bar = match bar_index.get(&bar_id) {
+            Some(&index) => Some(&mut staff.bars[index]),
+            None => local_bar_mut(&mut staff, bar_id),
+        };
+        if let Some(bar) = bar {
+            set_voice(bar, slot, beats);
+        }
+    }
+    Ok(staff)
+}
+
+/// Takes over one entry of a staff map. Voices are only noted in `voices`: their beats are
+/// in lists of their own.
+fn read_staff_entry(
+    key: StaffKey,
+    value: &ValueOrContainer,
+    staff: &mut Staff,
+    bar_index: &HashMap<Id, usize>,
+    voices: &mut Vec<(Id, u8)>,
+) -> Result<(), Error> {
+    match key {
+        StaffKey::Tuning => staff.tuning = codec::decode_tuning(binary(value, "tuning")?)?,
+        StaffKey::Capo => staff.capo_fret = capo(value)?,
+        StaffKey::Bar(bar) => {
+            // Clefs of bars that no longer exist are skipped; local bars keep theirs in
+            // the region.
+            if let Some(&index) = bar_index.get(&bar) {
+                staff.bars[index].clef = codec::decode_bar_properties(binary(value, "bar")?)?;
+            }
+        }
+        StaffKey::Voice { bar, voice } => voices.push((bar, voice)),
+        StaffKey::Region(_) => {
+            staff
+                .regions
+                .push(codec::decode_region(binary(value, "meter region")?)?);
+        }
+    }
+    Ok(())
+}
+
+fn capo(value: &ValueOrContainer) -> Result<u8, Error> {
+    match value {
+        ValueOrContainer::Value(LoroValue::I64(fret)) => {
+            u8::try_from(*fret).map_err(|_| damaged("capo"))
+        }
+        _ => Err(damaged("capo")),
+    }
+}
+
+/// Tuning and capo of a staff, as (tuning, capo fret).
+pub(crate) fn read_staff_properties(doc: &LoroDoc, id: Id) -> Result<(Vec<u8>, u8), Error> {
+    let map = doc.get_map(staff_name(id));
+    let tuning = match map.get("tuning") {
+        Some(value) => codec::decode_tuning(binary(&value, "tuning")?)?,
+        None => Vec::new(),
+    };
+    let capo_fret = match map.get("capo") {
+        Some(value) => capo(&value)?,
+        None => 0,
+    };
+    Ok((tuning, capo_fret))
+}
+
+/// The clef a staff stores for a bar; the default clef if it stores none.
+pub(crate) fn read_clef(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Clef, Error> {
+    match doc.get_map(staff_name(staff)).get(&bar_key(bar)) {
+        Some(value) => Ok(codec::decode_bar_properties(binary(&value, "bar")?)?),
+        None => Ok(Clef::default()),
+    }
+}
+
+/// One bar of a staff: its clef and every voice that has beats.
+pub(crate) fn read_bar(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Bar, Error> {
+    Ok(Bar {
+        clef: read_clef(doc, staff, bar)?,
+        voices: read_voices(doc, staff, bar)?,
+    })
+}
+
+fn read_voices(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Vec<Voice>, Error> {
+    let map = doc.get_map(staff_name(staff));
+    let mut voices = Vec::new();
+    for slot in 0..VOICES_PER_BAR {
+        if map.get(&voice_key(bar, slot)).is_none() {
+            continue;
+        }
+        let beats = read_voice(doc, staff, bar, slot)?;
+        if !beats.is_empty() {
+            voices.push(Voice { slot, beats });
+        }
+    }
+    Ok(voices)
+}
+
+/// The meter regions of a staff with the content of their local bars, ordered by ID.
+pub(crate) fn read_regions(doc: &LoroDoc, staff: Id) -> Result<Vec<MeterRegion>, Error> {
+    let map = doc.get_map(staff_name(staff));
+    let mut regions = Vec::new();
+    let mut result = Ok(());
+    map.for_each(|key, value| {
+        if result.is_err() || !matches!(parse_staff_key(key), Some(StaffKey::Region(_))) {
+            return;
+        }
+        match binary(&value, "meter region").and_then(|bytes| Ok(codec::decode_region(bytes)?)) {
+            Ok(region) => regions.push(region),
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    regions.sort_by_key(|region| region.id);
+    for region in &mut regions {
+        for local in &mut region.bars {
+            local.bar.voices = read_voices(doc, staff, local.id)?;
+        }
+    }
+    Ok(regions)
+}
+
+/// The beats of one voice of one bar.
+pub(crate) fn read_voice(doc: &LoroDoc, staff: Id, bar: Id, voice: u8) -> Result<Vec<Beat>, Error> {
+    let list = doc.get_movable_list(voice_name(staff, bar, voice));
+    let mut beats = Vec::with_capacity(list.len());
+    let mut result = Ok(());
+    list.for_each(|value| {
+        if result.is_err() {
+            return;
+        }
+        match binary(&value, "beat").and_then(|bytes| Ok(codec::decode_beat(bytes)?)) {
+            // The same beat twice: two people undid the same deletion at the same time, and
+            // each undo put the beat back. Only the first is shown, on every replica, and
+            // operations find the first as well ([`find_beat`]). The convergence test
+            // produces this case regularly.
+            Ok(beat) => {
+                if !beats.iter().any(|known: &Beat| known.id == beat.id) {
+                    beats.push(beat);
+                }
+            }
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    Ok(beats)
+}
+
+/// Position and content of a beat in a voice list: of the first one with this ID, which is
+/// the one [`read_voice`] shows.
+pub(crate) fn find_beat(list: &LoroMovableList, beat: Id) -> Result<Option<(usize, Beat)>, Error> {
+    for index in 0..list.len() {
+        let Some(value) = list.get(index) else {
+            break;
+        };
+        let bytes = binary(&value, "beat")?;
+        if codec::beat_id(bytes)? == beat {
+            return Ok(Some((index, codec::decode_beat(bytes)?)));
+        }
+    }
+    Ok(None)
+}
+
+/// The ID of the beat stored at a position of a voice list; `None` behind the last one.
+pub(crate) fn beat_id_at(list: &LoroMovableList, index: usize) -> Result<Option<Id>, Error> {
+    match list.get(index) {
+        Some(value) => Ok(Some(codec::beat_id(binary(&value, "beat")?)?)),
+        None => Ok(None),
+    }
+}
+
+/// The local bar with this ID in one of the staff's regions.
+pub(crate) fn local_bar_mut(staff: &mut Staff, bar: Id) -> Option<&mut Bar> {
+    staff
+        .regions
+        .iter_mut()
+        .flat_map(|region| region.bars.iter_mut())
+        .find(|local| local.id == bar)
+        .map(|local| &mut local.bar)
+}
+
+/// Replaces the beats of one voice of a bar. A voice without beats is not kept: the read
+/// model only lists voices that have content, ordered by slot.
+pub(crate) fn set_voice(bar: &mut Bar, slot: u8, beats: Vec<Beat>) {
+    bar.voices.retain(|voice| voice.slot != slot);
+    if beats.is_empty() {
+        return;
+    }
+    let position = bar
+        .voices
+        .iter()
+        .position(|voice| voice.slot > slot)
+        .unwrap_or(bar.voices.len());
+    bar.voices.insert(position, Voice { slot, beats });
+}
+
+// ---- Whole scores ---------------------------------------------------------------------------
+
+pub(crate) fn read_score(doc: &LoroDoc) -> Result<Score, Error> {
+    let meta = read_meta(doc)?;
+    let (master_bars, sections) = read_master_bars(doc)?;
+    let bar_index = index_master_bars(&master_bars);
+    let tempo_changes = read_tempo(doc, &bar_index)?;
+    let mut tracks = Vec::new();
+    for id in read_track_ids(doc)? {
+        tracks.push(read_track(doc, id, &master_bars, &bar_index)?);
+    }
+    Ok(Score {
+        meta,
+        master_bars,
+        sections,
+        tempo_changes,
+        tracks,
+    })
+}
+
+/// Writes a whole score into an empty store. The score must have passed
+/// [`crate::check_score`].
+pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
+    let meta_map = doc.get_map(META);
+    let mut meta = score.meta.clone();
+    for (key, field) in meta_fields(&mut meta) {
+        if !field.is_empty() {
+            meta_map.insert(key, field.as_str())?;
+        }
+    }
+
+    let master_bars = doc.get_movable_list(MASTER_BARS);
+    let mut sections = score.sections.iter().peekable();
+    for (index, bar) in score.master_bars.iter().enumerate() {
+        let section = sections.next_if(|section| section.first_bar == index);
+        let mark = section.map(|section| SectionMark {
+            id: section.id,
+            letter: section.letter.clone(),
+            name: section.name.clone(),
+        });
+        master_bars.push(codec::encode_master_bar(bar, mark.as_ref()))?;
+    }
+
+    let tempo = doc.get_map(TEMPO);
+    for change in &score.tempo_changes {
+        let bar = score.master_bars[change.bar].id;
+        tempo.insert(&change.id.to_string(), codec::encode_tempo(change, bar))?;
+    }
+
+    let tracks = doc.get_movable_list(TRACKS);
+    for track in &score.tracks {
+        tracks.push(codec::encode_id(track.id))?;
+        write_track(doc, track, &score.master_bars)?;
+    }
+    Ok(())
+}
+
+fn write_track(doc: &LoroDoc, track: &Track, master_bars: &[MasterBar]) -> Result<(), Error> {
+    let map = doc.get_map(track_name(track.id));
+    map.insert("name", track.name.as_str())?;
+    map.insert("short_name", track.short_name.as_str())?;
+    map.insert("color", codec::encode_color(track.color))?;
+    map.insert("instrument", codec::encode_instrument(&track.instrument))?;
+    let staff_ids: Vec<Id> = track.staves.iter().map(|staff| staff.id).collect();
+    map.insert("staves", codec::encode_ids(&staff_ids))?;
+    for staff in &track.staves {
+        write_staff(doc, staff, master_bars)?;
+    }
+    Ok(())
+}
+
+fn write_staff(doc: &LoroDoc, staff: &Staff, master_bars: &[MasterBar]) -> Result<(), Error> {
+    let map = doc.get_map(staff_name(staff.id));
+    map.insert("tuning", codec::encode_tuning(&staff.tuning))?;
+    map.insert("capo", i64::from(staff.capo_fret))?;
+    for (bar, master) in staff.bars.iter().zip(master_bars) {
+        map.insert(&bar_key(master.id), codec::encode_bar_properties(bar.clef))?;
+        write_voices(doc, &map, staff.id, master.id, bar)?;
+    }
+    for region in &staff.regions {
+        map.insert(&region_key(region.id), codec::encode_region(region))?;
+        for local in &region.bars {
+            write_voices(doc, &map, staff.id, local.id, &local.bar)?;
+        }
+    }
+    Ok(())
+}
+
+fn write_voices(
+    doc: &LoroDoc,
+    staff_map: &LoroMap,
+    staff: Id,
+    bar_id: Id,
+    bar: &Bar,
+) -> Result<(), Error> {
+    for voice in &bar.voices {
+        staff_map.insert(&voice_key(bar_id, voice.slot), true)?;
+        let list = doc.get_movable_list(voice_name(staff, bar_id, voice.slot));
+        for beat in &voice.beats {
+            list.push(codec::encode_beat(beat))?;
+        }
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn id(origin: u64, counter: u32) -> Id {
+        Id { origin, counter }
+    }
+
+    #[test]
+    fn container_names_round_trip() {
+        let staff = id(0xabc, 1);
+        let bar = id(0, 0x2f);
+        assert_eq!(voice_name(staff, bar, 3), "v:abc.1:0.2f:3");
+        assert_eq!(
+            parse_container_name(&voice_name(staff, bar, 3)),
+            Some(Container::Voice {
+                staff,
+                bar,
+                voice: 3
+            })
+        );
+        assert_eq!(
+            parse_container_name(&staff_name(staff)),
+            Some(Container::Staff(staff))
+        );
+        assert_eq!(
+            parse_container_name(&track_name(bar)),
+            Some(Container::Track(bar))
+        );
+        assert_eq!(parse_container_name(META), Some(Container::Meta));
+        assert_eq!(
+            parse_container_name(MASTER_BARS),
+            Some(Container::MasterBars)
+        );
+        assert_eq!(parse_container_name(TEMPO), Some(Container::Tempo));
+        assert_eq!(parse_container_name(TRACKS), Some(Container::Tracks));
+        for unknown in [
+            "",
+            "comments",
+            "v:abc.1:0.2f",
+            "v:abc.1:0.2f:3:4",
+            "staff:xyz",
+        ] {
+            assert_eq!(parse_container_name(unknown), None, "{unknown}");
+        }
+    }
+
+    #[test]
+    fn staff_keys_round_trip() {
+        let bar = id(7, 0x10);
+        assert_eq!(parse_staff_key("tuning"), Some(StaffKey::Tuning));
+        assert_eq!(parse_staff_key("capo"), Some(StaffKey::Capo));
+        assert_eq!(parse_staff_key(&bar_key(bar)), Some(StaffKey::Bar(bar)));
+        assert_eq!(
+            parse_staff_key(&voice_key(bar, 2)),
+            Some(StaffKey::Voice { bar, voice: 2 })
+        );
+        assert_eq!(
+            parse_staff_key(&region_key(bar)),
+            Some(StaffKey::Region(bar))
+        );
+        assert_eq!(parse_staff_key("something:new"), None);
+        assert_eq!(parse_staff_key("v:7.10"), None);
+    }
+
+    #[test]
+    fn names_follow_loros_rules() {
+        // Loro accepts '/' in the Rust API but fails later, when exporting a compact
+        // snapshot (knowledge/loro-crdt.md).
+        let names = [
+            track_name(id(u64::MAX, u32::MAX)),
+            staff_name(id(u64::MAX, u32::MAX)),
+            voice_name(id(u64::MAX, u32::MAX), id(0, 0), 3),
+        ];
+        for name in names {
+            assert!(!name.contains('/') && !name.contains('\0'), "{name}");
+        }
+    }
+}

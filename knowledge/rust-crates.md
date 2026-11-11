@@ -11,12 +11,14 @@ our `cargo-deny` policy. `roxmltree` parses the 1.3 MB benchmark score in about 
 name `time` is taken by a widely used crates.io crate, so our time crate is called `timing`.
 
 **Used by:** [ADR 0001](../docs/adr/0001-gp-import.md) (S0 crate choices),
-[ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices), `docs/PLAN.md` §8
+[ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices),
+[ADR 0003](../docs/adr/0003-document-store.md) (S1: Loro), `docs/PLAN.md` §8
 (licence policy), §19 (crate names), `deny.toml`
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
 [plugin-hosting](plugin-hosting.md) and [audio-devices-and-latency](audio-devices-and-latency.md)
 (what the S3 crates do), [soundfont-sf3](soundfont-sf3.md) (rustysynth and SF3),
+[loro-crdt](loro-crdt.md) (the CRDT library: API facts, costs, limits),
 [open-source-licences](open-source-licences.md) (which licences are compatible)
 
 ## Findings
@@ -81,12 +83,45 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 - `<[T]>::as_chunks` (stable since Rust 1.88) is what clippy now suggests instead of
   `chunks_exact` with a constant size. **verified**: clippy 1.99, 2026-11-10
 
+### Document store (spike S1, versions as resolved on 2026-11-10)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| loro | 1.17.1 | MIT | CRDT store of the document (`crates/document`); built with `default-features = false` (no counter container) |
+
+**verified**: `cargo info loro`, `cargo deny check` (passes with the exceptions below),
+2026-11-10. Everything else about Loro is in [loro-crdt](loro-crdt.md).
+
+- Loro brings about 140 crates into the build of `crates/document` (`loro-internal`,
+  `loro-common`, `loro-kv-store`, `loro-delta`, `loro-rle`, `generic-btree`, `im`, `postcard`,
+  `serde_columnar`, `lz4_flex`, `rand`, `tracing`, …). All under licences on our allow-list;
+  `im`, `bitmaps` and `sized-chunks` are MPL-2.0+. **verified**: `cargo tree -p document`,
+  `cargo deny list`, 2026-11-10
+- RustSec "unmaintained" advisories (no vulnerabilities) for four of them: `im`
+  (RUSTSEC-2026-0248), `bitmaps` (RUSTSEC-2026-0247), `sized-chunks` (RUSTSEC-2026-0251),
+  `atomic-polyfill` (RUSTSEC-2023-0089, via `heapless` 0.7 ← `postcard`). Listed under
+  `[advisories] ignore` in `deny.toml` with reasons; without that `cargo deny check` fails.
+  **verified**: `cargo deny check advisories`, 2026-11-10
+- Considered and not used: `automerge` (MIT; `cargo info` showed 0.7.0 as the newest that
+  fits our Rust version setting, 0.12.0 as the latest), `yrs` 0.28.1 (MIT, the Rust port of
+  Yjs). Neither was measured. **verified** (versions and licences only): `cargo info`,
+  2026-11-10
+- `unsigned::is_multiple_of` is what clippy 1.99 suggests instead of `x % n == 0`.
+  **verified**: clippy 1.99, 2026-11-10
+
 ### Tools
 
 - `cargo-deny` 0.20.2 (installed locally): `[licenses] unused-allowed-license = "allow"`
   silences warnings for allowed licences no dependency uses; `[bans] allow-wildcard-paths =
   true` permits version-less path dependencies between unpublished workspace crates.
   **verified**: ran `cargo deny check` with this configuration, 2026-11-09
+- `[profile.dev.package."*"] opt-level = 2` in the workspace `Cargo.toml` optimizes all
+  dependencies (not our crates) in debug and test builds: one longer first build, then the
+  document tests on the corpus take 6 s instead of 60 s. **verified**: own measurement,
+  2026-11-10
+- Installed rustup targets on the development machine: `x86_64-unknown-linux-gnu`,
+  `x86_64-pc-windows-msvc`, and since 2026-11-10 `wasm32-unknown-unknown` (added to check
+  that `crates/document` builds for the web). **verified**: `rustup target list --installed`
 - Toolchain on the development machine: rustc and cargo 1.99.1 (stable), via rustup in
   `~/.cargo`; zsh doesn't source `~/.cargo/env` (only `~/.profile` does), so non-login shells
   need `source ~/.cargo/env`. **verified**: own check, 2026-11-09
@@ -106,3 +141,5 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 
 - 2026-11-09: created during spike S0 (crate choices for the Guitar Pro importer)
 - 2026-11-10: audio and plugin crates of spike S3
+- 2026-11-10: Loro for spike S1, its dependency footprint and advisories; dev-profile
+  optimization of dependencies; wasm target
