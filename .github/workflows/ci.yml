@@ -75,7 +75,7 @@ jobs:
       # For the Windows test session (docs/windows-test-session.md): the desktop app (needs
       # the WebView2 runtime, part of Windows 10 and 11) and the measuring tools of S0–S4.
       - run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat -p tonecheck
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: windows-test-tools
           path: |
@@ -88,7 +88,7 @@ jobs:
       # 128-frame test. The ASIO build downloads Steinberg's SDK and needs LLVM (bindgen);
       # it may fail without failing CI until it has been seen working.
       - run: cargo build --release -p audiocheck
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: audiocheck-windows
           path: target/release/audiocheck.exe
@@ -97,7 +97,7 @@ jobs:
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
         run: cargo build --release -p audiocheck --features asio --target-dir target/asio
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         continue-on-error: true
         with:
           name: audiocheck-windows-asio

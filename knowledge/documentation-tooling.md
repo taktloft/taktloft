@@ -16,7 +16,8 @@ translations. **lychee** (MIT/Apache-2.0) checks links, **Vale** (MIT) lints pro
 
 **Related:** [open-source-licences](open-source-licences.md) (tool licences must fit the policy;
 docs are CC-BY-4.0),
-[ui-tooling](ui-tooling.md) (the UI's npm toolchain)
+[ui-tooling](ui-tooling.md) (the UI's npm toolchain),
+[github-actions](github-actions.md) (CI on GitHub-hosted runners)
 
 ## Findings
 
