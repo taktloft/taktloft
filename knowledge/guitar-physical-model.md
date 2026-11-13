@@ -85,6 +85,14 @@ sounding string, 135 KB as WebAssembly.
 - The clean excerpt, which neither bug touches, still rated 9 (amped) and 19 (DI) against
   61–68 and 49: the model is far from a sampled guitar there too. **verified**: results file
 
+### Retest after the fixes (own, 2026-11-13 evening; ADR 0005)
+
+- Same listener and excerpts, release and palm-mute bugs fixed: model 31 (amped) and 42 (DI)
+  against GP8's 51 and 62. DI per excerpt: clean 47/62, riff 47/61, lead 44/53, bass 63/76,
+  harmonics 9/57. **verified**: the listener's results file
+- Listener's notes: palm mutes "still decay too fast" (should damp a little and keep a chuggy
+  sustain); harmonics "like an 8-bit video game sound". **verified**: results file
+
 ## Open questions
 
 - Which of the guesses above matter to the ear? (retest after the two fixes, then tuning by

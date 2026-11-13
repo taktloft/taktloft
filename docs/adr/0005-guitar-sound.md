@@ -6,10 +6,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # ADR 0005: The built-in guitar sound (spike S4)
 
 - **Status:** built and measured on Linux, 2026-11-11. **Listening test 2026-11-13: no-go by
-  the rule** (amped −42 points, DI −33 against GP8), but the test is confounded: a score
-  compiler bug silenced about half of all repeated notes on a string, and palm mutes are
-  nearly inaudible (see [Listening test](#listening-test-2026-11-13)). Whether a bug-fixed
-  retest replaces the no-go is the owner's decision; the plan below assumes it does.
+  the rule** (amped −42 points, DI −33 against GP8), confounded by a score compiler bug that
+  silenced about half of all repeated notes on a string, and nearly inaudible palm mutes (see
+  [Listening test](#listening-test-2026-11-13)). **Retest the same evening with both fixed:
+  amped −19, DI −20**, still below the rule's −15 ([Retest](#retest-2026-11-13-evening)). The
+  owner decided to keep iterating on the model and to judge it again by a blind test
+  (2026-11-13).
   NAM implementations compared the same
   day (owner's go to build them); NAM's C++ core is in `crates/amp` for the desktop app,
   `nam-rs` stays for the web (decision 4, the C++ build accepted by the owner on 2026-11-11).
@@ -237,6 +239,39 @@ other two don't clear the bar either: the clean part rates 9 against 61–68 amp
 49 as DI, and the harmonics 0 against 51 as DI. Even without the bugs the model is far from
 GP8's sampled guitar; how far, only a retest can say.
 
+### Retest (2026-11-13, evening)
+
+The same listener, excerpts, GP8 exports, amp models and cabinets; our renders from the fixed
+engine (commit 2bb2487), GP8's DI re-matched to our new DI level (trims −13.8 to −20.4 dB),
+every file cut at its known position. Before the test, the near-silent stretches were gone:
+our DI more than 25 dB below GP8's in 0 % of 20 ms windows (lead, bass), 1 % (riff; was
+20–35 %). Mean ratings, 0–100:
+
+| Excerpt | Amped: Taktloft / GP8 / GP8 DI + our amp | DI: Taktloft / GP8 |
+|---|---|---|
+| clean | 24 / 56 / 69 | 47 / 62 |
+| riff (palm-muted) | 32 / 64 / 68 | 47 / 61 |
+| lead | 20 / 29 / 47 | 44 / 53 |
+| bass | 48 / 54 / 71 | 63 / 76 |
+| natural harmonics | 33 / 51 / 44 | 9 / 57 |
+| **Mean** | **31.4 / 50.8 / 59.8** | **42.0 / 61.8** |
+
+Against GP8: amped **−19.4** (was −42), DI **−19.8** (was −33). By the rule still a no-go
+(below −15); without the harmonics, whose amped comparison was unfair (below), amped −20 and
+DI −13. Single-listener caveat: GP8's own DI rated 37 in the first test and 62 here, so the
+scale moved between sessions; the gaps within a session are what the rule uses.
+
+The listener's notes: palm mutes "much better, but still decay too fast"; the harmonics as DI
+"not like a string instrument at all, more like an 8-bit video game sound"; the harmonics
+excerpt's amped versions (ours and GP8's DI) went through the high-gain amp while the part is
+clean in GP8, so that comparison was about the amp.
+
+What this says about the model: with the bugs gone, the DI of plain picked notes (bass,
+lead, riff, clean) is within 9–15 points of a sampled guitar; the remaining weak spots named
+by ear are the palm mute (too short; it should damp only a little and keep a chuggy sustain)
+and the harmonics (too pure). Amped, the gap is larger than as DI for the clean part and the
+riff, so the attack and spectrum that the amp exaggerates matter.
+
 ### Plan to make it sound real
 
 In this order; each step ends with numbers or a listening check, so the next step starts
@@ -292,7 +327,7 @@ every plan, and the test tools are needed for any sound decision.
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** (2026-11-13), confounded by two bugs; retest after the fixes is the owner's call (below) |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); the owner chose to keep iterating on the model before the next blind test |
 
 ## Consequences and open points
 

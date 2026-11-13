@@ -9,7 +9,9 @@ first-page budgets on Linux; the Windows session remains (2026-11-11, §11, §16
 (guitar sound) is built: a physical string model and a NAM amp chain (2026-11-11, §12.3,
 §12.6, §17). 2026-11-13: the Windows test session is done. S1, S2 and S3 meet their exit
 criteria on Windows too; S4's blind listening test came out a no-go by its rule, confounded
-by two bugs that silenced many notes; a fix-and-retest plan is in ADR 0005 (§17).
+by two bugs that silenced many notes; after fixing them, a retest the same evening narrowed
+the gap from −42 to −19 points (still a no-go); the owner keeps iterating on the model
+(ADR 0005, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -1039,8 +1041,11 @@ test machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER, Studio 24c with ASIO), 
   nearly silent; both explain three of the five excerpts but not the whole gap (the clean part
   rates 9 against 61). Plan in [ADR 0005](adr/0005-guitar-sound.md): fix both with tests, add
   a per-note comparison tool, fix the test tools, retest the same excerpts; then tune by ear
-  (gap −5 to −15) or build the sampled DI (below −15). **[DECIDE]** whether the retest counts
-  under the rule (§21, question 8). S4 stays ◐ until then.
+  (gap −5 to −15) or build the sampled DI (below −15). Retest the same evening with both bugs
+  fixed: amped 31 against GP8's 51 (**−19**), DI 42 against 62 (**−20**); still below −15,
+  but the DI of plain picked notes is within 9–15 points of GP8's sampled guitar. The owner
+  decided to keep iterating on the model (palm mutes with more sustain, harmonics, the
+  research-backed improvements in ADR 0005) and to judge it by another blind test. S4 stays ◐.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -1277,14 +1282,9 @@ the file extension, so the code doesn't care what the product is called.
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
 
-8. **Does a bug-fixed retest of the guitar sound count under S4's rule?** (from 2026-11-13)
-   The blind test came out a no-go (amped −42, DI −33), but two bugs silenced many notes in
-   three of five excerpts (ADR 0005). Options: (a) the result stands: build the sampled DI
-   (tier 3, §12.3) as the default guitar; (b) fix the bugs and retest the same excerpts once,
-   then apply the rule to the retest. Claude's recommendation: (b), since the fixes are small
-   and the model is needed for bass and the web either way; but note that the clean excerpt,
-   which the bugs don't touch, is also far behind (9 against 61).
-
+Resolved 2026-11-13: S4 after two no-go results (first test −42 with two bugs; retest after
+fixing them −19 amped, −20 DI): the owner keeps iterating on the physical model and judges it
+by another blind test, rather than switching to the sampled DI now (ADR 0005).
 Resolved 2026-11-13: the Windows test session (all spikes' Windows checks; results in ADRs
 0001–0005, §17).
 Resolved 2026-11-11: a C++ build for NAM's core (ADR 0005, §12.6).
