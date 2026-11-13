@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-13
 area: sounds, audio
 ---
 
@@ -28,7 +28,7 @@ sounding string, 135 KB as WebAssembly.
 | Fundamental decay to −60 dB, open string | 10 s at E2, ∝ f^−0.6 (≈ 2.2 s at 1 kHz) | 14 s at E1, ∝ f^−0.6 |
 | Decay at 4 kHz | 0.35 s wound (below G3), 0.9 s plain | 0.25 s (roundwound) |
 | Inharmonicity B, open string, ∝ 1/length² when fretted | 1.0e-4 wound, 1.5e-5 plain | 1.7e-4 |
-| Pluck position from the bridge | 0.09 m (pick); 0.035 m palm-muted | 0.12 m (finger) |
+| Pluck position from the bridge | 0.09 m (pick); 0.035 m palm-muted (**wrong**, see the listening test below: the pick doesn't move for a palm mute) | 0.12 m (finger) |
 | Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m, single coils 0.04 / 0.16 m | 0.125 m (neck), 0.04 m (bridge) |
 | Pickup + cable resonance (lowpass) | humbucker 3.0 kHz Q 1.6; single coil 4.5 kHz Q 2.2 | 2.5 kHz Q 1.2 |
 | Palm mute / release / dead note decay | 0.3 s / 0.08 s / 0.025 s (fundamental) | same |
@@ -68,9 +68,27 @@ sounding string, 135 KB as WebAssembly.
   full-scale sine in one channel reads −3.01 LUFS. **verified**: own test against the
   standard's reference value (coefficients from memory, confirmed by that test)
 
+### First listening test (own, 2026-11-13; ADR 0005)
+
+- One listener, five 8-bar excerpts from the band's songs, blind against GP8: mean realism
+  12 (amped) and 4 (DI) out of 100 for the model, 54–55 and 37 for GP8. Notes: many notes
+  "almost produce no sound", palm mutes inaudible, harmonics "super fake". **verified**: the
+  listener's results file, 2026-11-13
+- Measured on the aligned, loudness-matched DI files: our DI is more than 25 dB below GP8's
+  in 20–35 % of 20 ms windows in the riff, lead and bass excerpts, in none of the clean part
+  or the harmonics. **verified**: own measurement, 2026-11-13
+- Causes found in the code (not yet fixed): (1) a note's release, scheduled at its written
+  end, lands after the next note's jittered start on the same string and damps the new note
+  (T60 80 ms); (2) palm mutes move the excitation to 3.5 cm from the bridge, which makes it
+  mostly highs, and the palm damping (T60 0.05 s above 4 kHz) removes them. **verified**: code
+  reading and the measurement above, 2026-11-13
+- The clean excerpt, which neither bug touches, still rated 9 (amped) and 19 (DI) against
+  61–68 and 49: the model is far from a sampled guitar there too. **verified**: results file
+
 ## Open questions
 
-- Which of the guesses above matter to the ear? (listening test, then tuning by ear)
+- Which of the guesses above matter to the ear? (retest after the two fixes, then tuning by
+  ear: plan in ADR 0005)
 - Sampled pick excitation (plan §12.3): needs recordings of pick attacks.
 - Not modelled: second polarization (beating), neck and body resonance, fret buzz, finger and
   pick noise on slides, sympathetic strings, whammy bar, pickup nonlinearity, hum and noise.
@@ -78,3 +96,4 @@ sounding string, 135 KB as WebAssembly.
 ## Changelog
 
 - 2026-11-11: created in spike S4
+- 2026-11-13: first listening test; the palm-mute pluck position marked wrong; two bugs

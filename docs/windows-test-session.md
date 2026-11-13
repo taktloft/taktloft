@@ -11,6 +11,11 @@ a part only the Windows test machine can answer: a real graphics card, the Windo
 drivers (ASIO), WebView2 as the webview, a German keyboard. This guide collects all of it
 into one session, to be done once the last spike (S4) is finished.
 
+**Done on 2026-11-13**; the results are in ADRs 0001–0005. The commands below include the
+corrections found that day (`layoutbench` takes one song, plugin names and `clap:`/`vst3:`
+prefixes, `--device`, overruns instead of xruns). Part 4 needs manual steps until `tonecheck`
+is fixed: see "Known problems" there.
+
 | Part | Spike | What it answers | Time |
 |---|---|---|---|
 | [1](#part-1-the-document-store-s1) | S1 document store | Are opening and editing as fast on the reference machine as on Linux? | 5 min |
@@ -203,8 +208,11 @@ about a minute). All three append to `s2-bench.txt`.
 the webview.
 
 ```powershell
-.\layoutbench.exe benchmark.gp monster.gp | Tee-Object s2-layoutbench.txt
+.\layoutbench.exe benchmark.gp | Tee-Object s2-layoutbench.txt
+.\layoutbench.exe monster.gp | Tee-Object -Append s2-layoutbench.txt
 ```
+
+`layoutbench` takes one song at a time; `-Append` adds the second run to the same file.
 
 ---
 
@@ -253,27 +261,34 @@ Listen for clicks.
 
 ### 3.4 Playing through ASIO at 128 samples
 
-Skip if there is no ASIO driver or no `audiocheck-asio.exe`. In the commands, `--device`
-takes part of the driver's name from 3.1 if there is more than one.
+Skip if there is no ASIO driver or no `audiocheck-asio.exe`. If 3.1 lists more than one ASIO
+driver, add `--device` with part of the right one's name (e.g. `--device "Studio USB"`) and
+check the `device:` line at the start of the output. A plugin installed as both CLAP and VST3
+needs the `clap:` or `vst3:` prefix in `--instrument` and `--effect`.
 
 ```powershell
 .\audiocheck-asio.exe play --host ASIO --buffer 128 --soundfont MuseScore_General.sf3 --song benchmark.gp --seconds 60 | Tee-Object s3-asio-soundfont.txt
-.\audiocheck-asio.exe play --host ASIO --buffer 128 --instrument "clap:Surge XT" --effect "Neural Amp Modeler" --effect "Dragonfly Room Reverb" --editor --seconds 300 | Tee-Object s3-asio-plugins-clap.txt
-.\audiocheck-asio.exe play --host ASIO --buffer 128 --instrument "vst3:Surge XT" --effect "Neural Amp Modeler" --effect "Dragonfly Room Reverb" --editor --seconds 300 | Tee-Object s3-asio-plugins-vst3.txt
+.\audiocheck-asio.exe play --host ASIO --buffer 128 --instrument "clap:Surge XT" --effect "NeuralAmpModeler" --effect "clap:Dragonfly Room Reverb" --editor --seconds 300 | Tee-Object s3-asio-plugins-clap.txt
+.\audiocheck-asio.exe play --host ASIO --buffer 128 --instrument "vst3:Surge XT" --effect "NeuralAmpModeler" --effect "vst3:Dragonfly Room Reverb" --editor --seconds 300 | Tee-Object s3-asio-plugins-vst3.txt
 ```
 
-In the second and third command the plugin editors open: play with the knobs (Surge XT's
+In the second and third command the plugin editors open. NAM starts without a model and
+stays almost silent: load `amp.nam` with its model button first. Then play with the knobs (Surge XT's
 presets, the reverb's size) while it plays, for up to five minutes, then close the editors.
 Note whether you heard clicks.
 
 ### 3.5 Where the limit is
 
 ```powershell
-.\audiocheck-asio.exe play --host ASIO --buffer 128 --instrument "clap:Surge XT" --effect "Dragonfly Room Reverb" --copies 8 --seconds 30 | Tee-Object s3-copies.txt
+.\audiocheck-asio.exe play --host ASIO --buffer 128 --instrument "clap:Surge XT" --effect "clap:Dragonfly Room Reverb" --copies 8 --seconds 30 | Tee-Object s3-copies.txt
 ```
 
-`--copies 8` loads the chain eight times. If the output shows no xruns, raise it (16, 32, …)
-until xruns appear; if it already has some, lower it. Note the highest number without xruns.
+`--copies 8` loads the chain eight times. Watch **overruns** (buffers that took longer to
+compute than they last) and the **load**, not xruns: the ASIO driver may not report xruns at
+all, so "xruns 0" can appear even when the sound is broken. If the summary shows
+`overrun 0` and the average load is well below 100 %, raise the number (16, 24, 32, …); if it
+has overruns, lower it. Note the highest number with no overruns, its average load, and
+whether you heard clicks. Name each run's file after its count (`s3-copies-16.txt`, …).
 
 ---
 
@@ -289,6 +304,19 @@ Background and the go/no-go rule: [ADR 0005](adr/0005-guitar-sound.md); the tool
 The test doesn't need the Windows machine itself, only Guitar Pro 8 and a browser; do it
 wherever GP8 is installed. More listeners make it more reliable: if bandmates can spare 15
 minutes each, give them the finished test folder (4.6).
+
+**Known problems (2026-11-13), until `tonecheck` is fixed** (ADR 0005, plan step 3):
+
+- `render` and `amp` clip at 0 dBFS. If a "wrote … (peak … dBFS)" line shows a peak above 0,
+  use a quieter copy of the cabinet IR (an IR is used as it is, so −15 dB on the IR is −15 dB
+  on the output) for all versions of that excerpt.
+- GP8's DI is 15–20 dB louder than ours, which drives the amp harder. Measure both with
+  `abtest` (the "LUFS" before the arrow) and pass the difference to `amp` as `--trim`.
+- `abtest` can't find an excerpt in amped high-gain audio reliably (it placed some 0.3–4 s
+  off). Export GP8's audio from 2 bars before the excerpt, cut every GP8 file to the excerpt
+  plus a little margin, and build each test file with that file first and its `--start` given.
+- The NAM plugin release 0.7.13 can't load current TONE3000 captures; use its development
+  build (`knowledge/plugin-formats-and-free-plugins.md`).
 
 ### 4.1 An amp model and a cabinet (10 minutes)
 

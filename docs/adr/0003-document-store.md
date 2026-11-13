@@ -5,8 +5,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ADR 0003: The document store (spike S1): Loro, one value per beat, our own IDs and undo
 
-- **Status:** accepted, 2026-11-10. Measured on the Linux development VM only; the Windows
-  test machine is still to do.
+- **Status:** accepted, 2026-11-10. Measured on the Linux development VM, and on the Windows
+  test machine on 2026-11-13 with the same results (within the budgets on both).
 - **Spike:** S1 (plan §17)
 - **Code:** `crates/document` (new), `crates/model` (IDs, meter regions), `tools/docbench`
   ([README](../../tools/docbench/README.md))
@@ -157,7 +157,21 @@ Facts about Loro used here, with sources and our measurements:
 Measured on 2026-11-10 with `docbench --repeat 20`, release build. Machine as in ADR 0001 (KVM
 virtual machine, 4 vCPUs of an AMD Ryzen 7 3800X, rustc 1.99.1); it ran about a third slower
 that day than on 2026-11-09 (the unchanged Guitar Pro import took 19.5 ms instead of 14.5 ms).
-Not yet measured on the Windows test machine.
+The Windows test machine (2026-11-13: Windows 11, the same Ryzen 7 3800X with all 8 cores,
+the CI release build, `docbench` once per file) gives the same picture, slightly slower in the
+store and faster in merges:
+
+| Windows | Benchmark song | Monster |
+|---|---|---|
+| Guitar Pro import + into the store | 22 + 30 = **51 ms** | 100 + 218 = **317 ms** |
+| Open a snapshot (store + read model) | **18 ms** | **133 ms** |
+| Change a note: median / 99 % / slowest | 12 / 21 / 241 µs | 14 / 28 / 172 µs |
+| Undo, redo: median | 7–8 µs | 7–8 µs |
+| Paste 32 bars into all staves; undo | 4.7 ms; 4.3 ms | 19.4 ms; 18.9 ms |
+| Save: first time / later / after the edits | 21.5 / 0.6 / 21.9 ms | 159 / 7 / 69 ms |
+| ~950 offline edits against ~470; merging and reporting | 66 ms | **3.2 s** |
+
+Linux VM:
 
 | | Benchmark song | Monster | Budget (§16) |
 |---|---|---|---|

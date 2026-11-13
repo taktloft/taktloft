@@ -59,8 +59,10 @@ Format facts used here, with sources: [`knowledge/gp-file-format.md`](../../know
 
 Measured on 2026-11-09 with `gpstat stats --repeat 50`, release build, from the file's bytes
 in memory to the finished model (disk read not included). Machine: KVM virtual machine with 4
-vCPUs of an AMD Ryzen 7 3800X, Kali Linux, rustc 1.99.1. Not yet measured on the Windows test
-machine.
+vCPUs of an AMD Ryzen 7 3800X, Kali Linux, rustc 1.99.1. On the Windows test machine (same
+CPU, Windows 11, CI release build, `gpstat stats`, 20 runs; 2026-11-13) the import takes
+**19.2 ms** (benchmark file: unzip 0.8 + XML 11.1 + model 7.2 ms) and **85 ms** (monster), with
+the same counts.
 
 | | Benchmark file | Monster (tracks ×4, bars ×2) |
 |---|---|---|

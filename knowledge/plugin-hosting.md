@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-10
+updated: 2026-11-13
 area: plugins, rust, platforms
 ---
 
@@ -86,6 +86,26 @@ licences), [audio-devices-and-latency](audio-devices-and-latency.md) (the audio 
   isn't sample-identical because Surge's oscillator drift and Dragonfly's modulation are
   randomised. **verified**: own measurement, 2026-11-10
 
+### Windows (2026-11-13)
+
+All **verified**: own measurement on the Windows test machine (Windows 11, Ryzen 7 3800X,
+Studio 24c over ASIO), CI release build of `audiocheck`, 2026-11-13.
+
+- `scan --load --editor`: 38 of 38 installed plugins load, process a second of audio and open
+  their editor in our Win32 windows: Surge XT, Airwindows Consolidated, Dragonfly (four
+  reverbs) in CLAP and VST3, NAM 0.7.13, and VST3s from UADx, Celemony (Melodyne), ML Sound
+  Lab, STL Tones, Synchro Arts, Plugin Alliance and PreSonus (MuseFX). Reported latencies: UADx
+  58–86 samples, STL Emissary 6, all others 0.
+- Dragonfly Early Reflections' editor (CLAP and VST3) stayed open after the scan's two
+  seconds; the scan went on only after the window was minimised by hand. The other Dragonfly
+  editors close normally. Cause not known.
+- Live at 128 frames through ASIO, Surge XT → NAM → Dragonfly Room Reverb with editors open
+  and knobs turned: CLAP 12.9 % average, worst 51 %, 0 overruns over 3 min; VST3 6.6 %, 15
+  overruns (worst 329 %) over 2.5 min; no clicks heard.
+- On one thread, identical chains' spikes line up: Surge XT + Dragonfly holds 3 copies without
+  overruns (average 9 %), Surge XT alone 10 (13 %); at 24 copies of the pair the average is
+  76 % but single buffers reach 684 %.
+
 ## Dead ends
 
 - Running the downloaded plugin binaries (`audiocheck scan --load`) and building clack's
@@ -97,8 +117,7 @@ licences), [audio-devices-and-latency](audio-devices-and-latency.md) (the audio 
 
 ## Open questions
 
-- Do Surge XT, Dragonfly, Airwindows and NAM process and show their editors on Windows (Win32
-  windows are untested)? Run the commands in `tools/audiocheck/README.md`.
+- Why does Dragonfly Early Reflections' editor not close on Windows when we close it?
 - Does any common plugin need `resizeView` handled synchronously (we defer it by one loop
   turn)?
 - Which plugins need `IComponentHandler2`, `IPlugInterfaceSupport` or
@@ -109,3 +128,4 @@ licences), [audio-devices-and-latency](audio-devices-and-latency.md) (the audio 
 - 2026-11-10: created during spike S3
 - 2026-11-10: results with the real test-set-A plugins on Linux (load, editors, load figures,
   Dragonfly's periodic work, DPF teardown warning)
+- 2026-11-13: Windows results (38 plugins with editors, ASIO live chains, spikes per thread)
