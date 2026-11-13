@@ -7,9 +7,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 - **Status:** accepted for the architecture, 2026-11-11. Measured on the Linux development VM
   (WebKitGTK in the desktop app, and Chromium as a stand-in for WebView2), both drawing in
-  software because the VM has no 3D acceleration. The Windows session (WebView2, a real GPU,
-  a QWERTZ keyboard) is still to do: part 2 of the
-  [Windows test session](../windows-test-session.md), after the last spike.
+  software because the VM has no 3D acceleration, and on the Windows test machine (WebView2,
+  a real GPU, a German keyboard) on 2026-11-13: every exit criterion is met on both.
 - **Spike:** S2 (plan §17)
 - **Code:** `crates/layout` (new), `crates/engine` (new), `apps/desktop` (new, Tauri), `ui/`
   (new, TypeScript), `tools/devserver` ([README](../../tools/devserver/README.md)),
@@ -122,7 +121,8 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
 11. **Shortcuts on the character, not the key position.** A shortcut matches
     `KeyboardEvent.key`, so Ctrl+Z is the key labelled Z on QWERTY, QWERTZ and AZERTY; layouts
     without Latin letters fall back to `code`. Ctrl+Alt is never a shortcut: on Windows that
-    is AltGr, which types @ € { [ ] } \ ~ | on QWERTZ. Symbols match as characters ("+" is
+    is how AltGr is commonly reported, and AltGr types @ € { [ ] } \ ~ | on QWERTZ (WebView2
+    reports it as its own AltGraph key, after a synthetic Ctrl keydown; checked 2026-11-13). Symbols match as characters ("+" is
     its own key on QWERTZ, Shift+= on QWERTY). Two digits within 600 ms make one fret number,
     as in Guitar Pro. Edits are queued and run one after another, each on the state the
     previous one left, so fast typing never drops or reorders keys (plan §5.1).
@@ -208,6 +208,35 @@ and do nothing else.
 
 ![Dark theme, zoomed in](0004/demo-dark.png)
 
+**Windows (2026-11-13).** Windows 11, Ryzen 7 3800X, GeForce RTX 2070 SUPER, 1920×1080 at
+100 % and 60 Hz, WebView2 157 (ANGLE on Direct3D 11), the CI release build. Part 2 of the
+[Windows test session](../windows-test-session.md).
+
+| | Demo song | Benchmark song | Monster | Budget (§16) |
+|---|---|---|---|---|
+| Key event → engine's answer received (median / 99 %) | 2.1 / 2.7 ms | 2.1 / 2.7 ms | 2.7 / 3.1 ms | |
+| **Key event → frame drawn** (median / 99 % / max) | 2.5 / **3.1** / 4.4 ms | 2.5 / **3.1** / 3.6 ms | 3.1 / **3.9** / 4.5 ms | 8 ms p99 |
+| Next animation frame (60 Hz screen) | 16.5 / 16.7 ms | 16.6 / 16.7 ms | 16.5 / 16.6 ms | |
+| Engine time inside it (median / 99 %) | 180 / 266 µs | 223 / 315 µs | 427 / 559 µs | |
+| Open the file (import + document) | 3 ms | 50 ms | 341 ms | |
+| **Import → first page** | – | **≈ 90 ms** (open + 40 ms from page script to drawn) | **≈ 360 ms** (drawn 16 ms after the open finished) | 500 ms / 1.5 s |
+| Process start → first page (cold start) | 0.59 s | 0.61 s | 0.70 s | (none yet) |
+| All columns arrived (background) | 0.25 s | 0.39 s | 1.28 s | 500 ms / 3 s |
+| Memory, active private working set, app + WebView2 (6 processes) | – | **135 MB** (30 + 105) | **318 MB** (163 + 155) | 150 / 500 MB |
+
+IPC round trips through WebView2: about 1 ms up to 12 KB, 1.4–2.8 ms at 28–190 KB, 7 ms
+median (12 ms p99) for the monster's 750 KB. The engine alone (`layoutbench`): fret change
+88 / 189 µs (median / 99 %) on the benchmark song, 309 / 542 µs on the monster; whole song laid
+out in 4.8 / 36 ms on 16 threads.
+
+- **Look and feel** (owner): the music is sharp and complete at every zoom, theme follows
+  Windows, scrolling is smooth, typing feels instant. Nothing looked wrong.
+- **Keyboard** (`--keyboard-test`, German layout, real keys): all nine steps did what they
+  should. Ctrl+Z arrives as `z` on `KeyY` and undoes, Ctrl+Y as `y` on `KeyZ` and redoes,
+  Ctrl++ (`BracketRight`) and Ctrl+- (`Slash`) zoom. AltGr arrives in WebView2 as its own key
+  (`AltGraph`, `altGraph` true, `ctrl` and `alt` false) after a synthetic `ControlLeft`
+  keydown; AltGr+Q and AltGr+7 type @ and { and trigger nothing.
+
 ## Exit criteria
 
 - **Keystroke latency, Linux: met.** Key event to frame drawn: 5 ms (benchmark song) and
@@ -218,9 +247,9 @@ and do nothing else.
   the webview starting (no budget for that yet; see below).
 - **QWERTZ, Linux: met,** with real keys on WebKitGTK and with simulated QWERTZ, AZERTY and
   Russian layouts in Chromium.
-- **Windows: open.** WebView2 with a real GPU and a real QWERTZ keyboard, plus the AltGr
-  behaviour that is unverified so far. The CI artifact `windows-test-tools` and part 2 of
-  the [Windows test session](../windows-test-session.md) cover it.
+- **Windows: met** (2026-11-13). Keystroke to frame drawn 3.1 ms (benchmark song) and 3.9 ms
+  (monster) at the 99th percentile; import to first page about 90 / 360 ms; QWERTZ with real
+  keys, AltGr never a shortcut. Memory is also within budget there (135 / 318 MB).
 
 ## Consequences and open points
 
@@ -232,16 +261,18 @@ and do nothing else.
 - **Frame timing is the screen's.** At 60 Hz the next frame comes up to 16.7 ms after the
   draw; at 120 Hz half of that. Nothing to win in our code; worth stating in the handbook's
   performance claims.
-- **Cold start is the webview's.** About 1 s from process start to the first page on the VM,
-  of which our part (open the file, lay out, draw) is under 0.4 s and runs in parallel. The
-  plan's budgets measure opening a file; a cold-start budget should be added once Windows is
-  measured.
-- **Memory is over budget, mostly the webview.** 520 MB for the monster against 500 MB, with
-  ~260 MB of webview baseline. Ours: the document (S1), the laid-out columns kept in Rust
-  (~30 MB), and the hit-test data as JavaScript objects (could be typed arrays). The item
-  arrays are dropped in JavaScript once on the GPU. To measure on Windows before acting.
-- **Scrolling needs a GPU to judge.** The UI's work per scrolled frame is 0.2 ms; software
-  rendering in the VM can't hold 60 fps. The 120 fps budget is for the Windows session.
+- **Cold start is the webview's.** About 1 s from process start to the first page on the VM
+  and 0.6–0.7 s on Windows, of which our part (open the file, lay out, draw) is under 0.4 s
+  and runs in parallel. A cold-start budget of 1 s (process start to first page, benchmark
+  song) would fit both; proposed for §16.
+- **Memory: within budget on Windows, over on the Linux VM.** WebView2 needs 105–155 MB
+  where WebKitGTK on the VM needed ~260 MB, so the app comes to 135 MB (benchmark song) and
+  318 MB (monster) on Windows against 300 / 520 MB on the VM. Ours: the document (S1), the
+  laid-out columns kept in Rust (~30 MB), and the hit-test data as JavaScript objects (could be
+  typed arrays). Nothing to do now; watch the benchmark song's 135 MB against its 150 MB.
+- **Scrolling:** smooth on Windows to the owner's eye, at 60 Hz. The 120 fps budget is
+  still unmeasured: the test machine's screens run at 60 Hz, and the app has no frame-time
+  benchmark for scrolling yet.
 - **Everything is laid out eagerly in the background,** 36 MB for the monster. Fine at this
   size; a window of columns around the viewport would cap memory if it matters.
 - **Text outside Latin-1** (section and track names, lyrics in other scripts) has no glyphs in

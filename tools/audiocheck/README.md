@@ -15,7 +15,7 @@ cargo build --release -p audiocheck
 ./target/release/audiocheck soundfont MuseScore_General.sf3
 ./target/release/audiocheck scan --load
 ./target/release/audiocheck play --soundfont MuseScore_General.sf3 --buffer 128
-./target/release/audiocheck play --instrument "clap:Surge XT" --effect "Dragonfly Room Reverb" --editor --seconds 300
+./target/release/audiocheck play --instrument "clap:Surge XT" --effect "clap:Dragonfly Room Reverb" --editor --seconds 300
 ./target/release/audiocheck play --soundfont MuseScore_General.sf3 --song song.gp --offline --wav out.wav
 ```
 

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-13
 area: platforms, rust, tooling
 ---
 
@@ -93,13 +93,32 @@ private memory before any score is loaded. Windows (WebView2) is not measured ye
   through ANGLE) runs the same UI: `--use-angle=swiftshader --enable-unsafe-swiftshader`.
   **verified**: own test, 2026-11-11
 
+### WebView2 on the Windows test machine (2026-11-13)
+
+Windows 11, WebView2 157 (Chromium 157, Edge user agent), GeForce RTX 2070 SUPER, 60 Hz; the
+CI release build of `taktloft-desktop`. All **verified**: own measurement
+(`--bench-ipc --bench-keys 1000`, Task Manager), 2026-11-13.
+
+- WebGL2 runs on ANGLE over Direct3D 11 on the GPU (`renderer` "ANGLE (NVIDIA … Direct3D11
+  vs_5_0 ps_5_0, D3D11)").
+- IPC round trip: ≈ 1 ms up to 12 KB, 1.4–2.8 ms at 28–190 KB, 7 ms median (12 ms p99) at
+  750 KB; about the same as WebKitGTK on the VM.
+- A keystroke's answer arrives 2.1–2.7 ms after the key event (median), the frame is drawn
+  after 2.5–3.1 ms; the UI's drawing takes 0.4 ms. The next animation frame is vsync-bound
+  (16.5–16.7 ms at 60 Hz).
+- Start-up: the page's script runs ≈ 0.55 s after process start; first page drawn at
+  0.59–0.70 s from process start (demo song to monster).
+- Memory, active private working set: WebView2 runs as 6 processes (browser, GPU, renderer,
+  two utilities, crashpad); together 105 MB with the benchmark song and 155 MB with the
+  monster (renderer 36 / 61 MB, GPU process 33 / 59 MB, the rest ≈ 35 MB). Other programs'
+  `msedgewebview2.exe` processes must be excluded by parent process when adding them up.
+
 ## Open questions
 
-- Everything on Windows: IPC round trip in WebView2, start-up, memory, and drawing on a real
-  GPU (the Windows test session, `docs/windows-test-session.md`).
 - Whether WebKitGTK's 2 ms edit round trip can be lowered (transport; or moving edits to a
   channel). Not needed for the budget so far.
 
 ## Changelog
 
 - 2026-11-11: created in spike S2 (Tauri app, IPC and WebKitGTK measurements)
+- 2026-11-13: WebView2 on Windows (IPC, keystroke, start-up, memory per process)

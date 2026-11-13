@@ -6,8 +6,10 @@ real plugins; the Windows session and set B remain (2026-11-10, §17). Spike S1 
 store) is done: the CRDT fits the budgets with one value per beat, and undo is our own
 (2026-11-10, §9, §17). Spike S2 (layout and rendering) is built and meets the keystroke and
 first-page budgets on Linux; the Windows session remains (2026-11-11, §11, §16, §17). Spike S4
-(guitar sound) is built: a physical string model and a NAM amp chain; the go/no-go waits for
-the owner's blind listening test against Guitar Pro 8 (2026-11-11, §12.3, §12.6, §17).
+(guitar sound) is built: a physical string model and a NAM amp chain (2026-11-11, §12.3,
+§12.6, §17). 2026-11-13: the Windows test session is done. S1, S2 and S3 meet their exit
+criteria on Windows too; S4's blind listening test came out a no-go by its rule, confounded
+by two bugs that silenced many notes; a fix-and-retest plan is in ADR 0005 (§17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -939,6 +941,11 @@ page ≈ **90 ms** / **360 ms** (budgets 500 ms / 1.5 s); the whole song is laid
 Memory is over budget: about 300 MB / 520 MB in total, of which ~260 MB is the webview's
 baseline on this VM. Cold start (process start to first page) is about 1 s, mostly the
 webview starting; no budget covers it yet. Scrolling at 120 fps needs a real GPU to judge.
+On the Windows test machine (2026-11-13; ADRs 0002–0005) the same builds stay within every
+budget measured: keystroke to frame drawn **3.1 / 3.9 ms** p99, import to first page ≈ 90 /
+360 ms, memory **135 / 318 MB** with WebView2, cold start 0.6–0.7 s; ASIO plays the benchmark
+song on the SoundFont at 128 frames with 3.5 % average load. Proposed new budget: cold start
+(process start → first page, benchmark song) < 1 s.
 
 **CI gates:** benchmarks on every change with regression alerts (on the Windows test machine
 for stable numbers, §18); the 1,000-keystroke test (§5.1); golden-image rendering tests;
@@ -959,9 +966,9 @@ that could sink a core promise goes first.
 | Spike | What | Why at this position | Exit |
 |---|---|---|---|
 | **S0 GP importer** ✔ | Read GP7/8 into Rust structs; `gpstat` command-line tool prints §6's numbers; monster generator | Test data for S1 and S2; small | Benchmark file imported in < 50 ms, counts match §6 |
-| **S3 Audio + plugins** ◐ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
+| **S3 Audio + plugins** ✔ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
 | **S1 Model + CRDT** ✔ | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
-| **S2 Render** ◐ | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
+| **S2 Render** ✔ | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
 | **S4 Guitar sound** ◐ | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
 Output: architecture decision records in `docs/adr/`.
@@ -1011,6 +1018,29 @@ capture with `nam-rs`, 7 % with NAM's C++ core (3.7 % with AVX2), which computes
 output; the C++ core is now built into `crates/amp` and is the default engine (owner's OK,
 2026-11-11). Still open: the go/no-go itself (the owner's blind test against GP8, part 4 of
 the Windows session; the rule is in [ADR 0005](adr/0005-guitar-sound.md)).
+
+**Windows test session done (2026-11-13):** every spike's Windows checks in one sitting on the
+test machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER, Studio 24c with ASIO), steps in
+[`windows-test-session.md`](windows-test-session.md), results in ADRs 0001–0005.
+- **S1, S0:** same numbers as on the VM, within budget (import + store 51 / 317 ms, open 18 /
+  133 ms, a note change 12 µs; [ADR 0003](adr/0003-document-store.md)).
+- **S2 done:** keystroke to frame drawn **3.1 / 3.9 ms** p99 (budget 8 ms), import to first
+  page ≈ 90 / 360 ms, cold start 0.6–0.7 s, memory **135 / 318 MB** with WebView2 (within
+  150 / 500 MB; over only on the Linux VM), German QWERTZ with real keys, AltGr never a
+  shortcut ([ADR 0004](adr/0004-layout-and-rendering.md)).
+- **S3 done:** ASIO at 128 frames plays the benchmark song (3.5 % average, no overruns) and a
+  Surge XT → NAM → Dragonfly chain with editors without clicks; all 38 plugins on the machine
+  (set A and the owner's, taken as set B) load and open their editors. One thread holds only
+  3 such chains because instances' periodic spikes line up: parallel track processing (§12.1)
+  comes first in M1's audio work ([ADR 0002](adr/0002-audio-and-plugins.md)).
+- **S4: no-go by the rule, confounded.** In the blind test (one listener, five excerpts)
+  Taktloft averaged 12 points amped and 4 as DI, against 54–55 and 37 for GP8. A score
+  compiler bug cut about half of all repeated notes on a string to a click, and palm mutes are
+  nearly silent; both explain three of the five excerpts but not the whole gap (the clean part
+  rates 9 against 61). Plan in [ADR 0005](adr/0005-guitar-sound.md): fix both with tests, add
+  a per-note comparison tool, fix the test tools, retest the same excerpts; then tune by ear
+  (gap −5 to −15) or build the sampled DI (below −15). **[DECIDE]** whether the retest counts
+  under the rule (§21, question 8). S4 stays ◐ until then.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
@@ -1208,7 +1238,7 @@ the file extension, so the code doesn't care what the product is called.
 | Someone hosts a rival Taktloft service | Less income | AGPL server (changes must be published); trademark (forks must rename); being the original, maintained service (§4.2) |
 | macOS deferred | Code drifts into Windows/Linux-only habits | Platform code isolated in three crates; occasional macOS CI build |
 | WebKitGTK performance (Linux) | Poor Linux UX | Measured in S2: keystroke 5–6 ms p99 even drawing in software; IPC ≈ 2 ms per edit, webview start ≈ 0.8 s, ~190 MB private memory in its web process (ADR 0004). Electron stays the fallback |
-| Webview overhead (all platforms) | Cold start and memory budgets missed for reasons outside our code | Measure WebView2 in the Windows session; add a cold-start budget; keep our share small (S2: drop item data in the UI once it is on the GPU) |
+| Webview overhead (all platforms) | Cold start and memory budgets missed for reasons outside our code | WebView2 measured (2026-11-13): 105–155 MB and 0.6–0.7 s cold start, within budget on Windows; WebKitGTK on the Linux VM is the one over. Add a cold-start budget; keep our share small (S2: drop item data in the UI once it is on the GPU) |
 | CRDT overhead at open/import | Open-time promise | Retired by S1: with one value per beat the store takes 27 ms of the 500 ms import budget and 17 ms of the 300 ms open budget on the benchmark song (ADR 0003). Performance CI keeps watching it |
 | Dependence on Loro (about 140 crates, four unmaintained; its undo manager too slow for us) | A bug or a stall upstream hits the core of the app | Only its core is used (maps, movable lists, snapshots, sync), behind `crates/document`; undo is ours; the convergence test runs on every change; Automerge remains the fallback (ADR 0003) |
 | Polymeter support | More layout work, lossy export | Regions only on master bar lines and inside one section; time-aligned spacing from S2; editing UI not before M3 |
@@ -1243,18 +1273,20 @@ the file extension, so the code doesn't care what the product is called.
    a piano or other two-staff part, one with repeats, endings or D.S./Coda. The benchmark file
    has none of these, so those import paths are only tested on a hand-made fixture (ADR 0001).
 
-7. **The Windows test session**, once, after the last spike (owner, 2026-11-11): every
-   spike's Windows checks in one sitting, step by step in
-   [`docs/windows-test-session.md`](windows-test-session.md). It covers:
-   **Spike S3 test runs by the owner** (ADR 0002):
-   the Windows session (does the test machine's audio interface have an ASIO driver?) and set
-   B with the band's plugins. The Linux checks of set A passed on 2026-11-10.
-   In the same Windows session: `docbench` on the benchmark song and the monster, for the
-   S1 numbers on the reference machine (ADR 0003, `tools/docbench/README.md`), and the S2
-   checks with the desktop app: keystroke and IPC benchmarks, the keyboard test on a German
-   keyboard, `layoutbench` (ADR 0004); and part 4, S4's blind listening test against Guitar
-   Pro 8 (the go/no-go on the physical model) with `tonecheck`'s CPU numbers (ADR 0005).
+7. **Does the drummer's plugin list (set B) have plugins that weren't on the test machine?**
+   The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
+   get.
 
+8. **Does a bug-fixed retest of the guitar sound count under S4's rule?** (from 2026-11-13)
+   The blind test came out a no-go (amped −42, DI −33), but two bugs silenced many notes in
+   three of five excerpts (ADR 0005). Options: (a) the result stands: build the sampled DI
+   (tier 3, §12.3) as the default guitar; (b) fix the bugs and retest the same excerpts once,
+   then apply the rule to the retest. Claude's recommendation: (b), since the fixes are small
+   and the model is needed for bass and the web either way; but note that the clean excerpt,
+   which the bugs don't touch, is also far behind (9 against 61).
+
+Resolved 2026-11-13: the Windows test session (all spikes' Windows checks; results in ADRs
+0001–0005, §17).
 Resolved 2026-11-11: a C++ build for NAM's core (ADR 0005, §12.6).
 Resolved 2026-11-09: business model (open source + paid hosting) and licences (§4.1, §4.2);
 languages (English first, translation-ready, English and German from 1.0, §18.1).

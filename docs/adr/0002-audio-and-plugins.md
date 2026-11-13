@@ -6,8 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # ADR 0002: Audio output and plugin hosting (spike S3)
 
 - **Status:** accepted for the stack, 2026-11-10. On Linux, test set A passed with real plugins
-  the same day; the Windows session (128 frames with ASIO) and set B are still to do (see
-  "Exit criteria").
+  the same day; on Windows (2026-11-13) audio runs at 128 frames through ASIO, set A plays and
+  all 38 installed plugins including set B load with their editors (see "Exit criteria").
 - **Spike:** S3 (plan §17)
 - **Code:** `crates/audio`, `crates/synth`, `crates/plugins`, `tools/audiocheck`
   ([README](../../tools/audiocheck/README.md))
@@ -103,18 +103,51 @@ the owner's permission for Claude's session (a local allow rule for `audiocheck`
 | CLAP vs VST3 audio of the same chain | same pitches (A3 arpeggio over A1 bass), RMS within 0.003, same stereo width; not sample-identical (Surge and Dragonfly randomise drift and modulation) |
 | Bug found and fixed | our VST3 teardown released the component before its processor and connection-point interfaces; DPF warned about it. The release order is now explicit |
 
+**Windows (2026-11-13).** The Windows test machine: Windows 11, Ryzen 7 3800X, PreSonus
+Studio 24c with its own ASIO driver (Universal Control 3.6.1); the CI release builds of
+`audiocheck` (WASAPI) and `audiocheck` with the `asio` feature. Part 3 of the
+[Windows test session](../windows-test-session.md).
+
+| Check | Result |
+|---|---|
+| SoundFont load, 16 threads | 951 ms (1.9 s on the VM's 4 cores); loops out of range 0 |
+| WASAPI (shared), all 7 tracks of the benchmark song, 60 s | buffers of 480 frames (WASAPI's own period), average 3.3 %, worst 6.8 %, 0 overruns |
+| **ASIO, 128 frames**, the same song, 60 s | average **3.5 %**, worst 18.5 %, **0 overruns, 0 late** |
+| ASIO, 128 frames, Surge XT → NAM → Dragonfly Room Reverb, editors open, knobs turned, 3 min (CLAP) / 2.5 min (VST3) | CLAP: average 12.9 %, worst 51 %, 0 overruns; VST3: average 6.6 %, 15 overruns (worst 329 %), 13 late callbacks; no clicks heard in either |
+| `scan --load --editor`: every installed plugin | **38 of 38** load, process and open their editor: set A (Surge XT, Airwindows, Dragonfly in both formats, NAM 0.7.13) and every other plugin on the machine, taken as set B (UADx, Melodyne, Amped ML5/Roots, STL Ignite, Revoice Pro, Unfiltered Audio, Studio One's MuseFX) |
+| Allocations on the audio thread, every run | **0** |
+| Copies of a chain at 128 frames until overruns appear (30 s each) | Surge XT + Dragonfly: **3** without overruns (average 9 %; at 4 copies 12 % average but a buffer at 136 %); Surge XT alone: **10** (average 13 %) |
+
+Findings:
+
+- **Spikes, not average load, set the limit.** Each chain averages about 3 % of a buffer, but
+  Dragonfly's work every 32,768 frames (as on Linux) and smaller spikes of Surge XT line up
+  across identical instances on one thread: 24 copies average 76 % with buffers at 684 %.
+- **ASIO reports no xruns** through cpal: "xruns 0" even at 64 copies and 237 % load, when the
+  output ran at less than half speed. Overruns and late callbacks are the only signal; the
+  guide and `audiocheck`'s per-second line should say so (to fix: mark lines with overruns).
+- **NAM plugin 0.7.13**, the newest release with a Windows build, can't load current
+  TONE3000 captures (A2, "unsupported version 0.7.0"); the session used the plugin's
+  development build v0.8.0 (`knowledge/plugin-formats-and-free-plugins.md`).
+- **Dragonfly Early Reflections' editor** didn't close after its two seconds in `scan
+  --editor` (CLAP and VST3); the scan went on only after the window was minimised by hand. The
+  other three Dragonfly reverbs close normally. To investigate (editor teardown on Windows).
+- With several ASIO drivers registered, `--device` must name the interface's.
+
 ## Exit criteria
 
 | Criterion | Status |
 |---|---|
-| Stable at 128 samples on Windows | **open**: needs the Windows session, with ASIO |
-| Test set A plays | **passed on Linux** for Surge XT (CLAP and VST3), Airwindows Consolidated and Dragonfly Reverb, with editors; NAM has no Linux build, so it is part of the Windows session |
-| Test set B loads | **open**: needs the drummer's list; `audiocheck scan --load` is the check |
+| Stable at 128 samples on Windows | **met** (2026-11-13) with ASIO: the benchmark song on the SoundFont and a plugin chain with editors play without overruns or audible clicks; headroom for many plugin chains needs parallel processing (above) |
+| Test set A plays | **met**: on Linux, and on Windows including NAM |
+| Test set B loads | **met** (2026-11-13) for the plugins installed on the test machine: all 38 load, process and open their editors. Whether the drummer's list has more is open |
 
 ## Consequences and open points
 
-- **Owner runs**: the Windows session and set B, as listed in the
-  [audiocheck README](../../tools/audiocheck/README.md). Results are added here.
+- **Parallel processing comes first in M1's audio work**: one thread holds only 3 chains with
+  Dragonfly (10 Surge XT) at 128 frames on Windows, because instances' spikes line up. Process
+  independent tracks on several threads (§12.1), stagger plugin start-up, and put reverbs on
+  buses.
 - **First process call**: plugins take about twice a 128-frame block on their first call. The
   engine should run that call (and anything else that warms them up) before the transport
   starts, so it never lands inside playback.
@@ -122,7 +155,7 @@ the owner's permission for Claude's session (a local allow rule for `audiocheck`
   mitigations, both planned anyway: process independent tracks in parallel (§12.1), and put
   reverbs on buses rather than on every track.
 - **SoundFont load time** is too slow for the open-time budget (§16: first sound < 50 ms after
-  play, import < 500 ms). Options for M1: decode only the presets a song uses, in the
+  play, import < 500 ms); 0.95 s on the Windows machine's 16 threads, 1.9 s on 4. Options for M1: decode only the presets a song uses, in the
   background; cache the decoded SF2 on disk after the first run; or ship the SF2 (~200 MB).
 - **Test plugins in the repository**: a small CLAP and VST3 plugin built from our own source
   would let CI test the host on every push without third-party binaries.

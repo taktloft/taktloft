@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-13
 area: sounds, audio, rust
 ---
 
@@ -130,6 +130,18 @@ against NAM core with exact tanh, after the first second. **verified**: own meas
   own figure (different CPU, a VM). No allocation on the processing thread in any `nam-rs`
   run (counting allocator in `tonecheck`). **verified**: own measurement
 
+- Windows test machine (Windows 11, Ryzen 7 3800X, CI release build of `tonecheck`, so the
+  CI's MSVC build of NAM core, no AVX2), three real A2 `SlimmableContainer` captures from
+  TONE3000 (a high-gain, a clean and a bass amp, "amp only", 48 kHz, ~295 KB each): NAM core
+  median 8.5–10.0 %, p99 12.7–17.4 % of a 128-frame block, load 27–28 ms; `nam-rs` 14.8–15.4 %
+  with spikes to 78–103 %; the engines differ by 111–117 dB. One amped track (engine + model
+  + 500 ms IR) ≈ 9.4 % of a core. **verified**: own measurement (`tonecheck bench`),
+  2026-11-13
+- These captures are model config version 0.7.0, which the NAM plugin's last release with a
+  Windows build (0.7.13) refuses; see
+  [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md). **verified**:
+  2026-11-13
+
 ## Dead ends
 
 - Cloning NAM core and building scratch benchmarks were first refused by Claude Code's
@@ -141,9 +153,10 @@ against NAM core with exact tanh, after the first second. **verified**: own meas
 
 ## Open questions
 
-- NAM core's cost with MSVC on the Windows machine (it builds there in CI: see ADR 0005).
+- Why do real A2 captures cost 8.5–10 % on Windows against 7.0 % for the A2 fixture on the
+  VM: the captures, or MSVC's code? (Run the fixture on Windows, or a capture on Linux.)
 - Is the fast tanh's −43 dB difference audible? (Only matters for the web build on `nam-rs`.)
-- Do real amp captures (TONE3000 "standard", "lite", "feather") cost what the fixtures cost?
+- Do "lite" and "feather" captures cost proportionally less?
 - Which models may be shipped (licences, own captures: plan §12.6).
 
 ## Changelog
@@ -151,3 +164,4 @@ against NAM core with exact tanh, after the first second. **verified**: own meas
 - 2026-11-11: created in spike S4 (choice of NAM implementation, CPU measurements)
 - 2026-11-11: NAM core and NeuralAmpModeler-rs built and measured with the owner's go; parity of all three; the plugin's fast tanh; NeuralAmpModeler-rs fails on Windows
 - 2026-11-11: NAM core vendored and built into crates/amp; allocation check; static registration pitfall
+- 2026-11-13: real A2 captures on Windows (NAM core and nam-rs)

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-13
 area: platforms, users
 ---
 
@@ -9,8 +9,9 @@ area: platforms, users
 `KeyboardEvent.code` the physical key, named after its US QWERTY position. On German QWERTZ
 the key labelled Z has `code` "KeyY" and `key` "z"; shortcuts defined on `key` therefore
 follow the labels, which is what users expect for Ctrl+Z. AltGr types characters on many
-layouts; on Linux it arrives as its own key (`key` "AltGraph") without Ctrl or Alt, on
-Windows it is reported as Ctrl+Alt (unverified), so Ctrl+Alt must never be a shortcut.
+layouts; on Linux and in WebView2 on Windows it arrives as its own key (`key` "AltGraph")
+without Ctrl or Alt (on Windows after a synthetic ControlLeft keydown), so neither AltGraph
+nor Ctrl+Alt must be a shortcut.
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `ui/src/input.ts`,
 `ui/scripts/keyboard.mjs`, `docs/PLAN.md` §5.5 (complaint 7)
@@ -39,9 +40,14 @@ non-English layouts)
 - AltGraph is "used to enable the ISO Level 3 shift modifier"; AltGr is a glyph modifier like
   Shift. **verified**: [UI Events key values](https://www.w3.org/TR/uievents-key/), checked
   2026-11-11
-- Windows reports AltGr as Ctrl+Alt (a key event with both `ctrlKey` and `altKey`).
-  **unverified**: widely known, not found in either W3C spec; to confirm in the Windows test
-  session with `taktloft-desktop --keyboard-test`
+- WebView2 157 on Windows 11, German layout, real key presses: AltGr gives a `ControlLeft`
+  keydown (`ctrlKey` true) and then an "AltGraph" keydown (`code` "AltRight", `altGraph` true,
+  `ctrlKey` and `altKey` false); AltGr+Q then gives "@" / "KeyQ" and AltGr+7 "{" / "Digit7",
+  both with `ctrlKey` and `altKey` false and `altGraph` true. Ctrl+Z gives "z" / "KeyY", Ctrl+Y
+  "y" / "KeyZ", Ctrl++ "+" / "BracketRight", Ctrl+- "-" / "Slash", Ctrl+Shift+Z "Z" / "KeyY".
+  So the widely repeated "Windows reports AltGr as Ctrl+Alt" doesn't hold for the characters'
+  key events in WebView2; only the extra ControlLeft keydown remains of it. **verified**: own
+  test, `taktloft-desktop --keyboard-test`, 2026-11-13
 - WebKitGTK with the X11 layout "de" (real key presses through XTEST): Ctrl+Z gives `key`
   "z", `code` "KeyY"; Ctrl+Y gives "y" / "KeyZ"; Ctrl++ gives "+" / "BracketRight"; Ctrl+-
   gives "-" / "Slash"; AltGr+Q gives a separate "AltGraph" keydown (code "Unidentified")
@@ -59,8 +65,7 @@ non-English layouts)
 
 ## Open questions
 
-- Real QWERTZ and AZERTY keyboards on Windows (WebView2), including AltGr: the S2 Windows
-  session.
+- A real AZERTY keyboard on Windows (QWERTZ done, 2026-11-13).
 - Shortcuts shown in menus need the label of the user's layout (plan §5.5); the Keyboard
   Map API (`navigator.keyboard.getLayoutMap()`) exists in Chromium but not in WebKit
   (unverified; to check in M1).
@@ -68,3 +73,4 @@ non-English layouts)
 ## Changelog
 
 - 2026-11-11: created in spike S2 (shortcut rules, QWERTZ test on Linux)
+- 2026-11-13: QWERTZ and AltGr on Windows (WebView2) verified; the Ctrl+Alt claim corrected

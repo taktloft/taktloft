@@ -5,9 +5,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ADR 0005: The built-in guitar sound (spike S4)
 
-- **Status:** built and measured on Linux, 2026-11-11. **The go/no-go on the physical model
-  is open**: it is the blind listening test in part 4 of the
-  [Windows test session](../windows-test-session.md). NAM implementations compared the same
+- **Status:** built and measured on Linux, 2026-11-11. **Listening test 2026-11-13: no-go by
+  the rule** (amped −42 points, DI −33 against GP8), but the test is confounded: a score
+  compiler bug silenced about half of all repeated notes on a string, and palm mutes are
+  nearly inaudible (see [Listening test](#listening-test-2026-11-13)). Whether a bug-fixed
+  retest replaces the no-go is the owner's decision; the plan below assumes it does.
+  NAM implementations compared the same
   day (owner's go to build them); NAM's C++ core is in `crates/amp` for the desktop app,
   `nam-rs` stays for the web (decision 4, the C++ build accepted by the owner on 2026-11-11).
 - **Spike:** S4 (plan §17)
@@ -172,13 +175,115 @@ per core at 128 frames (amp + engine + cabinet): about 4 with `nam-rs`, 12 with 
 (SSE2, fast tanh), 20 with NAM core (AVX2, fast tanh). `nam-rs`'s README reports ~1.9 µs per
 sample for its standard fixture; we measure 3.7–4.4 µs here.
 
+### Windows (2026-11-13)
+
+Windows 11, Ryzen 7 3800X (the same CPU the Linux VM runs on, all 8 cores), the CI release
+build of `tonecheck` (no AVX2). Commands as in part 4 of the
+[Windows test session](../windows-test-session.md).
+
+| Check | Result |
+|---|---|
+| Tuning | largest error **0.02 cents**, as on Linux |
+| Engine, étude / 8 strings | median **0.14 %** / **0.98 %**, as on Linux |
+| NAM core, three real A2 (`SlimmableContainer`) captures from TONE3000 (high-gain, clean, bass amp) | median **8.5–10.0 %**, p99 12.7–17.4 %; `nam-rs` 14.8–15.4 % with spikes to 103 %; the two engines differ by 111–117 dB |
+| Cabinet, 500 ms IR | 0.47 % |
+| One amped guitar track | ≈ 9.4 % of a core: **about 10 tracks per core** at 128 frames |
+
+The real captures cost 20–40 % more than the A2 test model did on Linux (7.0 %); whether that
+is the captures or the Windows build's compiler flags is not known yet.
+
+### Listening test (2026-11-13)
+
+One listener (the owner), five excerpts of 8 bars from the band's own songs: a clean part, a
+palm-muted riff, a lead line (bends, hammer-ons, slides), a bass line and natural harmonics,
+each as an amped comparison (Taktloft, GP8 with its own amp, GP8's DI through our amp) and a
+DI comparison (Taktloft, GP8's DI). Three NAM captures (a high-gain amp for riff, lead and
+harmonics, a clean amp, a bass amp), the owner's cabinet IRs, GP8's DI trimmed by 14.6–20.4 dB
+to our DI's loudness so both drive the amps equally. Mean ratings, 0–100:
+
+| Excerpt | Amped: Taktloft / GP8 / GP8 DI + our amp | DI: Taktloft / GP8 |
+|---|---|---|
+| clean | 9 / 61 / 68 | 19 / 49 |
+| riff (palm-muted) | 0 / 66 / 41 | 0 / 13 |
+| lead | 0 / 51 / 27 | 0 / 50 |
+| bass | 11 / 42 / 77 | 0 / 20 |
+| natural harmonics | 41 / 51 / 62 | 0 / 51 |
+| **Mean** | **12.2 / 54.2 / 55.0** | **3.8 / 36.6** |
+
+By the rule: amped **−42** points against GP8 (−43 against GP8's DI through our amp), DI
+**−33**: **no-go**. The listener's notes: "a lot of notes that almost produce no sound at all",
+"palm mutes produce almost no sound", "missing lots of sounds again", "super fake" (harmonics,
+DI). Taktloft was never rated the most real.
+
+**Why notes go missing** (found after the test from the renders and the code; not yet fixed):
+
+1. **A note's release kills the next note on the same string.** The score compiler schedules
+   `Release` at a note's written end (`score.rs`, `push(note.end, …, Release)`) but jitters the
+   next note's start by ±1.5 ms (`beat_jitter`). When the next note comes early, the release
+   lands after its pluck, and because a release isn't tied to a note, it switches the *new* note
+   to the released damping (T60 80 ms). About half of all notes that follow another on the
+   same string are cut to a click: in the aligned, loudness-matched DI files ours is more than
+   25 dB below GP8's in 20–35 % of the 20 ms windows of the riff, lead and bass, and in none of
+   the clean part (arpeggios across strings) or the harmonics. The étude and the unit tests
+   never repeat a note on a string without a rest, so they missed it.
+2. **Palm mutes are nearly silent.** A palm mute moves the *pick* to 3.5 cm from the bridge
+   (`string.rs`, `excite`), which makes the excitation pulse very narrow (mostly highs), and the
+   palm damping then removes the highs within 50 ms (T60 0.05 s above 4 kHz). On a guitar the
+   pick stays where it is and the palm damps the string near the bridge: the note is short and
+   dark, not quiet. 52 of the riff's 124 notes are palm-muted.
+
+So three of the five excerpts (riff, lead, bass) measured these bugs more than the model. The
+other two don't clear the bar either: the clean part rates 9 against 61–68 amped and 19 against
+49 as DI, and the harmonics 0 against 51 as DI. Even without the bugs the model is far from
+GP8's sampled guitar; how far, only a retest can say.
+
+### Plan to make it sound real
+
+In this order; each step ends with numbers or a listening check, so the next step starts
+from what was learned. The owner's ears are the measure (Claude can't listen); 15 minutes of
+A/B per step is enough.
+
+1. **Fix the two bugs, with tests that would have caught them** (days). A release carries the
+   note it ends (or the compiler drops a release that falls after the next pluck on the
+   string); jitter applies to start and end alike. Palm mute keeps the pick position and damps
+   the string instead: the fundamental decays in ~0.15–0.3 s, the highs faster, the level
+   stays. Tests: repeated notes on one string keep their level (each within a few dB of the
+   first); a palm-muted note's first 50 ms within ~6 dB of an open note's.
+2. **An objective check before the ears: `tonecheck compare`** (days). Per-note level and
+   spectral centroid of our render against an aligned reference (GP8's DI, or a recorded DI):
+   lists notes more than 10 dB quieter, or much brighter or duller. It would have found both
+   bugs without a listener. Run it on every excerpt before each listening round.
+3. **Fix the test tools** (a day): `tonecheck render`/`amp` clip their 24-bit output at
+   0 dBFS (the session had to lower the IRs by 15–30 dB), and `abtest`'s envelope search
+   misplaces amped high-gain audio by 0.3–4 s (the session had to cut the GP8 files and give
+   positions by hand). Write float WAVs or scale; accept a fixed offset per source
+   (`--source label=file@0.204`) and search only a window around it.
+4. **Retest the same excerpts** (an hour, plus listeners). Same files from GP8, same amps and
+   IRs, the bug-fixed renders. This decides between "iterate" and "no-go" (the owner decides
+   whether the rule applies to this retest).
+5. **If it is close (−5 to −15 amped): tune by ear**, a week at most, as the rule allows, on
+   what the listener names: pick attack (the synthesized pulse and noise against a recorded
+   pick; the plan's sampled pick excitation of §12.3 needs a few dozen recorded DI plucks),
+   decay times per string and fret, the pickup's resonance, the bass's finger attack, the
+   harmonics (now nearly a sine: a real harmonic keeps some of the other partials and the pick
+   noise). Missing physics, in order of likely audibility: the second polarization (beating in
+   long notes), fret and finger noise, body resonance for clean parts, sympathetic strings.
+   Also playing, not physics: every note of the test was *mf* with ±5 % velocity; real players
+   accent beats and vary the pick strength, which a performance layer can add.
+6. **If it stays far (below −15): build the sampled DI** (tier 3 of §12.3) as the default
+   guitar, through the same NAM chain, and keep the model where samples are weak (bass,
+   extended-range strings, the web) if a retest there says so.
+
+Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
+every plan, and the test tools are needed for any sound decision.
+
 ## Exit criteria
 
 | Criterion | Status |
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **open**: the owner runs part 4 of the Windows test session; the rule above decides |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** (2026-11-13), confounded by two bugs; retest after the fixes is the owner's call (below) |
 
 ## Consequences and open points
 

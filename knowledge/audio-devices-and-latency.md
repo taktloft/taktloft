@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-10
+updated: 2026-11-13
 area: audio, platforms
 ---
 
@@ -48,13 +48,29 @@ playback at 128 frames ran without xruns.
   (18 late callbacks; no real-time priority). **verified**: own measurement, `audiocheck play`,
   2026-11-10
 
+### The Windows test machine (2026-11-13)
+
+- PreSonus Studio 24c with its own ASIO driver ("Studio USB ASIO Driver", Universal Control
+  3.6.1): through cpal it offers 2 channels at 48 kHz, I32, buffers 16–2048 frames.
+  WASAPI shared mode gives 480-frame periods (10 ms) on every 48 kHz device; callbacks came
+  as 480–1056 frames. **verified**: `audiocheck devices` and `play`, 2026-11-13
+- ASIO at 128 frames: the benchmark song on the SoundFont played 60 s with 0 overruns and
+  0 late callbacks (average 3.5 %, worst 18.5 % of a buffer). **verified**: own measurement,
+  2026-11-13
+- cpal's ASIO backend reported **no xruns** even when every callback overran (64 plugin
+  chains, 237 % load, the stream running at less than half speed): with ASIO, overruns
+  (processing longer than the buffer) and late callbacks are the only signs of trouble.
+  **verified**: own measurement, 2026-11-13
+- Several ASIO drivers can be registered (here 13, from earlier interfaces and Voicemeeter);
+  cpal's default was the connected one here, but a device name is the safe choice.
+  **verified**: registry `HKLM\SOFTWARE\ASIO` and `audiocheck devices`, 2026-11-13
+
 ## Open questions
 
-- What period does WASAPI shared mode give on the Windows test machine, and does its audio
-  interface have an ASIO driver?
 - Does cpal's native PipeWire backend avoid the bridge's limits? (Needs
   `libpipewire-0.3-dev` and libclang to build.)
 
 ## Changelog
 
 - 2026-11-10: created during spike S3
+- 2026-11-13: the Windows test machine (ASIO and WASAPI periods, ASIO reports no xruns)
