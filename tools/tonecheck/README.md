@@ -22,8 +22,9 @@ cargo build --release -p tonecheck
 ./target/release/tonecheck abtest --out test --name lead --source taktloft=ours.wav --source gp8=gp8.wav
 ```
 
-Everything runs at 48 kHz (what NAM models expect). WAV files are written as 24-bit stereo
-with both channels the same; any WAV (16/24/32-bit, float, any rate) is read.
+Everything runs at 48 kHz (what NAM models expect). WAV files are written as 32-bit float
+stereo with both channels the same, so an amp model's output above 0 dBFS is kept, not
+clipped; any WAV (16/24/32-bit, float, any rate) is read.
 
 **Privacy:** renders and excerpts of corpus songs stay on the machine where they were made,
 like the songs themselves. The étude is ours and may be shared.
@@ -70,7 +71,9 @@ tanh), and the cabinet convolution (40 ms and 500 ms impulse responses). Allocat
 
 **`abtest`** prepares one excerpt for the blind test. The first `--source` is the reference:
 `--start`/`--end` (seconds) cut the excerpt from it, and the same passage is found in the
-other sources by correlating their envelopes (so a whole-song export works). All are
+other sources by correlating their envelopes (so a whole-song export works). The search can
+miss in amped high-gain audio, whose envelope is nearly flat: when you know where the excerpt
+starts in a file, give it as `label=file.wav@SECONDS` and that file is cut there. All are
 resampled to 48 kHz, mixed to mono, matched to −20 LUFS (BS.1770), faded in and out over
 10 ms and written as `<name>__<label>.wav`, together with `abtest.html`. Run it once per
 excerpt into the same folder.

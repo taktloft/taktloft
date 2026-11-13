@@ -82,27 +82,31 @@ pub fn read_mono(path: &Path) -> Result<Audio> {
     bail!("{}: no audio data", path.display())
 }
 
-/// Writes mono `samples` as a 24-bit stereo WAV (both channels the same).
-pub fn write_stereo24(path: &Path, samples: &[f32], sample_rate: u32) -> Result<()> {
-    let data_len = (samples.len() * 6) as u32;
-    let mut out = Vec::with_capacity(44 + data_len as usize);
+/// Writes mono `samples` as a 32-bit float stereo WAV (both channels the same). Float, so
+/// a loud amp model's output above 0 dBFS is kept rather than clipped.
+pub fn write_stereo(path: &Path, samples: &[f32], sample_rate: u32) -> Result<()> {
+    let data_len = (samples.len() * 8) as u32;
+    let mut out = Vec::with_capacity(58 + data_len as usize);
     out.extend_from_slice(b"RIFF");
-    out.extend_from_slice(&(36 + data_len).to_le_bytes());
+    out.extend_from_slice(&(50 + data_len).to_le_bytes());
     out.extend_from_slice(b"WAVEfmt ");
-    out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&1u16.to_le_bytes()); // PCM
+    out.extend_from_slice(&18u32.to_le_bytes());
+    out.extend_from_slice(&3u16.to_le_bytes()); // IEEE float
     out.extend_from_slice(&2u16.to_le_bytes()); // channels
     out.extend_from_slice(&sample_rate.to_le_bytes());
-    out.extend_from_slice(&(sample_rate * 6).to_le_bytes());
-    out.extend_from_slice(&6u16.to_le_bytes());
-    out.extend_from_slice(&24u16.to_le_bytes());
+    out.extend_from_slice(&(sample_rate * 8).to_le_bytes());
+    out.extend_from_slice(&8u16.to_le_bytes());
+    out.extend_from_slice(&32u16.to_le_bytes());
+    out.extend_from_slice(&0u16.to_le_bytes()); // no extension
+    out.extend_from_slice(b"fact");
+    out.extend_from_slice(&4u32.to_le_bytes());
+    out.extend_from_slice(&(samples.len() as u32).to_le_bytes());
     out.extend_from_slice(b"data");
     out.extend_from_slice(&data_len.to_le_bytes());
     for s in samples {
-        let v = (s.clamp(-1.0, 1.0) * 8_388_607.0).round() as i32;
-        let b = v.to_le_bytes();
-        out.extend_from_slice(&b[..3]);
-        out.extend_from_slice(&b[..3]);
+        let b = s.to_le_bytes();
+        out.extend_from_slice(&b);
+        out.extend_from_slice(&b);
     }
     std::fs::write(path, out).with_context(|| format!("writing {}", path.display()))
 }
@@ -157,8 +161,9 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("tonecheck-wav-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let path = dir.join("t.wav");
-        let samples: Vec<f32> = (0..1000).map(|i| (i as f32 * 0.05).sin() * 0.5).collect();
-        write_stereo24(&path, &samples, 48000).unwrap();
+        // Above full scale on purpose: float output keeps it.
+        let samples: Vec<f32> = (0..1000).map(|i| (i as f32 * 0.05).sin() * 2.5).collect();
+        write_stereo(&path, &samples, 48000).unwrap();
         let back = read_mono(&path).unwrap();
         assert_eq!(back.sample_rate, 48000);
         assert_eq!(back.samples.len(), samples.len());

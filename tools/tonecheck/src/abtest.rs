@@ -23,6 +23,9 @@ pub const PAGE: &str = include_str!("../abtest.html");
 pub struct Source {
     pub label: String,
     pub path: PathBuf,
+    /// Where the excerpt starts in this file, seconds, when known; otherwise it is searched
+    /// for (which can miss in amped, heavily compressed audio).
+    pub offset: Option<f64>,
 }
 
 /// Integrated loudness after ITU-R BS.1770-4 (K-weighting, 400 ms blocks, absolute and
@@ -159,6 +162,8 @@ pub fn prepare(
     for (source, audio) in sources.iter().zip(&loaded) {
         let offset = if std::ptr::eq(audio, reference) {
             from
+        } else if let Some(seconds) = source.offset {
+            (seconds.max(0.0) * f64::from(RATE)).round() as usize
         } else {
             find_offset(excerpt, audio)
         };
@@ -183,7 +188,7 @@ pub fn prepare(
         }
         let peak = cut.iter().fold(0.0f32, |m, s| m.max(s.abs()));
         let path = out.join(format!("{name}__{}.wav", source.label));
-        wav::write_stereo24(&path, &cut, RATE)?;
+        wav::write_stereo(&path, &cut, RATE)?;
         println!(
             "  {:<12} offset {:>8.3} s, {:>6.1} LUFS → {TARGET_LUFS} LUFS, peak {:>6.1} dBFS{}",
             source.label,

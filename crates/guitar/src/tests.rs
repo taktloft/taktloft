@@ -191,6 +191,42 @@ fn notes_ring_and_releases_damp() {
 }
 
 #[test]
+fn a_palm_mute_is_short_but_not_quiet() {
+    let setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
+    let s = |t: f64| (t * f64::from(FS)) as usize;
+    let note = |mute: Mute| {
+        render(
+            &setup,
+            &[(
+                0.0,
+                0,
+                Action::Pluck {
+                    pitch: 40.0,
+                    velocity: 0.8,
+                    attack: Attack::Pick,
+                    mute,
+                    harmonic: 1,
+                    upstroke: false,
+                },
+            )],
+            1.0,
+        )
+    };
+    let open = note(Mute::Open);
+    let palm = note(Mute::Palm);
+    let attack = |x: &[f32]| rms(&x[..s(0.03)]);
+    // The pick strikes as hard as ever: within 10 dB of an open note at first …
+    assert!(
+        attack(&palm) > attack(&open) * 0.316,
+        "open {:.4}, palm {:.4}",
+        attack(&open),
+        attack(&palm)
+    );
+    // … and the palm stops it soon after.
+    assert!(rms(&palm[s(0.5)..s(0.7)]) < rms(&open[s(0.5)..s(0.7)]) * 0.01);
+}
+
+#[test]
 fn a_new_pluck_stops_the_old_note_on_its_string() {
     let setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
     let out = render(&setup, &[(0.0, 2, pluck(50.0)), (0.3, 2, pluck(57.0))], 1.0);
@@ -263,6 +299,41 @@ fn the_etude_compiles_and_renders() {
         assert!(out.iter().all(|s| s.is_finite()), "{}", phrase.name);
         // A DI level: audible, never near clipping.
         assert!(peak > 0.01 && peak < 0.9, "{}: peak {peak}", phrase.name);
+    }
+}
+
+#[test]
+fn a_release_never_cuts_the_next_note_on_its_string() {
+    // Starts are humanized and strummed, written ends are not: the next note on a string can
+    // start a moment before the previous one ends. That note's release must not land after
+    // the new pluck, or it damps the new note to a click.
+    let score = etude::score();
+    for phrase in etude::phrases() {
+        for seed in 1..=20 {
+            let options = Options {
+                seed,
+                ..Options::default()
+            };
+            let perf = compile(&score, phrase.track, phrase.bars.clone(), FS, &options).unwrap();
+            let mut started = [None::<u64>; 16];
+            for &(frame, string, action) in &perf.events {
+                let last = &mut started[usize::from(string)];
+                match action {
+                    Action::Pluck { .. } | Action::Legato { .. } => *last = Some(frame),
+                    Action::Release => {
+                        // Every note lasts at least 30 ms; a release within 10 ms of a pluck
+                        // belongs to the note before.
+                        let since = last.map_or(u64::MAX, |start| frame - start);
+                        assert!(
+                            since >= u64::from(FS / 100),
+                            "{} seed {seed}: a release {since} frames after a pluck",
+                            phrase.name
+                        );
+                    }
+                    _ => {}
+                }
+            }
+        }
     }
 }
 
