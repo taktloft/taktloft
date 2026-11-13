@@ -170,28 +170,10 @@ fn notes_ring_and_releases_damp() {
         after < early * 1e-3,
         "early {early:.4}, after release {after:.6}"
     );
-
-    let palm = render(
-        &setup,
-        &[(
-            0.0,
-            0,
-            Action::Pluck {
-                pitch: 40.0,
-                velocity: 0.8,
-                attack: Attack::Pick,
-                mute: Mute::Palm,
-                harmonic: 1,
-                upstroke: false,
-            },
-        )],
-        1.0,
-    );
-    assert!(rms(&palm[s(0.6)..s(0.8)]) < early * 0.01);
 }
 
 #[test]
-fn a_palm_mute_is_short_but_not_quiet() {
+fn a_palm_mute_keeps_its_body_and_loses_its_treble() {
     let setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
     let s = |t: f64| (t * f64::from(FS)) as usize;
     let note = |mute: Mute| {
@@ -222,8 +204,25 @@ fn a_palm_mute_is_short_but_not_quiet() {
         attack(&open),
         attack(&palm)
     );
-    // … and the palm stops it soon after.
-    assert!(rms(&palm[s(0.5)..s(0.7)]) < rms(&open[s(0.5)..s(0.7)]) * 0.01);
+    // … the palm near the bridge barely damps the fundamental, which keeps ringing (the
+    // "chug") …
+    let later = s(0.3)..s(0.5);
+    let f0 = hz(40.0);
+    let body = |x: &[f32]| magnitude(&x[later.clone()], f0);
+    assert!(
+        body(&palm) > body(&open) * 0.3,
+        "fundamental after 0.3 s: open {:.4}, palm {:.4}",
+        body(&open),
+        body(&palm)
+    );
+    // … and stops the partials with an antinode near it: the 12th is gone by then.
+    let treble = |x: &[f32]| magnitude(&x[later.clone()], 12.0 * f0);
+    assert!(
+        treble(&palm) < treble(&open) * 0.03,
+        "12th partial after 0.3 s: open {:.5}, palm {:.5}",
+        treble(&open),
+        treble(&palm)
+    );
 }
 
 #[test]

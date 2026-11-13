@@ -318,6 +318,42 @@ float WAVs, and `abtest` takes a known start per source (`label=file.wav@SECONDS
 per-note comparison was done by hand for the retest (20 ms levels of the aligned DI files);
 the tool is still to build.
 
+### Iteration after the retest (2026-11-13, night)
+
+Research first ([`knowledge/string-synthesis-research.md`](../../knowledge/string-synthesis-research.md)):
+measured decay of solid-body guitar strings (Paté et al. 2014), a palm-muting study (Biral et
+al. 2014), flageolet and dual-polarization models. Then a local lab (scratch code, not in the
+repository) rendered the five excerpts' DI with the engine and measured them against GP8's DI
+(a sampled guitar, aligned): the third-octave spectrum, and per note the attack level and
+decay rate in three bands (60–300 Hz, 0.3–1.5 kHz, 1.5–6 kHz). Changes, each kept only if it
+moved the numbers towards GP8:
+
+| Change | Why |
+|---|---|
+| Pick contact as a share of the string (6–2.5 % of the length, softer to harder), so the attack's lowpass sits at f0/(π·share) instead of a fixed 1.2–10 kHz; ±15 % per stroke | the attack's top band was 10–20 dB brighter than GP8's on every excerpt, worst on low notes |
+| Pickup resonance humbucker 3 kHz Q 1.6 → 3.2 kHz Q 0.8, single coil 4.5 kHz Q 2.2 → 3.5 kHz Q 1.5, bass 2.5 kHz → 1.2 kHz | a 1–4 kHz hump of +10–20 dB |
+| Decay at 4 kHz 0.35/0.9 s (wound/plain) → 0.7/1.5 s; bass 0.25 → 0.15 s; fundamental 10 s·(f/82 Hz)^−0.6 → 12 s·(f/82 Hz)^−0.4 | our top band decayed twice as fast as GP8's (−37…−52 vs −21…−27 dB/s); Paté's damping model gives ~1.3 s at 4 kHz for a plain string |
+| Palm mute: a damper 3 cm from the bridge, as a lowpass shelf in the loop at c/(8x) taking 42 % of the treble per period, on a base decay of 4 s / 0.4 s; phase delay compensated | our palm-muted notes lost their low band at −206 dB/s against GP8's −26 |
+| Natural and artificial harmonics: the normal pluck on the full string plus a finger at the node for 40 ms (a comb averaging the loop over n equal shifts, 70 % per period), so non-node partials die and a residual fundamental remains on low strings | "8-bit"; the harmonics' low band was 12 dB short |
+| Pick position 9 → 11 cm, ±10 % per stroke; upstrokes 10 % softer | Paté's typical 12 cm; identical repeated notes |
+
+Measured against GP8's DI (same lab, before → after; pickups as a guitarist would choose:
+bridge humbucker for the riff, neck humbucker for the clean part, lead and harmonics):
+
+| Excerpt | Spectrum deviation 100 Hz–5 kHz | Attack, top band vs GP8 | Top-band decay, ours vs GP8 |
+|---|---|---|---|
+| clean | 8.4 → 6.2 dB | +14.3 → +0.4 dB | −43 → −22 vs −21 dB/s |
+| riff, open notes | 4.9 → 3.5 dB | +11.5 → +0.1 dB | −52 → −24 vs −27 dB/s |
+| riff, palm-muted | | +20.2 → +4.6 dB | low band −206 → −41 vs −26 dB/s; level at the note's end +0.9 dB (low), +6.5 (mid), −6.6 (top) vs GP8 |
+| lead | 4.8 → 3.5 dB | +10.0 → −0.8 dB | −37 → −23 vs −23 dB/s |
+| bass | 7.1 → 6.7 dB | +15.6 → +5.9 dB | mid band −12 → −15 vs −26 dB/s |
+| natural harmonics | 7.7 → 7.5 dB | +9.3 → −2.9 dB; low band −12.1 → +1.0 dB | −40 → −12 vs −25 dB/s |
+
+The bass stays brighter than GP8's in 0.5–1 kHz; GP8's bass is very dark and we didn't chase
+one reference further. Not done in this round: the second polarization (beating, two-stage
+decay), pickup nonlinearity, pick and string noise above 5 kHz (ours is still 10–20 dB below
+GP8 there).
+
 Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
 every plan, and the test tools are needed for any sound decision.
 

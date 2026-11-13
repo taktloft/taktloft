@@ -7,9 +7,14 @@
 //! change smoothly (bends, slides, vibrato), followed by a loss filter (frequency-dependent
 //! decay) and a dispersion allpass (inharmonicity of a stiff string). A pluck adds a short
 //! excitation into the loop: a pulse whose width is the pick's distance from the bridge
-//! (this gives the comb-shaped spectrum of a plucked string), softened by the pick's
-//! hardness, plus a little noise. The output is taken like a magnetic pickup sees it: the
-//! loop signal minus a copy delayed by the pickup's distance from the bridge.
+//! (this gives the comb-shaped spectrum of a plucked string), rounded by the width of the
+//! pick's contact, which varies a little from stroke to stroke, plus a little noise. The
+//! output is taken like a magnetic pickup sees it: the loop signal minus a copy delayed by
+//! the pickup's distance from the bridge.
+//!
+//! Two of the player's hands act on the loop: a palm near the bridge (palm mute) is a
+//! lowpass shelf that stops the upper partials and leaves the body; a finger touching a node
+//! for a moment (harmonic) is a comb that keeps only the partials with a node there.
 
 use std::f64::consts::PI;
 
@@ -96,6 +101,14 @@ pub struct StringVoice {
     contact_pos: usize,
     contact_ramp: usize,
     contact_floor: f32,
+    /// The palm resting near the bridge (palm mute): a lowpass shelf in the loop.
+    palm_pole: f32,
+    palm_mix: f32,
+    palm_state: f32,
+    /// Natural or artificial harmonic: which one (1 = none) and how long the finger still
+    /// touches the node, in samples.
+    touch_n: u8,
+    touch_left: usize,
 
     active: bool,
     quiet_blocks: u32,
@@ -113,6 +126,16 @@ struct Glide {
 
 /// Pitch smoothing time constant (fret steps of a slide, hammer-ons).
 const SMOOTH_SECONDS: f64 = 0.0015;
+
+/// Where the palm rests for a palm mute, metres from the bridge.
+const PALM_POSITION: f64 = 0.03;
+/// Share of the treble the palm takes per period (a shelf: the treble keeps 1 − this).
+const PALM_MIX: f64 = 0.42;
+
+/// How long the finger touches the node for a harmonic, and how much of the string it
+/// reaches per period.
+const TOUCH_SECONDS: f64 = 0.04;
+const TOUCH_MIX: f32 = 0.7;
 
 impl StringVoice {
     pub fn new(spec: StringSpec, fs: f64, seed: u32) -> StringVoice {
@@ -160,6 +183,11 @@ impl StringVoice {
             contact_pos: 0,
             contact_ramp: 1,
             contact_floor: 0.0,
+            palm_pole: 0.0,
+            palm_mix: 0.0,
+            palm_state: 0.0,
+            touch_n: 1,
+            touch_left: 0,
             active: false,
             quiet_blocks: 0,
             control_pos: 0,
@@ -189,6 +217,14 @@ impl StringVoice {
         let was_active = self.active;
         self.fret_pitch = pitch;
         self.harmonic_offset = 12.0 * f64::from(harmonic.max(1)).log2();
+        // A harmonic: the string is plucked as usual while a finger touches it at a node for
+        // a moment (`render`).
+        self.touch_n = harmonic.max(1);
+        self.touch_left = if harmonic > 1 {
+            (TOUCH_SECONDS * self.fs) as usize
+        } else {
+            0
+        };
         self.target = pitch;
         self.pitch = pitch;
         self.glide = None;
@@ -199,6 +235,12 @@ impl StringVoice {
             Mute::Palm => Damping::Palm,
             Mute::Dead => Damping::Dead,
         };
+        (self.palm_pole, self.palm_mix) = if mute == Mute::Palm {
+            self.palm_filter()
+        } else {
+            (0.0, 0.0)
+        };
+        self.palm_state = 0.0;
         self.retune_now();
         if was_active {
             // The pick touches the string before releasing it: the old vibration mostly
@@ -216,7 +258,7 @@ impl StringVoice {
             self.loss.reset();
             self.dispersion.reset();
         }
-        self.excite(velocity, attack, mute, harmonic, upstroke);
+        self.excite(velocity, attack, mute, upstroke);
         self.active = true;
         self.quiet_blocks = 0;
     }
@@ -232,6 +274,8 @@ impl StringVoice {
         self.glide = None;
         self.vibrato_depth = 0.0;
         self.damping = Damping::Ringing;
+        self.palm_mix = 0.0;
+        self.touch_left = 0;
         let level = match attack {
             Attack::Hammer => 0.3,
             Attack::Pull => 0.35,
@@ -242,7 +286,7 @@ impl StringVoice {
             // The finger hitting (or leaving) the string adds a small pluck at the new
             // length; computed when the pitch has arrived.
             self.retune_target_period();
-            self.excite(velocity * level, attack, Mute::Open, 1, false);
+            self.excite(velocity * level, attack, Mute::Open, false);
         }
     }
 
@@ -286,9 +330,27 @@ impl StringVoice {
             }
             self.control_pos = (self.control_pos + 1) % CONTROL;
 
-            let read = self.line.read_lagrange(self.delay);
+            let mut read = self.line.read_lagrange(self.delay);
+            if self.touch_left > 0 {
+                // A finger lightly touching the string at 1/n of its length: only partials
+                // with a node there pass. The average of the loop at n equal shifts of a
+                // period keeps exactly the multiples of n·f0 (a "ripple filter" in the loop;
+                // Pakarinen's damper at the node, knowledge/string-synthesis-research.md).
+                let n = usize::from(self.touch_n);
+                let step = self.delay / n as f32;
+                let mut sum = read;
+                for k in 1..n {
+                    sum += self.line.read_linear(self.delay - step * k as f32);
+                }
+                read += TOUCH_MIX * (sum / n as f32 - read);
+                self.touch_left -= 1;
+            }
             self.delay += self.delay_step;
             let mut y = self.dispersion.process(self.loss.process(read));
+            if self.palm_mix > 0.0 {
+                self.palm_state = y + self.palm_pole * (self.palm_state - y);
+                y += self.palm_mix * (self.palm_state - y);
+            }
             if self.contact_left > 0 {
                 let ramp = 1.0 - (self.contact_pos as f32 / self.contact_ramp as f32).min(1.0);
                 y *= self.contact_floor + (1.0 - self.contact_floor) * ramp;
@@ -347,21 +409,21 @@ impl StringVoice {
             self.vibrato_phase += 2.0 * PI * self.vibrato_rate * dt;
             self.vibrato_fade = (self.vibrato_fade + dt / 0.15).min(1.0);
         }
-        let new_delay = self.loop_delay(self.pitch + self.harmonic_offset + self.vibrato_offset());
+        let new_delay = self.loop_delay(self.pitch + self.vibrato_offset());
         self.delay_step = (new_delay - self.delay) / CONTROL as f32;
     }
 
     /// Jumps the loop straight to the current target (no smoothing), for a new pluck.
     fn retune_now(&mut self) {
         self.pitch = self.target;
-        self.delay = self.loop_delay(self.pitch + self.harmonic_offset);
+        self.delay = self.loop_delay(self.pitch);
         self.delay_step = 0.0;
         self.control_pos = 1;
     }
 
     /// Recomputes the pickup comb for the target pitch (the loop follows smoothly).
     fn retune_target_period(&mut self) {
-        let f0 = pitch_to_hz(self.target + self.harmonic_offset);
+        let f0 = pitch_to_hz(self.target);
         self.set_pickup(self.fs / f0);
     }
 
@@ -386,9 +448,24 @@ impl StringVoice {
         let period = self.fs / f0;
         self.set_pickup(period);
         let w = 2.0 * PI * f0 / self.fs;
-        let filters = loss_phase_delay(self.loss_a, w)
+        let mut filters = loss_phase_delay(self.loss_a, w)
             + DISPERSION_STAGES as f64 * allpass_phase_delay(self.dispersion_c, w);
+        if self.palm_mix > 0.0 {
+            filters += palm_phase_delay(f64::from(self.palm_pole), f64::from(self.palm_mix), w);
+        }
         ((period - filters) as f32).clamp(2.0, self.line.capacity() as f32 - 4.0)
+    }
+
+    /// The palm rests on the string a few centimetres from the bridge. A damper there barely
+    /// touches the low partials, which hardly move so close to the end, and stops the ones
+    /// with an antinode near it: modal damping grows with sin²(nπx/L), steeply up to about
+    /// c/(8x) and level above (knowledge/string-synthesis-research.md). In the loop: a
+    /// lowpass shelf at that corner whose treble loses a fixed share per period.
+    fn palm_filter(&self) -> (f32, f32) {
+        let wave_speed = 2.0 * self.spec.scale * pitch_to_hz(self.spec.open_pitch);
+        let corner = wave_speed / (8.0 * PALM_POSITION);
+        let pole = (-2.0 * PI * corner / self.fs).exp();
+        (pole as f32, PALM_MIX as f32)
     }
 
     /// The pickup sees the string at its distance from the bridge: a comb with a delay of
@@ -407,18 +484,27 @@ impl StringVoice {
     }
 
     /// Writes the excitation for a pluck into the buffer, to be added to the loop.
-    fn excite(&mut self, velocity: f32, attack: Attack, mute: Mute, harmonic: u8, upstroke: bool) {
+    fn excite(&mut self, velocity: f32, attack: Attack, mute: Mute, upstroke: bool) {
         let velocity = f64::from(velocity.clamp(0.0, 1.0));
         let fretted_period = self.fs / pitch_to_hz(self.fret_pitch);
-        let loop_period = fretted_period / f64::from(harmonic.max(1));
+        let loop_period = fretted_period;
         let length = self.vibrating_length();
         // A palm mute doesn't move the pick: the palm damps the string near the bridge (the
-        // palm damping), the pick strikes where it always does.
-        let position = self.spec.pluck_position;
+        // palm damping), the pick strikes where it always does. No two strokes are the same,
+        // though: the pick lands a little nearer to or further from the bridge (±10 %) and
+        // touches the string a little differently (±15 %), so repeated notes don't sound
+        // like copies of one another.
+        let position = self.spec.pluck_position * (1.0 + 0.1 * f64::from(self.rng.bipolar()));
+        let touch = 1.0 + 0.15 * f64::from(self.rng.bipolar());
+        // A pick or finger touches a stretch of the string, not a point, which rounds the
+        // corner of the plucked shape: a lowpass relative to the note's own fundamental, at
+        // f0 / (π · contact width as a share of the length). Harder strokes are narrower.
+        let f0 = self.fs / fretted_period;
+        let contact = |share: f64| (f0 / (PI * share)).clamp(300.0, 8000.0);
         let (cutoff, noise, level) = match attack {
-            Attack::Pick => (1200.0 + 9000.0 * velocity * velocity, 0.06, 1.0),
+            Attack::Pick => (contact((0.06 - 0.035 * velocity) * touch), 0.06, 1.0),
             // A fingertip is wide and soft: the string rolls off it slowly.
-            Attack::Finger => (200.0 + 1200.0 * velocity * velocity, 0.01, 1.4),
+            Attack::Finger => (contact((0.08 - 0.02 * velocity) * touch), 0.01, 1.4),
             Attack::Tap => (1500.0 + 2000.0 * velocity, 0.02, 0.7),
             Attack::Hammer | Attack::Pull => (1500.0 + 2500.0 * velocity, 0.0, 1.0),
             Attack::Slide => (2000.0, 0.0, 0.0),
@@ -428,18 +514,13 @@ impl StringVoice {
             Mute::Dead => (cutoff * 0.8, 0.5),
             Mute::Open => (cutoff, noise),
         };
-        // A harmonic is nearly a sine at its pitch: a wide, soft pulse.
-        let (width, cutoff) = if harmonic > 1 {
-            (0.5 * loop_period, cutoff.min(2.0 * self.fs / loop_period))
-        } else {
-            (
-                (position / length).clamp(0.02, 0.5) * fretted_period,
-                cutoff,
-            )
-        };
+        // A harmonic gets the same pluck: the finger at the node does the rest (`touch`).
+        let width = (position / length).clamp(0.02, 0.5) * fretted_period;
         // Level: a hard six-string strum peaks around −10 dBFS, a single note around −18 dBFS,
         // as a humbucker into an interface whose 0 dBFS is +12 dBu (amp::DI_DBU_AT_0_DBFS).
-        let amplitude = (0.095 * velocity.powf(1.3) * level) as f32;
+        // An upstroke catches the string a little more lightly than a downstroke.
+        let stroke = if upstroke { 0.9 } else { 1.0 };
+        let amplitude = (0.095 * velocity.powf(1.3) * level * stroke) as f32;
         let sign = if upstroke { -1.0 } else { 1.0 };
         let width = width.max(1.0);
         let pole = (-2.0 * PI * cutoff.min(0.45 * self.fs) / self.fs).exp() as f32;
@@ -465,11 +546,21 @@ impl StringVoice {
 }
 
 /// Loss filter coefficients `(g, a)` for a loop at `f0` with the given damping.
+/// Phase delay in samples at `w` (rad/sample) of the palm shelf
+/// `(1 − mix) + mix · (1 − pole) / (1 − pole·z⁻¹)`.
+fn palm_phase_delay(pole: f64, mix: f64, w: f64) -> f64 {
+    let (dr, di) = (1.0 - pole * w.cos(), pole * w.sin());
+    let den = dr * dr + di * di;
+    let (lr, li) = ((1.0 - pole) * dr / den, -(1.0 - pole) * di / den);
+    let (hr, hi) = (1.0 - mix + mix * lr, mix * li);
+    -hi.atan2(hr) / w
+}
+
 fn loss_for(spec: &StringSpec, f0: f64, damping: Damping, fs: f64) -> (f64, f64) {
     let open = pitch_to_hz(spec.open_pitch);
     let (t60, t60_high) = match damping {
         Damping::Ringing => ((spec.t60 * (open / f0).powf(0.6)).max(0.3), spec.t60_high),
-        Damping::Palm => (0.3, 0.05),
+        Damping::Palm => (4.0, 0.4),
         Damping::Released => (0.08, 0.02),
         Damping::Dead => (0.025, 0.008),
     };
