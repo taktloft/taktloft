@@ -498,8 +498,11 @@ pub fn compile(
                 );
             }
 
-            // How the note ends.
+            // How the note ends. Starts are humanized and strummed but ends are not, so the
+            // next note on this string can start a little before this one's written end; the
+            // release must come before that pluck, or it damps the new note instead.
             let length = note.end - note.start;
+            let stop = next.map_or(note.end, |n| note.end.min(n.start));
             let flows_on = next.is_some_and(|n| {
                 joined(note, n) && (n.tied || fx.hammer_pull || fx.slide_flags & 3 != 0)
             });
@@ -536,7 +539,7 @@ pub fn compile(
             }
             if fx.vibrato && !flows_on {
                 push(
-                    note.end,
+                    stop,
                     string,
                     Action::Vibrato {
                         depth: 0.0,
@@ -545,7 +548,7 @@ pub fn compile(
                 );
             }
             if !flows_on && !fx.let_ring {
-                push(note.end, string, Action::Release);
+                push(stop, string, Action::Release);
             }
         }
     }

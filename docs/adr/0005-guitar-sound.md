@@ -274,6 +274,15 @@ A/B per step is enough.
    guitar, through the same NAM chain, and keep the model where samples are weak (bass,
    extended-range strings, the web) if a retest there says so.
 
+**Progress.** Steps 1 and 3 done (2026-11-13): a note's release and the end of its vibrato
+come at the next note's actual start on the string when that is earlier than the written
+end; a palm mute keeps the pick position; tests check both (no release within 10 ms after a
+pluck on its string, over all étude phrases and 20 random seeds; a palm-muted note starts
+within 10 dB of an open one and is gone half a second later). `tonecheck` writes 32-bit
+float WAVs, and `abtest` takes a known start per source (`label=file.wav@SECONDS`). Step 2's
+per-note comparison was done by hand for the retest (20 ms levels of the aligned DI files);
+the tool is still to build.
+
 Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
 every plan, and the test tools are needed for any sound decision.
 

@@ -412,10 +412,9 @@ impl StringVoice {
         let fretted_period = self.fs / pitch_to_hz(self.fret_pitch);
         let loop_period = fretted_period / f64::from(harmonic.max(1));
         let length = self.vibrating_length();
-        let position = match mute {
-            Mute::Palm => 0.035,
-            _ => self.spec.pluck_position,
-        };
+        // A palm mute doesn't move the pick: the palm damps the string near the bridge (the
+        // palm damping), the pick strikes where it always does.
+        let position = self.spec.pluck_position;
         let (cutoff, noise, level) = match attack {
             Attack::Pick => (1200.0 + 9000.0 * velocity * velocity, 0.06, 1.0),
             // A fingertip is wide and soft: the string rolls off it slowly.

@@ -95,7 +95,8 @@ enum Command {
         /// Excerpt name (no "__")
         #[arg(long)]
         name: String,
-        /// label=file.wav, repeatable; the first is the reference the excerpt is cut from
+        /// label=file.wav, repeatable; the first is the reference the excerpt is cut from.
+        /// label=file.wav@SECONDS gives where the excerpt starts in that file (no search)
         #[arg(long, required = true)]
         source: Vec<String>,
         /// Start of the excerpt in the reference, seconds
@@ -228,9 +229,17 @@ fn main() -> Result<()> {
                     let (label, path) = s
                         .split_once('=')
                         .with_context(|| format!("--source {s:?}: expected label=file.wav"))?;
+                    let (path, offset) = match path.rsplit_once('@') {
+                        Some((file, seconds)) => match seconds.parse::<f64>() {
+                            Ok(seconds) => (file, Some(seconds)),
+                            Err(_) => (path, None),
+                        },
+                        None => (path, None),
+                    };
                     Ok(abtest::Source {
                         label: label.to_string(),
                         path: PathBuf::from(path),
+                        offset,
                     })
                 })
                 .collect::<Result<Vec<_>>>()?;
@@ -401,12 +410,12 @@ fn etude(out: &Path, print_tab: bool, args: &ChainArgs) -> Result<()> {
         );
         report("engine", &timing);
         let path = out.join(format!("{}-di.wav", phrase.name));
-        wav::write_stereo24(&path, &di, RATE)?;
+        wav::write_stereo(&path, &di, RATE)?;
         if let Some(chain) = chain.as_mut() {
             let (amped, timing) = run_chain(chain, &di);
             report("amp + cabinet", &timing);
             let path = out.join(format!("{}-amp.wav", phrase.name));
-            wav::write_stereo24(&path, &amped, RATE)?;
+            wav::write_stereo(&path, &amped, RATE)?;
             println!("  amped peak {:.1} dBFS", peak_db(&amped));
         }
     }
@@ -461,7 +470,7 @@ fn render(
         Options::default().tail
     );
     if let Some(path) = di_out {
-        wav::write_stereo24(path, &di, RATE)?;
+        wav::write_stereo(path, &di, RATE)?;
     }
     let result = match args.build()? {
         Some(mut chain) => {
@@ -471,7 +480,7 @@ fn render(
         }
         None => di,
     };
-    wav::write_stereo24(out, &result, RATE)?;
+    wav::write_stereo(out, &result, RATE)?;
     println!(
         "wrote {} (peak {:.1} dBFS)",
         out.display(),
@@ -488,7 +497,7 @@ fn amp_file(input: &Path, out: &Path, args: &ChainArgs) -> Result<()> {
     };
     let (amped, timing) = run_chain(&mut chain, &di);
     report("amp + cabinet", &timing);
-    wav::write_stereo24(out, &amped, RATE)?;
+    wav::write_stereo(out, &amped, RATE)?;
     println!("wrote {} (peak {:.1} dBFS)", out.display(), peak_db(&amped));
     Ok(())
 }

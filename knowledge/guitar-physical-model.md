@@ -28,7 +28,7 @@ sounding string, 135 KB as WebAssembly.
 | Fundamental decay to −60 dB, open string | 10 s at E2, ∝ f^−0.6 (≈ 2.2 s at 1 kHz) | 14 s at E1, ∝ f^−0.6 |
 | Decay at 4 kHz | 0.35 s wound (below G3), 0.9 s plain | 0.25 s (roundwound) |
 | Inharmonicity B, open string, ∝ 1/length² when fretted | 1.0e-4 wound, 1.5e-5 plain | 1.7e-4 |
-| Pluck position from the bridge | 0.09 m (pick); 0.035 m palm-muted (**wrong**, see the listening test below: the pick doesn't move for a palm mute) | 0.12 m (finger) |
+| Pluck position from the bridge | 0.09 m (pick), also when palm-muted (until 2026-11-13 a palm mute moved it to 0.035 m, which made palm mutes nearly silent) | 0.12 m (finger) |
 | Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m, single coils 0.04 / 0.16 m | 0.125 m (neck), 0.04 m (bridge) |
 | Pickup + cable resonance (lowpass) | humbucker 3.0 kHz Q 1.6; single coil 4.5 kHz Q 2.2 | 2.5 kHz Q 1.2 |
 | Palm mute / release / dead note decay | 0.3 s / 0.08 s / 0.025 s (fundamental) | same |
