@@ -350,7 +350,13 @@ bridge humbucker for the riff, neck humbucker for the clean part, lead and harmo
 | natural harmonics | 7.7 → 7.5 dB | +9.3 → −2.9 dB; low band −12.1 → +1.0 dB | −40 → −12 vs −25 dB/s |
 
 The bass stays brighter than GP8's in 0.5–1 kHz; GP8's bass is very dark and we didn't chase
-one reference further. Not done in this round: the second polarization (beating, two-stage
+one reference further.
+
+The third blind test (prepared 2026-11-13 with the CI build of commit d20e32f) uses the same
+excerpts, GP8 exports and cabinets; our renders with the pickups above; the clean Marshall
+capture "Clean Glass" instead of the high-gain one for the harmonics (the listener's note: the
+part is clean); GP8's DI trimmed by 9.8–18.2 dB to our DI's loudness; every file cut at its
+known position. No 20 ms window of our DI is more than 25 dB below GP8's in any excerpt. Not done in this round: the second polarization (beating, two-stage
 decay), pickup nonlinearity, pick and string noise above 5 kHz (ours is still 10–20 dB below
 GP8 there).
 
