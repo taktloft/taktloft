@@ -20,7 +20,7 @@ normalization are the host's job.
 may be shipped), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (the
 NAM plugin), [rust-crates](rust-crates.md) (crates in use),
 [guitar-physical-model](guitar-physical-model.md) (the DI signal that feeds the amp),
-[open-source-licences](open-source-licences.md) (NAM core MIT)
+[open-source-licences](open-source-licences.md) (NAM core MIT), [neural-guitar-synthesis](neural-guitar-synthesis.md) (a learned DI in front of the amp)
 
 ## Findings
 

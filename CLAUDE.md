@@ -35,6 +35,24 @@ so GitHub can't tell your pushes from the owner's.
 - Before opening a pull request, the checks under "Code" pass locally; after pushing, look at
   the CI run (`gh run list`, `gh run view`) and fix what fails.
 
+## Neural sound experiment: branch `neural-sound`, not `main`
+
+The learned guitar sound (a model that turns tab notes into a DI signal; plan §12.3) is
+explored on the long-lived branch `neural-sound`, next to `main`. It is merged into `main` only
+if it proves useful.
+
+- Everything for it (`ml/`, `tools/gpnotes`, training code, models, experiments) goes on
+  feature branches cut from `neural-sound`, with pull requests into `neural-sound`
+  (`gh pr create --base neural-sound`), never into `main`. The rules above apply the same way.
+- `main` carries on with the rest of Taktloft. To bring its changes into `neural-sound`, merge
+  `main` into it through a pull request; never rebase or force-push either branch.
+- Research for it goes into the vault as usual. Vault notes and plan entries can go to
+  `main` too (so `main` knows what is being explored); code and experiment results stay on
+  `neural-sound`.
+- The training data is private, like `bench/corpus/`: the band's recordings, tabs and
+  everything derived from them stay outside the repository. That includes the dataset, its
+  config, reports, plots and audio, and song, track and member names in code or docs.
+
 ## Documentation: every user-facing change updates the handbook
 
 Taktloft is for people who don't know it yet, so the user handbook (`handbook/`, set up at the
