@@ -777,10 +777,13 @@ replaces or complements the waveguide engine is open until a training spike show
 and what it costs at run time; main merges the branch only then.
 First training round (2026-11-14, `ml/neural/README.md` there), built like current speech
 synthesis ([neural-audio-generation](../knowledge/neural-audio-generation.md)): a
-flow-matching model turns per-string note features into a mel spectrogram (one 18.5 M model
-for all three instruments), and a GAN vocoder (BigVGAN-v2, MIT, fine-tuned on the band's DI
-against its discriminators) makes the waveform. It is judged by a blind test against the
-real recordings and the waveguide engine, as DI and through amps.
+flow-matching model turns per-string note features into a mel spectrogram (one 19.6 M model
+for all three instruments, with a harmonic prior of the tab's partials and the take's tone
+profile as a "voice prompt"), and a source-filter GAN vocoder (BigVGAN-v2, MIT, with the
+tab's pitches as excitation, fine-tuned on the band's DI against its discriminators) makes
+the waveform. A blind test against the real recordings and the waveguide engine, as DI and
+through amps (5 excerpts of 8 bars from held-out songs), is prepared; its result decides the
+next round.
 
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
 

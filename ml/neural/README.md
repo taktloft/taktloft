@@ -97,6 +97,25 @@ python3 listening.py build  OUT --chains chains.json   # {"riff": {"amp": "...na
 `OUT/test-di/abtest.html` and `OUT/test-amp/abtest.html` are the two tests (open, choose all
 the `.wav` files of that folder). Everything in `OUT` is private.
 
-## Results
+## Results of the first round (2026-11-14)
 
-See the end of this file once the first test has been run.
+Objective, on the held-out songs (`evaluate.py`, `hnr_check.py`); the listening test decides.
+
+| Step | What changed | Envelope r (el./bass/ac.) | Bass top band | Bass HNR |
+|---|---|---|---|---|
+| v1, 15 k | flow model on note features | 0.49 / 0.38 / 0.44 | +12 dB | |
+| v3, 20 k | + harmonic prior, tone profile, dropout | 0.58 / 0.51 / 0.52 | +4 dB | |
+| v3, 30 k, T 0.5 | sampling temperature 0.5 | 0.63 / 0.58 / 0.53 | +3.5 dB | −4.5 dB (BigVGAN) |
+| + source-filter vocoder | the tab's pitches as excitation | | | −0.9 dB (real: 2.5) |
+
+*Envelope r*: correlation of the frame level of generated and real audio given the
+recording's timing (1 = same envelope); *top band*: level above 3 kHz against the real one;
+*HNR*: energy at the tab's partials against energy between them (40 Hz–3 kHz).
+
+What didn't work or wasn't needed: plain GAN fine-tuning of BigVGAN-v2 on 4.5 h (copy
+synthesis ~10 % worse); fp16 for the vocoder (no faster on this card); freezing the
+vocoder's first stage (no memory saved). The flow model overfits after ~25 k steps
+(validation loss flat while training loss falls); more data or augmentation is the next lever.
+
+The listening test (`listening.py`) and its results: see the vault note and plan §12.3 once
+it has been run.
