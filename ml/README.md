@@ -8,7 +8,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
 Exploration (2026-11-14, plan §12.3): a small generative model that turns the notes of a tab
 into a realistic DI signal for electric guitar or bass, or into the mic signal of a steel-string
 acoustic guitar. Everything after the DI (amp, cabinet, effects) stays with the plugin chain.
-This folder holds the code that turns the band's album recordings into training data. The
+This folder holds the code that turns the band's album recordings into training data. **The
+target is always the real recording** (the edited DI or mic signal): the tab only says which
+notes are played, and synthetic audio (our engine's renders, stage 6) is at most an extra
+input or a pre-training aid, never what the model is measured against. Guitar Pro's own
+audio is not used. The
 data itself is private and never enters the repository. What the research says about such
 models, and why the data is cut the way it is, is in
 [`knowledge/neural-guitar-synthesis.md`](../knowledge/neural-guitar-synthesis.md).
