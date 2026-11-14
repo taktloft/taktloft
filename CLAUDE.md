@@ -21,6 +21,20 @@ track names and section names; `gpstat` hides track names unless given `--names`
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
   Strasser`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2.
 
+## Git: branches and pull requests, never `main`
+
+GitHub doesn't enforce branch rules on this private repository (they need GitHub Pro), so
+these rules hold only because you follow them. Agent sessions push with the owner's token,
+so GitHub can't tell your pushes from the owner's.
+
+- Never commit to or push to `main`. Work on a branch, push it and open a pull request; the
+  owner reviews and merges it.
+- Never merge a pull request yourself, unless the owner asks you to in that session.
+- Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
+  add a new commit.
+- Before opening a pull request, the checks under "Code" pass locally; after pushing, look at
+  the CI run (`gh run list`, `gh run view`) and fix what fails.
+
 ## Documentation: every user-facing change updates the handbook
 
 Taktloft is for people who don't know it yet, so the user handbook (`handbook/`, set up at the
