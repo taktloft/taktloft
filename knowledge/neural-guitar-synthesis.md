@@ -153,6 +153,12 @@ literature), [gp-file-format](gp-file-format.md) (where the note fields come fro
 - Aligning tab bars to audio with one global offset per song failed on half the songs
   (see above); per-take whole-bar shifts with a Viterbi path over the bars worked
   (2026-11-14).
+- Finding where recordings start relative to the tab from their on/off pattern (level
+  above the noise floor against where the tab has notes) got three of nine songs wrong (by up
+  to 34 s): repetitive songs and clips that play throughout don't have a distinctive pattern.
+  Matching every take's semitone profile against the written notes at every offset, with the
+  curves of all takes summed, found all nine; it also places 30 s clips at the right point in a
+  song (2026-11-14).
 - A pitch-class (chroma) profile from a 4096-point FFT could not tell bass notes apart; a
   semitone profile from a 16384-point FFT, with harmonics weighted 1/√h, could (2026-11-14).
 
@@ -171,4 +177,5 @@ literature), [gp-file-format](gp-file-format.md) (where the note fields come fro
 ## Changelog
 
 - 2026-11-14: created. Researched for preparing the band's album recordings as training
-  data for a learned DI model; added our own data's size and the alignment lessons.
+  data for a learned DI model; added our own data's size and the alignment lessons, and how
+  to find a song's start (pitch, not activity).

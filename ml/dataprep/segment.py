@@ -26,7 +26,7 @@ import soundfile as sf
 from scipy.signal import find_peaks
 
 from align import take_groups
-from common import INSTRUMENTS, OUT, SR, config, load_json, log, save_json
+from common import OUT, SR, config, load_json, log, save_json
 from features import load, onset_flux, rms_db, stft_mag
 
 TARGET = 8.0
@@ -142,8 +142,10 @@ def process_take(job):
     channels = []
     mics = []
     for mic, e in files:
-        channels.append(load(OUT / e["path"]))
-        mics.append(mic)
+        x = load(OUT / e["path"], channels=True)
+        for c in range(x.shape[1]):
+            channels.append(x[:, c])
+            mics.append(mic if x.shape[1] == 1 else f"{mic}.{c + 1}")
     n = min(len(c) for c in channels)
     audio = np.stack([c[:n] for c in channels], axis=1)  # samples × channels
     mono = audio.mean(axis=1)
@@ -160,17 +162,23 @@ def process_take(job):
                 b["rejected"] = f"coverage {cov:.2f}"
                 b["track"] = None
     # Where the bar shift changes, two tab bars can claim the same audio (a repeated riff fits
-    # both). Every stretch of audio is used once: the first bar to claim it keeps it.
+    # both). Every stretch of audio is used once, by the bar that matches it best.
+    def quality(b):
+        c = next((c for c in b.get("candidates", []) if c["track"] == b["track"]), {})
+        return c.get("pitch", 0) + 0.5 * c.get("onset_f1", 0)
+
     claimed = []
-    for b in rec["bars"]:
-        if b.get("track"):
-            sb = score["bars"][b["played"]]
-            a0, a1 = sb["start_s"] + b["offset_s"], sb["end_s"] + b["offset_s"]
-            if any(min(a1, c1) - max(a0, c0) > 0.005 for c0, c1 in claimed):
-                b["rejected"] = "audio already used by another bar"
-                b["track"] = None
-            else:
-                claimed.append((a0, a1))
+    for b in sorted((b for b in rec["bars"] if b.get("track")), key=quality, reverse=True):
+        sb = score["bars"][b["played"]]
+        a0, a1 = sb["start_s"] + b["offset_s"], sb["end_s"] + b["offset_s"]
+        if a0 < 0 or a1 > n / SR:
+            b["rejected"] = "bar not completely inside the recording"
+            b["track"] = None
+        elif any(min(a1, c1) - max(a0, c0) > 0.005 for c0, c1 in claimed):
+            b["rejected"] = "audio used by a better-matching bar"
+            b["track"] = None
+        else:
+            claimed.append((a0, a1))
     bar_status = {b["played"]: b for b in rec["bars"]}
     count = 0
     k = 0
@@ -221,7 +229,7 @@ def process_take(job):
                                   "onset_f1": (g.get("candidates") or [{}])[0].get("onset_f1")})
             meta = {
                 "id": seg_id, "instrument": instrument, "split": split, "song": sid,
-                "take": take, "performer": files[0][1].get("performer", "unknown"),
+                "take": take, "performer": files[0][1].get("performer") or None,
                 "gp_track": track, "audio": f"{seg_id}.flac", "sample_rate": SR,
                 "channels": mics, "duration": round(len(clip) / SR, 5),
                 "core": [round(s0 - t0, 5), round(s1 - t0, 5)],
@@ -271,10 +279,10 @@ def main():
             old.unlink()  # our own output for the songs being redone
     with Pool(6) as pool:
         pool.map(process_take, jobs)
-    write_index(out_root)
+    write_index(out_root, cfg)
 
 
-def write_index(out_root):
+def write_index(out_root, cfg):
     """<instrument>/<split>.jsonl from the segment files on disk (so partial runs keep the
     other songs)."""
     by = defaultdict(list)
@@ -296,7 +304,8 @@ def write_index(out_root):
         with open(out_root / instrument / f"{split}.jsonl", "w", encoding="utf-8") as f:
             for e in entries:
                 f.write(json.dumps(e, ensure_ascii=False) + "\n")
-        log(instrument, split, INSTRUMENTS[instrument], len(entries), "segments")
+        log(instrument, split, cfg["instruments"][instrument]["description"], len(entries),
+            "segments")
 
 
 if __name__ == "__main__":

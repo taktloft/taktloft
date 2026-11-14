@@ -4,22 +4,28 @@
 
 import shutil
 import subprocess
+import sys
 
-from common import DATA, OUT, REPO, config, log
+from common import OUT, REPO, config, load_json, log, resolve
 
 
 def main():
     exe = REPO / "target" / "release" / "gpnotes"
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "gpnotes"], cwd=REPO, check=True)
+    only = sys.argv[1:]
     cfg = config()
     for song in cfg["songs"]:
-        gp = DATA / cfg["tabs_root"] / song["gp"]
+        if only and song["id"] not in only:
+            continue
+        gp = resolve(cfg, song["gp"])
         dest = OUT / "songs" / song["id"]
         dest.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(gp, dest / "score.gp")
         with open(dest / "score.notes.json", "w", encoding="utf-8") as f:
             subprocess.run([str(exe), str(gp)], stdout=f, check=True)
-        log("score", song["id"])
+        fretted = [t["name"] for t in load_json(dest / "score.notes.json")["tracks"]
+                   if t["kind"] == "fretted" and t["notes"]]
+        log("score", song["id"], "fretted tracks with notes:", ", ".join(fretted))
 
 
 if __name__ == "__main__":

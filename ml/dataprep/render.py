@@ -25,7 +25,7 @@ import numpy as np
 import soundfile as sf
 from scipy.signal import resample_poly
 
-from common import OUT, REPO, SR, load_json, log, save_json
+from common import OUT, REPO, SR, config, load_json, log, save_json
 
 EXE = REPO / "target" / "release" / "tonecheck"
 
@@ -34,6 +34,10 @@ def render_one(args):
     seg_json, gp, track_index, score_bars = args
     m = load_json(seg_json)
     first, last = m["bars"][0], m["bars"][-1]
+    written = [b["bar"] for b in m["bars"]]
+    if written != list(range(written[0], written[0] + len(written))):
+        # Repeats or jumps inside the segment: the engine renders written bars in order.
+        return m["id"], "skipped: bars not contiguous in the tab"
     gp_len = sum(score_bars[b["played"]]["score_end_s"] - score_bars[b["played"]]["score_start_s"]
                  for b in m["bars"])
     rec_len = m["core"][1] - m["core"][0]
@@ -64,9 +68,10 @@ def main():
     subprocess.run(["cargo", "build", "--release", "-q", "-p", "tonecheck"], cwd=REPO,
                    check=True)
     only = sys.argv[1:]
+    cfg = config()
     jobs = []
     scores = {}
-    for instrument in ["electric", "bass"]:
+    for instrument in [i for i, v in cfg["instruments"].items() if v.get("render")]:
         root = OUT / "dataset" / instrument
         if not root.exists():
             continue
@@ -88,6 +93,11 @@ def main():
     log(f"rendered {len(results) - len(bad)} of {len(results)}")
     for r in bad[:20]:
         log(*r)
+    # Renders of segments that no longer exist (or were skipped this time) are removed.
+    for instrument in cfg["instruments"]:
+        for p in (OUT / "dataset" / instrument).glob("*/*.render.flac"):
+            if not p.with_name(p.name.replace(".render.flac", ".json")).exists():
+                p.unlink()
 
 
 if __name__ == "__main__":

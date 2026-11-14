@@ -2,15 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Stage 3: align every take with its tab, bar by bar.
 
-For each take (one DI file, or for the acoustic one body+fret mic pair) and each played bar:
+For each take (one file, or the files of one performance recorded on several mics) and each
+played bar:
 
 - is the take playing there (level above the take's own noise floor)?
-- which of the candidate GP tracks does it play (pitch-class profile and onsets)?
+- which of the candidate GP tracks does it play (semitone profile and onsets)?
 - how far off the grid are its onsets?
 
-The edited stems are exported from the start of the Studio One project, and timebase.py has
-put the tab on that project's clock, so each take's offset is searched within ±FINE only; a
-coarse search over -5..+30 s is reported as a check. Writes OUT/songs/<song>/alignment.json.
+timebase.py has put the tab on the recording's clock and start. A take can still sit whole
+bars away from the tab where the arrangement differs: shifts of -8..+8 bars are tried, each
+refined within ±FINE, and a Viterbi path picks one per bar. Clips that don't share the song's
+timeline are first placed by pitch anywhere in the song. Writes
+OUT/songs/<song>/alignment.json.
 """
 
 import sys
@@ -18,9 +21,9 @@ from collections import defaultdict
 from multiprocessing import Pool
 
 import numpy as np
-from scipy.signal import find_peaks
+from scipy.signal import correlate, find_peaks
 
-from common import OUT, config, load_json, log, save_json
+from common import OUT, config, guess_tracks, load_json, log, save_json
 from features import HOP, PITCH_NFFT, load, onset_flux, pitch_matrix, rms_db, stft_mag
 
 FPS = 100  # feature frames per second (HOP = 10 ms)
@@ -37,25 +40,22 @@ SWITCH_PENALTY = 4.0  # verified bars a change of bar shift must gain
 
 
 def take_groups(song, instrument):
-    """Takes of one song and instrument: {take id: [files]}. Acoustic takes pair the body and
-    fret mics of one performance."""
+    """Takes of one song and instrument: {take id: [(channel, inventory entry)]}. A take has
+    several channels when it was recorded with several mics (config "channels")."""
     inv = [e for e in load_json(OUT / "staging" / "inventory.json")
            if e["song"] == song and e["instrument"] == instrument]
     groups = defaultdict(list)
     for e in inv:
-        if instrument == "acoustic":
-            take, mic = e["take"].rsplit("-", 1)
-            groups[take].append((mic, e))
-        else:
-            groups[e["take"]].append(("di", e))
+        groups[e["take"]].append((e.get("channel", "di"), e))
     return {k: sorted(v, key=lambda m: m[0]) for k, v in sorted(groups.items())}
 
 
 def analyse(files):
     x = None
     for _, e in files:
-        y = load(OUT / e["path"])
-        x = y if x is None else x + y
+        y = load(OUT / e["path"], channels=True).sum(axis=1)
+        n = len(y) if x is None else min(len(x), len(y))
+        x = y if x is None else x[:n] + y[:n]
     mag = stft_mag(x)
     flux = onset_flux(mag)
     # Semitone profile from a long FFT (summed magnitudes per semitone, square-rooted).
@@ -151,8 +151,17 @@ def fine_offset(flux, onsets, base):
     return best[1]
 
 
-def evaluate(ctx, bars, tracks, prior, offset):
-    """Bar-by-bar verification of a take at one offset."""
+def evaluate(ctx, bars, tracks, prior, offset, transpose=None):
+    """Bar-by-bar verification of a take at one offset. A transposition other than the
+    tab's must win the vote and verify clearly more bars than the tab as written."""
+    if transpose is None:
+        r = evaluate(ctx, bars, tracks, prior, offset, transpose="vote")
+        if r["transpose"] != 0:
+            plain = evaluate(ctx, bars, tracks, prior, offset, transpose=0)
+            if r["accepted"] < 1.5 * plain["accepted"] + 2:
+                plain["transpose_vote"] = r["transpose"]
+                return plain
+        return r
     rms, chroma, active, on = ctx["rms"], ctx["chroma"], ctx["active"], ctx["onsets"]
 
     def profile(a, e):
@@ -174,11 +183,11 @@ def evaluate(ctx, bars, tracks, prior, offset):
             tmpl = score_template(t["notes"], b["start_s"], b["end_s"])
             if tmpl.sum() > 0:
                 votes[max(range(-7, 8), key=lambda k: cosine(prof, shift(tmpl, k)))] += 1
-    transpose = max(votes, key=votes.get) if votes else 0
-    vote_share = votes[transpose] / max(sum(votes.values()), 1)
-    if vote_share < 0.5:
+    voted = max(votes, key=votes.get) if votes else 0
+    vote_share = votes[voted] / max(sum(votes.values()), 1)
+    if transpose == "vote":
         # No clear majority: trust the tab's tuning.
-        transpose = 0
+        transpose = voted if vote_share >= 0.5 else 0
 
     out_bars = []
     accepted = 0
@@ -225,36 +234,41 @@ def evaluate(ctx, bars, tracks, prior, offset):
             "transpose_vote_share": round(vote_share, 3), "bars": out_bars}
 
 
-def align_take(feat, bars, tracks, prior):
+def align_take(feat, bars, tracks, prior, shared=True):
     rms, flux = feat["rms"], feat["flux"]
     floor = float(np.percentile(rms, 5))
     peak = float(np.percentile(rms, 99.5))
-    gate = max(floor + 12, peak - 45)
+    # Above the noise floor, but never more than 30 dB under the peak: a clip may have no
+    # silence at all, and then its "floor" is playing.
+    gate = max(min(floor + 12, peak - 30), peak - 45)
     active = rms > gate
     ctx = {"rms": rms, "chroma": feat["chroma"], "active": active, "onsets": audio_onsets(flux)}
 
-    # Coarse check: the take's activity against where the candidate tracks have notes
-    # (-5..+30 s, precision-weighted, as a take plays only some of the notes). Reported only.
-    mask = np.zeros(len(rms) + 4000, bool)
+    # Coarse: the take's activity against where the candidate tracks have notes,
+    # precision-weighted (a take plays only some of the notes). For takes on the song's
+    # timeline this is only reported (-5..+30 s); for clips that start anywhere it is
+    # where the bar-by-bar search starts (anywhere in the song).
+    end = int(max(n["end_s"] for t in tracks.values() for n in t["notes"]) * FPS) + 200
+    mask = np.zeros(end, np.float32)
     for t in tracks.values():
         for n in t["notes"]:
             a0 = int(n["start_s"] * FPS)
-            mask[max(a0, 0):max(int(min(n["end_s"], n["start_s"] + 2) * FPS), a0 + 10)] = True
+            mask[max(a0, 0):max(int(min(n["end_s"], n["start_s"] + 2) * FPS), a0 + 10)] = 1.0
     act = active.astype(np.float32)
-    msk = mask.astype(np.float32)
-    best = (-1.0, 0.0)
-    for lag in range(-500, 3000, 2):  # 20 ms steps
-        if lag >= 0:
-            aa, mm = act[lag:], msk[: len(act) - lag]
-        else:
-            aa, mm = act[: len(act) + lag], msk[-lag: len(act)]
-        k = min(len(aa), len(mm))
-        tp = float(aa[:k] @ mm[:k])
-        p_, r_ = tp / (aa[:k].sum() + 1e-9), tp / (mm[:k].sum() + 1e-9)
-        f = 1.25 * p_ * r_ / (0.25 * p_ + r_ + 1e-9)
-        if f > best[0]:
-            best = (f, lag / FPS)
+    tp = correlate(act, mask, mode="full", method="fft")  # index i: lag i - (len(mask) - 1)
+    lags = np.arange(len(tp)) - (len(mask) - 1)
+    lo, hi = (-500, 3000) if shared else (-len(act), len(mask))
+    sel = (lags >= lo) & (lags <= hi)
+    p_ = tp[sel] / (act.sum() + 1e-9)
+    r_ = tp[sel] / (mask.sum() + 1e-9)
+    f = 1.25 * p_ * r_ / (0.25 * p_ + r_ + 1e-9)
+    i = int(np.argmax(f))
+    best = (float(f[i]), float(lags[sel][i]) / FPS)
     coarse, coarse_fit = float(best[1]), float(best[0])
+    if not shared:
+        # A clip's on/off pattern says little (it may play throughout); its pitches say
+        # where in the song it is.
+        coarse, coarse_fit = place_by_pitch(feat["chroma"], active, tracks)
 
     # The timed score is on the project's clock, but a take can sit whole bars away from it
     # where the recorded arrangement differs from the tab (bars added or left out). Every
@@ -267,7 +281,7 @@ def align_take(feat, bars, tracks, prior):
     shifts = list(range(-MAX_BAR_SHIFT, MAX_BAR_SHIFT + 1))
     trials = {}
     for k in shifts:
-        off = fine_offset(flux, all_onsets, k * bar_len)
+        off = fine_offset(flux, all_onsets, (0.0 if shared else coarse) + k * bar_len)
         trials[k] = (off, evaluate(ctx, bars, tracks, prior, off))
     path = best_path(trials, shifts, len(bars))
     out_bars = []
@@ -286,6 +300,47 @@ def align_take(feat, bars, tracks, prior):
             "transpose": r["transpose"], "transpose_vote_share": r["transpose_vote_share"],
             "noise_floor_db": round(floor, 1), "peak_db": round(peak, 1),
             "gate_db": round(gate, 1), "bars": out_bars}
+
+
+def note_templates(tracks, hop, length=None):
+    """The written notes as semitone templates per frame of `hop` seconds (harmonics 1..8,
+    notes counted for at most 1.5 s), each frame normalized."""
+    end = max(n["end_s"] for t in tracks.values() for n in t["notes"])
+    n_t = int(length if length else end / hop + 2)
+    tmpl = np.zeros((n_t, HI - LO))
+    for t in tracks.values():
+        for n in t["notes"]:
+            a, b = int(n["start_s"] / hop), int(min(n["end_s"], n["start_s"] + 1.5) / hop) + 1
+            a, b = max(a, 0), min(max(b, a + 1), n_t)
+            for k, g in HARM:
+                i = n["pitch"] + k - LO
+                if 0 <= i < HI - LO and a < b:
+                    tmpl[a:b, i] += g
+    return tmpl / (np.linalg.norm(tmpl, axis=1, keepdims=True) + 1e-9)
+
+
+def pitch_curve(prof, on, tmpl):
+    """Summed frame cosine between audio profiles (frames × semitones; frames where `on` is
+    false count as silent) and note templates, for every lag. Returns (lags in frames: audio
+    frame j ~ template frame j - lag, summed cosine, number of audio frames counted)."""
+    prof = prof / (np.linalg.norm(prof, axis=1, keepdims=True) + 1e-9) * on[:, None]
+    total = np.zeros(len(prof) + len(tmpl) - 1)
+    for i in range(prof.shape[1]):
+        total += correlate(prof[:, i], tmpl[:, i], mode="full", method="fft")
+    return np.arange(len(total)) - (len(tmpl) - 1), total, int(on.sum())
+
+
+def place_by_pitch(chroma, active, tracks, step=10):
+    """Where a clip fits the tab best, over every offset in the song (100 ms frames).
+    Returns (offset s: audio time = score time + offset, mean cosine)."""
+    hop = step / FPS
+    n_c = len(chroma) // step
+    prof = chroma[: n_c * step].reshape(n_c, step, -1).mean(axis=1)
+    on = active[: n_c * step].reshape(n_c, step).mean(axis=1) > 0.5
+    lags, total, count = pitch_curve(prof, on, note_templates(tracks, hop))
+    score = total / max(count, 1)
+    k = int(np.argmax(score))
+    return float(lags[k] * hop), float(score[k])
 
 
 def best_path(trials, shifts, n):
@@ -314,12 +369,12 @@ def best_path(trials, shifts, n):
 
 
 def run_take(job):
-    song, instrument, take, files, bars, tracks, hints = job
+    song, instrument, take, files, bars, tracks, hints, shared = job
     log("align", song, instrument, take)
     # Tie-breaker between identical parts of two players: a word in the GP track name.
     prior = hints.get(files[0][1].get("performer", ""))
     feat = analyse(files)
-    r = align_take(feat, bars, tracks, prior)
+    r = align_take(feat, bars, tracks, prior, shared)
     r["files"] = {mic: e["path"] for mic, e in files}
     r["seconds"] = round(feat["seconds"], 3)
     return take, r
@@ -334,18 +389,23 @@ def main():
         score = load_json(OUT / "songs" / song["id"] / "score.timed.json")
         by_name = {t["name"]: t for t in score["tracks"]}
         result = {"song": song["id"], "instruments": {}}
-        for instrument, names in song["tracks"].items():
-            if instrument not in song["zips"]:
-                continue
+        for instrument in song["sources"]:
+            names = song["tracks"].get(instrument) or guess_tracks(score["tracks"], instrument)
+            missing = [n for n in names if n not in by_name]
+            if missing or not names:
+                raise SystemExit(f"{song['id']} {instrument}: GP tracks {missing or names} "
+                                 f"not found; the tab has {sorted(by_name)}")
             tracks = {n: by_name[n] for n in names}
             groups = take_groups(song["id"], instrument)
             hints = {k: v for k, v in cfg.get("track_name_hints", {}).items()
                      if not k.startswith("_")}
-            jobs = [(song["id"], instrument, take, files, score["bars"], tracks, hints)
+            jobs = [(song["id"], instrument, take, files, score["bars"], tracks, hints,
+                     song["shared_timeline"])
                     for take, files in groups.items()]
             with Pool(min(6, len(jobs))) as pool:
                 takes = dict(pool.map(run_take, jobs))
             result["instruments"][instrument] = takes
+            result.setdefault("tracks", {})[instrument] = names
         save_json(OUT / "songs" / song["id"] / "alignment.json", result, indent=None)
 
 

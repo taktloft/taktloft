@@ -16,7 +16,7 @@ from collections import Counter, defaultdict
 import numpy as np
 import soundfile as sf
 
-from common import OUT, REPO, SR, log, save_json
+from common import OUT, REPO, SR, load_json, log, save_json
 from dataset import Segments
 
 ROOT = OUT / "dataset"
@@ -95,7 +95,7 @@ def main():
                             tech[k] += 1
                 cs = m["core"][1] - m["core"][0]
                 by["song"][m["song"]] += cs
-                by["performer"][m["performer"]] += cs
+                by["performer"][m["performer"] or "(none)"] += cs
                 by["gp_track"][m["gp_track"]] += cs
                 by["strings"][str(m["strings"])] += cs
                 ranges[(m["song"], m["take"])].append((m["source_offset_s"] + c0,
@@ -140,6 +140,7 @@ def main():
             problems.append(f"{instrument}: song {song} in several splits: {sorted(splits)}")
     report += ["## Checks", ""]
     report += [f"- {p}" for p in problems] or ["- all segments passed"]
+    report += ["", *takes_report()]
     stats["problems"] = problems
     save_json(OUT / "reports" / "stats.json", stats)
     (OUT / "reports" / "summary.md").write_text("\n".join(report) + "\n", encoding="utf-8")
@@ -152,6 +153,36 @@ def main():
     log("\n".join(report))
     if problems:
         sys.exit(1)
+
+
+def takes_report():
+    """Per take: how many bars it plays, how many passed alignment, how many made it into
+    segments, and where it sits. A take with few verified bars plays something other than the
+    tab (or the wrong GP tracks are listed for it)."""
+    used = defaultdict(int)
+    for p in ROOT.glob("*/*/*.json"):
+        m = load_json(p)
+        used[(m["song"], m["instrument"], m["take"])] += len(m["bars"])
+    out = ["## Takes", "",
+           "| song | instrument | take | playing bars | verified | in segments | bar shifts "
+           "| offset s | transposed | note |",
+           "|---|---|---|---|---|---|---|---|---|---|"]
+    for p in sorted((OUT / "songs").glob("*/alignment.json")):
+        al = load_json(p)
+        for instrument, takes in al["instruments"].items():
+            for take, r in takes.items():
+                playing = sum(1 for b in r["bars"] if b["active"] > 0.05)
+                verified = sum(1 for b in r["bars"] if b.get("track"))
+                n_used = used[(al["song"], instrument, take)]
+                note = ""
+                if r.get("transpose"):
+                    note = "left out: fits the tab only transposed"
+                elif playing and verified < 0.5 * playing:
+                    note = "check: under half of its bars match the tab"
+                out.append(f"| {al['song']} | {instrument} | {take} | {playing} | {verified} | "
+                           f"{n_used} | {', '.join(map(str, r.get('bar_shifts_used', [])))} | "
+                           f"{r['offset_s']:+.3f} | {r.get('transpose', 0)} | {note} |")
+    return out
 
 
 def plot_some(ds, instrument, split, count=3):
