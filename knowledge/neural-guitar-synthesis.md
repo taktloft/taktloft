@@ -20,7 +20,9 @@ branch `neural-sound` (how the band's recordings are prepared for training)
 **Related:** [guitar-physical-model](guitar-physical-model.md) (the waveguide engine, which can
 render synthetic pairs), [string-synthesis-research](string-synthesis-research.md) (physics
 literature), [gp-file-format](gp-file-format.md) (where the note fields come from),
-[nam-inference](nam-inference.md) (the amp after the DI)
+[nam-inference](nam-inference.md) (the amp after the DI),
+[neural-audio-generation](neural-audio-generation.md) (TTS architectures, GAN vocoders and
+flow matching: what the first training round is built on)
 
 ## Findings
 
