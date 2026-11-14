@@ -11,7 +11,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
   [Listening test](#listening-test-2026-11-13)). **Retest the same evening with both fixed:
   amped −19, DI −20**, still below the rule's −15 ([Retest](#retest-2026-11-13-evening)). The
   owner decided to keep iterating on the model and to judge it again by a blind test
-  (2026-11-13).
+  (2026-11-13). **Third blind test 2026-11-14, after a research-backed iteration: amped −8.6,
+  DI −1.0: "iterate" by the rule** ([Third blind test](#third-blind-test-2026-11-14)); the DI
+  part of "go" is met, the amped part (−5) is not yet.
   NAM implementations compared the same
   day (owner's go to build them); NAM's C++ core is in `crates/amp` for the desktop app,
   `nam-rs` stays for the web (decision 4, the C++ build accepted by the owner on 2026-11-11).
@@ -360,6 +362,32 @@ known position. No 20 ms window of our DI is more than 25 dB below GP8's in any 
 decay), pickup nonlinearity, pick and string noise above 5 kHz (ours is still 10–20 dB below
 GP8 there).
 
+### Third blind test (2026-11-14)
+
+The same listener, five excerpts, GP8 exports and cabinets, with the setup above (renders of
+commit d20e32f). Mean ratings, 0–100:
+
+| Excerpt | Amped: Taktloft / GP8 / GP8 DI + our amp | DI: Taktloft / GP8 |
+|---|---|---|
+| clean | 45 / 60 / 66 | 41 / 59 |
+| riff (palm-muted) | 33 / 44 / 51 | **47** / 38 |
+| lead | 43 / 51 / 55 | **56** / 42 |
+| bass | 49 / 67 / 62 | 67 / 70 |
+| natural harmonics | **49** / 40 / 56 | 45 / 52 |
+| **Mean** | **43.8 / 52.4 / 58.0** | **51.2 / 52.2** |
+
+Against GP8: amped **−8.6** (was −19.4, first −42), DI **−1.0** (was −19.8, first −33).
+Against GP8's DI through our amp, amped −14.2. By the rule: **iterate** (amped between −5 and
+−15); the DI condition of "go" (at least −10) is met. Taktloft was rated the most real for the
+first time, in two excerpts (riff and lead as DI), and beat GP8's own amp on the harmonics.
+
+The listener's notes, both on our harmonics: "very little sustain [in part], loud pick sound,
+and too quick decay" (DI), "very loud pick sound" (amped).
+
+Where the gap is now: amped, the clean part (−15), the bass (−18) and the riff (−11); as DI,
+the clean part (−18). The harmonics need less pick and more sustain. By the rule, the next
+step is up to a week of tuning by ear, then one more test, which must reach "go".
+
 Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
 every plan, and the test tools are needed for any sound decision.
 
@@ -369,7 +397,7 @@ every plan, and the test tools are needed for any sound decision.
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); the owner chose to keep iterating on the model before the next blind test |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go" |
 
 ## Consequences and open points
 
