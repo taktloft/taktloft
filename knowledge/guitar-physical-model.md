@@ -15,23 +15,33 @@ sounding string, 135 KB as WebAssembly.
 **Used by:** [ADR 0005](../docs/adr/0005-guitar-sound.md), `docs/PLAN.md` §12.3,
 `crates/guitar/src/lib.rs` (`Setup::strings`), `crates/guitar/src/string.rs`
 
-**Related:** [nam-inference](nam-inference.md) (the amp after the DI),
+**Related:** [nam-inference](nam-inference.md) (the amp after the DI), [string-synthesis-research](string-synthesis-research.md) (literature and measured data behind the values),
 [gp-file-format](gp-file-format.md) (how techniques are encoded in the scores we play)
 
 ## Findings
 
-### Assumed instrument values (all **unverified**: chosen by reasoning, to be tuned by ear)
+### Instrument values
+
+Since 2026-11-13 the decays are anchored on measurements (Paté et al. 2014, in
+[string-synthesis-research](string-synthesis-research.md)) and the tone was matched against
+a sampled guitar's DI (GP8's, aligned; ADR 0005, "Iteration after the retest"): **reported**
+as a calibration, not a measurement of a real instrument. The rest is reasoning
+(**unverified**).
 
 | Value | Guitar | Bass |
 |---|---|---|
 | Scale length | 0.648 m (25.5"); 0.686 m for 8 strings | 0.864 m (34") |
-| Fundamental decay to −60 dB, open string | 10 s at E2, ∝ f^−0.6 (≈ 2.2 s at 1 kHz) | 14 s at E1, ∝ f^−0.6 |
-| Decay at 4 kHz | 0.35 s wound (below G3), 0.9 s plain | 0.25 s (roundwound) |
+| Fundamental decay to −60 dB, open string | 12 s at E2, ∝ f^−0.4 across strings (≈ 8.4 s at G3; Paté: ≈ 15 s for an open G3 on a Les Paul); fretted notes ∝ f^−0.6 within a string | 14 s at E1, ∝ f^−0.6 |
+| Decay at 4 kHz | 0.7 s wound (below G3), 1.5 s plain (were 0.35 / 0.9 s; GP8's top band decays at about half our old rate) | 0.15 s (was 0.25 s) |
 | Inharmonicity B, open string, ∝ 1/length² when fretted | 1.0e-4 wound, 1.5e-5 plain | 1.7e-4 |
-| Pluck position from the bridge | 0.09 m (pick), also when palm-muted (until 2026-11-13 a palm mute moved it to 0.035 m, which made palm mutes nearly silent) | 0.12 m (finger) |
+| Pluck position from the bridge | 0.11 m (pick), ±10 % per stroke, also when palm-muted (until 2026-11-13: 0.09 m, and a palm mute moved it to 0.035 m, which made palm mutes nearly silent) | 0.12 m (finger) |
+| Pick / finger contact width, as a share of the vibrating length | pick 6 % (soft) to 2.5 % (hard), ±15 % per stroke: a lowpass at f0/(π·share) (before: a fixed 1.2–10 kHz) | finger 8 % to 6 % |
 | Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m, single coils 0.04 / 0.16 m | 0.125 m (neck), 0.04 m (bridge) |
-| Pickup + cable resonance (lowpass) | humbucker 3.0 kHz Q 1.6; single coil 4.5 kHz Q 2.2 | 2.5 kHz Q 1.2 |
-| Palm mute / release / dead note decay | 0.3 s / 0.08 s / 0.025 s (fundamental) | same |
+| Pickup + cable resonance (lowpass) | humbucker 3.2 kHz Q 0.8; single coil 3.5 kHz Q 1.5 (were 3.0 kHz Q 1.6 / 4.5 kHz Q 2.2) | 1.2 kHz Q 0.8 (was 2.5 kHz Q 1.2) |
+| Palm mute | a damper 0.03 m from the bridge: lowpass shelf in the loop at c/(8·0.03 m) (≈ 300 Hz on a low A, 450 Hz on a low E), treble loses 42 % per period; base decay 4 s / 0.4 s (fundamental / 4 kHz) (was 0.3 s / 0.05 s, no shelf) | same |
+| Natural harmonic | normal pluck plus a finger at the node for 40 ms, taking 70 % of the non-node partials per period | same |
+| Release / dead note decay | 0.08 s / 0.025 s (fundamental) | same |
+| Upstroke | 10 % softer than a downstroke | same |
 | DI level | hard strum ≈ −10 dBFS peak, single note ≈ −18 dBFS, 0 dBFS = +12 dBu | same |
 
 - B from `B = π³·E·d⁴ / (64·T·L²)` with steel (E ≈ 2·10¹¹ Pa), a 0.010" plain string at
@@ -105,3 +115,4 @@ sounding string, 135 KB as WebAssembly.
 
 - 2026-11-11: created in spike S4
 - 2026-11-13: first listening test; the palm-mute pluck position marked wrong; two bugs
+- 2026-11-13: retest results; values recalibrated (decays from Paté et al., tone against a sampled DI), palm damper, harmonic touch, contact width, per-stroke variation

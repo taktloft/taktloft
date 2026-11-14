@@ -11,7 +11,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
   [Listening test](#listening-test-2026-11-13)). **Retest the same evening with both fixed:
   amped −19, DI −20**, still below the rule's −15 ([Retest](#retest-2026-11-13-evening)). The
   owner decided to keep iterating on the model and to judge it again by a blind test
-  (2026-11-13).
+  (2026-11-13). **Third blind test 2026-11-14, after a research-backed iteration: amped −8.6,
+  DI −1.0: "iterate" by the rule** ([Third blind test](#third-blind-test-2026-11-14)); the DI
+  part of "go" is met, the amped part (−5) is not yet.
   NAM implementations compared the same
   day (owner's go to build them); NAM's C++ core is in `crates/amp` for the desktop app,
   `nam-rs` stays for the web (decision 4, the C++ build accepted by the owner on 2026-11-11).
@@ -318,6 +320,74 @@ float WAVs, and `abtest` takes a known start per source (`label=file.wav@SECONDS
 per-note comparison was done by hand for the retest (20 ms levels of the aligned DI files);
 the tool is still to build.
 
+### Iteration after the retest (2026-11-13, night)
+
+Research first ([`knowledge/string-synthesis-research.md`](../../knowledge/string-synthesis-research.md)):
+measured decay of solid-body guitar strings (Paté et al. 2014), a palm-muting study (Biral et
+al. 2014), flageolet and dual-polarization models. Then a local lab (scratch code, not in the
+repository) rendered the five excerpts' DI with the engine and measured them against GP8's DI
+(a sampled guitar, aligned): the third-octave spectrum, and per note the attack level and
+decay rate in three bands (60–300 Hz, 0.3–1.5 kHz, 1.5–6 kHz). Changes, each kept only if it
+moved the numbers towards GP8:
+
+| Change | Why |
+|---|---|
+| Pick contact as a share of the string (6–2.5 % of the length, softer to harder), so the attack's lowpass sits at f0/(π·share) instead of a fixed 1.2–10 kHz; ±15 % per stroke | the attack's top band was 10–20 dB brighter than GP8's on every excerpt, worst on low notes |
+| Pickup resonance humbucker 3 kHz Q 1.6 → 3.2 kHz Q 0.8, single coil 4.5 kHz Q 2.2 → 3.5 kHz Q 1.5, bass 2.5 kHz → 1.2 kHz | a 1–4 kHz hump of +10–20 dB |
+| Decay at 4 kHz 0.35/0.9 s (wound/plain) → 0.7/1.5 s; bass 0.25 → 0.15 s; fundamental 10 s·(f/82 Hz)^−0.6 → 12 s·(f/82 Hz)^−0.4 | our top band decayed twice as fast as GP8's (−37…−52 vs −21…−27 dB/s); Paté's damping model gives ~1.3 s at 4 kHz for a plain string |
+| Palm mute: a damper 3 cm from the bridge, as a lowpass shelf in the loop at c/(8x) taking 42 % of the treble per period, on a base decay of 4 s / 0.4 s; phase delay compensated | our palm-muted notes lost their low band at −206 dB/s against GP8's −26 |
+| Natural and artificial harmonics: the normal pluck on the full string plus a finger at the node for 40 ms (a comb averaging the loop over n equal shifts, 70 % per period), so non-node partials die and a residual fundamental remains on low strings | "8-bit"; the harmonics' low band was 12 dB short |
+| Pick position 9 → 11 cm, ±10 % per stroke; upstrokes 10 % softer | Paté's typical 12 cm; identical repeated notes |
+
+Measured against GP8's DI (same lab, before → after; pickups as a guitarist would choose:
+bridge humbucker for the riff, neck humbucker for the clean part, lead and harmonics):
+
+| Excerpt | Spectrum deviation 100 Hz–5 kHz | Attack, top band vs GP8 | Top-band decay, ours vs GP8 |
+|---|---|---|---|
+| clean | 8.4 → 6.2 dB | +14.3 → +0.4 dB | −43 → −22 vs −21 dB/s |
+| riff, open notes | 4.9 → 3.5 dB | +11.5 → +0.1 dB | −52 → −24 vs −27 dB/s |
+| riff, palm-muted | | +20.2 → +4.6 dB | low band −206 → −41 vs −26 dB/s; level at the note's end +0.9 dB (low), +6.5 (mid), −6.6 (top) vs GP8 |
+| lead | 4.8 → 3.5 dB | +10.0 → −0.8 dB | −37 → −23 vs −23 dB/s |
+| bass | 7.1 → 6.7 dB | +15.6 → +5.9 dB | mid band −12 → −15 vs −26 dB/s |
+| natural harmonics | 7.7 → 7.5 dB | +9.3 → −2.9 dB; low band −12.1 → +1.0 dB | −40 → −12 vs −25 dB/s |
+
+The bass stays brighter than GP8's in 0.5–1 kHz; GP8's bass is very dark and we didn't chase
+one reference further.
+
+The third blind test (prepared 2026-11-13 with the CI build of commit d20e32f) uses the same
+excerpts, GP8 exports and cabinets; our renders with the pickups above; the clean Marshall
+capture "Clean Glass" instead of the high-gain one for the harmonics (the listener's note: the
+part is clean); GP8's DI trimmed by 9.8–18.2 dB to our DI's loudness; every file cut at its
+known position. No 20 ms window of our DI is more than 25 dB below GP8's in any excerpt. Not done in this round: the second polarization (beating, two-stage
+decay), pickup nonlinearity, pick and string noise above 5 kHz (ours is still 10–20 dB below
+GP8 there).
+
+### Third blind test (2026-11-14)
+
+The same listener, five excerpts, GP8 exports and cabinets, with the setup above (renders of
+commit d20e32f). Mean ratings, 0–100:
+
+| Excerpt | Amped: Taktloft / GP8 / GP8 DI + our amp | DI: Taktloft / GP8 |
+|---|---|---|
+| clean | 45 / 60 / 66 | 41 / 59 |
+| riff (palm-muted) | 33 / 44 / 51 | **47** / 38 |
+| lead | 43 / 51 / 55 | **56** / 42 |
+| bass | 49 / 67 / 62 | 67 / 70 |
+| natural harmonics | **49** / 40 / 56 | 45 / 52 |
+| **Mean** | **43.8 / 52.4 / 58.0** | **51.2 / 52.2** |
+
+Against GP8: amped **−8.6** (was −19.4, first −42), DI **−1.0** (was −19.8, first −33).
+Against GP8's DI through our amp, amped −14.2. By the rule: **iterate** (amped between −5 and
+−15); the DI condition of "go" (at least −10) is met. Taktloft was rated the most real for the
+first time, in two excerpts (riff and lead as DI), and beat GP8's own amp on the harmonics.
+
+The listener's notes, both on our harmonics: "very little sustain [in part], loud pick sound,
+and too quick decay" (DI), "very loud pick sound" (amped).
+
+Where the gap is now: amped, the clean part (−15), the bass (−18) and the riff (−11); as DI,
+the clean part (−18). The harmonics need less pick and more sustain. By the rule, the next
+step is up to a week of tuning by ear, then one more test, which must reach "go".
+
 Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
 every plan, and the test tools are needed for any sound decision.
 
@@ -327,7 +397,7 @@ every plan, and the test tools are needed for any sound decision.
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); the owner chose to keep iterating on the model before the next blind test |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go" |
 
 ## Consequences and open points
 

@@ -75,8 +75,10 @@ impl Setup {
     }
 
     /// The physical description of each string. The numbers are typical values for an
-    /// electric guitar (25.5" scale, 10–46 strings) and a bass (34", roundwound 45–105),
-    /// chosen by reasoning, not measured; tuning them by ear is part of the listening test.
+    /// electric guitar (25.5" scale, 10–46 strings) and a bass (34", roundwound 45–105).
+    /// Decay times follow measurements of solid-body guitar strings (Paté et al. 2014) and
+    /// were checked against a sampled guitar's DI; the rest is reasoning, tuned by ear in
+    /// the blind listening tests (ADR 0005, knowledge/guitar-physical-model.md).
     pub fn strings(&self) -> Vec<StringSpec> {
         let longest_scale = match (self.kind, self.tuning.len()) {
             (Kind::Bass, _) => 0.864,
@@ -103,9 +105,9 @@ impl Setup {
                             open_pitch: open,
                             scale: longest_scale,
                             inharmonicity: if wound { 1.0e-4 } else { 1.5e-5 },
-                            t60: 10.0 * (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.6),
-                            t60_high: if wound { 0.35 } else { 0.9 },
-                            pluck_position: 0.09,
+                            t60: 12.0 * (dsp::pitch_to_hz(40.0) / dsp::pitch_to_hz(open)).powf(0.4),
+                            t60_high: if wound { 0.7 } else { 1.5 },
+                            pluck_position: 0.11,
                             pickup_positions,
                         }
                     }
@@ -114,7 +116,7 @@ impl Setup {
                         scale: longest_scale,
                         inharmonicity: 1.7e-4,
                         t60: 14.0 * (dsp::pitch_to_hz(28.0) / dsp::pitch_to_hz(open)).powf(0.6),
-                        t60_high: 0.25,
+                        t60_high: 0.15,
                         pluck_position: 0.12,
                         pickup_positions,
                     },
@@ -199,9 +201,9 @@ impl Guitar {
             .map(|(i, spec)| StringVoice::new(spec, fs, 0x9E37_79B9 ^ ((i as u32 + 1) * 7919)))
             .collect();
         let (resonance, q) = match (setup.kind, setup.pickup) {
-            (Kind::Bass, _) => (2500.0, 1.2),
-            (_, Pickup::BridgeHumbucker | Pickup::NeckHumbucker) => (3000.0, 1.6),
-            _ => (4500.0, 2.2),
+            (Kind::Bass, _) => (1200.0, 0.8),
+            (_, Pickup::BridgeHumbucker | Pickup::NeckHumbucker) => (3200.0, 0.8),
+            _ => (3500.0, 1.5),
         };
         Guitar {
             strings,

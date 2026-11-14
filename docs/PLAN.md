@@ -11,7 +11,8 @@ first-page budgets on Linux; the Windows session remains (2026-11-11, §11, §16
 criteria on Windows too; S4's blind listening test came out a no-go by its rule, confounded
 by two bugs that silenced many notes; after fixing them, a retest the same evening narrowed
 the gap from −42 to −19 points (still a no-go); the owner keeps iterating on the model
-(ADR 0005, §17).
+(ADR 0005, §17). 2026-11-14: the third blind test, after a research-backed iteration, came
+out "iterate" by the rule: amped −8.6, DI −1.0 against GP8 (ADR 0005, §17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -1046,6 +1047,11 @@ test machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER, Studio 24c with ASIO), 
   but the DI of plain picked notes is within 9–15 points of GP8's sampled guitar. The owner
   decided to keep iterating on the model (palm mutes with more sustain, harmonics, the
   research-backed improvements in ADR 0005) and to judge it by another blind test. S4 stays ◐.
+  Third blind test (2026-11-14), after that iteration: amped 43.8 against GP8's 52.4
+  (**−8.6**), DI 51.2 against 52.2 (**−1.0**): **iterate** by the rule; the DI part of "go"
+  is met. Taktloft was rated the most real in two DI excerpts. Next, as the rule says: up to a
+  week of tuning by ear (the clean part, bass and riff amped; harmonics with less pick noise
+  and more sustain), then one more test, which must reach "go".
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
