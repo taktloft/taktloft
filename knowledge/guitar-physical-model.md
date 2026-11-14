@@ -16,7 +16,8 @@ sounding string, 135 KB as WebAssembly.
 `crates/guitar/src/lib.rs` (`Setup::strings`), `crates/guitar/src/string.rs`
 
 **Related:** [nam-inference](nam-inference.md) (the amp after the DI), [string-synthesis-research](string-synthesis-research.md) (literature and measured data behind the values),
-[gp-file-format](gp-file-format.md) (how techniques are encoded in the scores we play)
+[gp-file-format](gp-file-format.md) (how techniques are encoded in the scores we play),
+[neural-guitar-synthesis](neural-guitar-synthesis.md) (the learned alternative; this engine can render synthetic training pairs)
 
 ## Findings
 

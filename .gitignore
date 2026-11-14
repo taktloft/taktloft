@@ -1,6 +1,9 @@
 # Real-world test files (copyrighted / private songs) never go into git
 bench/corpus/
 
+# Python (ml/)
+__pycache__/
+
 # Rust
 /target/
 
