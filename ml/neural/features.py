@@ -159,3 +159,21 @@ def features(notes, n_frames, performed=True, shift=None):
 
 INSTRUMENT_IDS = {"electric": 0, "bass": 1, "acoustic": 2}
 MAX_PERFORMERS = 4  # player embeddings; the names are listed in the model's config.json
+
+
+TONE_BANDS = 16
+TONE_DIM = TONE_BANDS + 1
+
+
+def tone(mels):
+    """A take's tone profile from its log-mel spectrograms (list of (128, T) arrays): the
+    long-term spectrum in 16 bands (relative to the total, in dB/20) and the level (dB/20),
+    over frames within 30 dB of the loudest. Like a voice prompt in zero-shot TTS: the tab
+    can't say which guitar, strings or pickup were used, a reference recording can."""
+    e = np.concatenate([np.exp(np.asarray(m, np.float64)) for m in mels], axis=1)
+    frame = 20 * np.log10(e.sum(axis=0) + 1e-9)
+    loud = e[:, frame > frame.max() - 30]
+    bands = loud.reshape(TONE_BANDS, -1, loud.shape[1]).sum(axis=1).mean(axis=1)
+    shape = 20 * np.log10(bands / bands.sum() + 1e-9) / 20
+    level = 20 * np.log10(loud.sum(axis=0).mean() + 1e-9) / 20
+    return np.concatenate([shape, [level]]).astype(np.float32)

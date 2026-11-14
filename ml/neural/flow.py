@@ -122,7 +122,7 @@ def timestep_embedding(t, dim):
 
 class FlowModel(nn.Module):
     def __init__(self, n_feat, n_mels=128, dim=384, enc_dim=256, n_inst=3, n_perf=4,
-                 blocks=12, prior=True, dropout=0.05):
+                 blocks=12, prior=True, dropout=0.05, tone_dim=0):
         super().__init__()
         from features import NAMES
 
@@ -136,6 +136,9 @@ class FlowModel(nn.Module):
         self.inst = nn.Embedding(n_inst, dim)
         self.perf = nn.Embedding(n_perf, dim)
         self.t_mlp = nn.Sequential(nn.Linear(256, dim), nn.GELU(), nn.Linear(dim, dim))
+        # The take's tone profile (features.tone): a reference recording's long-term spectrum
+        self.tone = (nn.Sequential(nn.Linear(tone_dim, dim), nn.GELU(), nn.Linear(dim, dim))
+                     if tone_dim else None)
         self.inp = nn.Conv1d(n_mels + enc_dim, dim, 7, padding=3)
         self.cond_in = nn.ModuleList([nn.Conv1d(enc_dim, dim, 1) for _ in range(blocks)])
         dil = [1, 2, 4, 8] * (blocks // 4)
@@ -152,14 +155,16 @@ class FlowModel(nn.Module):
             enc = torch.cat([enc, self.prior(feats, inst)], dim=1)
         return enc
 
-    def velocity(self, x, t, enc, inst, perf):
+    def velocity(self, x, t, enc, inst, perf, tone=None):
         c = self.t_mlp(timestep_embedding(t, 256)) + self.inst(inst) + self.perf(perf)
+        if self.tone is not None:
+            c = c + self.tone(tone)
         h = self.inp(torch.cat([x, enc], dim=1))
         for blk, ci in zip(self.blocks, self.cond_in):
             h = blk(h + ci(enc), c)
         return self.out(self.out_norm(h))
 
-    def loss(self, x1, feats, inst, perf, p_uncond=0.15, sigma_min=1e-4):
+    def loss(self, x1, feats, inst, perf, tone=None, p_uncond=0.15, sigma_min=1e-4):
         b = x1.shape[0]
         drop = (torch.rand(b, device=x1.device) < p_uncond)[:, None, None, None]
         enc = self.encode(feats * (~drop), inst)
@@ -169,10 +174,11 @@ class FlowModel(nn.Module):
         tt = t[:, None, None]
         xt = (1 - (1 - sigma_min) * tt) * x0 + tt * x1
         u = x1 - (1 - sigma_min) * x0
-        return F.mse_loss(self.velocity(xt, t, enc, inst, perf), u)
+        return F.mse_loss(self.velocity(xt, t, enc, inst, perf, tone), u)
 
     @torch.no_grad()
-    def sample(self, feats, inst, perf, steps=32, cfg=2.0, temperature=1.0, generator=None):
+    def sample(self, feats, inst, perf, tone=None, steps=32, cfg=2.0, temperature=1.0,
+               generator=None):
         b, n = feats.shape[0], feats.shape[1]
         enc = self.encode(feats, inst)
         enc0 = self.encode(torch.zeros_like(feats), inst) if cfg != 1.0 else None
@@ -182,9 +188,9 @@ class FlowModel(nn.Module):
         ts = ts + (-1.0) * (torch.cos(math.pi / 2 * ts) - 1 + ts)
         for i in range(steps):
             t = ts[i].expand(b)
-            v = self.velocity(x, t, enc, inst, perf)
+            v = self.velocity(x, t, enc, inst, perf, tone)
             if enc0 is not None:
-                v0 = self.velocity(x, t, enc0, inst, perf)
+                v0 = self.velocity(x, t, enc0, inst, perf, tone)
                 v = v0 + cfg * (v - v0)
             x = x + (ts[i + 1] - ts[i]) * v
         return x

@@ -37,6 +37,7 @@ BARS = 8
 PRE = 2.0  # s rendered before the excerpt (notes ringing in), not played in the test
 TAIL = 0.6  # s after the last bar
 TONECHECK = Path(__file__).resolve().parents[2] / "target" / "release" / "tonecheck"
+MODELS = ROOT / "models"
 
 
 def runs_of(instrument):
@@ -73,6 +74,24 @@ def take_audio(song, instrument, take):
              for e in files]
     n = min(len(c) for c in chans)
     return np.mean([c[:n] for c in chans], axis=0), files[0]["performer"]
+
+
+def take_tone(segment_metas):
+    """features.tone of the given segments' recordings."""
+    import torch
+
+    import vocoder
+    from features import tone
+
+    h = json.loads((MODELS / "bigvgan_v2_44khz_128band_512x" / "config.json").read_text())
+    mel = vocoder.Mel(h)
+    mels = []
+    for m in segment_metas:
+        a, _ = sf.read(ROOT / "dataset" / m["instrument"] / m["split"] / m["audio"],
+                       dtype="float32", always_2d=True)
+        with torch.no_grad():
+            mels.append(mel(torch.from_numpy(a.mean(axis=1))[None])[0].numpy())
+    return tone(mels)
 
 
 def pick(args):
@@ -117,6 +136,10 @@ def pick(args):
         d = out / name
         d.mkdir(exist_ok=True)
         sf.write(d / "real-di.wav", real, SR, subtype="FLOAT")
+        # Tone prompt: the take's other verified passages, never the excerpt's own bars.
+        played = {b["played"] for b in bars}
+        others = [m for m in segs if not played & {b["played"] for b in m["bars"]}]
+        tone_vec = take_tone(others) if others else None
         score = json.loads((ROOT / "songs" / song / "score.timed.json").read_text())
         gp_index = next(t["index"] for t in score["tracks"] if t["name"] == track)
         tab_bars = [score["bars"][b["played"]]["bar"] + 1 for b in bars]
@@ -126,6 +149,8 @@ def pick(args):
                 "take_start_s": round(t0, 4), "pre_s": PRE, "length_s": round(t1 - t0 + TAIL, 4),
                 "seconds": len(real) / SR,
                 "palm_muted_share": round(np.mean([bool(n.get("palm_mute")) for n in notes]), 2),
+                "tone": None if tone_vec is None else [float(v) for v in tone_vec],
+                "tone_from_segments": [m["id"] for m in others],
                 "notes": notes}
         (d / "excerpt.json").write_text(json.dumps(info))
         chosen.append({k: v for k, v in info.items() if k != "notes"})
@@ -156,12 +181,13 @@ def render(args):
 
 
 def render_neural(r, d, info, args):
-    y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
+    t = info.get("tone")
+    y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"], tone=t,
                  seed=args.seed, cfg=args.cfg, steps=args.steps)
     sf.write(d / "neural-di.wav", y, SR, subtype="FLOAT")
     if args.performed:
         y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
-                     seed=args.seed, cfg=args.cfg, steps=args.steps, performed=True)
+                     tone=t, seed=args.seed, cfg=args.cfg, steps=args.steps, performed=True)
         sf.write(d / "neural-performed-di.wav", y, SR, subtype="FLOAT")
 
 

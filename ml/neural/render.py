@@ -7,6 +7,8 @@
     audio = r.render(notes, seconds, instrument="electric", performer="player1", seed=0)
 
 `notes` are note records as in the dataset (times in seconds from the start of the output).
+`tone` is the tone profile of a reference recording of the instrument (features.tone), for
+models trained with it.
 By default the written onsets are used, moved by a little random timing like a player's
 (per onset, so a chord stays together; the spread is what the recordings show: 7 ms for
 electric, 10 ms bass, 12 ms acoustic). `performed=True` uses the notes' onset_performed
@@ -33,7 +35,8 @@ class Renderer:
         cfg = json.loads((flow_dir / "config.json").read_text())
         self.performers = cfg["performers"]
         self.flow = FlowModel(N_FEAT, dim=cfg["dim"], blocks=cfg["blocks"],
-                              n_perf=MAX_PERFORMERS, prior=cfg.get("prior", False)).to(device).eval()
+                              n_perf=MAX_PERFORMERS, prior=cfg.get("prior", False),
+                              tone_dim=cfg.get("tone_dim", 0)).to(device).eval()
         sd = torch.load(flow_dir / ("ema.pt" if ema else "state.pt"), map_location=device,
                         weights_only=True)
         self.flow.load_state_dict(sd if ema else sd["model"])
@@ -54,7 +57,7 @@ class Renderer:
         return shift
 
     @torch.no_grad()
-    def mel(self, notes, seconds, instrument, performer, seed=0, performed=False,
+    def mel(self, notes, seconds, instrument, performer, tone=None, seed=0, performed=False,
             humanize=True, steps=32, cfg=2.0, temperature=1.0):
         rng = np.random.default_rng(seed)
         n_frames = int(seconds * SR) // HOP
@@ -64,6 +67,7 @@ class Renderer:
         g = torch.Generator(device=self.dev).manual_seed(seed)
         x = self.flow.sample(f, torch.tensor([INSTRUMENT_IDS[instrument]], device=self.dev),
                              torch.tensor([self.performers.index(performer)], device=self.dev),
+                             None if tone is None else torch.tensor(tone, device=self.dev)[None],
                              steps=steps, cfg=cfg, temperature=temperature, generator=g)
         return x * self.std + self.mean
 

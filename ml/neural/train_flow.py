@@ -24,7 +24,7 @@ import torch
 
 import vocoder
 from data import INSTRUMENTS, index, load_segments
-from features import INSTRUMENT_IDS, MAX_PERFORMERS, N_FEAT, features
+from features import INSTRUMENT_IDS, MAX_PERFORMERS, N_FEAT, TONE_DIM, features, tone
 from flow import FlowModel
 
 WEIGHTS = {"electric": 0.5, "bass": 0.25, "acoustic": 0.25}
@@ -54,9 +54,17 @@ def prepare(split, mel, dev, performers):
                 continue  # shorter than one crop (a few segments at the end of a take)
             items.append({"mel": m.astype(np.float16), "feat": f.astype(np.float16),
                           "range": (lo, hi), "inst": INSTRUMENT_IDS[inst],
-                          "perf": performers.index(meta["performer"]), "id": meta["id"]})
+                          "perf": performers.index(meta["performer"]), "id": meta["id"],
+                          "take": (meta["song"], meta["take"])})
+        # Tone profile per take, from all of its segments (as a reference recording would be)
+        by_take = {}
+        for it in items:
+            by_take.setdefault(it["take"], []).append(it["mel"])
+        tones = {k: tone(v) for k, v in by_take.items()}
+        for it in items:
+            it["tone"] = tones[it["take"]]
         out[inst] = items
-        print(f"{split} {inst}: {len(items)} segments", flush=True)
+        print(f"{split} {inst}: {len(items)} segments, {len(tones)} takes", flush=True)
     return out
 
 
@@ -68,7 +76,7 @@ class Sampler:
 
     def batch(self, n):
         insts = self.rng.choice(INSTRUMENTS, size=n, p=[WEIGHTS[i] for i in INSTRUMENTS])
-        mels, feats, ii, pp = [], [], [], []
+        mels, feats, ii, pp, tt = [], [], [], [], []
         for inst in insts:
             w = self.w[inst]
             it = self.sets[inst][self.rng.choice(len(w), p=w / w.sum())]
@@ -78,10 +86,10 @@ class Sampler:
             o = min(o, n_fr - CROP)
             mels.append(it["mel"][:, o:o + CROP])
             feats.append(it["feat"][o:o + CROP])
-            ii.append(it["inst"]); pp.append(it["perf"])
+            ii.append(it["inst"]); pp.append(it["perf"]); tt.append(it["tone"])
         return (torch.from_numpy(np.stack(mels).astype(np.float32)),
                 torch.from_numpy(np.stack(feats).astype(np.float32)),
-                torch.tensor(ii), torch.tensor(pp))
+                torch.tensor(ii), torch.tensor(pp), torch.from_numpy(np.stack(tt)))
 
 
 def mel_stats(sets):
@@ -120,6 +128,7 @@ def main():
     ap.add_argument("--amp", action="store_true", help="fp16 autocast (Turing tensor cores)")
     ap.add_argument("--no-prior", action="store_true", help="without the harmonic prior (v1)")
     ap.add_argument("--dropout", type=float, default=0.05)
+    ap.add_argument("--no-tone", action="store_true", help="without the take's tone profile (v1, v2)")
     args = ap.parse_args()
     dev = "cuda"
     torch.backends.cudnn.benchmark = True
@@ -148,11 +157,12 @@ def main():
     std_t = torch.from_numpy(std).to(dev)[None, :, None]
     cfg = {"n_feat": N_FEAT, "dim": args.dim, "blocks": args.blocks,
            "vocoder_config": h, "crop": CROP, "performers": performers,
-           "prior": not args.no_prior, "dropout": args.dropout}
+           "prior": not args.no_prior, "dropout": args.dropout,
+           "tone_dim": 0 if args.no_tone else TONE_DIM}
     cfg_path.write_text(json.dumps(cfg))
 
     kw = dict(dim=args.dim, blocks=args.blocks, n_perf=MAX_PERFORMERS, prior=not args.no_prior,
-              dropout=args.dropout)
+              dropout=args.dropout, tone_dim=0 if args.no_tone else TONE_DIM)
     model = FlowModel(N_FEAT, **kw).to(dev)
     ema = FlowModel(N_FEAT, **kw).to(dev).eval()
     ema.load_state_dict(model.state_dict())
@@ -187,20 +197,20 @@ def main():
     def val_loss(net):
         g = torch.Generator(device=dev).manual_seed(0)
         tot = 0.0
-        for m, f, i, p in vbatches:
+        for m, f, i, p, tn in vbatches:
             x1 = (m.to(dev) - mean_t) / std_t
             torch.manual_seed(0)
-            tot += net.loss(x1, f.to(dev), i.to(dev), p.to(dev), p_uncond=0.0).item()
+            tot += net.loss(x1, f.to(dev), i.to(dev), p.to(dev), tn.to(dev), p_uncond=0.0).item()
         return tot / len(vbatches)
 
     t0, acc = time.time(), 0.0
     while step < args.steps:
-        m, f, i, p = sampler.batch(args.batch)
+        m, f, i, p, tn = sampler.batch(args.batch)
         x1 = (m.to(dev, non_blocking=True) - mean_t) / std_t
         for g in opt.param_groups:
             g["lr"] = lr_at(step)
         with torch.autocast("cuda", dtype=torch.float16, enabled=args.amp):
-            loss = model.loss(x1, f.to(dev), i.to(dev), p.to(dev))
+            loss = model.loss(x1, f.to(dev), i.to(dev), p.to(dev), tn.to(dev))
         opt.zero_grad(set_to_none=True)
         scaler.scale(loss).backward()
         scaler.unscale_(opt)
@@ -231,7 +241,8 @@ def main():
                 n = min(it["mel"].shape[1], 690)
                 fe = torch.from_numpy(it["feat"][:n].astype(np.float32))[None].to(dev)
                 x = ema.sample(fe, torch.tensor([it["inst"]], device=dev),
-                               torch.tensor([it["perf"]], device=dev), generator=gen)
+                               torch.tensor([it["perf"]], device=dev),
+                               torch.from_numpy(it["tone"])[None].to(dev), generator=gen)
                 fake = (x * std_t + mean_t)[0].cpu().numpy()
                 np.save(out / "samples" / f"{step:06d}_{inst}.npy", fake)
                 plot(out / "samples" / f"{step:06d}_{inst}.png", it["mel"][:, :n].astype(np.float32),

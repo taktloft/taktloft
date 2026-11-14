@@ -21,7 +21,7 @@ import torch
 
 import vocoder
 from data import INSTRUMENTS, load_segments
-from features import HOP, INSTRUMENT_IDS, MAX_PERFORMERS, N_FEAT, SR, features
+from features import HOP, INSTRUMENT_IDS, MAX_PERFORMERS, N_FEAT, SR, features, tone
 from flow import FlowModel
 
 N = 517  # frames, 6 s
@@ -34,6 +34,12 @@ def crops(performers, per_inst=16, seed=3):
     out = []
     for inst in INSTRUMENTS:
         segs = [s for s in load_segments(inst, "val") if len(s["audio"]) // HOP >= N]
+        with torch.no_grad():
+            mels = [mel(torch.from_numpy(s["audio"]).cuda()[None])[0].cpu().numpy() for s in segs]
+        by_take = {}
+        for s, m in zip(segs, mels):
+            by_take.setdefault(s["meta"]["take"], []).append(m)
+        tones = {k: tone(v) for k, v in by_take.items()}
         for k in rng.choice(len(segs), size=min(per_inst, len(segs)), replace=False):
             s = segs[k]
             n_all = len(s["audio"]) // HOP
@@ -41,6 +47,7 @@ def crops(performers, per_inst=16, seed=3):
             with torch.no_grad():
                 m = mel(torch.from_numpy(s["audio"]).cuda()[None])[0, :, o:o + N].cpu().numpy()
             out.append({"inst": inst, "mel": m, "notes": s["meta"]["notes"], "offset": o,
+                        "tone": tones[s["meta"]["take"]],
                         "n_all": n_all, "perf": performers.index(s["meta"]["performer"])})
     return out
 
@@ -64,7 +71,7 @@ def main():
     d = Path(args.model)
     cfg = json.loads((d / "config.json").read_text())
     model = FlowModel(N_FEAT, dim=cfg["dim"], blocks=cfg["blocks"], n_perf=MAX_PERFORMERS,
-                      prior=cfg.get("prior", False)).cuda().eval()
+                      prior=cfg.get("prior", False), tone_dim=cfg.get("tone_dim", 0)).cuda().eval()
     model.load_state_dict(torch.load(d / "ema.pt", map_location="cuda", weights_only=True))
     st = np.load(d / "mel_stats.npz")
     mean = torch.from_numpy(st["mean"]).cuda()[None, :, None]
@@ -79,7 +86,9 @@ def main():
             f = features(it["notes"], it["n_all"], performed=not args.written)[it["offset"]:it["offset"] + N]
             x = model.sample(torch.from_numpy(f)[None].cuda(),
                              torch.tensor([INSTRUMENT_IDS[it["inst"]]]).cuda(),
-                             torch.tensor([it["perf"]]).cuda(), steps=args.steps, cfg=c, generator=g)
+                             torch.tensor([it["perf"]]).cuda(),
+                             torch.from_numpy(it["tone"])[None].cuda() if cfg.get("tone_dim") else None,
+                             steps=args.steps, cfg=c, generator=g)
             fake = (x * std + mean)[0].cpu().numpy()
             real = it["mel"]
             r = res[it["inst"]]
