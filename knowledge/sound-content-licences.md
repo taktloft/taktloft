@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-14
 area: sounds, legal
 ---
 
@@ -42,6 +42,13 @@ unless marked otherwise.
   **verified**: the files' metadata, v0.6.0, 2026-11-11
 - `sfizz` (the usual open-source SFZ engine): main repository archived in June 2026.
   **unverified**: search result only
+- NVIDIA BigVGAN (neural vocoder): code MIT ("Copyright (c) 2024 NVIDIA CORPORATION"); the
+  BigVGAN-v2 checkpoints (e.g. `bigvgan_v2_44khz_128band_512x`, 122 M parameters, 489 MB)
+  are listed as MIT on their Hugging Face model card (metadata tag; no separate weights
+  licence text). Used by the learned DI model on branch `neural-sound`; shipping it would
+  mean shipping the MIT notice. **verified** for the code (LICENSE file), **reported** for the
+  weights (card metadata), 2026-11-14; details in
+  [neural-audio-generation](neural-audio-generation.md)
 
 **Content**
 
@@ -68,3 +75,4 @@ unless marked otherwise.
 - 2026-11-10: MuseScore General licence verified from its licence file (spike S3)
 - 2026-11-11: nam-rs licence verified; NAM example models noted (spike S4)
 - 2026-11-11: nam-rs vs C++ core answered in nam-inference (same output; C++ 3–5× faster)
+- 2026-11-14: BigVGAN-v2 vocoder licence (learned DI model, branch neural-sound)

@@ -137,6 +137,39 @@ our data), [nam-inference](nam-inference.md) (the amp after the DI),
   0.37 s crop per step to fit in 8 GB (~0.2–0.5 s per step). **verified**: own measurement
 - A flow-matching model of 18.5 M parameters (ConvNeXt, 4 s crops, batch 16) trains at
   0.10 s per step with fp16 autocast, 0.15 s in fp32. **verified**: own measurement
+- On the band's data the plain model (v1) overfits from about 15 k steps (validation flow
+  loss flat at 0.223 while training loss falls) and smears the bass. The cause of the bass's
+  noisy top end was the data, not the model: 70 % of the bass audio comes from one song whose
+  DI is 8–10 dB brighter above 3 kHz than the others. Adding (a) a harmonic prior (the tab's
+  partials drawn into the mel bands), (b) the take's tone profile (16-band long-term spectrum
+  + level, like a voice prompt) and (c) dropout 0.05 (v3): validation loss 0.214 at 20 k and
+  still falling; against the real held-out recordings, frame-level envelope correlation
+  0.49/0.38/0.44 → 0.58/0.51/0.52 (electric/bass/acoustic), bass top band +12 → +4 dB.
+  Sampling: classifier-free guidance 2 with temperature 0.667 (Matcha's default) scored best
+  of {2, 3} × {0.667, 1.0}; a later sweep put 0.5 slightly ahead (envelope r 0.63/0.58/0.53,
+  level within ±1.5 dB); 0.3 gives the cleanest partials but drifts brighter.
+  **verified**: own measurement (`ml/neural/evaluate.py`)
+- Vocoding *generated* mels with BigVGAN-v2 leaves noise between the partials, the bass
+  worst: its partials (41–55 Hz apart for the low notes) are barely resolved by 128 mel bands
+  (~31 Hz wide below 1 kHz), and generated mels blur them. Harmonics-to-noise ratio
+  (partials of the tab's notes vs the rest, 40 Hz–3 kHz), held-out passages: real
+  8.7/2.5/−1.7 dB (electric/bass/acoustic), BigVGAN copy synthesis of the real mel
+  6.7/0.6/−1.7, generated mel → BigVGAN 7.3/**−4.5**/1.5. A source-filter version (sine and
+  partials at the tab's pitches added after every upsampling stage through zero-initialised
+  branches, mel blurred below ~1.2 kHz in training and use, trained on noisy mels) gives
+  7.4/**−0.9**/2.6: the bass 3.6 dB closer to the recording. Its copy synthesis from a clean
+  real mel is worse than the pretrained model's (multi-scale mel distance 1.40/1.15/1.52 vs
+  1.08/0.91/1.19 after 5.5 k steps), from a degraded mel better (1.49/1.20/1.64 vs
+  1.65/1.25/1.89). Plain GAN fine-tuning of BigVGAN-v2 on 4.5 h with a fresh discriminator
+  made copy synthesis ~10 % worse in 2 k steps. **verified**: own measurement
+  (`ml/neural/hnr_check.py`, `train_vocoder.py`)
+- The recordings' tuning against A440 (partials of isolated held notes): electric median
+  +2.3 cents, acoustic +4.7, bass +10.3 (5–14 per song): the source must be tuned per take.
+  **verified**: own measurement (`ml/neural/measure.py`)
+- Fine-tuning the 122 M BigVGAN on an 8 GB card: one 0.37 s crop (or two of 0.19 s) per
+  step, ~0.5–0.9 s per step; fp16 autocast saves memory but not time; freezing the first
+  upsampling stage (93 M of the 122 M parameters) doesn't save memory either: the
+  high-rate activations dominate. **verified**: own measurement
 
 ## Dead ends
 
