@@ -91,6 +91,9 @@ def main():
     ap.add_argument("--d-warmup", type=int, default=2000)
     ap.add_argument("--every", type=int, default=1000)
     ap.add_argument("--bench", action="store_true", help="time 20 steps and exit")
+    ap.add_argument("--freeze", type=int, default=0,
+                    help="keep the input conv and the first N upsampling stages fixed (stage 0 "
+                         "holds 93 M of the 122 M parameters; the later stages make the detail)")
     args = ap.parse_args()
     dev = "cuda"
     torch.backends.cudnn.benchmark = True
@@ -99,10 +102,20 @@ def main():
     shutil.copy(Path(args.init) / "config.json", out / "config.json")
 
     gen = vocoder.load(args.init, dev).add_weight_norm().train()
+    if args.freeze:
+        frozen = [gen.conv_pre] + [gen.ups[i] for i in range(args.freeze)] + [
+            gen.resblocks[i * gen.num_kernels + j] for i in range(args.freeze)
+            for j in range(gen.num_kernels)]
+        for mod in frozen:
+            for p in mod.parameters():
+                p.requires_grad_(False)
+        print(f"training {sum(p.numel() for p in gen.parameters() if p.requires_grad) / 1e6:.1f} M "
+              "generator parameters", flush=True)
     disc = Discriminators().to(dev)
     mel = vocoder.Mel(gen.h).to(dev)
     msmel = MultiScaleMel().to(dev)
-    opt_g = torch.optim.AdamW(gen.parameters(), args.lr_g, betas=(0.8, 0.99))
+    opt_g = torch.optim.AdamW([p for p in gen.parameters() if p.requires_grad], args.lr_g,
+                              betas=(0.8, 0.99))
     opt_d = torch.optim.AdamW(disc.parameters(), args.lr_d, betas=(0.8, 0.99))
     step = 0
     state = out / "state.pt"
@@ -156,7 +169,7 @@ def main():
             la, lf = g_loss(f), fm_loss(fr, ff)
             lg = 15 * lm + la + 2 * lf
             lg.backward()
-            torch.nn.utils.clip_grad_norm_(gen.parameters(), 500)
+            torch.nn.utils.clip_grad_norm_([p for p in gen.parameters() if p.requires_grad], 500)
             opt_g.step()
             for k, v in (("mel", lm), ("adv", la), ("fm", lf)):
                 acc[k] = acc.get(k, 0) + v.item()
