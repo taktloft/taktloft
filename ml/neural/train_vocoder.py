@@ -79,6 +79,19 @@ class Crops:
                 torch.tensor([c[2] for c in crops], dtype=torch.float32))
 
 
+def degrade(m, amount):
+    """What a generated mel looks like next to a real one: frame-to-frame noise and partials
+    that aren't resolved. Per example: noise of up to `amount` nats, and in half of the
+    examples a smear over neighbouring mel bands."""
+    b = m.shape[0]
+    sigma = torch.rand(b, 1, 1, device=m.device) * amount
+    m = m + sigma * torch.randn_like(m)
+    k = torch.tensor([0.25, 0.5, 0.25], device=m.device).view(1, 1, 3, 1)
+    smeared = torch.nn.functional.conv2d(torch.nn.functional.pad(m[:, None], (0, 0, 1, 1), mode="replicate"), k)[:, 0]
+    pick = (torch.rand(b, 1, 1, device=m.device) < 0.5).float()
+    return pick * smeared + (1 - pick) * m
+
+
 def val_set(seconds=3.0, per_inst=12, seed=7, tunings=None):
     rng = np.random.default_rng(seed)
     out = []
@@ -96,20 +109,28 @@ def val_set(seconds=3.0, per_inst=12, seed=7, tunings=None):
 
 @torch.no_grad()
 def evaluate(gen, mel, msmel, vals, dev, source=False):
+    """Copy synthesis of held-out crops: multi-scale mel distance from the clean mel, and
+    (key ending in _degraded) from a degraded one (noise 0.3 nats, smeared), as a stand-in for
+    the generated mels the vocoder really gets."""
     gen.eval()
-    res = {i: [] for i in INSTRUMENTS}
+    res = {}
+    g = torch.Generator(device=dev).manual_seed(0)
     for inst, a, feat, tune in vals:
         x = torch.from_numpy(a).to(dev)[None]
+        src = None
         if source:
             src = excitation(torch.from_numpy(feat)[None].to(dev),
                              torch.tensor([INSTRUMENT_IDS[inst]], device=dev),
                              torch.tensor([tune], device=dev))
-            y = gen(mel(x), src)[:, 0, : x.shape[1]]
-        else:
-            y = gen(mel(x))[:, 0, : x.shape[1]]
-        res[inst].append(msmel(y, x[:, : y.shape[1]]).item())
+        m = mel(x)
+        noisy = m + 0.3 * torch.randn(m.shape, device=dev, generator=g)
+        k = torch.tensor([0.25, 0.5, 0.25], device=dev).view(1, 1, 3, 1)
+        noisy = torch.nn.functional.conv2d(torch.nn.functional.pad(noisy[:, None], (0, 0, 1, 1), mode="replicate"), k)[:, 0]
+        for key, mm in ((inst, m), (inst + "_degraded", noisy)):
+            y = (gen(mm, src) if source else gen(mm))[:, 0, : x.shape[1]]
+            res.setdefault(key, []).append(msmel(y, x[:, : y.shape[1]]).item())
     gen.train()
-    return {i: float(np.mean(v)) for i, v in res.items()}
+    return {i: round(float(np.mean(v)), 4) for i, v in res.items()}
 
 
 def main():
@@ -125,6 +146,10 @@ def main():
     ap.add_argument("--every", type=int, default=1000)
     ap.add_argument("--bench", action="store_true", help="time 20 steps and exit")
     ap.add_argument("--amp", action="store_true", help="fp16 autocast")
+    ap.add_argument("--mel-noise", type=float, default=0.0,
+                    help="degrade the input mel (noise up to this many nats, partials smeared "
+                         "over neighbouring bands) so the vocoder learns to take pitch from the "
+                         "source: generated mels are never as sharp as real ones")
     ap.add_argument("--source", action="store_true",
                     help="source-filter vocoder: the tab's pitches as excitation (source.py)")
     ap.add_argument("--freeze", type=int, default=0,
@@ -189,7 +214,7 @@ def main():
         base = evaluate(gen, mel, msmel, vals, dev, args.source)
         print("pretrained val", base, flush=True)
         log.write(json.dumps({"step": 0, "val": base}) + "\n"); log.flush()
-        best = sum(base.values())
+        best = sum(x for k, x in base.items() if k.endswith("_degraded") == bool(args.mel_noise))
     else:
         best = st.get("best", math.inf) if state.exists() else math.inf
 
@@ -199,6 +224,8 @@ def main():
         y = y.to(dev)[:, None]
         with torch.no_grad():
             m = mel(y[:, 0])
+            if args.mel_noise > 0:
+                m = degrade(m, args.mel_noise)
             src = (excitation(feat.to(dev), inst.to(dev), tune.to(dev)) if args.source else None)
         warm = step < args.d_warmup
         with torch.autocast("cuda", dtype=torch.float16, enabled=args.amp):
@@ -250,7 +277,7 @@ def main():
             acc, t0 = {}, time.time()
         if step % args.every == 0:
             v = evaluate(gen, mel, msmel, vals, dev, args.source)
-            score = sum(v.values())
+            score = sum(x for k, x in v.items() if k.endswith("_degraded") == bool(args.mel_noise))
             log.write(json.dumps({"step": step, "val": v}) + "\n"); log.flush()
             print(f"val step {step} {v} {'(best)' if score < best else ''}", flush=True)
             if score < best and not warm:
