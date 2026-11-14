@@ -1908,6 +1908,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "gpnotes"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "io-gp",
+ "model",
+ "timing",
+]
+
+[[package]]
 name = "gpstat"
 version = "0.0.0"
 dependencies = [

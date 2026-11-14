@@ -20,7 +20,7 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md)
 (alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with),
 [music-fonts](music-fonts.md) (how layout draws drum positions),
-[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents)
+[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (the note fields exported for training data)
 
 Sources: "own analysis" = the benchmark file in `bench/corpus/` (GP 8.0.0, GPIF revision 13001),
 examined with Python and with `gpstat`, 2026-11-08 and 2026-11-09. "alphaTab" =

@@ -72,6 +72,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-09 | Name | **Taktloft** | Product name, domains, file extension and bundle ID follow from it; EU/German register search still to do (§4.5) |
 | 11-11 | NAM amp engine | **NAM's own C++ core**, vendored and built with the `cc` crate; `nam-rs` (Rust) only for the web | 3–5× cheaper with the same output (ADR 0005); a C++20 compiler becomes part of every desktop build |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
+| 11-14 | Guitar sound | **Explore a learned DI model** (notes → DI for electric guitar and bass, notes → mic signal for acoustic) next to the waveguide engine, trained on the band's own album recordings; data preparation first, no training yet | Pipeline in `ml/` (private data stays outside the repository); research in [neural-guitar-synthesis](../knowledge/neural-guitar-synthesis.md); §12.3 |
 
 ---
 
@@ -764,6 +765,17 @@ pickup model, driven by guitar events rather than MIDI, in tune to 0.02 cents, a
 128-frame block per sounding string; the excitation is synthesized, not yet sampled. Whether
 it sounds real enough is decided by a blind listening test against GP8 (go/no-go rule in the
 ADR).
+**Learned DI model (exploration, 2026-11-14).** A small generative model that turns a tab
+into a DI signal, trained on the band's own edited album stems with their Guitar Pro tabs
+(electric DI, bass DI, steel-string acoustic on two mics). Published systems were trained on 3–6 h
+of real pairs ([neural-guitar-synthesis](../knowledge/neural-guitar-synthesis.md)); the band's
+material is in the same range. The data is prepared by `ml/dataprep` (`ml/README.md`). The
+prepared notes come from the same importer as the app, and they are aligned on the clock the
+band recorded to (the Studio One tempo map, not the tab's). Splits are by song. The waveguide
+engine can render the same tabs as synthetic pairs for pre-training. Whether the model
+replaces or complements the waveguide engine is open until a training spike shows how it sounds
+and what it costs at run time.
+
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
 
 ### 12.4 Plugins and collaboration
@@ -1214,6 +1226,8 @@ taktloft/
 ├─ tools/docbench/    S1 command-line tool: times the document store on real songs
 ├─ tools/layoutbench/ S2 command-line tool: times layout and the engine's share of a keystroke
 ├─ tools/devserver/   S2: serves the UI and the engine over HTTP for browser tests
+├─ tools/gpnotes/     exports a tab's timed notes as JSON (training data for the learned DI)
+├─ ml/                learned DI model: data preparation (Python); data stays outside the repo
 ├─ ui/                shared TypeScript UI + score renderer (WebGL2); scripts/ for Playwright
 ├─ apps/desktop/      Tauri shell
 ├─ apps/web/          web companion (Phase 2a)

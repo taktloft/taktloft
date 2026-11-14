@@ -18,7 +18,8 @@ as a pure overtone. Two polarizations give beating and two-stage decay (Smith, P
 `crates/guitar/src/string.rs`, `crates/guitar/src/score.rs`
 
 **Related:** [guitar-physical-model](guitar-physical-model.md) (our model's values and
-listening tests), [nam-inference](nam-inference.md) (the amp after the DI)
+listening tests), [nam-inference](nam-inference.md) (the amp after the DI),
+[neural-guitar-synthesis](neural-guitar-synthesis.md) (learned synthesis from tabs)
 
 ## Findings
 
