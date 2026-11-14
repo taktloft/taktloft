@@ -179,11 +179,18 @@ def render(args):
     from render import Renderer
 
     out = Path(args.out)
-    r = None if args.skip_neural else Renderer(args.flow, args.vocoder)
+    renderers = {}
+
+    def renderer(instrument):
+        voc = args.vocoder_for.get(instrument, args.vocoder)
+        if voc not in renderers:
+            renderers[voc] = Renderer(args.flow, voc)
+        return renderers[voc]
+
     for d in sorted(p for p in out.iterdir() if (p / "excerpt.json").exists()):
         info = json.loads((d / "excerpt.json").read_text())
-        if r is not None:
-            render_neural(r, d, info, args)
+        if not args.skip_neural:
+            render_neural(renderer(info["instrument"]), d, info, args)
         if info["instrument"] in ("electric", "bass"):
             song = ROOT / "songs" / info["song"] / "score.gp"
             bars = f"{info['tab_bars'][0]}-{info['tab_bars'][-1]}"
@@ -322,6 +329,8 @@ def main():
     p.add_argument("--performed", action="store_true")
     p.add_argument("--pickups", type=json.loads, default={})
     p.add_argument("--skip-neural", action="store_true", help="only the physical model")
+    p.add_argument("--vocoder-for", type=json.loads, default={},
+                   help='per instrument, e.g. {"acoustic": "MODELS/bigvgan_v2_44khz_128band_512x"}')
     p = sub.add_parser("build")
     p.add_argument("out")
     p.add_argument("--chains", required=True)
