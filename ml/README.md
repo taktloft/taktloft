@@ -28,12 +28,12 @@ loose clips that start anywhere work too (`--clips`).
 ```sh
 cargo build --release -p gpnotes -p tonecheck
 cd ml/dataprep
-python3 new_song.py --id s14 --gp "Tabs/14. New/New.gp" \
-    --source electric="Recording/new/Guitar 1/"@koller \
-    --source electric=Recording/new/guitar2.zip@adrian \
-    --source bass="Recording/new/Bass DI.flac" \
+python3 new_song.py --id my-song --gp "Tabs/My Song/My Song.gp" \
+    --source electric="Recording/my-song/Guitar 1/"@player1 \
+    --source electric=Recording/my-song/guitar2.zip@player2 \
+    --source bass="Recording/my-song/Bass DI.flac" \
     [--studio-one Recording/new/project.zip] [--clips] [--val]
-python3 run.py s14            # all stages for that song; the dataset index is rebuilt
+python3 run.py my-song            # all stages for that song; the dataset index is rebuilt
 python3 run.py --plots        # or everything, with spot-check plots
 ```
 
@@ -59,16 +59,16 @@ everything else takes a few minutes.
  "data_root": "/work/data",
  "instruments": {"acoustic": {"channels": {"body": "Body", "fret": "Fret"}}},
  "take_name_strip": ["c414-"],
- "track_name_hints": {"koller": "lukas"},
- "splits": {"val": {"electric": ["s12"], "bass": ["s12", "s07"], "acoustic": ["s12"]}},
+ "track_name_hints": {"player1": "lead"},
+ "splits": {"val": {"electric": ["other-song"], "bass": ["other-song"]}},
  "songs": [
-  {"id": "s03",
-   "gp": "Tabs/03. Der Wald/Der Wald.gp",
-   "sources": {"electric": [{"path": "Recording/_EDITED/03_Der_Wald/…Koller_EDITED.zip",
-                             "performer": "koller", "exclude": ["*old*"]}],
-               "bass": ["Recording/_EDITED/03_Der_Wald/…Bass_EDITED.zip"]},
-   "tracks": {"electric": ["Lukas Lead", "Lukas Rhythm"], "bass": ["Felix Bass"]},
-   "clock": {"studio_one": "Recording/00_Studio One Albumrecording/03_….zip"},
+  {"id": "my-song",
+   "gp": "Tabs/My Song/My Song.gp",
+   "sources": {"electric": [{"path": "Recording/my-song/guitar1.zip",
+                             "performer": "player1", "exclude": ["*old*"]}],
+               "bass": ["Recording/my-song/Bass DI.flac"]},
+   "tracks": {"electric": ["Lead Guitar", "Rhythm Guitar"], "bass": ["Bass"]},
+   "clock": {"studio_one": "Recording/my-song/project.zip"},
    "shared_timeline": true,
    "bar_offset": 0}
  ]

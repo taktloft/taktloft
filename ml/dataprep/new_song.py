@@ -2,18 +2,18 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 """Add a song to config/sources.json from a GP file and its recordings.
 
-    python3 new_song.py --id s14 --gp "Tabs/14. New/New.gp" \\
-        --source electric=Recording/new/guitar1.zip@koller \\
-        --source electric="Recording/new/Adrian takes/"@adrian \\
-        --source bass=Recording/new/bass.wav \\
-        [--studio-one Recording/new/project.zip] [--clips] [--val] [--dry-run]
+    python3 new_song.py --id my-song --gp "Tabs/My Song/My Song.gp" \\
+        --source electric=Recording/my-song/guitar1.zip@player1 \\
+        --source electric="Recording/my-song/Player 2 takes/"@player2 \\
+        --source bass=Recording/my-song/bass.wav \\
+        [--studio-one Recording/my-song/project.zip] [--clips] [--val] [--dry-run]
 
 A source is a zip, a folder, an audio file or a glob; "@name" sets the performer. Paths are
 stored relative to the data root when they are inside it. The script lists the tab's tracks,
 picks the GP tracks each instrument may be playing (bass tracks for bass, acoustic for
 acoustic, the other guitar tracks for electric; change "tracks" in the config if that is
 wrong), shows how the files group into takes, and writes the entry. Then run
-`python3 run.py <id>`.
+`python3 run.py <id>`. Ids are lower-case title slugs, e.g. "my-song".
 """
 
 import argparse
@@ -41,7 +41,7 @@ def relative(path, root):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n\n")[0])
-    ap.add_argument("--id", required=True, help="song id (no '__'), e.g. s14")
+    ap.add_argument("--id", required=True, help="song id: a lower-case slug of the title, e.g. my-song (no '__')")
     ap.add_argument("--gp", required=True, help="the Guitar Pro file the parts were played from")
     ap.add_argument("--source", action="append", default=[], metavar="INSTRUMENT=PATH[@PERFORMER]",
                     help="recordings of one instrument (repeatable)")

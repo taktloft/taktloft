@@ -3,8 +3,8 @@
 """Run the whole pipeline, or part of it, for all songs or some.
 
     python3 run.py                    # everything, all songs
-    python3 run.py s14                # one song (the dataset index is rebuilt from disk)
-    python3 run.py --from align s14   # from a stage on
+    python3 run.py my-song            # one song (the dataset index is rebuilt from disk)
+    python3 run.py --from align my-song   # from a stage on
     python3 run.py --no-render
 
 Stages: extract, scores, timebase, align, segment, render, verify (see ../README.md).
