@@ -108,7 +108,7 @@ def val_set(seconds=3.0, per_inst=12, seed=7, tunings=None):
 
 
 @torch.no_grad()
-def evaluate(gen, mel, msmel, vals, dev, source=False):
+def evaluate(gen, mel, msmel, vals, dev, source=False, smooth=0):
     """Copy synthesis of held-out crops: multi-scale mel distance from the clean mel, and
     (key ending in _degraded) from a degraded one (noise 0.3 nats, smeared), as a stand-in for
     the generated mels the vocoder really gets."""
@@ -126,7 +126,8 @@ def evaluate(gen, mel, msmel, vals, dev, source=False):
         noisy = m + 0.3 * torch.randn(m.shape, device=dev, generator=g)
         k = torch.tensor([0.25, 0.5, 0.25], device=dev).view(1, 1, 3, 1)
         noisy = torch.nn.functional.conv2d(torch.nn.functional.pad(noisy[:, None], (0, 0, 1, 1), mode="replicate"), k)[:, 0]
-        for key, mm in ((inst, m), (inst + "_degraded", noisy)):
+        for key, mm in ((inst, vocoder.smooth_low(m, smooth)),
+                        (inst + "_degraded", vocoder.smooth_low(noisy, smooth))):
             y = (gen(mm, src) if source else gen(mm))[:, 0, : x.shape[1]]
             res.setdefault(key, []).append(msmel(y, x[:, : y.shape[1]]).item())
     gen.train()
@@ -146,6 +147,9 @@ def main():
     ap.add_argument("--every", type=int, default=1000)
     ap.add_argument("--bench", action="store_true", help="time 20 steps and exit")
     ap.add_argument("--amp", action="store_true", help="fp16 autocast")
+    ap.add_argument("--smooth-low", type=int, default=0,
+                    help="blur the input mel below this band (vocoder.smooth_low), here and when "
+                         "generating; stored in the model's config.json")
     ap.add_argument("--mel-noise", type=float, default=0.0,
                     help="degrade the input mel (noise up to this many nats, partials smeared "
                          "over neighbouring bands) so the vocoder learns to take pitch from the "
@@ -160,7 +164,9 @@ def main():
     torch.backends.cudnn.benchmark = True
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
-    shutil.copy(Path(args.init) / "config.json", out / "config.json")
+    hcfg = json.loads((Path(args.init) / "config.json").read_text())
+    hcfg["smooth_low"] = args.smooth_low
+    (out / "config.json").write_text(json.dumps(hcfg, indent=1))
 
     if args.source:
         gen = vocoder.load_source(args.init, dev)
@@ -211,7 +217,7 @@ def main():
     vals = val_set(tunings=tunings)
     log = open(out / "log.jsonl", "a")
     if step == 0 and not args.bench:
-        base = evaluate(gen, mel, msmel, vals, dev, args.source)
+        base = evaluate(gen, mel, msmel, vals, dev, args.source, args.smooth_low)
         print("pretrained val", base, flush=True)
         log.write(json.dumps({"step": 0, "val": base}) + "\n"); log.flush()
         best = sum(x for k, x in base.items() if k.endswith("_degraded") == bool(args.mel_noise))
@@ -226,6 +232,7 @@ def main():
             m = mel(y[:, 0])
             if args.mel_noise > 0:
                 m = degrade(m, args.mel_noise)
+            m = vocoder.smooth_low(m, args.smooth_low)
             src = (excitation(feat.to(dev), inst.to(dev), tune.to(dev)) if args.source else None)
         warm = step < args.d_warmup
         with torch.autocast("cuda", dtype=torch.float16, enabled=args.amp):
@@ -276,7 +283,7 @@ def main():
             print(f"step {step} {msg} {(time.time() - t0) / 100:.2f}s/step", flush=True)
             acc, t0 = {}, time.time()
         if step % args.every == 0:
-            v = evaluate(gen, mel, msmel, vals, dev, args.source)
+            v = evaluate(gen, mel, msmel, vals, dev, args.source, args.smooth_low)
             score = sum(x for k, x in v.items() if k.endswith("_degraded") == bool(args.mel_noise))
             log.write(json.dumps({"step": step, "val": v}) + "\n"); log.flush()
             print(f"val step {step} {v} {'(best)' if score < best else ''}", flush=True)

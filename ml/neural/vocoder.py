@@ -281,3 +281,17 @@ def load_source(model_dir, device="cpu"):
         missing, unexpected = m.load_state_dict(base.state_dict(), strict=False)
         assert not unexpected and all(k.startswith("source.") for k in missing), (missing, unexpected)
     return m.to(device).eval()
+
+
+def smooth_low(mel, bins=40, sigma=1.5):
+    """Blur the mel along frequency below band `bins` (≈1.2 kHz at 128 bands): the vocoder
+    input of the source-filter model in training and generation alike. Below that, the
+    partials of low notes are barely resolved by the mel and a generated mel smears them; the
+    vocoder then has to take them from the source, and real and generated mels look alike."""
+    if not bins:
+        return mel
+    r = int(3 * sigma)
+    k = torch.exp(-0.5 * (torch.arange(-r, r + 1, device=mel.device) / sigma) ** 2)
+    k = (k / k.sum()).view(1, 1, -1, 1)
+    low = F.conv2d(F.pad(mel[:, None, : bins + r], (0, 0, r, 0), mode="replicate"), k)[:, 0]
+    return torch.cat([low[:, :bins], mel[:, bins:]], dim=1)

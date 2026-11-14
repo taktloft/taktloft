@@ -90,8 +90,9 @@ class Renderer:
         start = 0
         while start < n:
             a, b = max(start - ov, 0), min(start + piece, n)
-            y = (self.voc(mel[..., a:b], src[..., a * HOP:b * HOP]) if src is not None
-                 else self.voc(mel[..., a:b]))[0, 0].cpu().numpy()
+            mm = vocoder.smooth_low(mel[..., a:b], self.voc.h.get("smooth_low", 0))
+            y = (self.voc(mm, src[..., a * HOP:b * HOP]) if src is not None
+                 else self.voc(mm))[0, 0].cpu().numpy()
             w = np.ones(len(y), np.float32)
             fade = ov * HOP
             if a > 0:
