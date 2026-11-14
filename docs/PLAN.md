@@ -772,9 +772,15 @@ systems were trained on 3–6 h of real pairs
 ([neural-guitar-synthesis](../knowledge/neural-guitar-synthesis.md)); the band's material is in
 the same range (about 3 h electric, 0.9 h bass, 0.6 h acoustic after verification). The work
 lives on the long-lived branch `neural-sound` (`ml/README.md` there): data preparation is
-done, training comes next. The target is always the real recording. Whether the model
+done. The target is always the real recording. Whether the model
 replaces or complements the waveguide engine is open until a training spike shows how it sounds
 and what it costs at run time; main merges the branch only then.
+First training round (2026-11-14, `ml/neural/README.md` there), built like current speech
+synthesis ([neural-audio-generation](../knowledge/neural-audio-generation.md)): a
+flow-matching model turns per-string note features into a mel spectrogram (one 18.5 M model
+for all three instruments), and a GAN vocoder (BigVGAN-v2, MIT, fine-tuned on the band's DI
+against its discriminators) makes the waveform. It is judged by a blind test against the
+real recordings and the waveguide engine, as DI and through amps.
 
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
 

@@ -138,16 +138,11 @@ def render(args):
     from render import Renderer
 
     out = Path(args.out)
-    r = Renderer(args.flow, args.vocoder)
+    r = None if args.skip_neural else Renderer(args.flow, args.vocoder)
     for d in sorted(p for p in out.iterdir() if (p / "excerpt.json").exists()):
         info = json.loads((d / "excerpt.json").read_text())
-        y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
-                     seed=args.seed, cfg=args.cfg, steps=args.steps)
-        sf.write(d / "neural-di.wav", y, SR, subtype="FLOAT")
-        if args.performed:
-            y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
-                         seed=args.seed, cfg=args.cfg, steps=args.steps, performed=True)
-            sf.write(d / "neural-performed-di.wav", y, SR, subtype="FLOAT")
+        if r is not None:
+            render_neural(r, d, info, args)
         if info["instrument"] in ("electric", "bass"):
             song = ROOT / "songs" / info["song"] / "score.gp"
             bars = f"{info['tab_bars'][0]}-{info['tab_bars'][-1]}"
@@ -158,6 +153,16 @@ def render(args):
                 cmd += ["--pickup", args.pickups[info["name"]]]
             subprocess.run(cmd, check=True, capture_output=True)
         print("rendered", d.name, flush=True)
+
+
+def render_neural(r, d, info, args):
+    y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
+                 seed=args.seed, cfg=args.cfg, steps=args.steps)
+    sf.write(d / "neural-di.wav", y, SR, subtype="FLOAT")
+    if args.performed:
+        y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
+                     seed=args.seed, cfg=args.cfg, steps=args.steps, performed=True)
+        sf.write(d / "neural-performed-di.wav", y, SR, subtype="FLOAT")
 
 
 def lufs(x, sr):
@@ -263,13 +268,14 @@ def main():
     p.add_argument("--seed", type=int, default=1)
     p = sub.add_parser("render")
     p.add_argument("out")
-    p.add_argument("--flow", required=True)
-    p.add_argument("--vocoder", required=True)
+    p.add_argument("--flow")
+    p.add_argument("--vocoder")
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--cfg", type=float, default=2.0)
     p.add_argument("--steps", type=int, default=32)
     p.add_argument("--performed", action="store_true")
     p.add_argument("--pickups", type=json.loads, default={})
+    p.add_argument("--skip-neural", action="store_true", help="only the physical model")
     p = sub.add_parser("build")
     p.add_argument("out")
     p.add_argument("--chains", required=True)

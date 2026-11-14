@@ -33,7 +33,7 @@ class Renderer:
         cfg = json.loads((flow_dir / "config.json").read_text())
         self.performers = cfg["performers"]
         self.flow = FlowModel(N_FEAT, dim=cfg["dim"], blocks=cfg["blocks"],
-                              n_perf=MAX_PERFORMERS).to(device).eval()
+                              n_perf=MAX_PERFORMERS, prior=cfg.get("prior", False)).to(device).eval()
         sd = torch.load(flow_dir / ("ema.pt" if ema else "state.pt"), map_location=device,
                         weights_only=True)
         self.flow.load_state_dict(sd if ema else sd["model"])

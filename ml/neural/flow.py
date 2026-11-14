@@ -33,8 +33,9 @@ class ChanLN(nn.Module):
 
 
 class ConvNeXt(nn.Module):
-    def __init__(self, dim, dilation=1, cond_dim=None, mult=3):
+    def __init__(self, dim, dilation=1, cond_dim=None, mult=3, dropout=0.0):
         super().__init__()
+        self.drop = nn.Dropout(dropout)
         self.dw = nn.Conv1d(dim, dim, 7, padding=3 * dilation, dilation=dilation, groups=dim)
         self.norm = ChanLN(dim, affine=cond_dim is None)
         self.pw1 = nn.Conv1d(dim, mult * dim, 1)
@@ -50,7 +51,7 @@ class ConvNeXt(nn.Module):
         if self.ada is not None:
             scale, shift = self.ada(c)[..., None].chunk(2, dim=1)
             h = h * (1 + scale) + shift
-        return x + self.gamma * self.pw2(F.gelu(self.pw1(h)))
+        return x + self.gamma * self.pw2(self.drop(F.gelu(self.pw1(h))))
 
 
 class NoteEncoder(nn.Module):
@@ -71,6 +72,47 @@ class NoteEncoder(nn.Module):
         return h
 
 
+class HarmonicPrior(nn.Module):
+    """A mel-domain picture of the pitches the tab says are sounding: for every string with a
+    note, its first 48 partials (weight 1/√k, stretched like a stiff string's) are placed in
+    a linear spectrum and projected onto the vocoder's mel bands. The network then only has to
+    learn how loud each partial is and when, not where it lies; this is the spectrogram-domain
+    counterpart of the sine source in source-filter vocoders (SiFi-GAN, HiFTNet)."""
+
+    INHARMONICITY = (5e-5, 2e-4, 5e-5)  # electric, bass, acoustic (typical B values)
+
+    def __init__(self, pitch_idx, has_idx, held_idx, ring_idx, n_mels=128, sr=44100, n_fft=2048,
+                 partials=48):
+        super().__init__()
+        import librosa
+
+        fb = librosa.filters.mel(sr=sr, n_fft=n_fft, n_mels=n_mels, fmin=0, fmax=sr / 2)
+        fb = fb / fb.max(axis=1, keepdims=True)  # each band peaks at 1: positions, not energy
+        self.register_buffer("basis", torch.from_numpy(fb.T.copy()).float(), persistent=False)
+        self.register_buffer("k", torch.arange(1, partials + 1).float(), persistent=False)
+        self.register_buffer("b", torch.tensor(self.INHARMONICITY), persistent=False)
+        self.pitch_idx, self.has_idx = pitch_idx, has_idx
+        self.held_idx, self.ring_idx = held_idx, ring_idx
+        self.bin_hz = sr / n_fft
+        self.nyq = sr / 2
+
+    def forward(self, feats, inst):  # feats B, T, S, F → B, n_mels, T
+        bsz, t, s, _ = feats.shape
+        p = feats[..., self.pitch_idx].float() * 24.0 + 60.0
+        # present while held, then fading over about a second after the written end
+        act = torch.maximum(feats[..., self.held_idx].float(),
+                            feats[..., self.ring_idx].float().clamp(min=0).sqrt())
+        has = feats[..., self.has_idx].float() * act
+        f0 = 440.0 * torch.pow(2.0, (p - 69.0) / 12.0)
+        b = self.b[inst][:, None, None, None]
+        fk = f0[..., None] * self.k * torch.sqrt(1 + b * self.k ** 2)
+        w = has[..., None] / self.k.sqrt() * (fk < self.nyq)
+        idx = torch.round(fk / self.bin_hz).long().clamp(0, self.basis.shape[0] - 1)
+        spec = torch.zeros(bsz, t, self.basis.shape[0], device=feats.device)
+        spec.scatter_add_(2, idx.reshape(bsz, t, -1), w.reshape(bsz, t, -1))
+        return torch.log1p(spec @ self.basis).transpose(1, 2)
+
+
 def timestep_embedding(t, dim):
     half = dim // 2
     freqs = torch.exp(-math.log(10000) * torch.arange(half, device=t.device) / half)
@@ -80,24 +122,35 @@ def timestep_embedding(t, dim):
 
 class FlowModel(nn.Module):
     def __init__(self, n_feat, n_mels=128, dim=384, enc_dim=256, n_inst=3, n_perf=4,
-                 blocks=12):
+                 blocks=12, prior=True, dropout=0.05):
         super().__init__()
+        from features import NAMES
+
         self.n_mels = n_mels
         self.encoder = NoteEncoder(n_feat, dim=enc_dim)
+        self.prior = (HarmonicPrior(NAMES.index("pitch"), NAMES.index("has_pitch"),
+                                    NAMES.index("held"), NAMES.index("ring"), n_mels)
+                      if prior else None)
+        if prior:
+            enc_dim = enc_dim + n_mels
         self.inst = nn.Embedding(n_inst, dim)
         self.perf = nn.Embedding(n_perf, dim)
         self.t_mlp = nn.Sequential(nn.Linear(256, dim), nn.GELU(), nn.Linear(dim, dim))
         self.inp = nn.Conv1d(n_mels + enc_dim, dim, 7, padding=3)
         self.cond_in = nn.ModuleList([nn.Conv1d(enc_dim, dim, 1) for _ in range(blocks)])
         dil = [1, 2, 4, 8] * (blocks // 4)
-        self.blocks = nn.ModuleList([ConvNeXt(dim, d, cond_dim=dim) for d in dil])
+        self.blocks = nn.ModuleList([ConvNeXt(dim, d, cond_dim=dim, dropout=dropout)
+                                     for d in dil])
         self.out_norm = ChanLN(dim)
         self.out = nn.Conv1d(dim, n_mels, 1)
         nn.init.zeros_(self.out.weight)
         nn.init.zeros_(self.out.bias)
 
-    def encode(self, feats):
-        return self.encoder(feats)
+    def encode(self, feats, inst):
+        enc = self.encoder(feats)
+        if self.prior is not None:
+            enc = torch.cat([enc, self.prior(feats, inst)], dim=1)
+        return enc
 
     def velocity(self, x, t, enc, inst, perf):
         c = self.t_mlp(timestep_embedding(t, 256)) + self.inst(inst) + self.perf(perf)
@@ -109,7 +162,7 @@ class FlowModel(nn.Module):
     def loss(self, x1, feats, inst, perf, p_uncond=0.15, sigma_min=1e-4):
         b = x1.shape[0]
         drop = (torch.rand(b, device=x1.device) < p_uncond)[:, None, None, None]
-        enc = self.encode(feats * (~drop))
+        enc = self.encode(feats * (~drop), inst)
         # Flow time: logit-normal (as in SD3/F5-TTS), more weight in the middle.
         t = torch.sigmoid(torch.randn(b, device=x1.device))
         x0 = torch.randn_like(x1)
@@ -121,8 +174,8 @@ class FlowModel(nn.Module):
     @torch.no_grad()
     def sample(self, feats, inst, perf, steps=32, cfg=2.0, temperature=1.0, generator=None):
         b, n = feats.shape[0], feats.shape[1]
-        enc = self.encode(feats)
-        enc0 = self.encode(torch.zeros_like(feats)) if cfg != 1.0 else None
+        enc = self.encode(feats, inst)
+        enc0 = self.encode(torch.zeros_like(feats), inst) if cfg != 1.0 else None
         x = torch.randn(b, self.n_mels, n, device=feats.device, generator=generator) * temperature
         # Sway sampling (F5-TTS): more, smaller steps early on.
         ts = torch.linspace(0, 1, steps + 1, device=feats.device)

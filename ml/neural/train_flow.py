@@ -118,6 +118,8 @@ def main():
     ap.add_argument("--dim", type=int, default=384)
     ap.add_argument("--blocks", type=int, default=12)
     ap.add_argument("--amp", action="store_true", help="fp16 autocast (Turing tensor cores)")
+    ap.add_argument("--no-prior", action="store_true", help="without the harmonic prior (v1)")
+    ap.add_argument("--dropout", type=float, default=0.05)
     args = ap.parse_args()
     dev = "cuda"
     torch.backends.cudnn.benchmark = True
@@ -145,11 +147,14 @@ def main():
     mean_t = torch.from_numpy(mean).to(dev)[None, :, None]
     std_t = torch.from_numpy(std).to(dev)[None, :, None]
     cfg = {"n_feat": N_FEAT, "dim": args.dim, "blocks": args.blocks,
-           "vocoder_config": h, "crop": CROP, "performers": performers}
+           "vocoder_config": h, "crop": CROP, "performers": performers,
+           "prior": not args.no_prior, "dropout": args.dropout}
     cfg_path.write_text(json.dumps(cfg))
 
-    model = FlowModel(N_FEAT, dim=args.dim, blocks=args.blocks, n_perf=MAX_PERFORMERS).to(dev)
-    ema = FlowModel(N_FEAT, dim=args.dim, blocks=args.blocks, n_perf=MAX_PERFORMERS).to(dev).eval()
+    kw = dict(dim=args.dim, blocks=args.blocks, n_perf=MAX_PERFORMERS, prior=not args.no_prior,
+              dropout=args.dropout)
+    model = FlowModel(N_FEAT, **kw).to(dev)
+    ema = FlowModel(N_FEAT, **kw).to(dev).eval()
     ema.load_state_dict(model.state_dict())
     for p in ema.parameters():
         p.requires_grad_(False)
