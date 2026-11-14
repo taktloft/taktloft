@@ -14,8 +14,8 @@ Two lessons repeat: small real sets work better with synthetic pre-training or a
 and tab and audio must be aligned tightly. GuitarFlow blames its single-note artifacts on
 misalignment.
 
-**Used by:** `docs/PLAN.md` §12.3 (learned DI model, explored 2026-11-14); `ml/README.md` (how
-the band's recordings are prepared for training)
+**Used by:** `docs/PLAN.md` §12.3 (learned DI model, explored 2026-11-14); `ml/README.md` on
+branch `neural-sound` (how the band's recordings are prepared for training)
 
 **Related:** [guitar-physical-model](guitar-physical-model.md) (the waveguide engine, which can
 render synthetic pairs), [string-synthesis-research](string-synthesis-research.md) (physics
