@@ -66,6 +66,7 @@ def main():
     ap.add_argument("model")
     ap.add_argument("--cfg", type=float, nargs="+", default=[2.0])
     ap.add_argument("--steps", type=int, default=32)
+    ap.add_argument("--temperature", type=float, nargs="+", default=[1.0])
     ap.add_argument("--written", action="store_true", help="written onsets instead of performed")
     args = ap.parse_args()
     d = Path(args.model)
@@ -78,7 +79,7 @@ def main():
     std = torch.from_numpy(st["std"]).cuda()[None, :, None]
     freqs = librosa.mel_frequencies(n_mels=128, fmin=0, fmax=SR / 2)
     items = crops(cfg["performers"])
-    for c in args.cfg:
+    for c, temp in [(c, t) for c in args.cfg for t in args.temperature]:
         res = {i: {"level": [], "low": [], "mid": [], "high": [], "corr": [], "l1": []}
                for i in INSTRUMENTS}
         g = torch.Generator(device="cuda").manual_seed(0)
@@ -88,7 +89,7 @@ def main():
                              torch.tensor([INSTRUMENT_IDS[it["inst"]]]).cuda(),
                              torch.tensor([it["perf"]]).cuda(),
                              torch.from_numpy(it["tone"])[None].cuda() if cfg.get("tone_dim") else None,
-                             steps=args.steps, cfg=c, generator=g)
+                             steps=args.steps, cfg=c, temperature=temp, generator=g)
             fake = (x * std + mean)[0].cpu().numpy()
             real = it["mel"]
             r = res[it["inst"]]
@@ -99,7 +100,7 @@ def main():
             loud = rr > rr.max() - 60
             r["corr"].append(np.corrcoef(fr[loud], rr[loud])[0, 1] if loud.sum() > 10 else np.nan)
             r["l1"].append(np.abs(np.maximum(fake, -11.5) - np.maximum(real, -11.5)).mean())
-        print(f"cfg {c}: " + "; ".join(
+        print(f"cfg {c} T {temp}: " + "; ".join(
             f"{i}: level {np.mean(v['level']):+.1f} dB, bands {np.mean(v['low']):+.1f}/"
             f"{np.mean(v['mid']):+.1f}/{np.mean(v['high']):+.1f} dB, envelope r "
             f"{np.nanmean(v['corr']):.2f}, L1 {np.mean(v['l1']):.2f}" for i, v in res.items()),
