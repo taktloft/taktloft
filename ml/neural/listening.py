@@ -94,6 +94,20 @@ def take_tone(segment_metas):
     return tone(mels)
 
 
+def take_tuning(segment_metas, instrument):
+    """measure.take_tuning of the given segments (instrument median when too few notes)."""
+    from measure import take_tuning as tt
+
+    segs = []
+    for m in segment_metas:
+        a, _ = sf.read(ROOT / "dataset" / m["instrument"] / m["split"] / m["audio"],
+                       dtype="float32", always_2d=True)
+        segs.append({"audio": a.mean(axis=1), "meta": m})
+    path = MODELS / "tuning.json"
+    fallback = json.loads(path.read_text())[instrument]["median"] if path.exists() else 0.0
+    return tt(segs, instrument, fallback)
+
+
 def pick(args):
     out = Path(args.out)
     out.mkdir(parents=True, exist_ok=True)
@@ -140,6 +154,7 @@ def pick(args):
         played = {b["played"] for b in bars}
         others = [m for m in segs if not played & {b["played"] for b in m["bars"]}]
         tone_vec = take_tone(others) if others else None
+        tune = take_tuning(others, instrument) if others else 0.0
         score = json.loads((ROOT / "songs" / song / "score.timed.json").read_text())
         gp_index = next(t["index"] for t in score["tracks"] if t["name"] == track)
         tab_bars = [score["bars"][b["played"]]["bar"] + 1 for b in bars]
@@ -150,6 +165,7 @@ def pick(args):
                 "seconds": len(real) / SR,
                 "palm_muted_share": round(np.mean([bool(n.get("palm_mute")) for n in notes]), 2),
                 "tone": None if tone_vec is None else [float(v) for v in tone_vec],
+                "tuning_cents": round(tune, 2),
                 "tone_from_segments": [m["id"] for m in others],
                 "notes": notes}
         (d / "excerpt.json").write_text(json.dumps(info))
@@ -182,12 +198,15 @@ def render(args):
 
 def render_neural(r, d, info, args):
     t = info.get("tone")
+    tune = info.get("tuning_cents", 0.0)
     y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"], tone=t,
-                 seed=args.seed, cfg=args.cfg, steps=args.steps)
+                 tuning=tune, seed=args.seed, cfg=args.cfg, steps=args.steps,
+                 temperature=args.temperature)
     sf.write(d / "neural-di.wav", y, SR, subtype="FLOAT")
     if args.performed:
         y = r.render(info["notes"], info["seconds"], info["instrument"], info["performer"],
-                     tone=t, seed=args.seed, cfg=args.cfg, steps=args.steps, performed=True)
+                     tone=t, tuning=tune, seed=args.seed, cfg=args.cfg, steps=args.steps,
+                 performed=True, temperature=args.temperature)
         sf.write(d / "neural-performed-di.wav", y, SR, subtype="FLOAT")
 
 
@@ -299,6 +318,7 @@ def main():
     p.add_argument("--seed", type=int, default=0)
     p.add_argument("--cfg", type=float, default=2.0)
     p.add_argument("--steps", type=int, default=32)
+    p.add_argument("--temperature", type=float, default=0.667)
     p.add_argument("--performed", action="store_true")
     p.add_argument("--pickups", type=json.loads, default={})
     p.add_argument("--skip-neural", action="store_true", help="only the physical model")

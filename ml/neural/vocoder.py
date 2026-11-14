@@ -210,3 +210,74 @@ class Mel(nn.Module):
                        return_complex=True)
         mag = torch.sqrt(s.real.pow(2) + s.imag.pow(2) + 1e-9)
         return torch.log(torch.clamp(self.basis @ mag, min=1e-5))
+
+
+class SourceBranch(nn.Module):
+    """Excitation → features at one upsampling stage's rate: a strided conv down to that rate,
+    a residual block (SiFi-GAN found feeding the source unprocessed worse), and a projection
+    that starts at zero, so the pretrained vocoder is unchanged until training teaches it to
+    listen to the source."""
+
+    def __init__(self, src_ch, ch, down, width=64):
+        super().__init__()
+        w = min(width, ch)
+        if down > 1:
+            self.down = nn.Conv1d(src_ch, w, 2 * down, stride=down, padding=down // 2)
+        else:
+            self.down = nn.Conv1d(src_ch, w, 7, padding=3)
+        self.res1 = nn.Conv1d(w, w, 7, padding=3)
+        self.res2 = nn.Conv1d(w, w, 7, padding=3)
+        self.proj = nn.Conv1d(w, ch, 1)
+        nn.init.zeros_(self.proj.weight)
+        nn.init.zeros_(self.proj.bias)
+
+    def forward(self, s):
+        h = self.down(s)
+        h = h + self.res2(F.leaky_relu(self.res1(F.leaky_relu(h, 0.1)), 0.1))
+        return self.proj(h)
+
+
+class SourceBigVGAN(BigVGAN):
+    """BigVGAN with a source-filter excitation (source.py) added after every upsampling
+    stage: the partials then sit at the tab's pitches instead of being guessed from the mel."""
+
+    def __init__(self, h, src_ch=2):
+        super().__init__(h)
+        ch0 = h["upsample_initial_channel"]
+        rates = h["upsample_rates"]
+        self.source = nn.ModuleList()
+        for i in range(len(rates)):
+            down = int(np.prod(rates[i + 1:])) if i + 1 < len(rates) else 1
+            self.source.append(SourceBranch(src_ch, ch0 // 2 ** (i + 1), down))
+
+    def forward(self, mel, src=None):
+        x = self.conv_pre(mel)
+        for i, up in enumerate(self.ups):
+            x = up[0](x)
+            if src is not None:
+                s = self.source[i](src)
+                x = x + s[..., : x.shape[-1]]
+            xs = 0
+            for j in range(self.num_kernels):
+                xs = xs + self.resblocks[i * self.num_kernels + j](x)
+            x = xs / self.num_kernels
+        x = self.conv_post(self.activation_post(x))
+        if self.h.get("use_tanh_at_final", True):
+            return torch.tanh(x)
+        return x.clamp(-1.0, 1.0)
+
+
+def load_source(model_dir, device="cpu"):
+    """A SourceBigVGAN: from our fine-tuned state (generator.pt with source branches) or from
+    a published BigVGAN checkpoint (source branches new, contributing nothing yet)."""
+    model_dir = Path(model_dir)
+    h = json.loads((model_dir / "config.json").read_text())
+    m = SourceBigVGAN(h)
+    if (model_dir / "generator.pt").exists():
+        sd = torch.load(model_dir / "generator.pt", map_location="cpu", weights_only=True)
+        m.load_state_dict(sd)
+    else:
+        base = load(model_dir, "cpu")
+        missing, unexpected = m.load_state_dict(base.state_dict(), strict=False)
+        assert not unexpected and all(k.startswith("source.") for k in missing), (missing, unexpected)
+    return m.to(device).eval()

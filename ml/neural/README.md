@@ -18,16 +18,31 @@ The recipe of current speech synthesis, in two models:
 1. **Notes → mel spectrogram: conditional flow matching** (`flow.py`, as in Matcha-TTS and
    F5-TTS). A network learns the velocity field that carries Gaussian noise to the mel
    spectrogram of the real recording, given the notes; generating integrates it in 32 Euler
-   steps (sway sampling, classifier-free guidance 2.0). It *samples* one plausible
-   performance (pick strength, attack, the exact decay) instead of averaging all of them,
-   which is the one-to-many problem a regression model or a GAN generator alone has.
+   steps (sway sampling, classifier-free guidance 2.0, temperature 0.667). It *samples* one
+   plausible performance (pick strength, attack, the exact decay) instead of averaging all of
+   them, which is the one-to-many problem a regression model or a GAN generator alone has.
    One model for all three instruments; instrument and player are conditioning, so the small
-   bass and acoustic sets borrow from the electric one. 18.5 M parameters.
-2. **Mel → waveform: a GAN vocoder** (`vocoder.py`, `gan.py`, `train_vocoder.py`). Our
-   implementation of BigVGAN, starting from NVIDIA's BigVGAN-v2 44.1 kHz checkpoint (MIT;
-   trained on speech, environmental sounds and instruments), fine-tuned on the band's DI as a
-   GAN: the generator against two judges (multi-period and multi-resolution spectrogram
-   discriminators), LSGAN, feature matching ×2 and multi-scale log-mel L1 ×15.
+   bass and acoustic sets borrow from the electric one. 19.6 M parameters. Two inputs besides
+   the notes, both found necessary on this data:
+   - a **harmonic prior**: the partials of every sounding note drawn into the mel bands
+     (fading after the written end), so the model learns how loud each partial is, not where
+     it lies;
+   - the take's **tone profile** (`features.tone`: 16-band long-term spectrum and level), the
+     counterpart of a voice prompt in zero-shot TTS. The tab can't say which instrument,
+     strings or pickup a song was recorded with, and the album differs by song (the bass of
+     one song, 70 % of the bass data, is 8–10 dB brighter above 3 kHz than the rest).
+     Generating takes it from a reference recording of the instrument.
+2. **Mel → waveform: a source-filter GAN vocoder** (`vocoder.py`, `source.py`, `gan.py`,
+   `train_vocoder.py`). Our implementation of BigVGAN, starting from NVIDIA's BigVGAN-v2
+   44.1 kHz checkpoint (MIT; trained on speech, environmental sounds and instruments), with
+   an excitation added after every upsampling stage (as in SiFi-GAN and HiFTNet): a sine and
+   a harmonic-rich wave at the exact pitches the tab plays, tuned like the reference
+   recording (`measure.py tuning`: the album's bass is 5–14 cents sharp). The new branches
+   start at zero, so training begins from the pretrained vocoder. Without the source, the
+   vocoder had to guess partials from a generated mel and made them wobbly and noisy (the
+   bass most). Fine-tuned on the band's DI as a GAN: the generator against two judges
+   (multi-period and multi-resolution spectrogram discriminators), LSGAN, feature matching
+   ×2 and multi-scale log-mel L1 ×15; the discriminators train alone first.
 
 **The input** (`features.py`): for each of 8 string slots (0 = lowest) and each 11.6 ms
 frame, what the string does: note held or ringing past its written end, time since the
@@ -41,6 +56,9 @@ acoustic: the robust spread of performed minus written onsets in the data).
 **Level:** everything stays at the recordings' level (the mel is not normalised per file),
 so the output drives an amp like the real DI does.
 
+**Player names** never appear in the code: the model's `config.json` (private, next to the
+weights) lists the players its embeddings belong to.
+
 ## Running it
 
 Needs Python 3.11 with torch (CUDA), numpy, scipy, soundfile, librosa; the dataset from
@@ -49,9 +67,11 @@ Needs Python 3.11 with torch (CUDA), numpy, scipy, soundfile, librosa; the datas
 `$TAKTLOFT_TRAINING/models` (private, like the data).
 
 ```sh
-python3 train_flow.py --out MODELS/flow-v1 --steps 60000 --amp       # ~1.7 h on an RTX 2070 S
-python3 train_vocoder.py --init MODELS/bigvgan_v2_44khz_128band_512x \
-    --out MODELS/vocoder-ft --batch 1 --seg 16384 --steps 16000         # ~2 h; resumes
+python3 measure.py tuning                                               # → MODELS/tuning.json
+python3 train_flow.py --out MODELS/flow-v3 --steps 60000 --amp          # ~0.1 s/step on an RTX 2070 S
+python3 train_vocoder.py --init MODELS/bigvgan_v2_44khz_128band_512x --source \
+    --out MODELS/vocoder-src --batch 2 --seg 8192 --freeze 1 --steps 5000   # ~0.5 s/step
+python3 evaluate.py MODELS/flow-v3 --cfg 2 3 --temperature 0.667 1     # against held-out songs
 ```
 
 Both resume from `state.pt` in their output folder. `train_flow.py` writes mel samples of
@@ -63,13 +83,14 @@ performer)`.
 
 `listening.py` prepares a test like the physical model's (ADR 0005), but against the real
 recordings. Excerpts are 8 bars from the held-out songs, where all 8 bars of the take passed
-verification. Sources: the real DI, the learned model from the tab alone, and Taktloft's
+verification. The tone profile and tuning come from the same take's other verified passages,
+never from the excerpt's bars. Sources: the real DI, the learned model from the tab alone, and Taktloft's
 physical model (`tonecheck render`, electric and bass). Each is tested as DI and through an
 amp and cabinet chosen for the part, after matching every DI to the real one's loudness.
 
 ```sh
 python3 listening.py pick   OUT --spec riff:electric:player1-rhythm --spec bass:bass ... --seed 1
-python3 listening.py render OUT --flow MODELS/flow-v1 --vocoder MODELS/vocoder-ft
+python3 listening.py render OUT --flow MODELS/flow-v3 --vocoder MODELS/vocoder-src
 python3 listening.py build  OUT --chains chains.json   # {"riff": {"amp": "...nam", "ir": "...wav"}, "bass": {"ir": "..."}}
 ```
 
