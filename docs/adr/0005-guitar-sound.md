@@ -65,9 +65,11 @@ encoding), [`knowledge/rust-crates.md`](../../knowledge/rust-crates.md).
    playback compiler: ties, hammer-ons and pull-offs, shift and legato slides, slides in and
    out, bend curves, vibrato, palm mute, dead and ghost notes, accents and staccato, natural and
    artificial harmonics (node → harmonic number), tapping, let ring, grace notes; chords are
-   strummed (1.2 ms per string), down on the beat and up off it, which also alternate-picks
-   single notes; ±1.5 ms and ±5 % random variation. Like `audiocheck`: no repeats, no tempo
-   ramps, first staff, meter regions ignored.
+   strummed, down on the rhythm grid and up between, which also alternate-picks single notes,
+   and every stroke is humanized (2026-11-15, see
+   [Humanizing and strumming](#humanizing-and-strumming-2026-11-15); until then 1.2 ms per
+   string, ±1.5 ms and ±5 %). Like `audiocheck`: no repeats, no tempo ramps, first staff,
+   meter regions ignored.
 4. **NAM: the C++ core for the desktop app, `nam-rs` for the web.** Three
    implementations were compared on the same model and input (results below). All three
    compute the same thing: against the C++ core, `nam-rs` and `NeuralAmpModeler-rs` differ by
@@ -391,6 +393,54 @@ step is up to a week of tuning by ear, then one more test, which must reach "go"
 Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
 every plan, and the test tools are needed for any sound decision.
 
+### Humanizing and strumming (2026-11-15)
+
+Part of the tuning step, on the owner's request (2026-11-15): check that the string moves
+like a real one, and make the playing less mechanical: vary everything a player varies, and
+strum chords string by string.
+
+**How the string moves.** A plucked string doesn't swing as one sine-shaped arc: the corners
+of the released triangle run along the string in opposite directions and reflect at bridge
+and fret, so its shape is always made of straight segments (Helmholtz motion; d'Alembert's
+travelling-wave solution; [`string-synthesis-research`](../../knowledge/string-synthesis-research.md)).
+The waveguide is exactly this: its loop carries one round trip of the travelling wave. To
+check it rather than assume it, `StringVoice::shape` rebuilds the string's shape from the
+loop, and a test compares it, an eighth of a period at a time, with the ideal plucked string
+(`a_plucked_string_moves_as_two_travelling_kinks`): correlation 0.980–0.999 for each string
+of a guitar without stiffness and losses, 0.981–0.998 with them (the corners round off, as on
+a real string). `tonecheck shape` draws it. One flaw turned up: the excitation had a net
+slope (its pulse had no negative part), which means the string's end moving; harmless in the
+DI (the pickup comb removes it) but wrong, and a step whenever the next pluck damped the old
+vibration. The excitation now has none.
+
+**The hand** (`crates/guitar/src/hand.rs`). Each stroke draws timing, strength, where the pick
+meets the string, its angle and depth, and the palm's position and pressure for a palm mute;
+each as slow drift (a smooth random curve over seconds, so the hand wanders) plus scatter per
+stroke. The string takes them as a `Touch` with every pluck: position moves the pluck's comb,
+angle widens the contact (darker) and adds scrape, depth makes the pluck louder and brighter
+and damps more of the old vibration, the palm's position moves the palm shelf and its pressure
+sets how much it takes and how fast the note dies. An average `Touch` reproduces the
+calibrated sound of the third blind test. Note ends (±8 ms) and vibrato (depth ±20 %, rate
+±10 %) vary too, and the bar's first beat and the other beats get a light accent (+5 %, +2 %;
+off-beat upstrokes −4 %).
+
+**Strumming.** A strum is one movement of the hand, so all its strings share one draw; the
+pick reaches each string after a time proportional to its distance from the first (about
+4.5 ms per string, faster when harder, at most 30 % of the time to the next stroke), and
+loses a little strength on the way (8 % down, 20 % up). Unmarked strums start 30 % of their
+length ahead of the beat. Guitar Pro's marks are now imported (`model::Stroke`): pick
+direction (PickStroke), brush with its length (Brush, played as long as written, from the
+beat) and arpeggio (40 ms per string). Unmarked chords are strummed on pick parts and plucked
+by separate fingers (together, ±4 ms each) when the part is fingerstyle: a bass, a
+nylon-string guitar, or a guitar part whose chords mostly skip strings (octave shapes don't
+count). The picking direction follows the bar's grid: down on even steps of eighths, or of
+sixteenths or triplets when the bar has them, up between. The étude has two new phrases for
+this, "fingerstyle" and "stroke-marks".
+
+All sizes are judgement, not measurement: no study we found measures strum timing or
+picking variation ([`guitar-physical-model`](../../knowledge/guitar-physical-model.md),
+"Humanizing"). The ears decide: the next blind test.
+
 ## Exit criteria
 
 | Criterion | Status |
@@ -427,7 +477,7 @@ every plan, and the test tools are needed for any sound decision.
 - **The cabinet's 128 samples of latency** must be reported for delay compensation, or the
   first partition done directly (zero latency) when it matters.
 - **Score compiler gaps** (M1 playback compiler): repeats, tempo ramps, meter regions, second
-  staves, beat-level vibrato (whammy), Guitar Pro's pick-stroke marks, rasgueado, trills,
-  tremolo picking; slide and grace timings are guesses.
+  staves, beat-level vibrato (whammy), rasgueado, trills, tremolo picking; slide and grace
+  timings are guesses. (Pick-stroke, brush and arpeggio marks are read since 2026-11-15.)
 - **Shipping content**: no amp model or cabinet is shippable yet; the test uses the owner's
   private ones (§12.6, `knowledge/sound-content-licences.md`).

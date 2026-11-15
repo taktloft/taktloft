@@ -12,7 +12,8 @@ use std::io::{Cursor, Write};
 
 use io_gp::{Error, import, import_gpif};
 use model::{
-    Clef, DirectionJump, DirectionTarget, Grace, Id, InstrumentKind, NotePitch, Score, TripletFeel,
+    Clef, DirectionJump, DirectionTarget, Grace, Id, InstrumentKind, NotePitch, Score, Stroke,
+    StrokeDirection, StrokeKind, TripletFeel,
 };
 use timing::Rational;
 
@@ -120,13 +121,15 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Beat id="0"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0</Notes>
 <TransposedPitchStemOrientation>Upward</TransposedPitchStemOrientation>
 <Properties><Property name="PrimaryPickupVolume"><Float>0.5</Float></Property></Properties></Beat>
-<Beat id="1"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0 1</Notes><Whammy originValue="0" /></Beat>
+<Beat id="1"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0 1</Notes><Whammy originValue="0" />
+<Properties><Property name="Brush"><Direction>Down</Direction></Property></Properties>
+<XProperties><XProperty id="687935489"><Int>216</Int></XProperty><XProperty id="687935490"><Float>0.77</Float></XProperty></XProperties></Beat>
 <Beat id="2"><Dynamic>MF</Dynamic><GraceNotes>BeforeBeat</GraceNotes><Rhythm ref="1" /><Notes>0</Notes></Beat>
-<Beat id="3"><Dynamic>MF</Dynamic><Rhythm ref="2" /><Notes>1</Notes></Beat>
+<Beat id="3"><Dynamic>MF</Dynamic><Rhythm ref="2" /><Notes>1</Notes><Properties><Property name="PickStroke"><Direction>Up</Direction></Property></Properties></Beat>
 <Beat id="4"><Dynamic>MF</Dynamic><Rhythm ref="3" /></Beat>
 <Beat id="5"><Dynamic>PP</Dynamic><Rhythm ref="4" /><Notes>1</Notes></Beat>
 <Beat id="6"><Dynamic>PP</Dynamic><Rhythm ref="0" /><Notes>2</Notes></Beat>
-<Beat id="7"><Dynamic>MF</Dynamic><Rhythm ref="5" /><Notes>3 4</Notes></Beat>
+<Beat id="7"><Dynamic>MF</Dynamic><Arpeggio>Up</Arpeggio><Rhythm ref="5" /><Notes>3 4</Notes></Beat>
 <Beat id="8"><Dynamic>MF</Dynamic><Rhythm ref="4" /></Beat>
 <Beat id="9"><Dynamic>MF</Dynamic><Rhythm ref="0" /><Notes>5 6</Notes></Beat>
 <Beat id="10"><Dynamic>MF</Dynamic><Rhythm ref="4" /><Notes>7</Notes></Beat>
@@ -319,6 +322,44 @@ fn shared_beats_and_notes_become_separate_objects() {
     }
     let unique: HashSet<Id> = ids.iter().copied().collect();
     assert_eq!(unique.len(), ids.len());
+}
+
+#[test]
+fn stroke_marks() {
+    let score = fixture();
+    let strokes = |track: usize, bar: usize| -> Vec<Option<Stroke>> {
+        score.tracks[track].staves[0].bars[bar]
+            .beats()
+            .map(|b| b.stroke)
+            .collect()
+    };
+    // Voice 0 lists beats "0 0 1 1"; beat 1 is a downwards brush of 216 ticks (960 per
+    // quarter).
+    let brush = Some(Stroke {
+        direction: StrokeDirection::Down,
+        kind: StrokeKind::Brush {
+            length: Rational::new(216, 3840),
+        },
+    });
+    assert_eq!(strokes(0, 0), vec![None, None, brush, brush]);
+    // Voice 3: beats "2 3 3 3 4", beat 3 picked upwards.
+    let up = Some(Stroke {
+        direction: StrokeDirection::Up,
+        kind: StrokeKind::Pick,
+    });
+    assert_eq!(strokes(0, 1), vec![None, up, up, up, None]);
+    let arpeggio = score
+        .bars()
+        .flat_map(|b| b.beats())
+        .filter_map(|b| b.stroke)
+        .find(|s| s.kind == StrokeKind::Arpeggio);
+    assert_eq!(
+        arpeggio,
+        Some(Stroke {
+            direction: StrokeDirection::Up,
+            kind: StrokeKind::Arpeggio,
+        })
+    );
 }
 
 #[test]

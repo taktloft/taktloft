@@ -20,6 +20,7 @@
 
 pub mod dsp;
 pub mod etude;
+pub mod hand;
 pub mod score;
 pub mod string;
 
@@ -147,6 +148,39 @@ pub enum Mute {
     Dead,
 }
 
+/// How the hand meets the string for one pluck: where and how the pick (or finger) strikes,
+/// and where the palm rests for a palm mute. No two strokes of a player are the same; the
+/// score compiler varies these from stroke to stroke (one draw per strum, shared by all its
+/// strings). [`Touch::default`] is an average stroke.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Touch {
+    /// Distance of the pick from the bridge, as a factor of the instrument's usual one.
+    pub position: f32,
+    /// How far the pick is turned away from hitting the string square on, in degrees
+    /// (0–45). A turned pick slides off the string more gradually (a softer, darker attack)
+    /// and scrapes along it (more pick noise on wound strings).
+    pub angle: f32,
+    /// How deep the pick reaches past the string, 0 (just catches it) to 1 (dug in). Deeper
+    /// strokes are louder and brighter, and damp more of the old vibration first.
+    pub depth: f32,
+    /// Distance of the palm from the bridge for a palm mute, as a factor of the usual one.
+    pub palm_position: f32,
+    /// How firmly the palm rests on the strings, 0 (barely touching) to 1 (pressed).
+    pub palm_pressure: f32,
+}
+
+impl Default for Touch {
+    fn default() -> Touch {
+        Touch {
+            position: 1.0,
+            angle: 10.0,
+            depth: 0.5,
+            palm_position: 1.0,
+            palm_pressure: 0.5,
+        }
+    }
+}
+
 /// What happens on one string. Pitches are MIDI note numbers with fractions (fretted pitch;
 /// a harmonic's overtone is added by the string).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -160,6 +194,7 @@ pub enum Action {
         /// 1 for a normal note; n for the n-th harmonic.
         harmonic: u8,
         upstroke: bool,
+        touch: Touch,
     },
     /// New pitch without picking (hammer-on, pull-off, legato slide arrival).
     Legato {
@@ -260,7 +295,16 @@ impl Guitar {
                 mute,
                 harmonic,
                 upstroke,
-            } => string.pluck(f64::from(pitch), velocity, attack, mute, harmonic, upstroke),
+                touch,
+            } => string.pluck(
+                f64::from(pitch),
+                velocity,
+                attack,
+                mute,
+                harmonic,
+                upstroke,
+                touch,
+            ),
             Action::Legato {
                 pitch,
                 velocity,

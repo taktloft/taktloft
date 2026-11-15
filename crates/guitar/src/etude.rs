@@ -12,11 +12,13 @@
 //! `~` vibrato, `h` hammer-on/pull-off to the next note, `/` legato slide to the next note,
 //! `S` shift slide to the next note, `b` full bend, `R` full bend and release, `lr` let
 //! ring, `nh` natural harmonic, `>` accent, `!` staccato, `-` tied from the previous note.
+//! A duration may carry a stroke mark: `v` pick down, `^` pick up, `{` / `}` a brush (strum)
+//! down / up spread over a 32nd, `@` an arpeggio (rolled chord) down.
 
 use model::{
     Bar, Beat, Bend, Clef, Duration, Dynamic, Harmonic, IdGen, Instrument, InstrumentKind,
-    KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch, NoteValue, Score, Staff,
-    TempoChange, Track, TripletFeel, Voice,
+    KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch, NoteValue, Score, Staff, Stroke,
+    StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -80,6 +82,26 @@ const PHRASES: &[(&str, usize, usize, &[&str])] = &[
         &["q:5.12nh+4.12nh q:3.7nh+2.7nh q:1.5nh+0.5nh q:3.12nh"],
     ),
     (
+        // Fingers, not a pick: pinches that skip strings, thumb on the bass strings.
+        "fingerstyle",
+        0,
+        9,
+        &[
+            "q:0.3+3.0+5.3 e:2.2 e:4.0 q:1.2+4.1 e:3.0 e:5.0",
+            "q:0.3+3.0+5.3 e:2.2 e:4.1 q:1.0+3.2+4.1 q:0.0+2.2+5.0",
+        ],
+    ),
+    (
+        // Strokes marked in the score: slow brushes, pick directions, a rolled chord.
+        "stroke-marks",
+        0,
+        11,
+        &[
+            "q{:0.3+1.2+2.0+3.0+4.0+5.3 q}:0.3+1.2+2.0+3.0+4.0+5.3 e^:1.3+2.2+3.0+4.1+5.0 \
+             e^:1.3+2.2+3.0+4.1+5.0 q@:0.0+1.2+2.2+3.1+4.0+5.0",
+        ],
+    ),
+    (
         "bass-line",
         1,
         0,
@@ -99,7 +121,7 @@ const PHRASES: &[(&str, usize, usize, &[&str])] = &[
     ),
 ];
 
-const BARS: usize = 9;
+const BARS: usize = 12;
 
 /// The étude's phrases, in order.
 pub fn phrases() -> Vec<Phrase> {
@@ -113,7 +135,7 @@ pub fn phrases() -> Vec<Phrase> {
         .collect()
 }
 
-/// The étude as a score: 9 bars of 4/4 at 100 BPM, tracks "Guitar", "Bass", "7-string".
+/// The étude as a score: 12 bars of 4/4 at 100 BPM, tracks "Guitar", "Bass", "7-string".
 pub fn score() -> Score {
     let mut ids = IdGen::default();
     let four_four = TimeSignature {
@@ -220,6 +242,7 @@ fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
                 },
                 grace: None,
                 dynamic: Dynamic::MF,
+                stroke: None,
                 notes: Vec::new(),
             }],
         }],
@@ -231,6 +254,21 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
     text.split_whitespace()
         .map(|token| {
             let (dur, notes) = token.split_once(':').expect("beat has a duration");
+            let marks = ['v', '^', '{', '}', '@'];
+            let stroke = dur.chars().find(|c| marks.contains(c)).map(|mark| {
+                let brush = StrokeKind::Brush {
+                    length: Rational::new(1, 32),
+                };
+                let (direction, kind) = match mark {
+                    'v' => (StrokeDirection::Down, StrokeKind::Pick),
+                    '^' => (StrokeDirection::Up, StrokeKind::Pick),
+                    '{' => (StrokeDirection::Down, brush),
+                    '}' => (StrokeDirection::Up, brush),
+                    _ => (StrokeDirection::Down, StrokeKind::Arpeggio),
+                };
+                Stroke { direction, kind }
+            });
+            let dur = dur.trim_end_matches(marks);
             let value = match dur.trim_end_matches('.') {
                 "w" => NoteValue::Whole,
                 "h" => NoteValue::Half,
@@ -254,6 +292,7 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
                 },
                 grace: None,
                 dynamic: Dynamic::F,
+                stroke,
                 notes,
             }
         })

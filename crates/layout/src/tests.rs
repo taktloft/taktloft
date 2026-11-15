@@ -35,6 +35,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         duration: duration(value),
         grace: None,
         dynamic: Dynamic::MF,
+        stroke: None,
         notes: pitches
             .iter()
             .map(|&pitch| Note {

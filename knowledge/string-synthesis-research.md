@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-15
 area: sounds, audio
 ---
 
@@ -100,6 +100,32 @@ read 2026-11-13. **verified**.
 - For an electric guitar the pickup hears mainly one plane (Paté above), so the second
   polarization matters mostly as a slight beating and a slower second stage.
 
+### How a plucked string moves (Helmholtz motion)
+
+- A string plucked at one point starts as a triangle of two straight segments; its motion is
+  the sum of two half-size copies of that triangle travelling in opposite directions (and
+  reflected, inverted, at the ends), which gives the same motion as the sum of the Fourier
+  modes. **verified**: D. Russell,
+  [Penn State acoustics animations](https://www.acs.psu.edu/drussell/Demos/Pluck-Fourier/Pluck-Fourier.html);
+  J. O. Smith, PASP,
+  ["D'Alembert Derived"](https://ccrma.stanford.edu/~jos/pasp/D_Alembert_Derived.html)
+  (search summaries, 2026-11-15)
+- Plucking in the middle gives two kinks moving apart with a flat segment between them; this
+  is Helmholtz motion as for a bowed string, but with two kinks instead of one. **reported**:
+  University of Zaragoza paper ([zaguan record 76939](https://zaguan.unizar.es/record/76939/files/texto_completo.pdf)),
+  search summary, 2026-11-15
+- minutephysics, "Strings Don't Vibrate The Way You Think"
+  ([YouTube sYdXa_yp0fc](https://www.youtube.com/watch?v=sYdXa_yp0fc)), the video the owner
+  pointed to (2026-11-15): title from YouTube's oEmbed, content not watched by us.
+  **verified** (title only), 2026-11-15
+- Waveguide models of the plucked string are d'Alembert's solution computed directly
+  (Kartofelev, [DAFx 2017](https://www.tud.ttu.ee/web/dmitri.kartofelev/publications/DAFx17_Kartofelev.pdf),
+  citing Rank & Kubin, Evangelista & Eckerholm). **reported**: search summary, 2026-11-15
+- Our model checked against it: the string's shape rebuilt from the waveguide loop matches
+  the ideal plucked string at every eighth of a period, correlation 0.980–0.999 per string
+  (ADR 0005, "Humanizing and strumming"; test `a_plucked_string_moves_as_two_travelling_kinks`;
+  `tonecheck shape`). **verified**: own measurement, 2026-11-15
+
 ### Pick and pluck
 
 - A thick (2 mm) plectrum gives a considerably larger amplitude than a thin (0.46 mm) one;
@@ -120,6 +146,18 @@ read 2026-11-13. **verified**.
   collisions with frets; Evangelista & Smith (DAFx 2010): structurally passive pluck
   junctions. They need waveguide sections on both sides of the touch point, not a single
   delay loop. **reported**: abstracts and search summaries, 2026-11-13
+- Pluck angle changes the spectrum: in simulations a pluck perpendicular to the top gives a
+  strong but quickly decaying tone (Carral, ASA lay paper above); Woodhouse's modelling found
+  plucking angle shifts the spectrum of the body's response. A thinner contact tip gives more
+  high harmonics. **reported**: search summaries of the ASA paper and a harp-plucking paper
+  ([Chadefaux et al. 2012](https://www.institut-langevin.espci.fr/IMG/pdf/2012_experimentally_based_description_of_harp_plucking.pdf)),
+  2026-11-15. A harp study describes the string at release as a mix of displacement, velocity
+  and some rotation ([Chadefaux et al., JASA 2011](https://www.lam.jussieu.fr/Membres/LeCarrou/Articles/A5_Chadefaux_HarpPluckingDescription.pdf)).
+  **reported**, 2026-11-15
+- A robotic plucker found sub-millimetre changes of the pick's path audible in level, pitch
+  and spectrum, with six pick materials and three thicknesses
+  ([Vibrations in Physical Systems 36(2) 2025](https://vibsys.put.poznan.pl/_journal/2025-36-2/articles/vps_2025205.pdf)).
+  **reported**: search summary, not read, 2026-11-15
 - Dynamics in guitar synthesis are modelled from recordings at several levels: level and
   spectral tilt change together (Laurson, Erkut, Välimäki, Kuuskankare, CMJ 25(3) 2001; Erkut
   et al. 2000). **reported**: search summaries, 2026-11-13
@@ -152,6 +190,17 @@ read 2026-11-13. **verified**.
 - The Perng/Smith/Rossing DAFx 2010 "plectrum" paper is about a harpsichord jack, not a
   guitar pick (PDF metadata). (2026-11-13)
 - No study found that measures palm-muted decay times or spectra numerically. (2026-11-13)
+- No study found that measures the time between strings in a human strum (searched
+  2026-11-15: "strumming timing between strings milliseconds"; results were patents with
+  design values, e.g. per-string delays of 15 ms steps or 2.2 % of the strum period, and a
+  NIME 2017 study of delayed auditory feedback). Matsushita's wrist-sensor studies (2013,
+  2019) measure strumming and down-picking rhythm with gyroscopes but their numbers weren't
+  found. **reported**: search summaries, 2026-11-15
+- Timing spread of musicians: ensemble onset asynchronies are tens of milliseconds (string
+  quartet SD 24–28 ms at 157 BPM, Wing et al. 2014; trio 49 ms), and experts often play
+  nominally simultaneous notes deliberately apart; no figure for a single guitarist.
+  **reported**: search summaries ([Frontiers 2014](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.01115/full)),
+  2026-11-15
 
 ## Open questions
 
@@ -164,3 +213,5 @@ read 2026-11-13. **verified**.
 ## Changelog
 
 - 2026-11-13: created for the guitar-sound iteration after the second listening test
+- 2026-11-15: Helmholtz motion and d'Alembert (our model checked against it), pluck angle,
+  strum-timing dead ends

@@ -22,7 +22,8 @@ use std::str::FromStr;
 use model::{
     Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, Grace,
     Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects,
-    NotePitch, NoteValue, Score, Section, Staff, TempoChange, Track, TripletFeel, Tuplet, Voice,
+    NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange,
+    Track, TripletFeel, Tuplet, Voice,
 };
 use roxmltree::{Document, Node};
 use timing::{Rational, TimeSignature};
@@ -207,6 +208,7 @@ struct BeatTemplate {
     duration: Duration,
     grace: Option<Grace>,
     dynamic: Dynamic,
+    stroke: Option<Stroke>,
     notes: Vec<i64>,
 }
 
@@ -366,6 +368,11 @@ impl Importer {
         let mut grace = None;
         let mut dynamic = Dynamic::default();
         let mut notes = Vec::new();
+        // Pick stroke, brush and arpeggio marks, and a brush's length in MIDI ticks.
+        let mut pick = None;
+        let mut brush = None;
+        let mut arpeggio = None;
+        let mut brush_ticks = 0;
         for child in elements(node) {
             match child.tag_name().name() {
                 "Rhythm" => {
@@ -398,26 +405,62 @@ impl Importer {
                 },
                 "Properties" => {
                     for property in elements(child) {
+                        let marked =
+                            || child_named(property, "Direction").and_then(|d| direction(text(d)));
                         match property.attribute("name").unwrap_or_default() {
                             // Guitar Pro's pickup selector for its own sound engine.
                             "PrimaryPickupVolume" | "PrimaryPickupTone" => {}
+                            "PickStroke" => pick = marked(),
+                            "Brush" => brush = marked(),
                             other => self.skip(format!("Beat/Property {other}")),
+                        }
+                    }
+                }
+                "Arpeggio" => arpeggio = direction(text(child)),
+                "XProperties" => {
+                    for property in elements(child) {
+                        // The length of a brush (strum), from the first string to the last,
+                        // in MIDI ticks of 960 per quarter (knowledge/gp-file-format.md).
+                        if property.attribute("id") == Some("687935489") {
+                            brush_ticks = child_named(property, "Int")
+                                .and_then(|i| text(i).trim().parse::<i64>().ok())
+                                .unwrap_or(0)
+                                .max(0);
                         }
                     }
                 }
                 // Stem directions and beaming: layout decisions, made by our own layout.
                 "TransposedPitchStemOrientation"
                 | "ConcertPitchStemOrientation"
-                | "UserTransposedPitchStemOrientation"
-                | "XProperties" => {}
+                | "UserTransposedPitchStemOrientation" => {}
                 other => self.skip(format!("Beat/{other}")),
             }
         }
         let duration = duration.ok_or_else(|| format_error(format!("beat {id} has no rhythm")))?;
+        // A brush says more than an arpeggio, which says more than a pick direction.
+        let stroke = if let Some(direction) = brush {
+            Some(Stroke {
+                direction,
+                kind: StrokeKind::Brush {
+                    length: Rational::new(brush_ticks, 3840),
+                },
+            })
+        } else if let Some(direction) = arpeggio {
+            Some(Stroke {
+                direction,
+                kind: StrokeKind::Arpeggio,
+            })
+        } else {
+            pick.map(|direction| Stroke {
+                direction,
+                kind: StrokeKind::Pick,
+            })
+        };
         Ok(BeatTemplate {
             duration,
             grace,
             dynamic,
+            stroke,
             notes,
         })
     }
@@ -800,6 +843,7 @@ impl Importer {
             duration: template.duration,
             grace: template.grace,
             dynamic: template.dynamic,
+            stroke: template.stroke,
             notes,
         })
     }
@@ -1013,6 +1057,15 @@ fn parse_time_signature(text: &str) -> Result<TimeSignature> {
         return Err(format_error(format!("bad time signature \"{text}\"")));
     }
     Ok(signature)
+}
+
+/// A stroke direction as Guitar Pro writes it.
+fn direction(text: &str) -> Option<StrokeDirection> {
+    match text.trim() {
+        "Down" => Some(StrokeDirection::Down),
+        "Up" => Some(StrokeDirection::Up),
+        _ => None,
+    }
 }
 
 fn parse_dynamic(text: &str) -> Option<Dynamic> {
