@@ -73,6 +73,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-11 | NAM amp engine | **NAM's own C++ core**, vendored and built with the `cc` crate; `nam-rs` (Rust) only for the web | 3–5× cheaper with the same output (ADR 0005); a C++20 compiler becomes part of every desktop build |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
 | 11-14 | Guitar sound | **Explore a learned DI model** (notes → DI for electric guitar and bass, notes → mic signal for acoustic) next to the waveguide engine, trained on the band's own album recordings; data preparation first, no training yet | All of it on the long-lived branch `neural-sound` (pipeline in `ml/`, private data outside the repository), merged into main only if it proves useful; research in [neural-guitar-synthesis](../knowledge/neural-guitar-synthesis.md); §12.3 |
+| 11-15 | Guitar sound | **Learned DI model paused; the waveguide engine is the product's guitar sound.** The first round's design (flow matching + 122 M BigVGAN vocoder, trained on album takes) is not continued | If the learned sound is picked up again, then only as (a) a **hybrid** that turns the waveguide engine's DI into a real-sounding DI, or (b) with a **small frame-rate iSTFT vocoder** (Vocos/HiFTNet type) that runs on a laptop CPU; no new recording campaign before such a model wins a blind test. Results and measurements on branch `neural-sound` (PR #13); §12.3 |
 
 ---
 
@@ -775,6 +776,19 @@ lives on the long-lived branch `neural-sound` (`ml/README.md` there): data prepa
 done, training comes next. The target is always the real recording. Whether the model
 replaces or complements the waveguide engine is open until a training spike shows how it sounds
 and what it costs at run time; main merges the branch only then.
+**Decision 2026-11-15: paused.** The first round's blind test (one listener): electric on par
+with the waveguide engine (DI 49 vs 34, amped 53 vs 55), bass and acoustic failed (0–9); the
+real take was recognised every time. On a CPU without a GPU the note model runs faster than
+real time, but the 122 M BigVGAN vocoder is 4–11× slower than real time
+([neural-audio-generation](../knowledge/neural-audio-generation.md)). The owner sets the
+learned sound aside and continues with the waveguide engine on main. **If it is resumed, it
+takes one of two routes, not the trained flow + BigVGAN pipeline:** (a) a hybrid model that
+turns the waveguide engine's DI into a real-sounding DI (as GuitarFlow does with a sample
+player; aligned input comes free), or (b) a small frame-rate iSTFT vocoder (Vocos/HiFTNet
+type, 150–400× cheaper on CPU in our timing) so the result runs on a laptop. New training
+recordings only after such a model beats the waveguide engine clearly (10+ points amped) in
+a blind test, and then as purpose-made DI sessions (tab first, to a click), not album takes.
+Details: `ml/neural/README.md` on `neural-sound` (PR #13).
 
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
 
