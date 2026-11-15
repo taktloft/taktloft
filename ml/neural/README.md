@@ -97,6 +97,12 @@ python3 listening.py build  OUT --chains chains.json   # {"riff": {"amp": "...na
 `OUT/test-di/abtest.html` and `OUT/test-amp/abtest.html` are the two tests (open, choose all
 the `.wav` files of that folder). Everything in `OUT` is private.
 
+> **Status 2026-11-15: paused, and this design is not continued.** The waveguide engine is
+> Taktloft's guitar sound. If the learned sound is resumed, it takes one of two routes: a
+> hybrid that turns the waveguide engine's DI into a real-sounding DI, or a small frame-rate
+> iSTFT vocoder (Vocos/HiFTNet type) that runs on a laptop CPU. Not the flow + BigVGAN
+> pipeline below, and no new recordings before such a model wins a blind test (plan §12.3).
+
 ## Results of the first round (2026-11-14)
 
 Objective, on the held-out songs (`evaluate.py`, `hnr_check.py`); the listening test decides.

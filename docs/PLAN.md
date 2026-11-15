@@ -795,7 +795,7 @@ frame-rate iSTFT vocoder (Vocos/HiFTNet layout: 150–400× faster, measured unt
 without a GPU could then render a track in the background at RTF ~0.05–0.2: usable for
 playback that renders ahead and caches, not for real-time playing, and thousands of times
 more expensive than the waveguide engine.
-**Recommendation (2026-11-15, open for the owner, §21):** the waveguide engine stays the
+**Decision (2026-11-15, the owner: paused):** the waveguide engine stays the
 product's guitar sound; no new recording campaign for the learned model now. The learned
 model continues as a low-cost experiment that needs no new recordings: (1) the hybrid of
 GuitarFlow, a model that turns the *waveguide engine's* DI into a real DI (unlimited aligned
@@ -1327,15 +1327,14 @@ the file extension, so the code doesn't care what the product is called.
    a piano or other two-staff part, one with repeats, endings or D.S./Coda. The benchmark file
    has none of these, so those import paths are only tested on a hand-made fixture (ADR 0001).
 
-8. **Learned DI model: continue, and with which data?** (§12.3, 2026-11-15.) After the first
-   blind test (electric on par with the waveguide engine, bass and acoustic failed) and the
-   CPU measurements, the recommendation is to keep the waveguide engine as the product sound,
-   record no new data now, and try the waveguide → real-DI hybrid first. The owner decides.
-
 7. **Does the drummer's plugin list (set B) have plugins that weren't on the test machine?**
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
 
+Resolved 2026-11-15: learned DI model (§12.3): paused; the waveguide engine stays the
+product sound. If resumed, only as a hybrid (waveguide DI → real DI) or with a small iSTFT
+vocoder for CPUs, not the trained flow + BigVGAN pipeline; no new recordings before such a
+model wins a blind test.
 Resolved 2026-11-13: S4 after two no-go results (first test −42 with two bugs; retest after
 fixing them −19 amped, −20 DI): the owner keeps iterating on the physical model and judges it
 by another blind test, rather than switching to the sampled DI now (ADR 0005).
