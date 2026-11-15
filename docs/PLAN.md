@@ -784,6 +784,26 @@ tab's pitches as excitation, fine-tuned on the band's DI against its discriminat
 the waveform. A blind test against the real recordings and the waveguide engine, as DI and
 through amps (5 excerpts of 8 bars from held-out songs), is prepared; its result decides the
 next round.
+Blind test result (2026-11-15, one listener, `ml/neural/README.md` there): the real take was
+recognised every time (100). **Electric guitar on par with the waveguide engine** after one
+round on 3 h of album data: DI 49.0 vs 34.0, amped 53.0 vs 55.3 (the lead line 74 amped, the
+best synthetic score so far); **bass and acoustic failed** (0–9, too little data). Run time
+(measured, [neural-audio-generation](../knowledge/neural-audio-generation.md)): the flow model
+runs faster than real time on a desktop CPU (RTF 0.7 as tested, 0.17 with 8 steps); the
+122 M BigVGAN vocoder is 4–11× slower than real time on CPU and must be replaced by a
+frame-rate iSTFT vocoder (Vocos/HiFTNet layout: 150–400× faster, measured untrained). A laptop
+without a GPU could then render a track in the background at RTF ~0.05–0.2: usable for
+playback that renders ahead and caches, not for real-time playing, and thousands of times
+more expensive than the waveguide engine.
+**Recommendation (2026-11-15, open for the owner, §21):** the waveguide engine stays the
+product's guitar sound; no new recording campaign for the learned model now. The learned
+model continues as a low-cost experiment that needs no new recordings: (1) the hybrid of
+GuitarFlow, a model that turns the *waveguide engine's* DI into a real DI (unlimited aligned
+input, the engine's own pitch and timing), pre-trained on synthetic pairs; (2) a small iSTFT
+source-filter vocoder for CPU. Go to new recordings only if that hybrid beats the plain
+engine by 10+ points amped in a blind test, and then record purpose-made DI sessions (tab
+written first, to a click) rather than album takes. Sampling stays the fallback (tier 3, ADR
+0005).
 
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
 
@@ -1306,6 +1326,11 @@ the file extension, so the code doesn't care what the product is called.
 6. **More test files** for the corpus: songs from other Guitar Pro versions (7.0–8.1), one with
    a piano or other two-staff part, one with repeats, endings or D.S./Coda. The benchmark file
    has none of these, so those import paths are only tested on a hand-made fixture (ADR 0001).
+
+8. **Learned DI model: continue, and with which data?** (§12.3, 2026-11-15.) After the first
+   blind test (electric on par with the waveguide engine, bass and acoustic failed) and the
+   CPU measurements, the recommendation is to keep the waveguide engine as the product sound,
+   record no new data now, and try the waveguide → real-DI hybrid first. The owner decides.
 
 7. **Does the drummer's plugin list (set B) have plugins that weren't on the test machine?**
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to

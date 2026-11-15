@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-14
+updated: 2026-11-15
 area: sounds
 ---
 
@@ -171,6 +171,46 @@ our data), [nam-inference](nam-inference.md) (the amp after the DI),
   upsampling stage (93 M of the 122 M parameters) doesn't save memory either: the
   high-rate activations dominate. **verified**: own measurement
 
+### Run time on CPU (consumer hardware)
+
+- Vocos paper, Table 6 (AMD EPYC 7542 CPU / A100, PyTorch, no hardware-specific
+  optimisation), times faster than real time on CPU: HiFi-GAN 5.84, BigVGAN 0.40 (slower than
+  real time), iSTFTNet 14.44, Vocos 169.63 (GPU: 495.54 / 98.61 / 1,045.94 / 6,696.52). The
+  "13× HiFi-GAN, 70× BigVGAN" headline is the GPU figure; on CPU the gap is about 29× and
+  420×, credited to the iSTFT head instead of transposed convolutions. **reported**: search
+  summary of [arXiv 2306.00814](https://arxiv.org/pdf/2306.00814), checked 2026-11-15
+- On one Xeon Gold 6230 core: HiFi-GAN RTF 0.153, Vocos 0.040. **reported**: search summary
+  of the QHARMA-GAN paper, [arXiv 2507.01611](https://arxiv.org/pdf/2507.01611), checked
+  2026-11-15
+- BigVGAN-base (14 M) is 70× faster than real time on GPU, slower than HiFi-GAN.
+  **reported**: search summary of [arXiv 2206.04658](https://arxiv.org/pdf/2206.04658),
+  checked 2026-11-15
+- DDSP-VST (Magenta) runs as a real-time plugin on CPU by reducing the input to pitch and
+  loudness and avoiding non-causal convolutions; no latency figure found. Many neural
+  synthesisers with millions of parameters are not real-time on a CPU (lightweight
+  waveshaping synthesis paper, arXiv 2107.05050). **reported**: search summaries of the
+  [Magenta blog](https://magenta.tensorflow.org/ddsp-vst-blog) and
+  [arXiv 2107.05050](https://arxiv.org/pdf/2107.05050v1), checked 2026-11-15
+- Our models on a Ryzen 7 3800X (WSL2, PyTorch 2.5.1 eager, fp32, 10 s of audio; RTF =
+  compute / audio time): flow model (19.6 M) with 32 steps and guidance 2 (as in the blind
+  test) RTF 0.70 on 6 or 4 threads, 0.08 on the RTX 2070 S; 8 steps 0.17 (1 thread 0.57); 8
+  steps without guidance 0.09. Source-filter BigVGAN (122.5 M) 3.9 (6 threads), 4.4 (4),
+  11.3 (1), 0.11 on the GPU. **verified**: own measurement
+- Untrained layouts, timing only (CPU, 4 threads / 1 thread): BigVGAN with 512, 256 or 128
+  initial channels (13.9 / 3.6 / 1.0 M) all RTF 2.5–2.9 / 10.5–11: width barely matters;
+  `torch.profiler` puts ~90 % in `conv_transpose1d` (depthwise, at the audio rate), and an
+  equivalent zero-insertion + convolution upsampler (max difference 5e-7) didn't change the
+  totals. A Vocos-like model (ConvNeXt at the frame rate, iSTFT n_fft 2048 hop 512): 512 dim
+  × 8 blocks (14.2 M) RTF 0.016 / 0.033, 256 dim (3.9 M) 0.006 / 0.012. **verified**: own
+  measurement (scratch scripts, 2026-11-15)
+
+### Blind test of the first round (2026-11-15)
+
+- One listener, one 8-bar excerpt per part from held-out songs; the real take was rated 100
+  and chosen on every page. Electric (3 excerpts) mean DI neural 49.0 vs waveguide 34.0,
+  amped 53.0 vs 55.3; lead 64 DI / 74 amped; bass 0 / 8 (waveguide 39 / 42); acoustic 9 / 0.
+  Details in `ml/neural/README.md` on branch `neural-sound`. **verified**: own measurement
+
 ## Dead ends
 
 - Running NVIDIA's downloaded BigVGAN code was refused by the session's safety check (code
@@ -182,8 +222,10 @@ our data), [nam-inference](nam-inference.md) (the amp after the DI),
 
 ## Open questions
 
-- Does GAN fine-tuning on our DI audibly improve on the pretrained BigVGAN-v2? Answer by the
-  blind test.
+- Does GAN fine-tuning on our DI audibly improve on the pretrained BigVGAN-v2? The blind test
+  didn't compare the two (both vocoders were used for different instruments).
+- How does a source-filter iSTFT vocoder (HiFTNet layout) trained on our DI sound against the
+  BigVGAN one, and what is its CPU cost once trained (only untrained layouts were timed)?
 - Is a source-filter vocoder (sine at the tab's pitch) needed for in-tune low bass notes, or
   is BigVGAN from mel enough? Check the tuning of rendered bass notes.
 
@@ -191,3 +233,5 @@ our data), [nam-inference](nam-inference.md) (the amp after the DI),
 
 - 2026-11-14: created for the first training round of the learned DI model (the owner asked
   whether GANs are still state of the art in speech synthesis).
+- 2026-11-15: CPU run time (published vocoder speeds, own measurements of our models and of
+  small vocoder layouts) and the first round's blind test result.
