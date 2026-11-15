@@ -441,13 +441,87 @@ All sizes are judgement, not measurement: no study we found measures strum timin
 picking variation ([`guitar-physical-model`](../../knowledge/guitar-physical-model.md),
 "Humanizing"). The ears decide: the next blind test.
 
+### Fourth blind test: humanizing (2026-11-15)
+
+The same listener and five excerpts, three sources each: **new** (the model with humanizing and
+strumming, commit 9d59029), **old** (the third test's model; its DI bit-identical to that
+test's) and GP8's DI. GP8's own amped sound was left out, so the amped test puts all three DIs
+through our amp. All DIs were matched to the new model's loudness first. Mean ratings, 0–100:
+
+| Excerpt | DI: new / old / GP8 DI | Amped: new / old / GP8 DI |
+|---|---|---|
+| clean | 52 / 54 / **62** | 57 / 55 / **78** |
+| riff | 49 / 51 / **57** | 55 / 57 / **63** |
+| lead | 51 / **54** / 48 | 54 / 61 / **62** |
+| bass | 53 / 46 / **55** | 66 / 73 / **81** |
+| natural harmonics | **61** / 61 / 59 | **76** / 71 / 55 |
+| **Mean** | **53.2 / 53.2 / 56.2** | **61.6 / 63.4 / 67.8** |
+
+- **Humanizing made no audible difference.** New and old have the same DI mean, and amped
+  the new model is 1.8 points lower. With one listener, that is within the noise.
+- Against GP8's DI through the same amp, our model is −6.2 (new) and −4.4 (old). In the third
+  test that gap was −14.2. GP8's own amped sound wasn't in this test, so the go/no-go rule
+  (against GP8's amp) can't be applied. Absolute ratings also moved between the tests: the
+  old model's unchanged DI went from 51 to 53, and amped from 44 to 63. That shows how much
+  the anchor and the set of sources shape the numbers.
+- The harmonics are now the model's strength (rated most real in both tests, 76 amped). The
+  clean part is the biggest gap: −10 as DI, **−21** amped.
+- The listener's notes. On the riff (DI): "It sounds a bit like A and B [ours] use the neck
+  pickup while C [GP8] uses the bridge. I think that might be what makes C most realistic."
+  The same held for the clean part, where GP8 sounded like the bridge pickup. On the clean
+  part (amped): ours sound "too dark"; GP8 "has a very nice and bright sound, as the steel
+  strings of an electric guitar usually produce."
+
+### Brightness (2026-11-15)
+
+Measured on the clean excerpt's DI against GP8's (third-octave bands, our render minus GP8,
+after loudness matching): ours was 10–20 dB weaker from 3 to 6.4 kHz and 20–25 dB weaker
+above. Per note, partials 3–6 of the low notes were 15–24 dB weaker: a deep comb notch
+where the neck humbucker's two coils and the pick position cancel.
+
+The main cause is **which pickup is sounding**. Each track of a `.gp` file names its RSE
+sound bank and pickup setting (`SoundbankPatch`, `Pickups/OverloudPosition`;
+[gp-file-format](../../knowledge/gp-file-format.md)). GP8's clean track plays
+**"Strat-Guitar", setting 3**; the riff and the lead play "Classic-Guitar", setting 2;
+the harmonics play "Classic-Guitar", setting 0. The listener heard GP8's riff as the bridge
+pickup, so the settings likely count from the neck. That makes the clean track a Strat's
+**bridge and middle single coils together** (switch position 4), and the riff and lead the
+bridge humbucker. Our tests had rendered the clean part, the lead and the harmonics on the
+neck humbucker. The pickup settings' order is an inference, not documented.
+
+The second cause is the **pickup resonance**. We had a humbucker at 3.2 kHz (Q 0.8) and a
+single coil at 3.5 kHz (Q 1.5): values for a long cable into an amp. A DI into an
+interface over a short cable has much less capacitance. A Strat-type coil of ~2.5 H
+against ~270 pF resonates near 6 kHz, with Q 2–3 into a high-impedance input. Two coils in
+parallel halve the inductance, so the resonance goes up by √2
+([guitar-physical-model](../../knowledge/guitar-physical-model.md)).
+
+Changes (lab sweeps on the clean, riff and lead excerpts; scratch code, not in the
+repository):
+
+| Change | Effect, clean excerpt vs GP8 (3–6 kHz / 6–12 kHz) |
+|---|---|
+| Pickups: the five Strat-style settings (`bridge-single`, `bridge-middle`, `middle-single`, `neck-middle`, `neck-single`; coils at 0.04, 0.10 and 0.16 m) | neck humbucker −12.6 / −23.4 dB → bridge + middle at the old resonance −4 / −15 dB |
+| Single-coil resonance 3.5 kHz Q 1.5 → **6 kHz Q 2**; two in parallel **8.5 kHz Q 1.5** | bridge + middle **−0.5 / +1.4 dB** |
+| Humbucker resonance 3.2 kHz Q 0.8 → **4.5 kHz Q 1** | neck humbucker −7.0 / −16.5 dB; riff (bridge humbucker) above 4 kHz from −4 to −15 dB → +1 to −7 dB |
+
+Not changed: a longer treble decay (`t60_high` × 1.6) brightened the riff's sustain a little
+but made the lead's attack 6–9 dB too bright. The pick's contact width barely moved the
+spectrum above 3 kHz. Still open: the clean excerpt is 10–17 dB stronger than GP8 at
+1–1.6 kHz (partials 7–11 of the low notes) with every pickup we tried. This could be GP8's
+particular guitar rather than our model.
+
+A fifth, short blind test (the clean excerpt only, DI and amped) compares four versions: the
+fourth test's sound, the neck humbucker with the new resonance, the Strat bridge + middle,
+and GP8's DI. It shows whether the pickup or the resonance matters to the ear.
+
 ## Exit criteria
 
 | Criterion | Status |
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go" |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go". Fourth test (2026-11-15, without GP8's own amp, so not judged by the rule): −6.2 amped against GP8's DI through our amp (was −14.2), −3.0 as DI; humanizing made no audible difference; the clean part's darkness traced to the pickup choice and resonance |
 
 ## Consequences and open points
 

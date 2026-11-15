@@ -37,8 +37,8 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
 | Inharmonicity B, open string, ∝ 1/length² when fretted | 1.0e-4 wound, 1.5e-5 plain | 1.7e-4 |
 | Pluck position from the bridge | 0.11 m (pick), also when palm-muted; varied per stroke by the hand (below) (until 2026-11-13: 0.09 m, and a palm mute moved it to 0.035 m, which made palm mutes nearly silent; 2026-11-13 to 15: ±10 % in the string) | 0.12 m (finger) |
 | Pick / finger contact width, as a share of the vibrating length | pick 6 % (soft) to 2.5 % (hard), scaled by the stroke's depth and angle: a lowpass at f0/(π·share) (before 2026-11-13: a fixed 1.2–10 kHz; until 2026-11-15: ±15 % at random) | finger 8 % to 6 % |
-| Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m, single coils 0.04 / 0.16 m | 0.125 m (neck), 0.04 m (bridge) |
-| Pickup + cable resonance (lowpass) | humbucker 3.2 kHz Q 0.8; single coil 3.5 kHz Q 1.5 (were 3.0 kHz Q 1.6 / 4.5 kHz Q 2.2) | 1.2 kHz Q 0.8 (was 2.5 kHz Q 1.2) |
+| Pickup position(s) | bridge humbucker 0.032 + 0.050 m, neck humbucker 0.145 + 0.163 m; Strat-style single coils bridge 0.04, middle 0.10, neck 0.16 m, and the in-between settings bridge + middle, middle + neck (two readouts averaged, as two coils in parallel) (until 2026-11-15: bridge and neck single coil only). Strat distances are the common layout from memory, **unverified** | 0.125 m (neck), 0.04 m (bridge) |
+| Pickup + cable resonance (lowpass) | as a DI over a short cable: humbucker 4.5 kHz Q 1.0; single coil 6 kHz Q 2; two single coils in parallel 8.5 kHz Q 1.5 (2026-11-13 to 15: 3.2 kHz Q 0.8 / 3.5 kHz Q 1.5, a long cable into an amp; before: 3.0 kHz Q 1.6 / 4.5 kHz Q 2.2). Physics and fit below | 1.2 kHz Q 0.8 (was 2.5 kHz Q 1.2) |
 | Palm mute | a damper 0.03 m from the bridge: lowpass shelf in the loop at c/(8·0.03 m) (≈ 300 Hz on a low A, 450 Hz on a low E), treble loses 42 % per period; base decay 4 s / 0.4 s (fundamental / 4 kHz) (was 0.3 s / 0.05 s, no shelf). At an average palm; since 2026-11-15 the palm's position and pressure vary (below): pressure 0–1 scales the share 25–58 % and the decays ×1.5–0.5 | same |
 | Natural harmonic | normal pluck plus a finger at the node for 40 ms, taking 70 % of the non-node partials per period | same |
 | Release / dead note decay | 0.08 s / 0.025 s (fundamental) | same |
@@ -59,6 +59,42 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
   had a net slope (a moving string end) until 2026-11-15; now it has none. **verified**: own
   measurement, test `a_plucked_string_moves_as_two_travelling_kinks`, `tonecheck shape`,
   2026-11-15
+
+### Pickups and brightness (2026-11-15)
+
+- A pickup is a coil (inductance L) loaded by its own capacitance, the cable's and the
+  input's: a resonant lowpass at 1/(2π√(LC)), falling 12 dB per octave above it. Elliott
+  measured a Strat-type middle single coil at 6.0 kΩ, 2.4–2.6 H, 122 pF (another 180 pF),
+  and humbuckers at 8.2–15.2 kΩ, 2.2–7.9 H, 30–47 pF. Cable adds 50–150 pF per metre. The
+  resonance's Q is "at least 2–3 with a high impedance load"; with 1 MΩ loading a single
+  coil's resonance "is very pronounced". **verified**: [Elliott, "Guitar Pickups", ESP,
+  Sept. 2025](https://sound-au.com/articles/pickups.htm), read 2026-11-15
+- From those values (own arithmetic, **unverified**): Strat coil with a 600 pF lead ≈ 3.7 kHz,
+  with a short lead into a DI (~270 pF in all) ≈ 6 kHz; two coils in parallel halve L, so the
+  resonance is √2 higher; humbuckers ≈ 2.2–4.3 kHz with a 600 pF lead, higher on a short one
+- "The resonant frequency of a typical pickup lies in the 2.5 to 4.5 kHz region"; humbuckers'
+  two coils in series give more inductance and "a warmer, less treble-heavy sound"; a pickup
+  nearer the bridge stresses the high harmonics; a narrow pickup (as on a Strat) senses a
+  short stretch of string and so has a more extended treble; two close sensing points (a
+  humbucker's coils) cancel high harmonics. **reported**: [White, "Guitar Technology: Guide to
+  Magnetic Pickups", Sound On Sound, Sept. 2008](https://www.soundonsound.com/techniques/guitar-technology),
+  read 2026-11-15. A calculator page gives single coils 4–5 kHz, humbuckers 2–3 kHz
+  ([diy-fever](https://diy-fever.com/software/pickup-resonant-peak-calculator/), illustrative,
+  **reported**, 2026-11-15)
+- Own measurement (clean excerpt of the S4 tests, DI vs GP8's DI, third-octave bands,
+  loudness-matched; lab in `/work/data/Listening/bright-lab`, private): neck humbucker at the
+  old resonance −12.6 dB at 3–6 kHz and −23.4 dB at 6–12 kHz; the same humbucker at 4.5 kHz
+  −7.0 / −16.5; Strat bridge + middle at 8.5 kHz −0.5 / +1.4. Partials 3–6 of low notes were
+  15–24 dB weaker with the neck humbucker (its comb notch near the 4th partial); GP8's fall
+  smoothly. Riff (bridge humbucker), above 4 kHz: −4 to −15 dB → +1 to −7 dB at 4.5 kHz.
+  **verified**: own measurement, 2026-11-15
+- GP8's tracks of the test excerpts: clean "Strat-Guitar" pickup setting 3; riff and lead
+  "Classic-Guitar" setting 2; harmonics "Classic-Guitar" setting 0; bass "Sting-Bass" 2
+  ([gp-file-format](gp-file-format.md)). That the settings count from the neck (so 3 =
+  bridge + middle, 2 of a 3-way = bridge) is inferred from the listener hearing GP8's riff
+  as the bridge pickup and from the fit above. **unverified**
+- Open: the clean excerpt stays 10–17 dB above GP8 at 1–1.6 kHz with every pickup tried;
+  a longer treble decay (× 1.6) overshoots the lead's attack by 6–9 dB.
 
 ### Humanizing (since 2026-11-15; all values judgement, **unverified**)
 
@@ -140,6 +176,14 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
 - Listener's notes: palm mutes "still decay too fast" (should damp a little and keep a chuggy
   sustain); harmonics "like an 8-bit video game sound". **verified**: results file
 
+### Fourth listening test: humanizing (own, 2026-11-15; ADR 0005)
+
+- Same listener, five excerpts; new (humanized) / old / GP8 DI. DI means 53.2 / 53.2 / 56.2,
+  amped (all through our amp) 61.6 / 63.4 / 67.8. Humanizing: no audible difference. Clean
+  amped 57 / 55 / 78, the largest gap. **verified**: the listener's results files
+- Notes: ours sound like the neck pickup, GP8 like the bridge; clean "too dark", GP8 "bright
+  … as the steel strings of an electric guitar usually produce". **verified**: results files
+
 ## Open questions
 
 - Which of the guesses above matter to the ear? (retest after the two fixes, then tuning by
@@ -155,3 +199,5 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
 - 2026-11-13: retest results; values recalibrated (decays from Paté et al., tone against a sampled DI), palm damper, harmonic touch, contact width, per-stroke variation
 - 2026-11-15: string motion checked against the ideal plucked string; excitation without
   net slope; per-stroke variation moved from the string to the hand (humanizing table)
+- 2026-11-15: fourth listening test; pickups and brightness (Strat-style pickups, DI-like
+  resonances; Elliott and Sound On Sound as sources)

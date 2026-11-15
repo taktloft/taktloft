@@ -38,7 +38,7 @@ like the songs themselves. The étude is ours and may be shared.
 | `--ir CAB.wav` | cabinet impulse response; default: a built-in stand-in (a filter shaped like a 4×12, not a captured cabinet) |
 | `--no-cab` | no cabinet (for models that already include one; `tonecheck` says so if the model's metadata does) |
 | `--trim dB` | more or less drive into the amp |
-| `--pickup P` | `bridge-humbucker` (guitar default), `neck-humbucker`, `bridge-single`, `neck-single` |
+| `--pickup P` | `bridge-humbucker` (guitar default), `neck-humbucker`, and the five settings of a Strat-style set of single coils: `bridge-single`, `bridge-middle`, `middle-single`, `neck-middle`, `neck-single` |
 | `--engine E` | which implementation runs the NAM model: `core` (NAM's C++ core, the default) or `rust` (`nam-rs`, as in the web version) |
 
 Levels: the DI signal treats 0 dBFS as +12 dBu, so a hard strum peaks around −10 dBFS and a
