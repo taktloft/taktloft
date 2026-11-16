@@ -1,0 +1,14 @@
+{
+  "name": "taktloft-installers",
+  "private": true,
+  "version": "0.0.0",
+  "license": "GPL-3.0-or-later",
+  "description": "Only the Tauri CLI, which builds the installers (README.md, Installers)",
+  "scripts": {
+    "sounds": "bash scripts/fetch-sounds.sh",
+    "installers": "bash scripts/fetch-sounds.sh && tauri build --config tauri.bundle.json"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "2.12.4"
+  }
+}

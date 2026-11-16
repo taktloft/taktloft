@@ -30,8 +30,8 @@ The settings apply from the next time you press **Play**.
 ## Sound
 
 For now, every instrument plays with General MIDI sounds from the free *MuseScore General*
-SoundFont. Guitars with their own sound and plugins come later. Until Taktloft is installed
-with its sounds, the SoundFont has to be put in place by hand; see
+SoundFont, which comes with the installers. Guitars with their own sound and plugins come
+later. If you built Taktloft from source, put the SoundFont in place first; see
 [Install Taktloft](/getting-started/install/#sounds).
 
 :::note

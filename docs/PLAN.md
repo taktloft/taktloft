@@ -1137,9 +1137,12 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
 6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); ✔ the transport
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
-   music, speed, metronome, count-in, on MuseScore General found next to the app. Next: loop a
-   selected range of bars in the UI (the player can already loop), ship the SoundFont with the
-   app, measure play → first sound on Windows.
+   music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ The
+   SoundFont ships with the app (2026-11-16): Windows setup (NSIS) and Linux `.deb`/AppImage
+   from the Release workflow, with the licence file; unsigned, not published yet
+   (`apps/desktop/README.md`, [licences](../knowledge/sound-content-licences.md)). Next: loop a
+   selected range of bars in the UI (the player can already loop), measure play → first sound
+   on Windows.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
