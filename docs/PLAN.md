@@ -834,7 +834,7 @@ Licences, sizes and open checks for everything below are in
 Check each licence file before shipping.
 
 **Built in (no plugin needed)**
-- General MIDI: MuseScore General SF3.
+- General MIDI: MuseScore General SF3, **in the installer** (owner, 2026-11-16; ~38 MB).
 - Amp: a NAM model player. S4 compared three implementations (ADR 0005): they produce the
   same output, but NAM's own C++ core, with the fast tanh the NAM plugin uses, costs 7 % of a
   128-frame block for a standard capture (3.7 % with AVX2) against ~20 % for the Rust port
@@ -851,14 +851,24 @@ Check each licence file before shipping.
   credit. Large kits such as Virtuosity (~1.2 GB) are downloaded on demand, not put in the
   installer.
 - **Amp models:** first choice is **the band's own amps, captured with NAM**: the cleanest
-  licence, a unique default sound and a good story; needs a re-amping session. TONE3000 models
-  are not shippable until their licence is clarified.
-- **Cabinet IRs:** our own, captured together with the amps (most free IR packs forbid
-  redistribution).
+  licence, a unique default sound and a good story; needs a re-amping session. TONE3000 tones
+  carry per-tone licences (CC0, CC-BY among them), but the site's terms forbid bundling
+  downloaded tones; a capture would have to come from its creator. `NAM_models` (GPL-3.0,
+  258 A1 captures) is shippable only once its capturers confirm the licence
+  ([sound-content-licences](../knowledge/sound-content-licences.md), 2026-11-16).
+- **Cabinet IRs:** our own, captured together with the amps. Shippable now: a CC0 4x12
+  (Freesound, "Brutal BG412S") and Guitarix's cabinet data (GPL-2.0-or-later).
+- **M1's built-in amp (decided 2026-11-16, technical default):** our own DSP amp, a tube
+  stage and a tone stack after Guitarix (GPL-2.0-or-later) and Yeh/Smith's tone-stack model,
+  in three presets (clean, crunch, high gain), with the CC0 4x12 and Guitarix's smaller
+  cabinets. NAM captures replace or join it once a shippable one exists. The preset follows the
+  file's RSE amp (`A01`/`A02` clean, `A05` crunch, `A06` high gain, `A10` bass;
+  [gp-file-format](../knowledge/gp-file-format.md)), then its MIDI program.
 
 **Recommended free plugins** (one-click download; candidates for test set A): Neural Amp
 Modeler, TONE3000 plugin, AIDA-X, Surge XT, Dragonfly Reverb, Airwindows Consolidated. Any of
-them may be bundled if its licence file confirms it (TONE3000: licence still unknown).
+them may be bundled if its licence file confirms it (the TONE3000 plugin is MIT; its tones are
+not, see above).
 
 **Test sets for spike S3**
 - **Set A, shippable/free:** NAM (VST3 effect, heavy processing), Surge XT loaded **both** as
@@ -1137,12 +1147,17 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
 6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); ✔ the transport
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
-   music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ The
-   SoundFont ships with the app (2026-11-16): Windows setup (NSIS) and Linux `.deb`/AppImage
-   from the Release workflow, with the licence file; unsigned, not published yet
-   (`apps/desktop/README.md`, [licences](../knowledge/sound-content-licences.md)). Next: loop a
-   selected range of bars in the UI (the player can already loop), measure play → first sound
-   on Windows.
+   music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ Loop a
+   selected range of bars (2026-11-16): Shift+click or Shift+arrows select bars, **Loop** or
+   L repeats them. ✔ The SoundFont ships in the installer (2026-11-16): Windows setup (NSIS)
+   and Linux `.deb`/AppImage from the Release workflow, with the licence file; unsigned, not
+   published yet (`apps/desktop/README.md`, [licences](../knowledge/sound-content-licences.md)).
+   Next: measure play → first sound on Windows.
+7. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
+   SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
+8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
+   distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
+   the file's RSE amp (§12.6).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
@@ -1151,7 +1166,8 @@ for now (2026-11-16).
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;
    multitrack; playback with cursor, loop, speed, count-in, metronome; mixer with VST3/CLAP
-   inserts; SF3 + guitar engine v1; dark mode, HiDPI; Windows and Linux builds. Read-only, and
+   inserts; SF3 + guitar engine v1 + a basic built-in amp and cabinet (moved from M5,
+   owner 2026-11-16); dark mode, HiDPI; Windows and Linux builds. Read-only, and
    already a product.
 2. **M2 Editor core:** keyboard tab entry (GP-style) **and mouse editing** (click to add, drag
    notes, rubber-band selection), drum entry incl. **drum grid**, durations, rests, dots,
@@ -1168,7 +1184,8 @@ for now (2026-11-16).
 5. **M4 Interop & output:** MusicXML in/out, MIDI in/out, MSCZ import, PDF/print, parts,
    stylesheets, layout controls (breaks, bars per line, page defaults), audio export.
 6. **M5 Sound v2:** guitar engine v2 (the rest of S4's tuning: the clean sound's "snarl", the
-   amped gap, sampled pick excitation; ADR 0005), SFZ, VSTi articulation maps, built-in NAM + IR, freeze.
+   amped gap, sampled pick excitation; ADR 0005), SFZ, VSTi articulation maps, more built-in amps and cabinets
+   (a basic one ships in M1), freeze.
 7. **M6 Audio tracks:** multi-track import, alignment, sync points, automatic tempo detection
    (§12.5).
 8. **Phase 2b Live:** presence, live co-editing, follow-me playback.

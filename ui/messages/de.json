@@ -20,6 +20,8 @@
   "metronome": "Metronom",
   "countIn": "Einzähler",
   "speed": "Tempo",
+  "loop": "Schleife",
+  "loopTooltip": "Die ausgewählten Takte wiederholen, sonst den Takt des Cursors (L). Takte wählt man mit Umschalt+Pfeiltasten oder Umschalt+Klick.",
   "countingIn": "Einzähler {beat} von {beats}",
   "playingBar": "Spielt Takt {bar}",
   "playError": "Abspielen nicht möglich: {message}",

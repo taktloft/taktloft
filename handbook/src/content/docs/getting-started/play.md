@@ -27,6 +27,20 @@ Next to the **Play** button:
 
 The settings apply from the next time you press **Play**.
 
+## Loop a passage
+
+To practise a few bars again and again:
+
+1. Click the first bar, then hold <kbd>Shift</kbd> and click the last bar. Or hold
+   <kbd>Shift</kbd> and move with the arrow keys. The selected bars turn blue.
+2. Press **Loop** or <kbd>L</kbd>. The bars turn orange.
+3. Press <kbd>Space</kbd>. Taktloft plays the bars and starts again at the first one until you
+   stop.
+
+Without a selection, **Loop** repeats the bar the cursor is in. Press **Loop** again to play on
+normally; <kbd>Esc</kbd> clears the selection. Turning the loop on or off while the song plays
+starts it again from the loop's first bar.
+
 ## Sound
 
 For now, every instrument plays with General MIDI sounds from the free *MuseScore General*

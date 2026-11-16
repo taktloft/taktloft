@@ -28,6 +28,20 @@ Neben dem Knopf **Abspielen**:
 
 Die Einstellungen gelten ab dem nächsten Druck auf **Abspielen**.
 
+## Eine Stelle wiederholen
+
+So übst du ein paar Takte immer wieder:
+
+1. Klicke in den ersten Takt, halte <kbd>Umschalt</kbd> und klicke in den letzten. Oder halte
+   <kbd>Umschalt</kbd> und gehe mit den Pfeiltasten weiter. Die gewählten Takte werden blau.
+2. Drücke **Schleife** oder <kbd>L</kbd>. Die Takte werden orange.
+3. Drücke die <kbd>Leertaste</kbd>. Taktloft spielt die Takte und beginnt wieder beim ersten,
+   bis du anhältst.
+
+Ohne Auswahl wiederholt **Schleife** den Takt des Cursors. Ein zweiter Druck auf **Schleife**
+spielt wieder normal weiter; <kbd>Esc</kbd> hebt die Auswahl auf. Schaltest du die Schleife
+während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schleife.
+
 ## Klang
 
 Vorerst spielen alle Instrumente mit General-MIDI-Klängen aus der freien SoundFont
