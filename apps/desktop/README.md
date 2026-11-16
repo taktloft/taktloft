@@ -9,7 +9,7 @@ The desktop app as it stands after spike S2 (plan §17,
 [ADR 0004](../../docs/adr/0004-layout-and-rendering.md)): a Tauri 2 window with the UI from
 [`ui/`](../../ui/README.md) and the engine (`crates/engine`) in the same process. It shows
 one song in the horizontal view; click a note, type a fret number, undo, zoom, switch between
-light and dark. Not a product yet: no open dialog, no saving, no playback.
+light and dark, play it with the bundled SoundFont. Not a product yet: no open dialog, no saving.
 
 ## Building
 
@@ -27,10 +27,43 @@ Windows 10 and 11. CI builds the Windows app when the CI workflow is started by 
 CI → Run workflow; artifact `windows-test-tools`, together with `layoutbench`, `docbench`,
 `gpstat` and `tonecheck`).
 
+## Installers
+
+The Release workflow (`.github/workflows/release.yml`: Actions → Release → Run workflow, or a
+`v*` tag) builds the Windows setup program (NSIS) and the Linux `.deb` and AppImage, with the
+SoundFont, as the artifacts `taktloft-windows` and `taktloft-linux`. They aren't signed yet.
+Locally, after building the UI:
+
+```sh
+cd apps/desktop
+npm ci
+npm run installers -- --bundles deb,appimage   # or: --bundles nsis on Windows
+```
+
+`npm run installers` first runs `scripts/fetch-sounds.sh`, which downloads MuseScore General
+(~38 MB) into `sounds/` (git-ignored, never committed) and checks its pinned SHA-256; pass a
+local copy as its argument to skip the download. Then it runs the Tauri CLI with
+`tauri.bundle.json` merged into `tauri.conf.json`. The bundle settings live in that extra file
+so that a plain `cargo build` doesn't need the SoundFont: `tauri-build` refuses to build when a
+listed resource is missing. The installers carry, as resources, `sounds/MuseScore_General.sf3`,
+its licence file (`licenses/MuseScore_General_License.md`, which its MIT licence requires to
+travel with it) and `licenses/` with `NOTICES.md`, the GPL and the fonts' OFL texts.
+
+Why NSIS and not MSI: NSIS installs per user without administrator rights, builds without
+the WiX toolset and can install WebView2 when it's missing; MSI mainly helps company-wide
+deployment, which nobody needs yet. Linux: the `.deb` for Debian and Ubuntu, the AppImage
+for everything else.
+
+Where the app looks for the SoundFont (`player::find_soundfont`): `--soundfont`, then
+`$TAKTLOFT_SOUNDFONT`, then `sounds/` next to the program (that's where the Windows installer
+puts it), then `sounds/` in Tauri's resource folder (`/usr/lib/Taktloft` from the `.deb`,
+inside the AppImage), then `sounds/` in the working directory.
+
 ## Running
 
 ```sh
-taktloft-desktop [FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--report FILE]
+taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
+                 [--report FILE] [--check-sounds]
 ```
 
 | Option | What it does |
@@ -40,6 +73,8 @@ taktloft-desktop [FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--repo
 | `--bench-ipc` | Times IPC round trips with answers of different sizes, prints them (and quits unless `--bench-keys` follows) |
 | `--keyboard-test` | Puts the cursor on the first note and prints every key you press: what the keyboard layout made of it (`key`, `code`, modifiers), which action it triggered, and the fret afterwards |
 | `--report FILE` | Appends every printed line to FILE too. On Windows the release app has no console, so use this |
+| `--soundfont FILE` | Plays with this SoundFont instead of the bundled one |
+| `--check-sounds` | Loads the SoundFont without opening a window, prints which file and how long loading took, and quits (exit code 1 if none is usable) |
 
 Every run prints when the song was opened and when the first page was drawn, counted from
 the process start. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
