@@ -23,6 +23,7 @@ mod container;
 mod gp5;
 mod gpif;
 mod gpx;
+mod sound;
 
 pub use container::SCORE_PATH;
 pub use gpif::import_gpif;
