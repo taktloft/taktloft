@@ -14,7 +14,8 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 (spike S0) follows the facts below and reproduces every count of the benchmark file.
 
 **Used by:** `docs/PLAN.md` §6 (benchmark findings), §13 (file formats), spike S0
-([ADR 0001](../docs/adr/0001-gp-import.md), `crates/io-gp`)
+([ADR 0001](../docs/adr/0001-gp-import.md), `crates/io-gp`), M1 step 5 (the guitar's pickup
+from the track's RSE sound, `crates/io-gp/src/sound.rs`)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
 one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md),
@@ -101,15 +102,15 @@ in the benchmark file are **verified**.
   `<Flat/>`. **verified**: own analysis. alphaTab also accepts a track-level tuning that applies
   to all staves. **reported**: alphaTab
 - MIDI program: `Sounds/Sound/MIDI/Program`. **verified**: own analysis
-- The RSE sound of a track: `Sounds/Sound/RSE/SoundbankPatch` names the sampled instrument
-  (seen: Strat-Guitar, Classic-Guitar, D-Steel, Sting-Bass, Drumkit-Master), and
-  `RSE/Pickups/OverloudPosition` the pickup setting (0–4 seen), with `Volumes` and `Tones`
-  per pickup and an `EffectChain` of effect ids with parameters. `Sound/Path` gives the
-  preset ("Stringed/Electric Guitars/Clean Guitar"). **verified**: own analysis of the S4
-  excerpts, 2026-11-15. What each pickup number means isn't documented; on a 3-way guitar,
-  setting 2 sounds like the bridge pickup to our listener, so the numbers likely count from
-  the neck. **unverified** ([guitar-physical-model](guitar-physical-model.md), "Pickups and
-  brightness")
+- The RSE sound of a track: `Sounds/Sound` (one per sound; a second one plus a `Sound`
+  track automation switches sound during the song) has `Name` (the preset, e.g. "Overdrive",
+  "Steel Reverb Pick"), `Path` (library path, e.g. "Stringed/Electric Guitars/Distortion
+  Guitar"), `Role` (Factory/User), `MIDI/Program`, and `RSE/SoundbankPatch` (the sampled
+  instrument), `RSE/Pickups/OverloudPosition` (pickup setting) with `Volumes` and `Tones`
+  (always "1 1" seen), and `RSE/EffectChain` of up to six `Effect id="…"` with
+  `Parameters` (next bullet). Track `RSE/ChannelStrip` holds mixer parameters. **verified**: own
+  analysis of the 49 GP7 test files and, aggregated, ~1,350 track sounds of the owner's
+  private files (2026-11-16)
 - The RSE `EffectChain` has six `<Effect>` slots (empty ones are `<Effect />`); each used
   slot has an `id` and `<Parameters>`, space-separated values 0–1. Ids carry a family prefix:
   `A` amps, `E` stomps/EQ, `M` studio effects (also in `MasterTrack/RSE/Master`), `I01_VolumeAndPan`
@@ -129,6 +130,26 @@ in the benchmark file are **verified**.
   2026-11-16. alphaTab reads only the sound's Name/Path/Role/MIDI and the channel strip's
   pan and volume, not the effect chain. **verified**: `GpifParser.ts` (`_parseSound`,
   `_parseRSE`), develop branch, 2026-11-16
+- Sound banks seen (2026-11-16, same files): electric guitars Strat-Guitar (settings 0–4
+  seen: 1, 2, 3, 4), Classic-Guitar (0, 2), Baritone-Guitar (2); basses Sting-Bass (2),
+  Pre-Bass (0); acoustic D-Steel, Peacock-Steel, Concerto-Nylon, 5-Banjo (0); plus drum,
+  synth, orchestral banks. Tracks often play a bank that doesn't match their instrument type
+  (an "electricGuitar" track on D-Steel, a "steelGuitar" track on Classic-Guitar): the bank
+  is what sounds. More effect ids in the private files (aggregate counts, 2026-11-16): amps
+  `A08_StackModern`, `A12_SpeakerRotary`; stomps `E05_OverdriveBOverdrive`,
+  `E08_DistortionDistoPlus`, `E10_DistortionMetal`, `E17_ChorusBChorus`, `E25_ReverbSpring`,
+  `E27_CompressorSorr`, `E29_PitchWham`; studio `M11_DelayTapeDelay`, `M12_DelayDigitalDelay`.
+  The most common guitar chain there is `E03_OverdriveScreamer`, `A06_StackBritishStack`,
+  `E30_EqGEq`; basses `E05_OverdriveBOverdrive`, `E31_EqBEq`, `M06_DynamicAnalogDynamic`,
+  `A10_StackClassic`. **verified**
+- What each pickup number means isn't documented. Our reading, used by the importer
+  (`crates/io-gp/src/sound.rs`): counted from the neck; a Strat's five-way switch 0 neck,
+  1 neck + middle, 2 middle, 3 middle + bridge, 4 bridge; a two-pickup guitar 0 neck, 1 both,
+  2 bridge. Evidence: our listener heard Classic-Guitar setting 2 as the bridge pickup
+  ([guitar-physical-model](guitar-physical-model.md), "Pickups and brightness"); GP6's
+  `Pickup id="1"` (one pickup, the middle of three) became setting 2 in the GP7 version of
+  the same test file (lyrics-template), which fits "one pickup p = 2p" but can't tell neck
+  from bridge. **unverified**
 - Other track elements in the benchmark: Color ("r g b"), Transpose (Chromatic, Octave: guitars
   −1 octave, i.e. written an octave higher), Lyrics, Automations, RSE, MidiConnection,
   PlaybackState, AudioEngineState, SystemsLayout, NotationPatch. **verified**: own analysis
@@ -228,8 +249,11 @@ test files with `crates/io-gp/src/gpx.rs`.
   `Track/Instrument ref="…"` names the instrument (`s-gtr6`, `e-gtr6`, `a-bass4` in the test
   files) instead of `InstrumentSet`; `Track/GeneralMidi` holds `Program`, `Port`,
   `PrimaryChannel`, and `table="Percussion"` marks a drum track; `Track/PartSounding` holds
-  the transposition (`TranspositionPitch` −12 for bass); per-beat `Bank` and RSE
-  `BankChanges` with `Pickups`. **verified** for what the test files contain; drum tracks
+  the transposition (`TranspositionPitch` −12 for bass); track `RSE` holds `Bank` (the same
+  sound bank names as GP7's `SoundbankPatch`), `BankChanges` (each with `Pickups`),
+  `EffectChains` (four named chains, "Variation 2–4" usually empty, each a `Rail` of
+  `Effect id`) and `Pickups` with two `Pickup id="…" volume tone` slots: the index of a
+  sounding pickup or −1 (seen: `0 −1`, `1 −1`). **verified** for what the test files contain; drum tracks
   are **reported** (alphaTab): GP6 drum notes carry `Element` and `Variation` properties,
   which alphaTab maps to GP7 articulation IDs with a 17 × 3 table (e.g. element 15 = ride:
   middle 51, edge 93, bell 127). None of alphaTab's `.gpx` files has a drum track.
@@ -254,7 +278,12 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   when the time signature is set, alternate-ending bit mask, triplet feel, 1 byte.
 - **Track:** flags (0x01 drums), name (40-byte field), string count + 7 int32 tunings
   **highest string first**, port, channel, effect channel, fret count, capo, colour, staff
-  flags, MIDI bank, clef mode (12 = bass), RSE bank (16 bytes), 5.10: EQ + two texts.
+  flags, MIDI bank, clef mode (12 = bass), RSE bank (16 bytes: four int32, the RSE
+  instrument as a General MIDI-like number (25, 29, 33, 40, 128 seen; −1 none), a 1, a 1,
+  an effect number), 5.10: EQ (4 bytes) + two texts, the effect preset's name and category
+  ("British Vintage - Screamer Overdrive" / "Amp Tones", "Acoustic - Default" / "Acoustic
+  Tones", "Bass - Default" / "Bass Tones"). No pickup selector. **verified**: the 46 GP5 test
+  files, 2026-11-16
 - **Bars:** for each bar, for each track: one byte, then two voices, each a beat count and
   beats. An empty voice is a single beat whose status byte has bit 0x02 clear.
 - **Beat:** flags (0x01 dotted, 0x02 chord, 0x04 text, 0x08 effects, 0x10 mix table, 0x20
@@ -298,7 +327,12 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   404; the repository is now a monorepo, the parser is under `packages/alphatab/src/importer/`
   (2026-11-09)
 - Searching for how GP's RSE pickup settings are numbered found nothing beyond GP6's note
-  that the sound bank list shows the pickup-selector position (search, 2026-11-15)
+  that the sound bank list shows the pickup-selector position (search, 2026-11-15). Again
+  2026-11-16: a GP6 support article's example names a "Strat guitar (MB pickup)", i.e.
+  middle + bridge (search snippet of support.guitar-pro.com article 200738511; the page
+  itself answers 403 to automated fetches); GP8's "Track Sound" docs page
+  (guitar-pro.com/docs/gp8/audio/soundsetup/sound-settings) says a sound is a bank plus up to
+  six effects and nothing about pickups; no list of sound banks with their pickups found
 - Web searches for GPIF `EffectChain` ids and for a list of GP7/8 amp model names found
   nothing (only hardware manuals and Logic's amp names); the ids come from test files only
   (2026-11-16)
@@ -314,6 +348,9 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined in
   alphaTab yet)
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
+- How the RSE pickup settings are numbered (neck first?) and which pickups each sound bank
+  has: switch the pickup selector of a Strat-Guitar and a Classic-Guitar track in GP8 and
+  save (needs the Windows machine)
 - Which RSE amp ids exist beyond the five seen, and which parameter of each is gain?
   (needs GP8: one file per amp preset)
 
@@ -335,5 +372,8 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-16: Guitar Pro 5 binary layout
 - 2026-11-16: RSE effect chain ids and how to tell clean/crunch/high-gain (built-in amp, M1);
   linked to sound-content-licences
+- 2026-11-16: RSE sound in all three formats (GP7 sounds and effect ids, GP6 track RSE,
+  GP5 effect preset), sound banks and pickup settings seen in the test files and the private
+  files; how the importer reads the pickup numbers (M1 step 5)
 - 2026-11-16: repeat and direction tags confirmed by the test files; playback order moved to
   its own note

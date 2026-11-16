@@ -20,15 +20,15 @@ use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
 use model::{
-    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, Grace,
-    Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects,
-    NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange,
-    Track, TripletFeel, Tuplet, Voice,
+    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, GpSound,
+    Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note,
+    NoteEffects, NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind,
+    TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use roxmltree::{Document, Node};
 use timing::{Rational, TimeSignature};
 
-use crate::{Error, FileInfo, Import};
+use crate::{Error, FileInfo, Import, sound};
 
 type Result<T> = std::result::Result<T, Error>;
 
@@ -605,6 +605,8 @@ impl Importer {
                 gp_type: String::new(),
                 midi_program: 0,
                 drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: GpSound::default(),
             },
             staves: Vec::new(),
         };
@@ -640,12 +642,26 @@ impl Importer {
                         track.instrument.midi_program = parse(program)?;
                     }
                 }
+                // Guitar Pro 7 and 8: the track's sounds (several when it changes sound
+                // during the song; the first is the one it starts with).
                 "Sounds" => {
-                    let program = elements(child)
-                        .find_map(|sound| child_named(sound, "MIDI"))
-                        .and_then(|midi| child_text(midi, "Program"));
-                    if let Some(program) = program {
-                        track.instrument.midi_program = parse(program)?;
+                    let mut sounds = elements(child).filter(|s| s.has_tag_name("Sound"));
+                    if let Some(sound) = sounds.next() {
+                        if let Some(program) =
+                            child_named(sound, "MIDI").and_then(|midi| child_text(midi, "Program"))
+                        {
+                            track.instrument.midi_program = parse(program)?;
+                        }
+                        track.instrument.gp_sound = read_sound(sound);
+                    }
+                    if sounds.next().is_some() {
+                        self.skip("Track/Sounds (sound changes)".to_string());
+                    }
+                }
+                // Guitar Pro 6 keeps the sound here; Guitar Pro 7 only its mixer settings.
+                "RSE" => {
+                    if let Some(sound) = read_gp6_sound(child)? {
+                        track.instrument.gp_sound = sound;
                     }
                 }
                 "Properties" => (track_tuning, track_capo) = self.read_staff_properties(child)?,
@@ -668,7 +684,6 @@ impl Importer {
                 "SystemsDefautLayout"
                 | "SystemsLayout"
                 | "IconId"
-                | "RSE"
                 | "AudioEngineState"
                 | "ForcedSound"
                 | "PlaybackState"
@@ -701,6 +716,11 @@ impl Importer {
         };
         if track.instrument.kind != InstrumentKind::Drums {
             track.instrument.drum_pieces.clear();
+        }
+        if track.instrument.kind == InstrumentKind::Fretted {
+            let bass = (32..=39).contains(&track.instrument.midi_program)
+                || track.instrument.gp_type.to_lowercase().contains("bass");
+            track.instrument.pickup = sound::pickup(&track.instrument.gp_sound, bass);
         }
         Ok(track)
     }
@@ -984,6 +1004,63 @@ fn build_tempo_changes(
     }
     changes.sort_by_key(|c| (c.bar, c.offset));
     Ok(changes)
+}
+
+/// A `<Sound>` of Guitar Pro 7 and 8: name, library path and RSE sound bank, pickup
+/// setting and effect chain.
+fn read_sound(sound: Node) -> GpSound {
+    let rse = child_named(sound, "RSE");
+    GpSound {
+        soundbank: rse
+            .and_then(|rse| child_text(rse, "SoundbankPatch"))
+            .unwrap_or_default()
+            .to_string(),
+        name: child_text(sound, "Name").unwrap_or_default().to_string(),
+        category: child_text(sound, "Path").unwrap_or_default().to_string(),
+        pickup_setting: rse
+            .and_then(|rse| child_named(rse, "Pickups"))
+            .and_then(|pickups| child_text(pickups, "OverloudPosition"))
+            .and_then(|position| position.trim().parse().ok()),
+        effects: rse
+            .and_then(|rse| child_named(rse, "EffectChain"))
+            .map(effect_ids)
+            .unwrap_or_default(),
+    }
+}
+
+/// The ids of the effects under `node` (empty slots have none), in signal order.
+fn effect_ids(node: Node) -> Vec<String> {
+    node.descendants()
+        .filter(|e| e.has_tag_name("Effect"))
+        .filter_map(|e| e.attribute("id"))
+        .map(str::to_string)
+        .collect()
+}
+
+/// A track's `<RSE>` in Guitar Pro 6: sound bank, pickups and the first effect chain. `None`
+/// for Guitar Pro 7's `<RSE>`, which only holds the mixer channel.
+fn read_gp6_sound(rse: Node) -> Result<Option<GpSound>> {
+    let Some(bank) = child_text(rse, "Bank") else {
+        return Ok(None);
+    };
+    let mut pickups = Vec::new();
+    if let Some(node) = child_named(rse, "Pickups") {
+        for pickup in elements(node).filter(|p| p.has_tag_name("Pickup")) {
+            pickups.extend(parse_attr::<i64>(pickup, "id")?);
+        }
+    }
+    let chain = child_named(rse, "EffectChains")
+        .and_then(|chains| elements(chains).find(|c| c.has_tag_name("EffectChain")));
+    Ok(Some(GpSound {
+        soundbank: bank.to_string(),
+        name: chain
+            .and_then(|c| child_text(c, "Name"))
+            .unwrap_or_default()
+            .to_string(),
+        category: String::new(),
+        pickup_setting: sound::setting_from_gp6(&pickups),
+        effects: chain.map(effect_ids).unwrap_or_default(),
+    }))
 }
 
 fn read_meta(node: Node) -> Meta {

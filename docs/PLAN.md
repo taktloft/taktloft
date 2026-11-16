@@ -1144,7 +1144,10 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 4. ✔ UI framework and message catalog library (2026-11-16): **Solid** and **Paraglide JS**
    (§8 table, §18.1, [UI tooling](../knowledge/ui-tooling.md)). The catalog moved to
    `ui/messages/{en,de}.json`.
-5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
+5. ✔ The guitar's pickup from the file's RSE sound (ADR 0005; 2026-11-16): the importers keep
+   each track's Guitar Pro sound (sound bank, preset, effect chain, pickup setting; GP5–8)
+   and map the pickup setting to the guitar engine's pickups (ADR 0001,
+   [gp-file-format](../knowledge/gp-file-format.md); the numbering is our inference).
 6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); ✔ the transport
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
    music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ Loop a
