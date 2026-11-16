@@ -33,7 +33,8 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/input.ts` | Keyboard shortcuts that work on every layout (rules at the top of the file) |
 | `src/transport.ts` | Tauri IPC in the app, HTTP in a browser |
 | `src/latency.ts` | Keystroke latency log |
-| `src/i18n.ts` | Message catalog, English and German. No user-visible text outside it (plan §18.1) |
+| `messages/en.json`, `messages/de.json` | The message catalog: English is the source, German follows. No user-visible text outside it (plan §18.1). Paraglide compiles it into `src/paraglide/` (generated, git-ignored) on every build; `npm run i18n` does it alone |
+| `src/i18n.ts` | `m.<message>(…)` for the UI code, and choosing the language from the browser's |
 
 ## Scripts (Chromium via Playwright)
 

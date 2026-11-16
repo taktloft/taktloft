@@ -1144,6 +1144,7 @@ dependencies = [
  "anyhow",
  "clap",
  "io-gp",
+ "serde_json",
 ]
 
 [[package]]

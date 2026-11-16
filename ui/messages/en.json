@@ -1,0 +1,18 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "title": "Taktloft",
+  "loading": "Loading…",
+  "themeLight": "Light",
+  "themeDark": "Dark",
+  "themeTooltip": "Switch between light and dark",
+  "zoomIn": "Zoom in",
+  "zoomOut": "Zoom out",
+  "undo": "Undo",
+  "redo": "Redo",
+  "hint": "Click a note, then type a fret number. Arrows move, Ctrl+Z undoes.",
+  "latency": "Keystroke to frame: median {p50} ms, 99 % {p99} ms, slowest {max} ms ({n} keys)",
+  "latencyNone": "Keystroke to frame: no keys yet",
+  "engine": "Engine: {total} µs (edit {operation}, layout {layout}, encoding {encoding})",
+  "firstPage": "First page after {ms} ms",
+  "error": "Error: {message}"
+}

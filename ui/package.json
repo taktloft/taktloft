@@ -5,14 +5,17 @@
   "license": "GPL-3.0-or-later",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "tsc --noEmit && vite build",
-    "check": "tsc --noEmit",
+    "dev": "npm run i18n && vite",
+    "build": "npm run i18n && tsc --noEmit && vite build",
+    "check": "npm run i18n && tsc --noEmit",
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
-    "test:keyboard": "node scripts/keyboard.mjs"
+    "test:keyboard": "node scripts/keyboard.mjs",
+    "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --no-emit-readme --no-emit-prettier-ignore --silent"
   },
   "devDependencies": {
+    "@inlang/paraglide-js": "3.2.2",
+    "@inlang/plugin-message-format": "4.6.0",
     "playwright-core": "1.65.0",
     "typescript": "7.0.2",
     "vite": "8.3.8"

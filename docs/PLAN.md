@@ -542,7 +542,7 @@ unreleased band song).
 |---|---|---|
 | Engine language | **Rust** | Memory safety in a heavily concurrent app; first-class WASM target; strongest CRDT ecosystem |
 | Desktop shell | **Tauri 2** | Native Rust backend + system webview. On Windows the webview is WebView2 (Chromium), so the webview risk only affects Linux |
-| UI | **TypeScript** + a light framework (Solid or Svelte), built with **Vite** | Most productive for complex panels; shared with the web companion. S2 needed no framework (a canvas and a toolbar); the choice is made in M1 ([UI tooling](../knowledge/ui-tooling.md)) |
+| UI | **TypeScript** + **Solid** (decided 2026-11-16), built with **Vite**; messages with **Paraglide JS** | Most productive for complex panels; shared with the web companion. Solid's `.tsx` is type-checked by our native TypeScript 7; Svelte's checker needs TypeScript 5/6 alongside, and its bundle was 2.6× larger in the same test. Solid is added with the first panel; Solid 2.0 (release candidate) when stable. Paraglide compiles the catalog into typed functions ([UI tooling](../knowledge/ui-tooling.md)) |
 | Score canvas | Custom **WebGL2** renderer (WebGPU later) | Instanced glyph quads from an MSDF atlas, made at build time; sharp at any zoom and on HiDPI screens. Built in S2 (ADR 0004) |
 | Audio I/O | **cpal** | WASAPI by default (shared mode only: ~10 ms); **ASIO** optional, needed for 128-frame buffers on Windows; CoreAudio; ALSA/JACK/PipeWire (ADR 0002) |
 | Plugin hosting | **VST3** (MIT since v3.8) through the `vst3` bindings with our own host code, no C++ shim; **CLAP** (MIT) through `clack-host` | AU (macOS) and LV2 (Linux) later (ADR 0002) |
@@ -1114,8 +1114,9 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 3. ✔ Parallel track processing in the audio engine (2026-11-16, ADR 0002): 144 SoundFont
    tracks went from 106 % of a 128-frame block on one thread to 20 % with 7 workers, output
    unchanged. Next: real-time priority for the workers; measure plugin chains on Windows.
-4. UI framework (Solid or Svelte) and the message catalog library: researched, then decided
-   and recorded here.
+4. ✔ UI framework and message catalog library (2026-11-16): **Solid** and **Paraglide JS**
+   (§8 table, §18.1, [UI tooling](../knowledge/ui-tooling.md)). The catalog moved to
+   `ui/messages/{en,de}.json`.
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
@@ -1217,7 +1218,9 @@ books more than end-user manuals. Licence of the content: CC-BY-4.0 (§4.2).
 English first. The project is **translation-ready from the start**, and **version 1.0 ships
 in English and German**, for both the app and the handbook.
 - **App:** from the first UI code in M1, no user-visible text is hard-coded; every string goes
-  through a message catalog with English as the source (library chosen at the start of M1).
+  through a message catalog with English as the source: **Paraglide JS** (decided 2026-11-16;
+  `ui/messages/<locale>.json`, compiled into one typed function per message). Rust code shows no
+  text itself: it reports what happened (error kinds with values), and the UI words it.
   Numbers, dates and units follow the user's locale. Layouts leave room for longer German
   words. The language can be switched in the settings.
 - **Handbook:** Starlight's i18n, English as the default; a German page shows "not translated
@@ -1249,8 +1252,8 @@ the hosted service live on the service's own site, not on Pages.
 5. **Examples work:** the example songs used in tutorials live in `handbook/` and are opened
    by the test suite, so a tutorial can't refer to a file the app can no longer read.
 6. **Translations:** every string in the English message catalog exists in the German one,
-   and every handbook page has a German version. During development a gap is only reported;
-   for a release build (from 1.0) it fails the build.
+   and every handbook page has a German version. During development a gap is only reported
+   (`docgen check` lists both); for a release build (from 1.0) it fails the build.
 7. **Later (from M1):** screenshots are produced automatically from the app with Playwright on
    a fixed demo song, so they update with the UI; and a prose linter (Vale, MIT) for consistent
    wording.

@@ -5,7 +5,7 @@
 // and dark theme, and latency measurements (ADR 0004).
 
 import "./style.css";
-import { setLanguage, t } from "./i18n";
+import { m, setLanguage } from "./i18n";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
 import { CommandKind, decodeAtlas } from "./protocol";
@@ -26,14 +26,14 @@ const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const titleElement = document.getElementById("title")!;
 
-document.title = t("title");
-status.textContent = t("loading");
-undoButton.textContent = t("undo");
-redoButton.textContent = t("redo");
-zoomIn.title = t("zoomIn");
-zoomOut.title = t("zoomOut");
-themeButton.title = t("themeTooltip");
-document.getElementById("hint")!.textContent = t("hint");
+document.title = m.title();
+status.textContent = m.loading();
+undoButton.textContent = m.undo();
+redoButton.textContent = m.redo();
+zoomIn.title = m.zoomIn();
+zoomOut.title = m.zoomOut();
+themeButton.title = m.themeTooltip();
+document.getElementById("hint")!.textContent = m.hint();
 
 const transport = connect();
 const renderer = new Renderer(canvas);
@@ -46,7 +46,7 @@ const media = window.matchMedia("(prefers-color-scheme: dark)");
 function applyTheme(name: "light" | "dark"): void {
   renderer.theme = name === "dark" ? DARK : LIGHT;
   document.documentElement.dataset.theme = name;
-  themeButton.textContent = name === "dark" ? t("themeLight") : t("themeDark");
+  themeButton.textContent = name === "dark" ? m.themeLight() : m.themeDark();
   view.requestDraw();
 }
 const saved = localStorage.getItem("theme");
@@ -67,7 +67,7 @@ view.onStatus = () => {
   redoButton.disabled = !view.canRedo;
   const timings = view.lastTimings;
   if (timings) {
-    engineStatus.textContent = t("engine", {
+    engineStatus.textContent = m.engine({
       total: timings.total.toFixed(0),
       operation: timings.operation.toFixed(0),
       layout: timings.layout.toFixed(0),
@@ -77,8 +77,8 @@ view.onStatus = () => {
   const stats = view.latency.stats();
   latencyStatus.textContent =
     stats.n === 0
-      ? t("latencyNone")
-      : t("latency", { p50: format(stats.p50), p99: format(stats.p99), max: format(stats.max), n: stats.n });
+      ? m.latencyNone()
+      : m.latency({ p50: format(stats.p50), p99: format(stats.p99), max: format(stats.max), n: stats.n });
 };
 
 // ---- Input -------------------------------------------------------------------------------
@@ -260,7 +260,7 @@ async function start(): Promise<void> {
   harness.firstPage = performance.now();
   harness.ready = true;
   titleElement.textContent = view.system?.title ?? "";
-  status.textContent = t("firstPage", { ms: harness.firstPage.toFixed(0) });
+  status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,
@@ -284,6 +284,6 @@ async function start(): Promise<void> {
 }
 
 start().catch((error: unknown) => {
-  status.textContent = t("error", { message: String(error) });
+  status.textContent = m.error({ message: String(error) });
   console.error(error);
 });
