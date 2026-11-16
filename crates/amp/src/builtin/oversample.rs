@@ -170,7 +170,9 @@ impl Oversampler {
 fn dot(a: &[f32], b: &[f32]) -> f32 {
     let mut acc = [0.0f32; 4];
     let chunks = a.len() / 4 * 4;
-    for (ca, cb) in a[..chunks].chunks_exact(4).zip(b[..chunks].chunks_exact(4)) {
+    let (qa, _) = a[..chunks].as_chunks::<4>();
+    let (qb, _) = b[..chunks].as_chunks::<4>();
+    for (ca, cb) in qa.iter().zip(qb) {
         for i in 0..4 {
             acc[i] += ca[i] * cb[i];
         }
