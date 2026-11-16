@@ -23,6 +23,9 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+        with:
+          # The handbook check reads every commit of the branch (docgen trailers).
+          fetch-depth: 0
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -36,13 +39,35 @@ jobs:
         with:
           node-version: 24
           cache: npm
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: |
+            ui/package-lock.json
+            handbook/package-lock.json
       - name: UI (type check and build)
         working-directory: ui
         run: npm ci && npm run build
+      # The handbook (plan §18.1): it builds with every internal link and anchor valid
+      # (check 1), and its artifact is the readable handbook while nothing is published.
+      - name: Handbook
+        working-directory: handbook
+        run: npm ci && npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: handbook
+          path: handbook/dist
       - run: cargo fmt --all --check
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+      # Generated reference pages are current (check 2), untranslated pages reported (check
+      # 6), and app changes come with handbook changes or a Docs: trailer (check 4).
+      - name: Handbook checks
+        run: |
+          cargo run -q -p docgen -- check
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            base="origin/${{ github.base_ref }}"
+          else
+            base=origin/main
+          fi
+          cargo run -q -p docgen -- trailers "$base" HEAD
       # Licence policy and security advisories (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@v2
       # Shortcuts on German, French and Russian keyboard layouts, in Chrome against the

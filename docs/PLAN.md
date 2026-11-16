@@ -1260,7 +1260,6 @@ hand). Check 4: `docgen trailers`. Check 5: a test opens every `.gp` in `handboo
 (none yet). Check 6: `docgen check` lists English pages without a German one; the UI
 catalog's completeness is enforced by its TypeScript type. A German page may link only to
 German pages that exist: the link validator doesn't accept Starlight's fallback pages.
-The CI steps for these checks wait for a token that may change workflow files (§21).
 
 **When:** spikes (Phase 0) produce ADRs and READMEs, not handbook pages. The handbook skeleton
 and checks 1–6 are set up as the first task of M1, before the first user-facing feature.
