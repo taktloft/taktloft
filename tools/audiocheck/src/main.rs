@@ -410,9 +410,10 @@ fn play(args: PlayArgs) -> Result<()> {
             } else {
                 args.tracks.clone()
             };
+            let performance = playback::Performance::compile(&score);
             let mut parts = Vec::new();
             for t in selected {
-                let part = notes::track_part(&score, t)
+                let part = notes::track_part(&performance, t)
                     .ok_or_else(|| anyhow!("the song has no track {t}"))?;
                 println!(
                     "track {t}: {} notes, {:.1} s, {}",

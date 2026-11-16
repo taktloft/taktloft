@@ -15,8 +15,8 @@
 //!
 //! - Tracks render in parallel on worker threads, summed in track order (M1; `pool.rs`).
 //!
-//! Not yet: the playback compiler (score → performance events, plan §12.2), plugin delay
-//! compensation, swapping the graph while playing.
+//! Not yet: plugin delay compensation, swapping the graph while playing. The playback
+//! compiler (score → notes, plan §12.2) is `crates/playback`.
 
 mod alloc;
 mod device;

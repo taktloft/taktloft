@@ -752,6 +752,14 @@ Events carry note ID, string, fret, pitch, velocity, technique, and continuous p
 MPE / MIDI 2.0 plus keyswitches via **articulation maps**. Compiled per bar and cached, so an
 edit recompiles one bar. Swing and groove templates are applied here.
 
+**Built (2026-11-16, `crates/playback`):** repeats, alternate endings and jumps unroll into
+the performance timeline with alphaTab's rules (all 55 of its playback-order test cases pass;
+[playback-order](../knowledge/playback-order.md)); the tempo map ramps linearly in beats and
+converts both ways in closed form; every track becomes notes in seconds with ties, triplet
+feel, grace notes, dynamics, accents, staccato, palm mutes, dead and ghost notes and let ring;
+metronome clicks and a one-bar count-in. `audiocheck --song` plays through it. Not yet: bends,
+slides and vibrato on SoundFonts (no pitch bend yet), compiling per bar, articulation maps.
+
 ### 12.3 Sound sources
 
 | Tier | Source | Gives | Effort |
@@ -1119,6 +1127,9 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    (§8 table, §18.1, [UI tooling](../knowledge/ui-tooling.md)). The catalog moved to
    `ui/messages/{en,de}.json`.
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
+6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); then the
+   transport in the desktop app (play, pause, position, SoundFont output); then the UI (play
+   button and shortcut, cursor that follows the music, loop, speed, count-in, metronome).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

@@ -3,7 +3,7 @@
 
 [package]
 name = "timing"
-description = "Exact musical time: rationals, time signatures (later: tempo map, repeat unrolling)"
+description = "Exact musical time: rationals and time signatures"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
