@@ -141,6 +141,23 @@ fn collect(docs: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
     Ok(())
 }
 
+/// Messages of the app's English catalog (`ui/messages/en.json`) that the German one lacks.
+pub fn untranslated_messages(ui: &Path) -> Result<Vec<String>> {
+    let read = |locale: &str| -> Result<serde_json::Map<String, serde_json::Value>> {
+        let text = std::fs::read_to_string(ui.join(format!("messages/{locale}.json")))?;
+        match serde_json::from_str(&text)? {
+            serde_json::Value::Object(map) => Ok(map),
+            _ => anyhow::bail!("messages/{locale}.json is not a JSON object"),
+        }
+    };
+    let (en, de) = (read("en")?, read("de")?);
+    Ok(en
+        .keys()
+        .filter(|key| !key.starts_with('$') && !de.contains_key(*key))
+        .cloned()
+        .collect())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -157,6 +174,27 @@ mod tests {
                 .contains("| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | Later |")
         );
         assert_eq!(page.text.matches("\n| Guitar Pro").count(), FORMATS.len());
+    }
+
+    #[test]
+    fn reports_untranslated_messages() {
+        let dir = std::env::temp_dir().join(format!("docgen-test-{}", std::process::id()));
+        std::fs::create_dir_all(dir.join("messages")).unwrap();
+        std::fs::write(
+            dir.join("messages/en.json"),
+            r#"{"$schema": "x", "a": "A", "b": "B"}"#,
+        )
+        .unwrap();
+        std::fs::write(dir.join("messages/de.json"), r#"{"a": "A"}"#).unwrap();
+        assert_eq!(untranslated_messages(&dir).unwrap(), ["b"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    /// The app's real catalogs parse.
+    #[test]
+    fn app_catalogs_parse() {
+        let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui");
+        untranslated_messages(&ui).unwrap();
     }
 
     /// Check 5 of plan §18.1: every example song the handbook offers opens.

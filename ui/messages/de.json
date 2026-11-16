@@ -1,0 +1,18 @@
+{
+  "$schema": "https://inlang.com/schema/inlang-message-format",
+  "title": "Taktloft",
+  "loading": "Wird geladen …",
+  "themeLight": "Hell",
+  "themeDark": "Dunkel",
+  "themeTooltip": "Zwischen hell und dunkel wechseln",
+  "zoomIn": "Vergrößern",
+  "zoomOut": "Verkleinern",
+  "undo": "Rückgängig",
+  "redo": "Wiederholen",
+  "hint": "Note anklicken, dann Bundnummer tippen. Pfeiltasten bewegen, Strg+Z macht rückgängig.",
+  "latency": "Taste bis Bild: Median {p50} ms, 99 % {p99} ms, langsamste {max} ms ({n} Tasten)",
+  "latencyNone": "Taste bis Bild: noch keine Tasten",
+  "engine": "Engine: {total} µs (Änderung {operation}, Layout {layout}, Kodierung {encoding})",
+  "firstPage": "Erste Seite nach {ms} ms",
+  "error": "Fehler: {message}"
+}

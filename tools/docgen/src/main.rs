@@ -36,7 +36,8 @@ struct Args {
 enum Cmd {
     /// Rewrite the generated pages.
     Write,
-    /// Fail if a generated page is out of date; list pages without a German version.
+    /// Fail if a generated page is out of date; list handbook pages and app messages without
+    /// a German version.
     Check,
     /// Fail if a commit in BASE..HEAD changes user-facing code, the range changes nothing in
     /// handbook/, and the commit has no `Docs:` trailer.
@@ -73,6 +74,9 @@ fn main() -> Result<()> {
             }
             for page in pages::untranslated(&docs)? {
                 println!("not translated into German yet: {page}");
+            }
+            for message in pages::untranslated_messages(&root.join("ui"))? {
+                println!("app message not translated into German yet: {message}");
             }
             if !stale.is_empty() {
                 bail!(
