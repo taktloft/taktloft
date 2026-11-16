@@ -22,7 +22,8 @@ one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licence
 [playback-order](playback-order.md) (how repeats, endings, jumps and triplet feel play)
 (alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with),
 [music-fonts](music-fonts.md) (how layout draws drum positions),
-[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (the note fields exported for training data)
+[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (the note fields exported for training data),
+[sound-content-licences](sound-content-licences.md) (the amp captures and IRs an RSE amp id maps to)
 
 Sources: "own analysis" = the benchmark file in `bench/corpus/` (GP 8.0.0, GPIF revision 13001),
 examined with Python and with `gpstat`, 2026-11-08 and 2026-11-09. "alphaTab" =
@@ -107,23 +108,40 @@ in the benchmark file are **verified**.
   Guitar"), `Role` (Factory/User), `MIDI/Program`, and `RSE/SoundbankPatch` (the sampled
   instrument), `RSE/Pickups/OverloudPosition` (pickup setting) with `Volumes` and `Tones`
   (always "1 1" seen), and `RSE/EffectChain` of up to six `Effect id="…"` with
-  `Parameters`. Effect ids start with a kind letter: E stomp box (E03_OverdriveScreamer,
-  E05_OverdriveBOverdrive, E08_DistortionDistoPlus, E10_DistortionMetal, E30_EqGEq, …), A amp
-  (A01_ComboTop30, A02_ComboAmericanClean, A05_StackBritishVintage, A06_StackBritishStack,
-  A08_StackModern, A10_StackClassic, A12_SpeakerRotary), M studio rack (dynamics, graphic EQ,
-  reverbs, delays, chorus). `MasterTrack/RSE/Master` holds the master effects (always
-  M06/M03/M08/I01 seen). Track `RSE/ChannelStrip` holds mixer parameters. **verified**: own
+  `Parameters` (next bullet). Track `RSE/ChannelStrip` holds mixer parameters. **verified**: own
   analysis of the 49 GP7 test files and, aggregated, ~1,350 track sounds of the owner's
   private files (2026-11-16)
+- The RSE `EffectChain` has six `<Effect>` slots (empty ones are `<Effect />`); each used
+  slot has an `id` and `<Parameters>`, space-separated values 0–1. Ids carry a family prefix:
+  `A` amps, `E` stomps/EQ, `M` studio effects (also in `MasterTrack/RSE/Master`), `I01_VolumeAndPan`
+  on the master. Ids seen in alphaTab's 222 public `.gp` test files: amps `A01_ComboTop30`
+  (clean Strat preset), `A02_ComboAmericanClean` (jazz), `A05_StackBritishVintage` (with
+  `E03_OverdriveScreamer`: "Overdrive Guitar" preset), `A06_StackBritishStack` (with
+  `E03_OverdriveScreamer`: "Distortion Guitar" preset), `A10_StackClassic` (bass); stomps
+  `E03_OverdriveScreamer`, `E15_ChorusEnsemble`, `E30_EqGEq` (guitar EQ), `E31_EqBEq` (bass
+  EQ); studio `M01`–`M09`, `M13`. **verified**: own analysis of the test files, 2026-11-16.
+  The preset `Path` is `Stringed/Electric Guitars/{Clean,Overdrive,Distortion,Jazz} Guitar`
+  with GM programs 27, 29, 30, 26, but `Path` alone can mislead: `audio-generation.gp` has
+  Path "Clean Guitar" with program 30 and the British Stack + Screamer chain. For
+  clean/crunch/high-gain choose from the amp id (and a Screamer in front), then the program.
+  What each amp's parameters mean (e.g. which value is gain) is not documented. Public sources
+  name the slot count only: "up to 6 effects (pedals, amplifiers)" per track, 3 on the
+  master. **verified**: [GP8 Track Sound docs](https://www.guitar-pro.com/docs/gp8/audio/soundsetup/sound-settings),
+  2026-11-16. alphaTab reads only the sound's Name/Path/Role/MIDI and the channel strip's
+  pan and volume, not the effect chain. **verified**: `GpifParser.ts` (`_parseSound`,
+  `_parseRSE`), develop branch, 2026-11-16
 - Sound banks seen (2026-11-16, same files): electric guitars Strat-Guitar (settings 0–4
   seen: 1, 2, 3, 4), Classic-Guitar (0, 2), Baritone-Guitar (2); basses Sting-Bass (2),
   Pre-Bass (0); acoustic D-Steel, Peacock-Steel, Concerto-Nylon, 5-Banjo (0); plus drum,
   synth, orchestral banks. Tracks often play a bank that doesn't match their instrument type
   (an "electricGuitar" track on D-Steel, a "steelGuitar" track on Classic-Guitar): the bank
-  is what sounds. **verified**. In the private files every Classic-Guitar sound on a
-  "Distortion Guitar" path has an amp in its chain; "Clean Guitar" sounds too (a clean amp):
-  the path and the stomp boxes, not the amp alone, say whether a sound is distorted.
-  **verified** (aggregate counts only)
+  is what sounds. More effect ids in the private files (aggregate counts, 2026-11-16): amps
+  `A08_StackModern`, `A12_SpeakerRotary`; stomps `E05_OverdriveBOverdrive`,
+  `E08_DistortionDistoPlus`, `E10_DistortionMetal`, `E17_ChorusBChorus`, `E25_ReverbSpring`,
+  `E27_CompressorSorr`, `E29_PitchWham`; studio `M11_DelayTapeDelay`, `M12_DelayDigitalDelay`.
+  The most common guitar chain there is `E03_OverdriveScreamer`, `A06_StackBritishStack`,
+  `E30_EqGEq`; basses `E05_OverdriveBOverdrive`, `E31_EqBEq`, `M06_DynamicAnalogDynamic`,
+  `A10_StackClassic`. **verified**
 - What each pickup number means isn't documented. Our reading, used by the importer
   (`crates/io-gp/src/sound.rs`): counted from the neck; a Strat's five-way switch 0 neck,
   1 neck + middle, 2 middle, 3 middle + bridge, 4 bridge; a two-pickup guitar 0 neck, 1 both,
@@ -315,6 +333,9 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   itself answers 403 to automated fetches); GP8's "Track Sound" docs page
   (guitar-pro.com/docs/gp8/audio/soundsetup/sound-settings) says a sound is a bank plus up to
   six effects and nothing about pickups; no list of sound banks with their pickups found
+- Web searches for GPIF `EffectChain` ids and for a list of GP7/8 amp model names found
+  nothing (only hardware manuals and Logic's amp names); the ids come from test files only
+  (2026-11-16)
 
 ## Open questions
 
@@ -330,6 +351,8 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - How the RSE pickup settings are numbered (neck first?) and which pickups each sound bank
   has: switch the pickup selector of a Strat-Guitar and a Classic-Guitar track in GP8 and
   save (needs the Windows machine)
+- Which RSE amp ids exist beyond the five seen, and which parameter of each is gain?
+  (needs GP8: one file per amp preset)
 
 ## Changelog
 
@@ -347,6 +370,8 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-16: test files (alphaTab's test data); Ultimate Guitar ruled out by its terms
 - 2026-11-16: Guitar Pro 6 container and GPIF differences; real songs among the test files
 - 2026-11-16: Guitar Pro 5 binary layout
+- 2026-11-16: RSE effect chain ids and how to tell clean/crunch/high-gain (built-in amp, M1);
+  linked to sound-content-licences
 - 2026-11-16: RSE sound in all three formats (GP7 sounds and effect ids, GP6 track RSE,
   GP5 effect preset), sound banks and pickup settings seen in the test files and the private
   files; how the importer reads the pickup numbers (M1 step 5)
