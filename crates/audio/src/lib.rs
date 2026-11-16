@@ -28,7 +28,7 @@ mod stats;
 
 pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
 pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
-pub use graph::{Command, Graph, Track};
+pub use graph::{Command, Cue, Graph, Track};
 pub use processor::{Event, EventKind, Processor};
 pub use sequence::{Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};

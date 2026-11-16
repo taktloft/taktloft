@@ -129,3 +129,30 @@ fn commands_round_trip_and_bad_ones_are_refused() {
         Err(Error::InvalidCommand(10))
     ));
 }
+
+#[test]
+fn the_playhead_moves_right_and_lands_on_beats() {
+    let mut engine = Engine::demo();
+    let _ = engine.view(400.0);
+    let offsets = engine.layout().offsets();
+    let mut last = -1.0;
+    for bar in 0..4 {
+        let length = engine.document().score().master_bars[bar]
+            .time_signature
+            .bar_length()
+            .to_f64();
+        for k in 0..=16 {
+            let x = engine
+                .playhead_x(bar, length * f64::from(k) / 16.0)
+                .unwrap();
+            assert!(x >= last, "bar {bar}, step {k}: {x} < {last}");
+            assert!(x >= offsets[bar] && x <= offsets[bar + 1]);
+            last = x;
+        }
+    }
+    // At the first beat's onset the playhead is at that beat.
+    let column = engine.layout().column(0).unwrap();
+    let first = column.beats.iter().map(|b| b.x).fold(f32::MAX, f32::min);
+    assert_eq!(engine.playhead_x(0, 0.0), Some(first));
+    assert_eq!(engine.playhead_x(10_000, 0.0), None);
+}

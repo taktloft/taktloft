@@ -13,6 +13,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <body>
     <header id="toolbar">
       <strong id="title"></strong>
+      <span class="group">
+        <button id="play"></button>
+        <select id="speed"></select>
+      </span>
+      <label><input type="checkbox" id="metronome" /> <span id="metronome-label"></span></label>
+      <label><input type="checkbox" id="count-in" /> <span id="count-in-label"></span></label>
       <button id="undo" disabled></button>
       <button id="redo" disabled></button>
       <span class="group">
@@ -25,6 +31,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <canvas id="score" tabindex="0"></canvas>
     <footer id="statusbar">
       <span id="status"></span>
+      <span id="playback" hidden></span>
       <span id="latency"></span>
       <span id="engine-status"></span>
     </footer>

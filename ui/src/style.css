@@ -83,6 +83,25 @@ button {
   cursor: pointer;
 }
 
+select {
+  padding: 3px 4px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--button);
+  color: var(--text);
+  font: inherit;
+}
+
+#toolbar label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+#play {
+  min-width: 6em;
+}
+
 button:disabled {
   opacity: 0.45;
   cursor: default;

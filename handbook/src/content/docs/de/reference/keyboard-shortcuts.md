@@ -11,6 +11,7 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 
 | Tasten | Was sie tun |
 |---|---|
+| <kbd>Leertaste</kbd> | Ab dem Takt des Cursors abspielen oder anhalten ([Abspielen](/de/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund |
 | <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Note unter dem Cursor löschen |
 | <kbd>←</kbd> <kbd>→</kbd> | Voriger oder nächster Schlag |

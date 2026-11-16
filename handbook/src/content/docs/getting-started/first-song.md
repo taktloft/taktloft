@@ -44,3 +44,5 @@ the same.
 Changes are not saved yet: saving comes with the editor (milestone M2). All shortcuts are in
 the [shortcut reference](/reference/keyboard-shortcuts/).
 :::
+
+Next: [play the song](/getting-started/play/).

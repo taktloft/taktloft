@@ -22,7 +22,8 @@ export type Action =
   | { kind: "undo" }
   | { kind: "redo" }
   | { kind: "zoom"; factor: number }
-  | { kind: "zoomReset" };
+  | { kind: "zoomReset" }
+  | { kind: "play" };
 
 /** The character (lower case) or key name a shortcut is matched against. */
 export function shortcutKey(event: KeyboardEvent): string {
@@ -76,6 +77,8 @@ export function resolve(event: KeyboardEvent): Action | null {
     case "Delete":
     case "Backspace":
       return { kind: "delete" };
+    case " ":
+      return { kind: "play" };
     default:
       return null;
   }

@@ -11,7 +11,11 @@
 //! audiocheck play --instrument "clap:Surge XT" --effect "Dragonfly Room Reverb" --editor
 //! audiocheck play --song song.gp --track 0 ...     # a track of a score instead of the riff
 //! audiocheck play ... --offline --wav out.wav      # render without a device
+//! audiocheck transport song.gp --soundfont F.sf3 --count-in --loop 4..8 --speed 0.75
 //! ```
+//!
+//! `transport` plays a score through the app's player (`crates/player`) and prints where the
+//! cursor is every quarter second, to check the timing on a real device.
 //!
 //! Track names of scores are never printed, so the output can be shared.
 
@@ -63,6 +67,42 @@ enum Command {
     },
     /// Play an instrument and effects, live or offline, and report the load
     Play(Box<PlayArgs>),
+    /// Play a score through the app's player and print the cursor
+    Transport(Box<TransportArgs>),
+}
+
+#[derive(Args)]
+struct TransportArgs {
+    /// Guitar Pro file
+    song: PathBuf,
+    /// SoundFont (SF2/SF3)
+    #[arg(long)]
+    soundfont: PathBuf,
+    /// Master bar to start at (1 = the first)
+    #[arg(long, default_value_t = 1)]
+    from: usize,
+    /// Playback speed (1.0 = as written)
+    #[arg(long, default_value_t = 1.0)]
+    speed: f64,
+    #[arg(long)]
+    metronome: bool,
+    #[arg(long)]
+    count_in: bool,
+    /// Loop master bars FIRST..LAST (1-based, inclusive)
+    #[arg(long = "loop")]
+    looping: Option<String>,
+    /// Stop after this many seconds
+    #[arg(long, default_value_t = 20.0)]
+    seconds: f64,
+    /// Audio host, e.g. ALSA, JACK, WASAPI, ASIO
+    #[arg(long)]
+    host: Option<String>,
+    /// Output device (part of its name)
+    #[arg(long)]
+    device: Option<String>,
+    /// Requested device buffer in frames
+    #[arg(long)]
+    buffer: Option<u32>,
 }
 
 #[derive(Args)]
@@ -121,6 +161,70 @@ struct PlayArgs {
     editor: bool,
 }
 
+fn transport(args: TransportArgs) -> Result<()> {
+    let bytes =
+        std::fs::read(&args.song).with_context(|| format!("reading {}", args.song.display()))?;
+    let score = io_gp::import(&bytes)?.score;
+    let font = std::fs::read(&args.soundfont)
+        .with_context(|| format!("reading {}", args.soundfont.display()))?;
+    let font = synth::load_soundfont(&font)?.font;
+    let looping = match &args.looping {
+        None => None,
+        Some(text) => {
+            let (a, b) = text
+                .split_once("..")
+                .ok_or_else(|| anyhow!("--loop takes FIRST..LAST"))?;
+            let first: usize = a.trim().parse()?;
+            let last: usize = b.trim().parse()?;
+            if first == 0 || last < first {
+                bail!("--loop takes FIRST..LAST, counting from 1");
+            }
+            Some(first - 1..last)
+        }
+    };
+    let settings = player::Settings {
+        speed: args.speed,
+        metronome: args.metronome,
+        count_in: args.count_in,
+        looping,
+    };
+    let request = OutputRequest {
+        host: args.host,
+        device: args.device,
+        sample_rate: None,
+        buffer_frames: args.buffer,
+    };
+    let mut player = player::Player::new(font, request);
+    let started = Instant::now();
+    player.play(&score, args.from.saturating_sub(1), &settings)?;
+    println!(
+        "play → cued in {:.1} ms",
+        started.elapsed().as_secs_f64() * 1e3
+    );
+    let mut last = None;
+    while started.elapsed().as_secs_f64() < args.seconds {
+        let status = player.status();
+        let line = match status {
+            player::Status::Stopped => "stopped".to_string(),
+            player::Status::CountIn { beat, beats } => format!("count-in {beat}/{beats}"),
+            player::Status::Playing(c) => format!(
+                "bar {} (occurrence {}), {:.3} whole notes in",
+                c.bar + 1,
+                c.occurrence + 1,
+                c.offset
+            ),
+        };
+        println!("{:6.2} s  {line}", started.elapsed().as_secs_f64());
+        if status == player::Status::Stopped && last.is_some() {
+            break;
+        }
+        last = Some(status);
+        std::thread::sleep(Duration::from_millis(250));
+    }
+    player.pause();
+    Ok(())
+}
+
 fn host_info() -> HostInfo {
     HostInfo {
         name: "Taktloft audiocheck".into(),
@@ -141,6 +245,7 @@ fn main() -> Result<()> {
             editor,
         } => scan(&paths, load, editor),
         Command::Play(args) => play(*args),
+        Command::Transport(args) => transport(*args),
     }
 }
 

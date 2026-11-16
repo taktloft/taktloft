@@ -24,6 +24,7 @@ document = { path = "crates/document" }
 layout = { path = "crates/layout" }
 engine = { path = "crates/engine" }
 playback = { path = "crates/playback" }
+player = { path = "crates/player" }
 guitar = { path = "crates/guitar" }
 amp = { path = "crates/amp" }
 

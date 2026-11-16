@@ -10,7 +10,7 @@ import { resolve } from "./input";
 import { nextFrame } from "./latency";
 import { CommandKind, decodeAtlas } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
-import { connect } from "./transport";
+import { connect, type PlaybackStatus } from "./transport";
 import { ScoreView } from "./view";
 
 setLanguage(navigator.language);
@@ -25,6 +25,11 @@ const redoButton = document.getElementById("redo") as HTMLButtonElement;
 const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const titleElement = document.getElementById("title")!;
+const playButton = document.getElementById("play") as HTMLButtonElement;
+const speedSelect = document.getElementById("speed") as HTMLSelectElement;
+const metronomeBox = document.getElementById("metronome") as HTMLInputElement;
+const countInBox = document.getElementById("count-in") as HTMLInputElement;
+const playbackStatus = document.getElementById("playback")!;
 
 document.title = m.title();
 status.textContent = m.loading();
@@ -34,6 +39,14 @@ zoomIn.title = m.zoomIn();
 zoomOut.title = m.zoomOut();
 themeButton.title = m.themeTooltip();
 document.getElementById("hint")!.textContent = m.hint();
+playButton.textContent = m.play();
+playButton.title = m.playTooltip();
+speedSelect.title = m.speed();
+for (const percent of [25, 50, 75, 90, 100, 110, 125, 150]) {
+  speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === 100));
+}
+document.getElementById("metronome-label")!.textContent = m.metronome();
+document.getElementById("count-in-label")!.textContent = m.countIn();
 
 const transport = connect();
 const renderer = new Renderer(canvas);
@@ -81,10 +94,81 @@ view.onStatus = () => {
       : m.latency({ p50: format(stats.p50), p99: format(stats.p99), max: format(stats.max), n: stats.n });
 };
 
+// ---- Playback ----------------------------------------------------------------------------
+
+let playing = false;
+
+function showPlayback(state: PlaybackStatus | null): void {
+  playButton.textContent = playing ? m.pause() : m.play();
+  if (!state || state.state === "stopped") {
+    playbackStatus.hidden = true;
+    return;
+  }
+  playbackStatus.hidden = false;
+  playbackStatus.textContent =
+    state.state === "countIn"
+      ? m.countingIn({ beat: state.beat, beats: state.beats })
+      : m.playingBar({ bar: state.bar + 1 });
+}
+
+function stopped(): void {
+  playing = false;
+  view.playhead = null;
+  showPlayback(null);
+  view.requestDraw();
+}
+
+/** Follows playback once per frame until it stops. */
+async function follow(): Promise<void> {
+  while (playing) {
+    const state = await transport.playback();
+    if (!playing) break;
+    if (state.state === "stopped") {
+      stopped();
+      break;
+    }
+    if (state.state === "playing" && state.x !== null) {
+      view.playhead = state.x;
+      view.followPlayhead();
+      view.requestDraw();
+    }
+    showPlayback(state);
+    await nextFrame();
+  }
+}
+
+async function togglePlay(): Promise<void> {
+  if (playing) {
+    stopped();
+    await transport.pause();
+    return;
+  }
+  // From the cursor's bar, else from the first bar in view.
+  const bar = view.cursor?.column ?? view.visibleColumns()[0];
+  try {
+    await transport.play(bar, {
+      speed: Number(speedSelect.value),
+      metronome: metronomeBox.checked,
+      countIn: countInBox.checked,
+    });
+  } catch (error) {
+    status.textContent = m.playError({ message: String(error) });
+    return;
+  }
+  playing = true;
+  showPlayback(null);
+  void follow();
+}
+
+playButton.addEventListener("click", () => {
+  void togglePlay();
+  canvas.focus();
+});
+
 // ---- Input -------------------------------------------------------------------------------
 
 window.addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLInputElement) return;
+  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
   const action = resolve(event);
   if (!action) return;
   event.preventDefault();
@@ -110,6 +194,9 @@ window.addEventListener("keydown", (event) => {
       break;
     case "zoomReset":
       view.setZoom(1);
+      break;
+    case "play":
+      void togglePlay();
       break;
   }
 });

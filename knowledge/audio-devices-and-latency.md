@@ -11,9 +11,11 @@ backend. On Linux cpal goes through ALSA; behind PipeWire's ALSA bridge, buffers
 PipeWire's quantum underrun. On our dev VM the quantum is 1024 frames; forced to 128,
 playback at 128 frames ran without xruns. Our audio worker threads ask for real-time priority
 with `audio_thread_priority` (MMCSS on Windows, `SCHED_FIFO` on Linux, which needs
-RLIMIT_RTPRIO or `CAP_SYS_NICE`).
+RLIMIT_RTPRIO or `CAP_SYS_NICE`). Without a sound card, a PulseAudio null sink gives a
+real-time device for tests.
 
-**Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §17 (S3)
+**Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §10.3, §17 (S3),
+`crates/player`
 
 **Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md)
 
@@ -49,6 +51,23 @@ RLIMIT_RTPRIO or `CAP_SYS_NICE`).
   **verified**: own test, 2026-11-16
 - Driver underruns are reported to the error callback as `ErrorKind::Xrun`. **verified**:
   cpal `error.rs`, ALSA backend, 2026-11-10
+- `OutputCallbackInfo::timestamp()` gives the callback and playback instants; in 0.18
+  `StreamInstant::duration_since` takes the instant by value and returns a `Duration` (zero if
+  the playback instant isn't later). The player subtracts it as the output latency. WASAPI's
+  `Stream` is `Send` and `Sync` (`unsafe impl`), so a player can live behind a mutex.
+  **verified**: cpal source, 2026-11-16
+
+### The WSL2 container (no sound card)
+
+- ALSA's only device is "Discard all samples": it calls back as fast as it can (about 32,000
+  callbacks of 240 frames a second, ~160× real time), so it can't test timing. **verified**:
+  `audiocheck play --device discard`, 2026-11-16
+- PulseAudio 15.99 with `module-null-sink`, started as root (`pulseaudio -D -n
+  --exit-idle-time=-1 --load=module-null-sink --load=module-native-protocol-unix`), plus
+  `libasound2-plugins` and an `~/.asoundrc` that routes ALSA's default to `pulse`, runs in real
+  time: with `--buffer 480`, 150 callbacks of 320 frames a second = 48,000 frames/s. Without
+  a requested buffer it delivered only 8 callbacks in 2 s. A fresh stream's first ~0.3–0.5 s
+  run ahead while PulseAudio fills its buffer. **verified**: own measurement, 2026-11-16
 
 ### PipeWire on the development VM
 
@@ -88,3 +107,5 @@ RLIMIT_RTPRIO or `CAP_SYS_NICE`).
 - 2026-11-13: the Windows test machine (ASIO and WASAPI periods, ASIO reports no xruns)
 - 2026-11-16: audio_thread_priority 0.38 (worker priority), no CAP_SYS_NICE in WSL2; WASAPI
   period marked verified (measured 2026-11-13)
+- 2026-11-16: output latency from cpal timestamps; testing in the container (ALSA discard
+  device too fast, PulseAudio null sink in real time)

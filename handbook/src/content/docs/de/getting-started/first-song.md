@@ -44,3 +44,5 @@ Vertippt? <kbd>Strg</kbd>+<kbd>Z</kbd> macht es rückgängig, <kbd>Strg</kbd>+<k
 Änderungen werden noch nicht gespeichert: Speichern kommt mit dem Editor (Meilenstein M2).
 Alle Tastenkürzel stehen in der [Tastenkürzel-Referenz](/de/reference/keyboard-shortcuts/).
 :::
+
+Weiter: [den Song abspielen](/de/getting-started/play/).

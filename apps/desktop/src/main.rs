@@ -7,10 +7,13 @@
 //! bytes (`tauri::ipc::Response`), never as JSON.
 //!
 //! ```text
-//! taktloft-desktop [FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--report FILE]
+//! taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
+//!                  [--report FILE]
 //! ```
 //!
-//! Without a file it shows the demo song. `--bench-keys N` types N fret numbers through the
+//! Without a file it shows the demo song. Playback uses the SoundFont given with
+//! `--soundfont`, in `TAKTLOFT_SOUNDFONT`, or `sounds/MuseScore_General.sf3` next to the
+//! program (`player::find_soundfont`); it loads in the background while the song opens. `--bench-keys N` types N fret numbers through the
 //! UI's key handler once the first page is up, prints the latencies and quits;
 //! `--bench-ipc` times IPC round trips of different sizes; `--keyboard-test` puts the cursor
 //! on the first note and reports every key pressed and what it did; `--report`
@@ -34,6 +37,7 @@ struct AppState {
     engine: Mutex<Option<Result<Engine, String>>>,
     loaded: Condvar,
     options: Options,
+    player: Mutex<player::Session>,
 }
 
 #[derive(Clone, Default)]
@@ -43,6 +47,7 @@ struct Options {
     bench_ipc: bool,
     keyboard_test: bool,
     report: Option<PathBuf>,
+    soundfont: Option<PathBuf>,
 }
 
 #[derive(serde::Serialize)]
@@ -123,6 +128,48 @@ fn edit(state: State<'_, AppState>, request: Request<'_>) -> Result<Response, St
         .map_err(|e| e.to_string())
 }
 
+/// Starts playback at master bar `bar` (0-based). `loop_from..=loop_to` loops those bars.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
+fn play(
+    state: State<'_, AppState>,
+    bar: usize,
+    speed: f64,
+    metronome: bool,
+    count_in: bool,
+    loop_from: Option<usize>,
+    loop_to: Option<usize>,
+) -> Result<(), String> {
+    // A copy, so the document stays free for edits while the SoundFont may still be loading.
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let settings = player::Settings {
+        speed,
+        metronome,
+        count_in,
+        looping: match (loop_from, loop_to) {
+            (Some(a), Some(b)) if b >= a => Some(a..b + 1),
+            _ => None,
+        },
+    };
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    session.play(&score, bar, &settings)
+}
+
+#[tauri::command]
+fn pause(state: State<'_, AppState>) -> Result<(), String> {
+    state.player.lock().map_err(|e| e.to_string())?.pause();
+    Ok(())
+}
+
+/// Where playback is, as JSON (`player::status_json`).
+#[tauri::command]
+fn playback(state: State<'_, AppState>) -> Result<String, String> {
+    let status = state.player.lock().map_err(|e| e.to_string())?.status();
+    with_engine(&state, |engine| {
+        player::status_json(status, |bar, offset| engine.playhead_x(bar, offset))
+    })
+}
+
 #[tauri::command]
 fn report(app: AppHandle, state: State<'_, AppState>, kind: String, data: String) {
     let since_start = state.started.elapsed().as_secs_f64() * 1000.0;
@@ -150,6 +197,7 @@ fn parse_options() -> Options {
             "--bench-ipc" => options.bench_ipc = true,
             "--keyboard-test" => options.keyboard_test = true,
             "--report" => options.report = args.next().map(PathBuf::from),
+            "--soundfont" => options.soundfont = args.next().map(PathBuf::from),
             _ => options.file = Some(PathBuf::from(arg)),
         }
     }
@@ -167,11 +215,14 @@ fn load(options: &Options) -> Result<Engine, String> {
 }
 
 fn main() {
+    let options = parse_options();
+    let font = player::find_soundfont(options.soundfont.as_deref());
     let state = AppState {
         started: Instant::now(),
         engine: Mutex::new(None),
         loaded: Condvar::new(),
-        options: parse_options(),
+        player: Mutex::new(player::Session::new(font, Default::default())),
+        options,
     };
     tauri::Builder::default()
         .manage(state)
@@ -198,7 +249,7 @@ fn main() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
-            config, atlas, view, columns, edit, report
+            config, atlas, view, columns, edit, play, pause, playback, report
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

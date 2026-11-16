@@ -4,12 +4,14 @@
 //! Audio output through cpal, and the engine that drives a [`Graph`] from the device callback.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::time::{Duration, Instant};
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
-use crate::graph::{Command, Graph};
+use crate::graph::{Command, Cue, Graph};
+use crate::sequence::Sequence;
 use crate::stats::Stats;
 use crate::{Error, MAX_BLOCK, alloc};
 
@@ -182,9 +184,26 @@ pub struct Engine {
     stream: cpal::Stream,
     commands: rtrb::Producer<Command>,
     returned: rtrb::Consumer<Box<Graph>>,
+    /// Cues the audio thread is done with, to be freed here.
+    trash: rtrb::Consumer<Box<Cue>>,
+    transport: Arc<Transport>,
     stats: Arc<Stats>,
     error_kinds: Arc<std::sync::atomic::AtomicU32>,
     sample_rate: f64,
+}
+
+/// Used cues the audio thread can hand back before the main thread frees them.
+const TRASH: usize = 16;
+
+/// Where the audio thread is, published after every callback.
+#[derive(Default)]
+struct Transport {
+    /// Frames played since the last cue.
+    position: AtomicU64,
+    playing: AtomicBool,
+    /// Time from the callback to the moment its first frame is heard, in microseconds, as
+    /// the driver reports it (0 if it doesn't).
+    latency_us: AtomicU64,
 }
 
 /// Bits for the error kinds the driver reported (see [`Engine::reported_errors`]).
@@ -214,12 +233,17 @@ impl Engine {
     pub fn start(output: &Output, graph: Graph) -> Result<Engine, Error> {
         let (commands, command_rx) = rtrb::RingBuffer::new(64);
         let (return_tx, returned) = rtrb::RingBuffer::new(1);
+        let (trash_tx, trash) = rtrb::RingBuffer::new(TRASH);
+        let transport = Arc::new(Transport::default());
         let stats = Arc::new(Stats::new());
         let error_kinds = Arc::new(std::sync::atomic::AtomicU32::new(0));
         let callback = Callback {
             graph: Some(Box::new(graph)),
             commands: command_rx,
             returned: return_tx,
+            trash: trash_tx,
+            held: None,
+            transport: transport.clone(),
             stats: stats.clone(),
             sample_rate: f64::from(output.config.sample_rate),
             channels: usize::from(output.config.channels),
@@ -257,6 +281,8 @@ impl Engine {
             stream,
             commands,
             returned,
+            trash,
+            transport,
             stats,
             error_kinds,
             sample_rate: f64::from(output.config.sample_rate),
@@ -272,11 +298,45 @@ impl Engine {
     }
 
     pub fn play(&mut self) {
+        self.empty_trash();
         let _ = self.commands.push(Command::Play);
     }
 
     pub fn pause(&mut self) {
+        self.empty_trash();
         let _ = self.commands.push(Command::Pause);
+    }
+
+    /// Gives every track a new sequence (in track order) and moves to `position` frames,
+    /// between two blocks. Returns false if the command queue is full.
+    pub fn cue(&mut self, sequences: Vec<Sequence>, position: u64) -> bool {
+        self.empty_trash();
+        self.commands
+            .push(Command::Cue(Box::new(Cue {
+                sequences,
+                position,
+            })))
+            .is_ok()
+    }
+
+    /// Frames played since the last cue, as of the last callback.
+    pub fn position(&self) -> u64 {
+        self.transport.position.load(Ordering::Acquire)
+    }
+
+    /// Whether the graph was playing in the last callback.
+    pub fn is_playing(&self) -> bool {
+        self.transport.playing.load(Ordering::Acquire)
+    }
+
+    /// Seconds between a callback and when its first frame is heard, if the driver says.
+    pub fn output_latency(&self) -> f64 {
+        self.transport.latency_us.load(Ordering::Relaxed) as f64 * 1e-6
+    }
+
+    /// Frees the cues the audio thread has handed back.
+    fn empty_trash(&mut self) {
+        while self.trash.pop().is_ok() {}
     }
 
     /// The kinds of errors the driver has reported so far.
@@ -315,6 +375,10 @@ struct Callback {
     graph: Option<Box<Graph>>,
     commands: rtrb::Consumer<Command>,
     returned: rtrb::Producer<Box<Graph>>,
+    trash: rtrb::Producer<Box<Cue>>,
+    /// A used cue that didn't fit into `trash`; sent on the next callback.
+    held: Option<Box<Cue>>,
+    transport: Arc<Transport>,
     stats: Arc<Stats>,
     sample_rate: f64,
     channels: usize,
@@ -329,7 +393,15 @@ impl Callback {
     where
         T: SizedSample + FromSample<f32>,
     {
-        move |data: &mut [T], _info| self.run(data)
+        move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+            let stamp = info.timestamp();
+            // Zero when the driver gives no playback time.
+            let latency = stamp.playback.duration_since(stamp.callback);
+            self.transport
+                .latency_us
+                .store(latency.as_micros() as u64, Ordering::Relaxed);
+            self.run(data)
+        }
     }
 
     fn run<T>(&mut self, data: &mut [T])
@@ -340,11 +412,32 @@ impl Callback {
         alloc::set_audio_thread(true);
         let frames = data.len() / self.channels;
 
+        if let Some(cue) = self.held.take()
+            && let Err(rtrb::PushError::Full(cue)) = self.trash.push(cue)
+        {
+            self.held = Some(cue);
+        }
         while let Ok(command) = self.commands.pop() {
             match command {
                 Command::Play | Command::Pause => {
                     if let Some(graph) = &mut self.graph {
-                        graph.set_playing(command == Command::Play);
+                        graph.set_playing(matches!(command, Command::Play));
+                    }
+                }
+                Command::Cue(mut cue) => {
+                    if self.held.is_some() {
+                        // The main thread hasn't emptied the trash for TRASH cues: keep
+                        // the current sequences rather than free memory here. The cue is
+                        // lost; forgetting it leaks its sequences instead of freeing them
+                        // on this thread.
+                        std::mem::forget(cue);
+                        continue;
+                    }
+                    if let Some(graph) = &mut self.graph {
+                        graph.cue(&mut cue);
+                    }
+                    if let Err(rtrb::PushError::Full(cue)) = self.trash.push(cue) {
+                        self.held = Some(cue);
                     }
                 }
                 Command::Shutdown => {
@@ -386,6 +479,14 @@ impl Callback {
             }
         }
 
+        if let Some(graph) = &self.graph {
+            self.transport
+                .position
+                .store(graph.position(), Ordering::Release);
+            self.transport
+                .playing
+                .store(graph.is_playing(), Ordering::Release);
+        }
         alloc::set_audio_thread(false);
         let late = self.last_start.is_some_and(|last| {
             let expected = self.last_frames as f64 / self.sample_rate;

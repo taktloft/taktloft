@@ -13,8 +13,14 @@
 //! GET  /api/view?width=W           first page: system, offsets, columns to fill W staff spaces
 //! GET  /api/columns?from=A&to=B    columns A..B
 //! POST /api/edit                   52-byte edit command → update
+//! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
+//! POST /api/pause
+//! GET  /api/playback               where playback is (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
 //! ```
+//!
+//! Playback plays on this machine's default audio device, with the SoundFont from
+//! `--soundfont` (or where `player::find_soundfont` looks).
 //!
 //! Plain HTTP/1.1 with keep-alive on the standard library: one thread per connection, the
 //! engine behind a mutex. Only for local testing; it binds to 127.0.0.1.
@@ -39,6 +45,9 @@ struct Args {
     /// The built UI.
     #[arg(long, default_value = "ui/dist")]
     ui: PathBuf,
+    /// SoundFont for playback (default: TAKTLOFT_SOUNDFONT, or sounds/MuseScore_General.sf3)
+    #[arg(long)]
+    soundfont: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -60,16 +69,19 @@ fn main() -> Result<()> {
         timings.document
     );
     let engine = Arc::new(Mutex::new(engine));
+    let font = player::find_soundfont(args.soundfont.as_deref());
+    let session = Arc::new(Mutex::new(player::Session::new(font, Default::default())));
     let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
     for stream in listener.incoming() {
         let stream = stream?;
         let engine = Arc::clone(&engine);
+        let session = Arc::clone(&session);
         let atlas = Arc::clone(&atlas);
         let ui = args.ui.clone();
         std::thread::spawn(move || {
-            if let Err(error) = serve(stream, &engine, &atlas, &ui) {
+            if let Err(error) = serve(stream, &engine, &session, &atlas, &ui) {
                 eprintln!("connection: {error:#}");
             }
         });
@@ -78,7 +90,13 @@ fn main() -> Result<()> {
 }
 
 /// Answers requests on one connection until the browser closes it.
-fn serve(stream: TcpStream, engine: &Mutex<Engine>, atlas: &[u8], ui: &Path) -> Result<()> {
+fn serve(
+    stream: TcpStream,
+    engine: &Mutex<Engine>,
+    session: &Mutex<player::Session>,
+    atlas: &[u8],
+    ui: &Path,
+) -> Result<()> {
     stream.set_nodelay(true)?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream;
@@ -132,6 +150,26 @@ fn serve(stream: TcpStream, engine: &Mutex<Engine>, atlas: &[u8], ui: &Path) -> 
                 Ok(message) => (200, "application/octet-stream", message),
                 Err(error) => (400, "text/plain", error.to_string().into_bytes()),
             },
+            ("POST", "/api/play") => {
+                let bar = param("bar").unwrap_or(0.0) as usize;
+                let settings = player::settings_from(param);
+                let score = engine.lock().unwrap().document().score().clone();
+                match session.lock().unwrap().play(&score, bar, &settings) {
+                    Ok(()) => (204, "text/plain", Vec::new()),
+                    Err(error) => (500, "text/plain", error.into_bytes()),
+                }
+            }
+            ("POST", "/api/pause") => {
+                session.lock().unwrap().pause();
+                (204, "text/plain", Vec::new())
+            }
+            ("GET", "/api/playback") => {
+                let status = session.lock().unwrap().status();
+                let engine = engine.lock().unwrap();
+                let json =
+                    player::status_json(status, |bar, offset| engine.playhead_x(bar, offset));
+                (200, "application/json", json.into_bytes())
+            }
             ("POST", "/api/report") => {
                 let kind = query.strip_prefix("kind=").unwrap_or("report");
                 println!("report {kind} {}", String::from_utf8_lossy(&body));

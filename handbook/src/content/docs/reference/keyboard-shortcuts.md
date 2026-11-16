@@ -11,6 +11,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 
 | Keys | What it does |
 |---|---|
+| <kbd>Space</kbd> | Play from the cursor's bar, or stop ([playing](/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor |
 | <kbd>←</kbd> <kbd>→</kbd> | Previous or next beat |
