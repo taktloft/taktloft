@@ -13,6 +13,9 @@ by two bugs that silenced many notes; after fixing them, a retest the same eveni
 the gap from −42 to −19 points (still a no-go); the owner keeps iterating on the model
 (ADR 0005, §17). 2026-11-14: the third blind test, after a research-backed iteration, came
 out "iterate" by the rule: amped −8.6, DI −1.0 against GP8 (ADR 0005, §17).
+**2026-11-16: Phase 0 is done.** After a fourth and fifth test the owner declared S4 done:
+the physical model is the default guitar sound, and the rest of its tuning moves to M5
+(Sound v2). M1 starts (§17).
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -998,7 +1001,7 @@ that could sink a core promise goes first.
 | **S3 Audio + plugins** ✔ | cpal output, SF3 synth, host VST3 and CLAP effects and instruments, open their editors | Biggest technical risk (§20: VST3 hosting from Rust immature); independent of S1/S2 | Stable at 128 samples on Windows (ASIO); test set A plays; set B loads (§12.6) |
 | **S1 Model + CRDT** ✔ | Load the score into Loro + read model; edit ops; undo; two replicas sync | Decides whether the open-time promise survives the CRDT | Open/import within §16 budgets; granularity decided (§9 rule 8); meter regions in the model, with tests (§9) |
 | **S2 Render** ✔ | Horizontal layout with time-aligned spacing + WebGL renderer in a Tauri app; one edit (change a fret); dark/light theme | Needs S1; decides keystroke latency | First page and keystroke latency within budget on the Windows test machine and Linux; shortcuts work on QWERTZ |
-| **S4 Guitar sound** ◐ | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
+| **S4 Guitar sound** ✔ | Physical-model prototype → NAM (`nam-rs` vs C++ core) → blind A/B against GP8 and a sampled DI | Needs S3's audio output | Go/no-go on the physical model |
 
 Output: architecture decision records in `docs/adr/`.
 
@@ -1087,8 +1090,29 @@ test machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER, Studio 24c with ASIO), 
   (ADR 0005, "Brightness"). Follow-up for M1: take the pickup from the file's RSE sound
   (`SoundbankPatch`, pickup setting) instead of a fixed default.
 
+**S4 done (2026-11-16, owner's decision):** the fifth test closed the clean part's gap to −7
+as DI and −13 amped, and the owner declared S4 done without one more test under the rule. The
+physical model is the default guitar and bass sound. Its remaining tuning (the "snarl" of the
+clean sound, the amped gap, sampled pick excitation) moves to M5 (Sound v2); the sampled DI
+stays the fallback (§20). Taking the pickup from the file's RSE sound stays in M1. Details in
+[ADR 0005](adr/0005-guitar-sound.md).
+
+### Starting M1
+
+Owner's decisions on 2026-11-16: M1 imports Guitar Pro 5 and newer (`.gp5`, `.gpx`, `.gp`);
+GP3 and GP4 come later. Claude may merge its own pull requests once the checks under "Code" in
+`CLAUDE.md` pass locally and in CI. First steps, in this order where they depend on each other:
+
+1. Handbook skeleton and its CI checks (§18.1), before the first user-facing feature.
+2. Test files for the older formats: alphaTab's feature files (MPL-2.0) as committed fixtures
+   ([gp-file-format](../knowledge/gp-file-format.md)); then the `.gpx` and `.gp5` importers.
+3. Parallel track processing in the audio engine (ADR 0002).
+4. UI framework (Solid or Svelte) and the message catalog library: researched, then decided
+   and recorded here.
+5. The guitar's pickup from the file's RSE sound (ADR 0005).
+
 ### Recommended order after Phase 0
-1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;
+1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;
    multitrack; playback with cursor, loop, speed, count-in, metronome; mixer with VST3/CLAP
    inserts; SF3 + guitar engine v1; dark mode, HiDPI; Windows and Linux builds. Read-only, and
    already a product.
@@ -1106,7 +1130,8 @@ test machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER, Studio 24c with ASIO), 
    for as early as possible.
 5. **M4 Interop & output:** MusicXML in/out, MIDI in/out, MSCZ import, PDF/print, parts,
    stylesheets, layout controls (breaks, bars per line, page defaults), audio export.
-6. **M5 Sound v2:** guitar engine v2, SFZ, VSTi articulation maps, built-in NAM + IR, freeze.
+6. **M5 Sound v2:** guitar engine v2 (the rest of S4's tuning: the clean sound's "snarl", the
+   amped gap, sampled pick excitation; ADR 0005), SFZ, VSTi articulation maps, built-in NAM + IR, freeze.
 7. **M6 Audio tracks:** multi-track import, alignment, sync points, automatic tempo detection
    (§12.5).
 8. **Phase 2b Live:** presence, live co-editing, follow-me playback.
@@ -1276,7 +1301,7 @@ the file extension, so the code doesn't care what the product is called.
 |---|---|---|
 | Scope: a GP8-level feature list is many person-years, and this is one developer | Never ships | Player first; strict milestones; paid release after M3 |
 | Code written faster than it can be reviewed | Hidden bugs, design drift | Tests, benchmarks and clippy as CI gates; an architecture decision record per spike; plain code style (§8) |
-| Guitar sound not convincing | Core promise fails | Spike S4 built the model and a blind test with a go/no-go rule (ADR 0005); fallback: sampled DI through our SFZ player and the same NAM chain; VSTi path; own NAM captures |
+| Guitar sound not convincing | Core promise fails | Spike S4 built the model; five blind tests closed the gap to GP8 to −1 to −13 points, and the owner accepted it (2026-11-16, ADR 0005); tuning continues in M5; fallback: sampled DI through our SFZ player and the same NAM chain; VSTi path; own NAM captures |
 | NAM amp models are expensive (~20 % of a 128-frame block each with `nam-rs`) | Few amped guitar tracks play live | NAM's C++ core, built in since S4: 3–5× cheaper, same output (ADR 0005); parallel track processing (§12.1); freeze; lighter models |
 | VST3 hosting from Rust immature | Plugin promise fails | Spike S3: our host on the `vst3` bindings runs Surge XT (JUCE), Dragonfly (DPF) and Airwindows with editors on Linux (ADR 0002); Windows and set B still to test. Fallback: C++ shim around the official SDK |
 | Licence mistake (incompatible dependency, copied code without notice) | Code must be removed or rewritten | `cargo-deny`, npm licence check, `reuse lint` in CI; origin notes on copied code (§4.2) |
@@ -1322,6 +1347,8 @@ the file extension, so the code doesn't care what the product is called.
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
 
+Resolved 2026-11-16: S4 is done by the owner's decision; the model is the default sound,
+tuning continues in M5 (ADR 0005, §17). M1 imports GP5 and newer; GP3–4 later.
 Resolved 2026-11-13: S4 after two no-go results (first test −42 with two bugs; retest after
 fixing them −19 amped, −20 DI): the owner keeps iterating on the physical model and judges it
 by another blind test, rather than switching to the sampled DI now (ADR 0005).

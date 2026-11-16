@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-15
+updated: 2026-11-16
 area: formats
 ---
 
@@ -185,7 +185,29 @@ in the benchmark file are **verified**.
   is treated as code 1 (seen in GP6 files). **reported**: alphaTab `Automation.ts`; the unit
   names are our inference from the factors
 
+### Test files
+
+- **alphaTab's test data** (MPL-2.0, like the rest of the repository; **verified**:
+  [LICENSE](https://github.com/CoderLine/alphaTab/blob/develop/LICENSE), read 2026-11-16) has
+  one folder per format under `packages/alphatab/test-data/`: `guitarpro3` … `guitarpro8`,
+  plus MusicXML, Capella and corrupt files. Per format there are small files, each showing one
+  feature: repeats (`repeat-close*`), alternate endings, `directions` (Coda/Segno, GP5),
+  `staves` and `layout-configuration-multi-track-*`, key and time signatures, tuplets, bends,
+  slides, harmonics, chords, lyrics, percussion, plus a few whole pieces (`serenade`, `canon`,
+  and `nightwish.gp5`, a transcription of a copyrighted song, which we leave out).
+  `guitarpro5`: 49 files of 1.5–128 KB; `guitarpro6`: 36 `.gpx` files incl.
+  `file-system-compressed.gpx`; `guitarpro7`: 51 `.gp` files. **verified** (GitHub contents
+  API, `develop`, 2026-11-16)
+
 ## Dead ends
+
+- **Ultimate Guitar as a source of test files** (owner's suggestion, 2026-11-16): its Terms
+  of Service grant access "for your personal, non-commercial use only" and forbid duplicating
+  content "onto any physical medium, memory or device", except printing text tabs; content is
+  licensed from publishers ("Why are songs licensed?"). `robots.txt` doesn't block tab pages
+  for all agents, and the site answers plain requests (Cloudflare in front). Not usable for a
+  commercial product's test corpus. **verified**:
+  [Terms of Service](https://www.ultimate-guitar.com/about/tos.htm), §6, read 2026-11-16
 
 - `https://raw.githubusercontent.com/CoderLine/alphaTab/develop/src/importer/GpifParser.ts`:
   404; the repository is now a monorepo, the parser is under `packages/alphatab/src/importer/`
@@ -218,3 +240,4 @@ in the benchmark file are **verified**.
 - 2026-11-11: bend units, slide flags and accent bits from alphaTab's parser (spike S4)
 - 2026-11-15: PickStroke, Brush (with its length XProperty) and Arpeggio beat marks
 - 2026-11-15: RSE sound bank patch and pickup setting
+- 2026-11-16: test files (alphaTab's test data); Ultimate Guitar ruled out by its terms

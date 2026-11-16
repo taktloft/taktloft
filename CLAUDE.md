@@ -27,9 +27,12 @@ GitHub doesn't enforce branch rules on this private repository (they need GitHub
 these rules hold only because you follow them. Agent sessions push with the owner's token,
 so GitHub can't tell your pushes from the owner's.
 
-- Never commit to or push to `main`. Work on a branch, push it and open a pull request; the
-  owner reviews and merges it.
-- Never merge a pull request yourself, unless the owner asks you to in that session.
+- Never commit to or push to `main`. Work on a branch, push it and open a pull request; once
+  checks pass, it is merged (see the next rule).
+- You may merge your own pull requests (owner, 2026-11-16), but only when the checks under
+  "Code" pass locally, CI on the pull request is green, and the change does what it should
+  (tried, not assumed). Otherwise leave it open and say why. Pull requests into
+  `neural-sound` follow the same rule.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
 - Before opening a pull request, the checks under "Code" pass locally; after pushing, look at
