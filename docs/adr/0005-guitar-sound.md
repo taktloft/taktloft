@@ -569,6 +569,54 @@ amped after the pickup change).
   humbuckers" keep the engine's default.
 - The sampled DI (tier 3, §12.3) stays the fallback if the model doesn't hold up with users.
 
+## Built-in amp (2026-11-16)
+
+M1 ships our own DSP amp (plan §12.6, "Starting M1" step 8) so distorted parts don't play
+clean while no amp capture may ship. Code: `crates/amp/src/builtin`, API `BuiltinAmp`,
+`Preset` (Clean, Crunch, HighGain, Bass) and `preset_for`.
+
+**Design.** Mono DI, scaled to volts, oversampled (4x clean and bass, 8x crunch and high
+gain at 44.1/48 kHz, half at 88.2/96 kHz), then an optional screamer, one to three 12AX7
+stages (Koren triode with grid current, tabulated at start-up, cathode bypass and Miller
+lowpass, coupling highpass), a Yeh/Smith tone stack (Fender-style after stage one, Marshall
+style after the last), a push-pull power stage with presence and depth, downsampling, DC
+blocker, output gain calibrated to -23 LUFS on the étude, and a cabinet (partitioned
+convolution, 128 samples latency). Construction allocates; `process` allocates nothing,
+takes no locks and costs the same every block (tested with the allocation counter).
+`preset_for(effect ids in chain order, GM program)` maps RSE ids (A01/A02 Clean, A05
+Crunch, A06 HighGain, A10 Bass; a drive pedal before a clean amp pushes one step up) with a
+GM fallback (26-28 and 31 clean, 29 crunch, 30 high gain, 33-39 bass, acoustic and nylon
+none).
+
+**Provenance.** The tube stage and tone stack component values follow Guitarix
+(GPL-2.0-or-later, (c) Hermann Meyer, James Warden, Andreas Degert, Pete Shorthose), the tone
+stack maths is Yeh and Smith (DAFx-06); combined under GPL-3.0-or-later, copyright lines in
+the source headers. Cabinets: three Guitarix IRs (`crates/amp/cabinets/README.md`, with
+SHA-256). The CC0 Freesound BG412S 4x12 IR is licence-checked but its lossless file needs a
+login, so it isn't shipped yet. Details: `knowledge/dsp-amp-modelling.md`.
+
+**Measurements** (`tonecheck ampcheck`, 48 kHz, étude, release build, own machine):
+
+| Preset | LUFS | 1-5 kHz share | 5-10 kHz share | 20 dB softer input loses | CPU/128 frames (median, as shipped) |
+|---|---|---|---|---|---|
+| clean | -23.7 | -7.6 dB | -36.1 dB | 2.7 dB | 1.2 % |
+| crunch | -23.0 | -4.3 dB | -19.9 dB | 12.6 dB | 3.2 % |
+| high-gain | -25.4 | -3.1 dB | -16.8 dB | 19.5 dB | 4.1 % |
+| bass | -23.0 | -15.7 dB | -48.8 dB | 2.4 dB | 1.3 % |
+
+No NaN, DC below 1e-9, silence after playing costs the same as playing (no denormals), the
+cabinet rolls off above 5-6 kHz. Aliasing (non-harmonic energy relative to harmonics, sine
+at -12 dBFS, no cabinet): clean -64 to -100 dB at 4x; crunch -46 to -80 dB at 4x and -79 to
+-97 dB at 8x; high-gain -31 to -36 dB at 4x, -53 to -57 dB at 8x (shipped), so the
+high-gain preset's aliasing is masked, not absent: 16x or a softer clipper is the next step.
+Loudness levels are within 2.4 dB of each other; high-gain sits low on purpose.
+
+**Using it in the player:** build one `BuiltinAmp::new(preset_for(chain_ids, program)?,
+rate)` per guitar track off the audio thread (it allocates), call `process(&mut [f32])`
+per block on the track's DI (or `process_stereo`), subtract `latency()` samples from the
+track's delay compensation, `reset()` on seek/stop, and rebuild when the preset or the
+sample rate changes. Not wired yet.
+
 ## Exit criteria
 
 | Criterion | Status |

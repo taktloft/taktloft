@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The built-in amp chain: a NAM amp model and a cabinet impulse response (plan §12.3 tier 2,
-//! §12.6).
+//! §12.6), and the DSP amp M1 ships while no amp capture may ([`BuiltinAmp`], [`Preset`],
+//! [`preset_for`]).
 //!
 //! **Status: spike S4** (ADR 0005). [`Chain`] takes the guitar engine's mono DI signal:
 //! input gain → NAM model → DC blocker → output gain → cabinet ([`Convolver`]). The model runs
@@ -16,8 +17,11 @@
 //! [`DI_DBU_AT_0_DBFS`], so the input gain lines the two up. The output is normalized with
 //! the model's recorded loudness, as the plugin's "normalize" switch does.
 
+mod builtin;
 #[cfg(feature = "nam-core")]
 mod nam_core;
+
+pub use builtin::{BuiltinAmp, CABINET_PARTITION, Cabinet, PRESET_LOUDNESS, Preset, preset_for};
 
 use std::sync::Arc;
 
@@ -46,6 +50,8 @@ pub enum Error {
     SampleRate { expected: f64, actual: u32 },
     #[error("empty impulse response")]
     EmptyImpulse,
+    #[error("the built-in amp doesn't run at {0} Hz")]
+    UnsupportedRate(u32),
 }
 
 /// Which implementation runs a NAM model.
@@ -248,6 +254,17 @@ impl Convolver {
         self.filters.len()
     }
 
+    /// Forgets the input so far (silence from now on).
+    pub fn reset(&mut self) {
+        for h in &mut self.history {
+            h.fill(Complex::default());
+        }
+        self.window.fill(0.0);
+        self.input.fill(0.0);
+        self.output.fill(0.0);
+        self.fill = 0;
+    }
+
     /// Processes `io` in place.
     pub fn process(&mut self, io: &mut [f32]) {
         for s in io.iter_mut() {
@@ -388,7 +405,8 @@ impl DcBlocker {
     fn process(&mut self, x: f32) -> f32 {
         let y = x - self.x1 + self.r * self.y1;
         self.x1 = x;
-        self.y1 = y;
+        // A decaying state never reaches the slow denormal range.
+        self.y1 = if y.abs() < 1e-20 { 0.0 } else { y };
         y
     }
 }

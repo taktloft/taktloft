@@ -20,7 +20,7 @@ verified free licence and known cabinet yet.
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (MuseScore General in S3), M1 built-in amp,
 the installers (`apps/desktop/tauri.bundle.json`, `apps/desktop/licenses/`)
 
-**Related:** [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
+**Related:** [dsp-amp-modelling](dsp-amp-modelling.md) (the built-in amp's sources, Guitarix cabinets, CC0 BG412S), [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
 time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
 2026-11-09: content must allow redistribution and commercial use, no NC/ND),
@@ -203,3 +203,5 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
   mostly forbid redistribution" replaced by named findings. Condensed: content table split
   into drum kits, captures, IRs; summary rewritten
 - 2026-11-16: MuseScore General licence re-read for the installers; how they ship its notice
+- 2026-11-16: BG412S checked on its page (CC0 1.0, lossless download needs a login, so not
+  shipped yet); Guitarix cabinets shipped, see dsp-amp-modelling
