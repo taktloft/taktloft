@@ -1,0 +1,23 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Keyboard shortcuts
+description: Every keyboard shortcut in Taktloft.
+---
+
+Shortcuts are matched on the character a key types, so they work on every keyboard layout
+([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, <kbd>Cmd</kbd> works
+wherever <kbd>Ctrl</kbd> is shown.
+
+| Keys | What it does |
+|---|---|
+| <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret |
+| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor |
+| <kbd>←</kbd> <kbd>→</kbd> | Previous or next beat |
+| <kbd>↑</kbd> <kbd>↓</kbd> | String above or below |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> | Previous or next bar |
+| <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
+| <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo |
+| <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in |
+| <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Original size |

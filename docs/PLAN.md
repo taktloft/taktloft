@@ -1103,7 +1103,7 @@ Owner's decisions on 2026-11-16: M1 imports Guitar Pro 5 and newer (`.gp5`, `.gp
 GP3 and GP4 come later. Claude may merge its own pull requests once the checks under "Code" in
 `CLAUDE.md` pass locally and in CI. First steps, in this order where they depend on each other:
 
-1. Handbook skeleton and its CI checks (§18.1), before the first user-facing feature.
+1. ✔ Handbook skeleton and its CI checks (§18.1), before the first user-facing feature.
 2. Test files for the older formats: alphaTab's feature files (MPL-2.0) as committed fixtures
    ([gp-file-format](../knowledge/gp-file-format.md)); then the `.gpx` and `.gp5` importers.
 3. Parallel track processing in the audio engine (ADR 0002).
@@ -1246,6 +1246,17 @@ the hosted service live on the service's own site, not on Pages.
 
 What CI cannot check is whether the text is *good* and still *true* in detail. That stays a
 review task: every pull request that changes behaviour is read against its handbook page.
+
+**Set up (2026-11-16):** `handbook/` (Starlight 0.43, Astro 7) with English and German pages
+for everything the app does so far. Check 1: `starlight-links-validator` fails the build on a
+broken internal link or anchor; lychee checks external links nightly (`links.yml`). Check 2:
+`tools/docgen` generates the file format reference from `io_gp::FORMATS`; commands and
+shortcuts follow once M1 has a command registry (until then the shortcut page is written by
+hand). Check 4: `docgen trailers`. Check 5: a test opens every `.gp` in `handbook/examples/`
+(none yet). Check 6: `docgen check` lists English pages without a German one; the UI
+catalog's completeness is enforced by its TypeScript type. A German page may link only to
+German pages that exist: the link validator doesn't accept Starlight's fallback pages.
+The CI steps for these checks wait for a token that may change workflow files (§21).
 
 **When:** spikes (Phase 0) produce ADRs and READMEs, not handbook pages. The handbook skeleton
 and checks 1–6 are set up as the first task of M1, before the first user-facing feature.

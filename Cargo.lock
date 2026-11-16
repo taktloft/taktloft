@@ -1138,6 +1138,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "docgen"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "clap",
+ "io-gp",
+]
+
+[[package]]
 name = "document"
 version = "0.0.0"
 dependencies = [
