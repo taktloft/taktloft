@@ -1240,7 +1240,7 @@ the hosted service live on the service's own site, not on Pages.
 
 **CI checks** (in the Linux job, on every push):
 1. **The handbook builds**, and **lychee** finds no broken links (internal on every push,
-   external nightly so flaky sites don't block work).
+   external weekly in a separate workflow, so flaky sites don't block work; weekly saves CI minutes).
 2. **Generated reference is current:** a `tools/docgen` command writes the reference pages
    (commands and shortcuts from the engine's command registry, settings, keyboard layouts,
    supported file formats, CLI `--help`). CI runs it and fails if the result differs from what
@@ -1266,7 +1266,7 @@ review task: every pull request that changes behaviour is read against its handb
 
 **Set up (2026-11-16):** `handbook/` (Starlight 0.43, Astro 7) with English and German pages
 for everything the app does so far. Check 1: `starlight-links-validator` fails the build on a
-broken internal link or anchor; lychee checks external links nightly (`links.yml`). Check 2:
+broken internal link or anchor; lychee checks external links weekly (`links.yml`). Check 2:
 `tools/docgen` generates the file format reference from `io_gp::FORMATS`; commands and
 shortcuts follow once M1 has a command registry (until then the shortcut page is written by
 hand). Check 4: `docgen trailers`. Check 5: a test opens every `.gp` in `handbook/examples/`
