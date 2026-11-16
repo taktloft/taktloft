@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Reads Guitar Pro 7 and 8 files (`.gp`) into the [`model`] types.
+//! Reads Guitar Pro 6, 7 and 8 files (`.gpx`, `.gp`) into the [`model`] types.
 //!
 //! A `.gp` file is a ZIP archive. The music is in `Content/score.gpif`, an XML format
 //! ("GPIF") that Guitar Pro doesn't document. What we know about it, with sources, is in
@@ -21,8 +21,9 @@ use model::Score;
 
 mod container;
 mod gpif;
+mod gpx;
 
-pub use container::{SCORE_PATH, read_score_xml};
+pub use container::SCORE_PATH;
 pub use gpif::import_gpif;
 
 /// A file format Guitar Pro writes, and how far Taktloft reads it. The handbook's file format
@@ -35,6 +36,15 @@ pub struct Format {
     /// The Guitar Pro versions whose own format this is.
     pub versions: &'static [u8],
     pub support: Support,
+    /// What Taktloft doesn't read yet from files it opens.
+    pub gaps: &'static [Gap],
+}
+
+/// Something a format can hold that Taktloft doesn't read yet.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Gap {
+    /// Drum parts are left empty.
+    DrumParts,
 }
 
 /// How far Taktloft reads a format.
@@ -54,28 +64,45 @@ pub const FORMATS: &[Format] = &[
         extensions: &["gp"],
         versions: &[7, 8],
         support: Support::Opens,
+        gaps: &[],
     },
     Format {
         extensions: &["gpx"],
         versions: &[6],
-        support: Support::Planned,
+        support: Support::Opens,
+        gaps: &[Gap::DrumParts],
     },
     Format {
         extensions: &["gp5"],
         versions: &[5],
         support: Support::Planned,
+        gaps: &[],
     },
     Format {
         extensions: &["gp3", "gp4"],
         versions: &[3, 4],
         support: Support::Later,
+        gaps: &[],
     },
 ];
 
-/// Imports a `.gp` file from its bytes.
+/// Imports a Guitar Pro file (`.gp` or `.gpx`) from its bytes.
 pub fn import(file: &[u8]) -> Result<Import, Error> {
-    let xml = read_score_xml(file)?;
-    import_gpif(&xml)
+    let mut import = import_gpif(&read_score_xml(file)?)?;
+    // Guitar Pro 6 doesn't write its version into the score.
+    if gpx::is_gpx(file) && import.info.gp_version.is_empty() {
+        import.info.gp_version = "6".to_string();
+    }
+    Ok(import)
+}
+
+/// Unpacks the score XML (GPIF) from the bytes of a `.gp` or `.gpx` file.
+pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
+    if gpx::is_gpx(file) {
+        gpx::read_score_xml(file)
+    } else {
+        container::read_score_xml(file)
+    }
 }
 
 #[derive(Debug)]
@@ -115,6 +142,8 @@ pub struct StoredCounts {
 pub enum Error {
     #[error("not a Guitar Pro 7/8 file: {0}")]
     NotGp7(String),
+    #[error("can't read this Guitar Pro 6 file: {0}")]
+    Gpx(String),
     #[error("the score XML is not well-formed: {0}")]
     Xml(#[from] roxmltree::Error),
     #[error("unexpected content in the score: {0}")]

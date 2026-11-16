@@ -8,7 +8,7 @@ use std::fmt::Write as _;
 use std::path::Path;
 
 use anyhow::Result;
-use io_gp::{FORMATS, Support};
+use io_gp::{FORMATS, Gap, Support};
 
 pub struct Page {
     /// Relative to `handbook/src/content/docs/`.
@@ -62,6 +62,7 @@ fn file_formats(lang: Lang) -> Page {
     let mut text = format!("---\n{HEADER}title: {title}\ndescription: {description}\n---\n\n");
     writeln!(text, "{intro}\n\n{head}").unwrap();
     text.pop();
+    let mut gaps = Vec::new();
     for format in FORMATS {
         let mut versions: Vec<u8> = format.versions.to_vec();
         versions.sort_unstable();
@@ -86,6 +87,22 @@ fn file_formats(lang: Lang) -> Page {
             (Support::Later, Lang::De) => "Später",
         };
         writeln!(text, "| {name} | {} | {support} |", extensions.join(", ")).unwrap();
+        for gap in format.gaps {
+            let gap = match (gap, lang) {
+                (Gap::DrumParts, Lang::En) => "drum parts stay empty",
+                (Gap::DrumParts, Lang::De) => "Schlagzeugspuren bleiben leer",
+            };
+            gaps.push(format!("- {name} ({}): {gap}.", extensions.join(", ")));
+        }
+    }
+    if !gaps.is_empty() {
+        let heading = match lang {
+            Lang::En => "## Not read yet\n\nThese parts of a file are skipped for now:",
+            Lang::De => {
+                "## Noch nicht gelesen\n\nDiese Teile einer Datei werden vorerst übersprungen:"
+            }
+        };
+        write!(text, "\n{heading}\n\n{}\n", gaps.join("\n")).unwrap();
     }
     Page {
         path: format!("{}reference/file-formats.md", lang.prefix()),

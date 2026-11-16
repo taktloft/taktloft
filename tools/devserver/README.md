@@ -14,7 +14,7 @@ of the app.
 ```sh
 cd ui && npm ci && npm run build && cd ..
 cargo run --release -p devserver                 # the demo song
-cargo run --release -p devserver -- song.gp      # a Guitar Pro 7/8 file
+cargo run --release -p devserver -- song.gp      # a Guitar Pro 6–8 file (.gp, .gpx)
 cargo run --release -p devserver -- --port 8400 --ui ui/dist
 ```
 

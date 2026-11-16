@@ -29,12 +29,12 @@ together with `layoutbench`, `docbench` and `gpstat`).
 ## Running
 
 ```sh
-taktloft-desktop [FILE.gp] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--report FILE]
+taktloft-desktop [FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--report FILE]
 ```
 
 | Option | What it does |
 |---|---|
-| `FILE.gp` | A Guitar Pro 7/8 file. Without one, the demo song (`crates/engine/src/demo.rs`) |
+| `FILE` | A Guitar Pro 6–8 file (`.gpx`, `.gp`). Without one, the demo song (`crates/engine/src/demo.rs`) |
 | `--bench-keys N` | After the first page and once every column has arrived, types N fret numbers into the notes in view through the UI's key handler, prints the latencies and quits |
 | `--bench-ipc` | Times IPC round trips with answers of different sizes, prints them (and quits unless `--bench-keys` follows) |
 | `--keyboard-test` | Puts the cursor on the first note and prints every key you press: what the keyboard layout made of it (`key`, `code`, modifiers), which action it triggered, and the fret afterwards |

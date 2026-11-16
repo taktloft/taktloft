@@ -30,7 +30,7 @@ cargo build --release
 cargo test --workspace
 cargo clippy --workspace --all-targets -- -D warnings
 cargo deny check          # licence policy and security advisories (deny.toml)
-./target/release/taktloft-desktop            # the demo song; or give a .gp file
+./target/release/taktloft-desktop            # the demo song; or give a .gp or .gpx file
 ```
 
 ## Layout
@@ -40,7 +40,7 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 | `crates/timing` | Exact musical time: rationals, time signatures |
 | `crates/model` | Domain types of a score (plan §9): IDs, tracks to notes, meter regions (polymeter) |
 | `crates/document` | The score as a collaborative document: CRDT store (Loro), editing operations, undo, sync, read model |
-| `crates/io-gp` | Guitar Pro 7/8 import |
+| `crates/io-gp` | Guitar Pro 6–8 import (`.gpx`, `.gp`) |
 | `crates/audio` | Audio engine: device output (cpal), processing graph, transport, load statistics |
 | `crates/synth` | Built-in sound sources: SoundFont (SF2/SF3) player |
 | `crates/plugins` | CLAP and VST3 hosting and plugin editor windows |

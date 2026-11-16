@@ -32,7 +32,7 @@ use engine::Engine;
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Guitar Pro 7/8 file; without one, the demo song.
+    /// A Guitar Pro 6–8 file (.gpx, .gp); without one, the demo song.
     file: Option<PathBuf>,
     #[arg(long, default_value_t = 8317)]
     port: u16,

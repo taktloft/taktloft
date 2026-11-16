@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! `gpstat`: what's in a Guitar Pro 7/8 file, and how fast we import it (spike S0).
+//! `gpstat`: what's in a Guitar Pro 6–8 file, and how fast we import it (spike S0).
 //!
 //! ```text
 //! gpstat stats bench/corpus/*.gp           # numbers as in plan §6, plus import time
@@ -23,7 +23,7 @@ use timing::Rational;
 mod monster;
 
 #[derive(Parser)]
-#[command(version, about = "Statistics and benchmarks for Guitar Pro 7/8 files")]
+#[command(version, about = "Statistics and benchmarks for Guitar Pro 6–8 files")]
 struct Cli {
     #[command(subcommand)]
     command: Command,
@@ -33,7 +33,7 @@ struct Cli {
 enum Command {
     /// Print what a file contains and how long the import takes.
     Stats {
-        /// Guitar Pro 7/8 files (.gp).
+        /// Guitar Pro 6–8 files (.gpx, .gp).
         #[arg(required = true)]
         files: Vec<PathBuf>,
         /// How often to repeat the import for the timing.

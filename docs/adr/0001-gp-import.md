@@ -92,8 +92,16 @@ the same counts.
 - **Paths only covered by the synthetic test fixture:** multi-staff tracks (piano), repeats,
   alternate endings, jumps, tempo units other than the quarter note, "-1" bar slots. The
   benchmark file has none of these. More real files (other Guitar Pro versions, a piano part,
-  repeats) would make the corpus test much stronger. Older formats (`.gpx`, `.gp3`–`.gp5`)
-  are recognised and rejected with a clear message; reading them is M1.
+  repeats) would make the corpus test much stronger. Since 2026-11-16 alphaTab's per-feature
+  test files (MPL-2.0, `crates/io-gp/tests/alphatab/`) cover repeats, endings, multi-track
+  layouts, tuplets and techniques in GP5, GP6 and GP7 files.
+- **Guitar Pro 6 (`.gpx`, M1, 2026-11-16):** `src/gpx.rs` unpacks the BCFZ/BCFS container and
+  hands its `score.gpif` to the same GPIF importer; GP6's track fields (`Instrument`,
+  `GeneralMidi`) are read. All 35 test files import, and for 31 features that exist in both
+  formats the music (bars, tunings, rhythms, pitches, ties) equals the GP7 file's. Drum parts
+  stay empty: GP6 numbers drum notes by element and variation instead of a kit, and there is
+  no test file with drums yet. `.gp3`–`.gp5` are still recognised and rejected; `.gp5` is
+  next (M1), `.gp3`/`.gp4` later (owner, 2026-11-16).
 - **The monster's copies are identical to the originals.** A layout cache keyed by bar content
   (§11) would find every copy, so S2 must also benchmark the monster with that cache off.
 - **Does Guitar Pro 8 open the monster?** Not tested (needs the Windows machine). If it does,

@@ -11,6 +11,12 @@ Taktloft öffnet die unten mit **Öffnet** markierten Guitar-Pro-Formate und än
 | Format | Endung | Taktloft |
 |---|---|---|
 | Guitar Pro 7 und 8 | `.gp` | **Öffnet** |
-| Guitar Pro 6 | `.gpx` | Kommt bald |
+| Guitar Pro 6 | `.gpx` | **Öffnet** |
 | Guitar Pro 5 | `.gp5` | Kommt bald |
 | Guitar Pro 3 und 4 | `.gp3`, `.gp4` | Später |
+
+## Noch nicht gelesen
+
+Diese Teile einer Datei werden vorerst übersprungen:
+
+- Guitar Pro 6 (`.gpx`): Schlagzeugspuren bleiben leer.
