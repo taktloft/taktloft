@@ -1145,7 +1145,8 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
 8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
    distorted parts don't play clean. Which amp models and cabinet IRs may ship is open
-   (§12.6: no shippable capture yet).
+   (§12.6: no shippable capture yet). The amp itself is built (`crates/amp`, `BuiltinAmp`,
+   ADR 0005 "Built-in amp"); wiring it into the player is pending.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

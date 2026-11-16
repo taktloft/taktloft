@@ -3,7 +3,7 @@
 
 [package]
 name = "amp"
-description = "Built-in amp chain: NAM amp models (NAM core or nam-rs) and cabinet convolution (spike S4)"
+description = "Built-in amp chain: our DSP amp with cabinets, NAM amp models (NAM core or nam-rs) and cabinet convolution"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -20,6 +20,12 @@ nam-core = []
 nam-rs.workspace = true
 realfft.workspace = true
 thiserror.workspace = true
+
+[dev-dependencies]
+# Its allocation counter checks that processing doesn't allocate.
+audio.workspace = true
+# Its étude is the realistic test signal for the presets' tone.
+guitar.workspace = true
 
 [build-dependencies]
 cc.workspace = true

@@ -8,19 +8,22 @@
 //! tonecheck etude --tab                                      # the étude as ASCII tab
 //! tonecheck render --song F.gp --track N --bars 5-8 --wav out.wav [--amp …]
 //! tonecheck amp --input di.wav --amp M.nam --wav out.wav     # a recorded DI through the chain
+//! tonecheck etude --preset crunch                            # the built-in amp instead of NAM
+//! tonecheck ampcheck [--out DIR]                             # levels, aliasing, CPU of the built-in amp
 //! tonecheck bench [--amp M.nam]…                             # CPU of engine, NAM, cabinet
 //! tonecheck tuning                                           # pitch accuracy of the model
 //! tonecheck abtest --out DIR --name lead --source ours=a.wav --source gp8=b.wav …
 //! ```
 
 mod abtest;
+mod ampcheck;
 mod tab;
 mod wav;
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-use amp::{Chain, Convolver, Engine, NamAmp};
+use amp::{BuiltinAmp, Chain, Convolver, Engine, NamAmp, Preset};
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use guitar::score::{Options, Performance, compile};
@@ -88,6 +91,15 @@ enum Command {
     },
     /// Measure how well the string model plays in tune
     Tuning,
+    /// Check the built-in amp's presets: loudness, DC, aliasing, spectra, CPU, denormals
+    Ampcheck {
+        /// Also write each preset's étude render here (WAV)
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Only loudness, spectrum and drive
+        #[arg(long)]
+        quick: bool,
+    },
     /// Draw how a plucked string of the model moves, next to the ideal plucked string (SVG)
     Shape {
         /// The SVG file to write
@@ -120,8 +132,15 @@ enum Command {
 #[derive(Args, Clone)]
 struct ChainArgs {
     /// NAM amp model (.nam, 48 kHz)
-    #[arg(long)]
+    #[arg(long, conflicts_with = "preset")]
     amp: Option<PathBuf>,
+    /// The built-in amp instead of a NAM model: clean, crunch, high-gain or bass (with its
+    /// own cabinet unless --ir or --no-cab)
+    #[arg(long)]
+    preset: Option<String>,
+    /// Oversampling of the built-in amp: 1, 2, 4 or 8 (default: 4 at 48 kHz)
+    #[arg(long, requires = "preset")]
+    oversampling: Option<usize>,
     /// Cabinet impulse response (WAV); default with --amp: the built-in stand-in cabinet
     #[arg(long)]
     ir: Option<PathBuf>,
@@ -169,11 +188,38 @@ impl ChainArgs {
             .with_context(|| format!("unknown pickup {name:?}"))
     }
 
-    /// The amp chain, or `None` without `--amp` (DI only).
-    fn build(&self) -> Result<Option<Chain>> {
+    /// The amp chain, or `None` without `--amp` or `--preset` (DI only).
+    fn build(&self) -> Result<Option<Box<dyn Amped>>> {
+        if let Some(name) = &self.preset {
+            let preset = Preset::from_name(name).with_context(|| {
+                format!("unknown preset {name:?} (clean, crunch, high-gain or bass)")
+            })?;
+            let factor = self
+                .oversampling
+                .unwrap_or_else(|| preset.oversampling(RATE));
+            let builtin_cab = self.ir.is_none() && !self.no_cab;
+            let amp = BuiltinAmp::with_options(preset, RATE, factor, builtin_cab)?;
+            println!(
+                "amp: built-in {} ({}× oversampling), {}",
+                preset.name(),
+                amp.oversampling(),
+                match (&self.ir, self.no_cab) {
+                    (_, true) => "no cabinet".to_string(),
+                    (Some(p), _) => format!("cabinet {}", p.display()),
+                    (None, _) => format!("its cabinet ({:?})", preset.cabinet()),
+                }
+            );
+            return Ok(Some(match &self.ir {
+                Some(p) if !self.no_cab => {
+                    let ir = wav::resample(&wav::read_mono(p)?, RATE);
+                    Box::new(WithCabinet(amp, Convolver::new(&ir, BLOCK)?))
+                }
+                _ => Box::new(amp),
+            }));
+        }
         let Some(path) = &self.amp else {
             if self.ir.is_some() {
-                bail!("--ir needs --amp");
+                bail!("--ir needs --amp or --preset");
             }
             return Ok(None);
         };
@@ -205,10 +251,50 @@ impl ChainArgs {
                 (Some(_), None, _) => ", stand-in cabinet".to_string(),
             }
         );
-        Ok(Some(Chain {
+        Ok(Some(Box::new(Chain {
             amp: Some(amp),
             cabinet,
-        }))
+        })))
+    }
+}
+
+/// Anything that runs a mono DI block in place: a NAM chain or the built-in amp.
+trait Amped: Send {
+    fn process(&mut self, io: &mut [f32]);
+    fn latency(&self) -> usize;
+}
+
+impl Amped for Chain {
+    fn process(&mut self, io: &mut [f32]) {
+        Chain::process(self, io);
+    }
+
+    fn latency(&self) -> usize {
+        Chain::latency(self)
+    }
+}
+
+impl Amped for BuiltinAmp {
+    fn process(&mut self, io: &mut [f32]) {
+        BuiltinAmp::process(self, io);
+    }
+
+    fn latency(&self) -> usize {
+        BuiltinAmp::latency(self)
+    }
+}
+
+/// The built-in amp through another cabinet (`--preset` with `--ir`).
+struct WithCabinet(BuiltinAmp, Convolver);
+
+impl Amped for WithCabinet {
+    fn process(&mut self, io: &mut [f32]) {
+        self.0.process(io);
+        self.1.process(io);
+    }
+
+    fn latency(&self) -> usize {
+        self.0.latency() + self.1.latency()
     }
 }
 
@@ -226,6 +312,7 @@ fn main() -> Result<()> {
         Command::Amp { input, wav, chain } => amp_file(&input, &wav, &chain),
         Command::Bench { amp } => bench(&amp),
         Command::Tuning => tuning(),
+        Command::Ampcheck { out, quick } => ampcheck::run(out.as_deref(), quick),
         Command::Shape { out, string } => shape(&out, string),
         Command::Abtest {
             out,
@@ -260,7 +347,7 @@ fn main() -> Result<()> {
 }
 
 /// Block processing times.
-struct Timing {
+pub(crate) struct Timing {
     blocks: Vec<Duration>,
     allocations: u64,
 }
@@ -302,7 +389,7 @@ impl Timing {
 
 /// Runs `work` for each 128-frame block on its own thread, flagged as the audio thread, and
 /// times it. `work` gets the block index.
-fn timed_blocks(count: usize, mut work: impl FnMut(usize) + Send) -> Timing {
+pub(crate) fn timed_blocks(count: usize, mut work: impl FnMut(usize) + Send) -> Timing {
     std::thread::scope(|scope| {
         scope
             .spawn(|| {
@@ -326,7 +413,7 @@ fn timed_blocks(count: usize, mut work: impl FnMut(usize) + Send) -> Timing {
 }
 
 /// Renders a performance to a mono DI signal.
-fn render_di(perf: &Performance, pickup: Option<Pickup>) -> (Vec<f32>, Timing, usize) {
+pub(crate) fn render_di(perf: &Performance, pickup: Option<Pickup>) -> (Vec<f32>, Timing, usize) {
     let mut setup = perf.setup.clone();
     if let Some(p) = pickup {
         setup.pickup = p;
@@ -356,8 +443,8 @@ fn render_di(perf: &Performance, pickup: Option<Pickup>) -> (Vec<f32>, Timing, u
     (out, timing, most_active)
 }
 
-/// Runs `di` through `chain` in 128-frame blocks; the cabinet's latency is removed.
-fn run_chain(chain: &mut Chain, di: &[f32]) -> (Vec<f32>, Timing) {
+/// Runs `di` through `chain` in 128-frame blocks; the chain's latency is removed.
+fn run_chain<A: Amped + ?Sized>(chain: &mut A, di: &[f32]) -> (Vec<f32>, Timing) {
     let latency = chain.latency();
     let mut io: Vec<f32> = di
         .iter()
@@ -377,13 +464,13 @@ fn run_chain(chain: &mut Chain, di: &[f32]) -> (Vec<f32>, Timing) {
     (io, timing)
 }
 
-fn peak_db(x: &[f32]) -> f64 {
+pub(crate) fn peak_db(x: &[f32]) -> f64 {
     20.0 * f64::from(x.iter().fold(0.0f32, |m, s| m.max(s.abs())))
         .max(1e-9)
         .log10()
 }
 
-fn report(what: &str, timing: &Timing) {
+pub(crate) fn report(what: &str, timing: &Timing) {
     println!(
         "  {what}: {} ({:.0}× real time), allocations {}",
         timing.summary(),
@@ -423,7 +510,7 @@ fn etude(out: &Path, print_tab: bool, args: &ChainArgs) -> Result<()> {
         let path = out.join(format!("{}-di.wav", phrase.name));
         wav::write_stereo(&path, &di, RATE)?;
         if let Some(chain) = chain.as_mut() {
-            let (amped, timing) = run_chain(chain, &di);
+            let (amped, timing) = run_chain(chain.as_mut(), &di);
             report("amp + cabinet", &timing);
             let path = out.join(format!("{}-amp.wav", phrase.name));
             wav::write_stereo(&path, &amped, RATE)?;
@@ -485,7 +572,7 @@ fn render(
     }
     let result = match args.build()? {
         Some(mut chain) => {
-            let (amped, timing) = run_chain(&mut chain, &di);
+            let (amped, timing) = run_chain(chain.as_mut(), &di);
             report("amp + cabinet", &timing);
             amped
         }
@@ -504,9 +591,9 @@ fn amp_file(input: &Path, out: &Path, args: &ChainArgs) -> Result<()> {
     let audio = wav::read_mono(input)?;
     let di = wav::resample(&audio, RATE);
     let Some(mut chain) = args.build()? else {
-        bail!("amp needs --amp");
+        bail!("amp needs --amp or --preset");
     };
-    let (amped, timing) = run_chain(&mut chain, &di);
+    let (amped, timing) = run_chain(chain.as_mut(), &di);
     report("amp + cabinet", &timing);
     wav::write_stereo(out, &amped, RATE)?;
     println!("wrote {} (peak {:.1} dBFS)", out.display(), peak_db(&amped));
@@ -514,7 +601,7 @@ fn amp_file(input: &Path, out: &Path, args: &ChainArgs) -> Result<()> {
 }
 
 /// Every phrase of the étude, one after the other, as DI.
-fn etude_di() -> Result<Vec<f32>> {
+pub(crate) fn etude_di() -> Result<Vec<f32>> {
     let score = guitar::etude::score();
     let mut all = Vec::new();
     for phrase in guitar::etude::phrases() {

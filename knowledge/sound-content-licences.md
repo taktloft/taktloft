@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-16
 area: sounds, legal
 ---
 
@@ -14,7 +14,7 @@ anything.
 **Used by:** `docs/PLAN.md` §12.6 (shipped sounds), §8 (default sounds), spike S4,
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (MuseScore General in S3)
 
-**Related:** [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
+**Related:** [dsp-amp-modelling](dsp-amp-modelling.md) (the built-in amp's sources, Guitarix cabinets, CC0 BG412S), [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
 time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
 2026-11-09: content must allow redistribution and commercial use, no NC/ND),
@@ -68,3 +68,4 @@ unless marked otherwise.
 - 2026-11-10: MuseScore General licence verified from its licence file (spike S3)
 - 2026-11-11: nam-rs licence verified; NAM example models noted (spike S4)
 - 2026-11-11: nam-rs vs C++ core answered in nam-inference (same output; C++ 3–5× faster)
+- 2026-11-16: Freesound "BG412S" 4x12 IR checked CC0 but not downloadable without login; Guitarix cabinets (GPL-2.0-or-later) shipped instead, see dsp-amp-modelling
