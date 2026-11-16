@@ -62,7 +62,7 @@ pub struct MixUpdate {
 /// MIDI volume controller, 0 dB at 0.8. Unverified: Guitar Pro doesn't document its taper;
 /// files seem to start between 0.58 and 0.8 (`knowledge/gp-file-format.md`).
 pub fn volume_db_from_fader(fader: f32) -> f32 {
-    if !(fader > 0.0) {
+    if fader.is_nan() || fader <= 0.0 {
         return MIN_DB;
     }
     (40.0 * (fader / GP_UNITY).log10()).clamp(MIN_DB, MAX_DB)
