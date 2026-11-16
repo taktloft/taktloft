@@ -515,13 +515,47 @@ A fifth, short blind test (the clean excerpt only, DI and amped) compares four v
 fourth test's sound, the neck humbucker with the new resonance, the Strat bridge + middle,
 and GP8's DI. It shows whether the pickup or the resonance matters to the ear.
 
+### Fifth blind test: brightness (2026-11-16)
+
+The same listener, the clean excerpt only, four sources (all DIs loudness-matched, then the
+same amp): **humanize** (the fourth test's sound: neck humbucker, old resonance), **neckhb**
+(neck humbucker, new 4.5 kHz resonance), **strat** (Strat bridge + middle, 8.5 kHz) and GP8's
+DI. Ratings, 0–100:
+
+| Source | DI | Amped |
+|---|---|---|
+| humanize | 45 | 42 |
+| neckhb | 44 | 30 |
+| strat | 62 | 49 |
+| GP8 DI | **69** | **62** |
+
+- **The pickup matters, the resonance alone does not.** The Strat bridge + middle is the
+  clear step forward: +17 (DI) and +7 (amped) over the fourth test's sound. The neck
+  humbucker with the brighter resonance is no better as DI (−1) and worse amped (−12).
+- GP8's DI is still the most real in both. Against it, the Strat is **−7 as DI** and
+  **−13 amped**; the fourth test's sound is −24 and −20 in this test (−10 and −21 there).
+- The listener's notes name the next problem. DI: the Strat "sounds a lot better, but [GP8]
+  is still the best sound. I now feel like [in the Strat] the strings snarl against the
+  guitar's neck while swinging. Even though it's just DI there's already a lot of noise /
+  drive in the sound, which should not be the case." Amped: GP8 "is truly a clean sound.
+  Everything else sounds super snarly", the Strat included.
+- The model has no fret-buzz or string–fret contact, so the "snarl" must come from somewhere
+  else. Candidates, not yet measured: the 10–17 dB excess at 1–1.6 kHz noted above (partials
+  7–11 of the low notes, made more audible now that the treble is right), the pick's attack
+  noise, and the higher-Q pickup resonance. The amp's clean channel makes a rough DI
+  rougher, so fixing it as DI comes first.
+
+Next: find the snarl's source by measurement (spectrogram of the sustained notes against
+GP8, band by band) and by ear, keep the Strat pickups for the clean part, and take the pickup
+from the file's RSE sound (M1).
+
 ## Exit criteria
 
 | Criterion | Status |
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go". Fourth test (2026-11-15, without GP8's own amp, so not judged by the rule): −6.2 amped against GP8's DI through our amp (was −14.2), −3.0 as DI; humanizing made no audible difference; the clean part's darkness traced to the pickup choice and resonance |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go". Fourth test (2026-11-15, without GP8's own amp, so not judged by the rule): −6.2 amped against GP8's DI through our amp (was −14.2), −3.0 as DI; humanizing made no audible difference; the clean part's darkness traced to the pickup choice and resonance. Fifth test (2026-11-16, clean part only): the Strat bridge + middle pickup closes the clean gap to −7 as DI and −13 amped (from −24 and −20); the listener now hears the model as "snarly" |
 
 ## Consequences and open points
 
