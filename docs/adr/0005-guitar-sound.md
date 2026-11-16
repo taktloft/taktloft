@@ -611,11 +611,41 @@ at -12 dBFS, no cabinet): clean -64 to -100 dB at 4x; crunch -46 to -80 dB at 4x
 high-gain preset's aliasing is masked, not absent: 16x or a softer clipper is the next step.
 Loudness levels are within 2.4 dB of each other; high-gain sits low on purpose.
 
-**Using it in the player:** build one `BuiltinAmp::new(preset_for(chain_ids, program)?,
+**In the player (2026-11-16).** Wired as follows; the old recipe is kept below.
+
+- The amp lives inside `player::guitar::GuitarInstrument`, on the mono DI before it is spread
+  to both channels (half the cost of `process_stereo`), so the track's insert slots stay free
+  for plugins. Built off the audio thread when the engine starts; changing the preset or
+  the sample rate rebuilds the graph. `preset_for` gets the track's RSE chain
+  (`Instrument::gp_sound.effects`) and GM program; `Settings::no_amp_tracks` (per track, like
+  `soundfont_tracks`) leaves the DI clean.
+- Latency: the amp reports `latency()` (cabinet 128 + oversampling filters 34 = 162 samples,
+  3.4 ms at 48 kHz). The compensation shifts the track's guitar events that much earlier
+  (`player::guitar::sequence`'s `lead`), instead of delaying every other track: the events
+  are scheduled, so it costs nothing and adds no delay line. Events within `lead` of the
+  start play at frame 0; in a loop, the events of the loop's first `lead` frames are repeated
+  at the end of the previous pass and the damping at the loop's end moves up, so the loop's
+  first beat sounds in every pass. What remains is the filters' group delay, measured as
+  an envelope lag of 46 frames (1 ms) on a crunch riff, below what a player notices.
+- Reset: after a stop or a seek (all-notes-off) the amp's state is cleared once the sound
+  has died away, so nothing leaks into what plays next.
+- Levels: the presets are calibrated on the étude (-23 LUFS), but the fixtures' guitar tracks
+  came out 5.4 dB (clean), 13.0 (crunch), 9.7 to 11.1 (high gain) and 10.9 dB (bass) louder
+  than the clean DI. `player::guitar::amp_gain` trims each preset to the DI's loudness (and
+  with it the SoundFont guitars', which `GUITAR_GAIN` matched); afterwards amped and clean
+  tracks are within 0.5 LUFS, no clipping (`audiocheck transport --offline` reports LUFS,
+  `--no-amp` for the comparison).
+- Cost (release build, 48 kHz, blocks of 128, 12-core container): one crunch track 4.4 % of
+  a block's time (median), eight crunch tracks on one thread 34 % median and 64 % at the 99th
+  percentile; no allocation on the audio thread. With helper threads the median falls to
+  14 %, but isolated blocks over budget appeared in this busy container, to recheck on
+  Windows.
+
+**Recipe used:** build one `BuiltinAmp::new(preset_for(chain_ids, program)?,
 rate)` per guitar track off the audio thread (it allocates), call `process(&mut [f32])`
 per block on the track's DI (or `process_stereo`), subtract `latency()` samples from the
 track's delay compensation, `reset()` on seek/stop, and rebuild when the preset or the
-sample rate changes. Not wired yet.
+sample rate changes.
 
 ## Exit criteria
 

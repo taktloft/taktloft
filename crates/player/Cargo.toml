@@ -11,6 +11,7 @@ rust-version.workspace = true
 publish.workspace = true
 
 [dependencies]
+amp.workspace = true
 audio.workspace = true
 guitar.workspace = true
 model.workspace = true

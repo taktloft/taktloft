@@ -46,7 +46,7 @@ fn plain_play_follows_the_performance() {
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &soundfont()).unwrap();
     let t = &plan.timeline;
-    let sequences = plan.sequences(&score, RATE);
+    let sequences = plan.sequences(&score, RATE, &[]);
     assert_eq!(sequences.len(), score.tracks.len() + 1);
     // Every note of track 0 is cued at its performance time.
     let mut first = sequences[0].clone();
@@ -97,7 +97,7 @@ fn count_in_and_metronome_click() {
             beats: t.count_in_beats
         }
     );
-    let mut clicks = plan.sequences(&score, RATE).pop().unwrap();
+    let mut clicks = plan.sequences(&score, RATE, &[]).pop().unwrap();
     let ons = note_ons(&mut clicks, (t.count_in * RATE) as u32 + 10);
     // The count-in's beats, the first accented, then the first bar's accent at its end.
     assert_eq!(ons.len() as u32, t.count_in_beats + 1);
@@ -123,8 +123,11 @@ fn half_speed_doubles_the_times() {
         },
     )
     .unwrap();
-    let a = note_ons(&mut normal.sequences(&score, RATE)[0].clone(), 1_000_000);
-    let b = note_ons(&mut half.sequences(&score, RATE)[0].clone(), 1_000_000);
+    let a = note_ons(
+        &mut normal.sequences(&score, RATE, &[])[0].clone(),
+        1_000_000,
+    );
+    let b = note_ons(&mut half.sequences(&score, RATE, &[])[0].clone(), 1_000_000);
     assert_eq!(a.len(), b.len());
     for (x, y) in a.iter().zip(&b) {
         assert!((i64::from(y.0) - 2 * i64::from(x.0)).abs() <= 1);
@@ -157,7 +160,7 @@ fn loop_repeats_its_bars() {
         }
     }
     // The sequence wraps: the bar's notes come again one loop later.
-    let mut seq = plan.sequences(&score, RATE)[0].clone();
+    let mut seq = plan.sequences(&score, RATE, &[])[0].clone();
     let span = (length * RATE).round() as u32;
     let ons = note_ons(&mut seq, 3 * span);
     let per_pass = ons.iter().filter(|o| o.0 < span).count();
@@ -218,7 +221,7 @@ fn guitar_onsets(sequence: &Sequence, frames: u64) -> Vec<(u64, u8)> {
 /// `tolerance` seconds (strums and humanizing move them a little), and most are much closer.
 fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settings) {
     let guitar_plan = Plan::new(score, from, settings).unwrap();
-    assert!(matches!(guitar_plan.instruments[0], Sound::Guitar(_)));
+    assert!(matches!(guitar_plan.instruments[0], Sound::Guitar(..)));
     let font_plan = Plan::new(
         score,
         from,
@@ -229,9 +232,9 @@ fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settin
     )
     .unwrap();
     let span = (guitar_plan.timeline.end * GUITAR_RATE) as u64;
-    let guitar = guitar_onsets(&guitar_plan.sequences(score, GUITAR_RATE)[0], span);
+    let guitar = guitar_onsets(&guitar_plan.sequences(score, GUITAR_RATE, &[])[0], span);
     let font = note_ons(
-        &mut font_plan.sequences(score, GUITAR_RATE)[0].clone(),
+        &mut font_plan.sequences(score, GUITAR_RATE, &[])[0].clone(),
         span as u32,
     );
     assert!(!font.is_empty());
@@ -274,7 +277,7 @@ fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settin
 fn guitar_tracks_play_on_the_guitar_engine() {
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
-    assert!(matches!(plan.instruments[0], Sound::Guitar(_)));
+    assert!(matches!(plan.instruments[0], Sound::Guitar(..)));
     // The fallback puts it back on the SoundFont.
     let plan = Plan::new(&score, 0, &soundfont()).unwrap();
     assert!(matches!(plan.instruments[0], Sound::SoundFont { .. }));
@@ -284,7 +287,7 @@ fn guitar_tracks_play_on_the_guitar_engine() {
     let kinds: Vec<bool> = plan
         .instruments
         .iter()
-        .map(|s| matches!(s, Sound::Guitar(_)))
+        .map(|s| matches!(s, Sound::Guitar(..)))
         .collect();
     for (track, guitar) in drums.tracks.iter().zip(kinds) {
         assert_eq!(
@@ -342,7 +345,7 @@ fn guitar_loops_with_the_other_tracks() {
     let plan = Plan::new(&score, 0, &settings).unwrap();
     let t = &plan.timeline;
     let (start, end) = t.looping.unwrap();
-    let sequences = plan.sequences(&score, GUITAR_RATE);
+    let sequences = plan.sequences(&score, GUITAR_RATE, &[]);
     // The guitar's loop is as long as the SoundFont's (the click track's).
     assert_eq!(sequences[0].length(), sequences.last().unwrap().length());
     let intro = (t.at(start) * GUITAR_RATE).round() as u64;
@@ -372,7 +375,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
 
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
-    let Sound::Guitar(setup) = &plan.instruments[0] else {
+    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
     let rate = 48_000;
@@ -384,7 +387,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
         gain: guitar::GUITAR_GAIN,
     };
     let mut graph = Graph::with_workers(vec![track], Vec::new(), 0);
-    let mut sequences = plan.sequences(&score, f64::from(rate));
+    let mut sequences = plan.sequences(&score, f64::from(rate), &[]);
     sequences.truncate(1);
     graph.cue(&mut Cue {
         sequences,
@@ -413,4 +416,206 @@ fn the_guitar_instrument_sounds_without_allocating() {
         assert!(rms(&left[..at - 1200]) < 1e-4);
     }
     assert!(rms(&left[at..at + 4800]) > 0.005);
+}
+
+/// The amp preset of every guitar and bass track of a fixture.
+fn presets(score: &Score, settings: &Settings) -> Vec<Option<amp::Preset>> {
+    let plan = Plan::new(score, 0, settings).unwrap();
+    plan.instruments
+        .iter()
+        .filter_map(|s| match s {
+            Sound::Guitar(_, preset) => Some(*preset),
+            Sound::SoundFont { .. } => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_amp_follows_the_sound_the_file_names() {
+    use amp::Preset;
+    let none = Settings::default();
+    // Overdrive pedal and British stack, program "overdriven guitar".
+    assert_eq!(
+        presets(&score("gp/pick-slide.gp"), &none),
+        [Some(Preset::Crunch)]
+    );
+    // A clean combo, a bass stack.
+    assert_eq!(
+        presets(&score("gp/anacrusis.gp"), &none),
+        [Some(Preset::Clean)]
+    );
+    assert_eq!(
+        presets(&score("gp/lyrics-null.gp"), &none),
+        [Some(Preset::Bass)]
+    );
+    // A steel-string guitar with only an equalizer stays unamped.
+    assert_eq!(presets(&score("gp/notes.gp"), &none), [None]);
+    // The distortion program without effects in the file: high gain.
+    let mut distorted = score("gp/notes.gp");
+    distorted.tracks[0].instrument.midi_program = 30;
+    distorted.tracks[0].instrument.gp_sound.effects.clear();
+    assert_eq!(presets(&distorted, &none), [Some(Preset::HighGain)]);
+    // The override turns the amp off for one track.
+    let off = Settings {
+        no_amp_tracks: vec![0],
+        ..Settings::default()
+    };
+    assert_eq!(presets(&distorted, &off), [None]);
+    assert_eq!(presets(&score("gp/pick-slide.gp"), &off), [None]);
+    // Tracks on the SoundFont have no amp to report.
+    assert!(presets(&score("gp/pick-slide.gp"), &soundfont()).is_empty());
+}
+
+/// The graph of the fixture's first track: the guitar engine with `preset`'s amp, its
+/// sequence compensated for the amp's latency (unless `compensate` is off).
+fn amped_graph(
+    score: &Score,
+    preset: Option<amp::Preset>,
+    rate: u32,
+    compensate: bool,
+) -> (audio::Graph, usize) {
+    let plan = Plan::new(score, 0, &Settings::default()).unwrap();
+    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+        panic!("not a guitar");
+    };
+    let amp = preset.map(|p| amp::BuiltinAmp::new(p, rate).unwrap());
+    let instrument = guitar::GuitarInstrument::with_amp(setup, rate, amp);
+    let latency = instrument.latency();
+    let track = Track {
+        name: "guitar".into(),
+        instrument: Box::new(instrument),
+        inserts: Vec::new(),
+        sequence: Sequence::default(),
+        gain: preset.map_or(guitar::GUITAR_GAIN, guitar::amp_gain),
+    };
+    let mut graph = audio::Graph::with_workers(vec![track], Vec::new(), 0);
+    let lead = if compensate { latency } else { 0 };
+    let mut sequences = plan.sequences(score, f64::from(rate), &[lead]);
+    sequences.truncate(1);
+    graph.cue(&mut audio::Cue {
+        sequences,
+        position: 0,
+    });
+    graph.set_playing(true);
+    (graph, latency)
+}
+
+fn render_mono(graph: &mut audio::Graph, seconds: usize, rate: u32, block: usize) -> Vec<f32> {
+    let mut left = vec![0.0; seconds * rate as usize];
+    let mut right = left.clone();
+    for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+        graph.render(l, r);
+    }
+    left
+}
+
+#[test]
+fn amped_guitar_sounds_without_allocating_and_without_clipping() {
+    let score = score("gp/pick-slide.gp");
+    let rate = 48_000;
+    let (mut graph, latency) = amped_graph(&score, Some(amp::Preset::HighGain), rate, true);
+    assert!(latency >= 128, "{latency}");
+    let mut out = vec![0.0; 4 * rate as usize];
+    let mut right = out.clone();
+    audio::set_audio_thread(true);
+    let before = audio::audio_thread_allocations();
+    for (l, r) in out.chunks_mut(128).zip(right.chunks_mut(128)) {
+        graph.render(l, r);
+    }
+    let allocations = audio::audio_thread_allocations() - before;
+    audio::set_audio_thread(false);
+    assert_eq!(allocations, 0);
+    let peak = out.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    assert!(peak > 0.02 && peak < 1.0, "peak {peak}");
+}
+
+/// Lag (frames) at which the envelope of `b` best matches that of `a`: positive when `b` is
+/// later.
+fn envelope_lag(a: &[f32], b: &[f32], max: i64) -> i64 {
+    let envelope = |x: &[f32]| -> Vec<f32> {
+        let mut y = 0.0f32;
+        x.iter()
+            .map(|v| {
+                y += (v.abs() - y) * 0.05;
+                y
+            })
+            .collect()
+    };
+    let (a, b) = (envelope(a), envelope(b));
+    let score = |lag: i64| -> f64 {
+        (0..a.len() as i64)
+            .filter(|&i| i + lag >= 0 && ((i + lag) as usize) < b.len())
+            .map(|i| f64::from(a[i as usize]) * f64::from(b[(i + lag) as usize]))
+            .sum()
+    };
+    (-max..=max)
+        .max_by(|&x, &y| score(x).total_cmp(&score(y)))
+        .unwrap()
+}
+
+#[test]
+fn amped_and_clean_guitar_are_aligned_after_compensation() {
+    let score = score("gp/pick-slide.gp");
+    let rate = 48_000;
+    let (mut clean, _) = amped_graph(&score, None, rate, true);
+    let (mut amped, latency) = amped_graph(&score, Some(amp::Preset::Crunch), rate, true);
+    let (mut late, _) = amped_graph(&score, Some(amp::Preset::Crunch), rate, false);
+    let clean = render_mono(&mut clean, 3, rate, 256);
+    let compensated = render_mono(&mut amped, 3, rate, 256);
+    let uncompensated = render_mono(&mut late, 3, rate, 256);
+    let lag = envelope_lag(&clean, &compensated, 400);
+    eprintln!("LAG compensated {lag}, latency {latency}");
+    // What remains is the filters' group delay (the amp is not a pure delay): about a
+    // millisecond, below what a player notices between instruments.
+    assert!(lag.abs() <= 64, "lag {lag} frames");
+    // Without the compensation the amp would be late by its latency.
+    let lag = envelope_lag(&clean, &uncompensated, 400);
+    eprintln!("LAG uncompensated {lag}");
+    assert!(
+        (lag - latency as i64).abs() <= 64 && lag > 64,
+        "lag {lag}, latency {latency}"
+    );
+}
+
+#[test]
+fn compensated_guitar_loops_keep_the_first_events_of_every_pass() {
+    let score = score("gp5/repeat-close.gp5");
+    let settings = Settings {
+        looping: Some(2..3),
+        ..Settings::default()
+    };
+    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let t = &plan.timeline;
+    let (start, end) = t.looping.unwrap();
+    let lead = 128u64;
+    let plain = plan.sequences(&score, GUITAR_RATE, &[0]);
+    let early = plan.sequences(&score, GUITAR_RATE, &[lead as usize]);
+    assert_eq!(plain[0].length(), early[0].length());
+    let intro = (t.at(start) * GUITAR_RATE).round() as u64;
+    let span = ((end - start) / t.speed * GUITAR_RATE).round() as u64;
+    let plain_onsets = guitar_onsets(&plain[0], intro + 3 * span);
+    let early_onsets = guitar_onsets(&early[0], intro + 3 * span);
+    // In each pass the compensated onsets are the plain ones, `lead` earlier (the loop's first
+    // events of the next pass arrive at the end of the previous one).
+    for pass in 0..3u64 {
+        let from = intro + pass * span;
+        let a: Vec<_> = plain_onsets
+            .iter()
+            .filter(|o| o.0 >= from && o.0 < from + span)
+            .map(|o| (o.0.saturating_sub(lead), o.1))
+            .collect();
+        let b: Vec<_> = early_onsets
+            .iter()
+            .filter(|o| o.0 + lead >= from && o.0 + lead < from + span)
+            .copied()
+            .collect();
+        assert!(!a.is_empty());
+        // Events within `lead` of the loop's start play at its start instead (late by less
+        // than `lead`); the others exactly `lead` early.
+        assert_eq!(b.len(), a.len(), "pass {pass}: {b:?} {a:?}");
+        for (b, a) in b.iter().zip(&a) {
+            assert_eq!(b.1, a.1);
+            assert!(b.0.abs_diff(a.0) <= lead, "pass {pass}: {b:?} {a:?}");
+        }
+    }
 }

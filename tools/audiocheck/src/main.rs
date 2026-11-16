@@ -128,6 +128,13 @@ struct TransportArgs {
     /// Play every guitar and bass on the SoundFont
     #[arg(long)]
     soundfont_only: bool,
+    /// Play this guitar or bass track (0-based) as the clean DI, without the built-in amp
+    /// (repeatable)
+    #[arg(long = "no-amp-track")]
+    no_amp_tracks: Vec<usize>,
+    /// Play every guitar and bass as the clean DI, without the built-in amp
+    #[arg(long)]
+    no_amp: bool,
     /// Keep only this track (0-based; repeatable; default: all)
     #[arg(long = "track")]
     tracks: Vec<usize>,
@@ -212,6 +219,13 @@ fn transport(args: TransportArgs) -> Result<()> {
             .filter(|t| args.soundfont_tracks.contains(&(t % original)))
             .collect()
     };
+    let no_amp_tracks = if args.no_amp {
+        (0..score.tracks.len()).collect()
+    } else {
+        (0..score.tracks.len())
+            .filter(|t| args.no_amp_tracks.contains(&(t % original)))
+            .collect()
+    };
     let font = std::fs::read(&args.soundfont)
         .with_context(|| format!("reading {}", args.soundfont.display()))?;
     let font = synth::load_soundfont(&font)?.font;
@@ -235,6 +249,7 @@ fn transport(args: TransportArgs) -> Result<()> {
         count_in: args.count_in,
         looping,
         soundfont_tracks,
+        no_amp_tracks,
     };
     if args.offline {
         return transport_offline(&args, &score, &font, &settings);
@@ -296,9 +311,10 @@ fn transport_offline(
     )?;
     let rate = f64::from(rendered.sample_rate);
     println!(
-        "{} tracks ({} on the guitar engine) + metronome, {} workers, blocks of {block} frames",
+        "{} tracks ({} on the guitar engine, {} of them through the amp) + metronome, {} workers, blocks of {block} frames",
         rendered.tracks - 1,
         rendered.guitar_tracks,
+        rendered.amped_tracks,
         rendered.workers
     );
     let block_seconds = block as f64 / rate;
@@ -338,9 +354,14 @@ fn transport_offline(
     let clipped = samples.iter().filter(|x| x.abs() >= 1.0).count();
     let db = |x: f64| 20.0 * x.max(1e-12).log10();
     println!(
-        "level: peak {:.1} dBFS, RMS {:.1} dBFS, {clipped} clipped samples",
+        "level: peak {:.1} dBFS, RMS {:.1} dBFS, {clipped} clipped samples{}",
         db(f64::from(peak)),
-        db(rms)
+        db(rms),
+        if rendered.sample_rate == 48_000 {
+            format!(", {:.1} LUFS (left channel)", loudness(samples))
+        } else {
+            String::new()
+        }
     );
     // Onsets: 10 ms windows whose RMS jumps by 6 dB over the window before.
     let window = (rate / 100.0) as usize;
@@ -367,6 +388,51 @@ fn transport_offline(
         println!("wrote {}", path.display());
     }
     Ok(())
+}
+
+/// Integrated loudness after ITU-R BS.1770-4 (K-weighting, 400 ms blocks, absolute and
+/// relative gates) of mono `x` at 48 kHz, in LUFS.
+fn loudness(x: &[f32]) -> f64 {
+    let stages = [
+        (
+            [
+                1.535_124_859_586_97,
+                -2.691_696_189_406_38,
+                1.198_392_810_852_85,
+            ],
+            [-1.690_659_293_182_41, 0.732_480_774_215_85],
+        ),
+        (
+            [1.0, -2.0, 1.0],
+            [-1.990_047_454_833_98, 0.990_072_250_366_21],
+        ),
+    ];
+    let mut y: Vec<f64> = x.iter().map(|&s| f64::from(s)).collect();
+    for (b, a) in stages {
+        let (mut z1, mut z2) = (0.0, 0.0);
+        for s in &mut y {
+            let out = b[0] * *s + z1;
+            z1 = b[1] * *s - a[0] * out + z2;
+            z2 = b[2] * *s - a[1] * out;
+            *s = out;
+        }
+    }
+    let block = (0.4 * 48_000.0) as usize;
+    let mut powers = Vec::new();
+    let mut start = 0;
+    while start + block <= y.len() {
+        powers.push(y[start..start + block].iter().map(|s| s * s).sum::<f64>() / block as f64);
+        start += block / 4;
+    }
+    if powers.is_empty() {
+        powers.push(y.iter().map(|s| s * s).sum::<f64>() / y.len().max(1) as f64);
+    }
+    let lufs = |p: f64| -0.691 + 10.0 * p.max(1e-20).log10();
+    let mean = |list: &[f64]| list.iter().sum::<f64>() / list.len().max(1) as f64;
+    let above: Vec<f64> = powers.into_iter().filter(|&p| lufs(p) > -70.0).collect();
+    let relative = lufs(mean(&above)) - 10.0;
+    let gated: Vec<f64> = above.into_iter().filter(|&p| lufs(p) > relative).collect();
+    lufs(mean(&gated))
 }
 
 fn host_info() -> HostInfo {

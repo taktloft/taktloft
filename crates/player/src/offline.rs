@@ -25,6 +25,8 @@ pub struct Rendered {
     /// Graph tracks (the metronome included) and how many of them play on the guitar engine.
     pub tracks: usize,
     pub guitar_tracks: usize,
+    /// How many of the guitar tracks play through the built-in amp.
+    pub amped_tracks: usize,
     /// Threads that helped the rendering thread.
     pub workers: usize,
     /// Allocations on the rendering thread while it rendered.
@@ -45,11 +47,16 @@ pub fn render(
     workers: Option<usize>,
 ) -> Result<Rendered, Error> {
     let plan = Plan::new(score, from_bar, settings)?;
-    let tracks = tracks(font, &plan.instruments, sample_rate)?;
+    let (tracks, latencies) = tracks(font, &plan.instruments, sample_rate)?;
     let guitar_tracks = plan
         .instruments
         .iter()
-        .filter(|s| matches!(s, Sound::Guitar(_)))
+        .filter(|s| matches!(s, Sound::Guitar(..)))
+        .count();
+    let amped_tracks = plan
+        .instruments
+        .iter()
+        .filter(|s| matches!(s, Sound::Guitar(_, Some(_))))
         .count();
     let track_count = tracks.len();
     let mut graph = match workers {
@@ -57,7 +64,7 @@ pub fn render(
         None => Graph::new(tracks, Vec::new()),
     };
     let mut cue = Cue {
-        sequences: plan.sequences(score, f64::from(sample_rate)),
+        sequences: plan.sequences(score, f64::from(sample_rate), &latencies),
         position: 0,
     };
     graph.cue(&mut cue);
@@ -94,6 +101,7 @@ pub fn render(
         block_times,
         tracks: track_count,
         guitar_tracks,
+        amped_tracks,
         workers,
         allocations,
     })
