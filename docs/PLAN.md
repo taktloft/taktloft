@@ -1366,7 +1366,7 @@ the file extension, so the code doesn't care what the product is called.
    "Workflows" permission, so GitHub refuses changes to `.github/workflows/`. The handbook's CI
    steps (§18.1) wait on the local branch `ci-handbook-checks` until the owner grants that
    permission (fine-grained token: Repository permissions → Workflows: Read and write), or
-   pushes the branch himself (2026-11-16).
+   pushes that branch with their own credentials (2026-11-16).
 
 Resolved 2026-11-16: S4 is done by the owner's decision; the model is the default sound,
 tuning continues in M5 (ADR 0005, §17). M1 imports GP5 and newer; GP3–4 later.
