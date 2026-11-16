@@ -10,6 +10,10 @@ description: Changes in each version of Taktloft.
 - A mixer for every track: mute, solo, volume and pan, and a master volume, in the track list.
   Songs start with the volume and pan from their Guitar Pro file
   ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
+- More of the notation is drawn: repeats with endings and jump marks (Segno, Coda, D.C., D.S.,
+  Fine), ties, slurs, hammer-ons and pull-offs, slides, tuplet brackets, grace notes, bends,
+  vibrato, palm mute, let ring, harmonics, dead and ghost notes, and accents
+  ([Open a song](/getting-started/first-song/)).
 - Open songs with <kbd>Ctrl</kbd>+<kbd>O</kbd>, the **Open…** button or by dropping a file on
   the window; the desktop app remembers the last songs. Choose which tracks to show in the
   new track list ([Open a song](/getting-started/first-song/)). The score is also redrawn

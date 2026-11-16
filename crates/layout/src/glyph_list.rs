@@ -79,6 +79,23 @@ pub enum Smufl {
     Tuplet7,
     Tuplet8,
     Tuplet9,
+    RepeatDot,
+    Segno,
+    Coda,
+    ArticAccentAbove,
+    ArticAccentBelow,
+    ArticStaccatoAbove,
+    ArticStaccatoBelow,
+    ArticTenutoAbove,
+    ArticTenutoBelow,
+    ArticMarcatoAbove,
+    ArticMarcatoBelow,
+    WiggleTrill,
+    NoteheadDiamondWhole,
+    NoteheadDiamondHalf,
+    NoteheadDiamondBlack,
+    ArrowheadBlackUp,
+    ArrowheadBlackDown,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -150,8 +167,26 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::Tuplet7, "tuplet7", 0xE887),
     (Smufl::Tuplet8, "tuplet8", 0xE888),
     (Smufl::Tuplet9, "tuplet9", 0xE889),
+    (Smufl::RepeatDot, "repeatDot", 0xE044),
+    (Smufl::Segno, "segno", 0xE047),
+    (Smufl::Coda, "coda", 0xE048),
+    (Smufl::ArticAccentAbove, "articAccentAbove", 0xE4A0),
+    (Smufl::ArticAccentBelow, "articAccentBelow", 0xE4A1),
+    (Smufl::ArticStaccatoAbove, "articStaccatoAbove", 0xE4A2),
+    (Smufl::ArticStaccatoBelow, "articStaccatoBelow", 0xE4A3),
+    (Smufl::ArticTenutoAbove, "articTenutoAbove", 0xE4A4),
+    (Smufl::ArticTenutoBelow, "articTenutoBelow", 0xE4A5),
+    (Smufl::ArticMarcatoAbove, "articMarcatoAbove", 0xE4AC),
+    (Smufl::ArticMarcatoBelow, "articMarcatoBelow", 0xE4AD),
+    (Smufl::WiggleTrill, "wiggleTrill", 0xEAA4),
+    (Smufl::NoteheadDiamondWhole, "noteheadDiamondWhole", 0xE0D8),
+    (Smufl::NoteheadDiamondHalf, "noteheadDiamondHalf", 0xE0D9),
+    (Smufl::NoteheadDiamondBlack, "noteheadDiamondBlack", 0xE0DB),
+    (Smufl::ArrowheadBlackUp, "arrowheadBlackUp", 0xEB78),
+    (Smufl::ArrowheadBlackDown, "arrowheadBlackDown", 0xEB7C),
 ];
 
-/// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII and Latin-1.
-/// Their glyph numbers follow the SMuFL glyphs, in the order of these ranges.
-pub const TEXT_RANGES: &[(u32, u32)] = &[(0x20, 0x7E), (0xA0, 0xFF)];
+/// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the
+/// en dash (alternate endings "1.–3."). Their glyph numbers follow the SMuFL glyphs, in the
+/// order of these ranges.
+pub const TEXT_RANGES: &[(u32, u32)] = &[(0x20, 0x7E), (0xA0, 0xFF), (0x2013, 0x2013)];

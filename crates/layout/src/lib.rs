@@ -32,10 +32,11 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Id, InstrumentKind, Score, TimelineBar};
+use model::{Bar, Id, InstrumentKind, Score, TimelineBar};
 use timing::Rational;
 
 mod column;
+mod curves;
 pub mod display;
 pub mod glyphs;
 mod notation;
@@ -145,8 +146,12 @@ pub struct Layout {
     options: Options,
     model_staves: Vec<ModelStaff>,
     staves: Vec<StaffLayout>,
-    /// Where each staff's band starts: halfway between it and the staff above. Everything
-    /// drawn below that line, down to the next band, belongs to the staff.
+    /// Per drawn staff: its technique lanes.
+    lanes: Vec<Lanes>,
+    system: SystemLanes,
+    /// Where each staff's band starts: at the top of the space it needs above it (room for
+    /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
+    /// to the staff.
     band_tops: Vec<f32>,
     height: f32,
     /// Where each master bar starts; one more entry than there are master bars.
@@ -160,25 +165,141 @@ pub struct Layout {
 /// Columns laid out in parallel when at least this many are asked for at once.
 const PARALLEL_MIN: usize = 16;
 
-/// Space above the first staff, for section names and bar numbers.
+/// Space above the first staff at least: bar numbers and section names.
 const TOP_MARGIN: f32 = 5.0;
 /// Above a five-line staff: stems up, beams, ledger lines. Drum staves need more: hi-hats
 /// and cymbals sit above the staff with their stems up. Fixed for now; collision avoidance
 /// between staves (skylines, plan §11 step 4) comes with page view.
 const ABOVE_STANDARD: f32 = 2.5;
 const ABOVE_PERCUSSION: f32 = 5.0;
+/// Above a tab staff, below its technique lanes.
+const ABOVE_TAB: f32 = 0.8;
 /// Below a five-line staff: stems, ledger lines.
 const BELOW_STANDARD: f32 = 7.5;
 /// Below a tab staff: the rhythm.
 const BELOW_TAB: f32 = 6.0;
 const BETWEEN_TRACKS: f32 = 1.5;
 
+/// Heights of the lanes above a staff and above the system, in staff spaces.
+const BEND_LANE: f32 = 2.9;
+const VIBRATO_LANE: f32 = 1.2;
+const TEXT_LANE: f32 = 1.4;
+const VOLTA_LANE: f32 = 2.0;
+const DIRECTION_LANE: f32 = 2.6;
+const SECTION_LANE: f32 = 2.2;
+/// From a lane's top edge to the baseline of its text.
+const TEXT_BASELINE: f32 = 1.05;
+
+/// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
+/// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
+/// that "P.M.", "let ring", vibrato and bends never overlap (Guitar Pro's effect bands).
+/// Each is a y: the baseline of the lane's text, the centre of the vibrato line, or the
+/// height that bend arrows reach.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lanes {
+    pub let_ring: Option<f32>,
+    pub palm_mute: Option<f32>,
+    pub harmonic: Option<f32>,
+    pub vibrato: Option<f32>,
+    pub bend: Option<f32>,
+}
+
+impl Lanes {
+    fn shift(&mut self, dy: f32) {
+        for value in [
+            &mut self.let_ring,
+            &mut self.palm_mute,
+            &mut self.harmonic,
+            &mut self.vibrato,
+            &mut self.bend,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            *value += dy;
+        }
+    }
+}
+
+/// What is drawn above the first staff: the baselines of bar numbers, directions (Segno,
+/// Coda, D.S., …) and section names, and the line of the volta brackets.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SystemLanes {
+    pub bar_number: f32,
+    pub volta: Option<f32>,
+    pub direction: Option<f32>,
+    pub section: Option<f32>,
+}
+
+/// Which techniques occur on a staff, to give it lanes.
+#[derive(Default)]
+struct Uses {
+    let_ring: bool,
+    palm_mute: bool,
+    harmonic: bool,
+    vibrato: bool,
+    bend: bool,
+}
+
+impl Uses {
+    fn of(staff: &model::Staff) -> Uses {
+        let mut uses = Uses::default();
+        let bars = staff.bars.iter().chain(
+            staff
+                .regions
+                .iter()
+                .flat_map(|r| r.bars.iter().map(|b| &b.bar)),
+        );
+        for note in bars.flat_map(Bar::beats).flat_map(|beat| &beat.notes) {
+            let effects = &note.effects;
+            uses.let_ring |= effects.let_ring;
+            uses.palm_mute |= effects.palm_mute;
+            uses.harmonic |= effects.harmonic.is_some();
+            uses.vibrato |= effects.vibrato;
+            uses.bend |= effects
+                .bend
+                .is_some_and(|b| notation::bend_shape(&b).is_some());
+        }
+        uses
+    }
+
+    /// Stacks the lanes upwards from `edge`; returns them and the new top edge.
+    fn stack(&self, mut edge: f32) -> (Lanes, f32) {
+        let mut lanes = Lanes::default();
+        if self.bend {
+            lanes.bend = Some(edge - BEND_LANE + 1.2);
+            edge -= BEND_LANE;
+        }
+        if self.vibrato {
+            lanes.vibrato = Some(edge - VIBRATO_LANE / 2.0);
+            edge -= VIBRATO_LANE;
+        }
+        let mut text = |used: bool| {
+            used.then(|| {
+                edge -= TEXT_LANE;
+                edge + TEXT_BASELINE
+            })
+        };
+        lanes.harmonic = text(self.harmonic);
+        lanes.palm_mute = text(self.palm_mute);
+        lanes.let_ring = text(self.let_ring);
+        (lanes, edge)
+    }
+
+    fn height(&self) -> f32 {
+        -self.stack(0.0).1
+    }
+}
+
 impl Layout {
     /// Stacks the staves of `score`; lays out no columns yet.
     pub fn new(score: &Score, options: Options) -> Layout {
         let mut model_staves = Vec::new();
         let mut staves = Vec::new();
-        let mut y = TOP_MARGIN;
+        let mut lanes = Vec::new();
+        // Per drawn staff: the top of what it needs above it.
+        let mut reach_up = Vec::new();
+        let mut y = 0.0;
         for (track_index, track) in score.tracks.iter().enumerate() {
             if !options.shows_track(track_index, score.tracks.len()) {
                 continue;
@@ -196,12 +317,23 @@ impl Layout {
                     has_regions: !staff.regions.is_empty(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
+                let uses = Uses::of(staff);
                 if !fretted || options.standard_with_tab {
-                    y += if kind == InstrumentKind::Drums {
+                    let above = if kind == InstrumentKind::Drums {
                         ABOVE_PERCUSSION
                     } else {
                         ABOVE_STANDARD
                     };
+                    // Without tab, the techniques go above the five-line staff.
+                    let (staff_lanes, height) = if fretted {
+                        (Lanes::default(), 0.0)
+                    } else {
+                        let (lanes, edge) = uses.stack(0.0);
+                        (lanes, -edge)
+                    };
+                    let top = y + above + height;
+                    let mut staff_lanes = staff_lanes;
+                    staff_lanes.shift(top - above);
                     entry.standard = Some(staves.len());
                     staves.push(StaffLayout {
                         kind: if kind == InstrumentKind::Drums {
@@ -210,36 +342,90 @@ impl Layout {
                             StaffKind::Standard
                         },
                         model,
-                        top: y,
+                        top,
                         lines: 5,
                         line_spacing: 1.0,
                     });
-                    y += 4.0 + BELOW_STANDARD;
+                    lanes.push(staff_lanes);
+                    reach_up.push(y);
+                    y = top + 4.0 + BELOW_STANDARD;
                 }
                 if fretted {
                     let lines = staff.tuning.len().min(12) as u8;
+                    let top = y + ABOVE_TAB + uses.height();
+                    let (staff_lanes, _) = uses.stack(top - ABOVE_TAB);
                     entry.tab = Some(staves.len());
                     let tab = StaffLayout {
                         kind: StaffKind::Tab,
                         model,
-                        top: y,
+                        top,
                         lines,
                         line_spacing: TAB_LINE_SPACING,
                     };
+                    reach_up.push(y);
                     y = tab.bottom() + BELOW_TAB;
                     staves.push(tab);
+                    lanes.push(staff_lanes);
                 }
                 model_staves.push(entry);
             }
             y += BETWEEN_TRACKS;
         }
 
-        let band_tops = staves
+        // Lanes above the first staff, stacked upwards from what it needs itself; then
+        // everything moves down to make room for them.
+        let mut system = SystemLanes::default();
+        let first_top = staves.first().map_or(0.0, |s| s.top);
+        let first_lanes = lanes.first().copied().unwrap_or_default();
+        // The bar number sits just above the staff, or above its lanes.
+        let mut edge = if first_lanes == Lanes::default() {
+            first_top - 0.5
+        } else {
+            reach_up.first().copied().unwrap_or(0.0)
+        };
+        system.bar_number = edge - 1.1;
+        edge -= 2.0;
+        if score.master_bars.iter().any(|b| b.alternate_endings != 0) {
+            edge -= VOLTA_LANE;
+            system.volta = Some(edge + 0.5);
+        }
+        let directions = score.master_bars.iter().any(|b| {
+            !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
+        });
+        if directions {
+            edge -= DIRECTION_LANE;
+            system.direction = Some(edge + DIRECTION_LANE - 0.5);
+        }
+        if !score.sections.is_empty() {
+            edge -= SECTION_LANE;
+            system.section = Some(edge + SECTION_LANE - 0.5);
+        }
+        let shift = (0.6 - edge).max(TOP_MARGIN);
+        for staff in &mut staves {
+            staff.top += shift;
+        }
+        for lane in &mut lanes {
+            lane.shift(shift);
+        }
+        system.bar_number += shift;
+        for value in [
+            &mut system.volta,
+            &mut system.direction,
+            &mut system.section,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            *value += shift;
+        }
+
+        // A staff's band starts where the space it needs above it starts.
+        let band_tops = reach_up
             .iter()
             .enumerate()
-            .map(|(k, staff)| match k {
+            .map(|(k, &reach)| match k {
                 0 => f32::MIN,
-                _ => (staves[k - 1].bottom() + staff.top) / 2.0,
+                _ => reach + shift,
             })
             .collect();
         let starts = score.master_bar_starts();
@@ -267,8 +453,10 @@ impl Layout {
             options,
             model_staves,
             staves,
+            lanes,
+            system,
             band_tops,
-            height: y,
+            height: y + shift,
             starts,
             master_index,
             local_bars,
@@ -282,6 +470,15 @@ impl Layout {
 
     pub fn staves(&self) -> &[StaffLayout] {
         &self.staves
+    }
+
+    /// The technique lanes of each drawn staff.
+    pub fn lanes(&self) -> &[Lanes] {
+        &self.lanes
+    }
+
+    pub fn system_lanes(&self) -> SystemLanes {
+        self.system
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {
@@ -355,16 +552,35 @@ impl Layout {
 
     /// Lays out again what shows one bar of one staff, after its content changed. `bar` is a
     /// master bar or a local bar. Returns the columns that changed.
+    ///
+    /// The columns on either side are laid out again too: ties, slurs and technique lines
+    /// that cross a bar line are drawn half in each column. They count as changed only if
+    /// they look different.
     pub fn relayout_bar(&mut self, score: &Score, bar: Id) -> Vec<usize> {
         let range = match (self.master_index.get(&bar), self.local_bars.get(&bar)) {
             (Some(&index), _) => index..index + 1,
             (None, Some(range)) => range.clone(),
             (None, None) => return Vec::new(),
         };
+        let neighbours: Vec<usize> = [range.start.checked_sub(1), Some(range.end)]
+            .into_iter()
+            .flatten()
+            .filter(|&i| self.columns.get(i).is_some_and(Option::is_some))
+            .collect();
+        let before: Vec<Option<Column>> =
+            neighbours.iter().map(|&i| self.columns[i].take()).collect();
         for index in range.clone() {
             self.columns[index] = None;
         }
-        self.lay_out(score, range)
+        let mut changed = self.lay_out(score, range);
+        for (&index, old) in neighbours.iter().zip(before) {
+            self.lay_out(score, index..index + 1);
+            if self.columns[index] != old {
+                changed.push(index);
+            }
+        }
+        changed.sort_unstable();
+        changed
     }
 
     /// x of each column's left edge, and the end of the last one. Columns not laid out yet
@@ -382,6 +598,12 @@ impl Layout {
 
     pub(crate) fn starts(&self) -> &[Rational] {
         &self.starts
+    }
+
+    /// Whether tied notes are shown in tab only at the start of a bar (standard notation
+    /// shows the ties) or always.
+    pub(crate) fn standard_with_tab(&self) -> bool {
+        self.options.standard_with_tab
     }
 
     /// The drawn staff whose band contains `y`.

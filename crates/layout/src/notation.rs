@@ -8,7 +8,7 @@
 //! it, 8 the bottom line of a five-line staff; negative is above the staff. A step is half a
 //! staff space, so a position's y is `position * 0.5` below the top line.
 
-use model::{Clef, KeySignature, NoteValue};
+use model::{Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue, Tuplet};
 use timing::{Rational, TimeSignature};
 
 use crate::glyphs::Smufl;
@@ -257,6 +257,193 @@ pub fn drum_notehead(midi: u8, value: NoteValue) -> Smufl {
     }
 }
 
+/// A natural harmonic's diamond notehead for a value.
+pub fn harmonic_notehead(value: NoteValue) -> Smufl {
+    match value {
+        NoteValue::Long | NoteValue::DoubleWhole | NoteValue::Whole => Smufl::NoteheadDiamondWhole,
+        NoteValue::Half => Smufl::NoteheadDiamondHalf,
+        _ => Smufl::NoteheadDiamondBlack,
+    }
+}
+
+/// Guitar Pro's articulation bits (`NoteEffects::accent_flags`; knowledge note
+/// `gp-file-format.md`).
+pub const STACCATO: u8 = 0x01;
+pub const HEAVY_ACCENT: u8 = 0x04;
+pub const ACCENT: u8 = 0x08;
+pub const TENUTO: u8 = 0x10;
+
+/// The articulation marks of a note, nearest to the notehead first: staccato, tenuto, then
+/// accent or heavy accent (marcato). `above`: the glyphs for above the note.
+pub fn articulation_glyphs(flags: u8, above: bool) -> Vec<Smufl> {
+    let pick = |a: Smufl, b: Smufl| if above { a } else { b };
+    let mut glyphs = Vec::new();
+    if flags & STACCATO != 0 {
+        glyphs.push(pick(Smufl::ArticStaccatoAbove, Smufl::ArticStaccatoBelow));
+    }
+    if flags & TENUTO != 0 {
+        glyphs.push(pick(Smufl::ArticTenutoAbove, Smufl::ArticTenutoBelow));
+    }
+    if flags & HEAVY_ACCENT != 0 {
+        glyphs.push(pick(Smufl::ArticMarcatoAbove, Smufl::ArticMarcatoBelow));
+    } else if flags & ACCENT != 0 {
+        glyphs.push(pick(Smufl::ArticAccentAbove, Smufl::ArticAccentBelow));
+    }
+    glyphs
+}
+
+/// Guitar Pro's slide bits (`NoteEffects::slide_flags`).
+pub const SLIDE_SHIFT: u8 = 0x01;
+pub const SLIDE_LEGATO: u8 = 0x02;
+pub const SLIDE_OUT_DOWN: u8 = 0x04;
+pub const SLIDE_OUT_UP: u8 = 0x08;
+pub const SLIDE_IN_FROM_BELOW: u8 = 0x10;
+pub const SLIDE_IN_FROM_ABOVE: u8 = 0x20;
+
+/// A bend as drawn in tab: the bend at the start (a pre-bend, 0 for none) and the heights it
+/// moves to after that, in hundredths of a whole tone (100 = "full"), rounded to quarter
+/// tones.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BendShape {
+    pub start: u32,
+    pub steps: Vec<u32>,
+}
+
+/// Reads Guitar Pro's four bend points (values 50 per semitone, so 100 per whole tone).
+/// `None` for a curve that never leaves the fret. Points on the way (a full bend passes
+/// "½" at its middle point) are left out.
+pub fn bend_shape(bend: &Bend) -> Option<BendShape> {
+    let round = |value: f32| ((value.max(0.0) / 25.0).round() as u32) * 25;
+    let mut values = vec![round(bend.origin.1)];
+    for point in [bend.middle1, bend.middle2, bend.destination] {
+        let value = round(point.1);
+        if values.last() != Some(&value) {
+            values.push(value);
+        }
+    }
+    if values.iter().all(|&v| v == 0) {
+        return None;
+    }
+    // A bend that goes on in the same direction is one arrow: keep the turning points.
+    let mut k = 1;
+    while k + 1 < values.len() {
+        let rising = values[k] > values[k - 1];
+        if rising == (values[k + 1] > values[k]) {
+            values.remove(k);
+        } else {
+            k += 1;
+        }
+    }
+    Some(BendShape {
+        start: values[0],
+        steps: values[1..].to_vec(),
+    })
+}
+
+/// "full", "½", "1½", "2", … for a bend of `value` hundredths of a whole tone.
+pub fn bend_label(value: u32) -> String {
+    let whole = value / 100;
+    let fraction = match (value % 100 + 12) / 25 {
+        1 => "¼",
+        2 => "½",
+        3 => "¾",
+        _ => "",
+    };
+    match (whole, fraction) {
+        (1, "") => "full".to_string(),
+        (0, fraction) => fraction.to_string(),
+        (whole, fraction) => format!("{whole}{fraction}"),
+    }
+}
+
+/// The text of an alternate ending: bit `n` set means pass `n + 1`. Runs of three or more
+/// passes are shortened: "1.–3.", "1., 2.", "1., 3.–5.".
+pub fn volta_label(passes: u32) -> String {
+    let mut parts = Vec::new();
+    let mut n = 0;
+    while n < 32 {
+        if passes & (1 << n) == 0 {
+            n += 1;
+            continue;
+        }
+        let first = n;
+        while n + 1 < 32 && passes & (1 << (n + 1)) != 0 {
+            n += 1;
+        }
+        match n - first {
+            0 => parts.push(format!("{}.", first + 1)),
+            1 => parts.push(format!("{}., {}.", first + 1, n + 1)),
+            _ => parts.push(format!("{}.\u{2013}{}.", first + 1, n + 1)),
+        }
+        n += 1;
+    }
+    parts.join(", ")
+}
+
+/// How a jump is written: its text, and whether a coda sign follows ("To Coda 𝄌").
+/// Standard Italian terms, the same in every language of the app.
+pub fn jump_text(jump: DirectionJump) -> (&'static str, bool) {
+    match jump {
+        DirectionJump::DaCapo => ("D.C.", false),
+        DirectionJump::DaCapoAlCoda => ("D.C. al Coda", false),
+        DirectionJump::DaCapoAlDoubleCoda => ("D.C. al Double Coda", false),
+        DirectionJump::DaCapoAlFine => ("D.C. al Fine", false),
+        DirectionJump::DalSegno => ("D.S.", false),
+        DirectionJump::DalSegnoAlCoda => ("D.S. al Coda", false),
+        DirectionJump::DalSegnoAlDoubleCoda => ("D.S. al Double Coda", false),
+        DirectionJump::DalSegnoAlFine => ("D.S. al Fine", false),
+        DirectionJump::DalSegnoSegno => ("D.S.S.", false),
+        DirectionJump::DalSegnoSegnoAlCoda => ("D.S.S. al Coda", false),
+        DirectionJump::DalSegnoSegnoAlDoubleCoda => ("D.S.S. al Double Coda", false),
+        DirectionJump::DalSegnoSegnoAlFine => ("D.S.S. al Fine", false),
+        DirectionJump::DaCoda => ("To Coda", true),
+        DirectionJump::DaDoubleCoda => ("To Double Coda", true),
+    }
+}
+
+/// The signs of a navigation mark: glyphs, or text for Fine.
+pub fn target_signs(target: DirectionTarget) -> (&'static [Smufl], &'static str) {
+    match target {
+        DirectionTarget::Segno => (&[Smufl::Segno], ""),
+        DirectionTarget::SegnoSegno => (&[Smufl::Segno, Smufl::Segno], ""),
+        DirectionTarget::Coda => (&[Smufl::Coda], ""),
+        DirectionTarget::DoubleCoda => (&[Smufl::Coda, Smufl::Coda], ""),
+        DirectionTarget::Fine => (&[], "Fine"),
+    }
+}
+
+/// Splits a voice's beats into tuplet groups. `beats` holds each beat's tuplet and written
+/// length (value and dots, without the tuplet); returns index ranges. A group is a run of
+/// beats with the same tuplet that is complete: its written lengths add up to `actual` times
+/// a plain note value at least as long as its first beat's (3 eighths, eighth + quarter,
+/// 3 quarters, eighth + eighth + quarter + quarter, …). The beats of a run that never
+/// completes form one group.
+pub fn tuplet_groups(beats: &[(Option<Tuplet>, Rational)]) -> Vec<std::ops::Range<usize>> {
+    let mut groups = Vec::new();
+    let mut k = 0;
+    while k < beats.len() {
+        let Some(tuplet) = beats[k].0 else {
+            k += 1;
+            continue;
+        };
+        let start = k;
+        let first = beats[k].1;
+        let mut total = Rational::ZERO;
+        while k < beats.len() && beats[k].0 == Some(tuplet) {
+            total += beats[k].1;
+            k += 1;
+            let unit = total * Rational::new(1, i64::from(tuplet.actual.max(1)));
+            let fraction = unit.num() == 1 && (unit.den() as u64).is_power_of_two();
+            let multiple = unit.den() == 1 && (unit.num() as u64).is_power_of_two();
+            if (fraction || multiple) && unit >= first {
+                break;
+            }
+        }
+        groups.push(start..k);
+    }
+    groups
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -329,5 +516,76 @@ mod tests {
         assert_eq!(beam_window(ts(6, 8)), Rational::new(3, 8));
         assert_eq!(beam_window(ts(7, 8)), Rational::new(1, 4));
         assert_eq!(beam_window(ts(23, 16)), Rational::new(1, 8));
+    }
+    #[test]
+    fn bends() {
+        let bend = |o: f32, m: f32, d: f32| Bend {
+            origin: (0.0, o),
+            middle1: (30.0, m),
+            middle2: (60.0, m),
+            destination: (100.0, d),
+        };
+        assert_eq!(
+            bend_shape(&bend(0.0, 50.0, 100.0)),
+            Some(BendShape {
+                start: 0,
+                steps: vec![100]
+            })
+        );
+        // Bend and release.
+        assert_eq!(
+            bend_shape(&bend(0.0, 100.0, 0.0)).unwrap().steps,
+            vec![100, 0]
+        );
+        // Pre-bend.
+        let pre = bend_shape(&bend(100.0, 100.0, 100.0)).unwrap();
+        assert_eq!((pre.start, pre.steps.len()), (100, 0));
+        assert_eq!(bend_shape(&bend(0.0, 0.0, 0.0)), None);
+        assert_eq!(bend_label(100), "full");
+        assert_eq!(bend_label(50), "½");
+        assert_eq!(bend_label(150), "1½");
+        assert_eq!(bend_label(200), "2");
+        assert_eq!(bend_label(25), "¼");
+    }
+
+    #[test]
+    fn volta_labels() {
+        assert_eq!(volta_label(0b1), "1.");
+        assert_eq!(volta_label(0b10), "2.");
+        assert_eq!(volta_label(0b11), "1., 2.");
+        assert_eq!(volta_label(0b111), "1.\u{2013}3.");
+        assert_eq!(volta_label(0b11101), "1., 3.\u{2013}5.");
+    }
+
+    #[test]
+    fn tuplet_grouping() {
+        let triplet = Some(Tuplet {
+            actual: 3,
+            normal: 2,
+        });
+        let eighth = Rational::new(1, 8);
+        let quarter = Rational::new(1, 4);
+        // Six triplet eighths: two groups.
+        let beats = vec![(triplet, eighth); 6];
+        assert_eq!(tuplet_groups(&beats), vec![0..3, 3..6]);
+        // Eighth + quarter, then a plain quarter.
+        let beats = vec![(triplet, eighth), (triplet, quarter), (None, quarter)];
+        assert_eq!(tuplet_groups(&beats), vec![0..2]);
+        // A quarter-note triplet with an eighth pair inside.
+        let beats = vec![
+            (triplet, quarter),
+            (triplet, eighth),
+            (triplet, eighth),
+            (triplet, quarter),
+        ];
+        assert_eq!(tuplet_groups(&beats), vec![0..4]);
+        // Two eighths and two quarters: three quarters, one group.
+        let beats = vec![
+            (triplet, eighth),
+            (triplet, eighth),
+            (triplet, quarter),
+            (triplet, quarter),
+        ];
+        assert_eq!(tuplet_groups(&beats), vec![0..4]);
     }
 }

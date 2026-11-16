@@ -71,7 +71,9 @@ dependencies = [
 name = "amp"
 version = "0.0.0"
 dependencies = [
+ "audio",
  "cc",
+ "guitar",
  "nam-rs",
  "realfft",
  "thiserror 2.0.21",

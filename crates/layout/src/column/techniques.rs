@@ -1,0 +1,358 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Guitar techniques in the lanes above a staff (`crate::Lanes`): palm mute and let ring
+//! with dashed lines, vibrato as a wavy line, harmonic types, and bends as arrows that rise
+//! from the fret number with "full", "½", … above them.
+
+use std::f32::consts::FRAC_PI_2;
+
+use model::{Beat, Note};
+
+use crate::column::Builder;
+use crate::curves::dashed;
+use crate::display::color;
+use crate::glyphs::{GlyphId, Smufl, text_width};
+use crate::notation::{bend_label, bend_shape};
+use crate::{Lanes, StaffKind};
+
+const LANE_TEXT: f32 = 1.1;
+const LANE_LINE: f32 = 0.1;
+/// From a lane's baseline up to where its dashed line runs.
+const LINE_ABOVE_BASELINE: f32 = 0.4;
+const VIBRATO_SIZE: f32 = 3.0;
+const BEND_LINE: f32 = 0.12;
+const BEND_STEP: f32 = 1.3;
+const BEND_TEXT: f32 = 1.0;
+const ARROWHEAD: f32 = 2.4;
+
+/// Room a bend needs to the right of its fret number.
+pub(super) fn bend_width(note: &Note) -> f32 {
+    note.effects
+        .bend
+        .as_ref()
+        .and_then(bend_shape)
+        .map_or(0.0, |shape| {
+            if note.tied && shape.steps.is_empty() {
+                return 0.0; // a bend held over a tie: nothing is drawn
+            }
+            // The arrows, and half of the last label beyond the last one.
+            let label = shape.steps.last().copied().unwrap_or(shape.start);
+            BEND_STEP * shape.steps.len() as f32
+                + text_width(&bend_label(label)) * BEND_TEXT / 2.0
+                + 0.4
+        })
+}
+
+/// What happens at one point in time on a staff, over all its voices.
+struct Moment<'a> {
+    x: f32,
+    left: f32,
+    right: f32,
+    beats: Vec<&'a Beat>,
+    /// The beats before and after these in their voices.
+    previous: Vec<&'a Beat>,
+    next: Vec<&'a Beat>,
+    shapes: Vec<usize>,
+}
+
+fn any_note(beats: &[&Beat], test: impl Fn(&Note) -> bool) -> bool {
+    beats.iter().flat_map(|b| &b.notes).any(test)
+}
+
+fn harmonic_text(kind: &str) -> &'static str {
+    match kind {
+        "Natural" => "N.H.",
+        "Artificial" => "A.H.",
+        "Pinch" => "P.H.",
+        "Tap" => "T.H.",
+        "Semi" => "S.H.",
+        "Feedback" => "Fdbk.",
+        _ => "Harm.",
+    }
+}
+
+impl<'a> Builder<'a, '_> {
+    pub(super) fn draw_techniques(&mut self, x: &[f32], width: f32) {
+        let layout = self.cx.layout;
+        for staff in &layout.model_staves {
+            let drawn = staff.tab.or(staff
+                .standard
+                .filter(|&s| layout.staves[s].kind == StaffKind::Standard));
+            let Some(drawn) = drawn else {
+                continue;
+            };
+            let lanes = layout.lanes[drawn];
+            if lanes == Lanes::default() {
+                continue;
+            }
+            let moments = self.moments(drawn, x);
+            if moments.is_empty() {
+                continue;
+            }
+            if let Some(y) = lanes.let_ring {
+                self.lane_line(&moments, |n| n.effects.let_ring, "let ring", y, width);
+            }
+            if let Some(y) = lanes.palm_mute {
+                self.lane_line(&moments, |n| n.effects.palm_mute, "P.M.", y, width);
+            }
+            if let Some(y) = lanes.harmonic {
+                for moment in &moments {
+                    let kind = moment
+                        .beats
+                        .iter()
+                        .flat_map(|b| &b.notes)
+                        .find_map(|n| n.effects.harmonic.as_ref());
+                    if let Some(harmonic) = kind {
+                        let text = harmonic_text(&harmonic.kind);
+                        let w = text_width(text) * LANE_TEXT;
+                        self.display
+                            .text(text, moment.x - w / 2.0, y, LANE_TEXT, color::INK);
+                    }
+                }
+            }
+            if let Some(y) = lanes.vibrato {
+                for (k, moment) in moments.iter().enumerate() {
+                    if !any_note(&moment.beats, |n| n.effects.vibrato) {
+                        continue;
+                    }
+                    let end = moments.get(k + 1).map_or(width - 0.4, |m| m.x - 0.6);
+                    self.vibrato(moment.x - 0.4, end, y);
+                }
+            }
+            if let Some(top) = lanes.bend {
+                for moment in &moments {
+                    for &s in &moment.shapes {
+                        self.bends(s, moment.x, top);
+                    }
+                }
+            }
+        }
+    }
+
+    /// The beats on a drawn staff, by point in time.
+    fn moments(&self, drawn: usize, x: &[f32]) -> Vec<Moment<'a>> {
+        let mut shapes: Vec<usize> = (0..self.shapes.len())
+            .filter(|&s| self.shapes[s].staff == drawn)
+            .collect();
+        shapes.sort_by_key(|&s| (self.slots[self.shapes[s].slot].event, s));
+        let mut moments: Vec<Moment<'a>> = Vec::new();
+        let mut last_event = usize::MAX;
+        for s in shapes {
+            let shape = &self.shapes[s];
+            let slot = &self.slots[shape.slot];
+            let at = x[slot.event];
+            if slot.event != last_event {
+                last_event = slot.event;
+                moments.push(Moment {
+                    x: at,
+                    left: at + shape.left,
+                    right: at + shape.right,
+                    beats: Vec::new(),
+                    previous: Vec::new(),
+                    next: Vec::new(),
+                    shapes: Vec::new(),
+                });
+            }
+            let moment = moments.last_mut().expect("just pushed");
+            moment.left = moment.left.min(at + shape.left);
+            moment.right = moment.right.max(at + shape.right);
+            moment.beats.push(slot.beat);
+            moment.previous.extend(slot.previous);
+            moment.next.extend(slot.next);
+            moment.shapes.push(s);
+        }
+        moments
+    }
+
+    /// A technique shown as a label and a dashed line over the beats that have it, ending
+    /// in a short hook ("P.M. ‐ ‐ ‐┐"). A line that goes on into the next column runs to
+    /// the edge, and one that comes from the previous column starts at the edge, without
+    /// its label.
+    fn lane_line(
+        &mut self,
+        moments: &[Moment],
+        has: impl Fn(&Note) -> bool + Copy,
+        label: &str,
+        baseline: f32,
+        width: f32,
+    ) {
+        let flagged: Vec<bool> = moments.iter().map(|m| any_note(&m.beats, has)).collect();
+        let line_y = baseline - LINE_ABOVE_BASELINE;
+        let mut k = 0;
+        while k < moments.len() {
+            if !flagged[k] {
+                k += 1;
+                continue;
+            }
+            let a = k;
+            while k + 1 < moments.len() && flagged[k + 1] {
+                k += 1;
+            }
+            let b = k;
+            k += 1;
+            let from_edge = a == 0 && any_note(&moments[a].previous, has);
+            let to_edge = b + 1 == moments.len() && any_note(&moments[b].next, has);
+            let mut line_start = 0.0;
+            if !from_edge {
+                let start = moments[a].left;
+                let w = self
+                    .display
+                    .text(label, start, baseline, LANE_TEXT, color::INK);
+                line_start = start + w + 0.3;
+            }
+            // To the end of the last beat: where the next one starts.
+            let end = if to_edge {
+                width
+            } else {
+                moments
+                    .get(b + 1)
+                    .map_or(width - 0.6, |m| m.left - 0.3)
+                    .max(moments[b].right + 0.3)
+            };
+            if end > line_start + 0.3 {
+                dashed(
+                    &mut self.display,
+                    line_start,
+                    end,
+                    line_y,
+                    LANE_LINE,
+                    color::INK,
+                );
+                if !to_edge {
+                    self.display.line(
+                        end - LANE_LINE / 2.0,
+                        line_y,
+                        end - LANE_LINE / 2.0,
+                        line_y + 0.5,
+                        LANE_LINE,
+                        color::INK,
+                    );
+                }
+            }
+        }
+    }
+
+    /// A wavy line from `x1` to `x2`, centred on `y`.
+    fn vibrato(&mut self, x1: f32, x2: f32, y: f32) {
+        let glyph = GlyphId::from(Smufl::WiggleTrill);
+        let metrics = glyph.metrics();
+        let step = metrics.advance.max(glyph.width()) * VIBRATO_SIZE;
+        let baseline = y + (metrics.bbox[1] + metrics.bbox[3]) / 2.0 * VIBRATO_SIZE;
+        let count = (((x2 - x1) / step).floor() as usize).max(1);
+        for k in 0..count {
+            self.display.glyph(
+                glyph,
+                x1 + k as f32 * step - metrics.bbox[0] * VIBRATO_SIZE,
+                baseline,
+                VIBRATO_SIZE,
+                color::INK,
+            );
+        }
+    }
+
+    /// The bends of one beat on a tab staff. `top`: the height their arrows reach.
+    fn bends(&mut self, shape: usize, at: f32, top: f32) {
+        let s = &self.shapes[shape];
+        let beat = self.slots[s.slot].beat;
+        let frets: Vec<_> = self.frets[s.frets.clone()].to_vec();
+        let staff_top = self.cx.layout.staves[s.staff].top;
+        for fret in frets {
+            let Some(note) = beat.notes.get(usize::from(fret.note)) else {
+                continue;
+            };
+            let Some(shape) = note.effects.bend.as_ref().and_then(bend_shape) else {
+                continue;
+            };
+            // Where a released bend comes back down to: just above the staff.
+            let rest = staff_top - 0.4;
+            let mut point = (at + fret.half + 0.1, fret.y - 0.3);
+            let mut level = 0;
+            if shape.start > 0 && note.tied {
+                // A bend that goes on over a tie: it continues from the top.
+                point = (at, top);
+                level = shape.start;
+            } else if shape.start > 0 {
+                // A pre-bend: straight up from the number.
+                let x = at;
+                self.display
+                    .line(x, fret.y - 0.7, x, top + 0.5, BEND_LINE, color::INK);
+                self.arrowhead(x, top, true);
+                self.bend_label(shape.start, x, top);
+                point = (x, top);
+                level = shape.start;
+            }
+            for &value in &shape.steps {
+                let up = value > level;
+                let end = (
+                    point.0 + BEND_STEP,
+                    if value == 0 {
+                        rest
+                    } else if up {
+                        top
+                    } else {
+                        top + 0.9
+                    },
+                );
+                let tip = if up { end.1 + 0.5 } else { end.1 - 0.5 };
+                self.bend_curve(point, (end.0, tip));
+                self.arrowhead(end.0, end.1, up);
+                if value > 0 {
+                    self.bend_label(value, end.0, if up { end.1 } else { top });
+                }
+                point = (end.0, end.1);
+                level = value;
+            }
+        }
+    }
+
+    /// A quarter of an ellipse: leaves `from` horizontally and arrives at `to` vertically.
+    fn bend_curve(&mut self, from: (f32, f32), to: (f32, f32)) {
+        let segments = 10;
+        let point = |t: f32| {
+            let angle = t * FRAC_PI_2;
+            (
+                from.0 + (to.0 - from.0) * angle.sin(),
+                from.1 + (to.1 - from.1) * (1.0 - angle.cos()),
+            )
+        };
+        let mut previous = point(0.0);
+        for k in 1..=segments {
+            let next = point(k as f32 / segments as f32);
+            self.display.line(
+                previous.0,
+                previous.1,
+                next.0,
+                next.1,
+                BEND_LINE,
+                color::INK,
+            );
+            previous = next;
+        }
+    }
+
+    /// An arrowhead with its tip at (x, y), pointing up or down.
+    fn arrowhead(&mut self, x: f32, y: f32, up: bool) {
+        let glyph = GlyphId::from(if up {
+            Smufl::ArrowheadBlackUp
+        } else {
+            Smufl::ArrowheadBlackDown
+        });
+        let bbox = glyph.metrics().bbox;
+        let left = x - (bbox[0] + bbox[2]) / 2.0 * ARROWHEAD;
+        let baseline = if up {
+            y + bbox[3] * ARROWHEAD
+        } else {
+            y + bbox[1] * ARROWHEAD
+        };
+        self.display
+            .glyph(glyph, left, baseline, ARROWHEAD, color::INK);
+    }
+
+    fn bend_label(&mut self, value: u32, x: f32, top: f32) {
+        let label = bend_label(value);
+        let w = text_width(&label) * BEND_TEXT;
+        self.display
+            .text(&label, x - w / 2.0, top - 0.25, BEND_TEXT, color::INK);
+    }
+}

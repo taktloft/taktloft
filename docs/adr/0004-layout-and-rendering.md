@@ -63,8 +63,8 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
    hi-hats and cymbals). Noteheads with seconds on the other side of the stem, accidentals
    that remember the bar, ledger lines, stem directions per beam group, beams with slope and
    secondary beams and beamlets, flags, rests, dots, tuplet numbers on beamed groups, clefs,
-   key and time signatures, bar numbers, section names. Not yet: ties and slurs,
-   articulations and effects, grace notes, tuplet brackets, repeats and endings, collision
+   key and time signatures, bar numbers, section names.
+   Since the notation pass (2026-11-16): repeats and endings, jump texts, ties and slurs (curves made of quads), hammer-on and pull-off arcs, slides, tuplet brackets, grace notes and common techniques in lanes above the staff. Not yet: tremolo picking, ornaments and rarer marks, collision
    avoidance between voices and between staves (staves have fixed space above and below;
    skylines come with page view).
 

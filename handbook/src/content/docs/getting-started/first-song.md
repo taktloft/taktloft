@@ -41,7 +41,11 @@ whether the list is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
 choices); <kbd>Esc</kbd> returns to the score.
 
 The song appears in one long horizontal line. Every track with tablature shows the tab, and
-standard notation and drum parts are drawn too. Use the zoom buttons, or
+standard notation and drum parts are drawn too. Besides the notes, you see repeat signs with
+"×3", endings ("1.", "2."), jumps (Segno, Coda, D.C., D.S., Fine), ties and slurs,
+hammer-ons and pull-offs ("H", "P" over the tab), slides, tuplet brackets, grace notes, bends
+("full", "½"), vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost notes in
+brackets and accents. Not drawn yet: tremolo picking and a few rarer marks. Use the zoom buttons, or
 <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, to make it bigger or smaller.
 The button at the top switches between a light and a dark theme; Taktloft starts in the one
 your system uses.
