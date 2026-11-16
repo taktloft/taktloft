@@ -5,12 +5,16 @@
 // and dark theme, and latency measurements (ADR 0004).
 
 import "./style.css";
+import { createComponent, createSignal } from "solid-js";
+import { render } from "solid-js/web";
 import { m, setLanguage } from "./i18n";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
-import { CommandKind, decodeAtlas } from "./protocol";
+import { OpenButtons } from "./open";
+import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
-import { connect, type PlaybackStatus } from "./transport";
+import { TrackList } from "./tracks";
+import { connect, OpenFailure, type OpenProblem, type PlaybackStatus, type SongSource, sourceName } from "./transport";
 import { ScoreView } from "./view";
 
 setLanguage(navigator.language);
@@ -31,6 +35,12 @@ const metronomeBox = document.getElementById("metronome") as HTMLInputElement;
 const countInBox = document.getElementById("count-in") as HTMLInputElement;
 const loopButton = document.getElementById("loop") as HTMLButtonElement;
 const playbackStatus = document.getElementById("playback")!;
+const tracksToggle = document.getElementById("tracks-toggle") as HTMLButtonElement;
+const tracksPanel = document.getElementById("tracks")!;
+const message = document.getElementById("message")!;
+const messageText = document.getElementById("message-text")!;
+const messageClose = document.getElementById("message-close") as HTMLButtonElement;
+const dropOverlay = document.getElementById("drop-overlay")!;
 
 document.title = m.title();
 status.textContent = m.loading();
@@ -50,6 +60,12 @@ document.getElementById("metronome-label")!.textContent = m.metronome();
 document.getElementById("count-in-label")!.textContent = m.countIn();
 loopButton.textContent = m.loop();
 loopButton.title = m.loopTooltip();
+tracksToggle.textContent = m.tracks();
+tracksToggle.title = m.tracksTooltip();
+messageClose.textContent = "×";
+messageClose.title = m.dismiss();
+messageClose.setAttribute("aria-label", m.dismiss());
+dropOverlay.textContent = m.dropHint();
 
 const transport = connect();
 const renderer = new Renderer(canvas);
@@ -194,10 +210,123 @@ loopButton.addEventListener("click", () => {
   canvas.focus();
 });
 
+// ---- Messages ----------------------------------------------------------------------------
+
+function showMessage(text: string): void {
+  messageText.textContent = text;
+  message.hidden = false;
+  view.resize();
+}
+
+function hideMessage(): void {
+  if (message.hidden) return;
+  message.hidden = true;
+  view.resize();
+}
+
+messageClose.addEventListener("click", () => {
+  hideMessage();
+  canvas.focus();
+});
+
+function problemText(problem: OpenProblem): string {
+  return problem.kind === "unreadable"
+    ? m.openUnreadable({ name: problem.name, detail: problem.detail })
+    : m.openUnsupported({ name: problem.name, detail: problem.detail });
+}
+
+// ---- Songs: open dialog, recent files, drag and drop -------------------------------------
+
+/** The song's title in the toolbar and the window title: its title, else the file name. */
+function showTitle(fileName: string | null): void {
+  const song = view.system?.title || fileName || "";
+  titleElement.textContent = song;
+  transport.setTitle(song ? m.windowTitle({ song }) : m.title());
+}
+
+let opening = false;
+
+/** Opens a song in place of the current one: playback stops, cursor, selection, loop and
+ * scroll position start afresh. On error the current song stays. */
+async function openSong(source: SongSource): Promise<void> {
+  if (opening || !harness.ready) return;
+  opening = true;
+  const name = sourceName(source);
+  const before = status.textContent;
+  status.textContent = m.opening({ name });
+  try {
+    await transport.open(source);
+    // The engine has stopped playback.
+    if (playing) stopped();
+    hideMessage();
+    loopButton.setAttribute("aria-pressed", "false");
+    await view.reopen();
+    showTitle(name);
+    status.textContent = m.opened({ name });
+  } catch (error) {
+    status.textContent = before;
+    showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
+  } finally {
+    opening = false;
+    canvas.focus();
+  }
+}
+
+async function chooseSong(): Promise<void> {
+  const source = await transport.chooseSong();
+  if (source) await openSong(source);
+}
+
+const hasRecent = transport.name === "tauri";
+render(
+  () =>
+    createComponent(OpenButtons, {
+      onOpen: () => void chooseSong(),
+      recent: hasRecent ? () => transport.recentFiles() : null,
+      onOpenRecent: (path: string) => void openSong({ path }),
+    }),
+  document.getElementById("open-controls")!,
+);
+
+transport.onDrop(
+  (source) => void openSong(source),
+  (over) => (dropOverlay.hidden = !over),
+);
+
+// ---- Track list --------------------------------------------------------------------------
+
+const [tracks, setTracks] = createSignal<TrackInfo[]>([]);
+view.onSystem = (system) => setTracks(system.tracks);
+
+render(
+  () =>
+    createComponent(TrackList, {
+      tracks,
+      onShow: (shown: number[] | null) => void view.showTracks(shown),
+      onLeave: () => canvas.focus(),
+    }),
+  tracksPanel,
+);
+
+function setPanelOpen(open: boolean): void {
+  tracksPanel.hidden = !open;
+  tracksToggle.setAttribute("aria-pressed", String(open));
+  try {
+    localStorage.setItem("trackPanel", open ? "open" : "closed");
+  } catch {
+    // Only a preference.
+  }
+}
+
+setPanelOpen(localStorage.getItem("trackPanel") !== "closed");
+tracksToggle.addEventListener("click", () => setPanelOpen(tracksToggle.getAttribute("aria-pressed") !== "true"));
+
 // ---- Input -------------------------------------------------------------------------------
 
 window.addEventListener("keydown", (event) => {
   if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+  // Space and Enter on a focused button press that button, nothing else.
+  if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
   const action = resolve(event);
   if (!action) return;
   event.preventDefault();
@@ -238,6 +367,9 @@ window.addEventListener("keydown", (event) => {
     case "play":
       void togglePlay();
       break;
+    case "open":
+      void chooseSong();
+      break;
   }
 });
 
@@ -271,6 +403,21 @@ redoButton.addEventListener("click", () => void view.history(CommandKind.Redo, p
 zoomIn.addEventListener("click", () => view.setZoom(view.zoom * 1.25));
 zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
 new ResizeObserver(() => view.resize()).observe(canvas);
+
+/** Moving the window to a screen with another pixel ratio changes no size, so the
+ * ResizeObserver misses it: a media query on the current ratio notices, once per ratio. */
+function watchPixelRatio(): void {
+  const query = window.matchMedia(`(resolution: ${window.devicePixelRatio}dppx)`);
+  query.addEventListener(
+    "change",
+    () => {
+      view.resize();
+      watchPixelRatio();
+    },
+    { once: true },
+  );
+}
+watchPixelRatio();
 
 // ---- The keystroke benchmark (plan §5.1) -------------------------------------------------
 
@@ -390,8 +537,10 @@ async function start(): Promise<void> {
   await nextFrame();
   harness.firstPage = performance.now();
   harness.ready = true;
-  titleElement.textContent = view.system?.title ?? "";
   status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
+  const startFile = await transport.startFile();
+  showTitle(startFile.name);
+  if (startFile.error) showMessage(`${problemText(startFile.error)} ${m.demoInstead()}`);
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,

@@ -86,6 +86,8 @@ export class ScoreView {
   readonly latency = new LatencyLog();
   /** Called after anything the toolbar shows has changed. */
   onStatus: () => void = () => {};
+  /** Called when a new view starts (another song, other tracks, a change of structure). */
+  onSystem: (system: System) => void = () => {};
   /** When the last column arrived (performance.now()), 0 until then. */
   allColumnsAt = 0;
   private edits: Promise<void> = Promise.resolve();
@@ -181,6 +183,10 @@ export class ScoreView {
       this.columns.clear();
       this.pending.clear();
       this.renderer.clearColumns();
+      // A background fetch of the previous view stops by itself (it checks the generation).
+      this.backgroundFetch = false;
+      this.allColumnsAt = 0;
+      this.onSystem(update.system);
     }
     if (update.offsets) this.offsets = update.offsets.slice();
     for (const column of update.columns) {
@@ -215,6 +221,48 @@ export class ScoreView {
     this.drawNow();
   }
 
+  /**
+   * Another song was opened: forgets cursor, selection, loop and scroll position, then shows
+   * the new song's first page. The zoom stays.
+   */
+  async reopen(): Promise<void> {
+    this.cursor = null;
+    this.selection = null;
+    this.anchor = null;
+    this.looping = false;
+    this.playhead = null;
+    this.lastDigit = null;
+    this.x = -2;
+    this.y = 0;
+    await this.open();
+    this.fetchMissing();
+  }
+
+  /**
+   * Shows only `tracks` (all with null). The cursor stays on its beat if its track is still
+   * shown, else it moves to the first shown staff in the same bar.
+   */
+  async showTracks(tracks: number[] | null): Promise<void> {
+    const cursor = this.cursor;
+    const staffId = cursor && this.system ? this.system.modelStaves[cursor.staff]?.id : undefined;
+    this.cursor = null;
+    const update = decodeUpdate(await this.transport.showTracks(tracks, this.widthInStaffSpaces + 8));
+    this.apply(update);
+    if (cursor && this.system) {
+      const staff = staffId ? this.system.modelStaves.findIndex((s) => sameId(s.id, staffId)) : -1;
+      this.cursor = staff >= 0 ? { ...cursor, staff } : null;
+      if (!this.cursor) {
+        const column = this.columns.get(cursor.column);
+        const beat = column?.beats.find((b) => b.voice === 0);
+        if (beat) this.cursor = { staff: beat.staff, column: cursor.column, beat: beat.id, string: 0 };
+      }
+    }
+    // The system may be shorter now.
+    this.scrollBy(0, 0);
+    this.drawNow();
+    this.fetchMissing();
+  }
+
   /** Fetches columns that aren't here yet: the visible ones now, the others in batches. */
   fetchMissing(): void {
     const [first, last] = this.visibleColumns();
@@ -241,6 +289,7 @@ export class ScoreView {
 
   /** Everything else, in the background, one batch at a time, edits first. */
   private async fetchRest(): Promise<void> {
+    const generation = this.generation;
     const count = this.offsets.length - 1;
     // Columns per batch, from the size of those already here.
     let bytes = 0;
@@ -254,7 +303,9 @@ export class ScoreView {
       if (!missing) continue;
       await this.edits;
       await new Promise((resolve) => setTimeout(resolve, 0));
+      if (generation !== this.generation) return;
       await this.fetch(start, end, false);
+      if (generation !== this.generation) return;
     }
     this.backgroundFetch = false;
     if (this.columns.size === count && this.allColumnsAt === 0) this.allColumnsAt = performance.now();

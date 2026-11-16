@@ -3,8 +3,8 @@
 
 //! Layout: from a score to display lists (plan §11; spike S2, ADR 0004).
 //!
-//! This is the **horizontal view**: the whole song is one long system, every track's staves
-//! stacked, cut into **columns**, one per master bar. A column holds everything drawn between
+//! This is the **horizontal view**: the whole song is one long system, the staves of every
+//! shown track ([`Options::tracks`]) stacked, cut into **columns**, one per master bar. A column holds everything drawn between
 //! two master bar lines on all staves, with x relative to its left edge; the UI places the
 //! columns side by side. So an edit that makes a bar wider re-lays out that one column, and
 //! the columns after it only move.
@@ -93,16 +93,31 @@ pub struct ModelStaff {
     pub has_regions: bool,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug)]
 pub struct Options {
     /// Show fretted instruments in standard notation above the tab (Guitar Pro's default).
     pub standard_with_tab: bool,
+    /// The tracks shown (indices into the score's tracks), or `None` for all. Hidden tracks
+    /// get no staves. Indices that don't exist are ignored; if none of them exists, all
+    /// tracks are shown.
+    pub tracks: Option<Vec<usize>>,
 }
 
 impl Default for Options {
     fn default() -> Options {
         Options {
             standard_with_tab: true,
+            tracks: None,
+        }
+    }
+}
+
+impl Options {
+    /// Whether track `index` of a score with `count` tracks is shown.
+    pub fn shows_track(&self, index: usize, count: usize) -> bool {
+        match &self.tracks {
+            Some(tracks) if tracks.iter().any(|&t| t < count) => tracks.contains(&index),
+            _ => true,
         }
     }
 }
@@ -165,6 +180,9 @@ impl Layout {
         let mut staves = Vec::new();
         let mut y = TOP_MARGIN;
         for (track_index, track) in score.tracks.iter().enumerate() {
+            if !options.shows_track(track_index, score.tracks.len()) {
+                continue;
+            }
             let kind = track.instrument.kind;
             for (staff_index, staff) in track.staves.iter().enumerate() {
                 let model = model_staves.len() as u16;
@@ -258,8 +276,8 @@ impl Layout {
         }
     }
 
-    pub fn options(&self) -> Options {
-        self.options
+    pub fn options(&self) -> &Options {
+        &self.options
     }
 
     pub fn staves(&self) -> &[StaffLayout] {
