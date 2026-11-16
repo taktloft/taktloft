@@ -25,6 +25,10 @@ where we learned it. The plan says what we do about it and links to the note.
   approaches that failed. They save the next session from repeating them.
 - **When a fact changes**, correct it in place and add a dated line to the note's changelog.
   Don't keep outdated facts in the body.
+- **Every edit is a review.** When you touch a note, read all of it: fix what is outdated, and
+  if it has grown long or detailed beyond what matters, condense it to the relevant
+  conclusions, figures, sources and dead ends (git history keeps the rest). Decide this
+  yourself; note a condensing in the changelog.
 - **Summarize, don't copy.** Short quotes are fine; no pasting of whole articles, docs or code
   from other projects (licences, §4.2 of the plan). Nothing private either: no content from
   `bench/corpus/` songs, no credentials.

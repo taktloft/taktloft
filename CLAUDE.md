@@ -92,8 +92,18 @@ Whenever you do research, in any task and however small:
    `knowledge/README.md`: update the matching note or create one from `_template.md`, give
    every fact a source, a date and a confidence (verified / reported / unverified), record
    dead ends, and update the index.
-3. **Subagents:** their findings go into the vault too. Ask them to return sources and dates,
+3. **Whenever you edit a note, review the whole note**, not just your addition. Your call,
+   no need to ask:
+   - **Still current?** Correct facts that are outdated, contradicted or superseded (by your
+     findings, the code or the plan), with a changelog line. Facts that could have changed
+     and you can't check now get flagged as "unchecked since <date>", not deleted silently.
+   - **Too long or too detailed?** If the note has grown long or is buried in detail that no
+     longer matters for a decision, condense it to what's relevant: keep conclusions,
+     numbers that decisions rest on, sources and dead ends; drop superseded intermediate
+     results and step-by-step logs (git history keeps them). Shorten the index row too.
+4. **Subagents:** their findings go into the vault too. Ask them to return sources and dates,
    then write the notes yourself.
-4. **Facts in the vault, decisions in the plan.** If the research changes or supports a
+5. **Facts in the vault, decisions in the plan.** If the research changes or supports a
    decision, update `docs/PLAN.md` as well and link it to the note.
-5. **Report it:** end your reply by listing the vault notes you created or changed.
+6. **Report it:** end your reply by listing the vault notes you created or changed, and say
+   which ones you corrected or condensed.
