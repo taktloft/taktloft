@@ -11,6 +11,8 @@ description: Changes in each version of Taktloft.
   Fine), ties, slurs, hammer-ons and pull-offs, slides, tuplet brackets, grace notes, bends,
   vibrato, palm mute, let ring, harmonics, dead and ghost notes, and accents
   ([Open a song](/getting-started/first-song/)).
+- Installers for Windows (setup program) and Linux (`.deb`, AppImage), with the sounds
+  included ([Install Taktloft](/getting-started/install/)).
 - Play songs: repeats, endings and jumps are followed, a line follows the music, with
   metronome, count-in and speed from 25 % to 150 %, and loop a passage of bars
   ([Play a song](/getting-started/play/)).

@@ -20,8 +20,10 @@ pub const FONT_FILE: &str = "MuseScore_General.sf3";
 pub const FONT_VARIABLE: &str = "TAKTLOFT_SOUNDFONT";
 
 /// The SoundFont to use: `explicit`, else `$TAKTLOFT_SOUNDFONT`, else
-/// `sounds/MuseScore_General.sf3` next to the program or in the working directory.
-pub fn find_soundfont(explicit: Option<&Path>) -> Option<PathBuf> {
+/// `sounds/MuseScore_General.sf3` next to the program, in `resources` (where the installer put
+/// it: the desktop app passes Tauri's resource directory, e.g. `/usr/lib/Taktloft` from the
+/// Linux packages) or in the working directory.
+pub fn find_soundfont(explicit: Option<&Path>, resources: Option<&Path>) -> Option<PathBuf> {
     if let Some(path) = explicit {
         return Some(path.to_path_buf());
     }
@@ -31,9 +33,11 @@ pub fn find_soundfont(explicit: Option<&Path>) -> Option<PathBuf> {
     let next_to_program = std::env::current_exe()
         .ok()
         .and_then(|exe| exe.parent().map(|dir| dir.join("sounds").join(FONT_FILE)));
+    let installed = resources.map(|dir| dir.join("sounds").join(FONT_FILE));
     let here = Path::new("sounds").join(FONT_FILE);
     next_to_program
         .into_iter()
+        .chain(installed)
         .chain([here])
         .find(|p| p.is_file())
 }
@@ -80,8 +84,8 @@ impl Session {
         }
     }
 
-    /// The player, once the SoundFont has loaded (waits for it).
-    fn player(&mut self) -> Result<&mut Player, String> {
+    /// Waits until the SoundFont has loaded; the error says why it didn't.
+    pub fn wait_for_font(&mut self) -> Result<(), String> {
         if let Font::Loading(receive) = &self.font {
             self.font = match receive.recv() {
                 Ok(Ok(font)) => Font::Ready(font),
@@ -89,6 +93,15 @@ impl Session {
                 Err(_) => Font::Failed("loading the SoundFont failed".into()),
             };
         }
+        match &self.font {
+            Font::Failed(error) => Err(error.clone()),
+            _ => Ok(()),
+        }
+    }
+
+    /// The player, once the SoundFont has loaded (waits for it).
+    fn player(&mut self) -> Result<&mut Player, String> {
+        self.wait_for_font()?;
         match &self.font {
             Font::Ready(font) => Ok(self
                 .player

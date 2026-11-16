@@ -69,7 +69,7 @@ fn main() -> Result<()> {
         timings.document
     );
     let engine = Arc::new(Mutex::new(engine));
-    let font = player::find_soundfont(args.soundfont.as_deref());
+    let font = player::find_soundfont(args.soundfont.as_deref(), None);
     let session = Arc::new(Mutex::new(player::Session::new(font, Default::default())));
     let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;

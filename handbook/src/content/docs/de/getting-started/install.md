@@ -2,15 +2,73 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Taktloft installieren
-description: Taktloft unter Windows oder Linux aus dem Quellcode bauen.
+description: Taktloft unter Windows oder Linux installieren oder aus dem Quellcode bauen.
 sidebar:
   order: 1
 ---
 
-Fertige Downloads gibt es noch nicht. Bis zur ersten Version baust du Taktloft aus dem
-Quellcode.
+Taktloft gibt es als Installer für Windows und als `.deb`-Paket oder AppImage für Linux. Die
+Klänge sind dabei: Jeder Installer enthält die SoundFont *MuseScore General*, Songs spielen
+also gleich nach der Installation. Eine öffentliche Download-Seite gibt es noch nicht; bis zur
+ersten Version werden die Installer nur zum Testen weitergegeben. Du kannst Taktloft jederzeit
+[aus dem Quellcode bauen](#aus-dem-quellcode-bauen).
 
-## Was du brauchst
+## Windows
+
+Starte das Setup-Programm (`Taktloft_…_x64-setup.exe`). Es installiert Taktloft nur für dein
+Benutzerkonto, fragt deshalb nicht nach Administratorrechten, und trägt Taktloft ins
+Startmenü ein. Fehlt die WebView2-Laufzeit (sie ist Teil von Windows 10 und 11), lädt das
+Setup-Programm sie herunter.
+
+Die Installer sind noch nicht signiert, deshalb warnt Windows eventuell, es habe „den PC
+geschützt“. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
+Entfernen kannst du Taktloft unter **Einstellungen → Apps → Installierte Apps**.
+
+## Linux
+
+**Debian, Ubuntu und Verwandte:** Installiere das `.deb`-Paket mit apt, das auch die nötigen
+Bibliotheken mitinstalliert:
+
+```sh
+sudo apt install ./Taktloft_…_amd64.deb
+```
+
+Starte Taktloft über das Anwendungsmenü oder mit `taktloft-desktop` im Terminal.
+`sudo apt remove taktloft` entfernt es wieder.
+
+**Andere Distributionen:** Das AppImage läuft ohne Installation. Mach es ausführbar und
+starte es:
+
+```sh
+chmod +x Taktloft_…_amd64.AppImage
+./Taktloft_…_amd64.AppImage
+```
+
+Startet es nicht, fehlt deinem System vielleicht FUSE 2 (unter Ubuntu 22.04 und neuer: `sudo
+apt install libfuse2`).
+
+## Klänge prüfen
+
+Starte Taktloft mit `--check-sounds`, um zu sehen, welche SoundFont es verwendet und ob sie
+sich laden lässt: Es gibt die Datei und die Ladezeit aus und beendet sich, ohne ein Fenster
+zu öffnen.
+
+```sh
+taktloft-desktop --check-sounds
+```
+
+Beim AppImage schreibst du `--check-sounds` hinter seinen Namen. Unter Windows hat Taktloft
+kein Konsolenfenster für die Ausgabe: Hänge `--report klaenge.txt` an und lies danach diese
+Datei.
+
+Um mit einer anderen SoundFont zu spielen, starte Taktloft mit `--soundfont
+pfad/zur/datei.sf3` oder setze die Umgebungsvariable `TAKTLOFT_SOUNDFONT` auf die Datei.
+Lizenz und Danksagungen von *MuseScore General* (frei, MIT-Lizenz) liegen daneben, in
+`sounds/MuseScore_General_License.md`.
+
+## Aus dem Quellcode bauen
+
+### Was du brauchst
 
 - Eine aktuelle stabile [Rust](https://rustup.rs/)-Toolchain.
 - [Node.js](https://nodejs.org/) 22.12 oder neuer, mit npm.
@@ -23,7 +81,7 @@ Quellcode.
   sudo apt install libasound2-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev
   ```
 
-## Bauen
+### Bauen
 
 Im Ordner mit dem Quellcode von Taktloft zuerst die Oberfläche bauen, dann die App:
 
@@ -35,12 +93,23 @@ cargo build --release
 Die App liegt dann in `target/release/`: `taktloft-desktop` (unter Windows
 `taktloft-desktop.exe`). Weiter geht es mit [deinem ersten Song](/de/getting-started/first-song/).
 
-## Klänge
+### Klänge
 
-Um [Songs abzuspielen](/de/getting-started/play/), braucht Taktloft die SoundFont *MuseScore
-General* (frei, MIT-Lizenz, etwa 38 MB). Lade `MuseScore_General.sf3` vom
+Ein selbst gebautes Taktloft enthält die SoundFont nicht. So kommt sie dorthin, wo die App sie
+findet, nach `target/release/sounds/` (lädt etwa 38 MB vom Server von MuseScore und prüft die
+Datei):
+
+```sh
+bash apps/desktop/scripts/fetch-sounds.sh
+mkdir -p target/release/sounds
+cp apps/desktop/sounds/MuseScore_General.sf3 target/release/sounds/
+```
+
+Du kannst `MuseScore_General.sf3` auch von Hand vom
 [Download-Server von MuseScore](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)
-herunter und lege sie in einen Ordner `sounds` neben der App, sodass die App
-`target/release/sounds/MuseScore_General.sf3` findet. Liegt sie woanders, starte die App mit
-`--soundfont pfad/zu/MuseScore_General.sf3` oder setze die Umgebungsvariable
-`TAKTLOFT_SOUNDFONT` auf die Datei.
+laden und in einen Ordner `sounds` neben der App legen oder sie mit `--soundfont` bzw.
+`TAKTLOFT_SOUNDFONT` angeben.
+
+### Installer
+
+Wie du die Installer selbst baust, steht in `apps/desktop/README.md` im Quellcode.

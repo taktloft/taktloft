@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-16
 area: platforms, rust, tooling
 ---
 
@@ -11,14 +11,18 @@ alpha. Commands can return raw bytes (`tauri::ipc::Response`) and take raw bodie
 uses WebKitGTK 4.1 (2.52.6 on Kali), where WebGL2 works even without a GPU (software
 rendering). Measured on the VM: an IPC round trip takes about 1 ms up to ~190 KB and 4 ms for
 750 KB; the webview's start-up costs about 0.8 s; the webview process needs about 190 MB of
-private memory before any score is loaded. Windows (WebView2) is not measured yet.
+private memory before any score is loaded. On Windows (WebView2) IPC and keystrokes are about
+as fast (2026-11-13). Installers come from the Tauri CLI (npm `@tauri-apps/cli`): NSIS on
+Windows, `.deb` and AppImage on Linux; resources such as the SoundFont land next to the exe
+on Windows and in `/usr/lib/<productName>` from the `.deb`.
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
-§18, §20, `apps/desktop`, `.github/workflows/ci.yml`
+§18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
 **Related:** [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
 [keyboard-layouts](keyboard-layouts.md) (key events in the webviews),
-[msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md)
+[msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md),
+[soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md)
 
 ## Findings
 
@@ -44,13 +48,45 @@ private memory before any score is loaded. Windows (WebView2) is not measured ye
 - On Kali the runtime libraries (`libwebkit2gtk-4.1-0` 2.52.6) were installed, the `-dev`
   packages not; `libwebkit2gtk-4.1-dev` pulls in about 280 other packages. **verified**: apt,
   2026-11-11
-- No Tauri CLI is needed: `tauri-build` in `build.rs` plus `frontendDist` in
-  `tauri.conf.json` pointing at the built UI, and `cargo build` embeds it. The UI must be
+- No Tauri CLI is needed to build and run the app (only for installers, below): `tauri-build`
+  in `build.rs` plus `frontendDist` in `tauri.conf.json` pointing at the built UI, and
+  `cargo build` embeds it. The UI must be
   built first: `generate_context!` embeds `frontendDist` at compile time. `bundle.icon`
   lists the icons; we use a 256 px RGBA PNG (8 bit per channel) and an ICO. **verified**: own
   build, 2026-11-11
 - Release binary with line tables: 109 MB; stripped: 12 MB. **verified**: own build,
   2026-11-11
+
+### Installers (bundling)
+
+- Tauri CLI from npm: `@tauri-apps/cli` 2.12.4 (2026-10-21; 2.12.5 came out 2026-11-16),
+  Apache-2.0 OR MIT; a prebuilt binary per platform comes as an optional dependency (2 packages
+  installed on Linux). Pinned in `apps/desktop/package.json`; `cargo install tauri-cli` would
+  compile it instead. **verified**: `npm view`, own install, 2026-11-16
+- `tauri-build` copies `bundle.resources` into the target folder on every build and fails
+  if a listed file is missing (`Error::ResourcePathNotFound`); it also merges the JSON in
+  `$TAURI_CONFIG`, which the CLI sets from `--config`. So resources that only exist for
+  installers go into an extra config file passed with `tauri build --config`. **verified**:
+  tauri-build 2.7.4 and tauri-utils 2.10.2 source, 2026-11-16
+- Resource folder at run time (`tauri::utils::platform::resource_dir(package_info, env)`):
+  Windows = the exe's folder; a `cargo build` in `target/` = the exe's folder; Linux =
+  `<exe>/../lib/<productName>` if it exists (the `.deb`: `/usr/lib/Taktloft`; the AppImage:
+  `$APPDIR/usr/lib/Taktloft`), else `$APPDIR/usr/lib/…`, else `/usr/lib/<productName>`. It
+  can be called before the app is built, with `generate_context!().package_info()`.
+  **verified**: tauri-utils 2.10.2 source; the installed `.deb` and the AppImage found the
+  SoundFont there, 2026-11-16
+- Linux bundles from `tauri build --bundles deb,appimage` (Tauri CLI 2.12.4, release build
+  with line tables): `.deb` 56.5 MB (package `taktloft`, binary `/usr/bin/taktloft-desktop`,
+  file `Taktloft_<version>_amd64.deb`; Depends adds `libwebkit2gtk-4.1-0, libgtk-3-0` to
+  ours), AppImage 128 MB (it carries WebKitGTK). The AppImage step downloads AppRun,
+  linuxdeploy and its AppImage plugin from GitHub at build time. In a container without FUSE,
+  run an AppImage with `--appimage-extract-and-run`. Stripping the binary takes it from
+  113 MB to 13 MB. **verified**: own build, 2026-11-16
+- NSIS by default downloads the WebView2 bootstrapper silently if WebView2 is missing
+  (`WebviewInstallMode::DownloadBootstrapper { silent: true }`); `installMode: currentUser`
+  needs no administrator rights. **verified**: tauri-utils 2.10.2 `config.rs`, 2026-11-16.
+  NSIS rather than MSI: MSI needs the WiX toolset and mainly helps company-wide deployment
+  (judgement, 2026-11-16)
 
 ### IPC
 
@@ -115,6 +151,9 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
 
 ## Open questions
 
+- Code signing: the installers are unsigned, so Windows SmartScreen warns. Options and costs
+  (certificate, Azure Trusted Signing, Tauri's `signCommand`) not researched yet.
+
 - Whether WebKitGTK's 2 ms edit round trip can be lowered (transport; or moving edits to a
   channel). Not needed for the budget so far.
 
@@ -122,3 +161,5 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
 
 - 2026-11-11: created in spike S2 (Tauri app, IPC and WebKitGTK measurements)
 - 2026-11-13: WebView2 on Windows (IPC, keystroke, start-up, memory per process)
+- 2026-11-16: installers (Tauri CLI, resources, resource folder, Linux bundles, NSIS); summary
+  brought up to date (WebView2 was measured on 2026-11-13)
