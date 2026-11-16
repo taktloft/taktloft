@@ -22,3 +22,6 @@ apps/desktop/gen/
 Thumbs.db
 .vscode/
 .idea/
+
+# The SoundFont the installers ship (apps/desktop/scripts/fetch-sounds.sh); ~38 MB, never committed
+apps/desktop/sounds/

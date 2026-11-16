@@ -1152,8 +1152,10 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
    music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ Loop a
    selected range of bars (2026-11-16): Shift+click or Shift+arrows select bars, **Loop** or
-   L repeats them. Next: ship the SoundFont in the installer (owner, 2026-11-16), measure
-   play → first sound on Windows.
+   L repeats them. ✔ The SoundFont ships in the installer (2026-11-16): Windows setup (NSIS)
+   and Linux `.deb`/AppImage from the Release workflow, with the licence file; unsigned, not
+   published yet (`apps/desktop/README.md`, [licences](../knowledge/sound-content-licences.md)).
+   Next: measure play → first sound on Windows.
 7. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
    SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
 8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so

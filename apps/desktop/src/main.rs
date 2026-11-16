@@ -8,13 +8,15 @@
 //!
 //! ```text
 //! taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
-//!                  [--report FILE]
+//!                  [--report FILE] [--check-sounds]
 //! ```
 //!
 //! Without a file it shows the demo song. Playback uses the SoundFont given with
 //! `--soundfont`, in `TAKTLOFT_SOUNDFONT`, or `sounds/MuseScore_General.sf3` next to the
-//! program (`player::find_soundfont`); it loads in the background while the song opens. `--bench-keys N` types N fret numbers through the
-//! UI's key handler once the first page is up, prints the latencies and quits;
+//! program or in the installer's resource folder (`player::find_soundfont`); it loads in the
+//! background while the song opens. `--check-sounds` loads it without opening a window, prints
+//! where it came from and how long loading took, and quits. `--bench-keys N` types N fret
+//! numbers through the UI's key handler once the first page is up, prints the latencies and quits;
 //! `--bench-ipc` times IPC round trips of different sizes; `--keyboard-test` puts the cursor
 //! on the first note and reports every key pressed and what it did; `--report`
 //! also appends every measurement to a file (handy on Windows, where the app has no console).
@@ -24,6 +26,7 @@
 
 use std::io::Write as _;
 use std::path::PathBuf;
+use std::process::ExitCode;
 use std::sync::{Condvar, Mutex, MutexGuard};
 use std::time::Instant;
 
@@ -48,6 +51,7 @@ struct Options {
     keyboard_test: bool,
     report: Option<PathBuf>,
     soundfont: Option<PathBuf>,
+    check_sounds: bool,
 }
 
 #[derive(serde::Serialize)]
@@ -198,6 +202,7 @@ fn parse_options() -> Options {
             "--keyboard-test" => options.keyboard_test = true,
             "--report" => options.report = args.next().map(PathBuf::from),
             "--soundfont" => options.soundfont = args.next().map(PathBuf::from),
+            "--check-sounds" => options.check_sounds = true,
             _ => options.file = Some(PathBuf::from(arg)),
         }
     }
@@ -214,16 +219,44 @@ fn load(options: &Options) -> Result<Engine, String> {
     }
 }
 
-fn main() {
+/// `--check-sounds`: loads the SoundFont the app would use, reports it, and fails if it can't.
+fn check_sounds(state: &AppState, font: Option<PathBuf>) -> ExitCode {
+    let path = font.map_or_else(|| "none".into(), |p| p.display().to_string());
+    state.print(&format!("SoundFont: {path}"));
+    let started = Instant::now();
+    match state.player.lock().unwrap().wait_for_font() {
+        Ok(()) => {
+            state.print(&format!(
+                "loaded in {:.2} s",
+                started.elapsed().as_secs_f64()
+            ));
+            ExitCode::SUCCESS
+        }
+        Err(error) => {
+            state.print(&format!("not usable: {error}"));
+            ExitCode::FAILURE
+        }
+    }
+}
+
+fn main() -> ExitCode {
     let options = parse_options();
-    let font = player::find_soundfont(options.soundfont.as_deref());
+    let context = tauri::generate_context!();
+    // Where the installer put the app's resources: next to the program on Windows,
+    // /usr/lib/Taktloft from the .deb, inside the AppImage.
+    let resources =
+        tauri::utils::platform::resource_dir(context.package_info(), &tauri::Env::default()).ok();
+    let font = player::find_soundfont(options.soundfont.as_deref(), resources.as_deref());
     let state = AppState {
         started: Instant::now(),
         engine: Mutex::new(None),
         loaded: Condvar::new(),
-        player: Mutex::new(player::Session::new(font, Default::default())),
+        player: Mutex::new(player::Session::new(font.clone(), Default::default())),
         options,
     };
+    if state.options.check_sounds {
+        return check_sounds(&state, font);
+    }
     tauri::Builder::default()
         .manage(state)
         .setup(|app| {
@@ -251,6 +284,7 @@ fn main() {
         .invoke_handler(tauri::generate_handler![
             config, atlas, view, columns, edit, play, pause, playback, report
         ])
-        .run(tauri::generate_context!())
+        .run(context)
         .expect("error while running the app");
+    ExitCode::SUCCESS
 }
