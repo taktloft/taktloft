@@ -22,24 +22,29 @@ use model::{Bar, Beat, Id, InstrumentKind, KeySignature, NotePitch, Score, Timel
 use timing::{Rational, TimeSignature};
 
 use crate::display::{BarTarget, BeatTarget, DisplayList, NoteTarget, color};
-use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit, tuplet_digit};
+use crate::glyphs::{GlyphId, Smufl, text_glyph, text_width, time_signature_digit};
 use crate::notation::{
-    beam_count, beam_window, clef_info, drum_notehead, flag_glyph, has_stem, key_alter,
-    key_signature_positions, notehead_glyph, rest_glyph, spell,
+    Spelled, articulation_glyphs, beam_count, beam_window, clef_info, drum_notehead, flag_glyph,
+    harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
+    spell,
 };
 use crate::{Column, Layout, StaffKind, StaffLayout, timeline};
 
+mod form;
+mod spanners;
+mod techniques;
+
 // Sizes in staff spaces. Engraving defaults from Bravura's metadata (knowledge note
 // `music-fonts.md`).
-const MUSIC: f32 = 4.0;
+pub(super) const MUSIC: f32 = 4.0;
 const STEM: f32 = 0.12;
 const STEM_LENGTH: f32 = 3.5;
 const LEDGER: f32 = 0.16;
 const LEDGER_EXTENSION: f32 = 0.4;
 const BEAM: f32 = 0.5;
 const BEAM_STEP: f32 = 0.75;
-const THIN_BAR: f32 = 0.16;
-const THICK_BAR: f32 = 0.5;
+pub(super) const THIN_BAR: f32 = 0.16;
+pub(super) const THICK_BAR: f32 = 0.5;
 /// Stem attachment: how far above (stem up) or below (stem down) a notehead's origin the
 /// stem starts (Bravura's `stemUpSE` / `stemDownNW` anchors for black noteheads).
 const STEM_ANCHOR: f32 = 0.168;
@@ -52,6 +57,12 @@ const TAB_STEM_START_HALF: f32 = 2.2;
 const TAB_STEM_END: f32 = 3.6;
 const TAB_FLAG: f32 = 3.0;
 const TAB_REST: f32 = 3.6;
+/// Grace notes: the music size of their noteheads, and their fret numbers in tab.
+const GRACE: f32 = 2.6;
+const TAB_GRACE: f32 = 1.0;
+/// Slides into and out of a note.
+const SLIDE_LENGTH: f32 = 1.0;
+const SLIDE_LINE: f32 = 0.12;
 
 const BAR_NUMBER_SIZE: f32 = 1.1;
 const SECTION_SIZE: f32 = 1.5;
@@ -119,6 +130,14 @@ struct Slot<'a> {
     event: usize,
     /// Which beam window of its bar the beat starts in.
     window: i64,
+    /// Grace beats played before it, in order.
+    graces: Vec<&'a Beat>,
+    /// The beats before and after it in its voice, also across a master bar line (not
+    /// across the bars of a meter region): ties, slurs and technique lines connect to them.
+    previous: Option<&'a Beat>,
+    next: Option<&'a Beat>,
+    /// It starts its bar.
+    first_in_bar: bool,
 }
 
 /// What happens at an event.
@@ -128,12 +147,26 @@ const EVENT_END: u8 = 2;
 
 /// A notehead on a five-line staff.
 #[derive(Clone, Copy)]
-struct Head {
+pub(super) struct Head {
     position: i32,
     glyph: Smufl,
     accidental: Option<Smufl>,
     /// Index of the note in its beat.
     note: u16,
+    /// Left edge relative to the beat's x, and width.
+    x: f32,
+    width: f32,
+}
+
+/// A fret number drawn on a tab staff (or left out: a tied note), for ties, slurs and
+/// slides between notes.
+#[derive(Clone, Copy)]
+struct Fret {
+    /// Index of the note in its beat.
+    note: u16,
+    /// Half the width of the number, 0 when it isn't drawn.
+    half: f32,
+    y: f32,
 }
 
 #[derive(Clone, Copy)]
@@ -161,8 +194,17 @@ struct Shape {
     right: f32,
     stem: Option<Stem>,
     heads: Range<usize>,
+    frets: Range<usize>,
     /// Is the stem drawn by the beam group (phase 3)?
     grouped: bool,
+    /// Its beam group, an index into the groups.
+    group: Option<usize>,
+    /// Stem direction (for notes without a stem: the one they would have). Ties and
+    /// articulations go to the other side.
+    up: bool,
+    /// How far up and down it reaches (stems and beams included, once beams are drawn).
+    top: f32,
+    bottom: f32,
 }
 
 /// Beats that share a beam, as indices into the shapes.
@@ -183,6 +225,7 @@ pub(crate) fn lay_out(cx: &Context, index: usize) -> Column {
         slots: Vec::new(),
         events: Vec::new(),
         heads: Vec::new(),
+        frets: Vec::new(),
         shapes: Vec::new(),
         groups: Vec::new(),
         display: DisplayList::default(),
@@ -198,7 +241,7 @@ pub(crate) fn lay_out(cx: &Context, index: usize) -> Column {
     builder.place(&x, &header)
 }
 
-struct Builder<'a, 'c> {
+pub(super) struct Builder<'a, 'c> {
     cx: &'c Context<'a>,
     index: usize,
     t0: Rational,
@@ -210,6 +253,7 @@ struct Builder<'a, 'c> {
     slots: Vec<Slot<'a>>,
     events: Vec<(Rational, u8)>,
     heads: Vec<Head>,
+    frets: Vec<Fret>,
     shapes: Vec<Shape>,
     groups: Vec<Group>,
     display: DisplayList,
@@ -220,6 +264,8 @@ struct Header {
     clef_x: f32,
     key_x: f32,
     time_x: f32,
+    /// Where the start repeat sign is, if the column begins with one.
+    repeat_x: Option<f32>,
     width: f32,
     show_clef: bool,
     key: Option<KeySignature>,
@@ -302,18 +348,51 @@ impl<'a> Builder<'a, '_> {
     }
 
     fn collect_slots(&mut self) {
+        let score = self.cx.score;
         for (bar_index, bar) in self.bars.iter().enumerate() {
             let window = beam_window(bar.time_signature);
+            // The bars before and after a master bar, for beats that connect across its
+            // bar lines.
+            let staff = &self.cx.layout.model_staves[bar.model];
+            let staff_bars = &score.tracks[staff.track].staves[staff.staff].bars;
+            let other_bar = |offset: isize| -> Option<&'a Bar> {
+                if bar.local {
+                    return None;
+                }
+                self.index
+                    .checked_add_signed(offset)
+                    .and_then(|i| staff_bars.get(i))
+            };
             let mut voice_index = 0;
             for voice in &bar.bar.voices {
                 if voice.beats.is_empty() {
                     continue;
                 }
+                let in_voice = |other: Option<&'a Bar>| {
+                    other
+                        .and_then(|b| b.voices.iter().find(|v| v.slot == voice.slot))
+                        .map(|v| v.beats.iter().filter(|b| b.grace.is_none()))
+                };
+                let before = in_voice(other_bar(-1)).and_then(|mut beats| beats.next_back());
+                let after = in_voice(other_bar(1)).and_then(|mut beats| beats.next());
+                let main: Vec<usize> = (0..voice.beats.len())
+                    .filter(|&k| voice.beats[k].grace.is_none())
+                    .collect();
                 let mut t = bar.start;
-                for beat in &voice.beats {
+                let mut graces: Vec<&'a Beat> = Vec::new();
+                for (k, beat) in voice.beats.iter().enumerate() {
                     if beat.grace.is_some() {
+                        graces.push(beat);
                         continue;
                     }
+                    let position = main.iter().position(|&m| m == k).unwrap_or(0);
+                    let previous = match position {
+                        0 => before,
+                        p => Some(&voice.beats[main[p - 1]]),
+                    };
+                    let next = main
+                        .get(position + 1)
+                        .map_or(after, |&m| Some(&voice.beats[m]));
                     let excess = t >= bar.end;
                     let inside = if excess {
                         bar.end > self.t0 && bar.end <= self.t1
@@ -331,11 +410,16 @@ impl<'a> Builder<'a, '_> {
                             onset: t,
                             event: 0,
                             window: floor_div(t - bar.start, window),
+                            graces: std::mem::take(&mut graces),
+                            previous,
+                            next,
+                            first_in_bar: t == bar.start,
                         });
                         if excess {
                             self.t_end = self.t_end.max(t + fill);
                         }
                     }
+                    graces.clear();
                     t += fill;
                 }
                 voice_index += 1;
@@ -477,6 +561,8 @@ impl<'a> Builder<'a, '_> {
             };
             let mut shape = shape;
             shape.grouped = group_of[k].is_some();
+            shape.group = group_of[k].map(|g| self.groups.len() + g);
+            shape.up = up;
             shape_of.push(self.shapes.len());
             self.shapes.push(shape);
         }
@@ -499,41 +585,32 @@ impl<'a> Builder<'a, '_> {
         let score = self.cx.score;
         let model = &self.cx.layout.model_staves[slot.model];
         let track = &score.tracks[model.track];
-        let staff = &track.staves[model.staff];
-        let bar = &self.bars[slot.bar];
         let key = score.master_bars[self.index].key_signature;
-        let fretted = model.kind == InstrumentKind::Fretted;
-        let clef = clef_info(bar.bar.clef, fretted);
         let value = slot.beat.duration.value;
         let start = self.heads.len();
         for (n, note) in slot.beat.notes.iter().enumerate() {
-            let midi = match note.pitch {
-                NotePitch::Fretted { string, fret } => {
-                    let open = staff.tuning.get(usize::from(string)).copied().unwrap_or(40);
-                    // Guitars and basses are written an octave higher than they sound.
-                    i32::from(open) + i32::from(staff.capo_fret) + i32::from(fret) + 12
-                }
-                NotePitch::Pitched { midi } => i32::from(midi),
-                NotePitch::Drum { piece } => {
-                    let (position, midi) = track
-                        .instrument
-                        .drum_pieces
-                        .get(usize::from(piece))
-                        .map_or((4, 38), |p| (i32::from(p.staff_line), p.midi_note));
-                    self.heads.push(Head {
-                        position,
-                        glyph: drum_notehead(midi, value),
-                        accidental: None,
-                        note: n as u16,
-                    });
-                    continue;
-                }
-            };
+            if let NotePitch::Drum { piece } = note.pitch {
+                let (position, midi) = track
+                    .instrument
+                    .drum_pieces
+                    .get(usize::from(piece))
+                    .map_or((4, 38), |p| (i32::from(p.staff_line), p.midi_note));
+                self.heads.push(Head {
+                    position,
+                    glyph: drum_notehead(midi, value),
+                    accidental: None,
+                    note: n as u16,
+                    x: 0.0,
+                    width: 0.0,
+                });
+                continue;
+            }
             if kind == StaffKind::Percussion {
                 continue;
             }
-            let spelled = spell(midi.clamp(0, 127) as u8, key);
-            let position = clef.top_line - spelled.diatonic;
+            let Some((position, spelled)) = self.written(slot.model, slot.bar, note.pitch) else {
+                continue;
+            };
             let in_force = accidentals
                 .iter()
                 .find(|(d, _)| *d == spelled.diatonic)
@@ -552,15 +629,49 @@ impl<'a> Builder<'a, '_> {
                     _ => Smufl::AccidentalNatural,
                 }
             });
+            let natural_harmonic = note
+                .effects
+                .harmonic
+                .as_ref()
+                .is_some_and(|h| h.kind == "Natural");
+            let glyph = if natural_harmonic && !note.effects.dead {
+                harmonic_notehead(value)
+            } else {
+                notehead_glyph(value, note.effects.dead)
+            };
             self.heads.push(Head {
                 position,
-                glyph: notehead_glyph(value, note.effects.dead),
+                glyph,
                 accidental,
                 note: n as u16,
+                x: 0.0,
+                width: 0.0,
             });
         }
         self.heads[start..].sort_by_key(|head| head.position);
         start..self.heads.len()
+    }
+
+    /// Where a pitched note sits on a five-line staff, and how it is spelled; `None` for drum
+    /// notes.
+    fn written(&self, model: usize, bar: usize, pitch: NotePitch) -> Option<(i32, Spelled)> {
+        let score = self.cx.score;
+        let model = &self.cx.layout.model_staves[model];
+        let staff = &score.tracks[model.track].staves[model.staff];
+        let key = score.master_bars[self.index].key_signature;
+        let fretted = model.kind == InstrumentKind::Fretted;
+        let clef = clef_info(self.bars[bar].bar.clef, fretted);
+        let midi = match pitch {
+            NotePitch::Fretted { string, fret } => {
+                let open = staff.tuning.get(usize::from(string)).copied().unwrap_or(40);
+                // Guitars and basses are written an octave higher than they sound.
+                i32::from(open) + i32::from(staff.capo_fret) + i32::from(fret) + 12
+            }
+            NotePitch::Pitched { midi } => i32::from(midi),
+            NotePitch::Drum { .. } => return None,
+        };
+        let spelled = spell(midi.clamp(0, 127) as u8, key);
+        Some((clef.top_line - spelled.diatonic, spelled))
     }
 
     /// A beat on a five-line staff (standard or drum notation).
@@ -583,6 +694,7 @@ impl<'a> Builder<'a, '_> {
         let mut left = 0.0f32;
         let mut right = 0.0f32;
         let mut stem = None;
+        let (mut reach_top, mut reach_bottom);
 
         if heads.is_empty() {
             // A rest. Voices of a two-voice bar move their rests up and down.
@@ -601,6 +713,8 @@ impl<'a> Builder<'a, '_> {
                 .glyph(glyph, -width / 2.0, y, MUSIC, color::INK);
             left = -width / 2.0;
             right = width / 2.0;
+            reach_top = y - 1.5;
+            reach_bottom = y + 1.5;
             for dot in 0..beat.duration.dots {
                 let x = right + 0.3 + f32::from(dot) * 0.5;
                 self.display.glyph(
@@ -635,12 +749,19 @@ impl<'a> Builder<'a, '_> {
                 }
                 previous = Some((position, other_side));
             }
+            for (k, &offset) in offsets.iter().enumerate() {
+                let head = &mut self.heads[heads.start + k];
+                head.x = offset;
+                head.width = GlyphId::from(head.glyph).width() * MUSIC;
+            }
             let head_left = offsets.iter().copied().fold(f32::MAX, f32::min);
             let head_right = offsets.iter().copied().fold(f32::MIN, f32::max) + width;
 
             // Ledger lines above and below the staff.
             let highest = all[0].position;
             let lowest = all[all.len() - 1].position;
+            reach_top = y_of(highest) - 0.5;
+            reach_bottom = y_of(lowest) + 0.5;
             let ledger = |position: i32, display: &mut DisplayList| {
                 let y = y_of(position);
                 display.line(
@@ -695,6 +816,39 @@ impl<'a> Builder<'a, '_> {
             left = left.min(head_left);
             right = right.max(head_right);
 
+            // Ghost notes in parentheses; slides into and out of the note.
+            for (head, &offset) in all.iter().zip(&offsets) {
+                let Some(note) = beat.notes.get(usize::from(head.note)) else {
+                    continue;
+                };
+                let y = y_of(head.position);
+                if note.effects.ghost {
+                    let open = GlyphId::from(Smufl::NoteheadParenthesisLeft);
+                    let close = GlyphId::from(Smufl::NoteheadParenthesisRight);
+                    let x_open = offset - 0.12 - open.width() * MUSIC;
+                    let x_close = offset + width + 0.12;
+                    self.display.glyph(open, x_open, y, MUSIC, color::INK);
+                    self.display.glyph(close, x_close, y, MUSIC, color::INK);
+                    left = left.min(x_open - open.metrics().bbox[0] * MUSIC);
+                    right = right.max(x_close + close.width() * MUSIC);
+                }
+                let (from, to) = slide_in_out(note.effects.slide_flags);
+                if let Some(rising) = from {
+                    let x = left.min(offset) - 0.25;
+                    let dy = if rising { 0.6 } else { -0.6 };
+                    self.display
+                        .line(x - SLIDE_LENGTH, y + dy, x, y, SLIDE_LINE, color::INK);
+                    left = left.min(x - SLIDE_LENGTH);
+                }
+                if let Some(rising) = to {
+                    let x = offset + width + 0.25;
+                    let dy = if rising { -0.6 } else { 0.6 };
+                    self.display
+                        .line(x, y, x + SLIDE_LENGTH, y + dy, SLIDE_LINE, color::INK);
+                    right = right.max(x + SLIDE_LENGTH);
+                }
+            }
+
             // Dots, in a space next to each notehead.
             if beat.duration.dots > 0 {
                 let mut positions: Vec<i32> = all
@@ -739,6 +893,11 @@ impl<'a> Builder<'a, '_> {
                 } else {
                     (outer + length).max(middle)
                 };
+                if up {
+                    reach_top = reach_top.min(tip);
+                } else {
+                    reach_bottom = reach_bottom.max(tip);
+                }
                 if !grouped {
                     self.display.line(x, start, x, tip, STEM, color::INK);
                     if beams > 0 {
@@ -758,6 +917,51 @@ impl<'a> Builder<'a, '_> {
                     tab: false,
                 });
             }
+
+            // Articulations on the side away from the stem, staccato nearest the notes.
+            let flags = beat.notes.iter().fold(0, |f, n| f | n.effects.accent_flags);
+            let above = !up;
+            let mut y = if above {
+                y_of(highest) - 0.7
+            } else {
+                y_of(lowest) + 0.7
+            };
+            for glyph in articulation_glyphs(flags, above) {
+                let id = GlyphId::from(glyph);
+                let bbox = id.metrics().bbox;
+                let height = (bbox[3] - bbox[1]) * MUSIC;
+                // The mark's centre, in a space when it falls inside the staff.
+                let mut centre = if above {
+                    y - height / 2.0
+                } else {
+                    y + height / 2.0
+                };
+                if centre > top - 0.2 && centre < top + 4.2 {
+                    let space = (centre - top - 0.5).round().clamp(0.0, 3.0);
+                    let snapped = top + 0.5 + space;
+                    centre = if above {
+                        snapped.min(centre)
+                    } else {
+                        snapped.max(centre)
+                    };
+                    if (above && centre > y) || (!above && centre < y) {
+                        centre += if above { -1.0 } else { 1.0 };
+                    }
+                }
+                let baseline = centre + (bbox[1] + bbox[3]) / 2.0 * MUSIC;
+                let x = -(bbox[0] + bbox[2]) / 2.0 * MUSIC;
+                self.display.glyph(glyph, x, baseline, MUSIC, color::INK);
+                y = if above {
+                    centre - height / 2.0 - 0.3
+                } else {
+                    centre + height / 2.0 + 0.3
+                };
+                reach_top = reach_top.min(centre - height / 2.0);
+                reach_bottom = reach_bottom.max(centre + height / 2.0);
+            }
+        }
+        if !slot.graces.is_empty() && staff.kind == StaffKind::Standard {
+            left = self.standard_graces(slot_index, staff, left);
         }
         Shape {
             staff: staff_index,
@@ -768,8 +972,102 @@ impl<'a> Builder<'a, '_> {
             right,
             stem,
             heads,
+            frets: 0..0,
             grouped,
+            group: None,
+            up,
+            top: reach_top,
+            bottom: reach_bottom,
         }
+    }
+
+    /// Grace notes before a beat on a five-line staff: small notes with a slashed flag,
+    /// stems up, right to left from `left`. Returns the new left edge.
+    fn standard_graces(&mut self, slot_index: usize, staff: &StaffLayout, left: f32) -> f32 {
+        let slot = &self.slots[slot_index];
+        let (model, bar) = (slot.model, slot.bar);
+        let graces = slot.graces.clone();
+        let key = self.cx.score.master_bars[self.index].key_signature;
+        let y_of = |position: i32| staff.top + position as f32 * 0.5;
+        let head = GlyphId::from(Smufl::NoteheadBlack);
+        let head_width = head.width() * GRACE;
+        let flag = GlyphId::from(Smufl::Flag8thUp);
+        let mut x = left - 0.4;
+        for beat in graces.iter().rev() {
+            let mut written: Vec<(i32, Spelled)> = beat
+                .notes
+                .iter()
+                .filter_map(|n| self.written(model, bar, n.pitch))
+                .collect();
+            if written.is_empty() {
+                continue;
+            }
+            written.sort_by_key(|w| w.0);
+            let head_x = x - flag.width() * GRACE - head_width + STEM;
+            let highest = written[0].0;
+            let lowest = written[written.len() - 1].0;
+            for &(position, spelled) in &written {
+                self.display
+                    .glyph(head, head_x, y_of(position), GRACE, color::INK);
+                if spelled.alter != key_alter(key, spelled.diatonic.rem_euclid(7)) {
+                    let glyph = match spelled.alter {
+                        2 => Smufl::AccidentalDoubleSharp,
+                        1 => Smufl::AccidentalSharp,
+                        -1 => Smufl::AccidentalFlat,
+                        -2 => Smufl::AccidentalDoubleFlat,
+                        _ => Smufl::AccidentalNatural,
+                    };
+                    let width = GlyphId::from(glyph).width() * GRACE;
+                    self.display.glyph(
+                        glyph,
+                        head_x - 0.15 - width,
+                        y_of(position),
+                        GRACE,
+                        color::INK,
+                    );
+                    x = x.min(head_x - 0.15 - width + flag.width() * GRACE + head_width);
+                }
+            }
+            let mut ledger = |position: i32| {
+                let y = y_of(position);
+                self.display.line(
+                    head_x - 0.25,
+                    y,
+                    head_x + head_width + 0.25,
+                    y,
+                    LEDGER * 0.8,
+                    color::INK,
+                );
+            };
+            let mut position = -2;
+            while position >= highest {
+                ledger(position);
+                position -= 2;
+            }
+            let mut position = 10;
+            while position <= lowest {
+                ledger(position);
+                position += 2;
+            }
+            let stem_x = head_x + head_width - STEM * 0.4;
+            let start = y_of(lowest) - STEM_ANCHOR * GRACE / MUSIC;
+            let tip = y_of(highest) - 2.5;
+            self.display
+                .line(stem_x, start, stem_x, tip, STEM * 0.8, color::INK);
+            self.display
+                .glyph(flag, stem_x - STEM * 0.4, tip, GRACE, color::INK);
+            // The slash through stem and flag.
+            self.display.line(
+                stem_x - 0.45,
+                tip + 1.45,
+                stem_x + 0.75,
+                tip + 0.55,
+                0.1,
+                color::INK,
+            );
+            x = head_x - 0.45 - 0.3;
+        }
+        x.min(left)
     }
 
     /// A beat on a tab staff: fret numbers on the strings, the rhythm below.
@@ -785,11 +1083,17 @@ impl<'a> Builder<'a, '_> {
         let value = beat.duration.value;
         let glyphs_start = self.display.glyphs.len();
         let quads_start = self.display.quads.len();
+        let frets_start = self.frets.len();
         let lines = i32::from(staff.lines);
         let digit_height = text_glyph('0').metrics().bbox[3] * TAB_TEXT;
         let mut left = 0.0f32;
         let mut right = 0.0f32;
         let mut stem = None;
+        // Tied notes: shown in parentheses at the start of a bar, otherwise left out (Guitar
+        // Pro's convention; the tie is in the standard notation above). Without standard
+        // notation they are always shown.
+        let show_tied = slot.first_in_bar || !self.cx.layout.standard_with_tab();
+        let line_of = |string: u8| lines - 1 - i32::from(string).min(lines - 1);
 
         if beat.is_rest() {
             let glyph = rest_glyph(value);
@@ -805,14 +1109,30 @@ impl<'a> Builder<'a, '_> {
             left = -width / 2.0;
             right = width / 2.0;
         } else {
-            for note in &beat.notes {
+            for (n, note) in beat.notes.iter().enumerate() {
                 let NotePitch::Fretted { string, fret } = note.pitch else {
                     continue;
                 };
-                let line = lines - 1 - i32::from(string).min(lines - 1);
-                let y = staff.top + line as f32 * staff.line_spacing;
+                let y = staff.top + line_of(string) as f32 * staff.line_spacing;
+                if note.tied && !show_tied {
+                    // A bend that goes on over a tie still needs its room.
+                    right = right.max(techniques::bend_width(note));
+                    self.frets.push(Fret {
+                        note: n as u16,
+                        half: 0.0,
+                        y,
+                    });
+                    continue;
+                }
+                let natural = note
+                    .effects
+                    .harmonic
+                    .as_ref()
+                    .is_some_and(|h| h.kind == "Natural");
                 let number = if note.effects.dead {
                     "x".to_string()
+                } else if natural {
+                    format!("<{fret}>")
                 } else {
                     fret.to_string()
                 };
@@ -832,7 +1152,38 @@ impl<'a> Builder<'a, '_> {
                 self.display
                     .text(&label, -width / 2.0, y + digit_height / 2.0, TAB_TEXT, role);
                 left = left.min(-width / 2.0 - 0.1);
-                right = right.max(width / 2.0 + 0.1);
+                right = right.max(width / 2.0 + 0.1 + techniques::bend_width(note));
+                self.frets.push(Fret {
+                    note: n as u16,
+                    half: width / 2.0,
+                    y,
+                });
+                let (from, to) = slide_in_out(note.effects.slide_flags);
+                let half = width / 2.0;
+                if let Some(rising) = from {
+                    let dy = if rising { 0.3 } else { -0.3 };
+                    self.display.line(
+                        -half - 0.2 - SLIDE_LENGTH,
+                        y + dy,
+                        -half - 0.2,
+                        y - dy,
+                        SLIDE_LINE,
+                        color::TAB_NUMBER,
+                    );
+                    left = left.min(-half - 0.2 - SLIDE_LENGTH);
+                }
+                if let Some(rising) = to {
+                    let dy = if rising { -0.3 } else { 0.3 };
+                    self.display.line(
+                        half + 0.2,
+                        y - dy,
+                        half + 0.2 + SLIDE_LENGTH,
+                        y + dy,
+                        SLIDE_LINE,
+                        color::TAB_NUMBER,
+                    );
+                    right = right.max(half + 0.2 + SLIDE_LENGTH);
+                }
             }
             if slot.voice_index == 0 && has_stem(value) {
                 let bottom = staff.bottom();
@@ -874,6 +1225,54 @@ impl<'a> Builder<'a, '_> {
                 }
             }
         }
+
+        // Grace notes: small fret numbers before the beat.
+        let mut x = left - 0.3;
+        for grace in slot.graces.iter().rev() {
+            let mut width_max = 0.0f32;
+            let labels: Vec<(f32, String)> = grace
+                .notes
+                .iter()
+                .filter_map(|note| match note.pitch {
+                    NotePitch::Fretted { string, fret } => {
+                        let y = staff.top + line_of(string) as f32 * staff.line_spacing;
+                        let label = if note.effects.dead {
+                            "x".to_string()
+                        } else {
+                            fret.to_string()
+                        };
+                        width_max = width_max.max(text_width(&label) * TAB_GRACE);
+                        Some((y, label))
+                    }
+                    _ => None,
+                })
+                .collect();
+            if labels.is_empty() {
+                continue;
+            }
+            let centre = x - width_max / 2.0 - 0.1;
+            let digit = text_glyph('0').metrics().bbox[3] * TAB_GRACE;
+            for (y, label) in labels {
+                let width = text_width(&label) * TAB_GRACE;
+                self.display.rect(
+                    centre - width / 2.0 - 0.08,
+                    y - 0.45,
+                    centre + width / 2.0 + 0.08,
+                    y + 0.45,
+                    color::BACKGROUND,
+                );
+                self.display.text(
+                    &label,
+                    centre - width / 2.0,
+                    y + digit / 2.0,
+                    TAB_GRACE,
+                    color::TAB_NUMBER,
+                );
+            }
+            x = centre - width_max / 2.0 - 0.35;
+        }
+        left = left.min(x + 0.3);
+
         Shape {
             staff: staff_index,
             slot: slot_index,
@@ -883,7 +1282,12 @@ impl<'a> Builder<'a, '_> {
             right,
             stem,
             heads: 0..0,
+            frets: frets_start..self.frets.len(),
             grouped,
+            group: None,
+            up: false,
+            top: staff.top,
+            bottom: stem.map_or(staff.bottom(), |s| s.tip),
         }
     }
 
@@ -917,14 +1321,29 @@ impl<'a> Builder<'a, '_> {
         let time_width = time
             .map_or(0.0, |t| time_signature_width(t, MUSIC) + 1.0)
             .max(local_width);
-        let clef_x = 0.8;
+        // A start repeat sign comes after clef, key and time signature at the start of the
+        // song, and right at the bar line elsewhere.
+        let repeat_width = self.repeat_start_width();
+        let (clef_x, repeat_x) = if self.index == 0 {
+            (0.8, 0.8 + clef_width + key_width + time_width)
+        } else {
+            (repeat_width + 0.3, 0.0)
+        };
         let key_x = clef_x + clef_width;
         let time_x = key_x + key_width;
+        let width = if self.index == 0 {
+            repeat_x + repeat_width
+        } else if key_width + time_width > 0.0 {
+            time_x + time_width
+        } else {
+            repeat_width
+        };
         Header {
             clef_x,
             key_x,
             time_x,
-            width: time_x + time_width,
+            repeat_x: (repeat_width > 0.0).then_some(repeat_x),
+            width,
             show_clef,
             key,
             time,
@@ -963,6 +1382,12 @@ impl<'a> Builder<'a, '_> {
             }
         }
 
+        let pad_end = PAD_RIGHT
+            + if self.cx.score.master_bars[self.index].repeat_end.is_some() {
+                form::REPEAT_END_EXTRA
+            } else {
+                0.0
+            };
         let mut x = Vec::with_capacity(events);
         let mut last_right = vec![header.width; staves];
         for (e, &(time, kind)) in self.events.iter().enumerate() {
@@ -976,8 +1401,11 @@ impl<'a> Builder<'a, '_> {
                     position = position.max(right + GAP + left);
                 }
                 if kind == EVENT_END {
-                    position = position.max(right + PAD_RIGHT);
+                    position = position.max(right + pad_end);
                 }
+            }
+            if kind == EVENT_END {
+                position = position.max(header.width + self.marks_width());
             }
             x.push(position);
             for (staff, right) in last_right.iter_mut().enumerate() {
@@ -1007,8 +1435,16 @@ impl<'a> Builder<'a, '_> {
         for g in 0..self.groups.len() {
             self.draw_group(g, x);
         }
-        self.draw_bar_lines(x, width);
+        let runs = self.voice_runs();
+        self.draw_links(x, width, &runs);
+        self.draw_tuplets(x, &runs);
+        self.draw_techniques(x, width);
+        self.draw_bar_lines(x, width, header);
+        if let Some(repeat_x) = header.repeat_x {
+            self.draw_repeat_start(repeat_x);
+        }
         self.draw_header(header);
+        self.draw_system_marks(width, header.width);
         let (bars, beats, notes) = self.targets(x);
         let (glyph_bands, quad_bands) = self.sort_into_bands();
         Column {
@@ -1144,44 +1580,29 @@ impl<'a> Builder<'a, '_> {
             }
         }
 
-        // A tuplet number when the whole group is one tuplet.
-        if let Some(tuplet) = first.2.duration.tuplet
-            && members.iter().all(|m| m.2.duration.tuplet == Some(tuplet))
-        {
-            let size = 3.0;
-            let digits: Vec<GlyphId> = tuplet
-                .actual
-                .to_string()
-                .chars()
-                .filter_map(|c| c.to_digit(10))
-                .map(tuplet_digit)
-                .collect();
-            let total: f32 = digits.iter().map(|d| d.width() * size + 0.05).sum();
-            let middle = (first.0 + last.0) / 2.0;
-            let beam_edge = if up {
-                beam_y(middle) - 0.6
-            } else {
-                beam_y(middle) + 0.6 + 1.5 * size / 4.0
+        // The beams are part of what the beats reach up or down to.
+        let reach = thickness / 2.0 + f32::from(max_beams.saturating_sub(1)) * step + 0.1;
+        for k in 0..self.groups[g].shapes.len() {
+            let s = self.groups[g].shapes[k];
+            let Some(stem) = self.shapes[s].stem else {
+                continue;
             };
-            let y = if tab {
-                first.1.tip + 0.5 + 1.5 * size / 4.0
+            let y = beam_y(x[self.slots[self.shapes[s].slot].event] + stem.x);
+            let shape = &mut self.shapes[s];
+            if up {
+                shape.top = shape.top.min(y - reach);
             } else {
-                beam_edge
-            };
-            let mut pen = middle - total / 2.0;
-            for digit in digits {
-                self.display.glyph(digit, pen, y, size, role);
-                pen += digit.width() * size + 0.05;
+                shape.bottom = shape.bottom.max(y + reach);
             }
         }
     }
 
-    fn draw_bar_lines(&mut self, x: &[f32], width: f32) {
+    fn draw_bar_lines(&mut self, x: &[f32], width: f32, header: &Header) {
         let layout = self.cx.layout;
         let score = self.cx.score;
         let master = &score.master_bars[self.index];
         let last_column = self.index + 1 == score.master_bars.len();
-        for staff in &layout.staves {
+        for staff in layout.staves.iter() {
             let model = usize::from(staff.model);
             // A local bar running across the master bar line: no line there on this staff.
             let crosses = self
@@ -1195,12 +1616,16 @@ impl<'a> Builder<'a, '_> {
                 color::BAR_LINE
             };
             let (top, bottom) = (staff.top, staff.bottom());
-            if self.index == 0 {
+            if self.index == 0 && !(master.repeat_start && header.repeat_x == Some(0.0)) {
                 self.display
                     .line(THIN_BAR / 2.0, top, THIN_BAR / 2.0, bottom, THIN_BAR, role);
             }
             if !crosses {
-                if last_column {
+                if master.repeat_end.is_some() {
+                    self.draw_repeat_end(staff, width, role);
+                } else if self.next_starts_repeat() {
+                    // The next column's start repeat sign is the bar line.
+                } else if last_column {
                     let thick = width - THICK_BAR / 2.0;
                     let thin = width - THICK_BAR - 0.4 - THIN_BAR / 2.0;
                     self.display.line(thin, top, thin, bottom, THIN_BAR, role);
@@ -1337,12 +1762,13 @@ impl<'a> Builder<'a, '_> {
         }
 
         // Bar number and section name above the first staff.
-        if let Some(first) = layout.staves.first() {
+        let lanes = layout.system_lanes();
+        if !layout.staves.is_empty() {
             let number = (self.index + 1).to_string();
             self.display.text(
                 &number,
                 0.3,
-                first.top - 1.6,
+                lanes.bar_number,
                 BAR_NUMBER_SIZE,
                 color::BAR_NUMBER,
             );
@@ -1352,8 +1778,9 @@ impl<'a> Builder<'a, '_> {
                     (false, true) => section.letter.clone(),
                     _ => section.name.clone(),
                 };
+                let y = lanes.section.unwrap_or(lanes.bar_number - 2.0);
                 self.display
-                    .text(&label, 0.3, first.top - 3.6, SECTION_SIZE, color::SECTION);
+                    .text(&label, 0.3, y, SECTION_SIZE, color::SECTION);
             }
         }
     }
@@ -1479,6 +1906,26 @@ fn sort_by_band<T: Copy>(items: &[T], keys: &[usize], starts: &[u32]) -> Vec<T> 
         next[band] += 1;
     }
     sorted
+}
+
+/// A note's slide into it and out of it, each as "rising" (from below, upwards) or not.
+fn slide_in_out(flags: u8) -> (Option<bool>, Option<bool>) {
+    use crate::notation::{SLIDE_IN_FROM_ABOVE, SLIDE_IN_FROM_BELOW, SLIDE_OUT_DOWN, SLIDE_OUT_UP};
+    let from = if flags & SLIDE_IN_FROM_BELOW != 0 {
+        Some(true)
+    } else if flags & SLIDE_IN_FROM_ABOVE != 0 {
+        Some(false)
+    } else {
+        None
+    };
+    let to = if flags & SLIDE_OUT_UP != 0 {
+        Some(true)
+    } else if flags & SLIDE_OUT_DOWN != 0 {
+        Some(false)
+    } else {
+        None
+    };
+    (from, to)
 }
 
 /// The space a stretch of time asks for.
