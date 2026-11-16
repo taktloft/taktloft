@@ -12,7 +12,7 @@ Taktloft opens the Guitar Pro formats marked **Opens** below and never changes t
 |---|---|---|
 | Guitar Pro 7 and 8 | `.gp` | **Opens** |
 | Guitar Pro 6 | `.gpx` | **Opens** |
-| Guitar Pro 5 | `.gp5` | Coming soon |
+| Guitar Pro 5 | `.gp5` | **Opens** |
 | Guitar Pro 3 and 4 | `.gp3`, `.gp4` | Later |
 
 ## Not read yet

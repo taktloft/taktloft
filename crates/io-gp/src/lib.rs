@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Reads Guitar Pro 6, 7 and 8 files (`.gpx`, `.gp`) into the [`model`] types.
+//! Reads Guitar Pro 5, 6, 7 and 8 files (`.gp5`, `.gpx`, `.gp`) into the [`model`] types.
 //!
 //! A `.gp` file is a ZIP archive. The music is in `Content/score.gpif`, an XML format
 //! ("GPIF") that Guitar Pro doesn't document. What we know about it, with sources, is in
@@ -20,6 +20,7 @@ use std::collections::BTreeMap;
 use model::Score;
 
 mod container;
+mod gp5;
 mod gpif;
 mod gpx;
 
@@ -75,7 +76,7 @@ pub const FORMATS: &[Format] = &[
     Format {
         extensions: &["gp5"],
         versions: &[5],
-        support: Support::Planned,
+        support: Support::Opens,
         gaps: &[],
     },
     Format {
@@ -86,8 +87,11 @@ pub const FORMATS: &[Format] = &[
     },
 ];
 
-/// Imports a Guitar Pro file (`.gp` or `.gpx`) from its bytes.
+/// Imports a Guitar Pro file (`.gp`, `.gpx` or `.gp5`) from its bytes.
 pub fn import(file: &[u8]) -> Result<Import, Error> {
+    if gp5::version(file).is_some() {
+        return gp5::import(file);
+    }
     let mut import = import_gpif(&read_score_xml(file)?)?;
     // Guitar Pro 6 doesn't write its version into the score.
     if gpx::is_gpx(file) && import.info.gp_version.is_empty() {
@@ -96,7 +100,8 @@ pub fn import(file: &[u8]) -> Result<Import, Error> {
     Ok(import)
 }
 
-/// Unpacks the score XML (GPIF) from the bytes of a `.gp` or `.gpx` file.
+/// Unpacks the score XML (GPIF) from the bytes of a `.gp` or `.gpx` file. `.gp5` files have
+/// none: [`import`] reads them directly.
 pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
     if gpx::is_gpx(file) {
         gpx::read_score_xml(file)
@@ -144,6 +149,8 @@ pub enum Error {
     NotGp7(String),
     #[error("can't read this Guitar Pro 6 file: {0}")]
     Gpx(String),
+    #[error("can't read this Guitar Pro 5 file: {0}")]
+    Gp5(String),
     #[error("the score XML is not well-formed: {0}")]
     Xml(#[from] roxmltree::Error),
     #[error("unexpected content in the score: {0}")]
