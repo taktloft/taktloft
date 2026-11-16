@@ -5,7 +5,7 @@ use std::f64::consts::PI;
 
 use crate::score::{Options, compile, harmonic_number};
 use crate::string::StringVoice;
-use crate::{Action, Attack, Event, Guitar, Kind, Mute, Setup, Touch, etude};
+use crate::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch, etude};
 
 const FS: u32 = 48000;
 
@@ -684,4 +684,32 @@ fn marked_strokes_are_played_as_written() {
     let rolled = &notes[22..];
     assert_eq!(rolled.len(), 6);
     assert!(rolled[5].0 - rolled[0].0 >= u64::from(FS) / 6);
+}
+
+/// Brightness of a signal: RMS of its slope (first difference) over its RMS, which weighs
+/// each frequency by itself, i.e. a rough spectral centroid in Hz.
+fn brightness(x: &[f32]) -> f64 {
+    let slope: Vec<f32> = x.windows(2).map(|w| w[1] - w[0]).collect();
+    rms(&slope) / rms(x) * f64::from(FS) / (2.0 * PI)
+}
+
+#[test]
+fn single_coils_are_brighter_than_humbuckers_and_bridge_than_neck() {
+    let open_d = |pickup: Pickup| {
+        let mut setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
+        setup.pickup = pickup;
+        brightness(&render(&setup, &[(0.0, 2, pluck(50.0))], 0.5))
+    };
+    let all: Vec<(&str, f64)> = Pickup::ALL
+        .iter()
+        .map(|&(name, p)| (name, open_d(p)))
+        .collect();
+    let of = |wanted: &str| all.iter().find(|(name, _)| *name == wanted).unwrap().1;
+    assert!(of("neck-humbucker") < of("bridge-humbucker"));
+    assert!(of("neck-single") < of("middle-single"));
+    assert!(of("middle-single") < of("bridge-single"));
+    assert!(of("neck-humbucker") < of("neck-single"));
+    // The Strat's in-between settings sound two coils in parallel: brighter than the neck
+    // humbucker by far (the clean part of the blind tests, ADR 0005 "Brightness").
+    assert!(of("bridge-middle") > 1.4 * of("neck-humbucker"));
 }

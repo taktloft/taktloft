@@ -168,6 +168,12 @@ read 2026-11-13. **verified**.
   pickup position, sensing width, mixing two pickups, a linear resonant filter, and a static
   nonlinearity from the distance-dependent magnetic flux. **reported**: search summaries,
   2026-11-13
+- Measured pickup values, resonance and the effect of cable and position: in
+  [guitar-physical-model](guitar-physical-model.md), "Pickups and brightness" (Elliott 2025,
+  Sound On Sound 2008; 2026-11-15)
+- No measured centre-to-saddle distances of Strat pickups found (search 2026-11-15: Fender
+  product pages give only the 648 mm scale; a Warmoth thread puts a bridge pickup near the
+  "48th fret", L/16 ≈ 40 mm from the saddle). **reported**
 
 ### Other projects
 

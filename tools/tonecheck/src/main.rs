@@ -131,7 +131,8 @@ struct ChainArgs {
     /// Input trim before the amp, dB (more or less drive)
     #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     trim: f32,
-    /// Pickup: bridge-humbucker, neck-humbucker, bridge-single, neck-single
+    /// Pickup: bridge-humbucker, neck-humbucker, or the five Strat-style settings bridge-single,
+    /// bridge-middle, middle-single, neck-middle, neck-single
     #[arg(long)]
     pickup: Option<String>,
     /// NAM engine: core (NAM's C++ core, the default) or rust (nam-rs)
