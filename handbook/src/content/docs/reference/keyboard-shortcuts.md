@@ -19,6 +19,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> | Previous or next bar |
 | <kbd>Shift</kbd> with the moves above, <kbd>Shift</kbd>+click | Select bars ([looping](/getting-started/play/#loop-a-passage)) |
 | <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping |
+| <kbd>V</kbd> | Switch between the horizontal and the page view ([views](/getting-started/views/)) |
 | <kbd>Esc</kbd> | Clear the selection |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([opening](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |

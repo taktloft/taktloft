@@ -1174,6 +1174,14 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     brackets, grace notes, bends, vibrato, palm mute, let ring, harmonics, dead and ghost
     notes, accents ([ADR 0004](adr/0004-layout-and-rendering.md)). Next: tremolo picking,
     ornaments, collision avoidance between lanes and staves.
+11. ✔ Page view (2026-11-16, [ADR 0004](adr/0004-layout-and-rendering.md), research in
+    [system-breaking](../knowledge/system-breaking.md)): the columns of the horizontal view cut
+    into systems that fill the window (greedy breaking on natural widths), each justified by
+    stretching its columns' elastic spacing (at most 2×, the last system 1.3×); clefs and key
+    at each system start, time signature only where it changes; continuous vertical scroll,
+    toggle **Page view** / V, remembered. Edits re-break from their system on. Not yet: paper
+    pages with margins and page breaks (printing, M4), skylines, manual breaks and "N bars per
+    line" (fixed points of §11 step 3), better than greedy breaking.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

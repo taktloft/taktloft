@@ -66,10 +66,12 @@ export interface Transport {
   readonly name: string;
   config(): Promise<Config>;
   atlas(): Promise<ArrayBuffer>;
-  view(width: number): Promise<ArrayBuffer>;
+  /** Starts a view `width` staff spaces wide: the page view (systems of that width) or the
+   * horizontal one. */
+  view(width: number, page: boolean): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
-  showTracks(tracks: number[] | null, width: number): Promise<ArrayBuffer>;
+  showTracks(tracks: number[] | null, width: number, page: boolean): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
@@ -116,14 +118,14 @@ class TauriTransport implements Transport {
   atlas() {
     return this.bytes("atlas");
   }
-  view(width: number) {
-    return this.bytes("view", { width });
+  view(width: number, page: boolean) {
+    return this.bytes("view", { width, page });
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
   }
-  showTracks(tracks: number[] | null, width: number) {
-    return this.bytes("tracks", { tracks, width });
+  showTracks(tracks: number[] | null, width: number, page: boolean) {
+    return this.bytes("tracks", { tracks, width, page });
   }
   async startFile(): Promise<StartFile> {
     return (await this.tauri.core.invoke("start_file")) as StartFile;
@@ -198,15 +200,15 @@ class HttpTransport implements Transport {
   atlas() {
     return this.bytes("api/atlas");
   }
-  view(width: number) {
-    return this.bytes(`api/view?width=${width}`);
+  view(width: number, page: boolean) {
+    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}`);
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
   }
-  async showTracks(tracks: number[] | null, width: number) {
+  async showTracks(tracks: number[] | null, width: number, page: boolean) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
-    const response = await fetch(`api/tracks?width=${width}${list}`, { method: "POST" });
+    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}${list}`, { method: "POST" });
     if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
     return response.arrayBuffer();
   }

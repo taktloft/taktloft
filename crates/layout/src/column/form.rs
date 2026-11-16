@@ -19,7 +19,7 @@ const REPEAT_AFTER_END_WIDTH: f32 = 0.4 + THIN_BAR + 0.3 + 0.4 + 0.5;
 
 const VOLTA_HOOK: f32 = 1.2;
 const VOLTA_TEXT: f32 = 1.1;
-const VOLTA_LINE: f32 = 0.12;
+pub(super) const VOLTA_LINE: f32 = 0.12;
 const DIRECTION_TEXT: f32 = 1.3;
 const DIRECTION_SIGN: f32 = 3.0;
 const REPEAT_COUNT_TEXT: f32 = 1.1;
