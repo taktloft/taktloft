@@ -4,8 +4,8 @@
 use model::NotePitch;
 
 use crate::protocol::{
-    COMMAND_BYTES, Command, CommandKind, FLAG_CAN_UNDO, FLAG_OFFSETS, FLAG_RESET, decode_command,
-    encode_command,
+    COMMAND_BYTES, Command, CommandKind, FLAG_CAN_UNDO, FLAG_OFFSETS, FLAG_RESET, VERSION,
+    decode_command, encode_command,
 };
 use crate::{Engine, Error};
 
@@ -45,7 +45,7 @@ fn a_view_starts_with_the_system_and_the_first_columns() {
     let mut engine = Engine::demo();
     let message = engine.view(200.0);
     assert_eq!(&message[0..4], b"TKLU");
-    assert_eq!(u32_at(&message, 4), 1);
+    assert_eq!(u32_at(&message, 4), VERSION);
     let flags = u32_at(&message, 8);
     assert_eq!(
         flags & (FLAG_RESET | FLAG_OFFSETS),
@@ -155,4 +155,46 @@ fn the_playhead_moves_right_and_lands_on_beats() {
     let first = column.beats.iter().map(|b| b.x).fold(f32::MAX, f32::min);
     assert_eq!(engine.playhead_x(0, 0.0), Some(first));
     assert_eq!(engine.playhead_x(10_000, 0.0), None);
+}
+
+#[test]
+fn hidden_tracks_leave_the_layout_but_not_the_document() {
+    let mut engine = Engine::demo();
+    let tracks = engine.document().score().tracks.len();
+    let all = engine.layout().model_staves().len();
+    engine.show_tracks(Some(vec![2]));
+    let _ = engine.view(200.0);
+    let shown: Vec<usize> = engine
+        .layout()
+        .model_staves()
+        .iter()
+        .map(|s| s.track)
+        .collect();
+    assert_eq!(shown, vec![2]);
+    assert_eq!(engine.document().score().tracks.len(), tracks);
+    // The playhead still finds its beats.
+    assert!(engine.playhead_x(0, 0.0).is_some());
+    engine.show_tracks(None);
+    assert_eq!(engine.layout().model_staves().len(), all);
+}
+
+#[test]
+fn opening_a_file_replaces_the_song_and_keeps_counting_views() {
+    let mut engine = Engine::demo();
+    engine.show_tracks(Some(vec![1]));
+    let _ = engine.view(100.0);
+    let before = u32_at(&engine.view(100.0), 12);
+    let path = concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../io-gp/tests/alphatab/gp/layout-configuration-multi-track-all.gp"
+    );
+    engine.open(&std::fs::read(path).unwrap()).unwrap();
+    assert_eq!(engine.layout().options().tracks, None, "all tracks shown");
+    assert!(!engine.document().can_undo());
+    assert!(u32_at(&engine.view(100.0), 12) > before);
+
+    // A file that isn't one changes nothing.
+    let title = engine.document().score().meta.title.clone();
+    assert!(engine.open(b"not a Guitar Pro file").is_err());
+    assert_eq!(engine.document().score().meta.title, title);
 }
