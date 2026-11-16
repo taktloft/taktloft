@@ -65,9 +65,11 @@ encoding), [`knowledge/rust-crates.md`](../../knowledge/rust-crates.md).
    playback compiler: ties, hammer-ons and pull-offs, shift and legato slides, slides in and
    out, bend curves, vibrato, palm mute, dead and ghost notes, accents and staccato, natural and
    artificial harmonics (node → harmonic number), tapping, let ring, grace notes; chords are
-   strummed (1.2 ms per string), down on the beat and up off it, which also alternate-picks
-   single notes; ±1.5 ms and ±5 % random variation. Like `audiocheck`: no repeats, no tempo
-   ramps, first staff, meter regions ignored.
+   strummed, down on the rhythm grid and up between, which also alternate-picks single notes,
+   and every stroke is humanized (2026-11-15, see
+   [Humanizing and strumming](#humanizing-and-strumming-2026-11-15); until then 1.2 ms per
+   string, ±1.5 ms and ±5 %). Like `audiocheck`: no repeats, no tempo ramps, first staff,
+   meter regions ignored.
 4. **NAM: the C++ core for the desktop app, `nam-rs` for the web.** Three
    implementations were compared on the same model and input (results below). All three
    compute the same thing: against the C++ core, `nam-rs` and `NeuralAmpModeler-rs` differ by
@@ -391,13 +393,169 @@ step is up to a week of tuning by ear, then one more test, which must reach "go"
 Steps 1–3 are worth doing whatever the outcome: the bass and the web player use the model in
 every plan, and the test tools are needed for any sound decision.
 
+### Humanizing and strumming (2026-11-15)
+
+Part of the tuning step, on the owner's request (2026-11-15): check that the string moves
+like a real one, and make the playing less mechanical: vary everything a player varies, and
+strum chords string by string.
+
+**How the string moves.** A plucked string doesn't swing as one sine-shaped arc: the corners
+of the released triangle run along the string in opposite directions and reflect at bridge
+and fret, so its shape is always made of straight segments (Helmholtz motion; d'Alembert's
+travelling-wave solution; [`string-synthesis-research`](../../knowledge/string-synthesis-research.md)).
+The waveguide is exactly this: its loop carries one round trip of the travelling wave. To
+check it rather than assume it, `StringVoice::shape` rebuilds the string's shape from the
+loop, and a test compares it, an eighth of a period at a time, with the ideal plucked string
+(`a_plucked_string_moves_as_two_travelling_kinks`): correlation 0.980–0.999 for each string
+of a guitar without stiffness and losses, 0.981–0.998 with them (the corners round off, as on
+a real string). `tonecheck shape` draws it. One flaw turned up: the excitation had a net
+slope (its pulse had no negative part), which means the string's end moving; harmless in the
+DI (the pickup comb removes it) but wrong, and a step whenever the next pluck damped the old
+vibration. The excitation now has none.
+
+**The hand** (`crates/guitar/src/hand.rs`). Each stroke draws timing, strength, where the pick
+meets the string, its angle and depth, and the palm's position and pressure for a palm mute;
+each as slow drift (a smooth random curve over seconds, so the hand wanders) plus scatter per
+stroke. The string takes them as a `Touch` with every pluck: position moves the pluck's comb,
+angle widens the contact (darker) and adds scrape, depth makes the pluck louder and brighter
+and damps more of the old vibration, the palm's position moves the palm shelf and its pressure
+sets how much it takes and how fast the note dies. An average `Touch` reproduces the
+calibrated sound of the third blind test. Note ends (±8 ms) and vibrato (depth ±20 %, rate
+±10 %) vary too, and the bar's first beat and the other beats get a light accent (+5 %, +2 %;
+off-beat upstrokes −4 %).
+
+**Strumming.** A strum is one movement of the hand, so all its strings share one draw; the
+pick reaches each string after a time proportional to its distance from the first (about
+4.5 ms per string, faster when harder, at most 30 % of the time to the next stroke), and
+loses a little strength on the way (8 % down, 20 % up). Unmarked strums start 30 % of their
+length ahead of the beat. Guitar Pro's marks are now imported (`model::Stroke`): pick
+direction (PickStroke), brush with its length (Brush, played as long as written, from the
+beat) and arpeggio (40 ms per string). Unmarked chords are strummed on pick parts and plucked
+by separate fingers (together, ±4 ms each) when the part is fingerstyle: a bass, a
+nylon-string guitar, or a guitar part whose chords mostly skip strings (octave shapes don't
+count). The picking direction follows the bar's grid: down on even steps of eighths, or of
+sixteenths or triplets when the bar has them, up between. The étude has two new phrases for
+this, "fingerstyle" and "stroke-marks".
+
+All sizes are judgement, not measurement: no study we found measures strum timing or
+picking variation ([`guitar-physical-model`](../../knowledge/guitar-physical-model.md),
+"Humanizing"). The ears decide: the next blind test.
+
+### Fourth blind test: humanizing (2026-11-15)
+
+The same listener and five excerpts, three sources each: **new** (the model with humanizing and
+strumming, commit 9d59029), **old** (the third test's model; its DI bit-identical to that
+test's) and GP8's DI. GP8's own amped sound was left out, so the amped test puts all three DIs
+through our amp. All DIs were matched to the new model's loudness first. Mean ratings, 0–100:
+
+| Excerpt | DI: new / old / GP8 DI | Amped: new / old / GP8 DI |
+|---|---|---|
+| clean | 52 / 54 / **62** | 57 / 55 / **78** |
+| riff | 49 / 51 / **57** | 55 / 57 / **63** |
+| lead | 51 / **54** / 48 | 54 / 61 / **62** |
+| bass | 53 / 46 / **55** | 66 / 73 / **81** |
+| natural harmonics | **61** / 61 / 59 | **76** / 71 / 55 |
+| **Mean** | **53.2 / 53.2 / 56.2** | **61.6 / 63.4 / 67.8** |
+
+- **Humanizing made no audible difference.** New and old have the same DI mean, and amped
+  the new model is 1.8 points lower. With one listener, that is within the noise.
+- Against GP8's DI through the same amp, our model is −6.2 (new) and −4.4 (old). In the third
+  test that gap was −14.2. GP8's own amped sound wasn't in this test, so the go/no-go rule
+  (against GP8's amp) can't be applied. Absolute ratings also moved between the tests: the
+  old model's unchanged DI went from 51 to 53, and amped from 44 to 63. That shows how much
+  the anchor and the set of sources shape the numbers.
+- The harmonics are now the model's strength (rated most real in both tests, 76 amped). The
+  clean part is the biggest gap: −10 as DI, **−21** amped.
+- The listener's notes. On the riff (DI): "It sounds a bit like A and B [ours] use the neck
+  pickup while C [GP8] uses the bridge. I think that might be what makes C most realistic."
+  The same held for the clean part, where GP8 sounded like the bridge pickup. On the clean
+  part (amped): ours sound "too dark"; GP8 "has a very nice and bright sound, as the steel
+  strings of an electric guitar usually produce."
+
+### Brightness (2026-11-15)
+
+Measured on the clean excerpt's DI against GP8's (third-octave bands, our render minus GP8,
+after loudness matching): ours was 10–20 dB weaker from 3 to 6.4 kHz and 20–25 dB weaker
+above. Per note, partials 3–6 of the low notes were 15–24 dB weaker: a deep comb notch
+where the neck humbucker's two coils and the pick position cancel.
+
+The main cause is **which pickup is sounding**. Each track of a `.gp` file names its RSE
+sound bank and pickup setting (`SoundbankPatch`, `Pickups/OverloudPosition`;
+[gp-file-format](../../knowledge/gp-file-format.md)). GP8's clean track plays
+**"Strat-Guitar", setting 3**; the riff and the lead play "Classic-Guitar", setting 2;
+the harmonics play "Classic-Guitar", setting 0. The listener heard GP8's riff as the bridge
+pickup, so the settings likely count from the neck. That makes the clean track a Strat's
+**bridge and middle single coils together** (switch position 4), and the riff and lead the
+bridge humbucker. Our tests had rendered the clean part, the lead and the harmonics on the
+neck humbucker. The pickup settings' order is an inference, not documented.
+
+The second cause is the **pickup resonance**. We had a humbucker at 3.2 kHz (Q 0.8) and a
+single coil at 3.5 kHz (Q 1.5): values for a long cable into an amp. A DI into an
+interface over a short cable has much less capacitance. A Strat-type coil of ~2.5 H
+against ~270 pF resonates near 6 kHz, with Q 2–3 into a high-impedance input. Two coils in
+parallel halve the inductance, so the resonance goes up by √2
+([guitar-physical-model](../../knowledge/guitar-physical-model.md)).
+
+Changes (lab sweeps on the clean, riff and lead excerpts; scratch code, not in the
+repository):
+
+| Change | Effect, clean excerpt vs GP8 (3–6 kHz / 6–12 kHz) |
+|---|---|
+| Pickups: the five Strat-style settings (`bridge-single`, `bridge-middle`, `middle-single`, `neck-middle`, `neck-single`; coils at 0.04, 0.10 and 0.16 m) | neck humbucker −12.6 / −23.4 dB → bridge + middle at the old resonance −4 / −15 dB |
+| Single-coil resonance 3.5 kHz Q 1.5 → **6 kHz Q 2**; two in parallel **8.5 kHz Q 1.5** | bridge + middle **−0.5 / +1.4 dB** |
+| Humbucker resonance 3.2 kHz Q 0.8 → **4.5 kHz Q 1** | neck humbucker −7.0 / −16.5 dB; riff (bridge humbucker) above 4 kHz from −4 to −15 dB → +1 to −7 dB |
+
+Not changed: a longer treble decay (`t60_high` × 1.6) brightened the riff's sustain a little
+but made the lead's attack 6–9 dB too bright. The pick's contact width barely moved the
+spectrum above 3 kHz. Still open: the clean excerpt is 10–17 dB stronger than GP8 at
+1–1.6 kHz (partials 7–11 of the low notes) with every pickup we tried. This could be GP8's
+particular guitar rather than our model.
+
+A fifth, short blind test (the clean excerpt only, DI and amped) compares four versions: the
+fourth test's sound, the neck humbucker with the new resonance, the Strat bridge + middle,
+and GP8's DI. It shows whether the pickup or the resonance matters to the ear.
+
+### Fifth blind test: brightness (2026-11-16)
+
+The same listener, the clean excerpt only, four sources (all DIs loudness-matched, then the
+same amp): **humanize** (the fourth test's sound: neck humbucker, old resonance), **neckhb**
+(neck humbucker, new 4.5 kHz resonance), **strat** (Strat bridge + middle, 8.5 kHz) and GP8's
+DI. Ratings, 0–100:
+
+| Source | DI | Amped |
+|---|---|---|
+| humanize | 45 | 42 |
+| neckhb | 44 | 30 |
+| strat | 62 | 49 |
+| GP8 DI | **69** | **62** |
+
+- **The pickup matters, the resonance alone does not.** The Strat bridge + middle is the
+  clear step forward: +17 (DI) and +7 (amped) over the fourth test's sound. The neck
+  humbucker with the brighter resonance is no better as DI (−1) and worse amped (−12).
+- GP8's DI is still the most real in both. Against it, the Strat is **−7 as DI** and
+  **−13 amped**; the fourth test's sound is −24 and −20 in this test (−10 and −21 there).
+- The listener's notes name the next problem. DI: the Strat "sounds a lot better, but [GP8]
+  is still the best sound. I now feel like [in the Strat] the strings snarl against the
+  guitar's neck while swinging. Even though it's just DI there's already a lot of noise /
+  drive in the sound, which should not be the case." Amped: GP8 "is truly a clean sound.
+  Everything else sounds super snarly", the Strat included.
+- The model has no fret-buzz or string–fret contact, so the "snarl" must come from somewhere
+  else. Candidates, not yet measured: the 10–17 dB excess at 1–1.6 kHz noted above (partials
+  7–11 of the low notes, made more audible now that the treble is right), the pick's attack
+  noise, and the higher-Q pickup resonance. The amp's clean channel makes a rough DI
+  rougher, so fixing it as DI comes first.
+
+Next: find the snarl's source by measurement (spectrogram of the sustained notes against
+GP8, band by band) and by ear, keep the Strat pickups for the clean part, and take the pickup
+from the file's RSE sound (M1).
+
 ## Exit criteria
 
 | Criterion | Status |
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go" |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go". Fourth test (2026-11-15, without GP8's own amp, so not judged by the rule): −6.2 amped against GP8's DI through our amp (was −14.2), −3.0 as DI; humanizing made no audible difference; the clean part's darkness traced to the pickup choice and resonance. Fifth test (2026-11-16, clean part only): the Strat bridge + middle pickup closes the clean gap to −7 as DI and −13 amped (from −24 and −20); the listener now hears the model as "snarly" |
 
 ## Consequences and open points
 
@@ -427,7 +585,7 @@ every plan, and the test tools are needed for any sound decision.
 - **The cabinet's 128 samples of latency** must be reported for delay compensation, or the
   first partition done directly (zero latency) when it matters.
 - **Score compiler gaps** (M1 playback compiler): repeats, tempo ramps, meter regions, second
-  staves, beat-level vibrato (whammy), Guitar Pro's pick-stroke marks, rasgueado, trills,
-  tremolo picking; slide and grace timings are guesses.
+  staves, beat-level vibrato (whammy), rasgueado, trills, tremolo picking; slide and grace
+  timings are guesses. (Pick-stroke, brush and arpeggio marks are read since 2026-11-15.)
 - **Shipping content**: no amp model or cabinet is shippable yet; the test uses the owner's
   private ones (§12.6, `knowledge/sound-content-licences.md`).

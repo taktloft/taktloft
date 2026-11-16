@@ -24,7 +24,8 @@ use amp::{Chain, Convolver, Engine, NamAmp};
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
 use guitar::score::{Options, Performance, compile};
-use guitar::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup};
+use guitar::string::StringVoice;
+use guitar::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch};
 
 #[global_allocator]
 static ALLOCATOR: audio::CountingAllocator = audio::CountingAllocator;
@@ -87,6 +88,14 @@ enum Command {
     },
     /// Measure how well the string model plays in tune
     Tuning,
+    /// Draw how a plucked string of the model moves, next to the ideal plucked string (SVG)
+    Shape {
+        /// The SVG file to write
+        out: PathBuf,
+        /// String of a 6-string guitar in standard tuning, 1 (high E) to 6 (low E)
+        #[arg(long, default_value_t = 6)]
+        string: u8,
+    },
     /// Prepare a blind listening test: one excerpt from several sources
     Abtest {
         /// Folder for the test files and the test page
@@ -122,7 +131,8 @@ struct ChainArgs {
     /// Input trim before the amp, dB (more or less drive)
     #[arg(long, default_value_t = 0.0, allow_negative_numbers = true)]
     trim: f32,
-    /// Pickup: bridge-humbucker, neck-humbucker, bridge-single, neck-single
+    /// Pickup: bridge-humbucker, neck-humbucker, or the five Strat-style settings bridge-single,
+    /// bridge-middle, middle-single, neck-middle, neck-single
     #[arg(long)]
     pickup: Option<String>,
     /// NAM engine: core (NAM's C++ core, the default) or rust (nam-rs)
@@ -216,6 +226,7 @@ fn main() -> Result<()> {
         Command::Amp { input, wav, chain } => amp_file(&input, &wav, &chain),
         Command::Bench { amp } => bench(&amp),
         Command::Tuning => tuning(),
+        Command::Shape { out, string } => shape(&out, string),
         Command::Abtest {
             out,
             name,
@@ -555,6 +566,7 @@ fn bench(models: &[PathBuf]) -> Result<()> {
                         mute: Mute::Open,
                         harmonic: 1,
                         upstroke: false,
+                        touch: Touch::default(),
                     },
                 });
             }
@@ -691,6 +703,150 @@ fn cents_off(x: &[f32], expected: f64) -> f64 {
     best(fine, 0.02, 13)
 }
 
+/// Eight snapshots, an eighth of a period apart, of a plucked string's shape: the model's
+/// (rebuilt from its loop) over the ideal plucked string's (d'Alembert: the released triangle
+/// as two waves travelling in opposite directions), matched in phase at the first snapshot.
+fn shape(out: &Path, string: u8) -> Result<()> {
+    let setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
+    let specs = setup.strings();
+    if !(1..=6).contains(&string) {
+        bail!("--string must be 1 (high E) to 6 (low E)");
+    }
+    let spec = specs[6 - usize::from(string)];
+    let fs = f64::from(RATE);
+    let mut voice = StringVoice::new(spec, fs, 1);
+    voice.pluck(
+        spec.open_pitch,
+        0.9,
+        Attack::Pick,
+        Mute::Open,
+        1,
+        false,
+        Touch::default(),
+    );
+    let period = fs / (440.0 * ((spec.open_pitch - 69.0) / 12.0).exp2());
+    let beta = spec.pluck_position / spec.scale;
+    let points = 201;
+    let mut buffer = vec![0.0f32; (2.0 * period).round() as usize];
+    voice.render(&mut buffer);
+    let mut shapes = Vec::new();
+    for _ in 0..8 {
+        shapes.push(voice.shape(points));
+        let mut buffer = vec![0.0f32; (period / 8.0).round() as usize];
+        voice.render(&mut buffer);
+    }
+    let ideal = |phase: f64| -> Vec<f64> {
+        let triangle = |x: f64| {
+            if x <= beta {
+                x / beta
+            } else {
+                (1.0 - x) / (1.0 - beta)
+            }
+        };
+        let odd = |x: f64| {
+            let x = x.rem_euclid(2.0);
+            if x < 1.0 {
+                triangle(x)
+            } else {
+                -triangle(2.0 - x)
+            }
+        };
+        (0..points)
+            .map(|p| {
+                let x = p as f64 / (points - 1) as f64;
+                0.5 * (odd(x - 2.0 * phase) + odd(x + 2.0 * phase))
+            })
+            .collect()
+    };
+    let correlation = |a: &[f32], b: &[f64]| {
+        let dot: f64 = a.iter().zip(b).map(|(x, y)| f64::from(*x) * y).sum();
+        let na = a.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>().sqrt();
+        let nb = b.iter().map(|y| y * y).sum::<f64>().sqrt();
+        dot / (na * nb).max(1e-30)
+    };
+    // The phase whose sequence of eight shapes fits best.
+    let start = (0..400)
+        .map(|k| f64::from(k) / 400.0)
+        .max_by(|&a, &b| {
+            let fit = |start: f64| {
+                shapes
+                    .iter()
+                    .enumerate()
+                    .map(|(i, s)| correlation(s, &ideal(start + i as f64 / 8.0)))
+                    .sum::<f64>()
+            };
+            fit(a).total_cmp(&fit(b))
+        })
+        .unwrap_or(0.0);
+
+    let (w, h, pad) = (360.0, 110.0, 14.0);
+    let mut svg = String::new();
+    svg.push_str(&format!(
+        "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"{}\" height=\"{}\" \
+         font-family=\"sans-serif\" font-size=\"11\">\n<rect width=\"100%\" height=\"100%\" \
+         fill=\"white\"/>\n",
+        2.0 * w,
+        4.0 * h + 40.0
+    ));
+    svg.push_str(&format!(
+        "<text x=\"{pad}\" y=\"20\">String {string} ({:.0} Hz), plucked {:.0} mm from the \
+         bridge (left). Grey: ideal plucked string. Black: model.</text>\n",
+        fs / period,
+        spec.pluck_position * 1000.0
+    ));
+    for (i, model) in shapes.iter().enumerate() {
+        let (x0, y0) = ((i % 2) as f64 * w, 30.0 + (i / 2) as f64 * h);
+        let reference = ideal(start + i as f64 / 8.0);
+        let peak = model.iter().fold(0.0f32, |m, y| m.max(y.abs())).max(1e-9);
+        let scale = |values: Vec<f64>| -> String {
+            values
+                .iter()
+                .enumerate()
+                .map(|(p, y)| {
+                    format!(
+                        "{:.1},{:.1}",
+                        x0 + pad + p as f64 / (points - 1) as f64 * (w - 2.0 * pad),
+                        y0 + h / 2.0 - y * (h / 2.0 - pad)
+                    )
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let fit = correlation(model, &reference);
+        // The ideal string at the model's size (least squares).
+        let gain = model
+            .iter()
+            .zip(&reference)
+            .map(|(m, r)| f64::from(*m) * r)
+            .sum::<f64>()
+            / reference.iter().map(|r| r * r).sum::<f64>().max(1e-30);
+        svg.push_str(&format!(
+            "<line x1=\"{:.1}\" y1=\"{:.1}\" x2=\"{:.1}\" y2=\"{:.1}\" stroke=\"#ddd\"/>\n\
+             <polyline fill=\"none\" stroke=\"#aaa\" stroke-width=\"4\" points=\"{}\"/>\n\
+             <polyline fill=\"none\" stroke=\"black\" stroke-width=\"1.2\" points=\"{}\"/>\n\
+             <text x=\"{:.1}\" y=\"{:.1}\">t = {}/8 period, correlation {fit:.3}</text>\n",
+            x0 + pad,
+            y0 + h / 2.0,
+            x0 + w - pad,
+            y0 + h / 2.0,
+            scale(
+                reference
+                    .iter()
+                    .map(|r| r * gain / f64::from(peak))
+                    .collect()
+            ),
+            scale(model.iter().map(|y| f64::from(*y / peak)).collect()),
+            x0 + pad,
+            y0 + 12.0,
+            i
+        ));
+    }
+    svg.push_str("</svg>\n");
+    std::fs::write(out, svg).with_context(|| format!("writing {}", out.display()))?;
+    println!("wrote {}", out.display());
+    Ok(())
+}
+
 fn tuning() -> Result<()> {
     let setups = [
         (
@@ -726,6 +882,7 @@ fn tuning() -> Result<()> {
                         mute: Mute::Open,
                         harmonic: 1,
                         upstroke: false,
+                        touch: Touch::default(),
                     },
                 }];
                 for (i, chunk) in out.chunks_mut(BLOCK).enumerate() {

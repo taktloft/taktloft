@@ -1077,7 +1077,15 @@ test machine (Windows 11, Ryzen 7 3800X, RTX 2070 SUPER, Studio 24c with ASIO), 
   (**−8.6**), DI 51.2 against 52.2 (**−1.0**): **iterate** by the rule; the DI part of "go"
   is met. Taktloft was rated the most real in two DI excerpts. Next, as the rule says: up to a
   week of tuning by ear (the clean part, bass and riff amped; harmonics with less pick noise
-  and more sustain), then one more test, which must reach "go".
+  and more sustain), then one more test, which must reach "go". Fourth test (2026-11-15,
+  humanizing; GP8's own amp left out, so not judged by the rule): humanizing made no audible
+  difference (DI 53.2 both, amped 61.6 vs 63.4); against GP8's DI through our amp −6.2
+  (was −14.2). The clean part is the largest gap (−21 amped, "too dark"): GP8 plays it on a
+  Strat's bridge and middle single coils, we on a neck humbucker, and our pickup resonances
+  fitted a long cable. Added the Strat pickups and DI-like resonances, so the clean part
+  matches GP8's DI above 3 kHz within ±1.5 dB. A short fifth test on the clean part decides
+  (ADR 0005, "Brightness"). Follow-up for M1: take the pickup from the file's RSE sound
+  (`SoundbankPatch`, pickup setting) instead of a fixed default.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP3–8; tab + standard + drum notation; horizontal + page view;

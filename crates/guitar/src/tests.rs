@@ -4,7 +4,8 @@
 use std::f64::consts::PI;
 
 use crate::score::{Options, compile, harmonic_number};
-use crate::{Action, Attack, Event, Guitar, Kind, Mute, Setup, etude};
+use crate::string::StringVoice;
+use crate::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch, etude};
 
 const FS: u32 = 48000;
 
@@ -16,6 +17,7 @@ fn pluck(pitch: f32) -> Action {
         mute: Mute::Open,
         harmonic: 1,
         upstroke: false,
+        touch: Touch::default(),
     }
 }
 
@@ -189,6 +191,7 @@ fn a_palm_mute_keeps_its_body_and_loses_its_treble() {
                     mute,
                     harmonic: 1,
                     upstroke: false,
+                    touch: Touch::default(),
                 },
             )],
             1.0,
@@ -257,6 +260,7 @@ fn harmonics_sound_an_overtone() {
                 mute: Mute::Open,
                 harmonic: 3,
                 upstroke: false,
+                touch: Touch::default(),
             },
         )],
         0.7,
@@ -387,7 +391,7 @@ fn the_compiler_performs_techniques() {
         1
     );
 
-    // Strums: the strummed chords' notes start about a millisecond apart, down then up.
+    // Strums: the pick crosses the six strings in about 20 ms, low to high on a downstroke.
     let strum = etude::phrases()
         .into_iter()
         .find(|p| p.name == "strumming")
@@ -404,5 +408,308 @@ fn the_compiler_performs_techniques() {
         first.iter().map(|e| e.1).collect::<Vec<_>>(),
         [0, 1, 2, 3, 4, 5]
     );
-    assert!(first[5].0 - first[0].0 > 200 && first[5].0 - first[0].0 < 400);
+    let spread = first[5].0 - first[0].0;
+    assert!(
+        spread > u64::from(FS) / 100 && spread < u64::from(FS) / 25,
+        "{spread} frames"
+    );
+}
+
+/// The ideal plucked string, plucked at `beta` of its length from the bridge, at `phase`
+/// (0–1) of a period after release: d'Alembert's two half-size copies of the released
+/// triangle travelling in opposite directions, reflected (inverted) at both ends.
+fn ideal_string(beta: f64, phase: f64, points: usize) -> Vec<f64> {
+    let triangle = |x: f64| {
+        if x <= beta {
+            x / beta
+        } else {
+            (1.0 - x) / (1.0 - beta)
+        }
+    };
+    // The triangle continued as an odd function with a period of twice the string.
+    let odd = |x: f64| {
+        let x = x.rem_euclid(2.0);
+        if x < 1.0 {
+            triangle(x)
+        } else {
+            -triangle(2.0 - x)
+        }
+    };
+    (0..points)
+        .map(|p| {
+            let x = p as f64 / (points - 1) as f64;
+            0.5 * (odd(x - 2.0 * phase) + odd(x + 2.0 * phase))
+        })
+        .collect()
+}
+
+fn correlation(a: &[f32], b: &[f64]) -> f64 {
+    let dot: f64 = a.iter().zip(b).map(|(x, y)| f64::from(*x) * y).sum();
+    let na: f64 = a.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>().sqrt();
+    let nb: f64 = b.iter().map(|y| y * y).sum::<f64>().sqrt();
+    dot / (na * nb).max(1e-30)
+}
+
+/// The phase of the ideal string that looks most like `shape`, and how alike they are.
+fn closest_phase(shape: &[f32], beta: f64) -> (f64, f64) {
+    (0..400)
+        .map(|k| {
+            let phase = f64::from(k) / 400.0;
+            (
+                phase,
+                correlation(shape, &ideal_string(beta, phase, shape.len())),
+            )
+        })
+        .max_by(|a, b| a.1.total_cmp(&b.1))
+        .unwrap()
+}
+
+/// Checks the model's string against the ideal plucked string for 8 eighths of a period
+/// after the first two periods; returns the lowest correlation.
+fn string_motion(spec: crate::string::StringSpec, string: usize) -> f64 {
+    let fs = f64::from(FS);
+    let mut voice = StringVoice::new(spec, fs, 1);
+    voice.pluck(
+        spec.open_pitch,
+        0.9,
+        Attack::Pick,
+        Mute::Open,
+        1,
+        false,
+        Touch::default(),
+    );
+    let period = fs / hz(spec.open_pitch);
+    let beta = spec.pluck_position / spec.scale;
+    let mut out = vec![0.0f32; (2.0 * period).round() as usize];
+    voice.render(&mut out);
+    let mut shapes = Vec::new();
+    for step in 0..8 {
+        let shape = voice.shape(201);
+        let peak = shape.iter().fold(0.0f32, |m, y| m.max(y.abs()));
+        // A string fixed at both ends: no net slope in the loop.
+        assert!(
+            shape[0].abs() < 0.05 * peak && shape[200].abs() < 0.05 * peak,
+            "string {string} step {step}: ends at {:.4} and {:.4} of {peak:.4}",
+            shape[0],
+            shape[200]
+        );
+        shapes.push(shape);
+        let mut out = vec![0.0f32; (period / 8.0).round() as usize];
+        voice.render(&mut out);
+    }
+    // Where the ideal string is in its cycle when we start looking: released from rest, it
+    // looks the same at phase φ and 1 − φ, so the first shape leaves two possibilities. From
+    // there the model must keep moving like it, an eighth of a period per step.
+    let first = closest_phase(&shapes[0], beta).0;
+    [first, 1.0 - first]
+        .into_iter()
+        .map(|start| {
+            shapes
+                .iter()
+                .enumerate()
+                .map(|(step, shape)| {
+                    let phase = start + step as f64 / 8.0;
+                    correlation(shape, &ideal_string(beta, phase, 201))
+                })
+                .fold(1.0f64, f64::min)
+        })
+        .fold(-1.0f64, f64::max)
+}
+
+#[test]
+fn a_plucked_string_moves_as_two_travelling_kinks() {
+    // The owner's question (2026-11-15): a plucked string doesn't swing as a sine but as a
+    // triangle whose corners run up and down the string. Rebuild the model's string shape
+    // from its loop and compare it, an eighth of a period at a time, with the ideal plucked
+    // string (d'Alembert's solution).
+    let setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
+    for (string, spec) in setup.strings().into_iter().enumerate() {
+        // Without stiffness and losses the model is the ideal string, up to the rounding of
+        // the corner by the pick's width (measured 2026-11-15: correlation 0.980–0.999; the
+        // higher strings lower, as an eighth of their period is rounded to whole samples).
+        let ideal = crate::string::StringSpec {
+            inharmonicity: 0.0,
+            t60: 1000.0,
+            t60_high: 1000.0,
+            ..spec
+        };
+        let ideal_alike = string_motion(ideal, string);
+        assert!(
+            ideal_alike > 0.975,
+            "ideal string {string}: correlation {ideal_alike:.4}"
+        );
+        // With them, the kinks round off and the high partials run ahead (stiffness), but
+        // the shape stays that of the plucked string (0.981–0.998).
+        let alike = string_motion(spec, string);
+        assert!(alike > 0.975, "string {string}: correlation {alike:.4}");
+    }
+}
+
+#[test]
+fn a_strum_shares_one_stroke_and_crosses_the_strings_in_order() {
+    let score = etude::score();
+    let strum = etude::phrases()
+        .into_iter()
+        .find(|p| p.name == "strumming")
+        .unwrap();
+    for seed in 1..=10 {
+        let options = Options {
+            seed,
+            ..Options::default()
+        };
+        let perf = compile(&score, strum.track, strum.bars.clone(), FS, &options).unwrap();
+        let plucks: Vec<(u64, u8, Touch, bool)> = perf
+            .events
+            .iter()
+            .filter_map(|e| match e.2 {
+                Action::Pluck {
+                    touch, upstroke, ..
+                } => Some((e.0, e.1, touch, upstroke)),
+                _ => None,
+            })
+            .collect();
+        // Group the plucks into strums: a new strum starts after a gap of 30 ms.
+        let mut strums: Vec<Vec<(u64, u8, Touch, bool)>> = Vec::new();
+        for p in plucks {
+            match strums.last_mut() {
+                Some(last) if p.0 - last.last().unwrap().0 < u64::from(FS) * 3 / 100 => {
+                    last.push(p)
+                }
+                _ => strums.push(vec![p]),
+            }
+        }
+        let mut touches = Vec::new();
+        for strum in strums.iter().filter(|s| s.len() >= 3) {
+            // One movement of the hand: the same touch on every string …
+            assert!(strum.iter().all(|p| p.2 == strum[0].2), "seed {seed}");
+            touches.push(strum[0].2);
+            // … crossing the strings in order: up from the lowest on a downstroke.
+            let strings: Vec<u8> = strum.iter().map(|p| p.1).collect();
+            let mut sorted = strings.clone();
+            sorted.sort_unstable();
+            if strum[0].3 {
+                sorted.reverse();
+            }
+            assert_eq!(strings, sorted, "seed {seed}");
+            // At an even pace: the time between two strings is the same for each step.
+            let steps: Vec<f64> = strum
+                .windows(2)
+                .map(|w| (w[1].0 - w[0].0) as f64 / f64::from(w[0].1.abs_diff(w[1].1)))
+                .collect();
+            for s in &steps {
+                assert!((s - steps[0]).abs() <= 1.5, "seed {seed}: steps {steps:?}");
+            }
+        }
+        // But no two strums alike.
+        assert!(touches.len() >= 4);
+        for pair in touches.windows(2) {
+            assert_ne!(pair[0], pair[1], "seed {seed}");
+        }
+    }
+}
+
+/// The plucks of a compiled phrase: (frame, string, attack, upstroke, touch).
+fn plucks(phrase: &str, options: &Options) -> Vec<(u64, u8, Attack, bool, Touch)> {
+    let score = etude::score();
+    let p = etude::phrases()
+        .into_iter()
+        .find(|p| p.name == phrase)
+        .unwrap();
+    compile(&score, p.track, p.bars, FS, options)
+        .unwrap()
+        .events
+        .iter()
+        .filter_map(|e| match e.2 {
+            Action::Pluck {
+                attack,
+                upstroke,
+                touch,
+                ..
+            } => Some((e.0, e.1, attack, upstroke, touch)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn chords_that_skip_strings_are_fingerpicked() {
+    // The fingerstyle phrase's chords skip strings: fingers, not a pick, each string plucked
+    // by its own finger: at nearly the same time, in no particular order, each a little
+    // differently.
+    let options = Options::default();
+    let notes = plucks("fingerstyle", &options);
+    assert!(notes.iter().all(|n| n.2 == Attack::Finger && !n.3));
+    // The first pinch: strings 0, 3 and 5 within a few milliseconds.
+    let pinch: Vec<_> = notes.iter().take(3).collect();
+    let mut strings: Vec<u8> = pinch.iter().map(|n| n.1).collect();
+    strings.sort_unstable();
+    assert_eq!(strings, [0, 3, 5]);
+    let spread =
+        pinch.iter().map(|n| n.0).max().unwrap() - pinch.iter().map(|n| n.0).min().unwrap();
+    assert!(spread < u64::from(FS) * 9 / 1000, "{spread} frames");
+    assert_ne!(pinch[0].4, pinch[1].4);
+
+    // The same chords with a pick (the strumming phrase) are strummed by one stroke.
+    let strummed = plucks("strumming", &options);
+    assert!(strummed.iter().all(|n| n.2 == Attack::Pick));
+}
+
+#[test]
+fn marked_strokes_are_played_as_written() {
+    let options = Options {
+        humanize: false,
+        ..Options::default()
+    };
+    let notes = plucks("stroke-marks", &options);
+    let beat = |i: usize| &notes[6 * i..6 * i + 6];
+    // A brush down over a 32nd (75 ms at 100 BPM) from the lowest string, starting on the
+    // beat; then one up from the highest.
+    let down = beat(0);
+    assert_eq!(
+        down.iter().map(|n| n.1).collect::<Vec<_>>(),
+        [0, 1, 2, 3, 4, 5]
+    );
+    assert_eq!(down[0].0, 0);
+    assert_eq!(down[5].0 - down[0].0, u64::from(FS) * 75 / 1000);
+    let up = beat(1);
+    assert_eq!(
+        up.iter().map(|n| n.1).collect::<Vec<_>>(),
+        [5, 4, 3, 2, 1, 0]
+    );
+    assert!(up.iter().all(|n| n.3));
+    // Two upstrokes in a row where alternate picking would go down then up: the marks win.
+    let ups: Vec<_> = notes[12..22].iter().collect();
+    assert!(ups.iter().all(|n| n.3), "{ups:?}");
+    // A rolled chord takes longer than a strum (40 ms per string).
+    let rolled = &notes[22..];
+    assert_eq!(rolled.len(), 6);
+    assert!(rolled[5].0 - rolled[0].0 >= u64::from(FS) / 6);
+}
+
+/// Brightness of a signal: RMS of its slope (first difference) over its RMS, which weighs
+/// each frequency by itself, i.e. a rough spectral centroid in Hz.
+fn brightness(x: &[f32]) -> f64 {
+    let slope: Vec<f32> = x.windows(2).map(|w| w[1] - w[0]).collect();
+    rms(&slope) / rms(x) * f64::from(FS) / (2.0 * PI)
+}
+
+#[test]
+fn single_coils_are_brighter_than_humbuckers_and_bridge_than_neck() {
+    let open_d = |pickup: Pickup| {
+        let mut setup = Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64]);
+        setup.pickup = pickup;
+        brightness(&render(&setup, &[(0.0, 2, pluck(50.0))], 0.5))
+    };
+    let all: Vec<(&str, f64)> = Pickup::ALL
+        .iter()
+        .map(|&(name, p)| (name, open_d(p)))
+        .collect();
+    let of = |wanted: &str| all.iter().find(|(name, _)| *name == wanted).unwrap().1;
+    assert!(of("neck-humbucker") < of("bridge-humbucker"));
+    assert!(of("neck-single") < of("middle-single"));
+    assert!(of("middle-single") < of("bridge-single"));
+    assert!(of("neck-humbucker") < of("neck-single"));
+    // The Strat's in-between settings sound two coils in parallel: brighter than the neck
+    // humbucker by far (the clean part of the blind tests, ADR 0005 "Brightness").
+    assert!(of("bridge-middle") > 1.4 * of("neck-humbucker"));
 }

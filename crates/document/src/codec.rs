@@ -20,12 +20,15 @@
 use model::{
     Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, Grace,
     Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar, MeterRegion, Note,
-    NoteEffects, NotePitch, NoteValue, TempoChange, TripletFeel, Tuplet,
+    NoteEffects, NotePitch, NoteValue, Stroke, StrokeDirection, StrokeKind, TempoChange,
+    TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
-/// Format version of every value written by this code.
+/// Format version of every value written by this code, except beats.
 const VERSION: u8 = 1;
+/// Format version of beats: version 2 added the stroke mark (version 1 beats have none).
+const BEAT_VERSION: u8 = 2;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DecodeError {
@@ -142,8 +145,12 @@ struct Writer {
 
 impl Writer {
     fn new(capacity: usize) -> Writer {
+        Writer::with_version(capacity, VERSION)
+    }
+
+    fn with_version(capacity: usize, version: u8) -> Writer {
         let mut bytes = Vec::with_capacity(capacity);
-        bytes.push(VERSION);
+        bytes.push(version);
         Writer { bytes }
     }
 
@@ -202,12 +209,17 @@ struct Reader<'a> {
 impl<'a> Reader<'a> {
     /// `what` names the kind of value in error messages, e.g. "beat".
     fn new(bytes: &'a [u8], what: &'static str) -> Result<Reader<'a>> {
+        Ok(Reader::with_versions(bytes, what, VERSION)?.0)
+    }
+
+    /// A reader for values written with any version from 1 to `newest`, and that version.
+    fn with_versions(bytes: &'a [u8], what: &'static str, newest: u8) -> Result<(Reader<'a>, u8)> {
         let mut reader = Reader { rest: bytes, what };
         let version = reader.u8()?;
-        if version != VERSION {
+        if version == 0 || version > newest {
             return Err(DecodeError::NewerVersion { what, version });
         }
-        Ok(reader)
+        Ok((reader, version))
     }
 
     fn damaged(&self) -> DecodeError {
@@ -311,7 +323,7 @@ impl<'a> Reader<'a> {
 // ---- Beats and notes ------------------------------------------------------------------------
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let mut w = Writer::new(24 + beat.notes.len() * 20);
+    let mut w = Writer::with_version(25 + beat.notes.len() * 20, BEAT_VERSION);
     w.id(beat.id);
     w.u8(beat.duration.value as u8);
     w.u8(beat.duration.dots);
@@ -327,11 +339,55 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
         Some(grace) => grace as u8 + 1,
     });
     w.u8(beat.dynamic as u8);
+    encode_stroke(&mut w, beat.stroke);
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
         encode_note(&mut w, note);
     }
     w.bytes
+}
+
+/// A stroke as one byte, 0 for none, then 1 + 2·kind + direction (kinds: pick, brush,
+/// arpeggio; directions: down, up); a brush is followed by its length.
+fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>) {
+    let Some(stroke) = stroke else {
+        w.u8(0);
+        return;
+    };
+    let kind = match stroke.kind {
+        StrokeKind::Pick => 0,
+        StrokeKind::Brush { .. } => 1,
+        StrokeKind::Arpeggio => 2,
+    };
+    let direction = match stroke.direction {
+        StrokeDirection::Down => 0,
+        StrokeDirection::Up => 1,
+    };
+    w.u8(1 + 2 * kind + direction);
+    if let StrokeKind::Brush { length } = stroke.kind {
+        w.rational(length);
+    }
+}
+
+fn decode_stroke(r: &mut Reader) -> Result<Option<Stroke>> {
+    let code = r.u8()?;
+    if code == 0 {
+        return Ok(None);
+    }
+    let direction = if (code - 1) % 2 == 0 {
+        StrokeDirection::Down
+    } else {
+        StrokeDirection::Up
+    };
+    let kind = match (code - 1) / 2 {
+        0 => StrokeKind::Pick,
+        1 => StrokeKind::Brush {
+            length: r.rational()?,
+        },
+        2 => StrokeKind::Arpeggio,
+        _ => return Err(r.damaged()),
+    };
+    Ok(Some(Stroke { direction, kind }))
 }
 
 fn encode_note(w: &mut Writer, note: &Note) {
@@ -387,11 +443,11 @@ fn encode_note(w: &mut Writer, note: &Note) {
 
 /// The ID of an encoded beat, without decoding the rest.
 pub fn beat_id(bytes: &[u8]) -> Result<Id> {
-    Reader::new(bytes, "beat")?.id()
+    Reader::with_versions(bytes, "beat", BEAT_VERSION)?.0.id()
 }
 
 pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
-    let mut r = Reader::new(bytes, "beat")?;
+    let (mut r, version) = Reader::with_versions(bytes, "beat", BEAT_VERSION)?;
     let id = r.id()?;
     let value = r.lookup(&NOTE_VALUES)?;
     let dots = r.u8()?;
@@ -415,6 +471,11 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         ),
     };
     let dynamic = r.lookup(&DYNAMICS)?;
+    let stroke = if version >= 2 {
+        decode_stroke(&mut r)?
+    } else {
+        None
+    };
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
@@ -430,6 +491,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         },
         grace,
         dynamic,
+        stroke,
         notes,
     })
 }
@@ -860,6 +922,12 @@ mod tests {
             },
             grace: Some(Grace::OnBeat),
             dynamic: Dynamic::FFF,
+            stroke: Some(Stroke {
+                direction: StrokeDirection::Up,
+                kind: StrokeKind::Brush {
+                    length: Rational::new(9, 160),
+                },
+            }),
             notes: vec![
                 Note {
                     id: id(2),
@@ -925,12 +993,37 @@ mod tests {
             },
             grace: None,
             dynamic: Dynamic::MF,
+            stroke: None,
             notes: Vec::new(),
         };
         let bytes = encode_beat(&rest);
-        // Version, ID, six bytes of duration, grace and dynamic, note count.
-        assert_eq!(bytes.len(), 1 + 12 + 6 + 1);
-        assert_eq!(decode_beat(&bytes), Ok(rest));
+        // Version, ID, six bytes of duration, grace and dynamic, stroke, note count.
+        assert_eq!(bytes.len(), 1 + 12 + 6 + 1 + 1);
+        assert_eq!(decode_beat(&bytes), Ok(rest.clone()));
+
+        // Every stroke mark.
+        for direction in [StrokeDirection::Down, StrokeDirection::Up] {
+            for kind in [
+                StrokeKind::Pick,
+                StrokeKind::Arpeggio,
+                StrokeKind::Brush {
+                    length: Rational::ZERO,
+                },
+            ] {
+                let beat = Beat {
+                    stroke: Some(Stroke { direction, kind }),
+                    ..rest.clone()
+                };
+                assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat));
+            }
+        }
+
+        // A beat written before strokes existed (format 1): no stroke byte.
+        let mut old = bytes.clone();
+        old[0] = 1;
+        old.remove(1 + 12 + 6);
+        assert_eq!(decode_beat(&old), Ok(rest.clone()));
+        assert_eq!(beat_id(&old), Ok(rest.id));
     }
 
     #[test]
@@ -960,14 +1053,17 @@ mod tests {
         );
         // A newer format version.
         let mut newer = bytes;
-        newer[0] = 2;
+        newer[0] = BEAT_VERSION + 1;
         assert_eq!(
             decode_beat(&newer),
             Err(DecodeError::NewerVersion {
                 what: "beat",
-                version: 2
+                version: BEAT_VERSION + 1
             })
         );
+        // Format 0 never existed.
+        newer[0] = 0;
+        assert!(decode_beat(&newer).is_err());
     }
 
     #[test]

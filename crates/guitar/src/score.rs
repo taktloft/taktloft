@@ -7,9 +7,18 @@
 //! order (no repeats or jumps) and tempo ramps are ignored, as in `audiocheck`. Unlike there,
 //! the guitar techniques are performed: ties, hammer-ons and pull-offs, slides (shift,
 //! legato, in and out), bends with their curves, vibrato, palm mutes, dead and ghost notes,
-//! accents and staccato, harmonics, tapping and let ring. Chords are strummed (about 1 ms
-//! per string), down on the beat and up off it, and single notes are alternate-picked the
-//! same way. Timing and velocity get a little random variation.
+//! accents and staccato, harmonics, tapping and let ring.
+//!
+//! The picking hand swings down on the bar's rhythm grid (eighths, or sixteenths and triplets
+//! when the bar has them) and up between, which alternate-picks single notes; Guitar Pro's
+//! pick-stroke marks override it. Chords are strummed: the pick crosses the strings one after
+//! the other, its timing set by the distance between the strings (about 4.5 ms per string,
+//! faster when harder), or as long as a marked brush says; arpeggio marks roll the chord.
+//! A guitar part whose chords mostly skip strings, a nylon-string guitar or a bass is played
+//! with fingers instead: the strings of a chord are plucked together, each finger a little
+//! early or late. Every stroke is humanized ([`crate::hand`]): timing, strength, where and how
+//! the pick meets the string, and the palm of a palm mute, drawn once per stroke, so all
+//! strings of a strum share it.
 //!
 //! Units from the GPIF format (`knowledge/gp-file-format.md`): bend values are 25 per
 //! quarter tone (100 = a whole tone), bend offsets are percent of the note's duration; slide
@@ -18,11 +27,11 @@
 
 use std::ops::Range;
 
-use model::{Dynamic, Grace, InstrumentKind, NotePitch, Score};
+use model::{Dynamic, Grace, InstrumentKind, NotePitch, Score, StrokeDirection, StrokeKind};
 use timing::Rational;
 
-use crate::dsp::Rng;
-use crate::{Action, Attack, Event, Guitar, Kind, Mute, Setup};
+use crate::hand::Hand;
+use crate::{Action, Attack, Event, Guitar, Kind, Mute, Setup, Touch};
 
 #[derive(Debug)]
 pub enum Error {
@@ -123,6 +132,10 @@ struct Played {
     pitch: f64,
     velocity: f32,
     upstroke: bool,
+    attack: Attack,
+    touch: Touch,
+    /// Finger vibrato depth (semitones) and rate (Hz), if the note has vibrato.
+    vibrato: (f32, f32),
     tied: bool,
     effects: model::NoteEffects,
     /// Natural harmonic: sounds over the open string.
@@ -175,6 +188,84 @@ impl TempoMap {
         let (start, seconds, rate) = self.segments[i];
         seconds + (pos - start).to_f64() * rate
     }
+}
+
+/// How the notes of one beat are struck.
+#[derive(Clone, Copy, Debug)]
+enum Strike {
+    /// One note, or notes struck at once (grace notes).
+    Together,
+    /// The pick (or a finger) crosses the strings: the first string at `lead` seconds from
+    /// the beat, the last `spread` seconds later.
+    Strum { spread: f64, lead: f64 },
+    /// Each string plucked by its own finger, at nearly the same time.
+    Fingers,
+}
+
+/// The rhythm the picking hand swings in, for one voice of a bar: eighths, or the shortest
+/// note value of the bar if it is shorter (sixteenths, triplets). Down on its even steps.
+fn picking_grid(voice: &model::Voice) -> Rational {
+    voice
+        .beats
+        .iter()
+        .filter(|b| b.grace.is_none())
+        .map(|b| b.duration.length())
+        .filter(|l| *l > Rational::ZERO)
+        .min()
+        .unwrap_or(Rational::new(1, 8))
+        .min(Rational::new(1, 8))
+}
+
+/// `a / b` for a positive `b`.
+fn ratio(a: Rational, b: Rational) -> Rational {
+    a * Rational::new(b.den(), b.num())
+}
+
+/// Does the track's player use fingers rather than a pick? Basses and nylon-string guitars
+/// do; so does a guitar part whose chords mostly skip strings (fingerstyle: a pick would hit
+/// the strings in between). Octave shapes, which skip one string and are played with a pick
+/// with the middle string muted, don't count.
+fn plays_with_fingers(track: &model::Track, bars: Range<usize>) -> bool {
+    let name = track.instrument.gp_type.to_lowercase();
+    if is_bass(track)
+        || track.instrument.midi_program == 24
+        || name.contains("nylon")
+        || name.contains("classical")
+    {
+        return true;
+    }
+    let (mut chords, mut skipping) = (0usize, 0usize);
+    let Some(staff) = track.staves.first() else {
+        return false;
+    };
+    for bar in staff.bars.get(bars).unwrap_or_default() {
+        for beat in bar.beats() {
+            let mut strings: Vec<u8> = beat
+                .notes
+                .iter()
+                .filter(|n| !n.tied)
+                .filter_map(|n| match n.pitch {
+                    NotePitch::Fretted { string, .. } => Some(string),
+                    _ => None,
+                })
+                .collect();
+            strings.sort_unstable();
+            strings.dedup();
+            let (Some(&low), Some(&high)) = (strings.first(), strings.last()) else {
+                continue;
+            };
+            if strings.len() < 2 {
+                continue;
+            }
+            chords += 1;
+            let span = usize::from(high - low) + 1;
+            let gaps = span - strings.len();
+            if (strings.len() >= 3 && gaps > 0) || gaps >= 2 {
+                skipping += 1;
+            }
+        }
+    }
+    chords >= 4 && 2 * skipping > chords
 }
 
 /// Is this track a bass? General MIDI programs 33–40, or Guitar Pro calls it one.
@@ -232,30 +323,30 @@ pub fn compile(
     let origin = tempo.seconds(bar_starts[bars.start]);
     let seconds = |p: Rational| tempo.seconds(p) - origin;
 
-    let mut rng = Rng::new(options.seed);
-    let mut jitter = |range: f32| {
-        if options.humanize {
-            rng.bipolar() * range
-        } else {
-            0.0
-        }
-    };
+    let fingers = plays_with_fingers(t, bars.clone());
+    let mut hand = Hand::new(options.humanize, options.seed);
 
     let mut played: Vec<Played> = Vec::new();
     for i in bars.clone() {
         let bar = &staff.bars[i];
+        let beat_unit = Rational::new(
+            1,
+            i64::from(score.master_bars[i].time_signature.denominator.max(1)),
+        );
         for voice in &bar.voices {
+            let grid = picking_grid(voice);
             let mut onset = bar_starts[i];
             for beat in &voice.beats {
                 let length = beat.duration.length();
-                let in_bar = onset - bar_starts[i];
-                // Down on the beat, up off it; for 16ths, down on the eighths.
-                let per_whole = if length <= Rational::new(1, 16) { 8 } else { 4 };
-                let upstroke = (in_bar * Rational::integer(per_whole)).den() != 1;
+                let at = onset;
+                if beat.grace.is_none() {
+                    onset += length;
+                }
+                let in_bar = at - bar_starts[i];
                 let (start, end) = match beat.grace {
-                    Some(Grace::BeforeBeat) => (seconds(onset) - 0.06, seconds(onset)),
-                    Some(Grace::OnBeat) => (seconds(onset), seconds(onset) + 0.06),
-                    None => (seconds(onset), seconds(onset + length)),
+                    Some(Grace::BeforeBeat) => (seconds(at) - 0.06, seconds(at)),
+                    Some(Grace::OnBeat) => (seconds(at), seconds(at) + 0.06),
+                    None => (seconds(at), seconds(at + length)),
                 };
                 let mut notes: Vec<(u8, u8, &model::Note)> = beat
                     .notes
@@ -266,19 +357,111 @@ pub fn compile(
                     })
                     .filter(|(s, _, _)| usize::from(*s) < tuning.len())
                     .collect();
-                notes.sort_by_key(|(s, _, _)| *s);
-                if upstroke {
-                    notes.reverse();
+                if notes.is_empty() {
+                    continue;
                 }
-                let beat_jitter = f64::from(jitter(0.0015));
-                for (rank, (string, fret, note)) in notes.iter().enumerate() {
-                    let open = f64::from(tuning[usize::from(*string)]);
-                    let strum = if beat.grace.is_none() && notes.len() > 1 {
-                        rank as f64 * 0.0012
-                    } else {
-                        0.0
+                notes.sort_by_key(|(s, _, _)| *s);
+
+                // The picking hand swings down on the grid and up between, whether it hits
+                // the strings or not (alternate picking, strumming); a mark in the score
+                // overrides that.
+                let on_grid = ratio(in_bar, grid);
+                let down = match beat.stroke {
+                    Some(stroke) => stroke.direction == StrokeDirection::Down,
+                    None => on_grid.den() == 1 && on_grid.num() % 2 == 0,
+                };
+                // Players lean on the bar's first beat and on the beats, lightly on what is
+                // between.
+                let accent = if !options.humanize {
+                    1.0
+                } else if in_bar == Rational::ZERO {
+                    1.05
+                } else if ratio(in_bar, beat_unit).den() == 1 {
+                    1.02
+                } else if down {
+                    1.0
+                } else {
+                    0.96
+                };
+                let written = velocity(beat.dynamic) * accent;
+                let mut stroke = hand.stroke(start, written);
+                // Nothing can be played before the performance starts.
+                stroke.timing = stroke.timing.max(-start);
+
+                // Strings the hand strikes (a tie continues a note without striking it).
+                let struck: Vec<u8> = notes
+                    .iter()
+                    .filter(|(_, _, n)| !n.tied)
+                    .map(|(s, _, _)| *s)
+                    .collect();
+                let lowest = struck.iter().copied().min().unwrap_or(0);
+                let highest = struck.iter().copied().max().unwrap_or(0);
+                let crossed = f64::from(highest - lowest);
+                let beat_seconds = |l: Rational| seconds(at + l) - seconds(at);
+                let strike = if beat.grace.is_some() || struck.len() < 2 {
+                    Strike::Together
+                } else {
+                    // A strum: the pick crosses the strings one after the other, about
+                    // 4.5 ms per string (faster when harder), but never taking more than a
+                    // third of the time until the next stroke of the grid.
+                    let natural = || {
+                        let per_string = 0.0045 / (0.6 + 0.6 * f64::from(written)) / stroke.speed;
+                        (per_string * crossed).min(0.3 * beat_seconds(grid))
                     };
-                    let mut v = velocity(beat.dynamic) * (1.0 + jitter(0.05));
+                    match beat.stroke.map(|s| s.kind) {
+                        Some(StrokeKind::Brush { length }) if length > Rational::ZERO => {
+                            Strike::Strum {
+                                spread: beat_seconds(length),
+                                lead: 0.0,
+                            }
+                        }
+                        Some(StrokeKind::Arpeggio) => Strike::Strum {
+                            spread: (0.04 * crossed).min(0.5 * beat_seconds(length)),
+                            lead: 0.0,
+                        },
+                        Some(_) => Strike::Strum {
+                            spread: natural(),
+                            lead: 0.0,
+                        },
+                        // Unmarked: fingers pluck together, a pick strums, starting a little
+                        // ahead so the strum's weight falls on the beat.
+                        None if fingers => Strike::Fingers,
+                        None => {
+                            let spread = natural();
+                            Strike::Strum {
+                                spread,
+                                lead: (-0.3 * spread).max(-(start + stroke.timing)),
+                            }
+                        }
+                    }
+                };
+
+                for (string, fret, note) in &notes {
+                    let open = f64::from(tuning[usize::from(*string)]);
+                    let mut draw = stroke;
+                    let mut offset = 0.0;
+                    let mut v = written;
+                    match strike {
+                        Strike::Strum { spread, lead } if !note.tied => {
+                            let distance = f64::from(if down {
+                                string - lowest
+                            } else {
+                                highest - string
+                            });
+                            let along = if crossed > 0.0 {
+                                distance / crossed
+                            } else {
+                                0.0
+                            };
+                            offset = lead + spread * along;
+                            // The pick loses a little speed and grip on its way across, more
+                            // on the way up.
+                            v *= (1.0 - if down { 0.08 } else { 0.2 } * along) as f32;
+                        }
+                        Strike::Fingers => draw = hand.finger(&stroke),
+                        _ => {}
+                    }
+                    v *= draw.velocity;
                     let mut end = end;
                     let fx = &note.effects;
                     if fx.ghost {
@@ -295,20 +478,27 @@ pub fn compile(
                     if fx.dead {
                         end = end.min(start + 0.06);
                     }
+                    // The fretting hand lets go a little early or late.
+                    end += hand.jitter((0.1 * (end - start)).min(0.008));
+                    let note_start = start + draw.timing + offset;
                     played.push(Played {
-                        start: (start + strum + beat_jitter).max(0.0),
-                        end: end.max(start + 0.005),
+                        start: note_start.max(0.0),
+                        end: end.max(note_start + 0.005),
                         string: *string,
                         pitch: open + f64::from(*fret),
                         velocity: v.clamp(0.05, 1.0),
-                        upstroke,
+                        upstroke: !fingers && !down,
+                        attack: if fingers {
+                            Attack::Finger
+                        } else {
+                            Attack::Pick
+                        },
+                        touch: draw.touch,
+                        vibrato: ((0.3 * hand.vary(0.2)) as f32, (5.5 * hand.vary(0.1)) as f32),
                         tied: note.tied,
                         effects: note.effects.clone(),
                         open_pitch: open,
                     });
-                }
-                if beat.grace.is_none() {
-                    onset += length;
                 }
             }
         }
@@ -334,10 +524,6 @@ pub fn compile(
     for string in 0..tuning.len() as u8 {
         let mut on_string: Vec<&Played> = played.iter().filter(|p| p.string == string).collect();
         on_string.sort_by(|a, b| a.start.total_cmp(&b.start));
-        let attack = match kind {
-            Kind::Bass => Attack::Finger,
-            Kind::Guitar => Attack::Pick,
-        };
         for (i, note) in on_string.iter().enumerate() {
             let prev = i.checked_sub(1).map(|j| on_string[j]);
             let next = on_string.get(i + 1).copied();
@@ -370,10 +556,11 @@ pub fn compile(
                         Action::Pluck {
                             pitch,
                             velocity: note.velocity * 0.7,
-                            attack,
+                            attack: note.attack,
                             mute: Mute::Open,
                             harmonic: 1,
                             upstroke: note.upstroke,
+                            touch: note.touch,
                         },
                     );
                 }
@@ -426,7 +613,7 @@ pub fn compile(
                     Action::Pluck {
                         pitch: (from + f64::from(bend_start)) as f32,
                         velocity: note.velocity,
-                        attack: if fx.tapped { Attack::Tap } else { attack },
+                        attack: if fx.tapped { Attack::Tap } else { note.attack },
                         mute: if fx.dead {
                             Mute::Dead
                         } else if fx.palm_mute {
@@ -436,6 +623,7 @@ pub fn compile(
                         },
                         harmonic,
                         upstroke: note.upstroke,
+                        touch: note.touch,
                     },
                 );
                 if from != base {
@@ -492,8 +680,8 @@ pub fn compile(
                     note.start,
                     string,
                     Action::Vibrato {
-                        depth: 0.3,
-                        rate: 5.5,
+                        depth: note.vibrato.0,
+                        rate: note.vibrato.1,
                     },
                 );
             }

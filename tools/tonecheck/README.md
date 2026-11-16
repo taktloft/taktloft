@@ -19,6 +19,7 @@ cargo build --release -p tonecheck
 ./target/release/tonecheck amp --input recorded-di.wav --amp amp.nam --ir cab.wav --wav recorded-amp.wav
 ./target/release/tonecheck bench --amp amp.nam
 ./target/release/tonecheck tuning
+./target/release/tonecheck shape string.svg --string 6                 # how a plucked string moves
 ./target/release/tonecheck abtest --out test --name lead --source taktloft=ours.wav --source gp8=gp8.wav
 ```
 
@@ -37,7 +38,7 @@ like the songs themselves. The étude is ours and may be shared.
 | `--ir CAB.wav` | cabinet impulse response; default: a built-in stand-in (a filter shaped like a 4×12, not a captured cabinet) |
 | `--no-cab` | no cabinet (for models that already include one; `tonecheck` says so if the model's metadata does) |
 | `--trim dB` | more or less drive into the amp |
-| `--pickup P` | `bridge-humbucker` (guitar default), `neck-humbucker`, `bridge-single`, `neck-single` |
+| `--pickup P` | `bridge-humbucker` (guitar default), `neck-humbucker`, and the five settings of a Strat-style set of single coils: `bridge-single`, `bridge-middle`, `middle-single`, `neck-middle`, `neck-single` |
 | `--engine E` | which implementation runs the NAM model: `core` (NAM's C++ core, the default) or `rust` (`nam-rs`, as in the web version) |
 
 Levels: the DI signal treats 0 dBFS as +12 dBu, so a hard strum peaks around −10 dBFS and a
@@ -49,7 +50,9 @@ normalized to −18 dB with the loudness it records, as the NAM plugin's "normal
 
 **`etude`** renders each phrase of the built-in technique étude (`crates/guitar/src/etude.rs`:
 clean arpeggio, strumming, palm-muted riff, lead with bends, slides, hammer-ons and vibrato,
-natural harmonics, a bass line, a 7-string riff) to `<phrase>-di.wav` and, with `--amp`,
+natural harmonics, fingerstyle, strokes marked in the score (brushes, pick directions, a
+rolled chord), a bass line, a 7-string riff). Playing is humanized as in `render` (ADR 0005,
+"Humanizing and strumming"), so the same phrase differs from note to note. to `<phrase>-di.wav` and, with `--amp`,
 `<phrase>-amp.wav`. `--tab` prints it as tab instead, to type it into Guitar Pro.
 
 **`render`** plays a guitar or bass track of a `.gp` file: bars in order without repeats, the
@@ -65,6 +68,10 @@ with all eight strings of an 8-string sounding, each `--amp` model on the étude
 engines (with how far their outputs differ: about −43 dB on a WaveNet, from NAM core's fast
 tanh), and the cabinet convolution (40 ms and 500 ms impulse responses). Allocations must be 0
 (counted for Rust code; NAM core's own heap isn't seen by the counter, ADR 0005).
+
+**`shape`** plucks a string of a 6-string guitar (`--string` 1 = high E … 6 = low E) and
+draws its shape eight times, an eighth of a period apart, over the ideal plucked string's
+(two kinks travelling in opposite directions), as an SVG with the correlation of each pair.
 
 **`tuning`** plucks every string at frets 0, 5, 12, 17 and 24 (6- and 8-string guitar,
 5-string bass) and prints how far the fundamental is from equal temperament, in cents.

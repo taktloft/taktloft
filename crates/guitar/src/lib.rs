@@ -20,6 +20,7 @@
 
 pub mod dsp;
 pub mod etude;
+pub mod hand;
 pub mod score;
 pub mod string;
 
@@ -33,20 +34,30 @@ pub enum Kind {
     Bass,
 }
 
-/// Which pickup the DI comes from.
+/// Which pickup the DI comes from. The single coils are a Stratocaster-style set with its
+/// five-way switch: three single coils and the two in-between settings, which sound two
+/// neighbouring pickups in parallel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Pickup {
     BridgeHumbucker,
     NeckHumbucker,
     BridgeSingleCoil,
+    /// Bridge and middle single coil together.
+    BridgeMiddle,
+    MiddleSingleCoil,
+    /// Middle and neck single coil together.
+    NeckMiddle,
     NeckSingleCoil,
 }
 
 impl Pickup {
-    pub const ALL: [(&str, Pickup); 4] = [
+    pub const ALL: [(&str, Pickup); 7] = [
         ("bridge-humbucker", Pickup::BridgeHumbucker),
         ("neck-humbucker", Pickup::NeckHumbucker),
         ("bridge-single", Pickup::BridgeSingleCoil),
+        ("bridge-middle", Pickup::BridgeMiddle),
+        ("middle-single", Pickup::MiddleSingleCoil),
+        ("neck-middle", Pickup::NeckMiddle),
         ("neck-single", Pickup::NeckSingleCoil),
     ];
 }
@@ -90,7 +101,11 @@ impl Setup {
             (Kind::Bass, _) => [0.125, 0.125],
             (_, Pickup::BridgeHumbucker) => [0.032, 0.050],
             (_, Pickup::NeckHumbucker) => [0.145, 0.163],
+            // Two pickups in parallel: the DI is the mean of both readouts.
             (_, Pickup::BridgeSingleCoil) => [0.04, 0.04],
+            (_, Pickup::BridgeMiddle) => [0.04, 0.10],
+            (_, Pickup::MiddleSingleCoil) => [0.10, 0.10],
+            (_, Pickup::NeckMiddle) => [0.10, 0.16],
             (_, Pickup::NeckSingleCoil) => [0.16, 0.16],
         };
         self.tuning
@@ -147,6 +162,39 @@ pub enum Mute {
     Dead,
 }
 
+/// How the hand meets the string for one pluck: where and how the pick (or finger) strikes,
+/// and where the palm rests for a palm mute. No two strokes of a player are the same; the
+/// score compiler varies these from stroke to stroke (one draw per strum, shared by all its
+/// strings). [`Touch::default`] is an average stroke.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Touch {
+    /// Distance of the pick from the bridge, as a factor of the instrument's usual one.
+    pub position: f32,
+    /// How far the pick is turned away from hitting the string square on, in degrees
+    /// (0–45). A turned pick slides off the string more gradually (a softer, darker attack)
+    /// and scrapes along it (more pick noise on wound strings).
+    pub angle: f32,
+    /// How deep the pick reaches past the string, 0 (just catches it) to 1 (dug in). Deeper
+    /// strokes are louder and brighter, and damp more of the old vibration first.
+    pub depth: f32,
+    /// Distance of the palm from the bridge for a palm mute, as a factor of the usual one.
+    pub palm_position: f32,
+    /// How firmly the palm rests on the strings, 0 (barely touching) to 1 (pressed).
+    pub palm_pressure: f32,
+}
+
+impl Default for Touch {
+    fn default() -> Touch {
+        Touch {
+            position: 1.0,
+            angle: 10.0,
+            depth: 0.5,
+            palm_position: 1.0,
+            palm_pressure: 0.5,
+        }
+    }
+}
+
 /// What happens on one string. Pitches are MIDI note numbers with fractions (fretted pitch;
 /// a harmonic's overtone is added by the string).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -160,6 +208,7 @@ pub enum Action {
         /// 1 for a normal note; n for the n-th harmonic.
         harmonic: u8,
         upstroke: bool,
+        touch: Touch,
     },
     /// New pitch without picking (hammer-on, pull-off, legato slide arrival).
     Legato {
@@ -186,7 +235,8 @@ pub struct Event {
 /// The strings of one instrument plus its pickup: events in, mono DI out.
 pub struct Guitar {
     strings: Vec<StringVoice>,
-    /// Pickup inductance against cable capacitance: a resonant lowpass.
+    /// Pickup inductance against the capacitance of the coil and a short cable into a DI or
+    /// interface: a resonant lowpass.
     tone: Biquad,
     dc: DcBlocker,
 }
@@ -200,10 +250,14 @@ impl Guitar {
             .enumerate()
             .map(|(i, spec)| StringVoice::new(spec, fs, 0x9E37_79B9 ^ ((i as u32 + 1) * 7919)))
             .collect();
+        // A humbucker has more inductance than a single coil, so it resonates lower; two
+        // single coils in parallel halve the inductance and resonate √2 higher, with a little
+        // less Q (ADR 0005, "Brightness"; knowledge/guitar-physical-model.md).
         let (resonance, q) = match (setup.kind, setup.pickup) {
             (Kind::Bass, _) => (1200.0, 0.8),
-            (_, Pickup::BridgeHumbucker | Pickup::NeckHumbucker) => (3200.0, 0.8),
-            _ => (3500.0, 1.5),
+            (_, Pickup::BridgeHumbucker | Pickup::NeckHumbucker) => (4500.0, 1.0),
+            (_, Pickup::BridgeMiddle | Pickup::NeckMiddle) => (8500.0, 1.5),
+            _ => (6000.0, 2.0),
         };
         Guitar {
             strings,
@@ -260,7 +314,16 @@ impl Guitar {
                 mute,
                 harmonic,
                 upstroke,
-            } => string.pluck(f64::from(pitch), velocity, attack, mute, harmonic, upstroke),
+                touch,
+            } => string.pluck(
+                f64::from(pitch),
+                velocity,
+                attack,
+                mute,
+                harmonic,
+                upstroke,
+                touch,
+            ),
             Action::Legato {
                 pitch,
                 velocity,

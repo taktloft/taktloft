@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-15
 area: formats
 ---
 
@@ -98,6 +98,15 @@ in the benchmark file are **verified**.
   `<Flat/>`. **verified**: own analysis. alphaTab also accepts a track-level tuning that applies
   to all staves. **reported**: alphaTab
 - MIDI program: `Sounds/Sound/MIDI/Program`. **verified**: own analysis
+- The RSE sound of a track: `Sounds/Sound/RSE/SoundbankPatch` names the sampled instrument
+  (seen: Strat-Guitar, Classic-Guitar, D-Steel, Sting-Bass, Drumkit-Master), and
+  `RSE/Pickups/OverloudPosition` the pickup setting (0–4 seen), with `Volumes` and `Tones`
+  per pickup and an `EffectChain` of effect ids with parameters. `Sound/Path` gives the
+  preset ("Stringed/Electric Guitars/Clean Guitar"). **verified**: own analysis of the S4
+  excerpts, 2026-11-15. What each pickup number means isn't documented; on a 3-way guitar,
+  setting 2 sounds like the bridge pickup to our listener, so the numbers likely count from
+  the neck. **unverified** ([guitar-physical-model](guitar-physical-model.md), "Pickups and
+  brightness")
 - Other track elements in the benchmark: Color ("r g b"), Transpose (Chromatic, Octave: guitars
   −1 octave, i.e. written an octave higher), Lyrics, Automations, RSE, MidiConnection,
   PlaybackState, AudioEngineState, SystemsLayout, NotationPatch. **verified**: own analysis
@@ -116,6 +125,16 @@ in the benchmark file are **verified**.
   PrimaryPickupTone, Slapped, Popped). **verified**: own analysis. alphaTab also reads Tremolo,
   Chord, Arpeggio, FreeText, Legato, Ottavia, Lyrics, Slashed, DeadSlapped, Golpe, Wah, Timer,
   Brush, PickStroke, VibratoWTremBar, Barre, Rasgueado. **reported**: alphaTab
+- Stroke marks on a beat: `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
+  direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
+  `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter,
+  from the first string to the last (alphaTab spreads it evenly over the notes), and a
+  `<Arpeggio>Down|Up</Arpeggio>` beat element. Brushes in real files also carry
+  `XProperty id="687935490"` with a float (0.18, 0.77 seen); its meaning is unknown.
+  **verified**: own analysis of real files (2026-11-15) and alphaTab `GpifParser.ts`,
+  `Beat.ts` ("duration of the brush between the notes in midi ticks"),
+  `MidiFileGenerator.ts` `_fillBrushInfo`, main branch, checked 2026-11-15. Imported since
+  2026-11-15 (`model::Stroke`)
 
 ### Notes
 
@@ -171,6 +190,8 @@ in the benchmark file are **verified**.
 - `https://raw.githubusercontent.com/CoderLine/alphaTab/develop/src/importer/GpifParser.ts`:
   404; the repository is now a monorepo, the parser is under `packages/alphatab/src/importer/`
   (2026-11-09)
+- Searching for how GP's RSE pickup settings are numbered found nothing beyond GP6's note
+  that the sound bank list shows the pickup-selector position (search, 2026-11-15)
 
 ## Open questions
 
@@ -179,6 +200,7 @@ in the benchmark file are **verified**.
 - Does `Midi` include the capo? (needs a file with a capo)
 - Bend units, slide and accent bits are known from alphaTab only; confirm against what GP8
   shows for a file with each (the étude typed into GP8 in S4's listening test would do)
+- What `XProperty 687935490` (a float on brushes) means
 - `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined in
   alphaTab yet)
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
@@ -194,3 +216,5 @@ in the benchmark file are **verified**.
   line (verified in open-source-licences)
 - 2026-11-11: drum `StaffLine` meaning (spike S2)
 - 2026-11-11: bend units, slide flags and accent bits from alphaTab's parser (spike S4)
+- 2026-11-15: PickStroke, Brush (with its length XProperty) and Arpeggio beat marks
+- 2026-11-15: RSE sound bank patch and pickup setting

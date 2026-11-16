@@ -19,7 +19,7 @@
 //!    └─ staves          a piano has two; tuning and capo are per staff
 //!       ├─ bars         bars[i] belongs to master_bars[i]
 //!       │  └─ voices    up to 4
-//!       │     └─ beats  duration, grace, dynamic; a beat without notes is a rest
+//!       │     └─ beats  duration, grace, dynamic, stroke; a beat without notes is a rest
 //!       │        └─ notes   string + fret, pitch, or drum piece; tie; effects
 //!       └─ regions      polymeter: own bars for a range of master bars (module `meter`)
 //! ```
@@ -308,8 +308,36 @@ pub struct Beat {
     /// Grace beats are played before or on the following beat and don't fill the bar.
     pub grace: Option<Grace>,
     pub dynamic: Dynamic,
+    /// A pick-stroke, strum or arpeggio mark, if the beat has one.
+    pub stroke: Option<Stroke>,
     /// Empty: the beat is a rest.
     pub notes: Vec<Note>,
+}
+
+/// How the strings of a beat are struck, as marked in the score (Guitar Pro's PickStroke,
+/// Brush and Arpeggio). Unmarked beats are left to the player (or the playback compiler).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub struct Stroke {
+    pub direction: StrokeDirection,
+    pub kind: StrokeKind,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StrokeDirection {
+    /// From the lowest string towards the highest.
+    Down,
+    Up,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum StrokeKind {
+    /// The pick's direction only.
+    Pick,
+    /// A strum whose notes are spread over `length` (whole notes, from the first string to
+    /// the last); zero when the score doesn't say.
+    Brush { length: Rational },
+    /// A rolled (arpeggiated) chord.
+    Arpeggio,
 }
 
 impl Beat {
@@ -534,6 +562,7 @@ mod tests {
             duration: duration(NoteValue::Eighth, 0, None),
             grace: None,
             dynamic: Dynamic::MF,
+            stroke: None,
             notes: Vec::new(),
         };
         assert_eq!(beat.bar_fill(), Rational::new(1, 8));
