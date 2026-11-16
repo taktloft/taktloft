@@ -13,9 +13,6 @@ on:
   workflow_dispatch:
   push:
     tags: ["v*"]
-    # Temporary: a workflow can only be started by hand once it is on main, so this branch
-    # triggers it once to try it. Removed again before merging.
-    branches: [installers]
 
 permissions:
   contents: read
@@ -33,6 +30,7 @@ env:
 
 jobs:
   installers:
+    name: ${{ matrix.artifact }}
     strategy:
       fail-fast: false
       matrix:
