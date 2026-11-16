@@ -2,11 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import { defineConfig } from "vite";
+import solid from "vite-plugin-solid";
 
 // The UI is a static bundle: the Tauri app embeds `dist/`, and `tools/devserver` serves it
 // to a browser. Relative paths, so both work.
 export default defineConfig({
   base: "./",
+  // Solid compiles JSX into direct DOM updates; only the panels use it (plan §8).
+  plugins: [solid()],
   clearScreen: false,
   build: {
     target: "es2022",

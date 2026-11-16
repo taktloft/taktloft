@@ -6,6 +6,10 @@ use std::path::Path;
 use super::*;
 use audio::EventKind;
 
+// Counts allocations on threads marked as the audio thread.
+#[global_allocator]
+static ALLOC: audio::CountingAllocator = audio::CountingAllocator;
+
 const RATE: f64 = 1000.0;
 
 fn score(file: &str) -> Score {
@@ -13,6 +17,15 @@ fn score(file: &str) -> Score {
         .join("../io-gp/tests/alphatab")
         .join(file);
     io_gp::import(&std::fs::read(path).unwrap()).unwrap().score
+}
+
+/// Every track on the SoundFont, as before the guitar engine: for the tests of the timeline
+/// that count note-ons.
+fn soundfont() -> Settings {
+    Settings {
+        soundfont_tracks: (0..64).collect(),
+        ..Settings::default()
+    }
 }
 
 /// Note-on frames of a sequence over its first `frames` frames.
@@ -31,9 +44,9 @@ fn note_ons(sequence: &mut Sequence, frames: u32) -> Vec<(u32, u8)> {
 #[test]
 fn plain_play_follows_the_performance() {
     let score = score("gp5/repeat-close.gp5");
-    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let plan = Plan::new(&score, 0, &soundfont()).unwrap();
     let t = &plan.timeline;
-    let sequences = plan.sequences(RATE);
+    let sequences = plan.sequences(&score, RATE);
     assert_eq!(sequences.len(), score.tracks.len() + 1);
     // Every note of track 0 is cued at its performance time.
     let mut first = sequences[0].clone();
@@ -84,7 +97,7 @@ fn count_in_and_metronome_click() {
             beats: t.count_in_beats
         }
     );
-    let mut clicks = plan.sequences(RATE).pop().unwrap();
+    let mut clicks = plan.sequences(&score, RATE).pop().unwrap();
     let ons = note_ons(&mut clicks, (t.count_in * RATE) as u32 + 10);
     // The count-in's beats, the first accented, then the first bar's accent at its end.
     assert_eq!(ons.len() as u32, t.count_in_beats + 1);
@@ -100,18 +113,18 @@ fn count_in_and_metronome_click() {
 #[test]
 fn half_speed_doubles_the_times() {
     let score = score("gp5/repeat-close.gp5");
-    let normal = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let normal = Plan::new(&score, 0, &soundfont()).unwrap();
     let half = Plan::new(
         &score,
         0,
         &Settings {
             speed: 0.5,
-            ..Settings::default()
+            ..soundfont()
         },
     )
     .unwrap();
-    let a = note_ons(&mut normal.sequences(RATE)[0].clone(), 1_000_000);
-    let b = note_ons(&mut half.sequences(RATE)[0].clone(), 1_000_000);
+    let a = note_ons(&mut normal.sequences(&score, RATE)[0].clone(), 1_000_000);
+    let b = note_ons(&mut half.sequences(&score, RATE)[0].clone(), 1_000_000);
     assert_eq!(a.len(), b.len());
     for (x, y) in a.iter().zip(&b) {
         assert!((i64::from(y.0) - 2 * i64::from(x.0)).abs() <= 1);
@@ -128,7 +141,7 @@ fn loop_repeats_its_bars() {
     let score = score("gp5/repeat-close.gp5");
     let settings = Settings {
         looping: Some(2..3),
-        ..Settings::default()
+        ..soundfont()
     };
     // Starting before the loop starts at the loop.
     let plan = Plan::new(&score, 0, &settings).unwrap();
@@ -144,7 +157,7 @@ fn loop_repeats_its_bars() {
         }
     }
     // The sequence wraps: the bar's notes come again one loop later.
-    let mut seq = plan.sequences(RATE)[0].clone();
+    let mut seq = plan.sequences(&score, RATE)[0].clone();
     let span = (length * RATE).round() as u32;
     let ons = note_ons(&mut seq, 3 * span);
     let per_pass = ons.iter().filter(|o| o.0 < span).count();
@@ -160,4 +173,244 @@ fn the_end_stops() {
     assert!(matches!(t.status(t.end - 0.1), Status::Playing(_)));
     assert_eq!(t.status(t.end + 0.1), Status::Stopped);
     assert!(Plan::new(&score, 99, &Settings::default()).is_err());
+}
+
+// ---- The guitar engine ---------------------------------------------------------------------
+
+/// A rate at which a frame is short against the guitar's timing (strums, humanizing).
+const GUITAR_RATE: f64 = 48_000.0;
+
+/// Frames at which the guitar's strings start a note (pluck or legato), by string, over the
+/// first `frames` frames of its sequence.
+fn guitar_onsets(sequence: &Sequence, frames: u64) -> Vec<(u64, u8)> {
+    let mut sequence = sequence.clone();
+    let table = sequence
+        .actions()
+        .and_then(|a| a.downcast_ref::<guitar::GuitarActions>())
+        .expect("a guitar sequence")
+        .0
+        .clone();
+    let mut out = Vec::with_capacity(512);
+    let mut onsets = Vec::new();
+    sequence.seek(0);
+    let mut position = 0;
+    while position < frames {
+        out.clear();
+        sequence.collect(position, 1024, &mut out);
+        for event in &out {
+            if let EventKind::Action { index } = event.kind {
+                let (string, action) = table[index as usize];
+                if matches!(
+                    action,
+                    ::guitar::Action::Pluck { .. } | ::guitar::Action::Legato { .. }
+                ) {
+                    onsets.push((position + u64::from(event.frame), string));
+                }
+            }
+        }
+        position += 1024;
+    }
+    onsets
+}
+
+/// Compares the guitar's onsets of track 0 with the SoundFont's note-ons of the same track
+/// under the same settings: every SoundFont note has a guitar note on its string within
+/// `tolerance` seconds (strums and humanizing move them a little), and most are much closer.
+fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settings) {
+    let guitar_plan = Plan::new(score, from, settings).unwrap();
+    assert!(matches!(guitar_plan.instruments[0], Sound::Guitar(_)));
+    let font_plan = Plan::new(
+        score,
+        from,
+        &Settings {
+            soundfont_tracks: vec![0],
+            ..settings.clone()
+        },
+    )
+    .unwrap();
+    let span = (guitar_plan.timeline.end * GUITAR_RATE) as u64;
+    let guitar = guitar_onsets(&guitar_plan.sequences(score, GUITAR_RATE)[0], span);
+    let font = note_ons(
+        &mut font_plan.sequences(score, GUITAR_RATE)[0].clone(),
+        span as u32,
+    );
+    assert!(!font.is_empty());
+    // The SoundFont's note-ons carry keys, the guitar's strings: match by time and string.
+    let strings: Vec<u8> = font_plan.timeline.performance.parts[0]
+        .notes
+        .iter()
+        .map(|n| n.string.unwrap())
+        .collect();
+    let notes = &font_plan.timeline.performance.parts[0].notes;
+    let mut errors = Vec::new();
+    for (on, _) in &font {
+        // The played note this note-on came from (they are in the same order).
+        let note = notes
+            .iter()
+            .zip(&strings)
+            .find(|(n, _)| (font_plan.timeline.at(n.start) * GUITAR_RATE).round() as u32 == *on);
+        let Some((_, &string)) = note else { continue };
+        let nearest = guitar
+            .iter()
+            .filter(|g| g.1 == string)
+            .map(|g| (g.0 as f64 - f64::from(*on)).abs() / GUITAR_RATE)
+            .fold(f64::INFINITY, f64::min);
+        errors.push(nearest);
+    }
+    assert!(
+        errors.len() * 10 >= font.len() * 9,
+        "{} of {}",
+        errors.len(),
+        font.len()
+    );
+    errors.sort_by(f64::total_cmp);
+    let median = errors[errors.len() / 2];
+    let worst = *errors.last().unwrap();
+    assert!(median < 0.006, "median {median} s");
+    assert!(worst < 0.03, "worst {worst} s");
+}
+
+#[test]
+fn guitar_tracks_play_on_the_guitar_engine() {
+    let score = score("gp5/repeat-close.gp5");
+    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    assert!(matches!(plan.instruments[0], Sound::Guitar(_)));
+    // The fallback puts it back on the SoundFont.
+    let plan = Plan::new(&score, 0, &soundfont()).unwrap();
+    assert!(matches!(plan.instruments[0], Sound::SoundFont { .. }));
+    // Drums stay on the SoundFont.
+    let drums = score_with_drums();
+    let plan = Plan::new(&drums, 0, &Settings::default()).unwrap();
+    let kinds: Vec<bool> = plan
+        .instruments
+        .iter()
+        .map(|s| matches!(s, Sound::Guitar(_)))
+        .collect();
+    for (track, guitar) in drums.tracks.iter().zip(kinds) {
+        assert_eq!(
+            guitar,
+            track.instrument.kind == model::InstrumentKind::Fretted,
+            "{}",
+            track.name
+        );
+    }
+}
+
+fn score_with_drums() -> Score {
+    score("gp5/percussion-all.gp5")
+}
+
+#[test]
+fn guitar_follows_repeats_speed_and_count_in() {
+    let score = score("gp5/repeat-close.gp5");
+    assert_guitar_follows_soundfont(&score, 0, &Settings::default());
+    assert_guitar_follows_soundfont(
+        &score,
+        2,
+        &Settings {
+            speed: 0.7,
+            count_in: true,
+            metronome: true,
+            ..Settings::default()
+        },
+    );
+}
+
+#[test]
+fn guitar_follows_tempo_ramps_and_grace_notes() {
+    let mut score = score("gp/grace.gp");
+    // A ramp from the first tempo to twice as fast over the song.
+    let first = score.tempo_changes[0];
+    score.tempo_changes[0].ramp_to_next = true;
+    score.tempo_changes.push(model::TempoChange {
+        bar: score.master_bars.len() - 1,
+        quarters_per_minute: 2.0 * first.quarters_per_minute,
+        ramp_to_next: false,
+        ..first
+    });
+    assert_guitar_follows_soundfont(&score, 0, &Settings::default());
+}
+
+#[test]
+fn guitar_loops_with_the_other_tracks() {
+    let score = score("gp5/repeat-close.gp5");
+    let settings = Settings {
+        looping: Some(2..3),
+        count_in: true,
+        ..Settings::default()
+    };
+    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let t = &plan.timeline;
+    let (start, end) = t.looping.unwrap();
+    let sequences = plan.sequences(&score, GUITAR_RATE);
+    // The guitar's loop is as long as the SoundFont's (the click track's).
+    assert_eq!(sequences[0].length(), sequences.last().unwrap().length());
+    let intro = (t.at(start) * GUITAR_RATE).round() as u64;
+    let span = ((end - start) / t.speed * GUITAR_RATE).round() as u64;
+    let onsets = guitar_onsets(&sequences[0], intro + 3 * span);
+    let pass = |k: u64| -> Vec<(u64, u8)> {
+        onsets
+            .iter()
+            .filter(|o| o.0 >= intro + k * span && o.0 < intro + (k + 1) * span)
+            .map(|o| (o.0 - k * span, o.1))
+            .collect()
+    };
+    assert!(!pass(0).is_empty());
+    assert_eq!(pass(1), pass(0));
+    assert_eq!(pass(2), pass(0));
+    // Nothing plays during the count-in.
+    assert!(
+        onsets
+            .iter()
+            .all(|o| o.0 >= intro.saturating_sub(GUITAR_RATE as u64 / 20))
+    );
+}
+
+#[test]
+fn the_guitar_instrument_sounds_without_allocating() {
+    use audio::{Cue, Graph};
+
+    let score = score("gp5/repeat-close.gp5");
+    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
+        panic!("not a guitar");
+    };
+    let rate = 48_000;
+    let track = Track {
+        name: "guitar".into(),
+        instrument: Box::new(guitar::GuitarInstrument::new(setup, rate)),
+        inserts: Vec::new(),
+        sequence: Sequence::default(),
+        gain: guitar::GUITAR_GAIN,
+    };
+    let mut graph = Graph::with_workers(vec![track], Vec::new(), 0);
+    let mut sequences = plan.sequences(&score, f64::from(rate));
+    sequences.truncate(1);
+    graph.cue(&mut Cue {
+        sequences,
+        position: 0,
+    });
+    graph.set_playing(true);
+    let seconds = 3;
+    let mut left = vec![0.0; seconds * rate as usize];
+    let mut right = left.clone();
+    audio::set_audio_thread(true);
+    let before = audio::audio_thread_allocations();
+    for (l, r) in left.chunks_mut(128).zip(right.chunks_mut(128)) {
+        graph.render(l, r);
+    }
+    let allocations = audio::audio_thread_allocations() - before;
+    audio::set_audio_thread(false);
+    assert_eq!(allocations, 0);
+    assert_eq!(left, right);
+    let peak = left.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    assert!(peak > 0.01 && peak < 1.0, "peak {peak}");
+    // Silence before the first note, sound right after it.
+    let first = plan.timeline.performance.parts[0].notes[0].start;
+    let at = (first * f64::from(rate)) as usize;
+    let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
+    if at > 2400 {
+        assert!(rms(&left[..at - 1200]) < 1e-4);
+    }
+    assert!(rms(&left[at..at + 4800]) > 0.005);
 }

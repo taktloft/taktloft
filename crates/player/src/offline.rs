@@ -1,0 +1,100 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Playing a score without a device: the same plan, instruments and graph as [`Player`],
+//! rendered as fast as possible, for checks (levels, onsets, render cost) in tests and tools.
+//!
+//! [`Player`]: crate::Player
+
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use audio::{Cue, Graph};
+use model::Score;
+use synth::SoundFont;
+
+use crate::{Error, Plan, Settings, Sound, tracks};
+
+/// What [`render`] produced.
+pub struct Rendered {
+    pub left: Vec<f32>,
+    pub right: Vec<f32>,
+    pub sample_rate: u32,
+    /// How long each block took to render.
+    pub block_times: Vec<Duration>,
+    /// Graph tracks (the metronome included) and how many of them play on the guitar engine.
+    pub tracks: usize,
+    pub guitar_tracks: usize,
+    /// Threads that helped the rendering thread.
+    pub workers: usize,
+    /// Allocations on the rendering thread while it rendered.
+    pub allocations: u64,
+}
+
+/// Plays `score` from master bar `from_bar` for `seconds`, in blocks of `block` frames, on
+/// `workers` helper threads (`None`: as many as the app would use).
+#[allow(clippy::too_many_arguments)]
+pub fn render(
+    font: &Arc<SoundFont>,
+    score: &Score,
+    from_bar: usize,
+    settings: &Settings,
+    sample_rate: u32,
+    seconds: f64,
+    block: usize,
+    workers: Option<usize>,
+) -> Result<Rendered, Error> {
+    let plan = Plan::new(score, from_bar, settings)?;
+    let tracks = tracks(font, &plan.instruments, sample_rate)?;
+    let guitar_tracks = plan
+        .instruments
+        .iter()
+        .filter(|s| matches!(s, Sound::Guitar(_)))
+        .count();
+    let track_count = tracks.len();
+    let mut graph = match workers {
+        Some(workers) => Graph::with_workers(tracks, Vec::new(), workers),
+        None => Graph::new(tracks, Vec::new()),
+    };
+    let mut cue = Cue {
+        sequences: plan.sequences(score, f64::from(sample_rate)),
+        position: 0,
+    };
+    graph.cue(&mut cue);
+    graph.set_playing(true);
+
+    let total = (seconds * f64::from(sample_rate)) as usize;
+    let block = block.clamp(1, audio::MAX_BLOCK);
+    let mut left = vec![0.0f32; total];
+    let mut right = vec![0.0f32; total];
+    let mut block_times = Vec::with_capacity(total / block + 1);
+    let mut allocations = 0;
+    // On its own thread, like a device callback.
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            audio::set_audio_thread(true);
+            let before = audio::audio_thread_allocations();
+            graph.start();
+            for (l, r) in left.chunks_mut(block).zip(right.chunks_mut(block)) {
+                let started = Instant::now();
+                graph.render(l, r);
+                block_times.push(started.elapsed());
+            }
+            graph.stop();
+            allocations = audio::audio_thread_allocations() - before;
+            audio::set_audio_thread(false);
+        });
+    });
+    let workers = graph.workers();
+    drop(graph.into_processors());
+    Ok(Rendered {
+        left,
+        right,
+        sample_rate,
+        block_times,
+        tracks: track_count,
+        guitar_tracks,
+        workers,
+        allocations,
+    })
+}

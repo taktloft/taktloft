@@ -45,11 +45,23 @@ export interface ModelStaff {
   tab: number;
 }
 
+/** A track of the song, shown or not. */
+export interface TrackInfo {
+  name: string;
+  instrument: number; // 0 fretted, 1 drums, 2 pitched
+  /** Strings of its first staff (0 unless fretted). */
+  strings: number;
+  /** General MIDI program (0–127). */
+  program: number;
+  /** Whether its staves are in the layout. */
+  shown: boolean;
+}
+
 export interface System {
   height: number;
   staves: Staff[];
   modelStaves: ModelStaff[];
-  trackNames: string[];
+  tracks: TrackInfo[];
   title: string;
 }
 
@@ -161,7 +173,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   const magic = String.fromCharCode(r.u8(), r.u8(), r.u8(), r.u8());
   if (magic !== "TKLU") throw new Error(`not an update message: ${magic}`);
   const version = r.u32();
-  if (version !== 1) throw new Error(`update version ${version} is not supported`);
+  if (version !== 2) throw new Error(`update version ${version} is not supported`);
   const flags = r.u32();
   const generation = r.u32();
   const timings = { operation: r.f32(), layout: r.f32(), encoding: r.f32(), total: r.f32() };
@@ -188,10 +200,16 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       const tab = r.i16();
       modelStaves.push({ id, track, instrument, strings, standard, tab });
     }
-    const trackNames: string[] = [];
-    for (let n = r.u32(); n > 0; n--) trackNames.push(r.string());
+    const tracks: TrackInfo[] = [];
+    for (let n = r.u32(); n > 0; n--) {
+      const instrument = r.u8();
+      const strings = r.u8();
+      const program = r.u8();
+      const shown = r.u8() === 1;
+      tracks.push({ name: r.string(), instrument, strings, program, shown });
+    }
     const title = r.string();
-    system = { height, staves, modelStaves, trackNames, title };
+    system = { height, staves, modelStaves, tracks, title };
   }
 
   let offsets: Float32Array | null = null;

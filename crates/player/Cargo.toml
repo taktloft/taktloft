@@ -12,14 +12,15 @@ publish.workspace = true
 
 [dependencies]
 audio.workspace = true
+guitar.workspace = true
 model.workspace = true
 playback.workspace = true
 synth.workspace = true
 thiserror.workspace = true
+timing.workspace = true
 
 [dev-dependencies]
 io-gp.workspace = true
-timing.workspace = true
 
 [lints]
 workspace = true

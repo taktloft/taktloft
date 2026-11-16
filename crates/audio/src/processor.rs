@@ -5,6 +5,9 @@
 
 use std::any::Any;
 
+/// The action table a sequence can carry for its instrument ([`EventKind::Action`]).
+pub type Actions = dyn Any + Send + Sync;
+
 /// An event for an instrument, `frame` frames into the current block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Event {
@@ -26,6 +29,12 @@ pub enum EventKind {
     },
     /// Release every sounding note (transport stopped).
     AllNotesOff,
+    /// An instrument's own kind of event: entry `index` of the action table its sequence
+    /// carries (e.g. a string of the guitar engine plucked, bent or damped). Instruments that
+    /// don't know the table ignore it.
+    Action {
+        index: u32,
+    },
 }
 
 /// A processing node: a built-in instrument, a plugin, an effect.
@@ -43,6 +52,19 @@ pub trait Processor: Send + 'static {
     /// `events` are sorted by frame; every frame is less than `left.len()`, and `left` and
     /// `right` have the same length, at most [`crate::MAX_BLOCK`].
     fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]);
+
+    /// Like [`Processor::process`], with the action table of the track's sequence (if it has
+    /// one) that [`EventKind::Action`] events refer to. The default ignores the table.
+    fn process_actions(
+        &mut self,
+        events: &[Event],
+        actions: Option<&Actions>,
+        left: &mut [f32],
+        right: &mut [f32],
+    ) {
+        let _ = actions;
+        self.process(events, left, right);
+    }
 
     /// Called once after the last [`Processor::process`].
     fn stop(&mut self) {}

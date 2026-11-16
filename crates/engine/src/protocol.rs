@@ -11,13 +11,14 @@
 //! **Update** (engine → UI), the answer to every request:
 //!
 //! ```text
-//! "TKLU"  u32 version (1)  u32 flags  u32 view generation
+//! "TKLU"  u32 version (2)  u32 flags  u32 view generation
 //! f32 × 4 timings in µs: operation, layout, encoding, total
 //! if flags & RESET:   f32 system height
 //!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
 //!                     u32 n, n × model staff:  id, u16 track, u8 instrument kind, u8 strings,
 //!                                              i16 standard staff, i16 tab staff
-//!                     u32 n, n × string: track names
+//!                     u32 n, n × track:  u8 instrument kind, u8 strings, u8 MIDI program,
+//!                                        u8 shown (1) or hidden (0), string name
 //!                     string: title
 //! if flags & OFFSETS: u32 n, (n + 1) × f32: left edge of every column, then the end
 //! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
@@ -37,6 +38,9 @@
 use layout::display::{encode_bars, encode_beats, encode_notes};
 use layout::{Column, Layout};
 use model::{Id, InstrumentKind, Score};
+
+/// The update format's version: 2 added each track's instrument and whether it is shown.
+pub const VERSION: u32 = 2;
 
 pub const FLAG_RESET: u32 = 1;
 pub const FLAG_OFFSETS: u32 = 2;
@@ -68,7 +72,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
     let layout = update.layout;
     let mut out = Vec::with_capacity(4096);
     out.extend_from_slice(b"TKLU");
-    put_u32(&mut out, 1);
+    put_u32(&mut out, VERSION);
     put_u32(&mut out, update.flags);
     put_u32(&mut out, update.generation);
     let t = update.timings;
@@ -93,11 +97,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         for staff in layout.model_staves() {
             put_id(&mut out, staff.id);
             out.extend_from_slice(&(staff.track as u16).to_le_bytes());
-            out.push(match staff.kind {
-                InstrumentKind::Fretted => 0,
-                InstrumentKind::Drums => 1,
-                InstrumentKind::Pitched => 2,
-            });
+            out.push(instrument_kind(staff.kind));
             let strings = update.score.tracks[staff.track].staves[staff.staff]
                 .tuning
                 .len();
@@ -107,7 +107,13 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
             out.extend_from_slice(&index(staff.tab).to_le_bytes());
         }
         put_u32(&mut out, update.score.tracks.len() as u32);
-        for track in &update.score.tracks {
+        let count = update.score.tracks.len();
+        for (index, track) in update.score.tracks.iter().enumerate() {
+            out.push(instrument_kind(track.instrument.kind));
+            let strings = track.staves.first().map_or(0, |s| s.tuning.len());
+            out.push(strings.min(255) as u8);
+            out.push(track.instrument.midi_program);
+            out.push(u8::from(layout.options().shows_track(index, count)));
             put_string(&mut out, &track.name);
         }
         put_string(&mut out, &update.score.meta.title);
@@ -144,6 +150,14 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         encode_notes(&column.notes, &mut out);
     }
     out
+}
+
+fn instrument_kind(kind: InstrumentKind) -> u8 {
+    match kind {
+        InstrumentKind::Fretted => 0,
+        InstrumentKind::Drums => 1,
+        InstrumentKind::Pitched => 2,
+    }
 }
 
 /// Writes the total time into an encoded update.

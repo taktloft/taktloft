@@ -716,3 +716,38 @@ fn a_staff_gets_lanes_only_for_the_techniques_it_uses() {
     let column = layout.column(0).unwrap();
     assert_eq!(glyph_count(column, text_glyph('M')), 1, "P.M.");
 }
+
+#[test]
+fn hidden_tracks_get_no_staves() {
+    let mut score = guitar_score(2);
+    let mut second = score.tracks[0].clone();
+    second.instrument.kind = InstrumentKind::Pitched;
+    second.staves[0].tuning.clear();
+    score.tracks.push(second);
+    let all = Layout::new(&score, Options::default());
+    assert_eq!(
+        all.staves().len(),
+        3,
+        "guitar: standard and tab; second: standard"
+    );
+
+    let only = |tracks: Vec<usize>| Options {
+        tracks: Some(tracks),
+        ..Options::default()
+    };
+    let mut second_only = Layout::new(&score, only(vec![1]));
+    assert_eq!(second_only.model_staves().len(), 1);
+    assert_eq!(second_only.model_staves()[0].track, 1);
+    assert_eq!(second_only.staves().len(), 1);
+    assert_eq!(second_only.staves()[0].kind, StaffKind::Standard);
+    assert!(second_only.height() < all.height());
+    second_only.lay_out(&score, 0..2);
+    let column = second_only.column(0).unwrap();
+    assert!(!column.beats.is_empty());
+    assert!(column.beats.iter().all(|b| b.staff == 0));
+
+    // Tracks that don't exist are ignored; with none left, every track is shown.
+    assert_eq!(Layout::new(&score, only(vec![0, 7])).staves().len(), 2);
+    assert_eq!(Layout::new(&score, only(vec![7])).staves().len(), 3);
+    assert_eq!(Layout::new(&score, only(vec![])).staves().len(), 3);
+}

@@ -9,7 +9,14 @@ sidebar:
 
 ## Open a song
 
-Start Taktloft with the song file:
+Press <kbd>Ctrl</kbd>+<kbd>O</kbd> or click **Open…** in the toolbar and choose a Guitar
+Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
+arrow next to **Open…** lists the songs you opened recently (the last eight that still
+exist; desktop app only). Opening a song stops playback and replaces the song on screen; the
+cursor, selection and loop start fresh. If a file can't be opened, a message says why and the
+song you had stays as it was. Changes to the old song are not saved yet, so they are gone.
+
+You can also start Taktloft with the song file:
 
 ```sh
 taktloft-desktop "My song.gp"
@@ -17,6 +24,20 @@ taktloft-desktop "My song.gp"
 
 Without a file, Taktloft shows a short demo song. Which files it can open is listed under
 [file formats](/reference/file-formats/).
+
+## Choose which tracks to show
+
+The **Tracks** button opens a list of the song's tracks on the left.
+
+- **Click** a track to show only that track.
+- <kbd>Ctrl</kbd>+click adds a track to the view or removes it again. <kbd>Shift</kbd>+click
+  adds every track from the last one you clicked.
+- **Show all** brings every track back.
+
+Only the chosen tracks are drawn. Playback still plays every track. Taktloft remembers
+whether the list is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
+<kbd>Space</kbd> or <kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd>
+choices); <kbd>Esc</kbd> returns to the score.
 
 The song appears in one long horizontal line. Every track with tablature shows the tab, and
 standard notation and drum parts are drawn too. Besides the notes, you see repeat signs with

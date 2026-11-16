@@ -167,5 +167,6 @@ pub fn settings_from(param: impl Fn(&str) -> Option<f64>) -> Settings {
         metronome: param("metronome").is_some_and(|v| v != 0.0),
         count_in: param("countIn").is_some_and(|v| v != 0.0),
         looping,
+        ..Settings::default()
     }
 }
