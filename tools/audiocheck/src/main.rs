@@ -12,10 +12,14 @@
 //! audiocheck play --song song.gp --track 0 ...     # a track of a score instead of the riff
 //! audiocheck play ... --offline --wav out.wav      # render without a device
 //! audiocheck transport song.gp --soundfont F.sf3 --count-in --loop 4..8 --speed 0.75
+//! audiocheck transport song.gp --soundfont F.sf3 --offline --wav out.wav --copies 8
 //! ```
 //!
 //! `transport` plays a score through the app's player (`crates/player`) and prints where the
-//! cursor is every quarter second, to check the timing on a real device.
+//! cursor is every quarter second, to check the timing on a real device. With `--offline` it
+//! renders the same tracks without a device instead (guitars and basses on the guitar engine
+//! unless `--soundfont-track` names them) and reports levels, onsets and the render cost per
+//! block; `--copies` plays every track several times over for a load test.
 //!
 //! Track names of scores are never printed, so the output can be shared.
 
@@ -100,9 +104,33 @@ struct TransportArgs {
     /// Output device (part of its name)
     #[arg(long)]
     device: Option<String>,
-    /// Requested device buffer in frames
+    /// Requested device buffer in frames (offline: block size, default 128)
     #[arg(long)]
     buffer: Option<u32>,
+    /// Render without a device, as fast as possible
+    #[arg(long)]
+    offline: bool,
+    /// With --offline: write the result to a 16-bit WAV file
+    #[arg(long)]
+    wav: Option<PathBuf>,
+    /// With --offline: sample rate
+    #[arg(long, default_value_t = 48_000)]
+    rate: u32,
+    /// With --offline: play every track N times (a load test)
+    #[arg(long, default_value_t = 1)]
+    copies: usize,
+    /// With --offline: helper threads (default: as many as the app uses)
+    #[arg(long)]
+    workers: Option<usize>,
+    /// Play this track (0-based) on the SoundFont even if it is a guitar or bass (repeatable)
+    #[arg(long = "soundfont-track")]
+    soundfont_tracks: Vec<usize>,
+    /// Play every guitar and bass on the SoundFont
+    #[arg(long)]
+    soundfont_only: bool,
+    /// Keep only this track (0-based; repeatable; default: all)
+    #[arg(long = "track")]
+    tracks: Vec<usize>,
 }
 
 #[derive(Args)]
@@ -164,7 +192,26 @@ struct PlayArgs {
 fn transport(args: TransportArgs) -> Result<()> {
     let bytes =
         std::fs::read(&args.song).with_context(|| format!("reading {}", args.song.display()))?;
-    let score = io_gp::import(&bytes)?.score;
+    let mut score = io_gp::import(&bytes)?.score;
+    if !args.tracks.is_empty() {
+        let mut index = 0;
+        score.tracks.retain(|_| {
+            index += 1;
+            args.tracks.contains(&(index - 1))
+        });
+    }
+    let original = score.tracks.len();
+    for _ in 1..args.copies.max(1) {
+        let copies: Vec<model::Track> = score.tracks[..original].to_vec();
+        score.tracks.extend(copies);
+    }
+    let soundfont_tracks = if args.soundfont_only {
+        (0..score.tracks.len()).collect()
+    } else {
+        (0..score.tracks.len())
+            .filter(|t| args.soundfont_tracks.contains(&(t % original)))
+            .collect()
+    };
     let font = std::fs::read(&args.soundfont)
         .with_context(|| format!("reading {}", args.soundfont.display()))?;
     let font = synth::load_soundfont(&font)?.font;
@@ -187,7 +234,11 @@ fn transport(args: TransportArgs) -> Result<()> {
         metronome: args.metronome,
         count_in: args.count_in,
         looping,
+        soundfont_tracks,
     };
+    if args.offline {
+        return transport_offline(&args, &score, &font, &settings);
+    }
     let request = OutputRequest {
         host: args.host,
         device: args.device,
@@ -222,6 +273,99 @@ fn transport(args: TransportArgs) -> Result<()> {
         std::thread::sleep(Duration::from_millis(250));
     }
     player.pause();
+    Ok(())
+}
+
+/// `transport --offline`: renders the player's graph and reports what came out.
+fn transport_offline(
+    args: &TransportArgs,
+    score: &model::Score,
+    font: &Arc<synth::SoundFont>,
+    settings: &player::Settings,
+) -> Result<()> {
+    let block = args.buffer.unwrap_or(128) as usize;
+    let rendered = player::render(
+        font,
+        score,
+        args.from.saturating_sub(1),
+        settings,
+        args.rate,
+        args.seconds,
+        block,
+        args.workers,
+    )?;
+    let rate = f64::from(rendered.sample_rate);
+    println!(
+        "{} tracks ({} on the guitar engine) + metronome, {} workers, blocks of {block} frames",
+        rendered.tracks - 1,
+        rendered.guitar_tracks,
+        rendered.workers
+    );
+    let block_seconds = block as f64 / rate;
+    let pct = |d: Duration| d.as_secs_f64() / block_seconds * 100.0;
+    let over: Vec<String> = rendered
+        .block_times
+        .iter()
+        .enumerate()
+        .filter(|(_, t)| pct(**t) >= 50.0)
+        .map(|(i, t)| format!("#{i} ({:.0} %)", pct(*t)))
+        .collect();
+    let mut times = rendered.block_times.clone();
+    times.sort();
+    let quantile = |q: f64| times[((times.len() - 1) as f64 * q) as usize];
+    let total: Duration = times.iter().sum();
+    println!(
+        "render: {:.1} s of audio in {:.2} s; per block median {:.1} %, 99 % {:.1} %, max {:.1} % of real time; {} allocations on the audio thread",
+        args.seconds,
+        total.as_secs_f64(),
+        pct(quantile(0.5)),
+        pct(quantile(0.99)),
+        pct(*times.last().unwrap_or(&Duration::ZERO)),
+        rendered.allocations
+    );
+    if !over.is_empty() {
+        println!(
+            "blocks over half the budget: {} ({})",
+            over.len(),
+            over.iter().take(8).cloned().collect::<Vec<_>>().join(", ")
+        );
+    }
+    let samples = &rendered.left;
+    let peak = samples.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    let rms = (samples.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>()
+        / samples.len().max(1) as f64)
+        .sqrt();
+    let clipped = samples.iter().filter(|x| x.abs() >= 1.0).count();
+    let db = |x: f64| 20.0 * x.max(1e-12).log10();
+    println!(
+        "level: peak {:.1} dBFS, RMS {:.1} dBFS, {clipped} clipped samples",
+        db(f64::from(peak)),
+        db(rms)
+    );
+    // Onsets: 10 ms windows whose RMS jumps by 6 dB over the window before.
+    let window = (rate / 100.0) as usize;
+    let energies: Vec<f64> = samples
+        .chunks(window)
+        .map(|w| (w.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>() / w.len() as f64).sqrt())
+        .collect();
+    let onsets: Vec<String> = energies
+        .windows(2)
+        .enumerate()
+        .filter(|(_, e)| e[1] > 1e-4 && e[1] > 2.0 * e[0])
+        .map(|(i, _)| format!("{:.2}", (i + 1) as f64 * 0.01))
+        .take(12)
+        .collect();
+    println!("first onsets (s): {}", onsets.join(" "));
+    if let Some(path) = &args.wav {
+        let interleaved: Vec<f32> = rendered
+            .left
+            .iter()
+            .zip(&rendered.right)
+            .flat_map(|(l, r)| [*l, *r])
+            .collect();
+        write_wav(path, &interleaved, rendered.sample_rate)?;
+        println!("wrote {}", path.display());
+    }
     Ok(())
 }
 
