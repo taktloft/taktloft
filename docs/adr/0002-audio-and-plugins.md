@@ -164,16 +164,22 @@ of a 128-frame block:
 | 48 | 0 / 3 / 7 | 33.3 / 10.1 / 8.9 % | 46.3 / 14.0 / 12.0 % | 0 / 0 / 0 |
 | 144 | 0 / 7 | 106 / 20.3 % | 147 / 26.3 % | 2,749 / 1 of 3,750 |
 
-The one late block with 7 workers (159 %) is most likely a worker preempted: workers run at
-normal priority, the device's callback thread at the priority cpal gives it. Not measured yet:
+The one late block with 7 workers (159 %) is most likely a worker preempted: workers ran at
+normal priority. Since then each worker asks for real-time priority when it starts
+(`audio_thread_priority` 0.38, MPL-2.0, without D-Bus: MMCSS on Windows, `SCHED_FIFO` on
+Linux), and keeps helping at normal priority if that is refused; `Graph::realtime_workers()`
+and `audiocheck` report how many got it. Not verifiable on the WSL2 machine: the container
+lacks `CAP_SYS_NICE`, so even `chrt` is refused (0 of 7 promoted; the same 144-track run then
+had no late block, median 21 %). To check on Windows. Not measured yet:
 plugin chains (Surge XT → Dragonfly, whose spikes motivated this) and live output on Windows
 with ASIO.
 
 ## Consequences and open points
 
-- **Parallel processing** is in (above). Still to do: real-time priority for the workers
-  (MMCSS on Windows, `SCHED_FIFO`/RLIMIT_RTPRIO on Linux), the Windows measurement with plugin
-  chains and ASIO, staggered plugin start-up, and reverbs on buses.
+- **Parallel processing** is in (above), workers at real-time priority where the system allows
+  it. Still to do: the Windows measurement with plugin chains and ASIO (does MMCSS take?),
+  staggered plugin start-up, reverbs on buses. Linux users need RLIMIT_RTPRIO (the handbook
+  says so once the app plays audio).
 - **First process call**: plugins take about twice a 128-frame block on their first call. The
   engine should run that call (and anything else that warms them up) before the transport
   starts, so it never lands inside playback.

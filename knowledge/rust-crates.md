@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-16
 area: rust
 ---
 
@@ -52,7 +52,8 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
   our own ZIP directory parsing). **verified** (versions): `cargo search`, 2026-11-09
 - A crates.io crate named `time` exists and is widely depended on; a workspace package with
   the same name would make `cargo tree -p time` and dependency specs ambiguous. **verified**:
-  `cargo search` lists it; that Tauri depends on it is **unverified** (from memory)
+  `cargo search` lists it; Tauri depends on it (`time` 0.3.55 via `cookie`): **verified**,
+  `cargo tree -i time`, 2026-11-16
 
 ### Audio and plugin crates (spike S3, versions as resolved on 2026-11-10)
 
@@ -146,6 +147,15 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 passes. Details on NAM implementations, including the ones not chosen:
 [nam-inference](nam-inference.md). `crates/guitar` has no third-party dependencies.
 
+### M1 additions (2026-11-16)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| audio_thread_priority | 0.38.0 | MPL-2.0 | real-time priority for the audio worker threads (`crates/audio`, M1); `default-features = false` (no D-Bus); [audio-devices-and-latency](audio-devices-and-latency.md) |
+| serde_json | 1 | MIT OR Apache-2.0 | `tools/docgen` reads the app's message catalogs (already in the tree through Tauri) |
+
+**verified**: `cargo info`, `cargo deny check` (passes), 2026-11-16
+
 
 - `cargo-deny` 0.20.2 (installed locally): `[licenses] unused-allowed-license = "allow"`
   silences warnings for allowed licences no dependency uses; `[bans] allow-wildcard-paths =
@@ -155,12 +165,14 @@ passes. Details on NAM implementations, including the ones not chosen:
   dependencies (not our crates) in debug and test builds: one longer first build, then the
   document tests on the corpus take 6 s instead of 60 s. **verified**: own measurement,
   2026-11-10
-- Installed rustup targets on the development machine: `x86_64-unknown-linux-gnu`,
+- Installed rustup targets on the development VM: `x86_64-unknown-linux-gnu`,
   `x86_64-pc-windows-msvc`, and since 2026-11-10 `wasm32-unknown-unknown` (added to check
   that `crates/document` builds for the web). **verified**: `rustup target list --installed`
-- Toolchain on the development machine: rustc and cargo 1.99.1 (stable), via rustup in
+- Toolchain on the development VM: rustc and cargo 1.99.1 (stable), via rustup in
   `~/.cargo`; zsh doesn't source `~/.cargo/env` (only `~/.profile` does), so non-login shells
-  need `source ~/.cargo/env`. **verified**: own check, 2026-11-09
+  need `source ~/.cargo/env`. **verified**: own check, 2026-11-09. The WSL2 machine (Ryzen 7
+  3800X) has rustc 1.100.0 in `/usr/local/cargo`, target `x86_64-unknown-linux-gnu`
+  only. **verified**: `rustc --version`, 2026-11-16
 
 ### Measurements
 
@@ -182,3 +194,5 @@ passes. Details on NAM implementations, including the ones not chosen:
 - 2026-11-11: Tauri, fdsm and the build-time atlas crates of spike S2; three new advisory
   exceptions
 - 2026-11-11: nam-rs and realfft for spike S4
+- 2026-11-16: audio_thread_priority (M1 worker priority), serde_json in docgen; confirmed
+  Tauri depends on `time`; WSL2 machine's toolchain

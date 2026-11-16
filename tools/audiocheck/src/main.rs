@@ -512,8 +512,9 @@ fn play(args: PlayArgs) -> Result<()> {
         None => Graph::new(tracks, Vec::new()),
     };
     println!(
-        "rendering on the audio thread + {} workers",
-        graph.workers()
+        "rendering on the audio thread + {} workers ({} at real-time priority)",
+        graph.workers(),
+        graph.realtime_workers()
     );
     let graph = match output {
         None => render_offline(graph, &args, sample_rate)?,

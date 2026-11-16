@@ -242,6 +242,7 @@ checksum = "1505bd5d3d116872e7271a6d4e16d81d0c8570876c8de68093a09ac269d8aac0"
 name = "audio"
 version = "0.0.0"
 dependencies = [
+ "audio_thread_priority 0.38.0",
  "cpal",
  "rtrb",
  "thiserror 2.0.21",
@@ -252,6 +253,19 @@ name = "audio_thread_priority"
 version = "0.35.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7b1b4a0adbf971420cca66a75361a1190f34a6762d66361e5cde03dda35d1ed3"
+dependencies = [
+ "cfg-if",
+ "libc",
+ "log",
+ "mach2 0.4.3",
+ "windows-sys 0.61.2",
+]
+
+[[package]]
+name = "audio_thread_priority"
+version = "0.38.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e0b30b2f3d2da482d0faeaafd8f88a38fbc62abb58d3b402cfa195793f4c92ab"
 dependencies = [
  "cfg-if",
  "libc",
@@ -791,7 +805,7 @@ dependencies = [
  "alsa",
  "alsa-sys",
  "asio-sys",
- "audio_thread_priority",
+ "audio_thread_priority 0.35.1",
  "block2",
  "coreaudio-rs",
  "dasp_sample",

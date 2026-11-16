@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-16
 area: audio, platforms
 ---
 
@@ -9,7 +9,9 @@ area: audio, platforms
 audio engine's period (typically 10 ms), so 128-frame buffers on Windows need cpal's ASIO
 backend. On Linux cpal goes through ALSA; behind PipeWire's ALSA bridge, buffers smaller than
 PipeWire's quantum underrun. On our dev VM the quantum is 1024 frames; forced to 128,
-playback at 128 frames ran without xruns.
+playback at 128 frames ran without xruns. Our audio worker threads ask for real-time priority
+with `audio_thread_priority` (MMCSS on Windows, `SCHED_FIFO` on Linux, which needs
+RLIMIT_RTPRIO or `CAP_SYS_NICE`).
 
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §17 (S3)
 
@@ -27,14 +29,24 @@ playback at 128 frames ran without xruns.
   passed to `Initialize`, but there is no exclusive mode and no `IAudioClient3`
   (low-latency shared mode). The callback thread gets `THREAD_PRIORITY_TIME_CRITICAL`, not an
   MMCSS "Pro Audio" class. **verified**: `src/host/wasapi/device.rs`, `stream.rs`, 2026-11-10
-- The 10 ms default engine period of WASAPI shared mode is **reported** (common knowledge,
-  not re-checked this session); to be measured with `audiocheck` on the Windows machine.
+- WASAPI shared mode's engine period is 10 ms (480 frames at 48 kHz): **verified** on the
+  Windows test machine, 2026-11-13 (below).
 - ASIO: `asio-sys` 0.4 (Apache-2.0) runs bindgen (needs LLVM/libclang) and, unless
   `CPAL_ASIO_DIR` is set, downloads the ASIO SDK from steinberg.net at build time (PowerShell
   on Windows). **verified**: `asio-sys` `build.rs`, 2026-11-10
 - The `realtime` feature asks for real-time scheduling on Linux through
   `audio_thread_priority` 0.35 (MPL-2.0, without D-Bus by default); errors arrive as
   `ErrorKind::RealtimeDenied`. **verified**: cpal source, `cargo info`, 2026-11-10
+- **`audio_thread_priority` 0.38.0** (MPL-2.0, Mozilla; default feature `with_dbus`):
+  `promote_current_thread_to_real_time(frames, rate)`. Windows: MMCSS through `avrt.dll`,
+  loaded at run time; the crate docs say the "Pro Audio" task, the code registers **"Audio"**
+  (`rt_win.rs`). Linux with `default-features = false`: `SCHED_FIFO` priority 10 with
+  `SCHED_RESET_ON_FORK`, which needs root, `CAP_SYS_NICE` or an RLIMIT_RTPRIO limit; frames and
+  rate are ignored there (only rtkit uses them). Other platforms: no-op. **verified**: crate
+  source, 2026-11-16
+- In the WSL2 container on the Ryzen machine, promotion fails with EPERM even as root: the
+  container has no `CAP_SYS_NICE` (CapEff `a80425fb`), and `chrt -f 10` fails too.
+  **verified**: own test, 2026-11-16
 - Driver underruns are reported to the error callback as `ErrorKind::Xrun`. **verified**:
   cpal `error.rs`, ALSA backend, 2026-11-10
 
@@ -74,3 +86,5 @@ playback at 128 frames ran without xruns.
 
 - 2026-11-10: created during spike S3
 - 2026-11-13: the Windows test machine (ASIO and WASAPI periods, ASIO reports no xruns)
+- 2026-11-16: audio_thread_priority 0.38 (worker priority), no CAP_SYS_NICE in WSL2; WASAPI
+  period marked verified (measured 2026-11-13)

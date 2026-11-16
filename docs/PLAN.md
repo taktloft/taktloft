@@ -1113,7 +1113,8 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    with the same notes as the GP7 versions; drums included.
 3. ✔ Parallel track processing in the audio engine (2026-11-16, ADR 0002): 144 SoundFont
    tracks went from 106 % of a 128-frame block on one thread to 20 % with 7 workers, output
-   unchanged. Next: real-time priority for the workers; measure plugin chains on Windows.
+   unchanged. ✔ Workers ask for real-time priority (MMCSS / `SCHED_FIFO`) and fall back to
+   normal priority. Next: measure plugin chains on Windows.
 4. ✔ UI framework and message catalog library (2026-11-16): **Solid** and **Paraglide JS**
    (§8 table, §18.1, [UI tooling](../knowledge/ui-tooling.md)). The catalog moved to
    `ui/messages/{en,de}.json`.
