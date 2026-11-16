@@ -23,8 +23,9 @@ cargo build --release -p taktloft-desktop
 Linux needs WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali:
 `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`, plus `libasound2-dev` for the
 workspace). Windows needs the MSVC build tools and the WebView2 runtime, which comes with
-Windows 10 and 11. CI builds the Windows app on every push to `main` (artifact `windows-test-tools`,
-together with `layoutbench`, `docbench` and `gpstat`).
+Windows 10 and 11. CI builds the Windows app when the CI workflow is started by hand (Actions →
+CI → Run workflow; artifact `windows-test-tools`, together with `layoutbench`, `docbench`,
+`gpstat` and `tonecheck`).
 
 ## Running
 

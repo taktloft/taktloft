@@ -1,8 +1,9 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Plan §18: Linux on every push (cheap); Windows only on main, because Windows minutes cost
-# about twice as much on a private repository.
+# Plan §18: the Free plan gives a private repository $12 of runner time a month
+# (knowledge/github-actions.md). Linux runs once per commit: for pull requests on the pull
+# request, plus on pushes to main. Windows costs most, so it runs only when started by hand.
 #
 # The desktop app embeds the built UI (ui/dist), so the UI is built before anything that
 # compiles the workspace (ADR 0004).
@@ -11,8 +12,14 @@ name: CI
 
 on:
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
+
+# A new commit on a pull request cancels the run for the one before. Runs on main all finish.
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -80,9 +87,10 @@ jobs:
           cd ui && CHROMIUM=$(command -v google-chrome) node scripts/keyboard.mjs
 
   windows:
-    # Also when started by hand (Actions → CI → Run workflow), to try a branch on Windows
-    # before merging, e.g. a change to the C++ build of crates/amp.
-    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
+    # Only when started by hand (Actions → CI → Run workflow, on main or a branch): before a
+    # Windows test session, or to try a change that touches Windows, e.g. the C++ build of
+    # crates/amp or the audio code.
+    if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v5
