@@ -5,7 +5,7 @@
 
 use std::collections::HashMap;
 
-use model::{Dynamic, Grace, Id, InstrumentKind, NotePitch, Score, Track};
+use model::{Dynamic, Grace, Id, InstrumentKind, NotePitch, Score, Track, TripletFeel, Voice};
 use timing::Rational;
 
 use crate::swing;
@@ -87,6 +87,72 @@ struct Span {
 /// How long a grace note lasts: a 32nd, or less if it is written shorter.
 fn grace_length(written: Rational) -> Rational {
     written.min(Rational::new(1, 32))
+}
+
+/// When one beat of a voice sounds in one occurrence of its bar.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct BeatTime {
+    /// Index into the voice's beats.
+    pub beat: usize,
+    /// Where the beat is written, from the bar start, in whole notes.
+    pub offset: Rational,
+    /// When it sounds, on the performance timeline (whole notes, as [`Occurrence::start`]):
+    /// triplet feel applied, grace notes placed before or on the beat.
+    pub start: Rational,
+    pub end: Rational,
+}
+
+/// When the beats of `voice` sound in `occurrence`: the timing every instrument shares (the
+/// SoundFont's notes, the guitar engine's strokes). Beats that start after the bar line and
+/// grace notes without room are left out. `out` is cleared first.
+pub fn beat_times(
+    feel: TripletFeel,
+    occurrence: &Occurrence,
+    voice: &Voice,
+    out: &mut Vec<BeatTime>,
+) {
+    out.clear();
+    let place = |offset: Rational| occurrence.start + swing::apply(feel, offset);
+    let mut offset = Rational::ZERO;
+    // On-beat grace notes delay the next beat by this much.
+    let mut delay = Rational::ZERO;
+    for (index, beat) in voice.beats.iter().enumerate() {
+        // Guitar Pro lets a voice hold more than its bar; what starts after the bar line
+        // isn't played.
+        if offset >= occurrence.length {
+            break;
+        }
+        let written = beat.duration.length();
+        let (start, end) = match beat.grace {
+            Some(Grace::BeforeBeat) => {
+                let g = grace_length(written);
+                (place(offset) - g, place(offset))
+            }
+            Some(Grace::OnBeat) => {
+                let g = grace_length(written);
+                let start = place(offset) + delay;
+                delay += g;
+                (start, start + g)
+            }
+            None => {
+                let start = place(offset) + delay;
+                delay = Rational::ZERO;
+                (start, place(offset + written))
+            }
+        };
+        let at = offset;
+        if beat.grace.is_none() {
+            offset += written;
+        }
+        if end > start {
+            out.push(BeatTime {
+                beat: index,
+                offset: at,
+                start,
+                end,
+            });
+        }
+    }
 }
 
 fn velocity(dynamic: Dynamic) -> f32 {
@@ -245,50 +311,23 @@ fn compile_track(
     let mut spans: Vec<Span> = Vec::new();
     // The span a tie on (staff, key) would continue.
     let mut sounding: HashMap<(usize, u8), usize> = HashMap::new();
+    let mut times = Vec::new();
     for occurrence in bars {
         let feel = score
             .master_bars
             .get(occurrence.bar)
-            .map_or(model::TripletFeel::None, |b| b.triplet_feel);
-        let place = |offset: Rational| occurrence.start + swing::apply(feel, offset);
+            .map_or(TripletFeel::None, |b| b.triplet_feel);
         for (s, staff) in track.staves.iter().enumerate() {
             let Some(bar) = staff.bars.get(occurrence.bar) else {
                 continue;
             };
             for voice in &bar.voices {
-                let mut offset = Rational::ZERO;
-                // On-beat grace notes delay the next beat by this much.
-                let mut delay = Rational::ZERO;
-                for beat in &voice.beats {
-                    // Guitar Pro lets a voice hold more than its bar; what starts after the
-                    // bar line isn't played.
-                    if offset >= occurrence.length {
-                        break;
-                    }
-                    let written = beat.duration.length();
-                    let (start, end) = match beat.grace {
-                        Some(Grace::BeforeBeat) => {
-                            let g = grace_length(written);
-                            (place(offset) - g, place(offset))
-                        }
-                        Some(Grace::OnBeat) => {
-                            let g = grace_length(written);
-                            let start = place(offset) + delay;
-                            delay += g;
-                            (start, start + g)
-                        }
-                        None => {
-                            let start = place(offset) + delay;
-                            delay = Rational::ZERO;
-                            (start, place(offset + written))
-                        }
-                    };
-                    if beat.grace.is_none() {
-                        offset += written;
-                    }
-                    if end <= start {
-                        continue;
-                    }
+                beat_times(feel, occurrence, voice, &mut times);
+                for &BeatTime {
+                    beat, start, end, ..
+                } in &times
+                {
+                    let beat = &voice.beats[beat];
                     for note in &beat.notes {
                         let (key, string) = match note.pitch {
                             NotePitch::Fretted { string, fret } => (

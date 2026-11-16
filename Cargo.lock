@@ -282,6 +282,7 @@ dependencies = [
  "audio",
  "clap",
  "io-gp",
+ "model",
  "playback",
  "player",
  "plugins",
@@ -2002,6 +2003,7 @@ name = "guitar"
 version = "0.0.0"
 dependencies = [
  "model",
+ "playback",
  "timing",
 ]
 
@@ -3889,6 +3891,7 @@ name = "player"
 version = "0.0.0"
 dependencies = [
  "audio",
+ "guitar",
  "io-gp",
  "model",
  "playback",

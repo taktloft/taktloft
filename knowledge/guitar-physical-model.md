@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-15
+updated: 2026-11-16
 area: sounds, audio
 ---
 
@@ -184,6 +184,20 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
 - Notes: ours sound like the neck pickup, GP8 like the bridge; clean "too dark", GP8 "bright
   … as the steel strings of an electric guitar usually produce". **verified**: results files
 
+### In the player (2026-11-16)
+
+- Guitars and basses play on `GuitarInstrument` (`crates/player/src/guitar.rs`), mono DI to
+  both channels, with `GUITAR_GAIN` 0.78 so the DI's RMS lands within about 1 dB of the same
+  riff on the SoundFont (repeat-close test file: -38.7 vs -37.8 dBFS RMS with the gain at
+  1.0 before the change; one file, a rough match, to adjust by ear). **verified**: `audiocheck
+  transport --offline`, 2026-11-16
+- Render cost: 16 guitar tracks on 7 workers, 128-frame blocks: median 3.3 %, 99 % 7.6 % of
+  real time; worst block 190 % in one run (scheduling jitter on a shared 4-core container;
+  not reproduced as an engine cost; recheck on the target machines). 0 allocations on the
+  audio thread. **verified**: same tool
+- Timing: guitar events and SoundFont notes come from the same performance, so they agree
+  within a frame (tests in `crates/player/src/tests.rs`: repeats, speed, tempo ramps, loop).
+
 ## Open questions
 
 - Which of the guesses above matter to the ear? (retest after the two fixes, then tuning by
@@ -201,3 +215,4 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
   net slope; per-stroke variation moved from the string to the hand (humanizing table)
 - 2026-11-15: fourth listening test; pickups and brightness (Strat-style pickups, DI-like
   resonances; Elliott and Sound On Sound as sources)
+- 2026-11-16: wired into the player (guitar tracks play on the guitar engine); level and render cost measured

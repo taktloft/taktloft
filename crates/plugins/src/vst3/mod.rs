@@ -840,6 +840,8 @@ impl Vst3Processor {
                         }
                     }
                 }
+                // Built-in instruments' own events; plugins only take notes.
+                EventKind::Action { .. } => {}
             }
         }
     }

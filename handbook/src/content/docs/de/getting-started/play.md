@@ -44,8 +44,11 @@ während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schlei
 
 ## Klang
 
-Vorerst spielen alle Instrumente mit General-MIDI-Klängen aus der freien SoundFont
-*MuseScore General*. Gitarren mit eigenem Klang und Plugins kommen später. Solange Taktloft
+Gitarren- und Bassspuren spielen mit Taktlofts eigenem Gitarrenklang: Jede Saite wird
+nachgebildet, und der Tonabnehmer folgt dem in der Guitar-Pro-Datei gespeicherten. Es ist das
+saubere Tonabnehmersignal; ein eingebauter Verstärker für verzerrte Stimmen folgt noch, bis
+dahin klingen solche Stimmen sauber. Alle anderen Instrumente spielen mit General-MIDI-Klängen
+aus der freien SoundFont *MuseScore General*. Plugins kommen später. Solange Taktloft
 nicht mit seinen Klängen installiert wird, muss die SoundFont von Hand an ihren Platz; siehe
 [Taktloft installieren](/de/getting-started/install/#klänge).
 

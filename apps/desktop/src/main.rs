@@ -150,6 +150,7 @@ fn play(
             (Some(a), Some(b)) if b >= a => Some(a..b + 1),
             _ => None,
         },
+        soundfont_tracks: Vec::new(),
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.play(&score, bar, &settings)

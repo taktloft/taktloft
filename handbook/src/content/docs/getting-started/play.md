@@ -43,8 +43,11 @@ starts it again from the loop's first bar.
 
 ## Sound
 
-For now, every instrument plays with General MIDI sounds from the free *MuseScore General*
-SoundFont. Guitars with their own sound and plugins come later. Until Taktloft is installed
+Guitar and bass tracks play with Taktloft's own guitar sound: every string is modelled, and
+the pickup follows the one stored in the Guitar Pro file. It is the clean pickup signal; a
+built-in amp for distorted parts is still to come, so those parts sound clean for now. Every
+other instrument plays with General MIDI sounds from the free *MuseScore General* SoundFont.
+Plugins come later. Until Taktloft is installed
 with its sounds, the SoundFont has to be put in place by hand; see
 [Install Taktloft](/getting-started/install/#sounds).
 

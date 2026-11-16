@@ -3,8 +3,14 @@
 
 //! Timed note events, the playback compiler's output turned into frames (plan §12.2): played
 //! once, looped, or an intro followed by a looped section (a count-in before a loop).
+//!
+//! A sequence can also play an instrument's own events ([`EventKind::Action`]), with the
+//! table they refer to: the guitar engine's string actions. The table travels with the
+//! sequence, so a cue swaps both at once and the old table is freed on the main thread.
 
-use crate::processor::{Event, EventKind};
+use std::sync::Arc;
+
+use crate::processor::{Actions, Event, EventKind};
 
 /// A note in seconds on the performance timeline.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -28,6 +34,8 @@ pub struct Sequence {
     wrap_to: Option<u64>,
     /// Index of the next event to emit.
     next: usize,
+    /// What [`EventKind::Action`] events refer to.
+    actions: Option<Arc<Actions>>,
 }
 
 impl Sequence {
@@ -87,7 +95,7 @@ impl Sequence {
         }
         let rank = |kind: &EventKind| match kind {
             EventKind::NoteOff { .. } | EventKind::AllNotesOff => 0,
-            EventKind::NoteOn { .. } => 1,
+            EventKind::NoteOn { .. } | EventKind::Action { .. } => 1,
         };
         events.sort_by_key(|(frame, kind)| (*frame, rank(kind)));
         let length = length.unwrap_or_else(|| events.last().map_or(0, |e| e.0 + 1));
@@ -96,7 +104,38 @@ impl Sequence {
             length,
             wrap_to: None,
             next: 0,
+            actions: None,
         }
+    }
+
+    /// An instrument's own events: `events` are (frame, index into `actions`), sorted by
+    /// frame. The sequence is `length` frames long and then goes back to `wrap_to`, or ends
+    /// there without one; events at or after `length` are dropped.
+    pub fn with_actions(
+        events: impl IntoIterator<Item = (u64, u32)>,
+        actions: Arc<Actions>,
+        length: u64,
+        wrap_to: Option<u64>,
+    ) -> Sequence {
+        let length = length.max(1);
+        let events: Vec<(u64, EventKind)> = events
+            .into_iter()
+            .filter(|&(frame, _)| frame < length)
+            .map(|(frame, index)| (frame, EventKind::Action { index }))
+            .collect();
+        debug_assert!(events.is_sorted_by_key(|e| e.0));
+        Sequence {
+            events,
+            length,
+            wrap_to: wrap_to.map(|w| w.min(length - 1)),
+            next: 0,
+            actions: Some(actions),
+        }
+    }
+
+    /// The table [`EventKind::Action`] events refer to.
+    pub fn actions(&self) -> Option<&Actions> {
+        self.actions.as_deref()
     }
 
     /// Length in frames (up to the loop end, or the end of a sequence played once).

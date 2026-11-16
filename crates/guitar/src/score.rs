@@ -3,9 +3,12 @@
 
 //! A fretted score track turned into string events.
 //!
-//! The spike's stand-in for the playback compiler (plan §12.2, M1): bars are played once in
-//! order (no repeats or jumps) and tempo ramps are ignored, as in `audiocheck`. Unlike there,
-//! the guitar techniques are performed: ties, hammer-ons and pull-offs, slides (shift,
+//! The timing comes from the playback compiler (`crates/playback`, plan §12.2): the bars in
+//! the order they are played (repeats, endings, jumps), the tempo map with its ramps, triplet
+//! feel and grace notes, so the guitar plays every beat when the SoundFont tracks and the
+//! metronome do. [`compile_occurrences`] takes those bars and a clock (whole notes → seconds,
+//! which also carries the player's speed and count-in); [`compile`] plays a range of bars
+//! once, for tools and tests. On top of that timing the guitar techniques are performed: ties, hammer-ons and pull-offs, slides (shift,
 //! legato, in and out), bends with their curves, vibrato, palm mutes, dead and ghost notes,
 //! accents and staccato, harmonics, tapping and let ring.
 //!
@@ -27,7 +30,8 @@
 
 use std::ops::Range;
 
-use model::{Dynamic, Grace, InstrumentKind, NotePitch, Score, StrokeDirection, StrokeKind};
+use model::{Dynamic, InstrumentKind, NotePitch, Score, StrokeDirection, StrokeKind};
+use playback::{Occurrence, TempoMap, TempoPoint, beat_times};
 use timing::Rational;
 
 use crate::hand::Hand;
@@ -80,7 +84,7 @@ pub struct Performance {
     pub events: Vec<(u64, u8, Action)>,
     /// Frames to render, tail included.
     pub frames: u64,
-    /// Start of each rendered bar in seconds (relative to the first), plus the end.
+    /// Start of each rendered bar (occurrence) in seconds, plus the end.
     pub bar_seconds: Vec<f64>,
     pub notes: usize,
 }
@@ -155,41 +159,6 @@ fn velocity(dynamic: Dynamic) -> f32 {
     }
 }
 
-/// Converts whole-note positions to seconds with a piecewise constant tempo.
-struct TempoMap {
-    /// (position in whole notes, seconds at that position, seconds per whole note)
-    segments: Vec<(Rational, f64, f64)>,
-}
-
-impl TempoMap {
-    fn new(score: &Score, bar_starts: &[Rational]) -> TempoMap {
-        let mut changes: Vec<(Rational, f64)> = score
-            .tempo_changes
-            .iter()
-            .filter_map(|t| Some((*bar_starts.get(t.bar)? + t.offset, t.quarters_per_minute)))
-            .collect();
-        changes.sort_by_key(|c| c.0);
-        if changes.first().is_none_or(|c| c.0 > Rational::ZERO) {
-            let first = changes.first().map_or(120.0, |c| c.1);
-            changes.insert(0, (Rational::ZERO, first));
-        }
-        let mut segments: Vec<(Rational, f64, f64)> = Vec::new();
-        for &(pos, qpm) in &changes {
-            let seconds = segments
-                .last()
-                .map_or(0.0, |&(p, s, rate)| s + (pos - p).to_f64() * rate);
-            segments.push((pos, seconds, 4.0 * 60.0 / qpm.max(1.0)));
-        }
-        TempoMap { segments }
-    }
-
-    fn seconds(&self, pos: Rational) -> f64 {
-        let i = self.segments.partition_point(|s| s.0 <= pos).max(1) - 1;
-        let (start, seconds, rate) = self.segments[i];
-        seconds + (pos - start).to_f64() * rate
-    }
-}
-
 /// How the notes of one beat are struck.
 #[derive(Clone, Copy, Debug)]
 enum Strike {
@@ -225,7 +194,7 @@ fn ratio(a: Rational, b: Rational) -> Rational {
 /// do; so does a guitar part whose chords mostly skip strings (fingerstyle: a pick would hit
 /// the strings in between). Octave shapes, which skip one string and are played with a pick
 /// with the middle string muted, don't count.
-fn plays_with_fingers(track: &model::Track, bars: Range<usize>) -> bool {
+fn plays_with_fingers(track: &model::Track, bars: impl Iterator<Item = usize>) -> bool {
     let name = track.instrument.gp_type.to_lowercase();
     if is_bass(track)
         || track.instrument.midi_program == 24
@@ -238,7 +207,7 @@ fn plays_with_fingers(track: &model::Track, bars: Range<usize>) -> bool {
     let Some(staff) = track.staves.first() else {
         return false;
     };
-    for bar in staff.bars.get(bars).unwrap_or_default() {
+    for bar in bars.filter_map(|i| staff.bars.get(i)) {
         for beat in bar.beats() {
             let mut strings: Vec<u8> = beat
                 .notes
@@ -268,6 +237,31 @@ fn plays_with_fingers(track: &model::Track, bars: Range<usize>) -> bool {
     chords >= 4 && 2 * skipping > chords
 }
 
+/// The instrument that plays a fretted track: guitar or bass, its tuning with the capo, and
+/// the pickup the file names (Guitar Pro's RSE sound) or the instrument's default. `None` for
+/// tracks without strings.
+pub fn setup(track: &model::Track) -> Option<Setup> {
+    let staff = track.staves.first()?;
+    if track.instrument.kind != InstrumentKind::Fretted || staff.tuning.is_empty() {
+        return None;
+    }
+    let kind = if is_bass(track) {
+        Kind::Bass
+    } else {
+        Kind::Guitar
+    };
+    let tuning = staff
+        .tuning
+        .iter()
+        .map(|&p| p.saturating_add(staff.capo_fret))
+        .collect();
+    let mut setup = Setup::new(kind, tuning);
+    if let Some(pickup) = track.instrument.pickup {
+        setup.pickup = pickup;
+    }
+    Some(setup)
+}
+
 /// Is this track a bass? General MIDI programs 33–40, or Guitar Pro calls it one.
 pub fn is_bass(track: &model::Track) -> bool {
     (32..=39).contains(&track.instrument.midi_program)
@@ -287,11 +281,70 @@ pub fn harmonic_number(fret: f64) -> Option<u8> {
     })
 }
 
-/// Compiles `bars` (master bar indices) of `score.tracks[track]` (first staff).
+/// Compiles `bars` (master bar indices) of `score.tracks[track]` (first staff), played once
+/// in order with the score's tempo, starting at 0 seconds.
 pub fn compile(
     score: &Score,
     track: usize,
     bars: Range<usize>,
+    sample_rate: u32,
+    options: &Options,
+) -> Result<Performance, Error> {
+    let bars = bars.start..bars.end.min(score.master_bars.len());
+    let mut occurrences = Vec::with_capacity(bars.len());
+    let mut position = Rational::ZERO;
+    for bar in bars.clone() {
+        let length = score.master_bars[bar].time_signature.bar_length();
+        occurrences.push(Occurrence {
+            bar,
+            pass: 1,
+            start: position,
+            length,
+        });
+        position += length;
+    }
+    // The tempo in force where the range starts, then the changes inside it.
+    let mut points: Vec<TempoPoint> = score
+        .tempo_changes
+        .iter()
+        .filter(|c| c.bar < bars.start)
+        .max_by_key(|c| (c.bar, c.offset))
+        .map(|c| TempoPoint {
+            position: Rational::ZERO,
+            qpm: c.quarters_per_minute,
+            ramp: false,
+        })
+        .into_iter()
+        .collect();
+    for o in &occurrences {
+        for change in score.tempo_changes.iter().filter(|c| c.bar == o.bar) {
+            points.push(TempoPoint {
+                position: o.start + change.offset,
+                qpm: change.quarters_per_minute,
+                ramp: change.ramp_to_next,
+            });
+        }
+    }
+    let tempo = TempoMap::new(&points);
+    compile_occurrences(
+        score,
+        track,
+        &occurrences,
+        &|p| tempo.seconds(p),
+        sample_rate,
+        options,
+    )
+}
+
+/// Compiles `score.tracks[track]` (first staff) as it plays `bars` (occurrences on the
+/// performance timeline, e.g. a range of [`playback::Performance::bars`]). `seconds` turns a
+/// performance position (whole notes) into the output's seconds, from which frames count:
+/// the performance's tempo map, shifted and scaled for where and how fast the player plays.
+pub fn compile_occurrences(
+    score: &Score,
+    track: usize,
+    bars: &[Occurrence],
+    seconds: &dyn Fn(Rational) -> f64,
     sample_rate: u32,
     options: &Options,
 ) -> Result<Performance, Error> {
@@ -300,58 +353,33 @@ pub fn compile(
     if t.instrument.kind != InstrumentKind::Fretted || staff.tuning.is_empty() {
         return Err(Error::NotFretted(track));
     }
-    let bars = bars.start..bars.end.min(score.master_bars.len()).min(staff.bars.len());
     if bars.is_empty() {
         return Err(Error::NoBars);
     }
-    let kind = if is_bass(t) { Kind::Bass } else { Kind::Guitar };
-    let tuning: Vec<u8> = staff
-        .tuning
-        .iter()
-        .map(|&p| p.saturating_add(staff.capo_fret))
-        .collect();
-    let mut setup = Setup::new(kind, tuning.clone());
-    // The pickup the file names (Guitar Pro's RSE sound), else the instrument's default.
-    if let Some(pickup) = t.instrument.pickup {
-        setup.pickup = pickup;
-    }
+    let setup = setup(t).ok_or(Error::NotFretted(track))?;
+    let tuning = setup.tuning.clone();
 
-    let mut bar_starts = Vec::with_capacity(score.master_bars.len() + 1);
-    let mut pos = Rational::ZERO;
-    for bar in &score.master_bars {
-        bar_starts.push(pos);
-        pos += bar.time_signature.bar_length();
-    }
-    bar_starts.push(pos);
-    let tempo = TempoMap::new(score, &bar_starts);
-    let origin = tempo.seconds(bar_starts[bars.start]);
-    let seconds = |p: Rational| tempo.seconds(p) - origin;
-
-    let fingers = plays_with_fingers(t, bars.clone());
+    let fingers = plays_with_fingers(t, bars.iter().map(|o| o.bar));
     let mut hand = Hand::new(options.humanize, options.seed);
 
     let mut played: Vec<Played> = Vec::new();
-    for i in bars.clone() {
-        let bar = &staff.bars[i];
-        let beat_unit = Rational::new(
-            1,
-            i64::from(score.master_bars[i].time_signature.denominator.max(1)),
-        );
+    let mut times = Vec::new();
+    for occurrence in bars {
+        let Some(bar) = staff.bars.get(occurrence.bar) else {
+            continue;
+        };
+        let master = &score.master_bars[occurrence.bar];
+        let feel = master.triplet_feel;
+        let beat_unit = Rational::new(1, i64::from(master.time_signature.denominator.max(1)));
         for voice in &bar.voices {
             let grid = picking_grid(voice);
-            let mut onset = bar_starts[i];
-            for beat in &voice.beats {
+            beat_times(feel, occurrence, voice, &mut times);
+            for time in &times {
+                let beat = &voice.beats[time.beat];
                 let length = beat.duration.length();
-                let at = onset;
-                if beat.grace.is_none() {
-                    onset += length;
-                }
-                let in_bar = at - bar_starts[i];
-                let (start, end) = match beat.grace {
-                    Some(Grace::BeforeBeat) => (seconds(at) - 0.06, seconds(at)),
-                    Some(Grace::OnBeat) => (seconds(at), seconds(at) + 0.06),
-                    None => (seconds(at), seconds(at + length)),
-                };
+                let at = time.start;
+                let in_bar = time.offset;
+                let (start, end) = (seconds(time.start), seconds(time.end));
                 let mut notes: Vec<(u8, u8, &model::Note)> = beat
                     .notes
                     .iter()
@@ -508,9 +536,12 @@ pub fn compile(
         }
     }
     let notes = played.len();
-    let total_seconds = seconds(bar_starts[bars.end]);
-    let bar_seconds = (bars.start..=bars.end)
-        .map(|i| seconds(bar_starts[i]))
+    let end = bars.last().map_or(Rational::ZERO, Occurrence::end);
+    let total_seconds = seconds(end);
+    let bar_seconds = bars
+        .iter()
+        .map(|o| seconds(o.start))
+        .chain([total_seconds])
         .collect();
 
     let fs = f64::from(sample_rate);

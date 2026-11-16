@@ -113,6 +113,8 @@ impl SoundFontInstrument {
                 self.synth.note_off(i32::from(channel), i32::from(key));
             }
             EventKind::AllNotesOff => self.synth.note_off_all(false),
+            // Another instrument's own events.
+            EventKind::Action { .. } => {}
         }
     }
 }
