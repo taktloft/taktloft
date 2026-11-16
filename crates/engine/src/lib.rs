@@ -216,6 +216,75 @@ impl Engine {
         Ok(self.encode(flags, &columns, operation, layout_time, started))
     }
 
+    /// Where the playhead is drawn, in staff spaces from the start of the system, at
+    /// `offset` whole notes into master bar `bar`: between the beats around that time,
+    /// interpolated linearly. A column not laid out yet is interpolated over its estimated
+    /// width.
+    pub fn playhead_x(&self, bar: usize, offset: f64) -> Option<f32> {
+        let score = self.document.score();
+        let length = score
+            .master_bars
+            .get(bar)?
+            .time_signature
+            .bar_length()
+            .to_f64();
+        let left: f32 = (0..bar).map(|i| self.layout.width_or_estimate(i)).sum();
+        let width = self.layout.width_or_estimate(bar);
+        // (onset in whole notes, x in the column) of every beat drawn in this bar.
+        let mut points: Vec<(f64, f32)> = vec![(length, width)];
+        if let Some(column) = self.layout.column(bar) {
+            let mut onsets = std::collections::HashMap::new();
+            for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+                // Staves with their own bar lines (meter regions) don't follow master bars.
+                if !staff.regions.is_empty() {
+                    continue;
+                }
+                let Some(staff_bar) = staff.bars.get(bar) else {
+                    continue;
+                };
+                for voice in &staff_bar.voices {
+                    let mut at = timing::Rational::ZERO;
+                    for beat in &voice.beats {
+                        onsets.insert(beat.id, at.to_f64());
+                        at += beat.bar_fill();
+                    }
+                }
+            }
+            points.extend(
+                column
+                    .beats
+                    .iter()
+                    .filter_map(|b| onsets.get(&b.beat).map(|&t| (t, b.x))),
+            );
+        }
+        // Without beats (a column not laid out yet), from the bar line.
+        if points.len() == 1 {
+            points.push((0.0, 0.0));
+        }
+        points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let offset = offset.clamp(0.0, length);
+        // The last point at or before the offset (the leftmost beat at a time) and the first
+        // point after it.
+        let i = points.partition_point(|p| p.0 <= offset).max(1) - 1;
+        let (t0, x0) = points[i];
+        let (t1, x1) = points[i + 1..]
+            .iter()
+            .copied()
+            .find(|p| p.0 > t0)
+            .unwrap_or((length, width));
+        let x0 = points[..=i]
+            .iter()
+            .filter(|p| p.0 == t0)
+            .map(|p| p.1)
+            .fold(x0, f32::min);
+        let fraction = if t1 > t0 {
+            ((offset - t0) / (t1 - t0)) as f32
+        } else {
+            0.0
+        };
+        Some(left + x0 + (x1 - x0) * fraction)
+    }
+
     fn encode(
         &self,
         flags: u32,

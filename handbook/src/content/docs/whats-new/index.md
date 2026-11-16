@@ -7,6 +7,8 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Play songs: repeats, endings and jumps are followed, a line follows the music, with
+  metronome, count-in and speed from 25 % to 150 % ([Play a song](/getting-started/play/)).
 - The handbook itself.
 - Open Guitar Pro 5 files (`.gp5`) and Guitar Pro 6 files (`.gpx`). Drum parts in `.gpx` files
   stay empty for now.

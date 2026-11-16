@@ -14,6 +14,21 @@ export interface Config {
   keyboardTest: boolean;
 }
 
+/** How to play (the player's settings). */
+export interface PlaySettings {
+  speed: number;
+  metronome: boolean;
+  countIn: boolean;
+  /** Loop these master bars, first and last (0-based). */
+  loop?: [number, number];
+}
+
+/** Where playback is (`player::status_json`); `x` in staff spaces from the system start. */
+export type PlaybackStatus =
+  | { state: "stopped" }
+  | { state: "countIn"; beat: number; beats: number }
+  | { state: "playing"; bar: number; offset: number; x: number | null };
+
 export interface Transport {
   readonly name: string;
   config(): Promise<Config>;
@@ -21,6 +36,10 @@ export interface Transport {
   view(width: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   edit(command: Uint8Array): Promise<ArrayBuffer>;
+  /** Starts playback at master bar `bar` (0-based). */
+  play(bar: number, settings: PlaySettings): Promise<void>;
+  pause(): Promise<void>;
+  playback(): Promise<PlaybackStatus>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
 }
@@ -54,6 +73,22 @@ class TauriTransport implements Transport {
   edit(command: Uint8Array) {
     return this.bytes("edit", command);
   }
+  async play(bar: number, settings: PlaySettings) {
+    await this.tauri.core.invoke("play", {
+      bar,
+      speed: settings.speed,
+      metronome: settings.metronome,
+      countIn: settings.countIn,
+      loopFrom: settings.loop?.[0] ?? null,
+      loopTo: settings.loop?.[1] ?? null,
+    });
+  }
+  async pause() {
+    await this.tauri.core.invoke("pause");
+  }
+  async playback(): Promise<PlaybackStatus> {
+    return JSON.parse((await this.tauri.core.invoke("playback")) as string) as PlaybackStatus;
+  }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
   }
@@ -85,6 +120,27 @@ class HttpTransport implements Transport {
   }
   edit(command: Uint8Array) {
     return this.bytes("api/edit", command);
+  }
+  async play(bar: number, settings: PlaySettings) {
+    const params = new URLSearchParams({
+      bar: String(bar),
+      speed: String(settings.speed),
+      metronome: settings.metronome ? "1" : "0",
+      countIn: settings.countIn ? "1" : "0",
+    });
+    if (settings.loop) {
+      params.set("loopFrom", String(settings.loop[0]));
+      params.set("loopTo", String(settings.loop[1]));
+    }
+    const response = await fetch(`api/play?${params}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+  }
+  async pause() {
+    await fetch("api/pause", { method: "POST" });
+  }
+  async playback(): Promise<PlaybackStatus> {
+    const response = await fetch("api/playback");
+    return (await response.json()) as PlaybackStatus;
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

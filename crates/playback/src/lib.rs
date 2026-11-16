@@ -26,6 +26,6 @@ pub mod swing;
 pub mod tempo;
 pub mod unroll;
 
-pub use compile::{Click, Part, Performance, PlayedNote};
+pub use compile::{Click, Cursor, Part, Performance, PlayedNote};
 pub use tempo::{TempoMap, TempoPoint};
 pub use unroll::{Occurrence, unroll};

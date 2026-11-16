@@ -24,7 +24,15 @@ import {
   type Timings,
   type Update,
 } from "./protocol";
-import { type Camera, QuadBatch, ROLE_CURSOR, ROLE_CURSOR_EDGE, ROLE_STAFF_LINE, type Renderer } from "./renderer";
+import {
+  type Camera,
+  QuadBatch,
+  ROLE_CURSOR,
+  ROLE_CURSOR_EDGE,
+  ROLE_PLAYHEAD,
+  ROLE_STAFF_LINE,
+  type Renderer,
+} from "./renderer";
 import type { Transport } from "./transport";
 
 /** CSS pixels per staff space at zoom 1. */
@@ -62,6 +70,8 @@ export class ScoreView {
   x = -2;
   y = 0;
   cursor: Cursor | null = null;
+  /** Where playback is (world x, staff spaces), or null when stopped. */
+  playhead: number | null = null;
   canUndo = false;
   canRedo = false;
   lastTimings: Timings | null = null;
@@ -274,6 +284,7 @@ export class ScoreView {
     }
     this.overlay.clear();
     this.drawCursor();
+    this.drawPlayhead();
     this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay);
     if (columns.length < last - first + 1) this.fetchMissing();
   }
@@ -301,6 +312,26 @@ export class ScoreView {
     } else if (model.standard >= 0) {
       const staff = this.system.staves[model.standard];
       box(staff.top - 1, staff.top + 5);
+    }
+  }
+
+  private drawPlayhead(): void {
+    const staves = this.system?.staves;
+    if (this.playhead === null || !staves || staves.length === 0) return;
+    const first = staves[0];
+    const last = staves[staves.length - 1];
+    const top = first.top - 2;
+    const bottom = last.top + (last.lines - 1) * last.lineSpacing + 2;
+    this.overlay.push(this.playhead, top, this.playhead, bottom, 0.22, ROLE_PLAYHEAD);
+  }
+
+  /** Scrolls so the playhead stays in view: when it nears the right edge (or is out of
+   * view), it moves to a fifth of the width from the left. */
+  followPlayhead(): void {
+    if (this.playhead === null) return;
+    const width = this.widthInStaffSpaces;
+    if (this.playhead > this.x + width * 0.85 || this.playhead < this.x) {
+      this.x = this.playhead - width * 0.2;
     }
   }
 

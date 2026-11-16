@@ -677,6 +677,14 @@ window `[t, t+n)` to a performance-time range through the tempo map and emits th
 window at sample-accurate offsets. The UI playhead reads an atomic position, corrected for
 output latency.
 
+**Built (2026-11-16, `crates/player`):** each play compiles the score (§12.2) and cues one
+sequence per track, plus a click track for metronome and count-in, on the running graph
+between two blocks; the old sequences go back to the main thread to be freed. The audio thread
+publishes its frame position after every callback; the player subtracts the output latency
+cpal reports and maps the time back through count-in, speed and loop to a bar and an offset,
+and the engine turns that into x between the beats around it. The UI asks once per frame.
+Not yet: note chasing, re-cueing after an edit while playing.
+
 **Why notes are not stored as samples:** a tempo change would move every later note (thousands
 of edits, colliding with collaborators' edits); positions would depend on the device sample
 rate; tuplets don't land on whole samples; users edit bars and beats, not seconds.
@@ -1127,9 +1135,11 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    (§8 table, §18.1, [UI tooling](../knowledge/ui-tooling.md)). The catalog moved to
    `ui/messages/{en,de}.json`.
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
-6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); then the
-   transport in the desktop app (play, pause, position, SoundFont output); then the UI (play
-   button and shortcut, cursor that follows the music, loop, speed, count-in, metronome).
+6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); ✔ the transport
+   and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
+   music, speed, metronome, count-in, on MuseScore General found next to the app. Next: loop a
+   selected range of bars in the UI (the player can already loop), ship the SoundFont with the
+   app, measure play → first sound on Windows.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

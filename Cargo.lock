@@ -283,6 +283,7 @@ dependencies = [
  "clap",
  "io-gp",
  "playback",
+ "player",
  "plugins",
  "synth",
 ]
@@ -1054,6 +1055,7 @@ dependencies = [
  "clap",
  "engine",
  "layout",
+ "player",
 ]
 
 [[package]]
@@ -3883,6 +3885,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "player"
+version = "0.0.0"
+dependencies = [
+ "audio",
+ "io-gp",
+ "model",
+ "playback",
+ "synth",
+ "thiserror 2.0.21",
+ "timing",
+]
+
+[[package]]
 name = "plist"
 version = "1.10.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -5025,6 +5040,7 @@ version = "0.0.0"
 dependencies = [
  "engine",
  "layout",
+ "player",
  "serde",
  "tauri",
  "tauri-build",

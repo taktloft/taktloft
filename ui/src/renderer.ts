@@ -13,6 +13,7 @@ import { type Atlas, GLYPH_BYTES, QUAD_BYTES } from "./protocol";
 export const ROLE_STAFF_LINE = 1;
 export const ROLE_CURSOR = 11;
 export const ROLE_CURSOR_EDGE = 12;
+export const ROLE_PLAYHEAD = 13;
 const ROLE_COUNT = 16;
 
 type Rgba = [number, number, number, number];
@@ -51,6 +52,7 @@ export const LIGHT = theme(
     10: hex("#7a5ab8"), // region bar line
     11: hex("#2f7cf6", 0.18), // cursor
     12: hex("#2f7cf6"), // cursor edge
+    13: hex("#e0702a"), // playhead
   },
   hex("#ffffff"),
 );
@@ -71,6 +73,7 @@ export const DARK = theme(
     10: hex("#b59cf0"),
     11: hex("#5a9bff", 0.25),
     12: hex("#7fb0ff"),
+    13: hex("#ffa25c"),
   },
   hex("#1c1d21"),
 );

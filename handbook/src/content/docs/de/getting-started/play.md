@@ -1,0 +1,42 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Einen Song abspielen
+description: Einen Song anhören, mit Metronom, Einzähler und langsameren Tempi.
+sidebar:
+  order: 3
+---
+
+## Starten und anhalten
+
+Drücke die <kbd>Leertaste</kbd> oder den Knopf **Abspielen**. Taktloft spielt ab dem Takt,
+in dem der Cursor steht; ohne Cursor ab dem ersten Takt auf dem Bildschirm. Eine orange
+Linie folgt der Musik, und die Ansicht scrollt mit. Noch einmal die <kbd>Leertaste</kbd>
+oder **Pause** hält an.
+
+Taktloft spielt den Song so, wie er notiert ist: Wiederholungen, erste und zweite Klammer,
+*D.C.*, *D.S.*, *al Coda* und *al Fine* werden befolgt, und Tempowechsel, auch allmähliche,
+sind zu hören. Die Statusleiste unten zeigt, welcher Takt gerade spielt.
+
+## Üben
+
+Neben dem Knopf **Abspielen**:
+
+- **Tempo:** 25 % bis 150 % des notierten Tempos. Die Tonhöhe bleibt gleich.
+- **Metronom:** ein Klick auf jeden Schlag, lauter auf dem ersten Schlag jedes Takts.
+- **Einzähler:** ein Takt Klicks, bevor die Musik beginnt.
+
+Die Einstellungen gelten ab dem nächsten Druck auf **Abspielen**.
+
+## Klang
+
+Vorerst spielen alle Instrumente mit General-MIDI-Klängen aus der freien SoundFont
+*MuseScore General*. Gitarren mit eigenem Klang und Plugins kommen später. Solange Taktloft
+nicht mit seinen Klängen installiert wird, muss die SoundFont von Hand an ihren Platz; siehe
+[Taktloft installieren](/de/getting-started/install/#klänge).
+
+:::note
+Eine Note, die vor dem Takt begonnen hat, ab dem du spielst, bleibt bis zur nächsten Note
+stumm: Taktloft holt gehaltene Noten noch nicht nach. Änderungen während des Abspielens sind
+ab dem nächsten **Abspielen** zu hören.
+:::

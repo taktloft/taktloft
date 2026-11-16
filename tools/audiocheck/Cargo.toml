@@ -16,6 +16,7 @@ audio.workspace = true
 clap.workspace = true
 io-gp.workspace = true
 playback.workspace = true
+player.workspace = true
 plugins.workspace = true
 synth.workspace = true
 

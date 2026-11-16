@@ -33,3 +33,13 @@ cargo build --release
 
 The app is now in `target/release/`: `taktloft-desktop` (`taktloft-desktop.exe` on
 Windows). Next: [open your first song](/getting-started/first-song/).
+
+## Sounds
+
+To [play songs](/getting-started/play/), Taktloft needs the *MuseScore General* SoundFont
+(free, MIT licence, about 38 MB). Download `MuseScore_General.sf3` from
+[MuseScore's download server](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)
+and put it into a folder `sounds` next to the app, so the app finds
+`target/release/sounds/MuseScore_General.sf3`. Elsewhere, start the app with
+`--soundfont path/to/MuseScore_General.sf3`, or set the environment variable
+`TAKTLOFT_SOUNDFONT` to the file.

@@ -14,12 +14,23 @@ use crate::sequence::Sequence;
 const EVENT_CAPACITY: usize = 512;
 
 /// Messages from the main thread to the audio thread.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Debug)]
 pub enum Command {
     Play,
     Pause,
+    /// Give every track a new sequence and move to a position (applied between blocks, with
+    /// all notes released). The old sequences travel back to the main thread in the same box,
+    /// so the audio thread frees nothing.
+    Cue(Box<Cue>),
     /// Stop processing and send the graph back to the main thread.
     Shutdown,
+}
+
+/// New sequences, one per track in track order, and where to start in them (frames).
+#[derive(Debug, Default)]
+pub struct Cue {
+    pub sequences: Vec<Sequence>,
+    pub position: u64,
 }
 
 /// One track: an instrument played by a sequence, followed by insert effects.
@@ -172,6 +183,25 @@ impl Graph {
         for p in self.processors_mut() {
             p.stop();
         }
+    }
+
+    /// Frames played since the last cue.
+    pub fn position(&self) -> u64 {
+        self.position
+    }
+
+    /// Audio thread: swaps the cue's sequences with the tracks' (extra sequences or tracks
+    /// stay as they are), seeks them to the cue's position and releases every note. Swapping
+    /// keeps the allocation in the cue, for the main thread to free.
+    pub fn cue(&mut self, cue: &mut Cue) {
+        for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
+            std::mem::swap(&mut slot.track.sequence, sequence);
+        }
+        self.position = cue.position;
+        for slot in &mut self.slots {
+            slot.track.sequence.seek(self.position);
+        }
+        self.release_notes = true;
     }
 
     pub fn is_playing(&self) -> bool {
@@ -433,5 +463,35 @@ mod tests {
         assert!(serial.0.iter().any(|&x| x != 0.0));
         assert_eq!(render(3), serial);
         assert_eq!(render(7), serial);
+    }
+
+    #[test]
+    fn cue_swaps_sequences_and_moves() {
+        let mut g = graph();
+        let note = Note {
+            start: 0.1,
+            length: 0.1,
+            channel: 0,
+            key: 60,
+            velocity: 1.0,
+        };
+        let mut cue = Cue {
+            sequences: vec![Sequence::once(&[note], 1000.0)],
+            position: 50,
+        };
+        g.cue(&mut cue);
+        assert_eq!(g.position(), 50);
+        // The old sequence came back in the cue.
+        assert_eq!(cue.sequences[0].length(), 4000);
+        g.set_playing(true);
+        let mut l = vec![0.0; 200];
+        let mut r = vec![0.0; 200];
+        g.render(&mut l, &mut r);
+        // The note sounds from frame 100 to 200 of the sequence: 50 to 150 of this block.
+        assert_eq!(l[49], 0.0);
+        assert_eq!(l[50], 0.25);
+        assert_eq!(l[149], 0.25);
+        assert_eq!(l[150], 0.0);
+        assert_eq!(g.position(), 250);
     }
 }
