@@ -142,12 +142,38 @@ Findings:
 | Test set A plays | **met**: on Linux, and on Windows including NAM |
 | Test set B loads | **met** (2026-11-13) for the plugins installed on the test machine: all 38 load, process and open their editors. Whether the drummer's list has more is open |
 
+## Parallel track processing (M1, 2026-11-16)
+
+`crates/audio/src/pool.rs`: the graph starts worker threads (one fewer than the cores, at
+most 7, no more than tracks − 1; `Graph::with_workers` to choose). Each block the audio thread
+publishes the block, wakes as many workers as there are tracks beyond one, and claims tracks
+itself; tracks are claimed with a compare-and-swap on a word that holds the block number and
+the next track, and each renders into its own buffers. The audio thread spins until the last
+track is done, then sums them **in track order**, so the output is bit-identical to rendering
+on one thread (tested with 0, 3 and 7 workers). Workers mark themselves as audio threads (the
+CLAP host's thread check, the allocation counter). Nothing allocates or locks; waking is
+`Thread::unpark`.
+
+Measured with `audiocheck play --offline --soundfont MuseScore_General.sf2 --copies N
+--buffer 128 --workers W` on the Ryzen 7 3800X (WSL2, 12 threads available), block time as %
+of a 128-frame block:
+
+| Tracks | Workers | Median | p99 | Blocks over budget |
+|---|---|---|---|---|
+| 2 | 0 / 7 | 1.2 / 0.9 % | 1.8 / 2.7 % | 0 / 0 |
+| 48 | 0 / 3 / 7 | 33.3 / 10.1 / 8.9 % | 46.3 / 14.0 / 12.0 % | 0 / 0 / 0 |
+| 144 | 0 / 7 | 106 / 20.3 % | 147 / 26.3 % | 2,749 / 1 of 3,750 |
+
+The one late block with 7 workers (159 %) is most likely a worker preempted: workers run at
+normal priority, the device's callback thread at the priority cpal gives it. Not measured yet:
+plugin chains (Surge XT → Dragonfly, whose spikes motivated this) and live output on Windows
+with ASIO.
+
 ## Consequences and open points
 
-- **Parallel processing comes first in M1's audio work**: one thread holds only 3 chains with
-  Dragonfly (10 Surge XT) at 128 frames on Windows, because instances' spikes line up. Process
-  independent tracks on several threads (§12.1), stagger plugin start-up, and put reverbs on
-  buses.
+- **Parallel processing** is in (above). Still to do: real-time priority for the workers
+  (MMCSS on Windows, `SCHED_FIFO`/RLIMIT_RTPRIO on Linux), the Windows measurement with plugin
+  chains and ASIO, staggered plugin start-up, and reverbs on buses.
 - **First process call**: plugins take about twice a 128-frame block on their first call. The
   engine should run that call (and anything else that warms them up) before the transport
   starts, so it never lands inside playback.

@@ -740,7 +740,8 @@ page view, skylines, ties and slurs, articulations, grace notes, repeats.
 - No allocation, locks or I/O on the audio thread; lock-free queues; compiled event streams
   swapped atomically when the score changes, so editing during playback never glitches.
 - Graph: instruments and audio clips → insert chain → channel strip → buses → master.
-  Independent tracks processed in parallel; plugin delay compensation; multi-output instruments
+  Independent tracks processed in parallel (worker pool, summed in track order; ADR 0002);
+  plugin delay compensation; multi-output instruments
   (drum plugins with separate kick/snare/tom outputs) routed to their own channels.
 - Offline render (export WAV/FLAC/MP3); track freeze.
 - Plugin host behind an interface: in-process first, out-of-process later.
@@ -1110,7 +1111,9 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    GP7 versions of the same features; drum parts in `.gpx` wait for a test file with drums
    ([ADR 0001](adr/0001-gp-import.md)). ✔ `.gp5` (2026-11-16): all 46 GP5 test files import,
    with the same notes as the GP7 versions; drums included.
-3. Parallel track processing in the audio engine (ADR 0002).
+3. ✔ Parallel track processing in the audio engine (2026-11-16, ADR 0002): 144 SoundFont
+   tracks went from 106 % of a 128-frame block on one thread to 20 % with 7 workers, output
+   unchanged. Next: real-time priority for the workers; measure plugin chains on Windows.
 4. UI framework (Solid or Svelte) and the message catalog library: researched, then decided
    and recorded here.
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.

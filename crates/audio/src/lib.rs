@@ -13,12 +13,15 @@
 //!   thread on shutdown so plugins are deactivated there, not on the audio thread.
 //! - [`Stats`] are updated with atomics from the callback, so the load can be watched live.
 //!
-//! Not in the spike: the playback compiler (score → performance events, plan §12.2), parallel
-//! track processing, plugin delay compensation, swapping the graph while playing.
+//! - Tracks render in parallel on worker threads, summed in track order (M1; `pool.rs`).
+//!
+//! Not yet: the playback compiler (score → performance events, plan §12.2), plugin delay
+//! compensation, swapping the graph while playing.
 
 mod alloc;
 mod device;
 mod graph;
+mod pool;
 mod processor;
 mod sequence;
 mod stats;

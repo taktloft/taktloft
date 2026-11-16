@@ -60,6 +60,7 @@ second and at the end.
 | `--song F.gp [--track N]…` | play tracks of a score instead of the test riff (bars in order, no repeats, first tempo map without ramps) |
 | `--program N` | General MIDI program of the riff's melody on a SoundFont |
 | `--copies N` | load everything N times, to find the CPU limit |
+| `--workers N` | threads that help the audio thread render tracks (default: one fewer than the cores, at most 7); `0` renders on the audio thread alone, to compare |
 | `--buffer N` | requested buffer (frames); drivers may ignore it, see below |
 | `--host`, `--device`, `--rate` | audio host (e.g. `ASIO`), part of a device name, sample rate |
 | `--editor` | open the plugins' editors; play until they're closed or `--seconds` pass |
