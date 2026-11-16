@@ -9,7 +9,15 @@ sidebar:
 
 ## Einen Song öffnen
 
-Starte Taktloft mit der Song-Datei:
+Drücke <kbd>Strg</kbd>+<kbd>O</kbd> oder klicke in der Werkzeugleiste auf **Öffnen…** und
+wähle eine Guitar-Pro-Datei (`.gp5`, `.gpx` oder `.gp`). Du kannst eine Datei auch auf das
+Taktloft-Fenster ziehen. Der Pfeil neben **Öffnen…** listet die zuletzt geöffneten Songs (die
+letzten acht, die es noch gibt; nur in der Desktop-App). Beim Öffnen stoppt die Wiedergabe und
+der Song auf dem Bildschirm wird ersetzt; Cursor, Auswahl und Schleife beginnen neu. Lässt
+sich eine Datei nicht öffnen, sagt eine Meldung warum, und dein bisheriger Song bleibt, wie er
+war. Änderungen am alten Song werden noch nicht gespeichert und gehen daher verloren.
+
+Du kannst Taktloft auch gleich mit der Song-Datei starten:
 
 ```sh
 taktloft-desktop "Mein Song.gp"
@@ -17,6 +25,20 @@ taktloft-desktop "Mein Song.gp"
 
 Ohne Datei zeigt Taktloft einen kurzen Demo-Song. Welche Dateien Taktloft öffnen kann, steht
 unter [Dateiformate](/de/reference/file-formats/).
+
+## Spuren auswählen
+
+Der Knopf **Spuren** öffnet links eine Liste der Spuren des Songs.
+
+- **Klicke** eine Spur an, um nur diese Spur zu zeigen.
+- <kbd>Strg</kbd>+Klick fügt eine Spur hinzu oder nimmt sie wieder weg. <kbd>Umschalt</kbd>+Klick
+  fügt alle Spuren von der zuletzt angeklickten bis hierher hinzu.
+- **Alle zeigen** bringt alle Spuren zurück.
+
+Nur die gewählten Spuren werden gezeichnet. Die Wiedergabe spielt weiterhin alle Spuren.
+Taktloft merkt sich, ob die Liste offen ist. In der Liste gehen <kbd>↑</kbd> <kbd>↓</kbd> und
+<kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> (mit denselben <kbd>Strg</kbd>- und
+<kbd>Umschalt</kbd>-Varianten); <kbd>Esc</kbd> führt zurück zur Partitur.
 
 Der Song erscheint in einer langen waagrechten Zeile. Jede Spur mit Tabulatur zeigt die Tabs,
 Notenschrift und Schlagzeug werden ebenfalls gezeichnet. Mit den Zoom-Knöpfen oder

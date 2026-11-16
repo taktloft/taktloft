@@ -20,8 +20,19 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Shift</kbd> with the moves above, <kbd>Shift</kbd>+click | Select bars ([looping](/getting-started/play/#loop-a-passage)) |
 | <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping |
 | <kbd>Esc</kbd> | Clear the selection |
+| <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([opening](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Original size |
+
+## In the track list
+
+| Keys | What it does |
+|---|---|
+| <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks |
+| <kbd>Space</kbd>, <kbd>Enter</kbd> | Show only this track |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track |
+| <kbd>Shift</kbd>+<kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one |
+| <kbd>Esc</kbd> | Back to the score |

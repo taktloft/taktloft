@@ -25,7 +25,8 @@ export type Action =
   | { kind: "zoomReset" }
   | { kind: "play" }
   | { kind: "loop" }
-  | { kind: "clearSelection" };
+  | { kind: "clearSelection" }
+  | { kind: "open" };
 
 /** The character (lower case) or key name a shortcut is matched against. */
 export function shortcutKey(event: KeyboardEvent): string {
@@ -50,6 +51,8 @@ export function resolve(event: KeyboardEvent): Action | null {
         return event.shiftKey ? { kind: "redo" } : { kind: "undo" };
       case "y":
         return { kind: "redo" };
+      case "o":
+        return event.shiftKey ? null : { kind: "open" };
       case "+":
       case "=":
         return { kind: "zoom", factor: 1.25 };

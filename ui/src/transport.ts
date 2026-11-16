@@ -29,12 +29,58 @@ export type PlaybackStatus =
   | { state: "countIn"; beat: number; beats: number }
   | { state: "playing"; bar: number; offset: number; x: number | null };
 
+/** Why a song couldn't be opened (the UI words the message from the catalog). */
+export interface OpenProblem {
+  /** `unreadable`: the file can't be read; `unsupported`: not a Guitar Pro file we import. */
+  kind: "unreadable" | "unsupported";
+  /** The file name. */
+  name: string;
+  /** The reason in technical terms (from the operating system or the importer). */
+  detail: string;
+}
+
+export class OpenFailure extends Error {
+  constructor(readonly problem: OpenProblem) {
+    super(`${problem.name}: ${problem.detail}`);
+  }
+}
+
+/** A song the user chose: a path (desktop app) or a file's contents (browser). */
+export type SongSource = { path: string } | { file: File };
+
+/** The file name of a source, for messages and the window title. */
+export function sourceName(source: SongSource): string {
+  return "file" in source ? source.file.name : (source.path.split(/[\\/]/).pop() ?? source.path);
+}
+
+/** The file opened at start: its name (none for the demo song), or why it couldn't be. */
+export interface StartFile {
+  name: string | null;
+  error: OpenProblem | null;
+}
+
+/** File types the open dialog offers: what the importer reads (Guitar Pro 5–8). */
+export const SONG_EXTENSIONS = [".gp", ".gpx", ".gp5"];
+
 export interface Transport {
   readonly name: string;
   config(): Promise<Config>;
   atlas(): Promise<ArrayBuffer>;
   view(width: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
+  /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
+  showTracks(tracks: number[] | null, width: number): Promise<ArrayBuffer>;
+  startFile(): Promise<StartFile>;
+  /** Asks the user for a song (the open dialog); null when cancelled. */
+  chooseSong(): Promise<SongSource | null>;
+  /** Opens a song in place of the current one and stops playback. Throws `OpenFailure`. */
+  open(source: SongSource): Promise<void>;
+  /** Paths of recently opened songs, the last first (empty where there are none: browser). */
+  recentFiles(): Promise<string[]>;
+  /** Calls `drop` for a song dropped on the window, `hover` while files are dragged over it. */
+  onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void;
+  /** The window's title. */
+  setTitle(title: string): void;
   edit(command: Uint8Array): Promise<ArrayBuffer>;
   /** Starts playback at master bar `bar` (0-based). */
   play(bar: number, settings: PlaySettings): Promise<void>;
@@ -46,6 +92,12 @@ export interface Transport {
 
 interface TauriGlobal {
   core: { invoke(command: string, args?: unknown, options?: unknown): Promise<unknown> };
+  event: { listen<T>(event: string, handler: (event: { payload: T }) => void): Promise<() => void> };
+  window: { getCurrentWindow(): { setTitle(title: string): Promise<void> } };
+}
+
+function isProblem(value: unknown): value is OpenProblem {
+  return typeof value === "object" && value !== null && "kind" in value && "detail" in value;
 }
 
 class TauriTransport implements Transport {
@@ -69,6 +121,40 @@ class TauriTransport implements Transport {
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
+  }
+  showTracks(tracks: number[] | null, width: number) {
+    return this.bytes("tracks", { tracks, width });
+  }
+  async startFile(): Promise<StartFile> {
+    return (await this.tauri.core.invoke("start_file")) as StartFile;
+  }
+  async chooseSong(): Promise<SongSource | null> {
+    const path = (await this.tauri.core.invoke("open_dialog")) as string | null;
+    return path === null ? null : { path };
+  }
+  async open(source: SongSource): Promise<void> {
+    if (!("path" in source)) throw new Error("the desktop app opens songs by path");
+    try {
+      await this.tauri.core.invoke("open_path", { path: source.path });
+    } catch (error) {
+      if (isProblem(error)) throw new OpenFailure(error);
+      throw error;
+    }
+  }
+  async recentFiles(): Promise<string[]> {
+    return (await this.tauri.core.invoke("recent_files")) as string[];
+  }
+  onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
+    // The window's own drag and drop (the webview gets no file contents): the app sends
+    // the dropped paths as events.
+    void this.tauri.event.listen<string[]>("drop-files", (event) => {
+      if (event.payload.length > 0) drop({ path: event.payload[0] });
+    });
+    void this.tauri.event.listen<boolean>("drag-files", (event) => hover(event.payload));
+  }
+  setTitle(title: string): void {
+    document.title = title;
+    void this.tauri.window.getCurrentWindow().setTitle(title);
   }
   edit(command: Uint8Array) {
     return this.bytes("edit", command);
@@ -117,6 +203,83 @@ class HttpTransport implements Transport {
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
+  }
+  async showTracks(tracks: number[] | null, width: number) {
+    const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
+    const response = await fetch(`api/tracks?width=${width}${list}`, { method: "POST" });
+    if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
+    return response.arrayBuffer();
+  }
+  async startFile(): Promise<StartFile> {
+    return (await (await fetch("api/start")).json()) as StartFile;
+  }
+  chooseSong(): Promise<SongSource | null> {
+    // A file input stands in for the open dialog; the browser shows its own.
+    return new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = SONG_EXTENSIONS.join(",");
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        resolve(file ? { file } : null);
+      });
+      input.addEventListener("cancel", () => resolve(null));
+      input.click();
+    });
+  }
+  async open(source: SongSource): Promise<void> {
+    if (!("file" in source)) throw new Error("the browser opens songs from their contents");
+    const name = source.file.name;
+    let bytes: ArrayBuffer;
+    try {
+      bytes = await source.file.arrayBuffer();
+    } catch (error) {
+      throw new OpenFailure({ kind: "unreadable", name, detail: String(error) });
+    }
+    const response = await fetch("api/open", { method: "POST", body: bytes });
+    if (response.ok) return;
+    const problem = (await response.json().catch(() => null)) as Partial<OpenProblem> | null;
+    throw new OpenFailure({
+      kind: problem?.kind ?? "unsupported",
+      name,
+      detail: problem?.detail ?? `${response.status}`,
+    });
+  }
+  async recentFiles(): Promise<string[]> {
+    return [];
+  }
+  onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+    // dragenter and dragleave fire for every element crossed: count them.
+    let depth = 0;
+    window.addEventListener("dragenter", (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (depth++ === 0) hover(true);
+    });
+    window.addEventListener("dragleave", (event) => {
+      if (!hasFiles(event)) return;
+      if (--depth <= 0) {
+        depth = 0;
+        hover(false);
+      }
+    });
+    window.addEventListener("dragover", (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    });
+    window.addEventListener("drop", (event) => {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      depth = 0;
+      hover(false);
+      const file = event.dataTransfer?.files[0];
+      if (file) drop({ file });
+    });
+  }
+  setTitle(title: string): void {
+    document.title = title;
   }
   edit(command: Uint8Array) {
     return this.bytes("api/edit", command);

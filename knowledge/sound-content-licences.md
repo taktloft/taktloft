@@ -6,7 +6,8 @@ area: sounds, legal
 # Free sound content and engines: licences
 
 **Summary:** What sound content and engines we may ship with a GPL-3.0 app (redistribution
-and commercial use allowed, no NC/ND). Drum kits: two CC0, one CC-BY (licence files not yet
+and commercial use allowed, no NC/ND). MuseScore General (MIT, licence file read) ships in
+the installers since 2026-11-16, with its licence file. Drum kits: two CC0, one CC-BY (licence files not yet
 read). **Amp captures (2026-11-16):** the only bulk source with an explicit open licence is
 `pelennor2170/NAM_models` (GPL-3.0, ~260 A1 captures from 2023, clean to high-gain), but the
 licence was set by the collector, not visibly by each capturer. TONE3000 shows a licence per
@@ -16,7 +17,8 @@ GPL-2.0+ cabinet IRs and tone stacks inside Guitarix's source; no clean 1x12/2x1
 verified free licence and known cabinet yet.
 
 **Used by:** `docs/PLAN.md` §12.6 (shipped sounds), §8 (default sounds), spike S4,
-[ADR 0002](../docs/adr/0002-audio-and-plugins.md) (MuseScore General in S3), M1 built-in amp
+[ADR 0002](../docs/adr/0002-audio-and-plugins.md) (MuseScore General in S3), M1 built-in amp,
+the installers (`apps/desktop/tauri.bundle.json`, `apps/desktop/licenses/`)
 
 **Related:** [dsp-amp-modelling](dsp-amp-modelling.md) (the built-in amp's sources, Guitarix cabinets, CC0 BG412S), [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
 time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
@@ -29,10 +31,15 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
 
 ### Engines and libraries
 
-- MuseScore General (GM SoundFont, SF2/SF3): MIT, v0.2 of 2020-05-13, based on FluidR3; "The
-  acknowledgements and copyright notices above must be included in any derivative work", so
-  its credits ship in the app. **verified**: `MuseScore_General_License.md` on
-  ftp.osuosl.org, 2026-11-10
+- MuseScore General (GM SoundFont, SF2/SF3): MIT, v0.2 of 2020-05-13, by S. Christian
+  Collins, based on FluidR3Mono (Michael Cowgill) and FluidR3 (Frank Wen), plus instruments by
+  Ethan Winer and Michael Schorsch; "The acknowledgements and copyright notices above must be
+  included in any derivative work". **verified**: `MuseScore_General_License.md` on
+  ftp.osuosl.org, 2026-11-10, re-read 2026-11-16 (unchanged since the mirror's 2020-07-10
+  upload). **Shipped since 2026-11-16:** the installers carry that file unchanged as
+  `sounds/MuseScore_General_License.md` next to the SoundFont, plus `licenses/NOTICES.md`
+  naming the authors (`apps/desktop/licenses/`); MIT asks for the notice to travel with
+  copies, not for credits in the UI
 - NAM core: MIT; `nam-rs` 0.4.0: MIT. **verified**: licence files, 2026-11-11 (details in
   [nam-inference](nam-inference.md))
 - NAM core's `example_models/` are test fixtures (no gear named except two tiny "Darkglass
@@ -195,5 +202,6 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
   licences (was "site-specific T3K licence"), its terms forbid bundling; "free IR packs
   mostly forbid redistribution" replaced by named findings. Condensed: content table split
   into drum kits, captures, IRs; summary rewritten
+- 2026-11-16: MuseScore General licence re-read for the installers; how they ship its notice
 - 2026-11-16: BG412S checked on its page (CC0 1.0, lossless download needs a login, so not
   shipped yet); Guitarix cabinets shipped, see dsp-amp-modelling

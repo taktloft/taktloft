@@ -73,7 +73,10 @@ impl Job for Slot {
         let (left, right) = (&mut self.left[..frames], &mut self.right[..frames]);
         left.fill(0.0);
         right.fill(0.0);
-        self.track.instrument.process(&self.events, left, right);
+        let actions = self.track.sequence.actions();
+        self.track
+            .instrument
+            .process_actions(&self.events, actions, left, right);
         for insert in &mut self.track.inserts {
             insert.process(&[], left, right);
         }
@@ -298,6 +301,7 @@ mod tests {
                         EventKind::NoteOn { .. } => self.held += 1,
                         EventKind::NoteOff { .. } => self.held -= 1,
                         EventKind::AllNotesOff => self.held = 0,
+                        EventKind::Action { .. } => {}
                     }
                     next += 1;
                     self.events += 1;
@@ -402,6 +406,7 @@ mod tests {
                         EventKind::NoteOn { .. } => self.held += 1,
                         EventKind::NoteOff { .. } => self.held = self.held.saturating_sub(1),
                         EventKind::AllNotesOff => self.held = 0,
+                        EventKind::Action { .. } => {}
                     }
                     next += 1;
                 }

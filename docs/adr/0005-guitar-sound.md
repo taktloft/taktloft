@@ -647,9 +647,10 @@ sample rate changes. Not wired yet.
   is synthesized), the string's second polarization (beating), neck and body resonances, fret
   buzz, finger and pick noise on slides, sympathetic strings, whammy bar, pickup
   nonlinearity, hum and noise floor, double-tracking and stereo.
-- **Not wired into the audio engine yet**: `audio::Processor` takes MIDI-like events; the
-  guitar needs `guitar::Action`. M1's playback compiler emits them, and the engine grows a
-  performance-event type (§12.2).
+- **Wired into the audio engine** (2026-11-16): sequences carry an action table next to their
+  events; `player::guitar::GuitarInstrument` wraps `Guitar` as a `Processor` (mono DI to both
+  channels, no allocation) and the player compiles each guitar or bass track on the playback
+  timeline. Still to do: the built-in amp and cabinet after the DI (plan M1 step 8).
 - **The cabinet's 128 samples of latency** must be reported for delay compensation, or the
   first partition done directly (zero latency) when it matters.
 - **Score compiler gaps** (M1 playback compiler): repeats, tempo ramps, meter regions, second

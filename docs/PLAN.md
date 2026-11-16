@@ -683,7 +683,7 @@ between two blocks; the old sequences go back to the main thread to be freed. Th
 publishes its frame position after every callback; the player subtracts the output latency
 cpal reports and maps the time back through count-in, speed and loop to a bar and an offset,
 and the engine turns that into x between the beats around it. The UI asks once per frame.
-Not yet: note chasing, re-cueing after an edit while playing.
+Guitars and basses play on the guitar engine on the same timeline (`crates/player/src/guitar.rs`). Not yet: note chasing, re-cueing after an edit while playing.
 
 **Why notes are not stored as samples:** a tempo change would move every later note (thousands
 of edits, colliding with collaborators' edits); positions would depend on the device sample
@@ -766,7 +766,7 @@ the performance timeline with alphaTab's rules (all 55 of its playback-order tes
 converts both ways in closed form; every track becomes notes in seconds with ties, triplet
 feel, grace notes, dynamics, accents, staccato, palm mutes, dead and ghost notes and let ring;
 metronome clicks and a one-bar count-in. `audiocheck --song` plays through it. Not yet: bends,
-slides and vibrato on SoundFonts (no pitch bend yet), compiling per bar, articulation maps.
+slides and vibrato on SoundFonts (no pitch bend yet), compiling per bar, articulation maps. Guitar and bass notes carry string and fret, so the player gives them to the guitar engine (§10.3).
 
 ### 12.3 Sound sources
 
@@ -1152,14 +1152,23 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
    music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ Loop a
    selected range of bars (2026-11-16): Shift+click or Shift+arrows select bars, **Loop** or
-   L repeats them. Next: ship the SoundFont in the installer (owner, 2026-11-16), measure
-   play → first sound on Windows.
-7. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
-   SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
+   L repeats them. ✔ The SoundFont ships in the installer (2026-11-16): Windows setup (NSIS)
+   and Linux `.deb`/AppImage from the Release workflow, with the licence file; unsigned, not
+   published yet (`apps/desktop/README.md`, [licences](../knowledge/sound-content-licences.md)).
+   Next: measure play → first sound on Windows.
+7. ✔ Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
+   SoundFont (2026-11-16), through the playback compiler's repeats, tempo map, loop and speed,
+   with the pickup from step 5; clean DI only until step 8. Per-track way back to the
+   SoundFont: `Settings::soundfont_tracks`. 16 guitar tracks cost 3 % median of a 128-frame
+   block (7 workers); one 190 % block in a busy container, to recheck on Windows.
 8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
    distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
    the file's RSE amp (§12.6). The amp itself is built (`crates/amp`,
    `BuiltinAmp`, ADR 0005 "Built-in amp"); wiring it into the player is pending.
+9. ✔ Open songs and choose tracks (2026-11-16): Ctrl+O and an Open button (native dialog in the
+   desktop app, file input in the browser), drag and drop, the last eight songs; the first
+   Solid component, a track list that shows only chosen tracks' staves (playback still plays
+   all); the score redraws when the pixel density changes (ADR 0004).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
