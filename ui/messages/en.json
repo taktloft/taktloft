@@ -20,6 +20,8 @@
   "metronome": "Metronome",
   "countIn": "Count-in",
   "speed": "Speed",
+  "loop": "Loop",
+  "loopTooltip": "Loop the selected bars, or the cursor's bar (L). Shift+arrows or Shift+click select bars.",
   "countingIn": "Count-in {beat} of {beats}",
   "playingBar": "Playing bar {bar}",
   "playError": "Can't play: {message}",

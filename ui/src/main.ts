@@ -29,6 +29,7 @@ const playButton = document.getElementById("play") as HTMLButtonElement;
 const speedSelect = document.getElementById("speed") as HTMLSelectElement;
 const metronomeBox = document.getElementById("metronome") as HTMLInputElement;
 const countInBox = document.getElementById("count-in") as HTMLInputElement;
+const loopButton = document.getElementById("loop") as HTMLButtonElement;
 const playbackStatus = document.getElementById("playback")!;
 
 document.title = m.title();
@@ -47,6 +48,8 @@ for (const percent of [25, 50, 75, 90, 100, 110, 125, 150]) {
 }
 document.getElementById("metronome-label")!.textContent = m.metronome();
 document.getElementById("count-in-label")!.textContent = m.countIn();
+loopButton.textContent = m.loop();
+loopButton.title = m.loopTooltip();
 
 const transport = connect();
 const renderer = new Renderer(canvas);
@@ -143,13 +146,16 @@ async function togglePlay(): Promise<void> {
     await transport.pause();
     return;
   }
-  // From the cursor's bar, else from the first bar in view.
-  const bar = view.cursor?.column ?? view.visibleColumns()[0];
+  // Looping: from the loop's first bar. Else from the cursor's bar, the selection's first
+  // bar, or the first bar in view.
+  const loop = view.looping ? view.loopRange() : null;
+  const bar = loop?.[0] ?? view.selection?.[0] ?? view.cursor?.column ?? view.visibleColumns()[0];
   try {
     await transport.play(bar, {
       speed: Number(speedSelect.value),
       metronome: metronomeBox.checked,
       countIn: countInBox.checked,
+      loop: loop ?? undefined,
     });
   } catch (error) {
     status.textContent = m.playError({ message: String(error) });
@@ -162,6 +168,29 @@ async function togglePlay(): Promise<void> {
 
 playButton.addEventListener("click", () => {
   void togglePlay();
+  canvas.focus();
+});
+
+/** Turns looping on or off. While playing, playback starts again with the new setting. */
+async function toggleLoop(): Promise<void> {
+  view.looping = !view.looping;
+  // Looping without a selection loops the cursor's bar: show it.
+  if (view.looping && !view.selection) {
+    const range = view.loopRange();
+    if (range) view.selection = range;
+  }
+  loopButton.setAttribute("aria-pressed", String(view.looping));
+  view.requestDraw();
+  if (playing) {
+    stopped();
+    await transport.pause();
+    await togglePlay();
+  }
+}
+
+loopButton.setAttribute("aria-pressed", "false");
+loopButton.addEventListener("click", () => {
+  void toggleLoop();
   canvas.focus();
 });
 
@@ -186,8 +215,19 @@ window.addEventListener("keydown", (event) => {
     case "redo":
       void view.history(CommandKind.Redo, time);
       break;
-    case "move":
+    case "move": {
+      const from = view.cursor?.column;
       view.move(action.dx, action.dy, action.bar);
+      if (action.extend && from !== undefined) view.extendSelection(from);
+      else if (!view.looping) view.clearSelection();
+      else view.dropAnchor();
+      break;
+    }
+    case "loop":
+      void toggleLoop();
+      break;
+    case "clearSelection":
+      view.clearSelection();
       break;
     case "zoom":
       view.setZoom(view.zoom * action.factor);
@@ -203,7 +243,11 @@ window.addEventListener("keydown", (event) => {
 
 canvas.addEventListener("mousedown", (event) => {
   const rect = canvas.getBoundingClientRect();
+  const from = view.cursor?.column;
   view.click(event.clientX - rect.left, event.clientY - rect.top);
+  if (event.shiftKey && from !== undefined) view.extendSelection(from);
+  else if (!view.looping) view.clearSelection();
+  else view.dropAnchor();
   canvas.focus();
 });
 canvas.addEventListener(

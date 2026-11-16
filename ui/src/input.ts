@@ -17,13 +17,15 @@
 
 export type Action =
   | { kind: "digit"; digit: number }
-  | { kind: "move"; dx: number; dy: number; bar: boolean }
+  | { kind: "move"; dx: number; dy: number; bar: boolean; extend: boolean }
   | { kind: "delete" }
   | { kind: "undo" }
   | { kind: "redo" }
   | { kind: "zoom"; factor: number }
   | { kind: "zoomReset" }
-  | { kind: "play" };
+  | { kind: "play" }
+  | { kind: "loop" }
+  | { kind: "clearSelection" };
 
 /** The character (lower case) or key name a shortcut is matched against. */
 export function shortcutKey(event: KeyboardEvent): string {
@@ -56,9 +58,9 @@ export function resolve(event: KeyboardEvent): Action | null {
       case "0":
         return { kind: "zoomReset" };
       case "ArrowLeft":
-        return { kind: "move", dx: -1, dy: 0, bar: true };
+        return { kind: "move", dx: -1, dy: 0, bar: true, extend: event.shiftKey };
       case "ArrowRight":
-        return { kind: "move", dx: 1, dy: 0, bar: true };
+        return { kind: "move", dx: 1, dy: 0, bar: true, extend: event.shiftKey };
       default:
         return null;
     }
@@ -67,18 +69,22 @@ export function resolve(event: KeyboardEvent): Action | null {
   if (key.length === 1 && key >= "0" && key <= "9") return { kind: "digit", digit: key.charCodeAt(0) - 48 };
   switch (key) {
     case "ArrowLeft":
-      return { kind: "move", dx: -1, dy: 0, bar: false };
+      return { kind: "move", dx: -1, dy: 0, bar: false, extend: event.shiftKey };
     case "ArrowRight":
-      return { kind: "move", dx: 1, dy: 0, bar: false };
+      return { kind: "move", dx: 1, dy: 0, bar: false, extend: event.shiftKey };
     case "ArrowUp":
-      return { kind: "move", dx: 0, dy: -1, bar: false };
+      return event.shiftKey ? null : { kind: "move", dx: 0, dy: -1, bar: false, extend: false };
     case "ArrowDown":
-      return { kind: "move", dx: 0, dy: 1, bar: false };
+      return event.shiftKey ? null : { kind: "move", dx: 0, dy: 1, bar: false, extend: false };
     case "Delete":
     case "Backspace":
       return { kind: "delete" };
     case " ":
       return { kind: "play" };
+    case "l":
+      return event.shiftKey ? null : { kind: "loop" };
+    case "Escape":
+      return { kind: "clearSelection" };
     default:
       return null;
   }

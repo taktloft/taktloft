@@ -10,6 +10,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   --muted: #6b6b74;
   --border: #d9d9de;
   --button: #ffffff;
+  --pressed: #fbe3d2;
+  --pressed-border: #e0702a;
   color-scheme: light;
 }
 
@@ -20,6 +22,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   --muted: #9a9aa4;
   --border: #3a3b42;
   --button: #303137;
+  --pressed: #4a3527;
+  --pressed-border: #ffa25c;
   color-scheme: dark;
 }
 
@@ -100,6 +104,11 @@ select {
 
 #play {
   min-width: 6em;
+}
+
+button[aria-pressed="true"] {
+  background: var(--pressed);
+  border-color: var(--pressed-border);
 }
 
 button:disabled {

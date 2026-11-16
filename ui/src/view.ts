@@ -29,7 +29,9 @@ import {
   QuadBatch,
   ROLE_CURSOR,
   ROLE_CURSOR_EDGE,
+  ROLE_LOOP,
   ROLE_PLAYHEAD,
+  ROLE_SELECTION,
   ROLE_STAFF_LINE,
   type Renderer,
 } from "./renderer";
@@ -72,6 +74,12 @@ export class ScoreView {
   cursor: Cursor | null = null;
   /** Where playback is (world x, staff spaces), or null when stopped. */
   playhead: number | null = null;
+  /** Selected master bars, first and last (0-based, inclusive), or null. */
+  selection: [number, number] | null = null;
+  /** Whether playback loops the selection (drawn in the loop colour). */
+  looping = false;
+  /** The bar a selection grows from (where Shift+arrow or Shift+click started). */
+  private anchor: number | null = null;
   canUndo = false;
   canRedo = false;
   lastTimings: Timings | null = null;
@@ -283,6 +291,7 @@ export class ScoreView {
       if (this.renderer.hasColumn(i)) columns.push([i, this.offsets[i]]);
     }
     this.overlay.clear();
+    this.drawSelection();
     this.drawCursor();
     this.drawPlayhead();
     this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay);
@@ -313,6 +322,46 @@ export class ScoreView {
       const staff = this.system.staves[model.standard];
       box(staff.top - 1, staff.top + 5);
     }
+  }
+
+  private drawSelection(): void {
+    const staves = this.system?.staves;
+    if (!this.selection || !staves || staves.length === 0) return;
+    const [from, to] = this.selection;
+    const x0 = this.offsets[from];
+    const x1 = this.offsets[Math.min(to + 1, this.offsets.length - 1)];
+    if (x0 === undefined || x1 === undefined) return;
+    const first = staves[0];
+    const last = staves[staves.length - 1];
+    const top = first.top - 2;
+    const bottom = last.top + (last.lines - 1) * last.lineSpacing + 2;
+    this.overlay.push(x0, top, x1, bottom, 0, this.looping ? ROLE_LOOP : ROLE_SELECTION, 2);
+  }
+
+  /** The bars to loop: the selection, else the cursor's bar, else null. */
+  loopRange(): [number, number] | null {
+    if (this.selection) return this.selection;
+    const bar = this.cursor?.column;
+    return bar === undefined ? null : [bar, bar];
+  }
+
+  /** Grows the selection from the anchor to the cursor's bar (after a Shift move). */
+  extendSelection(from: number): void {
+    this.anchor ??= from;
+    const to = this.cursor?.column ?? from;
+    this.selection = [Math.min(this.anchor, to), Math.max(this.anchor, to)];
+    this.requestDraw();
+  }
+
+  clearSelection(): void {
+    this.selection = null;
+    this.anchor = null;
+    this.requestDraw();
+  }
+
+  /** The next Shift move or Shift click starts a new selection at the cursor. */
+  dropAnchor(): void {
+    this.anchor = null;
   }
 
   private drawPlayhead(): void {

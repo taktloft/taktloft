@@ -14,6 +14,8 @@ export const ROLE_STAFF_LINE = 1;
 export const ROLE_CURSOR = 11;
 export const ROLE_CURSOR_EDGE = 12;
 export const ROLE_PLAYHEAD = 13;
+export const ROLE_SELECTION = 14;
+export const ROLE_LOOP = 15;
 const ROLE_COUNT = 16;
 
 type Rgba = [number, number, number, number];
@@ -53,6 +55,8 @@ export const LIGHT = theme(
     11: hex("#2f7cf6", 0.18), // cursor
     12: hex("#2f7cf6"), // cursor edge
     13: hex("#e0702a"), // playhead
+    14: hex("#2f7cf6", 0.1), // selected bars
+    15: hex("#e0702a", 0.12), // looped bars
   },
   hex("#ffffff"),
 );
@@ -74,6 +78,8 @@ export const DARK = theme(
     11: hex("#5a9bff", 0.25),
     12: hex("#7fb0ff"),
     13: hex("#ffa25c"),
+    14: hex("#5b9bff", 0.14),
+    15: hex("#ffa25c", 0.14),
   },
   hex("#1c1d21"),
 );

@@ -834,7 +834,7 @@ Licences, sizes and open checks for everything below are in
 Check each licence file before shipping.
 
 **Built in (no plugin needed)**
-- General MIDI: MuseScore General SF3.
+- General MIDI: MuseScore General SF3, **in the installer** (owner, 2026-11-16; ~38 MB).
 - Amp: a NAM model player. S4 compared three implementations (ADR 0005): they produce the
   same output, but NAM's own C++ core, with the fast tanh the NAM plugin uses, costs 7 % of a
   128-frame block for a standard capture (3.7 % with AVX2) against ~20 % for the Rust port
@@ -1137,9 +1137,15 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
 6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); ✔ the transport
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
-   music, speed, metronome, count-in, on MuseScore General found next to the app. Next: loop a
-   selected range of bars in the UI (the player can already loop), ship the SoundFont with the
-   app, measure play → first sound on Windows.
+   music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ Loop a
+   selected range of bars (2026-11-16): Shift+click or Shift+arrows select bars, **Loop** or
+   L repeats them. Next: ship the SoundFont in the installer (owner, 2026-11-16), measure
+   play → first sound on Windows.
+7. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
+   SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
+8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
+   distorted parts don't play clean. Which amp models and cabinet IRs may ship is open
+   (§12.6: no shippable capture yet).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
@@ -1148,7 +1154,8 @@ for now (2026-11-16).
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;
    multitrack; playback with cursor, loop, speed, count-in, metronome; mixer with VST3/CLAP
-   inserts; SF3 + guitar engine v1; dark mode, HiDPI; Windows and Linux builds. Read-only, and
+   inserts; SF3 + guitar engine v1 + a basic built-in amp and cabinet (moved from M5,
+   owner 2026-11-16); dark mode, HiDPI; Windows and Linux builds. Read-only, and
    already a product.
 2. **M2 Editor core:** keyboard tab entry (GP-style) **and mouse editing** (click to add, drag
    notes, rubber-band selection), drum entry incl. **drum grid**, durations, rests, dots,
@@ -1165,7 +1172,8 @@ for now (2026-11-16).
 5. **M4 Interop & output:** MusicXML in/out, MIDI in/out, MSCZ import, PDF/print, parts,
    stylesheets, layout controls (breaks, bars per line, page defaults), audio export.
 6. **M5 Sound v2:** guitar engine v2 (the rest of S4's tuning: the clean sound's "snarl", the
-   amped gap, sampled pick excitation; ADR 0005), SFZ, VSTi articulation maps, built-in NAM + IR, freeze.
+   amped gap, sampled pick excitation; ADR 0005), SFZ, VSTi articulation maps, more built-in amps and cabinets
+   (a basic one ships in M1), freeze.
 7. **M6 Audio tracks:** multi-track import, alignment, sync points, automatic tempo detection
    (§12.5).
 8. **Phase 2b Live:** presence, live co-editing, follow-me playback.
