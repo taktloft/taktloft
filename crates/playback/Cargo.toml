@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "playback"
+description = "The playback compiler: score to timed notes, with repeats, jumps and the tempo map"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+model.workspace = true
+timing.workspace = true
+
+[dev-dependencies]
+io-gp.workspace = true
+
+[lints]
+workspace = true

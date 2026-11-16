@@ -3,15 +3,9 @@
 
 //! Notes to play: a built-in test riff, or the notes of a score track.
 //!
-//! The score conversion is a deliberately naive stand-in for the playback compiler (plan
-//! §12.2, M1): bars are played once in order (no repeats or jumps), tempo ramps are ignored,
-//! grace notes are skipped and techniques other than ties and dead notes are not rendered.
-
-use std::collections::HashMap;
+//! Score tracks come from the playback compiler (`crates/playback`, plan §12.2).
 
 use audio::Note;
-use model::{Dynamic, InstrumentKind, NotePitch, Score};
-use timing::Rational;
 
 /// MIDI channel for drums (General MIDI channel 10).
 pub const DRUM_CHANNEL: u8 = 9;
@@ -80,142 +74,30 @@ pub fn riff(bass_channel: u8, drums: bool) -> Vec<Note> {
 /// Length of the riff in seconds.
 pub const RIFF_SECONDS: f64 = 8.0;
 
-fn velocity(dynamic: Dynamic) -> f32 {
-    match dynamic {
-        Dynamic::PPP => 0.25,
-        Dynamic::PP => 0.35,
-        Dynamic::P => 0.45,
-        Dynamic::MP => 0.55,
-        Dynamic::MF => 0.65,
-        Dynamic::F => 0.75,
-        Dynamic::FF => 0.88,
-        Dynamic::FFF => 1.0,
-    }
-}
-
-/// Converts whole-note positions to seconds with a piecewise constant tempo.
-struct TempoMap {
-    /// (position in whole notes, seconds at that position, seconds per whole note)
-    segments: Vec<(Rational, f64, f64)>,
-}
-
-impl TempoMap {
-    fn new(score: &Score, bar_starts: &[Rational]) -> TempoMap {
-        let mut changes: Vec<(Rational, f64)> = score
-            .tempo_changes
-            .iter()
-            .filter_map(|t| {
-                let start = *bar_starts.get(t.bar)?;
-                Some((start + t.offset, t.quarters_per_minute))
-            })
-            .collect();
-        changes.sort_by_key(|c| c.0);
-        if changes.first().is_none_or(|c| c.0 > Rational::ZERO) {
-            let first = changes.first().map_or(120.0, |c| c.1);
-            changes.insert(0, (Rational::ZERO, first));
-        }
-        let mut segments = Vec::new();
-        let mut seconds = 0.0;
-        for (i, &(pos, qpm)) in changes.iter().enumerate() {
-            let per_whole = 4.0 * 60.0 / qpm.max(1.0);
-            if i > 0 {
-                let (prev_pos, prev_s, prev_rate) = segments[i - 1];
-                seconds = prev_s + (pos - prev_pos).to_f64() * prev_rate;
-            }
-            segments.push((pos, seconds, per_whole));
-        }
-        TempoMap { segments }
-    }
-
-    fn seconds(&self, pos: Rational) -> f64 {
-        let i = self.segments.partition_point(|s| s.0 <= pos).max(1) - 1;
-        let (start, seconds, rate) = self.segments[i];
-        seconds + (pos - start).to_f64() * rate
-    }
-}
-
-/// The notes of `score.tracks[track]` (first staff).
-pub fn track_part(score: &Score, track: usize) -> Option<Part> {
-    let t = score.tracks.get(track)?;
-    let staff = t.staves.first()?;
-    let mut bar_starts = Vec::with_capacity(score.master_bars.len() + 1);
-    let mut pos = Rational::ZERO;
-    for bar in &score.master_bars {
-        bar_starts.push(pos);
-        pos += bar.time_signature.bar_length();
-    }
-    bar_starts.push(pos);
-    let tempo = TempoMap::new(score, &bar_starts);
-    let is_drums = t.instrument.kind == InstrumentKind::Drums;
-    let channel = if is_drums { DRUM_CHANNEL } else { 0 };
-
-    // (start, end) in whole notes, plus key and velocity.
-    let mut spans: Vec<(Rational, Rational, u8, f32)> = Vec::new();
-    let mut sounding: HashMap<u8, usize> = HashMap::new();
-    for (i, bar) in staff.bars.iter().enumerate().take(score.master_bars.len()) {
-        for voice in &bar.voices {
-            let mut onset = bar_starts[i];
-            for beat in &voice.beats {
-                if beat.grace.is_some() {
-                    continue;
-                }
-                let length = beat.duration.length();
-                for note in &beat.notes {
-                    let key = match note.pitch {
-                        NotePitch::Fretted { string, fret } => staff
-                            .tuning
-                            .get(usize::from(string))
-                            .map(|&open| open + fret + staff.capo_fret),
-                        NotePitch::Pitched { midi } => Some(midi),
-                        NotePitch::Drum { piece } => t
-                            .instrument
-                            .drum_pieces
-                            .get(usize::from(piece))
-                            .map(|p| p.midi_note),
-                    };
-                    let Some(key) = key.filter(|&k| k < 128) else {
-                        continue;
-                    };
-                    if note.tied
-                        && let Some(&idx) = sounding.get(&key)
-                        && spans[idx].1 == onset
-                    {
-                        spans[idx].1 = onset + length;
-                        continue;
-                    }
-                    let (end, vel) = if note.effects.dead {
-                        (onset + Rational::new(1, 32).min(length), 0.4)
-                    } else if note.effects.ghost {
-                        (onset + length, velocity(beat.dynamic) * 0.6)
-                    } else {
-                        (onset + length, velocity(beat.dynamic))
-                    };
-                    sounding.insert(key, spans.len());
-                    spans.push((onset, end, key, vel));
-                }
-                onset += length;
-            }
-        }
-    }
-    let notes = spans
-        .into_iter()
-        .map(|(start, end, key, vel)| {
-            let s = tempo.seconds(start);
-            Note {
-                start: s,
-                length: tempo.seconds(end) - s,
-                channel,
-                key,
-                velocity: vel,
-            }
+/// The notes of `score.tracks[track]`, from the playback compiler (repeats, jumps, tempo
+/// ramps and techniques included).
+pub fn track_part(performance: &playback::Performance, track: usize) -> Option<Part> {
+    let part = performance.parts.get(track)?;
+    let channel = if part.drums { DRUM_CHANNEL } else { 0 };
+    let notes = part
+        .notes
+        .iter()
+        // Grace notes of the first beat start before zero; the loop starts at zero.
+        .filter(|n| n.start >= 0.0)
+        .map(|n| Note {
+            start: n.start,
+            length: n.length,
+            channel,
+            key: n.key,
+            velocity: n.velocity,
         })
         .collect();
     Some(Part {
         notes,
-        seconds: tempo.seconds(*bar_starts.last().unwrap()),
+        seconds: performance.seconds(),
         channel,
-        program: t.instrument.midi_program,
-        is_drums,
+        program: part.program,
+        is_drums: part.drums,
     })
 }
 

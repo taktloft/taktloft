@@ -7,7 +7,7 @@
 //! is 1/4, an eighth-note triplet 1/12, a 7/8 bar 7/8. Fractions keep tuplets and bar sums
 //! exact; ticks (e.g. 960 per quarter) only appear when exporting MIDI or Guitar Pro files.
 //!
-//! The tempo map and repeat unrolling will live here too (spike S1 onwards).
+//! The tempo map and repeat unrolling live in `crates/playback`, which needs the score model.
 
 use std::cmp::Ordering;
 use std::fmt;

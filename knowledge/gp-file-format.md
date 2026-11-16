@@ -17,7 +17,8 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 ([ADR 0001](../docs/adr/0001-gp-import.md), `crates/io-gp`)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
-one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md)
+one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md),
+[playback-order](playback-order.md) (how repeats, endings, jumps and triplet feel play)
 (alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with),
 [music-fonts](music-fonts.md) (how layout draws drum positions),
 [guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (the note fields exported for training data)
@@ -83,7 +84,8 @@ in the benchmark file are **verified**.
   DoubleCoda, Segno, SegnoSegno, Fine) and `<Jump>` (DaCapo…, DaSegno… — GP writes "DaSegno"
   for "Dal Segno", DaCoda, DaDoubleCoda); `<TripletFeel>` (NoTripletFeel, Triplet8th,
   Triplet16th, Dotted8th, Dotted16th, Scottish8th, Scottish16th); `<DoubleBar/>`,
-  `<FreeTime/>`; `<Fermatas>`. **reported**: alphaTab (none of these occur in the benchmark)
+  `<FreeTime/>`; `<Fermatas>`. **verified**: imported from alphaTab's test files (none occur
+  in the benchmark); what they mean for playback is in [playback-order](playback-order.md)
 - alphaTab clears the double-bar flag on the last master bar because GP sometimes sets it by
   mistake. **reported**: comment in alphaTab
 
@@ -306,3 +308,5 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-16: test files (alphaTab's test data); Ultimate Guitar ruled out by its terms
 - 2026-11-16: Guitar Pro 6 container and GPIF differences; real songs among the test files
 - 2026-11-16: Guitar Pro 5 binary layout
+- 2026-11-16: repeat and direction tags confirmed by the test files; playback order moved to
+  its own note

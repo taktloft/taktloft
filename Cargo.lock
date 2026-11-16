@@ -282,10 +282,9 @@ dependencies = [
  "audio",
  "clap",
  "io-gp",
- "model",
+ "playback",
  "plugins",
  "synth",
- "timing",
 ]
 
 [[package]]
@@ -3873,6 +3872,15 @@ name = "pkg-config"
 version = "0.3.34"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "f6b464fbc74e149a392436b17d523f769e057cb6877f6a5c4618bc6f11800548"
+
+[[package]]
+name = "playback"
+version = "0.0.0"
+dependencies = [
+ "io-gp",
+ "model",
+ "timing",
+]
 
 [[package]]
 name = "plist"

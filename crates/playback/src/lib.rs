@@ -1,0 +1,31 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The playback compiler (plan §12.2): turns a score into the notes each track plays, in
+//! seconds.
+//!
+//! ```text
+//!  master bars ──unroll──▶ bar occurrences ──tempo changes──▶ tempo map
+//!                              │                                 │
+//!  tracks ─────────────────────┴──▶ notes in whole notes ──────▶ notes in seconds
+//! ```
+//!
+//! 1. [`unroll`] expands repeats, alternate endings and jumps (D.C., D.S., Coda, Fine) into
+//!    the order bars are played in: the *performance* timeline of plan §10.1.
+//! 2. [`tempo`] builds the tempo map on that timeline, with ramps.
+//! 3. [`compile`](Performance::compile) walks every track through the occurrences and
+//!    performs the notes: ties, triplet feel, grace notes, dynamics, accents, staccato, palm
+//!    mutes, dead and ghost notes, let ring.
+//!
+//! Not yet: bends, slides and vibrato (the SoundFont player has no pitch bend yet; the guitar
+//! engine performs them itself), compiling per bar with a cache so an edit recompiles one bar,
+//! articulation maps for third-party instruments.
+
+mod compile;
+pub mod swing;
+pub mod tempo;
+pub mod unroll;
+
+pub use compile::{Click, Part, Performance, PlayedNote};
+pub use tempo::{TempoMap, TempoPoint};
+pub use unroll::{Occurrence, unroll};
