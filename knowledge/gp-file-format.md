@@ -212,6 +212,39 @@ test files with `crates/io-gp/src/gpx.rs`.
   which alphaTab maps to GP7 articulation IDs with a 17 × 3 table (e.g. element 15 = ride:
   middle 51, edge 93, bell 127). None of alphaTab's `.gpx` files has a drum track.
 
+### Guitar Pro 5 (`.gp5`)
+
+Source: alphaTab `Gp3To5Importer.ts` at commit `5f50046a0e`, read 2026-11-16 (**reported**);
+our reader `crates/io-gp/src/gp5.rs` follows it and reads all 46 GP5 test files, and for 31
+features the notes (start, duration, pitch, tie), bars and tunings equal the GP7 files'
+(**verified**, 2026-11-16).
+
+- **Header:** a byte length + 30-byte field "FICHIER GUITAR PRO v5.00" or "v5.10" (GP3/GP4
+  use the same signature with v3.00/v4.06). Then texts (each: 32-bit field size, byte
+  length, text) for title, subtitle, artist, album, words, music, copyright, tab author,
+  instructions, notice lines; lyrics (track + 5 lines); 5.10 only: 19 bytes RSE master
+  effect; page setup (28 bytes, 16-bit flags, 10 template texts); tempo name and tempo;
+  64 MIDI channels × 12 bytes (program as int32 first); 19 int16 bar numbers of the
+  navigation marks (Coda … Da Double Coda, -1 for none) + 4 bytes; bar and track counts.
+  Text is in the Windows code page (we decode Windows-1252).
+- **Master bar:** flags (0x01/0x02 time signature, 0x04 repeat start, 0x08 repeat count,
+  0x20 marker with colour, 0x40 key signature, 0x80 double bar), 4 bytes of beam grouping
+  when the time signature is set, alternate-ending bit mask, triplet feel, 1 byte.
+- **Track:** flags (0x01 drums), name (40-byte field), string count + 7 int32 tunings
+  **highest string first**, port, channel, effect channel, fret count, capo, colour, staff
+  flags, MIDI bank, clef mode (12 = bass), RSE bank (16 bytes), 5.10: EQ + two texts.
+- **Bars:** for each bar, for each track: one byte, then two voices, each a beat count and
+  beats. An empty voice is a single beat whose status byte has bit 0x02 clear.
+- **Beat:** flags (0x01 dotted, 0x02 chord, 0x04 text, 0x08 effects, 0x10 mix table, 0x20
+  tuplet, 0x40 status), duration as int8 (−2 whole … 4 sixty-fourth), tuplet as int32 (3, 5,
+  6, 7, 9–13), string bits (0x40 = first, highest string), int16 flags2 (beaming, ottava).
+- **Note:** flags (0x02 heavy accent, 0x40 accent, 0x04 ghost, 0x20 type: 2 tied, 3 dead,
+  0x10 dynamic 1–8 = ppp–fff, default f, 0x80 fingering, 0x01 duration percent as f64), fret
+  int8 (negative = dead), 1 byte of accidental spelling, effects (bend points with offsets
+  0–60 and values 25 per quarter tone, grace note, tremolo picking, slide bits identical to
+  GPIF's, harmonic type 1–5, trill). Drum notes store the General MIDI note as the fret;
+  Guitar Pro 5 also offers a few Roland GS sounds (27–32).
+
 ### Test files
 
 - **alphaTab's test data** (MPL-2.0, like the rest of the repository; **verified**:
@@ -272,3 +305,4 @@ test files with `crates/io-gp/src/gpx.rs`.
 - 2026-11-15: RSE sound bank patch and pickup setting
 - 2026-11-16: test files (alphaTab's test data); Ultimate Guitar ruled out by its terms
 - 2026-11-16: Guitar Pro 6 container and GPIF differences; real songs among the test files
+- 2026-11-16: Guitar Pro 5 binary layout

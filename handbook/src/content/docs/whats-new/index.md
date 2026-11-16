@@ -8,6 +8,7 @@ description: Changes in each version of Taktloft.
 ## Not released yet
 
 - The handbook itself.
-- Open Guitar Pro 6 files (`.gpx`). Drum parts in them stay empty for now.
+- Open Guitar Pro 5 files (`.gp5`) and Guitar Pro 6 files (`.gpx`). Drum parts in `.gpx` files
+  stay empty for now.
 - Open Guitar Pro 7 and 8 files, show tab, standard notation and drums, change frets, undo and
   redo, light and dark theme.

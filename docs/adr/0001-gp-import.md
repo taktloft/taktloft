@@ -100,8 +100,15 @@ the same counts.
   `GeneralMidi`) are read. All 35 test files import, and for 31 features that exist in both
   formats the music (bars, tunings, rhythms, pitches, ties) equals the GP7 file's. Drum parts
   stay empty: GP6 numbers drum notes by element and variation instead of a kit, and there is
-  no test file with drums yet. `.gp3`–`.gp5` are still recognised and rejected; `.gp5` is
-  next (M1), `.gp3`/`.gp4` later (owner, 2026-11-16).
+  no test file with drums yet.
+- **Guitar Pro 5 (`.gp5`, M1, 2026-11-16):** `src/gp5.rs` reads the binary format directly
+  into the model, converting to GPIF's conventions (lowest string first, bend units, slide
+  and accent bits). Drum tracks get Guitar Pro 7's default kit (one piece per General MIDI
+  note). All 46 test files import; for 31 features the notes match the GP7 files (rests are
+  spelled differently, so the test compares notes with their start times). Not imported yet:
+  chord diagrams, beat texts, lyrics, mix table changes other than tempo, trills, tremolo
+  picking, whammy bar, fingering. `.gp3`/`.gp4` are recognised and refused (later, owner
+  2026-11-16).
 - **The monster's copies are identical to the originals.** A layout cache keyed by bar content
   (§11) would find every copy, so S2 must also benchmark the monster with that cache off.
 - **Does Guitar Pro 8 open the monster?** Not tested (needs the Windows machine). If it does,

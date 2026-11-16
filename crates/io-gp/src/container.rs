@@ -40,7 +40,7 @@ pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
 /// Explains what a file that isn't a ZIP archive probably is.
 fn describe_non_zip(file: &[u8], zip_error: &str) -> String {
     if file.len() > 19 && &file[1..19] == b"FICHIER GUITAR PRO" {
-        "this is a Guitar Pro 3–5 file (.gp3/.gp4/.gp5), which isn't supported yet".to_string()
+        "this is a Guitar Pro 3–5 file (.gp3/.gp4/.gp5)".to_string()
     } else {
         format!("not a ZIP archive ({zip_error})")
     }

@@ -54,7 +54,8 @@ fn every_gpx_file_imports() {
 }
 
 /// The music of a score without what may differ between Guitar Pro versions (effects, layout,
-/// sound): bars, tunings, rhythms, pitches and ties.
+/// sound, and how rests are spelled): bars, tunings, and every note with its start in the bar,
+/// duration, pitch and tie.
 fn fingerprint(score: &model::Score) -> Vec<String> {
     let mut lines = Vec::new();
     for bar in &score.master_bars {
@@ -73,14 +74,28 @@ fn fingerprint(score: &model::Score) -> Vec<String> {
         lines.push(format!("track {:?}", track.instrument.kind));
         for staff in &track.staves {
             lines.push(format!("staff {:?} capo {}", staff.tuning, staff.capo_fret));
-            for bar in &staff.bars {
-                for beat in bar.beats() {
-                    let notes: Vec<String> = beat
-                        .notes
-                        .iter()
-                        .map(|n| format!("{:?}{}", n.pitch, if n.tied { "~" } else { "" }))
-                        .collect();
-                    lines.push(format!("beat {:?} {}", beat.duration, notes.join(" ")));
+            for (index, bar) in staff.bars.iter().enumerate() {
+                for voice in &bar.voices {
+                    let mut start = timing::Rational::ZERO;
+                    for beat in &voice.beats {
+                        if !beat.notes.is_empty() {
+                            let notes: Vec<String> = beat
+                                .notes
+                                .iter()
+                                .map(|n| format!("{:?}{}", n.pitch, if n.tied { "~" } else { "" }))
+                                .collect();
+                            lines.push(format!(
+                                "bar {index} voice {} at {start:?} {:?} grace {:?} {}",
+                                voice.slot,
+                                beat.duration,
+                                beat.grace,
+                                notes.join(" ")
+                            ));
+                        }
+                        if beat.grace.is_none() {
+                            start += beat.duration.length();
+                        }
+                    }
                 }
             }
         }
@@ -88,26 +103,35 @@ fn fingerprint(score: &model::Score) -> Vec<String> {
     lines
 }
 
-/// alphaTab's files of a feature in Guitar Pro 6 and 7 hold the same music, so both
-/// importers must agree on it.
 #[test]
-fn gpx_and_gp7_versions_agree() {
+fn every_gp5_file_imports() {
+    for (name, import) in import_all("gp5") {
+        assert!(!import.score.tracks.is_empty(), "{name}: no tracks");
+        assert!(
+            import.info.gp_version.starts_with("5."),
+            "{name}: {:?}",
+            import.info
+        );
+    }
+}
+
+/// Compares the music of every feature that exists both as `older` and as GP7 file;
+/// `exempt` lists features whose files differ (checked by hand).
+fn agree_with_gp7(older: &str, exempt: &[&str]) {
     let gp7: std::collections::HashMap<String, io_gp::Import> = import_all("gp")
         .into_iter()
         .map(|(name, import)| (name.trim_end_matches(".gp").to_string(), import))
         .collect();
     let mut compared = 0;
     let mut differences = Vec::new();
-    for (name, gpx) in import_all("gpx") {
-        let name = name.trim_end_matches(".gpx");
-        // These two were written separately for each version: their GP7 files have more
-        // bars (checked in the XML, 2026-11-16).
-        if matches!(name, "beaming-mode" | "slash") {
+    for (name, import) in import_all(older) {
+        let name = name.trim_end_matches(&format!(".{older}")).to_string();
+        if exempt.contains(&name.as_str()) {
             continue;
         }
-        let Some(gp7) = gp7.get(name) else { continue };
+        let Some(gp7) = gp7.get(&name) else { continue };
         compared += 1;
-        let (a, b) = (fingerprint(&gpx.score), fingerprint(&gp7.score));
+        let (a, b) = (fingerprint(&import.score), fingerprint(&gp7.score));
         if a != b {
             let first = a
                 .iter()
@@ -115,7 +139,7 @@ fn gpx_and_gp7_versions_agree() {
                 .position(|(x, y)| x != y)
                 .unwrap_or(a.len().min(b.len()));
             differences.push(format!(
-                "{name}: .gpx {:?} vs .gp {:?}",
+                "{name}: .{older} {:?} vs .gp {:?}",
                 a.get(first),
                 b.get(first)
             ));
@@ -123,4 +147,20 @@ fn gpx_and_gp7_versions_agree() {
     }
     assert!(compared >= 25, "only {compared} features in both formats");
     assert!(differences.is_empty(), "{}", differences.join("\n"));
+}
+
+/// alphaTab's files of a feature in Guitar Pro 6 and 7 hold the same music, so both
+/// importers must agree on it.
+#[test]
+fn gpx_and_gp7_versions_agree() {
+    // These two were written separately for each version: their GP7 files have more bars
+    // (checked in the XML, 2026-11-16).
+    agree_with_gp7("gpx", &["beaming-mode", "slash"]);
+}
+
+#[test]
+fn gp5_and_gp7_versions_agree() {
+    // Written separately for each version: the GP5 files have 2 bars, the GP7 files 5 and 14
+    // (the bar count is stored in each file's header; checked 2026-11-16).
+    agree_with_gp7("gp5", &["chords", "ottavia"]);
 }

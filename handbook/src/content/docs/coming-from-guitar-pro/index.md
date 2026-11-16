@@ -10,8 +10,8 @@ bring your songs along.
 
 ## Your files
 
-Taktloft opens the files of Guitar Pro 6, 7 and 8 (`.gpx` and `.gp`); Guitar Pro 5 (`.gp5`)
-follows. The [file format reference](/reference/file-formats/) always lists exactly what works,
+Taktloft opens the files of Guitar Pro 5, 6, 7 and 8 (`.gp5`, `.gpx` and `.gp`); Guitar Pro 3
+and 4 follow later. The [file format reference](/reference/file-formats/) always lists exactly what works,
 and what Taktloft can't read from a file yet. Taktloft
 never changes the file you open.
 
