@@ -55,11 +55,13 @@ audio results depend entirely on the interface's driver.
 
 ### 0.2 Download the test programs
 
-The programs are built by GitHub Actions on every change to `main`.
+GitHub Actions builds the programs, but only when the CI workflow is started by hand
+(Windows runner time is the most expensive part of our free allowance).
 
 1. On github.com, open the repository `strassan/taktloft` → tab **Actions**.
-2. Click the newest run of **CI** on branch `main` with a green tick.
-3. At the bottom of the run's page, under **Artifacts**, download:
+2. Click **CI** in the list on the left, then **Run workflow**, keep branch `main` and click the
+   green **Run workflow** button. The Windows job takes about 20 minutes.
+3. Open that run once it has a green tick. At the bottom of the run's page, under **Artifacts**, download:
    - `windows-test-tools` (the app, `layoutbench`, `docbench`, `gpstat`, `tonecheck`),
    - `audiocheck-windows` (audio, Windows' own driver model),
    - `audiocheck-windows-asio` (audio through ASIO; if this one is missing, the ASIO build

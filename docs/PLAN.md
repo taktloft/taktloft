@@ -1175,12 +1175,14 @@ command protocol, performance CI, licence check.
   all support macOS), and an occasional manually triggered CI build checks that it still
   compiles. Before a macOS release: a Mac (used Mac mini), testers, and an Apple Developer
   account for signing and notarization.
-- **CI with a private repository:** GitHub's free plan includes a limited Actions allowance for
-  private repositories (reported as 2,000 minutes a month or an equivalent dollar credit; check
-  GitHub's billing page when setting up). Windows minutes cost roughly twice as much as Linux
-  minutes, macOS minutes several times more. Plan:
-  - Linux: build, tests, clippy and licence check on every push (cheap).
-  - Windows: on every push to `main`, plus nightly.
+- **CI with a private repository:** GitHub's Free plan includes $12 of runner time a month for
+  private repositories: 2,000 Linux minutes at $0.006, Windows and macOS minutes cost more
+  ([`knowledge/github-actions.md`](../knowledge/github-actions.md)). The first 8 days used
+  about $9.40 of it, half on Windows, so (decided 2026-11-16):
+  - Linux: build, tests, clippy and licence check once per commit: on pull requests, plus
+    pushes to `main`. A new commit on a pull request cancels the older run.
+  - Windows: only when started by hand (before a Windows test session, or for a change that
+    touches Windows code). No nightly run.
   - **Optional self-hosted runner on the Windows test machine:** free, and it gives stable
     benchmark numbers (shared cloud runners vary from run to run). Only while the repository is
     private: on a public repository, anyone's pull request could run code on that machine.
