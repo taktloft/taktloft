@@ -56,6 +56,8 @@ struct Shared<J> {
     /// Bit 0: playing, bit 1: release notes.
     flags: AtomicU32,
     quit: AtomicBool,
+    /// Workers that got real-time priority.
+    realtime: AtomicUsize,
 }
 
 impl<J: Job> Shared<J> {
@@ -129,13 +131,27 @@ impl<J: Job + 'static> Pool<J> {
             position: AtomicU64::new(0),
             flags: AtomicU32::new(0),
             quit: AtomicBool::new(false),
+            realtime: AtomicUsize::new(0),
         });
+        let (ready_tx, ready_rx) = std::sync::mpsc::channel();
         let mut handles = Vec::with_capacity(workers);
         for k in 0..workers {
             let shared = Arc::clone(&shared);
+            let ready = ready_tx.clone();
             let handle = std::thread::Builder::new()
                 .name(format!("audio worker {k}"))
                 .spawn(move || {
+                    // Real-time priority, as the device's own audio thread has: otherwise the
+                    // system may pause a worker in the middle of a block. Where it is refused
+                    // (Linux without RLIMIT_RTPRIO), the worker still helps at normal priority.
+                    // The sample rate only matters to rtkit, which we don't use.
+                    let _priority =
+                        audio_thread_priority::promote_current_thread_to_real_time(0, 48_000)
+                            .ok()
+                            .inspect(|_| {
+                                shared.realtime.fetch_add(1, Ordering::AcqRel);
+                            });
+                    let _ = ready.send(());
                     // Plugins may ask whether they are called on an audio thread.
                     crate::set_audio_thread(true);
                     while !shared.quit.load(Ordering::Acquire) {
@@ -145,6 +161,11 @@ impl<J: Job + 'static> Pool<J> {
                 })
                 .expect("can't start an audio worker thread");
             handles.push(handle);
+        }
+        // Wait until every worker has tried to get its priority, so `realtime()` is final.
+        drop(ready_tx);
+        for _ in 0..workers {
+            let _ = ready_rx.recv();
         }
         Pool {
             threads: handles.iter().map(|h| h.thread().clone()).collect(),
@@ -156,6 +177,11 @@ impl<J: Job + 'static> Pool<J> {
 
     pub fn workers(&self) -> usize {
         self.threads.len()
+    }
+
+    /// How many workers run at real-time priority.
+    pub fn realtime_workers(&self) -> usize {
+        self.shared.realtime.load(Ordering::Acquire)
     }
 
     /// Audio thread: runs every job of `jobs` for `block`, with the workers' help, and

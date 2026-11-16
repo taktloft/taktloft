@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-16
 area: audio, platforms
 ---
 
@@ -35,6 +35,16 @@ playback at 128 frames ran without xruns.
 - The `realtime` feature asks for real-time scheduling on Linux through
   `audio_thread_priority` 0.35 (MPL-2.0, without D-Bus by default); errors arrive as
   `ErrorKind::RealtimeDenied`. **verified**: cpal source, `cargo info`, 2026-11-10
+- **`audio_thread_priority` 0.38.0** (MPL-2.0, Mozilla; default feature `with_dbus`):
+  `promote_current_thread_to_real_time(frames, rate)`. Windows: MMCSS through `avrt.dll`,
+  loaded at run time; the crate docs say the "Pro Audio" task, the code registers **"Audio"**
+  (`rt_win.rs`). Linux with `default-features = false`: `SCHED_FIFO` priority 10 with
+  `SCHED_RESET_ON_FORK`, which needs root, `CAP_SYS_NICE` or an RLIMIT_RTPRIO limit; frames and
+  rate are ignored there (only rtkit uses them). Other platforms: no-op. **verified**: crate
+  source, 2026-11-16
+- In the WSL2 container on the Ryzen machine, promotion fails with EPERM even as root: the
+  container has no `CAP_SYS_NICE` (CapEff `a80425fb`), and `chrt -f 10` fails too.
+  **verified**: own test, 2026-11-16
 - Driver underruns are reported to the error callback as `ErrorKind::Xrun`. **verified**:
   cpal `error.rs`, ALSA backend, 2026-11-10
 
@@ -74,3 +84,4 @@ playback at 128 frames ran without xruns.
 
 - 2026-11-10: created during spike S3
 - 2026-11-13: the Windows test machine (ASIO and WASAPI periods, ASIO reports no xruns)
+- 2026-11-16: audio_thread_priority 0.38 (worker priority), no CAP_SYS_NICE in WSL2

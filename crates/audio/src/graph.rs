@@ -123,6 +123,12 @@ impl Graph {
         self.pool.workers()
     }
 
+    /// How many of the helper threads got real-time priority (the rest run at normal
+    /// priority; on Linux that needs RLIMIT_RTPRIO, e.g. through the `audio` group).
+    pub fn realtime_workers(&self) -> usize {
+        self.pool.realtime_workers()
+    }
+
     pub fn tracks(&self) -> impl ExactSizeIterator<Item = &Track> {
         self.slots.iter().map(|s| &s.track)
     }

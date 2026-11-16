@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-16
 area: rust
 ---
 
@@ -139,6 +139,8 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 | Crate | Version | Licence | Use |
 |---|---|---|---|
 | nam-rs | 0.4.0 | MIT | NAM amp model inference (`crates/amp`); depends on serde, serde_json, thiserror only |
+| audio_thread_priority | 0.38.0 | MPL-2.0 | real-time priority for the audio worker threads (`crates/audio`, M1); `default-features = false` (no D-Bus); [audio-devices-and-latency](audio-devices-and-latency.md) |
+| serde_json | 1 | MIT OR Apache-2.0 | `tools/docgen` reads the app's message catalogs (already in the tree through Tauri) |
 | realfft | 3.5.1 | MIT | real FFTs for the cabinet convolution and the listening test's alignment |
 | rustfft | 6.4.1 | MIT OR Apache-2.0 | under realfft (with primal-check, strength_reduce, transpose: MIT OR Apache-2.0) |
 
@@ -182,3 +184,4 @@ passes. Details on NAM implementations, including the ones not chosen:
 - 2026-11-11: Tauri, fdsm and the build-time atlas crates of spike S2; three new advisory
   exceptions
 - 2026-11-11: nam-rs and realfft for spike S4
+- 2026-11-16: audio_thread_priority (M1 worker priority), serde_json in docgen
