@@ -1362,6 +1362,12 @@ the file extension, so the code doesn't care what the product is called.
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
 
+8. **GitHub token for workflow files:** the token Claude's sessions push with lacks the
+   "Workflows" permission, so GitHub refuses changes to `.github/workflows/`. The handbook's CI
+   steps (§18.1) wait on the local branch `ci-handbook-checks` until the owner grants that
+   permission (fine-grained token: Repository permissions → Workflows: Read and write), or
+   pushes the branch himself (2026-11-16).
+
 Resolved 2026-11-16: S4 is done by the owner's decision; the model is the default sound,
 tuning continues in M5 (ADR 0005, §17). M1 imports GP5 and newer; GP3–4 later.
 Resolved 2026-11-13: S4 after two no-go results (first test −42 with two bugs; retest after
