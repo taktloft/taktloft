@@ -283,7 +283,7 @@ out in 4.8 / 36 ms on 16 threads.
 - **Not done in S2:** page view and system breaking, skylines, the engraving listed in
   decision 4, mouse selection beyond placing the cursor, the playback cursor, the engine in
   WebAssembly (the web viewer, 2a). The spike's app shows the demo song or a file given on the
-  command line; there is no open dialog.
+  command line. (Open dialog, drag and drop and the track list followed in M1, 2026-11-16.)
 - **Spikes produce no handbook pages** (plan §18.1). The handbook starts with M1, together
   with the first user-facing release; the shortcut rules of decision 11 go into its keyboard
   reference then.
