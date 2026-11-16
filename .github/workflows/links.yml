@@ -1,0 +1,26 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# External links in the handbook, nightly (plan §18.1, check 1): kept out of the push CI so a
+# flaky website never blocks work. Internal links are checked on every push by the build.
+
+name: Links
+
+on:
+  schedule:
+    - cron: "17 3 * * *"
+  workflow_dispatch:
+
+jobs:
+  external:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: lycheeverse/lychee-action@v2.9.0
+        with:
+          # The Markdown sources; internal links are the build's job.
+          args: >-
+            --no-progress --exclude-path handbook/node_modules
+            --exclude '^https://github\.com/strassan/'
+            'handbook/src/**/*.md' 'handbook/src/**/*.mdx'
+          fail: true
