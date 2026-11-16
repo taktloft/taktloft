@@ -4,6 +4,7 @@
 //! The processing graph: tracks (instrument → inserts) summed into the master chain.
 
 use crate::MAX_BLOCK;
+use crate::pool::{self, Block, Job, Pool};
 use crate::processor::{Event, EventKind, Processor};
 use crate::sequence::Sequence;
 
@@ -31,48 +32,117 @@ pub struct Track {
     pub gain: f32,
 }
 
+/// A track and what rendering it needs, kept apart so tracks can render on different threads.
+struct Slot {
+    track: Track,
+    events: Vec<Event>,
+    left: Vec<f32>,
+    right: Vec<f32>,
+    /// Events dropped for lack of space in the last block.
+    dropped: u64,
+}
+
+impl Job for Slot {
+    fn run(&mut self, block: &Block) {
+        let frames = block.frames;
+        self.events.clear();
+        if block.release_notes {
+            self.events.push(Event {
+                frame: 0,
+                kind: EventKind::AllNotesOff,
+            });
+        }
+        self.dropped = if block.playing {
+            self.track
+                .sequence
+                .collect(block.position, frames as u32, &mut self.events) as u64
+        } else {
+            0
+        };
+        let (left, right) = (&mut self.left[..frames], &mut self.right[..frames]);
+        left.fill(0.0);
+        right.fill(0.0);
+        self.track.instrument.process(&self.events, left, right);
+        for insert in &mut self.track.inserts {
+            insert.process(&[], left, right);
+        }
+    }
+}
+
 /// Everything the audio thread owns while playing.
 pub struct Graph {
-    tracks: Vec<Track>,
+    slots: Vec<Slot>,
     master: Vec<Box<dyn Processor>>,
+    /// Worker threads that render tracks in parallel (plan §12.1).
+    pool: Pool<Slot>,
     playing: bool,
     /// Frames played since the start (not wrapped; each sequence wraps on its own).
     position: u64,
     /// The next block starts with an all-notes-off (after a pause).
     release_notes: bool,
     started: bool,
-    events: Vec<Event>,
-    track_left: Vec<f32>,
-    track_right: Vec<f32>,
 }
 
 impl Graph {
+    /// A graph whose tracks render in parallel on as many threads as make sense for this
+    /// machine (one fewer than its cores, at most 8 including the audio thread).
     pub fn new(tracks: Vec<Track>, master: Vec<Box<dyn Processor>>) -> Graph {
+        let workers = pool::default_workers(tracks.len());
+        Graph::with_workers(tracks, master, workers)
+    }
+
+    /// A graph with `workers` helper threads; 0 renders every track on the audio thread.
+    pub fn with_workers(
+        tracks: Vec<Track>,
+        master: Vec<Box<dyn Processor>>,
+        workers: usize,
+    ) -> Graph {
+        let slots = tracks
+            .into_iter()
+            .map(|track| Slot {
+                track,
+                events: Vec::with_capacity(EVENT_CAPACITY),
+                left: vec![0.0; MAX_BLOCK],
+                right: vec![0.0; MAX_BLOCK],
+                dropped: 0,
+            })
+            .collect();
         Graph {
-            tracks,
+            slots,
             master,
+            pool: Pool::new(workers),
             playing: false,
             position: 0,
             release_notes: false,
             started: false,
-            events: Vec::with_capacity(EVENT_CAPACITY),
-            track_left: vec![0.0; MAX_BLOCK],
-            track_right: vec![0.0; MAX_BLOCK],
         }
     }
 
-    pub fn tracks(&self) -> &[Track] {
-        &self.tracks
+    /// How many helper threads render tracks besides the audio thread.
+    pub fn workers(&self) -> usize {
+        self.pool.workers()
     }
 
-    /// Every processor, in processing order (for handing plugins back to their owners).
+    pub fn tracks(&self) -> impl ExactSizeIterator<Item = &Track> {
+        self.slots.iter().map(|s| &s.track)
+    }
+
+    /// Every processor, in processing order (for handing plugins back to their owners). The
+    /// worker threads have stopped when this returns.
     pub fn into_processors(self) -> Vec<Box<dyn Processor>> {
+        let Graph {
+            slots,
+            master,
+            pool,
+            ..
+        } = self;
+        drop(pool);
         let mut all = Vec::new();
-        for track in self.tracks {
-            all.push(track.instrument);
-            all.extend(track.inserts);
+        for slot in slots {
+            all.push(slot.track.instrument);
+            all.extend(slot.track.inserts);
         }
-        all.extend(self.master);
+        all.extend(master);
         all
     }
 
@@ -107,8 +177,8 @@ impl Graph {
             self.release_notes = true;
         }
         if !self.playing && playing {
-            for track in &mut self.tracks {
-                track.sequence.seek(self.position);
+            for slot in &mut self.slots {
+                slot.track.sequence.seek(self.position);
             }
         }
         self.playing = playing;
@@ -127,37 +197,26 @@ impl Graph {
 
     fn render_block(&mut self, left: &mut [f32], right: &mut [f32]) -> u64 {
         let frames = left.len();
+        let block = Block {
+            frames,
+            position: self.position,
+            playing: self.playing,
+            release_notes: self.release_notes,
+        };
+        self.pool.run(&mut self.slots, block);
+        // Sum in track order, whichever thread rendered which track.
         left.fill(0.0);
         right.fill(0.0);
         let mut dropped = 0;
-        for track in &mut self.tracks {
-            let events = &mut self.events;
-            events.clear();
-            if self.release_notes {
-                events.push(Event {
-                    frame: 0,
-                    kind: EventKind::AllNotesOff,
-                });
+        for slot in &self.slots {
+            let gain = slot.track.gain;
+            for (out, x) in left.iter_mut().zip(&slot.left[..frames]) {
+                *out += x * gain;
             }
-            if self.playing {
-                dropped += track.sequence.collect(self.position, frames as u32, events) as u64;
+            for (out, x) in right.iter_mut().zip(&slot.right[..frames]) {
+                *out += x * gain;
             }
-            let (tl, tr) = (
-                &mut self.track_left[..frames],
-                &mut self.track_right[..frames],
-            );
-            tl.fill(0.0);
-            tr.fill(0.0);
-            track.instrument.process(events, tl, tr);
-            for insert in &mut track.inserts {
-                insert.process(&[], tl, tr);
-            }
-            for (out, x) in left.iter_mut().zip(tl.iter()) {
-                *out += x * track.gain;
-            }
-            for (out, x) in right.iter_mut().zip(tr.iter()) {
-                *out += x * track.gain;
-            }
+            dropped += slot.dropped;
         }
         for effect in &mut self.master {
             effect.process(&[], left, right);
@@ -170,9 +229,11 @@ impl Graph {
     }
 
     fn processors_mut(&mut self) -> impl Iterator<Item = &mut Box<dyn Processor>> {
-        self.tracks
+        self.slots
             .iter_mut()
-            .flat_map(|t| std::iter::once(&mut t.instrument).chain(t.inserts.iter_mut()))
+            .flat_map(|s| {
+                std::iter::once(&mut s.track.instrument).chain(s.track.inserts.iter_mut())
+            })
             .chain(self.master.iter_mut())
     }
 }
@@ -284,5 +345,87 @@ mod tests {
         g.set_playing(true);
         g.render(&mut l, &mut r);
         assert!(l.iter().all(|&x| x == 0.0));
+    }
+
+    /// A sine per track whose pitch depends on the track, gated by its notes.
+    struct Tone {
+        step: f32,
+        phase: f32,
+        held: u32,
+    }
+
+    impl Processor for Tone {
+        fn name(&self) -> &str {
+            "tone"
+        }
+        fn process(&mut self, events: &[Event], left: &mut [f32], right: &mut [f32]) {
+            let mut next = 0;
+            for i in 0..left.len() {
+                while next < events.len() && events[next].frame as usize == i {
+                    match events[next].kind {
+                        EventKind::NoteOn { .. } => self.held += 1,
+                        EventKind::NoteOff { .. } => self.held = self.held.saturating_sub(1),
+                        EventKind::AllNotesOff => self.held = 0,
+                    }
+                    next += 1;
+                }
+                self.phase += self.step;
+                let v = if self.held > 0 { self.phase.sin() } else { 0.0 };
+                left[i] = v;
+                right[i] = -v;
+            }
+        }
+        fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+            self
+        }
+    }
+
+    fn many_tracks(workers: usize) -> Graph {
+        let tracks = (0..12)
+            .map(|k| Track {
+                name: format!("t{k}"),
+                instrument: Box::new(Tone {
+                    step: 0.01 * (k + 1) as f32,
+                    phase: 0.0,
+                    held: 0,
+                }),
+                inserts: vec![Box::new(Half)],
+                sequence: Sequence::new(
+                    &[Note {
+                        start: 0.1 * k as f64,
+                        length: 0.5,
+                        channel: 0,
+                        key: 60,
+                        velocity: 1.0,
+                    }],
+                    2.0,
+                    1000.0,
+                ),
+                gain: 0.5,
+            })
+            .collect();
+        Graph::with_workers(tracks, vec![Box::new(Half)], workers)
+    }
+
+    #[test]
+    fn parallel_rendering_equals_serial_rendering() {
+        let render = |workers| {
+            let mut g = many_tracks(workers);
+            assert_eq!(g.workers(), workers);
+            g.set_playing(true);
+            g.start();
+            let (mut l, mut r) = (vec![0.0; 3000], vec![0.0; 3000]);
+            // Small blocks, like a device at 64 frames.
+            for (lc, rc) in l.chunks_mut(64).zip(r.chunks_mut(64)) {
+                g.render(lc, rc);
+            }
+            g.stop();
+            assert_eq!(g.into_processors().len(), 12 * 2 + 1);
+            (l, r)
+        };
+        let serial = render(0);
+        assert!(serial.0.iter().any(|&x| x != 0.0));
+        assert_eq!(render(3), serial);
+        assert_eq!(render(7), serial);
     }
 }

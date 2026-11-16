@@ -82,7 +82,7 @@ struct PlayArgs {
     /// Extra plugin folder or file (repeatable)
     #[arg(long = "path")]
     paths: Vec<PathBuf>,
-    /// Guitar Pro 7/8 file to play instead of the test riff
+    /// Guitar Pro file to play instead of the test riff
     #[arg(long)]
     song: Option<PathBuf>,
     /// Track of --song to play (repeatable; default: all)
@@ -91,6 +91,10 @@ struct PlayArgs {
     /// Load everything N times (CPU headroom test)
     #[arg(long, default_value_t = 1)]
     copies: usize,
+    /// Threads that help the audio thread render tracks (default: one fewer than the cores,
+    /// at most 7); 0 renders every track on the audio thread
+    #[arg(long)]
+    workers: Option<usize>,
     /// How long to play
     #[arg(long, default_value_t = 10.0)]
     seconds: f64,
@@ -503,7 +507,14 @@ fn play(args: PlayArgs) -> Result<()> {
     }
 
     let mut main_loop = MainLoop::new();
-    let graph = Graph::new(tracks, Vec::new());
+    let graph = match args.workers {
+        Some(workers) => Graph::with_workers(tracks, Vec::new(), workers),
+        None => Graph::new(tracks, Vec::new()),
+    };
+    println!(
+        "rendering on the audio thread + {} workers",
+        graph.workers()
+    );
     let graph = match output {
         None => render_offline(graph, &args, sample_rate)?,
         Some(output) => play_live(graph, &output, &args, &mut main_loop, &mut loaded_plugins)?,
