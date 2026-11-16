@@ -67,7 +67,9 @@ fn solve(mut lo: f64, mut hi: f64, f: impl Fn(f64) -> f64) -> f64 {
 /// Plate voltage for a drive `vi` behind a grid resistor `ri`.
 fn plate_voltage(vi: f64, ri: f64) -> f64 {
     let vgk = solve(vi - 100.0, vi, |v| v + ri * grid_current(v) - vi);
-    solve(0.0, V_PLUS, |vp| vp + R_PLATE * plate_current(vgk, vp) - V_PLUS)
+    solve(0.0, V_PLUS, |vp| {
+        vp + R_PLATE * plate_current(vgk, vp) - V_PLUS
+    })
 }
 
 /// Plate voltage as a function of grid drive, sampled evenly.

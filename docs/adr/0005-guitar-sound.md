@@ -562,7 +562,11 @@ amped after the pickup change).
 - The physical model is the default guitar and bass sound in M1.
 - The remaining tuning moves to M5 (Sound v2, plan §17): the "snarl" of the clean sound
   (measure first, as DI), the amped gap, sampled pick excitation.
-- M1 takes the pickup from the file's RSE sound instead of a fixed default.
+- M1 takes the pickup from the file's RSE sound instead of a fixed default. Done
+  2026-11-16: the importers map Guitar Pro's pickup setting to `model::Pickup` (a Strat's
+  five settings, a two-humbucker guitar's neck or bridge; ADR 0001), and `score::compile`
+  plays the track's pickup. Acoustic sound banks, single-pickup basses and "both
+  humbuckers" keep the engine's default.
 - The sampled DI (tier 3, §12.3) stays the fallback if the model doesn't hold up with users.
 
 ## Built-in amp (2026-11-16)

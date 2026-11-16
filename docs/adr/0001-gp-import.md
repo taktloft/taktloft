@@ -109,6 +109,15 @@ the same counts.
   chord diagrams, beat texts, lyrics, mix table changes other than tempo, trills, tremolo
   picking, whammy bar, fingering. `.gp3`/`.gp4` are recognised and refused (later, owner
   2026-11-16).
+- **Guitar Pro's sound (RSE, M1 step 5, 2026-11-16):** each instrument keeps the sound the
+  file names as plain data (`model::GpSound`: sound bank patch, sound name, library path or
+  effect category, pickup setting, effect chain ids; GP7–8 `Sounds/Sound`, GP6 track `RSE`,
+  GP5 the effect preset's name and category) and the guitar engine's pickup derived from it
+  (`model::Pickup`, `src/sound.rs`): a Strat's five-way settings, a two-humbucker guitar's
+  neck and bridge. Still skipped: effect parameters, sound changes during the song (the first
+  sound is kept; counted as `Track/Sounds (sound changes)`), GP6 bank changes, the per-beat
+  pickup volume and tone, the mixer channel strip and master effects, GP5's RSE instrument
+  numbers.
 - **The monster's copies are identical to the originals.** A layout cache keyed by bar content
   (§11) would find every copy, so S2 must also benchmark the monster with that cache off.
 - **Does Guitar Pro 8 open the monster?** Not tested (needs the Windows machine). If it does,

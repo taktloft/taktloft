@@ -47,13 +47,25 @@ fn etude(names: &[&str]) -> Vec<f32> {
         if !names.contains(&phrase.name) {
             continue;
         }
-        let perf = compile(&score, phrase.track, phrase.bars, 48_000, &Options::default())
-            .expect("the étude compiles");
+        let perf = compile(
+            &score,
+            phrase.track,
+            phrase.bars,
+            48_000,
+            &Options::default(),
+        )
+        .expect("the étude compiles");
         let mut guitar = guitar::Guitar::new(&perf.setup, 48_000);
         let mut out = vec![0.0f32; perf.frames as usize];
         let (mut cursor, mut scratch) = (0, Vec::new());
         for (i, block) in out.chunks_mut(128).enumerate() {
-            perf.render_block(&mut guitar, &mut cursor, (i * 128) as u64, block, &mut scratch);
+            perf.render_block(
+                &mut guitar,
+                &mut cursor,
+                (i * 128) as u64,
+                block,
+                &mut scratch,
+            );
         }
         all.extend(out);
     }
@@ -186,8 +198,14 @@ fn every_rate_sounds_alike() {
         }
         let (_, l0, b0) = levels[1];
         for &(rate, l, b) in &levels {
-            assert!((l - l0).abs() < 1.5, "{preset:?} at {rate}: {l:.1} vs {l0:.1} dB");
-            assert!((b - b0).abs() < 2.0, "{preset:?} at {rate}: {b:.1} vs {b0:.1} dB");
+            assert!(
+                (l - l0).abs() < 1.5,
+                "{preset:?} at {rate}: {l:.1} vs {l0:.1} dB"
+            );
+            assert!(
+                (b - b0).abs() < 2.0,
+                "{preset:?} at {rate}: {b:.1} vs {b0:.1} dB"
+            );
         }
     }
 }
@@ -222,16 +240,25 @@ fn high_gain_is_brighter_and_more_compressed_than_clean() {
         let out = run(&mut BuiltinAmp::new(p, 48_000).unwrap(), &input, 128);
         let peak = out.iter().fold(0.0f32, |m, s| m.max(s.abs()));
         let crest = 20.0 * f64::from(peak).log10() - rms_db(&out);
-        let tilt = band_share_db(&out, 48_000, 1000.0, 5000.0)
-            - band_share_db(&out, 48_000, 20.0, 250.0);
+        let tilt =
+            band_share_db(&out, 48_000, 1000.0, 5000.0) - band_share_db(&out, 48_000, 20.0, 250.0);
         (tilt, crest)
     };
     let (clean_tilt, clean_crest) = measure(Preset::Clean);
     let (crunch_tilt, _) = measure(Preset::Crunch);
     let (high_tilt, high_crest) = measure(Preset::HighGain);
-    assert!(high_tilt > clean_tilt + 4.0, "{high_tilt:.1} vs {clean_tilt:.1}");
-    assert!(crunch_tilt > clean_tilt + 4.0, "{crunch_tilt:.1} vs {clean_tilt:.1}");
-    assert!(high_crest < clean_crest - 3.0, "{high_crest:.1} vs {clean_crest:.1}");
+    assert!(
+        high_tilt > clean_tilt + 4.0,
+        "{high_tilt:.1} vs {clean_tilt:.1}"
+    );
+    assert!(
+        crunch_tilt > clean_tilt + 4.0,
+        "{crunch_tilt:.1} vs {clean_tilt:.1}"
+    );
+    assert!(
+        high_crest < clean_crest - 3.0,
+        "{high_crest:.1} vs {clean_crest:.1}"
+    );
 }
 
 #[test]

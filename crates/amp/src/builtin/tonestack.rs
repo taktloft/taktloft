@@ -112,7 +112,8 @@ fn analog(c: &Components, knobs: Knobs) -> ([f64; 4], [f64; 4]) {
         + t * c123 * r1 * r3 * r4
         - t * m * c123 * r1 * r3 * r4
         + t * l * c123 * r1 * r2 * r4;
-    let a1 = (c1 * r1 + c1 * r3 + c2 * r3 + c2 * r4 + c3 * r4) + m * c3 * r3 + l * (c1 * r2 + c2 * r2);
+    let a1 =
+        (c1 * r1 + c1 * r3 + c2 * r3 + c2 * r4 + c3 * r4) + m * c3 * r3 + l * (c1 * r2 + c2 * r2);
     let a2 = m * (c1 * c3 * r1 * r3 - c2 * c3 * r3 * r4 + c1 * c3 * r3 * r3 + c2 * c3 * r3 * r3)
         + l * m * (c1 * c3 * r2 * r3 + c2 * c3 * r2 * r3)
         - m * m * (c1 * c3 * r3 * r3 + c2 * c3 * r3 * r3)
@@ -147,10 +148,10 @@ impl ToneStack {
         let c = 2.0 * fs;
         let expand = |p: [f64; 4]| -> [f64; 4] {
             const ROWS: [[f64; 4]; 4] = [
-                [1.0, 3.0, 3.0, 1.0],    // (1 + z⁻¹)³
-                [1.0, 1.0, -1.0, -1.0],  // (1 − z⁻¹)(1 + z⁻¹)²
-                [1.0, -1.0, -1.0, 1.0],  // (1 − z⁻¹)²(1 + z⁻¹)
-                [1.0, -3.0, 3.0, -1.0],  // (1 − z⁻¹)³
+                [1.0, 3.0, 3.0, 1.0],   // (1 + z⁻¹)³
+                [1.0, 1.0, -1.0, -1.0], // (1 − z⁻¹)(1 + z⁻¹)²
+                [1.0, -1.0, -1.0, 1.0], // (1 − z⁻¹)²(1 + z⁻¹)
+                [1.0, -3.0, 3.0, -1.0], // (1 − z⁻¹)³
             ];
             let mut out = [0.0; 4];
             let mut ck = 1.0;
@@ -198,7 +199,11 @@ impl ToneStack {
         use realfft::num_complex::Complex;
         let w = 2.0 * std::f64::consts::PI * hz / fs;
         let zinv = Complex::new(w.cos(), -w.sin());
-        let poly = |c: &[f64]| c.iter().rev().fold(Complex::new(0.0, 0.0), |acc, &k| acc * zinv + k);
+        let poly = |c: &[f64]| {
+            c.iter()
+                .rev()
+                .fold(Complex::new(0.0, 0.0), |acc, &k| acc * zinv + k)
+        };
         let den = [1.0, self.a[0], self.a[1], self.a[2]];
         (poly(&self.b) / poly(&den)).norm()
     }
@@ -212,7 +217,11 @@ mod tests {
     fn analog_magnitude(c: &Components, knobs: Knobs, hz: f64) -> f64 {
         let (b, a) = analog(c, knobs);
         let s = Complex::new(0.0, 2.0 * std::f64::consts::PI * hz);
-        let poly = |k: &[f64; 4]| k.iter().rev().fold(Complex::new(0.0, 0.0), |acc, &x| acc * s + x);
+        let poly = |k: &[f64; 4]| {
+            k.iter()
+                .rev()
+                .fold(Complex::new(0.0, 0.0), |acc, &x| acc * s + x)
+        };
         (poly(&b) / poly(&a)).norm()
     }
 
@@ -231,7 +240,10 @@ mod tests {
                 for hz in [50.0, 200.0, 500.0, 1000.0, 3000.0] {
                     let d = 20.0 * ts.magnitude(hz, fs).log10();
                     let a = 20.0 * analog_magnitude(&comps, knobs, hz).log10();
-                    assert!((d - a).abs() < 0.3, "{comps:?} at {fs} Hz, {hz} Hz: {d} vs {a}");
+                    assert!(
+                        (d - a).abs() < 0.3,
+                        "{comps:?} at {fs} Hz, {hz} Hz: {d} vs {a}"
+                    );
                 }
             }
         }

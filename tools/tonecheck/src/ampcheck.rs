@@ -86,7 +86,10 @@ pub fn run(out: Option<&Path>, quick: bool) -> Result<()> {
         for factor in [1, 2, 4, 8] {
             let mut amp = BuiltinAmp::with_options(preset, RATE, factor, false)?;
             let (_, timing) = run_chain(&mut amp, &di);
-            report(&format!("{:<9} amp only, {factor}×", preset.name()), &timing);
+            report(
+                &format!("{:<9} amp only, {factor}×", preset.name()),
+                &timing,
+            );
         }
         let mut amp = BuiltinAmp::new(preset, RATE)?;
         let (_, timing) = run_chain(&mut amp, &di);
@@ -107,10 +110,7 @@ pub fn run(out: Option<&Path>, quick: bool) -> Result<()> {
             let end = ((i + 1) * BLOCK).min(io.len());
             conv.process(&mut io[i * BLOCK..end]);
         });
-        report(
-            &format!("cabinet {cab:?} ({} samples)", ir.len()),
-            &timing,
-        );
+        report(&format!("cabinet {cab:?} ({} samples)", ir.len()), &timing);
     }
 
     println!(
@@ -177,9 +177,7 @@ fn aliasing_db(amp: &mut BuiltinAmp, hz: f64) -> f64 {
     let n = 1 << 16;
     let settle = RATE as usize / 5;
     let mut x: Vec<f32> = (0..settle + n + amp.latency())
-        .map(|i| {
-            0.25 * (2.0 * std::f64::consts::PI * hz * i as f64 / f64::from(RATE)).sin() as f32
-        })
+        .map(|i| 0.25 * (2.0 * std::f64::consts::PI * hz * i as f64 / f64::from(RATE)).sin() as f32)
         .collect();
     for chunk in x.chunks_mut(BLOCK) {
         amp.process(chunk);
@@ -213,8 +211,8 @@ fn power_spectrum(x: &[f32]) -> Vec<f64> {
         .enumerate()
         .map(|(i, &s)| {
             let t = 2.0 * PI * i as f64 / n as f64;
-            let w = 0.35875 - 0.48829 * t.cos() + 0.14128 * (2.0 * t).cos()
-                - 0.01168 * (3.0 * t).cos();
+            let w =
+                0.35875 - 0.48829 * t.cos() + 0.14128 * (2.0 * t).cos() - 0.01168 * (3.0 * t).cos();
             f64::from(s) * w
         })
         .collect();

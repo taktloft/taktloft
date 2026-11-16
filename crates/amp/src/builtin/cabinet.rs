@@ -58,7 +58,11 @@ pub(crate) fn read_wav(bytes: &[u8]) -> Option<(u32, Vec<f32>)> {
             let rate = u32_at(body + 4)?;
             let bits = u16_at(body + 14)?;
             // WAVE_FORMAT_EXTENSIBLE: the real tag is the first two bytes of the sub-format.
-            let tag = if tag == 0xFFFE { u16_at(body + 24)? } else { tag };
+            let tag = if tag == 0xFFFE {
+                u16_at(body + 24)?
+            } else {
+                tag
+            };
             format = Some((tag, channels.max(1), rate, bits));
         } else if id == b"data" {
             let (tag, channels, rate, bits) = format?;
@@ -76,9 +80,9 @@ pub(crate) fn read_wav(bytes: &[u8]) -> Option<(u32, Vec<f32>)> {
                     (1, 24) => {
                         Some(i32::from_le_bytes([0, f[0], f[1], f[2]]) as f32 / 2_147_483_648.0)
                     }
-                    (1, 32) => Some(
-                        i32::from_le_bytes(f[..4].try_into().ok()?) as f32 / 2_147_483_648.0,
-                    ),
+                    (1, 32) => {
+                        Some(i32::from_le_bytes(f[..4].try_into().ok()?) as f32 / 2_147_483_648.0)
+                    }
                     _ => None,
                 })
                 .collect::<Option<Vec<f32>>>()?;

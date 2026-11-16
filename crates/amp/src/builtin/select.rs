@@ -83,9 +83,16 @@ fn amp_preset(number: u32, name: String) -> Option<Preset> {
 }
 
 fn is_drive(name: &str) -> bool {
-    ["overdrive", "distortion", "fuzz", "boost", "screamer", "drive"]
-        .iter()
-        .any(|w| name.contains(w))
+    [
+        "overdrive",
+        "distortion",
+        "fuzz",
+        "boost",
+        "screamer",
+        "drive",
+    ]
+    .iter()
+    .any(|w| name.contains(w))
 }
 
 fn from_program(program: u8) -> Option<Preset> {
@@ -107,15 +114,35 @@ mod tests {
         // The presets of alphaTab's test files (knowledge/gp-file-format.md).
         let cases: [(&[&str], u8, Option<Preset>); 6] = [
             (&["A01_ComboTop30"], 27, Some(Preset::Clean)),
-            (&["A02_ComboAmericanClean", "E15_ChorusEnsemble"], 26, Some(Preset::Clean)),
-            (&["E03_OverdriveScreamer", "A05_StackBritishVintage"], 29, Some(Preset::Crunch)),
-            (&["E03_OverdriveScreamer", "A06_StackBritishStack"], 30, Some(Preset::HighGain)),
+            (
+                &["A02_ComboAmericanClean", "E15_ChorusEnsemble"],
+                26,
+                Some(Preset::Clean),
+            ),
+            (
+                &["E03_OverdriveScreamer", "A05_StackBritishVintage"],
+                29,
+                Some(Preset::Crunch),
+            ),
+            (
+                &["E03_OverdriveScreamer", "A06_StackBritishStack"],
+                30,
+                Some(Preset::HighGain),
+            ),
             (&["A10_StackClassic", "E31_EqBEq"], 33, Some(Preset::Bass)),
             // Path "Clean Guitar" with the British Stack + Screamer chain: the amp decides.
-            (&["", "E03_OverdriveScreamer", "A06_StackBritishStack", ""], 27, Some(Preset::HighGain)),
+            (
+                &["", "E03_OverdriveScreamer", "A06_StackBritishStack", ""],
+                27,
+                Some(Preset::HighGain),
+            ),
         ];
         for (chain, program, expected) in cases {
-            assert_eq!(preset_for(chain.iter().copied(), program), expected, "{chain:?}");
+            assert_eq!(
+                preset_for(chain.iter().copied(), program),
+                expected,
+                "{chain:?}"
+            );
         }
     }
 
@@ -139,7 +166,10 @@ mod tests {
 
     #[test]
     fn unknown_amps_are_guessed_from_the_name_or_the_program() {
-        assert_eq!(preset_for(["A07_StackModernMetal"], 27), Some(Preset::HighGain));
+        assert_eq!(
+            preset_for(["A07_StackModernMetal"], 27),
+            Some(Preset::HighGain)
+        );
         assert_eq!(preset_for(["A11_BassModern"], 27), Some(Preset::Bass));
         assert_eq!(preset_for(["A08_Something"], 30), Some(Preset::HighGain));
         // An amp is there, so never no amp, even on an acoustic program.
@@ -178,9 +208,20 @@ mod tests {
 
     #[test]
     fn odd_ids_do_not_panic() {
-        for id in ["", "A", "A_", "Ax1", "é01", "A99999999999999999999_X", " A05_x "] {
+        for id in [
+            "",
+            "A",
+            "A_",
+            "Ax1",
+            "é01",
+            "A99999999999999999999_X",
+            " A05_x ",
+        ] {
             let _ = preset_for([id], 27);
         }
-        assert_eq!(preset_for([" A05_StackBritishVintage "], 0), Some(Preset::Crunch));
+        assert_eq!(
+            preset_for([" A05_StackBritishVintage "], 0),
+            Some(Preset::Crunch)
+        );
     }
 }

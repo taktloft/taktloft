@@ -140,6 +140,8 @@ fn fretted_track<const N: usize>(ids: &mut IdGen, name: &str, tuning: [u8; N]) -
             },
             midi_program: if N == 4 { 33 } else { 29 },
             drum_pieces: Vec::new(),
+            pickup: None,
+            gp_sound: model::GpSound::default(),
         },
         staves: vec![Staff {
             id: ids.next_id(),
@@ -172,6 +174,8 @@ fn drum_track(ids: &mut IdGen) -> Track {
                 piece("Hi-hat (closed)", -1, 42),
                 piece("Crash", -2, 49),
             ],
+            pickup: None,
+            gp_sound: model::GpSound::default(),
         },
         staves: vec![Staff {
             id: ids.next_id(),

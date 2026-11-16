@@ -54,7 +54,12 @@ pub enum Preset {
 }
 
 impl Preset {
-    pub const ALL: [Preset; 4] = [Preset::Clean, Preset::Crunch, Preset::HighGain, Preset::Bass];
+    pub const ALL: [Preset; 4] = [
+        Preset::Clean,
+        Preset::Crunch,
+        Preset::HighGain,
+        Preset::Bass,
+    ];
 
     /// A stable name for files and settings: `clean`, `crunch`, `high-gain`, `bass`.
     pub fn name(self) -> &'static str {
@@ -429,12 +434,7 @@ impl BuiltinAmp {
     /// The preset's amp and cabinet at `sample_rate`, with the default oversampling.
     /// Allocates; build it off the audio thread.
     pub fn new(preset: Preset, sample_rate: u32) -> Result<BuiltinAmp, Error> {
-        BuiltinAmp::with_options(
-            preset,
-            sample_rate,
-            preset.oversampling(sample_rate),
-            true,
-        )
+        BuiltinAmp::with_options(preset, sample_rate, preset.oversampling(sample_rate), true)
     }
 
     /// As [`BuiltinAmp::new`], with the oversampling factor (1, 2, 4 or 8) and whether the

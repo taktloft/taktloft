@@ -15,10 +15,10 @@
 use std::collections::BTreeMap;
 
 use model::{
-    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, Grace,
-    Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects,
-    NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange,
-    Track, TripletFeel, Tuplet, Voice,
+    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, GpSound,
+    Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note,
+    NoteEffects, NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind,
+    TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -477,11 +477,14 @@ impl Gp5<'_> {
         d.skip(1)?;
         let clef_mode = d.i32()?;
         d.skip(4 + 4 + 10 + 1 + 1)?;
-        d.skip(16)?; // RSE sound bank
+        d.skip(16)?; // RSE instrument, sound bank and effect numbers
+        // The effect preset, e.g. "British Vintage - Screamer Overdrive" in "Amp Tones".
+        // Guitar Pro 5 has no pickup selector.
+        let mut gp_sound = GpSound::default();
         if self.version >= 510 {
             d.skip(4)?; // RSE equalizer
-            d.string_int_byte()?; // RSE effect name
-            d.string_int_byte()?; // RSE effect category
+            gp_sound.name = d.string_int_byte()?;
+            gp_sound.category = d.string_int_byte()?;
         }
 
         let drums = flags & 0x01 != 0;
@@ -524,6 +527,8 @@ impl Gp5<'_> {
                 } else {
                     Vec::new()
                 },
+                pickup: None,
+                gp_sound,
             },
             staves: vec![Staff {
                 id: self.ids.next_id(),

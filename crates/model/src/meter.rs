@@ -278,6 +278,8 @@ mod tests {
                 gp_type: "electricGuitar".to_string(),
                 midi_program: 30,
                 drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: crate::GpSound::default(),
             },
             staves: vec![staff],
         };
