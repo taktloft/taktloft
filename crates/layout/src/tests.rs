@@ -102,6 +102,8 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
                     midi_note: 42,
                 },
             ],
+            pickup: None,
+            gp_sound: model::GpSound::default(),
         },
         staves: vec![Staff {
             id: ids.next_id(),

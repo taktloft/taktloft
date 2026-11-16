@@ -310,7 +310,11 @@ pub fn compile(
         .iter()
         .map(|&p| p.saturating_add(staff.capo_fret))
         .collect();
-    let setup = Setup::new(kind, tuning.clone());
+    let mut setup = Setup::new(kind, tuning.clone());
+    // The pickup the file names (Guitar Pro's RSE sound), else the instrument's default.
+    if let Some(pickup) = t.instrument.pickup {
+        setup.pickup = pickup;
+    }
 
     let mut bar_starts = Vec::with_capacity(score.master_bars.len() + 1);
     let mut pos = Rational::ZERO;

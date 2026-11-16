@@ -851,14 +851,24 @@ Check each licence file before shipping.
   credit. Large kits such as Virtuosity (~1.2 GB) are downloaded on demand, not put in the
   installer.
 - **Amp models:** first choice is **the band's own amps, captured with NAM**: the cleanest
-  licence, a unique default sound and a good story; needs a re-amping session. TONE3000 models
-  are not shippable until their licence is clarified.
-- **Cabinet IRs:** our own, captured together with the amps (most free IR packs forbid
-  redistribution).
+  licence, a unique default sound and a good story; needs a re-amping session. TONE3000 tones
+  carry per-tone licences (CC0, CC-BY among them), but the site's terms forbid bundling
+  downloaded tones; a capture would have to come from its creator. `NAM_models` (GPL-3.0,
+  258 A1 captures) is shippable only once its capturers confirm the licence
+  ([sound-content-licences](../knowledge/sound-content-licences.md), 2026-11-16).
+- **Cabinet IRs:** our own, captured together with the amps. Shippable now: a CC0 4x12
+  (Freesound, "Brutal BG412S") and Guitarix's cabinet data (GPL-2.0-or-later).
+- **M1's built-in amp (decided 2026-11-16, technical default):** our own DSP amp, a tube
+  stage and a tone stack after Guitarix (GPL-2.0-or-later) and Yeh/Smith's tone-stack model,
+  in three presets (clean, crunch, high gain), with the CC0 4x12 and Guitarix's smaller
+  cabinets. NAM captures replace or join it once a shippable one exists. The preset follows the
+  file's RSE amp (`A01`/`A02` clean, `A05` crunch, `A06` high gain, `A10` bass;
+  [gp-file-format](../knowledge/gp-file-format.md)), then its MIDI program.
 
 **Recommended free plugins** (one-click download; candidates for test set A): Neural Amp
 Modeler, TONE3000 plugin, AIDA-X, Surge XT, Dragonfly Reverb, Airwindows Consolidated. Any of
-them may be bundled if its licence file confirms it (TONE3000: licence still unknown).
+them may be bundled if its licence file confirms it (the TONE3000 plugin is MIT; its tones are
+not, see above).
 
 **Test sets for spike S3**
 - **Set A, shippable/free:** NAM (VST3 effect, heavy processing), Surge XT loaded **both** as
@@ -1134,7 +1144,10 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 4. ✔ UI framework and message catalog library (2026-11-16): **Solid** and **Paraglide JS**
    (§8 table, §18.1, [UI tooling](../knowledge/ui-tooling.md)). The catalog moved to
    `ui/messages/{en,de}.json`.
-5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
+5. ✔ The guitar's pickup from the file's RSE sound (ADR 0005; 2026-11-16): the importers keep
+   each track's Guitar Pro sound (sound bank, preset, effect chain, pickup setting; GP5–8)
+   and map the pickup setting to the guitar engine's pickups (ADR 0001,
+   [gp-file-format](../knowledge/gp-file-format.md); the numbering is our inference).
 6. Playback in the app, in steps: ✔ the playback compiler (2026-11-16, §12.2); ✔ the transport
    and its UI (2026-11-16, §10.3): play and pause (button, Space), a playhead that follows the
    music, speed, metronome, count-in, on MuseScore General found next to the app. ✔ Loop a
@@ -1144,8 +1157,8 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 7. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
    SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
 8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
-   distorted parts don't play clean. Which amp models and cabinet IRs may ship is open
-   (§12.6: no shippable capture yet).
+   distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
+   the file's RSE amp (§12.6).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

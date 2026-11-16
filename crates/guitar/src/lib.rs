@@ -34,33 +34,8 @@ pub enum Kind {
     Bass,
 }
 
-/// Which pickup the DI comes from. The single coils are a Stratocaster-style set with its
-/// five-way switch: three single coils and the two in-between settings, which sound two
-/// neighbouring pickups in parallel.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Pickup {
-    BridgeHumbucker,
-    NeckHumbucker,
-    BridgeSingleCoil,
-    /// Bridge and middle single coil together.
-    BridgeMiddle,
-    MiddleSingleCoil,
-    /// Middle and neck single coil together.
-    NeckMiddle,
-    NeckSingleCoil,
-}
-
-impl Pickup {
-    pub const ALL: [(&str, Pickup); 7] = [
-        ("bridge-humbucker", Pickup::BridgeHumbucker),
-        ("neck-humbucker", Pickup::NeckHumbucker),
-        ("bridge-single", Pickup::BridgeSingleCoil),
-        ("bridge-middle", Pickup::BridgeMiddle),
-        ("middle-single", Pickup::MiddleSingleCoil),
-        ("neck-middle", Pickup::NeckMiddle),
-        ("neck-single", Pickup::NeckSingleCoil),
-    ];
-}
+/// Which pickup the DI comes from (the score's type: a track can name its pickup).
+pub use model::Pickup;
 
 /// The instrument to model.
 #[derive(Clone, Debug, PartialEq)]

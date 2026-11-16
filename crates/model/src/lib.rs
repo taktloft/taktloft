@@ -240,6 +240,67 @@ pub struct Instrument {
     pub midi_program: u8,
     /// For drum kits: the pieces notes refer to by index ([`NotePitch::Drum`]).
     pub drum_pieces: Vec<DrumPiece>,
+    /// The pickup the built-in guitar engine plays with; `None` leaves it to the engine
+    /// (its default for a guitar or a bass). Importers take it from Guitar Pro's sound.
+    pub pickup: Option<Pickup>,
+    /// The sound Guitar Pro's own engine (RSE) plays the track with, as the file names it.
+    pub gp_sound: GpSound,
+}
+
+/// Which pickup of an electric guitar or bass sounds. The single coils are a
+/// Stratocaster-style set with its five-way switch: three single coils and the two
+/// in-between settings, which sound two neighbouring pickups in parallel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Pickup {
+    BridgeHumbucker,
+    NeckHumbucker,
+    BridgeSingleCoil,
+    /// Bridge and middle single coil together.
+    BridgeMiddle,
+    MiddleSingleCoil,
+    /// Middle and neck single coil together.
+    NeckMiddle,
+    NeckSingleCoil,
+}
+
+impl Pickup {
+    /// Every pickup setting with its name (for tools and stored documents).
+    pub const ALL: [(&str, Pickup); 7] = [
+        ("bridge-humbucker", Pickup::BridgeHumbucker),
+        ("neck-humbucker", Pickup::NeckHumbucker),
+        ("bridge-single", Pickup::BridgeSingleCoil),
+        ("bridge-middle", Pickup::BridgeMiddle),
+        ("middle-single", Pickup::MiddleSingleCoil),
+        ("neck-middle", Pickup::NeckMiddle),
+        ("neck-single", Pickup::NeckSingleCoil),
+    ];
+}
+
+/// A track's sound in Guitar Pro's sound engine (RSE), kept as plain data: what the file
+/// names, not what it means to us. The guitar's pickup ([`Instrument::pickup`]) and the amp
+/// (whether the sound is distorted, which amp it uses) are derived from it. Empty strings
+/// and lists where the file has nothing (MIDI-only tracks, files without RSE).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GpSound {
+    /// The sampled instrument (sound bank patch), e.g. "Strat-Guitar", "Classic-Guitar",
+    /// "Sting-Bass", "D-Steel". Guitar Pro 6 and later.
+    pub soundbank: String,
+    /// The sound's name: the preset in Guitar Pro 7 and 8 (e.g. "Acoustic Guitar (Steel)"),
+    /// the effect chain in Guitar Pro 6, the effect preset in Guitar Pro 5 (e.g. "British
+    /// Vintage - Screamer Overdrive").
+    pub name: String,
+    /// Where the sound sits in Guitar Pro's sound library: a path in Guitar Pro 7 and 8
+    /// (e.g. "Stringed/Electric Guitars/Distortion Guitar"), the effect preset's category in
+    /// Guitar Pro 5 (e.g. "Amp Tones").
+    pub category: String,
+    /// The pickup selector as Guitar Pro stores it, counted from the neck: 0–4 on a
+    /// guitar with three pickups (neck, neck + middle, middle, middle + bridge, bridge),
+    /// 0–2 on one with two (neck, both, bridge). `None` if the file doesn't say.
+    pub pickup_setting: Option<u8>,
+    /// The effect chain in signal order, as Guitar Pro's effect ids, e.g.
+    /// "E03_OverdriveScreamer", "A06_StackBritishStack", "E30_EqGEq". The first letter is the
+    /// kind: E stomp box, A amp, M studio rack effect. Parameters are not kept.
+    pub effects: Vec<String>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

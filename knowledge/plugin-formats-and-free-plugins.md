@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-16
 area: plugins, legal
 ---
 
@@ -35,7 +35,7 @@ libraries, what the built-in amp uses)
 | Plugin | Type | Licence | Windows formats |
 |---|---|---|---|
 | Neural Amp Modeler | Amp model player | MIT | VST3 |
-| TONE3000 plugin | NAM player + tone library | Open source; exact licence not identified | VST3, CLAP |
+| TONE3000 plugin | NAM player + tone library | MIT (**verified**: `tone-3000/tone3000-plugin` via GitHub API, 2026-11-16) | VST3, CLAP |
 | AIDA-X | Amp model player | GPL-3.0+ | VST3, CLAP (Windows release files not checked) |
 | Surge XT | Synth + effects | GPL-3.0 | VST3, CLAP |
 | Dragonfly Reverb | Reverbs | GPL-3.0+ | VST3, CLAP |
@@ -95,7 +95,6 @@ and expose 14 plugins between them (7 CLAP, 7 VST3). **verified**: own check, 20
 
 - Read the ASIO SDK licence file (download from steinberg.net) and the licence file of every
   plugin above.
-- TONE3000 plugin: which licence exactly?
 - Gateway: licence, source, A2 support, plugin name? Is it the plugin's successor for end
   users, and should our recommended-plugins list (plan §12.6) point to it?
 - AIDA-X: are there Windows VST3 and CLAP release files?
@@ -109,3 +108,4 @@ and expose 14 plugins between them (7 CLAP, 7 VST3). **verified**: own check, 20
 - 2026-11-10: release dates and Linux builds of the test-set-A plugins (spike S3)
 - 2026-11-11: linked to nam-inference (spike S4)
 - 2026-11-13: NAM 0.7.13 can't load A2 models; where to get a newer Windows build (Gateway, CI artifacts); what the Gateway page says (little)
+- 2026-11-16: TONE3000 plugin licence verified (MIT); its tone licences are in sound-content-licences

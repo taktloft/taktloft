@@ -164,3 +164,61 @@ fn gp5_and_gp7_versions_agree() {
     // (the bar count is stored in each file's header; checked 2026-11-16).
     agree_with_gp7("gp5", &["chords", "ottavia"]);
 }
+
+fn import(file: &str) -> model::Score {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/alphatab")
+        .join(file);
+    io_gp::import(&std::fs::read(path).unwrap()).unwrap().score
+}
+
+/// The track's Guitar Pro sound and the pickup it gives the guitar engine (step 5 of M1).
+#[test]
+fn sounds_and_pickups() {
+    use model::Pickup;
+
+    // Guitar Pro 7: an overdriven Strat on the bridge pickup (setting 4 of 5).
+    let score = import("gp/beaming-mode.gp");
+    let i = &score.tracks[0].instrument;
+    assert_eq!(i.gp_sound.soundbank, "Strat-Guitar");
+    assert_eq!(i.gp_sound.name, "Overdrive");
+    assert_eq!(
+        i.gp_sound.category,
+        "Stringed/Electric Guitars/Overdrive Guitar"
+    );
+    assert_eq!(i.gp_sound.pickup_setting, Some(4));
+    assert_eq!(
+        i.gp_sound.effects,
+        [
+            "E03_OverdriveScreamer",
+            "A05_StackBritishVintage",
+            "E30_EqGEq"
+        ]
+    );
+    assert_eq!(i.pickup, Some(Pickup::BridgeSingleCoil));
+
+    // The same song as Guitar Pro 7 and 6 files: a steel-string guitar (no magnetic pickup)
+    // and a clean Strat on the middle pickup.
+    for file in ["gp/lyrics-template.gp", "gpx/lyrics-template.gpx"] {
+        let score = import(file);
+        let steel = &score.tracks[0].instrument;
+        assert_eq!(steel.gp_sound.soundbank, "D-Steel", "{file}");
+        assert_eq!(steel.pickup, None, "{file}");
+        let strat = &score.tracks[1].instrument;
+        assert_eq!(strat.gp_sound.soundbank, "Strat-Guitar", "{file}");
+        assert_eq!(strat.gp_sound.pickup_setting, Some(2), "{file}");
+        assert_eq!(strat.pickup, Some(Pickup::MiddleSingleCoil), "{file}");
+        assert!(
+            strat.gp_sound.effects.iter().any(|e| e == "A01_ComboTop30"),
+            "{file}"
+        );
+    }
+
+    // Guitar Pro 5: the effect preset, no pickup.
+    let score = import("gp5/alternate-endings-section-error.gp5");
+    let sound = &score.tracks[0].instrument.gp_sound;
+    assert_eq!(sound.name, "British Vintage - Screamer Overdrive");
+    assert_eq!(sound.category, "Amp Tones");
+    assert_eq!(sound.pickup_setting, None);
+    assert_eq!(score.tracks[0].instrument.pickup, None);
+}

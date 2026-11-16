@@ -18,10 +18,10 @@
 //! as in `model` (the tests check that the two agree).
 
 use model::{
-    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, Grace,
-    Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar, MeterRegion, Note,
-    NoteEffects, NotePitch, NoteValue, Stroke, StrokeDirection, StrokeKind, TempoChange,
-    TripletFeel, Tuplet,
+    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, GpSound,
+    Grace, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar,
+    MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Stroke, StrokeDirection,
+    StrokeKind, TempoChange, TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
@@ -29,6 +29,9 @@ use timing::{Rational, TimeSignature};
 const VERSION: u8 = 1;
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none).
 const BEAT_VERSION: u8 = 2;
+/// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
+/// instruments have neither).
+const INSTRUMENT_VERSION: u8 = 2;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DecodeError {
@@ -117,6 +120,19 @@ const INSTRUMENT_KINDS: [InstrumentKind; 3] = [
     InstrumentKind::Drums,
     InstrumentKind::Pitched,
 ];
+
+const PICKUPS: [Pickup; 7] = [
+    Pickup::BridgeHumbucker,
+    Pickup::NeckHumbucker,
+    Pickup::BridgeSingleCoil,
+    Pickup::BridgeMiddle,
+    Pickup::MiddleSingleCoil,
+    Pickup::NeckMiddle,
+    Pickup::NeckSingleCoil,
+];
+
+/// Stored for "no pickup chosen" and "the file doesn't say".
+const NONE: u8 = 0xff;
 
 // Note flags.
 const TIED: u16 = 1 << 0;
@@ -706,7 +722,7 @@ pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
 // ---- Tracks and staves ----------------------------------------------------------------------
 
 pub fn encode_instrument(instrument: &Instrument) -> Vec<u8> {
-    let mut w = Writer::new(64);
+    let mut w = Writer::with_version(64, INSTRUMENT_VERSION);
     w.u8(instrument.kind as u8);
     w.text(&instrument.gp_type);
     w.u8(instrument.midi_program);
@@ -716,11 +732,21 @@ pub fn encode_instrument(instrument: &Instrument) -> Vec<u8> {
         w.u8(piece.staff_line as u8);
         w.u8(piece.midi_note);
     }
+    w.u8(instrument.pickup.map_or(NONE, |p| p as u8));
+    let sound = &instrument.gp_sound;
+    w.text(&sound.soundbank);
+    w.text(&sound.name);
+    w.text(&sound.category);
+    w.u8(sound.pickup_setting.unwrap_or(NONE));
+    w.u16(sound.effects.len() as u16);
+    for effect in &sound.effects {
+        w.text(effect);
+    }
     w.bytes
 }
 
 pub fn decode_instrument(bytes: &[u8]) -> Result<Instrument> {
-    let mut r = Reader::new(bytes, "instrument")?;
+    let (mut r, version) = Reader::with_versions(bytes, "instrument", INSTRUMENT_VERSION)?;
     let kind = r.lookup(&INSTRUMENT_KINDS)?;
     let gp_type = r.text()?;
     let midi_program = r.u8()?;
@@ -736,12 +762,29 @@ pub fn decode_instrument(bytes: &[u8]) -> Result<Instrument> {
             midi_note,
         });
     }
+    let (mut pickup, mut gp_sound) = (None, GpSound::default());
+    if version >= 2 {
+        pickup = match r.u8()? {
+            NONE => None,
+            code => Some(*PICKUPS.get(usize::from(code)).ok_or_else(|| r.damaged())?),
+        };
+        gp_sound.soundbank = r.text()?;
+        gp_sound.name = r.text()?;
+        gp_sound.category = r.text()?;
+        gp_sound.pickup_setting = Some(r.u8()?).filter(|&s| s != NONE);
+        let effects = r.u16()?;
+        for _ in 0..effects {
+            gp_sound.effects.push(r.text()?);
+        }
+    }
     r.finish()?;
     Ok(Instrument {
         kind,
         gp_type,
         midi_program,
         drum_pieces,
+        pickup,
+        gp_sound,
     })
 }
 
@@ -905,6 +948,9 @@ mod tests {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in INSTRUMENT_KINDS.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
+        for (code, value) in PICKUPS.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
     }
@@ -1140,8 +1186,36 @@ mod tests {
                     midi_note: 36,
                 },
             ],
+            pickup: None,
+            gp_sound: GpSound::default(),
         };
         assert_eq!(decode_instrument(&encode_instrument(&drums)), Ok(drums));
+        let guitar = Instrument {
+            kind: InstrumentKind::Fretted,
+            gp_type: "electricGuitar".to_string(),
+            midi_program: 30,
+            drum_pieces: Vec::new(),
+            pickup: Some(Pickup::BridgeMiddle),
+            gp_sound: GpSound {
+                soundbank: "Strat-Guitar".to_string(),
+                name: "Clean Strat".to_string(),
+                category: "Stringed/Electric Guitars/Clean Guitar".to_string(),
+                pickup_setting: Some(3),
+                effects: vec![
+                    "A02_ComboAmericanClean".to_string(),
+                    "E30_EqGEq".to_string(),
+                ],
+            },
+        };
+        assert_eq!(decode_instrument(&encode_instrument(&guitar)), Ok(guitar));
+        // Version 1 instruments (before the pickup) still load, without one.
+        let mut old = vec![1, 0];
+        old.extend_from_slice(&0u32.to_le_bytes());
+        old.push(29);
+        old.extend_from_slice(&0u16.to_le_bytes());
+        let old = decode_instrument(&old).unwrap();
+        assert_eq!((old.midi_program, old.pickup), (29, None));
+        assert_eq!(old.gp_sound, GpSound::default());
 
         let ids = vec![id(1), id(2), id(3)];
         assert_eq!(decode_ids(&encode_ids(&ids)), Ok(ids));
