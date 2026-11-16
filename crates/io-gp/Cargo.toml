@@ -3,7 +3,7 @@
 
 [package]
 name = "io-gp"
-description = "Reads Guitar Pro 7/8 files (.gp) into the model types"
+description = "Reads Guitar Pro 6-8 files (.gpx, .gp) into the model types"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,3 +19,6 @@ zip.workspace = true
 
 [lints]
 workspace = true
+
+[dev-dependencies]
+model.workspace = true

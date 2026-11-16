@@ -39,9 +39,7 @@ pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
 
 /// Explains what a file that isn't a ZIP archive probably is.
 fn describe_non_zip(file: &[u8], zip_error: &str) -> String {
-    if file.starts_with(b"BCFZ") || file.starts_with(b"BCFS") {
-        "this is a Guitar Pro 6 file (.gpx), which isn't supported yet".to_string()
-    } else if file.len() > 19 && &file[1..19] == b"FICHIER GUITAR PRO" {
+    if file.len() > 19 && &file[1..19] == b"FICHIER GUITAR PRO" {
         "this is a Guitar Pro 3–5 file (.gp3/.gp4/.gp5), which isn't supported yet".to_string()
     } else {
         format!("not a ZIP archive ({zip_error})")
@@ -60,8 +58,6 @@ mod tests {
 
     #[test]
     fn recognizes_older_formats() {
-        let err = read_score_xml(b"BCFZ\x00\x00\x00\x00").unwrap_err();
-        assert!(err.to_string().contains("Guitar Pro 6"), "{err}");
         let mut gp5 = vec![24u8];
         gp5.extend_from_slice(b"FICHIER GUITAR PRO v5.00");
         let err = read_score_xml(&gp5).unwrap_err();

@@ -10,8 +10,9 @@ deine Songs kommen also mit.
 
 ## Deine Dateien
 
-Taktloft öffnet die Dateien von Guitar Pro 7 und 8 (`.gp`). Ältere Formate sind unterwegs;
-die [Dateiformat-Referenz](/de/reference/file-formats/) zeigt immer genau, was geht. Taktloft
+Taktloft öffnet die Dateien von Guitar Pro 6, 7 und 8 (`.gpx` und `.gp`); Guitar Pro 5
+(`.gp5`) folgt. Die [Dateiformat-Referenz](/de/reference/file-formats/) zeigt immer genau, was
+geht und was Taktloft aus einer Datei noch nicht lesen kann. Taktloft
 ändert die geöffnete Datei nie.
 
 ## Was anders funktioniert

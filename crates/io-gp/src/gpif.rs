@@ -611,6 +611,7 @@ impl Importer {
         // Older files keep tuning and capo on the track instead of the staff.
         let mut track_tuning = Vec::new();
         let mut track_capo = 0;
+        let mut percussion = false;
         for child in elements(node) {
             match child.tag_name().name() {
                 "Name" => track.name = text(child).to_string(),
@@ -626,6 +627,17 @@ impl Importer {
                         child_text(child, "Type").unwrap_or_default().to_string();
                     if let Some(set) = child_named(child, "Elements") {
                         track.instrument.drum_pieces = read_drum_pieces(set)?;
+                    }
+                }
+                // Guitar Pro 6: the instrument by name, and its General MIDI sound.
+                "Instrument" => {
+                    track.instrument.gp_type =
+                        child.attribute("ref").unwrap_or_default().to_string();
+                }
+                "GeneralMidi" => {
+                    percussion = child.attribute("table") == Some("Percussion");
+                    if let Some(program) = child_text(child, "Program") {
+                        track.instrument.midi_program = parse(program)?;
                     }
                 }
                 "Sounds" => {
@@ -680,7 +692,7 @@ impl Importer {
                 staff.capo_fret = track_capo;
             }
         }
-        track.instrument.kind = if track.instrument.gp_type == "drumKit" {
+        track.instrument.kind = if track.instrument.gp_type == "drumKit" || percussion {
             InstrumentKind::Drums
         } else if track.staves.iter().any(|s| !s.tuning.is_empty()) {
             InstrumentKind::Fretted

@@ -7,7 +7,7 @@
 //! bytes (`tauri::ipc::Response`), never as JSON.
 //!
 //! ```text
-//! taktloft-desktop [FILE.gp] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--report FILE]
+//! taktloft-desktop [FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test] [--report FILE]
 //! ```
 //!
 //! Without a file it shows the demo song. `--bench-keys N` types N fret numbers through the

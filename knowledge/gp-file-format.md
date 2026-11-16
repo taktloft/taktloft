@@ -185,6 +185,33 @@ in the benchmark file are **verified**.
   is treated as code 1 (seen in GP6 files). **reported**: alphaTab `Automation.ts`; the unit
   names are our inference from the factors
 
+### Guitar Pro 6 (`.gpx`)
+
+Sources: alphaTab `GpxFileSystem.ts`, `BitReader.ts`, `GpifParser.ts`, `PercussionMapper.ts`
+at commit `5f50046a0e` (2026-11-12), read 2026-11-16; our own reading of alphaTab's 35 `.gpx`
+test files with `crates/io-gp/src/gpx.rs`.
+
+- **Container:** "BCFZ" + LZ77-style bit stream that unpacks to "BCFS"; or "BCFS" directly.
+  The first 4 bytes after "BCFZ" are the unpacked length (little-endian). Bits are read from
+  the most significant bit of each byte. Flag bit 1: a 4-bit width *n* (MSB first), then an
+  *n*-bit offset back from the end and an *n*-bit length, both LSB first; copy
+  `min(offset, length)` bytes. Flag bit 0: a 2-bit count (LSB first), then that many bytes.
+  **verified** (all 35 test files unpack, and the music matches their `.gp` versions)
+- **BCFS file system:** 4096-byte sectors counted from after the magic; from sector 1 on, a
+  sector whose first word is 2 is a file entry: name at +4 (≤ 127 bytes, zero-terminated),
+  size at +0x8C, zero-terminated list of data sectors at +0x94. Files in a test file:
+  `score.gpif`, `misc.xml`, `BinaryStylesheet`, `PartConfiguration`, `LayoutConfiguration`.
+  **verified**
+- **GPIF differences in GP6** (revision 11686 in all test files): no `GPVersion` element;
+  `Track/Instrument ref="…"` names the instrument (`s-gtr6`, `e-gtr6`, `a-bass4` in the test
+  files) instead of `InstrumentSet`; `Track/GeneralMidi` holds `Program`, `Port`,
+  `PrimaryChannel`, and `table="Percussion"` marks a drum track; `Track/PartSounding` holds
+  the transposition (`TranspositionPitch` −12 for bass); per-beat `Bank` and RSE
+  `BankChanges` with `Pickups`. **verified** for what the test files contain; drum tracks
+  are **reported** (alphaTab): GP6 drum notes carry `Element` and `Variation` properties,
+  which alphaTab maps to GP7 articulation IDs with a 17 × 3 table (e.g. element 15 = ride:
+  middle 51, edge 93, bell 127). None of alphaTab's `.gpx` files has a drum track.
+
 ### Test files
 
 - **alphaTab's test data** (MPL-2.0, like the rest of the repository; **verified**:
@@ -195,6 +222,9 @@ in the benchmark file are **verified**.
   `staves` and `layout-configuration-multi-track-*`, key and time signatures, tuplets, bends,
   slides, harmonics, chords, lyrics, percussion, plus a few whole pieces (`serenade`, `canon`,
   and `nightwish.gp5`, a transcription of a copyrighted song, which we leave out).
+  Arrangements of real songs among them, to leave out: `canon` (Canon Rock, JerryC),
+  `chord-name-overflow` (The Garden of Words), `serenade` (Suidakra, in GP5, GP6 and GP7) and
+  `nightwish`. **verified** (titles read from the files, 2026-11-16)
   `guitarpro5`: 49 files of 1.5–128 KB; `guitarpro6`: 36 `.gpx` files incl.
   `file-system-compressed.gpx`; `guitarpro7`: 51 `.gp` files. **verified** (GitHub contents
   API, `develop`, 2026-11-16)
@@ -241,3 +271,4 @@ in the benchmark file are **verified**.
 - 2026-11-15: PickStroke, Brush (with its length XProperty) and Arpeggio beat marks
 - 2026-11-15: RSE sound bank patch and pickup setting
 - 2026-11-16: test files (alphaTab's test data); Ultimate Guitar ruled out by its terms
+- 2026-11-16: Guitar Pro 6 container and GPIF differences; real songs among the test files

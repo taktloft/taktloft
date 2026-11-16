@@ -1106,6 +1106,9 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 1. ✔ Handbook skeleton and its CI checks (§18.1), before the first user-facing feature.
 2. Test files for the older formats: alphaTab's feature files (MPL-2.0) as committed fixtures
    ([gp-file-format](../knowledge/gp-file-format.md)); then the `.gpx` and `.gp5` importers.
+   ✔ Fixtures and `.gpx` (2026-11-16): all 35 GP6 files import, and their music matches the
+   GP7 versions of the same features; drum parts in `.gpx` wait for a test file with drums
+   ([ADR 0001](adr/0001-gp-import.md)). Next: `.gp5`.
 3. Parallel track processing in the audio engine (ADR 0002).
 4. UI framework (Solid or Svelte) and the message catalog library: researched, then decided
    and recorded here.
