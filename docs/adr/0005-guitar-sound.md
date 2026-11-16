@@ -13,7 +13,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
   owner decided to keep iterating on the model and to judge it again by a blind test
   (2026-11-13). **Third blind test 2026-11-14, after a research-backed iteration: amped −8.6,
   DI −1.0: "iterate" by the rule** ([Third blind test](#third-blind-test-2026-11-14)); the DI
-  part of "go" is met, the amped part (−5) is not yet.
+  part of "go" is met, the amped part (−5) is not yet. Fourth and fifth tests 2026-11-15/16
+  (not judged by the rule). **2026-11-16: S4 done by the owner's decision**
+  ([Decision](#decision-2026-11-16)): the physical model is the default sound; the rest of
+  its tuning moves to M5 (Sound v2).
   NAM implementations compared the same
   day (owner's go to build them); NAM's C++ core is in `crates/amp` for the desktop app,
   `nam-rs` stays for the web (decision 4, the C++ build accepted by the owner on 2026-11-11).
@@ -549,13 +552,26 @@ Next: find the snarl's source by measurement (spectrogram of the sustained notes
 GP8, band by band) and by ear, keep the Strat pickups for the clean part, and take the pickup
 from the file's RSE sound (M1).
 
+## Decision (2026-11-16)
+
+The owner declared S4 done after the fifth test, without the one more test under the rule
+that the third test's "iterate" asked for. The DI part of "go" was met on 2026-11-14 (−1.0),
+and the gaps that remained have known causes being worked on (the clean part: −7 as DI, −13
+amped after the pickup change).
+
+- The physical model is the default guitar and bass sound in M1.
+- The remaining tuning moves to M5 (Sound v2, plan §17): the "snarl" of the clean sound
+  (measure first, as DI), the amped gap, sampled pick excitation.
+- M1 takes the pickup from the file's RSE sound instead of a fixed default.
+- The sampled DI (tier 3, §12.3) stays the fallback if the model doesn't hold up with users.
+
 ## Exit criteria
 
 | Criterion | Status |
 |---|---|
 | Physical-model prototype | **done**: plays every technique of the étude on 4–8 strings, in tune |
 | NAM: `nam-rs` vs C++ core | **done** (2026-11-11): same results to ~1e-10; the C++ core is 3–5× faster with the plugin's fast tanh; built into `crates/amp` as the default engine |
-| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go". Fourth test (2026-11-15, without GP8's own amp, so not judged by the rule): −6.2 amped against GP8's DI through our amp (was −14.2), −3.0 as DI; humanizing made no audible difference; the clean part's darkness traced to the pickup choice and resonance. Fifth test (2026-11-16, clean part only): the Strat bridge + middle pickup closes the clean gap to −7 as DI and −13 amped (from −24 and −20); the listener now hears the model as "snarly" |
+| Blind A/B against GP8 and a sampled DI → go/no-go | **no-go by the rule** twice on 2026-11-13 (−42 with two bugs, −19 amped / −20 DI after fixing them); after an iteration, **"iterate"** on 2026-11-14 (−8.6 amped, −1.0 DI): tuning by ear, then one more test that must reach "go". Fourth test (2026-11-15, without GP8's own amp, so not judged by the rule): −6.2 amped against GP8's DI through our amp (was −14.2), −3.0 as DI; humanizing made no audible difference; the clean part's darkness traced to the pickup choice and resonance. Fifth test (2026-11-16, clean part only): the Strat bridge + middle pickup closes the clean gap to −7 as DI and −13 amped (from −24 and −20); the listener now hears the model as "snarly". **Done by the owner's decision (2026-11-16)**; tuning continues in M5 |
 
 ## Consequences and open points
 
