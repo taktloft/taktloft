@@ -11,7 +11,7 @@ interface (no dark mode, poor 4K scaling), having only one audio track, and subs
 Input lag and slow opening hardly ever come up, probably because most reviewers work on small
 files. Counts are approximate: they show a tendency, not statistics.
 
-**Related:** [competitor-subscription-prices](competitor-subscription-prices.md) (what mySongBook and others charge),
+**Related:** [system-breaking](system-breaking.md) (line breaking in our page view), [competitor-subscription-prices](competitor-subscription-prices.md) (what mySongBook and others charge),
 [keyboard-layouts](keyboard-layouts.md) (how shortcuts are made layout-proof)
 
 **Used by:** `docs/PLAN.md` §5.5 (requirements), §4.1 (business principle), §2 (positioning),

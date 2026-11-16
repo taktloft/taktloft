@@ -183,13 +183,23 @@ fn serve(
                         .filter_map(|t| t.parse().ok())
                         .collect::<Vec<usize>>()
                 });
+                let mode = if param("page") == Some(1.0) {
+                    engine::ViewMode::Page
+                } else {
+                    engine::ViewMode::Horizontal
+                };
                 let mut engine = engine.lock().unwrap();
                 engine.show_tracks(tracks);
-                (200, "application/octet-stream", engine.view(width))
+                (200, "application/octet-stream", engine.view(width, mode))
             }
             ("GET", "/api/view") => {
                 let width = param("width").unwrap_or(200.0) as f32;
-                let message = engine.lock().unwrap().view(width);
+                let mode = if param("page") == Some(1.0) {
+                    engine::ViewMode::Page
+                } else {
+                    engine::ViewMode::Horizontal
+                };
+                let message = engine.lock().unwrap().view(width, mode);
                 (200, "application/octet-stream", message)
             }
             ("GET", "/api/columns") => {

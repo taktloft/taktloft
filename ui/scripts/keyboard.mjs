@@ -117,6 +117,8 @@ page.on("filechooser", () => choosers++);
 async function opens(name, key, code) {
   const before = choosers;
   await press(key, code, CTRL, 79);
+  // The chooser opens a moment later, longer on a busy machine.
+  for (let k = 0; k < 30 && choosers === before; k++) await page.waitForTimeout(100);
   await page.waitForTimeout(300);
   results.push({ name, ok: choosers === before + 1, now: { choosers } });
 }

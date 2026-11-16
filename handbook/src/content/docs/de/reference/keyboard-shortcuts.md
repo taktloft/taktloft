@@ -19,6 +19,7 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>Strg</kbd>+<kbd>←</kbd> <kbd>Strg</kbd>+<kbd>→</kbd> | Voriger oder nächster Takt |
 | <kbd>Umschalt</kbd> mit den Bewegungen oben, <kbd>Umschalt</kbd>+Klick | Takte auswählen ([Schleife](/de/getting-started/play/#eine-stelle-wiederholen)) |
 | <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden |
+| <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Ansichten](/de/getting-started/views/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben |
 | <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Öffnen](/de/getting-started/first-song/)) |
 | <kbd>Strg</kbd>+<kbd>Z</kbd> | Rückgängig |
