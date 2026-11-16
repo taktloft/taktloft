@@ -25,6 +25,53 @@ mod gpif;
 pub use container::{SCORE_PATH, read_score_xml};
 pub use gpif::import_gpif;
 
+/// A file format Guitar Pro writes, and how far Taktloft reads it. The handbook's file format
+/// reference is generated from [`FORMATS`] (`tools/docgen`), so update this list together
+/// with the importer.
+#[derive(Clone, Copy, Debug)]
+pub struct Format {
+    /// File name extensions, without the dot.
+    pub extensions: &'static [&'static str],
+    /// The Guitar Pro versions whose own format this is.
+    pub versions: &'static [u8],
+    pub support: Support,
+}
+
+/// How far Taktloft reads a format.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Support {
+    /// Taktloft opens these files.
+    Opens,
+    /// Being worked on for the current milestone.
+    Planned,
+    /// Not before a later milestone.
+    Later,
+}
+
+/// Every Guitar Pro format, newest first.
+pub const FORMATS: &[Format] = &[
+    Format {
+        extensions: &["gp"],
+        versions: &[7, 8],
+        support: Support::Opens,
+    },
+    Format {
+        extensions: &["gpx"],
+        versions: &[6],
+        support: Support::Planned,
+    },
+    Format {
+        extensions: &["gp5"],
+        versions: &[5],
+        support: Support::Planned,
+    },
+    Format {
+        extensions: &["gp3", "gp4"],
+        versions: &[3, 4],
+        support: Support::Later,
+    },
+];
+
 /// Imports a `.gp` file from its bytes.
 pub fn import(file: &[u8]) -> Result<Import, Error> {
     let xml = read_score_xml(file)?;

@@ -1,0 +1,23 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Tastenkürzel
+description: Alle Tastenkürzel in Taktloft.
+---
+
+Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei
+jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). Auf einem
+Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
+
+| Tasten | Was sie tun |
+|---|---|
+| <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund |
+| <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Note unter dem Cursor löschen |
+| <kbd>←</kbd> <kbd>→</kbd> | Voriger oder nächster Schlag |
+| <kbd>↑</kbd> <kbd>↓</kbd> | Saite darüber oder darunter |
+| <kbd>Strg</kbd>+<kbd>←</kbd> <kbd>Strg</kbd>+<kbd>→</kbd> | Voriger oder nächster Takt |
+| <kbd>Strg</kbd>+<kbd>Z</kbd> | Rückgängig |
+| <kbd>Strg</kbd>+<kbd>Y</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Z</kbd> | Wiederholen |
+| <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern |
+| <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern |
+| <kbd>Strg</kbd>+<kbd>0</kbd> | Originalgröße |

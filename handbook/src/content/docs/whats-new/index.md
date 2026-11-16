@@ -1,0 +1,12 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: What's new
+description: Changes in each version of Taktloft.
+---
+
+## Not released yet
+
+- The handbook itself.
+- Open Guitar Pro 7 and 8 files, show tab, standard notation and drums, change frets, undo and
+  redo, light and dark theme.

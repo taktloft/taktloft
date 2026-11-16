@@ -6,12 +6,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Taktloft
 
 A tab-first notation editor for bands: fast to open, no input lag, real plugins, songs shared
-with the band. Nothing usable yet: the project is in Phase 0 (technical spikes).
+with the band. Not released yet: the spikes of Phase 0 are done, milestone M1 (the player) has
+started.
 
 - Plan, decisions and open questions: [`docs/PLAN.md`](docs/PLAN.md)
 - Architecture decision records: [`docs/adr/`](docs/adr/README.md)
 - Windows test session (all spikes, step by step): [`docs/windows-test-session.md`](docs/windows-test-session.md)
 - Research notes: [`knowledge/`](knowledge/README.md)
+- User handbook: [`handbook/`](handbook/src/content/docs/index.mdx), built by CI as the
+  `handbook` artifact; preview with `cd handbook && npm ci && npm run dev`
 
 ## Building
 
@@ -53,6 +56,8 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 | `tools/docbench` | Times the document store on real songs: import, save, open, edit, undo, paste, sync ([README](tools/docbench/README.md)) |
 | `tools/layoutbench` | Times layout and the engine's share of a keystroke ([README](tools/layoutbench/README.md)) |
 | `tools/devserver` | Serves the UI and the engine over HTTP for browser tests ([README](tools/devserver/README.md)) |
+| `tools/docgen` | Writes the handbook's generated reference pages and runs its checks (plan §18.1) |
+| `handbook` | The user handbook: Starlight site, English and German, content CC-BY-4.0 |
 | `bench/corpus` | Private test songs: git-ignored, never commit them |
 
 ## Licence

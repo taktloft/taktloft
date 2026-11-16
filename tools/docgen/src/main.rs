@@ -1,0 +1,125 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The handbook's generated pages and checks (plan §18.1).
+//!
+//! ```text
+//! docgen write                 # rewrite the generated reference pages
+//! docgen check                 # fail if they are out of date; report untranslated pages
+//! docgen trailers BASE [HEAD]  # fail if a commit changes the app without handbook or Docs: trailer
+//! ```
+//!
+//! Generated pages are built from the code's own metadata (e.g. [`io_gp::FORMATS`]), so they
+//! can't go stale: CI runs `docgen check` and fails when a page differs from what `write` would
+//! produce.
+
+use std::path::{Path, PathBuf};
+use std::process::Command;
+
+use anyhow::{Context as _, Result, bail};
+use clap::{Parser, Subcommand};
+
+mod pages;
+mod trailers;
+
+#[derive(Parser)]
+#[command(about = "Generated handbook pages and handbook checks (plan §18.1)")]
+struct Args {
+    /// The repository's root folder (default: the one this tool was built in).
+    #[arg(long)]
+    root: Option<PathBuf>,
+    #[command(subcommand)]
+    command: Cmd,
+}
+
+#[derive(Subcommand)]
+enum Cmd {
+    /// Rewrite the generated pages.
+    Write,
+    /// Fail if a generated page is out of date; list pages without a German version.
+    Check,
+    /// Fail if a commit in BASE..HEAD changes user-facing code, the range changes nothing in
+    /// handbook/, and the commit has no `Docs:` trailer.
+    Trailers {
+        base: String,
+        #[arg(default_value = "HEAD")]
+        head: String,
+    },
+}
+
+fn main() -> Result<()> {
+    let args = Args::parse();
+    let root = args
+        .root
+        .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
+    let docs = root.join("handbook/src/content/docs");
+    match args.command {
+        Cmd::Write => {
+            for page in pages::generated() {
+                let path = docs.join(&page.path);
+                std::fs::create_dir_all(path.parent().unwrap())?;
+                std::fs::write(&path, &page.text)
+                    .with_context(|| format!("writing {}", path.display()))?;
+                println!("wrote {}", page.path);
+            }
+        }
+        Cmd::Check => {
+            let mut stale = Vec::new();
+            for page in pages::generated() {
+                let path = docs.join(&page.path);
+                if std::fs::read_to_string(&path).ok().as_deref() != Some(page.text.as_str()) {
+                    stale.push(page.path);
+                }
+            }
+            for page in pages::untranslated(&docs)? {
+                println!("not translated into German yet: {page}");
+            }
+            if !stale.is_empty() {
+                bail!(
+                    "generated pages are out of date: {}\nrun `cargo run -p docgen -- write` and commit the result",
+                    stale.join(", ")
+                );
+            }
+            println!("generated pages are up to date");
+        }
+        Cmd::Trailers { base, head } => {
+            let range = format!("{base}..{head}");
+            let ids = git(&root, &["rev-list", "--no-merges", &range])?;
+            let mut commits = Vec::new();
+            for id in ids.lines() {
+                let files = git(
+                    &root,
+                    &["diff-tree", "--no-commit-id", "--name-only", "-r", id],
+                )?;
+                let message = git(&root, &["log", "-1", "--format=%B", id])?;
+                commits.push(trailers::Commit {
+                    id: id.to_string(),
+                    files: files.lines().map(str::to_string).collect(),
+                    message,
+                });
+            }
+            let missing = trailers::missing_docs(&commits);
+            if !missing.is_empty() {
+                bail!(
+                    "these commits change the app but neither the handbook nor a `Docs:` trailer \
+                     says why no docs are needed (plan §18.1, check 4):\n{}",
+                    missing.join("\n")
+                );
+            }
+            println!("{} commits in {range}: handbook rule met", commits.len());
+        }
+    }
+    Ok(())
+}
+
+fn git(root: &Path, args: &[&str]) -> Result<String> {
+    let output = Command::new("git").current_dir(root).args(args).output()?;
+    if !output.status.success() {
+        bail!(
+            "git {}: {}",
+            args.join(" "),
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    Ok(String::from_utf8(output.stdout)?)
+}
