@@ -1113,7 +1113,11 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 3. Parallel track processing in the audio engine (ADR 0002).
 4. UI framework (Solid or Svelte) and the message catalog library: researched, then decided
    and recorded here.
-5. The guitar's pickup from the file's RSE sound (ADR 0005).
+5. The guitar's pickup from the file's RSE sound (ADR 0005), once playback exists.
+
+**To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
+by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
+for now (2026-11-16).
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;
@@ -1361,12 +1365,8 @@ the file extension, so the code doesn't care what the product is called.
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
 
-8. **GitHub token for workflow files:** the token Claude's sessions push with lacks the
-   "Workflows" permission, so GitHub refuses changes to `.github/workflows/`. The handbook's CI
-   steps (§18.1) wait on the local branch `ci-handbook-checks` until the owner grants that
-   permission (fine-grained token: Repository permissions → Workflows: Read and write), or
-   pushes that branch with their own credentials (2026-11-16).
-
+Resolved 2026-11-16: the session token may now change workflow files; the handbook's CI steps
+are in (§18.1).
 Resolved 2026-11-16: S4 is done by the owner's decision; the model is the default sound,
 tuning continues in M5 (ADR 0005, §17). M1 imports GP5 and newer; GP3–4 later.
 Resolved 2026-11-13: S4 after two no-go results (first test −42 with two bugs; retest after
