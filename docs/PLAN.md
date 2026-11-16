@@ -1159,6 +1159,11 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
    distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
    the file's RSE amp (§12.6).
+9. Notation for M1 (2026-11-16): ✔ repeats with "×N", endings, Segno/Coda/D.C./D.S./Fine
+   texts, ties (also across bar lines), slurs, hammer-ons and pull-offs, slides, tuplet
+   brackets, grace notes, bends, vibrato, palm mute, let ring, harmonics, dead and ghost
+   notes, accents ([ADR 0004](adr/0004-layout-and-rendering.md)). Next: tremolo picking,
+   ornaments, collision avoidance between lanes and staves.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

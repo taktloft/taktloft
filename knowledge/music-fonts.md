@@ -47,6 +47,12 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
   E06E (4 string), time signature digits E080–E089, accidentals E260–E264, rests E4E1–E4EB,
   flags E240–E24B, augmentation dot E1E7, tuplet digits E880–E889. **verified**: SMuFL
   `glyphnames.json` from the w3c/smufl repository, 2026-11-11
+- Notation pass additions (2026-11-16): repeatDot E044, segno E047, coda E048, articulations
+  E4A0–E4A5 and E4AC/E4AD, wiggleTrill EAA4, diamond noteheads E0D8/E0D9/E0DB (harmonics),
+  arrowheads EB78/EB7C (bends); the text font also gets the en dash U+2013. Ties, slurs and
+  bend arrows are drawn as chains of thin quads (renderer has no curves), 0.1 → 0.22 staff
+  spaces thick. **reported**: code points copied from SMuFL's glyph names in the layout's
+  glyph list; not re-checked against `glyphnames.json` on this date.
 - Bravura has no tab clef for 7 strings; we scale the 6-string one. **verified**: SMuFL
   glyph list (only 4- and 6-string tab clefs), 2026-11-11
 
@@ -97,3 +103,4 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 ## Changelog
 
 - 2026-11-11: created in spike S2 (fonts for the score renderer, licences, SMuFL metadata)
+- 2026-11-16: added the notation pass's code points and how curves are drawn

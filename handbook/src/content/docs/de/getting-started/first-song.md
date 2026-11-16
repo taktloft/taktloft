@@ -19,7 +19,12 @@ Ohne Datei zeigt Taktloft einen kurzen Demo-Song. Welche Dateien Taktloft öffne
 unter [Dateiformate](/de/reference/file-formats/).
 
 Der Song erscheint in einer langen waagrechten Zeile. Jede Spur mit Tabulatur zeigt die Tabs,
-Notenschrift und Schlagzeug werden ebenfalls gezeichnet. Mit den Zoom-Knöpfen oder
+Notenschrift und Schlagzeug werden ebenfalls gezeichnet. Dazu kommen Wiederholungszeichen mit
+„×3“, Klammern („1.“, „2.“), Sprünge (Segno, Coda, D.C., D.S., Fine), Haltebögen und Bindebögen,
+Hammer-ons und Pull-offs („H“, „P“ über der Tab), Slides, Triolen- und andere
+Tuplet-Klammern, Vorschlagnoten, Bendings („full“, „½“), Vibrato, Palm Mute (P.M.), Let Ring,
+Flageoletts, tote Noten (x), Geisternoten in Klammern und Akzente. Noch nicht gezeichnet:
+Tremolopicking und einige seltenere Zeichen. Mit den Zoom-Knöpfen oder
 <kbd>Strg</kbd>+<kbd>+</kbd> und <kbd>Strg</kbd>+<kbd>-</kbd> wird alles größer oder kleiner.
 Der Knopf oben wechselt zwischen hellem und dunklem Design; Taktloft startet in dem, das dein
 System verwendet.

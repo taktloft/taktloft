@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- More of the notation is drawn: repeats with endings and jump marks (Segno, Coda, D.C., D.S.,
+  Fine), ties, slurs, hammer-ons and pull-offs, slides, tuplet brackets, grace notes, bends,
+  vibrato, palm mute, let ring, harmonics, dead and ghost notes, and accents
+  ([Open a song](/getting-started/first-song/)).
 - Play songs: repeats, endings and jumps are followed, a line follows the music, with
   metronome, count-in and speed from 25 % to 150 %, and loop a passage of bars
   ([Play a song](/getting-started/play/)).
