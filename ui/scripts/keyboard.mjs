@@ -111,6 +111,18 @@ await check("Numpad 5 enters 5", async () => {
   await press("5", "Numpad5", 0, 101);
 }, { fret: 5 });
 
+// Ctrl+O: the browser's file chooser stands in for the open dialog.
+let choosers = 0;
+page.on("filechooser", () => choosers++);
+async function opens(name, key, code) {
+  const before = choosers;
+  await press(key, code, CTRL, 79);
+  await page.waitForTimeout(300);
+  results.push({ name, ok: choosers === before + 1, now: { choosers } });
+}
+await opens("Ctrl+O shows the open dialog", "o", "KeyO");
+await opens("Russian Ctrl+Щ (physical KeyO) shows the open dialog", "щ", "KeyO");
+
 let failed = 0;
 for (const r of results) {
   if (!r.ok) failed++;

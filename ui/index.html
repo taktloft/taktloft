@@ -12,6 +12,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   </head>
   <body>
     <header id="toolbar">
+      <span id="open-controls" class="group"></span>
+      <button id="tracks-toggle" aria-controls="tracks"></button>
       <strong id="title"></strong>
       <span class="group">
         <button id="play"></button>
@@ -29,7 +31,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <button id="theme"></button>
       <span id="hint"></span>
     </header>
-    <canvas id="score" tabindex="0"></canvas>
+    <div id="message" role="alert" hidden>
+      <span id="message-text"></span>
+      <button id="message-close"></button>
+    </div>
+    <main id="workspace">
+      <aside id="tracks" aria-labelledby="tracks-heading"></aside>
+      <canvas id="score" tabindex="0"></canvas>
+      <div id="drop-overlay" hidden></div>
+    </main>
     <footer id="statusbar">
       <span id="status"></span>
       <span id="playback" hidden></span>

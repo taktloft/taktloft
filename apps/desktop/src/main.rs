@@ -11,9 +11,13 @@
 //!                  [--report FILE]
 //! ```
 //!
-//! Without a file it shows the demo song. Playback uses the SoundFont given with
-//! `--soundfont`, in `TAKTLOFT_SOUNDFONT`, or `sounds/MuseScore_General.sf3` next to the
-//! program (`player::find_soundfont`); it loads in the background while the song opens. `--bench-keys N` types N fret numbers through the
+//! Without a file it shows the demo song; so it does when the file can't be opened, and the UI
+//! says why. Songs are also opened with the open dialog (`open_dialog`, then `open_path`),
+//! from the recent files (stored in the app's config directory) or by dropping a file on the
+//! window (the window's drag-and-drop events become `drop-files` events for the UI). Playback
+//! uses the SoundFont given with `--soundfont`, in `TAKTLOFT_SOUNDFONT`, or
+//! `sounds/MuseScore_General.sf3` next to the program (`player::find_soundfont`); it loads in
+//! the background while the song opens. `--bench-keys N` types N fret numbers through the
 //! UI's key handler once the first page is up, prints the latencies and quits;
 //! `--bench-ipc` times IPC round trips of different sizes; `--keyboard-test` puts the cursor
 //! on the first note and reports every key pressed and what it did; `--report`
@@ -23,13 +27,19 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 use std::io::Write as _;
-use std::path::PathBuf;
-use std::sync::{Condvar, Mutex, MutexGuard};
+use std::path::{Path, PathBuf};
+use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
 use engine::Engine;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, Manager as _, State};
+use tauri::{AppHandle, DragDropEvent, Emitter as _, Manager as _, State, WindowEvent};
+use tauri_plugin_dialog::DialogExt as _;
+
+/// How many recent files are remembered.
+const RECENT: usize = 8;
+/// The file types the open dialog offers: what `io_gp` imports (Guitar Pro 5–8).
+const EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
 
 struct AppState {
     started: Instant,
@@ -38,6 +48,25 @@ struct AppState {
     loaded: Condvar,
     options: Options,
     player: Mutex<player::Session>,
+    /// Why the file given at start couldn't be opened (the demo song is shown instead).
+    start_error: Mutex<Option<OpenError>>,
+    /// The recent files list, in the app's config directory.
+    recent: OnceLock<PathBuf>,
+}
+
+/// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
+/// `unsupported` (not a Guitar Pro file Taktloft can import); the UI words the message.
+#[derive(Clone, Debug, serde::Serialize)]
+struct OpenError {
+    kind: &'static str,
+    name: String,
+    detail: String,
+}
+
+#[derive(serde::Serialize)]
+struct Opened {
+    /// The file name, for the window title when the song has no title.
+    name: String,
 }
 
 #[derive(Clone, Default)]
@@ -56,6 +85,15 @@ struct Config {
     bench_keys: u32,
     bench_ipc: bool,
     keyboard_test: bool,
+}
+
+/// What was opened at start.
+#[derive(serde::Serialize)]
+struct StartFile {
+    /// The file name (none for the demo song).
+    name: Option<String>,
+    /// Why it couldn't be opened; the demo song is shown instead.
+    error: Option<OpenError>,
 }
 
 impl AppState {
@@ -114,6 +152,72 @@ fn view(state: State<'_, AppState>, width: f32) -> Result<Response, String> {
 #[tauri::command(async)]
 fn columns(state: State<'_, AppState>, from: usize, to: usize) -> Result<Response, String> {
     with_engine(&state, |engine| Response::new(engine.columns(from..to)))
+}
+
+/// Shows only `tracks` (all with `None`) and starts a new view `width` staff spaces wide.
+#[tauri::command(async)]
+fn tracks(
+    state: State<'_, AppState>,
+    tracks: Option<Vec<usize>>,
+    width: f32,
+) -> Result<Response, String> {
+    with_engine(&state, |engine| {
+        engine.show_tracks(tracks);
+        Response::new(engine.view(width))
+    })
+}
+
+/// What was opened at start; waits until it is open.
+#[tauri::command(async)]
+fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
+    drop(state.engine()?);
+    let error = state.start_error.lock().map_err(|e| e.to_string())?.clone();
+    Ok(StartFile {
+        name: match (&state.options.file, &error) {
+            (Some(path), None) => Some(file_name(path)),
+            _ => None,
+        },
+        error,
+    })
+}
+
+/// Shows the open dialog; the chosen file, or none when it was cancelled. The UI opens it
+/// with `open_path`.
+#[tauri::command(async)]
+fn open_dialog(app: AppHandle) -> Option<PathBuf> {
+    let mut dialog = app
+        .dialog()
+        .file()
+        .add_filter("Guitar Pro (.gp, .gpx, .gp5)", &EXTENSIONS);
+    if let Some(window) = app.get_webview_window("main") {
+        dialog = dialog.set_parent(&window);
+    }
+    dialog.blocking_pick_file()?.into_path().ok()
+}
+
+/// Opens a song in place of the current one; stops playback and adds it to the recent files.
+#[tauri::command(async)]
+fn open_path(state: State<'_, AppState>, path: PathBuf) -> Result<Opened, OpenError> {
+    let name = file_name(&path);
+    let opened = read_song(&path)?;
+    state.player.lock().map_err(|e| internal(&name, e))?.pause();
+    let mut guard = state.engine().map_err(|e| internal(&name, e))?;
+    match guard.as_mut() {
+        Some(Ok(engine)) => engine.replace(opened),
+        _ => *guard = Some(Ok(opened)),
+    }
+    drop(guard);
+    remember(&state, &path);
+    Ok(Opened { name })
+}
+
+/// The recent files that still exist, the last opened first.
+#[tauri::command(async)]
+fn recent_files(state: State<'_, AppState>) -> Vec<PathBuf> {
+    read_recent(&state)
+        .into_iter()
+        .filter(|path| path.is_file())
+        .collect()
 }
 
 /// Runs on the main thread (no `async`): an edit is short, and this saves a hop to a worker
@@ -204,13 +308,80 @@ fn parse_options() -> Options {
     options
 }
 
-fn load(options: &Options) -> Result<Engine, String> {
-    match &options.file {
-        Some(path) => {
-            let bytes = std::fs::read(path).map_err(|e| format!("{}: {e}", path.display()))?;
-            Engine::from_gp(&bytes).map_err(|e| e.to_string())
+fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+fn internal(name: &str, error: impl ToString) -> OpenError {
+    OpenError {
+        kind: "unreadable",
+        name: name.to_string(),
+        detail: error.to_string(),
+    }
+}
+
+/// Reads and imports a song.
+fn read_song(path: &Path) -> Result<Engine, OpenError> {
+    let name = file_name(path);
+    let bytes = std::fs::read(path).map_err(|e| internal(&name, e))?;
+    Engine::from_gp(&bytes).map_err(|e| OpenError {
+        kind: "unsupported",
+        name,
+        detail: e.to_string(),
+    })
+}
+
+fn read_recent(state: &AppState) -> Vec<PathBuf> {
+    let Some(file) = state.recent.get() else {
+        return Vec::new();
+    };
+    std::fs::read_to_string(file)
+        .unwrap_or_default()
+        .lines()
+        .filter(|line| !line.is_empty())
+        .map(PathBuf::from)
+        .collect()
+}
+
+/// Puts `path` at the top of the recent files. Failing to save the list is not worth an
+/// error message.
+fn remember(state: &AppState, path: &Path) {
+    let Some(file) = state.recent.get() else {
+        return;
+    };
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let mut list = read_recent(state);
+    list.retain(|p| p != &path);
+    list.insert(0, path);
+    list.truncate(RECENT);
+    let text: String = list.iter().map(|p| format!("{}\n", p.display())).collect();
+    if let Some(dir) = file.parent() {
+        let _ = std::fs::create_dir_all(dir);
+    }
+    let _ = std::fs::write(file, text);
+}
+
+/// The song given on the command line, or the demo song. A file that can't be opened leaves
+/// the demo song and the reason.
+fn load(state: &AppState) -> Engine {
+    let Some(path) = &state.options.file else {
+        return Engine::demo();
+    };
+    match read_song(path) {
+        Ok(engine) => {
+            remember(state, path);
+            engine
         }
-        None => Ok(Engine::demo()),
+        Err(error) => {
+            state.print(&format!("can't open {}: {}", path.display(), error.detail));
+            if let Ok(mut start_error) = state.start_error.lock() {
+                *start_error = Some(error);
+            }
+            Engine::demo()
+        }
     }
 }
 
@@ -223,33 +394,63 @@ fn main() {
         loaded: Condvar::new(),
         player: Mutex::new(player::Session::new(font, Default::default())),
         options,
+        start_error: Mutex::new(None),
+        recent: OnceLock::new(),
     };
     tauri::Builder::default()
+        .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .setup(|app| {
+            if let Ok(dir) = app.path().app_config_dir() {
+                let _ = app.state::<AppState>().recent.set(dir.join("recent.txt"));
+            }
             // Open the song while the webview starts.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
                 let state = handle.state::<AppState>();
                 let started = Instant::now();
-                let engine = load(&state.options);
-                if let Ok(engine) = &engine {
-                    let timings = engine.open_timings();
-                    state.print(&format!(
-                        "opened in {:.1} ms (import {:.1} ms, document {:.1} ms), process start + {:.0} ms",
-                        started.elapsed().as_secs_f64() * 1000.0,
-                        timings.import,
-                        timings.document,
-                        state.started.elapsed().as_secs_f64() * 1000.0
-                    ));
-                }
-                *state.engine.lock().unwrap() = Some(engine);
+                let engine = load(&state);
+                let timings = engine.open_timings();
+                state.print(&format!(
+                    "opened in {:.1} ms (import {:.1} ms, document {:.1} ms), process start + {:.0} ms",
+                    started.elapsed().as_secs_f64() * 1000.0,
+                    timings.import,
+                    timings.document,
+                    state.started.elapsed().as_secs_f64() * 1000.0
+                ));
+                *state.engine.lock().unwrap() = Some(Ok(engine));
                 state.loaded.notify_all();
             });
             Ok(())
         })
+        // Files dropped on the window: the UI opens the first one with `open_path`.
+        .on_window_event(|window, event| {
+            if let WindowEvent::DragDrop(drop) = event {
+                let _ = match drop {
+                    DragDropEvent::Enter { .. } => window.emit("drag-files", true),
+                    DragDropEvent::Leave => window.emit("drag-files", false),
+                    DragDropEvent::Drop { paths, .. } => window
+                        .emit("drag-files", false)
+                        .and_then(|()| window.emit("drop-files", paths)),
+                    _ => Ok(()),
+                };
+            }
+        })
         .invoke_handler(tauri::generate_handler![
-            config, atlas, view, columns, edit, play, pause, playback, report
+            config,
+            atlas,
+            view,
+            columns,
+            tracks,
+            edit,
+            play,
+            pause,
+            playback,
+            report,
+            start_file,
+            open_dialog,
+            open_path,
+            recent_files
         ])
         .run(tauri::generate_context!())
         .expect("error while running the app");

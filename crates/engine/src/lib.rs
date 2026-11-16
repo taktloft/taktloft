@@ -88,6 +88,36 @@ impl Engine {
         Engine::from_score(demo::score()).expect("the demo song is valid")
     }
 
+    /// Opens another Guitar Pro file in place of the current song: a new document with all
+    /// tracks shown, undo history cleared. Views keep counting, so the UI can tell the new
+    /// song's messages from late answers about the old one. On error nothing changes.
+    pub fn open(&mut self, bytes: &[u8]) -> Result<(), Error> {
+        self.replace(Engine::from_gp(bytes)?);
+        Ok(())
+    }
+
+    /// Takes over the song of `other` (opened without holding a lock on this one), like
+    /// [`Engine::open`].
+    pub fn replace(&mut self, other: Engine) {
+        *self = Engine {
+            generation: self.generation,
+            ..other
+        };
+    }
+
+    /// Shows only `tracks` (indices into the score's tracks) in the layout, or every track
+    /// with `None` ([`Options::tracks`]). The layout starts again; the UI asks for a new
+    /// [`Engine::view`]. Playback is not affected: it plays the document.
+    pub fn show_tracks(&mut self, tracks: Option<Vec<usize>>) {
+        let options = Options {
+            tracks,
+            ..self.layout.options().clone()
+        };
+        if &options != self.layout.options() {
+            self.layout = Layout::new(self.document.score(), options);
+        }
+    }
+
     pub fn document(&self) -> &Document {
         &self.document
     }
@@ -202,7 +232,7 @@ impl Engine {
                 Change::Tempo | Change::Meta => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
                     // The structure changed: a new view. The UI asks for its columns again.
-                    self.layout = Layout::new(self.document.score(), self.layout.options());
+                    self.layout = Layout::new(self.document.score(), self.layout.options().clone());
                     self.generation += 1;
                     flags |= FLAG_RESET;
                     columns.clear();

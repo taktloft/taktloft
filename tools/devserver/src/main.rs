@@ -12,6 +12,11 @@
 //! GET  /api/atlas                  glyph atlas
 //! GET  /api/view?width=W           first page: system, offsets, columns to fill W staff spaces
 //! GET  /api/columns?from=A&to=B    columns A..B
+//! POST /api/tracks?width=W[&tracks=0,2]   show only these tracks (all without the
+//!                                  parameter), then a new view as /api/view
+//! GET  /api/start                  the file opened at start: {"name": …, "error": null}
+//! POST /api/open                   a Guitar Pro file's bytes: opens it in place of the song
+//!                                  and stops playback; 204, or 422 with {"kind", "detail"}
 //! POST /api/edit                   52-byte edit command → update
 //! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
 //! POST /api/pause
@@ -72,6 +77,12 @@ fn main() -> Result<()> {
     let font = player::find_soundfont(args.soundfont.as_deref());
     let session = Arc::new(Mutex::new(player::Session::new(font, Default::default())));
     let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
+    let start: Arc<Option<String>> = Arc::new(args.file.as_ref().map(|path| {
+        path.file_name().map_or_else(
+            || path.display().to_string(),
+            |n| n.to_string_lossy().into_owned(),
+        )
+    }));
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
     for stream in listener.incoming() {
@@ -80,8 +91,9 @@ fn main() -> Result<()> {
         let session = Arc::clone(&session);
         let atlas = Arc::clone(&atlas);
         let ui = args.ui.clone();
+        let start = Arc::clone(&start);
         std::thread::spawn(move || {
-            if let Err(error) = serve(stream, &engine, &session, &atlas, &ui) {
+            if let Err(error) = serve(stream, &engine, &session, &atlas, &ui, start.as_deref()) {
                 eprintln!("connection: {error:#}");
             }
         });
@@ -96,6 +108,7 @@ fn serve(
     session: &Mutex<player::Session>,
     atlas: &[u8],
     ui: &Path,
+    start: Option<&str>,
 ) -> Result<()> {
     stream.set_nodelay(true)?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -133,8 +146,47 @@ fn serve(
                 .find(|(key, _)| *key == name)
                 .and_then(|(_, value)| value.parse().ok())
         };
+        let text_param = |name: &str| -> Option<&str> {
+            query
+                .split('&')
+                .filter_map(|pair| pair.split_once('='))
+                .find(|(key, _)| *key == name)
+                .map(|(_, value)| value)
+        };
         let (status, content_type, response) = match (method.as_str(), path) {
             ("GET", "/api/atlas") => (200, "application/octet-stream", atlas.to_vec()),
+            ("GET", "/api/start") => {
+                let json = match start {
+                    Some(name) => format!(r#"{{"name":{},"error":null}}"#, json_string(name)),
+                    None => r#"{"name":null,"error":null}"#.to_string(),
+                };
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", "/api/open") => match Engine::from_gp(&body) {
+                Ok(opened) => {
+                    session.lock().unwrap().pause();
+                    engine.lock().unwrap().replace(opened);
+                    (204, "text/plain", Vec::new())
+                }
+                Err(error) => {
+                    let json = format!(
+                        r#"{{"kind":"unsupported","detail":{}}}"#,
+                        json_string(&error.to_string())
+                    );
+                    (422, "application/json", json.into_bytes())
+                }
+            },
+            ("POST", "/api/tracks") => {
+                let width = param("width").unwrap_or(200.0) as f32;
+                let tracks = text_param("tracks").map(|list| {
+                    list.split(',')
+                        .filter_map(|t| t.parse().ok())
+                        .collect::<Vec<usize>>()
+                });
+                let mut engine = engine.lock().unwrap();
+                engine.show_tracks(tracks);
+                (200, "application/octet-stream", engine.view(width))
+            }
             ("GET", "/api/view") => {
                 let width = param("width").unwrap_or(200.0) as f32;
                 let message = engine.lock().unwrap().view(width);
@@ -190,6 +242,22 @@ fn serve(
         writer.write_all(&response)?;
         writer.flush()?;
     }
+}
+
+/// `text` as a JSON string.
+fn json_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// A file from the built UI. Paths with `..` are refused.
