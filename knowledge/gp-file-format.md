@@ -21,7 +21,8 @@ one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licence
 [playback-order](playback-order.md) (how repeats, endings, jumps and triplet feel play)
 (alphaTab's licence), [rust-crates](rust-crates.md) (the XML and ZIP crates we read it with),
 [music-fonts](music-fonts.md) (how layout draws drum positions),
-[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (the note fields exported for training data)
+[guitar-physical-model](guitar-physical-model.md) (the engine that plays bends, slides and accents), [neural-guitar-synthesis](neural-guitar-synthesis.md) (the note fields exported for training data),
+[sound-content-licences](sound-content-licences.md) (the amp captures and IRs an RSE amp id maps to)
 
 Sources: "own analysis" = the benchmark file in `bench/corpus/` (GP 8.0.0, GPIF revision 13001),
 examined with Python and with `gpstat`, 2026-11-08 and 2026-11-09. "alphaTab" =
@@ -109,6 +110,25 @@ in the benchmark file are **verified**.
   setting 2 sounds like the bridge pickup to our listener, so the numbers likely count from
   the neck. **unverified** ([guitar-physical-model](guitar-physical-model.md), "Pickups and
   brightness")
+- The RSE `EffectChain` has six `<Effect>` slots (empty ones are `<Effect />`); each used
+  slot has an `id` and `<Parameters>`, space-separated values 0–1. Ids carry a family prefix:
+  `A` amps, `E` stomps/EQ, `M` studio effects (also in `MasterTrack/RSE/Master`), `I01_VolumeAndPan`
+  on the master. Ids seen in alphaTab's 222 public `.gp` test files: amps `A01_ComboTop30`
+  (clean Strat preset), `A02_ComboAmericanClean` (jazz), `A05_StackBritishVintage` (with
+  `E03_OverdriveScreamer`: "Overdrive Guitar" preset), `A06_StackBritishStack` (with
+  `E03_OverdriveScreamer`: "Distortion Guitar" preset), `A10_StackClassic` (bass); stomps
+  `E03_OverdriveScreamer`, `E15_ChorusEnsemble`, `E30_EqGEq` (guitar EQ), `E31_EqBEq` (bass
+  EQ); studio `M01`–`M09`, `M13`. **verified**: own analysis of the test files, 2026-11-16.
+  The preset `Path` is `Stringed/Electric Guitars/{Clean,Overdrive,Distortion,Jazz} Guitar`
+  with GM programs 27, 29, 30, 26, but `Path` alone can mislead: `audio-generation.gp` has
+  Path "Clean Guitar" with program 30 and the British Stack + Screamer chain. For
+  clean/crunch/high-gain choose from the amp id (and a Screamer in front), then the program.
+  What each amp's parameters mean (e.g. which value is gain) is not documented. Public sources
+  name the slot count only: "up to 6 effects (pedals, amplifiers)" per track, 3 on the
+  master. **verified**: [GP8 Track Sound docs](https://www.guitar-pro.com/docs/gp8/audio/soundsetup/sound-settings),
+  2026-11-16. alphaTab reads only the sound's Name/Path/Role/MIDI and the channel strip's
+  pan and volume, not the effect chain. **verified**: `GpifParser.ts` (`_parseSound`,
+  `_parseRSE`), develop branch, 2026-11-16
 - Other track elements in the benchmark: Color ("r g b"), Transpose (Chromatic, Octave: guitars
   −1 octave, i.e. written an octave higher), Lyrics, Automations, RSE, MidiConnection,
   PlaybackState, AudioEngineState, SystemsLayout, NotationPatch. **verified**: own analysis
@@ -279,6 +299,9 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   (2026-11-09)
 - Searching for how GP's RSE pickup settings are numbered found nothing beyond GP6's note
   that the sound bank list shows the pickup-selector position (search, 2026-11-15)
+- Web searches for GPIF `EffectChain` ids and for a list of GP7/8 amp model names found
+  nothing (only hardware manuals and Logic's amp names); the ids come from test files only
+  (2026-11-16)
 
 ## Open questions
 
@@ -291,6 +314,8 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - `LayoutConfiguration` layout (24 bytes in the benchmark; not read by us or examined in
   alphaTab yet)
 - Does GP8 open a file without `ScoreViews/*.gpsv` (as our monster generator writes)?
+- Which RSE amp ids exist beyond the five seen, and which parameter of each is gain?
+  (needs GP8: one file per amp preset)
 
 ## Changelog
 
@@ -308,5 +333,7 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-16: test files (alphaTab's test data); Ultimate Guitar ruled out by its terms
 - 2026-11-16: Guitar Pro 6 container and GPIF differences; real songs among the test files
 - 2026-11-16: Guitar Pro 5 binary layout
+- 2026-11-16: RSE effect chain ids and how to tell clean/crunch/high-gain (built-in amp, M1);
+  linked to sound-content-licences
 - 2026-11-16: repeat and direction tags confirmed by the test files; playback order moved to
   its own note
