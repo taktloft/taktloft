@@ -1168,6 +1168,16 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    desktop app, file input in the browser), drag and drop, the last eight songs; the first
    Solid component, a track list that shows only chosen tracks' staves (playback still plays
    all); the score redraws when the pixel density changes (ADR 0004).
+11. ✔ Mixer (2026-11-16): per-track volume (dB, −∞ to +6), pan (constant power, centre unity),
+    mute and solo (solo wins over mute; the metronome ignores solo) and a master volume, as atomics in
+    `audio::Mixer` that the audio thread reads each block and smooths (a jump takes ≈ 10 ms), so
+    changes need no lock or command and never click; `player::MixState` belongs to the open song
+    and survives re-compiles and graph rebuilds; tracks start with the file's volume and pan
+    (GP7/8 ChannelStrip, GP5 channel table; the fader taper to dB is a guess, vault note
+    gp-file-format); strips in the track list, Tauri commands and `/api/mixer`; `audiocheck
+    transport --offline` takes `--mute/--solo/--volume/--pan/--master`. Inserts (plugins, the
+    amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: plugin
+    inserts (VST3/CLAP); saving the mix with the song; volume/pan automation from the file.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

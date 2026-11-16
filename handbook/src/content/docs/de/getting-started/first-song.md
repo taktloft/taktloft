@@ -35,7 +35,9 @@ Der Knopf **Spuren** öffnet links eine Liste der Spuren des Songs.
   fügt alle Spuren von der zuletzt angeklickten bis hierher hinzu.
 - **Alle zeigen** bringt alle Spuren zurück.
 
-Nur die gewählten Spuren werden gezeichnet. Die Wiedergabe spielt weiterhin alle Spuren.
+Nur die gewählten Spuren werden gezeichnet. Die Wiedergabe spielt alle Spuren, außer du
+schaltest im [Mischpult](/de/getting-started/play/#spuren-mischen) unter jeder Spur welche
+stumm oder auf Solo.
 Taktloft merkt sich, ob die Liste offen ist. In der Liste gehen <kbd>↑</kbd> <kbd>↓</kbd> und
 <kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> (mit denselben <kbd>Strg</kbd>- und
 <kbd>Umschalt</kbd>-Varianten); <kbd>Esc</kbd> führt zurück zur Partitur.

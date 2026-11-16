@@ -14,7 +14,16 @@ import { OpenButtons } from "./open";
 import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { TrackList } from "./tracks";
-import { connect, OpenFailure, type OpenProblem, type PlaybackStatus, type SongSource, sourceName } from "./transport";
+import {
+  connect,
+  type MixChange,
+  type MixState,
+  OpenFailure,
+  type OpenProblem,
+  type PlaybackStatus,
+  type SongSource,
+  sourceName,
+} from "./transport";
 import { ScoreView } from "./view";
 
 setLanguage(navigator.language);
@@ -261,6 +270,7 @@ async function openSong(source: SongSource): Promise<void> {
     hideMessage();
     loopButton.setAttribute("aria-pressed", "false");
     await view.reopen();
+    void refreshMixer();
     showTitle(name);
     status.textContent = m.opened({ name });
   } catch (error) {
@@ -298,10 +308,47 @@ transport.onDrop(
 const [tracks, setTracks] = createSignal<TrackInfo[]>([]);
 view.onSystem = (system) => setTracks(system.tracks);
 
+const [mix, setMix] = createSignal<MixState>({ master: 0, tracks: [] });
+
+/** Loads the mixer of the open song (it starts from the file). */
+async function refreshMixer(): Promise<void> {
+  try {
+    setMix(await transport.mixer());
+  } catch {
+    // Without a mixer the strips stay at their defaults.
+  }
+}
+
+/** The mixer's limits, as in `player::mix` (decibels). */
+const MIN_DB = -60;
+const MAX_DB = 6;
+
+/** A change from the strips: shown at once, sent to the engine as it comes. */
+function changeMix(track: number | null, change: MixChange): void {
+  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  setMix((current) => {
+    if (track === null) {
+      return change.master === undefined ? current : { ...current, master: clamp(change.master, MIN_DB, MAX_DB) };
+    }
+    const tracks = current.tracks.slice();
+    if (!tracks[track]) return current;
+    const next = { ...tracks[track], ...change };
+    next.volume = clamp(next.volume, MIN_DB, MAX_DB);
+    next.pan = clamp(next.pan, -1, 1);
+    tracks[track] = next;
+    return { ...current, tracks };
+  });
+  void transport.setMixer(track, change).catch(() => undefined);
+}
+
+void refreshMixer();
+
 render(
   () =>
     createComponent(TrackList, {
       tracks,
+      mix,
+      onMix: changeMix,
       onShow: (shown: number[] | null) => void view.showTracks(shown),
       onLeave: () => canvas.focus(),
     }),

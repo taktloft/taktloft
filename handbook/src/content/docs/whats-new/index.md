@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A mixer for every track: mute, solo, volume and pan, and a master volume, in the track list.
+  Songs start with the volume and pan from their Guitar Pro file
+  ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
 - Open songs with <kbd>Ctrl</kbd>+<kbd>O</kbd>, the **Open…** button or by dropping a file on
   the window; the desktop app remembers the last songs. Choose which tracks to show in the
   new track list ([Open a song](/getting-started/first-song/)). The score is also redrawn

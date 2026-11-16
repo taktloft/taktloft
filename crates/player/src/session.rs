@@ -12,7 +12,7 @@ use audio::OutputRequest;
 use model::Score;
 use synth::SoundFont;
 
-use crate::{Player, Settings, Status};
+use crate::{MixState, MixUpdate, Player, Settings, Status, initial_mix};
 
 /// The SoundFont the app plays with (plan §12.6).
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
@@ -53,6 +53,8 @@ pub struct Session {
     font: Font,
     request: OutputRequest,
     player: Option<Player>,
+    /// The open song's mixer; `None` until asked for, then kept until another song opens.
+    mix: Option<MixState>,
 }
 
 impl Session {
@@ -81,7 +83,33 @@ impl Session {
             font,
             request,
             player: None,
+            mix: None,
         }
+    }
+
+    /// Another song has been opened: its mixer starts from its file again.
+    pub fn reset_mixer(&mut self) {
+        self.mix = None;
+    }
+
+    /// The mixer of `score`: what the file says until it has been changed.
+    pub fn mixer(&mut self, score: &Score) -> &MixState {
+        let mix = self.mix.get_or_insert_with(|| initial_mix(score));
+        if mix.tracks.len() != score.tracks.len() {
+            *mix = initial_mix(score);
+        }
+        mix
+    }
+
+    /// Changes the mixer of `score` (see [`MixState::update`]); heard at once if playing, and
+    /// kept for every later play. Doesn't wait for the SoundFont.
+    pub fn set_mixer(&mut self, score: &Score, track: Option<usize>, update: &MixUpdate) {
+        let mut mix = self.mixer(score).clone();
+        mix.update(track, update);
+        if let Some(player) = &mut self.player {
+            player.set_mix(&mix);
+        }
+        self.mix = Some(mix);
     }
 
     /// Waits until the SoundFont has loaded; the error says why it didn't.
@@ -117,8 +145,12 @@ impl Session {
         from_bar: usize,
         settings: &Settings,
     ) -> Result<(), String> {
+        let settings = Settings {
+            mix: Some(self.mixer(score).clone()),
+            ..settings.clone()
+        };
         self.player()?
-            .play(score, from_bar, settings)
+            .play(score, from_bar, &settings)
             .map_err(|e| e.to_string())
     }
 
