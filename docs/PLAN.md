@@ -1154,15 +1154,15 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    selected range of bars (2026-11-16): Shift+click or Shift+arrows select bars, **Loop** or
    L repeats them. Next: ship the SoundFont in the installer (owner, 2026-11-16), measure
    play → first sound on Windows.
-7. ✔ Open songs and choose tracks (2026-11-16): Ctrl+O and an Open button (native dialog in the
+7. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
+   SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
+8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
+   distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
+   the file's RSE amp (§12.6).
+9. ✔ Open songs and choose tracks (2026-11-16): Ctrl+O and an Open button (native dialog in the
    desktop app, file input in the browser), drag and drop, the last eight songs; the first
    Solid component, a track list that shows only chosen tracks' staves (playback still plays
    all); the score redraws when the pixel density changes (ADR 0004).
-8. Guitar and bass tracks play on the physical guitar model (guitar engine v1) instead of the
-   SoundFont, through the playback compiler's repeats and tempo map, with the pickup from step 5.
-9. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
-   distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
-   the file's RSE amp (§12.6).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
