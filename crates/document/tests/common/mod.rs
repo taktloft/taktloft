@@ -169,6 +169,8 @@ pub fn fixture() -> Score {
             gp_type: "electricGuitar".to_string(),
             midi_program: 30,
             drum_pieces: Vec::new(),
+            pickup: None,
+            gp_sound: model::GpSound::default(),
         },
         staves: vec![Staff {
             id: ids.next_id(),
@@ -217,6 +219,8 @@ pub fn fixture() -> Score {
                     midi_note: 38,
                 },
             ],
+            pickup: None,
+            gp_sound: model::GpSound::default(),
         },
         staves: vec![Staff {
             id: ids.next_id(),
