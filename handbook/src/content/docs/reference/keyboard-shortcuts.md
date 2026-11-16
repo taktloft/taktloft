@@ -17,6 +17,9 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>←</kbd> <kbd>→</kbd> | Previous or next beat |
 | <kbd>↑</kbd> <kbd>↓</kbd> | String above or below |
 | <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> | Previous or next bar |
+| <kbd>Shift</kbd> with the moves above, <kbd>Shift</kbd>+click | Select bars ([looping](/getting-started/play/#loop-a-passage)) |
+| <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping |
+| <kbd>Esc</kbd> | Clear the selection |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in |

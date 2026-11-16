@@ -17,6 +17,9 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>←</kbd> <kbd>→</kbd> | Voriger oder nächster Schlag |
 | <kbd>↑</kbd> <kbd>↓</kbd> | Saite darüber oder darunter |
 | <kbd>Strg</kbd>+<kbd>←</kbd> <kbd>Strg</kbd>+<kbd>→</kbd> | Voriger oder nächster Takt |
+| <kbd>Umschalt</kbd> mit den Bewegungen oben, <kbd>Umschalt</kbd>+Klick | Takte auswählen ([Schleife](/de/getting-started/play/#eine-stelle-wiederholen)) |
+| <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden |
+| <kbd>Esc</kbd> | Auswahl aufheben |
 | <kbd>Strg</kbd>+<kbd>Z</kbd> | Rückgängig |
 | <kbd>Strg</kbd>+<kbd>Y</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Z</kbd> | Wiederholen |
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern |
