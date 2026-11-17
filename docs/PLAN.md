@@ -1260,6 +1260,14 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
 2. Play → first sound under the budget, with the SoundFont still loading and loaded (§10.3,
    ADR 0002; SF3 load measured 1.9–2.8 s on Linux). The app prints it on every play
    (`play → first sound … ms` in `--report`, `apps/desktop/README.md`; 2026-11-17).
+   **Measured 2026-11-17** (release build, WASAPI, which reports 32 ms output latency): the
+   SoundFont loads in 1.04–1.08 s, done as the first page is drawn, so a play during the
+   load hardly happens. **First play over budget:** 114–144 ms, of which building the
+   instruments 43–56 ms, opening the device 9–16 ms, starting the stream 12–14 ms and a
+   first block of 25–68 ms. **Later plays:** demo song 34–39 ms (within budget); a 15-track
+   song 43–53 ms, half of them over (compile 4 ms, sequences 6–8 ms, first block 32–41 ms).
+   Next: build the graph and start the stream when a song opens, and keep the compiled
+   score between plays while nothing changed.
 3. CPU: 16 guitar tracks, 8 amped high-gain tracks and a plugin chain per track, through
    **WASAPI** (the app's default output) without dropouts; the Linux container showed isolated
    over-budget blocks under load. The owner moved this check from ASIO at 128 frames to

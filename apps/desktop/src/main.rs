@@ -314,6 +314,7 @@ fn play(
     let pressed = Instant::now();
     // A copy, so the document stays free for edits while the SoundFont may still be loading.
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let copied = pressed.elapsed();
     let settings = player::Settings {
         speed,
         metronome,
@@ -326,31 +327,89 @@ fn play(
         no_amp_tracks: Vec::new(),
         mix: None,
     };
+    let locking = Instant::now();
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    let locked = locking.elapsed();
     let font_loading = session.font_loading();
     session.play(&score, bar, &settings)?;
+    let times = PlayTimes {
+        pressed,
+        copied,
+        locked,
+        player: session.play_times(),
+        returned: Instant::now(),
+        font_loading,
+    };
     drop(session);
     state.playing.store(true, Ordering::Relaxed);
-    report_first_sound(app, pressed, font_loading);
+    report_first_sound(app, times);
     Ok(())
+}
+
+/// Where the time of a play went, for [`report_first_sound`].
+struct PlayTimes {
+    /// When the play command arrived.
+    pressed: Instant,
+    /// Copying the score.
+    copied: std::time::Duration,
+    /// Waiting for the player, which an opening song may hold (it restores plugins).
+    locked: std::time::Duration,
+    /// The player's parts (SoundFont wait, compile, device, instruments, stream, sequences).
+    player: player::PlayTimes,
+    /// When the player had cued the music.
+    returned: Instant,
+    /// Whether the SoundFont was still loading when the command arrived.
+    font_loading: bool,
+}
+
+/// Prints when the SoundFont has finished loading and how long it took, to tell from the
+/// report whether a play could have come while it loaded. Doesn't wait for the player while
+/// something else holds it.
+fn report_font_loaded(app: AppHandle) {
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        loop {
+            std::thread::sleep(std::time::Duration::from_millis(10));
+            let mut session = match state.player.try_lock() {
+                Ok(session) => session,
+                Err(std::sync::TryLockError::WouldBlock) => continue,
+                Err(std::sync::TryLockError::Poisoned(_)) => return,
+            };
+            if let Some((took, done)) = session.font_loaded() {
+                drop(session);
+                state.print(&format!(
+                    "SoundFont loaded in {:.0} ms, process start + {:.0} ms",
+                    took.as_secs_f64() * 1000.0,
+                    done.duration_since(state.started).as_secs_f64() * 1000.0
+                ));
+                return;
+            }
+            if !session.font_loading() {
+                return;
+            }
+        }
+    });
 }
 
 /// How long the first sound may take to be reported before it is given up on.
 const FIRST_SOUND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
 
-/// Prints how long it took from the play command (`pressed`) until its first block is heard
-/// (plan §16, "play → first sound"), once the audio thread has played it.
-fn report_first_sound(app: AppHandle, pressed: Instant, font_loading: bool) {
+/// Prints how long it took from the play command until its first block is heard (plan §16,
+/// "play → first sound"), once the audio thread has played it, and where the time went.
+fn report_first_sound(app: AppHandle, times: PlayTimes) {
     std::thread::spawn(move || {
         let state = app.state::<AppState>();
-        while pressed.elapsed() < FIRST_SOUND_TIMEOUT {
+        let ms = |d: std::time::Duration| d.as_secs_f64() * 1000.0;
+        let since_start = |at: Instant| ms(at.duration_since(state.started));
+        while times.pressed.elapsed() < FIRST_SOUND_TIMEOUT {
             std::thread::sleep(std::time::Duration::from_millis(1));
-            let Ok(session) = state.player.lock() else {
+            let Ok(mut session) = state.player.lock() else {
                 return;
             };
             let Some((heard, latency)) = session.first_sound() else {
                 continue;
             };
+            let font = session.font_loaded();
             drop(session);
             // `Engine::play` cleared the last play's value, so this is this play's. The
             // callback may have started a moment before the command came (saturates to 0).
@@ -359,10 +418,29 @@ fn report_first_sound(app: AppHandle, pressed: Instant, font_loading: bool) {
             } else {
                 "not reported".into()
             };
+            let p = &times.player;
+            let font = match font {
+                Some((took, done)) => format!(
+                    "loaded in {:.0} ms, at process start + {:.0} ms",
+                    ms(took),
+                    since_start(done)
+                ),
+                None => "not loaded".into(),
+            };
             state.print(&format!(
-                "play → first sound {:.1} ms (SoundFont {}, output latency {latency})",
-                heard.duration_since(pressed).as_secs_f64() * 1000.0,
-                if font_loading {
+                "play → first sound {:.1} ms, at process start + {:.0} ms: score copy {:.1}, waiting for the player {:.1}, SoundFont {:.1}, compile {:.1}, device {:.1}, instruments {:.1}, stream {:.1}, sequences {:.1}, first block {:.1} ms (output latency {latency}); SoundFont {} at the press, {font}",
+                ms(heard.duration_since(times.pressed)),
+                since_start(times.pressed),
+                ms(times.copied),
+                ms(times.locked),
+                ms(p.font_wait),
+                ms(p.compile),
+                ms(p.device),
+                ms(p.instruments),
+                ms(p.stream),
+                ms(p.sequences),
+                ms(heard.duration_since(times.returned)),
+                if times.font_loading {
                     "still loading"
                 } else {
                     "loaded"
@@ -679,6 +757,7 @@ fn main() -> ExitCode {
                     session.set_settings_dir(dir.join("songs"));
                 }
             }
+            report_font_loaded(app.handle().clone());
             // Open the song while the webview starts.
             let handle = app.handle().clone();
             std::thread::spawn(move || {
