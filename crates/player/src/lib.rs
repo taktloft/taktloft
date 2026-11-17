@@ -41,6 +41,7 @@ pub mod guitar;
 mod inserts;
 mod mix;
 mod offline;
+pub mod saved;
 mod session;
 
 pub use catalog::{Catalog, PATH_VARIABLE, key as plugin_key};
@@ -50,6 +51,7 @@ pub use mix::{
 };
 pub use offline::{Rendered, render};
 
+pub use saved::{SavedInsert, SavedSong, SongKey, hash_bytes};
 pub use session::{
     FONT_FILE, FONT_VARIABLE, Session, find_soundfont, json_string, settings_from, status_json,
 };
@@ -150,21 +152,31 @@ struct Timeline {
     performance: Performance,
     /// The occurrences played: from the start occurrence to the end of the song or the loop.
     occurrences: Range<usize>,
+    /// The occurrences of the looped bars.
+    loop_occurrences: Option<Range<usize>>,
     /// Performance seconds where the music starts.
     from: f64,
+    /// Seconds on the sequences' clock (the engine's position) where this timeline begins:
+    /// 0 for a play, the frame a re-cue takes effect at for a re-cue.
+    origin: f64,
     count_in: f64,
     count_in_beats: u32,
     speed: f64,
     /// Looped range in performance seconds.
     looping: Option<(f64, f64)>,
-    /// Timeline seconds after which playback stops (without a loop).
+    /// Seconds on the sequences' clock after which playback stops (without a loop).
     end: f64,
 }
 
+/// How much of a note must be left at the play position for it to be picked up there.
+const MIN_CHASE: f64 = 0.005;
+/// How many bars before the play position the guitar engine looks for notes still ringing.
+const CHASE_BARS: usize = 4;
+
 impl Timeline {
-    /// Performance seconds at timeline seconds `t` (after the count-in).
+    /// Performance seconds at clock seconds `t` (after the count-in).
     fn performance_seconds(&self, t: f64) -> f64 {
-        let t = t - self.count_in;
+        let t = t - self.origin - self.count_in;
         match self.looping {
             Some((start, end)) => {
                 let intro = (start - self.from) / self.speed;
@@ -180,9 +192,10 @@ impl Timeline {
     }
 
     fn status(&self, t: f64) -> Status {
-        if t < self.count_in {
+        let t_local = t - self.origin;
+        if t_local < self.count_in {
             let beat_length = self.count_in / f64::from(self.count_in_beats.max(1));
-            let beat = (t.max(0.0) / beat_length) as u32 + 1;
+            let beat = (t_local.max(0.0) / beat_length) as u32 + 1;
             return Status::CountIn {
                 beat: beat.min(self.count_in_beats),
                 beats: self.count_in_beats,
@@ -206,48 +219,114 @@ impl Timeline {
         }
     }
 
-    /// Timeline seconds of performance seconds `s` before any loop wraps.
+    /// Clock seconds of performance seconds `s` before any loop wraps.
     fn at(&self, s: f64) -> f64 {
-        self.count_in + (s - self.from) / self.speed
+        self.origin + self.count_in + (s - self.from) / self.speed
+    }
+
+    /// Whether playing starts inside the looped bars rather than at their start: the music
+    /// then plays on to the loop's end once, and the whole section follows as its own copy
+    /// in the sequence, which is what the loop repeats.
+    fn starts_inside_loop(&self) -> bool {
+        self.looping
+            .is_some_and(|(start, _)| self.from > start + 1e-9)
     }
 
     /// The sequence of one part: its notes on the timeline, on `channel`. Notes before the
-    /// start are left out, unless `count_in` (the clicks of the count-in lie there).
+    /// start are left out, but those still sounding there start at it ([`chased`]); the
+    /// clicks of the count-in lie before the start and stay (`clicks`).
     fn sequence(
         &self,
         notes: &[playback::PlayedNote],
         channel: u8,
-        count_in: bool,
+        clicks: bool,
         sample_rate: f64,
     ) -> Sequence {
-        let lower = if count_in {
-            f64::NEG_INFINITY
-        } else {
-            self.from - 1e-9
-        };
-        let (upto, loop_from) = match self.looping {
-            Some((start, end)) => (end, Some(self.at(start))),
+        let lower = self.from
+            - if clicks {
+                self.count_in * self.speed
+            } else {
+                0.0
+            }
+            - 1e-9;
+        let (upto, section) = match self.looping {
+            Some((start, end)) => (end, Some((start, end))),
             None => (f64::INFINITY, None),
         };
-        let mapped: Vec<Note> = notes
+        // A note placed where performance second `lo` is at clock second `base`, cut at `hi`.
+        let place = |n: &playback::PlayedNote, lo: f64, hi: f64, base: f64| {
+            let start_p = if clicks { n.start } else { n.start.max(lo) };
+            let end_p = (n.start + n.length).min(hi);
+            let start = base + (start_p - lo) / self.speed;
+            Note {
+                start,
+                length: (base + (end_p - lo) / self.speed - start).max(0.001),
+                channel,
+                key: n.key,
+                velocity: n.velocity,
+            }
+        };
+        let base = self.at(self.from);
+        let mut mapped: Vec<Note> = notes
             .iter()
-            .filter(|n| n.start >= lower && n.start < upto)
-            .map(|n| {
-                let end = (n.start + n.length).min(upto);
-                let start = self.at(n.start);
-                Note {
-                    start,
-                    length: (self.at(end) - start).max(0.001),
-                    channel,
-                    key: n.key,
-                    velocity: n.velocity,
-                }
-            })
+            .filter(|n| n.start < upto && (n.start >= lower || (!clicks && chased(n, self.from))))
+            .map(|n| place(n, self.from, upto, base))
             .collect();
-        match loop_from {
-            Some(loop_from) => Sequence::looped(&mapped, self.at(upto), loop_from, sample_rate),
+        match section {
+            Some((start, end)) if self.starts_inside_loop() => {
+                let base_b = self.at(end);
+                // Count-in clicks can't be in the section here: a loop starts at its first bar.
+                mapped.extend(
+                    notes
+                        .iter()
+                        .filter(|n| {
+                            n.start < end && (n.start >= start || (!clicks && chased(n, start)))
+                        })
+                        .map(|n| place(n, start, end, base_b)),
+                );
+                let length = base_b + (end - start) / self.speed;
+                Sequence::looped(&mapped, length, base_b, sample_rate)
+            }
+            Some((start, end)) => {
+                Sequence::looped(&mapped, self.at(end), self.at(start), sample_rate)
+            }
             None => Sequence::once(&mapped, sample_rate),
         }
+    }
+
+    /// The events of a guitar or bass track for occurrences `occurrences`, played from
+    /// performance second `at` (inside the first of them): the track compiled a few bars
+    /// earlier, so that strings struck before `at` and still ringing are picked up there
+    /// ([`guitar::resume`]). Frames count from `at`; also the frames the part lasts.
+    fn guitar_part(
+        &self,
+        score: &Score,
+        track: usize,
+        sample_rate: f64,
+        occurrences: Range<usize>,
+        at: f64,
+    ) -> Option<(guitar::StringEvents, u64)> {
+        let p = &self.performance;
+        let back = occurrences.start.saturating_sub(CHASE_BARS);
+        let origin = *p.bar_seconds.get(back)?;
+        let clock = |position: Rational| (p.tempo.seconds(position) - origin) / self.speed;
+        let options = ::guitar::score::Options {
+            humanize: true,
+            seed: track as u32 + 1,
+            tail: 0.0,
+        };
+        let compiled = ::guitar::score::compile_occurrences(
+            score,
+            track,
+            p.bars.get(back..occurrences.end)?,
+            &clock,
+            sample_rate as u32,
+            &options,
+        )
+        .ok()?;
+        let start = (((at - origin) / self.speed).max(0.0) * sample_rate).round() as u64;
+        let events = guitar::resume(&compiled.events, start, sample_rate as u32);
+        Some((events, compiled.frames.saturating_sub(start)))
     }
 
     /// The sequence of a guitar or bass track on the guitar engine: the track compiled on
@@ -259,28 +338,53 @@ impl Timeline {
         sample_rate: f64,
         lead: usize,
     ) -> Sequence {
-        let p = &self.performance;
-        let clock = |position: Rational| self.at(p.tempo.seconds(position));
-        let options = ::guitar::score::Options {
-            humanize: true,
-            seed: track as u32 + 1,
-            tail: 0.0,
+        let frame = |seconds: f64| (seconds.max(0.0) * sample_rate).round() as u64;
+        let Some(strings) = score
+            .tracks
+            .get(track)
+            .and_then(::guitar::score::setup)
+            .map(|s| s.tuning.len() as u8)
+        else {
+            return Sequence::default();
         };
-        let Ok(compiled) = ::guitar::score::compile_occurrences(
+        let Some((part, part_frames)) = self.guitar_part(
             score,
             track,
-            &p.bars[self.occurrences.clone()],
-            &clock,
-            sample_rate as u32,
-            &options,
+            sample_rate,
+            self.occurrences.clone(),
+            self.from,
         ) else {
             return Sequence::default();
         };
-        let frame = |seconds: f64| (seconds.max(0.0) * sample_rate).round() as u64;
-        let looping = self
-            .looping
-            .map(|(start, end)| (frame(self.at(end)), frame(self.at(start))));
-        guitar::sequence(&compiled, compiled.frames, looping, lead as u64)
+        let base = frame(self.at(self.from));
+        let mut events: guitar::StringEvents =
+            part.iter().map(|&(f, s, a)| (f + base, s, a)).collect();
+        let lead = lead as u64;
+        match self.looping {
+            None => guitar::sequence_events(strings, &events, base + part_frames, None, lead),
+            Some((start, end)) if self.starts_inside_loop() => {
+                let end_frame = frame(self.at(end));
+                let Some(loop_bars) = self.loop_occurrences.clone() else {
+                    return Sequence::default();
+                };
+                events.retain(|e| e.0 < end_frame);
+                let length = end_frame + frame((end - start) / self.speed);
+                if let Some((section, _)) =
+                    self.guitar_part(score, track, sample_rate, loop_bars, start)
+                {
+                    events.extend(section.iter().map(|&(f, s, a)| (f + end_frame, s, a)));
+                }
+                events.retain(|e| e.0 < length);
+                guitar::sequence_events(strings, &events, length, Some((length, end_frame)), lead)
+            }
+            Some((start, end)) => guitar::sequence_events(
+                strings,
+                &events,
+                base + part_frames,
+                Some((frame(self.at(end)), frame(self.at(start)))),
+                lead,
+            ),
+        }
     }
 
     /// Count-in and metronome clicks as notes.
@@ -306,6 +410,11 @@ impl Timeline {
     }
 }
 
+/// Whether `note` started before performance second `at` and still sounds there.
+fn chased(note: &playback::PlayedNote, at: f64) -> bool {
+    note.start < at - 1e-9 && note.start + note.length > at + MIN_CHASE
+}
+
 /// Plays scores on one output device.
 pub struct Player {
     font: Arc<SoundFont>,
@@ -323,6 +432,13 @@ pub struct Player {
     mixer: Option<Arc<Mixer>>,
     /// The plugin inserts of the song; kept across plays and graph rebuilds.
     inserts: Inserts,
+    /// How the music playing now was started, to cue it again after an edit.
+    active: Option<(usize, Settings)>,
+    /// A timeline cued ([`Player::recue`]) that takes over when the engine's position reaches
+    /// its frame.
+    next: Option<(Timeline, u64)>,
+    /// Seconds the last re-cue took to compile, to schedule the next one far enough ahead.
+    recue_cost: f64,
 }
 
 impl Player {
@@ -339,6 +455,9 @@ impl Player {
             mix: MixState::default(),
             mixer: None,
             inserts: Inserts::new(),
+            active: None,
+            next: None,
+            recue_cost: 0.0,
         }
     }
 
@@ -515,7 +634,86 @@ impl Player {
         engine.cue(sequences, 0);
         engine.play();
         self.timeline = Some(plan.timeline);
+        self.next = None;
+        self.active = Some((
+            from_bar,
+            Settings {
+                mix: None,
+                ..settings.clone()
+            },
+        ));
         Ok(())
+    }
+
+    /// The song was edited while it plays: compiles `score` again and swaps it into the
+    /// running music at the play position, so the edit is heard from there on. Notes that
+    /// are sounding at that moment start again there (the old ones are released), so
+    /// nothing is doubled and nothing falls silent. Does nothing (false) when nothing plays,
+    /// or when the edit changed what the tracks play on (the next play opens the graph
+    /// again). The compile runs on the calling thread, the swap on the audio thread between
+    /// two blocks, at a frame chosen far enough ahead for the compile to be done.
+    pub fn recue(&mut self, score: &Score) -> Result<bool, Error> {
+        self.reclaim();
+        let Some((from_bar, settings)) = self.active.clone() else {
+            return Ok(false);
+        };
+        let Some(engine) = &mut self.engine else {
+            return Ok(false);
+        };
+        let rate = self.sample_rate;
+        let started = std::time::Instant::now();
+        let now = engine.position() as f64 / rate;
+        let current = match &self.next {
+            Some((next, at)) if engine.position() >= *at => next,
+            _ => match &self.timeline {
+                Some(timeline) => timeline,
+                None => return Ok(false),
+            },
+        };
+        if now - current.origin < current.count_in {
+            // Still in the count-in: nothing is lost by starting from the top.
+            return self.play(score, from_bar, &settings).map(|()| true);
+        }
+        let mut margin = self.recue_cost * 1.5 + 0.03;
+        for attempt in 0..3 {
+            let at = engine.position() + (margin * rate) as u64;
+            let clock = at as f64 / rate;
+            // The timeline in force at `at`: a re-cue that hasn't taken effect yet may be it.
+            let timeline = match &self.next {
+                Some((next, next_at)) if at >= *next_at => next,
+                _ => self.timeline.as_ref().ok_or(Error::NoBar(0))?,
+            };
+            let seconds = timeline.performance_seconds(clock);
+            let Some(cursor) = timeline.performance.locate(seconds) else {
+                return Ok(false);
+            };
+            let plan = Plan::build(
+                score,
+                Origin::Resume {
+                    occurrence: cursor.occurrence,
+                    bar: cursor.bar,
+                    offset: cursor.offset,
+                    clock,
+                },
+                &settings,
+            )?;
+            if plan.instruments != self.instruments {
+                return Ok(false);
+            }
+            let sequences = plan.sequences(score, rate, &self.latencies);
+            let cost = started.elapsed().as_secs_f64();
+            self.recue_cost = cost.max(0.5 * self.recue_cost + 0.5 * cost);
+            if engine.position() < at || attempt == 2 {
+                if !engine.cue_at(sequences, at) {
+                    return Err(Error::Plugin("the audio engine is busy, try again".into()));
+                }
+                self.next = Some((plan.timeline, at));
+                return Ok(true);
+            }
+            // The compile took longer than the time allowed for it: look further ahead.
+            margin = cost * 2.0 + 0.05;
+        }
+        Ok(false)
     }
 
     pub fn pause(&mut self) {
@@ -523,19 +721,35 @@ impl Player {
             engine.pause();
         }
         self.timeline = None;
+        self.next = None;
+        self.active = None;
     }
 
     /// Where playback is. Stops the device's graph once the music has ended.
     pub fn status(&mut self) -> Status {
         self.reclaim();
-        let (Some(engine), Some(timeline)) = (&mut self.engine, &self.timeline) else {
+        let Some(engine) = &mut self.engine else {
             return Status::Stopped;
         };
-        let frames = engine.position() as f64;
-        let t = frames / self.sample_rate - engine.output_latency();
+        if self.timeline.is_none() {
+            return Status::Stopped;
+        }
+        let position = engine.position();
+        if let Some((_, at)) = &self.next
+            && position >= *at
+            && let Some((next, _)) = self.next.take()
+        {
+            self.timeline = Some(next);
+        }
+        let Some(timeline) = &self.timeline else {
+            return Status::Stopped;
+        };
+        let t = position as f64 / self.sample_rate - engine.output_latency();
         if timeline.looping.is_none() && t >= timeline.end {
             engine.pause();
             self.timeline = None;
+            self.next = None;
+            self.active = None;
             return Status::Stopped;
         }
         timeline.status(t)
@@ -663,12 +877,53 @@ struct Plan {
     clicks: Vec<playback::PlayedNote>,
 }
 
+/// Where a plan starts playing.
+#[derive(Clone, Copy, Debug)]
+enum Origin {
+    /// At the start of the first occurrence of master bar `.0`.
+    Bar(usize),
+    /// Where the playhead was: occurrence `occurrence` of master bar `bar`, `offset` whole
+    /// notes into it. The music goes on at once (no count-in), on the engine's clock from
+    /// `clock` seconds.
+    Resume {
+        occurrence: usize,
+        bar: usize,
+        offset: f64,
+        clock: f64,
+    },
+}
+
 impl Plan {
     fn new(score: &Score, from_bar: usize, settings: &Settings) -> Result<Plan, Error> {
+        Plan::build(score, Origin::Bar(from_bar), settings)
+    }
+
+    fn build(score: &Score, origin: Origin, settings: &Settings) -> Result<Plan, Error> {
         let performance = Performance::compile(score);
-        let mut from_occurrence = performance
-            .first_occurrence(from_bar)
-            .ok_or(Error::NoBar(from_bar))?;
+        let (mut from_occurrence, mut resumed) = match origin {
+            Origin::Bar(bar) => (
+                performance.first_occurrence(bar).ok_or(Error::NoBar(bar))?,
+                None,
+            ),
+            Origin::Resume {
+                occurrence,
+                bar,
+                offset,
+                clock,
+            } => {
+                // The edit may have moved the bar: look for it if it isn't where it was.
+                let occurrence = if performance
+                    .bars
+                    .get(occurrence)
+                    .is_some_and(|o| o.bar == bar)
+                {
+                    occurrence
+                } else {
+                    performance.first_occurrence(bar).ok_or(Error::NoBar(bar))?
+                };
+                (occurrence, Some((offset, clock)))
+            }
+        };
         let speed = settings.speed.clamp(0.1, 4.0);
         let looping = settings.looping.as_ref().and_then(|range| {
             let first = performance.first_occurrence(range.start)?;
@@ -682,9 +937,18 @@ impl Plan {
             && !range.contains(&from_occurrence)
         {
             from_occurrence = range.start;
+            resumed = resumed.map(|(_, clock)| (0.0, clock));
         }
-        let from = performance.bar_seconds[from_occurrence];
-        let (count_in, count_in_length) = if settings.count_in {
+        let mut from = performance.bar_seconds[from_occurrence];
+        if let Some((offset, _)) = resumed {
+            let occurrence = &performance.bars[from_occurrence];
+            let offset = Rational::new(
+                (offset.clamp(0.0, occurrence.length.to_f64()) * 7680.0).round() as i64,
+                7680,
+            );
+            from = performance.tempo.seconds(occurrence.start + offset);
+        }
+        let (count_in, count_in_length) = if settings.count_in && resumed.is_none() {
             let (clicks, length) = performance.count_in(from_occurrence);
             let clicks: Vec<Click> = clicks
                 .into_iter()
@@ -699,7 +963,11 @@ impl Plan {
         };
         let metronome = if settings.metronome {
             let end = looping.as_ref().map_or(performance.bars.len(), |r| r.end);
-            performance.metronome(from_occurrence..end)
+            // A loop's whole section, for the copy of it that follows a start inside it.
+            let first = looping
+                .as_ref()
+                .map_or(from_occurrence, |r| r.start.min(from_occurrence));
+            performance.metronome(first..end)
         } else {
             Vec::new()
         };
@@ -734,8 +1002,12 @@ impl Plan {
             ..looping
                 .as_ref()
                 .map_or(performance.bars.len(), |range| range.end);
+        let origin = resumed.map_or(0.0, |(_, clock)| clock);
+        let loop_occurrences = looping.clone();
         let timeline = Timeline {
             occurrences,
+            loop_occurrences,
+            origin,
             count_in_beats: count_in.len() as u32,
             looping: looping.map(|r| {
                 (
@@ -743,7 +1015,7 @@ impl Plan {
                     performance.bar_seconds[r.end],
                 )
             }),
-            end: count_in_length + (performance.seconds() - from) / speed + TAIL,
+            end: origin + count_in_length + (performance.seconds() - from) / speed + TAIL,
             from,
             count_in: count_in_length,
             speed,

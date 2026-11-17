@@ -621,6 +621,18 @@ impl MemoryStream {
     pub(crate) fn rewind(&self) {
         self.inner.lock().unwrap().1 = 0;
     }
+
+    /// A stream to read `bytes` from.
+    pub(crate) fn with_bytes(bytes: Vec<u8>) -> MemoryStream {
+        MemoryStream {
+            inner: Mutex::new((bytes, 0)),
+        }
+    }
+
+    /// Everything written so far.
+    pub(crate) fn bytes(&self) -> Vec<u8> {
+        self.inner.lock().unwrap().0.clone()
+    }
 }
 
 impl Class for MemoryStream {

@@ -25,7 +25,7 @@ const MAX_DB = 6;
 const NO_MIX: TrackMix = { volume: 0, pan: 0, mute: false, solo: false };
 
 /** A level for people: "-3.5 dB", "+2.0 dB", "-∞ dB" at the bottom. */
-function dbText(db: number): string {
+export function dbText(db: number): string {
   if (db <= MIN_DB) return m.mixSilence();
   return m.mixDecibels({ db: `${db > 0 ? "+" : db < 0 ? "−" : ""}${Math.abs(db).toFixed(1)}` });
 }

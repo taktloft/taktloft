@@ -31,6 +31,7 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
@@ -55,6 +56,10 @@ struct AppState {
     start_error: Mutex<Option<OpenError>>,
     /// The recent files list, in the app's config directory.
     recent: OnceLock<PathBuf>,
+    /// Whether music plays, so an edit has to be cued into it.
+    playing: AtomicBool,
+    /// The number of the latest edit; only the latest is cued into the music.
+    latest_edit: AtomicU64,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -215,19 +220,24 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
 #[tauri::command(async)]
 fn open_path(state: State<'_, AppState>, path: PathBuf) -> Result<Opened, OpenError> {
     let name = file_name(&path);
-    let opened = read_song(&path)?;
-    {
-        let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
-        session.pause();
-        // The new song's mixer starts from its file.
-        session.reset_mixer();
-    }
+    let (opened, key) = read_song(&path)?;
+    state.playing.store(false, Ordering::Relaxed);
     let mut guard = state.engine().map_err(|e| internal(&name, e))?;
     match guard.as_mut() {
         Some(Ok(engine)) => engine.replace(opened),
         _ => *guard = Some(Ok(opened)),
     }
+    let score = match guard.as_ref() {
+        Some(Ok(engine)) => Some(engine.document().score().clone()),
+        _ => None,
+    };
     drop(guard);
+    if let Some(score) = score {
+        // Stops playback; the new song's mixer and plugins are what was saved for this file
+        // (if it hasn't changed), else they start from the file.
+        let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
+        session.open_song(&score, Some(key));
+    }
     remember(&state, &path);
     Ok(Opened { name })
 }
@@ -244,13 +254,48 @@ fn recent_files(state: State<'_, AppState>) -> Vec<PathBuf> {
 /// Runs on the main thread (no `async`): an edit is short, and this saves a hop to a worker
 /// thread and back.
 #[tauri::command]
-fn edit(state: State<'_, AppState>, request: Request<'_>) -> Result<Response, String> {
+fn edit(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: Request<'_>,
+) -> Result<Response, String> {
     let InvokeBody::Raw(bytes) = request.body() else {
         return Err("an edit command is raw bytes".into());
     };
-    with_engine(&state, |engine| engine.edit(bytes))?
+    let response = with_engine(&state, |engine| engine.edit(bytes))?
         .map(Response::new)
-        .map_err(|e| e.to_string())
+        .map_err(|e| e.to_string())?;
+    if state.playing.load(Ordering::Relaxed) {
+        cue_edit(app, state.latest_edit.fetch_add(1, Ordering::SeqCst) + 1);
+    }
+    Ok(response)
+}
+
+/// Cues the song as it is now into the music that plays, on another thread: the edit's answer
+/// doesn't wait for the compile, and when edits come faster than it runs, only the latest is
+/// compiled (`number` is this edit's).
+fn cue_edit(app: AppHandle, number: u64) {
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        let Ok(mut session) = state.player.lock() else {
+            return;
+        };
+        if state.latest_edit.load(Ordering::SeqCst) != number {
+            return;
+        }
+        let Ok(score) = with_engine(&state, |engine| engine.document().score().clone()) else {
+            return;
+        };
+        let started = Instant::now();
+        match session.recue(&score) {
+            Ok(true) => state.print(&format!(
+                "edit cued into the music in {:.1} ms",
+                started.elapsed().as_secs_f64() * 1000.0
+            )),
+            Ok(false) => {}
+            Err(error) => state.print(&format!("cueing the edit: {error}")),
+        }
+    });
 }
 
 /// Starts playback at master bar `bar` (0-based). `loop_from..=loop_to` loops those bars.
@@ -280,12 +325,14 @@ fn play(
         mix: None,
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
-    session.play(&score, bar, &settings)
+    session.play(&score, bar, &settings)?;
+    state.playing.store(true, Ordering::Relaxed);
+    Ok(())
 }
 
 /// The mixer of the open song as JSON (`player::MixState::to_json`): decibels, pan, mute,
 /// solo per track and the master.
-#[tauri::command]
+#[tauri::command(async)]
 fn mixer(state: State<'_, AppState>) -> Result<String, String> {
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
@@ -293,8 +340,9 @@ fn mixer(state: State<'_, AppState>) -> Result<String, String> {
 }
 
 /// Changes the mixer, heard at once while playing: `track` and any of `volume` (dB), `pan`,
-/// `mute`, `solo`; `master` (dB) needs no track. Returns the mixer as `mixer` does.
-#[tauri::command]
+/// `mute`, `solo`; `master` and `metronome` (dB) need no track. Returns the mixer as `mixer` does.
+#[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
 fn set_mixer(
     state: State<'_, AppState>,
     track: Option<usize>,
@@ -303,6 +351,7 @@ fn set_mixer(
     mute: Option<bool>,
     solo: Option<bool>,
     master: Option<f32>,
+    metronome: Option<f32>,
 ) -> Result<String, String> {
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let update = player::MixUpdate {
@@ -311,6 +360,7 @@ fn set_mixer(
         mute,
         solo,
         master_db: master,
+        metronome_db: metronome,
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.set_mixer(&score, track, &update);
@@ -319,7 +369,7 @@ fn set_mixer(
 
 /// The installed plugins that can be inserts as JSON (`player::Catalog::to_json`); the first
 /// call starts scanning in the background if there is no cache.
-#[tauri::command]
+#[tauri::command(async)]
 fn plugins(state: State<'_, AppState>) -> Result<String, String> {
     Ok(state
         .player
@@ -340,7 +390,7 @@ fn rescan_plugins(state: State<'_, AppState>) -> Result<(), String> {
 }
 
 /// The plugin inserts of the open song as JSON (`player::Session::inserts_json`).
-#[tauri::command]
+#[tauri::command(async)]
 fn inserts(state: State<'_, AppState>) -> Result<String, String> {
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     Ok(state
@@ -397,6 +447,7 @@ fn insert_change(
 
 #[tauri::command]
 fn pause(state: State<'_, AppState>) -> Result<(), String> {
+    state.playing.store(false, Ordering::Relaxed);
     state.player.lock().map_err(|e| e.to_string())?.pause();
     Ok(())
 }
@@ -405,6 +456,9 @@ fn pause(state: State<'_, AppState>) -> Result<(), String> {
 #[tauri::command]
 fn playback(state: State<'_, AppState>) -> Result<String, String> {
     let status = state.player.lock().map_err(|e| e.to_string())?.status();
+    if status == player::Status::Stopped {
+        state.playing.store(false, Ordering::Relaxed);
+    }
     with_engine(&state, |engine| {
         player::status_json(status, |bar, offset| engine.playhead_x(bar, offset))
     })
@@ -460,15 +514,21 @@ fn internal(name: &str, error: impl ToString) -> OpenError {
     }
 }
 
-/// Reads and imports a song.
-fn read_song(path: &Path) -> Result<Engine, OpenError> {
+/// Reads and imports a song; the key says which file's settings (mixer, plugins) it gets.
+fn read_song(path: &Path) -> Result<(Engine, player::SongKey), OpenError> {
     let name = file_name(path);
     let bytes = std::fs::read(path).map_err(|e| internal(&name, e))?;
-    Engine::from_gp(&bytes).map_err(|e| OpenError {
+    let engine = Engine::from_gp(&bytes).map_err(|e| OpenError {
         kind: "unsupported",
         name,
         detail: e.to_string(),
-    })
+    })?;
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let key = player::SongKey {
+        path: path.display().to_string(),
+        hash: player::hash_bytes(&bytes),
+    };
+    Ok((engine, key))
 }
 
 fn read_recent(state: &AppState) -> Vec<PathBuf> {
@@ -503,21 +563,21 @@ fn remember(state: &AppState, path: &Path) {
 
 /// The song given on the command line, or the demo song. A file that can't be opened leaves
 /// the demo song and the reason.
-fn load(state: &AppState) -> Engine {
+fn load(state: &AppState) -> (Engine, Option<player::SongKey>) {
     let Some(path) = &state.options.file else {
-        return Engine::demo();
+        return (Engine::demo(), None);
     };
     match read_song(path) {
-        Ok(engine) => {
+        Ok((engine, key)) => {
             remember(state, path);
-            engine
+            (engine, Some(key))
         }
         Err(error) => {
             state.print(&format!("can't open {}: {}", path.display(), error.detail));
             if let Ok(mut start_error) = state.start_error.lock() {
                 *start_error = Some(error);
             }
-            Engine::demo()
+            (Engine::demo(), None)
         }
     }
 }
@@ -558,6 +618,8 @@ fn main() -> ExitCode {
         options,
         start_error: Mutex::new(None),
         recent: OnceLock::new(),
+        playing: AtomicBool::new(false),
+        latest_edit: AtomicU64::new(0),
     };
     if state.options.check_sounds {
         return check_sounds(&state, font);
@@ -571,6 +633,7 @@ fn main() -> ExitCode {
                 let _ = state.recent.set(dir.join("recent.txt"));
                 if let Ok(mut session) = state.player.lock() {
                     session.set_plugin_cache(dir.join("plugins.tsv"));
+                    session.set_settings_dir(dir.join("songs"));
                 }
             }
             // Open the song while the webview starts.
@@ -578,7 +641,8 @@ fn main() -> ExitCode {
             std::thread::spawn(move || {
                 let state = handle.state::<AppState>();
                 let started = Instant::now();
-                let engine = load(&state);
+                let (engine, key) = load(&state);
+                let score = engine.document().score().clone();
                 let timings = engine.open_timings();
                 state.print(&format!(
                     "opened in {:.1} ms (import {:.1} ms, document {:.1} ms), process start + {:.0} ms",
@@ -589,11 +653,24 @@ fn main() -> ExitCode {
                 ));
                 *state.engine.lock().unwrap() = Some(Ok(engine));
                 state.loaded.notify_all();
+                // What was saved for the song comes back (plugins load in the background of
+                // the first page, not before it).
+                if key.is_some()
+                    && let Ok(mut session) = state.player.lock()
+                {
+                    session.open_song(&score, key);
+                }
             });
             Ok(())
         })
         // Files dropped on the window: the UI opens the first one with `open_path`.
         .on_window_event(|window, event| {
+            if let WindowEvent::CloseRequested { .. } = event
+                && let Ok(mut session) = window.app_handle().state::<AppState>().player.lock()
+            {
+                // The state of plugins is saved when the app closes.
+                session.save_settings();
+            }
             if let WindowEvent::DragDrop(drop) = event {
                 let _ = match drop {
                     DragDropEvent::Enter { .. } => window.emit("drag-files", true),

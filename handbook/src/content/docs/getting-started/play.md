@@ -24,8 +24,16 @@ Next to the **Play** button:
 - **Speed:** choose from 25 % to 150 % of the written tempo. The pitch stays the same.
 - **Metronome:** a click on every beat, louder on the first beat of each bar.
 - **Count-in:** one bar of clicks before the music starts.
+- The slider next to **Metronome** sets how loud the clicks are, from silent to +6 dB;
+  double-click it to go back to 0 dB. The level is yours, not the song's: Taktloft remembers
+  it for every song.
 
-The settings apply from the next time you press **Play**.
+The settings apply from the next time you press **Play**; the metronome's volume is heard at
+once.
+
+When you start in the middle of a held note (a long note, a tie, a note that rings on), you
+hear it from where you start, a little quieter the longer it has already been ringing. The
+same goes for the start of a loop and for the end of the count-in.
 
 ## Loop a passage
 
@@ -58,9 +66,11 @@ track list focused, <kbd>M</kbd> and <kbd>S</kbd> mute and solo the active track
 heard immediately, also while the song plays, and stay when you press **Play** again. Muting
 or soloing a track does not change which tracks the score shows.
 
-When you open a song, each track starts with the volume and pan stored in the Guitar Pro file;
-the mixer starts afresh with every song you open. The mixer settings are not saved with the
-song yet.
+When you open a song for the first time, each track starts with the volume and pan stored in
+the Guitar Pro file. Taktloft remembers your mixer settings for each song file: open the same
+file again and the mix is as you left it. They are kept in Taktloft's settings folder on your
+computer (not in the song file, which Taktloft doesn't change), so another computer, or a file
+you have changed in Guitar Pro in the meantime, starts from the file again.
 
 ## Add plugins (effects)
 
@@ -80,6 +90,12 @@ master volume, to open the list of its plugins:
 You can add, remove, reorder and bypass plugins while the song plays; the change is heard
 at once. A reverb or delay keeps ringing for a moment after you press **Pause**.
 
+**The plugins are remembered with the song**, like the mixer: their order, bypass and their
+own settings (what you turned in their window) come back when you open the same song file
+again. The settings are saved when you change the list, press **Pause**, open another song or
+close Taktloft. A plugin that is no longer installed is left out, and a message names it;
+Taktloft keeps its settings, so it is back when you install the plugin again.
+
 **Where Taktloft looks.** In the standard folders: on Windows `C:\Program Files\Common
 Files\VST3` and `…\CLAP` and `%LOCALAPPDATA%\Programs\Common\VST3` and `…\CLAP`; on Linux
 `~/.vst3`, `~/.clap`, `/usr/lib/vst3`, `/usr/lib/clap` and the same under `/usr/local/lib`.
@@ -91,8 +107,6 @@ Taktloft, or set `CLAP_PATH` for CLAP.
 :::caution
 - Plugins run inside Taktloft. A plugin that crashes takes Taktloft down with it; save
   nothing you care about in it. (Running plugins in a separate process is planned.)
-- **The plugins are not saved with the song yet.** They stay while the song is open and are
-  gone when you open another one or close Taktloft. Their settings are not saved either.
 - Taktloft doesn't compensate for a plugin's delay yet. A plugin that reports a latency
   (some limiters and linear-phase EQs) shows it in the list's tooltip; the track then sounds
   that much later than the others.
@@ -113,7 +127,6 @@ SoundFont in place first; see
 [Install Taktloft](/getting-started/install/#sounds).
 
 :::note
-A note that started before the bar you play from stays silent until the next note: Taktloft
-doesn't catch up held notes yet. Changes made while the song plays are heard from the next
-**Play**.
+Changes you make to the song while it plays are heard from where the music is, without
+stopping it. Notes that are ringing at that moment start again from there.
 :::

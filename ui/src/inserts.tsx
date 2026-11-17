@@ -8,14 +8,15 @@
 // Enter in the search adds the first match, Escape closes the search, then the list.
 //
 // The inserts belong to the open song and are heard at once, also while it plays. They are
-// not saved with the song yet.
+// remembered with the song (per file, in the app's settings folder) and come back when it is
+// opened again.
 
 import "./inserts.css";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { m } from "./i18n";
 import type { InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./transport";
 
-const NO_INSERTS: InsertState = { max: 8, master: [], tracks: [] };
+const NO_INSERTS: InsertState = { max: 8, missing: [], master: [], tracks: [] };
 const NO_PLUGINS: PluginList = { scanning: false, failed: 0, plugins: [] };
 
 export interface InsertsController {

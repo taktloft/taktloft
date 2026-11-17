@@ -683,7 +683,8 @@ between two blocks; the old sequences go back to the main thread to be freed. Th
 publishes its frame position after every callback; the player subtracts the output latency
 cpal reports and maps the time back through count-in, speed and loop to a bar and an offset,
 and the engine turns that into x between the beats around it. The UI asks once per frame.
-Guitars and basses play on the guitar engine on the same timeline (`crates/player/src/guitar.rs`). Not yet: note chasing, re-cueing after an edit while playing.
+Guitars and basses play on the guitar engine on the same timeline (`crates/player/src/guitar.rs`).
+Note chasing and re-cueing after an edit while playing came with M1 step 15 (below).
 
 **Why notes are not stored as samples:** a tempo change would move every later note (thousands
 of edits, colliding with collaborators' edits); positions would depend on the device sample
@@ -1200,8 +1201,8 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     (GP7/8 ChannelStrip, GP5 channel table; the fader taper to dB is a guess, vault note
     gp-file-format); strips in the track list, Tauri commands and `/api/mixer`; `audiocheck
     transport --offline` takes `--mute/--solo/--volume/--pan/--master`. Inserts (plugins, the
-    amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: saving the mix
-    with the song; volume/pan automation from the file.
+    amp) sit before the fader, so they plug into `Track::inserts` unchanged. Saving the mix with
+    the song: step 15. Next: volume/pan automation from the file.
 13. ✔ UI and score size settings (2026-11-17, complaint 3): a ⚙ popover (Solid, `settings.tsx`)
     with the interface size (90–200 %, CSS `zoom` on toolbar, track panel, messages and status
     bar; the canvas keeps its own pixel grid, so hit-testing is untouched) and the score size a
@@ -1219,8 +1220,32 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     returns in the trash ring, so nothing allocates or frees there (test with the counting
     allocator); bypass is a shared atomic. FX button and list in the track strip, Tauri
     commands, `/api/plugins` and `/api/inserts/*`. Not yet: saving plugins and their state
-    with the song, delay compensation, crash isolation (in-process), per-plugin parameters
-    in the UI, Windows check.
+    with the song (step 15), delay compensation, crash isolation (in-process), per-plugin
+    parameters in the UI, Windows check.
+
+15. ✔ Playback polish (2026-11-17, [ADR 0002](adr/0002-audio-and-plugins.md) "Playback
+    polish"): **note chasing**, so that a play, a loop pass or the end of the count-in that
+    starts inside a held note sounds it from there (SoundFont tracks: the note starts at the
+    play position with its remaining length; guitar tracks: the track is compiled a few bars
+    earlier and every string still ringing is struck again at the start, quieter by the time
+    it has rung, `player::guitar::resume`). **Re-cue after an edit while playing**
+    (`Player::recue`): the song is compiled again on a background thread (the edit's answer
+    doesn't wait; only the latest of a burst of edits is compiled) and swapped into the
+    running graph at an exact frame (`Cue::at`, applied between two blocks; the render loop
+    splits its block there), the notes that sound at that moment are released and struck
+    again from the new sequence, so nothing is doubled; no allocation on the audio thread
+    (counting-allocator test). A play that starts inside a loop plays the rest of the
+    section once and then repeats the whole section. **The mix and the plugin inserts are
+    saved per song file** (`player::saved`): one text file per song in the app's config
+    folder (`songs/`), keyed by the file's path and holding the content hash of the file
+    (another content: ignored); mixer, and per insert the plugin's catalog key, bypass and
+    state (CLAP state extension, VST3 component state, asked on the plugin host thread);
+    restored on open; plugins that are gone are named in a message and kept in the file. A
+    **metronome volume** slider in the toolbar (a user preference in the UI's local storage,
+    sent to the mixer's metronome channel). Not yet: restoring the view mode per song,
+    volume automation, saving the plugins' state when only their window changed and nothing
+    else happened (it is saved on pause, on any list change, on opening another song and on
+    closing the window).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

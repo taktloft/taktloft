@@ -118,6 +118,11 @@ select {
   min-width: 6em;
 }
 
+#metronome-volume {
+  width: 5em;
+  margin-inline-start: -4px;
+}
+
 button[aria-pressed="true"] {
   background: var(--pressed);
   border-color: var(--pressed-border);

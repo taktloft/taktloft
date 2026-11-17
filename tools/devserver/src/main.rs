@@ -15,25 +15,34 @@
 //! POST /api/tracks?width=W[&tracks=0,2]   show only these tracks (all without the
 //!                                  parameter), then a new view as /api/view
 //! GET  /api/start                  the file opened at start: {"name": …, "error": null}
-//! POST /api/open                   a Guitar Pro file's bytes: opens it in place of the song
-//!                                  and stops playback; 204, or 422 with {"kind", "detail"}
-//! POST /api/edit                   52-byte edit command → update
+//! POST /api/open[?name=N]          a Guitar Pro file's bytes: opens it in place of the song
+//!                                  and stops playback; 204, or 422 with {"kind", "detail"};
+//!                                  with `--settings-dir`, the mix and plugins saved for a
+//!                                  song of that name (and content) come back
+//! POST /api/edit                   52-byte edit command → update; while music plays, the
+//!                                  edit is heard from the play position on (`Session::recue`,
+//!                                  in the background)
 //! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
 //! POST /api/pause
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
+//!                                  "metronome":dB,
 //!                                  "tracks":[{"volume":dB,"pan":-1..1,"mute":false,"solo":false}]};
-//!                                  it starts from the file and is reset by /api/open
-//! POST /api/mixer?track=N&volume=DB&pan=P&mute=0|1&solo=0|1&master=DB
+//!                                  it starts from the file (or what was saved for it) and is
+//!                                  reset by /api/open
+//! POST /api/mixer?track=N&volume=DB&pan=P&mute=0|1&solo=0|1&master=DB&metronome=DB
 //!                                  changes track N (any of the four) and/or the master
-//!                                  volume (`master`, no track needed), heard at once; answers
-//!                                  with the mixer as GET does
+//!                                  volume (`master`) and the metronome's (`metronome`; no
+//!                                  track needed), heard at once; answers with the mixer as
+//!                                  GET does
 //! GET  /api/plugins                the installed plugins that can be inserts, scanned in the
 //!                                  background the first time: {"scanning":bool,"failed":N,
 //!                                  "plugins":[{"key","name","vendor","format","kind"}]}
 //! POST /api/plugins/scan           scan again
-//! GET  /api/inserts                the plugin inserts of the open song: {"max":8,"master":[…],
-//!                                  "tracks":[[{"id","name","format","bypass","latency",
-//!                                  "editor","editorOpen"}…]…]}; reset by /api/open
+//! GET  /api/inserts                the plugin inserts of the open song: {"max":8,
+//!                                  "missing":["name"…],"master":[…],"tracks":[[{"id","name",
+//!                                  "format","bypass","latency","editor","editorOpen"}…]…]};
+//!                                  reset by /api/open (`missing`: saved plugins that are no
+//!                                  longer installed)
 //! POST /api/inserts/add?track=N|master&plugin=KEY[&index=I]   adds a plugin, heard at once
 //! POST /api/inserts/remove?id=ID
 //! POST /api/inserts/move?id=ID&to=I
@@ -54,6 +63,7 @@
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
@@ -77,6 +87,17 @@ struct Args {
     /// Where to cache the list of installed plugins (default: none, scan on every start)
     #[arg(long)]
     plugin_cache: Option<PathBuf>,
+    /// Where to keep the mix and plugins of each song (default: nowhere, nothing is saved)
+    #[arg(long)]
+    settings_dir: Option<PathBuf>,
+}
+
+/// What edits and playback tell each other: whether music plays (so an edit has to be cued
+/// into it), and the number of the latest edit (so only the latest is cued).
+#[derive(Default)]
+struct Cueing {
+    playing: AtomicBool,
+    latest: AtomicU64,
 }
 
 fn main() -> Result<()> {
@@ -103,7 +124,19 @@ fn main() -> Result<()> {
     if let Some(cache) = &args.plugin_cache {
         session.set_plugin_cache(cache.clone());
     }
+    if let Some(dir) = &args.settings_dir {
+        session.set_settings_dir(dir.clone());
+    }
+    if let Some(path) = &args.file {
+        let path = path.canonicalize().unwrap_or_else(|_| path.clone());
+        let key = std::fs::read(&path).ok().map(|bytes| player::SongKey {
+            path: path.display().to_string(),
+            hash: player::hash_bytes(&bytes),
+        });
+        session.open_song(engine.lock().unwrap().document().score(), key);
+    }
     let session = Arc::new(Mutex::new(session));
+    let cueing = Arc::new(Cueing::default());
     let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
     let start: Arc<Option<String>> = Arc::new(args.file.as_ref().map(|path| {
         path.file_name().map_or_else(
@@ -120,8 +153,17 @@ fn main() -> Result<()> {
         let atlas = Arc::clone(&atlas);
         let ui = args.ui.clone();
         let start = Arc::clone(&start);
+        let cueing = Arc::clone(&cueing);
         std::thread::spawn(move || {
-            if let Err(error) = serve(stream, &engine, &session, &atlas, &ui, start.as_deref()) {
+            if let Err(error) = serve(
+                stream,
+                &engine,
+                &session,
+                &cueing,
+                &atlas,
+                &ui,
+                start.as_deref(),
+            ) {
                 eprintln!("connection: {error:#}");
             }
         });
@@ -132,8 +174,9 @@ fn main() -> Result<()> {
 /// Answers requests on one connection until the browser closes it.
 fn serve(
     stream: TcpStream,
-    engine: &Mutex<Engine>,
-    session: &Mutex<player::Session>,
+    engine: &Arc<Mutex<Engine>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
     atlas: &[u8],
     ui: &Path,
     start: Option<&str>,
@@ -192,12 +235,17 @@ fn serve(
             }
             ("POST", "/api/open") => match Engine::from_gp(&body) {
                 Ok(opened) => {
-                    {
-                        let mut session = session.lock().unwrap();
-                        session.pause();
-                        session.reset_mixer();
-                    }
-                    engine.lock().unwrap().replace(opened);
+                    cueing.playing.store(false, Ordering::Relaxed);
+                    let key = text_param("name").map(|name| player::SongKey {
+                        path: format!("upload:{}", percent_decode(name)),
+                        hash: player::hash_bytes(&body),
+                    });
+                    let mut engine = engine.lock().unwrap();
+                    engine.replace(opened);
+                    session
+                        .lock()
+                        .unwrap()
+                        .open_song(engine.document().score(), key);
                     (204, "text/plain", Vec::new())
                 }
                 Err(error) => {
@@ -241,7 +289,12 @@ fn serve(
                 (200, "application/octet-stream", message)
             }
             ("POST", "/api/edit") => match engine.lock().unwrap().edit(&body) {
-                Ok(message) => (200, "application/octet-stream", message),
+                Ok(message) => {
+                    if cueing.playing.load(Ordering::Relaxed) {
+                        cue_edit(engine, session, cueing);
+                    }
+                    (200, "application/octet-stream", message)
+                }
                 Err(error) => (400, "text/plain", error.to_string().into_bytes()),
             },
             ("POST", "/api/play") => {
@@ -249,7 +302,10 @@ fn serve(
                 let settings = player::settings_from(param);
                 let score = engine.lock().unwrap().document().score().clone();
                 match session.lock().unwrap().play(&score, bar, &settings) {
-                    Ok(()) => (204, "text/plain", Vec::new()),
+                    Ok(()) => {
+                        cueing.playing.store(true, Ordering::Relaxed);
+                        (204, "text/plain", Vec::new())
+                    }
                     Err(error) => (500, "text/plain", error.into_bytes()),
                 }
             }
@@ -329,11 +385,15 @@ fn serve(
                 }
             }
             ("POST", "/api/pause") => {
+                cueing.playing.store(false, Ordering::Relaxed);
                 session.lock().unwrap().pause();
                 (204, "text/plain", Vec::new())
             }
             ("GET", "/api/playback") => {
                 let status = session.lock().unwrap().status();
+                if status == player::Status::Stopped {
+                    cueing.playing.store(false, Ordering::Relaxed);
+                }
                 let engine = engine.lock().unwrap();
                 let json =
                     player::status_json(status, |bar, offset| engine.playhead_x(bar, offset));
@@ -359,6 +419,34 @@ fn serve(
         writer.write_all(&response)?;
         writer.flush()?;
     }
+}
+
+/// Cues the song as it is now into the music that plays, on another thread: the edit's
+/// answer doesn't wait for the compile, and when edits come faster than it runs, only the
+/// latest is compiled.
+fn cue_edit(
+    engine: &Arc<Mutex<Engine>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+) {
+    let number = cueing.latest.fetch_add(1, Ordering::SeqCst) + 1;
+    let (engine, session, cueing) = (Arc::clone(engine), Arc::clone(session), Arc::clone(cueing));
+    std::thread::spawn(move || {
+        let mut session = session.lock().unwrap();
+        if cueing.latest.load(Ordering::SeqCst) != number {
+            return;
+        }
+        let score = engine.lock().unwrap().document().score().clone();
+        let started = Instant::now();
+        match session.recue(&score) {
+            Ok(true) => println!(
+                "edit cued into the music in {:.1} ms",
+                started.elapsed().as_secs_f64() * 1000.0
+            ),
+            Ok(false) => {}
+            Err(error) => eprintln!("cueing the edit: {error}"),
+        }
+    });
 }
 
 /// A query value with its `%XX` escapes resolved.

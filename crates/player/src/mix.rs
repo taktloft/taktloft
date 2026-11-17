@@ -41,11 +41,13 @@ impl Default for TrackMix {
     }
 }
 
-/// The mixer of one song: one entry per score track, and the master volume.
+/// The mixer of one song: one entry per score track, the master volume and the level of the
+/// metronome's clicks (a preference of the user's, not of the song: it is not saved with it).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct MixState {
     pub tracks: Vec<TrackMix>,
     pub master_db: f32,
+    pub metronome_db: f32,
 }
 
 /// A change to one track and/or the master; what is `None` stays as it is.
@@ -56,6 +58,7 @@ pub struct MixUpdate {
     pub mute: Option<bool>,
     pub solo: Option<bool>,
     pub master_db: Option<f32>,
+    pub metronome_db: Option<f32>,
 }
 
 /// Decibels of a fader position in Guitar Pro's scale (0.0–1.0): the square-law taper of a
@@ -85,6 +88,7 @@ pub fn initial_mix(score: &Score) -> MixState {
             })
             .collect(),
         master_db: 0.0,
+        metronome_db: 0.0,
     }
 }
 
@@ -94,6 +98,9 @@ impl MixState {
     pub fn update(&mut self, track: Option<usize>, update: &MixUpdate) {
         if let Some(db) = update.master_db.filter(|v| v.is_finite()) {
             self.master_db = db.clamp(MIN_DB, MAX_DB);
+        }
+        if let Some(db) = update.metronome_db.filter(|v| v.is_finite()) {
+            self.metronome_db = db.clamp(MIN_DB, MAX_DB);
         }
         let Some(t) = track.and_then(|i| self.tracks.get_mut(i)) else {
             return;
@@ -122,11 +129,14 @@ impl MixState {
             mixer.set_solo(i, t.solo);
         }
         mixer.set_master(db_to_gain(self.master_db));
+        if mixer.len() > self.tracks.len() {
+            mixer.set_volume(self.tracks.len(), db_to_gain(self.metronome_db));
+        }
     }
 
     /// The state as JSON for the UI:
-    /// `{"master":0,"tracks":[{"volume":-1.7,"pan":0,"mute":false,"solo":false},…]}`
-    /// (volume and master in decibels).
+    /// `{"master":0,"metronome":0,"tracks":[{"volume":-1.7,"pan":0,"mute":false,"solo":false},…]}`
+    /// (volume, master and metronome in decibels).
     pub fn to_json(&self) -> String {
         let tracks: Vec<String> = self
             .tracks
@@ -139,14 +149,15 @@ impl MixState {
             })
             .collect();
         format!(
-            r#"{{"master":{:.2},"tracks":[{}]}}"#,
+            r#"{{"master":{:.2},"metronome":{:.2},"tracks":[{}]}}"#,
             self.master_db,
+            self.metronome_db,
             tracks.join(",")
         )
     }
 }
 
-/// An update from the UI's parameters: `volume` and `master` (decibels), `pan` (-1 to 1),
+/// An update from the UI's parameters: `volume`, `master` and `metronome` (decibels), `pan` (-1 to 1),
 /// `mute` and `solo` (0 or 1). The track is `track`, if given.
 pub fn update_from(param: impl Fn(&str) -> Option<f64>) -> (Option<usize>, MixUpdate) {
     let flag = |name: &str| param(name).map(|v| v != 0.0);
@@ -159,6 +170,7 @@ pub fn update_from(param: impl Fn(&str) -> Option<f64>) -> (Option<usize>, MixUp
             mute: flag("mute"),
             solo: flag("solo"),
             master_db: param("master").map(|v| v as f32),
+            metronome_db: param("metronome").map(|v| v as f32),
         },
     )
 }
@@ -181,7 +193,7 @@ mod tests {
     fn updates_change_only_what_they_name_and_stay_in_range() {
         let mut mix = MixState {
             tracks: vec![TrackMix::default(); 2],
-            master_db: 0.0,
+            ..MixState::default()
         };
         mix.update(
             Some(1),
@@ -256,10 +268,11 @@ mod tests {
                 solo: true,
             }],
             master_db: -3.0,
+            metronome_db: -6.0,
         };
         assert_eq!(
             mix.to_json(),
-            r#"{"master":-3.00,"tracks":[{"volume":-1.50,"pan":0.250,"mute":false,"solo":true}]}"#
+            r#"{"master":-3.00,"metronome":-6.00,"tracks":[{"volume":-1.50,"pan":0.250,"mute":false,"solo":true}]}"#
         );
     }
 }

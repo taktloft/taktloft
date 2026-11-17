@@ -184,11 +184,86 @@ pub fn sequence(
     looping: Option<(u64, u64)>,
     lead: u64,
 ) -> Sequence {
-    let strings = performance.setup.tuning.len() as u8;
-    let mut table = Vec::with_capacity(performance.events.len() + 2 * usize::from(strings));
+    sequence_events(
+        performance.setup.tuning.len() as u8,
+        &performance.events,
+        frames,
+        looping,
+        lead,
+    )
+}
+
+/// A guitar's events: (frame, string, action), sorted by frame.
+pub type StringEvents = Vec<(u64, u8, Action)>;
+
+/// How fast a plucked string's chased note fades: a note struck `age` seconds before the
+/// play position is picked up again at `exp(-age / CHASE_DECAY)` of its velocity.
+const CHASE_DECAY: f32 = 2.5;
+/// The quietest a chased note starts, as a share of the velocity it was struck with.
+const CHASE_FLOOR: f32 = 0.35;
+
+/// The events of a performance from frame `start` on, as if playing began there: the
+/// strings that were struck before `start` and not damped since get their note again, at
+/// frame 0, quieter by the time that has passed (a string rings down). The events from
+/// `start` on follow, moved so that `start` is frame 0. A hammer-on, pull-off or slide
+/// before `start` moves the chased note's pitch; vibrato stays on.
+pub fn resume(events: &[(u64, u8, Action)], start: u64, sample_rate: u32) -> StringEvents {
+    let strings = events
+        .iter()
+        .map(|e| usize::from(e.1) + 1)
+        .max()
+        .unwrap_or(0);
+    // The struck note (its Pluck, with the pitch it has moved to), when, and vibrato.
+    let mut held: Vec<Option<(Action, u64, Option<Action>)>> = vec![None; strings];
+    let split = events.partition_point(|e| e.0 < start);
+    for &(frame, string, action) in &events[..split] {
+        let slot = &mut held[usize::from(string)];
+        match action {
+            Action::Pluck { .. } => *slot = Some((action, frame, None)),
+            Action::Legato { pitch, .. } | Action::Glide { to: pitch, .. } => {
+                if let Some((Action::Pluck { pitch: p, .. }, _, _)) = slot {
+                    *p = pitch;
+                }
+            }
+            Action::Vibrato { depth, .. } => {
+                if let Some((_, _, vibrato)) = slot {
+                    *vibrato = (depth > 0.0).then_some(action);
+                }
+            }
+            Action::Release => *slot = None,
+        }
+    }
+    let mut out = Vec::with_capacity(events.len() - split + 2 * strings);
+    for (string, slot) in held.iter().enumerate() {
+        let Some((mut action, at, vibrato)) = *slot else {
+            continue;
+        };
+        let age = (start - at) as f32 / sample_rate as f32;
+        let scale = (-age / CHASE_DECAY).exp().max(CHASE_FLOOR);
+        if let Action::Pluck { velocity, .. } = &mut action {
+            *velocity *= scale;
+        }
+        out.push((0, string as u8, action));
+        if let Some(vibrato) = vibrato {
+            out.push((0, string as u8, vibrato));
+        }
+    }
+    out.extend(events[split..].iter().map(|&(f, s, a)| (f - start, s, a)));
+    out
+}
+
+/// [`sequence`] from the events themselves, for a guitar of `strings` strings.
+pub fn sequence_events(
+    strings: u8,
+    events_in: &[(u64, u8, Action)],
+    frames: u64,
+    looping: Option<(u64, u64)>,
+    lead: u64,
+) -> Sequence {
+    let mut table = Vec::with_capacity(events_in.len() + 2 * usize::from(strings));
     let mut events = Vec::with_capacity(table.capacity());
     let end = looping.map_or(u64::MAX, |(end, _)| end);
-    for &(frame, string, action) in &performance.events {
+    for &(frame, string, action) in events_in {
         if frame >= end {
             break;
         }
@@ -212,8 +287,8 @@ pub fn sequence(
             }
             if lead > 0 {
                 // The loop's first events, early enough for the next pass.
-                let first = performance.events.partition_point(|e| e.0 < wrap);
-                for &(frame, string, action) in &performance.events[first..] {
+                let first = events_in.partition_point(|e| e.0 < wrap);
+                for &(frame, string, action) in &events_in[first..] {
                     if frame >= wrap + lead || frame >= end {
                         break;
                     }

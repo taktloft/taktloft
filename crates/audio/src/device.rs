@@ -318,6 +318,20 @@ impl Engine {
             .push(Command::Cue(Box::new(Cue {
                 sequences,
                 position,
+                at: None,
+            })))
+            .is_ok()
+    }
+
+    /// Swaps in new sequences while the music plays, when the position reaches frame `at`
+    /// (see [`Cue::at`]), without gaps in the position. Returns false if the queue is full.
+    pub fn cue_at(&mut self, sequences: Vec<Sequence>, at: u64) -> bool {
+        self.empty_trash();
+        self.commands
+            .push(Command::Cue(Box::new(Cue {
+                sequences,
+                position: 0,
+                at: Some(at),
             })))
             .is_ok()
     }
@@ -518,10 +532,17 @@ impl Callback {
                         std::mem::forget(cue);
                         continue;
                     }
-                    if let Some(graph) = &mut self.graph {
-                        graph.cue(&mut cue);
-                    }
-                    if let Err(rtrb::PushError::Full(used)) = self.trash.push(Discard::Cue(cue)) {
+                    let discard = match &mut self.graph {
+                        Some(graph) if cue.at.is_some() => graph.schedule(cue),
+                        Some(graph) => {
+                            graph.cue(&mut cue);
+                            Some(cue)
+                        }
+                        None => Some(cue),
+                    };
+                    if let Some(cue) = discard
+                        && let Err(rtrb::PushError::Full(used)) = self.trash.push(Discard::Cue(cue))
+                    {
                         self.held = Some(used);
                     }
                 }
@@ -579,7 +600,13 @@ impl Callback {
             }
         }
 
-        if let Some(graph) = &self.graph {
+        if let Some(graph) = &mut self.graph {
+            if self.held.is_none()
+                && let Some(cue) = graph.take_applied()
+                && let Err(rtrb::PushError::Full(used)) = self.trash.push(Discard::Cue(cue))
+            {
+                self.held = Some(used);
+            }
             self.transport
                 .position
                 .store(graph.position(), Ordering::Release);

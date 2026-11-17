@@ -7,12 +7,17 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Playback polish: starting in the middle of a held note, at a loop's start or after the
+  count-in now sounds the notes that are still ringing; changes you make while the song
+  plays are heard from where the music is; the mixer and the plugins (with their settings)
+  are remembered for each song file; and a slider sets the metronome's volume
+  ([Play a song](/getting-started/play/)).
 - More notation: tremolo picking (slashes on the stem), trills, slap, pop and tap, fades and
   the whammy bar's dips, and no more overlaps: high and low notes get room, labels in a row
   move apart ([Open a song](/getting-started/first-song/)).
 - VST3 and CLAP effect plugins on every track and on the master, added, reordered and
   bypassed while the song plays, with their own windows
-  ([Add plugins](/getting-started/play/#add-plugins-effects)). Not saved with the song yet.
+  ([Add plugins](/getting-started/play/#add-plugins-effects)).
 - Settings: make the interface (90 % to 200 %) and the score (the zoom a song opens with, which
   <kbd>Ctrl</kbd>+<kbd>0</kbd> returns to) bigger or smaller, for 4K screens
   ([Settings](/getting-started/settings/)).

@@ -112,6 +112,21 @@ impl Catalog {
         self.state.lock().unwrap().plugins.clone()
     }
 
+    /// The plugin a song saved under `saved_key`: the one with that [`key`], else one with the
+    /// same format and id in another folder (the plugin moved).
+    pub fn find_saved(&self, saved_key: &str) -> Option<PluginInfo> {
+        self.find(saved_key).or_else(|| {
+            let (kind, _) = saved_key.rsplit_once(':')?;
+            self.state
+                .lock()
+                .unwrap()
+                .plugins
+                .iter()
+                .find(|p| key(p).rsplit_once(':').is_some_and(|(k, _)| k == kind))
+                .cloned()
+        })
+    }
+
     /// The plugin with this [`key`].
     pub fn find(&self, key_: &str) -> Option<PluginInfo> {
         self.state

@@ -25,8 +25,16 @@ Neben dem Knopf **Abspielen**:
 - **Tempo:** 25 % bis 150 % des notierten Tempos. Die Tonhöhe bleibt gleich.
 - **Metronom:** ein Klick auf jeden Schlag, lauter auf dem ersten Schlag jedes Takts.
 - **Einzähler:** ein Takt Klicks, bevor die Musik beginnt.
+- Der Regler neben **Metronom** stellt die Lautstärke der Klicks ein, von stumm bis +6 dB;
+  ein Doppelklick setzt ihn auf 0 dB zurück. Der Pegel gehört dir, nicht dem Song: Taktloft
+  merkt ihn sich für alle Songs.
 
-Die Einstellungen gelten ab dem nächsten Druck auf **Abspielen**.
+Die Einstellungen gelten ab dem nächsten Druck auf **Abspielen**; die Lautstärke des Metronoms
+ist sofort zu hören.
+
+Beginnst du mitten in einer gehaltenen Note (eine lange Note, ein Haltebogen, eine Note, die
+ausklingt), hörst du sie ab dem Startpunkt, etwas leiser, je länger sie schon klingt. Dasselbe
+gilt für den Anfang einer Schleife und für das Ende des Einzählers.
 
 ## Eine Stelle wiederholen
 
@@ -61,9 +69,12 @@ die aktive Spur stumm und auf Solo. Änderungen sind sofort zu hören, auch wäh
 läuft, und bleiben bei einem weiteren **Abspielen** erhalten. Stummschalten oder Solo ändert
 nicht, welche Spuren die Partitur zeigt.
 
-Beim Öffnen eines Songs startet jede Spur mit der Lautstärke und dem Panorama aus der
-Guitar-Pro-Datei; das Mischpult beginnt mit jedem geöffneten Song neu. Die Einstellungen werden
-noch nicht mit dem Song gespeichert.
+Öffnest du einen Song zum ersten Mal, startet jede Spur mit der Lautstärke und dem Panorama
+aus der Guitar-Pro-Datei. Taktloft merkt sich deine Mischpult-Einstellungen für jede Songdatei:
+Öffnest du dieselbe Datei wieder, ist die Mischung so, wie du sie verlassen hast. Sie liegen im
+Einstellungsordner von Taktloft auf deinem Rechner (nicht in der Songdatei, die Taktloft nicht
+verändert); ein anderer Rechner oder eine Datei, die du inzwischen in Guitar Pro geändert hast,
+beginnt wieder mit den Werten aus der Datei.
 
 ## Plugins (Effekte) hinzufügen
 
@@ -85,6 +96,13 @@ einer Spur oder neben der Master-Lautstärke, um die Plugin-Liste zu öffnen:
 Du kannst Plugins hinzufügen, entfernen, umsortieren und umgehen, während der Song spielt; die
 Änderung ist sofort zu hören. Ein Hall oder Echo klingt nach **Pause** noch kurz nach.
 
+**Die Plugins werden mit dem Song gemerkt**, wie das Mischpult: Reihenfolge, Bypass und ihre
+eigenen Einstellungen (was du in ihrem Fenster gedreht hast) kommen zurück, wenn du dieselbe
+Songdatei wieder öffnest. Gespeichert wird, wenn du die Liste änderst, **Pause** drückst,
+einen anderen Song öffnest oder Taktloft schließt. Ein Plugin, das nicht mehr installiert ist,
+wird weggelassen, und eine Meldung nennt es; Taktloft behält seine Einstellungen, sodass es
+wieder da ist, wenn du das Plugin neu installierst.
+
 **Wo Taktloft sucht.** In den Standardordnern: unter Windows `C:\Program Files\Common
 Files\VST3` und `…\CLAP` sowie `%LOCALAPPDATA%\Programs\Common\VST3` und `…\CLAP`; unter
 Linux `~/.vst3`, `~/.clap`, `/usr/lib/vst3`, `/usr/lib/clap` und dasselbe unter
@@ -96,9 +114,6 @@ hast. Für weitere Ordner nimm sie (getrennt wie bei `PATH`) in die Umgebungsvar
 :::caution
 - Plugins laufen innerhalb von Taktloft. Ein Plugin, das abstürzt, reißt Taktloft mit; speicher
   nichts Wichtiges darin. (Plugins in einem eigenen Prozess zu betreiben ist geplant.)
-- **Die Plugins werden noch nicht mit dem Song gespeichert.** Sie bleiben, solange der Song
-  offen ist, und sind weg, wenn du einen anderen öffnest oder Taktloft schließt. Ihre
-  Einstellungen werden ebenfalls nicht gespeichert.
 - Taktloft gleicht die Verzögerung eines Plugins noch nicht aus. Meldet ein Plugin eine Latenz
   (manche Limiter und linearphasige EQs), steht sie im Tooltip der Liste; die Spur klingt dann
   entsprechend später als die anderen.
@@ -118,7 +133,7 @@ hinzufügen ([Plugins hinzufügen](#plugins-effekte-hinzufügen)). Hast du Taktl
 siehe [Taktloft installieren](/de/getting-started/install/#klänge).
 
 :::note
-Eine Note, die vor dem Takt begonnen hat, ab dem du spielst, bleibt bis zur nächsten Note
-stumm: Taktloft holt gehaltene Noten noch nicht nach. Änderungen während des Abspielens sind
-ab dem nächsten **Abspielen** zu hören.
+Änderungen, die du am Song vornimmst, während er spielt, sind ab der Stelle zu hören, an der
+die Musik gerade ist, ohne dass sie anhält. Noten, die in diesem Moment klingen, beginnen von
+dort neu.
 :::
