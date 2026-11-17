@@ -22,7 +22,10 @@ Setup-Programm sie herunter.
 
 Die Installer sind noch nicht signiert, deshalb warnt Windows eventuell, es habe „den PC
 geschützt“. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
-Entfernen kannst du Taktloft unter **Einstellungen → Apps → Installierte Apps**.
+Entfernen kannst du Taktloft unter **Einstellungen → Apps → Installierte Apps**. Das
+Deinstallationsprogramm fragt, ob es auch die Anwendungsdaten löschen soll: deine zuletzt
+geöffneten Dateien und was Taktloft sich für jeden Song merkt (Mixer, Plugins und ihre
+Einstellungen). Lass das Häkchen weg, um sie für eine spätere Installation zu behalten.
 
 ## Linux
 

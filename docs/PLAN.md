@@ -1261,7 +1261,12 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
 **M1 is done once the owner's Windows check passes**, on the Studio 24c machine:
 
 1. The installer (Release workflow; needs CI minutes or a self-hosted runner) installs, starts,
-   and finds its sounds.
+   and finds its sounds. **Passed 2026-11-17** with a locally built NSIS setup (36.6 MB,
+   unsigned; CI had no minutes): installed per user without administrator rights
+   (`%LOCALAPPDATA%\Taktloft`, Start menu entry), the owner opened and played a song, and
+   `--check-sounds` found the bundled SoundFont from an unrelated folder (loaded in 0.99 s).
+   The uninstaller removed the folder, the Apps entry and the Start menu entry, and asked
+   whether to delete the app data (declined, kept).
 2. Play → first sound under the budget, with the SoundFont still loading and loaded (§10.3,
    ADR 0002; SF3 load measured 1.9–2.8 s on Linux). The app prints it on every play
    (`play → first sound … ms` in `--report`, `apps/desktop/README.md`; 2026-11-17).
