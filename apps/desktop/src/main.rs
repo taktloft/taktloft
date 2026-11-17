@@ -149,8 +149,18 @@ fn atlas() -> Response {
 }
 
 #[tauri::command(async)]
-fn view(state: State<'_, AppState>, width: f32) -> Result<Response, String> {
-    with_engine(&state, |engine| Response::new(engine.view(width)))
+fn view(state: State<'_, AppState>, width: f32, page: Option<bool>) -> Result<Response, String> {
+    let mode = view_mode(page);
+    with_engine(&state, |engine| Response::new(engine.view(width, mode)))
+}
+
+/// The view the UI asks for: the page view with `page`, else the horizontal one.
+fn view_mode(page: Option<bool>) -> engine::ViewMode {
+    if page == Some(true) {
+        engine::ViewMode::Page
+    } else {
+        engine::ViewMode::Horizontal
+    }
 }
 
 #[tauri::command(async)]
@@ -164,10 +174,12 @@ fn tracks(
     state: State<'_, AppState>,
     tracks: Option<Vec<usize>>,
     width: f32,
+    page: Option<bool>,
 ) -> Result<Response, String> {
+    let mode = view_mode(page);
     with_engine(&state, |engine| {
         engine.show_tracks(tracks);
-        Response::new(engine.view(width))
+        Response::new(engine.view(width, mode))
     })
 }
 

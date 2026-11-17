@@ -279,8 +279,27 @@ out in 4.8 / 36 ms on 16 threads.
   the atlas yet and shows "?". M1 decides: glyphs generated on demand in the engine, or text
   drawn another way.
 - **Layout needs no cache yet.** Plan §11 proposed caching bar layouts by content hash;
-  laying out a whole column again is fast enough. Revisit with page view.
-- **Not done in S2:** page view and system breaking, skylines, the engraving listed in
+  laying out a whole column again is fast enough. **Page view (2026-11-16):** still no cache
+  of bar layouts: the natural columns are the cache; a width change breaks again (cheap) and
+  lays out only the stretched columns of the systems in view.
+- **Page view (M1, 2026-11-16).** `Layout::set_page(width)` cuts the columns into systems by
+  greedy filling on their natural widths (all columns are laid out first; the benchmark
+  song takes 13 ms, the monster 58 ms in release builds, against 0.7 and 3 ms for the
+  horizontal first screen), then justifies each system: a column's **fixed** part (what is
+  before its first event: signatures, padding) stays, everything after it is stretched by the
+  system's `scale` (≤ 2, last system ≤ 1.3). A stretched column is laid out again with that
+  factor on demand (`ensure_shown`, ~0.1 ms each) for the systems the UI asks for; the
+  natural columns stay as they are. A system after the first starts with a **start column**
+  (opening bar line, clefs, the key of the previous bar; the volta line if an ending goes
+  on), sent with the system's first column under the index `START | column`. The update's
+  offsets are x within the system, followed by a table of systems (version 3). An edit
+  lays out its column again, then `rebreak` starts at its system and stops where a boundary
+  agrees with the old ones; the engine answers with the changed columns the UI holds
+  (`sent`). The playhead's x is inside the stretched system; the UI finds the system from
+  the bar. Edit in page view: median 0.7 ms (benchmark) and 2.9 ms (monster), against 0.35
+  and 1.7 ms horizontally. The UI shows a continuous vertical scroll; paper pages, margins
+  and page breaks (plan §11 step 5) belong to printing in M4.
+- **Not done in S2:** skylines, the engraving listed in
   decision 4, mouse selection beyond placing the cursor, the playback cursor, the engine in
   WebAssembly (the web viewer, 2a). The spike's app shows the demo song or a file given on the
   command line. (Open dialog, drag and drop and the track list followed in M1, 2026-11-16.)

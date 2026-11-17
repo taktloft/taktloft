@@ -45,6 +45,7 @@ const countInBox = document.getElementById("count-in") as HTMLInputElement;
 const loopButton = document.getElementById("loop") as HTMLButtonElement;
 const playbackStatus = document.getElementById("playback")!;
 const tracksToggle = document.getElementById("tracks-toggle") as HTMLButtonElement;
+const pageViewButton = document.getElementById("page-view") as HTMLButtonElement;
 const tracksPanel = document.getElementById("tracks")!;
 const message = document.getElementById("message")!;
 const messageText = document.getElementById("message-text")!;
@@ -71,6 +72,8 @@ loopButton.textContent = m.loop();
 loopButton.title = m.loopTooltip();
 tracksToggle.textContent = m.tracks();
 tracksToggle.title = m.tracksTooltip();
+pageViewButton.textContent = m.pageView();
+pageViewButton.title = m.pageViewTooltip();
 messageClose.textContent = "×";
 messageClose.title = m.dismiss();
 messageClose.setAttribute("aria-label", m.dismiss());
@@ -79,6 +82,13 @@ dropOverlay.textContent = m.dropHint();
 const transport = connect();
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
+// The view the song was last shown in.
+try {
+  if (localStorage.getItem("view") === "page") view.mode = "page";
+} catch {
+  // Only a preference.
+}
+pageViewButton.setAttribute("aria-pressed", String(view.isPage));
 const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
 
 // ---- Theme: follows the system until chosen, then remembered ---------------------------------
@@ -156,7 +166,7 @@ async function follow(): Promise<void> {
       break;
     }
     if (state.state === "playing" && state.x !== null) {
-      view.playhead = state.x;
+      view.setPlayhead(state.x, state.bar);
       view.followPlayhead();
       view.requestDraw();
     }
@@ -216,6 +226,23 @@ async function toggleLoop(): Promise<void> {
 loopButton.setAttribute("aria-pressed", "false");
 loopButton.addEventListener("click", () => {
   void toggleLoop();
+  canvas.focus();
+});
+
+/** Switches between the horizontal view and the page view; remembered. */
+async function toggleView(): Promise<void> {
+  const mode = view.isPage ? "horizontal" : "page";
+  pageViewButton.setAttribute("aria-pressed", String(mode === "page"));
+  try {
+    localStorage.setItem("view", mode);
+  } catch {
+    // Only a preference.
+  }
+  await view.setMode(mode);
+}
+
+pageViewButton.addEventListener("click", () => {
+  void toggleView();
   canvas.focus();
 });
 
@@ -402,6 +429,9 @@ window.addEventListener("keydown", (event) => {
     case "loop":
       void toggleLoop();
       break;
+    case "toggleView":
+      void toggleView();
+      break;
     case "clearSelection":
       view.clearSelection();
       break;
@@ -437,7 +467,7 @@ canvas.addEventListener(
     if (event.ctrlKey) {
       const rect = canvas.getBoundingClientRect();
       view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
-    } else if (event.shiftKey) {
+    } else if (event.shiftKey || view.isPage) {
       view.scrollBy(0, (event.deltaY * pixels) / view.scale);
     } else {
       view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
