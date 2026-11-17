@@ -1196,6 +1196,11 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     transport --offline` takes `--mute/--solo/--volume/--pan/--master`. Inserts (plugins, the
     amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: plugin
     inserts (VST3/CLAP); saving the mix with the song; volume/pan automation from the file.
+13. ✔ UI and score size settings (2026-11-17, complaint 3): a ⚙ popover (Solid, `settings.tsx`)
+    with the interface size (90–200 %, CSS `zoom` on toolbar, track panel, messages and status
+    bar; the canvas keeps its own pixel grid, so hit-testing is untouched) and the score size a
+    song opens with (50–300 %; Ctrl+0 returns to it). Kept in localStorage. The canvas already
+    follows the DPR. Untested: WebKitGTK/WKWebView `zoom` on the Tauri builds.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

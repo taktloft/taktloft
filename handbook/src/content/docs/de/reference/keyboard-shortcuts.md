@@ -26,7 +26,7 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>Strg</kbd>+<kbd>Y</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Z</kbd> | Wiederholen |
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern |
 | <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern |
-| <kbd>Strg</kbd>+<kbd>0</kbd> | Originalgröße |
+| <kbd>Strg</kbd>+<kbd>0</kbd> | Zurück zur Standard-Notengröße ([Einstellungen](/de/getting-started/settings/)) |
 
 ## In der Spurenliste
 
