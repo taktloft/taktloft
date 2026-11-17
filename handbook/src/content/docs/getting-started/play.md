@@ -62,6 +62,43 @@ When you open a song, each track starts with the volume and pan stored in the Gu
 the mixer starts afresh with every song you open. The mixer settings are not saved with the
 song yet.
 
+## Add plugins (effects)
+
+Each track, and the master, can run VST3 and CLAP effect plugins (a reverb, an EQ, a
+compressor, a different amp) after its sound. Press **FX** in a track's strip, or next to the
+master volume, to open the list of its plugins:
+
+- **Add plugin…** opens a search over the plugins on your computer. Type part of a name and
+  press <kbd>Enter</kbd> to add the first match, or pick one with the arrow keys or the mouse.
+  A track has room for eight.
+- **Bypass** skips a plugin without removing it. **↑** and **↓** change the order; plugins
+  run from top to bottom, before the track's volume and pan. **×** removes a plugin.
+- **Window** shows the plugin's own window with its knobs, if it has one. Plugin windows open
+  separately from the Taktloft window. Close one with its own close button.
+- <kbd>Esc</kbd> closes the search, then the list.
+
+You can add, remove, reorder and bypass plugins while the song plays; the change is heard
+at once. A reverb or delay keeps ringing for a moment after you press **Pause**.
+
+**Where Taktloft looks.** In the standard folders: on Windows `C:\Program Files\Common
+Files\VST3` and `…\CLAP` and `%LOCALAPPDATA%\Programs\Common\VST3` and `…\CLAP`; on Linux
+`~/.vst3`, `~/.clap`, `/usr/lib/vst3`, `/usr/lib/clap` and the same under `/usr/local/lib`.
+Taktloft scans them the first time you open **Add plugin…** and remembers the list; press
+**Scan again** after you install a plugin. To look in other folders as well, list them
+(separated like `PATH`) in the environment variable `TAKTLOFT_PLUGIN_PATH` before you start
+Taktloft, or set `CLAP_PATH` for CLAP.
+
+:::caution
+- Plugins run inside Taktloft. A plugin that crashes takes Taktloft down with it; save
+  nothing you care about in it. (Running plugins in a separate process is planned.)
+- **The plugins are not saved with the song yet.** They stay while the song is open and are
+  gone when you open another one or close Taktloft. Their settings are not saved either.
+- Taktloft doesn't compensate for a plugin's delay yet. A plugin that reports a latency
+  (some limiters and linear-phase EQs) shows it in the list's tooltip; the track then sounds
+  that much later than the others.
+- Only effects are offered; synthesizers and samplers can't be inserted.
+:::
+
 ## Sound
 
 Guitar and bass tracks play with Taktloft's own guitar sound: every string is modelled, and
@@ -70,7 +107,8 @@ play through a built-in amp with a speaker cabinet, chosen from the sound stored
 (its amp and pedals, or else the instrument): clean, crunch, high gain or bass. A distorted
 part therefore sounds distorted, and a clean one stays clean. Acoustic and nylon-string
 guitars play without an amp. Every other instrument plays with General MIDI sounds from the free *MuseScore General* SoundFont,
-which comes with the installers. Plugins come later. If you built Taktloft from source, put the
+which comes with the installers. Effect plugins can be added
+([Add plugins](#add-plugins-effects)). If you built Taktloft from source, put the
 SoundFont in place first; see
 [Install Taktloft](/getting-started/install/#sounds).
 

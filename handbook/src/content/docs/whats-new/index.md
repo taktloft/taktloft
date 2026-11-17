@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- VST3 and CLAP effect plugins on every track and on the master, added, reordered and
+  bypassed while the song plays, with their own windows
+  ([Add plugins](/getting-started/play/#add-plugins-effects)). Not saved with the song yet.
 - A mixer for every track: mute, solo, volume and pan, and a master volume, in the track list.
   Songs start with the volume and pan from their Guitar Pro file
   ([Mix the tracks](/getting-started/play/#mix-the-tracks)).

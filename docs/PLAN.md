@@ -1194,8 +1194,22 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     (GP7/8 ChannelStrip, GP5 channel table; the fader taper to dB is a guess, vault note
     gp-file-format); strips in the track list, Tauri commands and `/api/mixer`; `audiocheck
     transport --offline` takes `--mute/--solo/--volume/--pan/--master`. Inserts (plugins, the
-    amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: plugin
-    inserts (VST3/CLAP); saving the mix with the song; volume/pan automation from the file.
+    amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: saving the mix
+    with the song; volume/pan automation from the file.
+13. ✔ Plugin inserts (2026-11-17, [ADR 0002](adr/0002-audio-and-plugins.md) "Plugin inserts"):
+    VST3 and CLAP effects on every track and on the master (up to 8 each). A background scan
+    (`player::Catalog`, cached in the app's config folder, run when the list is first opened;
+    extra folders in `TAKTLOFT_PLUGIN_PATH`), a *plugin host thread* that owns the
+    `plugins::Plugin`s, runs the plugin main loop and opens editor windows (so the Tauri app
+    and the devserver both host them), and `player::Inserts`, the song's per-track lists that
+    survive re-compiles and graph rebuilds like the mix. Changes while playing are **live**:
+    `Command::Inserts` carries a boxed `InsertChange` (add / remove / move) that the audio
+    thread applies between blocks into chains that reserved room for 8 at build time, and
+    returns in the trash ring, so nothing allocates or frees there (test with the counting
+    allocator); bypass is a shared atomic. FX button and list in the track strip, Tauri
+    commands, `/api/plugins` and `/api/inserts/*`. Not yet: saving plugins and their state
+    with the song, delay compensation, crash isolation (in-process), per-plugin parameters
+    in the UI, Windows check.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-17
 area: plugins, rust, platforms
 ---
 
@@ -106,6 +106,34 @@ Studio 24c over ASIO), CI release build of `audiocheck`, 2026-11-13.
   overruns (average 9 %), Surge XT alone 10 (13 %); at 24 copies of the pair the average is
   76 % but single buffers reach 684 %.
 
+### As inserts in the app (M1, 2026-11-17)
+
+All **verified**: own measurement, devserver with the player's inserts, Linux, 2026-11-17.
+
+- A scan of `~/.clap` and `~/.vst3` with Dragonfly (four reverbs), Airwindows Consolidated and
+  Surge XT Effects finds 12 plugins in the devserver (6 CLAP, 6 VST3) in under a second; all
+  report as effects. Loading a plugin as an insert takes tens of milliseconds for Dragonfly.
+- One dedicated thread that owns every `Plugin` and runs `MainLoop::run_once` works for the
+  CLAP and the VST3 reverbs; the audio thread gets the processors. Scanning on yet another
+  thread works too (factories only; no editors involved).
+- Dragonfly Hall Reverb as an insert (CLAP and VST3) plays into the PulseAudio null sink; the
+  monitor recording shows the reverb tail after Pause (-75 dB and -94 dB in the next two
+  half seconds, silence without it or when bypassed), and the same when the plugin is added
+  1.5 s into playback. CLAP and VST3 give the same levels (same DPF code).
+- Adding, moving and removing inserts on the running graph does not allocate on the audio
+  thread (counting allocator test): chains reserve room up front; the removed insert goes
+  back to the main thread inside the command box.
+- Editors of two Dragonfly reverbs (CLAP and VST3) open at once under `xvfb-run` and draw fully
+  (screenshot with `xwd`). **Surge XT Effects' VST3 editor kills the process under a bare Xvfb**
+  ("BadAtom, X_ChangeProperty, atom 0"), also with `audiocheck scan --load --editor`, so not
+  caused by the inserts; probably JUCE wants window-manager atoms that Xvfb without a window
+  manager lacks (**unverified**; not checked on a real desktop).
+- Where to get the Linux builds for testing (GitHub releases, **verified** 2026-11-17): Dragonfly
+  Reverb 3.2.10 `dragonfly-reverb-3.2.10-linux-x86_64.tar.xz`; Airwindows Consolidated rolling
+  release `DAWPlugin`, `AirwindowsConsolidated-2026-11-15-59a227e-Linux.zip`; Surge XT 1.3.4
+  `surge-xt-linux-1.3.4-pluginsonly.tar.gz` (contains "Surge XT Effects" as CLAP and VST3).
+  Copy the bundles to `~/.clap` and `~/.vst3`; never commit them.
+
 ## Dead ends
 
 - Running the downloaded plugin binaries (`audiocheck scan --load`) and building clack's
@@ -129,3 +157,4 @@ Studio 24c over ASIO), CI release build of `audiocheck`, 2026-11-13.
 - 2026-11-10: results with the real test-set-A plugins on Linux (load, editors, load figures,
   Dragonfly's periodic work, DPF teardown warning)
 - 2026-11-13: Windows results (38 plugins with editors, ASIO live chains, spikes per thread)
+- 2026-11-17: plugins as inserts in the app (host thread, scan, live changes, tail measurement)

@@ -24,29 +24,42 @@
 //! cancelled by starting the track's guitar events that many frames early; every track keeps
 //! its place in time without delaying the others. [`Settings::no_amp_tracks`] turns it off.
 //!
+//! Plugin inserts (VST3 and CLAP effects on a track or the master) are kept by the player
+//! like the mixer: they belong to the open song and survive every play and graph rebuild
+//! ([`inserts`]). They can be added, removed, reordered and bypassed while the music plays.
+//!
 //! Not yet: note chasing (a note that started before the play position stays silent),
-//! changing the score while it plays, plugins.
+//! changing the score while it plays, saving plugin state with the song, delay compensation
+//! for plugins.
 //!
 //! The mixer (volume, pan, mute and solo per track, master volume) is a [`MixState`] that
 //! belongs to the song, not to a play: it starts from the file ([`initial_mix`]), is changed
 //! live through [`Player::set_mix`], and survives every re-compile and graph rebuild.
 
+mod catalog;
 pub mod guitar;
+mod inserts;
 mod mix;
 mod offline;
 mod session;
 
+pub use catalog::{Catalog, PATH_VARIABLE, key as plugin_key};
+pub use inserts::{InsertView, Inserts};
 pub use mix::{
     MAX_DB, MixState, MixUpdate, TrackMix, initial_mix, update_from, volume_db_from_fader,
 };
 pub use offline::{Rendered, render};
 
-pub use session::{FONT_FILE, FONT_VARIABLE, Session, find_soundfont, settings_from, status_json};
+pub use session::{
+    FONT_FILE, FONT_VARIABLE, Session, find_soundfont, json_string, settings_from, status_json,
+};
 
 use std::ops::Range;
 use std::sync::Arc;
 
-use audio::{Engine, Graph, Mixer, Note, Output, OutputRequest, Processor, Sequence, Track};
+use audio::{
+    Engine, Graph, MASTER, Mixer, Note, Output, OutputRequest, Processor, Sequence, Track,
+};
 use model::Score;
 use playback::{Click, Cursor, Performance};
 use synth::{ChannelProgram, SoundFont, SoundFontInstrument};
@@ -70,6 +83,8 @@ pub enum Error {
     Synth(#[from] synth::Error),
     #[error("the score has no bar {0}")]
     NoBar(usize),
+    #[error("{0}")]
+    Plugin(String),
 }
 
 /// How to play.
@@ -306,6 +321,8 @@ pub struct Player {
     mix: MixState,
     /// The running graph's controls (its channels: one per score track, then the metronome).
     mixer: Option<Arc<Mixer>>,
+    /// The plugin inserts of the song; kept across plays and graph rebuilds.
+    inserts: Inserts,
 }
 
 impl Player {
@@ -321,6 +338,141 @@ impl Player {
             timeline: None,
             mix: MixState::default(),
             mixer: None,
+            inserts: Inserts::new(),
+        }
+    }
+
+    /// The song's plugin inserts.
+    pub fn inserts(&self) -> &Inserts {
+        &self.inserts
+    }
+
+    /// Takes in the inserts the audio thread has handed back (removed ones, whose plugins
+    /// are shut down here).
+    fn reclaim(&mut self) {
+        if let Some(engine) = &mut self.engine {
+            for insert in engine.take_removed() {
+                self.inserts.returned(insert);
+            }
+        }
+    }
+
+    /// The sample rate plugins have to be activated for: the running engine's, else what the
+    /// device offers.
+    fn plugin_rate(&mut self) -> Result<u32, Error> {
+        if self.engine.is_some() {
+            return Ok(self.sample_rate as u32);
+        }
+        Ok(Output::open(&self.request)?.sample_rate())
+    }
+
+    /// Puts plugin `info` at `index` of the chain of `track` (0-based, or [`audio::MASTER`]),
+    /// one of `tracks` tracks. While the music plays it is heard at once, without the audio
+    /// thread allocating. Returns the insert's id. Loading takes as long as the plugin needs
+    /// (hundreds of milliseconds).
+    pub fn add_insert(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        index: usize,
+        info: &plugins::PluginInfo,
+    ) -> Result<u64, Error> {
+        if track != MASTER && track >= tracks {
+            return Err(Error::Plugin(format!("the song has no track {track}")));
+        }
+        self.reclaim();
+        let rate = self.plugin_rate()?;
+        if self.engine.is_none() && self.inserts.rate().is_some_and(|r| r != rate) {
+            self.inserts.reload(rate);
+        }
+        let insert = self
+            .inserts
+            .load(track, index, info, rate)
+            .map_err(Error::Plugin)?;
+        let id = insert.id;
+        match &mut self.engine {
+            Some(engine) => {
+                if let Err(back) = engine.add_insert(track, index, insert) {
+                    self.inserts.park(back);
+                    self.inserts.remove(id);
+                    return Err(Error::Plugin("the audio engine is busy, try again".into()));
+                }
+            }
+            None => self.inserts.park(insert),
+        }
+        Ok(id)
+    }
+
+    /// Takes insert `id` out of the song; its plugin is shut down (when the audio thread has
+    /// let go of it, if the music plays).
+    pub fn remove_insert(&mut self, id: u64) -> bool {
+        self.reclaim();
+        self.inserts.close_editor(id);
+        let Some((track, parked)) = self.inserts.remove(id) else {
+            return false;
+        };
+        if !parked
+            && !self
+                .engine
+                .as_mut()
+                .is_some_and(|engine| engine.remove_insert(track, id))
+        {
+            // No engine to take it back from (or its queue is full): the processor is lost
+            // with the graph, the plugin is shut down without it.
+            self.inserts.returned_lost(id);
+        }
+        true
+    }
+
+    /// Moves insert `id` to position `to` of its chain.
+    pub fn move_insert(&mut self, id: u64, to: usize) -> bool {
+        let Some(track) = self.inserts.reorder(id, to) else {
+            return false;
+        };
+        let to = self.inserts.find(id).map_or(to, |(_, i)| i);
+        if let Some(engine) = &mut self.engine {
+            engine.move_insert(track, id, to);
+        }
+        true
+    }
+
+    pub fn set_insert_bypass(&mut self, id: u64, bypass: bool) -> bool {
+        self.inserts.set_bypass(id, bypass)
+    }
+
+    pub fn open_insert_editor(&mut self, id: u64) -> Result<(), Error> {
+        self.inserts.open_editor(id).map_err(Error::Plugin)
+    }
+
+    pub fn close_insert_editor(&mut self, id: u64) {
+        self.inserts.close_editor(id);
+    }
+
+    /// Another song has been opened: its inserts start empty. Stops the engine (the next
+    /// play opens it again).
+    pub fn reset_inserts(&mut self) {
+        self.release_engine();
+        self.inserts.clear();
+    }
+
+    /// Stops the engine and parks the inserts of its graph.
+    fn release_engine(&mut self) {
+        let Some(engine) = self.engine.take() else {
+            return;
+        };
+        self.mixer = None;
+        match engine.stop_with_removed() {
+            Ok((mut graph, removed)) => {
+                for insert in removed {
+                    self.inserts.returned(insert);
+                }
+                for (_, insert) in graph.take_inserts() {
+                    self.inserts.park(insert);
+                }
+            }
+            // The audio thread didn't answer: its graph, and the plugins' processors, are
+            // gone.
+            Err(_) => self.inserts.clear(),
         }
     }
 
@@ -375,6 +527,7 @@ impl Player {
 
     /// Where playback is. Stops the device's graph once the music has ended.
     pub fn status(&mut self) -> Status {
+        self.reclaim();
         let (Some(engine), Some(timeline)) = (&mut self.engine, &self.timeline) else {
             return Status::Stopped;
         };
@@ -389,21 +542,41 @@ impl Player {
     }
 
     fn start_engine(&mut self, instruments: &[Sound]) -> Result<(), Error> {
-        if let Some(engine) = self.engine.take() {
-            // The old graph's instruments are freed here, on this thread.
-            let _ = engine.stop();
-        }
+        // The old graph's instruments are freed here, on this thread; its inserts are kept.
+        self.release_engine();
         let output = Output::open(&self.request)?;
         let sample_rate = output.sample_rate();
+        if self.inserts.rate().is_some_and(|r| r != sample_rate) {
+            self.inserts.reload(sample_rate);
+        }
+        self.inserts.drop_beyond(instruments.len());
         let mixer = mixer_for(&self.mix, instruments.len());
-        let (tracks, latencies) = tracks(&self.font, instruments, sample_rate)?;
-        let graph = Graph::new_mixed(tracks, Vec::new(), mixer.clone());
-        self.engine = Some(Engine::start(&output, graph)?);
+        let (mut tracks, latencies) = tracks(&self.font, instruments, sample_rate)?;
+        for (i, track) in tracks.iter_mut().enumerate().take(instruments.len()) {
+            track.inserts = self.inserts.take_parked(i);
+        }
+        let master = self.inserts.take_parked(MASTER);
+        let graph = Graph::new_mixed(tracks, master, mixer.clone());
+        self.engine = match Engine::start(&output, graph) {
+            Ok(engine) => Some(engine),
+            Err(e) => {
+                // The graph, with the plugins' processors, went with the failed start.
+                self.inserts.clear();
+                return Err(e.into());
+            }
+        };
         self.mixer = Some(mixer);
         self.sample_rate = f64::from(sample_rate);
         self.instruments = instruments.to_vec();
         self.latencies = latencies;
         Ok(())
+    }
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        // Plugins are deactivated on this side, with their processors back from the engine.
+        self.release_engine();
     }
 }
 

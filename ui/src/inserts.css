@@ -1,0 +1,211 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The plugin inserts under a track's mixer strip (inserts.tsx). Colours come from the theme
+   variables in style.css, so both themes work. */
+
+.strip .mix-toggle,
+.fx-button {
+  flex: none;
+}
+
+.fx-button {
+  white-space: nowrap;
+  min-width: 0;
+  height: 22px;
+  padding: 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.fx-button[aria-expanded="true"],
+.fx-button.has-inserts {
+  border-color: var(--pressed-border);
+}
+
+.fx-button[aria-expanded="true"] {
+  background: var(--pressed);
+}
+
+.inserts {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 4px 0 2px;
+  padding: 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--background);
+  color: var(--text);
+  cursor: default;
+}
+
+.inserts button {
+  min-width: 0;
+  padding: 0 6px;
+  height: 22px;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.inserts button[aria-pressed="true"] {
+  background: var(--pressed);
+  border-color: var(--pressed-border);
+}
+
+.insert-list,
+.picker-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.insert {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 3px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.insert.bypassed .insert-name {
+  color: var(--muted);
+  text-decoration: line-through;
+}
+
+.insert-name {
+  overflow-wrap: anywhere;
+}
+
+.strip {
+  flex-wrap: wrap;
+}
+
+.strip .mix-slider.volume {
+  min-width: 60px;
+}
+
+.insert-format {
+  margin-left: 6px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.insert-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.inserts button {
+  white-space: nowrap;
+}
+
+.insert-buttons button:nth-child(n + 3) {
+  width: 24px;
+}
+
+.inserts-empty,
+.inserts-status,
+.inserts-hint {
+  margin: 0;
+  font-size: 11px;
+  color: var(--muted);
+}
+
+.inserts-status:empty {
+  display: none;
+}
+
+.inserts-status.problem {
+  color: var(--text);
+  border-left: 3px solid var(--pressed-border);
+  padding-left: 6px;
+}
+
+.picker {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.picker-search {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 3px 6px;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  background: var(--button);
+  color: var(--text);
+  font: inherit;
+}
+
+.picker-list {
+  max-height: 180px;
+  overflow-y: auto;
+  border: 1px solid var(--border);
+  border-radius: 4px;
+}
+
+.picker-list:empty {
+  display: none;
+}
+
+.picker-list .picker-item {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  width: 100%;
+  height: auto;
+  min-height: 24px;
+  padding: 3px 6px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  text-align: left;
+  font-size: 12px;
+}
+
+.picker-list .picker-item:hover,
+.picker-list .picker-item:focus-visible {
+  background: var(--pressed);
+}
+
+.picker-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.picker-vendor {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px;
+  color: var(--muted);
+}
+
+.picker-buttons {
+  display: flex;
+  gap: 4px;
+}
+
+.master-block {
+  border-top: 1px solid var(--border);
+}
+
+.master-block .master {
+  border-top: 0;
+}
+
+.master-block .inserts {
+  margin: 0 10px 8px;
+}

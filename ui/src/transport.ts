@@ -48,6 +48,52 @@ export interface MixState {
 /** A change to one track (`track`) or the master (`master`, in decibels). */
 export type MixChange = Partial<TrackMix> & { master?: number };
 
+/** An installed plugin that can be an insert (`player::Catalog::to_json`). */
+export interface PluginEntry {
+  /** What to pass to `addInsert`. */
+  key: string;
+  name: string;
+  vendor: string;
+  format: "CLAP" | "VST3";
+  kind: "effect" | "other";
+}
+
+/** The installed plugins; `scanning` while the first scan or a rescan is running. */
+export interface PluginList {
+  scanning: boolean;
+  /** Plugin files that failed to load in the last scan. */
+  failed: number;
+  plugins: PluginEntry[];
+}
+
+/** One plugin insert on a track or the master (`player::Session::inserts_json`). */
+export interface InsertInfo {
+  id: number;
+  name: string;
+  format: "CLAP" | "VST3";
+  bypass: boolean;
+  /** The plugin's reported latency in frames. */
+  latency: number;
+  /** The plugin has a window of its own. */
+  editor: boolean;
+  editorOpen: boolean;
+}
+
+/** The inserts of the open song: per track and on the master, in processing order. */
+export interface InsertState {
+  /** How many inserts a track has room for. */
+  max: number;
+  master: InsertInfo[];
+  tracks: InsertInfo[][];
+}
+
+/** What can be done to an insert that is there. */
+export type InsertAction =
+  | { action: "remove" }
+  | { action: "move"; to: number }
+  | { action: "bypass"; on: boolean }
+  | { action: "editor"; on: boolean };
+
 /** Why a song couldn't be opened (the UI words the message from the catalog). */
 export interface OpenProblem {
   /** `unreadable`: the file can't be read; `unsupported`: not a Guitar Pro file we import. */
@@ -111,6 +157,16 @@ export interface Transport {
   mixer(): Promise<MixState>;
   /** Changes the mixer; heard at once while playing. `track` is null for the master. */
   setMixer(track: number | null, change: MixChange): Promise<void>;
+  /** The installed plugins; the first call starts a scan if there is no list yet. */
+  plugins(): Promise<PluginList>;
+  /** Scans for plugins again, in the background. */
+  rescanPlugins(): Promise<void>;
+  /** The plugin inserts of the open song (empty after opening another song). */
+  inserts(): Promise<InsertState>;
+  /** Puts a plugin (by its `key`) at the end of a track's inserts (`track` null: the master). */
+  addInsert(track: number | null, plugin: string): Promise<InsertState>;
+  /** Removes, moves, bypasses an insert or opens its window; throws with the reason. */
+  changeInsert(id: number, change: InsertAction): Promise<InsertState>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
 }
@@ -212,6 +268,25 @@ class TauriTransport implements Transport {
       solo: change.solo ?? null,
       master: change.master ?? null,
     });
+  }
+  async plugins(): Promise<PluginList> {
+    return JSON.parse((await this.tauri.core.invoke("plugins")) as string) as PluginList;
+  }
+  async rescanPlugins() {
+    await this.tauri.core.invoke("rescan_plugins");
+  }
+  async inserts(): Promise<InsertState> {
+    return JSON.parse((await this.tauri.core.invoke("inserts")) as string) as InsertState;
+  }
+  async addInsert(track: number | null, plugin: string): Promise<InsertState> {
+    return JSON.parse((await this.tauri.core.invoke("insert_add", { track, plugin })) as string) as InsertState;
+  }
+  async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
+    const to = change.action === "move" ? change.to : null;
+    const on = change.action === "bypass" || change.action === "editor" ? change.on : null;
+    return JSON.parse(
+      (await this.tauri.core.invoke("insert_change", { id, action: change.action, to, on })) as string,
+    ) as InsertState;
   }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
@@ -357,6 +432,39 @@ class HttpTransport implements Transport {
     if (change.solo !== undefined) params.set("solo", change.solo ? "1" : "0");
     if (change.master !== undefined) params.set("master", String(change.master));
     await fetch(`api/mixer?${params}`, { method: "POST" });
+  }
+  async plugins(): Promise<PluginList> {
+    const response = await fetch("api/plugins");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as PluginList;
+  }
+  async rescanPlugins() {
+    await fetch("api/plugins/scan", { method: "POST" });
+  }
+  async inserts(): Promise<InsertState> {
+    const response = await fetch("api/inserts");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as InsertState;
+  }
+  private async insertRequest(path: string): Promise<InsertState> {
+    const response = await fetch(path, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as InsertState;
+  }
+  async addInsert(track: number | null, plugin: string): Promise<InsertState> {
+    const where = track === null ? "master" : String(track);
+    return this.insertRequest(`api/inserts/add?track=${where}&plugin=${encodeURIComponent(plugin)}`);
+  }
+  async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
+    const extra =
+      change.action === "move"
+        ? `&to=${change.to}`
+        : change.action === "bypass"
+          ? `&on=${change.on ? 1 : 0}`
+          : change.action === "editor"
+            ? `&open=${change.on ? 1 : 0}`
+            : "";
+    return this.insertRequest(`api/inserts/${change.action}?id=${id}${extra}`);
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

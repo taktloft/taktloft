@@ -873,7 +873,7 @@ fn play(args: PlayArgs) -> Result<()> {
             for info in &effect_infos {
                 let (plugin, processor) = Plugin::load(info, &host_info(), setup)?;
                 loaded_plugins.push(plugin);
-                inserts.push(processor);
+                inserts.push(audio::Insert::new(inserts.len() as u64, processor));
             }
             tracks.push(Track {
                 name: format!("copy {copy} part {i}"),

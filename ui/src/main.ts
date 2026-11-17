@@ -13,6 +13,7 @@ import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
 import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
+import { createInsertsController } from "./inserts";
 import { TrackList } from "./tracks";
 import {
   connect,
@@ -298,6 +299,7 @@ async function openSong(source: SongSource): Promise<void> {
     loopButton.setAttribute("aria-pressed", "false");
     await view.reopen();
     void refreshMixer();
+    void inserts.refresh();
     showTitle(name);
     status.textContent = m.opened({ name });
   } catch (error) {
@@ -370,12 +372,17 @@ function changeMix(track: number | null, change: MixChange): void {
 
 void refreshMixer();
 
+/** The plugin inserts of the open song. */
+const inserts = createInsertsController(transport);
+void inserts.refresh();
+
 render(
   () =>
     createComponent(TrackList, {
       tracks,
       mix,
       onMix: changeMix,
+      inserts,
       onShow: (shown: number[] | null) => void view.showTracks(shown),
       onLeave: () => canvas.focus(),
     }),

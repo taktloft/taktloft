@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
-use crate::graph::{Command, Cue, Graph};
+use crate::graph::{Command, Cue, Discard, Graph, Insert, InsertChange};
 use crate::sequence::Sequence;
 use crate::stats::Stats;
 use crate::{Error, MAX_BLOCK, alloc};
@@ -184,8 +184,10 @@ pub struct Engine {
     stream: cpal::Stream,
     commands: rtrb::Producer<Command>,
     returned: rtrb::Consumer<Box<Graph>>,
-    /// Cues the audio thread is done with, to be freed here.
-    trash: rtrb::Consumer<Box<Cue>>,
+    /// Cues and insert changes the audio thread is done with, to be freed here.
+    trash: rtrb::Consumer<Discard>,
+    /// Inserts the audio thread took out of the graph, until [`Engine::take_removed`].
+    removed: Vec<Insert>,
     transport: Arc<Transport>,
     stats: Arc<Stats>,
     error_kinds: Arc<std::sync::atomic::AtomicU32>,
@@ -282,6 +284,7 @@ impl Engine {
             commands,
             returned,
             trash,
+            removed: Vec::new(),
             transport,
             stats,
             error_kinds,
@@ -319,6 +322,59 @@ impl Engine {
             .is_ok()
     }
 
+    /// Changes a chain of inserts of track `track` ([`crate::MASTER`] for the master chain),
+    /// between two blocks, without the audio thread allocating or freeing anything. The
+    /// insert is given back if the queue is full.
+    pub fn add_insert(&mut self, track: usize, index: usize, insert: Insert) -> Result<(), Insert> {
+        self.empty_trash();
+        let change = InsertChange::Add {
+            track,
+            index,
+            insert: Some(insert),
+        };
+        match self.commands.push(Command::Inserts(Box::new(change))) {
+            Ok(()) => Ok(()),
+            Err(rtrb::PushError::Full(Command::Inserts(change))) => match *change {
+                InsertChange::Add { insert, .. } => Err(insert.expect("put in above")),
+                _ => unreachable!(),
+            },
+            Err(_) => unreachable!(),
+        }
+    }
+
+    /// Takes insert `id` out of a chain; it arrives in [`Engine::take_removed`] once the audio
+    /// thread has done it. False if the queue is full.
+    pub fn remove_insert(&mut self, track: usize, id: u64) -> bool {
+        self.empty_trash();
+        let change = InsertChange::Remove {
+            track,
+            id,
+            removed: None,
+        };
+        self.commands
+            .push(Command::Inserts(Box::new(change)))
+            .is_ok()
+    }
+
+    /// Moves insert `id` to position `to` of its chain. False if the queue is full.
+    pub fn move_insert(&mut self, track: usize, id: u64, to: usize) -> bool {
+        self.empty_trash();
+        self.commands
+            .push(Command::Inserts(Box::new(InsertChange::Move {
+                track,
+                id,
+                to,
+            })))
+            .is_ok()
+    }
+
+    /// The inserts the audio thread has taken out of the graph since the last call (removed
+    /// ones, and ones that didn't fit), for their owner to shut down on this thread.
+    pub fn take_removed(&mut self) -> Vec<Insert> {
+        self.empty_trash();
+        std::mem::take(&mut self.removed)
+    }
+
     /// Frames played since the last cue, as of the last callback.
     pub fn position(&self) -> u64 {
         self.transport.position.load(Ordering::Acquire)
@@ -334,9 +390,9 @@ impl Engine {
         self.transport.latency_us.load(Ordering::Relaxed) as f64 * 1e-6
     }
 
-    /// Frees the cues the audio thread has handed back.
+    /// Frees the cues the audio thread has handed back and keeps the inserts.
     fn empty_trash(&mut self) {
-        while self.trash.pop().is_ok() {}
+        drain_trash(&mut self.trash, &mut self.removed);
     }
 
     /// The kinds of errors the driver has reported so far.
@@ -352,7 +408,13 @@ impl Engine {
 
     /// Stops processing and returns the graph, so its processors can be released on this
     /// thread.
-    pub fn stop(mut self) -> Result<Graph, Error> {
+    pub fn stop(self) -> Result<Graph, Error> {
+        self.stop_with_removed().map(|(graph, _)| graph)
+    }
+
+    /// Like [`Engine::stop`], with the inserts the audio thread had taken out of the graph
+    /// that no one has collected yet.
+    pub fn stop_with_removed(mut self) -> Result<(Graph, Vec<Insert>), Error> {
         const TIMEOUT_MS: u64 = 2000;
         let _ = self.commands.push(Command::Shutdown);
         let deadline = Instant::now() + Duration::from_millis(TIMEOUT_MS);
@@ -365,8 +427,31 @@ impl Engine {
             }
             std::thread::sleep(Duration::from_millis(1));
         };
-        drop(self.stream);
-        graph.map(|g| *g).ok_or(Error::ShutdownTimeout(TIMEOUT_MS))
+        // The stream is gone, so the audio thread is done: whatever it left is in the trash.
+        let Engine {
+            stream,
+            mut trash,
+            mut removed,
+            ..
+        } = self;
+        drop(stream);
+        drain_trash(&mut trash, &mut removed);
+        graph
+            .map(|g| (*g, removed))
+            .ok_or(Error::ShutdownTimeout(TIMEOUT_MS))
+    }
+}
+
+/// Frees the cues in `trash` and collects the inserts in it.
+fn drain_trash(trash: &mut rtrb::Consumer<Discard>, removed: &mut Vec<Insert>) {
+    while let Ok(discard) = trash.pop() {
+        if let Discard::Change(change) = discard {
+            match *change {
+                InsertChange::Remove { removed: r, .. } => removed.extend(r),
+                InsertChange::Add { insert, .. } => removed.extend(insert),
+                InsertChange::Move { .. } => {}
+            }
+        }
     }
 }
 
@@ -375,9 +460,9 @@ struct Callback {
     graph: Option<Box<Graph>>,
     commands: rtrb::Consumer<Command>,
     returned: rtrb::Producer<Box<Graph>>,
-    trash: rtrb::Producer<Box<Cue>>,
-    /// A used cue that didn't fit into `trash`; sent on the next callback.
-    held: Option<Box<Cue>>,
+    trash: rtrb::Producer<Discard>,
+    /// Something used that didn't fit into `trash`; sent on the next callback.
+    held: Option<Discard>,
     transport: Arc<Transport>,
     stats: Arc<Stats>,
     sample_rate: f64,
@@ -412,10 +497,10 @@ impl Callback {
         alloc::set_audio_thread(true);
         let frames = data.len() / self.channels;
 
-        if let Some(cue) = self.held.take()
-            && let Err(rtrb::PushError::Full(cue)) = self.trash.push(cue)
+        if let Some(used) = self.held.take()
+            && let Err(rtrb::PushError::Full(used)) = self.trash.push(used)
         {
-            self.held = Some(cue);
+            self.held = Some(used);
         }
         while let Ok(command) = self.commands.pop() {
             match command {
@@ -436,8 +521,23 @@ impl Callback {
                     if let Some(graph) = &mut self.graph {
                         graph.cue(&mut cue);
                     }
-                    if let Err(rtrb::PushError::Full(cue)) = self.trash.push(cue) {
-                        self.held = Some(cue);
+                    if let Err(rtrb::PushError::Full(used)) = self.trash.push(Discard::Cue(cue)) {
+                        self.held = Some(used);
+                    }
+                }
+                Command::Inserts(mut change) => {
+                    if self.held.is_some() {
+                        // As for cues: leaking beats freeing a plugin on this thread.
+                        std::mem::forget(change);
+                        continue;
+                    }
+                    if let Some(graph) = &mut self.graph {
+                        graph.change_inserts(&mut change);
+                    }
+                    if let Err(rtrb::PushError::Full(used)) =
+                        self.trash.push(Discard::Change(change))
+                    {
+                        self.held = Some(used);
                     }
                 }
                 Command::Shutdown => {

@@ -27,6 +27,20 @@
 //!                                  changes track N (any of the four) and/or the master
 //!                                  volume (`master`, no track needed), heard at once; answers
 //!                                  with the mixer as GET does
+//! GET  /api/plugins                the installed plugins that can be inserts, scanned in the
+//!                                  background the first time: {"scanning":bool,"failed":N,
+//!                                  "plugins":[{"key","name","vendor","format","kind"}]}
+//! POST /api/plugins/scan           scan again
+//! GET  /api/inserts                the plugin inserts of the open song: {"max":8,"master":[…],
+//!                                  "tracks":[[{"id","name","format","bypass","latency",
+//!                                  "editor","editorOpen"}…]…]}; reset by /api/open
+//! POST /api/inserts/add?track=N|master&plugin=KEY[&index=I]   adds a plugin, heard at once
+//! POST /api/inserts/remove?id=ID
+//! POST /api/inserts/move?id=ID&to=I
+//! POST /api/inserts/bypass?id=ID&on=0|1
+//! POST /api/inserts/editor?id=ID&open=0|1   the plugin's own window (needs a display)
+//!                                  each answers with the inserts as GET does (400 with a
+//!                                  message if the change can't be made)
 //! GET  /api/playback               where playback is (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
 //! ```
@@ -60,6 +74,9 @@ struct Args {
     /// SoundFont for playback (default: TAKTLOFT_SOUNDFONT, or sounds/MuseScore_General.sf3)
     #[arg(long)]
     soundfont: Option<PathBuf>,
+    /// Where to cache the list of installed plugins (default: none, scan on every start)
+    #[arg(long)]
+    plugin_cache: Option<PathBuf>,
 }
 
 fn main() -> Result<()> {
@@ -82,7 +99,11 @@ fn main() -> Result<()> {
     );
     let engine = Arc::new(Mutex::new(engine));
     let font = player::find_soundfont(args.soundfont.as_deref(), None);
-    let session = Arc::new(Mutex::new(player::Session::new(font, Default::default())));
+    let mut session = player::Session::new(font, Default::default());
+    if let Some(cache) = &args.plugin_cache {
+        session.set_plugin_cache(cache.clone());
+    }
+    let session = Arc::new(Mutex::new(session));
     let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
     let start: Arc<Option<String>> = Arc::new(args.file.as_ref().map(|path| {
         path.file_name().map_or_else(
@@ -250,6 +271,63 @@ fn serve(
                 let json = session.mixer(score).to_json();
                 (200, "application/json", json.into_bytes())
             }
+            ("GET", "/api/plugins") => {
+                let json = session.lock().unwrap().plugins_json();
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", "/api/plugins/scan") => {
+                session.lock().unwrap().rescan_plugins();
+                (204, "text/plain", Vec::new())
+            }
+            ("GET", "/api/inserts") => {
+                let engine = engine.lock().unwrap();
+                let json = session
+                    .lock()
+                    .unwrap()
+                    .inserts_json(engine.document().score());
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", p) if p.starts_with("/api/inserts/") => {
+                let id = param("id").map(|v| v as u64).unwrap_or(0);
+                let engine = engine.lock().unwrap();
+                let score = engine.document().score();
+                let mut session = session.lock().unwrap();
+                let result: Result<(), String> = match &p["/api/inserts/".len()..] {
+                    "add" => {
+                        let track = match text_param("track") {
+                            Some("master") => None,
+                            _ => Some(param("track").unwrap_or(0.0) as usize),
+                        };
+                        let key = text_param("plugin").map(percent_decode).unwrap_or_default();
+                        session
+                            .add_insert(score, track, param("index").map(|i| i as usize), &key)
+                            .map(|_| ())
+                    }
+                    "remove" => session
+                        .remove_insert(id)
+                        .then_some(())
+                        .ok_or_else(|| "no such insert".to_string()),
+                    "move" => session
+                        .move_insert(id, param("to").unwrap_or(0.0) as usize)
+                        .then_some(())
+                        .ok_or_else(|| "no such insert".to_string()),
+                    "bypass" => session
+                        .set_insert_bypass(id, param("on").is_some_and(|v| v != 0.0))
+                        .then_some(())
+                        .ok_or_else(|| "no such insert".to_string()),
+                    "editor" => {
+                        session.set_insert_editor(id, param("open").is_some_and(|v| v != 0.0))
+                    }
+                    _ => Err("unknown request".to_string()),
+                };
+                match result {
+                    Ok(()) => {
+                        let json = session.inserts_json(score);
+                        (200, "application/json", json.into_bytes())
+                    }
+                    Err(message) => (400, "text/plain", message.into_bytes()),
+                }
+            }
             ("POST", "/api/pause") => {
                 session.lock().unwrap().pause();
                 (204, "text/plain", Vec::new())
@@ -281,6 +359,27 @@ fn serve(
         writer.write_all(&response)?;
         writer.flush()?;
     }
+}
+
+/// A query value with its `%XX` escapes resolved.
+fn percent_decode(text: &str) -> String {
+    let bytes = text.as_bytes();
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut i = 0;
+    while i < bytes.len() {
+        let hex = |b: u8| (b as char).to_digit(16);
+        if bytes[i] == b'%'
+            && i + 2 < bytes.len()
+            && let (Some(h), Some(l)) = (hex(bytes[i + 1]), hex(bytes[i + 2]))
+        {
+            out.push((h * 16 + l) as u8);
+            i += 3;
+        } else {
+            out.push(bytes[i]);
+            i += 1;
+        }
+    }
+    String::from_utf8_lossy(&out).into_owned()
 }
 
 /// `text` as a JSON string.

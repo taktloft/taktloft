@@ -10,9 +10,13 @@
 // decibels and a pan slider; the master volume is at the bottom of the panel. Double-click a
 // slider to reset it. With the list focused, M and S mute and solo the active track. Mute and
 // solo change what is heard, never which tracks the score shows.
+//
+// The strip's "FX" button opens the track's plugin inserts (inserts.tsx) below it; the master
+// has one too.
 
-import { createSignal, For, type JSX } from "solid-js";
+import { createSignal, For, type JSX, Show } from "solid-js";
 import { m } from "./i18n";
+import { type InsertsController, InsertPanel } from "./inserts";
 import type { TrackInfo } from "./protocol";
 import type { MixState, TrackMix } from "./transport";
 
@@ -127,6 +131,8 @@ export interface TrackListProps {
   mix: () => MixState;
   /** Changes one track's mixer settings, or the master volume (track null, `master`). */
   onMix: (track: number | null, change: Partial<TrackMix> & { master?: number }) => void;
+  /** The plugin inserts of the open song. */
+  inserts: InsertsController;
   /** Show only these tracks (sorted), or every track (null). */
   onShow: (tracks: number[] | null) => void;
   /** Escape: back to the score. */
@@ -137,6 +143,17 @@ type Choice = "only" | "toggle" | "range";
 
 export function TrackList(props: TrackListProps) {
   const [active, setActive] = createSignal(0);
+  /** Whose inserts are open: a track number, "master", or none. */
+  const [fx, setFx] = createSignal<number | "master" | null>(null);
+  const toggleFx = (which: number | "master") => setFx(fx() === which ? null : which);
+  const closeFx = (id: string) => {
+    setFx(null);
+    document.getElementById(id)?.focus();
+  };
+  const fxText = (track: number | null) => {
+    const count = props.inserts.of(track).length;
+    return count > 0 ? m.fxWithCount({ count }) : m.fx();
+  };
   /** Where a Shift range starts: the last track clicked without Shift. */
   let anchor = 0;
   const allShown = () => props.tracks().every((t) => t.shown);
@@ -287,6 +304,21 @@ export function TrackList(props: TrackListProps) {
                   >
                     {m.mixSoloShort()}
                   </button>
+                  <button
+                    type="button"
+                    id={`fx-${index()}`}
+                    class="fx-button"
+                    classList={{ "has-inserts": props.inserts.of(index()).length > 0 }}
+                    aria-expanded={fx() === index()}
+                    aria-label={m.fxLabel({ count: props.inserts.of(index()).length })}
+                    title={m.fxTooltip()}
+                    onClick={() => {
+                      toggleFx(index());
+                      if (fx() === index()) void props.inserts.refresh();
+                    }}
+                  >
+                    {fxText(index())}
+                  </button>
                   <input
                     type="range"
                     class="mix-slider volume"
@@ -314,13 +346,36 @@ export function TrackList(props: TrackListProps) {
                     onDblClick={() => props.onMix(index(), { pan: 0 })}
                   />
                 </div>
+                <Show when={fx() === index()}>
+                  <InsertPanel
+                    ctl={props.inserts}
+                    track={index()}
+                    label={m.insertsOf({ track: track.name || m.trackUnnamed({ number: index() + 1 }) })}
+                    onClose={() => closeFx(`fx-${index()}`)}
+                  />
+                </Show>
               </li>
             );
           }}
         </For>
       </ul>
+      <div class="master-block">
       <div class="master" role="group" aria-label={m.mixMaster()}>
-        <span class="master-label">{m.mixMaster()}</span>
+        <button
+          type="button"
+          id="fx-master"
+          class="fx-button"
+          classList={{ "has-inserts": props.inserts.of(null).length > 0 }}
+          aria-expanded={fx() === "master"}
+          aria-label={m.fxLabelMaster({ count: props.inserts.of(null).length })}
+          title={m.fxTooltipMaster()}
+          onClick={() => {
+            toggleFx("master");
+            if (fx() === "master") void props.inserts.refresh();
+          }}
+        >
+          {fxText(null)}
+        </button>
         <input
           type="range"
           class="mix-slider volume"
@@ -337,6 +392,15 @@ export function TrackList(props: TrackListProps) {
             if (event.key === "Escape") props.onLeave();
           }}
         />
+      </div>
+      <Show when={fx() === "master"}>
+        <InsertPanel
+          ctl={props.inserts}
+          track={null}
+          label={m.insertsOf({ track: m.insertsMaster() })}
+          onClose={() => closeFx("fx-master")}
+        />
+      </Show>
       </div>
       <p class="panel-hint">
         {m.tracksHint()} {m.mixHint()}
