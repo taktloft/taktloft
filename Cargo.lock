@@ -3898,6 +3898,7 @@ dependencies = [
  "io-gp",
  "model",
  "playback",
+ "plugins",
  "synth",
  "thiserror 2.0.21",
  "timing",

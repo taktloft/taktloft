@@ -16,6 +16,7 @@ audio.workspace = true
 guitar.workspace = true
 model.workspace = true
 playback.workspace = true
+plugins.workspace = true
 synth.workspace = true
 thiserror.workspace = true
 timing.workspace = true

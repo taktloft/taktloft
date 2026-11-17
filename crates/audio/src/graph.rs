@@ -4,6 +4,7 @@
 //! The processing graph: tracks (instrument → inserts) summed into the master chain.
 
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use crate::MAX_BLOCK;
 use crate::mixer::{Mixer, Ramp};
@@ -16,6 +17,76 @@ use crate::sequence::Sequence;
 /// real part.
 const EVENT_CAPACITY: usize = 512;
 
+/// The track number that addresses the master chain in [`InsertChange`]s.
+pub const MASTER: usize = usize::MAX;
+
+/// Inserts a track (or the master chain) has room for; the graph reserves this much when it
+/// is built, so adding one on the audio thread never allocates.
+pub const MAX_INSERTS: usize = 8;
+
+/// An effect in a track's chain (or the master chain): a processor, and what the host
+/// knows about it.
+pub struct Insert {
+    /// Identifies the insert in [`InsertChange`]s; chosen by whoever creates it.
+    pub id: u64,
+    pub processor: Box<dyn Processor>,
+    /// While set, the audio passes the insert untouched. Shared, so the main thread can flip
+    /// it at any time, also while the insert is not in a graph.
+    pub bypass: Arc<AtomicBool>,
+    /// What the plugin reports as its latency, in frames.
+    pub latency: u32,
+}
+
+impl Insert {
+    pub fn new(id: u64, processor: Box<dyn Processor>) -> Insert {
+        Insert {
+            id,
+            processor,
+            bypass: Arc::new(AtomicBool::new(false)),
+            latency: 0,
+        }
+    }
+}
+
+impl std::fmt::Debug for Insert {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Insert")
+            .field("id", &self.id)
+            .field("name", &self.processor.name())
+            .finish()
+    }
+}
+
+/// A change to a chain of inserts, applied between blocks. Boxed, with the room for the
+/// removed insert already in it, so the audio thread neither allocates nor frees: it
+/// returns the box in the trash ([`Discard`]).
+#[derive(Debug)]
+pub enum InsertChange {
+    /// Puts the insert at `index` of the chain (the end if beyond it) of track `track`
+    /// ([`MASTER`] for the master chain). The insert stays in the box (and the box comes
+    /// back) if the chain is full or the track doesn't exist.
+    Add {
+        track: usize,
+        index: usize,
+        insert: Option<Insert>,
+    },
+    /// Takes insert `id` out; it comes back in `removed`.
+    Remove {
+        track: usize,
+        id: u64,
+        removed: Option<Insert>,
+    },
+    /// Moves insert `id` to position `to`.
+    Move { track: usize, id: u64, to: usize },
+}
+
+/// What the audio thread hands back to the main thread to free.
+#[derive(Debug)]
+pub enum Discard {
+    Cue(Box<Cue>),
+    Change(Box<InsertChange>),
+}
+
 /// Messages from the main thread to the audio thread.
 #[derive(Debug)]
 pub enum Command {
@@ -25,6 +96,8 @@ pub enum Command {
     /// all notes released). The old sequences travel back to the main thread in the same box,
     /// so the audio thread frees nothing.
     Cue(Box<Cue>),
+    /// Change a chain of inserts (applied between blocks, without allocating).
+    Inserts(Box<InsertChange>),
     /// Stop processing and send the graph back to the main thread.
     Shutdown,
 }
@@ -40,7 +113,7 @@ pub struct Cue {
 pub struct Track {
     pub name: String,
     pub instrument: Box<dyn Processor>,
-    pub inserts: Vec<Box<dyn Processor>>,
+    pub inserts: Vec<Insert>,
     pub sequence: Sequence,
     /// Fixed linear gain applied before the track is summed into the master (the level the
     /// instrument is balanced at); the mixer's volume, pan, mute and solo come on top.
@@ -85,7 +158,9 @@ impl Job for Slot {
             .instrument
             .process_actions(&self.events, actions, left, right);
         for insert in &mut self.track.inserts {
-            insert.process(&[], left, right);
+            if !insert.bypass.load(Relaxed) {
+                insert.processor.process(&[], left, right);
+            }
         }
     }
 }
@@ -93,7 +168,7 @@ impl Job for Slot {
 /// Everything the audio thread owns while playing.
 pub struct Graph {
     slots: Vec<Slot>,
-    master: Vec<Box<dyn Processor>>,
+    master: Vec<Insert>,
     /// Volume, pan, mute and solo of every track and the master volume, set from the main
     /// thread.
     mixer: Arc<Mixer>,
@@ -111,27 +186,19 @@ pub struct Graph {
 impl Graph {
     /// A graph whose tracks render in parallel on as many threads as make sense for this
     /// machine (one fewer than its cores, at most 8 including the audio thread).
-    pub fn new(tracks: Vec<Track>, master: Vec<Box<dyn Processor>>) -> Graph {
+    pub fn new(tracks: Vec<Track>, master: Vec<Insert>) -> Graph {
         let workers = pool::default_workers(tracks.len());
         Graph::with_workers(tracks, master, workers)
     }
 
     /// Like [`Graph::new`], controlled by `mixer` (see [`Graph::with_mixer`]).
-    pub fn new_mixed(
-        tracks: Vec<Track>,
-        master: Vec<Box<dyn Processor>>,
-        mixer: Arc<Mixer>,
-    ) -> Graph {
+    pub fn new_mixed(tracks: Vec<Track>, master: Vec<Insert>, mixer: Arc<Mixer>) -> Graph {
         let workers = pool::default_workers(tracks.len());
         Graph::with_mixer(tracks, master, workers, mixer)
     }
 
     /// A graph with `workers` helper threads; 0 renders every track on the audio thread.
-    pub fn with_workers(
-        tracks: Vec<Track>,
-        master: Vec<Box<dyn Processor>>,
-        workers: usize,
-    ) -> Graph {
+    pub fn with_workers(tracks: Vec<Track>, master: Vec<Insert>, workers: usize) -> Graph {
         let mixer = Arc::new(Mixer::new(tracks.len()));
         Graph::with_mixer(tracks, master, workers, mixer)
     }
@@ -141,7 +208,7 @@ impl Graph {
     /// the graph plays; their current values are where the graph starts, without a ramp.
     pub fn with_mixer(
         tracks: Vec<Track>,
-        master: Vec<Box<dyn Processor>>,
+        master: Vec<Insert>,
         workers: usize,
         mixer: Arc<Mixer>,
     ) -> Graph {
@@ -149,7 +216,8 @@ impl Graph {
         let slots = tracks
             .into_iter()
             .enumerate()
-            .map(|(i, track)| {
+            .map(|(i, mut track)| {
+                reserve_chain(&mut track.inserts);
                 let (left, right) = mixer.targets(i, any_solo);
                 Slot {
                     ramp_left: Ramp::at(left * track.gain),
@@ -162,6 +230,8 @@ impl Graph {
                 }
             })
             .collect();
+        let mut master = master;
+        reserve_chain(&mut master);
         Graph {
             slots,
             master,
@@ -208,9 +278,9 @@ impl Graph {
         let mut all = Vec::new();
         for slot in slots {
             all.push(slot.track.instrument);
-            all.extend(slot.track.inserts);
+            all.extend(slot.track.inserts.into_iter().map(|i| i.processor));
         }
-        all.extend(master);
+        all.extend(master.into_iter().map(|i| i.processor));
         all
     }
 
@@ -310,7 +380,9 @@ impl Graph {
             dropped += slot.dropped;
         }
         for effect in &mut self.master {
-            effect.process(&[], left, right);
+            if !effect.bypass.load(Relaxed) {
+                effect.processor.process(&[], left, right);
+            }
         }
         self.master_ramp
             .scale_stereo(left, right, self.mixer.master());
@@ -325,10 +397,81 @@ impl Graph {
         self.slots
             .iter_mut()
             .flat_map(|s| {
-                std::iter::once(&mut s.track.instrument).chain(s.track.inserts.iter_mut())
+                std::iter::once(&mut s.track.instrument)
+                    .chain(s.track.inserts.iter_mut().map(|i| &mut i.processor))
             })
-            .chain(self.master.iter_mut())
+            .chain(self.master.iter_mut().map(|i| &mut i.processor))
     }
+
+    /// Takes every insert out of the graph, with the number of the track it was on
+    /// ([`MASTER`] for the master chain), so they can go into another graph. Main thread,
+    /// with the graph back from the engine.
+    pub fn take_inserts(&mut self) -> Vec<(usize, Insert)> {
+        let mut all = Vec::new();
+        for (i, slot) in self.slots.iter_mut().enumerate() {
+            all.extend(slot.track.inserts.drain(..).map(|insert| (i, insert)));
+        }
+        all.extend(self.master.drain(..).map(|insert| (MASTER, insert)));
+        all
+    }
+
+    /// Audio thread: applies a change of inserts, between blocks. Allocates and frees
+    /// nothing: chains have room for [`MAX_INSERTS`] from the start.
+    pub fn change_inserts(&mut self, change: &mut InsertChange) {
+        let started = self.started;
+        let chain: Option<&mut Vec<Insert>> = match change {
+            InsertChange::Add { track, .. }
+            | InsertChange::Remove { track, .. }
+            | InsertChange::Move { track, .. } => {
+                if *track == MASTER {
+                    Some(&mut self.master)
+                } else {
+                    self.slots.get_mut(*track).map(|s| &mut s.track.inserts)
+                }
+            }
+        };
+        let Some(chain) = chain else {
+            return;
+        };
+        match change {
+            InsertChange::Add { index, insert, .. } => {
+                if chain.len() < chain.capacity()
+                    && let Some(mut new) = insert.take()
+                {
+                    if started {
+                        new.processor.start();
+                    }
+                    let at = (*index).min(chain.len());
+                    // Within capacity: shifts, doesn't allocate.
+                    chain.insert(at, new);
+                }
+            }
+            InsertChange::Remove { id, removed, .. } => {
+                if let Some(at) = chain.iter().position(|i| i.id == *id) {
+                    let mut old = chain.remove(at);
+                    if started {
+                        old.processor.stop();
+                    }
+                    *removed = Some(old);
+                }
+            }
+            InsertChange::Move { id, to, .. } => {
+                if let Some(at) = chain.iter().position(|i| i.id == *id) {
+                    let to = (*to).min(chain.len() - 1);
+                    if at < to {
+                        chain[at..=to].rotate_left(1);
+                    } else {
+                        chain[to..=at].rotate_right(1);
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// Room for [`MAX_INSERTS`] in a chain, whatever it holds now.
+fn reserve_chain(chain: &mut Vec<Insert>) {
+    chain.reserve_exact(MAX_INSERTS.saturating_sub(chain.len()));
 }
 
 #[cfg(test)]
@@ -398,11 +541,11 @@ mod tests {
         let track = Track {
             name: "t".into(),
             instrument: Box::new(Gate { held: 0, events: 0 }),
-            inserts: vec![Box::new(Half)],
+            inserts: vec![Insert::new(1, Box::new(Half))],
             sequence: Sequence::new(&[note], 4.0, 1000.0),
             gain: 1.0,
         };
-        Graph::new(vec![track], vec![Box::new(Half)])
+        Graph::new(vec![track], vec![Insert::new(2, Box::new(Half))])
     }
 
     #[test]
@@ -484,7 +627,7 @@ mod tests {
                     phase: 0.0,
                     held: 0,
                 }),
-                inserts: vec![Box::new(Half)],
+                inserts: vec![Insert::new(1, Box::new(Half))],
                 sequence: Sequence::new(
                     &[Note {
                         start: 0.1 * k as f64,
@@ -499,7 +642,7 @@ mod tests {
                 gain: 0.5,
             })
             .collect();
-        Graph::with_workers(tracks, vec![Box::new(Half)], workers)
+        Graph::with_workers(tracks, vec![Insert::new(2, Box::new(Half))], workers)
     }
 
     #[test]
@@ -632,5 +775,135 @@ mod tests {
         assert_eq!(l[149], 0.25);
         assert_eq!(l[150], 0.0);
         assert_eq!(g.position(), 250);
+    }
+
+    fn change(graph: &mut Graph, mut change: InsertChange) -> InsertChange {
+        graph.change_inserts(&mut change);
+        change
+    }
+
+    fn add(track: usize, index: usize, id: u64) -> InsertChange {
+        InsertChange::Add {
+            track,
+            index,
+            insert: Some(Insert::new(id, Box::new(Half))),
+        }
+    }
+
+    fn ids(g: &Graph, track: usize) -> Vec<u64> {
+        g.slots[track].track.inserts.iter().map(|i| i.id).collect()
+    }
+
+    #[test]
+    fn inserts_come_and_go_while_the_graph_runs() {
+        let mut g = mixed(Arc::new(Mixer::new(3)));
+        g.set_playing(true);
+        g.start();
+        let (mut l, mut r) = (vec![0.0; 64], vec![0.0; 64]);
+        g.render(&mut l, &mut r);
+        assert_eq!(l[63], 3.0);
+
+        change(&mut g, add(0, 0, 10));
+        change(&mut g, add(0, 5, 11));
+        change(&mut g, add(MASTER, 0, 12));
+        // A track that doesn't exist: the insert stays in the box.
+        let refused = change(&mut g, add(9, 0, 13));
+        assert!(matches!(
+            refused,
+            InsertChange::Add {
+                insert: Some(_),
+                ..
+            }
+        ));
+        assert_eq!(ids(&g, 0), [10, 11]);
+        g.render(&mut l, &mut r);
+        // Track 0 halved twice, the others at 1, then the master halved.
+        assert_eq!(l[63], (0.25 + 2.0) * 0.5);
+
+        change(
+            &mut g,
+            InsertChange::Move {
+                track: 0,
+                id: 11,
+                to: 0,
+            },
+        );
+        assert_eq!(ids(&g, 0), [11, 10]);
+        change(
+            &mut g,
+            InsertChange::Move {
+                track: 0,
+                id: 11,
+                to: 7,
+            },
+        );
+        assert_eq!(ids(&g, 0), [10, 11]);
+
+        // Bypass is a flag; the insert stays in place.
+        g.slots[0].track.inserts[0].bypass.store(true, Relaxed);
+        g.render(&mut l, &mut r);
+        assert_eq!(l[63], (0.5 + 2.0) * 0.5);
+
+        let gone = change(
+            &mut g,
+            InsertChange::Remove {
+                track: 0,
+                id: 10,
+                removed: None,
+            },
+        );
+        let InsertChange::Remove {
+            removed: Some(insert),
+            ..
+        } = gone
+        else {
+            panic!("the insert comes back");
+        };
+        assert_eq!(insert.id, 10);
+        assert_eq!(ids(&g, 0), [11]);
+        // Unknown ids change nothing.
+        change(
+            &mut g,
+            InsertChange::Remove {
+                track: 0,
+                id: 99,
+                removed: None,
+            },
+        );
+        assert_eq!(ids(&g, 0), [11]);
+    }
+
+    #[test]
+    fn a_full_chain_refuses_more_inserts_without_growing() {
+        let mut g = mixed(Arc::new(Mixer::new(3)));
+        for id in 0..MAX_INSERTS as u64 {
+            change(&mut g, add(1, 0, id));
+        }
+        let capacity = g.slots[1].track.inserts.capacity();
+        let refused = change(&mut g, add(1, 0, 100));
+        assert!(matches!(
+            refused,
+            InsertChange::Add {
+                insert: Some(_),
+                ..
+            }
+        ));
+        assert_eq!(g.slots[1].track.inserts.len(), MAX_INSERTS);
+        assert_eq!(g.slots[1].track.inserts.capacity(), capacity);
+    }
+
+    #[test]
+    fn inserts_can_be_taken_out_for_another_graph() {
+        let mut g = mixed(Arc::new(Mixer::new(3)));
+        for (track, id) in [(0, 1), (2, 2), (MASTER, 3)] {
+            change(&mut g, add(track, 0, id));
+        }
+        let taken: Vec<(usize, u64)> = g
+            .take_inserts()
+            .into_iter()
+            .map(|(t, i)| (t, i.id))
+            .collect();
+        assert_eq!(taken, [(0, 1), (2, 2), (MASTER, 3)]);
+        assert!(g.tracks().all(|t| t.inserts.is_empty()));
     }
 }

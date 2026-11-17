@@ -12,7 +12,10 @@ use audio::OutputRequest;
 use model::Score;
 use synth::SoundFont;
 
-use crate::{MixState, MixUpdate, Player, Settings, Status, initial_mix};
+use audio::MASTER;
+
+use crate::Catalog;
+use crate::{InsertView, MixState, MixUpdate, Player, Settings, Status, initial_mix};
 
 /// The SoundFont the app plays with (plan §12.6).
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
@@ -55,6 +58,10 @@ pub struct Session {
     player: Option<Player>,
     /// The open song's mixer; `None` until asked for, then kept until another song opens.
     mix: Option<MixState>,
+    /// Where the list of installed plugins is cached.
+    plugin_cache: Option<PathBuf>,
+    /// The installed plugins; scanned the first time they are asked for.
+    catalog: Option<Catalog>,
 }
 
 impl Session {
@@ -84,12 +91,129 @@ impl Session {
             request,
             player: None,
             mix: None,
+            plugin_cache: None,
+            catalog: None,
         }
     }
 
-    /// Another song has been opened: its mixer starts from its file again.
+    /// Keeps the list of installed plugins in `file` (in the app's config folder).
+    pub fn set_plugin_cache(&mut self, file: PathBuf) {
+        self.plugin_cache = Some(file);
+    }
+
+    /// Another song has been opened: its mixer starts from its file again, and its plugin
+    /// inserts start empty.
     pub fn reset_mixer(&mut self) {
         self.mix = None;
+        if let Some(player) = &mut self.player {
+            player.reset_inserts();
+        }
+    }
+
+    /// The installed plugins; the first call starts scanning if there is no cache yet.
+    fn catalog(&mut self) -> &Catalog {
+        let cache = &self.plugin_cache;
+        self.catalog
+            .get_or_insert_with(|| Catalog::new(cache.clone()))
+    }
+
+    /// The installed plugins that can be inserts, as JSON (see [`Catalog::to_json`]).
+    pub fn plugins_json(&mut self) -> String {
+        self.catalog().to_json()
+    }
+
+    /// Scans for plugins again, in the background.
+    pub fn rescan_plugins(&mut self) {
+        self.catalog().rescan();
+    }
+
+    /// The plugin inserts of `score` as JSON:
+    /// `{"max":8,"master":[insert…],"tracks":[[insert…],…]}`, an insert being
+    /// `{"id":1,"name":"…","format":"CLAP","bypass":false,"latency":0,"editor":true,
+    /// "editorOpen":false}`.
+    pub fn inserts_json(&mut self, score: &Score) -> String {
+        let views = |track: usize, open: &[u64]| -> String {
+            let list: Vec<InsertView> = self
+                .player
+                .as_ref()
+                .map_or_else(Vec::new, |p| p.inserts().view(track, open));
+            let json: Vec<String> = list
+                .iter()
+                .map(|v| {
+                    format!(
+                        r#"{{"id":{},"name":{},"format":"{}","bypass":{},"latency":{},"editor":{},"editorOpen":{}}}"#,
+                        v.id,
+                        json_string(&v.name),
+                        v.format.name(),
+                        v.bypass,
+                        v.latency,
+                        v.has_editor,
+                        v.editor_open
+                    )
+                })
+                .collect();
+            format!("[{}]", json.join(","))
+        };
+        let open = self
+            .player
+            .as_ref()
+            .map_or_else(Vec::new, |p| p.inserts().open_editors());
+        let tracks: Vec<String> = (0..score.tracks.len()).map(|t| views(t, &open)).collect();
+        format!(
+            r#"{{"max":{},"master":{},"tracks":[{}]}}"#,
+            audio::MAX_INSERTS,
+            views(MASTER, &open),
+            tracks.join(",")
+        )
+    }
+
+    /// Puts the plugin with catalog key `key` on `track` of `score` (`None`: the master) at
+    /// `index` (default: the end). Returns the new insert's id.
+    pub fn add_insert(
+        &mut self,
+        score: &Score,
+        track: Option<usize>,
+        index: Option<usize>,
+        key: &str,
+    ) -> Result<u64, String> {
+        let info = self
+            .catalog()
+            .find(key)
+            .ok_or_else(|| "that plugin is not in the list (scan again?)".to_string())?;
+        let tracks = score.tracks.len();
+        self.player()?
+            .add_insert(
+                tracks,
+                track.unwrap_or(MASTER),
+                index.unwrap_or(usize::MAX),
+                &info,
+            )
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn remove_insert(&mut self, id: u64) -> bool {
+        self.player.as_mut().is_some_and(|p| p.remove_insert(id))
+    }
+
+    pub fn move_insert(&mut self, id: u64, to: usize) -> bool {
+        self.player.as_mut().is_some_and(|p| p.move_insert(id, to))
+    }
+
+    pub fn set_insert_bypass(&mut self, id: u64, bypass: bool) -> bool {
+        self.player
+            .as_mut()
+            .is_some_and(|p| p.set_insert_bypass(id, bypass))
+    }
+
+    /// Opens (or closes) the plugin's own window.
+    pub fn set_insert_editor(&mut self, id: u64, open: bool) -> Result<(), String> {
+        let player = self.player.as_mut().ok_or("no such insert")?;
+        if open {
+            player.open_insert_editor(id).map_err(|e| e.to_string())
+        } else {
+            player.close_insert_editor(id);
+            Ok(())
+        }
     }
 
     /// The mixer of `score`: what the file says until it has been changed.
@@ -163,6 +287,22 @@ impl Session {
     pub fn status(&mut self) -> Status {
         self.player.as_mut().map_or(Status::Stopped, Player::status)
     }
+}
+
+/// `text` as a JSON string.
+pub fn json_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 /// The status as JSON for the UI: `{"state":"stopped"}`,

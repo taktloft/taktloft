@@ -65,6 +65,46 @@ Beim Öffnen eines Songs startet jede Spur mit der Lautstärke und dem Panorama 
 Guitar-Pro-Datei; das Mischpult beginnt mit jedem geöffneten Song neu. Die Einstellungen werden
 noch nicht mit dem Song gespeichert.
 
+## Plugins (Effekte) hinzufügen
+
+Jede Spur und der Master können VST3- und CLAP-Effekt-Plugins (einen Hall, einen EQ, einen
+Kompressor, einen anderen Verstärker) hinter ihrem Klang laufen lassen. Drück **FX** im Streifen
+einer Spur oder neben der Master-Lautstärke, um die Plugin-Liste zu öffnen:
+
+- **Plugin hinzufügen …** öffnet eine Suche über die Plugins auf deinem Rechner. Tipp einen Teil
+  des Namens und drück <kbd>Enter</kbd>, um den ersten Treffer hinzuzufügen, oder wähl einen mit
+  den Pfeiltasten oder der Maus. Eine Spur hat Platz für acht.
+- **Bypass** überspringt ein Plugin, ohne es zu entfernen. **↑** und **↓** ändern die
+  Reihenfolge; die Plugins laufen von oben nach unten, vor Lautstärke und Panorama der Spur.
+  **×** entfernt ein Plugin.
+- **Fenster** zeigt das eigene Fenster des Plugins mit seinen Reglern, falls es eins hat.
+  Plugin-Fenster öffnen sich getrennt vom Taktloft-Fenster. Schließ eins mit seinem eigenen
+  Schließen-Knopf.
+- <kbd>Esc</kbd> schließt die Suche, dann die Liste.
+
+Du kannst Plugins hinzufügen, entfernen, umsortieren und umgehen, während der Song spielt; die
+Änderung ist sofort zu hören. Ein Hall oder Echo klingt nach **Pause** noch kurz nach.
+
+**Wo Taktloft sucht.** In den Standardordnern: unter Windows `C:\Program Files\Common
+Files\VST3` und `…\CLAP` sowie `%LOCALAPPDATA%\Programs\Common\VST3` und `…\CLAP`; unter
+Linux `~/.vst3`, `~/.clap`, `/usr/lib/vst3`, `/usr/lib/clap` und dasselbe unter
+`/usr/local/lib`. Taktloft durchsucht sie, wenn du zum ersten Mal **Plugin hinzufügen …**
+öffnest, und merkt sich die Liste; drück **Erneut suchen**, nachdem du ein Plugin installiert
+hast. Für weitere Ordner nimm sie (getrennt wie bei `PATH`) in die Umgebungsvariable
+`TAKTLOFT_PLUGIN_PATH`, bevor du Taktloft startest, oder setz `CLAP_PATH` für CLAP.
+
+:::caution
+- Plugins laufen innerhalb von Taktloft. Ein Plugin, das abstürzt, reißt Taktloft mit; speicher
+  nichts Wichtiges darin. (Plugins in einem eigenen Prozess zu betreiben ist geplant.)
+- **Die Plugins werden noch nicht mit dem Song gespeichert.** Sie bleiben, solange der Song
+  offen ist, und sind weg, wenn du einen anderen öffnest oder Taktloft schließt. Ihre
+  Einstellungen werden ebenfalls nicht gespeichert.
+- Taktloft gleicht die Verzögerung eines Plugins noch nicht aus. Meldet ein Plugin eine Latenz
+  (manche Limiter und linearphasige EQs), steht sie im Tooltip der Liste; die Spur klingt dann
+  entsprechend später als die anderen.
+- Angeboten werden nur Effekte; Synthesizer und Sampler lassen sich nicht einfügen.
+:::
+
 ## Klang
 
 Gitarren- und Bassspuren spielen mit Taktlofts eigenem Gitarrenklang: Jede Saite wird
@@ -73,8 +113,8 @@ E-Bässe spielen dann durch einen eingebauten Verstärker mit Lautsprecherbox, a
 dem in der Datei gespeicherten Klang (Verstärker und Effektpedale, sonst das Instrument):
 clean, Crunch, High Gain oder Bass. Eine verzerrte Stimme klingt also verzerrt, eine saubere
 bleibt sauber. Akustik- und Nylongitarren spielen ohne Verstärker. Alle anderen Instrumente spielen mit General-MIDI-Klängen
-aus der freien SoundFont *MuseScore General*, die mit den Installern kommt. Plugins kommen
-später. Hast du Taktloft aus dem Quellcode gebaut, bring die SoundFont zuerst an ihren Platz;
+aus der freien SoundFont *MuseScore General*, die mit den Installern kommt. Effekt-Plugins lassen sich
+hinzufügen ([Plugins hinzufügen](#plugins-effekte-hinzufügen)). Hast du Taktloft aus dem Quellcode gebaut, bring die SoundFont zuerst an ihren Platz;
 siehe [Taktloft installieren](/de/getting-started/install/#klänge).
 
 :::note

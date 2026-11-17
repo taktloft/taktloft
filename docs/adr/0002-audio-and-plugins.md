@@ -174,6 +174,38 @@ had no late block, median 21 %). To check on Windows. Not measured yet:
 plugin chains (Surge XT → Dragonfly, whose spikes motivated this) and live output on Windows
 with ASIO.
 
+## Plugin inserts (M1, 2026-11-17)
+
+`crates/player/src/inserts.rs` and `catalog.rs`; UI in `ui/src/inserts.tsx`.
+
+- **Threads.** The plugins' "main thread" is a dedicated *plugin host thread* started with the
+  first insert (idle and blocked while nothing is loaded): it loads and shuts down plugins,
+  runs `MainLoop::run_once` every 10 ms while any is loaded (X11 and Win32 editors, CLAP timers
+  and fds, the VST3 run loop) and opens editors. Neither the Tauri main thread (GTK/WebView2)
+  nor the HTTP threads touch plugins, so the app and the devserver host the same way. Editors
+  are our own top-level windows (decision 6), not embedded in the webview.
+- **Live changes.** `audio::Command::Inserts(Box<InsertChange>)`: add, remove, move by insert
+  id. Chains reserve room for `MAX_INSERTS` (8) when the graph is built, so `Vec::insert`
+  never allocates; a full chain refuses. The removed insert travels back in the same box
+  through the trash ring (`Discard`), and the player shuts the plugin down on the host
+  thread. Bypass is an `Arc<AtomicBool>` shared with the main side. Tested: no allocation on
+  the audio thread across add, move and remove (`inserts_change_while_playing_without_allocating`).
+  Rebuilding the graph (another song, or tracks that change instrument) takes the inserts out of
+  the old graph and into the new one (`Graph::take_inserts`), so plugins keep running state.
+- **Sample rate.** Plugins activate at the device's rate, found by opening the output once
+  before the first play; if the device later runs at another rate they are reloaded (state
+  lost).
+- **Scan.** Once, in the background, when the list is first opened and no cache exists; then
+  only on request. In-process (plan §3.9 will move it out).
+- **Measured** (Linux, PulseAudio null sink, Dragonfly Hall Reverb as CLAP and as VST3, `parec`
+  of the monitor): without the insert silence after Pause, with it a reverb tail of
+  -75 and -94 dB in the following half seconds; bypassed, silence again; added 1.5 s into
+  playback, the same tail.
+- **Still open:** saving inserts and plugin state with the song (M2's file format);
+  **delay compensation** (the latency is reported in the list; tracks are not aligned for
+  it); crash isolation; the Windows check of the host thread (Win32 message pump runs on it,
+  untested there); plugin parameters and presets in our own UI.
+
 ## Consequences and open points
 
 - **Parallel processing** is in (above), workers at real-time priority where the system allows

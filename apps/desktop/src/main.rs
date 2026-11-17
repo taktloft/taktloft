@@ -317,6 +317,84 @@ fn set_mixer(
     Ok(session.mixer(&score).to_json())
 }
 
+/// The installed plugins that can be inserts as JSON (`player::Catalog::to_json`); the first
+/// call starts scanning in the background if there is no cache.
+#[tauri::command]
+fn plugins(state: State<'_, AppState>) -> Result<String, String> {
+    Ok(state
+        .player
+        .lock()
+        .map_err(|e| e.to_string())?
+        .plugins_json())
+}
+
+/// Scans for plugins again, in the background.
+#[tauri::command]
+fn rescan_plugins(state: State<'_, AppState>) -> Result<(), String> {
+    state
+        .player
+        .lock()
+        .map_err(|e| e.to_string())?
+        .rescan_plugins();
+    Ok(())
+}
+
+/// The plugin inserts of the open song as JSON (`player::Session::inserts_json`).
+#[tauri::command]
+fn inserts(state: State<'_, AppState>) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    Ok(state
+        .player
+        .lock()
+        .map_err(|e| e.to_string())?
+        .inserts_json(&score))
+}
+
+/// Puts the plugin with catalog key `plugin` on `track` (none: the master) at `index`
+/// (default: the end), heard at once while playing. Loading takes as long as the plugin
+/// needs. Returns the inserts as `inserts` does.
+#[tauri::command(async)]
+fn insert_add(
+    state: State<'_, AppState>,
+    track: Option<usize>,
+    index: Option<usize>,
+    plugin: String,
+) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    session.add_insert(&score, track, index, &plugin)?;
+    Ok(session.inserts_json(&score))
+}
+
+/// Changes one insert (`action`: `remove`, `move` to `to`, `bypass` to `on`, `editor`
+/// opening or closing its window with `on`). Returns the inserts as `inserts` does.
+#[tauri::command(async)]
+fn insert_change(
+    state: State<'_, AppState>,
+    id: u64,
+    action: String,
+    to: Option<usize>,
+    on: Option<bool>,
+) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    let found = || "no such insert".to_string();
+    match action.as_str() {
+        "remove" => session.remove_insert(id).then_some(()).ok_or_else(found)?,
+        "move" => session
+            .move_insert(id, to.unwrap_or(0))
+            .then_some(())
+            .ok_or_else(found)?,
+        "bypass" => session
+            .set_insert_bypass(id, on.unwrap_or(true))
+            .then_some(())
+            .ok_or_else(found)?,
+        "editor" => session.set_insert_editor(id, on.unwrap_or(true))?,
+        _ => return Err("unknown action".into()),
+    }
+    Ok(session.inserts_json(&score))
+}
+
 #[tauri::command]
 fn pause(state: State<'_, AppState>) -> Result<(), String> {
     state.player.lock().map_err(|e| e.to_string())?.pause();
@@ -489,7 +567,11 @@ fn main() -> ExitCode {
         .manage(state)
         .setup(|app| {
             if let Ok(dir) = app.path().app_config_dir() {
-                let _ = app.state::<AppState>().recent.set(dir.join("recent.txt"));
+                let state = app.state::<AppState>();
+                let _ = state.recent.set(dir.join("recent.txt"));
+                if let Ok(mut session) = state.player.lock() {
+                    session.set_plugin_cache(dir.join("plugins.tsv"));
+                }
             }
             // Open the song while the webview starts.
             let handle = app.handle().clone();
@@ -533,6 +615,11 @@ fn main() -> ExitCode {
             play,
             mixer,
             set_mixer,
+            plugins,
+            rescan_plugins,
+            inserts,
+            insert_add,
+            insert_change,
             pause,
             playback,
             report,
