@@ -16,9 +16,16 @@
 //! compiled on the same timeline ([`guitar`]); every other track gets a SoundFont instrument;
 //! a last track plays the metronome and the count-in on wood blocks.
 //!
+//! The guitar's DI plays through the built-in amp (`crates/amp`, ADR 0005) that the track's
+//! sound calls for: [`amp::preset_for`] picks clean, crunch, high gain or bass from the amp
+//! and pedals in the file's effect chain, else from the General MIDI program; acoustic and
+//! nylon guitars stay as they are. The amp runs inside [`guitar::GuitarInstrument`] on the
+//! mono DI (so the track's insert slots stay free for plugins), and the cabinet's latency is
+//! cancelled by starting the track's guitar events that many frames early; every track keeps
+//! its place in time without delaying the others. [`Settings::no_amp_tracks`] turns it off.
+//!
 //! Not yet: note chasing (a note that started before the play position stays silent),
-//! changing the score while it plays, the amp on guitar tracks (the guitar's DI is clean),
-//! plugins.
+//! changing the score while it plays, plugins.
 //!
 //! The mixer (volume, pan, mute and solo per track, master volume) is a [`MixState`] that
 //! belongs to the song, not to a play: it starts from the file ([`initial_mix`]), is changed
@@ -45,7 +52,7 @@ use playback::{Click, Cursor, Performance};
 use synth::{ChannelProgram, SoundFont, SoundFontInstrument};
 use timing::Rational;
 
-use crate::guitar::{GUITAR_GAIN, GuitarInstrument};
+use crate::guitar::{GUITAR_GAIN, GuitarInstrument, amp_gain};
 
 /// General MIDI drum channel.
 const DRUM_CHANNEL: u8 = 9;
@@ -78,6 +85,8 @@ pub struct Settings {
     /// Tracks (indices into the score's tracks) that play on the SoundFont although they are
     /// guitars or basses: the way back if the guitar engine doesn't suit a track.
     pub soundfont_tracks: Vec<usize>,
+    /// Guitar and bass tracks that play the guitar engine's DI without the built-in amp.
+    pub no_amp_tracks: Vec<usize>,
     /// The mixer to play with; `None` keeps the player's (which starts from the file).
     pub mix: Option<MixState>,
 }
@@ -90,6 +99,7 @@ impl Default for Settings {
             count_in: false,
             looping: None,
             soundfont_tracks: Vec::new(),
+            no_amp_tracks: Vec::new(),
             mix: None,
         }
     }
@@ -102,8 +112,9 @@ enum Sound {
         program: u8,
         drums: bool,
     },
-    /// The guitar engine, for guitars and basses.
-    Guitar(::guitar::Setup),
+    /// The guitar engine, for guitars and basses, with the amp preset the track's sound calls
+    /// for (none: the clean DI).
+    Guitar(::guitar::Setup, Option<amp::Preset>),
 }
 
 /// What the player is doing, for the UI.
@@ -226,7 +237,13 @@ impl Timeline {
 
     /// The sequence of a guitar or bass track on the guitar engine: the track compiled on
     /// this timeline (same occurrences, tempo map and speed as every other track).
-    fn guitar_sequence(&self, score: &Score, track: usize, sample_rate: f64) -> Sequence {
+    fn guitar_sequence(
+        &self,
+        score: &Score,
+        track: usize,
+        sample_rate: f64,
+        lead: usize,
+    ) -> Sequence {
         let p = &self.performance;
         let clock = |position: Rational| self.at(p.tempo.seconds(position));
         let options = ::guitar::score::Options {
@@ -248,7 +265,7 @@ impl Timeline {
         let looping = self
             .looping
             .map(|(start, end)| (frame(self.at(end)), frame(self.at(start))));
-        guitar::sequence(&compiled, compiled.frames, looping)
+        guitar::sequence(&compiled, compiled.frames, looping, lead as u64)
     }
 
     /// Count-in and metronome clicks as notes.
@@ -282,6 +299,8 @@ pub struct Player {
     sample_rate: f64,
     /// What plays each graph track, to know when the graph must be rebuilt.
     instruments: Vec<Sound>,
+    /// The latency of each instrument in frames (the amps'), to compensate in the sequences.
+    latencies: Vec<usize>,
     timeline: Option<Timeline>,
     /// The mixer of the song being played; kept across plays and graph rebuilds.
     mix: MixState,
@@ -298,6 +317,7 @@ impl Player {
             engine: None,
             sample_rate: 48_000.0,
             instruments: Vec::new(),
+            latencies: Vec::new(),
             timeline: None,
             mix: MixState::default(),
             mixer: None,
@@ -333,7 +353,7 @@ impl Player {
         if self.engine.is_none() || plan.instruments != self.instruments {
             self.start_engine(&plan.instruments)?;
         }
-        let sequences = plan.sequences(score, self.sample_rate);
+        let sequences = plan.sequences(score, self.sample_rate, &self.latencies);
         // A running graph takes the mixer as it is now (a play may come with a new one).
         if let Some(mixer) = &self.mixer {
             self.mix.apply_to(mixer);
@@ -376,12 +396,13 @@ impl Player {
         let output = Output::open(&self.request)?;
         let sample_rate = output.sample_rate();
         let mixer = mixer_for(&self.mix, instruments.len());
-        let tracks = tracks(&self.font, instruments, sample_rate)?;
+        let (tracks, latencies) = tracks(&self.font, instruments, sample_rate)?;
         let graph = Graph::new_mixed(tracks, Vec::new(), mixer.clone());
         self.engine = Some(Engine::start(&output, graph)?);
         self.mixer = Some(mixer);
         self.sample_rate = f64::from(sample_rate);
         self.instruments = instruments.to_vec();
+        self.latencies = latencies;
         Ok(())
     }
 }
@@ -395,19 +416,26 @@ fn mixer_for(mix: &MixState, tracks: usize) -> Arc<Mixer> {
     mixer
 }
 
-/// The graph's tracks: one per score track, then the metronome.
+/// The graph's tracks: one per score track, then the metronome; and each track's latency in
+/// frames.
 fn tracks(
     font: &Arc<SoundFont>,
     instruments: &[Sound],
     sample_rate: u32,
-) -> Result<Vec<Track>, Error> {
+) -> Result<(Vec<Track>, Vec<usize>), Error> {
+    let mut latencies = Vec::with_capacity(instruments.len());
     let mut tracks = Vec::with_capacity(instruments.len() + 1);
-    let track = |name: String, sound: &Sound| -> Result<Track, Error> {
+    let track = |name: String, sound: &Sound| -> Result<(Track, usize), Error> {
+        let mut latency = 0;
         let (instrument, gain): (Box<dyn Processor>, f32) = match sound {
-            Sound::Guitar(setup) => (
-                Box::new(GuitarInstrument::new(setup, sample_rate)),
-                GUITAR_GAIN,
-            ),
+            Sound::Guitar(setup, preset) => {
+                // An amp that can't be built (a rate it doesn't support) leaves the DI clean.
+                let amp = preset.and_then(|p| amp::BuiltinAmp::new(p, sample_rate).ok());
+                let gain = amp.as_ref().map_or(GUITAR_GAIN, |a| amp_gain(a.preset()));
+                let instrument = GuitarInstrument::with_amp(setup, sample_rate, amp);
+                latency = instrument.latency();
+                (Box::new(instrument), gain)
+            }
             &Sound::SoundFont { program, drums } => {
                 let program = if drums {
                     ChannelProgram {
@@ -426,25 +454,31 @@ fn tracks(
                 (Box::new(instrument), 1.0)
             }
         };
-        Ok(Track {
+        let track = Track {
             name,
             instrument,
             inserts: Vec::new(),
             sequence: Sequence::default(),
             gain,
-        })
+        };
+        Ok((track, latency))
     };
     for (i, sound) in instruments.iter().enumerate() {
-        tracks.push(track(format!("track {}", i + 1), sound)?);
+        let (t, latency) = track(format!("track {}", i + 1), sound)?;
+        tracks.push(t);
+        latencies.push(latency);
     }
-    tracks.push(track(
-        "metronome".into(),
-        &Sound::SoundFont {
-            program: 0,
-            drums: true,
-        },
-    )?);
-    Ok(tracks)
+    tracks.push(
+        track(
+            "metronome".into(),
+            &Sound::SoundFont {
+                program: 0,
+                drums: true,
+            },
+        )?
+        .0,
+    );
+    Ok((tracks, latencies))
 }
 
 /// What one play needs: the timeline, the instruments and the clicks.
@@ -504,7 +538,18 @@ impl Plan {
                     .then(|| score.tracks.get(p.track).and_then(::guitar::score::setup))
                     .flatten();
                 match setup {
-                    Some(setup) => Sound::Guitar(setup),
+                    Some(setup) => {
+                        let track = &score.tracks[p.track];
+                        let preset = (!settings.no_amp_tracks.contains(&p.track))
+                            .then(|| {
+                                amp::preset_for(
+                                    track.instrument.gp_sound.effects.iter().map(String::as_str),
+                                    track.instrument.midi_program,
+                                )
+                            })
+                            .flatten();
+                        Sound::Guitar(setup, preset)
+                    }
                     None => Sound::SoundFont {
                         program: p.program,
                         drums: p.drums,
@@ -540,15 +585,19 @@ impl Plan {
     }
 
     /// One sequence per track, then the clicks.
-    fn sequences(&self, score: &Score, sample_rate: f64) -> Vec<Sequence> {
+    fn sequences(&self, score: &Score, sample_rate: f64, latencies: &[usize]) -> Vec<Sequence> {
         let t = &self.timeline;
         let mut sequences: Vec<Sequence> = t
             .performance
             .parts
             .iter()
             .zip(&self.instruments)
-            .map(|(p, sound)| match sound {
-                Sound::Guitar(_) => t.guitar_sequence(score, p.track, sample_rate),
+            .enumerate()
+            .map(|(i, (p, sound))| match sound {
+                Sound::Guitar(..) => {
+                    let lead = latencies.get(i).copied().unwrap_or(0);
+                    t.guitar_sequence(score, p.track, sample_rate, lead)
+                }
                 Sound::SoundFont { drums, .. } => {
                     let channel = if *drums { DRUM_CHANNEL } else { 0 };
                     t.sequence(&p.notes, channel, false, sample_rate)

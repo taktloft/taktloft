@@ -276,6 +276,7 @@ fn play(
             _ => None,
         },
         soundfont_tracks: Vec::new(),
+        no_amp_tracks: Vec::new(),
         mix: None,
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;

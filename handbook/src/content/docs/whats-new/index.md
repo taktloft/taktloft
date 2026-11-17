@@ -27,6 +27,9 @@ description: Changes in each version of Taktloft.
   ([Play a song](/getting-started/play/)).
 - Guitars and basses play with Taktloft's own guitar sound instead of the General MIDI
   SoundFont ([Sound](/getting-started/play/#sound)).
+- Distorted guitars no longer play clean: electric guitars and basses play through a built-in
+  amp and cabinet (clean, crunch, high gain or bass) chosen from the sound in the Guitar Pro
+  file ([Sound](/getting-started/play/#sound)).
 - The handbook itself.
 - Open Guitar Pro 5 files (`.gp5`) and Guitar Pro 6 files (`.gpx`). Drum parts in `.gpx` files
   stay empty for now.

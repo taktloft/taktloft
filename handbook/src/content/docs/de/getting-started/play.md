@@ -68,9 +68,11 @@ noch nicht mit dem Song gespeichert.
 ## Klang
 
 Gitarren- und Bassspuren spielen mit Taktlofts eigenem Gitarrenklang: Jede Saite wird
-nachgebildet, und der Tonabnehmer folgt dem in der Guitar-Pro-Datei gespeicherten. Es ist das
-saubere Tonabnehmersignal; ein eingebauter Verstärker für verzerrte Stimmen folgt noch, bis
-dahin klingen solche Stimmen sauber. Alle anderen Instrumente spielen mit General-MIDI-Klängen
+nachgebildet, und der Tonabnehmer folgt dem in der Guitar-Pro-Datei gespeicherten. E-Gitarren und
+E-Bässe spielen dann durch einen eingebauten Verstärker mit Lautsprecherbox, ausgewählt nach
+dem in der Datei gespeicherten Klang (Verstärker und Effektpedale, sonst das Instrument):
+clean, Crunch, High Gain oder Bass. Eine verzerrte Stimme klingt also verzerrt, eine saubere
+bleibt sauber. Akustik- und Nylongitarren spielen ohne Verstärker. Alle anderen Instrumente spielen mit General-MIDI-Klängen
 aus der freien SoundFont *MuseScore General*, die mit den Installern kommt. Plugins kommen
 später. Hast du Taktloft aus dem Quellcode gebaut, bring die SoundFont zuerst an ihren Platz;
 siehe [Taktloft installieren](/de/getting-started/install/#klänge).

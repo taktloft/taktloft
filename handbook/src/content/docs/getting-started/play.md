@@ -65,9 +65,11 @@ song yet.
 ## Sound
 
 Guitar and bass tracks play with Taktloft's own guitar sound: every string is modelled, and
-the pickup follows the one stored in the Guitar Pro file. It is the clean pickup signal; a
-built-in amp for distorted parts is still to come, so those parts sound clean for now. Every
-other instrument plays with General MIDI sounds from the free *MuseScore General* SoundFont,
+the pickup follows the one stored in the Guitar Pro file. Electric guitars and basses then
+play through a built-in amp with a speaker cabinet, chosen from the sound stored in the file
+(its amp and pedals, or else the instrument): clean, crunch, high gain or bass. A distorted
+part therefore sounds distorted, and a clean one stays clean. Acoustic and nylon-string
+guitars play without an amp. Every other instrument plays with General MIDI sounds from the free *MuseScore General* SoundFont,
 which comes with the installers. Plugins come later. If you built Taktloft from source, put the
 SoundFont in place first; see
 [Install Taktloft](/getting-started/install/#sounds).

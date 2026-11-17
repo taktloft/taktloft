@@ -3892,6 +3892,7 @@ dependencies = [
 name = "player"
 version = "0.0.0"
 dependencies = [
+ "amp",
  "audio",
  "guitar",
  "io-gp",

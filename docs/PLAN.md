@@ -1161,10 +1161,14 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
    with the pickup from step 5; clean DI only until step 8. Per-track way back to the
    SoundFont: `Settings::soundfont_tracks`. 16 guitar tracks cost 3 % median of a 128-frame
    block (7 workers); one 190 % block in a busy container, to recheck on Windows.
-8. **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
+8. ✔ **A basic built-in amp and cabinet, moved from M5 into M1** (owner, 2026-11-16), so
    distorted parts don't play clean: our own DSP amp with shippable cabinet IRs, chosen by
-   the file's RSE amp (§12.6). The amp itself is built (`crates/amp`,
-   `BuiltinAmp`, ADR 0005 "Built-in amp"); wiring it into the player is pending.
+   the file's RSE amp (§12.6). Built (`crates/amp`, `BuiltinAmp`, ADR 0005 "Built-in amp")
+   and wired into the player (2026-11-16): it runs on the guitar's mono DI inside the
+   instrument (the track's insert slots stay free), the cabinet's latency is cancelled by
+   starting the track's guitar events early, levels are trimmed per preset to the clean DI's
+   loudness, `Settings::no_amp_tracks` turns it off per track. Eight crunch tracks cost 34 %
+   median of a 128-frame block on one thread.
 9. ✔ Open songs and choose tracks (2026-11-16): Ctrl+O and an Open button (native dialog in the
    desktop app, file input in the browser), drag and drop, the last eight songs; the first
    Solid component, a track list that shows only chosen tracks' staves (playback still plays
