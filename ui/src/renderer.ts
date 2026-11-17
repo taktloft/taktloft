@@ -431,12 +431,12 @@ export class Renderer {
   /**
    * Draws a frame: the background quads (staff lines), then for every visible column the
    * quads and glyphs of the staves `bands` (first, last), then the overlay (cursor).
-   * `columns` are (index, world x of its left edge, world y of its top).
+   * `columns` are (index, world x of its left edge).
    */
   draw(
     camera: Camera,
     background: QuadBatch,
-    columns: [number, number, number][],
+    columns: [number, number][],
     bands: [number, number],
     overlay: QuadBatch,
   ): void {
@@ -453,9 +453,9 @@ export class Renderer {
     gl.clearColor(r, g, b, 1);
     gl.clear(gl.COLOR_BUFFER_BIT);
 
-    const origin = (worldX: number, worldY = 0): [number, number] => [
+    const origin = (worldX: number): [number, number] => [
       (worldX - camera.x) * camera.scale,
-      (worldY - camera.y) * camera.scale,
+      -camera.y * camera.scale,
     ];
 
     // Quads: background, then each column.
@@ -465,12 +465,12 @@ export class Renderer {
     gl.uniform2f(q.uniforms.u_viewport, camera.width, camera.height);
     gl.uniform4fv(q.uniforms.u_palette, palette);
     this.drawBatch(background, origin(0), q);
-    for (const [index, x, y] of columns) {
+    for (const [index, x] of columns) {
       const buffers = this.columns.get(index);
       if (!buffers) continue;
       const [first, end] = range(buffers.quadBands, buffers.quadCount);
       if (end <= first) continue;
-      gl.uniform2f(q.uniforms.u_origin, ...origin(x, y));
+      gl.uniform2f(q.uniforms.u_origin, ...origin(x));
       gl.bindVertexArray(buffers.quadVao);
       this.pointQuads(buffers.quadBuffer, first);
       gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - first);
@@ -491,12 +491,12 @@ export class Renderer {
       gl.activeTexture(gl.TEXTURE1);
       gl.bindTexture(gl.TEXTURE_2D, this.tableTexture);
       gl.uniform1i(p.uniforms.u_table, 1);
-      for (const [index, x, y] of columns) {
+      for (const [index, x] of columns) {
         const buffers = this.columns.get(index);
         if (!buffers) continue;
         const [first, end] = range(buffers.glyphBands, buffers.glyphCount);
         if (end <= first) continue;
-        gl.uniform2f(p.uniforms.u_origin, ...origin(x, y));
+        gl.uniform2f(p.uniforms.u_origin, ...origin(x));
         gl.bindVertexArray(buffers.glyphVao);
         this.pointGlyphs(buffers.glyphBuffer, first);
         gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, end - first);

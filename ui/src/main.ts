@@ -14,16 +14,7 @@ import { OpenButtons } from "./open";
 import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { TrackList } from "./tracks";
-import {
-  connect,
-  type MixChange,
-  type MixState,
-  OpenFailure,
-  type OpenProblem,
-  type PlaybackStatus,
-  type SongSource,
-  sourceName,
-} from "./transport";
+import { connect, OpenFailure, type OpenProblem, type PlaybackStatus, type SongSource, sourceName } from "./transport";
 import { ScoreView } from "./view";
 
 setLanguage(navigator.language);
@@ -45,7 +36,6 @@ const countInBox = document.getElementById("count-in") as HTMLInputElement;
 const loopButton = document.getElementById("loop") as HTMLButtonElement;
 const playbackStatus = document.getElementById("playback")!;
 const tracksToggle = document.getElementById("tracks-toggle") as HTMLButtonElement;
-const pageViewButton = document.getElementById("page-view") as HTMLButtonElement;
 const tracksPanel = document.getElementById("tracks")!;
 const message = document.getElementById("message")!;
 const messageText = document.getElementById("message-text")!;
@@ -72,8 +62,6 @@ loopButton.textContent = m.loop();
 loopButton.title = m.loopTooltip();
 tracksToggle.textContent = m.tracks();
 tracksToggle.title = m.tracksTooltip();
-pageViewButton.textContent = m.pageView();
-pageViewButton.title = m.pageViewTooltip();
 messageClose.textContent = "×";
 messageClose.title = m.dismiss();
 messageClose.setAttribute("aria-label", m.dismiss());
@@ -82,13 +70,6 @@ dropOverlay.textContent = m.dropHint();
 const transport = connect();
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
-// The view the song was last shown in.
-try {
-  if (localStorage.getItem("view") === "page") view.mode = "page";
-} catch {
-  // Only a preference.
-}
-pageViewButton.setAttribute("aria-pressed", String(view.isPage));
 const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
 
 // ---- Theme: follows the system until chosen, then remembered ---------------------------------
@@ -166,7 +147,7 @@ async function follow(): Promise<void> {
       break;
     }
     if (state.state === "playing" && state.x !== null) {
-      view.setPlayhead(state.x, state.bar);
+      view.playhead = state.x;
       view.followPlayhead();
       view.requestDraw();
     }
@@ -229,23 +210,6 @@ loopButton.addEventListener("click", () => {
   canvas.focus();
 });
 
-/** Switches between the horizontal view and the page view; remembered. */
-async function toggleView(): Promise<void> {
-  const mode = view.isPage ? "horizontal" : "page";
-  pageViewButton.setAttribute("aria-pressed", String(mode === "page"));
-  try {
-    localStorage.setItem("view", mode);
-  } catch {
-    // Only a preference.
-  }
-  await view.setMode(mode);
-}
-
-pageViewButton.addEventListener("click", () => {
-  void toggleView();
-  canvas.focus();
-});
-
 // ---- Messages ----------------------------------------------------------------------------
 
 function showMessage(text: string): void {
@@ -297,7 +261,6 @@ async function openSong(source: SongSource): Promise<void> {
     hideMessage();
     loopButton.setAttribute("aria-pressed", "false");
     await view.reopen();
-    void refreshMixer();
     showTitle(name);
     status.textContent = m.opened({ name });
   } catch (error) {
@@ -335,47 +298,10 @@ transport.onDrop(
 const [tracks, setTracks] = createSignal<TrackInfo[]>([]);
 view.onSystem = (system) => setTracks(system.tracks);
 
-const [mix, setMix] = createSignal<MixState>({ master: 0, tracks: [] });
-
-/** Loads the mixer of the open song (it starts from the file). */
-async function refreshMixer(): Promise<void> {
-  try {
-    setMix(await transport.mixer());
-  } catch {
-    // Without a mixer the strips stay at their defaults.
-  }
-}
-
-/** The mixer's limits, as in `player::mix` (decibels). */
-const MIN_DB = -60;
-const MAX_DB = 6;
-
-/** A change from the strips: shown at once, sent to the engine as it comes. */
-function changeMix(track: number | null, change: MixChange): void {
-  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-  setMix((current) => {
-    if (track === null) {
-      return change.master === undefined ? current : { ...current, master: clamp(change.master, MIN_DB, MAX_DB) };
-    }
-    const tracks = current.tracks.slice();
-    if (!tracks[track]) return current;
-    const next = { ...tracks[track], ...change };
-    next.volume = clamp(next.volume, MIN_DB, MAX_DB);
-    next.pan = clamp(next.pan, -1, 1);
-    tracks[track] = next;
-    return { ...current, tracks };
-  });
-  void transport.setMixer(track, change).catch(() => undefined);
-}
-
-void refreshMixer();
-
 render(
   () =>
     createComponent(TrackList, {
       tracks,
-      mix,
-      onMix: changeMix,
       onShow: (shown: number[] | null) => void view.showTracks(shown),
       onLeave: () => canvas.focus(),
     }),
@@ -429,9 +355,6 @@ window.addEventListener("keydown", (event) => {
     case "loop":
       void toggleLoop();
       break;
-    case "toggleView":
-      void toggleView();
-      break;
     case "clearSelection":
       view.clearSelection();
       break;
@@ -467,7 +390,7 @@ canvas.addEventListener(
     if (event.ctrlKey) {
       const rect = canvas.getBoundingClientRect();
       view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
-    } else if (event.shiftKey || view.isPage) {
+    } else if (event.shiftKey) {
       view.scrollBy(0, (event.deltaY * pixels) / view.scale);
     } else {
       view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);

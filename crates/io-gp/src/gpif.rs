@@ -614,7 +614,6 @@ impl Importer {
         let mut track_tuning = Vec::new();
         let mut track_capo = 0;
         let mut percussion = false;
-        let mut mixer = (None, None);
         for child in elements(node) {
             match child.tag_name().name() {
                 "Name" => track.name = text(child).to_string(),
@@ -663,9 +662,6 @@ impl Importer {
                 "RSE" => {
                     if let Some(sound) = read_gp6_sound(child)? {
                         track.instrument.gp_sound = sound;
-                    }
-                    if let Some(strip) = child_named(child, "ChannelStrip") {
-                        mixer = read_channel_strip(strip);
                     }
                 }
                 "Properties" => (track_tuning, track_capo) = self.read_staff_properties(child)?,
@@ -718,10 +714,6 @@ impl Importer {
         } else {
             InstrumentKind::Pitched
         };
-        (
-            track.instrument.gp_sound.mixer_volume,
-            track.instrument.gp_sound.mixer_pan,
-        ) = mixer;
         if track.instrument.kind != InstrumentKind::Drums {
             track.instrument.drum_pieces.clear();
         }
@@ -1033,36 +1025,7 @@ fn read_sound(sound: Node) -> GpSound {
             .and_then(|rse| child_named(rse, "EffectChain"))
             .map(effect_ids)
             .unwrap_or_default(),
-        mixer_volume: None,
-        mixer_pan: None,
     }
-}
-
-/// The track's starting fader and pan from its `<ChannelStrip>` (Guitar Pro 7 and 8, inside
-/// the track's `<RSE>`): `Parameters` holds 16 values 0–1 whose 12th is the pan (0.5 centre)
-/// and 13th the volume; an automation of `DSPParam_11` (pan) or `DSPParam_12` (volume) in bar
-/// 0 is the value Guitar Pro shows and wins over the parameter.
-fn read_channel_strip(strip: Node) -> (Option<f32>, Option<f32>) {
-    let number = |text: &str| text.trim().parse::<f32>().ok().filter(|v| v.is_finite());
-    let parameter = |index: usize| {
-        child_text(strip, "Parameters")
-            .and_then(|p| p.split_whitespace().nth(index))
-            .and_then(number)
-    };
-    let automation = |kind: &str| {
-        let automations = child_named(strip, "Automations")?;
-        elements(automations)
-            .filter(|a| a.has_tag_name("Automation"))
-            .filter(|a| child_text(*a, "Type") == Some(kind))
-            .filter(|a| child_text(*a, "Bar").and_then(|b| b.trim().parse::<i64>().ok()) == Some(0))
-            .find_map(|a| child_text(a, "Value").and_then(number))
-    };
-    let volume = automation("DSPParam_12").or_else(|| parameter(12));
-    let pan = automation("DSPParam_11").or_else(|| parameter(11));
-    (
-        volume.map(|v| v.clamp(0.0, 1.0)),
-        pan.map(|p| (p * 2.0 - 1.0).clamp(-1.0, 1.0)),
-    )
 }
 
 /// The ids of the effects under `node` (empty slots have none), in signal order.
@@ -1097,8 +1060,6 @@ fn read_gp6_sound(rse: Node) -> Result<Option<GpSound>> {
         category: String::new(),
         pickup_setting: sound::setting_from_gp6(&pickups),
         effects: chain.map(effect_ids).unwrap_or_default(),
-        mixer_volume: None,
-        mixer_pan: None,
     }))
 }
 

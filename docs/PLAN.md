@@ -1178,24 +1178,6 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     brackets, grace notes, bends, vibrato, palm mute, let ring, harmonics, dead and ghost
     notes, accents ([ADR 0004](adr/0004-layout-and-rendering.md)). Next: tremolo picking,
     ornaments, collision avoidance between lanes and staves.
-11. ✔ Page view (2026-11-16, [ADR 0004](adr/0004-layout-and-rendering.md), research in
-    [system-breaking](../knowledge/system-breaking.md)): the columns of the horizontal view cut
-    into systems that fill the window (greedy breaking on natural widths), each justified by
-    stretching its columns' elastic spacing (at most 2×, the last system 1.3×); clefs and key
-    at each system start, time signature only where it changes; continuous vertical scroll,
-    toggle **Page view** / V, remembered. Edits re-break from their system on. Not yet: paper
-    pages with margins and page breaks (printing, M4), skylines, manual breaks and "N bars per
-    line" (fixed points of §11 step 3), better than greedy breaking.
-12. ✔ Mixer (2026-11-16): per-track volume (dB, −∞ to +6), pan (constant power, centre unity),
-    mute and solo (solo wins over mute; the metronome ignores solo) and a master volume, as atomics in
-    `audio::Mixer` that the audio thread reads each block and smooths (a jump takes ≈ 10 ms), so
-    changes need no lock or command and never click; `player::MixState` belongs to the open song
-    and survives re-compiles and graph rebuilds; tracks start with the file's volume and pan
-    (GP7/8 ChannelStrip, GP5 channel table; the fader taper to dB is a guess, vault note
-    gp-file-format); strips in the track list, Tauri commands and `/api/mixer`; `audiocheck
-    transport --offline` takes `--mute/--solo/--volume/--pan/--master`. Inserts (plugins, the
-    amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: plugin
-    inserts (VST3/CLAP); saving the mix with the song; volume/pan automation from the file.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap

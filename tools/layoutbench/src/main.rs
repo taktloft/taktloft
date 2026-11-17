@@ -29,9 +29,6 @@ struct Args {
     /// Width of the first screen in staff spaces (1,600 pixels at 8 pixels per staff space).
     #[arg(long, default_value_t = 200.0)]
     width: f32,
-    /// Measure the page view (systems of `--width` staff spaces) instead of the horizontal one.
-    #[arg(long)]
-    page: bool,
 }
 
 fn main() -> Result<()> {
@@ -41,11 +38,6 @@ fn main() -> Result<()> {
             Some(std::fs::read(path).with_context(|| format!("reading {}", path.display()))?)
         }
         None => None,
-    };
-    let mode = if args.page {
-        engine::ViewMode::Page
-    } else {
-        engine::ViewMode::Horizontal
     };
     let open = || -> Result<Engine> {
         Ok(match &bytes {
@@ -82,7 +74,7 @@ fn main() -> Result<()> {
     for _ in 0..args.repeat {
         let mut engine = open()?;
         let started = Instant::now();
-        first_message = engine.view(args.width, mode).len();
+        first_message = engine.view(args.width).len();
         first.push(ms(started));
         let started = Instant::now();
         let mut layout = Layout::new(&score, Options::default());
@@ -122,11 +114,6 @@ fn main() -> Result<()> {
         encode_all
     );
 
-    if args.page {
-        // The page view with its systems, what an edit re-breaks.
-        engine.view(args.width, mode);
-        println!("Systems        {}", engine.layout().systems().len());
-    }
     // Edits: change the fret of notes spread over the song, as the UI sends them.
     let targets: Vec<Command> = fretted_notes(&engine);
     if targets.is_empty() {

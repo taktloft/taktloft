@@ -33,6 +33,11 @@ so GitHub can't tell your pushes from the owner's.
   "Code" pass locally, CI on the pull request is green, and the change does what it should
   (tried, not assumed). Otherwise leave it open and say why. Pull requests into
   `neural-sound` follow the same rule.
+  **Exception while CI can't run** (owner, 2026-11-17): the Actions budget for November is used
+  up, so jobs fail in seconds without a runner. Until a self-hosted runner exists or CI runs
+  again, merge when every check under "Code" passes locally, including `npm run test:keyboard`
+  (and `node scripts/pageview.mjs` after UI changes), and say in the pull request that CI
+  couldn't run.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
 - Before opening a pull request, the checks under "Code" pass locally; after pushing, look at

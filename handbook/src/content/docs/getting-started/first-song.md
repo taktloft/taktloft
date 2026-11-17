@@ -34,8 +34,7 @@ The **Tracks** button opens a list of the song's tracks on the left.
   adds every track from the last one you clicked.
 - **Show all** brings every track back.
 
-Only the chosen tracks are drawn. Playback plays every track unless you mute or solo some in
-the [mixer](/getting-started/play/#mix-the-tracks) below each track. Taktloft remembers
+Only the chosen tracks are drawn. Playback still plays every track. Taktloft remembers
 whether the list is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
 <kbd>Space</kbd> or <kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd>
 choices); <kbd>Esc</kbd> returns to the score.

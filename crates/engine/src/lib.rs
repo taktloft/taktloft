@@ -13,10 +13,6 @@
 //! The engine knows nothing about how messages travel: the desktop app passes them through
 //! Tauri's IPC, `tools/devserver` through HTTP. Both run the same code. The message formats
 //! are in [`protocol`].
-//!
-//! Two views ([`ViewMode`]): the horizontal view sends the natural columns; the page view
-//! cuts them into systems of the UI's width ([`layout::SystemBreak`]) and sends each column
-//! stretched to its system, plus what a system shows before its first column.
 
 use std::ops::Range;
 use std::time::Instant;
@@ -52,25 +48,9 @@ pub struct OpenTimings {
     pub document: f64,
 }
 
-/// How the score is laid out.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum ViewMode {
-    /// One long system.
-    #[default]
-    Horizontal,
-    /// Systems that fill the view's width, one below the other.
-    Page,
-}
-
 pub struct Engine {
     document: Document,
     layout: Layout,
-    mode: ViewMode,
-    /// The width of a system in the page view, in staff spaces.
-    page_width: f32,
-    /// Per column: whether the UI has been sent it since the view started (page view: an edit
-    /// sends only what the UI holds).
-    sent: Vec<bool>,
     /// Counts views: a new one starts when the layout is made from scratch.
     generation: u32,
     open_timings: OpenTimings,
@@ -85,13 +65,9 @@ impl Engine {
             document: started.elapsed().as_secs_f64() * 1000.0,
         };
         let layout = Layout::new(document.score(), Options::default());
-        let sent = vec![false; layout.column_count()];
         Ok(Engine {
             document,
             layout,
-            mode: ViewMode::Horizontal,
-            page_width: 0.0,
-            sent,
             generation: 0,
             open_timings,
         })
@@ -139,7 +115,6 @@ impl Engine {
         };
         if &options != self.layout.options() {
             self.layout = Layout::new(self.document.score(), options);
-            self.sent = vec![false; self.layout.column_count()];
         }
     }
 
@@ -155,52 +130,24 @@ impl Engine {
         self.open_timings
     }
 
-    /// The current view.
-    pub fn mode(&self) -> ViewMode {
-        self.mode
-    }
-
-    /// Starts a view: everything about the system(s), and the first columns. The horizontal
-    /// view sends enough to fill `width` staff spaces; the page view cuts systems of `width`
-    /// staff spaces (all columns are laid out for that) and sends the first systems. The rest
-    /// comes through [`Engine::columns`].
-    pub fn view(&mut self, width: f32, mode: ViewMode) -> Vec<u8> {
+    /// Starts a view: everything about the system, and the first columns, enough to fill
+    /// `width` staff spaces. The rest comes through [`Engine::columns`].
+    pub fn view(&mut self, width: f32) -> Vec<u8> {
         let started = Instant::now();
         self.generation += 1;
-        self.mode = mode;
-        self.page_width = width;
-        self.sent = vec![false; self.layout.column_count()];
         let score = self.document.score();
         let mut laid_out = Vec::new();
-        match mode {
-            ViewMode::Horizontal => {
-                self.layout.clear_page();
-                let mut x = 0.0;
-                let mut next = 0;
-                // A few columns at a time until the screen is full.
-                while x < width && next < self.layout.column_count() {
-                    let end = (next + 4).min(self.layout.column_count());
-                    self.layout.lay_out(score, next..end);
-                    for index in next..end {
-                        x += self.layout.width_or_estimate(index);
-                        laid_out.push(index);
-                    }
-                    next = end;
-                }
+        let mut x = 0.0;
+        let mut next = 0;
+        // A few columns at a time until the screen is full.
+        while x < width && next < self.layout.column_count() {
+            let end = (next + 4).min(self.layout.column_count());
+            self.layout.lay_out(score, next..end);
+            for index in next..end {
+                x += self.layout.width_or_estimate(index);
+                laid_out.push(index);
             }
-            ViewMode::Page => {
-                self.layout.set_page(score, width);
-                let end = self
-                    .layout
-                    .systems()
-                    .get(2)
-                    .map_or(self.layout.column_count(), |s| s.end);
-                laid_out.extend(0..end);
-                self.prepare(&laid_out);
-            }
-        }
-        for &index in &laid_out {
-            self.sent[index] = true;
+            next = end;
         }
         let layout_time = micros(started);
         self.encode(
@@ -218,12 +165,8 @@ impl Engine {
         let range =
             range.start.min(self.layout.column_count())..range.end.min(self.layout.column_count());
         self.layout.lay_out(self.document.score(), range.clone());
-        let columns: Vec<usize> = range.collect();
-        self.prepare(&columns);
-        for &index in &columns {
-            self.sent[index] = true;
-        }
         let layout_time = micros(started);
+        let columns: Vec<usize> = range.collect();
         self.encode(FLAG_OFFSETS, &columns, 0.0, layout_time, started)
     }
 
@@ -280,85 +223,27 @@ impl Engine {
 
         let layout_started = Instant::now();
         let mut columns = Vec::new();
-        let mut changed_natural = Vec::new();
         let mut flags = FLAG_OFFSETS;
         for change in self.document.take_changes() {
             match change {
                 Change::Bar { bar, .. } => {
-                    let changed = self.layout.relayout_bar(self.document.score(), bar);
-                    changed_natural.extend(changed.iter().copied());
-                    columns.extend(changed);
+                    columns.extend(self.layout.relayout_bar(self.document.score(), bar));
                 }
                 Change::Tempo | Change::Meta => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
                     // The structure changed: a new view. The UI asks for its columns again.
                     self.layout = Layout::new(self.document.score(), self.layout.options().clone());
-                    if self.mode == ViewMode::Page {
-                        self.layout.set_page(self.document.score(), self.page_width);
-                    }
-                    self.sent = vec![false; self.layout.column_count()];
                     self.generation += 1;
                     flags |= FLAG_RESET;
                     columns.clear();
-                    changed_natural.clear();
                     break;
                 }
             }
         }
-        if self.mode == ViewMode::Page && !changed_natural.is_empty() {
-            columns = self.rebreak(&changed_natural);
-        }
         columns.sort_unstable();
         columns.dedup();
-        self.prepare(&columns);
-        for &index in &columns {
-            self.sent[index] = true;
-        }
         let layout_time = micros(layout_started);
         Ok(self.encode(flags, &columns, operation, layout_time, started))
-    }
-
-    /// The page view after columns changed: breaks again from the first of them and returns
-    /// the columns the UI has to get again: in a system whose breaks or scale are new, all
-    /// that the UI holds; in the others the columns that changed.
-    fn rebreak(&mut self, changed: &[usize]) -> Vec<usize> {
-        let first = changed.iter().copied().min().unwrap_or(0);
-        let last = changed.iter().copied().max().unwrap_or(0);
-        let old = self.layout.systems().to_vec();
-        let updated = self.layout.rebreak(self.document.score(), first..last + 1);
-        let mut columns = Vec::new();
-        for system in &self.layout.systems()[updated] {
-            if old.contains(system) {
-                columns.extend(
-                    changed
-                        .iter()
-                        .copied()
-                        .filter(|&i| (system.first..system.end).contains(&i)),
-                );
-            } else {
-                columns.extend(
-                    (system.first..system.end).filter(|&i| self.sent[i] || changed.contains(&i)),
-                );
-            }
-        }
-        columns
-    }
-
-    /// Lays out what the page view draws for `columns`: stretched columns, and the start of
-    /// each system they begin. Nothing in the horizontal view.
-    fn prepare(&mut self, columns: &[usize]) {
-        if !self.layout.is_page() {
-            return;
-        }
-        let score = self.document.score();
-        self.layout.ensure_shown(score, columns);
-        for &index in columns {
-            if let Some((_, system)) = self.layout.system_of(index)
-                && system.first == index
-            {
-                self.layout.ensure_start(score, index);
-            }
-        }
     }
 
     /// Where the playhead is drawn, in staff spaces from the start of the system, at
@@ -373,17 +258,8 @@ impl Engine {
             .time_signature
             .bar_length()
             .to_f64();
-        // In the page view: x within the bar's system, with the column stretched.
-        let (left, scale): (f32, f32) = match self.layout.system_of(bar) {
-            Some((_, system)) => (self.layout.column_offset(bar), system.scale),
-            None => (
-                (0..bar).map(|i| self.layout.width_or_estimate(i)).sum(),
-                1.0,
-            ),
-        };
-        let fixed = self.layout.column(bar).map_or(0.0, |c| c.fixed);
-        let stretch = |x: f32| fixed + (x - fixed) * scale;
-        let width = stretch(self.layout.width_or_estimate(bar));
+        let left: f32 = (0..bar).map(|i| self.layout.width_or_estimate(i)).sum();
+        let width = self.layout.width_or_estimate(bar);
         // (onset in whole notes, x in the column) of every beat drawn in this bar.
         let mut points: Vec<(f64, f32)> = vec![(length, width)];
         if let Some(column) = self.layout.column(bar) {
@@ -408,7 +284,7 @@ impl Engine {
                 column
                     .beats
                     .iter()
-                    .filter_map(|b| onsets.get(&b.beat).map(|&t| (t, stretch(b.x)))),
+                    .filter_map(|b| onsets.get(&b.beat).map(|&t| (t, b.x))),
             );
         }
         // Without beats (a column not laid out yet), from the bar line.
