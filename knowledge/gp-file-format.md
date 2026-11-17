@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-17
 area: formats
 ---
 
@@ -185,10 +185,32 @@ in the benchmark file are **verified**.
 - Grace beats (`<GraceNotes>` BeforeBeat or OnBeat) don't count toward the bar length.
   **verified**: own analysis (the bar sums only match without them)
 - Beat elements seen: Dynamic (PPP…FFF), Rhythm, Notes (missing = rest), GraceNotes, Fadding
-  (sic), Hairpin, Whammy (attributes), stem orientations, Properties (PrimaryPickupVolume,
-  PrimaryPickupTone, Slapped, Popped). **verified**: own analysis. alphaTab also reads Tremolo,
-  Chord, Arpeggio, FreeText, Legato, Ottavia, Lyrics, Slashed, DeadSlapped, Golpe, Wah, Timer,
-  Brush, PickStroke, VibratoWTremBar, Barre, Rasgueado. **reported**: alphaTab
+  (sic), Hairpin, Whammy (attributes), Tremolo, Wah, stem orientations, Properties
+  (PrimaryPickupVolume, PrimaryPickupTone, Slapped, Popped). **verified**: own analysis and
+  alphaTab's test files (`effects.gp`, 2026-11-17). alphaTab also reads Chord, Arpeggio,
+  FreeText, Legato, Ottavia, Lyrics, Slashed, DeadSlapped, Golpe, Timer, Brush, PickStroke,
+  VibratoWTremBar, Barre, Rasgueado. **reported**: alphaTab
+- Marks of a whole beat, as imported since 2026-11-17 (`model::BeatMarks`), from alphaTab's
+  test files (`effects.gp`, `trills.gp`, `whammy-advanced.gp`, `other-effects.gp`):
+  `<Tremolo>1/8|1/4|1/2</Tremolo>` is tremolo picking. The fractions are GP's labels, not the
+  note values: alphaTab maps 1/4 to eighths (1 slash), 1/2 to sixteenths (2) and 1/8 to
+  thirty-seconds (3) (**reported**, alphaTab's `GpifParser.ts` from memory, not re-read on
+  this date; our mapping gives the same three values as the GP5 file of the same feature,
+  but in another order, so the pairing is **unverified** against GP8's display).
+  `<Fadding>FadeIn|FadeOut|VolumeSwell</Fadding>`; `<Whammy originValue= middleValue=
+  destinationValue= originOffset= middleOffset1= middleOffset2= destinationOffset=/>` with
+  the bend units (offsets 0–100, 100 = a whole tone; -100 = a dip of a whole tone);
+  beat properties `Slapped` and `Popped` (`<Enable/>`); the note property `Tapped`;
+  `<Wah>Open</Wah>`. On a **note**: `<Trill>61</Trill>`, the MIDI note it alternates with.
+  Master bars hold `<Fermatas><Fermata><Type>Short</Type><Offset>1/2</Offset>
+  <Length>0.26</Length>` (`fermata.gp`). **verified**: the test files, 2026-11-17
+- In GP5, tremolo picking is a note effect (byte 1 = eighths, 2 = sixteenths, 3 =
+  thirty-seconds: slashes), the trill two bytes (fret, period), and the beat effects hold the
+  fade-in flag (0x10), slap/pop/tap (1, 2, 3) and the whammy curve (bend points).
+  **reported**: alphaTab `Gp3To5Importer.ts` (the reading our `gp5.rs` follows), and checked
+  by importing `effects.gp5`, `trills.gp5` and `tremolo.gp5`, 2026-11-17
+- Not imported yet (2026-11-17): fermatas, wide vibrato, wah-wah, fingering, rasgueado,
+  chords, free text; in GP5 only the fade-in flag is read (alphaTab reads no other fade there)
 - Stroke marks on a beat: `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
   `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter,
@@ -402,3 +424,6 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   channel table; mixer PR); the importer now reads them
 - 2026-11-16: repeat and direction tags confirmed by the test files; playback order moved to
   its own note
+- 2026-11-17: beat marks (tremolo picking, fade, whammy, slap/pop, trill, fermata) from the
+  test files; the importer reads them (notation polish). Reviewed the note: beat elements
+  bullet corrected (Tremolo is now seen, not only reported)

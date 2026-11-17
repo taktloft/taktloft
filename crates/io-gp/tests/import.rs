@@ -121,7 +121,7 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Beat id="0"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0</Notes>
 <TransposedPitchStemOrientation>Upward</TransposedPitchStemOrientation>
 <Properties><Property name="PrimaryPickupVolume"><Float>0.5</Float></Property></Properties></Beat>
-<Beat id="1"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0 1</Notes><Whammy originValue="0" />
+<Beat id="1"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0 1</Notes><Whammy originValue="0" /><Wah>Open</Wah>
 <Properties><Property name="Brush"><Direction>Down</Direction></Property></Properties>
 <XProperties><XProperty id="687935489"><Int>216</Int></XProperty><XProperty id="687935490"><Float>0.77</Float></XProperty></XProperties></Beat>
 <Beat id="2"><Dynamic>MF</Dynamic><GraceNotes>BeforeBeat</GraceNotes><Rhythm ref="1" /><Notes>0</Notes></Beat>
@@ -481,8 +481,10 @@ fn file_info_counts_and_skipped_content() {
     assert_eq!(info.stored.beats, 11);
     assert_eq!(info.stored.notes, 8);
     assert_eq!(info.stored.rhythms, 6);
-    assert_eq!(info.not_imported.get("Beat/Whammy"), Some(&1));
-    assert_eq!(info.not_imported.get("Note/Trill"), Some(&1));
+    assert_eq!(info.not_imported.get("Beat/Wah"), Some(&1));
+    // Whammy bars and trills are read now.
+    assert!(!info.not_imported.contains_key("Beat/Whammy"));
+    assert!(!info.not_imported.contains_key("Note/Trill"));
     // Layout-only content is ignored silently.
     assert!(
         !info

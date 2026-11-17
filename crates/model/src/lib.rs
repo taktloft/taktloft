@@ -377,8 +377,43 @@ pub struct Beat {
     pub dynamic: Dynamic,
     /// A pick-stroke, strum or arpeggio mark, if the beat has one.
     pub stroke: Option<Stroke>,
+    /// Marks that colour the whole beat: tremolo picking, fades, slap and pop, whammy bar.
+    pub marks: BeatMarks,
     /// Empty: the beat is a rest.
     pub notes: Vec<Note>,
+}
+
+/// Marks on a beat that Guitar Pro stores per beat (or per note, but meant for the beat).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct BeatMarks {
+    /// Tremolo picking: the number of slashes on the stem (1 = eighths, 2 = sixteenths,
+    /// 3 = thirty-seconds); 0 for none.
+    pub tremolo_picking: u8,
+    pub fade: Option<Fade>,
+    pub slap: Option<Slap>,
+    /// Whammy (tremolo) bar: a curve of the same shape as a bend; values are negative for a
+    /// dip.
+    pub whammy: Option<Bend>,
+}
+
+impl BeatMarks {
+    pub fn is_empty(&self) -> bool {
+        *self == BeatMarks::default()
+    }
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Fade {
+    In,
+    Out,
+    VolumeSwell,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Slap {
+    Tap,
+    Slap,
+    Pop,
 }
 
 /// How the strings of a beat are struck, as marked in the score (Guitar Pro's PickStroke,
@@ -545,6 +580,9 @@ pub struct NoteEffects {
     pub slide_flags: u8,
     pub harmonic: Option<Harmonic>,
     pub bend: Option<Bend>,
+    /// A trill: the fret (or MIDI note for pitched instruments, as the file gives it) the
+    /// note alternates with.
+    pub trill: Option<u8>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -630,6 +668,7 @@ mod tests {
             grace: None,
             dynamic: Dynamic::MF,
             stroke: None,
+            marks: BeatMarks::default(),
             notes: Vec::new(),
         };
         assert_eq!(beat.bar_fill(), Rational::new(1, 8));

@@ -47,8 +47,14 @@ Notenschrift und Schlagzeug werden ebenfalls gezeichnet. Dazu kommen Wiederholun
 „×3“, Klammern („1.“, „2.“), Sprünge (Segno, Coda, D.C., D.S., Fine), Haltebögen und Bindebögen,
 Hammer-ons und Pull-offs („H“, „P“ über der Tab), Slides, Triolen- und andere
 Tuplet-Klammern, Vorschlagnoten, Bendings („full“, „½“), Vibrato, Palm Mute (P.M.), Let Ring,
-Flageoletts, tote Noten (x), Geisternoten in Klammern und Akzente. Noch nicht gezeichnet:
-Tremolopicking und einige seltenere Zeichen. Mit den Zoom-Knöpfen oder
+Flageoletts, tote Noten (x), Geisternoten in Klammern und Akzente. Außerdem gezeichnet:
+Tremolopicking (Balken am Notenhals, auch an den Rhythmushälsen der Tab), Triller („tr“), Slap,
+Pop und Tap („S“, „P“, „T“), Einblenden, Ausblenden und Lautstärke-Swells (als Gabel) und die
+Ausschläge des Tremolohebels mit ihrer Größe („-full“). Noch nicht gezeichnet: Fermaten,
+breites Vibrato, Wah-Wah, Fingersatz, Rasgueado und Akkorddiagramme; Taktloft überspringt
+auch, was die Dateien dazu speichern. Zeichen überdecken sich nicht: Hilfslinien bekommen Platz
+über und unter dem System, Beschriftungen einer Zeile rücken auseinander, und der Name eines
+Abschnitts wird gekürzt, wenn bald der nächste beginnt. Mit den Zoom-Knöpfen oder
 <kbd>Strg</kbd>+<kbd>+</kbd> und <kbd>Strg</kbd>+<kbd>-</kbd> wird alles größer oder kleiner.
 Der Knopf oben wechselt zwischen hellem und dunklem Design; Taktloft startet in dem, das dein
 System verwendet.

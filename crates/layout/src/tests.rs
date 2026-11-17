@@ -37,6 +37,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         grace: None,
         dynamic: Dynamic::MF,
         stroke: None,
+        marks: Default::default(),
         notes: pitches
             .iter()
             .map(|&pitch| Note {
@@ -917,4 +918,192 @@ fn an_edit_breaks_again_from_its_system_and_agrees_with_a_fresh_break() {
     let fresh = paged(&score, 120.0);
     assert_eq!(layout.systems(), fresh.systems());
     assert_eq!(layout.offsets(), fresh.offsets());
+}
+
+fn first_beat(score: &mut Score) -> &mut Beat {
+    &mut score.tracks[0].staves[0].bars[0].voices[0].beats[0]
+}
+
+#[test]
+fn tremolo_picking_draws_slashes_on_the_standard_and_the_tab_stem() {
+    let mut score = guitar_score(1);
+    let plain = all_columns(&score);
+    assert_eq!(glyph_count(plain.column(0).unwrap(), Smufl::Tremolo2), 0);
+    first_beat(&mut score).marks.tremolo_picking = 2;
+    let layout = all_columns(&score);
+    let column = layout.column(0).unwrap();
+    // One on the stem in standard notation, one on the tab's rhythm stem.
+    assert_eq!(glyph_count(column, Smufl::Tremolo2), 2);
+    assert_eq!(glyph_count(column, Smufl::Tremolo1), 0);
+    let (standard, tab) = (layout.staves()[0], layout.staves()[1]);
+    let slashes: Vec<_> = column
+        .display
+        .glyphs
+        .iter()
+        .filter(|g| g.glyph == crate::glyphs::GlyphId::from(Smufl::Tremolo2))
+        .collect();
+    assert!(slashes[0].y > standard.top - 4.0 && slashes[0].y < standard.bottom() + 5.0);
+    assert!(slashes[1].y > tab.bottom() && slashes[1].y < tab.bottom() + 4.5);
+}
+
+#[test]
+fn tremolo_picking_goes_on_the_notes_side_of_a_beam() {
+    let mut ids = IdGen::default();
+    let master = vec![master_bar(&mut ids, ts(4, 4))];
+    let mut beats: Vec<Beat> = (0..8)
+        .map(|_| beat(&mut ids, NoteValue::Eighth, &[fretted(3, 5)]))
+        .collect();
+    beats[0].marks.tremolo_picking = 3;
+    let score = Score {
+        master_bars: master,
+        tracks: vec![track(&mut ids, InstrumentKind::Fretted, vec![bar(beats)])],
+        ..Score::default()
+    };
+    let layout = all_columns(&score);
+    let column = layout.column(0).unwrap();
+    let slash = column
+        .display
+        .glyphs
+        .iter()
+        .filter(|g| g.glyph == crate::glyphs::GlyphId::from(Smufl::Tremolo3))
+        .min_by(|a, b| a.y.total_cmp(&b.y))
+        .expect("a slash glyph");
+    let beam = column
+        .display
+        .quads
+        .iter()
+        .find(|q| q.kind == quad_kind::BEAM && q.color == color::INK)
+        .expect("a beam");
+    let staff = layout.staves()[0];
+    // The tab's slash (below the staves) is the other one; this is the standard staff's.
+    assert!(slash.y < staff.bottom() + 6.0);
+    if beam.y1 > staff.middle() {
+        assert!(slash.y < beam.y1, "above the beam of a down stem");
+    } else {
+        assert!(slash.y > beam.y1, "below the beam of an up stem");
+    }
+}
+
+#[test]
+fn trills_slaps_fades_and_the_whammy_bar_get_their_lanes() {
+    let plain = Layout::new(&guitar_score(1), Options::default());
+    let tab = 1;
+    assert_eq!(plain.lanes()[tab], crate::Lanes::default());
+
+    let mut score = guitar_score(1);
+    first_beat(&mut score).notes[0].effects.trill = Some(3);
+    first_beat(&mut score).marks.slap = Some(model::Slap::Pop);
+    first_beat(&mut score).marks.fade = Some(model::Fade::In);
+    score.tracks[0].staves[0].bars[0].voices[0].beats[1]
+        .marks
+        .whammy = Some(model::Bend {
+        origin: (0.0, 0.0),
+        middle1: (50.0, -100.0),
+        middle2: (50.0, -100.0),
+        destination: (100.0, 0.0),
+    });
+    let layout = all_columns(&score);
+    let lanes = layout.lanes()[tab];
+    let marks = lanes.marks.expect("a marks lane");
+    let whammy = lanes.whammy.expect("a whammy lane");
+    assert!(marks < whammy, "the text lanes lie above the whammy lane");
+    assert!(marks < layout.staves()[tab].top);
+    assert!(lanes.palm_mute.is_none() && lanes.bend.is_none());
+    let column = layout.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::OrnamentTrill), 1);
+    assert_eq!(glyph_count(column, text_glyph('P')), 1, "pop");
+    // The label "-full" is drawn below the curve's resting line.
+    assert!(
+        column
+            .display
+            .glyphs
+            .iter()
+            .any(|g| g.glyph == text_glyph('f') && g.y > whammy)
+    );
+}
+
+#[test]
+fn a_note_far_above_the_staff_moves_the_bar_number_up() {
+    let plain = Layout::new(&guitar_score(1), Options::default());
+    let mut high = guitar_score(1);
+    first_beat(&mut high).notes[0].pitch = fretted(5, 24);
+    let high = Layout::new(&high, Options::default());
+    let (a, b) = (plain.staves()[0], high.staves()[0]);
+    // The bar numbers keep clear of the ledger lines.
+    assert!(high.system_lanes().bar_number - b.top < plain.system_lanes().bar_number - a.top);
+    // Notes below the staff never take room away.
+    let mut low = guitar_score(1);
+    first_beat(&mut low).notes[0].pitch = fretted(0, 0);
+    let low = Layout::new(&low, Options::default());
+    assert!(low.staves()[1].top >= plain.staves()[1].top);
+}
+
+#[test]
+fn reach_above_and_below_the_five_lines() {
+    let mut ids = IdGen::default();
+    let bar_of = |ids: &mut IdGen, pitch| bar(vec![beat(ids, NoteValue::Quarter, &[pitch])]);
+    let tuning = [40, 45, 50, 55, 59, 64];
+    // Written an octave up: open high E is E5, inside the staff.
+    let inside = [bar_of(&mut ids, fretted(5, 0))];
+    assert_eq!(
+        crate::notation::pitch_reach(inside.iter(), &tuning, 0, true),
+        (0.0, 0.0)
+    );
+    // Fret 24 on the high string: E7, far above the top line.
+    let high = [bar_of(&mut ids, fretted(5, 24))];
+    let (above, below) = crate::notation::pitch_reach(high.iter(), &tuning, 0, true);
+    assert!(above >= 3.0 && below == 0.0, "{above} {below}");
+    // The low E string, open: E3 written as E4, one ledger line below the staff.
+    let low = [bar_of(&mut ids, fretted(0, 0))];
+    let (above, below) = crate::notation::pitch_reach(low.iter(), &tuning, 0, true);
+    assert!(above == 0.0 && below >= 0.5, "{above} {below}");
+}
+
+#[test]
+fn labels_of_a_lane_never_overlap() {
+    use crate::column::marks::spread;
+    // Two labels 0.5 apart, each 2 wide: the second moves right of the first.
+    let lefts = spread(&[10.0, 10.5, 30.0], &[2.0, 2.0, 2.0]);
+    assert!(lefts[1] >= lefts[0] + 2.0);
+    assert_eq!(lefts[2], 29.0, "a label with room stays centred");
+    assert_eq!(spread(&[5.0], &[2.0]), vec![4.0]);
+}
+
+#[test]
+fn a_section_name_is_cut_short_before_the_next_section() {
+    use crate::column::fit_text;
+    assert_eq!(fit_text("Intro", 1.5, 100.0), "Intro");
+    let cut = fit_text("A very long section name", 1.5, 8.0);
+    assert!(cut.ends_with("..") && cut.len() < 24);
+    assert!(crate::glyphs::text_width(&cut) * 1.5 <= 8.0);
+    assert_eq!(fit_text("Intro", 1.5, 0.1), "");
+}
+
+#[test]
+fn a_bar_with_a_sign_and_a_jump_gets_a_second_row_of_directions() {
+    let mut score = guitar_score(2);
+    score.sections.push(model::Section {
+        id: IdGen::default().next_id(),
+        first_bar: 0,
+        letter: String::new(),
+        name: "Intro".into(),
+    });
+    let plain = Layout::new(&score, Options::default());
+    assert_eq!(plain.system_lanes().direction_rows, 0);
+    score.master_bars[0]
+        .targets
+        .push(model::DirectionTarget::Segno);
+    score.master_bars[0]
+        .jumps
+        .push(model::DirectionJump::DaCapo);
+    let layout = Layout::new(&score, Options::default());
+    assert_eq!(layout.system_lanes().direction_rows, 2);
+    // A sign alone fits one row.
+    score.master_bars[0].jumps.clear();
+    let single = Layout::new(&score, Options::default());
+    assert_eq!(single.system_lanes().direction_rows, 1);
+    // The section name above the directions moves up by the second row.
+    let section =
+        |l: &Layout| l.system_lanes().section.unwrap() - l.system_lanes().direction.unwrap();
+    assert!(section(&layout) < section(&single), "the lane is taller");
 }
