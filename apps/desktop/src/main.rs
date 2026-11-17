@@ -149,8 +149,18 @@ fn atlas() -> Response {
 }
 
 #[tauri::command(async)]
-fn view(state: State<'_, AppState>, width: f32) -> Result<Response, String> {
-    with_engine(&state, |engine| Response::new(engine.view(width)))
+fn view(state: State<'_, AppState>, width: f32, page: Option<bool>) -> Result<Response, String> {
+    let mode = view_mode(page);
+    with_engine(&state, |engine| Response::new(engine.view(width, mode)))
+}
+
+/// The view the UI asks for: the page view with `page`, else the horizontal one.
+fn view_mode(page: Option<bool>) -> engine::ViewMode {
+    if page == Some(true) {
+        engine::ViewMode::Page
+    } else {
+        engine::ViewMode::Horizontal
+    }
 }
 
 #[tauri::command(async)]
@@ -164,10 +174,12 @@ fn tracks(
     state: State<'_, AppState>,
     tracks: Option<Vec<usize>>,
     width: f32,
+    page: Option<bool>,
 ) -> Result<Response, String> {
+    let mode = view_mode(page);
     with_engine(&state, |engine| {
         engine.show_tracks(tracks);
-        Response::new(engine.view(width))
+        Response::new(engine.view(width, mode))
     })
 }
 
@@ -204,7 +216,12 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
 fn open_path(state: State<'_, AppState>, path: PathBuf) -> Result<Opened, OpenError> {
     let name = file_name(&path);
     let opened = read_song(&path)?;
-    state.player.lock().map_err(|e| internal(&name, e))?.pause();
+    {
+        let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
+        session.pause();
+        // The new song's mixer starts from its file.
+        session.reset_mixer();
+    }
     let mut guard = state.engine().map_err(|e| internal(&name, e))?;
     match guard.as_mut() {
         Some(Ok(engine)) => engine.replace(opened),
@@ -260,9 +277,44 @@ fn play(
         },
         soundfont_tracks: Vec::new(),
         no_amp_tracks: Vec::new(),
+        mix: None,
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.play(&score, bar, &settings)
+}
+
+/// The mixer of the open song as JSON (`player::MixState::to_json`): decibels, pan, mute,
+/// solo per track and the master.
+#[tauri::command]
+fn mixer(state: State<'_, AppState>) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    Ok(session.mixer(&score).to_json())
+}
+
+/// Changes the mixer, heard at once while playing: `track` and any of `volume` (dB), `pan`,
+/// `mute`, `solo`; `master` (dB) needs no track. Returns the mixer as `mixer` does.
+#[tauri::command]
+fn set_mixer(
+    state: State<'_, AppState>,
+    track: Option<usize>,
+    volume: Option<f32>,
+    pan: Option<f32>,
+    mute: Option<bool>,
+    solo: Option<bool>,
+    master: Option<f32>,
+) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let update = player::MixUpdate {
+        volume_db: volume,
+        pan,
+        mute,
+        solo,
+        master_db: master,
+    };
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    session.set_mixer(&score, track, &update);
+    Ok(session.mixer(&score).to_json())
 }
 
 #[tauri::command]
@@ -479,6 +531,8 @@ fn main() -> ExitCode {
             tracks,
             edit,
             play,
+            mixer,
+            set_mixer,
             pause,
             playback,
             report,

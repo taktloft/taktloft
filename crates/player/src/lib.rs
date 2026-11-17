@@ -25,12 +25,20 @@
 //! its place in time without delaying the others. [`Settings::no_amp_tracks`] turns it off.
 //!
 //! Not yet: note chasing (a note that started before the play position stays silent),
-//! changing the score while it plays, plugins, the mixer.
+//! changing the score while it plays, plugins.
+//!
+//! The mixer (volume, pan, mute and solo per track, master volume) is a [`MixState`] that
+//! belongs to the song, not to a play: it starts from the file ([`initial_mix`]), is changed
+//! live through [`Player::set_mix`], and survives every re-compile and graph rebuild.
 
 pub mod guitar;
+mod mix;
 mod offline;
 mod session;
 
+pub use mix::{
+    MAX_DB, MixState, MixUpdate, TrackMix, initial_mix, update_from, volume_db_from_fader,
+};
 pub use offline::{Rendered, render};
 
 pub use session::{FONT_FILE, FONT_VARIABLE, Session, find_soundfont, settings_from, status_json};
@@ -38,7 +46,7 @@ pub use session::{FONT_FILE, FONT_VARIABLE, Session, find_soundfont, settings_fr
 use std::ops::Range;
 use std::sync::Arc;
 
-use audio::{Engine, Graph, Note, Output, OutputRequest, Processor, Sequence, Track};
+use audio::{Engine, Graph, Mixer, Note, Output, OutputRequest, Processor, Sequence, Track};
 use model::Score;
 use playback::{Click, Cursor, Performance};
 use synth::{ChannelProgram, SoundFont, SoundFontInstrument};
@@ -79,6 +87,8 @@ pub struct Settings {
     pub soundfont_tracks: Vec<usize>,
     /// Guitar and bass tracks that play the guitar engine's DI without the built-in amp.
     pub no_amp_tracks: Vec<usize>,
+    /// The mixer to play with; `None` keeps the player's (which starts from the file).
+    pub mix: Option<MixState>,
 }
 
 impl Default for Settings {
@@ -90,6 +100,7 @@ impl Default for Settings {
             looping: None,
             soundfont_tracks: Vec::new(),
             no_amp_tracks: Vec::new(),
+            mix: None,
         }
     }
 }
@@ -291,6 +302,10 @@ pub struct Player {
     /// The latency of each instrument in frames (the amps'), to compensate in the sequences.
     latencies: Vec<usize>,
     timeline: Option<Timeline>,
+    /// The mixer of the song being played; kept across plays and graph rebuilds.
+    mix: MixState,
+    /// The running graph's controls (its channels: one per score track, then the metronome).
+    mixer: Option<Arc<Mixer>>,
 }
 
 impl Player {
@@ -304,7 +319,22 @@ impl Player {
             instruments: Vec::new(),
             latencies: Vec::new(),
             timeline: None,
+            mix: MixState::default(),
+            mixer: None,
         }
+    }
+
+    /// Replaces the mixer; takes effect at once (smoothed) if the engine runs, and is what
+    /// the next play starts with otherwise.
+    pub fn set_mix(&mut self, mix: &MixState) {
+        self.mix = mix.clone();
+        if let Some(mixer) = &self.mixer {
+            self.mix.apply_to(mixer);
+        }
+    }
+
+    pub fn mix(&self) -> &MixState {
+        &self.mix
     }
 
     /// Starts playing `score` at master bar `from_bar` (its first occurrence).
@@ -315,10 +345,19 @@ impl Player {
         settings: &Settings,
     ) -> Result<(), Error> {
         let plan = Plan::new(score, from_bar, settings)?;
+        if let Some(mix) = &settings.mix {
+            self.mix = mix.clone();
+        } else if self.mix.tracks.len() != plan.instruments.len() {
+            self.mix = initial_mix(score);
+        }
         if self.engine.is_none() || plan.instruments != self.instruments {
             self.start_engine(&plan.instruments)?;
         }
         let sequences = plan.sequences(score, self.sample_rate, &self.latencies);
+        // A running graph takes the mixer as it is now (a play may come with a new one).
+        if let Some(mixer) = &self.mixer {
+            self.mix.apply_to(mixer);
+        }
         let engine = self.engine.as_mut().expect("engine started above");
         engine.pause();
         engine.cue(sequences, 0);
@@ -356,14 +395,25 @@ impl Player {
         }
         let output = Output::open(&self.request)?;
         let sample_rate = output.sample_rate();
+        let mixer = mixer_for(&self.mix, instruments.len());
         let (tracks, latencies) = tracks(&self.font, instruments, sample_rate)?;
-        let graph = Graph::new(tracks, Vec::new());
+        let graph = Graph::new_mixed(tracks, Vec::new(), mixer.clone());
         self.engine = Some(Engine::start(&output, graph)?);
+        self.mixer = Some(mixer);
         self.sample_rate = f64::from(sample_rate);
         self.instruments = instruments.to_vec();
         self.latencies = latencies;
         Ok(())
     }
+}
+
+/// The audio mixer for `tracks` score tracks plus the metronome, set to `mix`. The metronome
+/// is not affected by solo.
+fn mixer_for(mix: &MixState, tracks: usize) -> Arc<Mixer> {
+    let mixer = Arc::new(Mixer::new(tracks + 1));
+    mixer.set_solo_exempt(tracks, true);
+    mix.apply_to(&mixer);
+    mixer
 }
 
 /// The graph's tracks: one per score track, then the metronome; and each track's latency in

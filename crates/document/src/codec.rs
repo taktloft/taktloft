@@ -30,8 +30,8 @@ const VERSION: u8 = 1;
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none).
 const BEAT_VERSION: u8 = 2;
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
-/// instruments have neither).
-const INSTRUMENT_VERSION: u8 = 2;
+/// instruments have neither), version 3 the mixer volume and pan.
+const INSTRUMENT_VERSION: u8 = 3;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DecodeError {
@@ -742,6 +742,10 @@ pub fn encode_instrument(instrument: &Instrument) -> Vec<u8> {
     for effect in &sound.effects {
         w.text(effect);
     }
+    for value in [sound.mixer_volume, sound.mixer_pan] {
+        w.u8(u8::from(value.is_some()));
+        w.f32(value.unwrap_or(0.0));
+    }
     w.bytes
 }
 
@@ -776,6 +780,15 @@ pub fn decode_instrument(bytes: &[u8]) -> Result<Instrument> {
         for _ in 0..effects {
             gp_sound.effects.push(r.text()?);
         }
+    }
+    if version >= 3 {
+        let mut values = [None; 2];
+        for value in &mut values {
+            let present = r.u8()? != 0;
+            let number = r.f32()?;
+            *value = present.then_some(number).filter(|v| v.is_finite());
+        }
+        [gp_sound.mixer_volume, gp_sound.mixer_pan] = values;
     }
     r.finish()?;
     Ok(Instrument {
@@ -1205,9 +1218,14 @@ mod tests {
                     "A02_ComboAmericanClean".to_string(),
                     "E30_EqGEq".to_string(),
                 ],
+                mixer_volume: Some(0.72),
+                mixer_pan: Some(-0.5),
             },
         };
-        assert_eq!(decode_instrument(&encode_instrument(&guitar)), Ok(guitar));
+        assert_eq!(
+            decode_instrument(&encode_instrument(&guitar)),
+            Ok(guitar.clone())
+        );
         // Version 1 instruments (before the pickup) still load, without one.
         let mut old = vec![1, 0];
         old.extend_from_slice(&0u32.to_le_bytes());
@@ -1216,6 +1234,16 @@ mod tests {
         let old = decode_instrument(&old).unwrap();
         assert_eq!((old.midi_program, old.pickup), (29, None));
         assert_eq!(old.gp_sound, GpSound::default());
+        // Version 2 instruments (before the mixer values) still load, without them.
+        let mut v2 = encode_instrument(&guitar);
+        v2[0] = 2;
+        v2.truncate(v2.len() - 10);
+        let v2 = decode_instrument(&v2).unwrap();
+        assert_eq!(v2.pickup, Some(Pickup::BridgeMiddle));
+        assert_eq!(
+            (v2.gp_sound.mixer_volume, v2.gp_sound.mixer_pan),
+            (None, None)
+        );
 
         let ids = vec![id(1), id(2), id(3)];
         assert_eq!(decode_ids(&encode_ids(&ids)), Ok(ids));
