@@ -15,7 +15,8 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 
 **Used by:** `docs/PLAN.md` §6 (benchmark findings), §13 (file formats), spike S0
 ([ADR 0001](../docs/adr/0001-gp-import.md), `crates/io-gp`), M1 step 5 (the guitar's pickup
-from the track's RSE sound, `crates/io-gp/src/sound.rs`)
+from the track's RSE sound, `crates/io-gp/src/sound.rs`), M1 step 11 (the mixer's start
+volume and pan, `crates/player/src/mix.rs`)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
 one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md),
@@ -108,9 +109,29 @@ in the benchmark file are **verified**.
   Guitar"), `Role` (Factory/User), `MIDI/Program`, and `RSE/SoundbankPatch` (the sampled
   instrument), `RSE/Pickups/OverloudPosition` (pickup setting) with `Volumes` and `Tones`
   (always "1 1" seen), and `RSE/EffectChain` of up to six `Effect id="…"` with
-  `Parameters` (next bullet). Track `RSE/ChannelStrip` holds mixer parameters. **verified**: own
+  `Parameters` (next bullet). Track `RSE/ChannelStrip` holds mixer parameters (the bullet after
+  next). **verified**: own
   analysis of the 49 GP7 test files and, aggregated, ~1,350 track sounds of the owner's
   private files (2026-11-16)
+- The **mixer start values** of a GP7/8 track: `Track/RSE/ChannelStrip` has `Parameters`, 16
+  space-separated values 0–1, and `Automations` with `Automation` entries (`Type`
+  `DSPParam_<n>`, `Bar`, `Position`, `Value`). Index 11 is the **pan** (0.5 = centre in all 64
+  tracks of the 49 test files: 0.0 to 1.0 left to right) and index 12 the **volume**
+  fader (0–1; seen 0.58, 0.755, 0.76, 0.785, 0.795). Every track of the test files also has a
+  bar 0 automation of `DSPParam_11` and `DSPParam_12`; its volume value is usually *not* the
+  parameter's (parameter 0.795 with automation 0.72 or 0.67; 0.755 with 0.755), and the
+  automation is what GP shows, so the importer takes the bar 0 automation and falls back to
+  the parameter. **verified**: own analysis of the 49 GP7 test files, 2026-11-16 (that 11 is pan
+  and 12 volume: as alphaTab reads them, recalled from its parser and not re-checked,
+  **reported**; consistent with the centred 0.5 values and the matching automations 11 and 12). Not known: the
+  fader's taper to decibels (GP doesn't document it); Taktloft uses the MIDI controller's
+  square law with 0 dB at 0.8, **unverified**. Later automations of these two parameters
+  (volume and pan changes during the song) are not imported. GP5: the file's table of 4 ports
+  × 16 channels holds per channel the program, then **volume** and **balance** bytes (0–16;
+  a new channel has 13 and 8 = centre; alphaTab and TuxGuitar scale them, **reported**, from memory), then chorus,
+  reverb, phaser, tremolo; a track points to its channel by port and channel number.
+  **verified**: all GP5 test files read 13 and 8; `repeat-close.gp5` has 15 on its channel.
+  GP6 `.gpx` and GP5 mixer values of other files were not checked.
 - The RSE `EffectChain` has six `<Effect>` slots (empty ones are `<Effect />`); each used
   slot has an `id` and `<Parameters>`, space-separated values 0–1. Ids carry a family prefix:
   `A` amps, `E` stomps/EQ, `M` studio effects (also in `MasterTrack/RSE/Master`), `I01_VolumeAndPan`
@@ -351,6 +372,8 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - How the RSE pickup settings are numbered (neck first?) and which pickups each sound bank
   has: switch the pickup selector of a Strat-Guitar and a Classic-Guitar track in GP8 and
   save (needs the Windows machine)
+- GP's volume fader taper (0–1 to decibels) and what its 0 dB position is: move a fader in GP8
+  to known dB values and save (needs the Windows machine)
 - Which RSE amp ids exist beyond the five seen, and which parameter of each is gain?
   (needs GP8: one file per amp preset)
 
@@ -375,5 +398,7 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-16: RSE sound in all three formats (GP7 sounds and effect ids, GP6 track RSE,
   GP5 effect preset), sound banks and pickup settings seen in the test files and the private
   files; how the importer reads the pickup numbers (M1 step 5)
+- 2026-11-16: mixer start values (GP7 ChannelStrip parameters and bar 0 automations, GP5
+  channel table; mixer PR); the importer now reads them
 - 2026-11-16: repeat and direction tags confirmed by the test files; playback order moved to
   its own note

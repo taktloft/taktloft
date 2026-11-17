@@ -36,4 +36,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Space</kbd>, <kbd>Enter</kbd> | Show only this track |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track |
 | <kbd>Shift</kbd>+<kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one |
+| <kbd>M</kbd> | Mute or unmute the active track |
+| <kbd>S</kbd> | Solo or unsolo the active track |
+| <kbd>Tab</kbd> | Move to the mixer's buttons and sliders (then the arrow keys move a slider) |
 | <kbd>Esc</kbd> | Back to the score |

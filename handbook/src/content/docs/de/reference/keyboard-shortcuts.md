@@ -36,4 +36,7 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Nur diese Spur zeigen |
 | <kbd>Strg</kbd>+<kbd>Leertaste</kbd>, <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur hinzufügen oder wegnehmen |
 | <kbd>Umschalt</kbd>+<kbd>Leertaste</kbd>, <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten hinzufügen |
+| <kbd>M</kbd> | Die aktive Spur stumm- oder wieder hörbar schalten |
+| <kbd>S</kbd> | Die aktive Spur auf Solo schalten oder zurück |
+| <kbd>Tab</kbd> | Zu den Knöpfen und Reglern des Mischpults gehen (dann bewegen die Pfeiltasten einen Regler) |
 | <kbd>Esc</kbd> | Zurück zur Partitur |

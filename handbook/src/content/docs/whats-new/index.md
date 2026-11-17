@@ -7,9 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A mixer for every track: mute, solo, volume and pan, and a master volume, in the track list.
+  Songs start with the volume and pan from their Guitar Pro file
+  ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
 - The page view: the song in lines that fill the window, one below the other, next to the
   horizontal view; switch with <kbd>V</kbd> ([The two views](/getting-started/views/)).
-
 - More of the notation is drawn: repeats with endings and jump marks (Segno, Coda, D.C., D.S.,
   Fine), ties, slurs, hammer-ons and pull-offs, slides, tuplet brackets, grace notes, bends,
   vibrato, palm mute, let ring, harmonics, dead and ghost notes, and accents

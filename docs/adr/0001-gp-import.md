@@ -86,7 +86,7 @@ the same counts.
 ## Consequences and open points
 
 - **Not imported yet** (seen in the benchmark file): fades, hairpins, whammy bar, slap/pop,
-  track transposition, lyrics, track automations (volume, pan, sound changes), the drum
+  track transposition, lyrics, track automations (volume, pan and sound changes during the song; the starting volume and pan are imported since the mixer, 2026-11-16), the drum
   notation patch. Bends, accents and slides are kept as Guitar Pro's raw values. Each of these
   is a small addition when M1/M3 needs it; `gpstat` lists them for any file.
 - **Paths only covered by the synthetic test fixture:** multi-staff tracks (piano), repeats,
