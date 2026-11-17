@@ -1284,7 +1284,14 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
    **WASAPI** (the app's default output) without dropouts; the Linux container showed isolated
    over-budget blocks under load. The owner moved this check from ASIO at 128 frames to
    WASAPI (2026-11-17): most users, the owner included for now, don't use ASIO. ASIO in the
-   app comes later.
+   app comes later. **Passed 2026-11-17**, far above the spec: a 15-track song with every
+   track ×4 (52 guitar-engine tracks: 8 high-gain, 4 crunch, 4 bass amp, 36 clean DI; plus 8
+   SoundFont tracks) with Surge XT Effects → Dragonfly Room Reverb (CLAP) on all 60 tracks
+   (`--test-inserts`), release build, WASAPI at 480 frames: 30.8 s at **30 % average load**,
+   **0 overruns** (46 of 3,077 callbacks above 50 %, none above 100 %), 0 xruns, 1 late
+   callback, no clicks heard. Open: the driver reported one "stream invalidated" error and a
+   1,056-frame buffer while it played on; cause unknown. Loading the 120 plugins took 7 s,
+   and a play pressed meanwhile waited for them.
 4. Plugin editors (VST3 and CLAP) open, close and keep their state across a restart.
 5. Interface size (CSS `zoom`) and page view in WebView2.
 

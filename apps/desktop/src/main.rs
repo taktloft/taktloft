@@ -125,6 +125,10 @@ impl AppState {
     }
 
     fn print(&self, line: &str) {
+        // Lines come from several threads; one lock and one write per line keep them apart
+        // (`writeln!` writes the text and the newline separately).
+        static REPORT: Mutex<()> = Mutex::new(());
+        let _guard = REPORT.lock();
         println!("{line}");
         if let Some(path) = &self.options.report
             && let Ok(mut file) = std::fs::OpenOptions::new()
@@ -132,7 +136,7 @@ impl AppState {
                 .append(true)
                 .open(path)
         {
-            let _ = writeln!(file, "{line}");
+            let _ = file.write_all(format!("{line}\n").as_bytes());
         }
     }
 }
