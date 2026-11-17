@@ -974,7 +974,7 @@ Initial targets, revised after Phase 0. Reference hardware: a mid-range 4-core l
 | **Keystroke → on screen** | **~1 s** | **< 8 ms p99** | **< 8 ms p99** |
 | Paste 32 bars × 7 tracks → on screen | – | < 50 ms | < 50 ms |
 | Scroll / zoom | fine | 120 fps | 120 fps |
-| Play → first sound | fine | < 50 ms | < 50 ms |
+| Play → first sound (incl. the driver's output latency) | fine | < 75 ms | < 75 ms |
 | Edit during playback → audible | – | < 100 ms, no dropout | < 100 ms, no dropout |
 | Audio (built-in instruments, all tracks) | – | 128 samples @ 48 kHz, < 50 % DSP | 128 samples @ 48 kHz, < 70 % DSP |
 | Memory (excluding samples) | – | < 150 MB | < 500 MB |
@@ -1006,6 +1006,9 @@ budget measured: keystroke to frame drawn **3.1 / 3.9 ms** p99, import to first 
 360 ms, memory **135 / 318 MB** with WebView2, cold start 0.6–0.7 s; ASIO plays the benchmark
 song on the SoundFont at 128 frames with 3.5 % average load. Proposed new budget: cold start
 (process start → first page, benchmark song) < 1 s.
+**Play → first sound raised from 50 to 75 ms** (owner, 2026-11-17): it counts the audio
+driver's output latency, and WASAPI in shared mode, the default on Windows, reports 32 ms of
+it; plays of 43–53 ms on a 15-track song feel snappy. Measured in M1 (§17, "M1 status").
 
 **CI gates:** benchmarks on every change with regression alerts (on the Windows test machine
 for stable numbers, §18); the 1,000-keystroke test (§5.1); golden-image rendering tests;
@@ -1266,8 +1269,10 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
    instruments 43–56 ms, opening the device 9–16 ms, starting the stream 12–14 ms and a
    first block of 25–68 ms. **Later plays:** demo song 34–39 ms (within budget); a 15-track
    song 43–53 ms, half of them over (compile 4 ms, sequences 6–8 ms, first block 32–41 ms).
-   Next: build the graph and start the stream when a song opens, and keep the compiled
-   score between plays while nothing changed.
+   Since then: the budget is 75 ms (§16), and the app builds the graph and starts the
+   stream when a song opens, so the first play costs what later ones do: on the 15-track
+   song the first play took 43.6 ms, later ones 43–51 ms; preparing took 85–87 ms in the
+   background, after the SoundFont had loaded (release build, WASAPI). **Check 2 passes.**
 3. CPU: 16 guitar tracks, 8 amped high-gain tracks and a plugin chain per track, through
    **WASAPI** (the app's default output) without dropouts; the Linux container showed isolated
    over-budget blocks under load. The owner moved this check from ASIO at 128 frames to

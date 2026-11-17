@@ -84,11 +84,15 @@ when the driver reports none). It also says whether the SoundFont was still load
 a play waits for it (plan §16). The UI's part (key press to command, under a millisecond)
 isn't included. The line then splits the time: copying the score, waiting for the player
 (an opening song holds it while it restores its plugins, and that waits for the SoundFont),
-waiting for the SoundFont, compiling the score, and, when the graph is built anew (the first
-play, or other instruments), opening the device, building the instruments and starting the
-stream; then the sequences and the first block (from the cue until it is heard). Once the
-SoundFont has loaded, the app also prints `SoundFont loaded in … ms` with the moment it was
-done. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
+waiting for the SoundFont, compiling the score, and, when the graph is built anew (a play
+before playback was prepared, or after an edit changed the instruments), opening the device,
+building the instruments and starting the stream; then the sequences and the first block
+(from the cue until it is heard). Once the SoundFont has loaded, the app also prints
+`SoundFont loaded in … ms` with the moment it was done.
+
+After a song opens, the app prepares playback in the background, once the SoundFont has
+loaded: it builds the instruments and the mixer and starts the device's stream, paused, and
+prints `playback prepared in … ms`. So the first play only compiles and cues the music. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
 (two digits within 0.6 s make one number), Delete removes the note, Ctrl+Z undoes, Ctrl+Y or
 Ctrl+Shift+Z redoes, Ctrl++ / Ctrl+- / Ctrl+0 zoom; the mouse wheel scrolls (Shift: up and
 down, Ctrl: zoom).

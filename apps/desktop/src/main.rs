@@ -60,6 +60,8 @@ struct AppState {
     playing: AtomicBool,
     /// The number of the latest edit; only the latest is cued into the music.
     latest_edit: AtomicU64,
+    /// The number of the latest song opened; playback is prepared for that one only.
+    latest_open: AtomicU64,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -218,7 +220,11 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
 
 /// Opens a song in place of the current one; stops playback and adds it to the recent files.
 #[tauri::command(async)]
-fn open_path(state: State<'_, AppState>, path: PathBuf) -> Result<Opened, OpenError> {
+fn open_path(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    path: PathBuf,
+) -> Result<Opened, OpenError> {
     let name = file_name(&path);
     let (opened, key) = read_song(&path)?;
     state.playing.store(false, Ordering::Relaxed);
@@ -235,8 +241,11 @@ fn open_path(state: State<'_, AppState>, path: PathBuf) -> Result<Opened, OpenEr
     if let Some(score) = score {
         // Stops playback; the new song's mixer and plugins are what was saved for this file
         // (if it hasn't changed), else they start from the file.
+        let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
         let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
         session.open_song(&score, Some(key));
+        drop(session);
+        prepare_playback(app, score, number);
     }
     remember(&state, &path);
     Ok(Opened { name })
@@ -294,6 +303,39 @@ fn cue_edit(app: AppHandle, number: u64) {
             )),
             Ok(false) => {}
             Err(error) => state.print(&format!("cueing the edit: {error}")),
+        }
+    });
+}
+
+/// Gets playback of the song just opened (`number`, see `AppState::latest_open`) ready in the
+/// background: the instruments, the mixer and the device's stream (paused), so the first
+/// play only compiles and cues the music (plan §16, "play → first sound"). Waits for the
+/// SoundFont without holding the player; gives up when another song has been opened since.
+fn prepare_playback(app: AppHandle, score: model::Score, number: u64) {
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        loop {
+            let Ok(mut session) = state.player.lock() else {
+                return;
+            };
+            if state.latest_open.load(Ordering::SeqCst) != number {
+                return;
+            }
+            if session.font_loading() {
+                drop(session);
+                std::thread::sleep(std::time::Duration::from_millis(10));
+                continue;
+            }
+            let started = Instant::now();
+            match session.prepare(&score) {
+                Ok(()) => state.print(&format!(
+                    "playback prepared in {:.1} ms, process start + {:.0} ms",
+                    started.elapsed().as_secs_f64() * 1000.0,
+                    state.started.elapsed().as_secs_f64() * 1000.0
+                )),
+                Err(error) => state.print(&format!("preparing playback: {error}")),
+            }
+            return;
         }
     });
 }
@@ -741,6 +783,7 @@ fn main() -> ExitCode {
         recent: OnceLock::new(),
         playing: AtomicBool::new(false),
         latest_edit: AtomicU64::new(0),
+        latest_open: AtomicU64::new(0),
     };
     if state.options.check_sounds {
         return check_sounds(&state, font);
@@ -777,11 +820,13 @@ fn main() -> ExitCode {
                 state.loaded.notify_all();
                 // What was saved for the song comes back (plugins load in the background of
                 // the first page, not before it).
+                let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
                 if key.is_some()
                     && let Ok(mut session) = state.player.lock()
                 {
                     session.open_song(&score, key);
                 }
+                prepare_playback(handle.clone(), score, number);
             });
             Ok(())
         })
