@@ -43,7 +43,7 @@ fn engine_can_move_to_another_thread() {
 #[test]
 fn a_view_starts_with_the_system_and_the_first_columns() {
     let mut engine = Engine::demo();
-    let message = engine.view(200.0);
+    let message = engine.view(200.0, crate::ViewMode::Horizontal);
     assert_eq!(&message[0..4], b"TKLU");
     assert_eq!(u32_at(&message, 4), VERSION);
     let flags = u32_at(&message, 8);
@@ -63,7 +63,7 @@ fn a_view_starts_with_the_system_and_the_first_columns() {
 #[test]
 fn changing_a_fret_lays_out_its_bar_again_and_undo_takes_it_back() {
     let mut engine = Engine::demo();
-    engine.view(100.0);
+    engine.view(100.0, crate::ViewMode::Horizontal);
     let command = first_note_command(&engine, 2, 9);
     let message = engine.edit(&encode_command(&command)).unwrap();
     assert!(u32_at(&message, 8) & FLAG_CAN_UNDO != 0);
@@ -133,7 +133,7 @@ fn commands_round_trip_and_bad_ones_are_refused() {
 #[test]
 fn the_playhead_moves_right_and_lands_on_beats() {
     let mut engine = Engine::demo();
-    let _ = engine.view(400.0);
+    let _ = engine.view(400.0, crate::ViewMode::Horizontal);
     let offsets = engine.layout().offsets();
     let mut last = -1.0;
     for bar in 0..4 {
@@ -163,7 +163,7 @@ fn hidden_tracks_leave_the_layout_but_not_the_document() {
     let tracks = engine.document().score().tracks.len();
     let all = engine.layout().model_staves().len();
     engine.show_tracks(Some(vec![2]));
-    let _ = engine.view(200.0);
+    let _ = engine.view(200.0, crate::ViewMode::Horizontal);
     let shown: Vec<usize> = engine
         .layout()
         .model_staves()
@@ -182,8 +182,8 @@ fn hidden_tracks_leave_the_layout_but_not_the_document() {
 fn opening_a_file_replaces_the_song_and_keeps_counting_views() {
     let mut engine = Engine::demo();
     engine.show_tracks(Some(vec![1]));
-    let _ = engine.view(100.0);
-    let before = u32_at(&engine.view(100.0), 12);
+    let _ = engine.view(100.0, crate::ViewMode::Horizontal);
+    let before = u32_at(&engine.view(100.0, crate::ViewMode::Horizontal), 12);
     let path = concat!(
         env!("CARGO_MANIFEST_DIR"),
         "/../io-gp/tests/alphatab/gp/layout-configuration-multi-track-all.gp"
@@ -191,10 +191,42 @@ fn opening_a_file_replaces_the_song_and_keeps_counting_views() {
     engine.open(&std::fs::read(path).unwrap()).unwrap();
     assert_eq!(engine.layout().options().tracks, None, "all tracks shown");
     assert!(!engine.document().can_undo());
-    assert!(u32_at(&engine.view(100.0), 12) > before);
+    assert!(u32_at(&engine.view(100.0, crate::ViewMode::Horizontal), 12) > before);
 
     // A file that isn't one changes nothing.
     let title = engine.document().score().meta.title.clone();
     assert!(engine.open(b"not a Guitar Pro file").is_err());
     assert_eq!(engine.document().score().meta.title, title);
+}
+
+#[test]
+fn the_page_view_cuts_systems_and_edits_break_again_from_their_system() {
+    let mut engine = Engine::demo();
+    let message = engine.view(80.0, crate::ViewMode::Page);
+    assert_eq!(u32_at(&message, 4), VERSION);
+    let systems = engine.layout().systems().to_vec();
+    assert!(systems.len() > 1, "{} systems", systems.len());
+    assert!(systems.iter().all(|s| s.width <= 80.0 + 1e-3));
+    // The first systems are shown; their starts come with them.
+    assert!(engine.layout().shown_column(0).is_some());
+    assert!(engine.layout().start_column(systems[1].first).is_some());
+    // The playhead stays inside its system, moving right, with stretched columns.
+    let mut last = -1.0;
+    for k in 0..=16 {
+        let x = engine.playhead_x(0, f64::from(k) / 16.0).unwrap();
+        assert!(x >= last && x <= systems[0].width);
+        last = x;
+    }
+    let (_, second) = engine.layout().system_of(systems[1].first).unwrap();
+    let x = engine.playhead_x(second.first, 0.0).unwrap();
+    assert!(x >= second.start_width && x <= second.width);
+    // An edit answers with the offsets and systems, and keeps the page view.
+    let command = first_note_command(&engine, 1, 12);
+    let message = engine.edit(&encode_command(&command)).unwrap();
+    assert!(u32_at(&message, 8) & FLAG_OFFSETS != 0);
+    assert!(engine.layout().is_page());
+    assert!(engine.layout().shown_column(1).is_some());
+    // Back to the horizontal view.
+    engine.view(200.0, crate::ViewMode::Horizontal);
+    assert!(engine.layout().systems().is_empty());
 }

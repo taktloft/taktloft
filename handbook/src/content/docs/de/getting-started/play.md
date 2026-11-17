@@ -42,6 +42,29 @@ Ohne Auswahl wiederholt **Schleife** den Takt des Cursors. Ein zweiter Druck auf
 spielt wieder normal weiter; <kbd>Esc</kbd> hebt die Auswahl auf. Schaltest du die Schleife
 während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schleife.
 
+## Spuren mischen
+
+Öffne die Spurenliste mit dem Knopf **Spuren**. Unter dem Namen jeder Spur steht ihr
+Mischpult-Streifen:
+
+- **M** (Mute) schaltet die Spur stumm. **S** (Solo) spielt nur die Solo-Spuren; mehrere Spuren
+  können gleichzeitig Solo sein. Eine Spur, die stumm und Solo ist, ist zu hören. Das Metronom
+  wird von Solo nicht beeinflusst.
+- Der lange Regler ist die **Lautstärke** der Spur in Dezibel, von −∞ bis +6 dB. Der kurze
+  Regler ist das **Panorama**, von ganz links bis ganz rechts.
+- Unten in der Liste stellt die **Gesamtlautstärke** den Pegel von allem zusammen ein.
+
+**Doppelklicke** einen Regler, um ihn zurückzusetzen (Lautstärke auf 0 dB, Panorama auf die
+Mitte). Mit der Tastatur erreichst du Knöpfe und Regler mit <kbd>Tab</kbd> und bewegst einen
+Regler mit den Pfeiltasten; bei fokussierter Spurenliste schalten <kbd>M</kbd> und <kbd>S</kbd>
+die aktive Spur stumm und auf Solo. Änderungen sind sofort zu hören, auch während der Song
+läuft, und bleiben bei einem weiteren **Abspielen** erhalten. Stummschalten oder Solo ändert
+nicht, welche Spuren die Partitur zeigt.
+
+Beim Öffnen eines Songs startet jede Spur mit der Lautstärke und dem Panorama aus der
+Guitar-Pro-Datei; das Mischpult beginnt mit jedem geöffneten Song neu. Die Einstellungen werden
+noch nicht mit dem Song gespeichert.
+
 ## Klang
 
 Gitarren- und Bassspuren spielen mit Taktlofts eigenem Gitarrenklang: Jede Saite wird

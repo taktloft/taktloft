@@ -19,6 +19,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> | Previous or next bar |
 | <kbd>Shift</kbd> with the moves above, <kbd>Shift</kbd>+click | Select bars ([looping](/getting-started/play/#loop-a-passage)) |
 | <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping |
+| <kbd>V</kbd> | Switch between the horizontal and the page view ([views](/getting-started/views/)) |
 | <kbd>Esc</kbd> | Clear the selection |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([opening](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo |
@@ -35,4 +36,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Space</kbd>, <kbd>Enter</kbd> | Show only this track |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track |
 | <kbd>Shift</kbd>+<kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one |
+| <kbd>M</kbd> | Mute or unmute the active track |
+| <kbd>S</kbd> | Solo or unsolo the active track |
+| <kbd>Tab</kbd> | Move to the mixer's buttons and sliders (then the arrow keys move a slider) |
 | <kbd>Esc</kbd> | Back to the score |
