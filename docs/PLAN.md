@@ -1270,7 +1270,9 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
    first block of 25–68 ms. **Later plays:** demo song 34–39 ms (within budget); a 15-track
    song 43–53 ms, half of them over (compile 4 ms, sequences 6–8 ms, first block 32–41 ms).
    Since then: the budget is 75 ms (§16), and the app builds the graph and starts the
-   stream when a song opens, so the first play costs what later ones do.
+   stream when a song opens, so the first play costs what later ones do: on the 15-track
+   song the first play took 43.6 ms, later ones 43–51 ms; preparing took 85–87 ms in the
+   background, after the SoundFont had loaded (release build, WASAPI). **Check 2 passes.**
 3. CPU: 16 guitar tracks, 8 amped high-gain tracks and a plugin chain per track, through
    **WASAPI** (the app's default output) without dropouts; the Linux container showed isolated
    over-budget blocks under load. The owner moved this check from ASIO at 128 frames to
