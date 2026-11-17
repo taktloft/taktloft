@@ -22,6 +22,7 @@ thiserror.workspace = true
 timing.workspace = true
 
 [dev-dependencies]
+engine.workspace = true
 io-gp.workspace = true
 
 [lints]
