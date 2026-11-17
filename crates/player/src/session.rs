@@ -7,6 +7,7 @@
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::mpsc::{Receiver, channel};
+use std::time::{Duration, Instant};
 
 use audio::OutputRequest;
 use model::Score;
@@ -16,7 +17,7 @@ use audio::MASTER;
 
 use crate::Catalog;
 use crate::saved::{self, SavedInsert, SavedSong, SongKey};
-use crate::{InsertView, MixState, MixUpdate, Player, Settings, Status, initial_mix};
+use crate::{InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Status, initial_mix};
 
 /// The SoundFont the app plays with (plan §12.6).
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
@@ -46,8 +47,12 @@ pub fn find_soundfont(explicit: Option<&Path>, resources: Option<&Path>) -> Opti
         .find(|p| p.is_file())
 }
 
+/// A SoundFont the loading thread has finished: the font, how long loading took and when it
+/// was done.
+type Loaded = (Arc<SoundFont>, Duration, Instant);
+
 enum Font {
-    Loading(Receiver<Result<Arc<SoundFont>, String>>),
+    Loading(Receiver<Result<Loaded, String>>),
     Ready(Arc<SoundFont>),
     Failed(String),
 }
@@ -55,6 +60,8 @@ enum Font {
 /// A player whose SoundFont loads in the background.
 pub struct Session {
     font: Font,
+    /// How long loading the SoundFont took and when it was done, once it has loaded.
+    font_loaded: Option<(Duration, Instant)>,
     request: OutputRequest,
     player: Option<Player>,
     /// The open song's mixer; `None` until asked for, then kept until another song opens.
@@ -87,11 +94,12 @@ impl Session {
             Some(path) => {
                 let (send, receive) = channel();
                 std::thread::spawn(move || {
+                    let started = Instant::now();
                     let loaded = std::fs::read(&path)
                         .map_err(|e| format!("{}: {e}", path.display()))
                         .and_then(|bytes| {
                             synth::load_soundfont(&bytes)
-                                .map(|f| f.font)
+                                .map(|f| (f.font, started.elapsed(), Instant::now()))
                                 .map_err(|e| format!("{}: {e}", path.display()))
                         });
                     let _ = send.send(loaded);
@@ -101,6 +109,7 @@ impl Session {
         };
         Session {
             font,
+            font_loaded: None,
             request,
             player: None,
             mix: None,
@@ -401,7 +410,7 @@ impl Session {
     pub fn font_loading(&mut self) -> bool {
         if let Font::Loading(receive) = &self.font {
             match receive.try_recv() {
-                Ok(Ok(font)) => self.font = Font::Ready(font),
+                Ok(Ok(loaded)) => self.font = self.ready(loaded),
                 Ok(Err(error)) => self.font = Font::Failed(error),
                 Err(std::sync::mpsc::TryRecvError::Empty) => return true,
                 Err(std::sync::mpsc::TryRecvError::Disconnected) => {
@@ -412,9 +421,28 @@ impl Session {
         false
     }
 
+    fn ready(&mut self, (font, took, done): Loaded) -> Font {
+        self.font_loaded = Some((took, done));
+        Font::Ready(font)
+    }
+
+    /// How long loading the SoundFont took and when it was done; `None` while it loads (or
+    /// if it failed). See [`Session::font_loading`].
+    pub fn font_loaded(&mut self) -> Option<(Duration, Instant)> {
+        self.font_loading();
+        self.font_loaded
+    }
+
+    /// Where the time of the last play went (see [`PlayTimes`]).
+    pub fn play_times(&self) -> PlayTimes {
+        self.player
+            .as_ref()
+            .map_or_else(PlayTimes::default, Player::play_times)
+    }
+
     /// When the first block after the last play is heard and the driver's output latency
     /// (see [`Player::first_sound`]); `None` until it has played.
-    pub fn first_sound(&self) -> Option<(std::time::Instant, f64)> {
+    pub fn first_sound(&self) -> Option<(Instant, f64)> {
         self.player.as_ref()?.first_sound()
     }
 
@@ -422,7 +450,7 @@ impl Session {
     pub fn wait_for_font(&mut self) -> Result<(), String> {
         if let Font::Loading(receive) = &self.font {
             self.font = match receive.recv() {
-                Ok(Ok(font)) => Font::Ready(font),
+                Ok(Ok(loaded)) => self.ready(loaded),
                 Ok(Err(error)) => Font::Failed(error),
                 Err(_) => Font::Failed("loading the SoundFont failed".into()),
             };
@@ -455,9 +483,14 @@ impl Session {
             mix: Some(self.mixer(score).clone()),
             ..settings.clone()
         };
-        self.player()?
+        let started = Instant::now();
+        let player = self.player()?;
+        let font_wait = started.elapsed();
+        let played = player
             .play(score, from_bar, &settings)
-            .map_err(|e| e.to_string())
+            .map_err(|e| e.to_string());
+        player.times.font_wait = font_wait;
+        played
     }
 
     pub fn pause(&mut self) {

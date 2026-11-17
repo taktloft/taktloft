@@ -58,6 +58,7 @@ pub use session::{
 
 use std::ops::Range;
 use std::sync::Arc;
+use std::time::Instant;
 
 use audio::{
     Engine, Graph, MASTER, Mixer, Note, Output, OutputRequest, Processor, Sequence, Track,
@@ -87,6 +88,24 @@ pub enum Error {
     NoBar(usize),
     #[error("{0}")]
     Plugin(String),
+}
+
+/// Where the time of the last play went, until its first block was handed to the device
+/// (plan §16, "play → first sound"). Parts that didn't run are zero.
+#[derive(Clone, Copy, Debug, Default)]
+pub struct PlayTimes {
+    /// Waiting for the SoundFont to finish loading ([`Session::play`]).
+    pub font_wait: std::time::Duration,
+    /// Compiling the score into what plays ([`Plan`]).
+    pub compile: std::time::Duration,
+    /// Opening the output device (only when the graph is built anew).
+    pub device: std::time::Duration,
+    /// Building the instruments: the guitar engine, amps and SoundFont channels.
+    pub instruments: std::time::Duration,
+    /// Starting the device's stream with the new graph.
+    pub stream: std::time::Duration,
+    /// Turning the compiled score into the tracks' sequences.
+    pub sequences: std::time::Duration,
 }
 
 /// How to play.
@@ -439,6 +458,8 @@ pub struct Player {
     next: Option<(Timeline, u64)>,
     /// Seconds the last re-cue took to compile, to schedule the next one far enough ahead.
     recue_cost: f64,
+    /// Where the time of the last play went.
+    times: PlayTimes,
 }
 
 impl Player {
@@ -458,15 +479,21 @@ impl Player {
             active: None,
             next: None,
             recue_cost: 0.0,
+            times: PlayTimes::default(),
         }
     }
 
     /// When the first block after the last play is heard (see [`Engine::first_sound`]), and
     /// the driver's output latency in seconds (0 if it doesn't report one). `None` until the
     /// audio thread has played that block.
-    pub fn first_sound(&self) -> Option<(std::time::Instant, f64)> {
+    pub fn first_sound(&self) -> Option<(Instant, f64)> {
         let engine = self.engine.as_ref()?;
         Some((engine.first_sound()?, engine.output_latency()))
+    }
+
+    /// Where the time of the last play went (see [`PlayTimes`]).
+    pub fn play_times(&self) -> PlayTimes {
+        self.times
     }
 
     /// The song's plugin inserts.
@@ -623,7 +650,10 @@ impl Player {
         from_bar: usize,
         settings: &Settings,
     ) -> Result<(), Error> {
+        self.times = PlayTimes::default();
+        let started = Instant::now();
         let plan = Plan::new(score, from_bar, settings)?;
+        self.times.compile = started.elapsed();
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
         } else if self.mix.tracks.len() != plan.instruments.len() {
@@ -632,7 +662,9 @@ impl Player {
         if self.engine.is_none() || plan.instruments != self.instruments {
             self.start_engine(&plan.instruments)?;
         }
+        let started = Instant::now();
         let sequences = plan.sequences(score, self.sample_rate, &self.latencies);
+        self.times.sequences = started.elapsed();
         // A running graph takes the mixer as it is now (a play may come with a new one).
         if let Some(mixer) = &self.mixer {
             self.mix.apply_to(mixer);
@@ -766,7 +798,10 @@ impl Player {
     fn start_engine(&mut self, instruments: &[Sound]) -> Result<(), Error> {
         // The old graph's instruments are freed here, on this thread; its inserts are kept.
         self.release_engine();
+        let started = Instant::now();
         let output = Output::open(&self.request)?;
+        self.times.device = started.elapsed();
+        let started = Instant::now();
         let sample_rate = output.sample_rate();
         if self.inserts.rate().is_some_and(|r| r != sample_rate) {
             self.inserts.reload(sample_rate);
@@ -779,6 +814,8 @@ impl Player {
         }
         let master = self.inserts.take_parked(MASTER);
         let graph = Graph::new_mixed(tracks, master, mixer.clone());
+        self.times.instruments = started.elapsed();
+        let started = Instant::now();
         self.engine = match Engine::start(&output, graph) {
             Ok(engine) => Some(engine),
             Err(e) => {
@@ -787,6 +824,7 @@ impl Player {
                 return Err(e.into());
             }
         };
+        self.times.stream = started.elapsed();
         self.mixer = Some(mixer);
         self.sample_rate = f64::from(sample_rate);
         self.instruments = instruments.to_vec();
