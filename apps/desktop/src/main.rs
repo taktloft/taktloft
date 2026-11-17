@@ -8,7 +8,7 @@
 //!
 //! ```text
 //! taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
-//!                  [--report FILE] [--check-sounds]
+//!                  [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
 //! ```
 //!
 //! Without a file it shows the demo song; so it does when the file can't be opened, and the UI
@@ -62,6 +62,8 @@ struct AppState {
     latest_edit: AtomicU64,
     /// The number of the latest song opened; playback is prepared for that one only.
     latest_open: AtomicU64,
+    /// The audio counters when the music started, to report the load when it stops.
+    play_stats: Mutex<Option<player::StatsSnapshot>>,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -88,6 +90,8 @@ struct Options {
     report: Option<PathBuf>,
     soundfont: Option<PathBuf>,
     check_sounds: bool,
+    /// Plugins to put on every track of the song opened at start (load tests).
+    test_inserts: Vec<String>,
 }
 
 #[derive(serde::Serialize)]
@@ -326,12 +330,26 @@ fn prepare_playback(app: AppHandle, score: model::Score, number: u64) {
                 std::thread::sleep(std::time::Duration::from_millis(10));
                 continue;
             }
+            if number == 1 && !state.options.test_inserts.is_empty() {
+                let started = Instant::now();
+                match session.add_test_inserts(&score, &state.options.test_inserts) {
+                    Ok(0) => state.print("test inserts: none added, the song already has inserts"),
+                    Ok(added) => state.print(&format!(
+                        "test inserts: {added} added ({} on each of {} tracks) in {:.0} ms",
+                        state.options.test_inserts.join(" → "),
+                        score.tracks.len(),
+                        started.elapsed().as_secs_f64() * 1000.0
+                    )),
+                    Err(error) => state.print(&format!("test inserts: {error}")),
+                }
+            }
             let started = Instant::now();
             match session.prepare(&score) {
                 Ok(()) => state.print(&format!(
-                    "playback prepared in {:.1} ms, process start + {:.0} ms",
+                    "playback prepared in {:.1} ms, process start + {:.0} ms: {}",
                     started.elapsed().as_secs_f64() * 1000.0,
-                    state.started.elapsed().as_secs_f64() * 1000.0
+                    state.started.elapsed().as_secs_f64() * 1000.0,
+                    session.instruments_summary()
                 )),
                 Err(error) => state.print(&format!("preparing playback: {error}")),
             }
@@ -382,7 +400,11 @@ fn play(
         returned: Instant::now(),
         font_loading,
     };
+    let stats = session.audio_stats().map(|s| s.snapshot);
     drop(session);
+    if let Ok(mut play_stats) = state.play_stats.lock() {
+        *play_stats = stats;
+    }
     state.playing.store(true, Ordering::Relaxed);
     report_first_sound(app, times);
     Ok(())
@@ -611,17 +633,63 @@ fn insert_change(
 #[tauri::command]
 fn pause(state: State<'_, AppState>) -> Result<(), String> {
     state.playing.store(false, Ordering::Relaxed);
-    state.player.lock().map_err(|e| e.to_string())?.pause();
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    report_audio(&state, &session);
+    session.pause();
     Ok(())
+}
+
+/// Prints how the audio callback did since the music started (load, overruns, late
+/// callbacks, driver errors), once per play: when it is paused or has ended.
+fn report_audio(state: &AppState, session: &player::Session) {
+    let Some(start) = state.play_stats.lock().ok().and_then(|mut s| s.take()) else {
+        return;
+    };
+    let Some(now) = session.audio_stats() else {
+        return;
+    };
+    let delta = now.snapshot.since(&start);
+    let h = delta.load_histogram;
+    let errors = if now.errors.is_empty() {
+        "none".to_string()
+    } else {
+        now.errors.join(", ")
+    };
+    state.print(&format!(
+        concat!(
+            "audio while playing: {:.1} s, buffers {}–{} frames at {} Hz; ",
+            "load {:.1} % average; callbacks by load <10% {}, <25% {}, <50% {}, <75% {}, ",
+            "<100% {}, overrun {}; late callbacks {}; driver xruns {}, errors {} ",
+            "(kinds since the device opened: {})"
+        ),
+        delta.frames as f64 / now.sample_rate,
+        delta.min_frames,
+        delta.max_frames,
+        now.sample_rate,
+        delta.average_load_percent(now.sample_rate),
+        h[0],
+        h[1],
+        h[2],
+        h[3],
+        h[4],
+        h[5],
+        delta.late_callbacks,
+        delta.xruns,
+        delta.errors,
+        errors,
+    ));
 }
 
 /// Where playback is, as JSON (`player::status_json`).
 #[tauri::command]
 fn playback(state: State<'_, AppState>) -> Result<String, String> {
-    let status = state.player.lock().map_err(|e| e.to_string())?.status();
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    let status = session.status();
     if status == player::Status::Stopped {
         state.playing.store(false, Ordering::Relaxed);
+        report_audio(&state, &session);
     }
+    drop(session);
     with_engine(&state, |engine| {
         player::status_json(status, |bar, offset| engine.playhead_x(bar, offset))
     })
@@ -656,6 +724,15 @@ fn parse_options() -> Options {
             "--report" => options.report = args.next().map(PathBuf::from),
             "--soundfont" => options.soundfont = args.next().map(PathBuf::from),
             "--check-sounds" => options.check_sounds = true,
+            "--test-inserts" => {
+                options.test_inserts = args
+                    .next()
+                    .unwrap_or_default()
+                    .split(',')
+                    .map(|s| s.trim().to_string())
+                    .filter(|s| !s.is_empty())
+                    .collect();
+            }
             _ => options.file = Some(PathBuf::from(arg)),
         }
     }
@@ -784,6 +861,7 @@ fn main() -> ExitCode {
         playing: AtomicBool::new(false),
         latest_edit: AtomicU64::new(0),
         latest_open: AtomicU64::new(0),
+        play_stats: Mutex::new(None),
     };
     if state.options.check_sounds {
         return check_sounds(&state, font);

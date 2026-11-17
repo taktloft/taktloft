@@ -63,7 +63,7 @@ inside the AppImage), then `sounds/` in the working directory.
 
 ```sh
 taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
-                 [--report FILE] [--check-sounds]
+                 [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
 ```
 
 | Option | What it does |
@@ -75,6 +75,7 @@ taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--key
 | `--report FILE` | Appends every printed line to FILE too. On Windows the release app has no console, so use this |
 | `--soundfont FILE` | Plays with this SoundFont instead of the bundled one |
 | `--check-sounds` | Loads the SoundFont without opening a window, prints which file and how long loading took, and quits (exit code 1 if none is usable) |
+| `--test-inserts PLUGINS` | For load tests: puts this plugin chain (comma-separated, part of each name, `clap:` or `vst3:` first where both exist, e.g. `"ProEQ,clap:DragonflyRoomReverb"`) on every track of the song opened at start. Skipped when the song already has inserts (they are saved like any others, so use a copy of the song) |
 
 Every run prints when the song was opened and when the first page was drawn, counted from
 the process start. Every play prints `play → first sound … ms`: from the moment the play
@@ -92,7 +93,13 @@ building the instruments and starting the stream; then the sequences and the fir
 
 After a song opens, the app prepares playback in the background, once the SoundFont has
 loaded: it builds the instruments and the mixer and starts the device's stream, paused, and
-prints `playback prepared in … ms`. So the first play only compiles and cues the music. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
+prints `playback prepared in … ms`. So the first play only compiles and cues the music.
+
+When the music is paused or has ended, the app prints `audio while playing: …`: how long it
+played, the device's buffer size, the average load (time in the audio callback ÷ audio
+time), how many callbacks fell into each load range, `overrun` (callbacks that took longer
+than their buffer lasts: the audio would have dropped out without the driver's own
+buffering), late callbacks, and the xruns and errors the driver reported. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
 (two digits within 0.6 s make one number), Delete removes the note, Ctrl+Z undoes, Ctrl+Y or
 Ctrl+Shift+Z redoes, Ctrl++ / Ctrl+- / Ctrl+0 zoom; the mouse wheel scrolls (Shift: up and
 down, Ctrl: zoom).

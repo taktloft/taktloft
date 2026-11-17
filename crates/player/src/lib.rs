@@ -108,6 +108,17 @@ pub struct PlayTimes {
     pub sequences: std::time::Duration,
 }
 
+/// The audio callback's counters (see [`Player::audio_stats`]).
+#[derive(Clone, Debug)]
+pub struct AudioStats {
+    pub snapshot: StatsSnapshot,
+    pub sample_rate: f64,
+    /// The kinds of errors the driver has reported since the device opened.
+    pub errors: Vec<&'static str>,
+}
+
+pub use audio::StatsSnapshot;
+
 /// How to play.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Settings {
@@ -494,6 +505,51 @@ impl Player {
     /// Where the time of the last play went (see [`PlayTimes`]).
     pub fn play_times(&self) -> PlayTimes {
         self.times
+    }
+
+    /// What the running graph's tracks play on, as text for reports: e.g. `16 guitar engine
+    /// (8 high-gain, 4 crunch, 4 clean DI), 2 SoundFont`. The metronome isn't counted.
+    pub fn instruments_summary(&self) -> String {
+        let mut amps: Vec<(String, usize)> = Vec::new();
+        let (mut guitars, mut soundfont) = (0, 0);
+        for sound in &self.instruments {
+            match sound {
+                Sound::Guitar(_, preset) => {
+                    guitars += 1;
+                    let name = preset.map_or_else(
+                        || "clean DI".to_string(),
+                        |p| match p {
+                            amp::Preset::Clean => "clean amp".to_string(),
+                            amp::Preset::Crunch => "crunch".to_string(),
+                            amp::Preset::HighGain => "high-gain".to_string(),
+                            amp::Preset::Bass => "bass amp".to_string(),
+                        },
+                    );
+                    match amps.iter_mut().find(|(n, _)| *n == name) {
+                        Some((_, count)) => *count += 1,
+                        None => amps.push((name, 1)),
+                    }
+                }
+                Sound::SoundFont { .. } => soundfont += 1,
+            }
+        }
+        let amps: Vec<String> = amps.iter().map(|(n, c)| format!("{c} {n}")).collect();
+        format!(
+            "{guitars} guitar engine ({}), {soundfont} SoundFont",
+            amps.join(", ")
+        )
+    }
+
+    /// The audio callback's counters so far, the sample rate and the errors the driver
+    /// reported; `None` while no device is open. Subtract an earlier snapshot
+    /// ([`StatsSnapshot::since`]) for an interval.
+    pub fn audio_stats(&self) -> Option<AudioStats> {
+        let engine = self.engine.as_ref()?;
+        Some(AudioStats {
+            snapshot: engine.stats().snapshot(),
+            sample_rate: engine.sample_rate(),
+            errors: engine.reported_errors(),
+        })
     }
 
     /// The song's plugin inserts.

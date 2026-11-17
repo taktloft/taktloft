@@ -17,7 +17,9 @@ use audio::MASTER;
 
 use crate::Catalog;
 use crate::saved::{self, SavedInsert, SavedSong, SongKey};
-use crate::{InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Status, initial_mix};
+use crate::{
+    AudioStats, InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Status, initial_mix,
+};
 
 /// The SoundFont the app plays with (plan §12.6).
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
@@ -431,6 +433,63 @@ impl Session {
     pub fn font_loaded(&mut self) -> Option<(Duration, Instant)> {
         self.font_loading();
         self.font_loaded
+    }
+
+    /// What the tracks play on (see [`Player::instruments_summary`]).
+    pub fn instruments_summary(&self) -> String {
+        self.player
+            .as_ref()
+            .map_or_else(String::new, Player::instruments_summary)
+    }
+
+    /// The audio callback's counters (see [`Player::audio_stats`]).
+    pub fn audio_stats(&self) -> Option<AudioStats> {
+        self.player.as_ref()?.audio_stats()
+    }
+
+    /// For load tests: puts the plugins `selectors` name (part of the name, optionally
+    /// `clap:` or `vst3:` first, as in `audiocheck`) in this order on every track of `score`.
+    /// Does nothing (returns 0) when the song already has inserts, such as the ones saved the
+    /// last time this was done, so they aren't added twice. Returns how many were added.
+    pub fn add_test_inserts(
+        &mut self,
+        score: &Score,
+        selectors: &[String],
+    ) -> Result<usize, String> {
+        if self
+            .player
+            .as_ref()
+            .is_some_and(|p| !p.inserts().export().is_empty())
+        {
+            return Ok(0);
+        }
+        let catalog = self.catalog().clone();
+        let mut waited = 0;
+        while catalog.is_scanning() && waited < 1200 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            waited += 1;
+        }
+        let installed = catalog.plugins();
+        let mut chain = Vec::new();
+        for selector in selectors {
+            match plugins::select(&installed, selector).as_slice() {
+                [one] => chain.push((*one).clone()),
+                [] => return Err(format!("no plugin matches {selector:?}")),
+                _ => {
+                    return Err(format!(
+                        "{selector:?} matches several plugins; add clap: or vst3:"
+                    ));
+                }
+            }
+        }
+        let mut added = 0;
+        for track in 0..score.tracks.len() {
+            for info in &chain {
+                self.add_insert_info(score, Some(track), None, info)?;
+                added += 1;
+            }
+        }
+        Ok(added)
     }
 
     /// Where the time of the last play went (see [`PlayTimes`]).
