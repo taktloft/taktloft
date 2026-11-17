@@ -213,8 +213,8 @@ const PARALLEL_MIN: usize = 16;
 /// Space above the first staff at least: bar numbers and section names.
 const TOP_MARGIN: f32 = 5.0;
 /// Above a five-line staff: stems up, beams, ledger lines. Drum staves need more: hi-hats
-/// and cymbals sit above the staff with their stems up. Fixed for now; collision avoidance
-/// between staves (skylines, plan §11 step 4) comes with page view.
+/// and cymbals sit above the staff with their stems up. These are minimums: a staff whose
+/// notes reach further gets more (`notation::pitch_reach`), the same in every system.
 const ABOVE_STANDARD: f32 = 2.5;
 const ABOVE_PERCUSSION: f32 = 5.0;
 /// Above a tab staff, below its technique lanes.
@@ -224,13 +224,20 @@ const BELOW_STANDARD: f32 = 7.5;
 /// Below a tab staff: the rhythm.
 const BELOW_TAB: f32 = 6.0;
 const BETWEEN_TRACKS: f32 = 1.5;
+/// Room kept beyond the furthest notehead of a staff: its ledger lines' ends and marks.
+const REACH_MARGIN: f32 = 1.5;
 
 /// Heights of the lanes above a staff and above the system, in staff spaces.
 const BEND_LANE: f32 = 2.9;
 const VIBRATO_LANE: f32 = 1.2;
+/// The whammy bar's curve: room above its resting line and below it.
+const WHAMMY_LANE: f32 = 3.0;
+const WHAMMY_REST: f32 = 1.0;
 const TEXT_LANE: f32 = 1.4;
 const VOLTA_LANE: f32 = 2.0;
 const DIRECTION_LANE: f32 = 2.6;
+/// Distance between the rows of a lane of directions.
+pub(crate) const DIRECTION_ROW: f32 = 1.4;
 const SECTION_LANE: f32 = 2.2;
 /// From a lane's top edge to the baseline of its text.
 const TEXT_BASELINE: f32 = 1.05;
@@ -247,6 +254,10 @@ pub struct Lanes {
     pub harmonic: Option<f32>,
     pub vibrato: Option<f32>,
     pub bend: Option<f32>,
+    /// Trills, slap, pop, tap and fades (baseline of the text).
+    pub marks: Option<f32>,
+    /// The whammy bar: y of the line the curve starts from.
+    pub whammy: Option<f32>,
 }
 
 impl Lanes {
@@ -257,6 +268,8 @@ impl Lanes {
             &mut self.harmonic,
             &mut self.vibrato,
             &mut self.bend,
+            &mut self.marks,
+            &mut self.whammy,
         ]
         .into_iter()
         .flatten()
@@ -273,7 +286,20 @@ pub struct SystemLanes {
     pub bar_number: f32,
     pub volta: Option<f32>,
     pub direction: Option<f32>,
+    /// How many rows of directions the lane has: 2 when a bar has signs and texts that could
+    /// meet. `direction` is the baseline of the lower row.
+    pub direction_rows: u8,
     pub section: Option<f32>,
+}
+
+/// The bars of a staff as they are drawn: its own, and those of its polymeter regions.
+fn all_bars(staff: &model::Staff) -> impl Iterator<Item = &Bar> {
+    staff.bars.iter().chain(
+        staff
+            .regions
+            .iter()
+            .flat_map(|r| r.bars.iter().map(|b| &b.bar)),
+    )
 }
 
 /// Which techniques occur on a staff, to give it lanes.
@@ -284,28 +310,33 @@ struct Uses {
     harmonic: bool,
     vibrato: bool,
     bend: bool,
+    marks: bool,
+    whammy: bool,
 }
 
 impl Uses {
     fn of(staff: &model::Staff) -> Uses {
         let mut uses = Uses::default();
-        let bars = staff.bars.iter().chain(
-            staff
-                .regions
-                .iter()
-                .flat_map(|r| r.bars.iter().map(|b| &b.bar)),
-        );
-        for note in bars.flat_map(Bar::beats).flat_map(|beat| &beat.notes) {
-            let effects = &note.effects;
-            uses.let_ring |= effects.let_ring;
-            uses.palm_mute |= effects.palm_mute;
-            uses.harmonic |= effects.harmonic.is_some();
-            uses.vibrato |= effects.vibrato;
-            uses.bend |= effects
-                .bend
-                .is_some_and(|b| notation::bend_shape(&b).is_some());
+        for beat in all_bars(staff).flat_map(Bar::beats) {
+            uses.marks |= beat.marks.fade.is_some() || beat.marks.slap.is_some();
+            uses.whammy |= beat.marks.whammy.is_some();
+            for note in &beat.notes {
+                uses.note(note);
+            }
         }
         uses
+    }
+
+    fn note(&mut self, note: &model::Note) {
+        let effects = &note.effects;
+        self.marks |= effects.trill.is_some() || effects.tapped;
+        self.let_ring |= effects.let_ring;
+        self.palm_mute |= effects.palm_mute;
+        self.harmonic |= effects.harmonic.is_some();
+        self.vibrato |= effects.vibrato;
+        self.bend |= effects
+            .bend
+            .is_some_and(|b| notation::bend_shape(&b).is_some());
     }
 
     /// Stacks the lanes upwards from `edge`; returns them and the new top edge.
@@ -314,6 +345,10 @@ impl Uses {
         if self.bend {
             lanes.bend = Some(edge - BEND_LANE + 1.2);
             edge -= BEND_LANE;
+        }
+        if self.whammy {
+            lanes.whammy = Some(edge - WHAMMY_LANE + WHAMMY_REST);
+            edge -= WHAMMY_LANE;
         }
         if self.vibrato {
             lanes.vibrato = Some(edge - VIBRATO_LANE / 2.0);
@@ -328,6 +363,7 @@ impl Uses {
         lanes.harmonic = text(self.harmonic);
         lanes.palm_mute = text(self.palm_mute);
         lanes.let_ring = text(self.let_ring);
+        lanes.marks = text(self.marks);
         (lanes, edge)
     }
 
@@ -345,6 +381,8 @@ impl Layout {
         // Per drawn staff: the top of what it needs above it.
         let mut reach_up = Vec::new();
         let mut y = 0.0;
+        // How far the notes of the first staff reach above it.
+        let mut first_reach = 0.0f32;
         for (track_index, track) in score.tracks.iter().enumerate() {
             if !options.shows_track(track_index, score.tracks.len()) {
                 continue;
@@ -364,11 +402,26 @@ impl Layout {
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
                 let uses = Uses::of(staff);
                 if !fretted || options.standard_with_tab {
+                    // The skyline: how far the song's notes reach beyond the lines.
+                    let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
+                        (0.0, 0.0)
+                    } else {
+                        notation::pitch_reach(
+                            all_bars(staff),
+                            &staff.tuning,
+                            staff.capo_fret,
+                            fretted,
+                        )
+                    };
                     let above = if kind == InstrumentKind::Drums {
                         ABOVE_PERCUSSION
                     } else {
-                        ABOVE_STANDARD
+                        ABOVE_STANDARD.max(reach_above + REACH_MARGIN)
                     };
+                    let below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    if staves.is_empty() {
+                        first_reach = reach_above;
+                    }
                     // Without tab, the techniques go above the five-line staff.
                     let (staff_lanes, height) = if fretted {
                         (Lanes::default(), 0.0)
@@ -393,7 +446,7 @@ impl Layout {
                     });
                     lanes.push(staff_lanes);
                     reach_up.push(y);
-                    y = top + 4.0 + BELOW_STANDARD;
+                    y = top + 4.0 + below;
                 }
                 if fretted {
                     let lines = staff.tuning.len().min(12) as u8;
@@ -424,7 +477,7 @@ impl Layout {
         let first_lanes = lanes.first().copied().unwrap_or_default();
         // The bar number sits just above the staff, or above its lanes.
         let mut edge = if first_lanes == Lanes::default() {
-            first_top - 0.5
+            first_top - first_reach.max(0.0) - 0.5
         } else {
             reach_up.first().copied().unwrap_or(0.0)
         };
@@ -438,8 +491,22 @@ impl Layout {
             !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
         });
         if directions {
-            edge -= DIRECTION_LANE;
-            system.direction = Some(edge + DIRECTION_LANE - 0.5);
+            // A bar with a sign (Segno, Coda) at its start and text (Fine, D.S., ×N) at its
+            // end may need two rows.
+            let two_rows = score.master_bars.iter().any(|b| {
+                b.targets
+                    .iter()
+                    .any(|&t| !notation::target_signs(t).0.is_empty())
+                    && (!b.jumps.is_empty()
+                        || b.repeat_end.is_some_and(|n| n > 2)
+                        || b.targets
+                            .iter()
+                            .any(|&t| !notation::target_signs(t).1.is_empty()))
+            });
+            system.direction_rows = if two_rows { 2 } else { 1 };
+            let height = DIRECTION_LANE + f32::from(system.direction_rows - 1) * DIRECTION_ROW;
+            edge -= height;
+            system.direction = Some(edge + height - 0.5);
         }
         if !score.sections.is_empty() {
             edge -= SECTION_LANE;

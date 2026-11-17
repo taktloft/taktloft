@@ -184,6 +184,40 @@ impl Builder<'_, '_> {
         let sign_size = DIRECTION_SIGN;
         let mut pen = header_width.max(0.3);
         let mut right = width - 0.3;
+        // Signs at the left and texts at the right of a narrow bar would overlap: the texts
+        // then go into a second row above (the lane has room for it, see `DIRECTION_ROWS`).
+        let mut left_end = pen;
+        for &target in &master.targets {
+            for &glyph in target_signs(target).0 {
+                left_end += GlyphId::from(glyph).width() * sign_size + 0.2;
+            }
+        }
+        let mut right_width = 0.0;
+        for &target in &master.targets {
+            let text = target_signs(target).1;
+            if !text.is_empty() {
+                right_width += text_width(text) * DIRECTION_TEXT + 0.8;
+            }
+        }
+        for &jump in &master.jumps {
+            let (text, coda) = jump_text(jump);
+            right_width += text_width(text) * DIRECTION_TEXT + 0.8;
+            if coda {
+                right_width += GlyphId::from(Smufl::Coda).width() * sign_size + 0.3;
+            }
+        }
+        if master.repeat_end.is_some_and(|n| n > 2) {
+            right_width += text_width("\u{d7}00") * REPEAT_COUNT_TEXT;
+        }
+        let baseline = if left_end > header_width.max(0.3)
+            && right - right_width < left_end + 0.4
+            && lanes.direction_rows > 1
+        {
+            baseline - crate::DIRECTION_ROW
+        } else {
+            baseline
+        };
+        let left_baseline = lanes.direction.unwrap_or(baseline);
         for &target in &master.targets {
             let (glyphs, text) = target_signs(target);
             for &glyph in glyphs {
@@ -191,7 +225,7 @@ impl Builder<'_, '_> {
                 self.display.glyph(
                     id,
                     pen - id.metrics().bbox[0] * sign_size,
-                    baseline,
+                    left_baseline,
                     sign_size,
                     color::INK,
                 );

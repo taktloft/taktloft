@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-17
 area: tooling
 ---
 
@@ -13,7 +13,10 @@ service returned HTML pages instead of JSON. That was a service fault, fixed by 
 **Billing (2026-11-16):** the Free plan's allowance for private repositories is now $12 of compute
 a month, not 2,000 minutes with OS multipliers; standard Linux is $0.006/min, so $12 = 2,000 Linux
 minutes. Our CI used about 790 Linux and 460 Windows minutes in its first 8 days (≈ $9.40 at the
-reported Windows rate), so at that pace we exceed the allowance within a month.
+reported Windows rate). **The allowance ran out on 2026-11-17 at about 00:20 UTC** (the 16th had
+~20 PR runs of 6–8 min plus a 15-min release run): since then every job fails within 2 s with
+no steps and no runner. The owner decided to merge on local checks until a self-hosted runner
+exists (CLAUDE.md).
 
 **Related:** [documentation-tooling](documentation-tooling.md) (GitHub Pages, also GitHub-hosted)
 
@@ -60,6 +63,11 @@ reported Windows rate), so at that pace we exceed the allowance within a month.
 - Storage: artifacts 500 MB on Free (1 GB on Pro); cache 10 GB per repository on all plans;
   overage $0.25/GB-month (artifacts) and $0.07/GB-month (cache). **verified**: Actions billing
   docs, 2026-11-16
+- What an exhausted allowance looks like: the run is created, each job ends as `failure` after
+  ~2 s with zero steps and no runner name, `--log-failed` finds no log, and annotations need a
+  `checks:read` token (fine-grained PATs can't have it). **verified**: own runs, 2026-11-17
+  (e.g. 43989424832). The billing API returns 403 to our fine-grained token, so the cause is
+  inferred from timing and spend, not read from GitHub. **reported**
 - Beyond the allowance usage is billed unless a budget with "Stop usage when budget limit is
   reached" is set. **verified**: product usage included docs, 2026-11-16. That an account with
   no payment method simply has its jobs blocked until the next month is the long-standing
@@ -95,3 +103,4 @@ reported Windows rate), so at that pace we exceed the allowance within a month.
   upload-artifact v4 to v7)
 - 2026-11-16: billing on the Free plan (dollar allowance, rates, storage, self-hosted) and our
   first 8 days of usage
+- 2026-11-17: the allowance ran out; how that looks in runs; owner merges on local checks meanwhile.

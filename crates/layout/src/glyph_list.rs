@@ -96,6 +96,10 @@ pub enum Smufl {
     NoteheadDiamondBlack,
     ArrowheadBlackUp,
     ArrowheadBlackDown,
+    Tremolo1,
+    Tremolo2,
+    Tremolo3,
+    OrnamentTrill,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -184,6 +188,10 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::NoteheadDiamondBlack, "noteheadDiamondBlack", 0xE0DB),
     (Smufl::ArrowheadBlackUp, "arrowheadBlackUp", 0xEB78),
     (Smufl::ArrowheadBlackDown, "arrowheadBlackDown", 0xEB7C),
+    (Smufl::Tremolo1, "tremolo1", 0xE220),
+    (Smufl::Tremolo2, "tremolo2", 0xE221),
+    (Smufl::Tremolo3, "tremolo3", 0xE222),
+    (Smufl::OrnamentTrill, "ornamentTrill", 0xE566),
 ];
 
 /// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the

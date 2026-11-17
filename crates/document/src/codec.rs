@@ -18,17 +18,18 @@
 //! as in `model` (the tests check that the two agree).
 
 use model::{
-    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, GpSound,
-    Grace, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar,
-    MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Stroke, StrokeDirection,
-    StrokeKind, TempoChange, TripletFeel, Tuplet,
+    Bar, Beat, BeatMarks, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic,
+    Fade, GpSound, Grace, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar,
+    MasterBar, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke,
+    StrokeDirection, StrokeKind, TempoChange, TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
 /// Format version of every value written by this code, except beats.
 const VERSION: u8 = 1;
-/// Format version of beats: version 2 added the stroke mark (version 1 beats have none).
-const BEAT_VERSION: u8 = 2;
+/// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
+/// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill.
+const BEAT_VERSION: u8 = 3;
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
 /// instruments have neither), version 3 the mixer volume and pan.
 const INSTRUMENT_VERSION: u8 = 3;
@@ -145,6 +146,7 @@ const HAMMER_PULL: u16 = 1 << 6;
 const TAPPED: u16 = 1 << 7;
 const HAS_HARMONIC: u16 = 1 << 8;
 const HAS_BEND: u16 = 1 << 9;
+const HAS_TRILL: u16 = 1 << 10;
 
 // Master bar flags.
 const REPEAT_START: u8 = 1 << 0;
@@ -356,6 +358,7 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     });
     w.u8(beat.dynamic as u8);
     encode_stroke(&mut w, beat.stroke);
+    encode_marks(&mut w, &beat.marks);
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
         encode_note(&mut w, note);
@@ -383,6 +386,76 @@ fn encode_stroke(w: &mut Writer, stroke: Option<Stroke>) {
     if let StrokeKind::Brush { length } = stroke.kind {
         w.rational(length);
     }
+}
+
+/// The marks as one byte: tremolo picking in bits 0–1, the fade in bits 2–3 (0 none, then in,
+/// out, swell), slap in bits 4–5 (0 none, then tap, slap, pop), bit 6 set when a whammy bar
+/// curve follows (four points).
+fn encode_marks(w: &mut Writer, marks: &BeatMarks) {
+    let fade = match marks.fade {
+        None => 0,
+        Some(Fade::In) => 1,
+        Some(Fade::Out) => 2,
+        Some(Fade::VolumeSwell) => 3,
+    };
+    let slap = match marks.slap {
+        None => 0,
+        Some(Slap::Tap) => 1,
+        Some(Slap::Slap) => 2,
+        Some(Slap::Pop) => 3,
+    };
+    let whammy = u8::from(marks.whammy.is_some());
+    w.u8(marks.tremolo_picking.min(3) | fade << 2 | slap << 4 | whammy << 6);
+    if let Some(bend) = &marks.whammy {
+        encode_bend(w, bend);
+    }
+}
+
+fn decode_marks(r: &mut Reader) -> Result<BeatMarks> {
+    let code = r.u8()?;
+    if code & 0x80 != 0 {
+        return Err(r.damaged());
+    }
+    Ok(BeatMarks {
+        tremolo_picking: code & 3,
+        fade: match code >> 2 & 3 {
+            1 => Some(Fade::In),
+            2 => Some(Fade::Out),
+            3 => Some(Fade::VolumeSwell),
+            _ => None,
+        },
+        slap: match code >> 4 & 3 {
+            1 => Some(Slap::Tap),
+            2 => Some(Slap::Slap),
+            3 => Some(Slap::Pop),
+            _ => None,
+        },
+        whammy: if code & 0x40 != 0 {
+            Some(decode_bend(r)?)
+        } else {
+            None
+        },
+    })
+}
+
+fn encode_bend(w: &mut Writer, bend: &Bend) {
+    for (offset, value) in [bend.origin, bend.middle1, bend.middle2, bend.destination] {
+        w.f32(offset);
+        w.f32(value);
+    }
+}
+
+fn decode_bend(r: &mut Reader) -> Result<Bend> {
+    let mut points = [(0.0, 0.0); 4];
+    for point in &mut points {
+        *point = (r.f32()?, r.f32()?);
+    }
+    Ok(Bend {
+        origin: points[0],
+        middle1: points[1],
+        middle2: points[2],
+        destination: points[3],
+    })
 }
 
 fn decode_stroke(r: &mut Reader) -> Result<Option<Stroke>> {
@@ -437,6 +510,7 @@ fn encode_note(w: &mut Writer, note: &Note) {
         (TAPPED, effects.tapped),
         (HAS_HARMONIC, effects.harmonic.is_some()),
         (HAS_BEND, effects.bend.is_some()),
+        (HAS_TRILL, effects.trill.is_some()),
     ] {
         if on {
             flags |= flag;
@@ -450,10 +524,10 @@ fn encode_note(w: &mut Writer, note: &Note) {
         w.f32(harmonic.fret);
     }
     if let Some(bend) = &effects.bend {
-        for (offset, value) in [bend.origin, bend.middle1, bend.middle2, bend.destination] {
-            w.f32(offset);
-            w.f32(value);
-        }
+        encode_bend(w, bend);
+    }
+    if let Some(fret) = effects.trill {
+        w.u8(fret);
     }
 }
 
@@ -492,6 +566,11 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     } else {
         None
     };
+    let marks = if version >= 3 {
+        decode_marks(&mut r)?
+    } else {
+        BeatMarks::default()
+    };
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
@@ -508,6 +587,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         grace,
         dynamic,
         stroke,
+        marks,
         notes,
     })
 }
@@ -539,16 +619,12 @@ fn decode_note(r: &mut Reader) -> Result<Note> {
         None
     };
     let bend = if flags & HAS_BEND != 0 {
-        let mut points = [(0.0, 0.0); 4];
-        for point in &mut points {
-            *point = (r.f32()?, r.f32()?);
-        }
-        Some(Bend {
-            origin: points[0],
-            middle1: points[1],
-            middle2: points[2],
-            destination: points[3],
-        })
+        Some(decode_bend(r)?)
+    } else {
+        None
+    };
+    let trill = if flags & HAS_TRILL != 0 {
+        Some(r.u8()?)
     } else {
         None
     };
@@ -568,6 +644,7 @@ fn decode_note(r: &mut Reader) -> Result<Note> {
             slide_flags,
             harmonic,
             bend,
+            trill,
         },
     })
 }
@@ -987,6 +1064,17 @@ mod tests {
                     length: Rational::new(9, 160),
                 },
             }),
+            marks: BeatMarks {
+                tremolo_picking: 3,
+                fade: Some(Fade::VolumeSwell),
+                slap: Some(Slap::Pop),
+                whammy: Some(Bend {
+                    origin: (0.0, 0.0),
+                    middle1: (50.0, -100.0),
+                    middle2: (50.0, -100.0),
+                    destination: (100.0, 0.0),
+                }),
+            },
             notes: vec![
                 Note {
                     id: id(2),
@@ -1015,6 +1103,7 @@ mod tests {
                             middle2: (50.0, 100.0),
                             destination: (100.0, 50.0),
                         }),
+                        trill: Some(26),
                     },
                 },
                 Note {
@@ -1053,11 +1142,12 @@ mod tests {
             grace: None,
             dynamic: Dynamic::MF,
             stroke: None,
+            marks: BeatMarks::default(),
             notes: Vec::new(),
         };
         let bytes = encode_beat(&rest);
-        // Version, ID, six bytes of duration, grace and dynamic, stroke, note count.
-        assert_eq!(bytes.len(), 1 + 12 + 6 + 1 + 1);
+        // Version, ID, six bytes of duration, grace and dynamic, stroke, marks, note count.
+        assert_eq!(bytes.len(), 1 + 12 + 6 + 1 + 1 + 1);
         assert_eq!(decode_beat(&bytes), Ok(rest.clone()));
 
         // Every stroke mark.
@@ -1077,9 +1167,16 @@ mod tests {
             }
         }
 
-        // A beat written before strokes existed (format 1): no stroke byte.
+        // A beat written before the marks existed (format 2): no marks byte.
+        let mut v2 = bytes.clone();
+        v2[0] = 2;
+        v2.remove(1 + 12 + 6 + 1);
+        assert_eq!(decode_beat(&v2), Ok(rest.clone()));
+
+        // A beat written before strokes existed (format 1): no stroke and marks bytes.
         let mut old = bytes.clone();
         old[0] = 1;
+        old.remove(1 + 12 + 6 + 1);
         old.remove(1 + 12 + 6);
         assert_eq!(decode_beat(&old), Ok(rest.clone()));
         assert_eq!(beat_id(&old), Ok(rest.id));

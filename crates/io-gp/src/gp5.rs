@@ -15,10 +15,10 @@
 use std::collections::BTreeMap;
 
 use model::{
-    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, GpSound,
-    Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note,
-    NoteEffects, NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind,
-    TempoChange, Track, TripletFeel, Tuplet, Voice,
+    Bar, Beat, BeatMarks, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic,
+    Fade, GpSound, Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar,
+    Meta, Note, NoteEffects, NotePitch, NoteValue, Score, Section, Slap, Staff, Stroke,
+    StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -69,6 +69,7 @@ pub fn import(file: &[u8]) -> Result<Import> {
         },
         version,
         ids: IdGen::default(),
+        tremolo_picking: 0,
         not_imported: BTreeMap::new(),
         warnings: BTreeMap::new(),
         stored: StoredCounts::default(),
@@ -194,6 +195,8 @@ struct Gp5<'a> {
     data: Reader<'a>,
     version: u32,
     ids: IdGen,
+    /// Slashes of the current beat's tremolo picking, read with its notes' effects.
+    tremolo_picking: u8,
     not_imported: BTreeMap<String, usize>,
     warnings: BTreeMap<String, usize>,
     stored: StoredCounts,
@@ -659,9 +662,11 @@ impl Gp5<'_> {
             self.skip("Beat/Text");
         }
         let mut stroke = None;
+        let mut marks = BeatMarks::default();
         if flags & 0x08 != 0 {
-            stroke = self.read_beat_effects()?;
+            (stroke, marks) = self.read_beat_effects()?;
         }
+        self.tremolo_picking = 0;
         if flags & 0x10 != 0
             && let Some(tempo) = self.read_mix_table()?
         {
@@ -710,6 +715,7 @@ impl Gp5<'_> {
             grace: Some(grace_kind),
             dynamic,
             stroke: None,
+            marks: BeatMarks::default(),
             notes: grace_notes,
         });
         self.stored.notes += notes.len();
@@ -719,6 +725,10 @@ impl Gp5<'_> {
             grace: None,
             dynamic,
             stroke,
+            marks: BeatMarks {
+                tremolo_picking: self.tremolo_picking,
+                ..marks
+            },
             notes,
         };
         Ok((grace, beat, empty))
@@ -733,12 +743,14 @@ impl Gp5<'_> {
         d.skip(26)
     }
 
-    fn read_beat_effects(&mut self) -> Result<Option<Stroke>> {
+    fn read_beat_effects(&mut self) -> Result<(Option<Stroke>, BeatMarks)> {
         let d = &mut self.data;
         let flags = d.u8()?;
         let flags2 = d.u8()?;
+        let mut marks = BeatMarks::default();
         if flags & 0x10 != 0 {
-            self.skip("Beat/Fade");
+            // The fade is stored as its own flag; its direction comes with the slap byte.
+            marks.fade = Some(Fade::In);
         }
         if flags & 0x02 != 0 {
             self.skip("Beat/Vibrato");
@@ -747,12 +759,15 @@ impl Gp5<'_> {
             self.skip("Beat/Rasgueado");
         }
         if flags & 0x20 != 0 {
-            self.data.skip(1)?;
-            self.skip("Beat/SlapPopTap");
+            marks.slap = match self.data.u8()? {
+                1 => Some(Slap::Tap),
+                2 => Some(Slap::Slap),
+                3 => Some(Slap::Pop),
+                _ => None,
+            };
         }
         if flags2 & 0x04 != 0 {
-            self.read_bend_points()?;
-            self.skip("Beat/Whammy");
+            marks.whammy = Some(self.read_bend_points()?);
         }
         let mut stroke = None;
         let d = &mut self.data;
@@ -795,7 +810,7 @@ impl Gp5<'_> {
                 });
             }
         }
-        Ok(stroke)
+        Ok((stroke, marks))
     }
 
     /// Reads a mix table change; returns its tempo, if it sets one.
@@ -980,8 +995,8 @@ impl Gp5<'_> {
             grace = Some((fret, kind, grace_effects));
         }
         if flags2 & 0x04 != 0 {
-            self.data.skip(1)?;
-            self.skip("Note/TremoloPicking");
+            // 1 = eighths, 2 = sixteenths, 3 = thirty-seconds: the number of slashes.
+            self.tremolo_picking = self.data.u8()?.min(3);
         }
         if flags2 & 0x08 != 0 {
             // The same bits as GPIF's slide flags: shift, legato, out down, out up, in from
@@ -1010,8 +1025,10 @@ impl Gp5<'_> {
             }
         }
         if flags2 & 0x20 != 0 {
-            self.data.skip(2)?;
-            self.skip("Note/Trill");
+            let d = &mut self.data;
+            let fret = d.u8()?;
+            d.skip(1)?; // period
+            effects.trill = Some(fret);
         }
         effects.let_ring = flags & 0x08 != 0;
         effects.hammer_pull = flags & 0x02 != 0;

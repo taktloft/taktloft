@@ -9,7 +9,8 @@ use std::f32::consts::FRAC_PI_2;
 
 use model::{Beat, Note};
 
-use crate::column::Builder;
+use super::Builder;
+use super::marks::spread;
 use crate::curves::dashed;
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl, text_width};
@@ -45,11 +46,11 @@ pub(super) fn bend_width(note: &Note) -> f32 {
 }
 
 /// What happens at one point in time on a staff, over all its voices.
-struct Moment<'a> {
-    x: f32,
-    left: f32,
+pub(super) struct Moment<'a> {
+    pub(super) x: f32,
+    pub(super) left: f32,
     right: f32,
-    beats: Vec<&'a Beat>,
+    pub(super) beats: Vec<&'a Beat>,
     /// The beats before and after these in their voices.
     previous: Vec<&'a Beat>,
     next: Vec<&'a Beat>,
@@ -97,18 +98,21 @@ impl<'a> Builder<'a, '_> {
                 self.lane_line(&moments, |n| n.effects.palm_mute, "P.M.", y, width);
             }
             if let Some(y) = lanes.harmonic {
-                for moment in &moments {
-                    let kind = moment
-                        .beats
-                        .iter()
-                        .flat_map(|b| &b.notes)
-                        .find_map(|n| n.effects.harmonic.as_ref());
-                    if let Some(harmonic) = kind {
-                        let text = harmonic_text(&harmonic.kind);
-                        let w = text_width(text) * LANE_TEXT;
-                        self.display
-                            .text(text, moment.x - w / 2.0, y, LANE_TEXT, color::INK);
-                    }
+                let labels: Vec<(f32, &str)> = moments
+                    .iter()
+                    .filter_map(|moment| {
+                        let harmonic = moment
+                            .beats
+                            .iter()
+                            .flat_map(|b| &b.notes)
+                            .find_map(|n| n.effects.harmonic.as_ref())?;
+                        Some((moment.x, harmonic_text(&harmonic.kind)))
+                    })
+                    .collect();
+                let centres: Vec<f32> = labels.iter().map(|l| l.0).collect();
+                let widths: Vec<f32> = labels.iter().map(|l| text_width(l.1) * LANE_TEXT).collect();
+                for ((_, text), left) in labels.iter().zip(spread(&centres, &widths)) {
+                    self.display.text(text, left, y, LANE_TEXT, color::INK);
                 }
             }
             if let Some(y) = lanes.vibrato {
@@ -119,6 +123,12 @@ impl<'a> Builder<'a, '_> {
                     let end = moments.get(k + 1).map_or(width - 0.4, |m| m.x - 0.6);
                     self.vibrato(moment.x - 0.4, end, y);
                 }
+            }
+            if let Some(y) = lanes.marks {
+                self.draw_marks_lane(&moments, y, width);
+            }
+            if let Some(y) = lanes.whammy {
+                self.draw_whammy(&moments, y, width);
             }
             if let Some(top) = lanes.bend {
                 for moment in &moments {

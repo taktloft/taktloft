@@ -45,7 +45,13 @@ standard notation and drum parts are drawn too. Besides the notes, you see repea
 "×3", endings ("1.", "2."), jumps (Segno, Coda, D.C., D.S., Fine), ties and slurs,
 hammer-ons and pull-offs ("H", "P" over the tab), slides, tuplet brackets, grace notes, bends
 ("full", "½"), vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost notes in
-brackets and accents. Not drawn yet: tremolo picking and a few rarer marks. Use the zoom buttons, or
+brackets and accents. Also drawn: tremolo picking (slashes on the stem, also on the tab's
+rhythm stems), trills ("tr"), slap, pop and tap ("S", "P", "T"), fade in, fade out and volume
+swells (a hairpin), and the whammy bar's dips with their size ("-full"). Not drawn yet:
+fermatas, wide vibrato, wah-wah, fingering, rasgueado and chord diagrams; Taktloft also skips
+what these files store about them. Marks never overlap: ledger lines get room above and below
+the staff, labels in one row move apart, and the section name is shortened when the next
+section starts soon. Use the zoom buttons, or
 <kbd>Ctrl</kbd>+<kbd>+</kbd> and <kbd>Ctrl</kbd>+<kbd>-</kbd>, to make it bigger or smaller.
 The button at the top switches between a light and a dark theme; Taktloft starts in the one
 your system uses.

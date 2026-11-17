@@ -260,3 +260,56 @@ fn mixer_start_values() {
         }
     }
 }
+
+/// The beat marks of every beat of the first staff, with the notes' trills.
+fn marks_of(score: &model::Score) -> (Vec<model::BeatMarks>, usize) {
+    let staff = &score.tracks[0].staves[0];
+    let beats = || staff.bars.iter().flat_map(|bar| bar.beats());
+    let marks = beats().map(|b| b.marks.clone()).collect();
+    let trills = beats()
+        .flat_map(|b| &b.notes)
+        .filter(|n| n.effects.trill.is_some())
+        .count();
+    (marks, trills)
+}
+
+#[test]
+fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
+    use model::{Fade, Slap};
+    let (marks, trills) = marks_of(&import("gp/effects.gp"));
+    let slashes: Vec<u8> = marks
+        .iter()
+        .map(|m| m.tremolo_picking)
+        .filter(|&s| s > 0)
+        .collect();
+    // GPIF names 1/8, 1/4 and 1/2 of the beat; the slashes are those of the note value.
+    assert_eq!(slashes, [3, 1, 2]);
+
+    // The Guitar Pro 5 file has the same three marks (in its own order; its tremolo picking
+    // is stored as the note value directly): the mapping above covers the same set.
+    let (gp5, _) = marks_of(&import("gp5/effects.gp5"));
+    let gp5_slashes: Vec<u8> = gp5
+        .iter()
+        .map(|m| m.tremolo_picking)
+        .filter(|&s| s > 0)
+        .collect();
+    let mut sorted = gp5_slashes.clone();
+    sorted.sort();
+    assert_eq!(sorted, [1, 2, 3]);
+    assert_eq!(trills, 1);
+    assert!(marks.iter().any(|m| m.fade == Some(Fade::In)));
+    assert!(marks.iter().any(|m| m.slap == Some(Slap::Slap)));
+    assert!(marks.iter().any(|m| m.slap == Some(Slap::Pop)));
+    let dips = marks.iter().filter(|m| m.whammy.is_some()).count();
+    assert!(dips >= 2, "{dips} whammy bar beats");
+    let first = marks.iter().find_map(|m| m.whammy).unwrap();
+    assert_eq!(first.middle1, (50.0, -100.0));
+
+    // Guitar Pro 5 stores tremolo picking and trills with the notes; its "tremolo" file is
+    // about the whammy bar.
+    let (marks, trills) = marks_of(&import("gp5/trills.gp5"));
+    assert!(marks.iter().any(|m| m.tremolo_picking > 0));
+    assert_eq!(trills, 1);
+    let (marks, _) = marks_of(&import("gp5/tremolo.gp5"));
+    assert!(marks.iter().any(|m| m.whammy.is_some()));
+}

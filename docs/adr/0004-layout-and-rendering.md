@@ -64,9 +64,7 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
    that remember the bar, ledger lines, stem directions per beam group, beams with slope and
    secondary beams and beamlets, flags, rests, dots, tuplet numbers on beamed groups, clefs,
    key and time signatures, bar numbers, section names.
-   Since the notation pass (2026-11-16): repeats and endings, jump texts, ties and slurs (curves made of quads), hammer-on and pull-off arcs, slides, tuplet brackets, grace notes and common techniques in lanes above the staff. Not yet: tremolo picking, ornaments and rarer marks, collision
-   avoidance between voices and between staves (staves have fixed space above and below;
-   skylines come with page view).
+   Since the notation pass (2026-11-16): repeats and endings, jump texts, ties and slurs (curves made of quads), hammer-on and pull-off arcs, slides, tuplet brackets, grace notes and common techniques in lanes above the staff. Since the notation polish (2026-11-17): tremolo picking (slashes on stems, also on tab rhythm stems), trills, slap/pop/tap, fades and whammy bar dips (`model::BeatMarks`, new lanes), and a basic skyline: `Layout::new` estimates how far each song's notes reach beyond the lines (`notation::pitch_reach`) and gives the staff that much room, bar numbers move above ledger lines, labels of a lane are spread so they don't overlap, section names are cut short before the next section, and directions get a second row. The room is the same in every system (staff tops are global, not per system). Not yet: fermatas, wide vibrato, wah-wah, fingering (the importer skips them), skylines per system, collision avoidance between voices and between curves and stems.
 
 5. **Display lists made for the GPU.** Two item kinds, each one GPU instance: a **glyph**
    (16 bytes: x, y, size, glyph number, colour role) and a **quad** (24 bytes: two points,

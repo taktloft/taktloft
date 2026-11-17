@@ -12,6 +12,9 @@ description: Changes in each version of Taktloft.
   plays are heard from where the music is; the mixer and the plugins (with their settings)
   are remembered for each song file; and a slider sets the metronome's volume
   ([Play a song](/getting-started/play/)).
+- More notation: tremolo picking (slashes on the stem), trills, slap, pop and tap, fades and
+  the whammy bar's dips, and no more overlaps: high and low notes get room, labels in a row
+  move apart ([Open a song](/getting-started/first-song/)).
 - VST3 and CLAP effect plugins on every track and on the master, added, reordered and
   bypassed while the song plays, with their own windows
   ([Add plugins](/getting-started/play/#add-plugins-effects)).
