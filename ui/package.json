@@ -11,6 +11,7 @@
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
+    "test:uisize": "node scripts/uisize.mjs",
     "test:playback": "node scripts/playback.mjs",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --no-emit-readme --no-emit-prettier-ignore --silent"
   },

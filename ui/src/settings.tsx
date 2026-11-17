@@ -7,6 +7,9 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { m } from "./i18n";
 
+/** The settings popover keeps this far from the window's left edge, in pixels. */
+const MARGIN = 4;
+
 /** The interface sizes on offer, in percent. */
 export const UI_SIZES = [90, 100, 110, 125, 150, 175, 200];
 /** The score sizes a song can open with, in percent. */
@@ -61,6 +64,13 @@ export function SettingsButton(props: SettingsProps) {
     const rect = button.getBoundingClientRect();
     setPosition({ right: Math.max(0, window.innerWidth - rect.right) / zoom, top: (rect.bottom + 2) / zoom });
     setOpen(true);
+    // Right-aligned to the button it can stick out on the left when the toolbar wraps and
+    // the button sits near the left edge: then it moves right until it fits.
+    const box = panel?.getBoundingClientRect();
+    if (box && box.left < MARGIN) {
+      const right = Math.max(0, window.innerWidth - MARGIN - box.width);
+      setPosition({ right: right / zoom, top: (rect.bottom + 2) / zoom });
+    }
     panel?.querySelector<HTMLElement>("select")?.focus();
   }
 
