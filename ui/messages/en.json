@@ -105,5 +105,10 @@
   "insertRemove": "Remove this plugin",
   "insertRemoveNamed": "Remove {name}",
   "insertLatency": "Reports a latency of {frames} samples (not compensated yet)",
-  "insertHint": "Plugins run top to bottom, before the volume. Their settings are not saved with the song yet."
+  "insertHint": "Plugins run top to bottom, before the volume. Their settings are not saved with the song yet.",
+  "settings": "Settings",
+  "settingsTooltip": "Settings: interface size and score size",
+  "settingsUiSize": "Interface size",
+  "settingsScoreSize": "Score size when a song opens",
+  "settingsHint": "Ctrl+0 returns the score to this size. The interface size scales the toolbar, track list and status bar."
 }

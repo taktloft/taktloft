@@ -10,6 +10,9 @@ description: Changes in each version of Taktloft.
 - VST3 and CLAP effect plugins on every track and on the master, added, reordered and
   bypassed while the song plays, with their own windows
   ([Add plugins](/getting-started/play/#add-plugins-effects)). Not saved with the song yet.
+- Settings: make the interface (90 % to 200 %) and the score (the zoom a song opens with, which
+  <kbd>Ctrl</kbd>+<kbd>0</kbd> returns to) bigger or smaller, for 4K screens
+  ([Settings](/getting-started/settings/)).
 - A mixer for every track: mute, solo, volume and pan, and a master volume, in the track list.
   Songs start with the volume and pan from their Guitar Pro file
   ([Mix the tracks](/getting-started/play/#mix-the-tracks)).

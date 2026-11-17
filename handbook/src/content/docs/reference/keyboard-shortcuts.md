@@ -26,7 +26,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out |
-| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Original size |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Back to the default score size ([settings](/getting-started/settings/)) |
 
 ## In the track list
 

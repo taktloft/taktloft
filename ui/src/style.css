@@ -27,6 +27,18 @@ SPDX-License-Identifier: GPL-3.0-or-later
   color-scheme: dark;
 }
 
+/* The interface size setting scales everything around the score, not the canvas. */
+:root {
+  --ui-zoom: 1;
+}
+
+#toolbar,
+#statusbar,
+#message,
+#tracks {
+  zoom: var(--ui-zoom);
+}
+
 * {
   box-sizing: border-box;
 }
@@ -143,9 +155,15 @@ input:focus-visible,
   text-overflow: ellipsis;
 }
 
+/* At large interface sizes the controls move to a second row rather than out of sight. */
+#toolbar {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
 /* The hint gives way first. */
 #toolbar > #hint {
-  flex: 0 1000 auto;
+  flex: 1 1 0;
   min-width: 0;
 }
 
@@ -411,4 +429,32 @@ input:focus-visible,
 
 #drop-overlay[hidden] {
   display: none;
+}
+
+#settings-panel {
+  position: fixed;
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 22em;
+  padding: 10px 12px;
+  background: var(--button);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
+  white-space: normal;
+}
+
+#settings-panel label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+#settings-panel p {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
 }

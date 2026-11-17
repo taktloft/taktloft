@@ -14,6 +14,7 @@ import { OpenButtons } from "./open";
 import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
+import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
 import { TrackList } from "./tracks";
 import {
   connect,
@@ -90,6 +91,25 @@ try {
   // Only a preference.
 }
 pageViewButton.setAttribute("aria-pressed", String(view.isPage));
+// ---- Settings: interface size and the zoom a song opens with ------------------------------
+
+applyUiSize(loadUiSize());
+let defaultZoom = loadScoreSize() / 100;
+view.zoom = defaultZoom;
+render(
+  () =>
+    createComponent(SettingsButton, {
+      onUiSize: (percent: number) => {
+        applyUiSize(percent);
+        view.resize();
+      },
+      onScoreSize: (percent: number) => {
+        defaultZoom = percent / 100;
+        view.setZoom(defaultZoom);
+      },
+    }),
+  document.getElementById("settings-controls")!,
+);
 const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
 
 // ---- Theme: follows the system until chosen, then remembered ---------------------------------
@@ -446,7 +466,7 @@ window.addEventListener("keydown", (event) => {
       view.setZoom(view.zoom * action.factor);
       break;
     case "zoomReset":
-      view.setZoom(1);
+      view.setZoom(defaultZoom);
       break;
     case "play":
       void togglePlay();

@@ -33,7 +33,9 @@ export function OpenButtons(props: OpenButtonsProps) {
     setItems(await props.recent());
     // Fixed position: the toolbar clips what overflows it.
     const rect = button.getBoundingClientRect();
-    setPosition({ left: rect.left, top: rect.bottom + 2 });
+    // The toolbar is zoomed (the interface size setting); fixed coordinates are in its units.
+    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
+    setPosition({ left: rect.left / zoom, top: (rect.bottom + 2) / zoom });
     setOpen(true);
     (entries()[0] ?? menu)?.focus();
   }

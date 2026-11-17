@@ -105,5 +105,10 @@
   "insertRemove": "Dieses Plugin entfernen",
   "insertRemoveNamed": "{name} entfernen",
   "insertLatency": "Meldet eine Latenz von {frames} Samples (noch nicht ausgeglichen)",
-  "insertHint": "Plugins laufen von oben nach unten, vor der Lautstärke. Ihre Einstellungen werden noch nicht mit dem Song gespeichert."
+  "insertHint": "Plugins laufen von oben nach unten, vor der Lautstärke. Ihre Einstellungen werden noch nicht mit dem Song gespeichert.",
+  "settings": "Einstellungen",
+  "settingsTooltip": "Einstellungen: Größe der Oberfläche und der Noten",
+  "settingsUiSize": "Größe der Oberfläche",
+  "settingsScoreSize": "Notengröße beim Öffnen eines Stücks",
+  "settingsHint": "Strg+0 setzt die Noten auf diese Größe zurück. Die Größe der Oberfläche skaliert Werkzeugleiste, Spurliste und Statusleiste."
 }

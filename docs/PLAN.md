@@ -1196,7 +1196,12 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     transport --offline` takes `--mute/--solo/--volume/--pan/--master`. Inserts (plugins, the
     amp) sit before the fader, so they plug into `Track::inserts` unchanged. Next: saving the mix
     with the song; volume/pan automation from the file.
-13. ✔ Plugin inserts (2026-11-17, [ADR 0002](adr/0002-audio-and-plugins.md) "Plugin inserts"):
+13. ✔ UI and score size settings (2026-11-17, complaint 3): a ⚙ popover (Solid, `settings.tsx`)
+    with the interface size (90–200 %, CSS `zoom` on toolbar, track panel, messages and status
+    bar; the canvas keeps its own pixel grid, so hit-testing is untouched) and the score size a
+    song opens with (50–300 %; Ctrl+0 returns to it). Kept in localStorage. The canvas already
+    follows the DPR. Untested: WebKitGTK/WKWebView `zoom` on the Tauri builds.
+14. ✔ Plugin inserts (2026-11-17, [ADR 0002](adr/0002-audio-and-plugins.md) "Plugin inserts"):
     VST3 and CLAP effects on every track and on the master (up to 8 each). A background scan
     (`player::Catalog`, cached in the app's config folder, run when the list is first opened;
     extra folders in `TAKTLOFT_PLUGIN_PATH`), a *plugin host thread* that owns the
