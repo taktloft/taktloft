@@ -201,10 +201,35 @@ with ASIO.
   of the monitor): without the insert silence after Pause, with it a reverb tail of
   -75 and -94 dB in the following half seconds; bypassed, silence again; added 1.5 s into
   playback, the same tail.
-- **Still open:** saving inserts and plugin state with the song (M2's file format);
-  **delay compensation** (the latency is reported in the list; tracks are not aligned for
+- **Still open:** (saving inserts with the song: see "Playback polish"); **delay compensation** (the latency is reported in the list; tracks are not aligned for
   it); crash isolation; the Windows check of the host thread (Win32 message pump runs on it,
   untested there); plugin parameters and presets in our own UI.
+
+## Playback polish (M1, 2026-11-17)
+
+`crates/player` (`lib.rs`, `guitar.rs`, `saved.rs`), `crates/audio` (`Cue::at`).
+
+- **Chasing.** SoundFont parts: a note that started before the play position and has more
+  than 5 ms left starts at the position (also at a loop's first frame, so every pass has it
+  exactly once). Guitar parts: `Timeline::guitar_part` compiles from four bars earlier; the
+  strings struck before the position and not damped since are struck again at frame 0 at
+  `exp(-age / 2.5 s)` of their velocity (at least 35 %), with the pitch a hammer-on or slide
+  left them at and vibrato on. A loop entered in its middle (re-cue) plays on to the loop's end
+  and then repeats a second, whole copy of the section (the sequence's wrap point is that
+  copy's start).
+- **Re-cue.** The player can't know how long the compile takes, so it picks a frame
+  `margin` ahead (1.5 × the last compile + 30 ms), builds the sequences for the music from
+  that frame on in the engine's own clock (`Timeline::origin`), and sends `Cue { at }`. The
+  audio thread keeps it in the graph and `Graph::render` ends its block exactly at `at`, swaps
+  the sequences (allocation-free, like a cue), seeks them to the unchanged position and
+  releases all notes; the chased notes follow in the same block. If the compile took longer
+  than the margin it is redone further ahead (three tries). The status reads the new timeline
+  once the position has passed `at`.
+- **Saved settings.** Text file per song, `taktloft-song 1`; the song is identified by its
+  path, the content by a 64-bit FNV-1a hash. Plugin state is the CLAP state stream or
+  the VST3 `IComponent::getState` bytes (and `setState` plus `setComponentState` on the
+  controller when restoring), asked on the plugin host thread. Plugins are matched by their
+  catalog key, else by format and id. M2's native format will carry these inside the song.
 
 ## Consequences and open points
 

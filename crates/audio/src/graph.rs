@@ -107,6 +107,11 @@ pub enum Command {
 pub struct Cue {
     pub sequences: Vec<Sequence>,
     pub position: u64,
+    /// Swap the sequences in while the music plays, without moving the position: when the
+    /// graph's position reaches `at` frames (at once if it is past), at that exact frame.
+    /// The sequences are in the position's own frames (frame `at` is where they start), so
+    /// `position` is not used. Notes are released at the swap.
+    pub at: Option<u64>,
 }
 
 /// One track: an instrument played by a sequence, followed by insert effects.
@@ -181,6 +186,10 @@ pub struct Graph {
     /// The next block starts with an all-notes-off (after a pause).
     release_notes: bool,
     started: bool,
+    /// A cue waiting for its frame ([`Cue::at`]), and one applied during the last render,
+    /// for the owner to take ([`Graph::take_applied`]).
+    pending: Option<Box<Cue>>,
+    applied: Option<Box<Cue>>,
 }
 
 impl Graph {
@@ -242,6 +251,8 @@ impl Graph {
             position: 0,
             release_notes: false,
             started: false,
+            pending: None,
+            applied: None,
         }
     }
 
@@ -325,6 +336,34 @@ impl Graph {
         self.release_notes = true;
     }
 
+    /// Audio thread: a cue to apply when the position reaches `cue.at` (see [`Cue::at`]).
+    /// Returns a box for the main thread to free: the cue it replaces, or this one if it
+    /// was applied at once (with the old sequences swapped into it).
+    pub fn schedule(&mut self, mut cue: Box<Cue>) -> Option<Box<Cue>> {
+        match cue.at {
+            Some(at) if at > self.position => self.pending.replace(cue),
+            _ => {
+                self.apply_scheduled(&mut cue);
+                Some(cue)
+            }
+        }
+    }
+
+    /// The cue applied during the last render, if any, to free on the main thread.
+    pub fn take_applied(&mut self) -> Option<Box<Cue>> {
+        self.applied.take()
+    }
+
+    fn apply_scheduled(&mut self, cue: &mut Cue) {
+        for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
+            std::mem::swap(&mut slot.track.sequence, sequence);
+        }
+        for slot in &mut self.slots {
+            slot.track.sequence.seek(self.position);
+        }
+        self.release_notes = true;
+    }
+
     pub fn is_playing(&self) -> bool {
         self.playing
     }
@@ -346,8 +385,30 @@ impl Graph {
     pub fn render(&mut self, left: &mut [f32], right: &mut [f32]) -> u64 {
         debug_assert_eq!(left.len(), right.len());
         let mut dropped = 0;
-        for (l, r) in left.chunks_mut(MAX_BLOCK).zip(right.chunks_mut(MAX_BLOCK)) {
-            dropped += self.render_block(l, r);
+        let mut done = 0;
+        while done < left.len() {
+            let mut n = (left.len() - done).min(MAX_BLOCK);
+            // A scheduled cue takes effect exactly at its frame: end the block there.
+            let due = self.pending.as_ref().and_then(|c| c.at);
+            if let Some(at) = due
+                && self.playing
+                && at > self.position
+            {
+                n = n.min((at - self.position) as usize);
+            }
+            dropped += self.render_block(&mut left[done..done + n], &mut right[done..done + n]);
+            done += n;
+            if let Some(at) = due
+                && self.position >= at
+                && let Some(mut cue) = self.pending.take()
+            {
+                self.apply_scheduled(&mut cue);
+                if let Some(earlier) = self.applied.replace(cue) {
+                    // Two applied in one render: the owner can't take both; keep the
+                    // allocation alive rather than free it here.
+                    std::mem::forget(earlier);
+                }
+            }
         }
         dropped
     }
@@ -760,6 +821,7 @@ mod tests {
         let mut cue = Cue {
             sequences: vec![Sequence::once(&[note], 1000.0)],
             position: 50,
+            at: None,
         };
         g.cue(&mut cue);
         assert_eq!(g.position(), 50);

@@ -163,6 +163,22 @@ impl Plugin {
         }
     }
 
+    /// The plugin's state to save with a song, `None` if it has none to save. Main thread.
+    pub fn save_state(&mut self) -> Option<Vec<u8>> {
+        match &mut self.inner {
+            Inner::Clap(p) => p.save_state(),
+            Inner::Vst3(p) => p.save_state(),
+        }
+    }
+
+    /// Restores a state from [`Plugin::save_state`]; false if the plugin can't take it.
+    pub fn load_state(&mut self, bytes: &[u8]) -> bool {
+        match &mut self.inner {
+            Inner::Clap(p) => p.load_state(bytes),
+            Inner::Vst3(p) => p.load_state(bytes),
+        }
+    }
+
     pub fn editor_is_open(&self) -> bool {
         match &self.inner {
             Inner::Clap(p) => p.editor_is_open(),

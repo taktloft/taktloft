@@ -15,6 +15,7 @@ use synth::SoundFont;
 use audio::MASTER;
 
 use crate::Catalog;
+use crate::saved::{self, SavedInsert, SavedSong, SongKey};
 use crate::{InsertView, MixState, MixUpdate, Player, Settings, Status, initial_mix};
 
 /// The SoundFont the app plays with (plan §12.6).
@@ -62,6 +63,18 @@ pub struct Session {
     plugin_cache: Option<PathBuf>,
     /// The installed plugins; scanned the first time they are asked for.
     catalog: Option<Catalog>,
+    /// Where the settings of songs are kept between sessions ([`saved`]).
+    settings_dir: Option<PathBuf>,
+    /// The open song's file, if it has one to save the settings under.
+    song: Option<SongKey>,
+    /// Saved inserts that couldn't be restored (plugin not installed, or not loadable):
+    /// kept in the saved settings so they come back when the plugin does.
+    kept: Vec<SavedInsert>,
+    /// Names of those plugins, for the UI to tell the user.
+    missing: Vec<String>,
+    /// The inserts as of the last full save, so a mixer change can be saved without asking
+    /// every plugin for its state again.
+    saved_inserts: Vec<SavedInsert>,
 }
 
 impl Session {
@@ -93,6 +106,125 @@ impl Session {
             mix: None,
             plugin_cache: None,
             catalog: None,
+            settings_dir: None,
+            song: None,
+            kept: Vec::new(),
+            missing: Vec::new(),
+            saved_inserts: Vec::new(),
+        }
+    }
+
+    /// Keeps the settings of songs (mixer, plugin inserts and their state) in `dir`.
+    pub fn set_settings_dir(&mut self, dir: PathBuf) {
+        self.settings_dir = Some(dir);
+    }
+
+    /// Another song has been opened (`key`: its file, if it has one; without, nothing is
+    /// saved for it): playback stops, what the song being closed had is saved, and the new
+    /// song gets what was saved for it, if its file hasn't changed since: the mixer at once,
+    /// the plugin inserts (loaded again with their state) too, which can take a moment.
+    /// Plugins that are no longer installed are listed in [`Session::inserts_json`].
+    pub fn open_song(&mut self, score: &Score, key: Option<SongKey>) {
+        // Pausing saves the song being closed (its plugins' state isn't saved otherwise).
+        self.pause();
+        self.reset_mixer();
+        self.song = key;
+        self.kept.clear();
+        self.missing.clear();
+        self.saved_inserts.clear();
+        let (Some(dir), Some(key)) = (&self.settings_dir, &self.song) else {
+            return;
+        };
+        let Some(song) = saved::load(dir, key) else {
+            return;
+        };
+        if let Some(mix) = song.mix.filter(|m| m.tracks.len() == score.tracks.len()) {
+            self.mix = Some(mix);
+        }
+        let inserts: Vec<SavedInsert> = song
+            .inserts
+            .into_iter()
+            .filter(|i| i.track == MASTER || i.track < score.tracks.len())
+            .collect();
+        self.restore_inserts(score, inserts);
+        self.saved_inserts = self.current_inserts();
+    }
+
+    /// Loads the saved inserts again; those that can't be loaded are remembered by name.
+    fn restore_inserts(&mut self, score: &Score, inserts: Vec<SavedInsert>) {
+        if inserts.is_empty() {
+            return;
+        }
+        // A first scan (no cache yet) is a matter of seconds.
+        let catalog = self.catalog().clone();
+        let mut waited = 0;
+        while catalog.is_scanning() && waited < 1200 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            waited += 1;
+        }
+        for item in inserts {
+            let Some(info) = catalog.find_saved(&item.key) else {
+                self.missing.push(item.name.clone());
+                self.kept.push(item);
+                continue;
+            };
+            let track = (item.track != MASTER).then_some(item.track);
+            let added = self.add_insert_info(score, track, None, &info);
+            match added {
+                Ok(id) => {
+                    if let Some(player) = &mut self.player {
+                        player.set_insert_bypass(id, item.bypass);
+                        if let Some(state) = &item.state {
+                            player.inserts().load_state(id, state);
+                        }
+                    }
+                }
+                Err(_) => {
+                    self.missing.push(item.name.clone());
+                    self.kept.push(item);
+                }
+            }
+        }
+    }
+
+    /// The inserts as they are now, plus those that couldn't be restored.
+    fn current_inserts(&self) -> Vec<SavedInsert> {
+        let mut inserts = self
+            .player
+            .as_ref()
+            .map_or_else(Vec::new, |p| p.inserts().export());
+        inserts.extend(self.kept.iter().cloned());
+        inserts
+    }
+
+    /// Writes the open song's settings, asking every plugin for its state. Called when
+    /// something changes that isn't saved by itself (inserts), when playback pauses, when
+    /// another song opens and when the app closes.
+    pub fn save_settings(&mut self) {
+        if self.song.is_none() {
+            return;
+        }
+        self.saved_inserts = self.current_inserts();
+        self.write_settings();
+    }
+
+    /// Writes the settings with the inserts of the last full save.
+    fn write_settings(&self) {
+        let (Some(dir), Some(key)) = (&self.settings_dir, &self.song) else {
+            return;
+        };
+        let song = SavedSong {
+            mix: self.mix.clone(),
+            inserts: self.saved_inserts.clone(),
+        };
+        if song.mix.is_none()
+            && song.inserts.is_empty()
+            && !saved::file_for(dir, &key.path).exists()
+        {
+            return;
+        }
+        if let Err(error) = saved::save(dir, key, &song) {
+            eprintln!("saving the song's settings: {error}");
         }
     }
 
@@ -128,7 +260,8 @@ impl Session {
     }
 
     /// The plugin inserts of `score` as JSON:
-    /// `{"max":8,"master":[insert…],"tracks":[[insert…],…]}`, an insert being
+    /// `{"max":8,"missing":["name"…],"master":[insert…],"tracks":[[insert…],…]}` (`missing`:
+    /// plugins saved with the song that are no longer installed), an insert being
     /// `{"id":1,"name":"…","format":"CLAP","bypass":false,"latency":0,"editor":true,
     /// "editorOpen":false}`.
     pub fn inserts_json(&mut self, score: &Score) -> String {
@@ -159,9 +292,11 @@ impl Session {
             .as_ref()
             .map_or_else(Vec::new, |p| p.inserts().open_editors());
         let tracks: Vec<String> = (0..score.tracks.len()).map(|t| views(t, &open)).collect();
+        let missing: Vec<String> = self.missing.iter().map(|n| json_string(n)).collect();
         format!(
-            r#"{{"max":{},"master":{},"tracks":[{}]}}"#,
+            r#"{{"max":{},"missing":[{}],"master":{},"tracks":[{}]}}"#,
             audio::MAX_INSERTS,
+            missing.join(","),
             views(MASTER, &open),
             tracks.join(",")
         )
@@ -180,29 +315,54 @@ impl Session {
             .catalog()
             .find(key)
             .ok_or_else(|| "that plugin is not in the list (scan again?)".to_string())?;
+        let id = self.add_insert_info(score, track, index, &info)?;
+        self.save_settings();
+        Ok(id)
+    }
+
+    fn add_insert_info(
+        &mut self,
+        score: &Score,
+        track: Option<usize>,
+        index: Option<usize>,
+        info: &plugins::PluginInfo,
+    ) -> Result<u64, String> {
         let tracks = score.tracks.len();
         self.player()?
             .add_insert(
                 tracks,
                 track.unwrap_or(MASTER),
                 index.unwrap_or(usize::MAX),
-                &info,
+                info,
             )
             .map_err(|e| e.to_string())
     }
 
     pub fn remove_insert(&mut self, id: u64) -> bool {
-        self.player.as_mut().is_some_and(|p| p.remove_insert(id))
+        let removed = self.player.as_mut().is_some_and(|p| p.remove_insert(id));
+        if removed {
+            self.save_settings();
+        }
+        removed
     }
 
     pub fn move_insert(&mut self, id: u64, to: usize) -> bool {
-        self.player.as_mut().is_some_and(|p| p.move_insert(id, to))
+        let moved = self.player.as_mut().is_some_and(|p| p.move_insert(id, to));
+        if moved {
+            self.save_settings();
+        }
+        moved
     }
 
     pub fn set_insert_bypass(&mut self, id: u64, bypass: bool) -> bool {
-        self.player
+        let set = self
+            .player
             .as_mut()
-            .is_some_and(|p| p.set_insert_bypass(id, bypass))
+            .is_some_and(|p| p.set_insert_bypass(id, bypass));
+        if set {
+            self.save_settings();
+        }
+        set
     }
 
     /// Opens (or closes) the plugin's own window.
@@ -234,6 +394,7 @@ impl Session {
             player.set_mix(&mix);
         }
         self.mix = Some(mix);
+        self.write_settings();
     }
 
     /// Waits until the SoundFont has loaded; the error says why it didn't.
@@ -279,8 +440,20 @@ impl Session {
     }
 
     pub fn pause(&mut self) {
-        if let Some(player) = &mut self.player {
-            player.pause();
+        let Some(player) = &mut self.player else {
+            return;
+        };
+        player.pause();
+        // What was tweaked in a plugin's own window is saved when the music stops.
+        self.save_settings();
+    }
+
+    /// The song was edited: if it plays, the edit is heard from the play position on (see
+    /// [`Player::recue`]). Returns whether the music was cued again.
+    pub fn recue(&mut self, score: &Score) -> Result<bool, String> {
+        match &mut self.player {
+            Some(player) => player.recue(score).map_err(|e| e.to_string()),
+            None => Ok(false),
         }
     }
 

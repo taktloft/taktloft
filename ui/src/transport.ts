@@ -42,11 +42,13 @@ export interface TrackMix {
 /** The mixer of the open song: one entry per track, and the master volume (decibels). */
 export interface MixState {
   master: number;
+  /** The metronome's clicks (a preference, not saved with the song). */
+  metronome: number;
   tracks: TrackMix[];
 }
 
-/** A change to one track (`track`) or the master (`master`, in decibels). */
-export type MixChange = Partial<TrackMix> & { master?: number };
+/** A change to one track (`track`), the master (`master`) or the metronome (`metronome`), in decibels. */
+export type MixChange = Partial<TrackMix> & { master?: number; metronome?: number };
 
 /** An installed plugin that can be an insert (`player::Catalog::to_json`). */
 export interface PluginEntry {
@@ -83,6 +85,8 @@ export interface InsertInfo {
 export interface InsertState {
   /** How many inserts a track has room for. */
   max: number;
+  /** Plugins saved with the song that are no longer installed (left out). */
+  missing: string[];
   master: InsertInfo[];
   tracks: InsertInfo[][];
 }
@@ -267,6 +271,7 @@ class TauriTransport implements Transport {
       mute: change.mute ?? null,
       solo: change.solo ?? null,
       master: change.master ?? null,
+      metronome: change.metronome ?? null,
     });
   }
   async plugins(): Promise<PluginList> {
@@ -349,7 +354,7 @@ class HttpTransport implements Transport {
     } catch (error) {
       throw new OpenFailure({ kind: "unreadable", name, detail: String(error) });
     }
-    const response = await fetch("api/open", { method: "POST", body: bytes });
+    const response = await fetch(`api/open?name=${encodeURIComponent(name)}`, { method: "POST", body: bytes });
     if (response.ok) return;
     const problem = (await response.json().catch(() => null)) as Partial<OpenProblem> | null;
     throw new OpenFailure({
@@ -431,6 +436,7 @@ class HttpTransport implements Transport {
     if (change.mute !== undefined) params.set("mute", change.mute ? "1" : "0");
     if (change.solo !== undefined) params.set("solo", change.solo ? "1" : "0");
     if (change.master !== undefined) params.set("master", String(change.master));
+    if (change.metronome !== undefined) params.set("metronome", String(change.metronome));
     await fetch(`api/mixer?${params}`, { method: "POST" });
   }
   async plugins(): Promise<PluginList> {

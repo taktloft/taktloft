@@ -134,6 +134,28 @@ All **verified**: own measurement, devserver with the player's inserts, Linux, 2
   `surge-xt-linux-1.3.4-pluginsonly.tar.gz` (contains "Surge XT Effects" as CLAP and VST3).
   Copy the bundles to `~/.clap` and `~/.vst3`; never commit them.
 
+### Plugin state (M1, 2026-11-17)
+
+- **CLAP**: `clack-extensions` 0.2.0's host-side `PluginState` saves into any `std::io::Write`
+  and loads from any `std::io::Read` (it wraps them in CLAP's `clap_ostream`/`clap_istream`),
+  so a state is a `Vec<u8>`; get the extension with `get_extension::<PluginState>()` from the
+  plugin handle and call it on the main thread. **verified**: crate source (`state/host.rs`),
+  2026-11-17
+- **VST3**: the state is what `IComponent::getState` writes into an `IBStream`; restoring is
+  `IComponent::setState`, then `IEditController::setComponentState` with the same bytes
+  rewound (the host's job when component and controller are separate). We use our in-memory
+  `IBStream` (it already moved the state to the controller at load). **reported**: Steinberg's
+  documented host sequence, not re-read this session; **verified** that it works with our
+  host
+- Round trip with Dragonfly Room Reverb as CLAP (about 1.0 kB of state) and Dragonfly Hall
+  Reverb as VST3 (about 0.35 kB): the plugin takes its own state back; the saved settings
+  file brought back the inserts after a restart of the devserver, in order, bypass kept.
+  **verified**: own test (`a_plugins_state_is_saved_and_restored_in_both_formats`) and
+  devserver restart, Linux, 2026-11-17
+- Loading three plugins at start-up with no cache of the plugin list took about 8 s, mostly
+  the first scan the restore waits for; with the list cached it is the plugins' own load time
+  (tens of milliseconds for Dragonfly). **verified**: own measurement, 2026-11-17
+
 ## Dead ends
 
 - Running the downloaded plugin binaries (`audiocheck scan --load`) and building clack's
@@ -158,3 +180,4 @@ All **verified**: own measurement, devserver with the player's inserts, Linux, 2
   Dragonfly's periodic work, DPF teardown warning)
 - 2026-11-13: Windows results (38 plugins with editors, ASIO live chains, spikes per thread)
 - 2026-11-17: plugins as inserts in the app (host thread, scan, live changes, tail measurement)
+- 2026-11-17: saving and restoring plugin state with the song (CLAP state stream, VST3 component state)

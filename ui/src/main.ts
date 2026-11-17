@@ -15,7 +15,7 @@ import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
-import { TrackList } from "./tracks";
+import { dbText, TrackList } from "./tracks";
 import {
   connect,
   type MixChange,
@@ -43,6 +43,7 @@ const titleElement = document.getElementById("title")!;
 const playButton = document.getElementById("play") as HTMLButtonElement;
 const speedSelect = document.getElementById("speed") as HTMLSelectElement;
 const metronomeBox = document.getElementById("metronome") as HTMLInputElement;
+const metronomeVolume = document.getElementById("metronome-volume") as HTMLInputElement;
 const countInBox = document.getElementById("count-in") as HTMLInputElement;
 const loopButton = document.getElementById("loop") as HTMLButtonElement;
 const playbackStatus = document.getElementById("playback")!;
@@ -319,7 +320,7 @@ async function openSong(source: SongSource): Promise<void> {
     loopButton.setAttribute("aria-pressed", "false");
     await view.reopen();
     void refreshMixer();
-    void inserts.refresh();
+    void refreshInserts();
     showTitle(name);
     status.textContent = m.opened({ name });
   } catch (error) {
@@ -357,16 +358,50 @@ transport.onDrop(
 const [tracks, setTracks] = createSignal<TrackInfo[]>([]);
 view.onSystem = (system) => setTracks(system.tracks);
 
-const [mix, setMix] = createSignal<MixState>({ master: 0, tracks: [] });
+const [mix, setMix] = createSignal<MixState>({ master: 0, metronome: 0, tracks: [] });
 
-/** Loads the mixer of the open song (it starts from the file). */
+/** Loads the mixer of the open song (it starts from the file, or what was saved for it). */
 async function refreshMixer(): Promise<void> {
   try {
     setMix(await transport.mixer());
+    // The metronome's level is the user's, not the song's: it goes to every song.
+    void transport.setMixer(null, { metronome: metronomeDb }).catch(() => undefined);
   } catch {
     // Without a mixer the strips stay at their defaults.
   }
 }
+
+// ---- Metronome volume: a preference, remembered ------------------------------------------
+
+function loadMetronomeDb(): number {
+  try {
+    const value = Number(localStorage.getItem("metronomeVolume"));
+    return Number.isFinite(value) && value >= -60 && value <= 6 ? value : 0;
+  } catch {
+    return 0;
+  }
+}
+
+let metronomeDb = loadMetronomeDb();
+function showMetronomeVolume(): void {
+  metronomeVolume.value = String(metronomeDb);
+  metronomeVolume.setAttribute("aria-valuetext", dbText(metronomeDb));
+  metronomeVolume.title = `${m.metronomeVolume()}: ${dbText(metronomeDb)}`;
+}
+function setMetronomeDb(db: number): void {
+  metronomeDb = db;
+  try {
+    localStorage.setItem("metronomeVolume", String(db));
+  } catch {
+    // Only a preference.
+  }
+  showMetronomeVolume();
+  void transport.setMixer(null, { metronome: db }).catch(() => undefined);
+}
+metronomeVolume.setAttribute("aria-label", m.metronomeVolume());
+showMetronomeVolume();
+metronomeVolume.addEventListener("input", () => setMetronomeDb(Number(metronomeVolume.value)));
+metronomeVolume.addEventListener("dblclick", () => setMetronomeDb(0));
 
 /** The mixer's limits, as in `player::mix` (decibels). */
 const MIN_DB = -60;
@@ -394,7 +429,14 @@ void refreshMixer();
 
 /** The plugin inserts of the open song. */
 const inserts = createInsertsController(transport);
-void inserts.refresh();
+
+/** Loads the song's inserts; says which saved plugins are no longer installed. */
+async function refreshInserts(): Promise<void> {
+  await inserts.refresh();
+  const missing = inserts.state().missing;
+  if (missing.length > 0) showMessage(m.insertsMissing({ names: missing.join(", ") }));
+}
+void refreshInserts();
 
 render(
   () =>

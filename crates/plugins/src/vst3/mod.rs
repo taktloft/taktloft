@@ -477,6 +477,35 @@ impl Vst3Plugin {
         self.controller.is_some()
     }
 
+    /// The component's state (what `IComponent::getState` writes), `None` if it has none.
+    pub(crate) fn save_state(&mut self) -> Option<Vec<u8>> {
+        let stream = ComWrapper::new(MemoryStream::default());
+        let s = stream.as_com_ref::<IBStream>()?;
+        // SAFETY: the stream is alive for the call; main thread.
+        let ok = unsafe { self.component.getState(s.as_ptr()) } == kResultOk;
+        ok.then(|| stream.bytes()).filter(|b| !b.is_empty())
+    }
+
+    /// Restores a state from [`Vst3Plugin::save_state`] into the component and tells the
+    /// controller; false if the component refuses it.
+    pub(crate) fn load_state(&mut self, bytes: &[u8]) -> bool {
+        let stream = ComWrapper::new(MemoryStream::with_bytes(bytes.to_vec()));
+        let Some(s) = stream.as_com_ref::<IBStream>() else {
+            return false;
+        };
+        // SAFETY: as in `save_state`.
+        unsafe {
+            if self.component.setState(s.as_ptr()) != kResultOk {
+                return false;
+            }
+            if let Some(controller) = &self.controller {
+                stream.rewind();
+                controller.setComponentState(s.as_ptr());
+            }
+        }
+        true
+    }
+
     pub(crate) fn editor_window(&self) -> Option<WindowId> {
         self.editor.as_ref().map(|e| e.window)
     }

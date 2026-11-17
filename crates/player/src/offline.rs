@@ -68,6 +68,7 @@ pub fn render(
     let mut cue = Cue {
         sequences: plan.sequences(score, f64::from(sample_rate), &latencies),
         position: 0,
+        at: None,
     };
     graph.cue(&mut cue);
     graph.set_playing(true);

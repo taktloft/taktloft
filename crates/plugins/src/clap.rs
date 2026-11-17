@@ -34,7 +34,7 @@ use clack_extensions::note_ports::{
 use clack_extensions::params::{
     HostParams, HostParamsImplMainThread, HostParamsImplShared, ParamClearFlags, ParamRescanFlags,
 };
-use clack_extensions::state::{HostState, HostStateImpl};
+use clack_extensions::state::{HostState, HostStateImpl, PluginState};
 use clack_extensions::thread_check::{HostThreadCheck, HostThreadCheckImpl};
 use clack_extensions::timer::{HostTimer, HostTimerImpl, PluginTimer, TimerId};
 use clack_host::events::Match;
@@ -313,6 +313,7 @@ pub(crate) struct ClapPlugin {
     name: String,
     gui: Option<PluginGui>,
     timer: Option<PluginTimer>,
+    state: Option<PluginState>,
     #[cfg(unix)]
     posix_fd: Option<PluginPosixFd>,
     editor: Option<Editor>,
@@ -412,10 +413,12 @@ impl ClapPlugin {
                     p.get_extension::<PluginGui>(),
                     p.get_extension::<PluginTimer>(),
                     p.get_extension::<PluginLatency>(),
+                    p.get_extension::<PluginState>(),
                 ))
             })
         };
-        let (gui, timer, latency_ext) = ext(&mut instance).unwrap_or((None, None, None));
+        let (gui, timer, latency_ext, state) =
+            ext(&mut instance).unwrap_or((None, None, None, None));
         #[cfg(unix)]
         let posix_fd: Option<PluginPosixFd> =
             instance.access_handler(|h| h.plugin.get().and_then(|p| p.get_extension()));
@@ -477,6 +480,7 @@ impl ClapPlugin {
             name: info.name.clone(),
             gui,
             timer,
+            state,
             #[cfg(unix)]
             posix_fd,
             editor: None,
@@ -500,6 +504,27 @@ impl ClapPlugin {
 
     pub(crate) fn has_editor(&self) -> bool {
         self.gui.is_some()
+    }
+
+    /// The plugin's state (CLAP state extension), `None` if it has none or can't save it.
+    pub(crate) fn save_state(&mut self) -> Option<Vec<u8>> {
+        let state = self.state?;
+        let mut bytes = Vec::new();
+        state
+            .save(&self.instance.plugin_handle(), &mut bytes)
+            .ok()?;
+        Some(bytes)
+    }
+
+    /// Restores a state from [`ClapPlugin::save_state`]; false if the plugin refuses it.
+    pub(crate) fn load_state(&mut self, bytes: &[u8]) -> bool {
+        let Some(state) = self.state else {
+            return false;
+        };
+        let mut reader = bytes;
+        state
+            .load(&self.instance.plugin_handle(), &mut reader)
+            .is_ok()
     }
 
     pub(crate) fn editor_window(&self) -> Option<WindowId> {

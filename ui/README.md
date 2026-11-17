@@ -44,6 +44,7 @@ Run `tools/devserver` first (the demo song unless a file is given). They use the
 | Command | What |
 |---|---|
 | `npm run test:keyboard` | Key events of German, French and Russian layouts; checks undo, redo, zoom, fret entry and that AltGr never triggers a shortcut. Runs in CI |
+| `npm run test:playback` | Edits made while the song plays keep it playing, and the metronome volume slider reaches the engine and is remembered. Needs a devserver with an audio device |
 | `npm run measure -- --keys 1000` | First page, time until all columns are in, and the keystroke benchmark |
 | `npm run frames` | Frame times while scrolling |
 | `node scripts/screenshots.mjs DIR` | Screenshots of the demo song for documentation (refuses other songs: corpus songs are private) |

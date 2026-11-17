@@ -24,8 +24,11 @@
 //! are in the graph, and changes reach it as [`audio::InsertChange`]s without the audio
 //! thread allocating or freeing anything.
 //!
-//! Not yet: saving plugin state with the song (a song's inserts live as long as the song is
-//! open), delay compensation, and crash isolation (plugins run in this process).
+//! Plugin state is saved with the song's other settings ([`crate::saved`]): the host thread
+//! asks each plugin for its state ([`Inserts::export`]) and hands it back to a plugin loaded
+//! again ([`Inserts::load_state`]).
+//!
+//! Not yet: delay compensation, and crash isolation (plugins run in this process).
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -37,6 +40,8 @@ use std::time::Duration;
 
 use audio::{Insert, MASTER, MAX_BLOCK, MAX_INSERTS, Processor};
 use plugins::{AudioSetup, Format, HostInfo, MainLoop, Plugin, PluginInfo};
+
+use crate::saved::SavedInsert;
 
 /// What the plugin host thread is asked to do.
 enum Request {
@@ -60,6 +65,17 @@ enum Request {
     /// The ids of the plugins whose editor is open.
     OpenEditors {
         reply: Sender<Vec<u64>>,
+    },
+    /// The state of plugin `id` (none if it has none).
+    SaveState {
+        id: u64,
+        reply: Sender<Option<Vec<u8>>>,
+    },
+    /// Restores a state into plugin `id`; whether the plugin took it.
+    LoadState {
+        id: u64,
+        state: Vec<u8>,
+        reply: Sender<bool>,
     },
 }
 
@@ -136,6 +152,22 @@ impl Host {
         answer
             .recv()
             .unwrap_or_else(|_| Err("the plugin host stopped".into()))
+    }
+
+    fn save_state(&self, id: u64) -> Option<Vec<u8>> {
+        let (reply, answer) = channel();
+        if !self.send(Request::SaveState { id, reply }) {
+            return None;
+        }
+        answer.recv().ok().flatten()
+    }
+
+    fn load_state(&self, id: u64, state: Vec<u8>) -> bool {
+        let (reply, answer) = channel();
+        if !self.send(Request::LoadState { id, state, reply }) {
+            return false;
+        }
+        answer.recv().unwrap_or(false)
     }
 
     fn open_editors(&self) -> Vec<u64> {
@@ -222,6 +254,16 @@ impl HostState {
                 if let Some(i) = self.index(id) {
                     self.main_loop.close_editor(&mut self.plugins[i]);
                 }
+            }
+            Request::SaveState { id, reply } => {
+                let state = self.index(id).and_then(|i| self.plugins[i].save_state());
+                let _ = reply.send(state);
+            }
+            Request::LoadState { id, state, reply } => {
+                let taken = self
+                    .index(id)
+                    .is_some_and(|i| self.plugins[i].load_state(&state));
+                let _ = reply.send(taken);
             }
             Request::OpenEditors { reply } => {
                 let open = self
@@ -376,6 +418,30 @@ impl Inserts {
                 })
                 .collect()
         })
+    }
+
+    /// Every insert with its plugin's state, for saving with the song: chains in track order
+    /// (the master last), each in processing order.
+    pub fn export(&self) -> Vec<SavedInsert> {
+        let mut tracks: Vec<usize> = self.chains.keys().copied().collect();
+        // The master chain's key is the largest number; keep it last.
+        tracks.sort_unstable();
+        tracks
+            .into_iter()
+            .flat_map(|track| self.chains[&track].iter().map(move |e| (track, e)))
+            .map(|(track, e)| SavedInsert {
+                track,
+                name: e.name.clone(),
+                key: crate::catalog::key(&e.info),
+                bypass: e.bypass.load(Relaxed),
+                state: self.host.save_state(e.id),
+            })
+            .collect()
+    }
+
+    /// Gives insert `id` a state saved by [`Inserts::export`]; false if the plugin refuses it.
+    pub fn load_state(&self, id: u64, state: &[u8]) -> bool {
+        self.find(id).is_some() && self.host.load_state(id, state.to_vec())
     }
 
     /// The ids of the inserts whose editor is open.
