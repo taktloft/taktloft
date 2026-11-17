@@ -868,6 +868,18 @@ fn mixer_for(mix: &MixState, tracks: usize) -> Arc<Mixer> {
 
 /// The graph's tracks: one per score track, then the metronome; and each track's latency in
 /// frames.
+/// The guitar engine for one track, with the amp `preset` names, and the track's gain.
+fn guitar_instrument(
+    setup: &::guitar::Setup,
+    preset: Option<amp::Preset>,
+    sample_rate: u32,
+) -> (GuitarInstrument, f32) {
+    // An amp that can't be built (a rate it doesn't support) leaves the DI clean.
+    let amp = preset.and_then(|p| amp::BuiltinAmp::new(p, sample_rate).ok());
+    let gain = amp.as_ref().map_or(GUITAR_GAIN, |a| amp_gain(a.preset()));
+    (GuitarInstrument::with_amp(setup, sample_rate, amp), gain)
+}
+
 fn tracks(
     font: &Arc<SoundFont>,
     instruments: &[Sound],
@@ -879,10 +891,7 @@ fn tracks(
         let mut latency = 0;
         let (instrument, gain): (Box<dyn Processor>, f32) = match sound {
             Sound::Guitar(setup, preset) => {
-                // An amp that can't be built (a rate it doesn't support) leaves the DI clean.
-                let amp = preset.and_then(|p| amp::BuiltinAmp::new(p, sample_rate).ok());
-                let gain = amp.as_ref().map_or(GUITAR_GAIN, |a| amp_gain(a.preset()));
-                let instrument = GuitarInstrument::with_amp(setup, sample_rate, amp);
+                let (instrument, gain) = guitar_instrument(setup, *preset, sample_rate);
                 latency = instrument.latency();
                 (Box::new(instrument), gain)
             }

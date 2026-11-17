@@ -1011,7 +1011,9 @@ driver's output latency, and WASAPI in shared mode, the default on Windows, repo
 it; plays of 43–53 ms on a 15-track song feel snappy. Measured in M1 (§17, "M1 status").
 
 **CI gates:** benchmarks on every change with regression alerts (on the Windows test machine
-for stable numbers, §18); the 1,000-keystroke test (§5.1); golden-image rendering tests;
+for stable numbers, §18; not set up yet. Until then, `cargo test` has a coarse guard for
+"play → first sound": `play_work_stays_fast` in `crates/player` times compiling, sequencing
+and building 16 guitar instruments, with limits about 8× today's, 2026-11-17); the 1,000-keystroke test (§5.1); golden-image rendering tests;
 property tests that random concurrent edits on several replicas converge; importer fuzzing;
 audio null tests; licence check (§4.2).
 
