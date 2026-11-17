@@ -473,6 +473,18 @@ impl Session {
         }
     }
 
+    /// Gets playback of `score` ready (see [`Player::prepare`]), so that the first play
+    /// doesn't build the instruments and open the device. Waits for the SoundFont.
+    pub fn prepare(&mut self, score: &Score) -> Result<(), String> {
+        let settings = Settings {
+            mix: Some(self.mixer(score).clone()),
+            ..Settings::default()
+        };
+        self.player()?
+            .prepare(score, &settings)
+            .map_err(|e| e.to_string())
+    }
+
     pub fn play(
         &mut self,
         score: &Score,

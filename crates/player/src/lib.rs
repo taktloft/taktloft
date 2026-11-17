@@ -643,6 +643,23 @@ impl Player {
         &self.mix
     }
 
+    /// Gets everything ready that a play of `score` with `settings` needs and that doesn't
+    /// depend on where it starts: the mixer, the instruments and the running (paused) device
+    /// stream. A play right after it only compiles and cues the music. Does nothing when
+    /// the engine already has these instruments.
+    pub fn prepare(&mut self, score: &Score, settings: &Settings) -> Result<(), Error> {
+        let plan = Plan::new(score, 0, settings)?;
+        if let Some(mix) = &settings.mix {
+            self.mix = mix.clone();
+        } else if self.mix.tracks.len() != plan.instruments.len() {
+            self.mix = initial_mix(score);
+        }
+        if self.engine.is_none() || plan.instruments != self.instruments {
+            self.start_engine(&plan.instruments)?;
+        }
+        Ok(())
+    }
+
     /// Starts playing `score` at master bar `from_bar` (its first occurrence).
     pub fn play(
         &mut self,
