@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- More notation: tremolo picking (slashes on the stem), trills, slap, pop and tap, fades and
+  the whammy bar's dips, and no more overlaps: high and low notes get room, labels in a row
+  move apart ([Open a song](/getting-started/first-song/)).
 - VST3 and CLAP effect plugins on every track and on the master, added, reordered and
   bypassed while the song plays, with their own windows
   ([Add plugins](/getting-started/play/#add-plugins-effects)). Not saved with the song yet.

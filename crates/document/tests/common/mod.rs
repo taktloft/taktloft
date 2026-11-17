@@ -49,6 +49,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         grace: None,
         dynamic: Dynamic::MF,
         stroke: None,
+        marks: Default::default(),
         notes: pitches.iter().map(|&pitch| note(ids, pitch)).collect(),
     }
 }

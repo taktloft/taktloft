@@ -369,6 +369,7 @@ impl Document {
                     grace: None,
                     dynamic: Dynamic::default(),
                     stroke: None,
+                    marks: Default::default(),
                     notes: Vec::new(),
                 };
                 self.mark_voice(voice)?;

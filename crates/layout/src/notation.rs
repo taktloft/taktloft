@@ -8,7 +8,7 @@
 //! it, 8 the bottom line of a five-line staff; negative is above the staff. A step is half a
 //! staff space, so a position's y is `position * 0.5` below the top line.
 
-use model::{Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue, Tuplet};
+use model::{Bar, Bend, Clef, DirectionJump, DirectionTarget, KeySignature, NoteValue, Tuplet};
 use timing::{Rational, TimeSignature};
 
 use crate::glyphs::Smufl;
@@ -138,6 +138,39 @@ pub fn clef_info(clef: Clef, octave_down: bool) -> ClefInfo {
             key_offset: 0,
         },
     }
+}
+
+/// How far the notes of a staff reach above and below its five lines, in staff spaces (0 when
+/// they stay inside): the highest and lowest notehead of all its bars, written as the staff
+/// shows them. The skyline of the staff over the whole song: the layout keeps this much room
+/// free next to it (ledger lines, and what hangs on them). Keys only move a note by a step,
+/// which the margin in the caller covers.
+pub fn pitch_reach<'a>(
+    bars: impl Iterator<Item = &'a Bar>,
+    tuning: &[u8],
+    capo: u8,
+    fretted: bool,
+) -> (f32, f32) {
+    let (mut top, mut bottom) = (0i32, 8i32);
+    for bar in bars {
+        let clef = clef_info(bar.clef, fretted);
+        for note in bar.beats().flat_map(|beat| &beat.notes) {
+            let midi = match note.pitch {
+                model::NotePitch::Fretted { string, fret } => {
+                    let open = tuning.get(usize::from(string)).copied().unwrap_or(40);
+                    i32::from(open) + i32::from(capo) + i32::from(fret) + 12
+                }
+                model::NotePitch::Pitched { midi } => i32::from(midi),
+                model::NotePitch::Drum { .. } => continue,
+            };
+            let spelled = spell(midi.clamp(0, 127) as u8, KeySignature::default());
+            let position = clef.top_line - spelled.diatonic;
+            top = top.min(position);
+            bottom = bottom.max(position);
+        }
+    }
+    // A position is half a staff space; the top line is 0, the bottom line 8.
+    (-top as f32 / 2.0, (bottom - 8) as f32 / 2.0)
 }
 
 /// Positions of a key signature's accidentals on a treble staff, in the order they are

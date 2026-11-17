@@ -20,10 +20,10 @@ use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
 use model::{
-    Bar, Beat, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic, GpSound,
-    Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note,
-    NoteEffects, NotePitch, NoteValue, Score, Section, Staff, Stroke, StrokeDirection, StrokeKind,
-    TempoChange, Track, TripletFeel, Tuplet, Voice,
+    Bar, Beat, BeatMarks, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic,
+    Fade, GpSound, Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar,
+    Meta, Note, NoteEffects, NotePitch, NoteValue, Score, Section, Slap, Staff, Stroke,
+    StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel, Tuplet, Voice,
 };
 use roxmltree::{Document, Node};
 use timing::{Rational, TimeSignature};
@@ -209,6 +209,7 @@ struct BeatTemplate {
     grace: Option<Grace>,
     dynamic: Dynamic,
     stroke: Option<Stroke>,
+    marks: BeatMarks,
     notes: Vec<i64>,
 }
 
@@ -314,6 +315,7 @@ impl Importer {
                 "Tie" => note.tied = child.attribute("destination") == Some("true"),
                 "LetRing" => note.effects.let_ring = true,
                 "Vibrato" => note.effects.vibrato = true,
+                "Trill" => note.effects.trill = parse(text(child)).ok(),
                 "Accent" => note.effects.accent_flags = parse(text(child))?,
                 "AntiAccent" => note.effects.ghost = true,
                 other => self.skip(format!("Note/{other}")),
@@ -373,6 +375,7 @@ impl Importer {
         let mut brush = None;
         let mut arpeggio = None;
         let mut brush_ticks = 0;
+        let mut marks = BeatMarks::default();
         for child in elements(node) {
             match child.tag_name().name() {
                 "Rhythm" => {
@@ -412,11 +415,41 @@ impl Importer {
                             "PrimaryPickupVolume" | "PrimaryPickupTone" => {}
                             "PickStroke" => pick = marked(),
                             "Brush" => brush = marked(),
+                            "Slapped" => marks.slap = Some(Slap::Slap),
+                            "Popped" => marks.slap = Some(Slap::Pop),
                             other => self.skip(format!("Beat/Property {other}")),
                         }
                     }
                 }
                 "Arpeggio" => arpeggio = direction(text(child)),
+                // GP7 names the repeated value as a fraction of the beat; the slash count is
+                // that of the note value it stands for (as alphaTab reads it).
+                "Tremolo" => match text(child) {
+                    "1/4" => marks.tremolo_picking = 1,
+                    "1/2" => marks.tremolo_picking = 2,
+                    "1/8" => marks.tremolo_picking = 3,
+                    other => self.skip(format!("Beat/Tremolo {other}")),
+                },
+                "Fadding" => match text(child) {
+                    "FadeIn" => marks.fade = Some(Fade::In),
+                    "FadeOut" => marks.fade = Some(Fade::Out),
+                    "VolumeSwell" => marks.fade = Some(Fade::VolumeSwell),
+                    other => self.skip(format!("Beat/Fadding {other}")),
+                },
+                "Whammy" => {
+                    let point = |offset: &str, value: &str| -> Result<(f32, f32)> {
+                        Ok((
+                            parse_attr(child, offset)?.unwrap_or(0.0),
+                            parse_attr(child, value)?.unwrap_or(0.0),
+                        ))
+                    };
+                    marks.whammy = Some(Bend {
+                        origin: point("originOffset", "originValue")?,
+                        middle1: point("middleOffset1", "middleValue")?,
+                        middle2: point("middleOffset2", "middleValue")?,
+                        destination: point("destinationOffset", "destinationValue")?,
+                    });
+                }
                 "XProperties" => {
                     for property in elements(child) {
                         // The length of a brush (strum), from the first string to the last,
@@ -461,6 +494,7 @@ impl Importer {
             grace,
             dynamic,
             stroke,
+            marks,
             notes,
         })
     }
@@ -884,6 +918,7 @@ impl Importer {
             grace: template.grace,
             dynamic: template.dynamic,
             stroke: template.stroke,
+            marks: template.marks.clone(),
             notes,
         })
     }

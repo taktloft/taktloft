@@ -1176,8 +1176,14 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
 10. Notation for M1 (2026-11-16): ✔ repeats with "×N", endings, Segno/Coda/D.C./D.S./Fine
     texts, ties (also across bar lines), slurs, hammer-ons and pull-offs, slides, tuplet
     brackets, grace notes, bends, vibrato, palm mute, let ring, harmonics, dead and ghost
-    notes, accents ([ADR 0004](adr/0004-layout-and-rendering.md)). Next: tremolo picking,
-    ornaments, collision avoidance between lanes and staves.
+    notes, accents ([ADR 0004](adr/0004-layout-and-rendering.md)); ✔ (2026-11-17) tremolo
+    picking (slashes on the stems, also on the tab's), trills, slap/pop/tap, fades, whammy bar
+    dips (the importer reads them from GPIF and GP5: `model::BeatMarks`), and a basic skyline:
+    each staff gets room for the ledger lines of its song's notes, the bar numbers move above
+    them, labels in one lane move apart, section names are cut short before the next, and
+    directions get a second row when a bar needs it. Next: fermatas, wide vibrato, wah-wah,
+    fingering (not imported yet), and skylines per system (staff distances are still the same
+    in every system), voices and curves against each other.
 11. ✔ Page view (2026-11-16, [ADR 0004](adr/0004-layout-and-rendering.md), research in
     [system-breaking](../knowledge/system-breaking.md)): the columns of the horizontal view cut
     into systems that fill the window (greedy breaking on natural widths), each justified by

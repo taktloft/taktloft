@@ -31,6 +31,7 @@ use crate::notation::{
 use crate::{Column, Layout, StaffKind, StaffLayout, timeline};
 
 mod form;
+pub(crate) mod marks;
 mod spanners;
 mod techniques;
 
@@ -1532,6 +1533,7 @@ impl<'a> Builder<'a, '_> {
         for g in 0..self.groups.len() {
             self.draw_group(g, x);
         }
+        self.draw_tremolo_picking(x);
         let runs = self.voice_runs();
         self.draw_links(x, width, &runs);
         self.draw_tuplets(x, &runs);
@@ -1540,7 +1542,7 @@ impl<'a> Builder<'a, '_> {
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);
         }
-        self.draw_header(header);
+        self.draw_header(header, width);
         self.draw_system_marks(width, header.width);
         let (bars, beats, notes) = self.targets(x);
         let (glyph_bands, quad_bands) = self.sort_into_bands();
@@ -1687,6 +1689,10 @@ impl<'a> Builder<'a, '_> {
             };
             let y = beam_y(x[self.slots[self.shapes[s].slot].event] + stem.x);
             let shape = &mut self.shapes[s];
+            if let (Some(stem), false) = (&mut shape.stem, tab) {
+                // Where the stem really ends, for what is drawn on it afterwards.
+                stem.tip = y;
+            }
             if up {
                 shape.top = shape.top.min(y - reach);
             } else {
@@ -1836,7 +1842,7 @@ impl<'a> Builder<'a, '_> {
         }
     }
 
-    fn draw_header(&mut self, header: &Header) {
+    fn draw_header(&mut self, header: &Header, width: f32) {
         let layout = self.cx.layout;
         let score = self.cx.score;
         for staff in layout.staves.iter().copied() {
@@ -1884,6 +1890,13 @@ impl<'a> Builder<'a, '_> {
                     _ => section.name.clone(),
                 };
                 let y = lanes.section.unwrap_or(lanes.bar_number - 2.0);
+                // A name that would run into the next section's is cut short.
+                let next_has_section = score.sections.iter().any(|s| s.first_bar == self.index + 1);
+                let label = if next_has_section {
+                    fit_text(&label, SECTION_SIZE, width - 0.9)
+                } else {
+                    label
+                };
                 self.display
                     .text(&label, 0.3, y, SECTION_SIZE, color::SECTION);
             }
@@ -2014,6 +2027,22 @@ fn sort_by_band<T: Copy>(items: &[T], keys: &[usize], starts: &[u32]) -> Vec<T> 
 }
 
 /// A note's slide into it and out of it, each as "rising" (from below, upwards) or not.
+/// `text` shortened with ".." at the end until it is at most `max` wide at `size`.
+pub(crate) fn fit_text(text: &str, size: f32, max: f32) -> String {
+    if text_width(text) * size <= max {
+        return text.to_string();
+    }
+    let mut kept: Vec<char> = text.chars().collect();
+    while !kept.is_empty() {
+        kept.pop();
+        let candidate: String = kept.iter().collect::<String>() + "..";
+        if text_width(&candidate) * size <= max {
+            return candidate;
+        }
+    }
+    String::new()
+}
+
 fn slide_in_out(flags: u8) -> (Option<bool>, Option<bool>) {
     use crate::notation::{SLIDE_IN_FROM_ABOVE, SLIDE_IN_FROM_BELOW, SLIDE_OUT_DOWN, SLIDE_OUT_UP};
     let from = if flags & SLIDE_IN_FROM_BELOW != 0 {

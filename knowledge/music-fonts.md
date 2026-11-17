@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-17
 area: notation, legal
 ---
 
@@ -56,6 +56,16 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 - Bravura has no tab clef for 7 strings; we scale the 6-string one. **verified**: SMuFL
   glyph list (only 4- and 6-string tab clefs), 2026-11-11
 
+- Notation polish additions (2026-11-17): tremolo1–3 E220–E222 (slashes on a stem, centred on
+  it) and ornamentTrill E566 ("tr"). Slap, pop and tap are the text letters S, P, T; fades are
+  hairpins and the whammy curve is drawn from lines, so they need no glyph. **verified**: the
+  glyphs rendered as expected in the page view (visual check, 2026-11-17); code points from
+  SMuFL's glyph names, not re-checked against `glyphnames.json`.
+- Engraving rules applied for the marks (own decisions, from common practice, not
+  researched against a style guide; **unverified**): tremolo slashes go on the stem on the
+  notes' side of the beams (or flag); stem tips decide where they sit, so a beamed beat's
+  slashes sit under its beam. Stems of tab rhythm marks carry smaller slashes.
+
 ### Noto Sans
 
 - Noto Sans 2.015 (latest release of `notofonts/latin-greek-cyrillic`, 2024-11-20) ships only
@@ -104,3 +114,4 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 
 - 2026-11-11: created in spike S2 (fonts for the score renderer, licences, SMuFL metadata)
 - 2026-11-16: added the notation pass's code points and how curves are drawn
+- 2026-11-17: tremolo and trill glyphs (notation polish); reviewed the note, nothing else outdated

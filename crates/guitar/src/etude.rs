@@ -245,6 +245,7 @@ fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
                 grace: None,
                 dynamic: Dynamic::MF,
                 stroke: None,
+                marks: Default::default(),
                 notes: Vec::new(),
             }],
         }],
@@ -295,6 +296,7 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
                 grace: None,
                 dynamic: Dynamic::F,
                 stroke,
+                marks: Default::default(),
                 notes,
             }
         })
