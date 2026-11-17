@@ -461,6 +461,14 @@ impl Player {
         }
     }
 
+    /// When the first block after the last play is heard (see [`Engine::first_sound`]), and
+    /// the driver's output latency in seconds (0 if it doesn't report one). `None` until the
+    /// audio thread has played that block.
+    pub fn first_sound(&self) -> Option<(std::time::Instant, f64)> {
+        let engine = self.engine.as_ref()?;
+        Some((engine.first_sound()?, engine.output_latency()))
+    }
+
     /// The song's plugin inserts.
     pub fn inserts(&self) -> &Inserts {
         &self.inserts

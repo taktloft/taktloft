@@ -1258,9 +1258,13 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
 1. The installer (Release workflow; needs CI minutes or a self-hosted runner) installs, starts,
    and finds its sounds.
 2. Play → first sound under the budget, with the SoundFont still loading and loaded (§10.3,
-   ADR 0002; SF3 load measured 1.9–2.8 s on Linux).
-3. CPU: 16 guitar tracks, 8 amped high-gain tracks and a plugin chain per track at 128 frames
-   (ASIO) without dropouts; the Linux container showed isolated over-budget blocks under load.
+   ADR 0002; SF3 load measured 1.9–2.8 s on Linux). The app prints it on every play
+   (`play → first sound … ms` in `--report`, `apps/desktop/README.md`; 2026-11-17).
+3. CPU: 16 guitar tracks, 8 amped high-gain tracks and a plugin chain per track, through
+   **WASAPI** (the app's default output) without dropouts; the Linux container showed isolated
+   over-budget blocks under load. The owner moved this check from ASIO at 128 frames to
+   WASAPI (2026-11-17): most users, the owner included for now, don't use ASIO. ASIO in the
+   app comes later.
 4. Plugin editors (VST3 and CLAP) open, close and keep their state across a restart.
 5. Interface size (CSS `zoom`) and page view in WebView2.
 

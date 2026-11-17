@@ -198,7 +198,6 @@ pub struct Engine {
 const TRASH: usize = 16;
 
 /// Where the audio thread is, published after every callback.
-#[derive(Default)]
 struct Transport {
     /// Frames played since the last cue.
     position: AtomicU64,
@@ -206,6 +205,32 @@ struct Transport {
     /// Time from the callback to the moment its first frame is heard, in microseconds, as
     /// the driver reports it (0 if it doesn't).
     latency_us: AtomicU64,
+    /// When the first block after the last [`Engine::play`] is heard, in nanoseconds since
+    /// `epoch` ([`NOT_YET`] until then): the callback's start plus the driver's latency.
+    first_sound_ns: AtomicU64,
+    epoch: Instant,
+}
+
+/// [`Transport::first_sound_ns`] before the first block after a play has been rendered.
+const NOT_YET: u64 = u64::MAX;
+
+impl Transport {
+    fn new() -> Transport {
+        Transport {
+            position: AtomicU64::new(0),
+            playing: AtomicBool::new(false),
+            latency_us: AtomicU64::new(0),
+            first_sound_ns: AtomicU64::new(NOT_YET),
+            epoch: Instant::now(),
+        }
+    }
+
+    fn first_sound(&self) -> Option<Instant> {
+        match self.first_sound_ns.load(Ordering::Acquire) {
+            NOT_YET => None,
+            ns => Some(self.epoch + Duration::from_nanos(ns)),
+        }
+    }
 }
 
 /// Bits for the error kinds the driver reported (see [`Engine::reported_errors`]).
@@ -236,7 +261,7 @@ impl Engine {
         let (commands, command_rx) = rtrb::RingBuffer::new(64);
         let (return_tx, returned) = rtrb::RingBuffer::new(1);
         let (trash_tx, trash) = rtrb::RingBuffer::new(TRASH);
-        let transport = Arc::new(Transport::default());
+        let transport = Arc::new(Transport::new());
         let stats = Arc::new(Stats::new());
         let error_kinds = Arc::new(std::sync::atomic::AtomicU32::new(0));
         let callback = Callback {
@@ -253,6 +278,7 @@ impl Engine {
             right: vec![0.0; MAX_BLOCK],
             last_start: None,
             last_frames: 0,
+            awaiting_sound: false,
         };
         let error_stats = stats.clone();
         let error_bits = error_kinds.clone();
@@ -302,7 +328,17 @@ impl Engine {
 
     pub fn play(&mut self) {
         self.empty_trash();
+        self.transport
+            .first_sound_ns
+            .store(NOT_YET, Ordering::Release);
         let _ = self.commands.push(Command::Play);
+    }
+
+    /// When the first block after the last [`Engine::play`] is heard: the start of the
+    /// callback that rendered it plus the driver's output latency (none if the driver doesn't
+    /// report it). `None` until that callback has run.
+    pub fn first_sound(&self) -> Option<Instant> {
+        self.transport.first_sound()
     }
 
     pub fn pause(&mut self) {
@@ -485,6 +521,8 @@ struct Callback {
     right: Vec<f32>,
     last_start: Option<Instant>,
     last_frames: usize,
+    /// A play command came; the next block the graph plays is the first one heard.
+    awaiting_sound: bool,
 }
 
 impl Callback {
@@ -519,8 +557,10 @@ impl Callback {
         while let Ok(command) = self.commands.pop() {
             match command {
                 Command::Play | Command::Pause => {
+                    let play = matches!(command, Command::Play);
+                    self.awaiting_sound = play;
                     if let Some(graph) = &mut self.graph {
-                        graph.set_playing(matches!(command, Command::Play));
+                        graph.set_playing(play);
                     }
                 }
                 Command::Cue(mut cue) => {
@@ -613,6 +653,15 @@ impl Callback {
             self.transport
                 .playing
                 .store(graph.is_playing(), Ordering::Release);
+            if self.awaiting_sound && graph.is_playing() {
+                self.awaiting_sound = false;
+                let latency = self.transport.latency_us.load(Ordering::Relaxed);
+                let heard =
+                    start.duration_since(self.transport.epoch) + Duration::from_micros(latency);
+                self.transport
+                    .first_sound_ns
+                    .store(heard.as_nanos() as u64, Ordering::Release);
+            }
         }
         alloc::set_audio_thread(false);
         let late = self.last_start.is_some_and(|last| {
@@ -624,5 +673,61 @@ impl Callback {
         let busy = start.elapsed().as_nanos() as u64;
         self.stats
             .record_callback(frames as u64, busy, self.sample_rate, late);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A callback with an empty graph, driven without a device.
+    fn callback() -> (Callback, rtrb::Producer<Command>, Arc<Transport>) {
+        let (commands, command_rx) = rtrb::RingBuffer::new(8);
+        let (return_tx, _returned) = rtrb::RingBuffer::new(1);
+        let (trash_tx, _trash) = rtrb::RingBuffer::new(TRASH);
+        let transport = Arc::new(Transport::new());
+        let callback = Callback {
+            graph: Some(Box::new(Graph::with_workers(Vec::new(), Vec::new(), 0))),
+            commands: command_rx,
+            returned: return_tx,
+            trash: trash_tx,
+            held: None,
+            transport: transport.clone(),
+            stats: Arc::new(Stats::new()),
+            sample_rate: 48_000.0,
+            channels: 2,
+            left: vec![0.0; MAX_BLOCK],
+            right: vec![0.0; MAX_BLOCK],
+            last_start: None,
+            last_frames: 0,
+            awaiting_sound: false,
+        };
+        (callback, commands, transport)
+    }
+
+    #[test]
+    fn first_sound_is_the_first_block_played_after_play_plus_the_drivers_latency() {
+        let (mut callback, mut commands, transport) = callback();
+        let mut data = vec![0.0_f32; 256];
+        // Paused: no sound yet.
+        callback.run(&mut data);
+        assert_eq!(transport.first_sound(), None);
+
+        transport.latency_us.store(10_000, Ordering::Relaxed);
+        let before = Instant::now();
+        assert!(commands.push(Command::Play).is_ok());
+        callback.run(&mut data);
+        let heard = transport
+            .first_sound()
+            .expect("set by the first block played");
+        assert!(heard >= before + Duration::from_millis(10));
+        assert!(heard <= Instant::now() + Duration::from_millis(10));
+
+        // Later blocks don't move it; a pause and the next play wait for a new first block.
+        callback.run(&mut data);
+        assert_eq!(transport.first_sound(), Some(heard));
+        assert!(commands.push(Command::Pause).is_ok());
+        callback.run(&mut data);
+        assert_eq!(transport.first_sound(), Some(heard));
     }
 }

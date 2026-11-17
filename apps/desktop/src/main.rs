@@ -302,6 +302,7 @@ fn cue_edit(app: AppHandle, number: u64) {
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 fn play(
+    app: AppHandle,
     state: State<'_, AppState>,
     bar: usize,
     speed: f64,
@@ -310,6 +311,7 @@ fn play(
     loop_from: Option<usize>,
     loop_to: Option<usize>,
 ) -> Result<(), String> {
+    let pressed = Instant::now();
     // A copy, so the document stays free for edits while the SoundFont may still be loading.
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let settings = player::Settings {
@@ -325,9 +327,50 @@ fn play(
         mix: None,
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    let font_loading = session.font_loading();
     session.play(&score, bar, &settings)?;
+    drop(session);
     state.playing.store(true, Ordering::Relaxed);
+    report_first_sound(app, pressed, font_loading);
     Ok(())
+}
+
+/// How long the first sound may take to be reported before it is given up on.
+const FIRST_SOUND_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(5);
+
+/// Prints how long it took from the play command (`pressed`) until its first block is heard
+/// (plan §16, "play → first sound"), once the audio thread has played it.
+fn report_first_sound(app: AppHandle, pressed: Instant, font_loading: bool) {
+    std::thread::spawn(move || {
+        let state = app.state::<AppState>();
+        while pressed.elapsed() < FIRST_SOUND_TIMEOUT {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            let Ok(session) = state.player.lock() else {
+                return;
+            };
+            let Some((heard, latency)) = session.first_sound() else {
+                continue;
+            };
+            drop(session);
+            // `Engine::play` cleared the last play's value, so this is this play's. The
+            // callback may have started a moment before the command came (saturates to 0).
+            let latency = if latency > 0.0 {
+                format!("{:.1} ms", latency * 1000.0)
+            } else {
+                "not reported".into()
+            };
+            state.print(&format!(
+                "play → first sound {:.1} ms (SoundFont {}, output latency {latency})",
+                heard.duration_since(pressed).as_secs_f64() * 1000.0,
+                if font_loading {
+                    "still loading"
+                } else {
+                    "loaded"
+                },
+            ));
+            return;
+        }
+    });
 }
 
 /// The mixer of the open song as JSON (`player::MixState::to_json`): decibels, pan, mute,
