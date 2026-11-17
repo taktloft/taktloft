@@ -68,5 +68,10 @@
   "mixPanCentre": "centre",
   "mixPanLeft": "{amount} left",
   "mixPanRight": "{amount} right",
-  "mixHint": "M mutes and S solos the active track. Double-click a slider to reset it."
+  "mixHint": "M mutes and S solos the active track. Double-click a slider to reset it.",
+  "settings": "Settings",
+  "settingsTooltip": "Settings: interface size and score size",
+  "settingsUiSize": "Interface size",
+  "settingsScoreSize": "Score size when a song opens",
+  "settingsHint": "Ctrl+0 returns the score to this size. The interface size scales the toolbar, track list and status bar."
 }

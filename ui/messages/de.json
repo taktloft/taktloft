@@ -68,5 +68,10 @@
   "mixPanCentre": "Mitte",
   "mixPanLeft": "{amount} links",
   "mixPanRight": "{amount} rechts",
-  "mixHint": "M schaltet die aktive Spur stumm, S auf Solo. Doppelklick auf einen Regler setzt ihn zurück."
+  "mixHint": "M schaltet die aktive Spur stumm, S auf Solo. Doppelklick auf einen Regler setzt ihn zurück.",
+  "settings": "Einstellungen",
+  "settingsTooltip": "Einstellungen: Größe der Oberfläche und der Noten",
+  "settingsUiSize": "Größe der Oberfläche",
+  "settingsScoreSize": "Notengröße beim Öffnen eines Stücks",
+  "settingsHint": "Strg+0 setzt die Noten auf diese Größe zurück. Die Größe der Oberfläche skaliert Werkzeugleiste, Spurliste und Statusleiste."
 }
