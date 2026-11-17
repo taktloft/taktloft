@@ -428,7 +428,7 @@ fn report_first_sound(app: AppHandle, times: PlayTimes) {
                 None => "not loaded".into(),
             };
             state.print(&format!(
-                "play → first sound {:.1} ms, at process start + {:.0} ms: score copy {:.1},                  waiting for the player {:.1}, SoundFont {:.1}, compile {:.1}, device {:.1},                  instruments {:.1}, stream {:.1}, sequences {:.1}, first block {:.1} ms                  (output latency {latency}); SoundFont {} at the press, {font}",
+                "play → first sound {:.1} ms, at process start + {:.0} ms: score copy {:.1}, waiting for the player {:.1}, SoundFont {:.1}, compile {:.1}, device {:.1}, instruments {:.1}, stream {:.1}, sequences {:.1}, first block {:.1} ms (output latency {latency}); SoundFont {} at the press, {font}",
                 ms(heard.duration_since(times.pressed)),
                 since_start(times.pressed),
                 ms(times.copied),
