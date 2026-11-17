@@ -1219,8 +1219,8 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     thread applies between blocks into chains that reserved room for 8 at build time, and
     returns in the trash ring, so nothing allocates or frees there (test with the counting
     allocator); bypass is a shared atomic. FX button and list in the track strip, Tauri
-    commands, `/api/plugins` and `/api/inserts/*`. Not yet: saving plugins and their state
-    with the song (step 15), delay compensation, crash isolation (in-process), per-plugin
+    commands, `/api/plugins` and `/api/inserts/*`. Saving them and their state with the song:
+    step 15. Not yet: delay compensation, crash isolation (in-process), per-plugin
     parameters in the UI, Windows check.
 
 15. ✔ Playback polish (2026-11-17, [ADR 0002](adr/0002-audio-and-plugins.md) "Playback
@@ -1246,6 +1246,23 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     volume automation, saving the plugins' state when only their window changed and nothing
     else happened (it is saved on pause, on any list change, on opening another song and on
     closing the window).
+
+**M1 status (2026-11-17):** everything on M1's list is built and tested on Linux: import
+GP5–8; tab, standard and drum notation; horizontal and page view; multitrack with a track list;
+playback with cursor, loop, speed, count-in and metronome; a mixer with VST3/CLAP inserts; the
+SoundFont plus guitar engine v1 and the built-in amp; dark mode, HiDPI and size settings;
+Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11-16/17; from
+2026-11-17 on local checks only, because the Actions allowance for November ran out (CLAUDE.md).
+**M1 is done once the owner's Windows check passes**, on the Studio 24c machine:
+
+1. The installer (Release workflow; needs CI minutes or a self-hosted runner) installs, starts,
+   and finds its sounds.
+2. Play → first sound under the budget, with the SoundFont still loading and loaded (§10.3,
+   ADR 0002; SF3 load measured 1.9–2.8 s on Linux).
+3. CPU: 16 guitar tracks, 8 amped high-gain tracks and a plugin chain per track at 128 frames
+   (ASIO) without dropouts; the Linux container showed isolated over-budget blocks under load.
+4. Plugin editors (VST3 and CLAP) open, close and keep their state across a restart.
+5. Interface size (CSS `zoom`) and page view in WebView2.
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
