@@ -9,6 +9,10 @@ export const FLAG_OFFSETS = 2;
 export const FLAG_CAN_UNDO = 4;
 export const FLAG_CAN_REDO = 8;
 
+/** Added to a column index: the start of the system that begins with that column (clefs and
+ * key signature in the page view). */
+export const START = 0x80000000;
+
 export const GLYPH_BYTES = 16;
 export const QUAD_BYTES = 24;
 export const BAR_BYTES = 16;
@@ -63,6 +67,16 @@ export interface System {
   modelStaves: ModelStaff[];
   tracks: TrackInfo[];
   title: string;
+}
+
+/** A system of the page view: master bars `first` to `end` (exclusive). */
+export interface SystemInfo {
+  first: number;
+  end: number;
+  /** Width of the clefs and key before the first column; the first system has none. */
+  startWidth: number;
+  /** Width of the whole system. */
+  width: number;
 }
 
 export interface Beat {
@@ -120,6 +134,8 @@ export interface Update {
   timings: Timings;
   system: System | null;
   offsets: Float32Array | null;
+  /** With the offsets: the systems of the page view, none in the horizontal view. */
+  systems: SystemInfo[] | null;
   columns: ColumnData[];
 }
 
@@ -173,7 +189,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   const magic = String.fromCharCode(r.u8(), r.u8(), r.u8(), r.u8());
   if (magic !== "TKLU") throw new Error(`not an update message: ${magic}`);
   const version = r.u32();
-  if (version !== 2) throw new Error(`update version ${version} is not supported`);
+  if (version !== 3) throw new Error(`update version ${version} is not supported`);
   const flags = r.u32();
   const generation = r.u32();
   const timings = { operation: r.f32(), layout: r.f32(), encoding: r.f32(), total: r.f32() };
@@ -213,10 +229,18 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   }
 
   let offsets: Float32Array | null = null;
+  let systems: SystemInfo[] | null = null;
   if (flags & FLAG_OFFSETS) {
     const count = r.u32();
     offsets = new Float32Array(buffer, r.offset, count + 1);
     r.offset += (count + 1) * 4;
+    systems = [];
+    for (let n = r.u32(); n > 0; n--) {
+      const first = r.u32();
+      const end = r.u32();
+      const startWidth = r.f32();
+      systems.push({ first, end, startWidth, width: r.f32() });
+    }
   }
 
   const columns: ColumnData[] = [];
@@ -265,7 +289,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     }
     columns.push({ index, width, glyphs, glyphCount, quads, quadCount, glyphBands, quadBands, bars, beats, notes });
   }
-  return { flags, generation, timings, system, offsets, columns };
+  return { flags, generation, timings, system, offsets, systems, columns };
 }
 
 export enum CommandKind {

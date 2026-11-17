@@ -212,8 +212,11 @@ struct Group {
     shapes: Vec<usize>,
 }
 
-/// Lays out column `index`.
-pub(crate) fn lay_out(cx: &Context, index: usize) -> Column {
+/// Lays out column `index`. `stretch` widens the elastic part of the spacing (everything
+/// after the first event: the space between events and the padding at the end) by that
+/// factor, for justified systems in the page view; glyphs and fixed widths stay as they are.
+/// 1.0 is the natural layout of the horizontal view.
+pub(crate) fn lay_out(cx: &Context, index: usize, stretch: f32) -> Column {
     let starts = cx.layout.starts();
     let mut builder = Builder {
         cx,
@@ -237,8 +240,104 @@ pub(crate) fn lay_out(cx: &Context, index: usize) -> Column {
         builder.shapes_for_staff(staff);
     }
     let header = builder.header();
-    let x = builder.space(&header);
-    builder.place(&x, &header)
+    let mut x = builder.space(&header);
+    let fixed = x[0];
+    if stretch != 1.0 {
+        for position in &mut x {
+            *position = fixed + (*position - fixed) * stretch;
+        }
+    }
+    builder.place(&x, &header, fixed)
+}
+
+/// What a system shows before its first column when that is not the first of the song: the
+/// system's opening bar line, the clefs, and the key signature in force (the one of the
+/// previous bar; a change at this very bar is drawn by the column itself). Also the volta
+/// bracket if an ending continues from the previous system. No hit-test data.
+pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
+    let starts = cx.layout.starts();
+    let mut builder = Builder {
+        cx,
+        index,
+        t0: starts[index],
+        t1: starts[index + 1],
+        t_end: starts[index + 1],
+        bars: Vec::new(),
+        slots: Vec::new(),
+        events: Vec::new(),
+        heads: Vec::new(),
+        frets: Vec::new(),
+        shapes: Vec::new(),
+        groups: Vec::new(),
+        display: DisplayList::default(),
+    };
+    builder.collect_bars();
+    let key = start_key(cx.score, index);
+    let header = Header {
+        clef_x: START_CLEF_X,
+        key_x: START_CLEF_X + CLEF_WIDTH,
+        time_x: 0.0,
+        repeat_x: None,
+        width: start_width(key),
+        show_clef: true,
+        key,
+        time: None,
+    };
+    let layout = cx.layout;
+    for staff in layout.staves.iter().copied() {
+        builder.draw_clef_and_key(staff, &header);
+        builder.display.line(
+            THIN_BAR / 2.0,
+            staff.top,
+            THIN_BAR / 2.0,
+            staff.bottom(),
+            THIN_BAR,
+            color::BAR_LINE,
+        );
+    }
+    // An ending that began in an earlier system goes on above the clef and key.
+    let master = &cx.score.master_bars;
+    if let Some(y) = layout.system_lanes().volta
+        && master[index].alternate_endings != 0
+        && index
+            .checked_sub(1)
+            .is_some_and(|p| master[p].alternate_endings == master[index].alternate_endings)
+    {
+        builder
+            .display
+            .line(0.0, y, header.width, y, form::VOLTA_LINE, color::INK);
+    }
+    let (glyph_bands, quad_bands) = builder.sort_into_bands();
+    Column {
+        width: header.width,
+        fixed: header.width,
+        display: builder.display,
+        glyph_bands,
+        quad_bands,
+        ..Column::default()
+    }
+}
+
+const START_CLEF_X: f32 = 0.8;
+const CLEF_WIDTH: f32 = 3.6;
+
+/// The key signature drawn at the start of a system that begins with master bar `index`.
+fn start_key(score: &Score, index: usize) -> Option<KeySignature> {
+    let key = score.master_bars[index.checked_sub(1)?].key_signature;
+    (key.accidentals != 0).then_some(key)
+}
+
+fn key_signature_width(key: KeySignature) -> f32 {
+    f32::from(key.accidentals.unsigned_abs().max(1)) * 1.1 + 0.6
+}
+
+fn start_width(key: Option<KeySignature>) -> f32 {
+    START_CLEF_X + CLEF_WIDTH + key.map_or(0.0, key_signature_width) + 0.4
+}
+
+/// How wide the start of a system with master bar `index` first is ([`lay_out_start`]).
+pub(crate) fn start_width_of(score: &Score, index: usize) -> f32 {
+    start_width(start_key(score, index))
 }
 
 pub(super) struct Builder<'a, 'c> {
@@ -1306,10 +1405,8 @@ impl<'a> Builder<'a, '_> {
             Some(p) if p.time_signature == master.time_signature => None,
             _ => Some(master.time_signature),
         };
-        let clef_width = if show_clef { 3.6 } else { 0.0 };
-        let key_width = key.map_or(0.0, |k| {
-            f32::from(k.accidentals.unsigned_abs().max(1)) * 1.1 + 0.6
-        });
+        let clef_width = if show_clef { CLEF_WIDTH } else { 0.0 };
+        let key_width = key.map_or(0.0, key_signature_width);
         // Room for the master time signature, and for the time signature of a meter region's
         // local bar that starts with this column.
         let local_width = self
@@ -1425,7 +1522,7 @@ impl<'a> Builder<'a, '_> {
     }
 
     /// Phase 3, part 2: everything to its place, and the rest drawn.
-    fn place(mut self, x: &[f32], header: &Header) -> Column {
+    fn place(mut self, x: &[f32], header: &Header, fixed: f32) -> Column {
         let width = *x.last().expect("a column has an end event");
         for shape in &self.shapes {
             let dx = x[self.slots[shape.slot].event];
@@ -1449,6 +1546,7 @@ impl<'a> Builder<'a, '_> {
         let (glyph_bands, quad_bands) = self.sort_into_bands();
         Column {
             width,
+            fixed,
             display: self.display,
             glyph_bands,
             quad_bands,
@@ -1679,64 +1777,71 @@ impl<'a> Builder<'a, '_> {
         }
     }
 
-    fn draw_header(&mut self, header: &Header) {
+    /// The clef and the key signature of one staff, as `header` places them.
+    fn draw_clef_and_key(&mut self, staff: StaffLayout, header: &Header) {
         let layout = self.cx.layout;
-        let score = self.cx.score;
-        for staff in layout.staves.iter().copied() {
-            let model = usize::from(staff.model);
-            let clef = self
-                .bars
-                .iter()
-                .find(|b| b.model == model)
-                .map_or(model::Clef::Treble, |b| b.bar.clef);
-            let fretted = layout.model_staves[model].kind == InstrumentKind::Fretted;
-            if header.show_clef {
-                match staff.kind {
-                    StaffKind::Tab => {
-                        let height = staff.bottom() - staff.top;
-                        let size = (MUSIC * height * 0.8 / 6.05).max(2.5);
-                        self.display.glyph(
-                            Smufl::SixStringTabClef,
-                            header.clef_x,
-                            staff.middle(),
-                            size,
-                            color::INK,
-                        );
-                    }
-                    StaffKind::Percussion => self.display.glyph(
-                        Smufl::UnpitchedPercussionClef1,
-                        header.clef_x + 0.4,
-                        staff.middle(),
-                        MUSIC,
-                        color::INK,
-                    ),
-                    StaffKind::Standard => {
-                        let info = clef_info(clef, fretted);
-                        self.display.glyph(
-                            info.glyph,
-                            header.clef_x,
-                            staff.top + info.position as f32 * 0.5,
-                            MUSIC,
-                            color::INK,
-                        );
-                    }
-                }
-            }
-            if let Some(key) = header.key
-                && staff.kind == StaffKind::Standard
-            {
-                let offset = clef_info(clef, fretted).key_offset;
-                let (glyph, positions) = key_signature_positions(key);
-                for (k, position) in positions.iter().enumerate() {
+        let model = usize::from(staff.model);
+        let clef = self
+            .bars
+            .iter()
+            .find(|b| b.model == model)
+            .map_or(model::Clef::Treble, |b| b.bar.clef);
+        let fretted = layout.model_staves[model].kind == InstrumentKind::Fretted;
+        if header.show_clef {
+            match staff.kind {
+                StaffKind::Tab => {
+                    let height = staff.bottom() - staff.top;
+                    let size = (MUSIC * height * 0.8 / 6.05).max(2.5);
                     self.display.glyph(
-                        glyph,
-                        header.key_x + k as f32 * 1.1,
-                        staff.top + (position + offset) as f32 * 0.5,
+                        Smufl::SixStringTabClef,
+                        header.clef_x,
+                        staff.middle(),
+                        size,
+                        color::INK,
+                    );
+                }
+                StaffKind::Percussion => self.display.glyph(
+                    Smufl::UnpitchedPercussionClef1,
+                    header.clef_x + 0.4,
+                    staff.middle(),
+                    MUSIC,
+                    color::INK,
+                ),
+                StaffKind::Standard => {
+                    let info = clef_info(clef, fretted);
+                    self.display.glyph(
+                        info.glyph,
+                        header.clef_x,
+                        staff.top + info.position as f32 * 0.5,
                         MUSIC,
                         color::INK,
                     );
                 }
             }
+        }
+        if let Some(key) = header.key
+            && staff.kind == StaffKind::Standard
+        {
+            let offset = clef_info(clef, fretted).key_offset;
+            let (glyph, positions) = key_signature_positions(key);
+            for (k, position) in positions.iter().enumerate() {
+                self.display.glyph(
+                    glyph,
+                    header.key_x + k as f32 * 1.1,
+                    staff.top + (position + offset) as f32 * 0.5,
+                    MUSIC,
+                    color::INK,
+                );
+            }
+        }
+    }
+
+    fn draw_header(&mut self, header: &Header) {
+        let layout = self.cx.layout;
+        let score = self.cx.score;
+        for staff in layout.staves.iter().copied() {
+            let model = usize::from(staff.model);
+            self.draw_clef_and_key(staff, header);
             // A staff in a meter region shows its own time signatures.
             let local_here = self
                 .bars

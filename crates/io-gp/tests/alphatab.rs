@@ -222,3 +222,41 @@ fn sounds_and_pickups() {
     assert_eq!(sound.pickup_setting, None);
     assert_eq!(score.tracks[0].instrument.pickup, None);
 }
+
+/// Mixer start values: Guitar Pro 7's channel strip (the bar 0 automation wins over the
+/// parameter), Guitar Pro 5's channel table, and files without either.
+#[test]
+fn mixer_start_values() {
+    for file in [
+        "gp/lyrics-null.gp",
+        "gp/layout-configuration-multi-track-all.gp",
+    ] {
+        for track in &import(file).tracks {
+            assert_eq!(track.instrument.gp_sound.mixer_pan, Some(0.0), "{file}");
+        }
+    }
+    let volume = |file| {
+        import(file).tracks[0]
+            .instrument
+            .gp_sound
+            .mixer_volume
+            .unwrap()
+    };
+    // Parameter and automation agree (0.58); the automation (0.72) beats the parameter (0.795).
+    assert!((volume("gp/lyrics-null.gp") - 0.58).abs() < 1e-6);
+    assert!((volume("gp/chords.gp") - 0.72).abs() < 1e-6);
+    for file in [
+        "gp5/notes.gp5",
+        "gp5/effects.gp5",
+        "gp5/layout-configuration-multi-track-all.gp5",
+    ] {
+        for track in &import(file).tracks {
+            // A new channel: volume 13 of 16, balance 8 (the middle).
+            let sound = &track.instrument.gp_sound;
+            assert_eq!(
+                (sound.mixer_volume, sound.mixer_pan),
+                (Some(0.8125), Some(0.0))
+            );
+        }
+    }
+}

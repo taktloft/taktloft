@@ -19,8 +19,10 @@ import {
   type Id,
   type Note,
   sameId,
+  START,
   StaffKind,
   type System,
+  type SystemInfo,
   type Timings,
   type Update,
 } from "./protocol";
@@ -46,6 +48,15 @@ const STAFF_LINE = 0.13;
  * WebKitGTK (ADR 0004).
  */
 const BATCH_BYTES = 128 * 1024;
+/**
+ * The page view: space around the systems and between them, in staff spaces. (A continuous
+ * vertical scroll of systems; paper pages with margins and page breaks come with printing,
+ * plan §11 step 5.)
+ */
+const PAGE_MARGIN = 2;
+const SYSTEM_GAP = 6;
+/** How long after the last resize or zoom the page view cuts its systems again. */
+const RELAYOUT_DELAY_MS = 120;
 /** Two digits typed within this time make one fret number (Guitar Pro does the same). */
 const DIGIT_WINDOW_MS = 600;
 const MAX_FRET = 30;
@@ -65,6 +76,11 @@ export interface Cursor {
 export class ScoreView {
   system: System | null = null;
   generation = 0;
+  /** The horizontal view (one long system) or the page view (systems below each other). */
+  mode: "horizontal" | "page" = "horizontal";
+  /** Page view: the systems; empty in the horizontal view. */
+  systems: SystemInfo[] = [];
+  /** x of each column's left edge in its system, and the end (horizontal view: from the start). */
   offsets: Float32Array<ArrayBufferLike> = new Float32Array(1);
   readonly columns = new Map<number, ColumnData>();
   private readonly pending = new Set<number>();
@@ -72,8 +88,13 @@ export class ScoreView {
   x = -2;
   y = 0;
   cursor: Cursor | null = null;
-  /** Where playback is (world x, staff spaces), or null when stopped. */
+  /** Where playback is (x in staff spaces from the system's start), or null when stopped. */
   playhead: number | null = null;
+  /** The master bar playback is in (the page view finds the system from it). */
+  playheadBar = 0;
+  /** The system width (staff spaces) the page view was last cut for. */
+  private pageWidth = 0;
+  private relayoutTimer: ReturnType<typeof setTimeout> | undefined;
   /** Selected master bars, first and last (0-based, inclusive), or null. */
   selection: [number, number] | null = null;
   /** Whether playback loops the selection (drawn in the loop colour). */
@@ -125,6 +146,78 @@ export class ScoreView {
     };
   }
 
+  get isPage(): boolean {
+    return this.mode === "page";
+  }
+
+  /** Width the page view cuts its systems for. */
+  private systemWidth(): number {
+    return Math.max(40, this.widthInStaffSpaces - 2 * PAGE_MARGIN);
+  }
+
+  /** Vertical distance from one system's top to the next one's (page view). */
+  get pitch(): number {
+    return (this.system?.height ?? 0) + SYSTEM_GAP;
+  }
+
+  /** World y of the top of system `k` (page view; the horizontal view has one, at 0). */
+  systemTop(k: number): number {
+    return this.isPage ? PAGE_MARGIN + k * this.pitch : 0;
+  }
+
+  /** Total height of what is scrolled through. */
+  contentHeight(): number {
+    return this.isPage ? PAGE_MARGIN + this.systems.length * this.pitch : (this.system?.height ?? 0);
+  }
+
+  /** Index of the page-view system that holds master bar `bar`. */
+  systemOf(bar: number): number {
+    const systems = this.systems;
+    let low = 0;
+    let high = systems.length - 1;
+    while (low < high) {
+      const middle = (low + high) >> 1;
+      if (systems[middle].end <= bar) low = middle + 1;
+      else high = middle;
+    }
+    return Math.max(0, low);
+  }
+
+  /** World x of a column's left edge. */
+  columnX(index: number): number {
+    return (this.isPage ? PAGE_MARGIN : 0) + (this.offsets[index] ?? 0);
+  }
+
+  /** World y of the top of the system a column is in. */
+  columnY(index: number): number {
+    return this.isPage ? this.systemTop(this.systemOf(index)) : 0;
+  }
+
+  /** World x of where master bar `bar` ends (page view: at its system's end if it ends it). */
+  private barEndX(bar: number): number {
+    if (!this.isPage) return this.offsets[Math.min(bar + 1, this.offsets.length - 1)];
+    const system = this.systems[this.systemOf(bar)];
+    return PAGE_MARGIN + (bar + 1 >= system.end ? system.width : this.offsets[bar + 1]);
+  }
+
+  /** World x where master bar `bar` starts: at the system's start for its first bar. */
+  private barStartX(bar: number): number {
+    if (!this.isPage) return this.offsets[bar];
+    const system = this.systems[this.systemOf(bar)];
+    return PAGE_MARGIN + (bar === system.first ? 0 : this.offsets[bar]);
+  }
+
+  /** The page-view systems in view, first and last (with `extra` more on either side). */
+  visibleSystems(extra = 0): [number, number] {
+    const count = this.systems.length;
+    if (count === 0) return [0, -1];
+    const top = this.y;
+    const bottom = this.y + this.canvas.clientHeight / this.scale;
+    const first = Math.floor((top - PAGE_MARGIN) / this.pitch);
+    const last = Math.floor((bottom - PAGE_MARGIN) / this.pitch);
+    return [Math.max(0, first - extra), Math.min(count - 1, last + extra)];
+  }
+
   /** Index of the column at world x. */
   columnAt(x: number): number {
     const offsets = this.offsets;
@@ -138,7 +231,12 @@ export class ScoreView {
     return Math.max(0, low);
   }
 
-  visibleColumns(): [number, number] {
+  visibleColumns(extra = 0): [number, number] {
+    if (this.isPage) {
+      const [first, last] = this.visibleSystems(extra);
+      if (last < first) return [0, -1];
+      return [this.systems[first].first, this.systems[last].end - 1];
+    }
     if (this.offsets.length < 2) return [0, -1];
     const first = this.columnAt(this.x);
     const last = this.columnAt(this.x + this.widthInStaffSpaces);
@@ -149,6 +247,7 @@ export class ScoreView {
    * reach a little into its neighbours' (stems, beams). */
   visibleStaves(): [number, number] {
     const staves = this.system?.staves ?? [];
+    if (this.isPage) return [0, staves.length - 1];
     const top = this.y;
     const bottom = this.y + this.canvas.clientHeight / this.scale;
     let first = staves.length;
@@ -171,6 +270,7 @@ export class ScoreView {
       this.canvas.width = width;
       this.canvas.height = height;
     }
+    this.scheduleRelayout();
     this.requestDraw();
   }
 
@@ -183,12 +283,14 @@ export class ScoreView {
       this.columns.clear();
       this.pending.clear();
       this.renderer.clearColumns();
+      this.systems = [];
       // A background fetch of the previous view stops by itself (it checks the generation).
       this.backgroundFetch = false;
       this.allColumnsAt = 0;
       this.onSystem(update.system);
     }
     if (update.offsets) this.offsets = update.offsets.slice();
+    if (update.systems) this.systems = update.systems;
     for (const column of update.columns) {
       this.renderer.setColumn(
         column.index,
@@ -205,7 +307,8 @@ export class ScoreView {
       column.quads = EMPTY;
       column.glyphBands = EMPTY_BANDS;
       column.quadBands = EMPTY_BANDS;
-      this.columns.set(column.index, column);
+      // The start of a system (page view) is only drawn: no hit-test data.
+      if (column.index < START) this.columns.set(column.index, column);
     }
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
@@ -216,9 +319,17 @@ export class ScoreView {
 
   /** The first page: the system and the columns that fill the screen. */
   async open(): Promise<void> {
-    const update = decodeUpdate(await this.transport.view(this.widthInStaffSpaces + 8));
+    const update = decodeUpdate(await this.transport.view(this.requestWidth(), this.isPage));
+    this.pageWidth = this.requestWidth();
     this.apply(update);
+    if (this.isPage) this.x = 0;
     this.drawNow();
+  }
+
+  /** The width the engine is asked for: the horizontal view fills the screen with a margin,
+   * the page view cuts systems of the screen's width. */
+  private requestWidth(): number {
+    return this.isPage ? this.systemWidth() : this.widthInStaffSpaces + 8;
   }
 
   /**
@@ -246,7 +357,8 @@ export class ScoreView {
     const cursor = this.cursor;
     const staffId = cursor && this.system ? this.system.modelStaves[cursor.staff]?.id : undefined;
     this.cursor = null;
-    const update = decodeUpdate(await this.transport.showTracks(tracks, this.widthInStaffSpaces + 8));
+    const update = decodeUpdate(await this.transport.showTracks(tracks, this.requestWidth(), this.isPage));
+    this.pageWidth = this.requestWidth();
     this.apply(update);
     if (cursor && this.system) {
       const staff = staffId ? this.system.modelStaves.findIndex((s) => sameId(s.id, staffId)) : -1;
@@ -265,13 +377,17 @@ export class ScoreView {
 
   /** Fetches columns that aren't here yet: the visible ones now, the others in batches. */
   fetchMissing(): void {
-    const [first, last] = this.visibleColumns();
+    // The page view fetches the systems in view and one more on either side; scrolling
+    // fetches the rest. The horizontal view then loads everything in the background.
+    const [first, last] = this.isPage ? this.visibleColumns(1) : this.visibleColumns();
+    const margin = this.isPage ? 0 : 2;
     const visible: number[] = [];
-    for (let i = Math.max(0, first - 2); i <= last + 2 && i < this.offsets.length - 1; i++) {
+    for (let i = Math.max(0, first - margin); i <= last + margin && i < this.offsets.length - 1; i++) {
       if (!this.columns.has(i) && !this.pending.has(i)) visible.push(i);
     }
     if (visible.length > 0) void this.fetch(visible[0], visible[visible.length - 1] + 1, true);
-    if (!this.backgroundFetch) {
+    else if (this.isPage && this.allColumnsAt === 0 && this.pending.size === 0) this.allColumnsAt = performance.now();
+    if (!this.isPage && !this.backgroundFetch) {
       this.backgroundFetch = true;
       void this.fetchRest();
     }
@@ -284,6 +400,7 @@ export class ScoreView {
     for (let i = from; i < to; i++) this.pending.delete(i);
     if (generation !== this.generation) return;
     this.apply(update);
+    if (this.isPage && this.allColumnsAt === 0) this.allColumnsAt = performance.now();
     if (draw) this.requestDraw();
   }
 
@@ -331,22 +448,39 @@ export class ScoreView {
     const end = this.offsets[this.offsets.length - 1];
 
     this.background.clear();
-    for (const staff of system.staves) {
-      for (let line = 0; line < staff.lines; line++) {
-        const y = staff.top + line * staff.lineSpacing;
-        this.background.push(Math.max(0, this.x), y, Math.min(end, right), y, STAFF_LINE, ROLE_STAFF_LINE);
+    const columns: [number, number, number][] = [];
+    let missing = false;
+    if (this.isPage) {
+      const [firstSystem, lastSystem] = this.visibleSystems();
+      for (let k = firstSystem; k <= lastSystem; k++) {
+        const info = this.systems[k];
+        const top = this.systemTop(k);
+        for (const staff of system.staves) {
+          for (let line = 0; line < staff.lines; line++) {
+            const y = top + staff.top + line * staff.lineSpacing;
+            this.background.push(PAGE_MARGIN, y, PAGE_MARGIN + info.width, y, STAFF_LINE, ROLE_STAFF_LINE);
+          }
+        }
+        if (k > 0 && this.renderer.hasColumn(START + info.first)) columns.push([START + info.first, PAGE_MARGIN, top]);
+      }
+    } else {
+      for (const staff of system.staves) {
+        for (let line = 0; line < staff.lines; line++) {
+          const y = staff.top + line * staff.lineSpacing;
+          this.background.push(Math.max(0, this.x), y, Math.min(end, right), y, STAFF_LINE, ROLE_STAFF_LINE);
+        }
       }
     }
-    const columns: [number, number][] = [];
     for (let i = first; i <= last; i++) {
-      if (this.renderer.hasColumn(i)) columns.push([i, this.offsets[i]]);
+      if (this.renderer.hasColumn(i)) columns.push([i, this.columnX(i), this.columnY(i)]);
+      else missing = true;
     }
     this.overlay.clear();
     this.drawSelection();
     this.drawCursor();
     this.drawPlayhead();
     this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay);
-    if (columns.length < last - first + 1) this.fetchMissing();
+    if (missing) this.fetchMissing();
   }
 
   private drawCursor(): void {
@@ -354,7 +488,8 @@ export class ScoreView {
     if (!found || !this.system) return;
     const { beat, column } = found;
     const model = this.system.modelStaves[this.cursor!.staff];
-    const x = this.offsets[column.index] + beat.x;
+    const x = this.columnX(column.index) + beat.x;
+    const top = this.columnY(column.index);
     const half = Math.max(0.9, (beat.x1 - beat.x0) / 2 + 0.2);
     const box = (y0: number, y1: number) => {
       this.overlay.push(x - half, y0, x + half, y1, 0, ROLE_CURSOR, 2);
@@ -367,11 +502,11 @@ export class ScoreView {
     if (model.tab >= 0) {
       const staff = this.system.staves[model.tab];
       const line = staff.lines - 1 - Math.min(this.cursor!.string, staff.lines - 1);
-      const y = staff.top + line * staff.lineSpacing;
+      const y = top + staff.top + line * staff.lineSpacing;
       box(y - 0.75, y + 0.75);
     } else if (model.standard >= 0) {
       const staff = this.system.staves[model.standard];
-      box(staff.top - 1, staff.top + 5);
+      box(top + staff.top - 1, top + staff.top + 5);
     }
   }
 
@@ -379,14 +514,26 @@ export class ScoreView {
     const staves = this.system?.staves;
     if (!this.selection || !staves || staves.length === 0) return;
     const [from, to] = this.selection;
-    const x0 = this.offsets[from];
-    const x1 = this.offsets[Math.min(to + 1, this.offsets.length - 1)];
-    if (x0 === undefined || x1 === undefined) return;
+    if (this.offsets[from] === undefined) return;
     const first = staves[0];
     const last = staves[staves.length - 1];
     const top = first.top - 2;
     const bottom = last.top + (last.lines - 1) * last.lineSpacing + 2;
-    this.overlay.push(x0, top, x1, bottom, 0, this.looping ? ROLE_LOOP : ROLE_SELECTION, 2);
+    const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
+    if (!this.isPage) {
+      const x1 = this.offsets[Math.min(to + 1, this.offsets.length - 1)];
+      this.overlay.push(this.offsets[from], top, x1, bottom, 0, role, 2);
+      return;
+    }
+    // One rectangle per system the selected bars reach, for those in view.
+    const [firstSystem, lastSystem] = this.visibleSystems();
+    for (let k = Math.max(firstSystem, this.systemOf(from)); k <= Math.min(lastSystem, this.systemOf(to)); k++) {
+      const system = this.systems[k];
+      const a = Math.max(from, system.first);
+      const b = Math.min(to, system.end - 1);
+      const y = this.systemTop(k);
+      this.overlay.push(this.barStartX(a), y + top, this.barEndX(b), y + bottom, 0, role, 2);
+    }
   }
 
   /** The bars to loop: the selection, else the cursor's bar, else null. */
@@ -422,13 +569,36 @@ export class ScoreView {
     const last = staves[staves.length - 1];
     const top = first.top - 2;
     const bottom = last.top + (last.lines - 1) * last.lineSpacing + 2;
-    this.overlay.push(this.playhead, top, this.playhead, bottom, 0.22, ROLE_PLAYHEAD);
+    if (!this.isPage) {
+      this.overlay.push(this.playhead, top, this.playhead, bottom, 0.22, ROLE_PLAYHEAD);
+      return;
+    }
+    const y = this.systemTop(this.systemOf(this.playheadBar));
+    const x = PAGE_MARGIN + this.playhead;
+    this.overlay.push(x, y + top, x, y + bottom, 0.22, ROLE_PLAYHEAD);
+  }
+
+  /** Playback is at `x` staff spaces from the start of the system of master bar `bar`. */
+  setPlayhead(x: number, bar: number): void {
+    this.playhead = x;
+    this.playheadBar = bar;
   }
 
   /** Scrolls so the playhead stays in view: when it nears the right edge (or is out of
    * view), it moves to a fifth of the width from the left. */
   followPlayhead(): void {
     if (this.playhead === null) return;
+    if (this.isPage) {
+      // The playing system stays in view: when it leaves, it moves to near the top.
+      const top = this.systemTop(this.systemOf(this.playheadBar));
+      const height = this.system?.height ?? 0;
+      if (top < this.y || top + height > this.y + this.canvas.clientHeight / this.scale) {
+        this.y = Math.max(0, top - 3);
+        this.clampScroll();
+        this.fetchMissing();
+      }
+      return;
+    }
     const width = this.widthInStaffSpaces;
     if (this.playhead > this.x + width * 0.85 || this.playhead < this.x) {
       this.x = this.playhead - width * 0.2;
@@ -474,12 +644,24 @@ export class ScoreView {
   click(cssX: number, cssY: number): void {
     const system = this.system;
     if (!system) return;
-    const x = this.x + cssX / this.scale;
-    const y = this.y + cssY / this.scale;
+    let x = this.x + cssX / this.scale;
+    let y = this.y + cssY / this.scale;
+    let columnIndex: number;
+    if (this.isPage) {
+      const k = Math.floor((y - PAGE_MARGIN) / this.pitch);
+      if (k < 0 || k >= this.systems.length) return;
+      y -= this.systemTop(k);
+      x -= PAGE_MARGIN;
+      // The column whose left edge is the last one before x (the first column takes the start).
+      const info = this.systems[k];
+      columnIndex = info.first;
+      while (columnIndex + 1 < info.end && this.offsets[columnIndex + 1] <= x) columnIndex++;
+    } else {
+      columnIndex = this.columnAt(x);
+    }
     const staffIndex = system.staves.findIndex((s) => y >= s.top - 3 && y <= s.top + (s.lines - 1) * s.lineSpacing + 3);
     if (staffIndex < 0) return;
     const staff = system.staves[staffIndex];
-    const columnIndex = this.columnAt(x);
     const column = this.columns.get(columnIndex);
     if (!column) return;
     const local = x - this.offsets[columnIndex];
@@ -591,6 +773,16 @@ export class ScoreView {
   scrollToCursor(): void {
     const found = this.cursorBeat();
     if (!found) return;
+    if (this.isPage) {
+      const top = this.columnY(found.column.index);
+      const height = this.system?.height ?? 0;
+      const visible = this.canvas.clientHeight / this.scale;
+      if (top < this.y || top + height > this.y + visible) {
+        this.y = top - Math.max(0, (visible - height) / 3);
+        this.clampScroll();
+      }
+      return;
+    }
     const x = this.offsets[found.column.index] + found.beat.x;
     const width = this.widthInStaffSpaces;
     if (x < this.x + 3) this.x = x - width / 3;
@@ -598,19 +790,83 @@ export class ScoreView {
   }
 
   scrollBy(dx: number, dy: number): void {
-    const end = this.offsets[this.offsets.length - 1] ?? 0;
-    this.x = Math.max(-4, Math.min(end - this.widthInStaffSpaces / 2, this.x + dx));
-    const height = this.system?.height ?? 0;
-    const visible = this.canvas.clientHeight / this.scale;
-    this.y = Math.max(0, Math.min(Math.max(0, height - visible), this.y + dy));
+    this.y += dy;
+    if (this.isPage) {
+      this.x = 0;
+    } else {
+      const end = this.offsets[this.offsets.length - 1] ?? 0;
+      this.x = Math.max(-4, Math.min(end - this.widthInStaffSpaces / 2, this.x + dx));
+    }
+    this.clampScroll();
     this.requestDraw();
+  }
+
+  /** Keeps the vertical scroll inside the content. */
+  private clampScroll(): void {
+    const visible = this.canvas.clientHeight / this.scale;
+    // The page view scrolls until the last system is at the top; the horizontal view has
+    // one system, which shows entirely.
+    const limit = this.isPage ? this.contentHeight() - Math.min(visible, this.pitch) : this.contentHeight() - visible;
+    this.y = Math.max(0, Math.min(Math.max(0, limit), this.y));
   }
 
   setZoom(zoom: number, anchorCssX = this.canvas.clientWidth / 2): void {
     const worldX = this.x + anchorCssX / this.scale;
     this.zoom = Math.max(0.3, Math.min(5, zoom));
-    this.x = worldX - anchorCssX / this.scale;
+    if (this.isPage) {
+      // The systems fill the width: a new zoom cuts them again, once it has settled.
+      this.x = 0;
+      this.scheduleRelayout();
+    } else {
+      this.x = worldX - anchorCssX / this.scale;
+    }
     this.requestDraw();
+  }
+
+  // ---- Views -------------------------------------------------------------------------------
+
+  /** Switches between the horizontal and the page view, keeping the bar in view. */
+  async setMode(mode: "horizontal" | "page"): Promise<void> {
+    if (mode === this.mode) return;
+    const bar = this.anchorBar();
+    this.mode = mode;
+    await this.restart(bar);
+  }
+
+  /** The master bar the view is anchored on: the cursor's if it is in view, else the first
+   * one in view. */
+  private anchorBar(): number {
+    const [first, last] = this.visibleColumns();
+    const cursor = this.cursor?.column;
+    return cursor !== undefined && cursor >= first && cursor <= last ? cursor : Math.max(0, first);
+  }
+
+  /** Starts a new view of the current mode and width, scrolled to `bar`. */
+  private restart(bar: number): Promise<void> {
+    clearTimeout(this.relayoutTimer);
+    this.edits = this.edits.then(async () => {
+      const width = this.requestWidth();
+      const update = decodeUpdate(await this.transport.view(width, this.isPage));
+      this.pageWidth = width;
+      this.apply(update);
+      this.x = this.isPage ? 0 : -2;
+      this.y = this.isPage ? this.systemTop(this.systemOf(bar)) - 1 : 0;
+      if (!this.isPage) this.x = Math.max(-2, this.offsets[bar] - 2);
+      this.clampScroll();
+      this.drawNow();
+      this.fetchMissing();
+    });
+    return this.edits;
+  }
+
+  /** The page view cuts its systems again when the view or the zoom changed the width. */
+  private scheduleRelayout(): void {
+    if (!this.isPage || !this.system) return;
+    clearTimeout(this.relayoutTimer);
+    this.relayoutTimer = setTimeout(() => {
+      if (Math.abs(this.systemWidth() - this.pageWidth) < 0.5) return;
+      void this.restart(this.anchorBar());
+    }, RELAYOUT_DELAY_MS);
   }
 
   // ---- Edits -----------------------------------------------------------------------------
