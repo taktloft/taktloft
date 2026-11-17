@@ -117,9 +117,8 @@ page.on("filechooser", () => choosers++);
 async function opens(name, key, code) {
   const before = choosers;
   await press(key, code, CTRL, 79);
-  // The chooser opens a moment later, longer on a busy machine.
-  for (let k = 0; k < 30 && choosers === before; k++) await page.waitForTimeout(100);
-  await page.waitForTimeout(300);
+  // The chooser opens after a round trip; wait for it (up to 3 s) instead of a fixed delay.
+  for (let waited = 0; choosers === before && waited < 3000; waited += 50) await page.waitForTimeout(50);
   results.push({ name, ok: choosers === before + 1, now: { choosers } });
 }
 await opens("Ctrl+O shows the open dialog", "o", "KeyO");

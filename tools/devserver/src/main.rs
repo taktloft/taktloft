@@ -20,13 +20,6 @@
 //! POST /api/edit                   52-byte edit command → update
 //! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
 //! POST /api/pause
-//! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
-//!                                  "tracks":[{"volume":dB,"pan":-1..1,"mute":false,"solo":false}]};
-//!                                  it starts from the file and is reset by /api/open
-//! POST /api/mixer?track=N&volume=DB&pan=P&mute=0|1&solo=0|1&master=DB
-//!                                  changes track N (any of the four) and/or the master
-//!                                  volume (`master`, no track needed), heard at once; answers
-//!                                  with the mixer as GET does
 //! GET  /api/playback               where playback is (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
 //! ```
@@ -171,11 +164,7 @@ fn serve(
             }
             ("POST", "/api/open") => match Engine::from_gp(&body) {
                 Ok(opened) => {
-                    {
-                        let mut session = session.lock().unwrap();
-                        session.pause();
-                        session.reset_mixer();
-                    }
+                    session.lock().unwrap().pause();
                     engine.lock().unwrap().replace(opened);
                     (204, "text/plain", Vec::new())
                 }
@@ -194,23 +183,13 @@ fn serve(
                         .filter_map(|t| t.parse().ok())
                         .collect::<Vec<usize>>()
                 });
-                let mode = if param("page") == Some(1.0) {
-                    engine::ViewMode::Page
-                } else {
-                    engine::ViewMode::Horizontal
-                };
                 let mut engine = engine.lock().unwrap();
                 engine.show_tracks(tracks);
-                (200, "application/octet-stream", engine.view(width, mode))
+                (200, "application/octet-stream", engine.view(width))
             }
             ("GET", "/api/view") => {
                 let width = param("width").unwrap_or(200.0) as f32;
-                let mode = if param("page") == Some(1.0) {
-                    engine::ViewMode::Page
-                } else {
-                    engine::ViewMode::Horizontal
-                };
-                let message = engine.lock().unwrap().view(width, mode);
+                let message = engine.lock().unwrap().view(width);
                 (200, "application/octet-stream", message)
             }
             ("GET", "/api/columns") => {
@@ -231,24 +210,6 @@ fn serve(
                     Ok(()) => (204, "text/plain", Vec::new()),
                     Err(error) => (500, "text/plain", error.into_bytes()),
                 }
-            }
-            ("GET", "/api/mixer") => {
-                let engine = engine.lock().unwrap();
-                let json = session
-                    .lock()
-                    .unwrap()
-                    .mixer(engine.document().score())
-                    .to_json();
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/mixer") => {
-                let (track, update) = player::update_from(param);
-                let engine = engine.lock().unwrap();
-                let score = engine.document().score();
-                let mut session = session.lock().unwrap();
-                session.set_mixer(score, track, &update);
-                let json = session.mixer(score).to_json();
-                (200, "application/json", json.into_bytes())
             }
             ("POST", "/api/pause") => {
                 session.lock().unwrap().pause();

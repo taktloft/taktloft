@@ -25,7 +25,6 @@ export type Action =
   | { kind: "zoomReset" }
   | { kind: "play" }
   | { kind: "loop" }
-  | { kind: "toggleView" }
   | { kind: "clearSelection" }
   | { kind: "open" };
 
@@ -87,8 +86,6 @@ export function resolve(event: KeyboardEvent): Action | null {
       return { kind: "play" };
     case "l":
       return event.shiftKey ? null : { kind: "loop" };
-    case "v":
-      return event.shiftKey ? null : { kind: "toggleView" };
     case "Escape":
       return { kind: "clearSelection" };
     default:

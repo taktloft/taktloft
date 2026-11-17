@@ -14,8 +14,6 @@
 //! - [`Stats`] are updated with atomics from the callback, so the load can be watched live.
 //!
 //! - Tracks render in parallel on worker threads, summed in track order (M1; `pool.rs`).
-//! - The mixer (`mixer.rs`): volume, pan, mute and solo per track and a master volume, shared
-//!   with the main thread as atomics and smoothed on the audio thread.
 //!
 //! Not yet: plugin delay compensation, swapping the graph while playing. The playback
 //! compiler (score → notes, plan §12.2) is `crates/playback`.
@@ -23,7 +21,6 @@
 mod alloc;
 mod device;
 mod graph;
-mod mixer;
 mod pool;
 mod processor;
 mod sequence;
@@ -32,7 +29,6 @@ mod stats;
 pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
 pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
 pub use graph::{Command, Cue, Graph, Track};
-pub use mixer::{MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
 pub use processor::{Actions, Event, EventKind, Processor};
 pub use sequence::{Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};

@@ -3,10 +3,7 @@
 
 //! The processing graph: tracks (instrument → inserts) summed into the master chain.
 
-use std::sync::Arc;
-
 use crate::MAX_BLOCK;
-use crate::mixer::{Mixer, Ramp};
 use crate::pool::{self, Block, Job, Pool};
 use crate::processor::{Event, EventKind, Processor};
 use crate::sequence::Sequence;
@@ -42,8 +39,7 @@ pub struct Track {
     pub instrument: Box<dyn Processor>,
     pub inserts: Vec<Box<dyn Processor>>,
     pub sequence: Sequence,
-    /// Fixed linear gain applied before the track is summed into the master (the level the
-    /// instrument is balanced at); the mixer's volume, pan, mute and solo come on top.
+    /// Linear gain applied before the track is summed into the master.
     pub gain: f32,
 }
 
@@ -55,9 +51,6 @@ struct Slot {
     right: Vec<f32>,
     /// Events dropped for lack of space in the last block.
     dropped: u64,
-    /// The gain of each channel as the mixer's controls have moved it so far.
-    ramp_left: Ramp,
-    ramp_right: Ramp,
 }
 
 impl Job for Slot {
@@ -94,10 +87,6 @@ impl Job for Slot {
 pub struct Graph {
     slots: Vec<Slot>,
     master: Vec<Box<dyn Processor>>,
-    /// Volume, pan, mute and solo of every track and the master volume, set from the main
-    /// thread.
-    mixer: Arc<Mixer>,
-    master_ramp: Ramp,
     /// Worker threads that render tracks in parallel (plan §12.1).
     pool: Pool<Slot>,
     playing: bool,
@@ -116,57 +105,25 @@ impl Graph {
         Graph::with_workers(tracks, master, workers)
     }
 
-    /// Like [`Graph::new`], controlled by `mixer` (see [`Graph::with_mixer`]).
-    pub fn new_mixed(
-        tracks: Vec<Track>,
-        master: Vec<Box<dyn Processor>>,
-        mixer: Arc<Mixer>,
-    ) -> Graph {
-        let workers = pool::default_workers(tracks.len());
-        Graph::with_mixer(tracks, master, workers, mixer)
-    }
-
     /// A graph with `workers` helper threads; 0 renders every track on the audio thread.
     pub fn with_workers(
         tracks: Vec<Track>,
         master: Vec<Box<dyn Processor>>,
         workers: usize,
     ) -> Graph {
-        let mixer = Arc::new(Mixer::new(tracks.len()));
-        Graph::with_mixer(tracks, master, workers, mixer)
-    }
-
-    /// A graph controlled by `mixer` (one channel per track, in track order; tracks beyond
-    /// its channels play at unity). Keep a clone of the `Arc` to change the controls while
-    /// the graph plays; their current values are where the graph starts, without a ramp.
-    pub fn with_mixer(
-        tracks: Vec<Track>,
-        master: Vec<Box<dyn Processor>>,
-        workers: usize,
-        mixer: Arc<Mixer>,
-    ) -> Graph {
-        let any_solo = mixer.any_solo();
         let slots = tracks
             .into_iter()
-            .enumerate()
-            .map(|(i, track)| {
-                let (left, right) = mixer.targets(i, any_solo);
-                Slot {
-                    ramp_left: Ramp::at(left * track.gain),
-                    ramp_right: Ramp::at(right * track.gain),
-                    track,
-                    events: Vec::with_capacity(EVENT_CAPACITY),
-                    left: vec![0.0; MAX_BLOCK],
-                    right: vec![0.0; MAX_BLOCK],
-                    dropped: 0,
-                }
+            .map(|track| Slot {
+                track,
+                events: Vec::with_capacity(EVENT_CAPACITY),
+                left: vec![0.0; MAX_BLOCK],
+                right: vec![0.0; MAX_BLOCK],
+                dropped: 0,
             })
             .collect();
         Graph {
             slots,
             master,
-            master_ramp: Ramp::at(mixer.master()),
-            mixer,
             pool: Pool::new(workers),
             playing: false,
             position: 0,
@@ -184,11 +141,6 @@ impl Graph {
     /// priority; on Linux that needs RLIMIT_RTPRIO, e.g. through the `audio` group).
     pub fn realtime_workers(&self) -> usize {
         self.pool.realtime_workers()
-    }
-
-    /// The controls of this graph's mixer.
-    pub fn mixer(&self) -> &Arc<Mixer> {
-        &self.mixer
     }
 
     pub fn tracks(&self) -> impl ExactSizeIterator<Item = &Track> {
@@ -295,25 +247,19 @@ impl Graph {
         left.fill(0.0);
         right.fill(0.0);
         let mut dropped = 0;
-        let any_solo = self.mixer.any_solo();
-        for (i, slot) in self.slots.iter_mut().enumerate() {
-            let (target_left, target_right) = if i < self.mixer.len() {
-                self.mixer.targets(i, any_solo)
-            } else {
-                (1.0, 1.0)
-            };
+        for slot in &self.slots {
             let gain = slot.track.gain;
-            slot.ramp_left
-                .add(left, &slot.left[..frames], target_left * gain);
-            slot.ramp_right
-                .add(right, &slot.right[..frames], target_right * gain);
+            for (out, x) in left.iter_mut().zip(&slot.left[..frames]) {
+                *out += x * gain;
+            }
+            for (out, x) in right.iter_mut().zip(&slot.right[..frames]) {
+                *out += x * gain;
+            }
             dropped += slot.dropped;
         }
         for effect in &mut self.master {
             effect.process(&[], left, right);
         }
-        self.master_ramp
-            .scale_stereo(left, right, self.mixer.master());
         self.release_notes = false;
         if self.playing {
             self.position += frames as u64;
@@ -522,86 +468,6 @@ mod tests {
         assert!(serial.0.iter().any(|&x| x != 0.0));
         assert_eq!(render(3), serial);
         assert_eq!(render(7), serial);
-    }
-
-    /// Three Gate tracks that sound from frame 0 on (the last one plays the metronome's role).
-    fn mixed(mixer: Arc<Mixer>) -> Graph {
-        let tracks = (0..3)
-            .map(|k| Track {
-                name: format!("t{k}"),
-                instrument: Box::new(Gate { held: 0, events: 0 }),
-                inserts: Vec::new(),
-                sequence: Sequence::new(
-                    &[Note {
-                        start: 0.0,
-                        length: 100.0,
-                        channel: 0,
-                        key: 60,
-                        velocity: 1.0,
-                    }],
-                    100.0,
-                    1000.0,
-                ),
-                gain: 1.0,
-            })
-            .collect();
-        Graph::with_mixer(tracks, Vec::new(), 0, mixer)
-    }
-
-    /// Renders `frames` frames and returns the last frame's left and right.
-    fn last(g: &mut Graph, frames: usize) -> (f32, f32) {
-        let (mut l, mut r) = (vec![0.0; frames], vec![0.0; frames]);
-        g.render(&mut l, &mut r);
-        (l[frames - 1], r[frames - 1])
-    }
-
-    #[test]
-    fn mixer_controls_reach_the_output_smoothly() {
-        let mixer = Arc::new(Mixer::new(3));
-        mixer.set_solo_exempt(2, true);
-        let mut g = mixed(mixer.clone());
-        g.set_playing(true);
-        // Three tracks at unity.
-        assert_eq!(last(&mut g, 64), (3.0, 3.0));
-        // Mute track 0: the sum falls over the next samples, then settles at 2.
-        mixer.set_mute(0, true);
-        let (mut l, mut r) = (vec![0.0; 1024], vec![0.0; 1024]);
-        g.render(&mut l, &mut r);
-        let mut previous = 3.0;
-        for &x in &l {
-            assert!((previous - x).abs() <= Ramp::STEP * 1.001, "click");
-            previous = x;
-        }
-        assert_eq!(l[1023], 2.0);
-        // Solo track 1: only it and the metronome (track 2) are heard.
-        mixer.set_solo(1, true);
-        assert_eq!(last(&mut g, 1024), (2.0, 2.0));
-        // Track 0 is muted and soloed at once: solo wins.
-        mixer.set_solo(0, true);
-        assert_eq!(last(&mut g, 1024), (3.0, 3.0));
-        mixer.set_solo(0, false);
-        mixer.set_solo(1, false);
-        mixer.set_mute(0, false);
-        // Pan track 1 hard left, halve track 2, master at half.
-        mixer.set_pan(1, -1.0);
-        mixer.set_volume(2, 0.5);
-        mixer.set_master(0.5);
-        let (l, r) = last(&mut g, 2048);
-        let hard = std::f32::consts::SQRT_2;
-        assert!((l - 0.5 * (1.0 + hard + 0.5)).abs() < 1e-5, "{l}");
-        assert!((r - 0.5 * (1.0 + 0.0 + 0.5)).abs() < 1e-5, "{r}");
-    }
-
-    #[test]
-    fn a_graph_starts_at_the_mixers_values_without_a_ramp() {
-        let mixer = Arc::new(Mixer::new(3));
-        mixer.set_mute(1, true);
-        mixer.set_master(0.5);
-        let mut g = mixed(mixer);
-        g.set_playing(true);
-        let (mut l, mut r) = (vec![0.0; 8], vec![0.0; 8]);
-        g.render(&mut l, &mut r);
-        assert_eq!(l, vec![0.5 * 2.0; 8]);
     }
 
     #[test]

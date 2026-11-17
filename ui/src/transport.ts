@@ -29,25 +29,6 @@ export type PlaybackStatus =
   | { state: "countIn"; beat: number; beats: number }
   | { state: "playing"; bar: number; offset: number; x: number | null };
 
-/** One track's mixer settings (`player::MixState::to_json`). */
-export interface TrackMix {
-  /** Decibels: MIN_DB (-60) is silence. */
-  volume: number;
-  /** -1 (left) to 1 (right). */
-  pan: number;
-  mute: boolean;
-  solo: boolean;
-}
-
-/** The mixer of the open song: one entry per track, and the master volume (decibels). */
-export interface MixState {
-  master: number;
-  tracks: TrackMix[];
-}
-
-/** A change to one track (`track`) or the master (`master`, in decibels). */
-export type MixChange = Partial<TrackMix> & { master?: number };
-
 /** Why a song couldn't be opened (the UI words the message from the catalog). */
 export interface OpenProblem {
   /** `unreadable`: the file can't be read; `unsupported`: not a Guitar Pro file we import. */
@@ -85,12 +66,10 @@ export interface Transport {
   readonly name: string;
   config(): Promise<Config>;
   atlas(): Promise<ArrayBuffer>;
-  /** Starts a view `width` staff spaces wide: the page view (systems of that width) or the
-   * horizontal one. */
-  view(width: number, page: boolean): Promise<ArrayBuffer>;
+  view(width: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
-  showTracks(tracks: number[] | null, width: number, page: boolean): Promise<ArrayBuffer>;
+  showTracks(tracks: number[] | null, width: number): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
@@ -107,10 +86,6 @@ export interface Transport {
   play(bar: number, settings: PlaySettings): Promise<void>;
   pause(): Promise<void>;
   playback(): Promise<PlaybackStatus>;
-  /** The mixer of the open song (starts from the file). */
-  mixer(): Promise<MixState>;
-  /** Changes the mixer; heard at once while playing. `track` is null for the master. */
-  setMixer(track: number | null, change: MixChange): Promise<void>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
 }
@@ -141,14 +116,14 @@ class TauriTransport implements Transport {
   atlas() {
     return this.bytes("atlas");
   }
-  view(width: number, page: boolean) {
-    return this.bytes("view", { width, page });
+  view(width: number) {
+    return this.bytes("view", { width });
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
   }
-  showTracks(tracks: number[] | null, width: number, page: boolean) {
-    return this.bytes("tracks", { tracks, width, page });
+  showTracks(tracks: number[] | null, width: number) {
+    return this.bytes("tracks", { tracks, width });
   }
   async startFile(): Promise<StartFile> {
     return (await this.tauri.core.invoke("start_file")) as StartFile;
@@ -200,19 +175,6 @@ class TauriTransport implements Transport {
   async playback(): Promise<PlaybackStatus> {
     return JSON.parse((await this.tauri.core.invoke("playback")) as string) as PlaybackStatus;
   }
-  async mixer(): Promise<MixState> {
-    return JSON.parse((await this.tauri.core.invoke("mixer")) as string) as MixState;
-  }
-  async setMixer(track: number | null, change: MixChange) {
-    await this.tauri.core.invoke("set_mixer", {
-      track,
-      volume: change.volume ?? null,
-      pan: change.pan ?? null,
-      mute: change.mute ?? null,
-      solo: change.solo ?? null,
-      master: change.master ?? null,
-    });
-  }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
   }
@@ -236,15 +198,15 @@ class HttpTransport implements Transport {
   atlas() {
     return this.bytes("api/atlas");
   }
-  view(width: number, page: boolean) {
-    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}`);
+  view(width: number) {
+    return this.bytes(`api/view?width=${width}`);
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
   }
-  async showTracks(tracks: number[] | null, width: number, page: boolean) {
+  async showTracks(tracks: number[] | null, width: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
-    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}${list}`, { method: "POST" });
+    const response = await fetch(`api/tracks?width=${width}${list}`, { method: "POST" });
     if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
     return response.arrayBuffer();
   }
@@ -342,21 +304,6 @@ class HttpTransport implements Transport {
   async playback(): Promise<PlaybackStatus> {
     const response = await fetch("api/playback");
     return (await response.json()) as PlaybackStatus;
-  }
-  async mixer(): Promise<MixState> {
-    const response = await fetch("api/mixer");
-    if (!response.ok) throw new Error(await response.text());
-    return (await response.json()) as MixState;
-  }
-  async setMixer(track: number | null, change: MixChange) {
-    const params = new URLSearchParams();
-    if (track !== null) params.set("track", String(track));
-    if (change.volume !== undefined) params.set("volume", String(change.volume));
-    if (change.pan !== undefined) params.set("pan", String(change.pan));
-    if (change.mute !== undefined) params.set("mute", change.mute ? "1" : "0");
-    if (change.solo !== undefined) params.set("solo", change.solo ? "1" : "0");
-    if (change.master !== undefined) params.set("master", String(change.master));
-    await fetch(`api/mixer?${params}`, { method: "POST" });
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

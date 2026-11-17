@@ -138,21 +138,6 @@ struct TransportArgs {
     /// Keep only this track (0-based; repeatable; default: all)
     #[arg(long = "track")]
     tracks: Vec<usize>,
-    /// Mixer: mute this track (0-based, after --track; repeatable)
-    #[arg(long = "mute")]
-    mute: Vec<usize>,
-    /// Mixer: solo this track (repeatable)
-    #[arg(long = "solo")]
-    solo: Vec<usize>,
-    /// Mixer: track volume in dB as TRACK=DB (repeatable)
-    #[arg(long = "volume")]
-    volume: Vec<String>,
-    /// Mixer: track pan as TRACK=PAN, -1 (left) to 1 (right) (repeatable)
-    #[arg(long = "pan")]
-    pan: Vec<String>,
-    /// Mixer: master volume in dB
-    #[arg(long = "master")]
-    master: Option<f32>,
 }
 
 #[derive(Args)]
@@ -258,54 +243,6 @@ fn transport(args: TransportArgs) -> Result<()> {
             Some(first - 1..last)
         }
     };
-    // The file's mixer, then the flags on top.
-    let mut mix = player::initial_mix(&score);
-    let pair = |text: &str| -> Result<(usize, f32)> {
-        let (track, value) = text
-            .split_once('=')
-            .ok_or_else(|| anyhow!("{text:?}: expected TRACK=VALUE"))?;
-        Ok((track.trim().parse()?, value.trim().parse()?))
-    };
-    let change = |mix: &mut player::MixState, track: usize, update: player::MixUpdate| {
-        mix.update(Some(track), &update);
-    };
-    for &track in &args.mute {
-        let update = player::MixUpdate {
-            mute: Some(true),
-            ..Default::default()
-        };
-        change(&mut mix, track, update);
-    }
-    for &track in &args.solo {
-        let update = player::MixUpdate {
-            solo: Some(true),
-            ..Default::default()
-        };
-        change(&mut mix, track, update);
-    }
-    for text in &args.volume {
-        let (track, db) = pair(text)?;
-        let update = player::MixUpdate {
-            volume_db: Some(db),
-            ..Default::default()
-        };
-        change(&mut mix, track, update);
-    }
-    for text in &args.pan {
-        let (track, pan) = pair(text)?;
-        let update = player::MixUpdate {
-            pan: Some(pan),
-            ..Default::default()
-        };
-        change(&mut mix, track, update);
-    }
-    mix.update(
-        None,
-        &player::MixUpdate {
-            master_db: args.master,
-            ..Default::default()
-        },
-    );
     let settings = player::Settings {
         speed: args.speed,
         metronome: args.metronome,
@@ -313,7 +250,6 @@ fn transport(args: TransportArgs) -> Result<()> {
         looping,
         soundfont_tracks,
         no_amp_tracks,
-        mix: Some(mix),
     };
     if args.offline {
         return transport_offline(&args, &score, &font, &settings);
@@ -426,14 +362,6 @@ fn transport_offline(
         } else {
             String::new()
         }
-    );
-    let channel_rms = |s: &[f32]| {
-        (s.iter().map(|x| f64::from(*x).powi(2)).sum::<f64>() / s.len().max(1) as f64).sqrt()
-    };
-    println!(
-        "channels: left RMS {:.2} dBFS, right RMS {:.2} dBFS",
-        db(channel_rms(&rendered.left)),
-        db(channel_rms(&rendered.right))
     );
     // Onsets: 10 ms windows whose RMS jumps by 6 dB over the window before.
     let window = (rate / 100.0) as usize;

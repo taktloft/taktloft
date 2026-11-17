@@ -44,14 +44,6 @@ pub fn version(file: &[u8]) -> Option<u32> {
     Some(major.parse::<u32>().ok()? * 100 + minor.get(..2)?.parse::<u32>().ok()?)
 }
 
-/// A MIDI channel of the file's table: its program and mixer settings.
-#[derive(Clone, Copy, Default)]
-struct Channel {
-    program: u8,
-    volume: u8,
-    balance: u8,
-}
-
 /// Imports a Guitar Pro 5 file from its bytes.
 pub fn import(file: &[u8]) -> Result<Import> {
     let version = version(file).ok_or_else(|| gp5_error("no Guitar Pro 3–5 header"))?;
@@ -302,14 +294,11 @@ impl Gp5<'_> {
         d.skip(1)?; // octave
 
         // 4 ports × 16 channels: program, volume, balance, chorus, reverb, phaser, tremolo.
-        let mut programs = [[Channel::default(); 16]; 4];
+        let mut programs = [[0u8; 16]; 4];
         for port in &mut programs {
-            for channel in port.iter_mut() {
-                channel.program = u8::try_from(d.i32()?).unwrap_or(0);
-                // 0–16 in both, 13 and 8 for a new channel.
-                channel.volume = d.u8()?;
-                channel.balance = d.u8()?;
-                d.skip(4 + 2)?;
+            for program in port.iter_mut() {
+                *program = u8::try_from(d.i32()?).unwrap_or(0);
+                d.skip(6 + 2)?;
             }
         }
 
@@ -463,7 +452,7 @@ impl Gp5<'_> {
         Ok(())
     }
 
-    fn read_track(&mut self, programs: &[[Channel; 16]; 4]) -> Result<(Track, TrackState)> {
+    fn read_track(&mut self, programs: &[[u8; 16]; 4]) -> Result<(Track, TrackState)> {
         let d = &mut self.data;
         let flags = d.u8()?;
         let name = d.string_in_field(40)?;
@@ -499,13 +488,11 @@ impl Gp5<'_> {
         }
 
         let drums = flags & 0x01 != 0;
-        let channel = usize::try_from(port)
+        let program = usize::try_from(port)
             .ok()
             .zip(usize::try_from(channel).ok())
-            .and_then(|(port, channel)| programs.get(port)?.get(channel).copied());
-        let program = channel.map_or(0, |c| c.program);
-        gp_sound.mixer_volume = channel.map(|c| f32::from(c.volume.min(16)) / 16.0);
-        gp_sound.mixer_pan = channel.map(|c| ((f32::from(c.balance) - 8.0) / 8.0).clamp(-1.0, 1.0));
+            .and_then(|(port, channel)| programs.get(port)?.get(channel).copied())
+            .unwrap_or(0);
         let lowest = stored_tuning.last().copied().unwrap_or(64);
         let clef = if drums {
             Clef::Neutral

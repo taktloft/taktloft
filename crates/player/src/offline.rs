@@ -13,7 +13,7 @@ use audio::{Cue, Graph};
 use model::Score;
 use synth::SoundFont;
 
-use crate::{Error, Plan, Settings, Sound, initial_mix, mixer_for, tracks};
+use crate::{Error, Plan, Settings, Sound, tracks};
 
 /// What [`render`] produced.
 pub struct Rendered {
@@ -59,11 +59,9 @@ pub fn render(
         .filter(|s| matches!(s, Sound::Guitar(_, Some(_))))
         .count();
     let track_count = tracks.len();
-    let mix = settings.mix.clone().unwrap_or_else(|| initial_mix(score));
-    let mixer = mixer_for(&mix, plan.instruments.len());
     let mut graph = match workers {
-        Some(workers) => Graph::with_mixer(tracks, Vec::new(), workers, mixer),
-        None => Graph::new_mixed(tracks, Vec::new(), mixer),
+        Some(workers) => Graph::with_workers(tracks, Vec::new(), workers),
+        None => Graph::new(tracks, Vec::new()),
     };
     let mut cue = Cue {
         sequences: plan.sequences(score, f64::from(sample_rate), &latencies),

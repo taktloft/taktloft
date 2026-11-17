@@ -280,7 +280,7 @@ impl Pickup {
 /// names, not what it means to us. The guitar's pickup ([`Instrument::pickup`]) and the amp
 /// (whether the sound is distorted, which amp it uses) are derived from it. Empty strings
 /// and lists where the file has nothing (MIDI-only tracks, files without RSE).
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GpSound {
     /// The sampled instrument (sound bank patch), e.g. "Strat-Guitar", "Classic-Guitar",
     /// "Sting-Bass", "D-Steel". Guitar Pro 6 and later.
@@ -301,12 +301,6 @@ pub struct GpSound {
     /// "E03_OverdriveScreamer", "A06_StackBritishStack", "E30_EqGEq". The first letter is the
     /// kind: E stomp box, A amp, M studio rack effect. Parameters are not kept.
     pub effects: Vec<String>,
-    /// The track's mixer fader at the start, in Guitar Pro's scale: 0.0–1.0 (about 0.8 is
-    /// where a new track starts). `None` if the file doesn't say.
-    pub mixer_volume: Option<f32>,
-    /// The track's pan at the start: -1.0 (left) to 1.0 (right). `None` if the file doesn't
-    /// say.
-    pub mixer_pan: Option<f32>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

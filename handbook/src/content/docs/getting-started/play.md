@@ -41,27 +41,6 @@ Without a selection, **Loop** repeats the bar the cursor is in. Press **Loop** a
 normally; <kbd>Esc</kbd> clears the selection. Turning the loop on or off while the song plays
 starts it again from the loop's first bar.
 
-## Mix the tracks
-
-Open the track list with the **Tracks** button. Below each track's name is its mixer strip:
-
-- **M** (mute) silences the track. **S** (solo) plays only the soloed tracks; several tracks can
-  be soloed at once. A track that is both muted and soloed is heard. The metronome is not
-  affected by solo.
-- The long slider is the track's **volume** in decibels, from −∞ to +6 dB. The short slider is
-  its **pan**, from far left to far right.
-- At the bottom of the list, **Master volume** sets the level of everything together.
-
-**Double-click** a slider to reset it (volume to 0 dB, pan to the middle). With the keyboard,
-press <kbd>Tab</kbd> to reach a button or slider and the arrow keys to move a slider; with the
-track list focused, <kbd>M</kbd> and <kbd>S</kbd> mute and solo the active track. Changes are
-heard immediately, also while the song plays, and stay when you press **Play** again. Muting
-or soloing a track does not change which tracks the score shows.
-
-When you open a song, each track starts with the volume and pan stored in the Guitar Pro file;
-the mixer starts afresh with every song you open. The mixer settings are not saved with the
-song yet.
-
 ## Sound
 
 Guitar and bass tracks play with Taktloft's own guitar sound: every string is modelled, and

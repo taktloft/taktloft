@@ -11,7 +11,7 @@
 //! **Update** (engine → UI), the answer to every request:
 //!
 //! ```text
-//! "TKLU"  u32 version (3)  u32 flags  u32 view generation
+//! "TKLU"  u32 version (2)  u32 flags  u32 view generation
 //! f32 × 4 timings in µs: operation, layout, encoding, total
 //! if flags & RESET:   f32 system height
 //!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
@@ -21,18 +21,11 @@
 //!                                        u8 shown (1) or hidden (0), string name
 //!                     string: title
 //! if flags & OFFSETS: u32 n, (n + 1) × f32: left edge of every column, then the end
-//!                     (page view: x within its system, and the end of the last column)
-//!                     u32 m, m × system:  u32 first column, u32 end column, f32 width of the
-//!                     start (clefs and key before the first column), f32 width of the system
-//!                     (m = 0 in the horizontal view: one system, no start)
 //! u32 n, n × column:  u32 index, f32 width, u32 glyphs, u32 quads, u32 bars, u32 beats,
 //!                     u32 notes, u32 bands (staves + 1), bands × u32 where each staff's
 //!                     glyphs start, bands × u32 where its quads start, then the five arrays
 //!                     (layout::display: 16, 24, 16, 36 and 24 bytes per item)
 //! ```
-//!
-//! In the page view, the start of a system (the clefs and key signature before its first
-//! column) travels as a column with the index `START | first column`, without hit-test data.
 //!
 //! A string is `u32` byte length, UTF-8, zero bytes up to the next multiple of four.
 //!
@@ -46,12 +39,8 @@ use layout::display::{encode_bars, encode_beats, encode_notes};
 use layout::{Column, Layout};
 use model::{Id, InstrumentKind, Score};
 
-/// The update format's version: 2 added each track's instrument and whether it is shown; 3
-/// the systems of the page view.
-pub const VERSION: u32 = 3;
-
-/// Added to a column index to name the start of the system that begins with that column.
-pub const START: u32 = 0x8000_0000;
+/// The update format's version: 2 added each track's instrument and whether it is shown.
+pub const VERSION: u32 = 2;
 
 pub const FLAG_RESET: u32 = 1;
 pub const FLAG_OFFSETS: u32 = 2;
@@ -135,30 +124,15 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         for x in offsets {
             put_f32(&mut out, x);
         }
-        let systems = layout.systems();
-        put_u32(&mut out, systems.len() as u32);
-        for system in systems {
-            put_u32(&mut out, system.first as u32);
-            put_u32(&mut out, system.end as u32);
-            put_f32(&mut out, system.start_width);
-            put_f32(&mut out, system.width);
-        }
     }
-    let mut columns: Vec<(u32, &Column)> = Vec::new();
-    for &i in update.columns {
-        if let Some(column) = layout.shown_column(i) {
-            columns.push((i as u32, column));
-            // The start of the system this column begins.
-            if layout.system_of(i).is_some_and(|(_, s)| s.first == i)
-                && let Some(start) = layout.start_column(i)
-            {
-                columns.push((START | i as u32, start));
-            }
-        }
-    }
+    let columns: Vec<(usize, &Column)> = update
+        .columns
+        .iter()
+        .filter_map(|&i| layout.column(i).map(|c| (i, c)))
+        .collect();
     put_u32(&mut out, columns.len() as u32);
     for (index, column) in columns {
-        put_u32(&mut out, index);
+        put_u32(&mut out, index as u32);
         put_f32(&mut out, column.width);
         put_u32(&mut out, column.display.glyphs.len() as u32);
         put_u32(&mut out, column.display.quads.len() as u32);
