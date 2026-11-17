@@ -77,7 +77,12 @@ taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--key
 | `--check-sounds` | Loads the SoundFont without opening a window, prints which file and how long loading took, and quits (exit code 1 if none is usable) |
 
 Every run prints when the song was opened and when the first page was drawn, counted from
-the process start. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
+the process start. Every play prints `play → first sound … ms`: from the moment the play
+command reaches the app until the first block of music is heard, which is the start of the
+audio callback that renders it plus the output latency the driver reports (the line says
+when the driver reports none). It also says whether the SoundFont was still loading, because
+a play waits for it (plan §16). The UI's part (key press to command, under a millisecond)
+isn't included. Keys: arrows move the cursor (Ctrl+arrows by bar), digits enter a fret
 (two digits within 0.6 s make one number), Delete removes the note, Ctrl+Z undoes, Ctrl+Y or
 Ctrl+Shift+Z redoes, Ctrl++ / Ctrl+- / Ctrl+0 zoom; the mouse wheel scrolls (Shift: up and
 down, Ctrl: zoom).

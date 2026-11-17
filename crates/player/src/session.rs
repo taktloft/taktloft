@@ -397,6 +397,27 @@ impl Session {
         self.write_settings();
     }
 
+    /// Whether the SoundFont is still loading (a play would wait for it).
+    pub fn font_loading(&mut self) -> bool {
+        if let Font::Loading(receive) = &self.font {
+            match receive.try_recv() {
+                Ok(Ok(font)) => self.font = Font::Ready(font),
+                Ok(Err(error)) => self.font = Font::Failed(error),
+                Err(std::sync::mpsc::TryRecvError::Empty) => return true,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.font = Font::Failed("loading the SoundFont failed".into());
+                }
+            }
+        }
+        false
+    }
+
+    /// When the first block after the last play is heard and the driver's output latency
+    /// (see [`Player::first_sound`]); `None` until it has played.
+    pub fn first_sound(&self) -> Option<(std::time::Instant, f64)> {
+        self.player.as_ref()?.first_sound()
+    }
+
     /// Waits until the SoundFont has loaded; the error says why it didn't.
     pub fn wait_for_font(&mut self) -> Result<(), String> {
         if let Font::Loading(receive) = &self.font {
