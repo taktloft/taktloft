@@ -22,7 +22,9 @@ downloads it.
 
 The installers aren't signed yet, so Windows may warn that it "protected your PC". Click
 **More info**, then **Run anyway**. To remove Taktloft, use **Settings → Apps → Installed
-apps**.
+apps**. The uninstaller asks whether to delete the application data as well: your recent
+files and what Taktloft remembers for each song (mixer, plugins and their settings). Leave it
+unticked to keep them for a later installation.
 
 ## Linux
 
