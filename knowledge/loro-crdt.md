@@ -5,7 +5,7 @@ area: collaboration
 
 # Loro (CRDT library): API facts, costs and limits
 
-**Summary:** Loro 1.17.1 (MIT) stores our score well if a beat with its notes is one binary
+**Summary:** Loro 1.18.0 (MIT; measurements below are mostly from 1.17.1) stores our score well if a beat with its notes is one binary
 value in a movable list per voice: 27 ms to build and 17 ms to open the benchmark song, about
 10 µs per edit. Cost is per container and per entry, so one entry per note property is ten
 times slower and breaks the budgets on the monster. Its undo manager gets slower with every
@@ -24,7 +24,8 @@ at once; root containers addressed by name merge.
 
 ### The library
 
-- `loro` 1.17.1 on crates.io, licence MIT, repository github.com/loro-dev/loro. Features:
+- We use `loro` 1.18.0 since 2026-11-19 (1.17.1 before; the API we use did not change, the
+  tests incl. merge overrides pass). `loro` 1.17.1 on crates.io was, on 2026-11-10, licence MIT, repository github.com/loro-dev/loro. Features:
   `counter` (default), `jsonpath`, `logging`; we build with `default-features = false`.
   **verified**: `cargo info loro`, 2026-11-10
 - GitHub lists `loro-crdt@1.17.1` as the latest release, dated "22 Oct" (the page shows no
@@ -41,11 +42,13 @@ at once; root containers addressed by name merge.
 - Encoded blobs start with the magic bytes `loro`, a 16-byte checksum and a 2-byte encoding
   method. **verified**: `Encoding.md` and `src/encoding.rs` in the `loro-internal` 1.17.1
   source, 2026-11-10
-- Depends on about 140 crates (`cargo tree -p document`), among them `im` 15.1,
+- Depends on about 140 crates (`cargo tree -p document`). On 1.17.1 among them `im` 15.1,
   `bitmaps` and `sized-chunks` (all MPL-2.0+) and `atomic-polyfill` (via `heapless` 0.7 ←
   `postcard`), for which RustSec has "unmaintained" advisories: RUSTSEC-2026-0248, -0247,
-  -0251 and RUSTSEC-2023-0089. No vulnerability advisories. All licences pass our policy.
-  **verified**: `cargo deny check`, 2026-11-10
+  -0251 and RUSTSEC-2023-0089. On 1.18.0 `im` is replaced by `imbl` 7 (no advisory), so the
+  first three exceptions are gone from `deny.toml`; `atomic-polyfill` (RUSTSEC-2023-0089)
+  remains. No vulnerability advisories. All licences pass our policy. **verified**:
+  `cargo deny check`, 2026-11-10 (1.17.1) and 2026-11-19 (1.18.0)
 - Builds for `wasm32-unknown-unknown` (our `document` crate, release). Not run there.
   **verified**: own build, 2026-11-10
 
@@ -202,9 +205,10 @@ plus a marker entry 161 ms / 101 ms. Listing 12,425 root containers with `get_va
 
 - Does Loro state in a primary source that every 1.x release reads documents written by
   earlier 1.x releases? Read the 1.0 post and the repository docs before M2 (native format).
-- Loro 1.18.0 no longer depends on `im`, `bitmaps` or `sized-chunks`; on updating, remove
-  their `deny.toml` exceptions (RUSTSEC-2026-0248, -0247, -0251). **verified**: `cargo update
-  --dry-run`, 2026-11-19. Not adopted yet; the measurements above are on 1.17.1.
+- (Answered 2026-11-19: Loro 1.18.0 adopted; it no longer depends on `im`, `bitmaps` or
+  `sized-chunks`, and their `deny.toml` exceptions are removed. Whether 1.18 changed the
+  undo cost or the concurrent-merge cost on the monster is not re-measured: the benchmark
+  songs are not on the machine that updated.)
 - Is the undo cost known upstream? Not searched. Worth an issue with our reproduction, also
   about `/` in root names being accepted by the Rust API.
 - How do the numbers look on the Windows test machine and under WebAssembly?
@@ -216,6 +220,9 @@ plus a marker entry 161 ms / 101 ms. Listing 12,425 root containers with `get_va
 
 ## Changelog
 
+- 2026-11-19: adopted 1.18.0 (deny exceptions removed, document format level and 19 new
+  operations on top; benchmark numbers in the ADR); note reviewed, summary and dependency
+  facts corrected
 - 2026-11-19: Loro 1.18.0 drops `im` (open question answered)
 - 2026-11-11: reading a merge's ops (for reporting overridden changes); cost of merging
   concurrent changes

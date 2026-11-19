@@ -33,7 +33,7 @@ anyhow = "1.0"
 clap = { version = "4.6", features = ["derive"] }
 # The CRDT store (spike S1, ADR 0003). No optional features: we only use maps and movable
 # lists.
-loro = { version = "1.17", default-features = false }
+loro = { version = "1.18", default-features = false }
 roxmltree = "0.21"
 thiserror = "2.0"
 # Only DEFLATE: that is all Guitar Pro writes. The default features pull in bzip2, zstd,
