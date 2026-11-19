@@ -16,6 +16,9 @@ out "iterate" by the rule: amped −8.6, DI −1.0 against GP8 (ADR 0005, §17).
 **2026-11-16: Phase 0 is done.** After a fourth and fifth test the owner declared S4 done:
 the physical model is the default guitar sound, and the rest of its tuning moves to M5
 (Sound v2). M1 starts (§17).
+**2026-11-19: M1 (Player) is done** (owner); open points from it are listed in §17. M2 (Editor)
+starts, with two additions by the owner: a modular panel layout and virtual instruments for
+drums and synths (§17, "Starting M2").
 v0.2 recorded the owner's first decisions (§1) and the benchmark file analysis (§6).
 v0.3 adds the owner's second round of answers, the measured GP8 baseline (§6), research into
 common Guitar Pro complaints (§5.5), a name shortlist (§4.5), the plugin/sound candidates (§12.6)
@@ -1258,7 +1261,7 @@ playback with cursor, loop, speed, count-in and metronome; a mixer with VST3/CLA
 SoundFont plus guitar engine v1 and the built-in amp; dark mode, HiDPI and size settings;
 Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11-16/17; from
 2026-11-17 on local checks only, because the Actions allowance for November ran out (CLAUDE.md).
-**M1 is done once the owner's Windows check passes**, on the Studio 24c machine:
+M1 was to be done once the owner's Windows check passed, on the Studio 24c machine:
 
 1. The installer (Release workflow; needs CI minutes or a self-hosted runner) installs, starts,
    and finds its sounds. **Passed 2026-11-17** with a locally built NSIS setup (36.6 MB,
@@ -1293,7 +1296,20 @@ Windows and Linux installers (Release workflow). PRs #33–#50 merged on 2026-11
    1,056-frame buffer while it played on; cause unknown. Loading the 120 plugins took 7 s,
    and a play pressed meanwhile waited for them.
 4. Plugin editors (VST3 and CLAP) open, close and keep their state across a restart.
-5. Interface size (CSS `zoom`) and page view in WebView2.
+   **Passed 2026-11-19** (owner).
+5. Interface size (CSS `zoom`) and page view in WebView2. **Not run yet;** the owner tests it
+   later (open points below).
+
+**M1 is done (owner, 2026-11-19).** Open points carried over from it, none blocking:
+
+- **Check 5** (interface size and page view in WebView2): the owner tests it later.
+- **"Stream invalidated" seen once on WASAPI** (check 3): the driver reported the error and a
+  1,056-frame buffer while playback went on, with no audible fault. Observed once, cause
+  unknown; look into it when it shows up again or before 1.0.
+- **The Release workflow has not built an installer yet**: no Actions minutes left in
+  November. Run it in December at the earliest (or on a self-hosted runner); check 1 used a
+  locally built setup.
+- **Drum parts in `.gpx` files** import empty (accepted 2026-11-16, below).
 
 **To do, not scheduled:** drum parts in `.gpx` files (they import empty: GP6 numbers drum notes
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
