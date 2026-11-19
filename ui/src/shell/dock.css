@@ -1,0 +1,77 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The dockview theme "taktloft": dockview's own variables (names checked against
+   dockview 8.9.1, whose themes define the whole set) mapped onto our theme tokens from
+   style.css, so the light and the dark theme, and pop-out windows (which get data-theme), work
+   without a second palette. The interface size scales the tabs through --ui-zoom. */
+
+.dockview-theme-taktloft {
+  --dv-paneview-active-outline-color: var(--pressed-border);
+  --dv-tabs-and-actions-container-font-size: calc(12px * var(--ui-zoom, 1));
+  --dv-tabs-and-actions-container-height: calc(28px * var(--ui-zoom, 1));
+  --dv-drag-over-background-color: color-mix(in srgb, var(--pressed-border) 25%, transparent);
+  --dv-drag-over-border-color: var(--pressed-border);
+  --dv-edge-dock-indicator-color: var(--pressed-border);
+  --dv-edge-drop-strip-size: 8px;
+  --dv-tabs-container-scrollbar-color: var(--muted);
+  --dv-icon-hover-background-color: var(--pressed);
+  --dv-floating-box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  --dv-floating-border: 1px solid var(--border);
+  --dv-overlay-z-index: 999;
+  --dv-tab-font-size: inherit;
+  --dv-border-radius: 0px;
+  --dv-tab-margin: 0;
+  --dv-sash-color: transparent;
+  --dv-active-sash-color: var(--pressed-border);
+  --dv-active-sash-transition-duration: 0.1s;
+  --dv-active-sash-transition-delay: 0.3s;
+  --dv-spacing-padding: 0px;
+  --dv-tab-border-radius: 0px;
+  --dv-sash-border-radius: 0px;
+  --dv-dropdown-border-radius: 4px;
+  --dv-tab-close-icon-size: inherit;
+  --dv-floating-group-border: none;
+  --dv-drag-over-border: none;
+  --dv-floating-group-dragging-opacity: 0.5;
+  --dv-floating-titlebar-height: calc(22px * var(--ui-zoom, 1));
+  --dv-floating-titlebar-background-color: var(--dv-tabs-and-actions-container-background-color);
+  --dv-floating-titlebar-border-bottom: var(--dv-floating-border);
+
+  --dv-group-view-background-color: var(--panel);
+  --dv-tabs-and-actions-container-background-color: var(--panel);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--background);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
+  --dv-tab-divider-color: var(--border);
+  --dv-activegroup-visiblepanel-tab-color: var(--text);
+  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-inactivegroup-visiblepanel-tab-color: var(--text);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-separator-border: var(--border);
+  --dv-paneview-header-border-color: var(--border);
+  --dv-scrollbar-background-color: var(--muted);
+  --dv-context-menu-background-color: var(--button);
+  --dv-context-menu-color: var(--text);
+}
+
+.dockview-theme-taktloft .dv-drop-target-container .dv-drop-target-anchor.dv-drop-target-anchor-container-changed {
+  opacity: 0;
+  transition: none;
+}
+
+/* The sashes: a hairline in the border colour, a wider handle to grab. */
+.dockview-theme-taktloft .dv-split-view-container > .dv-sash-container > .dv-sash:hover {
+  background-color: var(--pressed-border);
+}
+
+.dockview-theme-taktloft .dv-tab:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: -2px;
+}
+
+.dockview-theme-taktloft {
+  color: var(--text);
+  background: var(--background);
+}

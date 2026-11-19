@@ -9,6 +9,10 @@
 //! ([`Ramp`]): a fader moved in one jump still reaches the output as a ramp of about 10 ms,
 //! without clicks.
 //!
+//! The mixer also keeps the loudest sample of every track and of the master since they were
+//! last read ([`Mixer::take_peaks`]), for the level meters: the audio thread raises them with
+//! one atomic `fetch_max` per channel and block, the main thread reads and resets them.
+//!
 //! Where the controls act: after the track's inserts (plugins), before the sum. The master
 //! volume acts after the master chain.
 
@@ -68,6 +72,9 @@ struct Channel {
     solo: AtomicBool,
     /// Neither silenced by other tracks' solo nor soloable itself (the metronome).
     solo_exempt: AtomicBool,
+    /// The loudest sample since the last `take_peaks`, f32 bits (non-negative floats order
+    /// like their bit patterns, so `fetch_max` on the bits is a max on the values).
+    peak: AtomicU32,
 }
 
 impl Channel {
@@ -78,6 +85,7 @@ impl Channel {
             mute: AtomicBool::new(false),
             solo: AtomicBool::new(false),
             solo_exempt: AtomicBool::new(false),
+            peak: AtomicU32::new(0),
         }
     }
 }
@@ -87,6 +95,15 @@ pub struct Mixer {
     channels: Box<[Channel]>,
     /// Linear gain, f32 bits.
     master: AtomicU32,
+    /// The loudest sample of the left and right master output since the last `take_peaks`.
+    master_peak: [AtomicU32; 2],
+}
+
+/// Raises a stored peak to `peak`; NaN, infinity and silence change nothing.
+fn raise(slot: &AtomicU32, peak: f32) {
+    if peak.is_finite() && peak > 0.0 {
+        slot.fetch_max(peak.to_bits(), Relaxed);
+    }
 }
 
 impl Mixer {
@@ -95,6 +112,7 @@ impl Mixer {
         Mixer {
             channels: (0..tracks).map(|_| Channel::new()).collect(),
             master: AtomicU32::new(1.0f32.to_bits()),
+            master_peak: [AtomicU32::new(0), AtomicU32::new(0)],
         }
     }
 
@@ -178,6 +196,35 @@ impl Mixer {
         f32::from_bits(self.master.load(Relaxed))
     }
 
+    /// Audio thread: a track's loudest sample in this block (after volume and pan).
+    pub(crate) fn note_peak(&self, track: usize, peak: f32) {
+        if let Some(c) = self.channel(track) {
+            raise(&c.peak, peak);
+        }
+    }
+
+    /// Audio thread: the loudest samples of the master output in this block.
+    pub(crate) fn note_master_peak(&self, left: f32, right: f32) {
+        raise(&self.master_peak[0], left);
+        raise(&self.master_peak[1], right);
+    }
+
+    /// The loudest sample (linear, 1.0 is full scale) of every track since the last call, in
+    /// `tracks` (cleared and refilled), and of the master's left and right output. Resets
+    /// them. Any thread; allocates only if `tracks` has to grow.
+    pub fn take_peaks(&self, tracks: &mut Vec<f32>) -> [f32; 2] {
+        tracks.clear();
+        tracks.extend(
+            self.channels
+                .iter()
+                .map(|c| f32::from_bits(c.peak.swap(0, Relaxed))),
+        );
+        [
+            f32::from_bits(self.master_peak[0].swap(0, Relaxed)),
+            f32::from_bits(self.master_peak[1].swap(0, Relaxed)),
+        ]
+    }
+
     /// Whether any track that solo applies to is soloed.
     pub fn any_solo(&self) -> bool {
         self.channels
@@ -230,22 +277,36 @@ impl Ramp {
         self.current
     }
 
-    /// Adds `input * gain` to `out`, with the gain moving towards `target`.
+    /// Adds `input * gain` to `out`, with the gain moving towards `target` (the graph uses
+    /// [`Ramp::add_peak`]).
+    #[cfg(test)]
     pub fn add(&mut self, out: &mut [f32], input: &[f32], target: f32) {
+        self.add_peak(out, input, target);
+    }
+
+    /// Like [`Ramp::add`], and returns the largest `|input * gain|` of the block, in the same
+    /// pass.
+    pub fn add_peak(&mut self, out: &mut [f32], input: &[f32], target: f32) -> f32 {
+        let mut peak = 0.0f32;
         if self.current == target {
             if target != 0.0 {
                 for (o, x) in out.iter_mut().zip(input) {
-                    *o += x * target;
+                    let y = x * target;
+                    *o += y;
+                    peak = peak.max(y.abs());
                 }
             }
-            return;
+            return peak;
         }
         let mut gain = self.current;
         for (o, x) in out.iter_mut().zip(input) {
             gain = approach(gain, target);
-            *o += x * gain;
+            let y = x * gain;
+            *o += y;
+            peak = peak.max(y.abs());
         }
         self.current = gain;
+        peak
     }
 
     /// Multiplies `buffer` by the gain, moving towards `target`.
@@ -284,6 +345,48 @@ fn approach(current: f32, target: f32) -> f32 {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn peaks_keep_the_loudest_value_and_reset_when_taken() {
+        let mixer = Mixer::new(2);
+        mixer.note_peak(0, 0.25);
+        mixer.note_peak(0, 0.75);
+        mixer.note_peak(0, 0.5);
+        mixer.note_peak(1, 2.0);
+        mixer.note_master_peak(0.1, 0.9);
+        mixer.note_master_peak(0.4, 0.2);
+        let mut tracks = Vec::new();
+        assert_eq!(mixer.take_peaks(&mut tracks), [0.4, 0.9]);
+        assert_eq!(tracks, [0.75, 2.0]);
+        // Taken: back to silence.
+        assert_eq!(mixer.take_peaks(&mut tracks), [0.0, 0.0]);
+        assert_eq!(tracks, [0.0, 0.0]);
+    }
+
+    #[test]
+    fn peaks_ignore_nan_infinity_and_unknown_tracks() {
+        let mixer = Mixer::new(1);
+        mixer.note_peak(0, 0.5);
+        mixer.note_peak(0, f32::NAN);
+        mixer.note_peak(0, f32::INFINITY);
+        mixer.note_peak(0, -1.0);
+        mixer.note_peak(5, 1.0);
+        let mut tracks = Vec::new();
+        mixer.take_peaks(&mut tracks);
+        assert_eq!(tracks, [0.5]);
+    }
+
+    #[test]
+    fn a_ramp_reports_the_peak_of_the_signal_after_its_gain() {
+        let mut ramp = Ramp::at(0.5);
+        let mut out = vec![0.0; 4];
+        let peak = ramp.add_peak(&mut out, &[1.0, -2.0, 0.5, 0.0], 0.5);
+        assert_eq!(peak, 1.0);
+        assert_eq!(out, [0.5, -1.0, 0.25, 0.0]);
+        // A silent target adds nothing and reports silence.
+        let mut silent = Ramp::at(0.0);
+        assert_eq!(silent.add_peak(&mut out, &[1.0; 4], 0.0), 0.0);
+    }
 
     #[test]
     fn pan_is_constant_power_with_unity_in_the_centre() {

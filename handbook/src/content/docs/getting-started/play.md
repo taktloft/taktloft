@@ -51,20 +51,43 @@ starts it again from the loop's first bar.
 
 ## Mix the tracks
 
-Open the track list with the **Tracks** button. Below each track's name is its mixer strip:
+The **Mixer** panel (**View** menu, or <kbd>F8</kbd>) is a mixing desk along the bottom of the
+window: one channel strip per track, and the **Master** strip on the right. From top to
+bottom, a strip has:
 
+- **Insert slots:** the track's plugin effects (see [Add plugins](#add-plugins-effects)). A
+  slot with a name is a plugin; the **+** slot adds one.
+- The **pan** knob, from far left to far right. Drag it up or down, or focus it and use the
+  arrow keys (5 % a step, <kbd>Shift</kbd> for 1 %); <kbd>Delete</kbd> or a double-click
+  centres it.
 - **M** (mute) silences the track. **S** (solo) plays only the soloed tracks; several tracks can
   be soloed at once. A track that is both muted and soloed is heard. The metronome is not
   affected by solo.
-- The long slider is the track's **volume** in decibels, from −∞ to +6 dB. The short slider is
-  its **pan**, from far left to far right.
-- At the bottom of the list, **Master volume** sets the level of everything together.
+- The **fader**, the track's volume from −∞ to +6 dB, with a printed scale. Like on a real
+  desk, most of its travel is between −20 and +6 dB. Drag it; hold <kbd>Shift</kbd> or
+  <kbd>Ctrl</kbd> while dragging for fine steps. With the fader focused, <kbd>↑</kbd> and
+  <kbd>↓</kbd> move it by half a decibel (<kbd>Shift</kbd>: a tenth), <kbd>Page&nbsp;up</kbd> and
+  <kbd>Page&nbsp;down</kbd> by three, <kbd>Home</kbd> goes to +6 dB and <kbd>End</kbd> to −∞.
+  A double-click returns it to 0 dB.
+- The level as a number. **Click it and type** an exact value in decibels (for example
+  <kbd>-3.5</kbd>), then press <kbd>Enter</kbd>; <kbd>Esc</kbd> cancels.
+- The **name tape** at the foot shows the track's icon and name. Click it to choose the track
+  for the [inspector](/getting-started/inspector/).
 
-**Double-click** a slider to reset it (volume to 0 dB, pan to the middle). With the keyboard,
-press <kbd>Tab</kbd> to reach a button or slider and the arrow keys to move a slider; with the
-track list focused, <kbd>M</kbd> and <kbd>S</kbd> mute and solo the active track. Changes are
-heard immediately, also while the song plays, and stay when you press **Play** again. Muting
-or soloing a track does not change which tracks the score shows.
+While the song plays, each strip also shows a **level meter** beside its fader, lined up with
+the fader's scale: green up to −18 dB (below full scale), yellow up to −3 dB and red above. The
+bar falls back slowly after a loud note, a thin mark holds the highest peak for about a second
+and a half, and the small light above the meter turns red when the signal reached full scale
+(it was too loud for the output and may have distorted). Click the light to clear it. The
+Master strip has one meter for each side, left and right. The meters show peaks, as on a
+console, not loudness.
+
+The **Master** strip has no pan, mute or solo; its fader sets the level of everything together,
+and its insert slots hold plugins on the master. Press <kbd>Tab</kbd> to reach every control;
+<kbd>Esc</kbd> returns to the score. Changes are heard immediately, also while the song plays,
+and stay when you press **Play** again. Muting or soloing a track does not change which tracks
+the score shows. Make the panel taller and the faders get longer; drag it to another edge, or
+into its own window, like [any panel](/getting-started/panels/).
 
 When you open a song for the first time, each track starts with the volume and pan stored in
 the Guitar Pro file. Taktloft remembers your mixer settings for each song file: open the same
@@ -75,8 +98,8 @@ you have changed in Guitar Pro in the meantime, starts from the file again.
 ## Add plugins (effects)
 
 Each track, and the master, can run VST3 and CLAP effect plugins (a reverb, an EQ, a
-compressor, a different amp) after its sound. Press **FX** in a track's strip, or next to the
-master volume, to open the list of its plugins:
+compressor, a different amp) after its sound. Click a slot at the top of a strip in the
+[mixer](#mix-the-tracks) (the **+** slot, or a plugin's name) to open the list of its plugins:
 
 - **Add plugin…** opens a search over the plugins on your computer. Type part of a name and
   press <kbd>Enter</kbd> to add the first match, or pick one with the arrow keys or the mouse.
@@ -85,7 +108,7 @@ master volume, to open the list of its plugins:
   run from top to bottom, before the track's volume and pan. **×** removes a plugin.
 - **Window** shows the plugin's own window with its knobs, if it has one. Plugin windows open
   separately from the Taktloft window. Close one with its own close button.
-- <kbd>Esc</kbd> closes the search, then the list.
+- <kbd>Esc</kbd> closes the search, then the list; the focus goes back to the slot.
 
 You can add, remove, reorder and bypass plugins while the song plays; the change is heard
 at once. A reverb or delay keeps ringing for a moment after you press **Pause**.

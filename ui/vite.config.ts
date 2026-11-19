@@ -15,6 +15,8 @@ export default defineConfig({
     target: "es2022",
     outDir: "dist",
     emptyOutDir: true,
+    // popout.html is the empty page panels moved into their own windows load (src/shell/popout.ts).
+    rollupOptions: { input: { main: "index.html", popout: "popout.html" } },
   },
   server: {
     port: 5173,

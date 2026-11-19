@@ -12,6 +12,18 @@ description: Changes in each version of Taktloft.
   in the next version. `--check-sounds` reports it, and the credits are in
   [Credits and licences](/reference/credits/) and in the installer's `licenses` folder
   ([Install Taktloft](/getting-started/install/)).
+- A console mixer: a panel along the bottom with a channel strip per track (insert slots, pan
+  knob, mute, solo, a long fader with a scale, the level as a number you can type, a name tape)
+  and a master strip ([Mix the tracks](/getting-started/play/#mix-the-tracks)). It replaces the
+  small sliders in the track list. While the song plays, every strip has a level meter with
+  peak hold and a clip light.
+- Panels like Guitar Pro's: an edit palette on the left (empty until editing arrives), an
+  inspector on the right with the song, its tracks and the chosen track, and the mixer at the
+  bottom. Show and hide them (**View** menu, <kbd>F2</kbd>, <kbd>F6</kbd>, <kbd>F8</kbd>), drag
+  them to any side of the score, tab them, float them above the score or open them in their own
+  window; Taktloft remembers the arrangement ([Arrange the panels](/getting-started/panels/),
+  [The inspector](/getting-started/inspector/)). The track list moved into the inspector. In
+  the desktop app, panels can open in their own windows too.
 - Playback polish: starting in the middle of a held note, at a loop's start or after the
   count-in now sounds the notes that are still ringing; changes you make while the song
   plays are heard from where the music is; the mixer and the plugins (with their settings)

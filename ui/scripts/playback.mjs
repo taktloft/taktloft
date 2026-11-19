@@ -94,6 +94,12 @@ await page.waitForFunction(async () => (await (await fetch("api/playback")).json
   timeout: 15000,
 });
 await sleep(600);
+// The engine reports peak levels while playing; the UI keeps the latest in its store.
+const sawLevel = await page
+  .waitForFunction(() => window.taktloft.app.state.meters?.tracks.some((v) => v > 0.001), null, { timeout: 5000 })
+  .then(() => true)
+  .catch(() => false);
+check(sawLevel, "while playing, the UI receives peak levels above silence");
 const before = await api("api/playback");
 // Edits while the music plays: type frets on the cursor's note, several in a burst.
 const last = original === 3 ? 4 : 3;

@@ -23,7 +23,7 @@ through Rust events.
 
   | Package | Latest | Date | Licence | Note |
   |---|---|---|---|---|
-  | dockview-core | 8.9.1 | 2026-11-17 | MIT | vanilla TS, zero deps; 5.7 MB unpacked |
+  | dockview-core | 8.9.1 | 2026-11-17 | MIT | vanilla TS, zero deps; 5.7 MB unpacked; no CSS (in `dockview`) |
   | golden-layout | 2.6.0 | 2022-09-26 | MIT | no release in four years |
   | @lumino/widgets | 2.10.0 | 2026-10-08 | BSD-3-Clause | 11 Lumino deps; no OS-window pop-out known |
   | flexlayout-react | 0.11.2 | 2026-11-16 | MIT | React |
@@ -53,6 +53,50 @@ through Rust events.
   `BroadcastChannel` across Tauri windows in WebKitGTK and WebView2 has no source.
   **unverified**
 
+- **Built in 8.9.1 (what we use), verified 2026-11-19 in the installed package and in
+  Chromium:** `dockview-core` ships **no CSS**; the stylesheet is in the sibling package
+  `dockview` 8.9.1 (`dist/styles/dockview.css`, 161 KB, re-exports the core; MIT). A theme
+  class must define the whole `--dv-*` set (the built-in themes do; there is no
+  `--dv-background-color`: the tokens are `--dv-group-view-background-color`,
+  `--dv-tabs-and-actions-container-*`, `--dv-*-tab-*`, `--dv-separator-border`, ...). Free:
+  floating groups, pop-out groups, edge groups, live-region announcements (messages are
+  localisable), tab context menus with custom items. Options of the paid enterprise modules
+  (`keyboardNavigation`, `layoutHistory`, `pinnedTabs`, `overflow.maxRows/search/mru`,
+  `autoHideEdgeGroups`, `dockToEdgeGroups`, `dndCompass`, `smartGuides`) are not used; our
+  keyboard access is the View menu and function keys.
+- **Behaviour we rely on (own tests, Chromium, `ui/scripts/panels.mjs`):** a panel with
+  `renderer: "always"` lives in an overlay outside its group's DOM, so a canvas in it is never
+  re-parented when panels move; `group.locked = true` refuses drops onto the group's centre
+  but still allows the four edges; `group.header.hidden = true` hides the tab strip; a layout
+  with pop-outs reloads as floating groups when `popoutGroups` is converted to
+  `floatingGroups` before `fromJSON`; `onDidAddPopoutGroup` hands over the `Window`.
+- **Solid in a pop-out:** Solid's event delegation registers per document (`document.$$EVENTS`),
+  so a pop-out needs `delegateEvents([...DelegatedEvents], popup.document)`, or no click or
+  keydown reaches the panel. `instanceof HTMLInputElement` fails across windows (other realm);
+  compare `tagName`. The theme attribute and `--ui-zoom` must be copied into the pop-out.
+  **verified** 2026-11-19 (test clicks a track in a pop-out and the main window's state
+  changes).
+- **Bundle cost, own measurement 2026-11-19** (`vite build`, dockview 8.9.1 imported through
+  `dockview-core` plus its CSS): JS 95.6 KB (32.1 KB gzip) -> 467.0 KB (122.0 KB gzip); CSS
+  8.4 KB (2.3 KB gzip) -> 147.5 KB (13.3 KB gzip), including the new shell code. First page
+  (demo song, Chromium with SwiftShader on a shared 4-core VM, median of 6): 353 ms before,
+  386 ms after (+33 ms; noisy, spread about 30 ms).
+
+- **Our Tauri side (step 5 of the UI shell, 2026-11-19; code written against tauri 2.12.5
+  docs and source, the app builds and passes clippy, but could not be run here: no display):**
+  the main window is built in `setup` from the config (`"create": false`, label `main`) so
+  `on_new_window` can be attached; the handler allows only same-origin `.../popout.html`,
+  builds `popout-N` with `window_features(features)` and `about:blank` (the opener's page
+  loads the URL into it) and answers `Create`; any failure answers `Deny`, and dockview's
+  `addPopoutGroup` then resolves `false` so the UI floats the panel. The main window's
+  `CloseRequested` closes the `popout-*` windows. Because a page's `window.close()` may do
+  nothing in a webview, the UI tells Rust (`close_popout`, matched by window title) when
+  dockview lets go of a window (`onWillClosePopoutWindow`).
+  **unverified on Linux (WebKitGTK 2.52) and Windows (WebView2):** whether the opener's
+  window handle stays scriptable (dockview checks and reports `unscriptable`), whether `load`
+  fires on it, whether `window.close()` or `close_popout` closes it. Plan for the owner:
+  pop out the mixer, move a fader, close the window, close the main window with one open.
+
 ## Dead ends
 
 - `dockview.dev/docs/licensing`: 404 (2026-11-19)
@@ -60,8 +104,12 @@ through Rust events.
 ## Open questions
 
 - Does a dockview pop-out through `on_new_window` keep `window.opener` (same JS heap) in
-  WebView2 and WebKitGTK? Test on both.
+  WebView2 and WebKitGTK? Test on both (see the checklist above; nothing has run in the
+  desktop app yet).
 
 ## Changelog
 
+- 2026-11-19: step 5: the Tauri pop-out design, unverified in the app
+- 2026-11-19: step 1 of the UI shell: CSS lives in `dockview`, enterprise option list, the
+  behaviour we rely on, Solid delegation in pop-outs, measured bundle size
 - 2026-11-19: created for M2's modular panels (research by a subagent)

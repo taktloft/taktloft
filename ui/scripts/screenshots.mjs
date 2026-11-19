@@ -16,7 +16,7 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
-async function shot(name, { theme, column, zoom, width, height }) {
+async function shot(name, { theme, column, zoom, width, height, panel }) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme });
   await page.goto(url);
   await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, {
@@ -34,7 +34,14 @@ async function shot(name, { theme, column, zoom, width, height }) {
     [column, zoom],
   );
   await page.waitForTimeout(300);
-  await page.screenshot({ path: `${out}/${name}.png` });
+  // `panel`: only that panel (its group), e.g. the mixer at the bottom.
+  const clip = panel
+    ? await page.evaluate((id) => {
+        const r = window.taktloft.dock.api.getPanel(id).group.element.getBoundingClientRect();
+        return { x: r.x, y: r.y, width: r.width, height: r.height };
+      }, panel)
+    : undefined;
+  await page.screenshot({ path: `${out}/${name}.png`, clip });
   await page.close();
 }
 
@@ -42,4 +49,9 @@ await shot("demo-light", { theme: "light", column: 0, zoom: 1, width: 1280, heig
 await shot("demo-dark", { theme: "dark", column: 0, zoom: 1.6, width: 1280, height: 520 });
 // Bars 16 to 20: guitar 2 plays 7/8 against everybody else's 4/4 (a meter region).
 await shot("meter-region", { theme: "light", column: 15, zoom: 1, width: 1280, height: 520 });
+// The default panel layout.
+await shot("layout-light", { theme: "light", column: 0, zoom: 1, width: 1280, height: 800 });
+await shot("layout-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, height: 800 });
+await shot("mixer-light", { theme: "light", column: 0, zoom: 1, width: 1280, height: 800, panel: "mixer" });
+await shot("mixer-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, height: 800, panel: "mixer" });
 await browser.close();

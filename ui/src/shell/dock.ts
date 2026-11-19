@@ -1,0 +1,393 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The dock: the workspace is a dockview (docking, tabbing, floating groups, pop-out windows)
+// with the score in the centre and the registered panels around it. The score is a panel too
+// (id "score", no tab header, nothing can be dropped onto its centre, never floated or
+// popped out), so the one canvas lives in one place for good.
+//
+// Keyboard access to everything dragging can do is ours, because dockview's own keyboard
+// navigation is part of its paid modules: the View menu (viewmenu.tsx), the function keys
+// (commands.ts) and "Move to" in the View menu, which docks, floats or pops out the panel
+// last used.
+
+import "dockview/dist/styles/dockview.css";
+import "./dock.css";
+import {
+  type ContextMenuItem,
+  createDockview,
+  type DockviewApi,
+  type DockviewGroupPanel,
+  type DockviewMessages,
+  type IContentRenderer,
+  type IDockviewPanel,
+} from "dockview-core";
+import { createComponent } from "solid-js";
+import { render } from "solid-js/web";
+import type { AppStore } from "../app/store";
+import { m } from "../i18n";
+import { clearSavedLayout, restoreLayout, savedLayoutOutdated, saveLayoutOnChange } from "./layout";
+import { canPopout, popoutPanel, watchPopouts } from "./popout";
+import {
+  type DockEdge,
+  type PanelDefinition,
+  type PanelHandle,
+  panelDefinition,
+  panelDefinitions,
+  SCORE_ID,
+} from "./registry";
+
+export { SCORE_ID };
+
+export type Place = DockEdge | "float";
+
+export interface Dock {
+  api: DockviewApi;
+  isVisible(id: string): boolean;
+  toggle(id: string): void;
+  show(id: string, focus?: boolean): void;
+  hide(id: string): void;
+  moveTo(id: string, edge: Place): void;
+  popout(id: string): Promise<void>;
+  reset(): void;
+  /** Called when panels were shown, hidden or moved. Returns the function that stops it. */
+  onChange(fn: () => void): () => void;
+  /** The panel that had the focus last (never the score); null if none. */
+  lastPanel(): string | null;
+  /** Where a panel is now, or where it was when it was hidden; null: its default place. */
+  placeOf(id: string): Place | "window" | null;
+  /** The element of a panel (also when it is in a pop-out window). */
+  elementOf(id: string): HTMLElement | undefined;
+  /** Focuses the first control of a panel that is shown. */
+  focusPanel(id: string): void;
+  /** The score canvas. */
+  canvas: HTMLCanvasElement;
+}
+
+export interface DockOptions {
+  /** Panels left out of the first default layout (a saved layout wins). */
+  initiallyHidden?: string[];
+}
+
+const FOCUSABLE =
+  '[data-autofocus], [tabindex]:not([tabindex="-1"]), button:not(:disabled), input:not(:disabled), select:not(:disabled), textarea:not(:disabled)';
+
+const DIRECTION = { left: "left", right: "right", top: "above", bottom: "below" } as const;
+
+function uiZoom(): number {
+  return Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
+}
+
+export function createDock(host: HTMLElement, app: AppStore, options: DockOptions = {}): Dock {
+  const canvas = document.getElementById("score") as HTMLCanvasElement;
+  const dropOverlay = document.getElementById("drop-overlay") as HTMLElement;
+  const holder = document.getElementById("score-holder");
+  const elements = new Map<string, HTMLElement>();
+  const places = new Map<string, Place>();
+  const unavailable = new Set<string>();
+  const listeners = new Set<() => void>();
+  let last: string | null = null;
+  let api!: DockviewApi;
+
+  const notify = () => listeners.forEach((fn) => fn());
+
+  function handleOf(id: string): PanelHandle {
+    return {
+      id,
+      window: () => api.getPanel(id)?.api.getWindow() ?? window,
+      visible: () => dock.isVisible(id),
+      focus: () => dock.show(id, true),
+      close: () => dock.hide(id),
+    };
+  }
+
+  function panelElement(id: string, title: string): HTMLElement {
+    const element = document.createElement("section");
+    element.className = "tl-panel";
+    element.dataset.panel = id;
+    // So a panel without a control (the empty palette) can still take the focus.
+    element.tabIndex = -1;
+    element.setAttribute("aria-label", title);
+    elements.set(id, element);
+    return element;
+  }
+
+  function createContent(id: string, name: string): IContentRenderer {
+    if (name === SCORE_ID) {
+      const element = panelElement(id, m.panelScore());
+      element.append(canvas, dropOverlay);
+      return { element, init: () => undefined };
+    }
+    const def = panelDefinition(name);
+    if (!def) {
+      unavailable.add(id);
+      const element = panelElement(id, m.panelUnavailable());
+      element.textContent = m.panelUnavailable();
+      return { element, init: () => undefined };
+    }
+    const element = panelElement(id, def.title());
+    element.addEventListener("focusin", () => {
+      last = id;
+    });
+    // Escape in any panel goes back to the score, unless a control inside used it.
+    element.addEventListener("keydown", (event) => {
+      const tag = (event.target as Element).tagName;
+      if (event.key !== "Escape" || event.defaultPrevented || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      event.preventDefault();
+      app.actions.focusScore();
+    });
+    let dispose: (() => void) | undefined;
+    return {
+      element,
+      init: () => {
+        dispose = render(() => createComponent(def.component, { app, panel: handleOf(id) }), element);
+      },
+      dispose: () => {
+        dispose?.();
+        elements.delete(id);
+      },
+    };
+  }
+
+  const messages: Partial<DockviewMessages> = {
+    panelOpened: (title) => m.dockPanelOpened({ title }),
+    panelClosed: (title) => m.dockPanelClosed({ title }),
+    groupMaximized: (title) => m.dockGroupMaximized({ title }),
+    groupRestored: (title) => m.dockGroupRestored({ title }),
+    groupFloated: (title) => m.dockGroupFloated({ title }),
+    groupDocked: (title) => m.dockGroupDocked({ title }),
+    groupPoppedOut: (title) => m.dockGroupPoppedOut({ title }),
+    closeTab: (title) => m.dockCloseTab({ title }),
+    closeTabPlain: () => m.dockCloseTabPlain(),
+  };
+
+  function tabMenu(panel: IDockviewPanel): ContextMenuItem[] {
+    if (panel.id === SCORE_ID) return [];
+    const items: ContextMenuItem[] = [{ label: m.panelFloat(), action: () => dock.moveTo(panel.id, "float") }];
+    if (canPopout(app.transport)) items.push({ label: m.panelPopout(), action: () => void dock.popout(panel.id) });
+    items.push("separator", { label: m.panelHide({ panel: panel.title ?? panel.id }), action: () => dock.hide(panel.id) });
+    return items;
+  }
+
+  api = createDockview(host, {
+    createComponent: ({ id, name }) => createContent(id, name),
+    theme: { name: "taktloft", className: "dockview-theme-taktloft", gap: 0, dndTabIndicator: "line" },
+    // Relative, so it is same-origin under tauri://localhost and under the devserver.
+    popoutUrl: "popout.html",
+    messages,
+    getTabContextMenuItems: ({ panel }) => tabMenu(panel),
+  });
+
+  // ---- Places ------------------------------------------------------------------------------
+
+  const scorePanel = () => api.getPanel(SCORE_ID);
+  const scoreGroup = () => scorePanel()?.group;
+
+  /** Which edge of the score a group in the grid is at, from where it is on screen. */
+  function edgeOf(group: DockviewGroupPanel): DockEdge | null {
+    const score = scoreGroup();
+    if (!score || group === score || group.api.location.type !== "grid") return null;
+    const a = group.element.getBoundingClientRect();
+    const s = score.element.getBoundingClientRect();
+    const tolerance = 2;
+    if (a.right <= s.left + tolerance) return "left";
+    if (a.left >= s.right - tolerance) return "right";
+    if (a.top >= s.bottom - tolerance) return "bottom";
+    if (a.bottom <= s.top + tolerance) return "top";
+    return null;
+  }
+
+  function placeOfPanel(panel: IDockviewPanel): Place | "window" | null {
+    const type = panel.group.api.location.type;
+    if (type === "floating") return "float";
+    if (type === "popout") return "window";
+    return edgeOf(panel.group);
+  }
+
+  function groupAtEdge(edge: DockEdge, except?: DockviewGroupPanel): DockviewGroupPanel | undefined {
+    return api.groups.find((g) => g !== except && edgeOf(g) === edge);
+  }
+
+  /** Remembers where each shown panel is, for when it is hidden and shown again. */
+  function rememberPlaces(): void {
+    for (const panel of api.panels) {
+      if (panel.id === SCORE_ID) continue;
+      const place = placeOfPanel(panel);
+      if (place && place !== "window") places.set(panel.id, place);
+    }
+  }
+
+  function addAt(def: PanelDefinition, place: Place, known?: Map<DockEdge, DockviewGroupPanel>): IDockviewPanel {
+    const zoom = uiZoom();
+    const size = def.defaultSize * zoom;
+    const base = { id: def.id, component: def.id, title: def.title() };
+    if (place === "float") {
+      const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
+      return api.addPanel({
+        ...base,
+        floating: { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom },
+      });
+    }
+    const horizontal = place === "left" || place === "right";
+    const minimum = (def.minimumSize ?? 120) * zoom;
+    const existing = known?.get(place) ?? (known ? undefined : groupAtEdge(place));
+    const group = scoreGroup();
+    if (!group) throw new Error("the score panel is missing");
+    return api.addPanel({
+      ...base,
+      position: existing
+        ? { referenceGroup: existing, direction: "within" }
+        : { referenceGroup: group, direction: DIRECTION[place] },
+      ...(horizontal ? { initialWidth: size, minimumWidth: minimum } : { initialHeight: size, minimumHeight: minimum }),
+    });
+  }
+
+  function configureScore(): void {
+    const group = scoreGroup();
+    if (!group) return;
+    group.header.hidden = true;
+    // Locked: nothing is dropped onto the centre, panels only dock beside the score.
+    group.locked = true;
+  }
+
+  function defaultLayout(hidden: readonly string[] = []): void {
+    api.clear();
+    places.clear();
+    api.addPanel({ id: SCORE_ID, component: SCORE_ID, title: m.panelScore(), renderer: "always" });
+    const byEdge = new Map<DockEdge, DockviewGroupPanel>();
+    for (const def of panelDefinitions()) {
+      if (!def.defaultVisible || hidden.includes(def.id)) continue;
+      const first = !byEdge.has(def.defaultEdge);
+      const panel = addAt(def, def.defaultEdge, byEdge);
+      if (first) byEdge.set(def.defaultEdge, panel.group);
+    }
+    // The first panel of each edge is the one to see.
+    for (const group of byEdge.values()) group.panels[0]?.api.setActive();
+    configureScore();
+    scorePanel()?.api.setActive();
+    rememberPlaces();
+  }
+
+  // ---- The dock ----------------------------------------------------------------------------
+
+  function focusFirst(id: string): void {
+    const element = elements.get(id);
+    if (!element) return;
+    const target = element.querySelector<HTMLElement>("[data-autofocus]") ?? element.querySelector<HTMLElement>(FOCUSABLE);
+    (target ?? element).focus();
+  }
+
+  const dock: Dock = {
+    api,
+    canvas,
+    isVisible: (id) => api.getPanel(id)?.api.isVisible ?? false,
+    toggle(id) {
+      const element = elements.get(id);
+      if (!api.getPanel(id) || !dock.isVisible(id)) {
+        dock.show(id, true);
+      } else if (element && !element.contains(element.ownerDocument.activeElement)) {
+        dock.focusPanel(id);
+      } else {
+        dock.hide(id);
+        app.actions.focusScore();
+      }
+    },
+    show(id, focus = false) {
+      const existing = api.getPanel(id);
+      if (existing) {
+        existing.api.setActive();
+      } else {
+        const def = panelDefinition(id);
+        if (!def) return;
+        addAt(def, places.get(id) ?? def.defaultEdge);
+      }
+      if (focus) dock.focusPanel(id);
+    },
+    hide(id) {
+      const panel = api.getPanel(id);
+      if (!panel || id === SCORE_ID) return;
+      rememberPlaces();
+      panel.api.close();
+    },
+    moveTo(id, place) {
+      const panel = api.getPanel(id);
+      const score = scoreGroup();
+      if (!panel || !score || id === SCORE_ID) return;
+      if (place === "float") {
+        if (panel.group.api.location.type !== "floating") {
+          const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
+          const zoom = uiZoom();
+          api.addFloatingGroup(panel, {
+            x: 80 + slot * 24,
+            y: 80 + slot * 24,
+            width: 360 * zoom,
+            height: 420 * zoom,
+          });
+        }
+      } else if (edgeOf(panel.group) !== place) {
+        const existing = groupAtEdge(place, panel.group);
+        if (existing) panel.api.moveTo({ group: existing, position: "center" });
+        else panel.api.moveTo({ group: score, position: place });
+      }
+      places.set(id, place);
+      panel.api.setActive();
+      dock.focusPanel(id);
+    },
+    popout: (id) => popoutPanel(dock, app, id),
+    reset() {
+      clearSavedLayout();
+      defaultLayout();
+      app.actions.showMessage(m.layoutResetDone());
+    },
+    onChange(fn) {
+      listeners.add(fn);
+      return () => listeners.delete(fn);
+    },
+    lastPanel: () => (last && api.getPanel(last) ? last : null),
+    placeOf(id) {
+      const panel = api.getPanel(id);
+      return panel ? placeOfPanel(panel) : (places.get(id) ?? null);
+    },
+    elementOf: (id) => elements.get(id),
+    focusPanel(id) {
+      focusFirst(id);
+      // The panel may have been added or shown a moment ago.
+      requestAnimationFrame(() => {
+        const element = elements.get(id);
+        // Only if nothing else has taken the focus meanwhile.
+        const active = element?.ownerDocument.activeElement;
+        if (element && (!active || active === element.ownerDocument.body)) focusFirst(id);
+      });
+    },
+  };
+
+  // Nothing is dropped onto the score's centre.
+  api.onWillShowOverlay((event) => {
+    if (event.group && event.group === scoreGroup() && event.position === "center") event.preventDefault();
+  });
+  api.onDidLayoutChange(() => {
+    notify();
+  });
+  api.onDidAddPanel(notify);
+  api.onDidRemovePanel(notify);
+  api.onDidActivePanelChange((event) => {
+    const id = event?.panel?.id;
+    if (id && id !== SCORE_ID) last = id;
+  });
+
+  // ---- Start: the saved layout, or the default one -----------------------------------------
+
+  const outdated = savedLayoutOutdated();
+  if (!restoreLayout(api, (id) => panelDefinition(id) !== undefined || id === SCORE_ID, unavailable)) {
+    defaultLayout(options.initiallyHidden);
+    // Said once the app is up (the message bar needs the score view).
+    if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);
+  }
+  configureScore();
+  // The score had been in a hidden holder; the dock owns it now.
+  holder?.remove();
+  saveLayoutOnChange(api, rememberPlaces);
+  watchPopouts(dock);
+  notify();
+  return dock;
+}

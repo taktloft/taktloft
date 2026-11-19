@@ -50,7 +50,8 @@
 //! POST /api/inserts/editor?id=ID&open=0|1   the plugin's own window (needs a display)
 //!                                  each answers with the inserts as GET does (400 with a
 //!                                  message if the change can't be made)
-//! GET  /api/playback               where playback is (JSON, `player::status_json`)
+//! GET  /api/playback               where playback is, with the peak levels since the last
+//!                                  poll while playing (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
 //! ```
 //!
@@ -395,13 +396,19 @@ fn serve(
                 (204, "text/plain", Vec::new())
             }
             ("GET", "/api/playback") => {
-                let status = session.lock().unwrap().status();
+                let (status, meters) = {
+                    let mut session = session.lock().unwrap();
+                    (session.status(), session.meters())
+                };
                 if status == player::Status::Stopped {
                     cueing.playing.store(false, Ordering::Relaxed);
                 }
                 let engine = engine.lock().unwrap();
-                let json =
-                    player::status_json(status, |bar, offset| engine.playhead_x(bar, offset));
+                let json = player::status_json(
+                    status,
+                    |bar, offset| engine.playhead_x(bar, offset),
+                    meters.as_ref(),
+                );
                 (200, "application/json", json.into_bytes())
             }
             ("POST", "/api/report") => {

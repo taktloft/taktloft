@@ -1,0 +1,106 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The app's shared state, one Solid store (M2 UI shell): what the song is, the mixer, what is
+// selected, what plays. The panels (mixer, inspector, palette, track list) read
+// `app.state.*` and change things only through `app.actions` or `app.inserts`; `main.ts` owns
+// the store and fills it from the engine. The editor core fills `selection` and `inspector`.
+
+import { createStore, type SetStoreFunction } from "solid-js/store";
+import type { InsertsController } from "../inserts";
+import type { TrackInfo } from "../protocol";
+import type { MixChange, MixState, PlaybackStatus, Transport } from "../transport";
+
+export interface MeterFrame {
+  /** Linear peak per track since the last poll (0..; above 1 clips). */
+  tracks: number[];
+  master: [number, number];
+}
+export interface SongState {
+  title: string;
+  fileName: string | null;
+  tracks: TrackInfo[];
+}
+export interface PlaybackState {
+  playing: boolean;
+  status: PlaybackStatus;
+  speed: number;
+  looping: boolean;
+  metronome: boolean;
+  countIn: boolean;
+}
+export interface SelectionState {
+  /** The track the inspector and the mixer highlight: set by clicking a strip or the
+   *  inspector's track list now, and by the cursor once the editor core sets it. */
+  track: number | null;
+  /** The editor core fills these. */
+  cursor: { staff: number; column: number; beat: number; string: number } | null;
+  bars: [number, number] | null;
+}
+export interface AppState {
+  song: SongState;
+  mixer: MixState;
+  /** null: no meter feed (the engine reports none, or nothing plays). */
+  meters: MeterFrame | null;
+  playback: PlaybackState;
+  selection: SelectionState;
+  /** The editor core's JSON inspector data for the selection. Opaque to the shell. */
+  inspector: Record<string, unknown> | null;
+  ui: { theme: "light" | "dark"; uiSize: number; scoreSize: number };
+}
+export interface AppActions {
+  /** Clamps, updates the store and sends the change to the engine. Track null: the master. */
+  setMix(track: number | null, change: MixChange): void;
+  showTracks(shown: number[] | null): Promise<void>;
+  selectTrack(track: number | null): void;
+  togglePlay(): Promise<void>;
+  /** Moves the focus to the score (from a panel, also from a pop-out window). */
+  focusScore(): void;
+  showMessage(text: string): void;
+  /** For the editor core. */
+  setSelection(selection: Partial<SelectionState>): void;
+  /** For the editor core. */
+  setInspector(data: Record<string, unknown> | null): void;
+}
+export interface AppStore {
+  state: AppState;
+  /** For main.ts and the shell only; panels use the actions. */
+  set: SetStoreFunction<AppState>;
+  actions: AppActions;
+  inserts: InsertsController;
+  transport: Transport;
+}
+
+let current: AppStore | null = null;
+
+export function createAppStore(
+  transport: Transport,
+  actions: AppActions,
+  inserts: InsertsController,
+  ui: AppState["ui"],
+): AppStore {
+  const [state, set] = createStore<AppState>({
+    song: { title: "", fileName: null, tracks: [] },
+    mixer: { master: 0, metronome: 0, tracks: [] },
+    meters: null,
+    playback: {
+      playing: false,
+      status: { state: "stopped" },
+      speed: 1,
+      looping: false,
+      metronome: false,
+      countIn: false,
+    },
+    selection: { track: null, cursor: null, bars: null },
+    inspector: null,
+    ui,
+  });
+  current = { state, set, actions, inserts, transport };
+  return current;
+}
+
+/** The store of this window (a module singleton, set by `createAppStore`). */
+export function app(): AppStore {
+  if (!current) throw new Error("the app store is not created yet");
+  return current;
+}

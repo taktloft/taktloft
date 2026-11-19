@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The plugin inserts of a track (src/inserts.tsx): opens the FX list of the first track, adds
+// The plugin inserts of a track (src/inserts.tsx): opens the insert popover of the first track, adds
 // plugins through the search, bypasses, moves and removes them with the mouse and the
 // keyboard, and checks the engine's list after each step. Needs `tools/devserver` with
 // at least one effect plugin installed (a CLAP or VST3 effect in the standard folders, or in
@@ -34,17 +34,18 @@ await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 
 const api = async (path) => (await (await page.request.get(new URL(path, url).href)).json());
 const engineIds = async () => (await api("api/inserts")).tracks[0].map((i) => i.id);
 const engineNames = async () => (await api("api/inserts")).tracks[0].map((i) => i.name);
-const rows = () => page.locator("#fx-0 >> xpath=ancestor::li[1] >> .insert");
+const popover = page.locator(".insert-popover");
+const slots = page.locator('.channel-strip[data-track="0"] .insert-slot:not(.add)');
 
 // Start clean (the server may have inserts from an earlier run).
 for (const id of await engineIds()) await page.request.post(new URL(`api/inserts/remove?id=${id}`, url).href);
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
-const fx = page.locator("#fx-0");
-check((await fx.getAttribute("aria-expanded")) === "false", "the FX list starts closed");
+const fx = page.locator('.channel-strip[data-track="0"] .insert-slot.add');
+check((await popover.count()) === 0, "the inserts popover starts closed");
 await fx.click();
-check((await fx.getAttribute("aria-expanded")) === "true", "the FX button opens the list");
+check((await popover.count()) === 1, "the empty insert slot opens the popover");
 check(await page.getByText("No plugins yet.").isVisible(), "an empty list says so");
 
 // Add by search, with the keyboard: Enter adds the first match.
@@ -64,7 +65,7 @@ check(
   await page.getByRole("button", { name: "Add plugin…" }).evaluate((el) => el === document.activeElement),
   "the focus is back on Add plugin",
 );
-check((await fx.textContent()).trim() === "FX 1", "the FX button counts the inserts");
+check((await slots.count()) === 1, "the strip shows a slot for the insert");
 
 // Add a second one by clicking.
 await page.getByRole("button", { name: "Add plugin…" }).click();
@@ -97,8 +98,8 @@ await page.getByRole("button", { name: "Add plugin…" }).click();
 await page.keyboard.press("Escape");
 check((await page.locator(".picker").count()) === 0, "Escape closes the search first");
 await page.keyboard.press("Escape");
-check((await fx.getAttribute("aria-expanded")) === "false", "a second Escape closes the list");
-check(await fx.evaluate((el) => el === document.activeElement), "the focus goes back to the FX button");
+check((await popover.count()) === 0, "a second Escape closes the popover");
+check(await page.evaluate(() => document.activeElement?.closest(".insert-slots") !== null), "the focus goes back to the insert slot");
 
 if (shots) {
   await page.emulateMedia({ colorScheme: "dark" });
