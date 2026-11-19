@@ -814,7 +814,8 @@ recordings only after such a model beats the waveguide engine clearly (10+ point
 a blind test, and then as purpose-made DI sessions (tab first, to a click), not album takes.
 Details: `ml/neural/README.md` on `neural-sound` (PR #13).
 
-**Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis.
+**Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis. Moved into M2
+(2026-11-19, §17 "Starting M2"): our own player with a kit built from MuldjordKit 3.
 
 ### 12.4 Plugins and collaboration
 Plugins exist per machine. When a collaborator lacks one: show it as missing, bypass it, or play
@@ -847,13 +848,16 @@ Check each licence file before shipping.
   MPL-2.0) and built with the `cc` crate; `nam-rs` in the web version. See
   [`knowledge/nam-inference.md`](../knowledge/nam-inference.md).
 - Cabinet: our own impulse-response convolution.
-- Drums: our own SFZ player with a free kit (below). The usual open SFZ engine, `sfizz`, may
-  have been archived (unverified), which is one more reason to own this piece.
+- Drums: our own SFZ player with a free kit (below), in M2. The usual open SFZ engine,
+  `sfizz`, was archived on 2026-06-21, which is one more reason to own this piece
+  ([virtual-instruments](../knowledge/virtual-instruments.md)).
 
 **Content**
-- **Drum kits:** the CC0 kits (Virtuosity Drums, Big Rusty Drums); MuldjordKit (CC-BY) with a
-  credit. Large kits such as Virtuosity (~1.2 GB) are downloaded on demand, not put in the
-  installer.
+- **Drum kits:** the installer's kit is built from MuldjordKit 3 (CC-BY-4.0, a rock/metal
+  kit, with its credit; 2026-11-19). Other kits with a fitting licence (DrumGizmo's DRSKit
+  and CrocellKit, Naked Drums: CC-BY-4.0; Karoryfer's kits: CC0) can follow as downloads.
+  Virtuosity Drums turned out to be a jazz kit; the AVL and Salamander kits are CC-BY-SA-3.0,
+  which is not GPL-compatible ([sound-content-licences](../knowledge/sound-content-licences.md)).
 - **Amp models:** first choice is **the band's own amps, captured with NAM**: the cleanest
   licence, a unique default sound and a good story; needs a re-amping session. TONE3000 tones
   carry per-tone licences (CC0, CC-BY among them), but the site's terms forbid bundling
@@ -1315,6 +1319,51 @@ M1 was to be done once the owner's Windows check passed, on the Studio 24c machi
 by element and variation; needs a test file with drums, ADR 0001). The owner accepted the gap
 for now (2026-11-16).
 
+### Starting M2
+
+Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
+
+- **Modular panels, like VS Code.** The score is the centre; everything else is a panel that
+  can be docked left, right, top or bottom, tabbed, resized and popped out into its own
+  window: the mixer, the edit palette (note durations, effects, …), the sound and instrument
+  inspector, playing style, and panels added later. **Default layout after Guitar Pro 8**
+  ([guitar-pro-8-interface](../knowledge/guitar-pro-8-interface.md)): the mixer at the
+  bottom, styled like an analog console (channel strips with a long fader, meter, pan,
+  mute/solo, inserts); the edit palette on the left; the inspector for the song, the track
+  and its sound on the right; the toolbar stays on top. Technical default (2026-11-19):
+  `dockview-core` (MIT), pinned, with Solid components mounted into its panels; pop-outs
+  through its pop-out groups, in the desktop app via Tauri's `on_new_window`
+  ([docking-layout-and-windows](../knowledge/docking-layout-and-windows.md)). The layout is
+  saved per user and can be reset.
+- **Virtual instruments for drums and synths, moved from M5 into M2.** Technical defaults
+  (2026-11-19, [virtual-instruments](../knowledge/virtual-instruments.md),
+  [sound-content-licences](../knowledge/sound-content-licences.md)):
+  - Drums play on **our own multisample player** (`crates/sampler`, a subset of SFZ, velocity
+    layers, round robins, hi-hat chokes) instead of the SoundFont, which stays as a
+    per-track way back. sfizz is archived and DrumGizmo has no VST3/CLAP, so owning it is the
+    safer path (§12.3, tier 3).
+  - **The default kit is built from MuldjordKit 3** (DrumGizmo, CC-BY-4.0, a rock/metal kit):
+    `tools/kitbuild` mixes its 16 mic channels to stereo and keeps enough velocity layers and
+    round robins for the installer, from the pinned original zip; the credit ships with it.
+    Separate outputs per kit piece (as EZdrummer offers) come later.
+  - **Any CLAP/VST3 instrument can play a track** (Surge XT for synths; commercial drum
+    plugins such as EZdrummer with a General MIDI drum map), with its editor and state saved
+    with the song.
+  - **Surge XT is not in the installer yet:** its factory patches' licence and the use of its
+    name in a bundle are unverified (§21). Until then the handbook explains how to install it
+    and other free instruments.
+
+First steps, in this order where they depend on each other (details in the work packages'
+pull requests):
+
+1. ✔ Close M1 (2026-11-19).
+2. Document operations for everything the editor changes, each with its undo; the native
+   file format with autosave and session restore; Loro 1.18 (ADR 0003's open points).
+3. The panel shell and the default layout; the console mixer.
+4. The drum sampler and its kit; instrument plugins per track; the inspector's sound section.
+5. Keyboard and mouse editing, selection, copy/paste v1, arranger v1, drum entry and the drum
+   grid, on top of 2 and 3.
+
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;
    multitrack; playback with cursor, loop, speed, count-in, metronome; mixer with VST3/CLAP
@@ -1566,6 +1615,12 @@ the file extension, so the code doesn't care what the product is called.
 7. **Does the drummer's plugin list (set B) have plugins that weren't on the test machine?**
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
+
+8. **Surge XT in the installer?** Its code is GPL-3.0, but under what licence are its factory
+   patches and wavetables, and may we ship it under its own name? Ask the Surge Synth Team
+   ([virtual-instruments](../knowledge/virtual-instruments.md)). Until then users install it
+   themselves (handbook how-to). Also: the file extension of the native format (question 1)
+   is needed by M2; it uses a working default until it is decided.
 
 Resolved 2026-11-16: the session token may now change workflow files; the handbook's CI steps
 are in (§18.1).

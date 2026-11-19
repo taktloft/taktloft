@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-19
 area: platforms, rust, tooling
 ---
 
@@ -22,7 +22,7 @@ on Windows and in `/usr/lib/<productName>` from the `.deb`.
 **Related:** [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
 [keyboard-layouts](keyboard-layouts.md) (key events in the webviews),
 [msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md),
-[soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md)
+[soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md), [docking-layout-and-windows](docking-layout-and-windows.md) (extra windows and pop-out panels)
 
 ## Findings
 
@@ -163,3 +163,4 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
 - 2026-11-13: WebView2 on Windows (IPC, keystroke, start-up, memory per process)
 - 2026-11-16: installers (Tauri CLI, resources, resource folder, Linux bundles, NSIS); summary
   brought up to date (WebView2 was measured on 2026-11-13)
+- 2026-11-19: linked to docking-layout-and-windows

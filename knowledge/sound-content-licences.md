@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-19
 area: sounds, legal
 ---
 
@@ -7,8 +7,10 @@ area: sounds, legal
 
 **Summary:** What sound content and engines we may ship with a GPL-3.0 app (redistribution
 and commercial use allowed, no NC/ND). MuseScore General (MIT, licence file read) ships in
-the installers since 2026-11-16, with its licence file. Drum kits: two CC0, one CC-BY (licence files not yet
-read). **Amp captures (2026-11-16):** the only bulk source with an explicit open licence is
+the installers since 2026-11-16, with its licence file. **Drum kits (2026-11-19):** the
+CC0 Karoryfer kits and Virtuosity (a jazz kit) and the CC-BY-4.0 kits from DrumGizmo
+(MuldjordKit 3, a rock/metal kit; DRSKit; CrocellKit) and Wilkinson Audio's Naked Drums
+allow bundling with credit. The CC-BY-SA-3.0 kits (AVL, Salamander) are not GPL-compatible. **Amp captures (2026-11-16):** the only bulk source with an explicit open licence is
 `pelennor2170/NAM_models` (GPL-3.0, ~260 A1 captures from 2023, clean to high-gain), but the
 licence was set by the collector, not visibly by each capturer. TONE3000 shows a licence per
 tone (CC0 and CC-BY among the options), yet its site terms forbid bundling or redistributing
@@ -25,7 +27,7 @@ time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (pl
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
 2026-11-09: content must allow redistribution and commercial use, no NC/ND),
 [nam-inference](nam-inference.md) (NAM inference libraries, CPU cost per architecture),
-[gp-file-format](gp-file-format.md) (RSE amp ids in GP files, to pick clean/crunch/high-gain)
+[gp-file-format](gp-file-format.md) (RSE amp ids in GP files, to pick clean/crunch/high-gain), [virtual-instruments](virtual-instruments.md) (engines that play these kits)
 
 ## Findings
 
@@ -45,16 +47,36 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
 - NAM core's `example_models/` are test fixtures (no gear named except two tiny "Darkglass
   Microtubes 900 v2" captures); fine for benchmarks, not amp sounds to ship. **verified**: the
   files' metadata, v0.6.0, 2026-11-11
-- `sfizz` (the usual open SFZ engine): main repository archived in June 2026. **unverified**:
-  search result only
+- `sfizz` (the usual open SFZ engine) was archived on 2026-06-21 (**verified**; details in
+  [virtual-instruments](virtual-instruments.md))
 
-### Drum kits (licences **reported**, 2026-11-08; licence files not yet read)
+### Drum kits (checked 2026-11-19)
 
-| Kit | Licence | Notes |
-|---|---|---|
-| Virtuosity Drums | CC0 | Strong acoustic kit, ~1.2 GB |
-| Big Rusty Drums (Karoryfer) | CC0 | |
-| MuldjordKit | CC-BY 4.0 | Rock kit; credit Lars Muldjord |
+Licences **verified** from the [SFZ Instruments drums list](https://sfzinstruments.github.io/drums)
+and the kits' pages unless marked; licence texts not read in full.
+
+| Kit | Licence | Format, size | Notes |
+|---|---|---|---|
+| MuldjordKit 3 (DrumGizmo) | CC-BY-4.0, credit "Drum samples provided by DrumGizmo.org" | DrumGizmo XML + WAV, 16 channels; [zip](https://drumgizmo.org/kits/MuldjordKit/MuldjordKit3.zip) 2,536,576,789 bytes (own download, 2026-11-19); SFZ port 347 MB | "should be considered a metal or rock kit" ([wiki](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit)) |
+| DRSKit 2.1 (DrumGizmo) | CC-BY-4.0 | DrumGizmo XML, 13 mics; SFZ port 754 MB | rock/pop (unverified) |
+| CrocellKit 1.1 (DrumGizmo) | CC-BY-4.0 | DrumGizmo XML, 15 mics, 5.5 GB | |
+| Naked Drums (Wilkinson Audio) | CC-BY-4.0 | SFZ, 1.3 GB; several mics, up to 5 velocity layers, 10 round robins | |
+| Big Rusty Drums, Unruly, Swirly, Frankensnare (Karoryfer) | CC0-1.0 | SFZ (ARIA extensions), 0.9–2.3 GB | quirky, not metal kits |
+| Virtuosity Drums (Versilian + Karoryfer) | CC0-1.0 | SFZ, ~1.5 GB (**reported**) | a jazz kit |
+| AVL Black Pearl, Red Zeppelin | CC-BY-SA-3.0 ([repo](https://github.com/studiorack/avl-drumkits)) | SFZ, mono, 5 velocity layers | not GPL-compatible (only BY-SA 4.0 is); separate data at most |
+| Salamander Drumkit | CC-BY-SA-3.0 | SFZ, ~370 MB | as above |
+| SM Drums | "Public Domain", no licence text | WAV + SFZ, 2.2 GB | unclear; don't ship |
+
+No kit states a General MIDI mapping; we map pieces to GM notes ourselves.
+
+### General MIDI and other sample libraries (checked 2026-11-19)
+
+- VCSL (Versilian Community Sample Library): CC0, ~5 GB, SFZ. **verified**:
+  [vcsl](https://versilian-studios.com/vcsl/)
+- GeneralUser GS: own licence (free use and bundling), but some samples came from other free
+  banks of uncertain origin. **reported**: scancode licence DB, Debian-legal 2023
+- VSCO 2 CE (CC0) and Sonatina (CC Sampling Plus 1.0, which restricts promotional use).
+  **reported**: zynthian listing
 
 ### NAM amp captures (checked 2026-11-16)
 
@@ -179,7 +201,7 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
 
 ## Open questions
 
-- Read the drum kits' licence files.
+- Read the licence files shipped inside the drum kits we use (MuldjordKit's zip).
 - `NAM_models`: did the capturers agree to GPL-3.0? Ask the maintainer or a capturer (e.g.
   via the repository's issues); until then, shipping them carries some risk.
 - Which of the candidate captures are amp-only and which include a cab? (Listen.)
@@ -187,7 +209,6 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
   named cabinet.
 - Would a TONE3000 creator who chose CC0/CC-BY send us the file directly, or would TONE3000
   grant written permission for a few bundled tones?
-- Is `sfizz` really archived, and is there an active fork?
 
 ## Changelog
 
@@ -205,3 +226,5 @@ SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-
 - 2026-11-16: MuseScore General licence re-read for the installers; how they ship its notice
 - 2026-11-16: BG412S checked on its page (CC0 1.0, lossless download needs a login, so not
   shipped yet); Guitarix cabinets shipped, see dsp-amp-modelling
+- 2026-11-19: drum kits re-checked for M2 (DrumGizmo kits, Naked Drums, Karoryfer, AVL, Salamander; Virtuosity is a jazz kit); sfizz archived (verified); GM-like libraries. Condensed: old drum-kit table replaced
+- 2026-11-19: linked to virtual-instruments
