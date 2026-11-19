@@ -308,7 +308,7 @@ input:focus-visible,
   cursor: text;
 }
 
-/* The track list: per track its name and, below, its mixer strip. */
+/* The track list: one row per track. */
 .panel-header {
   display: flex;
   align-items: center;
@@ -358,62 +358,6 @@ input:focus-visible,
   align-items: center;
   gap: 8px;
   cursor: pointer;
-}
-
-.strip {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  margin: 3px 0 1px 28px;
-}
-
-.mix-toggle {
-  min-width: 0;
-  width: 22px;
-  height: 22px;
-  padding: 0;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.mix-toggle.mute[aria-pressed="true"] {
-  background: #d9a400;
-  border-color: #8a6a00;
-  color: #1b1b1f;
-}
-
-.mix-toggle.solo[aria-pressed="true"] {
-  background: #2f7fd6;
-  border-color: #1d5ca3;
-  color: #ffffff;
-}
-
-.mix-slider {
-  min-width: 0;
-  height: 18px;
-  margin: 0;
-  accent-color: var(--pressed-border);
-}
-
-.mix-slider.volume {
-  flex: 1 1 auto;
-}
-
-.mix-slider.pan {
-  flex: 0 0 52px;
-}
-
-.master {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 6px 10px;
-  border-top: 1px solid var(--border);
-}
-
-.master .mix-slider {
-  flex: 1 1 auto;
 }
 
 .track-list:focus-visible .track-item.active {

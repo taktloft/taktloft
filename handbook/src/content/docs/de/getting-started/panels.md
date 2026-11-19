@@ -8,8 +8,9 @@ sidebar:
 ---
 
 Das Fenster von Taktloft besteht aus der Werkzeugleiste oben, den Noten in der Mitte und
-**Bereichen** um die Noten herum. Heute gibt es einen Bereich, die Liste der **Spuren** links;
-Mischpult, Inspektor und Bearbeitungspalette kommen ebenfalls als Bereiche. Die Noten bleiben
+**Bereichen** um die Noten herum. Heute gibt es zwei Bereiche, die Liste der **Spuren** links und das
+[**Mischpult**](/de/getting-started/play/#spuren-mischen) unten; Inspektor und
+Bearbeitungspalette kommen ebenfalls als Bereiche. Die Noten bleiben
 immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach Wunsch anordnen;
 Taktloft merkt sich die Anordnung.
 
@@ -22,6 +23,7 @@ Tastaturbelegung funktionieren):
 | Bereich | Taste |
 |---|---|
 | Spuren | <kbd>F9</kbd> |
+| Mischpult | <kbd>F8</kbd> |
 
 Die Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im

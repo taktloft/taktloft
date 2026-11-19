@@ -36,15 +36,30 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Space</kbd>, <kbd>Enter</kbd> | Show only this track |
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track |
 | <kbd>Shift</kbd>+<kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one |
-| <kbd>M</kbd> | Mute or unmute the active track |
-| <kbd>S</kbd> | Solo or unsolo the active track |
-| <kbd>Tab</kbd> | Move to the mixer's buttons and sliders (then the arrow keys move a slider) |
+| <kbd>Esc</kbd> | Back to the score |
+
+## In the mixer
+
+The M and S keys of the old track list are now the **M** and **S** buttons on each channel
+strip.
+
+| Keys | What it does |
+|---|---|
+| <kbd>F8</kbd> | Show, focus or hide the mixer ([panels](/getting-started/panels/)) |
+| <kbd>Tab</kbd> | Move through the controls of the strips |
+| <kbd>↑</kbd> <kbd>↓</kbd> on a fader | Half a decibel up or down (<kbd>Shift</kbd>: a tenth) |
+| <kbd>Page up</kbd> <kbd>Page down</kbd> on a fader | Three decibels up or down |
+| <kbd>Home</kbd>, <kbd>End</kbd> on a fader | +6 dB, −∞ |
+| <kbd>Enter</kbd> on the level number | Type a level in decibels; <kbd>Enter</kbd> applies it, <kbd>Esc</kbd> cancels |
+| Arrow keys on the pan knob | 5 % left or right (<kbd>Shift</kbd>: 1 %); <kbd>Delete</kbd> centres it |
+| <kbd>Space</kbd> or <kbd>Enter</kbd> on **M**, **S** | Mute, solo |
 | <kbd>Esc</kbd> | Back to the score |
 
 ## Panels
 
 | Keys | What it does |
 |---|---|
+| <kbd>F8</kbd> | Show, focus or hide the mixer |
 | <kbd>F9</kbd> | Show the track panel and focus it; focus it if shown; hide it if it has the focus ([panels](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel |

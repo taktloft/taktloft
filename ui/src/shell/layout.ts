@@ -11,7 +11,7 @@ import type { DockviewApi, SerializedDockview } from "dockview-core";
 
 export const LAYOUT_KEY = "layout";
 /** Raised when the default layout changes in a way a saved one must not survive. */
-export const LAYOUT_VERSION = 1;
+export const LAYOUT_VERSION = 2;
 
 interface SavedLayout {
   version: number;
@@ -19,6 +19,16 @@ interface SavedLayout {
 }
 
 const FLOATING_FALLBACK = { left: 80, top: 80, width: 360, height: 420 };
+
+/** Whether a layout is saved that an older version wrote (it is dropped, once). */
+export function savedLayoutOutdated(): boolean {
+  try {
+    const text = localStorage.getItem(LAYOUT_KEY);
+    return text !== null && (JSON.parse(text) as SavedLayout).version !== LAYOUT_VERSION;
+  } catch {
+    return false;
+  }
+}
 
 export function clearSavedLayout(): void {
   try {

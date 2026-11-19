@@ -14,7 +14,8 @@ import { popoutKeyHandlers } from "./popout";
 
 /** Moves the focus to the next (1) or previous (-1) place: the score, then the shown panels. */
 export function focusCycle(dock: Dock, app: AppStore, direction: 1 | -1): void {
-  const ids = [SCORE_ID, ...dock.api.panels.map((p) => p.id).filter((id) => id !== SCORE_ID && dock.isVisible(id))];
+  // In the order of the registry (left, right, bottom, top), not of when they were shown.
+  const ids = [SCORE_ID, ...panelDefinitions().map((d) => d.id).filter((id) => dock.isVisible(id))];
   const at = ids.findIndex((id) => {
     const element = dock.elementOf(id);
     return element?.contains(element.ownerDocument.activeElement) ?? false;

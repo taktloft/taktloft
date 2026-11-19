@@ -8,8 +8,9 @@ sidebar:
 ---
 
 Taktloft's window is the toolbar on top, the score in the middle and **panels** around the
-score. Today there is one panel, the **Tracks** list on the left; the mixer, the inspector and
-the edit palette arrive as panels too. The score is always in the middle and always in the main
+score. Today there are two panels, the **Tracks** list on the left and the
+[**Mixer**](/getting-started/play/#mix-the-tracks) along the bottom; the inspector and the edit
+palette arrive as panels too. The score is always in the middle and always in the main
 window. Everything else you can arrange to suit you; Taktloft remembers the arrangement.
 
 ## Show and hide
@@ -20,6 +21,7 @@ the panel. Panels also have a key (function keys, so they work on every keyboard
 | Panel | Key |
 |---|---|
 | Tracks | <kbd>F9</kbd> |
+| Mixer | <kbd>F8</kbd> |
 
 Press the key to show the panel and move the focus into it. If the panel is shown but the
 focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in

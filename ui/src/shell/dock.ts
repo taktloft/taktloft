@@ -26,7 +26,7 @@ import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
-import { clearSavedLayout, restoreLayout, saveLayoutOnChange } from "./layout";
+import { clearSavedLayout, restoreLayout, savedLayoutOutdated, saveLayoutOnChange } from "./layout";
 import { canPopout, popoutPanel, watchPopouts } from "./popout";
 import {
   type DockEdge,
@@ -368,8 +368,11 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
 
   // ---- Start: the saved layout, or the default one -----------------------------------------
 
+  const outdated = savedLayoutOutdated();
   if (!restoreLayout(api, (id) => panelDefinition(id) !== undefined || id === SCORE_ID, unavailable)) {
     defaultLayout(options.initiallyHidden);
+    // Said once the app is up (the message bar needs the score view).
+    if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);
   }
   configureScore();
   // The score had been in a hidden holder; the dock owns it now.

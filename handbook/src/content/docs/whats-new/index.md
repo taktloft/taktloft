@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A console mixer: a panel along the bottom with a channel strip per track (insert slots, pan
+  knob, mute, solo, a long fader with a scale, the level as a number you can type, a name tape)
+  and a master strip ([Mix the tracks](/getting-started/play/#mix-the-tracks)). It replaces the
+  small sliders in the track list.
 - Panels: the track list is now a panel you can show and hide (**View** menu, <kbd>F9</kbd>),
   drag to any side of the score, tab, float above the score or open in its own window; Taktloft
   remembers the arrangement ([Arrange the panels](/getting-started/panels/)).

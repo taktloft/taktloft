@@ -79,6 +79,65 @@ check((await page.locator("#score").getAttribute("id")) === "score", "the canvas
 check((await page.locator('.dv-tab:has-text("Tracks")').count()) === 1, "the track panel has a tab");
 check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group.header.hidden), "the score has no tab header");
 
+// ---- The mixer panel ----------------------------------------------------------------------
+
+{
+  const mixer = await panelBox("mixer");
+  score = await panelBox("score");
+  check(mixer && mixer.y >= score.y + score.height - 2, "the mixer is at the bottom");
+  const trackCount = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
+  check((await page.locator(".channel-strip.track-strip").count()) === trackCount, `one strip per track (${trackCount})`);
+  check((await page.locator(".channel-strip.master-strip").count()) === 1, "and a master strip");
+  check((await page.locator(".meter").count()) === 0, "no meter column while the engine reports no levels");
+  const api = async () => (await (await page.request.get(new URL("api/mixer", url).href)).json());
+  const strip = page.locator('.channel-strip[data-track="0"]');
+  const fader = strip.getByRole("slider", { name: "Volume fader" });
+  await fader.focus();
+  await page.keyboard.press("End");
+  await settle(200);
+  check((await fader.getAttribute("aria-valuetext")) === "−∞ dB", "End puts the fader at minus infinity");
+  check((await api()).tracks[0].volume === -60, "the engine has -60 dB");
+  await page.keyboard.press("Home");
+  await settle(200);
+  check((await fader.getAttribute("aria-valuetext")) === "+6.0 dB" && (await api()).tracks[0].volume === 6, "Home puts it at +6 dB");
+  await page.keyboard.press("ArrowDown");
+  await settle(200);
+  check(Math.abs((await api()).tracks[0].volume - 5.5) < 0.01, "Arrow down is half a decibel");
+  await page.keyboard.press("PageDown");
+  await settle(200);
+  check(Math.abs((await api()).tracks[0].volume - 2.5) < 0.01, "Page down is three decibels");
+  await strip.locator(".db-readout").click();
+  await page.keyboard.type("-3.5");
+  await page.keyboard.press("Enter");
+  await settle(200);
+  check(Math.abs((await api()).tracks[0].volume + 3.5) < 0.01, "a typed -3.5 dB is applied");
+  check((await strip.locator(".db-readout").textContent()) === "−3.5 dB", "and shown");
+  const knob = strip.getByRole("slider", { name: "Pan" });
+  await knob.focus();
+  await page.keyboard.press("ArrowRight");
+  await page.keyboard.press("ArrowRight");
+  await settle(200);
+  check(Math.abs((await api()).tracks[0].pan - 0.1) < 0.01 && (await knob.getAttribute("aria-valuetext")) === "10 right", "the pan knob's arrow keys move it by 5 %");
+  await page.keyboard.press("Delete");
+  await settle(200);
+  check((await api()).tracks[0].pan === 0, "Delete centres the knob");
+  await strip.locator(".mix-toggle.mute").click();
+  await strip.locator(".mix-toggle.solo").click();
+  await settle(200);
+  check(
+    (await api()).tracks[0].mute === true && (await api()).tracks[0].solo === true &&
+      (await strip.locator(".mix-toggle.mute").getAttribute("aria-pressed")) === "true",
+    "M and S follow the engine",
+  );
+  await strip.locator(".mix-toggle.mute").click();
+  await strip.locator(".mix-toggle.solo").click();
+  await fader.dblclick();
+  await settle(200);
+  check((await api()).tracks[0].volume === 0 && (await api()).tracks[0].mute === false, "a double-click resets the fader; M and S are off again");
+  await strip.locator(".scribble").click();
+  check(await page.evaluate(() => window.taktloft.app.state.selection.track === 0), "the scribble strip selects the track");
+}
+
 // ---- 2. Dock to every edge with the View menu -----------------------------------------------
 
 await page.keyboard.press("F9");
@@ -172,7 +231,7 @@ await pickFromMenu('[data-move="left"]');
 
 await settle(600);
 const widthBefore = (await panelBox("tracks")).width;
-check((await savedLayout())?.version === 1, "the layout is saved in localStorage");
+check((await savedLayout())?.version === 2, "the layout is saved in localStorage");
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 await settle(600);
@@ -213,9 +272,11 @@ await settle(300);
 check((await panelBox("tracks"))?.x < 5, "F9 shows it again where it was");
 check(await focusedInPanel(), "and focuses it");
 await page.keyboard.press("Control+F6");
+check(await page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="mixer"]') !== null), "Ctrl+F6 goes on to the mixer");
+await page.keyboard.press("Control+F6");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+F6 goes on to the score");
 await page.keyboard.press("Control+F6");
-check(await focusedInPanel(), "Ctrl+F6 goes on to the panel");
+check(await focusedInPanel(), "Ctrl+F6 goes on to the first panel");
 await page.keyboard.press("Control+Shift+F6");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+Shift+F6 goes back");
 

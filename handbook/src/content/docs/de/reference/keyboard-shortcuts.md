@@ -41,10 +41,28 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>Tab</kbd> | Zu den Knöpfen und Reglern des Mischpults gehen (dann bewegen die Pfeiltasten einen Regler) |
 | <kbd>Esc</kbd> | Zurück zur Partitur |
 
+## Im Mischpult
+
+Die Tasten M und S der alten Spurenliste sind jetzt die Knöpfe **M** und **S** auf jedem
+Kanalzug.
+
+| Tasten | Was sie tut |
+|---|---|
+| <kbd>F8</kbd> | Das Mischpult zeigen, fokussieren oder ausblenden ([Bereiche](/de/getting-started/panels/)) |
+| <kbd>Tab</kbd> | Durch die Bedienelemente der Kanalzüge gehen |
+| <kbd>↑</kbd> <kbd>↓</kbd> auf einem Fader | Ein halbes Dezibel hoch oder runter (<kbd>Umschalt</kbd>: ein Zehntel) |
+| <kbd>Bild ↑</kbd> <kbd>Bild ↓</kbd> auf einem Fader | Drei Dezibel hoch oder runter |
+| <kbd>Pos1</kbd>, <kbd>Ende</kbd> auf einem Fader | +6 dB, −∞ |
+| <kbd>Eingabe</kbd> auf der Pegelzahl | Einen Pegel in Dezibel tippen; <kbd>Eingabe</kbd> übernimmt, <kbd>Esc</kbd> bricht ab |
+| Pfeiltasten auf dem Pan-Regler | 5 % nach links oder rechts (<kbd>Umschalt</kbd>: 1 %); <kbd>Entf</kbd> stellt in die Mitte |
+| <kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> auf **M**, **S** | Stumm, Solo |
+| <kbd>Esc</kbd> | Zurück zu den Noten |
+
 ## Bereiche
 
 | Tasten | Was sie tut |
 |---|---|
+| <kbd>F8</kbd> | Das Mischpult zeigen, fokussieren oder ausblenden |
 | <kbd>F9</kbd> | Den Bereich Spuren zeigen und fokussieren; fokussieren, wenn sichtbar; ausblenden, wenn er den Fokus hat ([Bereiche](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich bewegen, die Noten eingeschlossen |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich bewegen |

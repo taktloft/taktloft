@@ -17,6 +17,7 @@ import { CommandKind, decodeAtlas } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
+import { mixerPanel } from "./mixer/mixer";
 import { installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
 import { popoutKeyHandlers, syncWindows } from "./shell/popout";
@@ -151,13 +152,12 @@ registerPanel({
   component: (props) =>
     createComponent(TrackList, {
       tracks: () => props.app.state.song.tracks,
-      mix: () => props.app.state.mixer,
-      onMix: props.app.actions.setMix,
-      inserts: props.app.inserts,
       onShow: (shown: number[] | null) => void props.app.actions.showTracks(shown),
       onLeave: props.app.actions.focusScore,
     }),
 });
+
+registerPanel(mixerPanel);
 
 // The track list used to be a side panel that was open or closed; now it is a dock panel.
 let initiallyHidden: string[] = [];
