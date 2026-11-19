@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-19
 area: rust
 ---
 
@@ -161,6 +161,17 @@ passes. Details on NAM implementations, including the ones not chosen:
   silences warnings for allowed licences no dependency uses; `[bans] allow-wildcard-paths =
   true` permits version-less path dependencies between unpublished workspace crates.
   **verified**: ran `cargo deny check` with this configuration, 2026-11-09
+- `cargo-deny` 0.21.0 (released 2026-11-16) passes `main` unchanged, also in Claude Code cloud
+  sessions, whose HTTPS proxy it gets through. 0.18.9 does not: it can't fetch the advisory
+  database there, and it reports "unsound" advisories for transitive dependencies (heapless
+  0.7/0.8, glib 0.18), which 0.19+ shows only for workspace crates (`[advisories] unsound`,
+  default `workspace`, PR#826). `advisories.git-fetch-with-cli` is deprecated in 0.21 and has
+  done nothing since PR#830; with it, 0.21 rejects the config. **verified**: own runs and the
+  [changelog](https://github.com/EmbarkStudios/cargo-deny/blob/0.21.0/CHANGELOG.md),
+  2026-11-19. The cloud environment's setup script installs 0.21.0.
+- Loro 1.18.0 is out and no longer depends on `im` (so `bitmaps`, `sized-chunks` go too);
+  `cargo update -p loro` builds and passes the tests. Not adopted yet. **verified**:
+  `cargo update --dry-run`, own test run, 2026-11-19
 - `[profile.dev.package."*"] opt-level = 2` in the workspace `Cargo.toml` optimizes all
   dependencies (not our crates) in debug and test builds: one longer first build, then the
   document tests on the corpus take 6 s instead of 60 s. **verified**: own measurement,
@@ -194,5 +205,7 @@ passes. Details on NAM implementations, including the ones not chosen:
 - 2026-11-11: Tauri, fdsm and the build-time atlas crates of spike S2; three new advisory
   exceptions
 - 2026-11-11: nam-rs and realfft for spike S4
+- 2026-11-19: cargo-deny 0.21.0 (cloud sessions, unsound defaults, deprecated
+  git-fetch-with-cli); Loro 1.18 drops `im`
 - 2026-11-16: audio_thread_priority (M1 worker priority), serde_json in docgen; confirmed
   Tauri depends on `time`; WSL2 machine's toolchain

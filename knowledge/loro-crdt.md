@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-11-19
 area: collaboration
 ---
 
@@ -202,8 +202,9 @@ plus a marker entry 161 ms / 101 ms. Listing 12,425 root containers with `get_va
 
 - Does Loro state in a primary source that every 1.x release reads documents written by
   earlier 1.x releases? Read the 1.0 post and the repository docs before M2 (native format).
-- Do later Loro releases replace `im` (the unmaintained crates)? Check on each update;
-  remove the `deny.toml` exceptions then.
+- Loro 1.18.0 no longer depends on `im`, `bitmaps` or `sized-chunks`; on updating, remove
+  their `deny.toml` exceptions (RUSTSEC-2026-0248, -0247, -0251). **verified**: `cargo update
+  --dry-run`, 2026-11-19. Not adopted yet; the measurements above are on 1.17.1.
 - Is the undo cost known upstream? Not searched. Worth an issue with our reproduction, also
   about `/` in root names being accepted by the Rust API.
 - How do the numbers look on the Windows test machine and under WebAssembly?
@@ -215,6 +216,7 @@ plus a marker entry 161 ms / 101 ms. Listing 12,425 root containers with `get_va
 
 ## Changelog
 
+- 2026-11-19: Loro 1.18.0 drops `im` (open question answered)
 - 2026-11-11: reading a merge's ops (for reporting overridden changes); cost of merging
   concurrent changes
 - 2026-11-10: created during spike S1 (choice of granularity, container layout, undo)
