@@ -11,6 +11,14 @@ Everything about how Taktloft is built lives next to its source code:
 - `docs/PLAN.md`: the plan, its decisions and open questions.
 - `docs/adr/`: one architecture decision record per technical decision.
 
+## The drum kit
+
+The drum sounds come from the *Taktloft Rock Kit*, which `tools/kitbuild` builds from the
+*MuldjordKit3* download (CC BY 4.0): it mixes the kit's 16 microphones to stereo, picks
+velocity layers and alternating hits, trims and encodes them as FLAC and writes an SFZ kit in
+a zip that is the same on every build. The sampler that plays it is `crates/sampler`
+(an SFZ subset). See `tools/kitbuild/README.md` and `docs/adr/0006-virtual-instruments.md`.
+
 ## Working on this handbook
 
 The handbook is a [Starlight](https://starlight.astro.build/) site in `handbook/`. To preview

@@ -53,7 +53,8 @@ pub use offline::{Rendered, render};
 
 pub use saved::{SavedInsert, SavedSong, SongKey, hash_bytes};
 pub use session::{
-    FONT_FILE, FONT_VARIABLE, Session, find_soundfont, json_string, settings_from, status_json,
+    FONT_FILE, FONT_VARIABLE, KIT_FILE, KIT_VARIABLE, Session, find_kit, find_soundfont,
+    json_string, settings_from, status_json,
 };
 
 use std::ops::Range;

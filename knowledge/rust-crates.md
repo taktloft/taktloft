@@ -14,7 +14,7 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices),
 [ADR 0003](../docs/adr/0003-document-store.md) (S1: Loro),
 [ADR 0004](../docs/adr/0004-layout-and-rendering.md) (S2: Tauri, fdsm),
-[ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/PLAN.md` §8
+[ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/adr/0006` (M2: claxon, hound, flacenc), `docs/PLAN.md` §8
 (licence policy), §19 (crate names), `deny.toml`
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
@@ -185,6 +185,19 @@ passes. Details on NAM implementations, including the ones not chosen:
   3800X) has rustc 1.100.0 in `/usr/local/cargo`, target `x86_64-unknown-linux-gnu`
   only. **verified**: `rustc --version`, 2026-11-16
 
+### M2 additions: the kit sampler (2026-11-19)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| claxon | 0.4.3 | Apache-2.0 | FLAC decoding in `crates/sampler` (pure Rust, 16 and 24 bit, stereo samples come out interleaved) |
+| hound | 3.5.1 | Apache-2.0 | WAV reading in `crates/sampler` (16/24/32-bit integer, 32-bit float) and in `tools/kitbuild` |
+| flacenc | 0.5.1 | Apache-2.0 | FLAC encoding: sampler test fixtures and `tools/kitbuild`; pure Rust, builds on stable (a stand-in for `portable_simd`), pulls in `crc`, `heapless`, `md-5`, `seq-macro`, `serde` |
+| sha2 | 0.10.9 | MIT OR Apache-2.0 | `tools/kitbuild` checks the kit zip's SHA-256 (already in the tree through other crates) |
+
+**verified**: `cargo metadata` licence fields and `cargo deny check` (licenses ok), 2026-11-19.
+Dead end: none of the three FLAC/WAV crates was in the local registry cache; all came from
+crates.io through the proxy without trouble.
+
 ### Measurements
 
 - `roxmltree::Document::parse` on the 1.3 MB benchmark score: ≈ 9 ms (≈ 145 MB/s); on the
@@ -209,3 +222,4 @@ passes. Details on NAM implementations, including the ones not chosen:
   git-fetch-with-cli); Loro 1.18 drops `im`
 - 2026-11-16: audio_thread_priority (M1 worker priority), serde_json in docgen; confirmed
   Tauri depends on `time`; WSL2 machine's toolchain
+- 2026-11-19: M2 kit sampler: claxon, hound, flacenc (and sha2 for kitbuild)

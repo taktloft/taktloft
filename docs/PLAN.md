@@ -551,7 +551,7 @@ unreleased band song).
 | Plugin hosting | **VST3** (MIT since v3.8) through the `vst3` bindings with our own host code, no C++ shim; **CLAP** (MIT) through `clack-host` | AU (macOS) and LV2 (Linux) later (ADR 0002) |
 | CRDT | **Loro** (MIT), maps and movable lists only; one value per beat; our own undo (ADR 0003) | Fast enough at that grain (§16); version checkout for history. Its undo manager is too slow and not used. Automerge was the fallback and wasn't needed |
 | Music font | **Bravura** (SMuFL, SIL OFL); **Noto Sans** (OFL) for tab numbers and text | Standard notation font; bundled unchanged ([fonts note](../knowledge/music-fonts.md)) |
-| Default sounds | MuseScore General SF3 (MIT) on `rustysynth` with our own SF3 decoding, own SFZ player, NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
+| Default sounds | MuseScore General SF3 (MIT) on `rustysynth` with our own SF3 decoding, the Taktloft Rock Kit (from MuldjordKit3, CC-BY-4.0) on our own SFZ-subset player `crates/sampler` (ADR 0006), NAM core (MIT), own convolution for cab IRs | All redistributable under GPL-3.0 (§12.6) |
 | Server (Phase 2) | Rust (axum); SQLite or Postgres; local disk or S3-compatible storage; WebSocket sync | One binary for hosted and self-hosted |
 | Licence policy | `cargo-deny` + npm licence check + `reuse lint` in CI | Only GPL-3.0-compatible dependencies; SPDX headers (§4.2) |
 
@@ -815,7 +815,10 @@ a blind test, and then as purpose-made DI sessions (tab first, to a click), not 
 Details: `ml/neural/README.md` on `neural-sound` (PR #13).
 
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis. Moved into M2
-(2026-11-19, §17 "Starting M2"): our own player with a kit built from MuldjordKit 3.
+(2026-11-19, §17 "Starting M2"): our own player with a kit built from MuldjordKit 3. Tier 3
+status (2026-11-19): the player (`crates/sampler`) and the kit build (`tools/kitbuild`) are
+built, the kit ships in the installers and loads at start; drums don't play it yet (ADR 0006,
+steps 1 and 2 done).
 
 ### 12.4 Plugins and collaboration
 Plugins exist per machine. When a collaborator lacks one: show it as missing, bypass it, or play
@@ -840,6 +843,11 @@ Check each licence file before shipping.
 
 **Built in (no plugin needed)**
 - General MIDI: MuseScore General SF3, **in the installer** (owner, 2026-11-16; ~38 MB).
+- Drums: the **Taktloft Rock Kit**, built by `tools/kitbuild` from MuldjordKit3 (CC-BY-4.0,
+  credit and list of changes in the installer, `licenses/NOTICES.md` and the handbook's
+  credits page), **in the installer** (2026-11-19; 15.6 MB zip, 69 MB decoded in memory), played
+  by our sampler (ADR 0006). Built from the pinned original zip, byte-identical on every
+  build; fetched by `fetch-sounds.sh` from a release asset (hosting is the owner's decision).
 - Amp: a NAM model player. S4 compared three implementations (ADR 0005): they produce the
   same output, but NAM's own C++ core, with the fast tanh the NAM plugin uses, costs 7 % of a
   128-frame block for a standard capture (3.7 % with AVX2) against ~20 % for the Rust port
@@ -1341,7 +1349,9 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
   - Drums play on **our own multisample player** (`crates/sampler`, a subset of SFZ, velocity
     layers, round robins, hi-hat chokes) instead of the SoundFont, which stays as a
     per-track way back. sfizz is archived and DrumGizmo has no VST3/CLAP, so owning it is the
-    safer path (§12.3, tier 3).
+    safer path (§12.3, tier 3). **Built 2026-11-19** (ADR 0006 steps 1 and 2): `crates/sampler`
+    and `tools/kitbuild`; the kit is in the installers and loads in the background; drums
+    play it from step 3.
   - **The default kit is built from MuldjordKit 3** (DrumGizmo, CC-BY-4.0, a rock/metal kit):
     `tools/kitbuild` mixes its 16 mic channels to stereo and keeps enough velocity layers and
     round robins for the installer, from the pinned original zip; the credit ships with it.

@@ -42,12 +42,17 @@ npm run installers -- --bundles deb,appimage   # or: --bundles nsis on Windows
 
 `npm run installers` first runs `scripts/fetch-sounds.sh`, which downloads MuseScore General
 (~38 MB) into `sounds/` (git-ignored, never committed) and checks its pinned SHA-256; pass a
-local copy as its argument to skip the download. Then it runs the Tauri CLI with
+local copy as its argument to skip the download. It also fetches the drum kit
+`Taktloft_Rock_Kit.zip` (~16 MB, built by `tools/kitbuild`, ADR 0006) from the release asset
+named in the script with `gh` (needs `GH_TOKEN` for a private repository), or copies the file
+named in `TAKTLOFT_KIT_SOURCE`, and checks its pinned SHA-256; `--no-kit` skips it. Then it runs the Tauri CLI with
 `tauri.bundle.json` merged into `tauri.conf.json`. The bundle settings live in that extra file
 so that a plain `cargo build` doesn't need the SoundFont: `tauri-build` refuses to build when a
 listed resource is missing. The installers carry, as resources, `sounds/MuseScore_General.sf3`,
 its licence file (`licenses/MuseScore_General_License.md`, which its MIT licence requires to
-travel with it) and `licenses/` with `NOTICES.md`, the GPL and the fonts' OFL texts.
+travel with it), `sounds/Taktloft_Rock_Kit.zip` and `licenses/` with `NOTICES.md`, the GPL, the
+CC BY 4.0 text (the kit's licence, with the attribution in `NOTICES.md`) and the fonts' OFL
+texts.
 
 Why NSIS and not MSI: NSIS installs per user without administrator rights, builds without
 the WiX toolset and can install WebView2 when it's missing; MSI mainly helps company-wide
@@ -57,12 +62,14 @@ for everything else.
 Where the app looks for the SoundFont (`player::find_soundfont`): `--soundfont`, then
 `$TAKTLOFT_SOUNDFONT`, then `sounds/` next to the program (that's where the Windows installer
 puts it), then `sounds/` in Tauri's resource folder (`/usr/lib/Taktloft` from the `.deb`,
-inside the AppImage), then `sounds/` in the working directory.
+inside the AppImage), then `sounds/` in the working directory. The drum kit
+(`player::find_kit`) is found the same way: `--kit`, `$TAKTLOFT_KIT`, then
+`sounds/Taktloft_Rock_Kit.zip`. `--check-sounds` loads both and fails if one is missing.
 
 ## Running
 
 ```sh
-taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
+taktloft-desktop [FILE] [--soundfont FILE] [--kit FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
                  [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
 ```
 
@@ -74,7 +81,8 @@ taktloft-desktop [FILE] [--soundfont FILE] [--bench-keys N] [--bench-ipc] [--key
 | `--keyboard-test` | Puts the cursor on the first note and prints every key you press: what the keyboard layout made of it (`key`, `code`, modifiers), which action it triggered, and the fret afterwards |
 | `--report FILE` | Appends every printed line to FILE too. On Windows the release app has no console, so use this |
 | `--soundfont FILE` | Plays with this SoundFont instead of the bundled one |
-| `--check-sounds` | Loads the SoundFont without opening a window, prints which file and how long loading took, and quits (exit code 1 if none is usable) |
+| `--kit FILE` | Loads this drum kit (a zip, .sfz or folder) instead of the bundled `Taktloft_Rock_Kit.zip` |
+| `--check-sounds` | Loads the SoundFont and the drum kit without opening a window, prints which files and how long loading took, and quits (exit code 1 if either is not usable) |
 | `--test-inserts PLUGINS` | For load tests: puts this plugin chain (comma-separated, part of each name, `clap:` or `vst3:` first where both exist, e.g. `"ProEQ,clap:DragonflyRoomReverb"`) on every track of the song opened at start. Skipped when the song already has inserts (they are saved like any others, so use a copy of the song) |
 
 Every run prints when the song was opened and when the first page was drawn, counted from

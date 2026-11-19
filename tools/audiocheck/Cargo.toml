@@ -19,6 +19,7 @@ model.workspace = true
 playback.workspace = true
 player.workspace = true
 plugins.workspace = true
+sampler.workspace = true
 synth.workspace = true
 
 [features]

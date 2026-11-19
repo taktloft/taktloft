@@ -17,13 +17,16 @@ guitar.workspace = true
 model.workspace = true
 playback.workspace = true
 plugins.workspace = true
+sampler.workspace = true
 synth.workspace = true
 thiserror.workspace = true
 timing.workspace = true
 
 [dev-dependencies]
 engine.workspace = true
+hound.workspace = true
 io-gp.workspace = true
+zip.workspace = true
 
 [lints]
 workspace = true

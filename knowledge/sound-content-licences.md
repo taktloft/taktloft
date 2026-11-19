@@ -10,7 +10,8 @@ and commercial use allowed, no NC/ND). MuseScore General (MIT, licence file read
 the installers since 2026-11-16, with its licence file. **Drum kits (2026-11-19):** the
 CC0 Karoryfer kits and Virtuosity (a jazz kit) and the CC-BY-4.0 kits from DrumGizmo
 (MuldjordKit 3, a rock/metal kit; DRSKit; CrocellKit) and Wilkinson Audio's Naked Drums
-allow bundling with credit. The CC-BY-SA-3.0 kits (AVL, Salamander) are not GPL-compatible. **Amp captures (2026-11-16):** the only bulk source with an explicit open licence is
+allow bundling with credit. **MuldjordKit3 ships in the installers since 2026-11-19** as the
+Taktloft Rock Kit (see "MuldjordKit3 zip" below). The CC-BY-SA-3.0 kits (AVL, Salamander) are not GPL-compatible. **Amp captures (2026-11-16):** the only bulk source with an explicit open licence is
 `pelennor2170/NAM_models` (GPL-3.0, ~260 A1 captures from 2023, clean to high-gain), but the
 licence was set by the collector, not visibly by each capturer. TONE3000 shows a licence per
 tone (CC0 and CC-BY among the options), yet its site terms forbid bundling or redistributing
@@ -185,6 +186,33 @@ No kit states a General MIDI mapping; we map pieces to GM notes ourselves.
   captures free of the "high-end fizz" some amp sims have, and the free TONE3000 library's
   quality control "non-existent". **reported**: Nail The Mix articles via search, 2026-11-16
 
+## MuldjordKit3 zip: what is inside, and what we ship
+
+Own inspection of the download, 2026-11-19, **verified**. SHA-256
+`db94f910913185ee17c5abb77d285a27476dee979db0ccebdc7ed68404514c96`, 2,536,576,789 bytes,
+357 zip entries (3.9 GB unpacked); the only text files are `README.TXT` and the XML files.
+
+- **Licence text:** only in `README.TXT`: "The MuldjordKit drumkit source files are released under
+  the Creative Commons Attribution 4.0 International License", by Lars Muldjord, version 3.0
+  released 2018-08-07 (its heading reads "DRSKit" by mistake). No separate licence file. The
+  README also says: left and right are as seen by the drummer; snare top and bottom
+  microphones are out of phase.
+- **Audio:** 17 instruments (KdrumL 25 hits, KdrumR 26, Snare 56, SnareRest 13, HihatClosed
+  29, HihatOpen 30 (one file is 0 s long), Tom1 11, Tom2 13, Tom3 15, Tom4 20, RideL 10,
+  RideLBell 3, RideR 10, RideRBell 8, CrashL 9, CrashR 12, China 12), each hit one 16-channel
+  WAV, 32-bit float, 44.1 kHz; velocity is a continuous "power" per hit. No samples for pedal
+  or half-open hi-hat, rim shot, side stick, splash or chokes.
+- **What we ship (CC BY 4.0 conditions):** attribution "Drum samples provided by DrumGizmo.org",
+  author, version and licence link, and an indication of changes, in the kit's own
+  `CREDITS.md`, in `apps/desktop/licenses/NOTICES.md` (installed under `licenses/`), with
+  `LICENSES/CC-BY-4.0.txt` as `licenses/CC-BY-4.0.txt`, and in the handbook's credits page
+  (English and German). The changed kit is shared under CC BY 4.0. Changes: mixed to stereo,
+  hits selected, tails cut and faded, 16-bit FLAC, some keys use other hits or changed
+  copies of hits. Built by `tools/kitbuild` ([ADR 0006](../docs/adr/0006-virtual-instruments.md)).
+- **"SnareRest" is not a side stick:** measured on the stereo mix, its spectrum matches the
+  snare (centroid ~400 Hz) and it rings longer (-30 dB after 0.35 s against 0.15 s), so the
+  side-stick keys use the softest snare hits instead. Not listened to yet (2026-11-19).
+
 ## Dead ends
 
 - Kalthallen Cabs Free: licence is said to be in an "IR Readme.pdf" on cabs.kalthallen.de;
@@ -201,7 +229,8 @@ No kit states a General MIDI mapping; we map pieces to GM notes ourselves.
 
 ## Open questions
 
-- Read the licence files shipped inside the drum kits we use (MuldjordKit's zip).
+- (Done 2026-11-19: MuldjordKit3's zip has its licence only in README.TXT, see above.) Other
+  kits' zips are unread.
 - `NAM_models`: did the capturers agree to GPL-3.0? Ask the maintainer or a capturer (e.g.
   via the repository's issues); until then, shipping them carries some risk.
 - Which of the candidate captures are amp-only and which include a cab? (Listen.)
@@ -228,3 +257,5 @@ No kit states a General MIDI mapping; we map pieces to GM notes ourselves.
   shipped yet); Guitarix cabinets shipped, see dsp-amp-modelling
 - 2026-11-19: drum kits re-checked for M2 (DrumGizmo kits, Naked Drums, Karoryfer, AVL, Salamander; Virtuosity is a jazz kit); sfizz archived (verified); GM-like libraries. Condensed: old drum-kit table replaced
 - 2026-11-19: linked to virtual-instruments
+- 2026-11-19: MuldjordKit3 zip inspected (licence only in README.TXT, hits, missing
+  articulations) and shipped as the Taktloft Rock Kit with its credit; SnareRest is no side stick

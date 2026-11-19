@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The installers now include the *Taktloft Rock Kit*, a sampled acoustic drum kit made from
+  *MuldjordKit3* by Lars Muldjord (CC BY 4.0). Taktloft loads it at start; drums will play it
+  in the next version. `--check-sounds` reports it, and the credits are in
+  [Credits and licences](/reference/credits/) and in the installer's `licenses` folder
+  ([Install Taktloft](/getting-started/install/)).
 - Playback polish: starting in the middle of a held note, at a loop's start or after the
   count-in now sounds the notes that are still ringing; changes you make while the song
   plays are heard from where the music is; the mixer and the plugins (with their settings)

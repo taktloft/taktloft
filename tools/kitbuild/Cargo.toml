@@ -1,0 +1,27 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "kitbuild"
+description = "Builds the Taktloft Rock Kit (SFZ + FLAC in a zip) from MuldjordKit3 (ADR 0006)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+anyhow.workspace = true
+clap.workspace = true
+flacenc.workspace = true
+hound.workspace = true
+roxmltree.workspace = true
+sha2.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+audio.workspace = true
+sampler.workspace = true
+
+[lints]
+workspace = true

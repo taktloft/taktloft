@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "sampler"
+description = "Built-in sample player for drum kits: an SFZ subset, FLAC and WAV (ADR 0006)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+audio.workspace = true
+claxon.workspace = true
+hound.workspace = true
+thiserror.workspace = true
+zip.workspace = true
+
+[dev-dependencies]
+flacenc.workspace = true
+
+[lints]
+workspace = true

@@ -12,7 +12,9 @@
     "resources": {
       "sounds/MuseScore_General.sf3": "sounds/MuseScore_General.sf3",
       "licenses/MuseScore_General_License.md": "sounds/MuseScore_General_License.md",
+      "sounds/Taktloft_Rock_Kit.zip": "sounds/Taktloft_Rock_Kit.zip",
       "licenses/NOTICES.md": "licenses/NOTICES.md",
+      "../../LICENSES/CC-BY-4.0.txt": "licenses/CC-BY-4.0.txt",
       "../../LICENSES/GPL-3.0-or-later.txt": "licenses/GPL-3.0-or-later.txt",
       "../../crates/layout/fonts/Bravura-OFL.txt": "licenses/Bravura-OFL.txt",
       "../../crates/layout/fonts/NotoSans-OFL.txt": "licenses/NotoSans-OFL.txt"

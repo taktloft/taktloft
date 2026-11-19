@@ -84,6 +84,10 @@ struct Args {
     /// SoundFont for playback (default: TAKTLOFT_SOUNDFONT, or sounds/MuseScore_General.sf3)
     #[arg(long)]
     soundfont: Option<PathBuf>,
+    /// Drum kit (default: TAKTLOFT_KIT, or sounds/Taktloft_Rock_Kit.zip); loads in the
+    /// background, drums don't play it yet
+    #[arg(long)]
+    kit: Option<PathBuf>,
     /// Where to cache the list of installed plugins (default: none, scan on every start)
     #[arg(long)]
     plugin_cache: Option<PathBuf>,
@@ -121,6 +125,7 @@ fn main() -> Result<()> {
     let engine = Arc::new(Mutex::new(engine));
     let font = player::find_soundfont(args.soundfont.as_deref(), None);
     let mut session = player::Session::new(font, Default::default());
+    session.load_kit(player::find_kit(args.kit.as_deref(), None));
     if let Some(cache) = &args.plugin_cache {
         session.set_plugin_cache(cache.clone());
     }
