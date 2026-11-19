@@ -124,6 +124,70 @@ pub struct Meta {
     pub notices: String,
 }
 
+/// One text field of [`Meta`].
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum MetaField {
+    Title,
+    Subtitle,
+    Artist,
+    Album,
+    Words,
+    Music,
+    Copyright,
+    Tabber,
+    Instructions,
+    Notices,
+}
+
+impl MetaField {
+    /// Every field, in the order the store lists them.
+    pub const ALL: [MetaField; 10] = [
+        MetaField::Title,
+        MetaField::Subtitle,
+        MetaField::Artist,
+        MetaField::Album,
+        MetaField::Words,
+        MetaField::Music,
+        MetaField::Copyright,
+        MetaField::Tabber,
+        MetaField::Instructions,
+        MetaField::Notices,
+    ];
+}
+
+impl Meta {
+    pub fn get(&self, field: MetaField) -> &str {
+        match field {
+            MetaField::Title => &self.title,
+            MetaField::Subtitle => &self.subtitle,
+            MetaField::Artist => &self.artist,
+            MetaField::Album => &self.album,
+            MetaField::Words => &self.words,
+            MetaField::Music => &self.music,
+            MetaField::Copyright => &self.copyright,
+            MetaField::Tabber => &self.tabber,
+            MetaField::Instructions => &self.instructions,
+            MetaField::Notices => &self.notices,
+        }
+    }
+
+    pub fn set(&mut self, field: MetaField, text: String) {
+        let target = match field {
+            MetaField::Title => &mut self.title,
+            MetaField::Subtitle => &mut self.subtitle,
+            MetaField::Artist => &mut self.artist,
+            MetaField::Album => &mut self.album,
+            MetaField::Words => &mut self.words,
+            MetaField::Music => &mut self.music,
+            MetaField::Copyright => &mut self.copyright,
+            MetaField::Tabber => &mut self.tabber,
+            MetaField::Instructions => &mut self.instructions,
+            MetaField::Notices => &mut self.notices,
+        };
+        *target = text;
+    }
+}
+
 /// A bar line-to-bar line slice of the song, shared by all tracks.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MasterBar {
@@ -142,6 +206,69 @@ pub struct MasterBar {
     pub triplet_feel: TripletFeel,
     pub double_bar: bool,
     pub free_time: bool,
+}
+
+/// Everything about a master bar except its ID (its section and tempo changes live
+/// elsewhere).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MasterBarProperties {
+    pub time_signature: TimeSignature,
+    pub key_signature: KeySignature,
+    pub repeat_start: bool,
+    pub repeat_end: Option<u32>,
+    pub alternate_endings: u32,
+    pub targets: Vec<DirectionTarget>,
+    pub jumps: Vec<DirectionJump>,
+    pub triplet_feel: TripletFeel,
+    pub double_bar: bool,
+    pub free_time: bool,
+}
+
+impl MasterBar {
+    pub fn properties(&self) -> MasterBarProperties {
+        MasterBarProperties {
+            time_signature: self.time_signature,
+            key_signature: self.key_signature,
+            repeat_start: self.repeat_start,
+            repeat_end: self.repeat_end,
+            alternate_endings: self.alternate_endings,
+            targets: self.targets.clone(),
+            jumps: self.jumps.clone(),
+            triplet_feel: self.triplet_feel,
+            double_bar: self.double_bar,
+            free_time: self.free_time,
+        }
+    }
+
+    pub fn set_properties(&mut self, p: MasterBarProperties) {
+        self.time_signature = p.time_signature;
+        self.key_signature = p.key_signature;
+        self.repeat_start = p.repeat_start;
+        self.repeat_end = p.repeat_end;
+        self.alternate_endings = p.alternate_endings;
+        self.targets = p.targets;
+        self.jumps = p.jumps;
+        self.triplet_feel = p.triplet_feel;
+        self.double_bar = p.double_bar;
+        self.free_time = p.free_time;
+    }
+
+    /// A master bar with these properties.
+    pub fn with_properties(id: Id, p: MasterBarProperties) -> MasterBar {
+        MasterBar {
+            id,
+            time_signature: p.time_signature,
+            key_signature: p.key_signature,
+            repeat_start: p.repeat_start,
+            repeat_end: p.repeat_end,
+            alternate_endings: p.alternate_endings,
+            targets: p.targets,
+            jumps: p.jumps,
+            triplet_feel: p.triplet_feel,
+            double_bar: p.double_bar,
+            free_time: p.free_time,
+        }
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
@@ -218,6 +345,26 @@ pub struct TempoChange {
     pub beat_unit: Rational,
     /// The tempo changes gradually (linearly) from here to the next tempo change.
     pub ramp_to_next: bool,
+}
+
+/// A tempo without its place: what a tempo change says.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Tempo {
+    pub quarters_per_minute: f64,
+    pub beats_per_minute: f64,
+    pub beat_unit: Rational,
+    pub ramp_to_next: bool,
+}
+
+impl TempoChange {
+    pub fn tempo(&self) -> Tempo {
+        Tempo {
+            quarters_per_minute: self.quarters_per_minute,
+            beats_per_minute: self.beats_per_minute,
+            beat_unit: self.beat_unit,
+            ramp_to_next: self.ramp_to_next,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -383,6 +530,16 @@ pub struct Beat {
     pub notes: Vec<Note>,
 }
 
+/// Everything about a beat except its ID and notes.
+#[derive(Clone, Debug, PartialEq)]
+pub struct BeatProperties {
+    pub duration: Duration,
+    pub grace: Option<Grace>,
+    pub dynamic: Dynamic,
+    pub stroke: Option<Stroke>,
+    pub marks: BeatMarks,
+}
+
 /// Marks on a beat that Guitar Pro stores per beat (or per note, but meant for the beat).
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct BeatMarks {
@@ -443,6 +600,37 @@ pub enum StrokeKind {
 }
 
 impl Beat {
+    pub fn properties(&self) -> BeatProperties {
+        BeatProperties {
+            duration: self.duration,
+            grace: self.grace,
+            dynamic: self.dynamic,
+            stroke: self.stroke,
+            marks: self.marks.clone(),
+        }
+    }
+
+    pub fn set_properties(&mut self, p: BeatProperties) {
+        self.duration = p.duration;
+        self.grace = p.grace;
+        self.dynamic = p.dynamic;
+        self.stroke = p.stroke;
+        self.marks = p.marks;
+    }
+
+    /// A rest with these properties.
+    pub fn rest(id: Id, p: BeatProperties) -> Beat {
+        Beat {
+            id,
+            duration: p.duration,
+            grace: p.grace,
+            dynamic: p.dynamic,
+            stroke: p.stroke,
+            marks: p.marks,
+            notes: Vec::new(),
+        }
+    }
+
     pub fn is_rest(&self) -> bool {
         self.notes.is_empty()
     }
@@ -476,6 +664,58 @@ impl Duration {
             None => Rational::ONE,
         };
         base * dot_factor * tuplet_factor
+    }
+}
+
+impl Duration {
+    /// Writes `length` (whole notes) as a sum of durations, longest first: greedy over the
+    /// note values from long to short, with at most one dot each. `None` if it can't be
+    /// written exactly (a seventh, for example). The tuplet, if any, is given to every part.
+    pub fn decompose(length: Rational, tuplet: Option<Tuplet>) -> Option<Vec<Duration>> {
+        const VALUES: [NoteValue; 11] = [
+            NoteValue::Long,
+            NoteValue::DoubleWhole,
+            NoteValue::Whole,
+            NoteValue::Half,
+            NoteValue::Quarter,
+            NoteValue::Eighth,
+            NoteValue::Sixteenth,
+            NoteValue::ThirtySecond,
+            NoteValue::SixtyFourth,
+            NoteValue::OneHundredTwentyEighth,
+            NoteValue::TwoHundredFiftySixth,
+        ];
+        if length <= Rational::ZERO {
+            return None;
+        }
+        let mut rest = length;
+        let mut parts = Vec::new();
+        while !rest.is_zero() {
+            let mut found = None;
+            for value in VALUES {
+                for dots in [1u8, 0] {
+                    let candidate = Duration {
+                        value,
+                        dots,
+                        tuplet,
+                    };
+                    if candidate.length() <= rest {
+                        found = Some(candidate);
+                        break;
+                    }
+                }
+                if found.is_some() {
+                    break;
+                }
+            }
+            let part = found?;
+            rest = rest - part.length();
+            parts.push(part);
+            if parts.len() > 64 {
+                return None;
+            }
+        }
+        Some(parts)
     }
 }
 
@@ -583,6 +823,8 @@ pub struct NoteEffects {
     /// A trill: the fret (or MIDI note for pitched instruments, as the file gives it) the
     /// note alternates with.
     pub trill: Option<u8>,
+    /// Per-hit loudness (the drum grid's velocity); `None`: the beat's dynamic.
+    pub dynamic: Option<Dynamic>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -601,6 +843,103 @@ pub struct Bend {
     pub middle1: (f32, f32),
     pub middle2: (f32, f32),
     pub destination: (f32, f32),
+}
+
+/// Guitar Pro's articulation bits (`NoteEffects::accent_flags`; knowledge note
+/// `gp-file-format.md`).
+pub mod articulation {
+    pub const STACCATO: u8 = 0x01;
+    pub const HEAVY_ACCENT: u8 = 0x04;
+    pub const ACCENT: u8 = 0x08;
+    pub const TENUTO: u8 = 0x10;
+}
+
+/// Guitar Pro's slide bits (`NoteEffects::slide_flags`).
+pub mod slide {
+    pub const SHIFT: u8 = 0x01;
+    pub const LEGATO: u8 = 0x02;
+    pub const OUT_DOWN: u8 = 0x04;
+    pub const OUT_UP: u8 = 0x08;
+    pub const IN_FROM_BELOW: u8 = 0x10;
+    pub const IN_FROM_ABOVE: u8 = 0x20;
+}
+
+/// The standard drum kit.
+pub mod drums {
+    use super::DrumPiece;
+
+    /// Guitar Pro 7's default drum kit, one piece per General MIDI note: name, staff line,
+    /// MIDI note. Taken from the kit Guitar Pro 7 writes into a new drum track (alphaTab's
+    /// `drum-tabs.gp` test file).
+    const KIT: &[(&str, i8, u8)] = &[
+        ("Kick (hit)", 8, 35),
+        ("Kick (hit)", 7, 36),
+        ("Snare (side stick)", 3, 37),
+        ("Snare (hit)", 3, 38),
+        ("Hand Clap (hit)", 3, 39),
+        ("Electric Snare (hit)", 3, 40),
+        ("Low Floor Tom (hit)", 5, 41),
+        ("Hi-Hat (closed)", -1, 42),
+        ("Very Low Tom (hit)", 6, 43),
+        ("Pedal Hi-Hat (hit)", 9, 44),
+        ("Low Tom (hit)", 5, 45),
+        ("Hi-Hat (open)", -1, 46),
+        ("Mid Tom (hit)", 4, 47),
+        ("High Tom (hit)", 2, 48),
+        ("Crash high (hit)", -2, 49),
+        ("High Floor Tom (hit)", 1, 50),
+        ("Ride (edge)", 0, 51),
+        ("China (hit)", -3, 52),
+        ("Ride (bell)", 0, 53),
+        ("Tambourine (hit)", 3, 54),
+        ("Splash (hit)", -2, 55),
+        ("Cowbell low (hit)", 1, 56),
+        ("Crash medium (hit)", -1, 57),
+        ("Vibraslap (hit)", 28, 58),
+        ("Ride (edge)", 2, 59),
+        ("Bongo High (hit)", -4, 60),
+        ("Bongo Low (hit)", -7, 61),
+        ("Conga high (mute)", 19, 62),
+        ("Conga high (hit)", 14, 63),
+        ("Conga low (hit)", 17, 64),
+        ("Timbale high (hit)", 9, 65),
+        ("Timbale low (hit)", 10, 66),
+        ("Agogo high (hit)", 11, 67),
+        ("Agogo low (hit)", 12, 68),
+        ("Cabasa (hit)", 23, 69),
+        ("Left Maraca (hit)", -12, 70),
+        ("Whistle high (hit)", -17, 71),
+        ("Whistle low (hit)", -11, 72),
+        ("Guiro (hit)", 38, 73),
+        ("Guiro (scrap-return)", 37, 74),
+        ("Claves (hit)", 20, 75),
+        ("Woodblock high (hit)", -10, 76),
+        ("Woodblock low (hit)", -9, 77),
+        ("Cuica (mute)", 29, 78),
+        ("Cuica (open)", 30, 79),
+        ("Triangle (mute)", 26, 80),
+        ("Triangle (hit)", 27, 81),
+        ("Shaker (hit)", -23, 82),
+        ("Castanets (hit)", 21, 85),
+        ("Surdo (hit)", 36, 86),
+        ("Surdo (mute)", 35, 87),
+    ];
+
+    /// The kit of a new drum track.
+    pub fn gm_kit() -> Vec<DrumPiece> {
+        KIT.iter()
+            .map(|&(name, staff_line, midi_note)| DrumPiece {
+                name: name.to_string(),
+                staff_line,
+                midi_note,
+            })
+            .collect()
+    }
+
+    /// The index in [`gm_kit`] of the first piece that plays `midi`.
+    pub fn gm_piece_for(midi: u8) -> Option<usize> {
+        KIT.iter().position(|&(_, _, note)| note == midi)
+    }
 }
 
 impl Score {
@@ -657,6 +996,55 @@ mod tests {
             duration(NoteValue::Long, 0, None).length(),
             Rational::integer(4)
         );
+    }
+
+    #[test]
+    fn decomposes_lengths_into_durations() {
+        let d = |value, dots| Duration {
+            value,
+            dots,
+            tuplet: None,
+        };
+        assert_eq!(
+            Duration::decompose(Rational::new(3, 8), None),
+            Some(vec![d(NoteValue::Quarter, 1)])
+        );
+        assert_eq!(
+            Duration::decompose(Rational::new(5, 16), None),
+            Some(vec![d(NoteValue::Quarter, 0), d(NoteValue::Sixteenth, 0)])
+        );
+        let triplet = Some(Tuplet {
+            actual: 3,
+            normal: 2,
+        });
+        assert_eq!(
+            Duration::decompose(Rational::new(1, 12), triplet),
+            Some(vec![Duration {
+                value: NoteValue::Eighth,
+                dots: 0,
+                tuplet: triplet
+            }])
+        );
+        assert_eq!(Duration::decompose(Rational::new(1, 7), None), None);
+        assert_eq!(Duration::decompose(Rational::ZERO, None), None);
+        // A whole note and a half.
+        assert_eq!(
+            Duration::decompose(Rational::new(3, 2), None),
+            Some(vec![d(NoteValue::Whole, 1)])
+        );
+    }
+
+    #[test]
+    fn meta_fields_are_read_and_written() {
+        let mut meta = Meta::default();
+        for (index, field) in MetaField::ALL.into_iter().enumerate() {
+            meta.set(field, format!("text {index}"));
+        }
+        for (index, field) in MetaField::ALL.into_iter().enumerate() {
+            assert_eq!(meta.get(field), format!("text {index}"));
+        }
+        assert_eq!(meta.title, "text 0");
+        assert_eq!(meta.notices, "text 9");
     }
 
     #[test]

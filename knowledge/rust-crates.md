@@ -92,7 +92,7 @@ name `time` is taken by a widely used crates.io crate, so our time crate is call
 
 | Crate | Version | Licence | Use |
 |---|---|---|---|
-| loro | 1.17.1 | MIT | CRDT store of the document (`crates/document`); built with `default-features = false` (no counter container) |
+| loro | 1.18.0 | MIT | CRDT store of the document (`crates/document`); built with `default-features = false` (no counter container) |
 
 **verified**: `cargo info loro`, `cargo deny check` (passes with the exceptions below),
 2026-11-10. Everything else about Loro is in [loro-crdt](loro-crdt.md).
@@ -169,9 +169,10 @@ passes. Details on NAM implementations, including the ones not chosen:
   done nothing since PR#830; with it, 0.21 rejects the config. **verified**: own runs and the
   [changelog](https://github.com/EmbarkStudios/cargo-deny/blob/0.21.0/CHANGELOG.md),
   2026-11-19. `scripts/cloud-setup.sh` installs 0.21.0.
-- Loro 1.18.0 is out and no longer depends on `im` (so `bitmaps`, `sized-chunks` go too);
-  `cargo update -p loro` builds and passes the tests. Not adopted yet. **verified**:
-  `cargo update --dry-run`, own test run, 2026-11-19
+- Loro 1.18.0 is adopted (2026-11-19): it replaces `im` (and with it `bitmaps`,
+  `sized-chunks`) by `imbl`; their three exceptions are gone from `deny.toml`, only
+  `atomic-polyfill` (via `heapless` 0.7 / `postcard`) is left. **verified**: `cargo update -p
+  loro`, `cargo tree -i`, `cargo deny check`, own test run, 2026-11-19
 - `[profile.dev.package."*"] opt-level = 2` in the workspace `Cargo.toml` optimizes all
   dependencies (not our crates) in debug and test builds: one longer first build, then the
   document tests on the corpus take 6 s instead of 60 s. **verified**: own measurement,

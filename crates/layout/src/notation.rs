@@ -299,12 +299,7 @@ pub fn harmonic_notehead(value: NoteValue) -> Smufl {
     }
 }
 
-/// Guitar Pro's articulation bits (`NoteEffects::accent_flags`; knowledge note
-/// `gp-file-format.md`).
-pub const STACCATO: u8 = 0x01;
-pub const HEAVY_ACCENT: u8 = 0x04;
-pub const ACCENT: u8 = 0x08;
-pub const TENUTO: u8 = 0x10;
+pub use model::articulation::{ACCENT, HEAVY_ACCENT, STACCATO, TENUTO};
 
 /// The articulation marks of a note, nearest to the notehead first: staccato, tenuto, then
 /// accent or heavy accent (marcato). `above`: the glyphs for above the note.
@@ -325,13 +320,11 @@ pub fn articulation_glyphs(flags: u8, above: bool) -> Vec<Smufl> {
     glyphs
 }
 
-/// Guitar Pro's slide bits (`NoteEffects::slide_flags`).
-pub const SLIDE_SHIFT: u8 = 0x01;
-pub const SLIDE_LEGATO: u8 = 0x02;
-pub const SLIDE_OUT_DOWN: u8 = 0x04;
-pub const SLIDE_OUT_UP: u8 = 0x08;
-pub const SLIDE_IN_FROM_BELOW: u8 = 0x10;
-pub const SLIDE_IN_FROM_ABOVE: u8 = 0x20;
+pub use model::slide::{
+    IN_FROM_ABOVE as SLIDE_IN_FROM_ABOVE, IN_FROM_BELOW as SLIDE_IN_FROM_BELOW,
+    LEGATO as SLIDE_LEGATO, OUT_DOWN as SLIDE_OUT_DOWN, OUT_UP as SLIDE_OUT_UP,
+    SHIFT as SLIDE_SHIFT,
+};
 
 /// A bend as drawn in tab: the bend at the start (a pre-bend, 0 for none) and the heights it
 /// moves to after that, in hundredths of a whole tone (100 = "full"), rounded to quarter

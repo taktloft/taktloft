@@ -11,7 +11,7 @@
 //! **Update** (engine → UI), the answer to every request:
 //!
 //! ```text
-//! "TKLU"  u32 version (3)  u32 flags  u32 view generation
+//! "TKLU"  u32 version (4)  u32 flags  u32 view generation
 //! f32 × 4 timings in µs: operation, layout, encoding, total
 //! if flags & RESET:   f32 system height
 //!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
@@ -20,6 +20,8 @@
 //!                     u32 n, n × track:  u8 instrument kind, u8 strings, u8 MIDI program,
 //!                                        u8 shown (1) or hidden (0), string name
 //!                     string: title
+//!                     u32 n, n × id: master bars, in order
+//!                     u32 m, m × section:  u32 first bar, id, string letter, string name
 //! if flags & OFFSETS: u32 n, (n + 1) × f32: left edge of every column, then the end
 //!                     (page view: x within its system, and the end of the last column)
 //!                     u32 m, m × system:  u32 first column, u32 end column, f32 width of the
@@ -31,24 +33,38 @@
 //!                     (layout::display: 16, 24, 16, 36 and 24 bytes per item)
 //! ```
 //!
+//! After the columns, in this order, each only if its flag is set:
+//!
+//! ```text
+//! FLAG_CURSOR (16):    id staff, id bar, id beat (all 0xFF = end slot), u8 voice, u8 string,
+//!                      u16 0, u32 column (44 bytes)
+//! FLAG_SELECTION (32): the selection (see `edit`)
+//! FLAG_PROBLEM (64):   u32 code (`edit::Problem`), string detail
+//! FLAG_TITLE (128):    string title (the song information changed)
+//! FLAG_DIRTY (256):    no payload; the document changed since it was last saved
+//! ```
+//!
 //! In the page view, the start of a system (the clefs and key signature before its first
 //! column) travels as a column with the index `START | first column`, without hit-test data.
 //!
 //! A string is `u32` byte length, UTF-8, zero bytes up to the next multiple of four.
 //!
-//! **Edit command** (UI → engine), 52 bytes:
+//! **Edit command** (UI → engine). The legacy command is 52 bytes:
 //!
 //! ```text
 //! u8 kind  u8 voice  u8 string  u8 fret   id staff  id bar  id beat  id note (all 0xFF: none)
 //! ```
+//!
+//! The editor's commands (version 2, marker byte `0xE0`) are described in [`crate::edit`].
 
 use layout::display::{encode_bars, encode_beats, encode_notes};
 use layout::{Column, Layout};
 use model::{Id, InstrumentKind, Score};
 
 /// The update format's version: 2 added each track's instrument and whether it is shown; 3
-/// the systems of the page view.
-pub const VERSION: u32 = 3;
+/// the systems of the page view; 4 the master bars and sections in a reset, and the cursor,
+/// selection, problem, title and dirty sections.
+pub const VERSION: u32 = 4;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;
@@ -57,6 +73,11 @@ pub const FLAG_RESET: u32 = 1;
 pub const FLAG_OFFSETS: u32 = 2;
 pub const FLAG_CAN_UNDO: u32 = 4;
 pub const FLAG_CAN_REDO: u32 = 8;
+pub const FLAG_CURSOR: u32 = 16;
+pub const FLAG_SELECTION: u32 = 32;
+pub const FLAG_PROBLEM: u32 = 64;
+pub const FLAG_TITLE: u32 = 128;
+pub const FLAG_DIRTY: u32 = 256;
 
 /// What a request cost inside the engine, in microseconds.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -67,6 +88,15 @@ pub struct Timings {
     pub total: f32,
 }
 
+/// What a command adds to its update.
+#[derive(Default)]
+pub(crate) struct Extras<'a> {
+    /// The cursor and the column of its bar.
+    pub cursor: Option<(crate::edit::CursorRef, u32)>,
+    pub selection: Option<&'a crate::edit::Selection>,
+    pub problem: Option<(u32, &'a str)>,
+}
+
 pub(crate) struct Update<'a> {
     pub flags: u32,
     pub generation: u32,
@@ -74,6 +104,7 @@ pub(crate) struct Update<'a> {
     pub score: &'a Score,
     pub layout: &'a Layout,
     pub columns: &'a [usize],
+    pub extras: Extras<'a>,
 }
 
 /// Byte offset of the timings in an update, so the total can be filled in last.
@@ -84,6 +115,25 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
     let mut out = Vec::with_capacity(4096);
     out.extend_from_slice(b"TKLU");
     put_u32(&mut out, VERSION);
+    let mut update_flags = update.flags;
+    if update.extras.cursor.is_some() {
+        update_flags |= FLAG_CURSOR;
+    }
+    if update.extras.selection.is_some() {
+        update_flags |= FLAG_SELECTION;
+    }
+    if update.extras.problem.is_some() {
+        update_flags |= FLAG_PROBLEM;
+    }
+    let update = &Update {
+        flags: update_flags,
+        extras: Extras {
+            cursor: update.extras.cursor,
+            selection: update.extras.selection,
+            problem: update.extras.problem,
+        },
+        ..*update
+    };
     put_u32(&mut out, update.flags);
     put_u32(&mut out, update.generation);
     let t = update.timings;
@@ -128,6 +178,17 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
             put_string(&mut out, &track.name);
         }
         put_string(&mut out, &update.score.meta.title);
+        put_u32(&mut out, update.score.master_bars.len() as u32);
+        for bar in &update.score.master_bars {
+            put_id(&mut out, bar.id);
+        }
+        put_u32(&mut out, update.score.sections.len() as u32);
+        for section in &update.score.sections {
+            put_u32(&mut out, section.first_bar as u32);
+            put_id(&mut out, section.id);
+            put_string(&mut out, &section.letter);
+            put_string(&mut out, &section.name);
+        }
     }
     if update.flags & FLAG_OFFSETS != 0 {
         let offsets = layout.offsets();
@@ -174,6 +235,28 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
         encode_bars(&column.bars, &mut out);
         encode_beats(&column.beats, &mut out);
         encode_notes(&column.notes, &mut out);
+    }
+    if let Some((cursor, column)) = &update.extras.cursor {
+        put_id(&mut out, cursor.staff);
+        put_id(&mut out, cursor.bar);
+        match cursor.beat {
+            Some(beat) => put_id(&mut out, beat),
+            None => out.extend_from_slice(&[0xFF; 12]),
+        }
+        out.push(cursor.voice);
+        out.push(cursor.string);
+        out.extend_from_slice(&[0, 0]);
+        put_u32(&mut out, *column);
+    }
+    if let Some(selection) = update.extras.selection {
+        crate::edit::encode_selection(selection, &mut out);
+    }
+    if let Some((code, detail)) = update.extras.problem {
+        put_u32(&mut out, code);
+        put_string(&mut out, detail);
+    }
+    if update.flags & FLAG_TITLE != 0 {
+        put_string(&mut out, &update.score.meta.title);
     }
     out
 }

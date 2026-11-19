@@ -15,8 +15,15 @@
 //! part of the undo is skipped. Loro's own undo manager is not used: it gets slower with
 //! every step and with the size of the document (ADR 0003).
 //!
-//! This is the set spike S1 needs to measure editing, undo and merging. M2 adds the rest
-//! (effects, ties, tracks, tempo, sections, song information).
+//! The set covers what the editor needs: notes (pitch, effects, ties, moving), beats and
+//! their properties, bars and their properties, sections, tempo, song information, tracks
+//! and tunings. How each one merges with the same operation on another replica is listed
+//! in ADR 0003: operations in voice lists are last-writer-wins per beat, map operations
+//! last-writer-wins per key, and inserts are always both kept.
+//!
+//! Operations that create things give them fresh IDs ([`Document::created`] lists them);
+//! the ones that delete things never delete a container, only the reference in an ordered
+//! list, so an undo (or a bandmate's concurrent edit) finds everything where it was.
 //!
 //! Operations don't judge the music: a bar may end up too full or too empty (rule 4), and a
 //! meter region may stop fitting its master bars. The model reports such things; the store
@@ -24,12 +31,13 @@
 
 use loro::{LoroMap, LoroMovableList};
 use model::{
-    Bar, Beat, Clef, Duration, Dynamic, Id, KeySignature, LocalBar, MasterBar, MeterRegion, Note,
-    NoteEffects, NotePitch, TripletFeel,
+    Bar, Beat, BeatProperties, Clef, Duration, Dynamic, Id, Instrument, LocalBar, MasterBar,
+    MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch, Tempo,
 };
+use model::{KeySignature, TripletFeel};
 use timing::TimeSignature;
 
-use crate::codec;
+use crate::codec::{self, SectionMark};
 use crate::schema;
 use crate::{Document, Error};
 
@@ -53,6 +61,41 @@ pub struct BeatRef {
 pub struct NoteRef {
     pub beat: BeatRef,
     pub note: Id,
+}
+
+/// The letter and name of a section.
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct SectionText {
+    pub letter: String,
+    pub name: String,
+}
+
+/// One property of a track.
+#[derive(Clone, PartialEq, Debug)]
+pub enum TrackProperty {
+    Name(String),
+    ShortName(String),
+    Color([u8; 3]),
+    Instrument(Instrument),
+}
+
+/// A track to add: its staves start empty.
+#[derive(Clone, PartialEq, Debug)]
+pub struct NewTrack {
+    pub name: String,
+    pub short_name: String,
+    pub color: [u8; 3],
+    pub instrument: Instrument,
+    pub staves: Vec<NewStaff>,
+}
+
+#[derive(Clone, PartialEq, Eq, Debug)]
+pub struct NewStaff {
+    /// MIDI pitch of each open string, lowest first.
+    pub tuning: Vec<u8>,
+    pub capo_fret: u8,
+    /// The clef of every bar of the staff, also of bars that others insert later.
+    pub clef: Clef,
 }
 
 #[derive(Clone, PartialEq, Debug)]
@@ -127,6 +170,109 @@ pub enum Op {
         staff: Id,
         region: Id,
     },
+    /// Replaces the effects of a note. (The pitch and the tie have their own operations.)
+    SetNoteEffects {
+        note: NoteRef,
+        effects: NoteEffects,
+    },
+    SetTie {
+        note: NoteRef,
+        tied: bool,
+    },
+    /// Moves a note to another beat (of the same voice or another), or to another string
+    /// within its own beat, and gives it `pitch` there. The note keeps its ID, so what is
+    /// anchored to it (comments) follows. If the target beat has a note on that string,
+    /// pitch or drum piece already, the operation fails with [`Error::Occupied`] and
+    /// changes nothing.
+    MoveNote {
+        note: NoteRef,
+        to: BeatRef,
+        pitch: NotePitch,
+    },
+    /// Removes all notes of a beat: it becomes a rest.
+    ClearNotes {
+        beat: BeatRef,
+    },
+    /// Sets duration, grace, dynamic, stroke and marks of a beat at once.
+    SetBeatProperties {
+        beat: BeatRef,
+        properties: BeatProperties,
+    },
+    /// Inserts beats in front of the beat `before`, or at the end of the voice. The beats
+    /// and their notes get fresh IDs (like [`Op::SetVoice`]); the IDs are listed by
+    /// [`Document::created`], all beats first, then all notes.
+    InsertBeats {
+        voice: VoiceRef,
+        before: Option<Id>,
+        beats: Vec<Beat>,
+    },
+    /// Sets everything about a master bar except its section.
+    SetMasterBarProperties {
+        bar: Id,
+        properties: MasterBarProperties,
+    },
+    /// Inserts empty bars with these properties for all tracks in front of the master bar
+    /// `before`, or at the end, in one write. The clefs come from the neighbouring bar.
+    /// Creates the master bars ([`Document::created`] lists them in order).
+    InsertMasterBars {
+        before: Option<Id>,
+        bars: Vec<MasterBarProperties>,
+    },
+    /// Sets or removes the section that starts at a master bar. An existing section keeps its
+    /// ID.
+    SetSection {
+        bar: Id,
+        section: Option<SectionText>,
+    },
+    /// Adds a tempo change at `offset` (whole notes from the start) of a master bar.
+    /// Creates the change.
+    AddTempoChange {
+        bar: Id,
+        offset: timing::Rational,
+        tempo: Tempo,
+    },
+    SetTempoChange {
+        change: Id,
+        bar: Id,
+        offset: timing::Rational,
+        tempo: Tempo,
+    },
+    RemoveTempoChange {
+        change: Id,
+    },
+    /// Sets a field of the song information; an empty text removes it.
+    SetMeta {
+        field: MetaField,
+        text: String,
+    },
+    /// Adds a track in front of the track `before`, or at the end. Creates the track and
+    /// its staves ([`Document::created`]: the track, then the staves).
+    AddTrack {
+        before: Option<Id>,
+        track: NewTrack,
+    },
+    /// Removes a track from the list of tracks. Its staves and notes stay in the store,
+    /// invisible, so that undo (and what others wrote into it meanwhile) brings back
+    /// everything.
+    RemoveTrack {
+        track: Id,
+    },
+    MoveTrack {
+        track: Id,
+        before: Option<Id>,
+    },
+    SetTrackProperty {
+        track: Id,
+        property: TrackProperty,
+    },
+    SetTuning {
+        staff: Id,
+        tuning: Vec<u8>,
+    },
+    SetCapo {
+        staff: Id,
+        fret: u8,
+    },
 }
 
 /// Everything [`Document::perform`] can do: the public operations, and the actions that put
@@ -164,6 +310,39 @@ pub(crate) enum Action {
         staff: Id,
         region: MeterRegion,
     },
+    /// Puts cleared notes back into their beat, each at the position it had (ascending);
+    /// notes that are there already are skipped.
+    PutNotes {
+        beat: BeatRef,
+        notes: Vec<(usize, Note)>,
+    },
+    /// Takes a note out of the beat it was moved to and puts it back into the one it came
+    /// from, with the pitch and the position it had. `note.beat` is where it is now.
+    MoveNoteBack {
+        note: NoteRef,
+        to: BeatRef,
+        pitch: NotePitch,
+        position: usize,
+    },
+    /// Sets the section mark of a master bar exactly, with its ID, or removes it.
+    PutSection {
+        bar: Id,
+        mark: Option<SectionMark>,
+    },
+    /// Puts a removed tempo change back as it was stored.
+    PutTempo {
+        change: Id,
+        stored: Vec<u8>,
+    },
+    /// Puts a removed track back into the list of tracks in front of the track `before`, or
+    /// at the end if that track is gone. The track's own maps were never removed.
+    PutTrack {
+        track: Id,
+        before: Option<Id>,
+    },
+    /// Several actions in one: each is performed, those whose target no longer exists are
+    /// skipped, and the inverse is the several inverses in the opposite order.
+    Several(Vec<Action>),
 }
 
 impl Document {
@@ -276,6 +455,84 @@ impl Document {
                 });
                 Ok((None, undo))
             }
+            Action::PutNotes {
+                beat: target,
+                notes,
+            } => {
+                let (list, index, mut beat) = self.find_beat(target)?;
+                let mut put = Vec::new();
+                for (position, note) in notes {
+                    if beat.notes.iter().any(|known| known.id == note.id) {
+                        continue;
+                    }
+                    put.push(note.id);
+                    beat.notes.insert(position.min(beat.notes.len()), note);
+                }
+                check_note_count(beat.notes.len())?;
+                if !put.is_empty() {
+                    list.set(index, codec::encode_beat(&beat))?;
+                }
+                let undo = put
+                    .into_iter()
+                    .map(|note| {
+                        Action::Op(Op::RemoveNote {
+                            note: NoteRef { beat: target, note },
+                        })
+                    })
+                    .collect();
+                Ok((None, Action::Several(undo)))
+            }
+            Action::MoveNoteBack {
+                note,
+                to,
+                pitch,
+                position,
+            } => self.move_note(note, to, pitch, Some(position)),
+            Action::PutSection { bar, mark } => {
+                let list = self.store.get_movable_list(schema::MASTER_BARS);
+                let index = schema::find_master_bar(&list, bar)?
+                    .ok_or(Error::NotFound("master bar", bar))?;
+                let stored = schema::stored_master_bar(&list, index)?;
+                let (master, old) = codec::decode_master_bar(&stored)?;
+                if old != mark {
+                    list.set(index, codec::encode_master_bar(&master, mark.as_ref()))?;
+                }
+                Ok((None, Action::PutSection { bar, mark: old }))
+            }
+            Action::PutTempo { change, stored } => {
+                if schema::stored_tempo(&self.store, change)?.is_some() {
+                    return Err(Error::AlreadyExists("tempo change", change));
+                }
+                self.store
+                    .get_map(schema::TEMPO)
+                    .insert(&change.to_string(), stored)?;
+                Ok((None, Action::Op(Op::RemoveTempoChange { change })))
+            }
+            Action::PutTrack { track, before } => {
+                let list = self.store.get_movable_list(schema::TRACKS);
+                if schema::find_track(&list, track)?.is_some() {
+                    return Err(Error::AlreadyExists("track", track));
+                }
+                let index = match before {
+                    Some(before) => schema::find_track(&list, before)?,
+                    None => None,
+                };
+                list.insert(index.unwrap_or(list.len()), codec::encode_id(track))?;
+                Ok((None, Action::Op(Op::RemoveTrack { track })))
+            }
+            Action::Several(actions) => {
+                let mut inverse = Vec::with_capacity(actions.len());
+                for action in actions {
+                    match self.perform(action) {
+                        Ok((_, undo)) => inverse.push(undo),
+                        // Somebody else's change got there first: nothing to do for it.
+                        Err(Error::NotFound(..) | Error::AlreadyExists(..)) => {}
+                        Err(error) => return Err(error),
+                    }
+                }
+                inverse.reverse();
+                Ok((None, Action::Several(inverse)))
+            }
         }
     }
 
@@ -302,7 +559,7 @@ impl Document {
             } => {
                 let (list, index, mut beat) = self.find_beat(target)?;
                 check_note_count(beat.notes.len() + 1)?;
-                let id = self.ids.next_id();
+                let id = self.new_id();
                 beat.notes.push(Note {
                     id,
                     pitch,
@@ -362,7 +619,7 @@ impl Document {
                     }
                     None => list.len(),
                 };
-                let id = self.ids.next_id();
+                let id = self.new_id();
                 let rest = Beat {
                     id,
                     duration,
@@ -390,6 +647,7 @@ impl Document {
                 Ok((None, undo))
             }
             Op::SetVoice { voice, mut beats } => {
+                // Not listed in `created`: a paste makes thousands of them.
                 for beat in &mut beats {
                     beat.id = self.ids.next_id();
                     for note in &mut beat.notes {
@@ -404,6 +662,14 @@ impl Document {
             } => {
                 let bar = self.insert_master_bar(before, time_signature)?;
                 Ok((Some(bar), Action::Op(Op::DeleteMasterBar { bar })))
+            }
+            Op::InsertMasterBars { before, bars } => {
+                let ids = self.insert_master_bars(before, bars)?;
+                let undo = ids
+                    .iter()
+                    .map(|&bar| Action::Op(Op::DeleteMasterBar { bar }))
+                    .collect();
+                Ok((ids.first().copied(), Action::Several(undo)))
             }
             Op::DeleteMasterBar { bar } => {
                 let list = self.store.get_movable_list(schema::MASTER_BARS);
@@ -457,6 +723,312 @@ impl Document {
                 list.set(index, codec::encode_master_bar(&master, section.as_ref()))?;
                 Ok((None, undo))
             }
+            Op::SetNoteEffects { note, effects } => {
+                let (list, index, mut beat) = self.find_beat(note.beat)?;
+                let target = beat
+                    .notes
+                    .iter_mut()
+                    .find(|candidate| candidate.id == note.note)
+                    .ok_or(Error::NotFound("note", note.note))?;
+                let old = std::mem::replace(&mut target.effects, effects);
+                list.set(index, codec::encode_beat(&beat))?;
+                Ok((None, Action::Op(Op::SetNoteEffects { note, effects: old })))
+            }
+            Op::SetTie { note, tied } => {
+                let (list, index, mut beat) = self.find_beat(note.beat)?;
+                let target = beat
+                    .notes
+                    .iter_mut()
+                    .find(|candidate| candidate.id == note.note)
+                    .ok_or(Error::NotFound("note", note.note))?;
+                let old = std::mem::replace(&mut target.tied, tied);
+                list.set(index, codec::encode_beat(&beat))?;
+                Ok((None, Action::Op(Op::SetTie { note, tied: old })))
+            }
+            Op::MoveNote { note, to, pitch } => self.move_note(note, to, pitch, None),
+            Op::ClearNotes { beat: target } => {
+                let (list, index, mut beat) = self.find_beat(target)?;
+                let notes: Vec<(usize, Note)> = std::mem::take(&mut beat.notes)
+                    .into_iter()
+                    .enumerate()
+                    .collect();
+                if !notes.is_empty() {
+                    list.set(index, codec::encode_beat(&beat))?;
+                }
+                Ok((
+                    None,
+                    Action::PutNotes {
+                        beat: target,
+                        notes,
+                    },
+                ))
+            }
+            Op::SetBeatProperties {
+                beat: target,
+                properties,
+            } => {
+                let (list, index, mut beat) = self.find_beat(target)?;
+                let old = beat.properties();
+                beat.set_properties(properties);
+                list.set(index, codec::encode_beat(&beat))?;
+                Ok((
+                    None,
+                    Action::Op(Op::SetBeatProperties {
+                        beat: target,
+                        properties: old,
+                    }),
+                ))
+            }
+            Op::InsertBeats {
+                voice,
+                before,
+                mut beats,
+            } => {
+                self.check_voice(voice)?;
+                for beat in &beats {
+                    check_note_count(beat.notes.len())?;
+                }
+                let list = self.voice_list(voice);
+                let index = match before {
+                    Some(before) => {
+                        schema::find_beat(&list, before)?
+                            .ok_or(Error::NotFound("beat", before))?
+                            .0
+                    }
+                    None => list.len(),
+                };
+                for beat in &mut beats {
+                    beat.id = self.new_id();
+                }
+                for beat in &mut beats {
+                    for note in &mut beat.notes {
+                        note.id = self.new_id();
+                    }
+                }
+                self.mark_voice(voice)?;
+                let mut undo = Vec::with_capacity(beats.len());
+                for (offset, beat) in beats.iter().enumerate() {
+                    list.insert(index + offset, codec::encode_beat(beat))?;
+                    undo.push(Action::Op(Op::DeleteBeat {
+                        beat: BeatRef {
+                            voice,
+                            beat: beat.id,
+                        },
+                    }));
+                }
+                undo.reverse();
+                Ok((beats.first().map(|beat| beat.id), Action::Several(undo)))
+            }
+            Op::SetMasterBarProperties { bar, properties } => {
+                let list = self.store.get_movable_list(schema::MASTER_BARS);
+                let index = schema::find_master_bar(&list, bar)?
+                    .ok_or(Error::NotFound("master bar", bar))?;
+                let stored = schema::stored_master_bar(&list, index)?;
+                let (mut master, section) = codec::decode_master_bar(&stored)?;
+                let old = master.properties();
+                master.set_properties(properties);
+                list.set(index, codec::encode_master_bar(&master, section.as_ref()))?;
+                Ok((
+                    None,
+                    Action::Op(Op::SetMasterBarProperties {
+                        bar,
+                        properties: old,
+                    }),
+                ))
+            }
+            Op::SetSection { bar, section } => {
+                let list = self.store.get_movable_list(schema::MASTER_BARS);
+                let index = schema::find_master_bar(&list, bar)?
+                    .ok_or(Error::NotFound("master bar", bar))?;
+                let stored = schema::stored_master_bar(&list, index)?;
+                let (master, old) = codec::decode_master_bar(&stored)?;
+                let mark = match section {
+                    Some(text) => Some(SectionMark {
+                        id: match &old {
+                            Some(old) => old.id,
+                            None => self.new_id(),
+                        },
+                        letter: text.letter,
+                        name: text.name,
+                    }),
+                    None => None,
+                };
+                list.set(index, codec::encode_master_bar(&master, mark.as_ref()))?;
+                Ok((
+                    mark.as_ref().map(|mark| mark.id),
+                    Action::PutSection { bar, mark: old },
+                ))
+            }
+            Op::AddTempoChange { bar, offset, tempo } => {
+                if !self.bar_index.contains_key(&bar) {
+                    return Err(Error::NotFound("master bar", bar));
+                }
+                let id = self.new_id();
+                let change = tempo_change(id, offset, tempo);
+                self.store
+                    .get_map(schema::TEMPO)
+                    .insert(&id.to_string(), codec::encode_tempo(&change, bar))?;
+                Ok((Some(id), Action::Op(Op::RemoveTempoChange { change: id })))
+            }
+            Op::SetTempoChange {
+                change,
+                bar,
+                offset,
+                tempo,
+            } => {
+                let old = schema::stored_tempo(&self.store, change)?
+                    .ok_or(Error::NotFound("tempo change", change))?;
+                if !self.bar_index.contains_key(&bar) {
+                    return Err(Error::NotFound("master bar", bar));
+                }
+                let stored = codec::decode_tempo(&old)?;
+                let undo = Action::Op(Op::SetTempoChange {
+                    change,
+                    bar: stored.bar,
+                    offset: stored.change.offset,
+                    tempo: stored.change.tempo(),
+                });
+                let new = tempo_change(change, offset, tempo);
+                self.store
+                    .get_map(schema::TEMPO)
+                    .insert(&change.to_string(), codec::encode_tempo(&new, bar))?;
+                Ok((None, undo))
+            }
+            Op::RemoveTempoChange { change } => {
+                let stored = schema::stored_tempo(&self.store, change)?
+                    .ok_or(Error::NotFound("tempo change", change))?;
+                self.store
+                    .get_map(schema::TEMPO)
+                    .delete(&change.to_string())?;
+                Ok((None, Action::PutTempo { change, stored }))
+            }
+            Op::SetMeta { field, text } => {
+                let map = self.store.get_map(schema::META);
+                let key = schema::meta_key(field);
+                let old = match map.get(key) {
+                    Some(value) => schema::text_value(&value, "song information")?,
+                    None => String::new(),
+                };
+                if text.is_empty() {
+                    if map.get(key).is_some() {
+                        map.delete(key)?;
+                    }
+                } else {
+                    map.insert(key, text.as_str())?;
+                }
+                Ok((None, Action::Op(Op::SetMeta { field, text: old })))
+            }
+            Op::AddTrack { before, track } => {
+                let list = self.store.get_movable_list(schema::TRACKS);
+                let index = match before {
+                    Some(before) => schema::find_track(&list, before)?
+                        .ok_or(Error::NotFound("track", before))?,
+                    None => list.len(),
+                };
+                let id = self.new_id();
+                let staves: Vec<Id> = track.staves.iter().map(|_| self.new_id()).collect();
+                let map = self.store.get_map(schema::track_name(id));
+                map.insert("name", track.name.as_str())?;
+                map.insert("short_name", track.short_name.as_str())?;
+                map.insert("color", codec::encode_color(track.color))?;
+                map.insert("instrument", codec::encode_instrument(&track.instrument))?;
+                map.insert("staves", codec::encode_ids(&staves))?;
+                for (staff, new) in staves.iter().zip(&track.staves) {
+                    let map = self.staff_map(*staff);
+                    map.insert("tuning", codec::encode_tuning(&new.tuning))?;
+                    map.insert("capo", i64::from(new.capo_fret))?;
+                    // One entry instead of one per bar: O(1), and bars that others insert
+                    // at the same time get the clef as well.
+                    map.insert(schema::CLEF_KEY, codec::encode_bar_properties(new.clef))?;
+                }
+                list.insert(index, codec::encode_id(id))?;
+                Ok((Some(id), Action::Op(Op::RemoveTrack { track: id })))
+            }
+            Op::RemoveTrack { track } => {
+                let list = self.store.get_movable_list(schema::TRACKS);
+                let index =
+                    schema::find_track(&list, track)?.ok_or(Error::NotFound("track", track))?;
+                let undo = Action::PutTrack {
+                    track,
+                    before: schema::track_id_at(&list, index + 1)?,
+                };
+                list.delete(index, 1)?;
+                Ok((None, undo))
+            }
+            Op::MoveTrack { track, before } => {
+                let list = self.store.get_movable_list(schema::TRACKS);
+                let from =
+                    schema::find_track(&list, track)?.ok_or(Error::NotFound("track", track))?;
+                let target = match before {
+                    Some(before) => schema::find_track(&list, before)?
+                        .ok_or(Error::NotFound("track", before))?,
+                    None => list.len(),
+                };
+                let undo = Action::Op(Op::MoveTrack {
+                    track,
+                    before: schema::track_id_at(&list, from + 1)?,
+                });
+                let to = if from < target { target - 1 } else { target };
+                if from != to {
+                    list.mov(from, to)?;
+                }
+                Ok((None, undo))
+            }
+            Op::SetTrackProperty { track, property } => {
+                if !self
+                    .score
+                    .tracks
+                    .iter()
+                    .any(|candidate| candidate.id == track)
+                {
+                    return Err(Error::NotFound("track", track));
+                }
+                let (old, _) = schema::read_track_properties(&self.store, track)?;
+                let map = self.store.get_map(schema::track_name(track));
+                let undo = match property {
+                    TrackProperty::Name(name) => {
+                        map.insert("name", name.as_str())?;
+                        TrackProperty::Name(old.name)
+                    }
+                    TrackProperty::ShortName(name) => {
+                        map.insert("short_name", name.as_str())?;
+                        TrackProperty::ShortName(old.short_name)
+                    }
+                    TrackProperty::Color(color) => {
+                        map.insert("color", codec::encode_color(color))?;
+                        TrackProperty::Color(old.color)
+                    }
+                    TrackProperty::Instrument(instrument) => {
+                        map.insert("instrument", codec::encode_instrument(&instrument))?;
+                        TrackProperty::Instrument(old.instrument)
+                    }
+                };
+                Ok((
+                    None,
+                    Action::Op(Op::SetTrackProperty {
+                        track,
+                        property: undo,
+                    }),
+                ))
+            }
+            Op::SetTuning { staff, tuning } => {
+                let old = self
+                    .staff(staff)
+                    .ok_or(Error::NotFound("staff", staff))?
+                    .tuning
+                    .clone();
+                self.staff_map(staff)
+                    .insert("tuning", codec::encode_tuning(&tuning))?;
+                Ok((None, Action::Op(Op::SetTuning { staff, tuning: old })))
+            }
+            Op::SetCapo { staff, fret } => {
+                let old = self
+                    .staff(staff)
+                    .ok_or(Error::NotFound("staff", staff))?
+                    .capo_fret;
+                self.staff_map(staff).insert("capo", i64::from(fret))?;
+                Ok((None, Action::Op(Op::SetCapo { staff, fret: old })))
+            }
             Op::AddMeterRegion {
                 staff,
                 first_bar,
@@ -483,11 +1055,11 @@ impl Document {
                     .get(first_index)
                     .map(|bar| bar.clef)
                     .unwrap_or_default();
-                let id = self.ids.next_id();
+                let id = self.new_id();
                 let bars = time_signatures
                     .into_iter()
                     .map(|time_signature| LocalBar {
-                        id: self.ids.next_id(),
+                        id: self.new_id(),
                         time_signature,
                         bar: Bar {
                             clef,
@@ -537,6 +1109,7 @@ impl Document {
         before: Option<Id>,
         time_signature: TimeSignature,
     ) -> Result<Id, Error> {
+        // The new bar takes over the key signature of the bar in front of it.
         let list = self.store.get_movable_list(schema::MASTER_BARS);
         let index = match before {
             Some(before) => schema::find_master_bar(&list, before)?
@@ -549,9 +1122,7 @@ impl Document {
         } else {
             KeySignature::default()
         };
-        let id = self.ids.next_id();
-        let master = MasterBar {
-            id,
+        let properties = MasterBarProperties {
             time_signature,
             key_signature,
             repeat_start: false,
@@ -563,9 +1134,25 @@ impl Document {
             double_bar: false,
             free_time: false,
         };
-        // Every staff gets a bar with the clef of its neighbour: the bar in front of the new
-        // one, or the one behind it at the very beginning. Found through `before`, because
-        // positions in the stored list aren't always positions in the read model.
+        Ok(self.insert_master_bars(before, vec![properties])?[0])
+    }
+
+    /// Inserts master bars in front of `before` (or at the end), in order, with a clef
+    /// entry for every staff. Returns their IDs.
+    fn insert_master_bars(
+        &mut self,
+        before: Option<Id>,
+        bars: Vec<MasterBarProperties>,
+    ) -> Result<Vec<Id>, Error> {
+        let list = self.store.get_movable_list(schema::MASTER_BARS);
+        let index = match before {
+            Some(before) => schema::find_master_bar(&list, before)?
+                .ok_or(Error::NotFound("master bar", before))?,
+            None => list.len(),
+        };
+        // Every staff gets bars with the clef of its neighbour: the bar in front of the new
+        // ones, or the one behind them at the very beginning. Found through `before`,
+        // because positions in the stored list aren't always positions in the read model.
         let neighbour = match before.and_then(|before| self.bar_index.get(&before).copied()) {
             Some(0) => Some(0),
             Some(next) => Some(next - 1),
@@ -584,12 +1171,85 @@ impl Document {
                 (staff.id, clef)
             })
             .collect();
-        for (staff, clef) in clefs {
-            self.staff_map(staff)
-                .insert(&schema::bar_key(id), codec::encode_bar_properties(clef))?;
+        let mut ids = Vec::with_capacity(bars.len());
+        for (offset, properties) in bars.into_iter().enumerate() {
+            let id = self.new_id();
+            ids.push(id);
+            for &(staff, clef) in &clefs {
+                self.staff_map(staff)
+                    .insert(&schema::bar_key(id), codec::encode_bar_properties(clef))?;
+            }
+            let master = MasterBar::with_properties(id, properties);
+            list.insert(index + offset, codec::encode_master_bar(&master, None))?;
         }
-        list.insert(index, codec::encode_master_bar(&master, None))?;
-        Ok(id)
+        Ok(ids)
+    }
+
+    /// Moves a note to another beat, or to another string within its beat (`to` is the beat
+    /// it is in then). `position` is where it goes in the target beat (the end if `None`).
+    fn move_note(
+        &mut self,
+        note: NoteRef,
+        to: BeatRef,
+        pitch: NotePitch,
+        position: Option<usize>,
+    ) -> Result<(Option<Id>, Action), Error> {
+        let (source_list, source_index, mut source) = self.find_beat(note.beat)?;
+        let old_position = source
+            .notes
+            .iter()
+            .position(|candidate| candidate.id == note.note)
+            .ok_or(Error::NotFound("note", note.note))?;
+        let old_pitch = source.notes[old_position].pitch;
+        let undo = |position| Action::MoveNoteBack {
+            note: NoteRef {
+                beat: to,
+                note: note.note,
+            },
+            to: note.beat,
+            pitch: old_pitch,
+            position,
+        };
+        if note.beat == to {
+            if source
+                .notes
+                .iter()
+                .any(|other| other.id != note.note && same_place(other.pitch, pitch))
+            {
+                return Err(Error::Occupied);
+            }
+            let mut moved = source.notes.remove(old_position);
+            moved.pitch = pitch;
+            let target = position.unwrap_or(old_position).min(source.notes.len());
+            source.notes.insert(target, moved);
+            source_list.set(source_index, codec::encode_beat(&source))?;
+            return Ok((None, undo(old_position)));
+        }
+        let (target_list, target_index, mut target) = self.find_beat(to)?;
+        if target
+            .notes
+            .iter()
+            .any(|other| same_place(other.pitch, pitch))
+        {
+            return Err(Error::Occupied);
+        }
+        check_note_count(target.notes.len() + 1)?;
+        let mut moved = source.notes.remove(old_position);
+        moved.pitch = pitch;
+        let at = position
+            .unwrap_or(target.notes.len())
+            .min(target.notes.len());
+        target.notes.insert(at, moved);
+        source_list.set(source_index, codec::encode_beat(&source))?;
+        target_list.set(target_index, codec::encode_beat(&target))?;
+        Ok((None, undo(old_position)))
+    }
+
+    /// A fresh ID, noted in the list of what the current operation created.
+    fn new_id(&mut self) -> Id {
+        let id = self.ids.next_id();
+        self.last_created.push(id);
+        id
     }
 
     /// The staff and the bar must exist; the voice number must be valid.
@@ -644,6 +1304,29 @@ impl Document {
         let (index, content) =
             schema::find_beat(&list, beat.beat)?.ok_or(Error::NotFound("beat", beat.beat))?;
         Ok((list, index, content))
+    }
+}
+
+/// Two pitches that can't sound in one beat: the same string, the same MIDI note, the same
+/// drum piece.
+fn same_place(a: NotePitch, b: NotePitch) -> bool {
+    match (a, b) {
+        (NotePitch::Fretted { string: a, .. }, NotePitch::Fretted { string: b, .. }) => a == b,
+        (NotePitch::Pitched { midi: a }, NotePitch::Pitched { midi: b }) => a == b,
+        (NotePitch::Drum { piece: a }, NotePitch::Drum { piece: b }) => a == b,
+        _ => false,
+    }
+}
+
+fn tempo_change(id: Id, offset: timing::Rational, tempo: Tempo) -> model::TempoChange {
+    model::TempoChange {
+        id,
+        bar: 0,
+        offset,
+        quarters_per_minute: tempo.quarters_per_minute,
+        beats_per_minute: tempo.beats_per_minute,
+        beat_unit: tempo.beat_unit,
+        ramp_to_next: tempo.ramp_to_next,
     }
 }
 

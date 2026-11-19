@@ -45,7 +45,7 @@ mod column;
 mod curves;
 pub mod display;
 pub mod glyphs;
-mod notation;
+pub mod notation;
 
 use display::{BarTarget, BeatTarget, DisplayList, NoteTarget};
 

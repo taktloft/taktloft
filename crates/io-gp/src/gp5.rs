@@ -1109,73 +1109,10 @@ fn gs_drum(midi: u8) -> u8 {
     }
 }
 
-/// Guitar Pro 7's default drum kit, one piece per General MIDI note: name, staff line, MIDI
-/// note. Taken from the kit Guitar Pro 7 writes into a new drum track (alphaTab's
-/// `drum-tabs.gp` test file).
-const DRUM_KIT: &[(&str, i8, u8)] = &[
-    ("Kick (hit)", 8, 35),
-    ("Kick (hit)", 7, 36),
-    ("Snare (side stick)", 3, 37),
-    ("Snare (hit)", 3, 38),
-    ("Hand Clap (hit)", 3, 39),
-    ("Electric Snare (hit)", 3, 40),
-    ("Low Floor Tom (hit)", 5, 41),
-    ("Hi-Hat (closed)", -1, 42),
-    ("Very Low Tom (hit)", 6, 43),
-    ("Pedal Hi-Hat (hit)", 9, 44),
-    ("Low Tom (hit)", 5, 45),
-    ("Hi-Hat (open)", -1, 46),
-    ("Mid Tom (hit)", 4, 47),
-    ("High Tom (hit)", 2, 48),
-    ("Crash high (hit)", -2, 49),
-    ("High Floor Tom (hit)", 1, 50),
-    ("Ride (edge)", 0, 51),
-    ("China (hit)", -3, 52),
-    ("Ride (bell)", 0, 53),
-    ("Tambourine (hit)", 3, 54),
-    ("Splash (hit)", -2, 55),
-    ("Cowbell low (hit)", 1, 56),
-    ("Crash medium (hit)", -1, 57),
-    ("Vibraslap (hit)", 28, 58),
-    ("Ride (edge)", 2, 59),
-    ("Bongo High (hit)", -4, 60),
-    ("Bongo Low (hit)", -7, 61),
-    ("Conga high (mute)", 19, 62),
-    ("Conga high (hit)", 14, 63),
-    ("Conga low (hit)", 17, 64),
-    ("Timbale high (hit)", 9, 65),
-    ("Timbale low (hit)", 10, 66),
-    ("Agogo high (hit)", 11, 67),
-    ("Agogo low (hit)", 12, 68),
-    ("Cabasa (hit)", 23, 69),
-    ("Left Maraca (hit)", -12, 70),
-    ("Whistle high (hit)", -17, 71),
-    ("Whistle low (hit)", -11, 72),
-    ("Guiro (hit)", 38, 73),
-    ("Guiro (scrap-return)", 37, 74),
-    ("Claves (hit)", 20, 75),
-    ("Woodblock high (hit)", -10, 76),
-    ("Woodblock low (hit)", -9, 77),
-    ("Cuica (mute)", 29, 78),
-    ("Cuica (open)", 30, 79),
-    ("Triangle (mute)", 26, 80),
-    ("Triangle (hit)", 27, 81),
-    ("Shaker (hit)", -23, 82),
-    ("Castanets (hit)", 21, 85),
-    ("Surdo (hit)", 36, 86),
-    ("Surdo (mute)", 35, 87),
-];
-
+/// Guitar Pro 7's default drum kit ([`model::drums::gm_kit`]) with a last piece for sounds the
+/// kit doesn't know, on the snare line.
 fn default_drum_kit() -> Vec<DrumPiece> {
-    let mut kit: Vec<DrumPiece> = DRUM_KIT
-        .iter()
-        .map(|&(name, staff_line, midi_note)| DrumPiece {
-            name: name.to_string(),
-            staff_line,
-            midi_note,
-        })
-        .collect();
-    // A last piece for sounds the kit doesn't know, on the snare line.
+    let mut kit = model::drums::gm_kit();
     kit.push(DrumPiece {
         name: "Other".to_string(),
         staff_line: 3,
@@ -1186,10 +1123,7 @@ fn default_drum_kit() -> Vec<DrumPiece> {
 
 /// The piece of [`default_drum_kit`] that plays `midi`.
 fn drum_piece(midi: u8) -> u16 {
-    let index = DRUM_KIT
-        .iter()
-        .position(|&(_, _, note)| note == midi)
-        .unwrap_or(DRUM_KIT.len());
+    let index = model::drums::gm_piece_for(midi).unwrap_or(model::drums::gm_kit().len());
     index as u16
 }
 

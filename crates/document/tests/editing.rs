@@ -1,0 +1,647 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The editor's operations (notes, beats, bars, sections, tempo, song information, tracks):
+//! each applies, undoes exactly, redoes, and reports what changed; and how they merge.
+
+mod common;
+
+use common::*;
+use document::{
+    Change, Document, Error, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty,
+};
+use model::{
+    Beat, BeatMarks, Clef, Dynamic, Fade, Id, MasterBarProperties, MetaField, NoteEffects,
+    NotePitch, NoteValue, Score, Tempo, TripletFeel,
+};
+use timing::Rational;
+
+/// Applies `op`, checks the read model against the store, undoes it (the score is what it
+/// was), redoes it (the score is what it was after the operation), and returns the changes
+/// the operation reported and the score after it.
+fn round_trip(document: &mut Document, op: Op) -> (Vec<Change>, Score) {
+    let before = document.score().clone();
+    document.take_changes();
+    document
+        .apply(op.clone())
+        .unwrap_or_else(|error| panic!("{op:?}: {error}"));
+    let changes = document.take_changes();
+    let after = document.score().clone();
+    assert_ne!(after, before, "{op:?} changed nothing");
+    assert_read_model_is_current(document);
+
+    assert!(document.undo().unwrap());
+    assert_eq!(document.score(), &before, "undo of {op:?}");
+    assert_read_model_is_current(document);
+
+    assert!(document.redo().unwrap());
+    assert_eq!(document.score(), &after, "redo of {op:?}");
+    assert_read_model_is_current(document);
+    // Leave the operation applied; the caller can keep going.
+    document.take_changes();
+    (changes, after)
+}
+
+fn document() -> Document {
+    Document::from_score(fixture()).unwrap()
+}
+
+#[test]
+fn note_effects_ties_and_beat_properties() {
+    let mut d = document();
+    let note = note_ref(d.score(), 0, 0, 0, 1);
+    let bar = Change::Bar {
+        staff: note.beat.voice.staff,
+        bar: note.beat.voice.bar,
+    };
+    let effects = NoteEffects {
+        palm_mute: true,
+        dynamic: Some(Dynamic::FF),
+        ..NoteEffects::default()
+    };
+    let (changes, _) = round_trip(&mut d, Op::SetNoteEffects { note, effects });
+    assert_eq!(changes, vec![bar]);
+    let (changes, _) = round_trip(&mut d, Op::SetTie { note, tied: true });
+    assert_eq!(changes, vec![bar]);
+
+    let beat = note.beat;
+    let mut properties = beats(d.score(), 0, 0, 0)[1].properties();
+    properties.dynamic = Dynamic::PP;
+    properties.marks = BeatMarks {
+        fade: Some(Fade::In),
+        ..BeatMarks::default()
+    };
+    properties.duration = duration(NoteValue::Eighth);
+    let (changes, score) = round_trip(&mut d, Op::SetBeatProperties { beat, properties });
+    assert_eq!(changes, vec![bar]);
+    assert_eq!(beats(&score, 0, 0, 0)[1].dynamic, Dynamic::PP);
+    // The notes of the beat are untouched.
+    assert!(beats(&score, 0, 0, 0)[1].notes[0].tied);
+}
+
+#[test]
+fn clearing_notes_makes_a_rest_and_undo_brings_the_notes_back() {
+    let mut d = document();
+    // The chord of voice 1, bar 1.
+    let beat = beat_ref(d.score(), 0, 1, 1, 0);
+    let notes = beats(d.score(), 0, 1, 1)[0].notes.clone();
+    assert_eq!(notes.len(), 3);
+    let (_, score) = round_trip(&mut d, Op::ClearNotes { beat });
+    assert!(beats(&score, 0, 1, 1)[0].is_rest());
+    d.undo().unwrap();
+    // Same notes, same IDs, same order.
+    assert_eq!(beats(d.score(), 0, 1, 1)[0].notes, notes);
+
+    // A note somebody added in the meantime is not touched by the undo of a clear.
+    d.apply(Op::ClearNotes { beat }).unwrap();
+    let added = d
+        .apply(Op::AddNote {
+            beat,
+            pitch: fret(5, 5),
+        })
+        .unwrap()
+        .unwrap();
+    d.undo().unwrap();
+    d.undo().unwrap();
+    let ids: Vec<Id> = beats(d.score(), 0, 1, 1)[0]
+        .notes
+        .iter()
+        .map(|n| n.id)
+        .collect();
+    assert!(!ids.contains(&added));
+    assert_eq!(ids.len(), 3);
+    assert_read_model_is_current(&d);
+}
+
+#[test]
+fn moving_a_note_keeps_its_id() {
+    let mut d = document();
+    let note = note_ref(d.score(), 0, 0, 0, 0);
+    let id = note.note;
+
+    // To another beat of the same voice.
+    let to = beat_ref(d.score(), 0, 0, 0, 2);
+    let (_, score) = round_trip(
+        &mut d,
+        Op::MoveNote {
+            note,
+            to,
+            pitch: fret(0, 9),
+        },
+    );
+    assert!(beats(&score, 0, 0, 0)[0].is_rest());
+    let moved = &beats(&score, 0, 0, 0)[2].notes;
+    assert!(moved.iter().any(|n| n.id == id && n.pitch == fret(0, 9)));
+
+    // To a beat of another bar and voice.
+    let note = NoteRef { beat: to, note: id };
+    let to = beat_ref(d.score(), 0, 1, 1, 1);
+    let (_, score) = round_trip(
+        &mut d,
+        Op::MoveNote {
+            note,
+            to,
+            pitch: fret(4, 3),
+        },
+    );
+    assert!(beats(&score, 0, 1, 1)[1].notes.iter().any(|n| n.id == id));
+
+    // Within its own beat, to another string.
+    let note = NoteRef { beat: to, note: id };
+    round_trip(
+        &mut d,
+        Op::MoveNote {
+            note,
+            to,
+            pitch: fret(3, 3),
+        },
+    );
+}
+
+#[test]
+fn moving_a_note_onto_an_occupied_string_changes_nothing() {
+    let mut d = document();
+    // The chord has notes on strings 0, 1 and 2.
+    let to = beat_ref(d.score(), 0, 1, 1, 0);
+    let note = note_ref(d.score(), 0, 0, 0, 0);
+    let before = d.score().clone();
+    let result = d.apply(Op::MoveNote {
+        note,
+        to,
+        pitch: fret(1, 7),
+    });
+    assert!(matches!(result, Err(Error::Occupied)), "{result:?}");
+    assert_eq!(d.score(), &before);
+    assert!(!d.can_undo());
+    // A free string works.
+    d.apply(Op::MoveNote {
+        note,
+        to,
+        pitch: fret(4, 7),
+    })
+    .unwrap();
+}
+
+#[test]
+fn inserting_beats_gives_fresh_ids_and_undoes_as_one_step() {
+    let mut d = document();
+    let voice = voice_ref(d.score(), 0, 5, 0);
+    let template = beats(d.score(), 0, 0, 0)[..2].to_vec();
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::InsertBeats {
+            voice,
+            before: None,
+            beats: template.clone(),
+        },
+    );
+    assert_eq!(changes.len(), 1);
+    let inserted = beats(&score, 0, 5, 0);
+    assert_eq!(inserted.len(), 2);
+    assert_ne!(inserted[0].id, template[0].id);
+    assert_ne!(inserted[0].notes[0].id, template[0].notes[0].id);
+
+    // In front of a beat; `created` lists the beats first, then the notes.
+    let before = Some(beats(d.score(), 0, 0, 0)[1].id);
+    let voice = voice_ref(d.score(), 0, 0, 0);
+    d.apply(Op::InsertBeats {
+        voice,
+        before,
+        beats: template.clone(),
+    })
+    .unwrap();
+    let created = d.created().to_vec();
+    assert_eq!(created.len(), 4);
+    let list = beats(d.score(), 0, 0, 0);
+    assert_eq!((list[1].id, list[2].id), (created[0], created[1]));
+    assert_eq!(list[1].notes[0].id, created[2]);
+    assert_eq!(list.len(), 6);
+    d.undo().unwrap();
+    assert_eq!(beats(d.score(), 0, 0, 0).len(), 4);
+}
+
+#[test]
+fn master_bar_properties_sections_and_bar_insertion() {
+    let mut d = document();
+    let bar = bar_id(d.score(), 2);
+    let mut properties = d.score().master_bars[2].properties();
+    properties.repeat_start = true;
+    properties.triplet_feel = TripletFeel::Dotted8th;
+    let (changes, _) = round_trip(
+        &mut d,
+        Op::SetMasterBarProperties {
+            bar,
+            properties: properties.clone(),
+        },
+    );
+    assert_eq!(changes, vec![Change::MasterBar { bar }, Change::Tempo]);
+
+    // A key signature change moves everything.
+    properties.key_signature.accidentals = 3;
+    let (changes, _) = round_trip(&mut d, Op::SetMasterBarProperties { bar, properties });
+    assert!(changes.contains(&Change::MasterBars));
+
+    // A new section keeps its ID when its text changes, and undo brings the exact mark back.
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::SetSection {
+            bar,
+            section: Some(SectionText {
+                letter: "X".into(),
+                name: "Bridge".into(),
+            }),
+        },
+    );
+    assert_eq!(changes, vec![Change::MasterBar { bar }, Change::Tempo]);
+    let section = score.sections.iter().find(|s| s.first_bar == 2).unwrap().id;
+    d.apply(Op::SetSection {
+        bar,
+        section: Some(SectionText {
+            letter: "Y".into(),
+            name: "Bridge 2".into(),
+        }),
+    })
+    .unwrap();
+    let renamed = d
+        .score()
+        .sections
+        .iter()
+        .find(|s| s.first_bar == 2)
+        .unwrap();
+    assert_eq!((renamed.id, renamed.name.as_str()), (section, "Bridge 2"));
+    d.undo().unwrap();
+    // Removing the first section and undoing restores its ID.
+    let first = bar_id(d.score(), 0);
+    let first_id = d.score().sections[0].id;
+    round_trip(
+        &mut d,
+        Op::SetSection {
+            bar: first,
+            section: None,
+        },
+    );
+    d.undo().unwrap();
+    assert_eq!(d.score().sections[0].id, first_id);
+
+    // Several bars in one write.
+    let before = Some(bar_id(d.score(), 1));
+    let plain: MasterBarProperties = d.score().master_bars[0].properties();
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::InsertMasterBars {
+            before,
+            bars: vec![plain.clone(), plain.clone(), plain],
+        },
+    );
+    assert!(changes.contains(&Change::MasterBars));
+    assert_eq!(score.master_bars.len(), 9);
+    assert_eq!(score.tracks[0].staves[0].bars.len(), 9);
+    // Redo in the round trip made fresh bars with the IDs of the first time.
+    d.undo().unwrap();
+    d.apply(Op::InsertMasterBars {
+        before,
+        bars: vec![d.score().master_bars[0].properties(); 2],
+    })
+    .unwrap();
+    let created = d.created().to_vec();
+    assert_eq!(
+        created,
+        vec![d.score().master_bars[1].id, d.score().master_bars[2].id]
+    );
+    // The new bars have the bass clef of the guitar.
+    assert_eq!(d.score().tracks[0].staves[0].bars[1].clef, Clef::Bass);
+}
+
+#[test]
+fn tempo_changes_and_song_information() {
+    let mut d = document();
+    let bar = bar_id(d.score(), 1);
+    let tempo = Tempo {
+        quarters_per_minute: 90.0,
+        beats_per_minute: 90.0,
+        beat_unit: Rational::new(1, 4),
+        ramp_to_next: false,
+    };
+    let count = d.score().tempo_changes.len();
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::AddTempoChange {
+            bar,
+            offset: Rational::new(1, 2),
+            tempo,
+        },
+    );
+    assert!(changes.contains(&Change::Tempo));
+    assert_eq!(score.tempo_changes.len(), count + 1);
+    let change = d
+        .score()
+        .tempo_changes
+        .iter()
+        .find(|c| c.bar == 1)
+        .unwrap()
+        .id;
+
+    let faster = Tempo {
+        quarters_per_minute: 150.0,
+        ..tempo
+    };
+    let second = bar_id(d.score(), 2);
+    let (_, score) = round_trip(
+        &mut d,
+        Op::SetTempoChange {
+            change,
+            bar: second,
+            offset: Rational::ZERO,
+            tempo: faster,
+        },
+    );
+    assert!(
+        score
+            .tempo_changes
+            .iter()
+            .any(|c| c.id == change && c.bar == 2)
+    );
+    // Removing and undoing brings it back with the same ID.
+    round_trip(&mut d, Op::RemoveTempoChange { change });
+    assert!(d.score().tempo_changes.iter().all(|c| c.id != change));
+    d.undo().unwrap();
+    assert!(d.score().tempo_changes.iter().any(|c| c.id == change));
+
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::SetMeta {
+            field: MetaField::Title,
+            text: "Neue Lieder".into(),
+        },
+    );
+    assert_eq!(changes, vec![Change::Meta]);
+    assert_eq!(score.meta.title, "Neue Lieder");
+    // An empty text removes the field.
+    round_trip(
+        &mut d,
+        Op::SetMeta {
+            field: MetaField::Title,
+            text: String::new(),
+        },
+    );
+    assert_eq!(d.score().meta.title, "");
+    assert_read_model_is_current(&d);
+}
+
+fn new_track(clef: Clef) -> NewTrack {
+    NewTrack {
+        name: "Lead".into(),
+        short_name: "Ld".into(),
+        color: [10, 20, 30],
+        instrument: d_instrument(),
+        staves: vec![NewStaff {
+            tuning: vec![40, 45, 50, 55, 59, 64],
+            capo_fret: 2,
+            clef,
+        }],
+    }
+}
+
+fn d_instrument() -> model::Instrument {
+    fixture().tracks[0].instrument.clone()
+}
+
+#[test]
+fn tracks_can_be_added_removed_moved_and_changed() {
+    let mut d = document();
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::AddTrack {
+            before: None,
+            track: new_track(Clef::Treble),
+        },
+    );
+    assert!(changes.contains(&Change::Tracks));
+    assert_eq!(score.tracks.len(), 3);
+    let track = &score.tracks[2];
+    assert_eq!(track.name, "Lead");
+    let staff = &track.staves[0];
+    assert_eq!((staff.capo_fret, staff.bars.len()), (2, 6));
+    assert_eq!(staff.bars[3].clef, Clef::Treble);
+    // IDs: the track, then its staves.
+    d.undo().unwrap();
+    d.apply(Op::AddTrack {
+        before: Some(d.score().tracks[0].id),
+        track: new_track(Clef::Bass),
+    })
+    .unwrap();
+    assert_eq!(d.created().len(), 2);
+    assert_eq!(d.score().tracks[0].id, d.created()[0]);
+    assert_eq!(d.score().tracks[0].staves[0].id, d.created()[1]);
+    // A bar inserted afterwards gets the clef as well.
+    let before = Some(bar_id(d.score(), 0));
+    d.apply(Op::InsertMasterBars {
+        before,
+        bars: vec![d.score().master_bars[0].properties()],
+    })
+    .unwrap();
+    assert_eq!(d.score().tracks[0].staves[0].bars[0].clef, Clef::Bass);
+    assert_read_model_is_current(&d);
+    d.undo().unwrap();
+    d.undo().unwrap();
+
+    let first = d.score().tracks[0].id;
+    round_trip(
+        &mut d,
+        Op::MoveTrack {
+            track: first,
+            before: None,
+        },
+    );
+    assert_eq!(d.score().tracks.last().unwrap().id, first);
+    let (_, score) = round_trip(&mut d, Op::RemoveTrack { track: first });
+    assert_eq!(score.tracks.len(), 1);
+
+    let remaining = d.score().tracks[0].id;
+    for property in [
+        TrackProperty::Name("Bass".into()),
+        TrackProperty::ShortName("Bs".into()),
+        TrackProperty::Color([1, 2, 3]),
+        TrackProperty::Instrument(model::Instrument {
+            midi_program: 33,
+            ..d_instrument()
+        }),
+    ] {
+        round_trip(
+            &mut d,
+            Op::SetTrackProperty {
+                track: remaining,
+                property,
+            },
+        );
+    }
+    let staff = d.score().tracks[0].staves[0].id;
+    let (changes, _) = round_trip(
+        &mut d,
+        Op::SetTuning {
+            staff,
+            tuning: vec![38, 45, 50, 55, 59, 64],
+        },
+    );
+    assert_eq!(changes, vec![Change::Staff { staff }]);
+    round_trip(&mut d, Op::SetCapo { staff, fret: 4 });
+}
+
+#[test]
+fn a_removed_track_comes_back_with_what_others_wrote() {
+    let a = document();
+    let b = replica(&a);
+    let (mut a, mut b) = (a, b);
+    let track = a.score().tracks[0].id;
+    a.apply(Op::RemoveTrack { track }).unwrap();
+    // B edits a note in the track A removed.
+    let note = note_ref(b.score(), 0, 0, 0, 0);
+    b.apply(Op::SetPitch {
+        note,
+        pitch: fret(5, 17),
+    })
+    .unwrap();
+    sync(&mut a, &mut b);
+    assert_eq!(a.score().tracks.len(), 1);
+    assert_eq!(b.score().tracks.len(), 1);
+    a.undo().unwrap();
+    sync(&mut a, &mut b);
+    for d in [&a, &b] {
+        assert_eq!(d.score().tracks.len(), 2);
+        assert_eq!(d.score().tracks[0].id, track);
+        assert_eq!(pitch(d.score(), 0, 0, 0, 0), fret(5, 17));
+        assert_read_model_is_current(d);
+    }
+    assert_eq!(a.score(), b.score());
+}
+
+#[test]
+fn concurrent_adds_edits_and_tempo_changes_converge() {
+    let a = document();
+    let b = replica(&a);
+    let (mut a, mut b) = (a, b);
+    // Two tracks at the same place: both stay.
+    a.apply(Op::AddTrack {
+        before: None,
+        track: new_track(Clef::Treble),
+    })
+    .unwrap();
+    b.apply(Op::AddTrack {
+        before: None,
+        track: new_track(Clef::Bass),
+    })
+    .unwrap();
+    // Different meta fields, and the same one (one wins, on both).
+    a.apply(Op::SetMeta {
+        field: MetaField::Artist,
+        text: "A".into(),
+    })
+    .unwrap();
+    b.apply(Op::SetMeta {
+        field: MetaField::Album,
+        text: "B".into(),
+    })
+    .unwrap();
+    a.apply(Op::SetMeta {
+        field: MetaField::Title,
+        text: "from a".into(),
+    })
+    .unwrap();
+    b.apply(Op::SetMeta {
+        field: MetaField::Title,
+        text: "from b".into(),
+    })
+    .unwrap();
+    // Tempo changes at the same bar: both stay.
+    let tempo = Tempo {
+        quarters_per_minute: 100.0,
+        beats_per_minute: 100.0,
+        beat_unit: Rational::new(1, 4),
+        ramp_to_next: false,
+    };
+    for d in [&mut a, &mut b] {
+        let bar = bar_id(d.score(), 2);
+        d.apply(Op::AddTempoChange {
+            bar,
+            offset: Rational::ZERO,
+            tempo,
+        })
+        .unwrap();
+    }
+    sync(&mut a, &mut b);
+    assert_eq!(a.score(), b.score());
+    assert_read_model_is_current(&a);
+    assert_read_model_is_current(&b);
+    assert_eq!(a.score().tracks.len(), 4);
+    assert_eq!(
+        a.score()
+            .tempo_changes
+            .iter()
+            .filter(|c| c.bar == 2)
+            .count(),
+        2
+    );
+    assert_eq!(
+        (
+            a.score().meta.artist.as_str(),
+            a.score().meta.album.as_str()
+        ),
+        ("A", "B")
+    );
+    assert!(["from a", "from b"].contains(&a.score().meta.title.as_str()));
+}
+
+#[test]
+fn format_level_is_written_and_newer_documents_are_refused() {
+    let mut d = document();
+    assert_eq!(d.format_level(), document::FORMAT_LEVEL);
+
+    // A document that never named a level (made by an older version) gets it with the
+    // first local operation.
+    let mut old = Document::from_score(fixture()).unwrap();
+    old.write_format_level_for_tests(0).unwrap();
+    assert!(Document::open(&old.snapshot().unwrap()).is_ok());
+
+    d.write_format_level_for_tests(99).unwrap();
+    assert_eq!(d.format_level(), 99);
+    let error = Document::open(&d.snapshot().unwrap()).err().unwrap();
+    assert!(
+        matches!(error, Error::NewerFormat { level: 99 }),
+        "{error:?}"
+    );
+    let _ = (NotePitch::Pitched { midi: 1 }, Beat::rest);
+}
+
+#[test]
+fn a_group_is_one_undo_step_and_sees_what_it_created() {
+    let mut d = document();
+    let before = d.score().clone();
+    let voice = voice_ref(d.score(), 0, 5, 0);
+    let template = beats(d.score(), 0, 0, 0)[..1].to_vec();
+    d.group(|d| {
+        d.apply(Op::InsertBeats {
+            voice,
+            before: None,
+            beats: template,
+        })?;
+        let beat = d.created()[0];
+        let note = d.apply(Op::AddNote {
+            beat: document::BeatRef { voice, beat },
+            pitch: fret(5, 9),
+        })?;
+        assert!(note.is_some());
+        d.apply(Op::SetMeta {
+            field: MetaField::Album,
+            text: "x".into(),
+        })
+    })
+    .unwrap();
+    assert_eq!(d.score().meta.album, "x");
+    assert_eq!(beats(d.score(), 0, 5, 0)[0].notes.len(), 2);
+    assert!(d.undo().unwrap());
+    assert_eq!(d.score(), &before);
+    assert!(!d.can_undo());
+    assert!(d.redo().unwrap());
+    assert_eq!(d.score().meta.album, "x");
+    assert_read_model_is_current(&d);
+}

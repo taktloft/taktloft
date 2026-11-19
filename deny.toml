@@ -48,11 +48,9 @@ unknown-git = "deny"
 # Ignored: "unmaintained" notices (no known vulnerability) for crates that only Loro, the CRDT
 # store, depends on (ADR 0003). We can't replace them ourselves. Check on every Loro update
 # whether they are gone, and remove the entry then; a real vulnerability in one of them
-# gets its own advisory ID and still fails the check.
+# gets its own advisory ID and still fails the check. Loro 1.18 replaced `im`, `bitmaps` and
+# `sized-chunks` by `imbl`; only atomic-polyfill is left.
 ignore = [
-    { id = "RUSTSEC-2026-0248", reason = "im: unmaintained, used by loro-internal" },
-    { id = "RUSTSEC-2026-0247", reason = "bitmaps: unmaintained, used by im (loro-internal)" },
-    { id = "RUSTSEC-2026-0251", reason = "sized-chunks: unmaintained, used by im (loro-internal)" },
     { id = "RUSTSEC-2023-0089", reason = "atomic-polyfill: unmaintained, used by heapless 0.7 (postcard, loro-internal)" },
     # Build time only (spike S2, ADR 0004): crates/layout/build.rs makes the glyph atlas from
     # our own fonts with fdsm; nothing of them ships in the app.

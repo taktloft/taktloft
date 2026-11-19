@@ -1,0 +1,160 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! A selection as a window in time: the beats in it, on which staves and voices.
+
+use model::{Beat, Id, Score};
+use timing::Rational;
+
+use super::Selection;
+use super::cursor::staff_of;
+
+/// A selection in whole notes from the start of the song, so that staves with their own bar
+/// lines (meter regions) are cut at the same time.
+#[derive(Clone, Debug)]
+pub(crate) struct Resolved {
+    pub start: Rational,
+    /// Exclusive: a beat is in if its onset is before this.
+    pub end: Rational,
+    pub staves: Vec<Id>,
+    pub voices: u8,
+    pub pieces: Option<Vec<u16>>,
+}
+
+/// One beat in a selection.
+pub(crate) struct Hit<'a> {
+    pub staff: Id,
+    pub bar: Id,
+    pub voice: u8,
+    pub beat: &'a Beat,
+    /// Absolute onset.
+    pub onset: Rational,
+}
+
+/// Start and end of a master bar or of a local bar of any staff.
+pub(crate) fn bar_span(score: &Score, bar: Id) -> Option<(Rational, Rational)> {
+    if let Some(index) = score.master_bar_index(bar) {
+        let starts = score.master_bar_starts();
+        return Some((starts[index], starts[index + 1]));
+    }
+    for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+        if staff.regions.is_empty() {
+            continue;
+        }
+        for entry in score.staff_timeline(staff) {
+            if entry.id == bar {
+                return Some((entry.start, entry.start + entry.time_signature.bar_length()));
+            }
+        }
+    }
+    None
+}
+
+/// Onset (absolute) and end of a beat, looked up in a bar of any of `staves`.
+pub(crate) fn beat_span(
+    score: &Score,
+    staves: &[Id],
+    bar: Id,
+    beat: Id,
+) -> Option<(Rational, Rational)> {
+    for &staff in staves {
+        let Some((_, staff)) = staff_of(score, staff) else {
+            continue;
+        };
+        for entry in score.staff_timeline(staff) {
+            if entry.id != bar {
+                continue;
+            }
+            for voice in &entry.bar.voices {
+                let mut at = entry.start;
+                for b in &voice.beats {
+                    if b.id == beat {
+                        return Some((at, at + b.bar_fill()));
+                    }
+                    at += b.bar_fill();
+                }
+            }
+        }
+    }
+    None
+}
+
+pub(crate) fn resolve(score: &Score, selection: &Selection) -> Option<Resolved> {
+    let (first_start, _) = bar_span(score, selection.start_bar)?;
+    let (_, last_end) = bar_span(score, selection.end_bar)?;
+    let start = match selection.start_beat {
+        Some(beat) => beat_span(score, &selection.staves, selection.start_bar, beat)?.0,
+        None => first_start,
+    };
+    let end = match selection.end_beat {
+        Some(beat) => beat_span(score, &selection.staves, selection.end_bar, beat)?.1,
+        None => last_end,
+    };
+    let end = end.max(start);
+    Some(Resolved {
+        start,
+        end,
+        staves: selection.staves.clone(),
+        voices: selection.voices,
+        pieces: selection.pieces.clone(),
+    })
+}
+
+/// The beats whose onset is in the window, on the selected staves and voices, in the order
+/// of staves, time and voices.
+pub(crate) fn beats_in<'a>(score: &'a Score, selection: &Resolved) -> Vec<Hit<'a>> {
+    let mut hits = Vec::new();
+    for &staff_id in &selection.staves {
+        let Some((_, staff)) = staff_of(score, staff_id) else {
+            continue;
+        };
+        for entry in score.staff_timeline(staff) {
+            let length = entry.time_signature.bar_length();
+            if entry.start >= selection.end || entry.start + length <= selection.start {
+                continue;
+            }
+            for voice in &entry.bar.voices {
+                if selection.voices & (1 << voice.slot) == 0 {
+                    continue;
+                }
+                let mut at = entry.start;
+                for beat in &voice.beats {
+                    if at >= selection.start && at < selection.end {
+                        hits.push(Hit {
+                            staff: staff_id,
+                            bar: entry.id,
+                            voice: voice.slot,
+                            beat,
+                            onset: at,
+                        });
+                    }
+                    at += beat.bar_fill();
+                }
+            }
+        }
+    }
+    hits
+}
+
+/// The master bars a selection touches, rounded outwards to whole bars, as indices.
+pub(crate) fn master_range(score: &Score, selection: &Selection) -> Option<std::ops::Range<usize>> {
+    let (a, b) = (
+        master_of(score, selection.start_bar)?,
+        master_of(score, selection.end_bar)?,
+    );
+    Some(a.min(b)..a.max(b) + 1)
+}
+
+/// The index of a master bar, or of the first master bar the region of a local bar covers.
+pub(crate) fn master_of(score: &Score, bar: Id) -> Option<usize> {
+    if let Some(index) = score.master_bar_index(bar) {
+        return Some(index);
+    }
+    score
+        .tracks
+        .iter()
+        .flat_map(|t| &t.staves)
+        .flat_map(|s| &s.regions)
+        .find(|r| r.bars.iter().any(|b| b.id == bar))
+        .and_then(|r| score.master_bar_index(r.first_bar))
+}
