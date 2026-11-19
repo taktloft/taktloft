@@ -1,0 +1,1326 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Tests of the editing commands, on the demo song.
+
+use model::{Beat, Duration, Id, NotePitch, NoteValue, Score, Voice};
+use timing::Rational;
+
+use super::*;
+use crate::protocol::{FLAG_CURSOR, FLAG_DIRTY, FLAG_PROBLEM, FLAG_SELECTION};
+use crate::{Engine, Error};
+
+fn engine() -> Engine {
+    Engine::demo()
+}
+
+fn score(engine: &Engine) -> &Score {
+    engine.document().score()
+}
+
+fn staff(engine: &Engine, track: usize) -> Id {
+    score(engine).tracks[track].staves[0].id
+}
+
+fn bar(engine: &Engine, index: usize) -> Id {
+    score(engine).master_bars[index].id
+}
+
+fn beat_id(engine: &Engine, track: usize, bar: usize, voice: u8, index: usize) -> Id {
+    score(engine).tracks[track].staves[0].bars[bar]
+        .voices
+        .iter()
+        .find(|v| v.slot == voice)
+        .unwrap()
+        .beats[index]
+        .id
+}
+
+fn beats(engine: &Engine, track: usize, bar: usize, voice: u8) -> &[Beat] {
+    score(engine).tracks[track].staves[0].bars[bar]
+        .voices
+        .iter()
+        .find(|v| v.slot == voice)
+        .map_or(&[][..], |v| &v.beats)
+}
+
+/// A cursor on a beat (by index) of a track's bar, or at the end slot.
+fn cursor(
+    engine: &Engine,
+    track: usize,
+    bar_index: usize,
+    voice: u8,
+    beat: Option<usize>,
+    string: u8,
+) -> CursorRef {
+    CursorRef {
+        staff: staff(engine, track),
+        bar: bar(engine, bar_index),
+        voice,
+        beat: beat.map(|i| beat_id(engine, track, bar_index, voice, i)),
+        string,
+    }
+}
+
+fn run(engine: &mut Engine, command: &EditCommand) -> Outcome {
+    engine.edit_v2_outcome(command).unwrap().1
+}
+
+fn fret_command(cursor: CursorRef, fret: u8) -> EditCommand {
+    EditCommand {
+        a: fret,
+        ..EditCommand::new(EditCode::SetFret, cursor)
+    }
+}
+
+/// A bar for every staff with nothing in it, after bar 31: the end slot of all voices.
+fn with_empty_bar(engine: &mut Engine) -> usize {
+    let last = bar(engine, 31);
+    let command = EditCommand {
+        flags: FLAG_AFTER,
+        ..EditCommand::new(
+            EditCode::InsertBars,
+            CursorRef {
+                staff: staff(engine, 0),
+                bar: last,
+                voice: 0,
+                beat: None,
+                string: 0,
+            },
+        )
+    };
+    run(engine, &command);
+    32
+}
+
+/// The content of a score without the IDs of beats and notes, for comparing copies.
+fn strip(beats: &[Beat]) -> Vec<Beat> {
+    beats
+        .iter()
+        .map(|b| {
+            let mut b = b.clone();
+            b.id = Id {
+                origin: 0,
+                counter: 0,
+            };
+            for note in &mut b.notes {
+                note.id = b.id;
+            }
+            b
+        })
+        .collect()
+}
+
+fn selection(
+    engine: &Engine,
+    tracks: &[usize],
+    first: usize,
+    last: usize,
+    voices: u8,
+) -> Selection {
+    Selection {
+        start_bar: bar(engine, first),
+        start_beat: None,
+        end_bar: bar(engine, last),
+        end_beat: None,
+        staves: tracks.iter().map(|&t| staff(engine, t)).collect(),
+        voices,
+        pieces: None,
+        whole_bars: true,
+    }
+}
+
+// ---- The binary form ------------------------------------------------------------------------
+
+fn sample_id(n: u32) -> Id {
+    Id {
+        origin: 0x1234_5678_9abc_def0,
+        counter: n,
+    }
+}
+
+fn sample_selection() -> Selection {
+    Selection {
+        start_bar: sample_id(1),
+        start_beat: None,
+        end_bar: sample_id(2),
+        end_beat: Some(sample_id(3)),
+        staves: vec![sample_id(4), sample_id(5), sample_id(6)],
+        voices: 0b0101,
+        pieces: Some(vec![1, 3, 7]),
+        whole_bars: true,
+    }
+}
+
+#[test]
+fn every_command_round_trips_with_and_without_its_tails() {
+    let cursor = CursorRef {
+        staff: sample_id(10),
+        bar: sample_id(11),
+        voice: 2,
+        beat: Some(sample_id(12)),
+        string: 5,
+    };
+    for code in 1..=27u8 {
+        let code = EditCode::from_u8(code).unwrap();
+        let mut command = EditCommand {
+            a: 3,
+            b: 2,
+            c: 7,
+            flags: FLAG_KEEP_FRET | FLAG_AFTER,
+            ..EditCommand::new(code, cursor)
+        };
+        // These codes always carry their tail.
+        if code == EditCode::MoveNote {
+            command.target = Some(MoveTarget {
+                bar: sample_id(21),
+                beat: Some(sample_id(22)),
+                voice: 0,
+                string: 1,
+                fret: 3,
+            });
+        }
+        if code.has_section() {
+            command.section = Some(SectionTail {
+                section: sample_id(32),
+                before: None,
+            });
+        }
+        let bytes = encode_edit(&command);
+        let plain_length = HEADER_BYTES
+            + match code {
+                EditCode::MoveNote => 28,
+                c if c.has_section() => 24,
+                _ => 0,
+            };
+        assert_eq!(bytes.len(), plain_length, "{code:?}");
+        assert_eq!(decode_edit(&bytes).as_ref(), Some(&command), "{code:?}");
+
+        command.cursor.beat = None;
+        command.selection = Some(sample_selection());
+        command.text = Some("taktloft ♯ text".to_string());
+        if code == EditCode::MoveNote {
+            command.target = Some(MoveTarget {
+                bar: sample_id(20),
+                beat: None,
+                voice: 1,
+                string: 2,
+                fret: 9,
+            });
+        }
+        if code.has_section() {
+            command.section = Some(SectionTail {
+                section: sample_id(30),
+                before: Some(sample_id(31)),
+            });
+        }
+        let bytes = encode_edit(&command);
+        assert_eq!(decode_edit(&bytes).as_ref(), Some(&command), "{code:?}");
+        // Cut short anywhere, or with something appended: refused (a text tail takes
+        // everything that is left).
+        for length in [0, 1, 20, HEADER_BYTES - 1, bytes.len() - 1] {
+            assert!(
+                decode_edit(&bytes[..length]).is_none()
+                    || command.text.is_some() && length >= HEADER_BYTES,
+                "{code:?} {length}"
+            );
+        }
+    }
+    let selection = sample_selection();
+    let mut bytes = Vec::new();
+    encode_selection(&selection, &mut bytes);
+    assert_eq!(bytes.len() % 4, 0);
+    assert_eq!(decode_selection(&bytes), Some(selection));
+}
+
+#[test]
+fn garbage_is_an_invalid_command_and_the_legacy_command_still_works() {
+    let mut engine = engine();
+    assert!(matches!(
+        engine.edit(&[MARKER, 99, 0, 0]),
+        Err(Error::InvalidCommand(4))
+    ));
+    let mut bytes = vec![0u8; HEADER_BYTES];
+    bytes[0] = MARKER;
+    bytes[1] = 0; // no such code
+    assert!(matches!(
+        engine.edit(&bytes),
+        Err(Error::InvalidCommand(52))
+    ));
+    // A v2 command with a wrong tail length.
+    let command = fret_command(cursor(&engine, 0, 0, 0, Some(0), 0), 5);
+    let mut good = encode_edit(&command);
+    good.push(0);
+    assert!(decode_edit(&good).is_none());
+
+    // The legacy command (the 52-byte one) is untouched.
+    let score = score(&engine);
+    let staff = &score.tracks[0].staves[0];
+    let beat = &staff.bars[0].voices[0].beats[0];
+    let legacy = crate::protocol::Command {
+        kind: crate::protocol::CommandKind::SetFret,
+        voice: 0,
+        string: 0,
+        fret: 9,
+        staff: staff.id,
+        bar: score.master_bars[0].id,
+        beat: beat.id,
+        note: Some(beat.notes[0].id),
+    };
+    engine
+        .edit(&crate::protocol::encode_command(&legacy))
+        .unwrap();
+    assert_eq!(
+        score_pitch(&engine, 0, 0, 0, 0, 0),
+        NotePitch::Fretted { string: 0, fret: 9 }
+    );
+}
+
+fn score_pitch(
+    engine: &Engine,
+    track: usize,
+    bar: usize,
+    voice: u8,
+    beat: usize,
+    note: usize,
+) -> NotePitch {
+    beats(engine, track, bar, voice)[beat].notes[note].pitch
+}
+
+#[test]
+fn a_v2_update_carries_the_cursor_and_the_dirty_mark() {
+    let mut engine = engine();
+    let at = cursor(&engine, 0, 3, 0, Some(1), 0);
+    let (message, outcome) = engine.edit_v2_outcome(&fret_command(at, 7)).unwrap();
+    let flags = u32::from_le_bytes(message[8..12].try_into().unwrap());
+    assert_eq!(u32::from_le_bytes(message[4..8].try_into().unwrap()), 4);
+    assert_eq!(flags & FLAG_CURSOR, FLAG_CURSOR);
+    assert_eq!(flags & FLAG_DIRTY, FLAG_DIRTY);
+    assert_eq!(flags & (FLAG_PROBLEM | FLAG_SELECTION), 0);
+    assert_eq!(outcome.cursor, Some(at));
+    // Only the cursor follows the columns: its last 44 bytes.
+    let tail = &message[message.len() - 44..];
+    let word = |k: usize| u32::from_le_bytes(tail[4 * k..4 * k + 4].try_into().unwrap());
+    assert_eq!(word(0), at.staff.origin as u32);
+    assert_eq!(word(2), at.staff.counter);
+    assert_eq!(word(8), at.beat.unwrap().counter);
+    assert_eq!(tail[36], 0, "voice");
+    assert_eq!(word(10), 3, "the column of the cursor's bar");
+}
+
+// ---- Entering notes -------------------------------------------------------------------------
+
+#[test]
+fn typing_frets_at_the_end_slot_appends_beats_with_the_previous_duration() {
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let mut at = cursor(&engine, 0, new_bar, 0, None, 2);
+    // Nothing before in this bar, the bar before ends with an eighth.
+    let first = run(&mut engine, &fret_command(at, 5));
+    at = first.cursor.unwrap();
+    assert!(at.beat.is_some());
+    let second = run(
+        &mut engine,
+        &fret_command(CursorRef { beat: None, ..at }, 7),
+    );
+    let list = beats(&engine, 0, new_bar, 0);
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[0].duration.value, NoteValue::Eighth);
+    assert_eq!(list[1].duration, list[0].duration);
+    assert_eq!(second.cursor.unwrap().beat, Some(list[1].id));
+    assert_eq!(
+        list[1].notes[0].pitch,
+        NotePitch::Fretted { string: 2, fret: 7 }
+    );
+    // Typing on the cursor's beat changes the fret instead of adding a beat.
+    run(&mut engine, &fret_command(second.cursor.unwrap(), 9));
+    let list = beats(&engine, 0, new_bar, 0);
+    assert_eq!(list.len(), 2);
+    assert_eq!(list[1].notes.len(), 1);
+    assert_eq!(
+        list[1].notes[0].pitch,
+        NotePitch::Fretted { string: 2, fret: 9 }
+    );
+}
+
+#[test]
+fn a_note_value_at_the_end_slot_is_used_by_the_next_beat() {
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 0);
+    let half = EditCommand {
+        c: NoteValue::Half as u8,
+        ..EditCommand::new(EditCode::SetNoteValue, at)
+    };
+    let outcome = run(&mut engine, &half);
+    assert_eq!(outcome.cursor, Some(at));
+    assert!(
+        beats(&engine, 0, new_bar, 0).is_empty(),
+        "nothing is written yet"
+    );
+    run(&mut engine, &fret_command(at, 3));
+    assert_eq!(
+        beats(&engine, 0, new_bar, 0)[0].duration.value,
+        NoteValue::Half
+    );
+    // The value stays for the beats after it, through the voice's last beat.
+    run(&mut engine, &fret_command(at, 4));
+    assert_eq!(
+        beats(&engine, 0, new_bar, 0)[1].duration.value,
+        NoteValue::Half
+    );
+    // Dots and tuplets toggle.
+    let on_beat = cursor(&engine, 0, new_bar, 0, Some(0), 0);
+    run(&mut engine, &EditCommand::new(EditCode::ToggleDot, on_beat));
+    assert_eq!(beats(&engine, 0, new_bar, 0)[0].duration.dots, 1);
+    run(&mut engine, &EditCommand::new(EditCode::ToggleDot, on_beat));
+    assert_eq!(beats(&engine, 0, new_bar, 0)[0].duration.dots, 0);
+    run(
+        &mut engine,
+        &EditCommand::new(EditCode::ToggleTuplet, on_beat),
+    );
+    assert_eq!(
+        beats(&engine, 0, new_bar, 0)[0].duration.tuplet,
+        Some(model::Tuplet {
+            actual: 3,
+            normal: 2
+        })
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Shorter, on_beat));
+    assert_eq!(
+        beats(&engine, 0, new_bar, 0)[0].duration.value,
+        NoteValue::Quarter
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Longer, on_beat));
+    assert_eq!(
+        beats(&engine, 0, new_bar, 0)[0].duration.value,
+        NoteValue::Half
+    );
+}
+
+#[test]
+fn rests_append_at_the_end_slot_and_notes_become_rests() {
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 0);
+    for _ in 0..3 {
+        let outcome = run(&mut engine, &EditCommand::new(EditCode::ToggleRest, at));
+        assert_eq!(outcome.cursor, Some(at), "the cursor stays at the end slot");
+    }
+    let list = beats(&engine, 0, new_bar, 0);
+    assert_eq!(list.len(), 3);
+    assert!(list.iter().all(|b| b.is_rest()));
+    // A beat with notes becomes a rest.
+    let on = cursor(&engine, 0, 0, 0, Some(0), 0);
+    assert!(!beats(&engine, 0, 0, 0)[0].is_rest());
+    run(&mut engine, &EditCommand::new(EditCode::ToggleRest, on));
+    assert!(beats(&engine, 0, 0, 0)[0].is_rest());
+}
+
+#[test]
+fn a_tie_on_an_empty_string_copies_the_previous_fret_tied() {
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 4);
+    let typed = run(&mut engine, &fret_command(at, 6));
+    // The next beat at the end slot, tied: a new beat with the same fret, tied.
+    let tie_at = CursorRef {
+        beat: None,
+        ..typed.cursor.unwrap()
+    };
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::ToggleTie, tie_at));
+    let list = beats(&engine, 0, new_bar, 0);
+    assert_eq!(list.len(), 2);
+    assert_eq!(
+        list[1].notes[0].pitch,
+        NotePitch::Fretted { string: 4, fret: 6 }
+    );
+    assert!(list[1].notes[0].tied);
+    assert_eq!(outcome.cursor.unwrap().beat, Some(list[1].id));
+    // On an existing beat without a note on that string: the previous fret is added, tied.
+    let on_second = cursor(&engine, 0, new_bar, 0, Some(1), 3);
+    run(&mut engine, &fret_command(on_second, 2));
+    let third_at = cursor(&engine, 0, new_bar, 0, Some(1), 4);
+    // Toggling a note that is there flips its tie.
+    run(
+        &mut engine,
+        &EditCommand::new(EditCode::ToggleTie, third_at),
+    );
+    assert!(
+        !beats(&engine, 0, new_bar, 0)[1]
+            .notes
+            .iter()
+            .find(|n| matches!(n.pitch, NotePitch::Fretted { string: 4, .. }))
+            .unwrap()
+            .tied
+    );
+}
+
+#[test]
+fn a_fret_out_of_range_changes_nothing() {
+    let mut engine = engine();
+    let before = score(&engine).clone();
+    let at = cursor(&engine, 0, 1, 0, Some(0), 0);
+    let outcome = run(&mut engine, &fret_command(at, 31));
+    assert_eq!(outcome.problems[0].0, Problem::NoteOutOfRange);
+    assert_eq!(outcome.cursor, Some(at));
+    assert_eq!(score(&engine), &before);
+    assert!(!engine.document().can_undo());
+    // A string the instrument doesn't have.
+    let outcome = run(&mut engine, &fret_command(CursorRef { string: 9, ..at }, 3));
+    assert_eq!(outcome.problems[0].0, Problem::NoteOutOfRange);
+    // A drum that is not in the kit.
+    let drums = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let outcome = run(&mut engine, &fret_command(drums, 99));
+    assert_eq!(outcome.problems[0].0, Problem::NotInKit);
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn drums_are_typed_by_midi_number_and_toggle() {
+    let mut engine = engine();
+    let on = cursor(&engine, 3, 0, 0, Some(1), 0);
+    let before = beats(&engine, 3, 0, 0)[1].notes.len();
+    // 35 = kick: not on the second hand beat; typing adds it, typing again takes it away.
+    run(&mut engine, &fret_command(on, 35));
+    assert_eq!(beats(&engine, 3, 0, 0)[1].notes.len(), before + 1);
+    run(&mut engine, &fret_command(on, 35));
+    assert_eq!(beats(&engine, 3, 0, 0)[1].notes.len(), before);
+}
+
+#[test]
+fn removing_a_note_and_deleting_beats() {
+    let mut engine = engine();
+    // The chord of guitar 1, bar 0, beat 0: strings 0, 1 and 2.
+    let on = cursor(&engine, 0, 0, 0, Some(0), 1);
+    run(&mut engine, &EditCommand::new(EditCode::RemoveNote, on));
+    let notes = &beats(&engine, 0, 0, 0)[0].notes;
+    assert_eq!(notes.len(), 2);
+    assert!(
+        !notes
+            .iter()
+            .any(|n| matches!(n.pitch, NotePitch::Fretted { string: 1, .. }))
+    );
+
+    let count = beats(&engine, 0, 0, 0).len();
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::DeleteBeat, on));
+    assert_eq!(beats(&engine, 0, 0, 0).len(), count - 1);
+    // The cursor moves to the beat that followed.
+    assert_eq!(
+        outcome.cursor.unwrap().beat,
+        Some(beats(&engine, 0, 0, 0)[0].id)
+    );
+    // Deleting at the end slot does nothing.
+    let end = cursor(&engine, 0, 0, 0, None, 0);
+    run(&mut engine, &EditCommand::new(EditCode::DeleteBeat, end));
+    assert_eq!(beats(&engine, 0, 0, 0).len(), count - 1);
+
+    // A rest in front of a beat takes the beat's duration.
+    let first = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::InsertBeat, first));
+    let list = beats(&engine, 0, 0, 0);
+    assert!(list[0].is_rest());
+    assert_eq!(list[0].duration, list[1].duration);
+    assert_eq!(outcome.cursor.unwrap().beat, Some(list[0].id));
+}
+
+#[test]
+fn effects_toggle_on_the_cursor_note_or_the_selection() {
+    let mut engine = engine();
+    let on = cursor(&engine, 0, 0, 0, Some(0), 1);
+    let palm = EditCommand {
+        a: 1,
+        ..EditCommand::new(EditCode::ToggleNoteEffect, on)
+    };
+    run(&mut engine, &palm);
+    let notes = &beats(&engine, 0, 0, 0)[0].notes;
+    assert!(
+        notes
+            .iter()
+            .find(|n| matches!(n.pitch, NotePitch::Fretted { string: 1, .. }))
+            .unwrap()
+            .effects
+            .palm_mute
+    );
+    assert!(!notes[0].effects.palm_mute, "the other notes are untouched");
+    run(&mut engine, &palm);
+    assert!(
+        !beats(&engine, 0, 0, 0)[0]
+            .notes
+            .iter()
+            .any(|n| n.effects.palm_mute)
+    );
+
+    // On a selection: set on all, then off for all.
+    let mut command = EditCommand {
+        a: 1,
+        ..EditCommand::new(EditCode::ToggleNoteEffect, on)
+    };
+    command.selection = Some(selection(&engine, &[0], 0, 0, 1));
+    run(&mut engine, &command);
+    assert!(
+        beats(&engine, 0, 0, 0)
+            .iter()
+            .flat_map(|b| &b.notes)
+            .all(|n| n.effects.palm_mute)
+    );
+    run(&mut engine, &command);
+    assert!(
+        !beats(&engine, 0, 0, 0)
+            .iter()
+            .flat_map(|b| &b.notes)
+            .any(|n| n.effects.palm_mute)
+    );
+
+    // Accents cycle: accent, heavy accent, none.
+    let accent = EditCommand {
+        a: 9,
+        ..EditCommand::new(EditCode::ToggleNoteEffect, on)
+    };
+    let flags = |engine: &Engine| {
+        beats(engine, 0, 0, 0)[0]
+            .notes
+            .iter()
+            .find(|n| matches!(n.pitch, NotePitch::Fretted { string: 1, .. }))
+            .unwrap()
+            .effects
+            .accent_flags
+    };
+    run(&mut engine, &accent);
+    assert_eq!(flags(&engine), model::articulation::ACCENT);
+    run(&mut engine, &accent);
+    assert_eq!(flags(&engine), model::articulation::HEAVY_ACCENT);
+    run(&mut engine, &accent);
+    assert_eq!(flags(&engine), 0);
+
+    // Beat effects and dynamics.
+    let stroke = EditCommand {
+        a: 5,
+        ..EditCommand::new(EditCode::ToggleBeatEffect, on)
+    };
+    run(&mut engine, &stroke);
+    assert!(beats(&engine, 0, 0, 0)[0].stroke.is_some());
+    run(&mut engine, &stroke);
+    assert!(beats(&engine, 0, 0, 0)[0].stroke.is_none());
+    let loud = EditCommand {
+        a: 5,
+        ..EditCommand::new(EditCode::SetDynamic, on)
+    };
+    run(&mut engine, &loud);
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::F);
+}
+
+#[test]
+fn bars_are_inserted_and_deleted_for_all_tracks() {
+    let mut engine = engine();
+    let tracks = score(&engine).tracks.len();
+    let at = cursor(&engine, 0, 2, 0, Some(0), 0);
+    let before_bar = bar(&engine, 2);
+    let insert = EditCommand {
+        a: 2,
+        ..EditCommand::new(EditCode::InsertBars, at)
+    };
+    let outcome = run(&mut engine, &insert);
+    assert_eq!(score(&engine).master_bars.len(), 34);
+    assert_eq!(score(&engine).master_bars[4].id, before_bar);
+    let new_first = outcome.cursor.unwrap();
+    assert_eq!(new_first.bar, bar(&engine, 2));
+    assert_eq!(new_first.beat, None);
+    for track in &score(&engine).tracks {
+        assert_eq!(track.staves[0].bars.len(), 34);
+    }
+    assert_eq!(score(&engine).tracks.len(), tracks);
+
+    // Delete them again: the selection's bars, rounded outwards.
+    let mut delete = EditCommand::new(EditCode::DeleteBars, new_first);
+    delete.selection = Some(selection(&engine, &[0], 2, 3, 15));
+    let outcome = run(&mut engine, &delete);
+    assert_eq!(score(&engine).master_bars.len(), 32);
+    assert_eq!(outcome.cursor.unwrap().bar, before_bar);
+
+    // The last bar can't go.
+    let mut all = EditCommand::new(EditCode::DeleteBars, new_first);
+    all.selection = Some(selection(&engine, &[0], 0, 31, 15));
+    let before = score(&engine).clone();
+    let outcome = run(&mut engine, &all);
+    assert_eq!(outcome.problems[0].0, Problem::LastBar);
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn a_click_on_the_staff_adds_a_note_on_the_best_string() {
+    let mut engine = engine();
+    // Guitar 1 is in the treble clef, key F# minor (one sharp). The top line is the written
+    // F5, here F#: sounding F#4 = 66, the lowest fret on the highest free string.
+    let on = cursor(&engine, 0, 0, 0, Some(0), 5);
+    let command = EditCommand {
+        a: 64,
+        ..EditCommand::new(EditCode::AddStaffPosition, on)
+    };
+    run(&mut engine, &command);
+    let notes = &beats(&engine, 0, 0, 0)[0].notes;
+    assert!(
+        notes
+            .iter()
+            .any(|n| n.pitch == NotePitch::Fretted { string: 5, fret: 2 })
+    );
+    // A drum staff takes the piece on that line: the snare is on line 3.
+    let drums = cursor(&engine, 3, 0, 0, Some(1), 0);
+    let command = EditCommand {
+        a: 64 + 8,
+        ..EditCommand::new(EditCode::AddStaffPosition, drums)
+    };
+    let before = beats(&engine, 3, 0, 0)[1].notes.len();
+    run(&mut engine, &command);
+    assert_eq!(beats(&engine, 3, 0, 0)[1].notes.len(), before + 1);
+    // A line nothing sits on: not in the kit.
+    let command = EditCommand {
+        a: 64 + 30,
+        ..EditCommand::new(EditCode::AddStaffPosition, drums)
+    };
+    let outcome = run(&mut engine, &command);
+    assert_eq!(outcome.problems[0].0, Problem::NotInKit);
+}
+
+#[test]
+fn dragging_a_note_moves_it_and_refuses_a_taken_string() {
+    let mut engine = engine();
+    // Guitar 2, bar 8, first beat: string 1, fret 2 (pitch 47). Dragged to string 0 it keeps
+    // its pitch: fret 7.
+    let on = cursor(&engine, 1, 8, 0, Some(0), 1);
+    let mut command = EditCommand::new(EditCode::MoveNote, on);
+    command.target = Some(MoveTarget {
+        bar: on.bar,
+        beat: on.beat,
+        voice: 0,
+        string: 0,
+        fret: 0,
+    });
+    run(&mut engine, &command);
+    assert_eq!(
+        score_pitch(&engine, 1, 8, 0, 0, 0),
+        NotePitch::Fretted { string: 0, fret: 7 }
+    );
+    // To a string where that pitch is below the open string: out of range, nothing changes.
+    let before = score(&engine).clone();
+    command.target = Some(MoveTarget {
+        string: 5,
+        ..command.target.unwrap()
+    });
+    let outcome = run(
+        &mut engine,
+        &EditCommand {
+            cursor: CursorRef { string: 0, ..on },
+            ..command.clone()
+        },
+    );
+    assert_eq!(outcome.problems[0].0, Problem::NoteOutOfRange);
+    assert_eq!(score(&engine), &before);
+
+    // To another beat: the note keeps its ID, and a taken string is refused.
+    let chord = cursor(&engine, 0, 0, 0, Some(0), 1);
+    let note_id = beats(&engine, 0, 0, 0)[0]
+        .notes
+        .iter()
+        .find(|n| matches!(n.pitch, NotePitch::Fretted { string: 1, .. }))
+        .unwrap()
+        .id;
+    let mut command = EditCommand::new(EditCode::MoveNote, chord);
+    command.target = Some(MoveTarget {
+        bar: chord.bar,
+        beat: Some(beat_id(&engine, 0, 0, 0, 1)),
+        voice: 0,
+        string: 1,
+        fret: 4,
+    });
+    let before = score(&engine).clone();
+    let outcome = run(&mut engine, &command);
+    assert_eq!(outcome.problems[0].0, Problem::Occupied);
+    assert_eq!(score(&engine), &before);
+    // The last beat of the bar has a note on string 0 only.
+    command.target = Some(MoveTarget {
+        beat: Some(beat_id(&engine, 0, 0, 0, 3)),
+        string: 3,
+        fret: 4,
+        ..command.target.unwrap()
+    });
+    let outcome = run(&mut engine, &command);
+    assert!(outcome.problems.is_empty());
+    assert!(
+        beats(&engine, 0, 0, 0)[3]
+            .notes
+            .iter()
+            .any(|n| n.id == note_id)
+    );
+    assert_eq!(
+        outcome.cursor.unwrap().beat,
+        Some(beats(&engine, 0, 0, 0)[3].id)
+    );
+}
+
+#[test]
+fn every_command_undoes_in_one_step() {
+    let mut engine = engine();
+    let on = cursor(&engine, 0, 0, 0, Some(0), 1);
+    let end = cursor(&engine, 0, 31, 0, None, 3);
+    let selected = |code| {
+        let mut c = EditCommand::new(code, on);
+        c.selection = Some(selection(&engine, &[0, 1], 0, 1, 1));
+        c
+    };
+    let mut commands = vec![
+        fret_command(on, 12),
+        fret_command(end, 2),
+        EditCommand::new(EditCode::RemoveNote, on),
+        EditCommand::new(EditCode::ToggleRest, on),
+        EditCommand::new(EditCode::ToggleRest, end),
+        EditCommand::new(EditCode::ToggleTie, CursorRef { string: 0, ..end }),
+        EditCommand::new(EditCode::InsertBeat, on),
+        EditCommand::new(EditCode::DeleteBeat, on),
+        EditCommand {
+            a: 4,
+            ..EditCommand::new(EditCode::ToggleNoteEffect, on)
+        },
+        EditCommand {
+            a: 12,
+            ..EditCommand::new(EditCode::ToggleBeatEffect, on)
+        },
+        EditCommand {
+            a: 2,
+            ..EditCommand::new(EditCode::SetDynamic, on)
+        },
+        EditCommand {
+            a: 3,
+            ..EditCommand::new(EditCode::InsertBars, on)
+        },
+        EditCommand::new(EditCode::DeleteBars, on),
+        EditCommand::new(EditCode::ToggleDot, on),
+        selected(EditCode::ClearSelection),
+        selected(EditCode::Duplicate),
+        selected(EditCode::DeleteBeat),
+        selected(EditCode::SetDynamic),
+        EditCommand {
+            a: 64 + 2,
+            ..EditCommand::new(EditCode::AddStaffPosition, on)
+        },
+    ];
+    let mut section = EditCommand::new(EditCode::SectionDuplicate, on);
+    section.section = Some(SectionTail {
+        section: score(&engine).sections[1].id,
+        before: None,
+    });
+    commands.push(section.clone());
+    section.code = EditCode::SectionDelete;
+    commands.push(section.clone());
+    section.code = EditCode::SectionMove;
+    section.section = Some(SectionTail {
+        section: score(&engine).sections[1].id,
+        before: Some(bar(&engine, 24)),
+    });
+    commands.push(section);
+    for command in commands {
+        let before = score(&engine).clone();
+        let outcome = run(&mut engine, &command);
+        assert!(
+            outcome.problems.is_empty(),
+            "{:?}: {:?}",
+            command.code,
+            outcome.problems
+        );
+        assert_ne!(
+            score(&engine),
+            &before,
+            "{:?} changed nothing",
+            command.code
+        );
+        let undo = EditCommand::new(EditCode::Undo, on);
+        run(&mut engine, &undo);
+        assert_eq!(score(&engine), &before, "undo of {:?}", command.code);
+        assert_eq!(
+            engine.document().score(),
+            &engine.document().read_from_store().unwrap()
+        );
+        let redo = EditCommand::new(EditCode::Redo, on);
+        run(&mut engine, &redo);
+        assert_ne!(score(&engine), &before, "redo of {:?}", command.code);
+        run(&mut engine, &undo);
+        assert_eq!(score(&engine), &before);
+    }
+}
+
+// ---- Clipboard ------------------------------------------------------------------------------
+
+fn copy(engine: &mut Engine, selection: &Selection) -> String {
+    let mut bytes = Vec::new();
+    encode_selection(selection, &mut bytes);
+    engine.copy(&bytes).unwrap()
+}
+
+#[test]
+fn copy_answers_with_ascii_tab_and_pasting_without_a_clip_says_so() {
+    let mut engine = engine();
+    let at = cursor(&engine, 0, 4, 0, Some(0), 0);
+    let paste = EditCommand::new(EditCode::Paste, at);
+    let outcome = run(&mut engine, &paste);
+    assert_eq!(outcome.problems[0].0, Problem::ClipboardEmpty);
+
+    let wanted = selection(&engine, &[2], 0, 0, 1);
+    let json = copy(&mut engine, &wanted);
+    assert!(json.starts_with("{\"text\":\""), "{json}");
+    assert!(json.contains("\"bars\":1,\"staves\":1"), "{json}");
+    // Four strings of the bass, the highest first, with the open strings' names.
+    let text = engine.clipboard.as_ref().unwrap().text.clone();
+    let lines: Vec<&str> = text.lines().collect();
+    assert_eq!(lines.len(), 4, "{text}");
+    assert!(
+        lines[0].starts_with("G|") && lines[3].starts_with("E|"),
+        "{text}"
+    );
+    assert!(lines[3].matches('0').count() >= 7, "{text}");
+    assert!(lines.iter().all(|l| l.ends_with('|')));
+
+    // Another window's text: the header with a clip, or something else.
+    let own = engine.clipboard_text().unwrap();
+    assert!(own.starts_with("taktloft-clip 1\n"));
+    let clip = Clip::from_text(&own).unwrap();
+    assert_eq!(clip.staves, engine.clipboard.as_ref().unwrap().staves);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.text = Some("not a clip".to_string());
+    assert_eq!(
+        run(&mut engine, &paste).problems[0].0,
+        Problem::ClipboardEmpty
+    );
+}
+
+#[test]
+fn pasting_over_two_bars_copies_the_content() {
+    let mut engine = engine();
+    let wanted = selection(&engine, &[0, 2], 0, 1, 15);
+    copy(&mut engine, &wanted);
+    // Paste over bars 4 and 5 of guitar 1 and the bass below it? Staves follow the order the
+    // UI shows: guitar 1, guitar 2. So guitar 1's clip goes to guitar 1, the bass's to
+    // guitar 2, which is the second staff after the cursor's.
+    let at = cursor(&engine, 0, 4, 0, Some(0), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 0;
+    let order = engine
+        .layout()
+        .model_staves()
+        .iter()
+        .map(|s| s.id)
+        .collect::<Vec<_>>();
+    assert_eq!(order[0], at.staff);
+    let (_, outcome) = engine.edit_v2_outcome(&paste).unwrap();
+    for offset in 0..2 {
+        assert_eq!(
+            strip(beats(&engine, 0, 4 + offset, 0)),
+            strip(beats(&engine, 0, offset, 0)),
+            "bar {offset}"
+        );
+    }
+    // Fresh IDs: a copy is never the same objects twice.
+    assert_ne!(beats(&engine, 0, 4, 0)[0].id, beats(&engine, 0, 0, 0)[0].id);
+    // The cursor is at the start of the pasted range, which is selected.
+    let selection = outcome.selection.unwrap();
+    assert_eq!(selection.start_bar, bar(&engine, 4));
+    assert_eq!(selection.end_bar, bar(&engine, 5));
+    assert_eq!(outcome.cursor.unwrap().bar, bar(&engine, 4));
+    // One undo step.
+    let before_paste = {
+        run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+        score(&engine).clone()
+    };
+    assert_ne!(
+        strip(beats(&engine, 0, 4, 0)),
+        strip(beats(&engine, 0, 0, 0)),
+        "undone"
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Redo, at));
+    assert_ne!(score(&engine), &before_paste);
+}
+
+#[test]
+fn pasting_part_of_a_bar_overwrites_from_the_cursor() {
+    let mut engine = engine();
+    // Two eighths of the bass (bar 0, beats 0 and 1) go over beats 4 and 5 of bar 1.
+    let mut sel = selection(&engine, &[2], 0, 0, 1);
+    sel.whole_bars = false;
+    sel.start_beat = Some(beat_id(&engine, 2, 0, 0, 0));
+    sel.end_beat = Some(beat_id(&engine, 2, 0, 0, 1));
+    copy(&mut engine, &sel);
+    let before = beats(&engine, 2, 1, 0).to_vec();
+    let at = cursor(&engine, 2, 1, 0, Some(4), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 0;
+    // Bass is the third staff; the order starts at the cursor's staff, which is the first
+    // clip staff's target.
+    run(&mut engine, &paste);
+    let after = beats(&engine, 2, 1, 0);
+    assert_eq!(after.len(), before.len());
+    assert_eq!(strip(&after[..4]), strip(&before[..4]));
+    assert_eq!(strip(&after[6..]), strip(&before[6..]));
+    assert_eq!(strip(&after[4..6]), strip(&beats(&engine, 2, 0, 0)[..2]));
+}
+
+#[test]
+fn inserting_whole_bars_makes_bars_for_all_tracks() {
+    let mut engine = engine();
+    let wanted = selection(&engine, &[0, 1, 2, 3], 8, 10, 15);
+    copy(&mut engine, &wanted);
+    let clip = engine.clipboard.as_ref().unwrap();
+    assert_eq!(clip.master.len(), 3);
+    assert_eq!(clip.staves.len(), 4);
+    let at = cursor(&engine, 0, 2, 0, Some(0), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 1;
+    run(&mut engine, &paste);
+    assert_eq!(score(&engine).master_bars.len(), 35);
+    for track in &score(&engine).tracks {
+        assert_eq!(track.staves[0].bars.len(), 35);
+    }
+    assert_eq!(
+        strip(beats(&engine, 0, 2, 0)),
+        strip(beats(&engine, 0, 8 + 3, 0))
+    );
+    assert_eq!(
+        strip(beats(&engine, 3, 4, 1)),
+        strip(beats(&engine, 3, 10 + 3, 1))
+    );
+    assert_eq!(
+        score(&engine).master_bars[2].properties(),
+        score(&engine).master_bars[8 + 3].properties()
+    );
+    assert_eq!(
+        engine.document().score(),
+        &engine.document().read_from_store().unwrap()
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine).master_bars.len(), 32);
+}
+
+/// A drum staff with a kick and snare groove in quarters in bar 0 and hi-hat eighths in bar 1.
+fn merge_engine() -> Engine {
+    let mut score = crate::demo::score();
+    let drums = &mut score.tracks[3].staves[0];
+    let hit = |score: &mut Score, pieces: &[u16], value: NoteValue| -> Beat {
+        let _ = score;
+        Beat {
+            id: Id {
+                origin: 99,
+                counter: 0,
+            },
+            duration: Duration {
+                value,
+                dots: 0,
+                tuplet: None,
+            },
+            grace: None,
+            dynamic: model::Dynamic::MF,
+            stroke: None,
+            marks: Default::default(),
+            notes: pieces
+                .iter()
+                .map(|&piece| model::Note {
+                    id: Id {
+                        origin: 99,
+                        counter: 1,
+                    },
+                    pitch: NotePitch::Drum { piece },
+                    tied: false,
+                    effects: Default::default(),
+                })
+                .collect(),
+        }
+    };
+    let mut dummy = Score::default();
+    let quarters: Vec<Beat> = [0u16, 1, 0, 1]
+        .iter()
+        .map(|&p| hit(&mut dummy, &[p], NoteValue::Quarter))
+        .collect();
+    let eighths: Vec<Beat> = (0..8)
+        .map(|_| hit(&mut dummy, &[2], NoteValue::Eighth))
+        .collect();
+    drums.bars[0].voices = vec![Voice {
+        slot: 0,
+        beats: quarters,
+    }];
+    drums.bars[1].voices = vec![Voice {
+        slot: 0,
+        beats: eighths,
+    }];
+    // Unique IDs for the hand-made beats.
+    let mut counter = 1_000_000;
+    for bar in &mut drums.bars[..2] {
+        for beat in bar.voices.iter_mut().flat_map(|v| &mut v.beats) {
+            beat.id = Id { origin: 0, counter };
+            counter += 1;
+            for note in &mut beat.notes {
+                note.id = Id { origin: 0, counter };
+                counter += 1;
+            }
+        }
+    }
+    Engine::from_score(score).unwrap()
+}
+
+#[test]
+fn merging_hi_hat_eighths_onto_a_groove_keeps_the_hits_in_place() {
+    let mut engine = merge_engine();
+    let mut sel = selection(&engine, &[3], 1, 1, 1);
+    sel.whole_bars = false;
+    copy(&mut engine, &sel);
+    let at = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 2;
+    let outcome = run(&mut engine, &paste);
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let merged = beats(&engine, 3, 0, 0);
+    assert_eq!(merged.len(), 8);
+    let pieces = |b: &Beat| -> Vec<u16> {
+        let mut p: Vec<u16> = b
+            .notes
+            .iter()
+            .filter_map(|n| match n.pitch {
+                NotePitch::Drum { piece } => Some(piece),
+                _ => None,
+            })
+            .collect();
+        p.sort();
+        p
+    };
+    // Beats 0, 2, 4, 6 (the old quarters) have the hi-hat as well; the others only the hi-hat.
+    assert_eq!(pieces(&merged[0]), vec![0, 2]);
+    assert_eq!(pieces(&merged[2]), vec![1, 2]);
+    assert_eq!(pieces(&merged[4]), vec![0, 2]);
+    assert_eq!(pieces(&merged[6]), vec![1, 2]);
+    for odd in [1, 3, 5, 7] {
+        assert_eq!(pieces(&merged[odd]), vec![2]);
+    }
+    // The first half of each old quarter is the hit, the second half a rest of the kick.
+    assert!(merged.iter().all(|b| b.duration.value == NoteValue::Eighth));
+    let total: Rational = merged.iter().map(Beat::bar_fill).sum();
+    assert_eq!(total, Rational::ONE);
+    assert_eq!(
+        engine.document().score(),
+        &engine.document().read_from_store().unwrap()
+    );
+}
+
+#[test]
+fn a_merge_that_cannot_be_written_as_durations_goes_into_another_voice() {
+    let engine = merge_engine();
+    // Bar 1 becomes five quarter-quintuplet beats (1/5 each).
+    let quintuplet = Duration {
+        value: NoteValue::Quarter,
+        dots: 0,
+        tuplet: Some(model::Tuplet {
+            actual: 5,
+            normal: 4,
+        }),
+    };
+    let mut score = score(&engine).clone();
+    let template = score.tracks[3].staves[0].bars[1].voices[0].beats[0].clone();
+    let mut beats_list = Vec::new();
+    for k in 0..5u32 {
+        let mut beat = template.clone();
+        beat.id = Id {
+            origin: 0,
+            counter: 2_000_000 + k,
+        };
+        for note in &mut beat.notes {
+            note.id = Id {
+                origin: 0,
+                counter: 3_000_000 + k,
+            };
+        }
+        beat.duration = quintuplet;
+        beats_list.push(beat);
+    }
+    score.tracks[3].staves[0].bars[1].voices[0].beats = beats_list;
+    let mut engine = Engine::from_score(score).unwrap();
+    let mut sel = selection(&engine, &[3], 1, 1, 1);
+    sel.whole_bars = false;
+    copy(&mut engine, &sel);
+    let at = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 2;
+    let before_voice0 = strip(beats(&engine, 3, 0, 0));
+    let outcome = run(&mut engine, &paste);
+    assert!(
+        outcome.problems.iter().any(|p| p.0 == Problem::Layered),
+        "{:?}",
+        outcome.problems
+    );
+    // Voice 0 is as it was; the clip's five beats are in voice 2 (voice 1 is the kick).
+    assert_eq!(strip(beats(&engine, 3, 0, 0)), before_voice0);
+    let layered = (1..4u8)
+        .map(|v| beats(&engine, 3, 0, v))
+        .find(|b| b.len() == 5 && b[0].duration == quintuplet)
+        .expect("the clip is layered into a free voice");
+    assert_eq!(layered.len(), 5);
+}
+
+// ---- Arranger -------------------------------------------------------------------------------
+
+#[test]
+fn duplicating_a_section_copies_bars_tempo_regions_and_the_section() {
+    let mut engine = engine();
+    // A tempo change in the section "Odd part" (bars 16 to 23).
+    let tempo = model::Tempo {
+        quarters_per_minute: 150.0,
+        beats_per_minute: 150.0,
+        beat_unit: Rational::new(1, 4),
+        ramp_to_next: false,
+    };
+    let third = bar(&engine, 18);
+    {
+        // Through the document, the way a later tempo command will.
+        let mut doc = document::Document::from_score(score(&engine).clone()).unwrap();
+        doc.apply(document::Op::AddTempoChange {
+            bar: third,
+            offset: Rational::new(1, 4),
+            tempo,
+        })
+        .unwrap();
+        engine = Engine::from_score(doc.score().clone()).unwrap();
+    }
+    let section = score(&engine)
+        .sections
+        .iter()
+        .find(|s| s.name == "Odd part")
+        .unwrap()
+        .id;
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let mut command = EditCommand::new(EditCode::SectionDuplicate, at);
+    command.section = Some(SectionTail {
+        section,
+        before: None,
+    });
+    let outcome = run(&mut engine, &command);
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let s = score(&engine);
+    assert_eq!(s.master_bars.len(), 40);
+    assert_eq!(outcome.cursor.unwrap().bar, s.master_bars[32].id);
+    // The tempo change came along, at the same place of the copy.
+    let copied: Vec<_> = s.tempo_changes.iter().filter(|c| c.bar >= 32).collect();
+    assert_eq!(copied.len(), 1);
+    assert_eq!((copied[0].bar, copied[0].offset), (34, Rational::new(1, 4)));
+    // The section, with a new ID.
+    let last = s.sections.last().unwrap();
+    assert_eq!((last.first_bar, last.name.as_str()), (32, "Odd part"));
+    assert_ne!(last.id, section);
+    // The 7/8 region of guitar 2, and the content of its bars.
+    let guitar2 = &s.tracks[1].staves[0];
+    assert_eq!(guitar2.regions.len(), 2);
+    let (old, new) = (&guitar2.regions[0], &guitar2.regions[1]);
+    let (old, new) = if old.first_bar == bar(&engine, 16) {
+        (old, new)
+    } else {
+        (new, old)
+    };
+    assert_eq!(new.first_bar, s.master_bars[32].id);
+    assert_eq!(new.bars.len(), old.bars.len());
+    assert_eq!(
+        strip(&new.bars[3].bar.voices[0].beats),
+        strip(&old.bars[3].bar.voices[0].beats)
+    );
+    // Ordinary bars too.
+    assert_eq!(
+        strip(&s.tracks[0].staves[0].bars[35].voices[0].beats),
+        strip(&s.tracks[0].staves[0].bars[19].voices[0].beats)
+    );
+    assert_eq!(
+        engine.document().score(),
+        &engine.document().read_from_store().unwrap()
+    );
+    // One undo step takes all of it back.
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine).master_bars.len(), 32);
+    assert_eq!(score(&engine).tracks[1].staves[0].regions.len(), 1);
+}
+
+#[test]
+fn a_region_across_the_edge_stops_a_duplicate() {
+    let mut engine = engine();
+    // Bars 14 to 17 cut the region of bars 16 to 22.
+    let mut command = EditCommand::new(EditCode::Duplicate, cursor(&engine, 0, 0, 0, Some(0), 0));
+    command.selection = Some(selection(&engine, &[0], 14, 17, 15));
+    let before = score(&engine).clone();
+    let outcome = run(&mut engine, &command);
+    assert_eq!(outcome.problems[0].0, Problem::RegionCrossesSection);
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn moving_a_section_keeps_its_notes_and_deleting_refuses_at_the_last_bar() {
+    let mut engine = engine();
+    let verse = score(&engine).sections[1].id;
+    let first_ids: Vec<Id> = score(&engine).master_bars[8..16]
+        .iter()
+        .map(|b| b.id)
+        .collect();
+    let notes: Vec<Id> = beats(&engine, 0, 8, 0).iter().map(|b| b.id).collect();
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let mut command = EditCommand::new(EditCode::SectionMove, at);
+    command.section = Some(SectionTail {
+        section: verse,
+        before: Some(bar(&engine, 24)),
+    });
+    run(&mut engine, &command);
+    let s = score(&engine);
+    assert_eq!(s.master_bars.len(), 32);
+    assert_eq!(
+        s.master_bars[16..24]
+            .iter()
+            .map(|b| b.id)
+            .collect::<Vec<_>>(),
+        first_ids
+    );
+    // The notes went with the bars.
+    let moved: Vec<Id> = s.tracks[0].staves[0].bars[16].voices[0]
+        .beats
+        .iter()
+        .map(|b| b.id)
+        .collect();
+    assert_eq!(moved, notes);
+    assert_eq!(
+        s.sections
+            .iter()
+            .map(|x| x.name.as_str())
+            .collect::<Vec<_>>(),
+        vec!["Intro", "Odd part", "Verse", "Chorus"]
+    );
+    // Moving into itself changes nothing.
+    command.section = Some(SectionTail {
+        section: verse,
+        before: Some(s.master_bars[18].id),
+    });
+    let before = score(&engine).clone();
+    run(&mut engine, &command);
+    assert_eq!(score(&engine), &before);
+
+    // Deleting a section removes its bars; deleting everything is refused.
+    let mut delete = EditCommand::new(EditCode::SectionDelete, at);
+    delete.section = Some(SectionTail {
+        section: verse,
+        before: None,
+    });
+    run(&mut engine, &delete);
+    assert_eq!(score(&engine).master_bars.len(), 24);
+    // One section covering the whole song: removing the others first.
+    let mut all = EditCommand::new(EditCode::DeleteBars, at);
+    all.selection = Some(selection(&engine, &[0], 0, 23, 15));
+    let outcome = run(&mut engine, &all);
+    assert_eq!(outcome.problems[0].0, Problem::LastBar);
+}
+
+#[test]
+fn a_cursor_beat_that_undo_removed_falls_back_to_the_end_slot() {
+    let mut engine = engine();
+    let new_bar = with_empty_bar(&mut engine);
+    let at = cursor(&engine, 0, new_bar, 0, None, 0);
+    let typed = run(&mut engine, &fret_command(at, 4)).cursor.unwrap();
+    assert!(typed.beat.is_some());
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::Undo, typed));
+    assert_eq!(outcome.cursor.unwrap().beat, None);
+}

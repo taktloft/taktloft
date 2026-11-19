@@ -9,6 +9,7 @@ import { LatencyLog, nextFrame } from "./latency";
 import {
   type Beat,
   type ColumnData,
+  type CursorUpdate,
   type Command,
   CommandKind,
   decodeUpdate,
@@ -313,8 +314,18 @@ export class ScoreView {
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
     if (update.timings.total > 0) this.lastTimings = update.timings;
-    if (this.cursor) this.cursor = this.refind(this.cursor);
+    if (update.cursor) this.takeCursor(update.cursor);
+    else if (this.cursor) this.cursor = this.refind(this.cursor);
     this.onStatus();
+  }
+
+  /** The engine says where the cursor is after an editing command (update version 4). The
+   * end slot has no beat to point at yet, so the cursor stays where it was then. */
+  private takeCursor(c: CursorUpdate): void {
+    const staff = this.system?.modelStaves.findIndex((s) => sameId(s.id, c.staff)) ?? -1;
+    if (staff < 0 || !c.beat) return;
+    const string = c.string === 255 ? (this.cursor?.string ?? 0) : c.string;
+    this.cursor = { staff, column: c.column, beat: c.beat, string };
   }
 
   /** The first page: the system and the columns that fill the screen. */

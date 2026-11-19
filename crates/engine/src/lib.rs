@@ -5,7 +5,7 @@
 //! layout, takes commands that name elements by ID, and answers with display lists.
 //!
 //! ```text
-//!  UI ── edit command (52 bytes) ──▶ Engine::edit ──▶ Document (op, undo) ──▶ changes
+//!  UI ── edit command (binary) ──▶ Engine::edit ──▶ Document (op, undo) ──▶ changes
 //!   ▲                                                                           │
 //!   └──────── update (changed columns, offsets) ◀── Layout::relayout_bar ◀──────┘
 //! ```
@@ -26,11 +26,13 @@ use layout::{Layout, Options};
 use model::{NotePitch, Score};
 
 pub mod demo;
+pub mod edit;
 pub mod protocol;
 
+pub use edit::MAX_FRET;
 use protocol::{
-    Command, CommandKind, FLAG_CAN_REDO, FLAG_CAN_UNDO, FLAG_OFFSETS, FLAG_RESET, Timings, Update,
-    decode_command, encode_update, set_total,
+    Command, CommandKind, Extras, FLAG_CAN_REDO, FLAG_CAN_UNDO, FLAG_DIRTY, FLAG_OFFSETS,
+    FLAG_RESET, FLAG_TITLE, Timings, Update, decode_command, encode_update, set_total,
 };
 
 #[derive(Debug, thiserror::Error)]
@@ -41,6 +43,8 @@ pub enum Error {
     Document(#[from] document::Error),
     #[error("the command is not valid ({0} bytes)")]
     InvalidCommand(usize),
+    #[error("there is nothing to copy")]
+    NothingToCopy,
 }
 
 /// How long opening took, in milliseconds.
@@ -74,6 +78,9 @@ pub struct Engine {
     /// Counts views: a new one starts when the layout is made from scratch.
     generation: u32,
     open_timings: OpenTimings,
+    /// What was copied last (the clipboard of this window).
+    clipboard: Option<edit::Clip>,
+    entry: edit::EntryState,
 }
 
 impl Engine {
@@ -94,6 +101,8 @@ impl Engine {
             sent,
             generation: 0,
             open_timings,
+            clipboard: None,
+            entry: edit::EntryState::default(),
         })
     }
 
@@ -209,6 +218,7 @@ impl Engine {
             0.0,
             layout_time,
             started,
+            Extras::default(),
         )
     }
 
@@ -224,13 +234,119 @@ impl Engine {
             self.sent[index] = true;
         }
         let layout_time = micros(started);
-        self.encode(FLAG_OFFSETS, &columns, 0.0, layout_time, started)
+        self.encode(
+            FLAG_OFFSETS,
+            &columns,
+            0.0,
+            layout_time,
+            started,
+            Extras::default(),
+        )
     }
 
-    /// Performs an edit command in its binary form ([`protocol`]).
+    /// Performs an edit command in its binary form: the legacy command of [`protocol`] (52
+    /// bytes, first byte 1 to 4) or an editor command of [`edit`] (first byte `0xE0`).
     pub fn edit(&mut self, bytes: &[u8]) -> Result<Vec<u8>, Error> {
+        if bytes.first() == Some(&edit::MARKER) {
+            let command = edit::decode_edit(bytes).ok_or(Error::InvalidCommand(bytes.len()))?;
+            return self.edit_v2(&command);
+        }
         let command = decode_command(bytes).ok_or(Error::InvalidCommand(bytes.len()))?;
         self.edit_command(&command)
+    }
+
+    /// Performs an editor command and answers with the update, including where the cursor
+    /// ends up.
+    pub fn edit_v2(&mut self, command: &edit::EditCommand) -> Result<Vec<u8>, Error> {
+        Ok(self.edit_v2_outcome(command)?.0)
+    }
+
+    /// Like [`Engine::edit_v2`], and also says what the command did (for tests and tools).
+    pub fn edit_v2_outcome(
+        &mut self,
+        command: &edit::EditCommand,
+    ) -> Result<(Vec<u8>, edit::Outcome), Error> {
+        let started = Instant::now();
+        let order: Vec<model::Id> = self.layout.model_staves().iter().map(|s| s.id).collect();
+        let outcome = edit::perform(
+            &mut self.document,
+            &mut self.clipboard,
+            &mut self.entry,
+            &order,
+            command,
+        )?;
+        let operation = micros(started);
+        let layout_started = Instant::now();
+        let (flags, columns) = self.relayout();
+        let layout_time = micros(layout_started);
+        let cursor = outcome.cursor.map(|c| {
+            let column = self.column_of(c.bar);
+            (c, column)
+        });
+        let problem = outcome
+            .problems
+            .first()
+            .map(|(p, d)| (*p as u32, d.as_str()));
+        let message = self.encode(
+            flags,
+            &columns,
+            operation,
+            layout_time,
+            started,
+            Extras {
+                cursor,
+                selection: outcome.selection.as_ref(),
+                problem,
+            },
+        );
+        Ok((message, outcome))
+    }
+
+    /// The layout column that shows a bar: its master bar's, or the first one a meter region
+    /// covers.
+    fn column_of(&self, bar: model::Id) -> u32 {
+        let score = self.document.score();
+        score
+            .master_bar_index(bar)
+            .or_else(|| {
+                score
+                    .tracks
+                    .iter()
+                    .flat_map(|t| &t.staves)
+                    .flat_map(|s| &s.regions)
+                    .find(|r| r.bars.iter().any(|b| b.id == bar))
+                    .and_then(|r| score.master_bar_index(r.first_bar))
+            })
+            .unwrap_or(0) as u32
+    }
+
+    /// Copies a selection (in the binary form of [`edit`]) into this window's clipboard and
+    /// answers with JSON: `{"text": "<ASCII tab>", "bars": n, "staves": n}`. The text is for
+    /// the system clipboard; pasting it back into this window pastes the exact copy.
+    pub fn copy(&mut self, selection: &[u8]) -> Result<String, Error> {
+        let selection =
+            edit::decode_selection(selection).ok_or(Error::InvalidCommand(selection.len()))?;
+        let clip =
+            edit::copy(self.document.score(), &selection).map_err(|_| Error::NothingToCopy)?;
+        let bars = if clip.whole_bars {
+            clip.master.len()
+        } else {
+            clip.bar_lines.len() + 1
+        };
+        let json = format!(
+            "{{\"text\":{},\"bars\":{},\"staves\":{}}}",
+            json_string(&clip.text),
+            bars,
+            clip.staves.len()
+        );
+        self.clipboard = Some(clip);
+        Ok(json)
+    }
+
+    /// The clipboard's contents as text another window can paste (a header line and the clip
+    /// in the document's value encoding, base64).
+    pub fn clipboard_text(&self) -> Option<String> {
+        self.clipboard.as_ref().map(edit::Clip::to_text)
     }
 
     pub fn edit_command(&mut self, command: &Command) -> Result<Vec<u8>, Error> {
@@ -279,12 +395,42 @@ impl Engine {
         let operation = micros(started);
 
         let layout_started = Instant::now();
+        let (flags, columns) = self.relayout();
+        let layout_time = micros(layout_started);
+        Ok(self.encode(
+            flags,
+            &columns,
+            operation,
+            layout_time,
+            started,
+            Extras::default(),
+        ))
+    }
+
+    /// Brings the layout up to date with what the document changed since the last call.
+    /// Returns the update flags (`FLAG_RESET` if the structure changed, `FLAG_TITLE`,
+    /// `FLAG_DIRTY`) and the columns the UI has to get again.
+    fn relayout(&mut self) -> (u32, Vec<usize>) {
         let mut columns = Vec::new();
         let mut changed_natural = Vec::new();
         let mut flags = FLAG_OFFSETS;
-        for change in self.document.take_changes() {
+        let changes = self.document.take_changes();
+        if !changes.is_empty() {
+            flags |= FLAG_DIRTY;
+        }
+        if changes.contains(&Change::Meta) {
+            flags |= FLAG_TITLE;
+        }
+        // A column holds every staff of its bar: one layout per bar, however many staves
+        // changed in it (a paste changes all of them).
+        let mut laid_out_bars: Vec<model::Id> = Vec::new();
+        for change in changes {
             match change {
                 Change::Bar { bar, .. } | Change::MasterBar { bar } => {
+                    if laid_out_bars.contains(&bar) {
+                        continue;
+                    }
+                    laid_out_bars.push(bar);
                     let changed = self.layout.relayout_bar(self.document.score(), bar);
                     changed_natural.extend(changed.iter().copied());
                     columns.extend(changed);
@@ -314,8 +460,7 @@ impl Engine {
         for &index in &columns {
             self.sent[index] = true;
         }
-        let layout_time = micros(layout_started);
-        Ok(self.encode(flags, &columns, operation, layout_time, started))
+        (flags, columns)
     }
 
     /// The page view after columns changed: breaks again from the first of them and returns
@@ -446,6 +591,7 @@ impl Engine {
         operation: f32,
         layout: f32,
         started: Instant,
+        extras: Extras,
     ) -> Vec<u8> {
         let encoding_started = Instant::now();
         let mut flags = flags;
@@ -467,10 +613,30 @@ impl Engine {
             score: self.document.score(),
             layout: &self.layout,
             columns,
+            extras,
         });
         set_total(&mut message, micros(started), micros(encoding_started));
         message
     }
+}
+
+/// Text as a JSON string literal.
+fn json_string(text: &str) -> String {
+    let mut out = String::with_capacity(text.len() + 2);
+    out.push('"');
+    for c in text.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
+            c => out.push(c),
+        }
+    }
+    out.push('"');
+    out
 }
 
 fn micros(since: Instant) -> f32 {
