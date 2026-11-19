@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-19
 area: plugins, legal
 ---
 
@@ -17,7 +17,7 @@ which is fine now that the app itself is GPL.
 [sound-content-licences](sound-content-licences.md) (licences of the sounds
 and engines we would bundle), [open-source-licences](open-source-licences.md) (licence
 compatibility, GPL hosts and plugins), [nam-inference](nam-inference.md) (NAM inference
-libraries, what the built-in amp uses)
+libraries, what the built-in amp uses), [virtual-instruments](virtual-instruments.md) (open drum samplers and synths as instruments, M2)
 
 ## Findings
 
@@ -109,3 +109,4 @@ and expose 14 plugins between them (7 CLAP, 7 VST3). **verified**: own check, 20
 - 2026-11-11: linked to nam-inference (spike S4)
 - 2026-11-13: NAM 0.7.13 can't load A2 models; where to get a newer Windows build (Gateway, CI artifacts); what the Gateway page says (little)
 - 2026-11-16: TONE3000 plugin licence verified (MIT); its tone licences are in sound-content-licences
+- 2026-11-19: linked to virtual-instruments (M2 instrument research)
