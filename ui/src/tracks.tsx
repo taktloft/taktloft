@@ -146,9 +146,11 @@ export function TrackList(props: TrackListProps) {
   /** Whose inserts are open: a track number, "master", or none. */
   const [fx, setFx] = createSignal<number | "master" | null>(null);
   const toggleFx = (which: number | "master") => setFx(fx() === which ? null : which);
+  let list: HTMLUListElement | undefined;
+  // `ownerDocument`: the panel may be in a pop-out window, which has its own document.
   const closeFx = (id: string) => {
     setFx(null);
-    document.getElementById(id)?.focus();
+    list?.ownerDocument.getElementById(id)?.focus();
   };
   const fxText = (track: number | null) => {
     const count = props.inserts.of(track).length;
@@ -199,7 +201,7 @@ export function TrackList(props: TrackListProps) {
     if (count === 0) return;
     const move = (index: number) => {
       setActive(Math.max(0, Math.min(count - 1, index)));
-      document.getElementById(`track-${active()}`)?.scrollIntoView({ block: "nearest" });
+      list?.ownerDocument.getElementById(`track-${active()}`)?.scrollIntoView({ block: "nearest" });
     };
     switch (event.key) {
       case "ArrowDown":
@@ -248,6 +250,8 @@ export function TrackList(props: TrackListProps) {
         </button>
       </div>
       <ul
+        ref={list}
+        data-autofocus
         class="track-list"
         role="listbox"
         aria-multiselectable="true"

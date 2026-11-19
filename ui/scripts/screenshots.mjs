@@ -42,4 +42,7 @@ await shot("demo-light", { theme: "light", column: 0, zoom: 1, width: 1280, heig
 await shot("demo-dark", { theme: "dark", column: 0, zoom: 1.6, width: 1280, height: 520 });
 // Bars 16 to 20: guitar 2 plays 7/8 against everybody else's 4/4 (a meter region).
 await shot("meter-region", { theme: "light", column: 15, zoom: 1, width: 1280, height: 520 });
+// The default panel layout.
+await shot("layout-light", { theme: "light", column: 0, zoom: 1, width: 1280, height: 800 });
+await shot("layout-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, height: 800 });
 await browser.close();

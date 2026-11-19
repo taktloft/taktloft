@@ -51,7 +51,7 @@ starts it again from the loop's first bar.
 
 ## Mix the tracks
 
-Open the track list with the **Tracks** button. Below each track's name is its mixer strip:
+Open the track list with the **Tracks** panel (**View** menu, or <kbd>F9</kbd>). Below each track's name is its mixer strip:
 
 - **M** (mute) silences the track. **S** (solo) plays only the soloed tracks; several tracks can
   be soloed at once. A track that is both muted and soloed is heard. The metronome is not

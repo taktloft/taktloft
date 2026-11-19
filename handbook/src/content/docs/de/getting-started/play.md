@@ -52,7 +52,7 @@ während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schlei
 
 ## Spuren mischen
 
-Öffne die Spurenliste mit dem Knopf **Spuren**. Unter dem Namen jeder Spur steht ihr
+Öffne die Spurenliste mit dem Bereich **Spuren** (Menü **Ansicht** oder <kbd>F9</kbd>). Unter dem Namen jeder Spur steht ihr
 Mischpult-Streifen:
 
 - **M** (Mute) schaltet die Spur stumm. **S** (Solo) spielt nur die Solo-Spuren; mehrere Spuren

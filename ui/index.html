@@ -13,7 +13,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <body>
     <header id="toolbar">
       <span id="open-controls" class="group"></span>
-      <button id="tracks-toggle" aria-controls="tracks"></button>
+      <span id="view-controls" class="group"></span>
       <strong id="title"></strong>
       <span class="group">
         <button id="play"></button>
@@ -38,11 +38,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <span id="message-text"></span>
       <button id="message-close"></button>
     </div>
-    <main id="workspace">
-      <aside id="tracks" aria-labelledby="tracks-heading"></aside>
+    <main id="dock" class="dockview-theme-taktloft"></main>
+    <!-- The score canvas waits here until the dock (src/shell/dock.ts) takes it into the score panel. -->
+    <div id="score-holder" hidden>
       <canvas id="score" tabindex="0"></canvas>
       <div id="drop-overlay" hidden></div>
-    </main>
+    </div>
     <footer id="statusbar">
       <span id="status"></span>
       <span id="playback" hidden></span>

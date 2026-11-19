@@ -27,7 +27,8 @@ Without a file, Taktloft shows a short demo song. Which files it can open is lis
 
 ## Choose which tracks to show
 
-The **Tracks** button opens a list of the song's tracks on the left.
+The **Tracks** panel (**View** menu, or <kbd>F9</kbd>) is a list of the song's tracks on the
+left; you can [move it elsewhere](/getting-started/panels/).
 
 - **Click** a track to show only that track.
 - <kbd>Ctrl</kbd>+click adds a track to the view or removes it again. <kbd>Shift</kbd>+click
@@ -36,7 +37,7 @@ The **Tracks** button opens a list of the song's tracks on the left.
 
 Only the chosen tracks are drawn. Playback plays every track unless you mute or solo some in
 the [mixer](/getting-started/play/#mix-the-tracks) below each track. Taktloft remembers
-whether the list is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
+where the list is and whether it is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
 <kbd>Space</kbd> or <kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd>
 choices); <kbd>Esc</kbd> returns to the score.
 

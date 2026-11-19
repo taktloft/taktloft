@@ -13,7 +13,7 @@ merkt sich beide Einstellungen für das nächste Mal.
 
 ## Größe der Oberfläche
 
-Skaliert die Werkzeugleiste, die Spurenliste mit ihrem Mixer, die Meldungen und die
+Skaliert die Werkzeugleiste, die Bereiche (etwa die Spurenliste mit ihrem Mixer), die Meldungen und die
 Statusleiste, von 90 % bis 200 %. Wähle eine größere Stufe auf einem 4K-Bildschirm oder wenn
 du weit vom Bildschirm sitzt. Die Noten bleiben unverändert; sie haben eine eigene Größe
 (unten).

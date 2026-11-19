@@ -40,3 +40,14 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>S</kbd> | Die aktive Spur auf Solo schalten oder zurück |
 | <kbd>Tab</kbd> | Zu den Knöpfen und Reglern des Mischpults gehen (dann bewegen die Pfeiltasten einen Regler) |
 | <kbd>Esc</kbd> | Zurück zur Partitur |
+
+## Bereiche
+
+| Tasten | Was sie tut |
+|---|---|
+| <kbd>F9</kbd> | Den Bereich Spuren zeigen und fokussieren; fokussieren, wenn sichtbar; ausblenden, wenn er den Fokus hat ([Bereiche](/de/getting-started/panels/)) |
+| <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich bewegen, die Noten eingeschlossen |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich bewegen |
+| <kbd>Esc</kbd> in einem Bereich | Zurück zu den Noten |
+
+„Anordnung zurücksetzen“ steht im Menü **Ansicht**.

@@ -1,0 +1,202 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The toolbar's View menu: show and hide the panels, move the panel used last to an edge,
+// float it or open it in its own window, and bring the default layout back. This is the
+// keyboard (and screen reader) way to do what dragging a tab does.
+
+import { createSignal, For, onCleanup, Show } from "solid-js";
+import type { AppStore } from "../app/store";
+import { m } from "../i18n";
+import type { Dock, Place } from "./dock";
+import { canPopout } from "./popout";
+import { panelDefinition, panelDefinitions } from "./registry";
+
+export interface ViewMenuProps {
+  dock: Dock;
+  app: AppStore;
+}
+
+export function ViewMenu(props: ViewMenuProps) {
+  const [open, setOpen] = createSignal(false);
+  const [position, setPosition] = createSignal({ left: 0, top: 0 });
+  // Bumped when panels are shown, hidden or moved, so the checkmarks follow.
+  const [tick, setTick] = createSignal(0);
+  let button!: HTMLButtonElement;
+  let menu: HTMLUListElement | undefined;
+
+  const stop = props.dock.onChange(() => setTick((t) => t + 1));
+  onCleanup(stop);
+
+  const entries = () => [
+    ...(menu?.querySelectorAll<HTMLElement>('[role^="menuitem"]:not([aria-disabled="true"])') ?? []),
+  ];
+  /** The panel "Move to" applies to: the one used last. */
+  const target = () => {
+    tick();
+    return props.dock.lastPanel();
+  };
+  const targetTitle = () => {
+    const id = target();
+    return id ? (panelDefinition(id)?.title() ?? id) : "";
+  };
+  const checked = (id: string) => {
+    tick();
+    return props.dock.api.getPanel(id) !== undefined;
+  };
+
+  function show(): void {
+    // Fixed position: the toolbar clips what overflows it, and it is zoomed (the interface
+    // size setting): the coordinates of a fixed child are in its units.
+    const rect = button.getBoundingClientRect();
+    const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
+    setPosition({ left: rect.left / zoom, top: (rect.bottom + 2) / zoom });
+    setOpen(true);
+    queueMicrotask(() => (entries()[0] ?? menu)?.focus());
+  }
+
+  function close(focusButton: boolean): void {
+    setOpen(false);
+    if (focusButton) button.focus();
+  }
+
+  const outside = (event: MouseEvent) => {
+    if (open() && !menu?.contains(event.target as Node) && !button.contains(event.target as Node)) close(false);
+  };
+  document.addEventListener("mousedown", outside);
+  onCleanup(() => document.removeEventListener("mousedown", outside));
+
+  function keydown(event: KeyboardEvent): void {
+    const list = entries();
+    const at = list.indexOf(document.activeElement as HTMLElement);
+    switch (event.key) {
+      case "ArrowDown":
+        list[(at + 1) % list.length]?.focus();
+        break;
+      case "ArrowUp":
+        list[(at - 1 + list.length) % list.length]?.focus();
+        break;
+      case "Home":
+        list[0]?.focus();
+        break;
+      case "End":
+        list[list.length - 1]?.focus();
+        break;
+      case "Escape":
+        close(true);
+        break;
+      case "Tab":
+        close(false);
+        return;
+      case "Enter":
+      case " ":
+        if (at >= 0) list[at].click();
+        break;
+      default:
+        return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  function toggle(id: string): void {
+    close(false);
+    if (props.dock.api.getPanel(id)) {
+      props.dock.hide(id);
+      props.app.actions.focusScore();
+    } else {
+      props.dock.show(id, true);
+    }
+  }
+
+  function moveTo(place: Place | "window"): void {
+    const id = target();
+    close(false);
+    if (!id) return;
+    if (place === "window") void props.dock.popout(id);
+    else props.dock.moveTo(id, place);
+  }
+
+  function reset(): void {
+    close(false);
+    props.dock.reset();
+    props.app.actions.focusScore();
+  }
+
+  const moves: Array<{ place: Place | "window"; label: () => string }> = [
+    { place: "left", label: () => m.panelMoveLeft() },
+    { place: "right", label: () => m.panelMoveRight() },
+    { place: "bottom", label: () => m.panelMoveBottom() },
+    { place: "top", label: () => m.panelMoveTop() },
+    { place: "float", label: () => m.panelFloat() },
+  ];
+  if (canPopout(props.app.transport)) moves.push({ place: "window", label: () => m.panelPopout() });
+
+  return (
+    <>
+      <button
+        type="button"
+        id="view-menu-button"
+        ref={button}
+        title={m.viewMenuTooltip()}
+        aria-haspopup="menu"
+        aria-expanded={open()}
+        aria-controls="view-menu"
+        onClick={() => (open() ? close(false) : show())}
+      >
+        {m.viewMenu()}
+      </button>
+      <Show when={open()}>
+        <ul
+          ref={menu}
+          id="view-menu"
+          class="popup-menu"
+          role="menu"
+          aria-label={m.viewMenuTooltip()}
+          tabindex="-1"
+          style={{ left: `${position().left}px`, top: `${position().top}px` }}
+          onKeyDown={keydown}
+        >
+          <For each={panelDefinitions()}>
+            {(def) => (
+              <li
+                role="menuitemcheckbox"
+                aria-checked={checked(def.id)}
+                tabindex="-1"
+                data-panel={def.id}
+                onClick={() => toggle(def.id)}
+              >
+                <span class="menu-check" aria-hidden="true">
+                  {checked(def.id) ? "✓" : ""}
+                </span>
+                <span class="menu-label">{def.title()}</span>
+                <Show when={def.shortcut}>
+                  <kbd>{def.shortcut}</kbd>
+                </Show>
+              </li>
+            )}
+          </For>
+          <li role="separator" />
+          <Show when={target()}>
+            <li role="presentation" class="menu-heading">
+              {m.panelMoveTo({ panel: targetTitle() })}
+            </li>
+            <For each={moves}>
+              {(move) => (
+                <li role="menuitem" tabindex="-1" data-move={move.place} onClick={() => moveTo(move.place)}>
+                  <span class="menu-check" aria-hidden="true" />
+                  <span class="menu-label">{move.label()}</span>
+                </li>
+              )}
+            </For>
+            <li role="separator" />
+          </Show>
+          <li role="menuitem" tabindex="-1" data-action="reset" onClick={reset}>
+            <span class="menu-check" aria-hidden="true" />
+            <span class="menu-label">{m.layoutReset()}</span>
+          </li>
+        </ul>
+      </Show>
+    </>
+  );
+}

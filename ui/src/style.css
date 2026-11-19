@@ -34,9 +34,28 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #toolbar,
 #statusbar,
-#message,
-#tracks {
+#message {
   zoom: var(--ui-zoom);
+}
+
+/* A panel's body is scaled by the interface size; dockview's own boxes never are (its
+   splitters measure real pixels). */
+.tl-panel {
+  zoom: var(--ui-zoom);
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: auto;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.tl-panel[data-panel="score"] {
+  display: block;
+  overflow: hidden;
+  zoom: 1;
+  background: var(--background);
 }
 
 * {
@@ -142,7 +161,9 @@ button:focus-visible,
 select:focus-visible,
 input:focus-visible,
 .track-list:focus-visible,
-#recent-menu [role="menuitem"]:focus {
+.tl-panel:focus-visible,
+#recent-menu [role="menuitem"]:focus,
+.popup-menu [role^="menuitem"]:focus {
   outline: 2px solid var(--pressed-border);
   outline-offset: 1px;
 }
@@ -172,17 +193,6 @@ input:focus-visible,
   min-width: 0;
 }
 
-#tracks-toggle::before {
-  content: "";
-  display: inline-block;
-  width: 0.55em;
-  height: 0.7em;
-  margin-right: 6px;
-  border: 1.5px solid currentColor;
-  border-radius: 1px;
-  border-left-width: 4px;
-}
-
 #recent::after {
   content: "";
   display: inline-block;
@@ -193,7 +203,8 @@ input:focus-visible,
   border-bottom: none;
 }
 
-#recent-menu {
+#recent-menu,
+.popup-menu {
   position: fixed;
   z-index: 10;
   min-width: 14em;
@@ -207,25 +218,63 @@ input:focus-visible,
   box-shadow: 0 4px 16px rgb(0 0 0 / 0.2);
 }
 
-#recent-menu li {
+#recent-menu li,
+.popup-menu li {
   padding: 4px 12px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-#recent-menu [role="menuitem"] {
+#recent-menu [role="menuitem"],
+.popup-menu [role^="menuitem"] {
   cursor: pointer;
 }
 
 #recent-menu [role="menuitem"]:hover,
-#recent-menu [role="menuitem"]:focus {
+#recent-menu [role="menuitem"]:focus,
+.popup-menu [role^="menuitem"]:hover,
+.popup-menu [role^="menuitem"]:focus {
   background: var(--pressed);
   outline-offset: -2px;
 }
 
 #recent-menu .menu-empty {
   color: var(--muted);
+}
+
+/* The View menu: a check column, the label and the shortcut. */
+.popup-menu li[role^="menuitem"] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.popup-menu .menu-check {
+  flex: none;
+  width: 1em;
+  text-align: center;
+}
+
+.popup-menu .menu-label {
+  flex: 1;
+}
+
+.popup-menu kbd {
+  color: var(--muted);
+  font: inherit;
+  font-size: 11px;
+}
+
+.popup-menu li[role="separator"] {
+  padding: 0;
+  margin: 4px 0;
+  border-top: 1px solid var(--border);
+}
+
+.popup-menu .menu-heading {
+  color: var(--muted);
+  font-size: 11px;
 }
 
 #message {
@@ -245,37 +294,21 @@ input:focus-visible,
   flex: 1;
 }
 
-#workspace {
+#dock {
   flex: 1;
-  display: flex;
   min-height: 0;
   position: relative;
 }
 
 #score {
-  flex: 1;
-  min-width: 0;
-  min-height: 0;
   display: block;
+  width: 100%;
+  height: 100%;
   outline: none;
   cursor: text;
 }
 
 /* The track list: per track its name and, below, its mixer strip. */
-#tracks {
-  display: flex;
-  flex-direction: column;
-  width: 16.5rem;
-  flex: none;
-  background: var(--panel);
-  border-right: 1px solid var(--border);
-  overflow: hidden;
-}
-
-#tracks[hidden] {
-  display: none;
-}
-
 .panel-header {
   display: flex;
   align-items: center;

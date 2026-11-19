@@ -1,0 +1,61 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Arrange the panels
+description: Show, hide, move and tear off the panels around the score.
+sidebar:
+  order: 4
+---
+
+Taktloft's window is the toolbar on top, the score in the middle and **panels** around the
+score. Today there is one panel, the **Tracks** list on the left; the mixer, the inspector and
+the edit palette arrive as panels too. The score is always in the middle and always in the main
+window. Everything else you can arrange to suit you; Taktloft remembers the arrangement.
+
+## Show and hide
+
+Open the **View** menu in the toolbar. Each panel has a checkmark; choose it to show or hide
+the panel. Panels also have a key (function keys, so they work on every keyboard layout):
+
+| Panel | Key |
+|---|---|
+| Tracks | <kbd>F9</kbd> |
+
+Press the key to show the panel and move the focus into it. If the panel is shown but the
+focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in
+the panel, to hide it again; the focus returns to the score. In a panel, <kbd>Esc</kbd> also
+returns to the score. <kbd>Ctrl</kbd>+<kbd>F6</kbd> moves the focus on from the score to each
+panel that is shown, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> goes back.
+
+## Move a panel
+
+With the mouse, drag a panel's tab and drop it on the left, right, top or bottom edge of the
+score, or of another panel: a coloured area shows where it will go. Drop it on another panel's
+middle to share its space as tabs. Drag the line between two areas to change their sizes. The
+score itself can't be moved, and nothing can be dropped onto its middle.
+
+With the keyboard, use the **View** menu. Below the panel list, **Move *panel* to** applies to
+the panel you used last:
+
+- **Left**, **Right**, **Bottom**, **Top** dock it at that edge of the score.
+- **Floating in the window** lifts it above the score as a small window you can drag and resize.
+- **Separate window** opens it in a window of its own (see below).
+
+Right-click a panel's tab for the same choices and **Hide**.
+
+## Separate windows
+
+A panel in a separate window stays part of Taktloft: it works as before, follows the light or
+dark theme and the interface size, and the function keys work in it. Close the window and the
+panel returns to where it came from. If a window can't be opened (a pop-up blocker, say), the
+panel floats in the main window instead and a message says so.
+
+When you start Taktloft again, panels that were in separate windows come back floating in the
+main window. Separate windows are not available in the desktop app yet; there, use floating
+panels.
+
+## Reset
+
+**View** → **Reset layout** puts every panel back in its default place. Taktloft also does this
+by itself once if a new version changes the default layout so much that your saved arrangement
+no longer fits.

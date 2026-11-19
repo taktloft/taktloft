@@ -40,3 +40,14 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>S</kbd> | Solo or unsolo the active track |
 | <kbd>Tab</kbd> | Move to the mixer's buttons and sliders (then the arrow keys move a slider) |
 | <kbd>Esc</kbd> | Back to the score |
+
+## Panels
+
+| Keys | What it does |
+|---|---|
+| <kbd>F9</kbd> | Show the track panel and focus it; focus it if shown; hide it if it has the focus ([panels](/getting-started/panels/)) |
+| <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel |
+| <kbd>Esc</kbd> in a panel | Back to the score |
+
+Reset layout is in the **View** menu.
