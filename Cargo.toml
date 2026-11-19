@@ -19,6 +19,7 @@ model = { path = "crates/model" }
 io-gp = { path = "crates/io-gp" }
 audio = { path = "crates/audio" }
 synth = { path = "crates/synth" }
+sampler = { path = "crates/sampler" }
 plugins = { path = "crates/plugins" }
 document = { path = "crates/document" }
 layout = { path = "crates/layout" }
@@ -78,6 +79,12 @@ vst3 = "0.3"
 # cabinet convolution.
 nam-rs = "0.4"
 realfft = "3.5"
+# The kit sampler (ADR 0006): FLAC and WAV decoding in pure Rust; flacenc writes FLAC (test
+# fixtures, tools/kitbuild).
+claxon = "0.4"
+hound = "3.5"
+flacenc = "0.5"
+
 # Builds NAM's C++ core, vendored in crates/amp/vendor (ADR 0005).
 cc = { version = "1.11", features = ["parallel"] }
 # Same major version as clack-host uses, so there is only one copy.

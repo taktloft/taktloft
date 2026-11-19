@@ -67,6 +67,20 @@ CLAP/VST3)
 - `DISTRHO/Ninjas2` and `drumgizmo/drumgizmo` on GitHub: 404 (2026-11-19)
 - Not researched: Hydrogen, Geonkick, Sitala, ACE Fluidsynth, Vaporizer2, Tunefish
 
+## Our sampler (`crates/sampler`, built 2026-11-19)
+
+- Design and the exact SFZ subset: [ADR 0006](../docs/adr/0006-virtual-instruments.md). Own
+  code, no dependency on an SFZ engine; claxon, hound and flacenc for the audio files
+  ([rust-crates](rust-crates.md)). Tests (synthetic WAV and FLAC kits) cover parser,
+  layers, round robins, random ranges, chokes, polyphony, pitch (441 Hz within 0.1 %), gain,
+  envelopes, loading from a folder, an .sfz and a zip; a counting-allocator test shows no
+  allocation on the audio thread. **verified**: own tests, 2026-11-19.
+- Debug build, 64 voices for 1,000 blocks of 128 frames: 0.23 s (4 shared cores).
+  **verified**: own test, 2026-11-19. The release figure comes with the kit (`audiocheck kit`).
+- Design finding: sfizz-style round robins count per key; a drummer alternating accents
+  between two velocity layers would then hear only half of a layer's round robins. We count
+  per velocity layer instead.
+
 ## Open questions
 
 - Surge XT: under what licence are the factory patches and wavetables, and may an installer
@@ -77,3 +91,4 @@ CLAP/VST3)
 
 - 2026-11-19: created for M2 (drums and synths as virtual instruments; research by a
   subagent, sources above)
+- 2026-11-19: our sampler (`crates/sampler`) built; section added
