@@ -1107,3 +1107,21 @@ fn a_bar_with_a_sign_and_a_jump_gets_a_second_row_of_directions() {
         |l: &Layout| l.system_lanes().section.unwrap() - l.system_lanes().direction.unwrap();
     assert!(section(&layout) < section(&single), "the lane is taller");
 }
+
+#[test]
+fn bar_targets_say_which_voices_are_full() {
+    let mut score = guitar_score(3);
+    // Bar 1 has only three quarters; bar 2 gets a second voice with one half note.
+    score.tracks[0].staves[0].bars[1].voices[0].beats.pop();
+    let mut ids = IdGen::new(9);
+    let half = beat(&mut ids, NoteValue::Half, &[fretted(0, 0)]);
+    score.tracks[0].staves[0].bars[2].voices.push(model::Voice {
+        slot: 1,
+        beats: vec![half],
+    });
+    let layout = all_columns(&score);
+    let full = |column: usize| layout.column(column).unwrap().bars[0].full;
+    assert_eq!(full(0), 0b0001, "four quarters fill voice 0");
+    assert_eq!(full(1), 0, "three quarters don't");
+    assert_eq!(full(2), 0b0001, "a half note in voice 1 doesn't fill it");
+}

@@ -118,6 +118,19 @@ struct ColumnBar<'a> {
     overfull: bool,
 }
 
+/// Bit `k` set: voice `k` of the bar has beats that add up to the bar's length.
+fn bar_full(bar: &ColumnBar) -> u8 {
+    let length = bar.end - bar.start;
+    let mut full = 0;
+    for voice in &bar.bar.voices {
+        let fill: Rational = voice.beats.iter().map(|beat| beat.bar_fill()).sum();
+        if fill >= length && voice.slot < 4 {
+            full |= 1 << voice.slot;
+        }
+    }
+    full
+}
+
 /// A beat drawn in this column.
 struct Slot<'a> {
     model: usize,
@@ -1934,6 +1947,7 @@ impl<'a> Builder<'a, '_> {
                 staff: bar.model as u16,
                 bar: bar.id,
                 local: bar.local,
+                full: bar_full(bar),
             })
             .collect();
         let mut beats = Vec::with_capacity(self.slots.len());

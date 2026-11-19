@@ -1,0 +1,1058 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Copy and paste: a clip is the selected beats of each staff with their onsets, and for whole
+//! bars also the bars' properties and the tempo changes. Pasting overwrites, inserts or
+//! merges.
+
+use document::{Document, Error, Op, VoiceRef};
+use model::{
+    Beat, Duration, Id, InstrumentKind, MasterBar, MasterBarProperties, Note, NotePitch, Score,
+    Tempo,
+};
+use timing::Rational;
+
+use super::cursor::{locate, staff_of};
+use super::selection::{self, master_of, master_range};
+use super::{CursorRef, EditCommand, Outcome, Problem, Selection};
+
+const NONE_ID: Id = Id {
+    origin: 0,
+    counter: 0,
+};
+
+/// What was copied.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Clip {
+    /// In whole notes.
+    pub length: Rational,
+    /// Whole bars were selected: they are pasted bar to bar, and insert makes new bars.
+    pub whole_bars: bool,
+    /// The properties of the bars (whole bars only).
+    pub master: Vec<MasterBarProperties>,
+    /// Tempo changes, with offsets into the clip.
+    pub tempo: Vec<(Rational, Tempo)>,
+    /// Where bar lines fall inside the clip.
+    pub bar_lines: Vec<Rational>,
+    pub staves: Vec<ClipStaff>,
+    /// The ASCII tab sent to the system clipboard.
+    pub text: String,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipStaff {
+    pub kind: InstrumentKind,
+    pub tuning: Vec<u8>,
+    pub capo: u8,
+    /// Per voice: the beats with their onsets from the start of the clip.
+    pub voices: [Vec<(Rational, Beat)>; 4],
+}
+
+/// Copies the selection; `NothingSelected` if there is nothing to copy.
+pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem> {
+    let resolved = selection::resolve(score, selection).ok_or(Problem::NothingSelected)?;
+    let mut staves = Vec::new();
+    for &staff_id in &selection.staves {
+        let Some((track, staff)) = staff_of(score, staff_id) else {
+            continue;
+        };
+        let one = selection::Resolved {
+            staves: vec![staff_id],
+            ..resolved.clone()
+        };
+        let mut voices: [Vec<(Rational, Beat)>; 4] = Default::default();
+        for hit in selection::beats_in(score, &one) {
+            let mut beat = hit.beat.clone();
+            if let (InstrumentKind::Drums, Some(pieces)) = (track.instrument.kind, &resolved.pieces)
+            {
+                beat.notes.retain(
+                    |n| matches!(n.pitch, NotePitch::Drum { piece } if pieces.contains(&piece)),
+                );
+            }
+            voices[usize::from(hit.voice).min(3)].push((hit.onset - resolved.start, beat));
+        }
+        staves.push(ClipStaff {
+            kind: track.instrument.kind,
+            tuning: staff.tuning.clone(),
+            capo: staff.capo_fret,
+            voices,
+        });
+    }
+    if staves.iter().all(|s| s.voices.iter().all(Vec::is_empty)) {
+        return Err(Problem::NothingSelected);
+    }
+    let starts = score.master_bar_starts();
+    let bar_lines = starts
+        .iter()
+        .filter(|&&s| s > resolved.start && s < resolved.end)
+        .map(|&s| s - resolved.start)
+        .collect();
+    let (mut master, mut tempo) = (Vec::new(), Vec::new());
+    let mut start = resolved.start;
+    let mut end = resolved.end;
+    if selection.whole_bars
+        && let Some(range) = master_range(score, selection)
+    {
+        start = starts[range.start];
+        end = starts[range.end];
+        master = score.master_bars[range.clone()]
+            .iter()
+            .map(MasterBar::properties)
+            .collect();
+        for change in &score.tempo_changes {
+            if range.contains(&change.bar) {
+                tempo.push((starts[change.bar] - start + change.offset, change.tempo()));
+            }
+        }
+    }
+    let mut clip = Clip {
+        length: end - start,
+        whole_bars: selection.whole_bars && !master.is_empty(),
+        master,
+        tempo,
+        bar_lines,
+        staves,
+        text: String::new(),
+    };
+    if clip.whole_bars && start != resolved.start {
+        // Rounded outwards to whole bars: the onsets move with the start.
+        let shift = resolved.start - start;
+        for staff in &mut clip.staves {
+            for voice in &mut staff.voices {
+                for (onset, _) in voice.iter_mut() {
+                    *onset += shift;
+                }
+            }
+        }
+    }
+    clip.text = ascii_tab(&clip);
+    Ok(clip)
+}
+
+// ---- ASCII tab ------------------------------------------------------------------------------
+
+fn note_name(midi: u8) -> &'static str {
+    const NAMES: [&str; 12] = [
+        "C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B",
+    ];
+    NAMES[usize::from(midi % 12)]
+}
+
+/// The fretted staves of a clip as ASCII tab: a block per staff, the highest string first,
+/// labelled with the open string's note; every beat is as wide as its longest fret number
+/// plus one (at least two), with `-` as filler and `|` at bar lines.
+fn ascii_tab(clip: &Clip) -> String {
+    let mut text = String::new();
+    for staff in clip
+        .staves
+        .iter()
+        .filter(|s| s.kind == InstrumentKind::Fretted)
+    {
+        // Every onset of the staff, with the frets (string → text) sounding there.
+        let mut columns: Vec<(Rational, Vec<(u8, String)>)> = Vec::new();
+        for (onset, beat) in staff.voices.iter().flatten() {
+            if beat.grace.is_some() {
+                continue;
+            }
+            let notes: Vec<(u8, String)> = beat
+                .notes
+                .iter()
+                .filter_map(|n| match n.pitch {
+                    NotePitch::Fretted { string, fret } => Some((string, fret.to_string())),
+                    _ => None,
+                })
+                .collect();
+            match columns.iter_mut().find(|c| c.0 == *onset) {
+                Some(column) => column.1.extend(notes),
+                None => columns.push((*onset, notes)),
+            }
+        }
+        columns.sort_by_key(|c| c.0);
+        let mut lines: Vec<String> = (0..staff.tuning.len())
+            .rev()
+            .map(|s| format!("{}|", note_name(staff.tuning[s])))
+            .collect();
+        let width_of = |notes: &[(u8, String)]| {
+            notes
+                .iter()
+                .map(|n| n.1.len() + 1)
+                .max()
+                .unwrap_or(2)
+                .max(2)
+        };
+        let mut next_bar_line = 0;
+        for (onset, notes) in &columns {
+            let mut bar_line = false;
+            while next_bar_line < clip.bar_lines.len() && clip.bar_lines[next_bar_line] <= *onset {
+                bar_line = true;
+                next_bar_line += 1;
+            }
+            let width = width_of(notes);
+            for (row, line) in lines.iter_mut().enumerate() {
+                let string = (staff.tuning.len() - 1 - row) as u8;
+                if bar_line {
+                    line.push('|');
+                }
+                let fret = notes.iter().find(|n| n.0 == string).map(|n| n.1.as_str());
+                let cell = fret.unwrap_or("");
+                line.push_str(cell);
+                line.extend(std::iter::repeat_n('-', width - cell.len()));
+            }
+        }
+        for line in &mut lines {
+            line.push('|');
+        }
+        for line in lines {
+            text.push_str(&line);
+            text.push('\n');
+        }
+        text.push('\n');
+    }
+    text.trim_end().to_string()
+}
+
+// ---- Text form (for pasting between windows) ------------------------------------------------
+
+const TEXT_HEADER: &str = "taktloft-clip 1\n";
+
+const BASE64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+
+fn base64_encode(bytes: &[u8]) -> String {
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let n = (u32::from(chunk[0]) << 16)
+            | (u32::from(*chunk.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*chunk.get(2).unwrap_or(&0));
+        for k in 0..4 {
+            if k <= chunk.len() {
+                out.push(BASE64[(n >> (18 - 6 * k) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+fn base64_decode(text: &str) -> Option<Vec<u8>> {
+    let mut out = Vec::with_capacity(text.len() / 4 * 3);
+    let (mut bits, mut count) = (0u32, 0);
+    for byte in text.bytes() {
+        if byte.is_ascii_whitespace() || byte == b'=' {
+            continue;
+        }
+        let value = BASE64.iter().position(|&c| c == byte)? as u32;
+        bits = bits << 6 | value;
+        count += 6;
+        if count >= 8 {
+            count -= 8;
+            out.push((bits >> count & 0xFF) as u8);
+        }
+    }
+    Some(out)
+}
+
+struct Put(Vec<u8>);
+
+impl Put {
+    fn u8(&mut self, v: u8) {
+        self.0.push(v);
+    }
+    fn u32(&mut self, v: u32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn i64(&mut self, v: i64) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn f64(&mut self, v: f64) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
+    fn rational(&mut self, v: Rational) {
+        self.i64(v.num());
+        self.i64(v.den());
+    }
+    fn bytes(&mut self, b: &[u8]) {
+        self.u32(b.len() as u32);
+        self.0.extend_from_slice(b);
+    }
+}
+
+struct Get<'a>(&'a [u8]);
+
+impl<'a> Get<'a> {
+    fn take(&mut self, n: usize) -> Option<&'a [u8]> {
+        let (head, rest) = self.0.split_at_checked(n)?;
+        self.0 = rest;
+        Some(head)
+    }
+    fn u8(&mut self) -> Option<u8> {
+        Some(self.take(1)?[0])
+    }
+    fn u32(&mut self) -> Option<u32> {
+        Some(u32::from_le_bytes(self.take(4)?.try_into().ok()?))
+    }
+    fn i64(&mut self) -> Option<i64> {
+        Some(i64::from_le_bytes(self.take(8)?.try_into().ok()?))
+    }
+    fn f64(&mut self) -> Option<f64> {
+        Some(f64::from_le_bytes(self.take(8)?.try_into().ok()?))
+    }
+    fn rational(&mut self) -> Option<Rational> {
+        let (n, d) = (self.i64()?, self.i64()?);
+        (d != 0).then(|| Rational::new(n, d))
+    }
+    fn bytes(&mut self) -> Option<&'a [u8]> {
+        let n = self.u32()? as usize;
+        self.take(n)
+    }
+}
+
+impl Clip {
+    /// The clip as text that another window can paste: a header line and the clip in the
+    /// document's own value encoding, as base64.
+    pub fn to_text(&self) -> String {
+        let mut w = Put(Vec::new());
+        w.u8(u8::from(self.whole_bars));
+        w.rational(self.length);
+        w.u32(self.bar_lines.len() as u32);
+        for &line in &self.bar_lines {
+            w.rational(line);
+        }
+        w.u32(self.master.len() as u32);
+        for properties in &self.master {
+            let bar = MasterBar::with_properties(NONE_ID, properties.clone());
+            w.bytes(&document::codec::encode_master_bar(&bar, None));
+        }
+        w.u32(self.tempo.len() as u32);
+        for (offset, tempo) in &self.tempo {
+            w.rational(*offset);
+            w.f64(tempo.quarters_per_minute);
+            w.f64(tempo.beats_per_minute);
+            w.rational(tempo.beat_unit);
+            w.u8(u8::from(tempo.ramp_to_next));
+        }
+        w.u32(self.staves.len() as u32);
+        for staff in &self.staves {
+            w.u8(staff.kind as u8);
+            w.bytes(&staff.tuning);
+            w.u8(staff.capo);
+            for voice in &staff.voices {
+                w.u32(voice.len() as u32);
+                for (onset, beat) in voice {
+                    w.rational(*onset);
+                    w.bytes(&document::codec::encode_beat(beat));
+                }
+            }
+        }
+        format!("{TEXT_HEADER}{}", base64_encode(&w.0))
+    }
+
+    /// Reads what [`Clip::to_text`] wrote.
+    pub fn from_text(text: &str) -> Option<Clip> {
+        let bytes = base64_decode(text.strip_prefix(TEXT_HEADER)?)?;
+        let mut r = Get(&bytes);
+        let whole_bars = r.u8()? != 0;
+        let length = r.rational()?;
+        let mut bar_lines = Vec::new();
+        for _ in 0..r.u32()? {
+            bar_lines.push(r.rational()?);
+        }
+        let mut master = Vec::new();
+        for _ in 0..r.u32()? {
+            let (bar, _) = document::codec::decode_master_bar(r.bytes()?).ok()?;
+            master.push(bar.properties());
+        }
+        let mut tempo = Vec::new();
+        for _ in 0..r.u32()? {
+            let offset = r.rational()?;
+            tempo.push((
+                offset,
+                Tempo {
+                    quarters_per_minute: r.f64()?,
+                    beats_per_minute: r.f64()?,
+                    beat_unit: r.rational()?,
+                    ramp_to_next: r.u8()? != 0,
+                },
+            ));
+        }
+        let mut staves = Vec::new();
+        for _ in 0..r.u32()? {
+            let kind = match r.u8()? {
+                0 => InstrumentKind::Fretted,
+                1 => InstrumentKind::Drums,
+                2 => InstrumentKind::Pitched,
+                _ => return None,
+            };
+            let tuning = r.bytes()?.to_vec();
+            let capo = r.u8()?;
+            let mut voices: [Vec<(Rational, Beat)>; 4] = Default::default();
+            for voice in &mut voices {
+                for _ in 0..r.u32()? {
+                    let onset = r.rational()?;
+                    voice.push((onset, document::codec::decode_beat(r.bytes()?).ok()?));
+                }
+            }
+            staves.push(ClipStaff {
+                kind,
+                tuning,
+                capo,
+                voices,
+            });
+        }
+        let mut clip = Clip {
+            length,
+            whole_bars,
+            master,
+            tempo,
+            bar_lines,
+            staves,
+            text: String::new(),
+        };
+        clip.text = ascii_tab(&clip);
+        Some(clip)
+    }
+}
+
+// ---- Paste ----------------------------------------------------------------------------------
+
+const INSERT: u8 = 1;
+const MERGE: u8 = 2;
+
+pub(crate) fn paste(
+    doc: &mut Document,
+    clip: &mut Option<Clip>,
+    staff_order: &[Id],
+    command: &EditCommand,
+) -> Result<Outcome, Error> {
+    let cursor = command.cursor;
+    // Which clip: ours, or one another window wrote as text.
+    let foreign;
+    let source: &Clip = match &command.text {
+        Some(text) if clip.as_ref().is_none_or(|own| &own.text != text) => {
+            foreign = Clip::from_text(text);
+            match &foreign {
+                Some(clip) => clip,
+                None => {
+                    return Ok(Outcome::stopped(Problem::ClipboardEmpty, "", cursor));
+                }
+            }
+        }
+        _ => match clip {
+            Some(own) => own,
+            None => return Ok(Outcome::stopped(Problem::ClipboardEmpty, "", cursor)),
+        },
+    };
+    let mode = command.a;
+    let mut outcome = Outcome::default();
+    // The staves the clip's staves go to: from the cursor's staff on.
+    let first = staff_order
+        .iter()
+        .position(|&s| s == cursor.staff)
+        .unwrap_or(0);
+    let targets: Vec<Id> = if staff_order.contains(&cursor.staff) {
+        staff_order[first..].to_vec()
+    } else {
+        vec![cursor.staff]
+    };
+    let mut pairs: Vec<(usize, Id)> = Vec::new();
+    for (k, staff) in source.staves.iter().enumerate() {
+        let Some(&target) = targets.get(k) else { break };
+        let kind = staff_of(doc.score(), target).map(|(t, _)| t.instrument.kind);
+        if kind != Some(staff.kind) {
+            outcome
+                .problems
+                .push((Problem::Incompatible, k.to_string()));
+            continue;
+        }
+        pairs.push((k, target));
+    }
+    if pairs.is_empty() {
+        outcome.cursor = Some(cursor);
+        if outcome.problems.is_empty() {
+            outcome
+                .problems
+                .push((Problem::ClipboardEmpty, String::new()));
+        }
+        return Ok(outcome);
+    }
+    let here =
+        locate(doc.score(), cursor.staff, cursor.bar).ok_or(Error::NotFound("bar", cursor.bar))?;
+    let t0 = here.start
+        + match cursor.beat {
+            Some(beat) => {
+                let index = here
+                    .index_of(cursor.voice, beat)
+                    .ok_or(Error::NotFound("beat", beat))?;
+                here.onsets(cursor.voice)[index]
+            }
+            None => here.fill(cursor.voice),
+        };
+    let (here_index, cursor_start) = (here.index, here.start);
+    let mut layered = false;
+    let span = doc.group(|doc| match mode {
+        INSERT => insert(doc, source, &pairs, command, cursor_start),
+        MERGE => merge(doc, source, &pairs, t0, command, &mut layered),
+        _ => overwrite(doc, source, &pairs, t0, here_index, command),
+    })?;
+    if layered {
+        outcome.problems.push((Problem::Layered, String::new()));
+    }
+    // Where the cursor goes, and what is selected: what was pasted.
+    let (start, end) = span;
+    let score = doc.score();
+    let staves: Vec<Id> = pairs.iter().map(|p| p.1).collect();
+    let mut voices = 0u8;
+    for staff in &source.staves {
+        for (v, list) in staff.voices.iter().enumerate() {
+            if !list.is_empty() {
+                voices |= 1 << v;
+            }
+        }
+    }
+    let voice = cursor.voice;
+    outcome.selection = selection_for(
+        score,
+        &staves,
+        voice,
+        voices.max(1),
+        start,
+        end,
+        source.whole_bars,
+    );
+    outcome.cursor = outcome
+        .selection
+        .as_ref()
+        .map(|s| CursorRef {
+            staff: cursor.staff,
+            bar: s.start_bar,
+            voice,
+            beat: s.start_beat,
+            string: cursor.string,
+        })
+        .or(Some(cursor));
+    Ok(outcome)
+}
+
+/// The selection that covers `start..end` on the staves: from the beat at `start` in `voice`
+/// of the first staff to the last beat before `end`.
+fn selection_for(
+    score: &Score,
+    staves: &[Id],
+    voice: u8,
+    voices: u8,
+    start: Rational,
+    end: Rational,
+    whole_bars: bool,
+) -> Option<Selection> {
+    let (_, staff) = staff_of(score, *staves.first()?)?;
+    let timeline = score.staff_timeline(staff);
+    let length = |b: &model::TimelineBar| b.time_signature.bar_length();
+    let first = timeline
+        .iter()
+        .find(|b| b.start <= start && start < b.start + length(b))?;
+    let last = timeline
+        .iter()
+        .rev()
+        .find(|b| b.start < end || b.start <= start)?;
+    let beat_at = |bar: &model::TimelineBar, wanted: &dyn Fn(Rational) -> bool| {
+        let beats = &bar.bar.voices.iter().find(|v| v.slot == voice)?.beats;
+        let mut at = bar.start;
+        let mut found = None;
+        for beat in beats {
+            if wanted(at) {
+                found = Some(beat.id);
+                if at >= end {
+                    break;
+                }
+            }
+            at += beat.bar_fill();
+        }
+        found
+    };
+    let start_beat = if whole_bars {
+        None
+    } else {
+        beat_at(first, &|at| at == start)
+    };
+    let last_end = last.start + length(last);
+    let end_beat = if whole_bars || end >= last_end {
+        None
+    } else {
+        beat_at(last, &|at| at < end)
+    };
+    Some(Selection {
+        start_bar: first.id,
+        start_beat,
+        end_bar: last.id,
+        end_beat,
+        staves: staves.to_vec(),
+        voices,
+        pieces: None,
+        whole_bars,
+    })
+}
+
+/// The voice of the target a clip voice goes to: a clip with one voice goes into the cursor's
+/// voice, otherwise voices keep their numbers.
+fn target_voice(source: &ClipStaff, v: usize, cursor_voice: u8) -> u8 {
+    let used = source.voices.iter().filter(|l| !l.is_empty()).count();
+    if used == 1 { cursor_voice } else { v as u8 }
+}
+
+fn rests(length: Rational, template: &Beat) -> Vec<Beat> {
+    let Some(parts) = Duration::decompose(length, None) else {
+        return Vec::new();
+    };
+    parts
+        .into_iter()
+        .map(|duration| Beat {
+            duration,
+            ..Beat::rest(NONE_ID, template.properties())
+        })
+        .collect()
+}
+
+/// A rest to start from: the default beat.
+fn plain() -> Beat {
+    Beat::rest(
+        NONE_ID,
+        Beat {
+            id: NONE_ID,
+            duration: super::cursor::quarter(),
+            grace: None,
+            dynamic: model::Dynamic::default(),
+            stroke: None,
+            marks: Default::default(),
+            notes: Vec::new(),
+        }
+        .properties(),
+    )
+}
+
+/// The clip's beats of one clip bar (whole bars): those with onsets in
+/// `[from, from + length)`.
+fn bar_beats(list: &[(Rational, Beat)], from: Rational, length: Rational) -> Vec<Beat> {
+    list.iter()
+        .filter(|(onset, _)| *onset >= from && *onset < from + length)
+        .map(|(_, beat)| beat.clone())
+        .collect()
+}
+
+fn overwrite(
+    doc: &mut Document,
+    source: &Clip,
+    pairs: &[(usize, Id)],
+    t0: Rational,
+    here_index: usize,
+    command: &EditCommand,
+) -> Result<(Rational, Rational), Error> {
+    let cursor = command.cursor;
+    let mut writes: Vec<(VoiceRef, Vec<Beat>)> = Vec::new();
+    let score = doc.score();
+    let (ws, we) = (t0, t0 + source.length);
+    for &(k, staff_id) in pairs {
+        let clip_staff = &source.staves[k];
+        let Some((_, staff)) = staff_of(score, staff_id) else {
+            continue;
+        };
+        let timeline = score.staff_timeline(staff);
+        if source.whole_bars {
+            let mut from = Rational::ZERO;
+            for (i, properties) in source.master.iter().enumerate() {
+                let length = properties.time_signature.bar_length();
+                let Some(bar) = timeline.get(here_index + i) else {
+                    break;
+                };
+                for v in 0..4u8 {
+                    let list = &clip_staff.voices[usize::from(v)];
+                    let beats = bar_beats(list, from, length);
+                    let has_target = bar.bar.voices.iter().any(|x| x.slot == v);
+                    if !beats.is_empty() || has_target {
+                        writes.push((
+                            VoiceRef {
+                                staff: staff_id,
+                                bar: bar.id,
+                                voice: v,
+                            },
+                            beats,
+                        ));
+                    }
+                }
+                from += length;
+            }
+            continue;
+        }
+        for bar in &timeline {
+            let length = bar.time_signature.bar_length();
+            let bar_end = bar.start + length;
+            if bar.start >= we || bar_end <= ws {
+                continue;
+            }
+            let ws_rel = ws.max(bar.start) - bar.start;
+            let we_rel = we.min(bar_end) - bar.start;
+            for (v, list) in clip_staff.voices.iter().enumerate() {
+                if list.is_empty() {
+                    continue;
+                }
+                let voice = target_voice(clip_staff, v, cursor.voice);
+                let current: &[Beat] = bar
+                    .bar
+                    .voices
+                    .iter()
+                    .find(|x| x.slot == voice)
+                    .map_or(&[], |x| &x.beats);
+                let mut out: Vec<Beat> = Vec::new();
+                let mut at = Rational::ZERO;
+                let mut tail = Vec::new();
+                for beat in current {
+                    if at < ws_rel {
+                        out.push(beat.clone());
+                    } else if at >= we_rel && we_rel < length {
+                        tail.push((at, beat.clone()));
+                    }
+                    at += beat.bar_fill();
+                }
+                let filled: Rational = out.iter().map(Beat::bar_fill).sum();
+                if filled < ws_rel {
+                    out.extend(rests(ws_rel - filled, &plain()));
+                }
+                for (onset, beat) in list {
+                    let abs = t0 + *onset;
+                    if abs >= bar.start + ws_rel && abs < bar.start + we_rel {
+                        out.push(beat.clone());
+                    }
+                }
+                if let Some((first_tail, _)) = tail.first() {
+                    let filled: Rational = out.iter().map(Beat::bar_fill).sum();
+                    if filled < *first_tail {
+                        out.extend(rests(*first_tail - filled, &plain()));
+                    }
+                }
+                out.extend(tail.into_iter().map(|(_, beat)| beat));
+                writes.push((
+                    VoiceRef {
+                        staff: staff_id,
+                        bar: bar.id,
+                        voice,
+                    },
+                    out,
+                ));
+            }
+        }
+    }
+    for (voice, beats) in writes {
+        doc.apply(Op::SetVoice { voice, beats })?;
+    }
+    Ok((ws, we))
+}
+
+fn insert(
+    doc: &mut Document,
+    source: &Clip,
+    pairs: &[(usize, Id)],
+    command: &EditCommand,
+    _cursor_start: Rational,
+) -> Result<(Rational, Rational), Error> {
+    let cursor = command.cursor;
+    if !source.whole_bars {
+        // Beats go into the cursor's voice in front of the cursor beat; the bar may overflow.
+        let (k, staff) = pairs[0];
+        let clip_staff = &source.staves[k];
+        let list = clip_staff
+            .voices
+            .iter()
+            .find(|l| !l.is_empty())
+            .map(|l| l.iter().map(|(_, b)| b.clone()).collect::<Vec<_>>())
+            .unwrap_or_default();
+        let before_start = {
+            let here =
+                locate(doc.score(), staff, cursor.bar).ok_or(Error::NotFound("bar", cursor.bar))?;
+            here.start
+                + match cursor.beat {
+                    Some(beat) => {
+                        let i = here
+                            .index_of(cursor.voice, beat)
+                            .ok_or(Error::NotFound("beat", beat))?;
+                        here.onsets(cursor.voice)[i]
+                    }
+                    None => here.fill(cursor.voice),
+                }
+        };
+        doc.apply(Op::InsertBeats {
+            voice: VoiceRef {
+                staff,
+                bar: cursor.bar,
+                voice: cursor.voice,
+            },
+            before: cursor.beat,
+            beats: list,
+        })?;
+        return Ok((before_start, before_start + source.length));
+    }
+    let score = doc.score();
+    let index = master_of(score, cursor.bar).ok_or(Error::NotFound("bar", cursor.bar))?;
+    let before = score.master_bars[index].id;
+    let start = score.master_bar_starts()[index];
+    doc.apply(Op::InsertMasterBars {
+        before: Some(before),
+        bars: source.master.clone(),
+    })?;
+    let ids = doc.created().to_vec();
+    let mut from = Rational::ZERO;
+    let mut starts = Vec::new();
+    for properties in &source.master {
+        starts.push(from);
+        from += properties.time_signature.bar_length();
+    }
+    for &(k, staff) in pairs {
+        for (v, list) in source.staves[k].voices.iter().enumerate() {
+            for (i, properties) in source.master.iter().enumerate() {
+                let beats = bar_beats(list, starts[i], properties.time_signature.bar_length());
+                if !beats.is_empty() {
+                    doc.apply(Op::SetVoice {
+                        voice: VoiceRef {
+                            staff,
+                            bar: ids[i],
+                            voice: v as u8,
+                        },
+                        beats,
+                    })?;
+                }
+            }
+        }
+    }
+    for (offset, tempo) in &source.tempo {
+        let i = starts
+            .iter()
+            .rposition(|&s| s <= *offset)
+            .unwrap_or(0)
+            .min(ids.len() - 1);
+        doc.apply(Op::AddTempoChange {
+            bar: ids[i],
+            offset: *offset - starts[i],
+            tempo: *tempo,
+        })?;
+    }
+    Ok((start, start + source.length))
+}
+
+// ---- Merge ----------------------------------------------------------------------------------
+
+fn same_place(a: NotePitch, b: NotePitch) -> bool {
+    match (a, b) {
+        (NotePitch::Fretted { string: a, .. }, NotePitch::Fretted { string: b, .. }) => a == b,
+        (NotePitch::Pitched { midi: a }, NotePitch::Pitched { midi: b }) => a == b,
+        (NotePitch::Drum { piece: a }, NotePitch::Drum { piece: b }) => a == b,
+        _ => false,
+    }
+}
+
+/// A beat of one voice with where it sits in the bar.
+struct Placed {
+    on: Rational,
+    end: Rational,
+    beat: Beat,
+}
+
+fn place(beats: impl Iterator<Item = (Rational, Beat)>) -> (Vec<Placed>, Vec<(Rational, Beat)>) {
+    let mut placed = Vec::new();
+    let mut graces = Vec::new();
+    for (on, beat) in beats {
+        if beat.grace.is_some() {
+            graces.push((on, beat));
+        } else {
+            let end = on + beat.bar_fill();
+            placed.push(Placed { on, end, beat });
+        }
+    }
+    (placed, graces)
+}
+
+/// Merges two voices of one bar: the union of their onsets cuts the bar into segments, and
+/// each segment gets the notes of both. `None` if a segment can't be written as durations.
+fn merge_voice(
+    target: Vec<Placed>,
+    target_graces: Vec<(Rational, Beat)>,
+    clip: Vec<Placed>,
+    ties: bool,
+) -> Option<Vec<Beat>> {
+    let mut cuts: Vec<Rational> = Vec::new();
+    for p in target.iter().chain(&clip) {
+        cuts.push(p.on);
+        cuts.push(p.end);
+    }
+    cuts.sort();
+    cuts.dedup();
+    let mut out: Vec<Beat> = Vec::new();
+    for window in cuts.windows(2) {
+        let (s, e) = (window[0], window[1]);
+        let t = target.iter().find(|p| p.on == s);
+        let c = clip.iter().find(|p| p.on == s);
+        let sounding = |list: &'_ [Placed]| -> Vec<Note> {
+            if !ties {
+                return Vec::new();
+            }
+            list.iter()
+                .filter(|p| p.on < s && p.end > s)
+                .flat_map(|p| p.beat.notes.iter())
+                .map(|n| Note {
+                    id: NONE_ID,
+                    pitch: n.pitch,
+                    tied: true,
+                    effects: Default::default(),
+                })
+                .collect()
+        };
+        let mut notes: Vec<Note> = Vec::new();
+        let add = |note: &Note, notes: &mut Vec<Note>| {
+            if !notes.iter().any(|n| same_place(n.pitch, note.pitch)) {
+                notes.push(note.clone());
+            }
+        };
+        if let Some(t) = t {
+            t.beat.notes.iter().for_each(|n| add(n, &mut notes));
+        }
+        if let Some(c) = c {
+            c.beat.notes.iter().for_each(|n| add(n, &mut notes));
+        }
+        for n in sounding(&target).iter().chain(&sounding(&clip)) {
+            add(n, &mut notes);
+        }
+        let properties = match (t, c) {
+            (Some(p), _) | (None, Some(p)) => p.beat.properties(),
+            (None, None) => target
+                .iter()
+                .chain(&clip)
+                .find(|p| p.on < s && p.end > s)
+                .map_or_else(|| plain().properties(), |p| p.beat.properties()),
+        };
+        let parts = Duration::decompose(e - s, properties.duration.tuplet)?;
+        // Graces of the target stay in front of their beat.
+        for (on, grace) in &target_graces {
+            if *on == s && (t.is_some() || c.is_some() || out.is_empty()) {
+                out.push(grace.clone());
+            }
+        }
+        for (i, duration) in parts.into_iter().enumerate() {
+            let mut properties = properties.clone();
+            properties.duration = duration;
+            if i > 0 {
+                properties.grace = None;
+            }
+            let part_notes = if i == 0 {
+                notes.clone()
+            } else if ties {
+                notes
+                    .iter()
+                    .map(|n| Note {
+                        tied: true,
+                        ..n.clone()
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            };
+            out.push(Beat {
+                notes: part_notes,
+                ..Beat::rest(NONE_ID, properties)
+            });
+        }
+    }
+    Some(out)
+}
+
+fn merge(
+    doc: &mut Document,
+    source: &Clip,
+    pairs: &[(usize, Id)],
+    t0: Rational,
+    command: &EditCommand,
+    layered: &mut bool,
+) -> Result<(Rational, Rational), Error> {
+    let cursor = command.cursor;
+    let score = doc.score();
+    let (ws, we) = (t0, t0 + source.length);
+    let mut writes: Vec<(VoiceRef, Vec<Beat>)> = Vec::new();
+    for &(k, staff_id) in pairs {
+        let clip_staff = &source.staves[k];
+        let Some((track, staff)) = staff_of(score, staff_id) else {
+            continue;
+        };
+        let ties = track.instrument.kind != InstrumentKind::Drums;
+        for bar in score.staff_timeline(staff) {
+            let length = bar.time_signature.bar_length();
+            let bar_end = bar.start + length;
+            if bar.start >= we || bar_end <= ws {
+                continue;
+            }
+            let mut used: Vec<u8> = bar.bar.voices.iter().map(|v| v.slot).collect();
+            for (v, list) in clip_staff.voices.iter().enumerate() {
+                let in_bar: Vec<(Rational, Beat)> = list
+                    .iter()
+                    .filter(|(on, _)| t0 + *on >= bar.start.max(ws) && t0 + *on < bar_end.min(we))
+                    .map(|(on, beat)| (t0 + *on - bar.start, beat.clone()))
+                    .collect();
+                if in_bar.is_empty() {
+                    continue;
+                }
+                let voice = target_voice(clip_staff, v, cursor.voice);
+                let current: Vec<(Rational, Beat)> = {
+                    let mut at = Rational::ZERO;
+                    bar.bar
+                        .voices
+                        .iter()
+                        .find(|x| x.slot == voice)
+                        .map_or(&[][..], |x| &x.beats)
+                        .iter()
+                        .map(|b| {
+                            let on = at;
+                            at += b.bar_fill();
+                            (on, b.clone())
+                        })
+                        .collect()
+                };
+                let (target, graces) = place(current.iter().cloned());
+                let (clipped, _) = place(in_bar.iter().cloned());
+                // Clip beats before the first one start after a gap: the target's rests or
+                // nothing; the union of onsets handles both.
+                let merged = merge_voice(target, graces, clipped, ties);
+                match merged {
+                    Some(beats) => writes.push((
+                        VoiceRef {
+                            staff: staff_id,
+                            bar: bar.id,
+                            voice,
+                        },
+                        beats,
+                    )),
+                    None => {
+                        // Layering: the clip's own beats in the lowest empty voice.
+                        *layered = true;
+                        let Some(free) = (0..4u8).find(|s| !used.contains(s)) else {
+                            continue;
+                        };
+                        used.push(free);
+                        let mut beats = Vec::new();
+                        let first = in_bar[0].0;
+                        if first > Rational::ZERO {
+                            beats.extend(rests(first, &plain()));
+                        }
+                        beats.extend(in_bar.into_iter().map(|(_, b)| b));
+                        writes.push((
+                            VoiceRef {
+                                staff: staff_id,
+                                bar: bar.id,
+                                voice: free,
+                            },
+                            beats,
+                        ));
+                    }
+                }
+            }
+        }
+    }
+    for (voice, beats) in writes {
+        doc.apply(Op::SetVoice { voice, beats })?;
+    }
+    Ok((ws, we))
+}

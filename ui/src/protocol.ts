@@ -8,6 +8,13 @@ export const FLAG_RESET = 1;
 export const FLAG_OFFSETS = 2;
 export const FLAG_CAN_UNDO = 4;
 export const FLAG_CAN_REDO = 8;
+/** Version 4: what follows the columns. */
+export const FLAG_CURSOR = 16;
+export const FLAG_SELECTION = 32;
+export const FLAG_PROBLEM = 64;
+export const FLAG_TITLE = 128;
+/** The document changed since it was last saved. */
+export const FLAG_DIRTY = 256;
 
 /** Added to a column index: the start of the system that begins with that column (clefs and
  * key signature in the page view). */
@@ -24,6 +31,21 @@ export type Id = [number, number, number];
 
 export function sameId(a: Id, b: Id): boolean {
   return a[0] === b[0] && a[1] === b[1] && a[2] === b[2];
+}
+
+/** The text form of an ID, as the engine's JSON uses it: origin and counter in hexadecimal,
+ * joined by a dot ("1f3a.2c"). The origin is 64 bits, hence BigInt. */
+export function idText(id: Id): string {
+  const origin = (BigInt(id[1]) << BigInt(32)) | BigInt(id[0]);
+  return `${origin.toString(16)}.${id[2].toString(16)}`;
+}
+
+export function parseIdText(text: string): Id | null {
+  const match = /^([0-9a-f]{1,16})\.([0-9a-f]{1,8})$/.exec(text);
+  if (!match) return null;
+  const origin = BigInt("0x" + match[1]);
+  const mask = BigInt(0xffffffff);
+  return [Number(origin & mask), Number((origin >> BigInt(32)) & mask), parseInt(match[2], 16)];
 }
 
 export enum StaffKind {
@@ -61,7 +83,18 @@ export interface TrackInfo {
   shown: boolean;
 }
 
+/** A section of the song: it starts at master bar `firstBar`. */
+export interface SectionInfo {
+  firstBar: number;
+  id: Id;
+  letter: string;
+  name: string;
+}
+
 export interface System {
+  /** The master bars' IDs, in order. */
+  masterBars: Id[];
+  sections: SectionInfo[];
   height: number;
   staves: Staff[];
   modelStaves: ModelStaff[];
@@ -104,6 +137,8 @@ export interface Bar {
   staff: number;
   id: Id;
   local: boolean;
+  /** Bit k set: voice k fills the bar, so moving on from its last beat leaves the bar. */
+  full: number;
 }
 
 export interface ColumnData {
@@ -128,6 +163,19 @@ export interface Timings {
   total: number;
 }
 
+/** Where the engine put the cursor after an editing command. */
+export interface CursorUpdate {
+  staff: Id;
+  bar: Id;
+  /** null: the end slot of the voice. */
+  beat: Id | null;
+  voice: number;
+  /** 255: none. */
+  string: number;
+  /** The layout column of the bar. */
+  column: number;
+}
+
 export interface Update {
   flags: number;
   generation: number;
@@ -137,6 +185,13 @@ export interface Update {
   /** With the offsets: the systems of the page view, none in the horizontal view. */
   systems: SystemInfo[] | null;
   columns: ColumnData[];
+  /** Version 4: after an editing command. */
+  cursor: CursorUpdate | null;
+  selection: SelectionRef | null;
+  /** Why a command did nothing (code of `Problem` in crates/engine/src/edit/mod.rs). */
+  problem: { code: number; detail: string } | null;
+  /** The song information changed: the new title. */
+  title: string | null;
 }
 
 class Reader {
@@ -171,6 +226,11 @@ class Reader {
   id(): Id {
     return [this.u32(), this.u32(), this.u32()];
   }
+  /** An ID, or null if all its bytes are 0xFF. */
+  optionalId(): Id | null {
+    const id = this.id();
+    return id[0] === 0xffffffff && id[1] === 0xffffffff && id[2] === 0xffffffff ? null : id;
+  }
   string(): string {
     const length = this.u32();
     const text = new TextDecoder().decode(new Uint8Array(this.buffer, this.offset, length));
@@ -189,7 +249,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   const magic = String.fromCharCode(r.u8(), r.u8(), r.u8(), r.u8());
   if (magic !== "TKLU") throw new Error(`not an update message: ${magic}`);
   const version = r.u32();
-  if (version !== 3) throw new Error(`update version ${version} is not supported`);
+  if (version !== 4) throw new Error(`update version ${version} is not supported`);
   const flags = r.u32();
   const generation = r.u32();
   const timings = { operation: r.f32(), layout: r.f32(), encoding: r.f32(), total: r.f32() };
@@ -225,7 +285,16 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       tracks.push({ name: r.string(), instrument, strings, program, shown });
     }
     const title = r.string();
-    system = { height, staves, modelStaves, tracks, title };
+    const masterBars: Id[] = [];
+    for (let n = r.u32(); n > 0; n--) masterBars.push(r.id());
+    const sections: SectionInfo[] = [];
+    for (let n = r.u32(); n > 0; n--) {
+      const firstBar = r.u32();
+      const id = r.id();
+      const letter = r.string();
+      sections.push({ firstBar, id, letter, name: r.string() });
+    }
+    system = { masterBars, sections, height, staves, modelStaves, tracks, title };
   }
 
   let offsets: Float32Array | null = null;
@@ -262,8 +331,8 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     const bars: Bar[] = [];
     for (let k = 0; k < barCount; k++) {
       const staff = r.u16();
-      const local = r.u16() === 1;
-      bars.push({ staff, local, id: r.id() });
+      const bits = r.u16();
+      bars.push({ staff, local: (bits & 1) !== 0, full: (bits >> 1) & 15, id: r.id() });
     }
     const beats: Beat[] = [];
     for (let k = 0; k < beatCount; k++) {
@@ -289,7 +358,43 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     }
     columns.push({ index, width, glyphs, glyphCount, quads, quadCount, glyphBands, quadBands, bars, beats, notes });
   }
-  return { flags, generation, timings, system, offsets, systems, columns };
+  let cursor: CursorUpdate | null = null;
+  if (flags & FLAG_CURSOR) {
+    const staff = r.id();
+    const bar = r.id();
+    const beat = r.optionalId();
+    const voice = r.u8();
+    const string = r.u8();
+    r.u16();
+    cursor = { staff, bar, beat, voice, string, column: r.u32() };
+  }
+  const selection = flags & FLAG_SELECTION ? decodeSelection(r) : null;
+  let problem: { code: number; detail: string } | null = null;
+  if (flags & FLAG_PROBLEM) {
+    const code = r.u32();
+    problem = { code, detail: r.string() };
+  }
+  const title = flags & FLAG_TITLE ? r.string() : null;
+  return { flags, generation, timings, system, offsets, systems, columns, cursor, selection, problem, title };
+}
+
+function decodeSelection(r: Reader): SelectionRef {
+  const start = r.offset;
+  const startBar = r.id();
+  const startBeat = r.optionalId();
+  const endBar = r.id();
+  const endBeat = r.optionalId();
+  const voices = r.u8();
+  const bits = r.u8();
+  const staffCount = r.u16();
+  const pieceCount = r.u16();
+  r.u16();
+  const staves: Id[] = [];
+  for (let n = 0; n < staffCount; n++) staves.push(r.id());
+  const pieces: number[] = [];
+  for (let n = 0; n < pieceCount; n++) pieces.push(r.u16());
+  while ((r.offset - start) % 4 !== 0) r.u8();
+  return { startBar, startBeat, endBar, endBeat, staves, voices, pieces: pieceCount > 0 ? pieces : null, wholeBars: (bits & 1) !== 0 };
 }
 
 export enum CommandKind {
@@ -324,6 +429,150 @@ export function encodeCommand(c: Command): Uint8Array {
   ids.forEach((id, k) => {
     for (let w = 0; w < 3; w++) view.setUint32(4 + k * 12 + w * 4, id[w], true);
   });
+  return bytes;
+}
+
+// ---- Editing commands, version 2 (crates/engine/src/edit/mod.rs) ---------------------------
+
+export const enum EditCode {
+  SetFret = 1,
+  RemoveNote,
+  Undo,
+  Redo,
+  SetNoteValue,
+  Longer,
+  Shorter,
+  ToggleDot,
+  ToggleDoubleDot,
+  ToggleTuplet,
+  ToggleRest,
+  ToggleTie,
+  InsertBeat,
+  DeleteBeat,
+  ToggleNoteEffect,
+  ToggleBeatEffect,
+  SetDynamic,
+  InsertBars,
+  DeleteBars,
+  AddStaffPosition,
+  MoveNote,
+  Paste,
+  ClearSelection,
+  Duplicate,
+  SectionMove,
+  SectionDelete,
+  SectionDuplicate,
+}
+
+export const EDIT_SELECTION = 1;
+export const EDIT_TEXT = 2;
+export const EDIT_KEEP_FRET = 4;
+export const EDIT_AFTER = 8;
+
+/** Where the cursor is. `beat: null` is the end slot of the voice. `string` 255: none. */
+export interface CursorRef {
+  staff: Id;
+  bar: Id;
+  voice: number;
+  beat: Id | null;
+  string: number;
+}
+
+/** A range of beats; the end is inclusive. A null beat means the bar's start (start) or end (end). */
+export interface SelectionRef {
+  startBar: Id;
+  startBeat: Id | null;
+  endBar: Id;
+  endBeat: Id | null;
+  staves: Id[];
+  /** Bit k: voice k. */
+  voices: number;
+  /** Drum pieces; null: all. */
+  pieces: number[] | null;
+  wholeBars: boolean;
+}
+
+export interface EditCommand {
+  code: EditCode;
+  cursor: CursorRef;
+  a?: number;
+  b?: number;
+  c?: number;
+  /** Only EDIT_KEEP_FRET and EDIT_AFTER; the others follow from selection and text. */
+  flags?: number;
+  selection?: SelectionRef;
+  /** MoveNote: where the note goes (beat null: the end slot). */
+  target?: { bar: Id; beat: Id | null; voice: number; string: number; fret: number };
+  /** The section commands: the section, and the bar a copy or move goes in front of (null: the end). */
+  section?: { section: Id; before: Id | null };
+  /** Paste: the system clipboard's text. */
+  text?: string;
+}
+
+function putId(out: number[], id: Id | null): void {
+  const words = id ?? NO_ID;
+  for (const word of words) out.push(word & 0xff, (word >>> 8) & 0xff, (word >>> 16) & 0xff, (word >>> 24) & 0xff);
+}
+
+function putU16(out: number[], value: number): void {
+  out.push(value & 0xff, (value >> 8) & 0xff);
+}
+
+/** The selection in the binary form commands and `copy` use. */
+export function encodeSelection(s: SelectionRef): Uint8Array {
+  const out: number[] = [];
+  putId(out, s.startBar);
+  putId(out, s.startBeat);
+  putId(out, s.endBar);
+  putId(out, s.endBeat);
+  out.push(s.voices & 0xff, s.wholeBars ? 1 : 0);
+  putU16(out, s.staves.length);
+  putU16(out, s.pieces?.length ?? 0);
+  putU16(out, 0);
+  for (const staff of s.staves) putId(out, staff);
+  for (const piece of s.pieces ?? []) putU16(out, piece);
+  while (out.length % 4 !== 0) out.push(0);
+  return Uint8Array.from(out);
+}
+
+/** An editor command: a 52-byte header (marker 0xE0) and a tail. */
+export function encodeEdit(c: EditCommand): Uint8Array {
+  const tail: number[] = [];
+  let flags = (c.flags ?? 0) & (EDIT_KEEP_FRET | EDIT_AFTER);
+  if (c.selection) {
+    flags |= EDIT_SELECTION;
+    tail.push(...encodeSelection(c.selection));
+  }
+  if (c.target) {
+    putId(tail, c.target.bar);
+    putId(tail, c.target.beat);
+    tail.push(c.target.voice, c.target.string, c.target.fret, 0);
+  }
+  if (c.section) {
+    putId(tail, c.section.section);
+    putId(tail, c.section.before);
+  }
+  if (c.text !== undefined) {
+    flags |= EDIT_TEXT;
+    tail.push(...new TextEncoder().encode(c.text));
+  }
+  const bytes = new Uint8Array(52 + tail.length);
+  const view = new DataView(bytes.buffer);
+  view.setUint8(0, 0xe0);
+  view.setUint8(1, c.code);
+  view.setUint8(2, flags);
+  view.setUint8(3, c.cursor.voice);
+  view.setUint8(4, c.cursor.string);
+  view.setUint8(5, c.a ?? 0);
+  view.setUint8(6, c.b ?? 0);
+  view.setUint8(7, c.c ?? 0);
+  const ids: (Id | null)[] = [c.cursor.staff, c.cursor.bar, c.cursor.beat];
+  ids.forEach((id, k) => {
+    const words = id ?? NO_ID;
+    for (let w = 0; w < 3; w++) view.setUint32(8 + k * 12 + w * 4, words[w], true);
+  });
+  view.setUint32(44, tail.length, true);
+  bytes.set(tail, 52);
   return bytes;
 }
 

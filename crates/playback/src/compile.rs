@@ -168,10 +168,7 @@ fn velocity(dynamic: Dynamic) -> f32 {
     }
 }
 
-/// Guitar Pro's articulation bits (knowledge/gp-file-format.md).
-const STACCATO: u8 = 0x01;
-const HEAVY_ACCENT: u8 = 0x04;
-const ACCENT: u8 = 0x08;
+use model::articulation::{ACCENT, HEAVY_ACCENT, STACCATO};
 
 /// How far past its written end a let-ring note may sound when no later note stops it.
 fn let_ring_tail() -> Rational {
@@ -358,7 +355,7 @@ fn compile_track(
                             continue;
                         }
                         let fx = &note.effects;
-                        let mut velocity = velocity(beat.dynamic);
+                        let mut velocity = velocity(note.effects.dynamic.unwrap_or(beat.dynamic));
                         let mut end = end;
                         let length = end - start;
                         if fx.dead {

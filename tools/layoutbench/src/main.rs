@@ -162,6 +162,108 @@ fn main() -> Result<()> {
     println!("               encoding  {}", summary(&mut encoding, ""));
     println!("               wall      {}", summary(&mut wall, ""));
     println!("Edit message   {} KB", summary(&mut sizes, ""));
+    editor_commands(&mut engine)?;
+    Ok(())
+}
+
+/// The editor's commands (protocol version 2): typing at the end slot, and pasting 32 bars of
+/// every staff, against the budgets of plan §16 (8 ms for a keystroke including drawing; the
+/// engine's share is a few hundred µs; 50 ms for a paste).
+fn editor_commands(engine: &mut Engine) -> Result<()> {
+    use engine::edit::{
+        CursorRef, EditCode, EditCommand, FLAG_AFTER, Selection, encode_edit, encode_selection,
+    };
+
+    let score = engine.document().score();
+    let first_staff = score.tracks[0].staves[0].id;
+    let last_bar = score.master_bars[score.master_bars.len() - 1].id;
+    let at = |bar| CursorRef {
+        staff: first_staff,
+        bar,
+        voice: 0,
+        beat: None,
+        string: 2,
+    };
+    let read = |message: &[u8], offset: usize| {
+        f32::from_le_bytes(message[offset..offset + 4].try_into().unwrap()) as f64
+    };
+
+    // 1,000 keystrokes at the end slot of the first staff, a new bar after every eighth.
+    let mut command = EditCommand::new(EditCode::InsertBars, at(last_bar));
+    command.flags = FLAG_AFTER;
+    let (mut total, mut wall) = (Vec::new(), Vec::new());
+    let mut bar = last_bar;
+    for k in 0..1000 {
+        if k % 8 == 0 {
+            command.cursor.bar = bar;
+            engine.edit(&encode_edit(&command))?;
+            bar = *engine
+                .document()
+                .score()
+                .master_bars
+                .last()
+                .map(|b| &b.id)
+                .unwrap();
+        }
+        let mut type_note = EditCommand::new(EditCode::SetFret, at(bar));
+        type_note.a = (k % 12) as u8;
+        let bytes = encode_edit(&type_note);
+        let started = Instant::now();
+        let message = engine.edit(&bytes)?;
+        wall.push(us(started));
+        total.push(read(&message, 28));
+    }
+    println!("Type (v2, µs)  engine total {}", summary(&mut total, ""));
+    println!("               wall         {}", summary(&mut wall, ""));
+
+    // Paste 32 bars of every staff: overwrite onto themselves, insert before them.
+    let score = engine.document().score();
+    let bars = score.master_bars.len().min(32);
+    let staves: Vec<_> = score
+        .tracks
+        .iter()
+        .flat_map(|t| t.staves.iter().map(|s| s.id))
+        .collect();
+    let selection = Selection {
+        start_bar: score.master_bars[0].id,
+        start_beat: None,
+        end_bar: score.master_bars[bars - 1].id,
+        end_beat: None,
+        staves,
+        voices: 15,
+        pieces: None,
+        whole_bars: true,
+    };
+    let mut bytes = Vec::new();
+    encode_selection(&selection, &mut bytes);
+    let started = Instant::now();
+    let json = engine.copy(&bytes)?;
+    println!(
+        "Copy           {bars} bars × {} staves: {:.1} ms, {} bytes of text",
+        selection.staves.len(),
+        ms(started),
+        json.len()
+    );
+    for (name, mode) in [("overwrite", 0u8), ("insert", 1)] {
+        let (mut total, mut wall) = (Vec::new(), Vec::new());
+        for _ in 0..5 {
+            let mut paste = EditCommand::new(EditCode::Paste, at(selection.start_bar));
+            paste.a = mode;
+            let bytes = encode_edit(&paste);
+            let started = Instant::now();
+            let message = engine.edit(&bytes)?;
+            wall.push(ms(started));
+            total.push(read(&message, 28) / 1000.0);
+            // Back to the song as it was, so that every run pastes the same.
+            let undo = EditCommand::new(EditCode::Undo, at(selection.start_bar));
+            engine.edit(&encode_edit(&undo))?;
+        }
+        println!(
+            "Paste {name:<9} engine total {}; wall {}",
+            summary(&mut total, " ms"),
+            summary(&mut wall, " ms")
+        );
+    }
     Ok(())
 }
 

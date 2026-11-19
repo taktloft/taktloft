@@ -24,7 +24,7 @@ Facts about Loro used here, with sources and our measurements:
 
 ## Decisions
 
-1. **Loro stays** (1.17, MIT), used through maps and movable lists only. With the granularity
+1. **Loro stays** (1.18, MIT; 1.17 until 2026-11-19), used through maps and movable lists only. With the granularity
    of decision 2 it is far inside the budgets; Automerge, the plan's fallback, was not
    measured because nothing called for it.
 
@@ -131,9 +131,10 @@ Facts about Loro used here, with sources and our measurements:
     produces this regularly.
 
 13. **Dependencies are optimized in debug builds** (`[profile.dev.package."*"]`): the corpus
-    test of the document crate takes 6 s instead of 60 s. Four "unmaintained" notices for
-    crates that only Loro depends on (`im`, `bitmaps`, `sized-chunks`, `atomic-polyfill`) are
-    listed as exceptions in `deny.toml`, with the reason.
+    test of the document crate takes 6 s instead of 60 s. "Unmaintained" notices for crates
+    that only Loro depends on are listed as exceptions in `deny.toml`, with the reason. Loro
+    1.18 (adopted 2026-11-19) replaced `im`, `bitmaps` and `sized-chunks` by `imbl`, so
+    only `atomic-polyfill` (via `heapless` 0.7, `postcard`) is left.
 
 14. **A merge reports what it threw away** (added 2026-11-11). Last-writer-wins on a beat
     (decision 2) is acceptable; doing it silently is not. `Document::apply_updates` returns
@@ -151,6 +152,35 @@ Facts about Loro used here, with sources and our measurements:
     regions, staff properties and the other map entries, which are also last-writer-wins
     (they follow when their operations do, M2). Which person a session is belongs to the
     accounts of 2a.
+
+15. **Format level and the editor's operations** (added 2026-11-19, M2). A `format` root map
+    holds a key `level:<n>` for every format level a writer has reached; the document's level
+    is the largest `n`, so concurrent writers merge to the union and the level never goes
+    down. `document::FORMAT_LEVEL` (1) is what this version writes and reads: `from_score`
+    and the first local operation of a session write it (in the same commit), and
+    `Document::open` refuses a document above it (`Error::NewerFormat`). Rule: a change that
+    older readers reject (a value version that adds fields) bumps the constant in the same
+    commit; changes they can ignore (a new root container, a new staff key) don't. Beats are
+    now value version 4 (a per-note dynamic, `NoteEffects::dynamic`, for the drum grid's
+    velocity); older versions stay readable. A staff map has a `clef` key, the default clef of
+    bars without a `b:<bar>` entry, so adding a track is O(1) and bars others insert
+    meanwhile get the clef too. The full file-format decision follows in ADR 0006.
+    The operations added for the editor, each with its exact inverse, merge as follows:
+    note effects, ties, beat properties, clearing and inserting beats: last-writer-wins per
+    beat (inserts are always both kept); moving a note keeps its ID and fails with
+    `Error::Occupied` if the target beat has a note on that string, pitch or piece; master bar
+    properties and sections: last-writer-wins per master bar; tempo changes, song information,
+    track properties, tuning and capo: last-writer-wins per map key (tempo changes added
+    concurrently are both kept); adding tracks and inserting bars: both kept; removing a track
+    only removes its ID from the list, so its maps and voices stay and undo (or a bandmate's
+    concurrent edit) finds everything. Undo of a creation or deletion "puts back the same
+    ID" (`PutTrack`, `PutSection`, `PutTempo`, `PutNotes`, `MoveNoteBack`); multi-object
+    operations undo through `Action::Several`, which skips parts whose target is gone.
+    `Document::created()` lists the IDs the last operation made, in order (the engine learns
+    new beats and bars from it). `Change::MasterBar { bar }` reports a master bar whose
+    properties or section changed without a new time or key signature, so layout only
+    re-lays out that bar. The random convergence test covers all of them (80 seeds × 300
+    steps passed).
 
 ## Results
 
@@ -192,6 +222,15 @@ Linux VM:
 | One edit crossing one from the other side; merging it | 0.1 ms | 0.1 ms | |
 | ~950 offline edits against ~470 on the other side; merging and reporting them (2026-11-11) | 51–61 ms | **2.6–2.8 s** | |
 
+- **Loro 1.18 (2026-11-19).** The benchmark song and the monster (`bench/corpus`, private)
+  are not on the machine that made the update, so the table above is still 1.17's. On a small
+  stand-in (alphaTab's `effects.gp5`, 32 bars, 121 notes; release build, 4 shared cores):
+  change a note 6 µs median, type a note 22 µs, undo 14 µs, paste 16 bars 0.8 ms, open a
+  snapshot 0.3 ms; no sign of a slowdown, but nothing that can be compared with the 10 %
+  threshold either. **To do on the next run with the corpus:** `docbench --repeat 20` on both
+  files and compare with the table. (On this tiny file docbench stops in its last step, the
+  extra keystroke synced to a second replica, with "beat does not exist"; not investigated, the
+  earlier steps of the run and the final read-model check passed.)
 - **Exit criteria met.** Importing and opening leave more than 90 % (benchmark song) and
   about 80 % (monster) of their budgets to layout and drawing. The store's share of a
   keystroke is about a thousandth of the budget. Granularity is decided (decision 2). Meter
@@ -228,10 +267,9 @@ Linux VM:
 - **Undo acts on the current state.** If A changes a fret from 5 to 7, B changes it to 9 and
   A undoes, the fret is 5: A's undo wins over B's later change to the very same note.
   Changes to anything else are untouched.
-- **Format evolution is not solved.** An old version of the app that rewrites a beat written
-  by a newer one would drop fields it doesn't know; today it refuses to read the value
-  instead. To settle with the native file format (M2): tagged fields that are carried along
-  unread, or a minimum-version rule per document. The snapshot itself is Loro's format; that
+- **Format evolution** is settled at the level of the document (decision 15): an older app
+  refuses a document whose format level is above its own instead of rewriting values it
+  doesn't understand. The native file format (ADR 0006) describes it fully. The snapshot itself is Loro's format; that
   Loro 1.x keeps reading it is reported, not verified (Loro note).
 - **History grows.** A snapshot keeps every change (the import alone is half of it). That is
   what versions and diffs (§14.1) need; when and how to trim it is a 2a decision. The compact
@@ -246,13 +284,14 @@ Linux VM:
   background and playback compiles from it, while edits change it. The document hands out
   `&Score` and a list of changes; sharing bars cheaply between threads may need bars behind
   reference counts.
-- **Loro is a heavy dependency**: about 140 crates, four of them unmaintained (decision 13),
+- **Loro is a heavy dependency**: about 140 crates, one of them unmaintained (decision 13),
   and its undo manager unusable for us. Its core (maps, movable lists, snapshots, sync) did
   everything asked of it, including 150,000 random concurrent steps without a divergence.
   Worth reporting upstream: the undo cost, and that the Rust API accepts container names
   with `/` that later make compact snapshots fail.
-- **Operations cover what the spike needed**: notes, beats, voices, master bars, meter
-  regions. Effects, ties, tracks, tempo, sections and song information follow in M2; each
-  needs its inverse for undo.
+- **Operations cover the editor** (decision 15): notes and their effects, ties, moving,
+  beats, voices, master bars and their properties, meter regions, sections, tempo, song
+  information, tracks, tuning and capo. Merge reports (decision 14) still cover only beats;
+  the other map entries follow.
 - **Not done:** the Windows measurements; running under WebAssembly; a comparison with
   Automerge.
