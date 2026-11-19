@@ -33,6 +33,20 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 ./target/release/taktloft-desktop            # the demo song; or a .gp, .gpx or .gp5 file
 ```
 
+### Claude Code cloud sessions
+
+The cloud environment's setup script only runs `scripts/cloud-setup.sh`, which installs the
+system packages and cargo-deny, fetches the SoundFont and builds everything:
+
+```sh
+#!/bin/bash
+set -euo pipefail
+if [ -f taktloft/scripts/cloud-setup.sh ]; then bash taktloft/scripts/cloud-setup.sh; fi
+```
+
+Playback tests need an audio device: `scripts/cloud-setup.sh audio` starts a null sink, then
+start the devserver with `--soundfont apps/desktop/sounds/MuseScore_General.sf3`.
+
 ## Layout
 
 | Path | What |
@@ -57,6 +71,7 @@ cargo deny check          # licence policy and security advisories (deny.toml)
 | `tools/layoutbench` | Times layout and the engine's share of a keystroke ([README](tools/layoutbench/README.md)) |
 | `tools/devserver` | Serves the UI and the engine over HTTP for browser tests ([README](tools/devserver/README.md)) |
 | `tools/docgen` | Writes the handbook's generated reference pages and runs its checks (plan §18.1) |
+| `scripts/cloud-setup.sh` | Sets up a Claude Code cloud session: packages, tools, SoundFont, first build |
 | `handbook` | The user handbook: Starlight site, English and German, content CC-BY-4.0 |
 | `bench/corpus` | Private test songs: git-ignored, never commit them |
 
