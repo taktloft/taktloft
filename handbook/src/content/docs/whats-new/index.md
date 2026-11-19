@@ -10,7 +10,8 @@ description: Changes in each version of Taktloft.
 - A console mixer: a panel along the bottom with a channel strip per track (insert slots, pan
   knob, mute, solo, a long fader with a scale, the level as a number you can type, a name tape)
   and a master strip ([Mix the tracks](/getting-started/play/#mix-the-tracks)). It replaces the
-  small sliders in the track list.
+  small sliders in the track list. While the song plays, every strip has a level meter with
+  peak hold and a clip light.
 - Panels like Guitar Pro's: an edit palette on the left (empty until editing arrives), an
   inspector on the right with the song, its tracks and the chosen track, and the mixer at the
   bottom. Show and hide them (**View** menu, <kbd>F2</kbd>, <kbd>F6</kbd>, <kbd>F8</kbd>), drag

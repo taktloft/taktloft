@@ -445,6 +445,14 @@ fn chased(note: &playback::PlayedNote, at: f64) -> bool {
     note.start < at - 1e-9 && note.start + note.length > at + MIN_CHASE
 }
 
+/// The levels the level meters show: the loudest sample of every score track and of the master's
+/// left and right output since the last reading (linear; 1.0 is full scale).
+#[derive(Clone, Debug, PartialEq)]
+pub struct Meters {
+    pub tracks: Vec<f32>,
+    pub master: [f32; 2],
+}
+
 /// Plays scores on one output device.
 pub struct Player {
     font: Arc<SoundFont>,
@@ -684,6 +692,16 @@ impl Player {
             // gone.
             Err(_) => self.inserts.clear(),
         }
+    }
+
+    /// The levels since the last call (which resets them); `None` while no engine runs. The
+    /// metronome's channel is left out.
+    pub fn meters(&self) -> Option<Meters> {
+        let mixer = self.mixer.as_ref()?;
+        let mut tracks = Vec::with_capacity(mixer.len());
+        let master = mixer.take_peaks(&mut tracks);
+        tracks.pop();
+        Some(Meters { tracks, master })
     }
 
     /// Replaces the mixer; takes effect at once (smoothed) if the engine runs, and is what

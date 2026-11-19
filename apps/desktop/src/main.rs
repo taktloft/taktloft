@@ -693,9 +693,14 @@ fn playback(state: State<'_, AppState>) -> Result<String, String> {
         state.playing.store(false, Ordering::Relaxed);
         report_audio(&state, &session);
     }
+    let meters = session.meters();
     drop(session);
     with_engine(&state, |engine| {
-        player::status_json(status, |bar, offset| engine.playhead_x(bar, offset))
+        player::status_json(
+            status,
+            |bar, offset| engine.playhead_x(bar, offset),
+            meters.as_ref(),
+        )
     })
 }
 

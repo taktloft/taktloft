@@ -434,10 +434,15 @@ impl Graph {
                 (1.0, 1.0)
             };
             let gain = slot.track.gain;
-            slot.ramp_left
-                .add(left, &slot.left[..frames], target_left * gain);
-            slot.ramp_right
-                .add(right, &slot.right[..frames], target_right * gain);
+            let peak_left = slot
+                .ramp_left
+                .add_peak(left, &slot.left[..frames], target_left * gain);
+            let peak_right =
+                slot.ramp_right
+                    .add_peak(right, &slot.right[..frames], target_right * gain);
+            if i < self.mixer.len() {
+                self.mixer.note_peak(i, peak_left.max(peak_right));
+            }
             dropped += slot.dropped;
         }
         for effect in &mut self.master {
@@ -447,6 +452,8 @@ impl Graph {
         }
         self.master_ramp
             .scale_stereo(left, right, self.mixer.master());
+        let peak = |buffer: &[f32]| buffer.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+        self.mixer.note_master_peak(peak(left), peak(right));
         self.release_notes = false;
         if self.playing {
             self.position += frames as u64;
@@ -794,6 +801,38 @@ mod tests {
         let hard = std::f32::consts::SQRT_2;
         assert!((l - 0.5 * (1.0 + hard + 0.5)).abs() < 1e-5, "{l}");
         assert!((r - 0.5 * (1.0 + 0.0 + 0.5)).abs() < 1e-5, "{r}");
+    }
+
+    #[test]
+    fn the_mixer_reports_peaks_per_track_and_for_the_master() {
+        let mixer = Arc::new(Mixer::new(3));
+        mixer.set_volume(1, 0.5);
+        mixer.set_pan(2, 1.0);
+        mixer.set_mute(0, true);
+        let mut g = mixed(mixer.clone());
+        g.set_playing(true);
+        // Past the ramp from the mute, so the levels are steady.
+        last(&mut g, 2048);
+        let mut tracks = Vec::new();
+        mixer.take_peaks(&mut tracks);
+        last(&mut g, 256);
+        let master = mixer.take_peaks(&mut tracks);
+        // Track 0 is muted: no peak. Track 1 is a unit signal at half volume, centred.
+        assert_eq!(tracks[0], 0.0);
+        assert!((tracks[1] - 0.5).abs() < 1e-5, "{tracks:?}");
+        // Track 2 hard right is +3 dB on the right.
+        assert!(
+            (tracks[2] - std::f32::consts::SQRT_2).abs() < 1e-5,
+            "{tracks:?}"
+        );
+        // The master output: right has track 1 and track 2, left only track 1.
+        assert!((master[0] - 0.5).abs() < 1e-5, "{master:?}");
+        assert!(
+            (master[1] - (0.5 + std::f32::consts::SQRT_2)).abs() < 1e-5,
+            "{master:?}"
+        );
+        // Read once: nothing new until the next block.
+        assert_eq!(mixer.take_peaks(&mut tracks), [0.0, 0.0]);
     }
 
     #[test]

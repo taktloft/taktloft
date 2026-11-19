@@ -76,6 +76,15 @@ Kanalzug:
 - Das **Namensband** am Fuß zeigt Symbol und Namen der Spur. Ein Klick wählt die Spur für den
   [Inspektor](/de/getting-started/inspector/).
 
+Während der Song spielt, zeigt jeder Kanalzug neben seinem Fader auch eine **Pegelanzeige**,
+passend zur Skala des Faders: grün bis −18 dB (unter Vollaussteuerung), gelb bis −3 dB und rot
+darüber. Der Balken fällt nach einem lauten Ton langsam zurück, eine dünne Marke hält den
+höchsten Spitzenwert etwa anderthalb Sekunden, und das kleine Licht über der Anzeige wird rot,
+wenn das Signal die Vollaussteuerung erreicht hat (es war für den Ausgang zu laut und hat
+vielleicht verzerrt). Klick auf das Licht, um es zu löschen. Der Master hat für jede Seite, links
+und rechts, eine Anzeige. Die Anzeigen zeigen Spitzenwerte, wie an einem Pult, keine
+Lautheit.
+
 Der **Master** hat weder Pan noch Mute oder Solo; sein Fader stellt den Pegel von allem
 zusammen ein, und seine Insert-Slots nehmen Plugins auf dem Master auf. Mit <kbd>Tab</kbd>
 erreichst du jedes Bedienelement; <kbd>Esc</kbd> führt zurück zu den Noten. Änderungen sind

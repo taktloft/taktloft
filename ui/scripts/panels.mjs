@@ -138,6 +138,30 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
   check(await page.evaluate(() => window.taktloft.app.state.selection.track === 0), "the scribble strip selects the track");
 }
 
+// ---- Meters: fed by the engine's levels (here a made-up frame) ---------------------------------
+
+{
+  const count = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
+  await page.evaluate((count) => window.taktloft.app.set("meters", { tracks: Array(count).fill(0.5), master: [0.7, 1.2] }), count);
+  await settle(300);
+  check((await page.locator(".meter-canvas").count()) === count + 1, "a meter per track and one for the master appear when levels arrive");
+  check((await page.locator(".master-strip .clip-led.on").count()) === 1, "a master peak above full scale lights the clip LED");
+  check((await page.locator(".track-strip .clip-led.on").count()) === 0, "and no track's");
+  // The meter column draws something (not an empty canvas).
+  const drawn = await page.locator(".track-strip .meter-canvas").first().evaluate((c) => {
+    const data = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+    let lit = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] > 0) lit++;
+    return lit;
+  });
+  check(drawn > 0, "the meter canvas is drawn");
+  await page.locator(".master-strip .clip-led").click();
+  check((await page.locator(".master-strip .clip-led.on").count()) === 0, "clicking the clip LED clears it");
+  await page.evaluate(() => window.taktloft.app.set("meters", null));
+  await settle(200);
+  check((await page.locator(".meter").count()) === 0, "without levels the meter column is gone again");
+}
+
 // ---- 2. Dock to every edge with the View menu -----------------------------------------------
 
 await page.keyboard.press("F2");

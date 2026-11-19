@@ -74,6 +74,14 @@ bottom, a strip has:
 - The **name tape** at the foot shows the track's icon and name. Click it to choose the track
   for the [inspector](/getting-started/inspector/).
 
+While the song plays, each strip also shows a **level meter** beside its fader, lined up with
+the fader's scale: green up to −18 dB (below full scale), yellow up to −3 dB and red above. The
+bar falls back slowly after a loud note, a thin mark holds the highest peak for about a second
+and a half, and the small light above the meter turns red when the signal reached full scale
+(it was too loud for the output and may have distorted). Click the light to clear it. The
+Master strip has one meter for each side, left and right. The meters show peaks, as on a
+console, not loudness.
+
 The **Master** strip has no pan, mute or solo; its fader sets the level of everything together,
 and its insert slots hold plugins on the master. Press <kbd>Tab</kbd> to reach every control;
 <kbd>Esc</kbd> returns to the score. Changes are heard immediately, also while the song plays,

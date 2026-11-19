@@ -8,7 +8,7 @@ import "./style.css";
 import { createComponent } from "solid-js";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
-import { type AppActions, createAppStore } from "./app/store";
+import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, setLanguage } from "./i18n";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
@@ -250,9 +250,22 @@ function showPlayback(state: PlaybackStatus | null): void {
       : m.playingBar({ bar: state.bar + 1 });
 }
 
+let meterReset: ReturnType<typeof setTimeout> | undefined;
+
+/** The meters fall to silence (they animate themselves), then the column goes away. */
+function settleMeters(): void {
+  clearTimeout(meterReset);
+  const tracks = app.state.mixer.tracks.map(() => 0);
+  if (app.state.meters) app.set("meters", { tracks, master: [0, 0] });
+  meterReset = setTimeout(() => {
+    if (!playing) app.set("meters", null);
+  }, 2500);
+}
+
 function stopped(): void {
   playing = false;
   app.set("playback", { playing: false, status: { state: "stopped" } });
+  settleMeters();
   view.playhead = null;
   showPlayback(null);
   view.requestDraw();
@@ -273,6 +286,13 @@ async function follow(): Promise<void> {
       view.requestDraw();
     }
     app.set("playback", "status", state);
+    // The engine reports the peak levels since the last poll while playing (an older one
+    // doesn't: then there are no meters).
+    const meters = (state as { meters?: MeterFrame }).meters;
+    if (meters) {
+      clearTimeout(meterReset);
+      app.set("meters", meters);
+    }
     showPlayback(state);
     await nextFrame();
   }
