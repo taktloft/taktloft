@@ -284,7 +284,7 @@ impl Engine {
         let mut flags = FLAG_OFFSETS;
         for change in self.document.take_changes() {
             match change {
-                Change::Bar { bar, .. } => {
+                Change::Bar { bar, .. } | Change::MasterBar { bar } => {
                     let changed = self.layout.relayout_bar(self.document.score(), bar);
                     changed_natural.extend(changed.iter().copied());
                     columns.extend(changed);

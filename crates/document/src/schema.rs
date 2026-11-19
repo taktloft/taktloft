@@ -8,8 +8,10 @@
 //! "master_bars"                list   one value per master bar, with its section mark
 //! "tempo"                      map    tempo change ID → value (anchored to a master bar ID)
 //! "tracks"                     list   track IDs, in display order
+//! "format"                     map    level:<n> → true; the format level (see `crate::FORMAT_LEVEL`)
 //! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs)
 //! "staff:<id>"                 map    tuning, capo,
+//!                                     clef             the clef of bars without a b:<bar> entry
 //!                                     b:<bar>          what the staff stores per bar (clef)
 //!                                     v:<bar>:<voice>  marker: this voice has a list
 //!                                     r:<region>       a meter region with its local bars
@@ -45,6 +47,7 @@ pub(crate) const META: &str = "meta";
 pub(crate) const MASTER_BARS: &str = "master_bars";
 pub(crate) const TEMPO: &str = "tempo";
 pub(crate) const TRACKS: &str = "tracks";
+pub(crate) const FORMAT: &str = "format";
 
 /// A bar has at most this many voices (Guitar Pro's limit, and ours).
 pub(crate) const VOICES_PER_BAR: u8 = 4;
@@ -73,6 +76,38 @@ pub(crate) fn region_key(region: Id) -> String {
     format!("r:{region}")
 }
 
+pub(crate) fn level_key(level: u32) -> String {
+    format!("level:{level}")
+}
+
+/// The staff key of the default clef.
+pub(crate) const CLEF_KEY: &str = "clef";
+
+/// The format level the store says its writers have reached: the largest `level:<n>` key.
+/// 0 for a store without any (made before levels existed).
+pub(crate) fn read_format_level(doc: &LoroDoc) -> u32 {
+    let map = doc.get_map(FORMAT);
+    let mut level = 0;
+    map.for_each(|key, _| {
+        if let Some(n) = key
+            .strip_prefix("level:")
+            .and_then(|n| n.parse::<u32>().ok())
+        {
+            level = level.max(n);
+        }
+    });
+    level
+}
+
+pub(crate) fn has_format_level(doc: &LoroDoc, level: u32) -> bool {
+    doc.get_map(FORMAT).get(&level_key(level)).is_some()
+}
+
+pub(crate) fn write_format_level(doc: &LoroDoc, level: u32) -> Result<(), Error> {
+    doc.get_map(FORMAT).insert(&level_key(level), true)?;
+    Ok(())
+}
+
 /// What a container holds, read from its name.
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub(crate) enum Container {
@@ -80,6 +115,7 @@ pub(crate) enum Container {
     MasterBars,
     Tempo,
     Tracks,
+    Format,
     Track(Id),
     Staff(Id),
     Voice { staff: Id, bar: Id, voice: u8 },
@@ -91,6 +127,7 @@ pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
         MASTER_BARS => return Some(Container::MasterBars),
         TEMPO => return Some(Container::Tempo),
         TRACKS => return Some(Container::Tracks),
+        FORMAT => return Some(Container::Format),
         _ => {}
     }
     let (kind, rest) = name.split_once(':')?;
@@ -116,8 +153,13 @@ pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
 pub(crate) enum StaffKey {
     Tuning,
     Capo,
+    /// The clef of bars that have no entry of their own.
+    DefaultClef,
     Bar(Id),
-    Voice { bar: Id, voice: u8 },
+    Voice {
+        bar: Id,
+        voice: u8,
+    },
     Region(Id),
 }
 
@@ -126,6 +168,7 @@ pub(crate) fn parse_staff_key(key: &str) -> Option<StaffKey> {
     match key {
         "tuning" => return Some(StaffKey::Tuning),
         "capo" => return Some(StaffKey::Capo),
+        CLEF_KEY => return Some(StaffKey::DefaultClef),
         _ => {}
     }
     let (kind, rest) = key.split_once(':')?;
@@ -155,6 +198,10 @@ fn binary<'a>(value: &'a ValueOrContainer, what: &'static str) -> Result<&'a [u8
         ValueOrContainer::Value(LoroValue::Binary(bytes)) => Ok(bytes.as_slice()),
         _ => Err(damaged(what)),
     }
+}
+
+pub(crate) fn text_value(value: &ValueOrContainer, what: &'static str) -> Result<String, Error> {
+    text(value, what)
 }
 
 fn text(value: &ValueOrContainer, what: &'static str) -> Result<String, Error> {
@@ -267,6 +314,53 @@ pub(crate) fn stored_master_bar(list: &LoroMovableList, index: usize) -> Result<
 pub(crate) fn master_bar_id_at(list: &LoroMovableList, index: usize) -> Result<Option<Id>, Error> {
     match list.get(index) {
         Some(value) => Ok(Some(codec::master_bar_id(binary(&value, "master bar")?)?)),
+        None => Ok(None),
+    }
+}
+
+/// The key of a text field of the song information in the `meta` map.
+pub(crate) fn meta_key(field: model::MetaField) -> &'static str {
+    use model::MetaField as F;
+    match field {
+        F::Title => "title",
+        F::Subtitle => "subtitle",
+        F::Artist => "artist",
+        F::Album => "album",
+        F::Words => "words",
+        F::Music => "music",
+        F::Copyright => "copyright",
+        F::Tabber => "tabber",
+        F::Instructions => "instructions",
+        F::Notices => "notices",
+    }
+}
+
+/// Position of a track in the stored list of tracks (the first, if the list holds a track
+/// twice, like [`read_track_ids`] shows it).
+pub(crate) fn find_track(list: &LoroMovableList, track: Id) -> Result<Option<usize>, Error> {
+    for index in 0..list.len() {
+        let Some(value) = list.get(index) else {
+            break;
+        };
+        if codec::decode_id(binary(&value, "track list")?)? == track {
+            return Ok(Some(index));
+        }
+    }
+    Ok(None)
+}
+
+/// The ID of the track stored at a position; `None` behind the last one.
+pub(crate) fn track_id_at(list: &LoroMovableList, index: usize) -> Result<Option<Id>, Error> {
+    match list.get(index) {
+        Some(value) => Ok(Some(codec::decode_id(binary(&value, "track list")?)?)),
+        None => Ok(None),
+    }
+}
+
+/// The stored value of a tempo change, if it exists.
+pub(crate) fn stored_tempo(doc: &LoroDoc, change: Id) -> Result<Option<Vec<u8>>, Error> {
+    match doc.get_map(TEMPO).get(&change.to_string()) {
+        Some(value) => Ok(Some(binary(&value, "tempo change")?.to_vec())),
         None => Ok(None),
     }
 }
@@ -387,7 +481,7 @@ pub(crate) fn read_staff(
 ) -> Result<Staff, Error> {
     let map = doc.get_map(staff_name(id));
     let empty_bar = Bar {
-        clef: Clef::default(),
+        clef: read_default_clef(&map)?,
         voices: Vec::new(),
     };
     let mut staff = Staff {
@@ -434,6 +528,8 @@ fn read_staff_entry(
     voices: &mut Vec<(Id, u8)>,
 ) -> Result<(), Error> {
     match key {
+        // Read before the bars, see `read_staff`.
+        StaffKey::DefaultClef => {}
         StaffKey::Tuning => staff.tuning = codec::decode_tuning(binary(value, "tuning")?)?,
         StaffKey::Capo => staff.capo_fret = capo(value)?,
         StaffKey::Bar(bar) => {
@@ -476,11 +572,20 @@ pub(crate) fn read_staff_properties(doc: &LoroDoc, id: Id) -> Result<(Vec<u8>, u
     Ok((tuning, capo_fret))
 }
 
-/// The clef a staff stores for a bar; the default clef if it stores none.
-pub(crate) fn read_clef(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Clef, Error> {
-    match doc.get_map(staff_name(staff)).get(&bar_key(bar)) {
-        Some(value) => Ok(codec::decode_bar_properties(binary(&value, "bar")?)?),
+/// The staff's default clef, for bars that store none; treble if the staff names none.
+fn read_default_clef(map: &LoroMap) -> Result<Clef, Error> {
+    match map.get(CLEF_KEY) {
+        Some(value) => Ok(codec::decode_bar_properties(binary(&value, "clef")?)?),
         None => Ok(Clef::default()),
+    }
+}
+
+/// The clef a staff stores for a bar; the staff's default clef if it stores none.
+pub(crate) fn read_clef(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Clef, Error> {
+    let map = doc.get_map(staff_name(staff));
+    match map.get(&bar_key(bar)) {
+        Some(value) => Ok(codec::decode_bar_properties(binary(&value, "bar")?)?),
+        None => read_default_clef(&map),
     }
 }
 
@@ -746,6 +851,7 @@ mod tests {
         );
         assert_eq!(parse_container_name(TEMPO), Some(Container::Tempo));
         assert_eq!(parse_container_name(TRACKS), Some(Container::Tracks));
+        assert_eq!(parse_container_name(FORMAT), Some(Container::Format));
         for unknown in [
             "",
             "comments",
@@ -762,6 +868,7 @@ mod tests {
         let bar = id(7, 0x10);
         assert_eq!(parse_staff_key("tuning"), Some(StaffKey::Tuning));
         assert_eq!(parse_staff_key("capo"), Some(StaffKey::Capo));
+        assert_eq!(parse_staff_key("clef"), Some(StaffKey::DefaultClef));
         assert_eq!(parse_staff_key(&bar_key(bar)), Some(StaffKey::Bar(bar)));
         assert_eq!(
             parse_staff_key(&voice_key(bar, 2)),

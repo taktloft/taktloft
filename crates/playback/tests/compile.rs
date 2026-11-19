@@ -147,3 +147,102 @@ fn metronome_and_count_in() {
     assert!(!count_in.is_empty() && count_in[0].accent && count_in[0].start == 0.0);
     assert!(count_in.last().unwrap().start < length);
 }
+
+#[test]
+fn a_notes_own_dynamic_sets_its_velocity() {
+    use model::{
+        Bar, Beat, BeatMarks, Clef, Duration, Dynamic, IdGen, Instrument, InstrumentKind,
+        KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue, Score, Staff, Track,
+        TripletFeel, Voice,
+    };
+    use timing::TimeSignature;
+
+    let mut ids = IdGen::default();
+    let mut note = |dynamic: Option<Dynamic>, fret: u8| Note {
+        id: ids.next_id(),
+        pitch: NotePitch::Fretted { string: 0, fret },
+        tied: false,
+        effects: NoteEffects {
+            dynamic,
+            ..NoteEffects::default()
+        },
+    };
+    let beat = |id, notes| Beat {
+        id,
+        duration: Duration {
+            value: NoteValue::Quarter,
+            dots: 0,
+            tuplet: None,
+        },
+        grace: None,
+        dynamic: Dynamic::MF,
+        stroke: None,
+        marks: BeatMarks::default(),
+        notes,
+    };
+    // Same beat dynamic (mf) on both; the second note asks for ff, the third for pp.
+    let beats = vec![
+        beat(ids_next(&mut 100), vec![note(None, 1)]),
+        beat(ids_next(&mut 101), vec![note(Some(Dynamic::FF), 2)]),
+        beat(ids_next(&mut 102), vec![note(Some(Dynamic::PP), 3)]),
+    ];
+    let score = Score {
+        master_bars: vec![MasterBar {
+            id: ids.next_id(),
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+            key_signature: KeySignature::default(),
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            targets: Vec::new(),
+            jumps: Vec::new(),
+            triplet_feel: TripletFeel::None,
+            double_bar: false,
+            free_time: false,
+        }],
+        tracks: vec![Track {
+            id: ids.next_id(),
+            name: String::new(),
+            short_name: String::new(),
+            color: [0; 3],
+            instrument: Instrument {
+                kind: InstrumentKind::Fretted,
+                gp_type: String::new(),
+                midi_program: 29,
+                drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: model::GpSound::default(),
+            },
+            staves: vec![Staff {
+                id: ids.next_id(),
+                tuning: vec![40, 45, 50, 55, 59, 64],
+                capo_fret: 0,
+                bars: vec![Bar {
+                    clef: Clef::Treble,
+                    voices: vec![Voice { slot: 0, beats }],
+                }],
+                regions: Vec::new(),
+            }],
+        }],
+        ..Score::default()
+    };
+    let performance = Performance::compile(&score);
+    let mut velocities: Vec<(u8, f32)> = performance.parts[0]
+        .notes
+        .iter()
+        .map(|n| (n.key, n.velocity))
+        .collect();
+    velocities.sort_by_key(|&(key, _)| key);
+    let (mf, ff, pp) = (velocities[0].1, velocities[1].1, velocities[2].1);
+    assert!(ff > mf && mf > pp, "{velocities:?}");
+}
+
+fn ids_next(counter: &mut u32) -> model::Id {
+    model::Id {
+        origin: 7,
+        counter: *counter,
+    }
+}

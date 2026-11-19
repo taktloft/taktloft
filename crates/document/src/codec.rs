@@ -10,8 +10,15 @@
 //!
 //! Every value starts with a format version byte, followed by its fields in a fixed order,
 //! integers in little-endian byte order. A reader that meets a version it doesn't know
-//! refuses the value instead of guessing; how old versions of the app treat values written
-//! by newer ones is to be settled with the native file format (M2).
+//! refuses the value instead of guessing.
+//!
+//! **Evolving the format.** A document says which format level its writers have reached
+//! ([`crate::FORMAT_LEVEL`], stored under `format`). A change that older readers cannot
+//! read (a value version that adds fields, a new key an older reader would misread) bumps
+//! `FORMAT_LEVEL` in the same commit; [`crate::Document::open`] refuses a document whose
+//! level is above its own. Changes that older readers can ignore (a new root container or
+//! a new staff key, which readers skip) don't need a bump. Values written at an older
+//! version stay readable: a reader always understands every version up to its own.
 //!
 //! Enums are stored as their position in the tables below. **The tables are part of the file
 //! format:** never reorder or remove entries; add new variants at the end, in the same order
@@ -28,8 +35,9 @@ use timing::{Rational, TimeSignature};
 /// Format version of every value written by this code, except beats.
 const VERSION: u8 = 1;
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
-/// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill.
-const BEAT_VERSION: u8 = 3;
+/// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
+/// 4 the per-note dynamic (`HAS_DYNAMIC`).
+const BEAT_VERSION: u8 = 4;
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
 /// instruments have neither), version 3 the mixer volume and pan.
 const INSTRUMENT_VERSION: u8 = 3;
@@ -147,6 +155,10 @@ const TAPPED: u16 = 1 << 7;
 const HAS_HARMONIC: u16 = 1 << 8;
 const HAS_BEND: u16 = 1 << 9;
 const HAS_TRILL: u16 = 1 << 10;
+/// Beat version 4: a byte follows, the index into [`DYNAMICS`].
+const HAS_DYNAMIC: u16 = 1 << 11;
+/// Bits that exist in beat version 3 notes.
+const V3_FLAGS: u16 = (1 << 11) - 1;
 
 // Master bar flags.
 const REPEAT_START: u8 = 1 << 0;
@@ -511,6 +523,7 @@ fn encode_note(w: &mut Writer, note: &Note) {
         (HAS_HARMONIC, effects.harmonic.is_some()),
         (HAS_BEND, effects.bend.is_some()),
         (HAS_TRILL, effects.trill.is_some()),
+        (HAS_DYNAMIC, effects.dynamic.is_some()),
     ] {
         if on {
             flags |= flag;
@@ -528,6 +541,9 @@ fn encode_note(w: &mut Writer, note: &Note) {
     }
     if let Some(fret) = effects.trill {
         w.u8(fret);
+    }
+    if let Some(dynamic) = effects.dynamic {
+        w.u8(dynamic as u8);
     }
 }
 
@@ -574,7 +590,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
-        notes.push(decode_note(&mut r)?);
+        notes.push(decode_note(&mut r, version)?);
     }
     r.finish()?;
     Ok(Beat {
@@ -592,7 +608,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     })
 }
 
-fn decode_note(r: &mut Reader) -> Result<Note> {
+fn decode_note(r: &mut Reader, version: u8) -> Result<Note> {
     let id = r.id()?;
     let pitch = match r.u8()? {
         0 => {
@@ -609,6 +625,10 @@ fn decode_note(r: &mut Reader) -> Result<Note> {
         _ => return Err(r.damaged()),
     };
     let flags = r.u16()?;
+    // Older beats have no bit 11; one that does is not what it says it is.
+    if version < 4 && flags & !V3_FLAGS != 0 {
+        return Err(r.damaged());
+    }
     let accent_flags = r.u8()?;
     let slide_flags = r.u8()?;
     let harmonic = if flags & HAS_HARMONIC != 0 {
@@ -625,6 +645,11 @@ fn decode_note(r: &mut Reader) -> Result<Note> {
     };
     let trill = if flags & HAS_TRILL != 0 {
         Some(r.u8()?)
+    } else {
+        None
+    };
+    let dynamic = if flags & HAS_DYNAMIC != 0 {
+        Some(r.lookup(&DYNAMICS)?)
     } else {
         None
     };
@@ -645,6 +670,7 @@ fn decode_note(r: &mut Reader) -> Result<Note> {
             harmonic,
             bend,
             trill,
+            dynamic,
         },
     })
 }
@@ -1104,6 +1130,7 @@ mod tests {
                             destination: (100.0, 50.0),
                         }),
                         trill: Some(26),
+                        dynamic: Some(Dynamic::PP),
                     },
                 },
                 Note {
@@ -1180,6 +1207,60 @@ mod tests {
         old.remove(1 + 12 + 6);
         assert_eq!(decode_beat(&old), Ok(rest.clone()));
         assert_eq!(beat_id(&old), Ok(rest.id));
+    }
+
+    /// A beat as version 3 wrote it, byte by byte: one note on string 2, fret 5, with palm
+    /// mute (flag 1 << 1) and a trill to fret 7.
+    const V3_BEAT: [u8; 42] = [
+        3, // version
+        0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 0, 0, // beat ID 0.1
+        5, 0, 0, 0, // eighth, no dots, no tuplet
+        0, 4, // no grace, dynamic mf
+        0, 0, // no stroke, no marks
+        1, // one note
+        0, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, 0, // note ID 0.2
+        0, 2, 5, // fretted, string 2, fret 5
+        0x02, 0x04, // flags: palm mute | trill
+        0, 0, // accent and slide flags
+        7, // the trill
+    ];
+
+    #[test]
+    fn a_version_3_beat_still_reads_and_a_dynamic_round_trips() {
+        let beat = decode_beat(&V3_BEAT).unwrap();
+        assert_eq!(
+            beat.id,
+            Id {
+                origin: 0,
+                counter: 1
+            }
+        );
+        assert_eq!(beat.duration.value, NoteValue::Eighth);
+        let note = &beat.notes[0];
+        assert_eq!(note.pitch, NotePitch::Fretted { string: 2, fret: 5 });
+        assert!(note.effects.palm_mute);
+        assert_eq!(note.effects.trill, Some(7));
+        assert_eq!(note.effects.dynamic, None);
+
+        // Without a dynamic the v4 bytes are the v3 bytes plus the new version number.
+        let bytes = encode_beat(&beat);
+        assert_eq!(bytes[0], BEAT_VERSION);
+        assert_eq!(bytes[1..], V3_BEAT[1..]);
+
+        // With one: flag bit 11 and the index follow the trill.
+        let mut loud = beat.clone();
+        loud.notes[0].effects.dynamic = Some(Dynamic::FF);
+        let bytes = encode_beat(&loud);
+        assert_eq!(bytes.len(), V3_BEAT.len() + 1);
+        assert_eq!(decode_beat(&bytes), Ok(loud));
+
+        // A version 3 value with bit 11 set is damaged: that version never wrote it.
+        let mut damaged = V3_BEAT;
+        damaged[38] |= 0x08;
+        assert_eq!(
+            decode_beat(&damaged),
+            Err(DecodeError::Damaged { what: "beat" })
+        );
     }
 
     #[test]

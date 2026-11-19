@@ -24,13 +24,21 @@
 //!
 //! How the score is laid out in the store is described in `schema.rs`; how objects are
 //! packed into values in [`codec`].
+//!
+//! **Format level.** The store records the format level of whoever wrote to it
+//! ([`FORMAT_LEVEL`]; the `format` root map holds a key `level:<n>` for every level a writer
+//! has reached, and the document's level is the largest). A change to the format that
+//! older readers cannot read bumps the constant in the same commit, and an app refuses to
+//! open a document whose level is above its own ([`Error::NewerFormat`]) instead of
+//! misreading it. Concurrent writers merge to the union of the keys, so the level never goes
+//! down.
 
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
 use loro::event::{ContainerDiff, Diff};
 use loro::{ContainerID, ExportMode, LoroDoc, Subscription, VersionVector};
-use model::{Bar, Clef, Id, IdGen, Score, Staff};
+use model::{Bar, Clef, Id, IdGen, Score, Section, Staff};
 
 pub mod codec;
 mod merge;
@@ -39,7 +47,11 @@ mod schema;
 
 pub use merge::Override;
 use ops::Action;
-pub use ops::{BeatRef, NoteRef, Op, VoiceRef};
+pub use ops::{BeatRef, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty, VoiceRef};
+
+/// The format level this version of the app writes and the newest it can read (see the
+/// module documentation and `codec.rs`).
+pub const FORMAT_LEVEL: u32 = 1;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -59,6 +71,13 @@ pub enum Error {
     Decode(#[from] codec::DecodeError),
     #[error("the document store failed: {0}")]
     Store(String),
+    /// A note already sits on that string, pitch or drum piece of the target beat; nothing
+    /// was changed.
+    #[error("the target beat has a note there already")]
+    Occupied,
+    /// The document was written by a newer version of the app.
+    #[error("the document was written by a newer version of the app (format level {level})")]
+    NewerFormat { level: u32 },
 }
 
 // Loro's own error types are large and belong to Loro; callers only need the message.
@@ -83,6 +102,12 @@ pub enum Change {
     /// Master bars were inserted, deleted, moved or changed (time signature, repeats,
     /// section, …). Bar indices and positions of everything may have shifted.
     MasterBars,
+    /// One master bar's properties (repeats, directions, triplet feel, …) or its section
+    /// changed; its time and key signature and the bar list did not. Only this bar and its
+    /// neighbours need a new layout.
+    MasterBar {
+        bar: Id,
+    },
     Tempo,
     Meta,
     /// Tuning, capo or meter regions of a staff changed.
@@ -127,6 +152,13 @@ pub struct Document {
     /// Filled by the store's change events, emptied by `refresh`.
     dirty: Arc<Mutex<Vec<Dirty>>>,
     changes: Vec<Change>,
+    /// The IDs the latest operation created, in order (see [`Document::created`]).
+    last_created: Vec<Id>,
+    /// While [`Document::group`] runs: what takes back the operations so far, in the order
+    /// they were applied.
+    group: Option<Vec<Action>>,
+    /// Whether this session has made sure the store names the format level.
+    level_written: bool,
     /// Keeps the event subscription alive for as long as the document.
     _subscription: Subscription,
 }
@@ -140,6 +172,7 @@ impl Document {
         let store = LoroDoc::new();
         store.set_record_timestamp(true);
         schema::write_score(&store, &score)?;
+        schema::write_format_level(&store, FORMAT_LEVEL)?;
         store.commit();
         Ok(Document::new(store, score))
     }
@@ -148,6 +181,7 @@ impl Document {
     /// [`Document::compact_snapshot`].
     pub fn open(snapshot: &[u8]) -> Result<Document, Error> {
         let store = LoroDoc::from_snapshot(snapshot)?;
+        check_level(&store)?;
         let score = schema::read_score(&store)?;
         Ok(Document::new(store, score))
     }
@@ -161,6 +195,7 @@ impl Document {
     pub fn open_as_session(snapshot: &[u8], session: u64) -> Result<Document, Error> {
         let store = LoroDoc::from_snapshot(snapshot)?;
         store.set_peer_id(session)?;
+        check_level(&store)?;
         let score = schema::read_score(&store)?;
         Ok(Document::new(store, score))
     }
@@ -191,6 +226,9 @@ impl Document {
             redo_steps: Vec::new(),
             dirty,
             changes: Vec::new(),
+            last_created: Vec::new(),
+            group: None,
+            level_written: false,
             _subscription: subscription,
         }
     }
@@ -223,14 +261,48 @@ impl Document {
         changes
     }
 
+    /// The IDs the latest [`apply`](Document::apply), [`apply_group`](Document::apply_group),
+    /// undo or redo created, in the order the operations created them: beats and then their
+    /// notes for `InsertBeats`, bars for `InsertMasterBars`, the track and then its staves
+    /// for `AddTrack`. (`SetVoice` gives its beats fresh IDs too, but doesn't list them.)
+    pub fn created(&self) -> &[Id] {
+        &self.last_created
+    }
+
     /// Applies one editing operation: one undo step. Returns the ID of the object the
-    /// operation created, if it creates one.
+    /// operation created, if it creates one (the first of [`created`](Document::created)).
     ///
     /// On an error nothing was changed.
     pub fn apply(&mut self, op: Op) -> Result<Option<Id>, Error> {
+        self.last_created.clear();
         let (created, undo) = self.perform_and_refresh(Action::Op(op))?;
-        self.push_undo_step(vec![undo]);
+        match &mut self.group {
+            Some(group) => group.push(undo),
+            None => self.push_undo_step(vec![undo]),
+        }
         Ok(created)
+    }
+
+    /// Runs `work`, which applies operations one after the other (and can look at the result
+    /// of each, for instance at [`Document::created`]), as a single undo step. If an
+    /// operation fails, the ones before it stay applied, as one undo step, and the error is
+    /// returned. Groups don't nest: inside a group, another one is just part of it.
+    pub fn group<R>(
+        &mut self,
+        work: impl FnOnce(&mut Document) -> Result<R, Error>,
+    ) -> Result<R, Error> {
+        if self.group.is_some() {
+            return work(self);
+        }
+        self.group = Some(Vec::new());
+        let result = work(self);
+        let mut step = self.group.take().unwrap_or_default();
+        if !step.is_empty() {
+            // Taking back happens in the opposite order.
+            step.reverse();
+            self.push_undo_step(step);
+        }
+        result
     }
 
     /// Applies several operations as a single undo step (a paste, for example).
@@ -238,6 +310,7 @@ impl Document {
     /// If an operation fails, the ones before it stay applied, as one undo step, and the
     /// error is returned.
     pub fn apply_group(&mut self, ops: Vec<Op>) -> Result<(), Error> {
+        self.last_created.clear();
         let mut step = Vec::with_capacity(ops.len());
         let mut result = Ok(());
         for op in ops {
@@ -250,9 +323,15 @@ impl Document {
             }
         }
         if !step.is_empty() {
-            // Taking back happens in the opposite order.
-            step.reverse();
-            self.push_undo_step(step);
+            match &mut self.group {
+                // The group reverses everything once, at its end.
+                Some(group) => group.extend(step),
+                None => {
+                    // Taking back happens in the opposite order.
+                    step.reverse();
+                    self.push_undo_step(step);
+                }
+            }
         }
         result
     }
@@ -263,6 +342,7 @@ impl Document {
     /// Parts of the operation that others have made pointless in the meantime are skipped:
     /// a fret can't be set back on a note that somebody deleted.
     pub fn undo(&mut self) -> Result<bool, Error> {
+        self.last_created.clear();
         let Some(step) = self.undo_steps.pop() else {
             return Ok(false);
         };
@@ -274,6 +354,7 @@ impl Document {
     /// Applies the latest undone operation again. Returns `false` if there is nothing to
     /// redo.
     pub fn redo(&mut self) -> Result<bool, Error> {
+        self.last_created.clear();
         let Some(step) = self.redo_steps.pop() else {
             return Ok(false);
         };
@@ -293,10 +374,38 @@ impl Document {
     /// Performs one action, commits it and brings the read model up to date, so that the
     /// next action sees its effect.
     fn perform_and_refresh(&mut self, action: Action) -> Result<(Option<Id>, Action), Error> {
+        self.ensure_format_level()?;
         let outcome = self.perform(action)?;
         self.store.commit();
         self.refresh()?;
         Ok(outcome)
+    }
+
+    /// The first local change of a session writes the format level into the store, in the
+    /// same commit as the change, if it isn't there yet (documents made before levels
+    /// existed, or by an older version of the app).
+    fn ensure_format_level(&mut self) -> Result<(), Error> {
+        if !self.level_written {
+            if !schema::has_format_level(&self.store, FORMAT_LEVEL) {
+                schema::write_format_level(&self.store, FORMAT_LEVEL)?;
+            }
+            self.level_written = true;
+        }
+        Ok(())
+    }
+
+    /// Writes a format level into the store, as a writer of a newer version would. Only for
+    /// tests of [`Error::NewerFormat`].
+    #[doc(hidden)]
+    pub fn write_format_level_for_tests(&mut self, level: u32) -> Result<(), Error> {
+        schema::write_format_level(&self.store, level)?;
+        self.store.commit();
+        Ok(())
+    }
+
+    /// The format level the store names: the largest level any of its writers reached.
+    pub fn format_level(&self) -> u32 {
+        schema::read_format_level(&self.store)
     }
 
     /// Performs the actions of an undo or redo step and returns the step that takes them
@@ -307,7 +416,7 @@ impl Document {
             match self.perform_and_refresh(action) {
                 Ok((_, undo)) => inverse.push(undo),
                 // Somebody else's change got there first: nothing to take back here.
-                Err(Error::NotFound(..) | Error::AlreadyExists(..)) => {}
+                Err(Error::NotFound(..) | Error::AlreadyExists(..) | Error::Occupied) => {}
                 Err(error) => return Err(error),
             }
         }
@@ -506,11 +615,52 @@ impl Document {
             }
             self.bar_index = schema::index_master_bars(&master_bars);
         }
+        if same_bars {
+            self.report_master_bar_changes(&master_bars, &sections);
+        } else {
+            self.changes.push(Change::MasterBars);
+        }
         self.score.master_bars = master_bars;
         self.score.sections = sections;
-        self.changes.push(Change::MasterBars);
         // Tempo changes are anchored to master bars by ID; their bar indices follow.
         self.reload_tempo()
+    }
+
+    /// The master bars are the same ones as before: a changed time or key signature moves
+    /// everything ([`Change::MasterBars`]); any other change concerns its own bar only.
+    fn report_master_bar_changes(
+        &mut self,
+        master_bars: &[model::MasterBar],
+        sections: &[Section],
+    ) {
+        let mut reset = false;
+        let mut changed = Vec::new();
+        for (new, old) in master_bars.iter().zip(&self.score.master_bars) {
+            if new.time_signature != old.time_signature || new.key_signature != old.key_signature {
+                reset = true;
+            } else if new != old {
+                changed.push(new.id);
+            }
+        }
+        // A section that differs from the one at the same bar, in either list.
+        for (list, other) in [
+            (sections, &self.score.sections[..]),
+            (&self.score.sections[..], sections),
+        ] {
+            for section in list {
+                if !other.contains(section)
+                    && let Some(bar) = master_bars.get(section.first_bar)
+                {
+                    changed.push(bar.id);
+                }
+            }
+        }
+        if reset {
+            self.changes.push(Change::MasterBars);
+        } else {
+            self.changes
+                .extend(changed.into_iter().map(|bar| Change::MasterBar { bar }));
+        }
     }
 
     fn reload_tempo(&mut self) -> Result<(), Error> {
@@ -562,6 +712,8 @@ fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
         schema::Container::MasterBars => dirty.push(Dirty::MasterBars),
         schema::Container::Tempo => dirty.push(Dirty::Tempo),
         schema::Container::Tracks => dirty.push(Dirty::Tracks),
+        // The format level is read when a document is opened and written by `perform`.
+        schema::Container::Format => {}
         schema::Container::Track(track) => dirty.push(Dirty::Track(track)),
         schema::Container::Voice { staff, bar, voice } => {
             dirty.push(Dirty::Voice { staff, bar, voice });
@@ -580,10 +732,21 @@ fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
                         dirty.push(Dirty::Voice { staff, bar, voice });
                     }
                     Some(schema::StaffKey::Region(_)) => dirty.push(Dirty::Regions(staff)),
-                    None => {}
+                    // Written once, when the track is added; no operation changes it.
+                    Some(schema::StaffKey::DefaultClef) | None => {}
                 }
             }
         }
+    }
+}
+
+/// Refuses a store that a newer version of the app has written to.
+fn check_level(store: &LoroDoc) -> Result<(), Error> {
+    let level = schema::read_format_level(store);
+    if level > FORMAT_LEVEL {
+        Err(Error::NewerFormat { level })
+    } else {
+        Ok(())
     }
 }
 

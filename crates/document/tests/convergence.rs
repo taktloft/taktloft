@@ -18,8 +18,12 @@
 mod common;
 
 use common::*;
-use document::{BeatRef, Document, NoteRef, Op, VoiceRef};
-use model::{Bar, Beat, Id, NotePitch, NoteValue, Score, Staff};
+use document::{
+    BeatRef, Document, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty, VoiceRef,
+};
+use model::{
+    Bar, Beat, Clef, Dynamic, Id, MetaField, NoteEffects, NotePitch, NoteValue, Score, Staff, Tempo,
+};
 
 /// xorshift64*: small, fast and good enough to pick test operations.
 struct Random(u64);
@@ -130,6 +134,11 @@ fn random_op(random: &mut Random, score: &Score) -> Option<Op> {
         bars.get(index).copied()
     };
 
+    // About a third of the steps use the editor's operations.
+    if random.below(100) < 35 {
+        return random_editor_op(random, score, voice, &beats, beat_ref, note_ref, &bars);
+    }
+
     Some(match random.below(100) {
         0..25 => Op::SetPitch {
             note: note_ref?,
@@ -203,6 +212,191 @@ fn random_op(random: &mut Random, score: &Score) -> Option<Op> {
     })
 }
 
+/// The operations of the editor: effects, ties, moving notes, clearing, inserting beats,
+/// bar properties, sections, tempo, song information, tracks, tunings.
+fn random_editor_op(
+    random: &mut Random,
+    score: &Score,
+    voice: VoiceRef,
+    beats: &[Beat],
+    beat_ref: Option<BeatRef>,
+    note_ref: Option<NoteRef>,
+    bars: &[Id],
+) -> Option<Op> {
+    let bar = bars[random.below(bars.len())];
+    let dynamics = [Dynamic::PP, Dynamic::MF, Dynamic::FF];
+    Some(match random.below(100) {
+        0..10 => Op::SetNoteEffects {
+            note: note_ref?,
+            effects: NoteEffects {
+                palm_mute: random.below(2) == 0,
+                dynamic: Some(dynamics[random.below(3)]),
+                ..NoteEffects::default()
+            },
+        },
+        10..16 => Op::SetTie {
+            note: note_ref?,
+            tied: random.below(2) == 0,
+        },
+        16..26 => {
+            // Another beat, maybe of another voice; the string may be taken, which is a
+            // clean error and counts as a skipped step.
+            let (to_voice, to_beats) = random_voice(random, score);
+            let target = random.pick(&to_beats)?;
+            Op::MoveNote {
+                note: note_ref?,
+                to: BeatRef {
+                    voice: to_voice,
+                    beat: target.id,
+                },
+                pitch: random_pitch(random),
+            }
+        }
+        26..34 => Op::ClearNotes { beat: beat_ref? },
+        34..42 => {
+            let target = beat_ref?;
+            let mut properties = beats.iter().find(|b| b.id == target.beat)?.properties();
+            properties.duration = random_duration(random);
+            properties.dynamic = dynamics[random.below(3)];
+            Op::SetBeatProperties {
+                beat: target,
+                properties,
+            }
+        }
+        42..52 => {
+            let template = random_voice(random, score).1;
+            let count = random.below(3).min(template.len());
+            Op::InsertBeats {
+                voice,
+                before: if random.below(2) == 0 {
+                    beats.first().map(|b| b.id)
+                } else {
+                    None
+                },
+                beats: template[..count].to_vec(),
+            }
+        }
+        52..60 => {
+            let mut properties = score.master_bars.iter().find(|b| b.id == bar)?.properties();
+            properties.repeat_start = random.below(2) == 0;
+            properties.double_bar = random.below(2) == 0;
+            // Signatures too: they reset the layout, and still have to merge.
+            if random.below(4) == 0 {
+                properties.key_signature.accidentals = random.below(5) as i8 - 2;
+            }
+            Op::SetMasterBarProperties { bar, properties }
+        }
+        60..66 => {
+            let count = random.below(2) + 1;
+            let properties = score.master_bars.iter().find(|b| b.id == bar)?.properties();
+            Op::InsertMasterBars {
+                before: Some(bar),
+                bars: vec![properties; count],
+            }
+        }
+        66..72 => Op::SetSection {
+            bar,
+            section: if random.below(3) == 0 {
+                None
+            } else {
+                Some(SectionText {
+                    letter: "S".into(),
+                    name: format!("part {}", random.below(10)),
+                })
+            },
+        },
+        72..78 => {
+            let tempo = Tempo {
+                quarters_per_minute: 60.0 + random.below(120) as f64,
+                beats_per_minute: 100.0,
+                beat_unit: timing::Rational::new(1, 4),
+                ramp_to_next: false,
+            };
+            let existing = random.pick(&score.tempo_changes);
+            match existing {
+                Some(change) if random.below(2) == 0 => {
+                    if random.below(2) == 0 {
+                        Op::RemoveTempoChange { change: change.id }
+                    } else {
+                        Op::SetTempoChange {
+                            change: change.id,
+                            bar,
+                            offset: change.offset,
+                            tempo,
+                        }
+                    }
+                }
+                _ => Op::AddTempoChange {
+                    bar,
+                    offset: timing::Rational::ZERO,
+                    tempo,
+                },
+            }
+        }
+        78..84 => Op::SetMeta {
+            field: [MetaField::Title, MetaField::Artist, MetaField::Notices][random.below(3)],
+            text: if random.below(3) == 0 {
+                String::new()
+            } else {
+                format!("text {}", random.below(100))
+            },
+        },
+        84..90 => {
+            if score.tracks.len() > 5 {
+                return None;
+            }
+            Op::AddTrack {
+                before: if random.below(2) == 0 {
+                    score.tracks.first().map(|t| t.id)
+                } else {
+                    None
+                },
+                track: NewTrack {
+                    name: "New".into(),
+                    short_name: "N".into(),
+                    color: [1, 2, 3],
+                    instrument: score.tracks[0].instrument.clone(),
+                    staves: vec![NewStaff {
+                        tuning: vec![40, 45, 50, 55, 59, 64],
+                        capo_fret: 0,
+                        clef: Clef::Treble,
+                    }],
+                },
+            }
+        }
+        90..94 => {
+            if score.tracks.len() <= 1 {
+                return None;
+            }
+            let track = score.tracks[random.below(score.tracks.len())].id;
+            match random.below(3) {
+                0 => Op::RemoveTrack { track },
+                1 => Op::MoveTrack {
+                    track,
+                    before: None,
+                },
+                _ => Op::SetTrackProperty {
+                    track,
+                    property: TrackProperty::Name(format!("track {}", random.below(10))),
+                },
+            }
+        }
+        _ => {
+            if random.below(2) == 0 {
+                Op::SetTuning {
+                    staff: voice.staff,
+                    tuning: vec![38 + random.below(4) as u8, 45, 50, 55, 59, 64],
+                }
+            } else {
+                Op::SetCapo {
+                    staff: voice.staff,
+                    fret: random.below(5) as u8,
+                }
+            }
+        }
+    })
+}
+
 fn run(seed: u64, steps: usize) {
     let mut random = Random(seed);
     let snapshot = Document::from_score(fixture()).unwrap().snapshot().unwrap();
@@ -221,10 +415,12 @@ fn run(seed: u64, steps: usize) {
                 // empty bar); roll again a few times.
                 let op = (0..5).find_map(|_| random_op(&mut random, replicas[who].score()));
                 if let Some(op) = op {
-                    replicas[who]
-                        .apply(op.clone())
-                        .unwrap_or_else(|error| panic!("{context}: {op:?} failed: {error}"));
-                    applied += 1;
+                    match replicas[who].apply(op.clone()) {
+                        Ok(_) => applied += 1,
+                        // A move onto a taken string is refused and changes nothing.
+                        Err(document::Error::Occupied) => {}
+                        Err(error) => panic!("{context}: {op:?} failed: {error}"),
+                    }
                 }
             }
             70..80 => {
