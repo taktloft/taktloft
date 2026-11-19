@@ -66,8 +66,13 @@ Fenster nicht öffnen (zum Beispiel wegen eines Pop-up-Blockers), schwebt der Be
 im Hauptfenster, und eine Meldung sagt es dir.
 
 Startest du Taktloft neu, kommen Bereiche, die in eigenen Fenstern waren, schwebend im
-Hauptfenster zurück. In der Desktop-App gibt es eigene Fenster noch nicht; nutze dort schwebende
-Bereiche.
+Hauptfenster zurück; öffne sie wieder in eigenen Fenstern, wenn du sie dort haben willst. Schließt
+du das Hauptfenster, schließen sich auch die Bereichsfenster.
+
+Eigene Fenster funktionieren im Browser und in der Desktop-App. In der Desktop-App sind sie in
+dieser Version neu und unter Linux geprüft; unter Windows sind sie noch nicht bestätigt. Kann das
+System das Fenster nicht erstellen, schwebt der Bereich stattdessen im Hauptfenster, wie oben
+beschrieben.
 
 ## Zurücksetzen
 

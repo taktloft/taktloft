@@ -21,9 +21,20 @@ import { SCORE_ID } from "./registry";
 export const popoutKeyHandlers: Array<(event: KeyboardEvent) => void> = [];
 
 /** Whether this app can open panels in separate windows. */
-export function canPopout(transport: Transport): boolean {
-  // The desktop app can't yet (step 5 of the UI shell).
-  return transport.name !== "tauri";
+export function canPopout(_transport: Transport): boolean {
+  // The browser opens a window with `window.open`; the desktop app answers that with a new
+  // webview window (apps/desktop `popout_window`). Where the platform refuses, the panel
+  // floats instead (`popoutPanel` below).
+  return true;
+}
+
+/** Tells the desktop app to close the native window of a pop-out dockview lets go of: the
+ *  page's own `window.close()` may be a no-op in a desktop webview. */
+function closeNative(popup: Window): void {
+  const tauri = (window as unknown as { __TAURI__?: { core?: { invoke: (cmd: string, args: object) => Promise<unknown> } } })
+    .__TAURI__;
+  if (!tauri?.core) return;
+  void tauri.core.invoke("close_popout", { title: popup.document.title }).catch(() => undefined);
 }
 
 /** Gives a pop-out window the theme, size and listeners of the main window. */
@@ -58,6 +69,7 @@ export function watchPopouts(dock: Dock): void {
   api.onDidAddPopoutGroup(({ window: popup, group }) => {
     prepareWindow(popup, group.activePanel?.title ?? m.title());
   });
+  api.onWillClosePopoutWindow(({ window: popup }) => closeNative(popup));
 }
 
 export async function popoutPanel(dock: Dock, app: AppStore, id: string): Promise<void> {

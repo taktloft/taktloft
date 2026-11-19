@@ -1,6 +1,6 @@
 {
   "identifier": "default",
-  "description": "What the UI may use besides the app's own commands: listening to events (dropped files) and setting the window title.",
+  "description": "What the UI may use besides the app's own commands: listening to events (dropped files) and setting the window title. Windows for panels (pop-outs) are made in Rust when the page asks (window.open, see popout_window) and need no permission here; they run no IPC of their own, the main window's code drives them.",
   "windows": ["main"],
   "permissions": ["core:event:default", "core:window:allow-set-title"]
 }

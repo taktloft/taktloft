@@ -17,7 +17,8 @@ description: Changes in each version of Taktloft.
   bottom. Show and hide them (**View** menu, <kbd>F2</kbd>, <kbd>F6</kbd>, <kbd>F8</kbd>), drag
   them to any side of the score, tab them, float them above the score or open them in their own
   window; Taktloft remembers the arrangement ([Arrange the panels](/getting-started/panels/),
-  [The inspector](/getting-started/inspector/)). The track list moved into the inspector.
+  [The inspector](/getting-started/inspector/)). The track list moved into the inspector. In
+  the desktop app, panels can open in their own windows too.
 - Playback polish: starting in the middle of a held note, at a loop's start or after the
   count-in now sounds the notes that are still ringing; changes you make while the song
   plays are heard from where the music is; the mixer and the plugins (with their settings)

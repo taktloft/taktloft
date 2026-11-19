@@ -60,8 +60,12 @@ panel returns to where it came from. If a window can't be opened (a pop-up block
 panel floats in the main window instead and a message says so.
 
 When you start Taktloft again, panels that were in separate windows come back floating in the
-main window. Separate windows are not available in the desktop app yet; there, use floating
-panels.
+main window; open them in their windows again if you want them there. Closing the main window
+closes the panel windows too.
+
+Separate windows work in the browser and in the desktop app. In the desktop app they are new in
+this version and checked on Linux; on Windows they are not confirmed yet. If the system can't
+create the window, the panel floats in the main window instead, as described above.
 
 ## Reset
 

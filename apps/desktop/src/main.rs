@@ -31,13 +31,17 @@
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::ExitCode;
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::atomic::{AtomicBool, AtomicU32, AtomicU64, Ordering};
 use std::sync::{Condvar, Mutex, MutexGuard, OnceLock};
 use std::time::Instant;
 
 use engine::Engine;
 use tauri::ipc::{InvokeBody, Request, Response};
-use tauri::{AppHandle, DragDropEvent, Emitter as _, Manager as _, State, WindowEvent};
+use tauri::webview::{NewWindowFeatures, NewWindowResponse};
+use tauri::{
+    AppHandle, DragDropEvent, Emitter as _, Manager as _, State, WebviewUrl, WebviewWindowBuilder,
+    WindowEvent, Wry,
+};
 use tauri_plugin_dialog::DialogExt as _;
 
 /// How many recent files are remembered.
@@ -64,6 +68,8 @@ struct AppState {
     latest_open: AtomicU64,
     /// The audio counters when the music started, to report the load when it stops.
     play_stats: Mutex<Option<player::StatsSnapshot>>,
+    /// Numbers the windows panels were opened in (`popout-0`, `popout-1`, ...).
+    popouts: AtomicU32,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -684,6 +690,62 @@ fn report_audio(state: &AppState, session: &player::Session) {
     ));
 }
 
+/// Decides what `window.open` in the UI does: a panel in its own window (the UI's
+/// `popout.html`, which dockview fills with the panel) is allowed; anything else is not, so a
+/// link can't open a window inside the app.
+fn popout_window(
+    app: &AppHandle,
+    url: tauri::Url,
+    features: NewWindowFeatures,
+) -> NewWindowResponse<Wry> {
+    let state = app.state::<AppState>();
+    let same_origin = app
+        .get_webview_window("main")
+        .and_then(|main| main.url().ok())
+        .is_some_and(|main| {
+            main.scheme() == url.scheme()
+                && main.host_str() == url.host_str()
+                && main.port() == url.port()
+        });
+    if !same_origin || !url.path().ends_with("/popout.html") {
+        state.print(&format!("popout: refused {url}"));
+        return NewWindowResponse::Deny;
+    }
+    let number = state.popouts.fetch_add(1, Ordering::Relaxed);
+    // The page that asked fills the window (it loads the URL into it); the document title it
+    // sets (the panel's name) becomes the window's title.
+    let built = WebviewWindowBuilder::new(
+        app,
+        format!("popout-{number}"),
+        WebviewUrl::External("about:blank".parse().expect("a valid URL")),
+    )
+    .window_features(features)
+    .title("Taktloft")
+    .on_document_title_changed(|window, title| {
+        let _ = window.set_title(&title);
+    })
+    .build();
+    match built {
+        Ok(window) => NewWindowResponse::Create { window },
+        // The UI then floats the panel in the main window instead.
+        Err(error) => {
+            state.print(&format!("popout: couldn't create the window: {error}"));
+            NewWindowResponse::Deny
+        }
+    }
+}
+
+/// Closes the panel window with this title. The UI calls it when dockview lets go of a window:
+/// in a desktop webview the page's own `window.close()` may not close it.
+#[tauri::command]
+fn close_popout(app: AppHandle, title: String) {
+    for (label, window) in app.webview_windows() {
+        if label.starts_with("popout-") && window.title().is_ok_and(|t| t == title) {
+            let _ = window.close();
+        }
+    }
+}
+
 /// Where playback is, as JSON (`player::status_json`).
 #[tauri::command]
 fn playback(state: State<'_, AppState>) -> Result<String, String> {
@@ -871,6 +933,7 @@ fn main() -> ExitCode {
         latest_edit: AtomicU64::new(0),
         latest_open: AtomicU64::new(0),
         play_stats: Mutex::new(None),
+        popouts: AtomicU32::new(0),
     };
     if state.options.check_sounds {
         return check_sounds(&state, font);
@@ -879,6 +942,19 @@ fn main() -> ExitCode {
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .setup(|app| {
+            // The main window is made here, not from the config, to attach the handler that
+            // opens panels in windows of their own (`window.open` in the UI).
+            let config = app
+                .config()
+                .app
+                .windows
+                .first()
+                .cloned()
+                .expect("tauri.conf.json has a window");
+            let opener = app.handle().clone();
+            WebviewWindowBuilder::from_config(app.handle(), &config)?
+                .on_new_window(move |url, features| popout_window(&opener, url, features))
+                .build()?;
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
                 let _ = state.recent.set(dir.join("recent.txt"));
@@ -920,10 +996,19 @@ fn main() -> ExitCode {
         // Files dropped on the window: the UI opens the first one with `open_path`.
         .on_window_event(|window, event| {
             if let WindowEvent::CloseRequested { .. } = event
-                && let Ok(mut session) = window.app_handle().state::<AppState>().player.lock()
+                && window.label() == "main"
             {
-                // The state of plugins is saved when the app closes.
-                session.save_settings();
+                if let Ok(mut session) = window.app_handle().state::<AppState>().player.lock() {
+                    // The state of plugins is saved when the app closes.
+                    session.save_settings();
+                }
+                // The panels' windows go with the main window; without this the app would
+                // keep running with only a pop-out left.
+                for (label, popout) in window.app_handle().webview_windows() {
+                    if label.starts_with("popout-") {
+                        let _ = popout.close();
+                    }
+                }
             }
             if let WindowEvent::DragDrop(drop) = event {
                 let _ = match drop {
@@ -957,7 +1042,8 @@ fn main() -> ExitCode {
             start_file,
             open_dialog,
             open_path,
-            recent_files
+            recent_files,
+            close_popout
         ])
         .run(context)
         .expect("error while running the app");

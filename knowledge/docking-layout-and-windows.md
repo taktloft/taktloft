@@ -82,6 +82,21 @@ through Rust events.
   (demo song, Chromium with SwiftShader on a shared 4-core VM, median of 6): 353 ms before,
   386 ms after (+33 ms; noisy, spread about 30 ms).
 
+- **Our Tauri side (step 5 of the UI shell, 2026-11-19; code written against tauri 2.12.5
+  docs and source, the app builds and passes clippy, but could not be run here: no display):**
+  the main window is built in `setup` from the config (`"create": false`, label `main`) so
+  `on_new_window` can be attached; the handler allows only same-origin `.../popout.html`,
+  builds `popout-N` with `window_features(features)` and `about:blank` (the opener's page
+  loads the URL into it) and answers `Create`; any failure answers `Deny`, and dockview's
+  `addPopoutGroup` then resolves `false` so the UI floats the panel. The main window's
+  `CloseRequested` closes the `popout-*` windows. Because a page's `window.close()` may do
+  nothing in a webview, the UI tells Rust (`close_popout`, matched by window title) when
+  dockview lets go of a window (`onWillClosePopoutWindow`).
+  **unverified on Linux (WebKitGTK 2.52) and Windows (WebView2):** whether the opener's
+  window handle stays scriptable (dockview checks and reports `unscriptable`), whether `load`
+  fires on it, whether `window.close()` or `close_popout` closes it. Plan for the owner:
+  pop out the mixer, move a fader, close the window, close the main window with one open.
+
 ## Dead ends
 
 - `dockview.dev/docs/licensing`: 404 (2026-11-19)
@@ -89,10 +104,12 @@ through Rust events.
 ## Open questions
 
 - Does a dockview pop-out through `on_new_window` keep `window.opener` (same JS heap) in
-  WebView2 and WebKitGTK? Test on both.
+  WebView2 and WebKitGTK? Test on both (see the checklist above; nothing has run in the
+  desktop app yet).
 
 ## Changelog
 
+- 2026-11-19: step 5: the Tauri pop-out design, unverified in the app
 - 2026-11-19: step 1 of the UI shell: CSS lives in `dockview`, enterprise option list, the
   behaviour we rely on, Solid delegation in pop-outs, measured bundle size
 - 2026-11-19: created for M2's modular panels (research by a subagent)
