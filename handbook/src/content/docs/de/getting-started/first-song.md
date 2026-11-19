@@ -28,7 +28,8 @@ unter [Dateiformate](/de/reference/file-formats/).
 
 ## Spuren auswählen
 
-Der Knopf **Spuren** öffnet links eine Liste der Spuren des Songs.
+Die Liste der **Spuren** steht im **Inspektor** rechts, unter **Song** (Menü **Ansicht** oder
+<kbd>F6</kbd>; siehe [den Inspektor](/de/getting-started/inspector/)).
 
 - **Klicke** eine Spur an, um nur diese Spur zu zeigen.
 - <kbd>Strg</kbd>+Klick fügt eine Spur hinzu oder nimmt sie wieder weg. <kbd>Umschalt</kbd>+Klick
@@ -36,9 +37,8 @@ Der Knopf **Spuren** öffnet links eine Liste der Spuren des Songs.
 - **Alle zeigen** bringt alle Spuren zurück.
 
 Nur die gewählten Spuren werden gezeichnet. Die Wiedergabe spielt alle Spuren, außer du
-schaltest im [Mischpult](/de/getting-started/play/#spuren-mischen) unter jeder Spur welche
-stumm oder auf Solo.
-Taktloft merkt sich, ob die Liste offen ist. In der Liste gehen <kbd>↑</kbd> <kbd>↓</kbd> und
+schaltest im [Mischpult](/de/getting-started/play/#spuren-mischen) welche stumm oder auf Solo.
+Taktloft merkt sich, wo der Inspektor ist und ob er offen ist. In der Liste gehen <kbd>↑</kbd> <kbd>↓</kbd> und
 <kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> (mit denselben <kbd>Strg</kbd>- und
 <kbd>Umschalt</kbd>-Varianten); <kbd>Esc</kbd> führt zurück zur Partitur.
 

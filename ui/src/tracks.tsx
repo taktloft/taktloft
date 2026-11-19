@@ -4,25 +4,13 @@
 // The track list (the first Solid component): one row per track, choosing which tracks the
 // score shows. Click shows only that track, Ctrl+click adds or removes one, Shift+click adds
 // a range; "Show all" brings back every track. Which tracks are shown has nothing to do with
-// which are heard: that is the mixer strips (below).
-//
-// Below each track's name sits its mixer strip: mute (M) and solo (S), a volume slider in
-// decibels and a pan slider; the master volume is at the bottom of the panel. Double-click a
-// slider to reset it. With the list focused, M and S mute and solo the active track. Mute and
-// solo change what is heard, never which tracks the score shows.
-//
-// The strip's "FX" button opens the track's plugin inserts (inserts.tsx) below it; the master
-// has one too.
+// which are heard: that is the mixer panel (mixer/), which also shows the plugin inserts.
 
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { createSignal, For, type JSX } from "solid-js";
 import { m } from "./i18n";
-import { type InsertsController, InsertPanel } from "./inserts";
 import type { TrackInfo } from "./protocol";
-import type { MixState, TrackMix } from "./transport";
 
 const MIN_DB = -60;
-const MAX_DB = 6;
-const NO_MIX: TrackMix = { volume: 0, pan: 0, mute: false, solo: false };
 
 /** A level for people: "-3.5 dB", "+2.0 dB", "-∞ dB" at the bottom. */
 export function dbText(db: number): string {
@@ -30,7 +18,7 @@ export function dbText(db: number): string {
   return m.mixDecibels({ db: `${db > 0 ? "+" : db < 0 ? "−" : ""}${Math.abs(db).toFixed(1)}` });
 }
 
-function panText(pan: number): string {
+export function panText(pan: number): string {
   const amount = Math.round(Math.abs(pan) * 100);
   if (amount === 0) return m.mixPanCentre();
   return pan < 0 ? m.mixPanLeft({ amount }) : m.mixPanRight({ amount });
@@ -108,7 +96,7 @@ const ICONS: Record<InstrumentType, () => JSX.Element> = {
   ),
 };
 
-function Icon(props: { type: InstrumentType }) {
+export function Icon(props: { type: InstrumentType }) {
   return (
     <svg
       class="track-icon"
@@ -127,14 +115,10 @@ function Icon(props: { type: InstrumentType }) {
 
 export interface TrackListProps {
   tracks: () => TrackInfo[];
-  /** The mixer of the open song. */
-  mix: () => MixState;
-  /** Changes one track's mixer settings, or the master volume (track null, `master`). */
-  onMix: (track: number | null, change: Partial<TrackMix> & { master?: number }) => void;
-  /** The plugin inserts of the open song. */
-  inserts: InsertsController;
   /** Show only these tracks (sorted), or every track (null). */
   onShow: (tracks: number[] | null) => void;
+  /** A track was clicked or chosen with the keyboard (the inspector follows it). */
+  onSelect?: (track: number) => void;
   /** Escape: back to the score. */
   onLeave: () => void;
 }
@@ -143,17 +127,7 @@ type Choice = "only" | "toggle" | "range";
 
 export function TrackList(props: TrackListProps) {
   const [active, setActive] = createSignal(0);
-  /** Whose inserts are open: a track number, "master", or none. */
-  const [fx, setFx] = createSignal<number | "master" | null>(null);
-  const toggleFx = (which: number | "master") => setFx(fx() === which ? null : which);
-  const closeFx = (id: string) => {
-    setFx(null);
-    document.getElementById(id)?.focus();
-  };
-  const fxText = (track: number | null) => {
-    const count = props.inserts.of(track).length;
-    return count > 0 ? m.fxWithCount({ count }) : m.fx();
-  };
+  let list: HTMLUListElement | undefined;
   /** Where a Shift range starts: the last track clicked without Shift. */
   let anchor = 0;
   const allShown = () => props.tracks().every((t) => t.shown);
@@ -176,6 +150,7 @@ export function TrackList(props: TrackListProps) {
     }
     if (choice !== "range") anchor = index;
     setActive(index);
+    props.onSelect?.(index);
     const list = [...next].sort((a, b) => a - b);
     props.onShow(list.length === tracks.length ? null : list);
   }
@@ -183,10 +158,7 @@ export function TrackList(props: TrackListProps) {
   const choiceOf = (event: MouseEvent | KeyboardEvent): Choice =>
     event.ctrlKey || event.metaKey ? "toggle" : event.shiftKey ? "range" : "only";
 
-  const mixOf = (index: number): TrackMix => props.mix().tracks[index] ?? NO_MIX;
-
   function keydown(event: KeyboardEvent): void {
-    // The mixer's buttons and sliders handle their own keys; Escape still leaves the panel.
     if (event.target !== event.currentTarget) {
       if (event.key === "Escape") {
         event.preventDefault();
@@ -199,7 +171,7 @@ export function TrackList(props: TrackListProps) {
     if (count === 0) return;
     const move = (index: number) => {
       setActive(Math.max(0, Math.min(count - 1, index)));
-      document.getElementById(`track-${active()}`)?.scrollIntoView({ block: "nearest" });
+      list?.ownerDocument.getElementById(`track-${active()}`)?.scrollIntoView({ block: "nearest" });
     };
     switch (event.key) {
       case "ArrowDown":
@@ -221,16 +193,6 @@ export function TrackList(props: TrackListProps) {
       case "Escape":
         props.onLeave();
         break;
-      case "m":
-      case "M":
-      case "s":
-      case "S": {
-        if (event.ctrlKey || event.metaKey || event.altKey) return;
-        const track = mixOf(active());
-        if (event.key.toLowerCase() === "m") props.onMix(active(), { mute: !track.mute });
-        else props.onMix(active(), { solo: !track.solo });
-        break;
-      }
       default:
         return; // Everything else (Ctrl+Z, Ctrl+O, …) works as anywhere else.
     }
@@ -248,6 +210,8 @@ export function TrackList(props: TrackListProps) {
         </button>
       </div>
       <ul
+        ref={list}
+        data-autofocus
         class="track-list"
         role="listbox"
         aria-multiselectable="true"
@@ -279,131 +243,13 @@ export function TrackList(props: TrackListProps) {
                     </span>
                   </span>
                 </div>
-                <div
-                  class="strip"
-                  role="group"
-                  aria-label={m.mixOf({ track: track.name || m.trackUnnamed({ number: index() + 1 }) })}
-                >
-                  <button
-                    type="button"
-                    class="mix-toggle mute"
-                    aria-pressed={mixOf(index()).mute}
-                    aria-label={m.mixMute()}
-                    title={m.mixMuteTooltip()}
-                    onClick={() => props.onMix(index(), { mute: !mixOf(index()).mute })}
-                  >
-                    {m.mixMuteShort()}
-                  </button>
-                  <button
-                    type="button"
-                    class="mix-toggle solo"
-                    aria-pressed={mixOf(index()).solo}
-                    aria-label={m.mixSolo()}
-                    title={m.mixSoloTooltip()}
-                    onClick={() => props.onMix(index(), { solo: !mixOf(index()).solo })}
-                  >
-                    {m.mixSoloShort()}
-                  </button>
-                  <button
-                    type="button"
-                    id={`fx-${index()}`}
-                    class="fx-button"
-                    classList={{ "has-inserts": props.inserts.of(index()).length > 0 }}
-                    aria-expanded={fx() === index()}
-                    aria-label={m.fxLabel({ count: props.inserts.of(index()).length })}
-                    title={m.fxTooltip()}
-                    onClick={() => {
-                      toggleFx(index());
-                      if (fx() === index()) void props.inserts.refresh();
-                    }}
-                  >
-                    {fxText(index())}
-                  </button>
-                  <input
-                    type="range"
-                    class="mix-slider volume"
-                    min={MIN_DB}
-                    max={MAX_DB}
-                    step="0.5"
-                    value={mixOf(index()).volume}
-                    aria-label={m.mixVolume()}
-                    aria-valuetext={dbText(mixOf(index()).volume)}
-                    title={`${m.mixVolume()}: ${dbText(mixOf(index()).volume)}`}
-                    onInput={(event) => props.onMix(index(), { volume: Number(event.currentTarget.value) })}
-                    onDblClick={() => props.onMix(index(), { volume: 0 })}
-                  />
-                  <input
-                    type="range"
-                    class="mix-slider pan"
-                    min="-100"
-                    max="100"
-                    step="1"
-                    value={Math.round(mixOf(index()).pan * 100)}
-                    aria-label={m.mixPan()}
-                    aria-valuetext={panText(mixOf(index()).pan)}
-                    title={`${m.mixPan()}: ${panText(mixOf(index()).pan)}`}
-                    onInput={(event) => props.onMix(index(), { pan: Number(event.currentTarget.value) / 100 })}
-                    onDblClick={() => props.onMix(index(), { pan: 0 })}
-                  />
-                </div>
-                <Show when={fx() === index()}>
-                  <InsertPanel
-                    ctl={props.inserts}
-                    track={index()}
-                    label={m.insertsOf({ track: track.name || m.trackUnnamed({ number: index() + 1 }) })}
-                    onClose={() => closeFx(`fx-${index()}`)}
-                  />
-                </Show>
               </li>
             );
           }}
         </For>
       </ul>
-      <div class="master-block">
-      <div class="master" role="group" aria-label={m.mixMaster()}>
-        <button
-          type="button"
-          id="fx-master"
-          class="fx-button"
-          classList={{ "has-inserts": props.inserts.of(null).length > 0 }}
-          aria-expanded={fx() === "master"}
-          aria-label={m.fxLabelMaster({ count: props.inserts.of(null).length })}
-          title={m.fxTooltipMaster()}
-          onClick={() => {
-            toggleFx("master");
-            if (fx() === "master") void props.inserts.refresh();
-          }}
-        >
-          {fxText(null)}
-        </button>
-        <input
-          type="range"
-          class="mix-slider volume"
-          min={MIN_DB}
-          max={MAX_DB}
-          step="0.5"
-          value={props.mix().master}
-          aria-label={m.mixMaster()}
-          aria-valuetext={dbText(props.mix().master)}
-          title={`${m.mixMaster()}: ${dbText(props.mix().master)}`}
-          onInput={(event) => props.onMix(null, { master: Number(event.currentTarget.value) })}
-          onDblClick={() => props.onMix(null, { master: 0 })}
-          onKeyDown={(event) => {
-            if (event.key === "Escape") props.onLeave();
-          }}
-        />
-      </div>
-      <Show when={fx() === "master"}>
-        <InsertPanel
-          ctl={props.inserts}
-          track={null}
-          label={m.insertsOf({ track: m.insertsMaster() })}
-          onClose={() => closeFx("fx-master")}
-        />
-      </Show>
-      </div>
       <p class="panel-hint">
-        {m.tracksHint()} {m.mixHint()}
+        {m.tracksHint()}
       </p>
     </>
   );

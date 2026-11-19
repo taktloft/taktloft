@@ -52,35 +52,59 @@ während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schlei
 
 ## Spuren mischen
 
-Öffne die Spurenliste mit dem Knopf **Spuren**. Unter dem Namen jeder Spur steht ihr
-Mischpult-Streifen:
+Der Bereich **Mischpult** (Menü **Ansicht** oder <kbd>F8</kbd>) ist ein Mischpult am unteren
+Fensterrand: ein Kanalzug pro Spur und rechts der **Master**. Von oben nach unten hat ein
+Kanalzug:
 
-- **M** (Mute) schaltet die Spur stumm. **S** (Solo) spielt nur die Solo-Spuren; mehrere Spuren
-  können gleichzeitig Solo sein. Eine Spur, die stumm und Solo ist, ist zu hören. Das Metronom
-  wird von Solo nicht beeinflusst.
-- Der lange Regler ist die **Lautstärke** der Spur in Dezibel, von −∞ bis +6 dB. Der kurze
-  Regler ist das **Panorama**, von ganz links bis ganz rechts.
-- Unten in der Liste stellt die **Gesamtlautstärke** den Pegel von allem zusammen ein.
+- **Insert-Slots:** die Plugin-Effekte der Spur (siehe [Plugins
+  hinzufügen](#plugins-effekte-hinzufügen)). Ein Slot mit Namen ist ein Plugin; mit dem Slot
+  **+** fügst du eines hinzu.
+- Den **Pan**-Drehregler, von ganz links bis ganz rechts. Zieh ihn nach oben oder unten, oder
+  fokussiere ihn und nimm die Pfeiltasten (5 % pro Schritt, mit <kbd>Umschalt</kbd> 1 %);
+  <kbd>Entf</kbd> oder ein Doppelklick stellt ihn in die Mitte.
+- **M** (Mute) macht die Spur stumm. **S** (Solo) spielt nur die Spuren auf Solo; mehrere Spuren
+  können gleichzeitig auf Solo stehen. Eine Spur, die stumm und auf Solo ist, ist zu hören. Das
+  Metronom bleibt von Solo unberührt.
+- Den **Fader**, die Lautstärke der Spur von −∞ bis +6 dB, mit aufgedruckter Skala. Wie an einem
+  echten Pult liegt der größte Teil seines Wegs zwischen −20 und +6 dB. Zieh ihn; halte beim
+  Ziehen <kbd>Umschalt</kbd> oder <kbd>Strg</kbd> gedrückt für feine Schritte. Bei fokussiertem
+  Fader bewegen <kbd>↑</kbd> und <kbd>↓</kbd> ihn um ein halbes Dezibel (<kbd>Umschalt</kbd>: ein
+  Zehntel), <kbd>Bild&nbsp;↑</kbd> und <kbd>Bild&nbsp;↓</kbd> um drei, <kbd>Pos1</kbd> geht auf
+  +6 dB und <kbd>Ende</kbd> auf −∞. Ein Doppelklick bringt ihn auf 0 dB zurück.
+- Den Pegel als Zahl. **Klick darauf und tipp** einen genauen Wert in Dezibel ein (zum Beispiel
+  <kbd>-3,5</kbd>) und drücke <kbd>Eingabe</kbd>; <kbd>Esc</kbd> bricht ab.
+- Das **Namensband** am Fuß zeigt Symbol und Namen der Spur. Ein Klick wählt die Spur für den
+  [Inspektor](/de/getting-started/inspector/).
 
-**Doppelklicke** einen Regler, um ihn zurückzusetzen (Lautstärke auf 0 dB, Panorama auf die
-Mitte). Mit der Tastatur erreichst du Knöpfe und Regler mit <kbd>Tab</kbd> und bewegst einen
-Regler mit den Pfeiltasten; bei fokussierter Spurenliste schalten <kbd>M</kbd> und <kbd>S</kbd>
-die aktive Spur stumm und auf Solo. Änderungen sind sofort zu hören, auch während der Song
-läuft, und bleiben bei einem weiteren **Abspielen** erhalten. Stummschalten oder Solo ändert
-nicht, welche Spuren die Partitur zeigt.
+Während der Song spielt, zeigt jeder Kanalzug neben seinem Fader auch eine **Pegelanzeige**,
+passend zur Skala des Faders: grün bis −18 dB (unter Vollaussteuerung), gelb bis −3 dB und rot
+darüber. Der Balken fällt nach einem lauten Ton langsam zurück, eine dünne Marke hält den
+höchsten Spitzenwert etwa anderthalb Sekunden, und das kleine Licht über der Anzeige wird rot,
+wenn das Signal die Vollaussteuerung erreicht hat (es war für den Ausgang zu laut und hat
+vielleicht verzerrt). Klick auf das Licht, um es zu löschen. Der Master hat für jede Seite, links
+und rechts, eine Anzeige. Die Anzeigen zeigen Spitzenwerte, wie an einem Pult, keine
+Lautheit.
 
-Öffnest du einen Song zum ersten Mal, startet jede Spur mit der Lautstärke und dem Panorama
-aus der Guitar-Pro-Datei. Taktloft merkt sich deine Mischpult-Einstellungen für jede Songdatei:
-Öffnest du dieselbe Datei wieder, ist die Mischung so, wie du sie verlassen hast. Sie liegen im
-Einstellungsordner von Taktloft auf deinem Rechner (nicht in der Songdatei, die Taktloft nicht
-verändert); ein anderer Rechner oder eine Datei, die du inzwischen in Guitar Pro geändert hast,
+Der **Master** hat weder Pan noch Mute oder Solo; sein Fader stellt den Pegel von allem
+zusammen ein, und seine Insert-Slots nehmen Plugins auf dem Master auf. Mit <kbd>Tab</kbd>
+erreichst du jedes Bedienelement; <kbd>Esc</kbd> führt zurück zu den Noten. Änderungen sind
+sofort zu hören, auch während der Song spielt, und bleiben, wenn du wieder **Abspielen**
+drückst. Eine Spur stumm oder auf Solo zu schalten ändert nicht, welche Spuren die Noten zeigen.
+Machst du den Bereich höher, werden die Fader länger; zieh ihn an einen anderen Rand oder in ein
+eigenes Fenster, wie [jeden Bereich](/de/getting-started/panels/).
+
+Öffnest du einen Song zum ersten Mal, beginnt jede Spur mit der Lautstärke und dem Pan aus der
+Guitar-Pro-Datei. Taktloft merkt sich deine Mischpult-Einstellungen für jede Song-Datei: Öffnest
+du dieselbe Datei wieder, ist der Mix so, wie du ihn verlassen hast. Sie liegen im
+Einstellungsordner von Taktloft auf deinem Computer (nicht in der Song-Datei, die Taktloft nicht
+verändert); ein anderer Computer oder eine Datei, die du inzwischen in Guitar Pro geändert hast,
 beginnt wieder mit den Werten aus der Datei.
 
 ## Plugins (Effekte) hinzufügen
 
 Jede Spur und der Master können VST3- und CLAP-Effekt-Plugins (einen Hall, einen EQ, einen
-Kompressor, einen anderen Verstärker) hinter ihrem Klang laufen lassen. Drück **FX** im Streifen
-einer Spur oder neben der Master-Lautstärke, um die Plugin-Liste zu öffnen:
+Kompressor, einen anderen Verstärker) hinter ihrem Klang laufen lassen. Klick auf einen Slot oben im Kanalzug im
+[Mischpult](#spuren-mischen) (den Slot **+** oder den Namen eines Plugins), um die Plugin-Liste zu öffnen:
 
 - **Plugin hinzufügen …** öffnet eine Suche über die Plugins auf deinem Rechner. Tipp einen Teil
   des Namens und drück <kbd>Enter</kbd>, um den ersten Treffer hinzuzufügen, oder wähl einen mit
@@ -91,7 +115,7 @@ einer Spur oder neben der Master-Lautstärke, um die Plugin-Liste zu öffnen:
 - **Fenster** zeigt das eigene Fenster des Plugins mit seinen Reglern, falls es eins hat.
   Plugin-Fenster öffnen sich getrennt vom Taktloft-Fenster. Schließ eins mit seinem eigenen
   Schließen-Knopf.
-- <kbd>Esc</kbd> schließt die Suche, dann die Liste.
+- <kbd>Esc</kbd> schließt die Suche, dann die Liste; der Fokus geht zurück zum Slot.
 
 Du kannst Plugins hinzufügen, entfernen, umsortieren und umgehen, während der Song spielt; die
 Änderung ist sofort zu hören. Ein Hall oder Echo klingt nach **Pause** noch kurz nach.

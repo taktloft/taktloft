@@ -1,0 +1,388 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The console mixer (mixer/): channel strips like an analog mixing desk. Every colour is a
+   token, so both themes (and pop-out windows, which get data-theme) work. */
+
+:root {
+  --console-bg: #c9ccd2;
+  --strip-bg: linear-gradient(#e4e6ea, #d4d7dc);
+  --strip-edge: #a9adb5;
+  --strip-highlight: #ffffff80;
+  --scribble-bg: #f6f1dc;
+  --scribble-text: #1b1b1f;
+  --fader-slot: #2a2b30;
+  --fader-cap: linear-gradient(#f2f2f2, #b9bcc2);
+  --fader-cap-line: #1b1b1f;
+  --scale-text: #44464d;
+  --knob-body: radial-gradient(circle at 35% 30%, #fafafa, #a6a9b0);
+  --knob-pointer: #e0702a;
+  --knob-arc: #e0702a;
+  --meter-bg: #1c1d21;
+  --meter-off: #34363c;
+  --meter-green: #2fbf5a;
+  --meter-yellow: #e8c547;
+  --meter-red: #e5484d;
+  --mute-on: #d9a400;
+  --solo-on: #2f7fd6;
+  --insert-slot-bg: #1f2024;
+  --insert-slot-text: #d8d8de;
+  --insert-slot-bypass: #6b6b74;
+  --strip-width: 78px;
+  --master-width: 96px;
+}
+
+:root[data-theme="dark"] {
+  --console-bg: #141518;
+  --strip-bg: linear-gradient(#26272c, #1e1f23);
+  --strip-edge: #0d0e10;
+  --strip-highlight: #ffffff14;
+  --scribble-bg: #d9d2b4;
+  --scribble-text: #16171a;
+  --fader-slot: #0b0b0d;
+  --fader-cap: linear-gradient(#5a5c63, #2e3036);
+  --fader-cap-line: #ffa25c;
+  --scale-text: #9a9aa4;
+  --knob-body: radial-gradient(circle at 35% 30%, #5d6068, #25262b);
+  --knob-pointer: #ffa25c;
+  --knob-arc: #ffa25c;
+  --meter-bg: #0b0b0d;
+  --meter-off: #23252a;
+  --insert-slot-bg: #0f1012;
+  --insert-slot-text: #c9c9d1;
+}
+
+.console {
+  display: flex;
+  flex: 1;
+  min-height: 0;
+  background: var(--console-bg);
+}
+
+.console .strips {
+  display: flex;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+}
+
+.channel-strip {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: none;
+  width: var(--strip-width);
+  min-height: 0;
+  padding: 6px 5px;
+  gap: 5px;
+  background: var(--strip-bg);
+  border-right: 1px solid var(--strip-edge);
+  box-shadow: inset 1px 0 0 var(--strip-highlight);
+}
+
+.channel-strip.master-strip {
+  width: var(--master-width);
+  border-left: 2px solid var(--strip-edge);
+}
+
+.channel-strip.selected {
+  box-shadow:
+    inset 1px 0 0 var(--strip-highlight),
+    inset 0 2px 0 var(--pressed-border);
+}
+
+/* Insert slots: little black label windows, like the insert section of a desk. */
+.insert-slots {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  max-height: 5.4em;
+  overflow-y: auto;
+}
+
+.insert-slot {
+  min-width: 0;
+  width: 100%;
+  height: 20px;
+  padding: 0 4px;
+  overflow: hidden;
+  border: 1px solid var(--strip-edge);
+  border-radius: 2px;
+  background: var(--insert-slot-bg);
+  color: var(--insert-slot-text);
+  font-size: 10px;
+  line-height: 1;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.insert-slot.bypassed {
+  color: var(--insert-slot-bypass);
+  text-decoration: line-through;
+}
+
+.insert-slot.add {
+  text-align: center;
+  color: var(--insert-slot-bypass);
+}
+
+.pan-row {
+  display: flex;
+  justify-content: center;
+  min-height: 36px;
+}
+
+.knob {
+  width: 36px;
+  height: 36px;
+  cursor: ns-resize;
+  touch-action: none;
+  border-radius: 50%;
+}
+
+.knob:focus-visible,
+.fader-input:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: 2px;
+}
+
+.knob-track {
+  fill: none;
+  stroke: var(--strip-edge);
+  stroke-width: 2;
+}
+
+.knob-arc {
+  fill: none;
+  stroke: var(--knob-arc);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.knob-body {
+  fill: #9a9da5;
+  stroke: var(--strip-edge);
+}
+
+.knob-pointer {
+  stroke: var(--knob-pointer);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.mute-solo {
+  display: flex;
+  justify-content: center;
+  gap: 4px;
+  min-height: 24px;
+}
+
+.mix-toggle {
+  min-width: 0;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1;
+}
+
+.mix-toggle.mute[aria-pressed="true"] {
+  background: var(--mute-on);
+  border-color: var(--mute-on);
+  color: #1b1b1f;
+}
+
+.mix-toggle.solo[aria-pressed="true"] {
+  background: var(--solo-on);
+  border-color: var(--solo-on);
+  color: #ffffff;
+}
+
+/* The fader takes the height that is left: a taller panel gives a longer fader. */
+.fader-row {
+  display: flex;
+  flex: 1;
+  min-height: 90px;
+  justify-content: center;
+  gap: 4px;
+}
+
+.fader {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 2px;
+}
+
+.fader-scale {
+  position: relative;
+  width: 18px;
+}
+
+.fader-mark {
+  position: absolute;
+  right: 0;
+  bottom: calc(var(--p) * (100% - 14px) + 7px);
+  transform: translateY(50%);
+  color: var(--scale-text);
+  font-size: 9px;
+  line-height: 1;
+}
+
+.fader-input {
+  appearance: none;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 22px;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.fader-input::-webkit-slider-runnable-track {
+  width: 6px;
+  border-radius: 3px;
+  background: var(--fader-slot);
+}
+
+.fader-input::-webkit-slider-thumb {
+  appearance: none;
+  width: 22px;
+  height: 14px;
+  margin-left: -8px;
+  border: 1px solid var(--strip-edge);
+  border-radius: 2px;
+  background:
+    linear-gradient(var(--fader-cap-line), var(--fader-cap-line)) center / 100% 2px no-repeat,
+    var(--fader-cap);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
+}
+
+.fader-input::-moz-range-track {
+  width: 6px;
+  border-radius: 3px;
+  background: var(--fader-slot);
+}
+
+.fader-input::-moz-range-thumb {
+  width: 22px;
+  height: 14px;
+  border: 1px solid var(--strip-edge);
+  border-radius: 2px;
+  background: var(--fader-cap);
+}
+
+.meter {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  padding: 0 2px;
+  background: var(--meter-bg);
+  border-radius: 2px;
+}
+
+.meter-canvas {
+  flex: 1;
+  min-height: 0;
+  width: auto;
+  image-rendering: pixelated;
+}
+
+.clip-led {
+  min-width: 0;
+  width: 10px;
+  height: 6px;
+  margin-top: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: 1px;
+  background: var(--meter-off);
+}
+
+.clip-led.on {
+  background: var(--meter-red);
+}
+
+.db-readout,
+.db-input {
+  width: 100%;
+  min-width: 0;
+  height: 22px;
+  padding: 0 2px;
+  border: 1px solid var(--strip-edge);
+  border-radius: 2px;
+  background: var(--meter-bg);
+  color: var(--insert-slot-text);
+  font: inherit;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  text-align: center;
+}
+
+/* The scribble strip: a strip of paper tape at the foot of the channel. */
+.scribble {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  width: 100%;
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid var(--strip-edge);
+  border-radius: 2px;
+  background: var(--scribble-bg);
+  color: var(--scribble-text);
+  font-size: 11px;
+  line-height: 1.1;
+  text-align: left;
+}
+
+.scribble .track-icon {
+  flex: none;
+  width: 14px;
+  height: 14px;
+}
+
+.scribble-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.scribble[aria-current="true"] {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: -2px;
+  font-weight: 600;
+}
+
+.master-label {
+  justify-content: center;
+  font-weight: 600;
+}
+
+.insert-popover {
+  position: fixed;
+  z-index: 20;
+  zoom: var(--ui-zoom, 1);
+  width: 300px;
+  max-height: 70vh;
+  overflow-y: auto;
+  background: var(--button);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+}
+
+.channel-strip button:focus-visible,
+.insert-popover button:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: 1px;
+}

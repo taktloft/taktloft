@@ -11,12 +11,15 @@
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
+    "test:panels": "node scripts/panels.mjs",
     "test:playback": "node scripts/playback.mjs",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --no-emit-readme --no-emit-prettier-ignore --silent"
   },
   "devDependencies": {
     "@inlang/paraglide-js": "3.2.2",
     "@inlang/plugin-message-format": "4.6.0",
+    "dockview": "8.9.1",
+    "dockview-core": "8.9.1",
     "playwright-core": "1.65.0",
     "solid-js": "1.9.19",
     "typescript": "7.0.2",

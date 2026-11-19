@@ -1,32 +1,8 @@
 /* SPDX-FileCopyrightText: 2026 Andreas Strasser */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The plugin inserts under a track's mixer strip (inserts.tsx). Colours come from the theme
+/* The plugin inserts of a channel (inserts.tsx), shown in the mixer's popover. Colours come from the theme
    variables in style.css, so both themes work. */
-
-.strip .mix-toggle,
-.fx-button {
-  flex: none;
-}
-
-.fx-button {
-  white-space: nowrap;
-  min-width: 0;
-  height: 22px;
-  padding: 0 6px;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1;
-}
-
-.fx-button[aria-expanded="true"],
-.fx-button.has-inserts {
-  border-color: var(--pressed-border);
-}
-
-.fx-button[aria-expanded="true"] {
-  background: var(--pressed);
-}
 
 .inserts {
   display: flex;

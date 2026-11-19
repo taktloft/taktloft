@@ -21,4 +21,10 @@ never changes the file you open.
   is the key labelled Z, on English, German and French keyboards alike. Keys you press with
   <kbd>AltGr</kbd> always type characters (such as @ or € on a German keyboard) and are never
   shortcuts.
+- **The panels sit where Guitar Pro's do, with similar keys.** The edit palette is on the left
+  (<kbd>F2</kbd>, as in Guitar Pro), the inspector on the right (<kbd>F6</kbd>; Guitar Pro uses
+  <kbd>F5</kbd> and <kbd>F6</kbd> for its sidebars, but <kbd>F5</kbd> reloads a page in a browser,
+  so Taktloft doesn't use it) and the mixer at the bottom (<kbd>F8</kbd>, Guitar Pro's global
+  view). Drag any of them elsewhere, or press a key twice to hide it
+  ([panels](/getting-started/panels/)).
 - **One long line.** For now the song is shown as one horizontal line; a page view follows.

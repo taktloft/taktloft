@@ -5,21 +5,30 @@
 // and dark theme, and latency measurements (ADR 0004).
 
 import "./style.css";
-import { createComponent, createSignal } from "solid-js";
+import { createComponent } from "solid-js";
+import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
+import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, setLanguage } from "./i18n";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
-import { CommandKind, decodeAtlas, type TrackInfo } from "./protocol";
+import { CommandKind, decodeAtlas } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
-import { dbText, TrackList } from "./tracks";
+import { inspectorPanel } from "./inspector/inspector";
+import { mixerPanel } from "./mixer/mixer";
+import { palettePanel } from "./palette/palette";
+import { installShortcuts } from "./shell/commands";
+import { createDock } from "./shell/dock";
+import { popoutKeyHandlers, syncWindows } from "./shell/popout";
+import { registerPanel, registerSection } from "./shell/registry";
+import { ViewMenu } from "./shell/viewmenu";
+import { dbText } from "./tracks";
 import {
   connect,
   type MixChange,
-  type MixState,
   OpenFailure,
   type OpenProblem,
   type PlaybackStatus,
@@ -47,9 +56,7 @@ const metronomeVolume = document.getElementById("metronome-volume") as HTMLInput
 const countInBox = document.getElementById("count-in") as HTMLInputElement;
 const loopButton = document.getElementById("loop") as HTMLButtonElement;
 const playbackStatus = document.getElementById("playback")!;
-const tracksToggle = document.getElementById("tracks-toggle") as HTMLButtonElement;
 const pageViewButton = document.getElementById("page-view") as HTMLButtonElement;
-const tracksPanel = document.getElementById("tracks")!;
 const message = document.getElementById("message")!;
 const messageText = document.getElementById("message-text")!;
 const messageClose = document.getElementById("message-close") as HTMLButtonElement;
@@ -73,8 +80,6 @@ document.getElementById("metronome-label")!.textContent = m.metronome();
 document.getElementById("count-in-label")!.textContent = m.countIn();
 loopButton.textContent = m.loop();
 loopButton.title = m.loopTooltip();
-tracksToggle.textContent = m.tracks();
-tracksToggle.title = m.tracksTooltip();
 pageViewButton.textContent = m.pageView();
 pageViewButton.title = m.pageViewTooltip();
 messageClose.textContent = "×";
@@ -83,6 +88,77 @@ messageClose.setAttribute("aria-label", m.dismiss());
 dropOverlay.textContent = m.dropHint();
 
 const transport = connect();
+
+// ---- The app store and the dock ------------------------------------------------------------
+
+/** The plugin inserts of the open song. */
+const inserts = createInsertsController(transport);
+
+/** The mixer's limits, as in `player::mix` (decibels). */
+const MIN_DB = -60;
+const MAX_DB = 6;
+
+/** A change from the strips: shown at once, sent to the engine as it comes. */
+function changeMix(track: number | null, change: MixChange): void {
+  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
+  if (track === null) {
+    if (change.master !== undefined) app.set("mixer", "master", clamp(change.master, MIN_DB, MAX_DB));
+  } else {
+    const current = app.state.mixer.tracks[track];
+    if (!current) return;
+    const next = { ...current };
+    if (change.volume !== undefined) next.volume = clamp(change.volume, MIN_DB, MAX_DB);
+    if (change.pan !== undefined) next.pan = clamp(change.pan, -1, 1);
+    if (change.mute !== undefined) next.mute = change.mute;
+    if (change.solo !== undefined) next.solo = change.solo;
+    app.set("mixer", "tracks", track, next);
+  }
+  void transport.setMixer(track, change).catch(() => undefined);
+}
+
+function loadTheme(): "light" | "dark" {
+  const stored = localStorage.getItem("theme");
+  if (stored === "dark" || stored === "light") return stored;
+  return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+}
+
+const actions: AppActions = {
+  setMix: changeMix,
+  showTracks: (shown) => view.showTracks(shown),
+  selectTrack: (track) => app.set("selection", "track", track),
+  togglePlay: () => togglePlay(),
+  focusScore: () => {
+    // From a pop-out window the main window comes first.
+    window.focus();
+    canvas.focus();
+  },
+  showMessage: (text) => showMessage(text),
+  setSelection: (selection) => app.set("selection", selection),
+  setInspector: (data) => app.set("inspector", data ? reconcile(data) : null),
+};
+const app = createAppStore(transport, actions, inserts, {
+  theme: loadTheme(),
+  uiSize: loadUiSize(),
+  scoreSize: loadScoreSize(),
+});
+
+registerPanel(palettePanel);
+registerPanel(inspectorPanel);
+registerPanel(mixerPanel);
+
+// The old "trackPanel" preference is gone: the track list lives in the inspector now.
+try {
+  localStorage.removeItem("trackPanel");
+} catch {
+  // Only a preference.
+}
+// The interface size first: the panels' default sizes follow it.
+applyUiSize(loadUiSize());
+// The dock takes the score canvas out of its holder: before the renderer is made.
+const dock = createDock(document.getElementById("dock")!, app);
+render(() => createComponent(ViewMenu, { dock, app }), document.getElementById("view-controls")!);
+installShortcuts(dock, app);
+
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
 // The view the song was last shown in.
@@ -94,7 +170,6 @@ try {
 pageViewButton.setAttribute("aria-pressed", String(view.isPage));
 // ---- Settings: interface size and the zoom a song opens with ------------------------------
 
-applyUiSize(loadUiSize());
 let defaultZoom = loadScoreSize() / 100;
 view.zoom = defaultZoom;
 render(
@@ -102,10 +177,13 @@ render(
     createComponent(SettingsButton, {
       onUiSize: (percent: number) => {
         applyUiSize(percent);
+        app.set("ui", "uiSize", percent);
+        syncWindows(dock);
         view.resize();
       },
       onScoreSize: (percent: number) => {
         defaultZoom = percent / 100;
+        app.set("ui", "scoreSize", percent);
         view.setZoom(defaultZoom);
       },
     }),
@@ -120,10 +198,11 @@ function applyTheme(name: "light" | "dark"): void {
   renderer.theme = name === "dark" ? DARK : LIGHT;
   document.documentElement.dataset.theme = name;
   themeButton.textContent = name === "dark" ? m.themeLight() : m.themeDark();
+  app.set("ui", "theme", name);
+  syncWindows(dock);
   view.requestDraw();
 }
-const saved = localStorage.getItem("theme");
-applyTheme(saved === "dark" || saved === "light" ? saved : media.matches ? "dark" : "light");
+applyTheme(loadTheme());
 media.addEventListener("change", (e) => {
   if (!localStorage.getItem("theme")) applyTheme(e.matches ? "dark" : "light");
 });
@@ -171,8 +250,22 @@ function showPlayback(state: PlaybackStatus | null): void {
       : m.playingBar({ bar: state.bar + 1 });
 }
 
+let meterReset: ReturnType<typeof setTimeout> | undefined;
+
+/** The meters fall to silence (they animate themselves), then the column goes away. */
+function settleMeters(): void {
+  clearTimeout(meterReset);
+  const tracks = app.state.mixer.tracks.map(() => 0);
+  if (app.state.meters) app.set("meters", { tracks, master: [0, 0] });
+  meterReset = setTimeout(() => {
+    if (!playing) app.set("meters", null);
+  }, 2500);
+}
+
 function stopped(): void {
   playing = false;
+  app.set("playback", { playing: false, status: { state: "stopped" } });
+  settleMeters();
   view.playhead = null;
   showPlayback(null);
   view.requestDraw();
@@ -191,6 +284,14 @@ async function follow(): Promise<void> {
       view.setPlayhead(state.x, state.bar);
       view.followPlayhead();
       view.requestDraw();
+    }
+    app.set("playback", "status", state);
+    // The engine reports the peak levels since the last poll while playing (an older one
+    // doesn't: then there are no meters).
+    const meters = (state as { meters?: MeterFrame }).meters;
+    if (meters) {
+      clearTimeout(meterReset);
+      app.set("meters", meters);
     }
     showPlayback(state);
     await nextFrame();
@@ -219,6 +320,7 @@ async function togglePlay(): Promise<void> {
     return;
   }
   playing = true;
+  app.set("playback", { playing: true, speed: Number(speedSelect.value) });
   showPlayback(null);
   void follow();
 }
@@ -299,6 +401,7 @@ function problemText(problem: OpenProblem): string {
 function showTitle(fileName: string | null): void {
   const song = view.system?.title || fileName || "";
   titleElement.textContent = song;
+  app.set("song", { title: view.system?.title ?? "", fileName });
   transport.setTitle(song ? m.windowTitle({ song }) : m.title());
 }
 
@@ -353,17 +456,14 @@ transport.onDrop(
   (over) => (dropOverlay.hidden = !over),
 );
 
-// ---- Track list --------------------------------------------------------------------------
+// ---- Track list and mixer state ----------------------------------------------------------
 
-const [tracks, setTracks] = createSignal<TrackInfo[]>([]);
-view.onSystem = (system) => setTracks(system.tracks);
-
-const [mix, setMix] = createSignal<MixState>({ master: 0, metronome: 0, tracks: [] });
+view.onSystem = (system) => app.set("song", "tracks", reconcile(system.tracks));
 
 /** Loads the mixer of the open song (it starts from the file, or what was saved for it). */
 async function refreshMixer(): Promise<void> {
   try {
-    setMix(await transport.mixer());
+    app.set("mixer", reconcile(await transport.mixer()));
     // The metronome's level is the user's, not the song's: it goes to every song.
     void transport.setMixer(null, { metronome: metronomeDb }).catch(() => undefined);
   } catch {
@@ -403,32 +503,7 @@ showMetronomeVolume();
 metronomeVolume.addEventListener("input", () => setMetronomeDb(Number(metronomeVolume.value)));
 metronomeVolume.addEventListener("dblclick", () => setMetronomeDb(0));
 
-/** The mixer's limits, as in `player::mix` (decibels). */
-const MIN_DB = -60;
-const MAX_DB = 6;
-
-/** A change from the strips: shown at once, sent to the engine as it comes. */
-function changeMix(track: number | null, change: MixChange): void {
-  const clamp = (value: number, low: number, high: number) => Math.max(low, Math.min(high, value));
-  setMix((current) => {
-    if (track === null) {
-      return change.master === undefined ? current : { ...current, master: clamp(change.master, MIN_DB, MAX_DB) };
-    }
-    const tracks = current.tracks.slice();
-    if (!tracks[track]) return current;
-    const next = { ...tracks[track], ...change };
-    next.volume = clamp(next.volume, MIN_DB, MAX_DB);
-    next.pan = clamp(next.pan, -1, 1);
-    tracks[track] = next;
-    return { ...current, tracks };
-  });
-  void transport.setMixer(track, change).catch(() => undefined);
-}
-
 void refreshMixer();
-
-/** The plugin inserts of the open song. */
-const inserts = createInsertsController(transport);
 
 /** Loads the song's inserts; says which saved plugins are no longer installed. */
 async function refreshInserts(): Promise<void> {
@@ -438,38 +513,15 @@ async function refreshInserts(): Promise<void> {
 }
 void refreshInserts();
 
-render(
-  () =>
-    createComponent(TrackList, {
-      tracks,
-      mix,
-      onMix: changeMix,
-      inserts,
-      onShow: (shown: number[] | null) => void view.showTracks(shown),
-      onLeave: () => canvas.focus(),
-    }),
-  tracksPanel,
-);
-
-function setPanelOpen(open: boolean): void {
-  tracksPanel.hidden = !open;
-  tracksToggle.setAttribute("aria-pressed", String(open));
-  try {
-    localStorage.setItem("trackPanel", open ? "open" : "closed");
-  } catch {
-    // Only a preference.
-  }
-}
-
-setPanelOpen(localStorage.getItem("trackPanel") !== "closed");
-tracksToggle.addEventListener("click", () => setPanelOpen(tracksToggle.getAttribute("aria-pressed") !== "true"));
-
 // ---- Input -------------------------------------------------------------------------------
 
-window.addEventListener("keydown", (event) => {
-  if (event.target instanceof HTMLInputElement || event.target instanceof HTMLSelectElement) return;
+/** The keys of the score and the song, for the main window and every pop-out window. */
+function handleGlobalKey(event: KeyboardEvent): void {
+  // `tagName`, not instanceof: the target may belong to a pop-out window (another realm).
+  const tag = (event.target as Element | null)?.tagName;
+  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
   // Space and Enter on a focused button press that button, nothing else.
-  if (event.target instanceof HTMLButtonElement && (event.key === " " || event.key === "Enter")) return;
+  if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
   const action = resolve(event);
   if (!action) return;
   event.preventDefault();
@@ -517,7 +569,9 @@ window.addEventListener("keydown", (event) => {
       void chooseSong();
       break;
   }
-});
+}
+window.addEventListener("keydown", handleGlobalKey);
+popoutKeyHandlers.push(handleGlobalKey);
 
 canvas.addEventListener("mousedown", (event) => {
   const rect = canvas.getBoundingClientRect();
@@ -654,6 +708,9 @@ function startKeyboardTest(): void {
 // For test harnesses (Playwright, the desktop app's --bench-keys).
 const harness = {
   view,
+  app,
+  dock,
+  registerSection,
   benchKeys,
   benchIpc,
   firstPage: 0,

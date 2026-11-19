@@ -15,11 +15,11 @@ use synth::SoundFont;
 
 use audio::MASTER;
 
-use crate::Catalog;
 use crate::saved::{self, SavedInsert, SavedSong, SongKey};
 use crate::{
     AudioStats, InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Status, initial_mix,
 };
+use crate::{Catalog, Meters};
 
 /// The SoundFont the app plays with (plan §12.6).
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
@@ -677,6 +677,11 @@ impl Session {
     pub fn status(&mut self) -> Status {
         self.player.as_mut().map_or(Status::Stopped, Player::status)
     }
+
+    /// The levels since the last call, for the level meters; `None` while nothing plays.
+    pub fn meters(&self) -> Option<Meters> {
+        self.player.as_ref().and_then(Player::meters)
+    }
 }
 
 /// `text` as a JSON string.
@@ -698,19 +703,33 @@ pub fn json_string(text: &str) -> String {
 /// The status as JSON for the UI: `{"state":"stopped"}`,
 /// `{"state":"countIn","beat":1,"beats":4}` or
 /// `{"state":"playing","bar":3,"offset":0.25,"x":123.5}`, with `x` from `playhead_x`
-/// (staff spaces from the system start).
-pub fn status_json(status: Status, playhead_x: impl FnOnce(usize, f64) -> Option<f32>) -> String {
+/// (staff spaces from the system start). While playing or counting in, `meters` (if any) adds
+/// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll.
+pub fn status_json(
+    status: Status,
+    playhead_x: impl FnOnce(usize, f64) -> Option<f32>,
+    meters: Option<&Meters>,
+) -> String {
+    let meters = meters.map_or(String::new(), |m| {
+        let tracks: Vec<String> = m.tracks.iter().map(|v| format!("{v:.4}")).collect();
+        format!(
+            r#","meters":{{"tracks":[{}],"master":[{:.4},{:.4}]}}"#,
+            tracks.join(","),
+            m.master[0],
+            m.master[1]
+        )
+    });
     match status {
         Status::Stopped => r#"{"state":"stopped"}"#.to_string(),
         Status::CountIn { beat, beats } => {
-            format!(r#"{{"state":"countIn","beat":{beat},"beats":{beats}}}"#)
+            format!(r#"{{"state":"countIn","beat":{beat},"beats":{beats}{meters}}}"#)
         }
         Status::Playing(cursor) => {
             let x = playhead_x(cursor.bar, cursor.offset)
                 .filter(|x| x.is_finite())
                 .map_or("null".to_string(), |x| format!("{x:.3}"));
             format!(
-                r#"{{"state":"playing","bar":{},"offset":{:.6},"x":{x}}}"#,
+                r#"{{"state":"playing","bar":{},"offset":{:.6},"x":{x}{meters}}}"#,
                 cursor.bar, cursor.offset
             )
         }
@@ -730,5 +749,35 @@ pub fn settings_from(param: impl Fn(&str) -> Option<f64>) -> Settings {
         count_in: param("countIn").is_some_and(|v| v != 0.0),
         looping,
         ..Settings::default()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn meters() -> Meters {
+        Meters {
+            tracks: vec![0.1, 0.5],
+            master: [0.25, 1.0],
+        }
+    }
+
+    #[test]
+    fn status_json_adds_the_meters_while_playing_and_counting_in() {
+        let status = Status::CountIn { beat: 1, beats: 4 };
+        assert_eq!(
+            status_json(status, |_, _| None, Some(&meters())),
+            r#"{"state":"countIn","beat":1,"beats":4,"meters":{"tracks":[0.1000,0.5000],"master":[0.2500,1.0000]}}"#
+        );
+        assert_eq!(
+            status_json(status, |_, _| None, None),
+            r#"{"state":"countIn","beat":1,"beats":4}"#
+        );
+        // Stopped has no meters, even if some are passed.
+        assert_eq!(
+            status_json(Status::Stopped, |_, _| None, Some(&meters())),
+            r#"{"state":"stopped"}"#
+        );
     }
 }

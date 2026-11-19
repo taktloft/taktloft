@@ -21,5 +21,11 @@ geht und was Taktloft aus einer Datei noch nicht lesen kann. Taktloft
   <kbd>Strg</kbd>+<kbd>Z</kbd> ist die Taste mit dem Z, auf deutschen, englischen und
   französischen Tastaturen gleichermaßen. Tasten, die du mit <kbd>AltGr</kbd> drückst,
   tippen immer Zeichen (etwa @ oder €) und sind nie Tastenkürzel.
+- **Die Bereiche sitzen dort, wo sie in Guitar Pro sind, mit ähnlichen Tasten.** Die
+  Bearbeitungspalette links (<kbd>F2</kbd>, wie in Guitar Pro), der Inspektor rechts
+  (<kbd>F6</kbd>; Guitar Pro nutzt <kbd>F5</kbd> und <kbd>F6</kbd> für seine Seitenleisten, aber
+  <kbd>F5</kbd> lädt in einem Browser die Seite neu, deshalb nutzt Taktloft sie nicht) und das
+  Mischpult unten (<kbd>F8</kbd>, Guitar Pros globale Ansicht). Zieh jeden Bereich woandershin,
+  oder drück eine Taste zweimal, um ihn auszublenden ([Bereiche](/de/getting-started/panels/)).
 - **Eine lange Zeile.** Vorerst wird der Song als eine waagrechte Zeile gezeigt; eine
   Seitenansicht folgt.
