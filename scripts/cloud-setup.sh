@@ -1,0 +1,64 @@
+#!/usr/bin/env bash
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Sets up a Claude Code cloud session (Ubuntu 24.04, as root) to build, test and play
+# Taktloft: the same system libraries as CI (.github/workflows/ci.yml), cargo-deny, the UI
+# and handbook dependencies, the SoundFont and a first build. The cloud environment's own
+# setup script only calls this file, so changes here go through review like any code.
+#
+#   scripts/cloud-setup.sh          # full setup; safe to run again
+#   scripts/cloud-setup.sh audio    # start a PulseAudio null sink for playback tests
+#
+# The tools are required: if they can't be installed, the script fails and the session
+# doesn't start. The project steps are not: a broken build on main mustn't keep a session
+# out that could fix it, so their failures are only reported.
+
+set -euo pipefail
+cd "$(dirname "$0")/.."
+
+# Playback needs an audio device; a null sink plays into silence (ui/scripts/playback.mjs).
+# A setup script mustn't leave daemons running, so a session starts this when it needs it.
+if [ "${1:-}" = audio ]; then
+    pactl info >/dev/null 2>&1 ||
+        pulseaudio -D --exit-idle-time=-1 -n --load=module-null-sink --load=module-native-protocol-unix
+    exit 0
+fi
+
+export DEBIAN_FRONTEND=noninteractive
+cargo_deny=0.21.0
+
+# ALSA for cpal (ADR 0002), WebKitGTK and GTK 3 for Tauri (ADR 0004), PulseAudio and its ALSA
+# plugin for the null sink.
+apt-get update -q
+apt-get install -y -q libasound2-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev \
+    pulseaudio libasound2-plugins
+
+rustup component add rustfmt clippy
+# The prebuilt binary; versions before 0.19 can't fetch the advisory database through the
+# cloud proxy (knowledge/rust-crates.md).
+if ! cargo deny --version 2>/dev/null | grep -q " $cargo_deny\$"; then
+    dir=$(mktemp -d)
+    name=cargo-deny-$cargo_deny-x86_64-unknown-linux-musl
+    curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/$cargo_deny/$name.tar.gz" |
+        tar xz -C "$dir"
+    install -m 755 "$dir/$name/cargo-deny" "$HOME/.cargo/bin/cargo-deny"
+fi
+
+# ui/scripts/*.mjs look for /usr/bin/chromium unless CHROMIUM is set.
+[ -e /usr/bin/chromium ] || ln -s "$(command -v google-chrome)" /usr/bin/chromium
+
+failed=()
+step() {
+    echo "== $1"
+    shift
+    "$@" || failed+=("$*")
+}
+step "UI (the desktop app embeds it)" sh -c "cd ui && npm ci --no-audit --no-fund && npm run build"
+step "Handbook dependencies" sh -c "cd handbook && npm ci --no-audit --no-fund"
+step "SoundFont (38 MB)" bash apps/desktop/scripts/fetch-sounds.sh
+step "Rust build" sh -c "cargo fetch && cargo build --workspace --all-targets"
+
+if [ ${#failed[@]} -gt 0 ]; then
+    printf 'cloud-setup: failed, session starts anyway: %s\n' "${failed[@]}" >&2
+fi

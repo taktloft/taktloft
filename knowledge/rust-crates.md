@@ -168,7 +168,7 @@ passes. Details on NAM implementations, including the ones not chosen:
   default `workspace`, PR#826). `advisories.git-fetch-with-cli` is deprecated in 0.21 and has
   done nothing since PR#830; with it, 0.21 rejects the config. **verified**: own runs and the
   [changelog](https://github.com/EmbarkStudios/cargo-deny/blob/0.21.0/CHANGELOG.md),
-  2026-11-19. The cloud environment's setup script installs 0.21.0.
+  2026-11-19. `scripts/cloud-setup.sh` installs 0.21.0.
 - Loro 1.18.0 is out and no longer depends on `im` (so `bitmaps`, `sized-chunks` go too);
   `cargo update -p loro` builds and passes the tests. Not adopted yet. **verified**:
   `cargo update --dry-run`, own test run, 2026-11-19
