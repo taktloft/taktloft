@@ -8,8 +8,8 @@ sidebar:
 ---
 
 Taktloft gibt es als Installer für Windows und als `.deb`-Paket oder AppImage für Linux. Die
-Klänge sind dabei: Jeder Installer enthält die SoundFont *MuseScore General*, Songs spielen
-also gleich nach der Installation. Eine öffentliche Download-Seite gibt es noch nicht; bis zur
+Klänge sind dabei: Jeder Installer enthält die SoundFont *MuseScore General* und das *Taktloft
+Rock Kit*, ein gesampeltes Schlagzeug, Songs spielen also gleich nach der Installation. Eine öffentliche Download-Seite gibt es noch nicht; bis zur
 ersten Version werden die Installer nur zum Testen weitergegeben. Du kannst Taktloft jederzeit
 [aus dem Quellcode bauen](#aus-dem-quellcode-bauen).
 
@@ -52,9 +52,10 @@ apt install libfuse2`).
 
 ## Klänge prüfen
 
-Starte Taktloft mit `--check-sounds`, um zu sehen, welche SoundFont es verwendet und ob sie
-sich laden lässt: Es gibt die Datei und die Ladezeit aus und beendet sich, ohne ein Fenster
-zu öffnen.
+Starte Taktloft mit `--check-sounds`, um zu sehen, welche SoundFont und welches Schlagzeug-Kit
+es verwendet und ob sie sich laden lassen: Es gibt die Dateien, die Ladezeiten und die Größe
+des Kits aus und beendet sich, ohne ein Fenster zu öffnen (fehlt eines von beiden, meldet es
+einen Fehler).
 
 ```sh
 taktloft-desktop --check-sounds
@@ -68,6 +69,12 @@ Um mit einer anderen SoundFont zu spielen, starte Taktloft mit `--soundfont
 pfad/zur/datei.sf3` oder setze die Umgebungsvariable `TAKTLOFT_SOUNDFONT` auf die Datei.
 Lizenz und Danksagungen von *MuseScore General* (frei, MIT-Lizenz) liegen daneben, in
 `sounds/MuseScore_General_License.md`.
+
+Das Schlagzeug-Kit, `Taktloft_Rock_Kit.zip`, wird genauso gesucht: `--kit pfad/zum/kit.zip`,
+die Umgebungsvariable `TAKTLOFT_KIT` oder der Ordner `sounds`. Es ist aus *MuldjordKit3* von
+Lars Muldjord gemacht und steht unter der Lizenz CC BY 4.0, siehe
+[Danksagungen und Lizenzen](/de/reference/credits/). In dieser Version spielt das Schlagzeug
+noch die SoundFont; das Kit wird geladen und liegt für die nächste Version bereit.
 
 ## Aus dem Quellcode bauen
 
@@ -98,15 +105,22 @@ Die App liegt dann in `target/release/`: `taktloft-desktop` (unter Windows
 
 ### Klänge
 
-Ein selbst gebautes Taktloft enthält die SoundFont nicht. So kommt sie dorthin, wo die App sie
-findet, nach `target/release/sounds/` (lädt etwa 38 MB vom Server von MuseScore und prüft die
-Datei):
+Ein selbst gebautes Taktloft enthält weder die SoundFont noch das Schlagzeug-Kit. So kommen
+sie dorthin, wo die App sie findet, nach `target/release/sounds/` (lädt etwa 38 MB vom Server
+von MuseScore und das Kit, etwa 16 MB, mit der GitHub-CLI `gh` aus den Releases des Projekts
+und prüft beide Dateien):
 
 ```sh
 bash apps/desktop/scripts/fetch-sounds.sh
 mkdir -p target/release/sounds
-cp apps/desktop/sounds/MuseScore_General.sf3 target/release/sounds/
+cp apps/desktop/sounds/MuseScore_General.sf3 apps/desktop/sounds/Taktloft_Rock_Kit.zip target/release/sounds/
 ```
+
+Ohne `gh` (oder ohne Zugriff) baust du das Kit selbst: Lade *MuldjordKit3* von
+[DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), führe dann
+`cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` aus und
+setze `TAKTLOFT_KIT_SOURCE` auf das Ergebnis, bevor du das Skript startest. `--no-kit`
+überspringt das Kit; die App läuft dann ohne.
 
 Du kannst `MuseScore_General.sf3` auch von Hand vom
 [Download-Server von MuseScore](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)

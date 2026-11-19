@@ -25,23 +25,43 @@ use crate::{
 pub const FONT_FILE: &str = "MuseScore_General.sf3";
 /// Environment variable naming a SoundFont file.
 pub const FONT_VARIABLE: &str = "TAKTLOFT_SOUNDFONT";
+/// The drum kit the app plays with (ADR 0006).
+pub const KIT_FILE: &str = "Taktloft_Rock_Kit.zip";
+/// Environment variable naming a drum kit file.
+pub const KIT_VARIABLE: &str = "TAKTLOFT_KIT";
 
 /// The SoundFont to use: `explicit`, else `$TAKTLOFT_SOUNDFONT`, else
 /// `sounds/MuseScore_General.sf3` next to the program, in `resources` (where the installer put
 /// it: the desktop app passes Tauri's resource directory, e.g. `/usr/lib/Taktloft` from the
 /// Linux packages) or in the working directory.
 pub fn find_soundfont(explicit: Option<&Path>, resources: Option<&Path>) -> Option<PathBuf> {
+    find_sound(FONT_FILE, FONT_VARIABLE, explicit, resources)
+}
+
+/// The drum kit to use, searched like the SoundFont: `explicit`, else `$TAKTLOFT_KIT`, else
+/// `sounds/Taktloft_Rock_Kit.zip` next to the program, in `resources` or in the working
+/// directory.
+pub fn find_kit(explicit: Option<&Path>, resources: Option<&Path>) -> Option<PathBuf> {
+    find_sound(KIT_FILE, KIT_VARIABLE, explicit, resources)
+}
+
+fn find_sound(
+    file: &str,
+    variable: &str,
+    explicit: Option<&Path>,
+    resources: Option<&Path>,
+) -> Option<PathBuf> {
     if let Some(path) = explicit {
         return Some(path.to_path_buf());
     }
-    if let Some(path) = std::env::var_os(FONT_VARIABLE) {
+    if let Some(path) = std::env::var_os(variable) {
         return Some(PathBuf::from(path));
     }
     let next_to_program = std::env::current_exe()
         .ok()
-        .and_then(|exe| exe.parent().map(|dir| dir.join("sounds").join(FONT_FILE)));
-    let installed = resources.map(|dir| dir.join("sounds").join(FONT_FILE));
-    let here = Path::new("sounds").join(FONT_FILE);
+        .and_then(|exe| exe.parent().map(|dir| dir.join("sounds").join(file)));
+    let installed = resources.map(|dir| dir.join("sounds").join(file));
+    let here = Path::new("sounds").join(file);
     next_to_program
         .into_iter()
         .chain(installed)
@@ -59,9 +79,18 @@ enum Font {
     Failed(String),
 }
 
-/// A player whose SoundFont loads in the background.
+enum KitState {
+    /// No kit was asked for.
+    Unset,
+    Loading(Receiver<Result<Arc<sampler::Kit>, String>>),
+    Ready(Arc<sampler::Kit>),
+    Failed(String),
+}
+
+/// A player whose SoundFont and drum kit load in the background.
 pub struct Session {
     font: Font,
+    kit: KitState,
     /// How long loading the SoundFont took and when it was done, once it has loaded.
     font_loaded: Option<(Duration, Instant)>,
     request: OutputRequest,
@@ -111,6 +140,7 @@ impl Session {
         };
         Session {
             font,
+            kit: KitState::Unset,
             font_loaded: None,
             request,
             player: None,
@@ -406,6 +436,68 @@ impl Session {
         }
         self.mix = Some(mix);
         self.write_settings();
+    }
+
+    /// Starts loading the drum kit (from [`find_kit`]) on another thread; `None` records that
+    /// there is none. Drums don't play it yet (ADR 0006, step 3).
+    pub fn load_kit(&mut self, path: Option<PathBuf>) {
+        self.kit = match path {
+            None => KitState::Failed(format!(
+                "no drum kit found: put {KIT_FILE} into a folder \"sounds\" next to the program, or name one in {KIT_VARIABLE}"
+            )),
+            Some(path) => {
+                let (send, receive) = channel();
+                std::thread::spawn(move || {
+                    let loaded = sampler::load(&path)
+                        .map(Arc::new)
+                        .map_err(|e| format!("{}: {e}", path.display()));
+                    let _ = send.send(loaded);
+                });
+                KitState::Loading(receive)
+            }
+        };
+    }
+
+    /// Whether the drum kit is still loading.
+    pub fn kit_loading(&mut self) -> bool {
+        if let KitState::Loading(receive) = &self.kit {
+            match receive.try_recv() {
+                Ok(Ok(kit)) => self.kit = KitState::Ready(kit),
+                Ok(Err(error)) => self.kit = KitState::Failed(error),
+                Err(std::sync::mpsc::TryRecvError::Empty) => return true,
+                Err(std::sync::mpsc::TryRecvError::Disconnected) => {
+                    self.kit = KitState::Failed("loading the drum kit failed".into());
+                }
+            }
+        }
+        false
+    }
+
+    /// Waits until the drum kit has loaded; the error says why it didn't (or that none was
+    /// asked for).
+    pub fn wait_for_kit(&mut self) -> Result<Arc<sampler::Kit>, String> {
+        if let KitState::Loading(receive) = &self.kit {
+            self.kit = match receive.recv() {
+                Ok(Ok(kit)) => KitState::Ready(kit),
+                Ok(Err(error)) => KitState::Failed(error),
+                Err(_) => KitState::Failed("loading the drum kit failed".into()),
+            };
+        }
+        match &self.kit {
+            KitState::Ready(kit) => Ok(Arc::clone(kit)),
+            KitState::Failed(error) => Err(error.clone()),
+            _ => Err("no drum kit was asked for".into()),
+        }
+    }
+
+    /// What the loaded drum kit is and what loading it took; `None` while it loads or if it
+    /// failed.
+    pub fn kit_info(&mut self) -> Option<sampler::KitInfo> {
+        self.kit_loading();
+        match &self.kit {
+            KitState::Ready(kit) => Some(kit.info().clone()),
+            _ => None,
+        }
     }
 
     /// Whether the SoundFont is still loading (a play would wait for it).

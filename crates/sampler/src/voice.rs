@@ -15,6 +15,8 @@ use crate::decode::{PAD_FRONT, Sample};
 pub(crate) const FAST_FADE: f32 = 0.006;
 /// Fade of every voice on `AllNotesOff` (30 ms).
 pub(crate) const KILL_FADE: f32 = 0.030;
+/// 1.0 in the fixed-point positions.
+const ONE: u64 = 1 << 32;
 /// -90 dB: a releasing voice below this is over.
 const FLOOR: f32 = 3.162_277_7e-5;
 
@@ -52,9 +54,10 @@ pub(crate) struct Voice {
     pub off_fast: bool,
     /// Counts up with every note started, to find the oldest voice.
     pub age: u64,
-    pos: f64,
-    end: f64,
-    step: f64,
+    /// Position, end and step in frames, as fixed point with 32 fractional bits.
+    pos: u64,
+    end: u64,
+    step: u64,
     copy: bool,
     gain_l: f32,
     gain_r: f32,
@@ -77,9 +80,9 @@ impl Voice {
         off_by: 0,
         off_fast: true,
         age: 0,
-        pos: 0.0,
-        end: 0.0,
-        step: 1.0,
+        pos: 0,
+        end: 0,
+        step: ONE,
         copy: false,
         gain_l: 0.0,
         gain_r: 0.0,
@@ -109,7 +112,9 @@ impl Voice {
         let gain = region.gain * velocity_gain / 32768.0;
         let cents = (f64::from(key) - f64::from(region.keycenter)) * f64::from(region.keytrack)
             + f64::from(region.cents);
-        let step = f64::from(sample.rate) / f64::from(rate) * (cents / 1200.0).exp2();
+        let step = (f64::from(sample.rate) / f64::from(rate) * (cents / 1200.0).exp2() * ONE as f64)
+            .round()
+            .max(1.0) as u64;
         let offset = (region.offset as usize).min(sample.frames);
         let end = if region.end == u32::MAX {
             sample.frames
@@ -128,10 +133,10 @@ impl Voice {
             off_by: region.off_by,
             off_fast: region.fast_off,
             age,
-            pos: offset as f64,
-            end: end as f64,
+            pos: (offset as u64) << 32,
+            end: (end as u64) << 32,
             step,
-            copy: step == 1.0,
+            copy: step == ONE,
             gain_l: gain * region.pan_l,
             gain_r: gain * region.pan_r,
             stage: Stage::Sustain,
@@ -244,8 +249,12 @@ impl Voice {
         let total = out_l.len();
         let mut done = 0;
         while done < total && self.active {
-            let until_end = ((self.end - self.pos) / self.step).ceil();
-            if until_end < 1.0 {
+            let until_end = if self.pos >= self.end {
+                0
+            } else {
+                (self.end - self.pos).div_ceil(self.step)
+            };
+            if until_end < 1 {
                 self.active = false;
                 break;
             }
@@ -314,7 +323,7 @@ fn mix<const CH: usize>(v: &mut Voice, data: &[i16], out_l: &mut [f32], out_r: &
     let mut level = v.level;
     let mut pos = v.pos;
     if v.copy {
-        let mut i = pos as usize;
+        let mut i = (pos >> 32) as usize;
         for (l, r) in out_l.iter_mut().zip(out_r.iter_mut()) {
             let at = (i + PAD_FRONT) * CH;
             let (a, b) = (f32::from(data[at]), f32::from(data[at + CH - 1]));
@@ -323,12 +332,12 @@ fn mix<const CH: usize>(v: &mut Voice, data: &[i16], out_l: &mut [f32], out_r: &
             level = level * mul + add;
             i += 1;
         }
-        pos = i as f64;
+        pos = (i as u64) << 32;
     } else {
         let step = v.step;
         for (l, r) in out_l.iter_mut().zip(out_r.iter_mut()) {
-            let i = pos as usize;
-            let f = (pos - i as f64) as f32;
+            let i = (pos >> 32) as usize;
+            let f = (pos as u32) as f32 * (1.0 / 4_294_967_296.0);
             let at = (i + PAD_FRONT) * CH;
             let s = &data[at - CH..at + 3 * CH];
             let a = hermite(

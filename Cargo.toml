@@ -84,6 +84,7 @@ realfft = "3.5"
 claxon = "0.4"
 hound = "3.5"
 flacenc = "0.5"
+sha2 = "0.10"
 
 # Builds NAM's C++ core, vendored in crates/amp/vendor (ADR 0005).
 cc = { version = "1.11", features = ["parallel"] }

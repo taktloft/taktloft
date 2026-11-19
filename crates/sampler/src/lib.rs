@@ -51,11 +51,8 @@ pub const MAX_VOICES: usize = 128;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
-    #[error("{}: {source}", .path.display())]
-    Io {
-        path: PathBuf,
-        source: std::io::Error,
-    },
+    #[error("{0}")]
+    Io(#[from] std::io::Error),
     #[error("zip: {0}")]
     Zip(#[from] zip::result::ZipError),
     #[error("{0}")]
@@ -203,6 +200,16 @@ pub struct Kit {
     info: KitInfo,
 }
 
+impl std::fmt::Debug for Kit {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Kit")
+            .field("name", &self.info.name)
+            .field("regions", &self.info.regions)
+            .field("samples", &self.info.samples)
+            .finish()
+    }
+}
+
 impl Kit {
     pub fn info(&self) -> &KitInfo {
         &self.info
@@ -218,10 +225,7 @@ impl Kit {
 /// deflated) with one .sfz at its root. Samples are decoded on all cores.
 pub fn load(path: &Path) -> Result<Kit, Error> {
     let start = Instant::now();
-    let io = |source| Error::Io {
-        path: path.to_path_buf(),
-        source,
-    };
+    let io = Error::Io;
     let name = path
         .file_stem()
         .map(|s| s.to_string_lossy().into_owned())

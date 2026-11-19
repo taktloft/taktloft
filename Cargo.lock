@@ -288,6 +288,7 @@ dependencies = [
  "playback",
  "player",
  "plugins",
+ "sampler",
  "synth",
 ]
 
@@ -2714,6 +2715,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "kitbuild"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "audio",
+ "clap",
+ "flacenc",
+ "hound",
+ "roxmltree",
+ "sampler",
+ "sha2",
+ "zip",
+]
+
+[[package]]
 name = "layout"
 version = "0.0.0"
 dependencies = [
@@ -3958,13 +3974,16 @@ dependencies = [
  "audio",
  "engine",
  "guitar",
+ "hound",
  "io-gp",
  "model",
  "playback",
  "plugins",
+ "sampler",
  "synth",
  "thiserror 2.0.21",
  "timing",
+ "zip",
 ]
 
 [[package]]

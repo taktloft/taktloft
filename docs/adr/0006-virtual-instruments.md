@@ -5,9 +5,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ADR 0006: Virtual instruments (M2)
 
-- **Status:** steps 1 and 2 built, 2026-11-19 (the sampler and the kit build); drums on the
-  kit, instrument plugins as a track's sound and the inspector come in later steps and update
-  this record.
+- **Status:** steps 1 and 2 built, 2026-11-19 (the sampler, the kit build and shipping the
+  kit); drums on the kit, instrument plugins as a track's sound and the inspector come in
+  later steps and update this record. Not yet judged by ear.
 - **Code:** `crates/sampler`, `tools/kitbuild` ([README](../../tools/kitbuild/README.md))
 - **Vault:** [virtual-instruments](../../knowledge/virtual-instruments.md),
   [sound-content-licences](../../knowledge/sound-content-licences.md),
@@ -72,7 +72,32 @@ Behaviours that differ from or go beyond the plain SFZ text:
 
 ## Results
 
-Filled in by step 2 (below) and the later steps.
+Measured 2026-11-19 (Linux, 4 cores shared with other work, release build, 48 kHz, blocks of
+128 frames); figures and method in [virtual-instruments](../../knowledge/virtual-instruments.md).
+
+**Sampler (step 1).** 22 unit tests and a counting-allocator test (2,000 blocks of dense
+random note-ons, chokes, note-offs, stealing and `AllNotesOff`: no allocation). Pitch to
+0.1 %, layers, round robins per layer, random ranges, chokes within 6 ms, polyphony,
+envelopes, FLAC and WAV decoding, loading from a folder, an .sfz and a zip. Cost: 9.8-12.4 ns
+per voice-frame at 40-140 voices (budget 15; fixed-point positions made it 10 instead of 15);
+64 voices take about 3.8 % of a 128-frame block.
+
+**The kit (step 2).** `tools/kitbuild` builds the Taktloft Rock Kit from the pinned
+MuldjordKit3 zip: 303 regions, 182 samples (16 instruments), 390.9 s of audio, a **15.6 MB**
+zip (limit 60 MB; the plan's estimate was 53 MB), **69.0 MB** decoded, loaded in 0.43-0.59 s on
+4 cores (limit 1.0 s), built in ~10 s, byte-identical on every build and thread count
+(SHA-256 `668b5cfc…134ef`, pinned in `fetch-sounds.sh`). The dense test pattern (200 bpm 16th
+double kick and ride, crash every bar, fills; 29 voices at most) costs 1.1 % median and
+2.3-2.6 % p99 of a block (budgets 3 % and 10 %), peaks at -1.7 dBFS. The mix: gains, pans and
+the inverted snare bottom microphone in `tools/kitbuild/src/recipe.rs`; the kit is levelled so
+its loudest hit peaks at -3 dBFS (the plan said -1: the +2 dB stand-ins need headroom).
+
+Deviations from the plan: the SnareRest hits are not used (measured: snare-like, not a side
+stick; the side-stick keys use the softest snare layers at -6 dB instead, the plan's own
+fallback); round robins count per velocity layer; the kit holds less audio than estimated, so
+cymbal tails could be longer; the app loads the kit (`Session::load_kit`, `--kit`,
+`--check-sounds`) but drums don't play it until step 3. Not yet done by ear: the mix values, the
+stand-ins (rim shot, side stick, pedal and half-open hi-hat, ride edge, splash).
 
 ## Later
 

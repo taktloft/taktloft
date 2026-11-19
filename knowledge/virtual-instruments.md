@@ -8,7 +8,8 @@ area: sounds, plugins
 **Summary:** No maintained open drum sampler fits our needs as a bundled plugin. sfizz (the
 usual SFZ engine) was archived on 2026-06-21. DrumGizmo has no VST3/CLAP and its last release
 was in 2022. Drumlabooh (GPL-3) is alive but has one maintainer. So the drum player is our
-own Rust sampler reading SFZ kits (plan §12.3, tier 3). For synths, Surge XT (GPL-3, VST3 +
+own Rust sampler reading SFZ kits (plan §12.3, tier 3), built 2026-11-19 with a 15.6 MB kit from
+MuldjordKit3. For synths, Surge XT (GPL-3, VST3 +
 CLAP on Windows and Linux) is the strongest open choice. Its factory-content licence and the
 use of its name in a bundle are not stated anywhere we read (as of 2026-11-19).
 
@@ -76,13 +77,53 @@ CLAP/VST3)
   envelopes, loading from a folder, an .sfz and a zip; a counting-allocator test shows no
   allocation on the audio thread. **verified**: own tests, 2026-11-19.
 - Debug build, 64 voices for 1,000 blocks of 128 frames: 0.23 s (4 shared cores).
-  **verified**: own test, 2026-11-19. The release figure comes with the kit (`audiocheck kit`).
+  **verified**: own test, 2026-11-19.
+- Positions are fixed point (32 fractional bits): that took the cost per voice-frame from
+  15 ns to 10 ns (float positions converted twice per frame).
+- Release build, 48 kHz, 128-frame blocks, 4 shared cores (load average 6),
+  `audiocheck kit`, 2026-11-19, **verified**: 9.8-12.4 ns per voice-frame at 40, 80 and 140
+  voices (stereo samples, cubic interpolation); a dense pattern (200 bpm 16th double kick, 16th
+  ride, crash every bar, fills; 875 notes in 30 s, 29 voices at most) costs 1.1 % median and
+  2.3-2.6 % p99 of a block, no allocation on the audio thread; peak -1.7 dBFS, -22.2 LUFS.
 - Design finding: sfizz-style round robins count per key; a drummer alternating accents
   between two velocity layers would then hear only half of a layer's round robins. We count
   per velocity layer instead.
 
+## The Taktloft Rock Kit (`tools/kitbuild`, built 2026-11-19)
+
+Built from MuldjordKit3 (licence and contents: [sound-content-licences](sound-content-licences.md)).
+All numbers **verified** (own build and measurements, 2026-11-19).
+
+- Recipe: 15 microphone channels mixed to stereo (constant-power pans, snare bottom inverted,
+  Trigger left out; values in `tools/kitbuild/src/recipe.rs`, chosen by reasoning, not yet by
+  ear), 182 hits kept in 16 instruments (up to 8 velocity layers by `127 * (p/pmax)^0.5`, up
+  to 4 round robins per layer; the source has fewer hits than layers x round robins for most
+  instruments, so e.g. kick layers hold 2-3 hits), trimmed (onset -40 dB, tail -60 dB RMS,
+  capped at 1-5 s, 50 ms or 400 ms fade), one gain (-5.1 dB) so the loudest hit peaks at -3 dBFS
+  (headroom for +2 dB stand-ins), 16-bit TPDF dither, 44.1 kHz stereo FLAC (flacenc, LPC order
+  12). 303 regions, 182 samples, 390.9 s.
+- Size: **15.6 MB zip** (the plan estimated 53 MB for 530 s; this kit has 391 s and the quiet
+  tails compress to ~23 % of 16-bit PCM), **69.0 MB decoded** in memory (17.2 M frames). FLAC
+  bytes per instrument: kicks 0.53 MB each (17 s), snare 1.74 MB (47.9 s), hi-hats 0.46 and
+  1.38 MB, toms 0.59-0.69 MB (20-24 s), cymbals 0.98-1.78 MB (23-38 s). Room for longer cymbal
+  tails (the budget is 60 MB zip and 100 MB decoded).
+- Load: 0.43-0.59 s on 4 cores (decoding 0.42-0.57 s) in a release build while other
+  processes ran; ~1.1-1.9 s in a debug build.
+- Build: ~8-10 s on 4 cores (the zip is 2.5 GB compressed); output **byte-identical** across
+  builds and thread counts (SHA-256 `668b5cfc0de1f2d0bbf2f2be6853e1412ccebfbb8513f24136f05c07e71134ef`
+  for the recipe of this date).
+- Checks on the kit (`audiocheck kit`): snare peak rises with velocity (-20.1, -10.2, -6.3,
+  -3.5 dBFS at 0.2, 0.5, 0.8, 1.0); eight equal hits give 6 different snare samples, 3 kick, 2
+  closed hi-hat; a closed hit at 0.2 s removes the open hi-hat's ring completely (a 6 ms
+  fade); a crash choke ends the crash.
+- Stand-ins: rim shot = loudest 2 snare layers +2 dB; side stick = softest 2 snare layers
+  -6 dB; pedal hi-hat = softest closed layers -6 dB; half-open = open hat with a 0.45 s decay;
+  ride edge = loudest ride layers +2 dB; splash = crash +3 semitones, 1 s decay; high tom keys =
+  toms +1.5 semitones. All to be judged by ear.
+
 ## Open questions
 
+- How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
 - Surge XT: under what licence are the factory patches and wavetables, and may an installer
   ship it under its own name? Ask the Surge Synth Team, or read the notes in `resources/data`.
 - Dexed and OB-Xf: which Windows x64 VST3/CLAP files exist?
@@ -92,3 +133,5 @@ CLAP/VST3)
 - 2026-11-19: created for M2 (drums and synths as virtual instruments; research by a
   subagent, sources above)
 - 2026-11-19: our sampler (`crates/sampler`) built; section added
+- 2026-11-19: the kit built and measured; sampler cost figures (fixed-point positions); summary
+  updated

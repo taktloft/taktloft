@@ -1352,3 +1352,81 @@ fn play_work_stays_fast() {
 
 /// Limits for [`play_work_stays_fast`] in milliseconds: compile, sequences, instruments.
 const PLAY_WORK_LIMITS_MS: (f64, f64, f64) = (50.0, 100.0, 200.0);
+
+// ---- The drum kit file (ADR 0006) ----
+
+/// A kit zip with one sine sample on key 36, for the tests of the kit's loading.
+fn kit_zip(dir: &Path) -> std::path::PathBuf {
+    use std::io::{Cursor, Write};
+    let mut wav = Cursor::new(Vec::new());
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 44100,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::new(&mut wav, spec).unwrap();
+    for i in 0..4410 {
+        w.write_sample((8000.0 * (i as f32 * 0.05).sin()) as i16)
+            .unwrap();
+    }
+    w.finalize().unwrap();
+    let path = dir.join(KIT_FILE);
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("kit.sfz", stored).unwrap();
+    zip.write_all(b"<region> key=36 sample=a.wav").unwrap();
+    zip.start_file("a.wav", stored).unwrap();
+    zip.write_all(&wav.into_inner()).unwrap();
+    zip.finish().unwrap();
+    path
+}
+
+fn temp_dir(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("taktloft-player-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(dir.join("sounds")).unwrap();
+    dir
+}
+
+#[test]
+fn find_kit_prefers_the_explicit_path_then_the_resources() {
+    let dir = temp_dir("find-kit");
+    let explicit = dir.join("mine.zip");
+    assert_eq!(find_kit(Some(&explicit), Some(&dir)), Some(explicit));
+    // Without an explicit path: the environment variable wins if it is set, else the
+    // resources folder.
+    if std::env::var_os(KIT_VARIABLE).is_none() {
+        let kit = kit_zip(&dir.join("sounds"));
+        assert_eq!(find_kit(None, Some(&dir)), Some(kit));
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn session_loads_a_kit_in_the_background() {
+    let dir = temp_dir("load-kit");
+    let path = kit_zip(&dir.join("sounds"));
+    let mut session = Session::new(None, Default::default());
+    assert!(session.wait_for_kit().is_err(), "no kit was asked for");
+    session.load_kit(Some(path));
+    let kit = session.wait_for_kit().unwrap();
+    assert!(kit.keys()[36] && !kit.keys()[38]);
+    assert!(!session.kit_loading());
+    let info = session.kit_info().unwrap();
+    assert_eq!((info.regions, info.samples), (1, 1));
+
+    // A missing or broken kit is an error, not a hang.
+    session.load_kit(Some(dir.join("missing.zip")));
+    assert!(session.wait_for_kit().is_err());
+    assert!(session.kit_info().is_none());
+    session.load_kit(None);
+    assert!(
+        session
+            .wait_for_kit()
+            .unwrap_err()
+            .contains("no drum kit found")
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

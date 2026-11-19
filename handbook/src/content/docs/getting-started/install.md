@@ -8,8 +8,8 @@ sidebar:
 ---
 
 Taktloft comes as an installer for Windows and as a `.deb` package or an AppImage for Linux.
-The sounds come with it: every installer contains the *MuseScore General* SoundFont, so songs
-play right after installing. There is no public download page yet; until the first release,
+The sounds come with it: every installer contains the *MuseScore General* SoundFont and the
+*Taktloft Rock Kit*, a sampled drum kit, so songs play right after installing. There is no public download page yet; until the first release,
 the installers are only handed out for testing. You can always
 [build Taktloft from source](#build-from-source).
 
@@ -51,8 +51,9 @@ install libfuse2`).
 
 ## Check the sounds
 
-Start Taktloft with `--check-sounds` to see which SoundFont it uses and whether it loads:
-it prints the file and the loading time, then quits without opening a window.
+Start Taktloft with `--check-sounds` to see which SoundFont and which drum kit it uses and
+whether they load: it prints the files, the loading times and the size of the kit, then quits
+without opening a window (it reports a failure if either is missing).
 
 ```sh
 taktloft-desktop --check-sounds
@@ -65,6 +66,12 @@ To play with a different SoundFont, start Taktloft with `--soundfont path/to/fil
 set the environment variable `TAKTLOFT_SOUNDFONT` to the file. The licence and credits of
 *MuseScore General* (free, MIT licence) are installed next to it, in
 `sounds/MuseScore_General_License.md`.
+
+The drum kit, `Taktloft_Rock_Kit.zip`, is looked for the same way: `--kit path/to/kit.zip`,
+the environment variable `TAKTLOFT_KIT`, or the folder `sounds`. It is made from
+*MuldjordKit3* by Lars Muldjord and shared under the CC BY 4.0 licence; see
+[Credits and licences](/reference/credits/). In this version, drums still play the
+SoundFont; the kit is loaded and ready for the next version.
 
 ## Build from source
 
@@ -94,15 +101,22 @@ Windows). Next: [open your first song](/getting-started/first-song/).
 
 ### Sounds
 
-A build from source doesn't contain the SoundFont. This puts it where the app finds it, in
-`target/release/sounds/` (it downloads about 38 MB from MuseScore's server and checks the
-file):
+A build from source doesn't contain the SoundFont or the drum kit. This puts them where the
+app finds them, in `target/release/sounds/` (it downloads about 38 MB from MuseScore's server
+and the kit, about 16 MB, from the project's releases with the GitHub CLI `gh`, and checks both
+files):
 
 ```sh
 bash apps/desktop/scripts/fetch-sounds.sh
 mkdir -p target/release/sounds
-cp apps/desktop/sounds/MuseScore_General.sf3 target/release/sounds/
+cp apps/desktop/sounds/MuseScore_General.sf3 apps/desktop/sounds/Taktloft_Rock_Kit.zip target/release/sounds/
 ```
+
+Without `gh` (or without access), build the kit yourself: download *MuldjordKit3* from
+[DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), then run
+`cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` and
+set `TAKTLOFT_KIT_SOURCE` to the result before running the script. `--no-kit` skips the kit;
+the app then runs without it.
 
 You can also download `MuseScore_General.sf3` by hand from
 [MuseScore's download server](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/),

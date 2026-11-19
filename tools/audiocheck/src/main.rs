@@ -13,6 +13,7 @@
 //! audiocheck play ... --offline --wav out.wav      # render without a device
 //! audiocheck transport song.gp --soundfont F.sf3 --count-in --loop 4..8 --speed 0.75
 //! audiocheck transport song.gp --soundfont F.sf3 --offline --wav out.wav --copies 8
+//! audiocheck kit Taktloft_Rock_Kit.zip --wav groove.wav   # the drum kit: cost, levels, checks
 //! ```
 //!
 //! `transport` plays a score through the app's player (`crates/player`) and prints where the
@@ -23,6 +24,7 @@
 //!
 //! Track names of scores are never printed, so the output can be shared.
 
+mod kit;
 mod notes;
 
 use std::any::Any;
@@ -73,6 +75,8 @@ enum Command {
     Play(Box<PlayArgs>),
     /// Play a score through the app's player and print the cursor
     Transport(Box<TransportArgs>),
+    /// Load a drum kit, render a dense pattern and report cost and levels (ADR 0006)
+    Kit(kit::KitArgs),
 }
 
 #[derive(Args)]
@@ -464,7 +468,7 @@ fn transport_offline(
 
 /// Integrated loudness after ITU-R BS.1770-4 (K-weighting, 400 ms blocks, absolute and
 /// relative gates) of mono `x` at 48 kHz, in LUFS.
-fn loudness(x: &[f32]) -> f64 {
+pub(crate) fn loudness(x: &[f32]) -> f64 {
     let stages = [
         (
             [
@@ -528,6 +532,7 @@ fn main() -> Result<()> {
         } => scan(&paths, load, editor),
         Command::Play(args) => play(*args),
         Command::Transport(args) => transport(*args),
+        Command::Kit(args) => kit::run(args),
     }
 }
 
@@ -1103,7 +1108,7 @@ fn play_live(
 }
 
 /// Writes interleaved stereo `samples` as a 16-bit PCM WAV file.
-fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result<()> {
+pub(crate) fn write_wav(path: &Path, samples: &[f32], sample_rate: u32) -> Result<()> {
     let data_len = (samples.len() * 2) as u32;
     let mut out = Vec::with_capacity(44 + data_len as usize);
     out.extend_from_slice(b"RIFF");
