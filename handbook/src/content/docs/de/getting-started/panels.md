@@ -7,12 +7,17 @@ sidebar:
   order: 4
 ---
 
-Das Fenster von Taktloft besteht aus der Werkzeugleiste oben, den Noten in der Mitte und
-**Bereichen** um die Noten herum. Heute gibt es zwei Bereiche, die Liste der **Spuren** links und das
-[**Mischpult**](/de/getting-started/play/#spuren-mischen) unten; Inspektor und
-Bearbeitungspalette kommen ebenfalls als Bereiche. Die Noten bleiben
-immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach Wunsch anordnen;
-Taktloft merkt sich die Anordnung.
+Das Fenster von Taktloft ist wie das von Guitar Pro aufgebaut: die Werkzeugleiste oben, die
+Noten in der Mitte und **Bereiche** darum herum. Standardmäßig:
+
+- Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
+  Bearbeiten. Sie ist vorerst leer und füllt sich, sobald das Bearbeiten kommt.
+- Der **Inspektor** rechts (<kbd>F6</kbd>): der [Song und die gewählte
+  Spur](/de/getting-started/inspector/), samt Spurenliste.
+- Das [**Mischpult**](/de/getting-started/play/#spuren-mischen) unten (<kbd>F8</kbd>).
+
+Die Noten bleiben immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
+Wunsch anordnen; Taktloft merkt sich die Anordnung.
 
 ## Ein- und ausblenden
 
@@ -22,10 +27,11 @@ Tastaturbelegung funktionieren):
 
 | Bereich | Taste |
 |---|---|
-| Spuren | <kbd>F9</kbd> |
+| Bearbeitungspalette | <kbd>F2</kbd> |
+| Inspektor | <kbd>F6</kbd> |
 | Mischpult | <kbd>F8</kbd> |
 
-Die Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
+Eine Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im
 Bereich ist, verschwindet er wieder, und der Fokus geht zurück zu den Noten. In einem Bereich
 führt auch <kbd>Esc</kbd> zurück zu den Noten. <kbd>Strg</kbd>+<kbd>F6</kbd> setzt den Fokus von
@@ -37,7 +43,7 @@ geht zurück.
 Mit der Maus ziehst du den Reiter eines Bereichs und lässt ihn am linken, rechten, oberen oder
 unteren Rand der Noten oder eines anderen Bereichs los: Eine farbige Fläche zeigt, wohin er
 kommt. Lässt du ihn in der Mitte eines anderen Bereichs los, teilen sich beide den Platz als
-Reiter. Zieh die Linie zwischen zwei Flächen, um ihre Größe zu ändern. Die Noten selbst lassen
+Reiter (zum Beispiel Palette und Inspektor an einer Stelle). Zieh die Linie zwischen zwei Flächen, um ihre Größe zu ändern. Die Noten selbst lassen
 sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
 
 Mit der Tastatur nutzt du das Menü **Ansicht**. Unter der Liste der Bereiche gilt **Verschieben

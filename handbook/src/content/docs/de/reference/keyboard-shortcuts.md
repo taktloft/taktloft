@@ -28,7 +28,7 @@ Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
 | <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern |
 | <kbd>Strg</kbd>+<kbd>0</kbd> | Zurück zur Standard-Notengröße ([Einstellungen](/de/getting-started/settings/)) |
 
-## In der Spurenliste
+## In der Spurenliste (Inspektor)
 
 | Tasten | Was sie tun |
 |---|---|
@@ -62,10 +62,23 @@ Kanalzug.
 
 | Tasten | Was sie tut |
 |---|---|
-| <kbd>F8</kbd> | Das Mischpult zeigen, fokussieren oder ausblenden |
-| <kbd>F9</kbd> | Den Bereich Spuren zeigen und fokussieren; fokussieren, wenn sichtbar; ausblenden, wenn er den Fokus hat ([Bereiche](/de/getting-started/panels/)) |
+| <kbd>F2</kbd> | Die Bearbeitungspalette zeigen und fokussieren; fokussieren, wenn sichtbar; ausblenden, wenn sie den Fokus hat ([Bereiche](/de/getting-started/panels/)) |
+| <kbd>F6</kbd> | Dasselbe für den Inspektor ([Inspektor](/de/getting-started/inspector/)) |
+| <kbd>F8</kbd> | Dasselbe für das Mischpult |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich bewegen, die Noten eingeschlossen |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich bewegen |
 | <kbd>Esc</kbd> in einem Bereich | Zurück zu den Noten |
 
 „Anordnung zurücksetzen“ steht im Menü **Ansicht**.
+
+## In der Bearbeitungspalette
+
+Die Palette ist leer, bis das Bearbeiten kommt; ihre Knöpfe stehen in Gruppen, und jede Gruppe
+ist ein Halt für <kbd>Tab</kbd>.
+
+| Tasten | Was sie tut |
+|---|---|
+| <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Nächste oder vorige Gruppe |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Knöpfen einer Gruppe wechseln |
+| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Den Knopf drücken |
+| <kbd>Esc</kbd> | Zurück zu den Noten |

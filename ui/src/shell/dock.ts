@@ -105,6 +105,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const element = document.createElement("section");
     element.className = "tl-panel";
     element.dataset.panel = id;
+    // So a panel without a control (the empty palette) can still take the focus.
+    element.tabIndex = -1;
     element.setAttribute("aria-label", title);
     elements.set(id, element);
     return element;
@@ -126,6 +128,13 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const element = panelElement(id, def.title());
     element.addEventListener("focusin", () => {
       last = id;
+    });
+    // Escape in any panel goes back to the score, unless a control inside used it.
+    element.addEventListener("keydown", (event) => {
+      const tag = (event.target as Element).tagName;
+      if (event.key !== "Escape" || event.defaultPrevented || tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+      event.preventDefault();
+      app.actions.focusScore();
     });
     let dispose: (() => void) | undefined;
     return {

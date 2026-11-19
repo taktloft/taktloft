@@ -72,7 +72,7 @@ bottom, a strip has:
 - The level as a number. **Click it and type** an exact value in decibels (for example
   <kbd>-3.5</kbd>), then press <kbd>Enter</kbd>; <kbd>Esc</kbd> cancels.
 - The **name tape** at the foot shows the track's icon and name. Click it to choose the track
-  for the inspector (coming with the editor).
+  for the [inspector](/getting-started/inspector/).
 
 The **Master** strip has no pan, mute or solo; its fader sets the level of everything together,
 and its insert slots hold plugins on the master. Press <kbd>Tab</kbd> to reach every control;

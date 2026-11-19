@@ -79,13 +79,17 @@ export interface SectionDefinition {
   /** Hidden while false (e.g. no track chosen). */
   when?: (app: AppStore) => boolean;
   component: (props: { app: AppStore }) => JSX.Element;
+  /** Replaces the section with the same id (the virtual instruments do this for
+   *  "track.sound"); without it a second registration of an id is an error. */
+  override?: boolean;
 }
 
 const [sectionList, setSectionList] = createSignal<SectionDefinition[]>([]);
 
 export function registerSection(def: SectionDefinition): void {
-  if (sectionList().some((s) => s.id === def.id)) throw new Error(`section "${def.id}" is registered twice`);
-  setSectionList((list) => [...list, def]);
+  const exists = sectionList().some((s) => s.id === def.id);
+  if (exists && !def.override) throw new Error(`section "${def.id}" is registered twice`);
+  setSectionList((list) => [...list.filter((s) => s.id !== def.id), def]);
 }
 
 /** The sections of one host, by order; reactive. */

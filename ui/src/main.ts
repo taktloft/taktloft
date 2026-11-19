@@ -17,13 +17,15 @@ import { CommandKind, decodeAtlas } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
+import { inspectorPanel } from "./inspector/inspector";
 import { mixerPanel } from "./mixer/mixer";
+import { palettePanel } from "./palette/palette";
 import { installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
 import { popoutKeyHandlers, syncWindows } from "./shell/popout";
-import { registerPanel } from "./shell/registry";
+import { registerPanel, registerSection } from "./shell/registry";
 import { ViewMenu } from "./shell/viewmenu";
-import { dbText, TrackList } from "./tracks";
+import { dbText } from "./tracks";
 import {
   connect,
   type MixChange,
@@ -140,29 +142,12 @@ const app = createAppStore(transport, actions, inserts, {
   scoreSize: loadScoreSize(),
 });
 
-registerPanel({
-  id: "tracks",
-  title: () => m.tracks(),
-  defaultEdge: "left",
-  order: 10,
-  defaultSize: 264,
-  minimumSize: 180,
-  defaultVisible: true,
-  shortcut: "F9",
-  component: (props) =>
-    createComponent(TrackList, {
-      tracks: () => props.app.state.song.tracks,
-      onShow: (shown: number[] | null) => void props.app.actions.showTracks(shown),
-      onLeave: props.app.actions.focusScore,
-    }),
-});
-
+registerPanel(palettePanel);
+registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 
-// The track list used to be a side panel that was open or closed; now it is a dock panel.
-let initiallyHidden: string[] = [];
+// The old "trackPanel" preference is gone: the track list lives in the inspector now.
 try {
-  if (localStorage.getItem("trackPanel") === "closed") initiallyHidden = ["tracks"];
   localStorage.removeItem("trackPanel");
 } catch {
   // Only a preference.
@@ -170,7 +155,7 @@ try {
 // The interface size first: the panels' default sizes follow it.
 applyUiSize(loadUiSize());
 // The dock takes the score canvas out of its holder: before the renderer is made.
-const dock = createDock(document.getElementById("dock")!, app, { initiallyHidden });
+const dock = createDock(document.getElementById("dock")!, app);
 render(() => createComponent(ViewMenu, { dock, app }), document.getElementById("view-controls")!);
 installShortcuts(dock, app);
 
@@ -705,6 +690,7 @@ const harness = {
   view,
   app,
   dock,
+  registerSection,
   benchKeys,
   benchIpc,
   firstPage: 0,

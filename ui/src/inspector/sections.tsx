@@ -1,0 +1,232 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The inspector's built-in sections. Other packages add theirs with `registerSection`:
+//  - the editor core: rename, colour and notation options in "track.info", and the
+//    "selection.*" sections that read `app.state.inspector` (it fills that with
+//    `app.actions.setInspector`);
+//  - the virtual instruments: a replacement for "track.sound" (`override: true`);
+//  - tuning ("track.tuning") and playing style ("track.style") are registered below as hidden
+//    until their packages exist.
+
+import { For, Show } from "solid-js";
+import type { AppStore } from "../app/store";
+import { InsertPanel } from "../inserts";
+import { m } from "../i18n";
+import { Fader } from "../mixer/fader";
+import { Knob } from "../mixer/knob";
+import { instrumentType, dbText, panText, TrackList } from "../tracks";
+import { registerSection } from "../shell/registry";
+
+/** The track the inspector shows: the chosen one, else the first. */
+const current = (app: AppStore) => app.state.selection.track ?? 0;
+const hasTrack = (app: AppStore) => app.state.song.tracks[current(app)] !== undefined;
+
+function typeName(app: AppStore): string {
+  const info = app.state.song.tracks[current(app)];
+  if (!info) return "";
+  const type = instrumentType(info);
+  const name = {
+    guitar: m.instrumentGuitar(),
+    bass: m.instrumentBass(),
+    drums: m.instrumentDrums(),
+    keys: m.instrumentKeys(),
+    voice: m.instrumentVoice(),
+    other: m.instrumentOther(),
+  }[type];
+  return info.instrument === 0 && info.strings > 0 ? m.instrumentWithStrings({ instrument: name, strings: info.strings }) : name;
+}
+
+function SongInfo(props: { app: AppStore }) {
+  return (
+    <dl class="facts">
+      <dt>{m.inspectorSongTitle()}</dt>
+      <dd>{props.app.state.song.title || "–"}</dd>
+      <Show when={props.app.state.song.fileName}>
+        {(name) => (
+          <>
+            <dt>{m.inspectorSongFile()}</dt>
+            <dd>{name()}</dd>
+          </>
+        )}
+      </Show>
+    </dl>
+  );
+}
+
+function TrackInfo(props: { app: AppStore }) {
+  const info = () => props.app.state.song.tracks[current(props.app)];
+  return (
+    <dl class="facts">
+      <dt>{m.inspectorTrackName()}</dt>
+      <dd>{info()?.name || m.trackUnnamed({ number: current(props.app) + 1 })}</dd>
+      <dt>{m.inspectorTrackType()}</dt>
+      <dd>{typeName(props.app)}</dd>
+    </dl>
+  );
+}
+
+function TrackMix(props: { app: AppStore }) {
+  const track = () => current(props.app);
+  const mix = () => props.app.state.mixer.tracks[track()];
+  const change = props.app.actions.setMix;
+  return (
+    <div class="compact-mix">
+      <div class="compact-controls">
+        <Knob
+          value={mix()?.pan ?? 0}
+          label={m.mixPanKnob()}
+          valueText={panText(mix()?.pan ?? 0)}
+          onChange={(pan) => change(track(), { pan })}
+          onLeave={props.app.actions.focusScore}
+        />
+        <button
+          type="button"
+          class="mix-toggle mute"
+          aria-pressed={mix()?.mute ?? false}
+          aria-label={m.mixMute()}
+          title={m.mixMuteTooltip()}
+          onClick={() => change(track(), { mute: !mix()?.mute })}
+        >
+          {m.mixMuteShort()}
+        </button>
+        <button
+          type="button"
+          class="mix-toggle solo"
+          aria-pressed={mix()?.solo ?? false}
+          aria-label={m.mixSolo()}
+          title={m.mixSoloTooltip()}
+          onClick={() => change(track(), { solo: !mix()?.solo })}
+        >
+          {m.mixSoloShort()}
+        </button>
+        <span class="compact-level">{dbText(mix()?.volume ?? 0)}</span>
+      </div>
+      <div class="compact-fader">
+        <Fader
+          value={mix()?.volume ?? 0}
+          label={m.mixFader()}
+          onChange={(volume) => change(track(), { volume })}
+          onLeave={props.app.actions.focusScore}
+        />
+      </div>
+    </div>
+  );
+}
+
+let registered = false;
+
+export function registerBuiltinSections(): void {
+  if (registered) return;
+  registered = true;
+
+  registerSection({
+    id: "song.info",
+    host: "inspector",
+    group: "song",
+    order: 10,
+    title: () => m.inspectorSongInfo(),
+    component: SongInfo,
+  });
+  registerSection({
+    id: "song.tracks",
+    host: "inspector",
+    group: "song",
+    order: 20,
+    title: () => m.inspectorTracks(),
+    component: (props) => (
+      <TrackList
+        tracks={() => props.app.state.song.tracks}
+        onShow={(shown) => void props.app.actions.showTracks(shown)}
+        onSelect={props.app.actions.selectTrack}
+        onLeave={props.app.actions.focusScore}
+      />
+    ),
+  });
+  registerSection({
+    id: "song.master",
+    host: "inspector",
+    group: "song",
+    order: 30,
+    title: () => m.inspectorMasterInserts(),
+    component: (props) => (
+      <InsertPanel
+        ctl={props.app.inserts}
+        track={null}
+        label={m.insertsOf({ track: m.insertsMaster() })}
+        onClose={props.app.actions.focusScore}
+      />
+    ),
+  });
+
+  registerSection({
+    id: "track.info",
+    host: "inspector",
+    group: "track",
+    order: 10,
+    title: () => m.inspectorTrackInfo(),
+    when: hasTrack,
+    // Extension point: the editor core adds rename, colour and notation options here.
+    component: TrackInfo,
+  });
+  registerSection({
+    id: "track.mix",
+    host: "inspector",
+    group: "track",
+    order: 20,
+    title: () => m.inspectorTrackMix(),
+    when: hasTrack,
+    component: TrackMix,
+  });
+  registerSection({
+    id: "track.sound",
+    host: "inspector",
+    group: "track",
+    order: 30,
+    title: () => m.inspectorSound(),
+    when: hasTrack,
+    // Extension point: the virtual-instruments package replaces this with its own section
+    // (`registerSection({ id: "track.sound", override: true, ... })`).
+    component: () => <p class="pending">{m.inspectorSoundPending()}</p>,
+  });
+  registerSection({
+    id: "track.inserts",
+    host: "inspector",
+    group: "track",
+    order: 40,
+    title: () => m.inspectorInserts(),
+    when: hasTrack,
+    component: (props) => (
+      <For each={[current(props.app)]}>
+        {(track) => (
+          <InsertPanel
+            ctl={props.app.inserts}
+            track={track}
+            label={m.insertsOf({ track: props.app.state.song.tracks[track]?.name ?? "" })}
+            onClose={props.app.actions.focusScore}
+          />
+        )}
+      </For>
+    ),
+  });
+  // Hidden until the packages that own them exist (the editor core: tuning; the virtual
+  // instruments: playing style).
+  registerSection({
+    id: "track.tuning",
+    host: "inspector",
+    group: "track",
+    order: 50,
+    title: () => m.inspectorTuning(),
+    when: () => false,
+    component: () => <></>,
+  });
+  registerSection({
+    id: "track.style",
+    host: "inspector",
+    group: "track",
+    order: 60,
+    title: () => m.inspectorStyle(),
+    when: () => false,
+    component: () => <></>,
+  });
+}

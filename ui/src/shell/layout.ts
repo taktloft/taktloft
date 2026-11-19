@@ -11,7 +11,7 @@ import type { DockviewApi, SerializedDockview } from "dockview-core";
 
 export const LAYOUT_KEY = "layout";
 /** Raised when the default layout changes in a way a saved one must not survive. */
-export const LAYOUT_VERSION = 2;
+export const LAYOUT_VERSION = 3;
 
 interface SavedLayout {
   version: number;

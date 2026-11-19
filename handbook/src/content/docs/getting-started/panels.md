@@ -7,11 +7,17 @@ sidebar:
   order: 4
 ---
 
-Taktloft's window is the toolbar on top, the score in the middle and **panels** around the
-score. Today there are two panels, the **Tracks** list on the left and the
-[**Mixer**](/getting-started/play/#mix-the-tracks) along the bottom; the inspector and the edit
-palette arrive as panels too. The score is always in the middle and always in the main
-window. Everything else you can arrange to suit you; Taktloft remembers the arrangement.
+Taktloft's window is laid out like Guitar Pro's: the toolbar on top, the score in the middle and
+**panels** around it. By default:
+
+- The **Edit palette** is on the left (<kbd>F2</kbd>): note values, effects and bar symbols for
+  editing. It is empty for now and fills as editing arrives.
+- The **Inspector** is on the right (<kbd>F6</kbd>): the [song and the chosen
+  track](/getting-started/inspector/), including the track list.
+- The [**Mixer**](/getting-started/play/#mix-the-tracks) is along the bottom (<kbd>F8</kbd>).
+
+The score is always in the middle and always in the main window. Everything else you can
+arrange to suit you; Taktloft remembers the arrangement.
 
 ## Show and hide
 
@@ -20,10 +26,11 @@ the panel. Panels also have a key (function keys, so they work on every keyboard
 
 | Panel | Key |
 |---|---|
-| Tracks | <kbd>F9</kbd> |
+| Edit palette | <kbd>F2</kbd> |
+| Inspector | <kbd>F6</kbd> |
 | Mixer | <kbd>F8</kbd> |
 
-Press the key to show the panel and move the focus into it. If the panel is shown but the
+Press a key to show the panel and move the focus into it. If the panel is shown but the
 focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in
 the panel, to hide it again; the focus returns to the score. In a panel, <kbd>Esc</kbd> also
 returns to the score. <kbd>Ctrl</kbd>+<kbd>F6</kbd> moves the focus on from the score to each
@@ -33,7 +40,7 @@ panel that is shown, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> goes back.
 
 With the mouse, drag a panel's tab and drop it on the left, right, top or bottom edge of the
 score, or of another panel: a coloured area shows where it will go. Drop it on another panel's
-middle to share its space as tabs. Drag the line between two areas to change their sizes. The
+middle to share its space as tabs (for example the palette and the inspector in one place). Drag the line between two areas to change their sizes. The
 score itself can't be moved, and nothing can be dropped onto its middle.
 
 With the keyboard, use the **View** menu. Below the panel list, **Move *panel* to** applies to

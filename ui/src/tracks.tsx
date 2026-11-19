@@ -117,6 +117,8 @@ export interface TrackListProps {
   tracks: () => TrackInfo[];
   /** Show only these tracks (sorted), or every track (null). */
   onShow: (tracks: number[] | null) => void;
+  /** A track was clicked or chosen with the keyboard (the inspector follows it). */
+  onSelect?: (track: number) => void;
   /** Escape: back to the score. */
   onLeave: () => void;
 }
@@ -148,6 +150,7 @@ export function TrackList(props: TrackListProps) {
     }
     if (choice !== "range") anchor = index;
     setActive(index);
+    props.onSelect?.(index);
     const list = [...next].sort((a, b) => a - b);
     props.onShow(list.length === tracks.length ? null : list);
   }

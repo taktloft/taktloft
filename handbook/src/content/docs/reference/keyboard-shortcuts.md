@@ -28,7 +28,7 @@ wherever <kbd>Ctrl</kbd> is shown.
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Back to the default score size ([settings](/getting-started/settings/)) |
 
-## In the track list
+## In the track list (Inspector)
 
 | Keys | What it does |
 |---|---|
@@ -59,10 +59,23 @@ strip.
 
 | Keys | What it does |
 |---|---|
-| <kbd>F8</kbd> | Show, focus or hide the mixer |
-| <kbd>F9</kbd> | Show the track panel and focus it; focus it if shown; hide it if it has the focus ([panels](/getting-started/panels/)) |
+| <kbd>F2</kbd> | Show the edit palette and focus it; focus it if shown; hide it if it has the focus ([panels](/getting-started/panels/)) |
+| <kbd>F6</kbd> | The same for the inspector ([inspector](/getting-started/inspector/)) |
+| <kbd>F8</kbd> | The same for the mixer |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel |
 | <kbd>Esc</kbd> in a panel | Back to the score |
 
 Reset layout is in the **View** menu.
+
+## In the edit palette
+
+The palette is empty until editing arrives; its buttons are in groups, and each group is one
+stop for <kbd>Tab</kbd>.
+
+| Keys | What it does |
+|---|---|
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next or previous group |
+| <kbd>←</kbd> <kbd>→</kbd> <kbd>↑</kbd> <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group |
+| <kbd>Space</kbd>, <kbd>Enter</kbd> | Press the button |
+| <kbd>Esc</kbd> | Back to the score |

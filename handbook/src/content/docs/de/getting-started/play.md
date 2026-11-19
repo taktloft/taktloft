@@ -74,7 +74,7 @@ Kanalzug:
 - Den Pegel als Zahl. **Klick darauf und tipp** einen genauen Wert in Dezibel ein (zum Beispiel
   <kbd>-3,5</kbd>) und drücke <kbd>Eingabe</kbd>; <kbd>Esc</kbd> bricht ab.
 - Das **Namensband** am Fuß zeigt Symbol und Namen der Spur. Ein Klick wählt die Spur für den
-  Inspektor (kommt mit dem Editor).
+  [Inspektor](/de/getting-started/inspector/).
 
 Der **Master** hat weder Pan noch Mute oder Solo; sein Fader stellt den Pegel von allem
 zusammen ein, und seine Insert-Slots nehmen Plugins auf dem Master auf. Mit <kbd>Tab</kbd>

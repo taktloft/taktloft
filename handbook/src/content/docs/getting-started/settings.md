@@ -13,7 +13,7 @@ settings for the next time.
 
 ## Interface size
 
-Scales the toolbar, the panels (such as the track list with its mixer), the messages and the status bar, from
+Scales the toolbar, the panels (such as the inspector and the mixer), the messages and the status bar, from
 90 % to 200 %. Choose a larger size on a 4K screen or if you sit far from the screen. The
 score is not affected; it has its own size (below).
 

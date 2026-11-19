@@ -64,19 +64,19 @@ const savedLayout = () => page.evaluate(() => JSON.parse(localStorage.getItem("l
 
 // ---- 1. The default layout ------------------------------------------------------------------
 
-let tracks = await panelBox("tracks");
+let tracks = await panelBox("palette");
 let score = await panelBox("score");
-check(tracks && score && tracks.x + tracks.width <= score.x + 2, "the track panel is left of the score");
+check(tracks && score && tracks.x + tracks.width <= score.x + 2, "the palette is left of the score");
 check(
   await page.evaluate(() => {
     const top = (id) => window.taktloft.dock.api.getPanel(id).group.element.getBoundingClientRect().top;
-    return Math.abs(top("tracks") - top("score")) < 3;
+    return Math.abs(top("palette") - top("score")) < 3;
   }),
   "panel and score start at the same height",
 );
 check((await page.locator("#score").evaluate((c) => c.closest(".tl-panel")?.dataset.panel)) === "score", "the canvas is in the score panel");
 check((await page.locator("#score").getAttribute("id")) === "score", "the canvas keeps its id");
-check((await page.locator('.dv-tab:has-text("Tracks")').count()) === 1, "the track panel has a tab");
+check((await page.locator('.dv-tab:has-text("Edit palette")').count()) === 1, "the palette has a tab");
 check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group.header.hidden), "the score has no tab header");
 
 // ---- The mixer panel ----------------------------------------------------------------------
@@ -140,13 +140,13 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
 
 // ---- 2. Dock to every edge with the View menu -----------------------------------------------
 
-await page.keyboard.press("F9");
+await page.keyboard.press("F2");
 await settle(200);
 const focusedInPanel = () =>
-  page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="tracks"]') !== null && document.activeElement?.closest?.(".tl-panel") !== null);
-check(await focusedInPanel(), "F9 focuses the track panel");
+  page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="palette"]') !== null && document.activeElement?.closest?.(".tl-panel") !== null);
+check(await focusedInPanel(), "F2 focuses the track panel");
 const relative = async (edge) => {
-  const t = await panelBox("tracks");
+  const t = await panelBox("palette");
   const s = await panelBox("score");
   if (edge === "right") return t.x >= s.x + s.width - 2;
   if (edge === "left") return t.x + t.width <= s.x + 2;
@@ -167,7 +167,7 @@ check(canvasOk, "the canvas is the same element after the moves and has a size")
 
 // A real drag: the tab onto the right edge of the score.
 {
-  const tab = await box('.dv-tab:has-text("Tracks")');
+  const tab = await box('.dv-tab:has-text("Edit palette")');
   const s = await panelBox("score");
   await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
   await page.mouse.down();
@@ -183,7 +183,7 @@ check(canvasOk, "the canvas is the same element after the moves and has a size")
 
 {
   const before = await page.evaluate(() => window.taktloft.dock.api.groups.length);
-  const tab = await box('.dv-tab:has-text("Tracks")');
+  const tab = await box('.dv-tab:has-text("Edit palette")');
   const s = await panelBox("score");
   await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
   await page.mouse.down();
@@ -194,7 +194,7 @@ check(canvasOk, "the canvas is the same element after the moves and has a size")
   await settle();
   const after = await page.evaluate(() => ({
     groups: window.taktloft.dock.api.groups.length,
-    same: window.taktloft.dock.api.getPanel("tracks").group.id === window.taktloft.dock.api.getPanel("score").group.id,
+    same: window.taktloft.dock.api.getPanel("palette").group.id === window.taktloft.dock.api.getPanel("score").group.id,
   }));
   check(!after.same && after.groups === before, "dropping on the score's centre is refused (no tab)");
   check(await relative("right"), "the panel stays where it was");
@@ -204,7 +204,7 @@ check(canvasOk, "the canvas is the same element after the moves and has a size")
 
 await pickFromMenu('[data-move="left"]');
 {
-  const t0 = await panelBox("tracks");
+  const t0 = await panelBox("palette");
   const w0 = await page.evaluate(() => document.getElementById("score").clientWidth);
   const sashes = await page.locator(".dv-sash").all();
   let sash = null;
@@ -220,7 +220,7 @@ await pickFromMenu('[data-move="left"]');
     await page.mouse.move(sash.x + sash.width / 2 + 80, sash.y + sash.height / 2, { steps: 5 });
     await page.mouse.up();
     await settle();
-    const t1 = await panelBox("tracks");
+    const t1 = await panelBox("palette");
     const w1 = await page.evaluate(() => document.getElementById("score").clientWidth);
     check(Math.abs(t1.width - t0.width - 80) <= 6, `dragging the sash by 80 px widens the panel (${t0.width.toFixed(0)} -> ${t1.width.toFixed(0)})`);
     check(w1 < w0 - 60, `the canvas follows (${w0} -> ${w1} px)`);
@@ -230,13 +230,13 @@ await pickFromMenu('[data-move="left"]');
 // ---- 5. The layout is remembered ------------------------------------------------------------
 
 await settle(600);
-const widthBefore = (await panelBox("tracks")).width;
-check((await savedLayout())?.version === 2, "the layout is saved in localStorage");
+const widthBefore = (await panelBox("palette")).width;
+check((await savedLayout())?.version === 3, "the layout is saved in localStorage");
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 await settle(600);
 {
-  const t = await panelBox("tracks");
+  const t = await panelBox("palette");
   const s = await panelBox("score");
   check(t.x + t.width <= s.x + 2 && Math.abs(t.width - widthBefore) <= 2, "after a reload the panel is where and as wide as it was");
 }
@@ -247,8 +247,8 @@ await pickFromMenu('[data-move="bottom"]');
 await pickFromMenu('[data-action="reset"]');
 await settle(600);
 {
-  const t = await panelBox("tracks");
-  check(Math.abs(t.width - 264) <= 3 && t.x < 5, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
+  const t = await panelBox("palette");
+  check(Math.abs(t.width - 220) <= 3 && t.x < 5, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
   check((await page.locator("#message-text").textContent()).includes("default places"), "a message says the layout was reset");
   check((await savedLayout()) !== null, "the layout key is written again");
 }
@@ -256,34 +256,188 @@ await settle(600);
 // ---- 9. Keys: F9 hides and shows, Esc leaves, Ctrl+F6 cycles --------------------------------
 
 await page.locator("#score").focus();
-await page.keyboard.press("F9");
+await page.keyboard.press("F2");
 await settle(200);
-check(await focusedInPanel(), "F9 with the panel shown but not focused focuses it");
+check(await focusedInPanel(), "F2 with the panel shown but not focused focuses it");
 await page.keyboard.press("Escape");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Esc in the panel returns to the score");
-await page.keyboard.press("F9");
+await page.keyboard.press("F2");
 await settle(200);
-await page.keyboard.press("F9");
+await page.keyboard.press("F2");
 await settle(300);
-check((await page.locator('.tl-panel[data-panel="tracks"]').count()) === 0, "F9 with the panel focused hides it");
+check((await page.locator('.tl-panel[data-panel="palette"]').count()) === 0, "F2 with the panel focused hides it");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "the focus goes back to the score");
-await page.keyboard.press("F9");
+await page.keyboard.press("F2");
 await settle(300);
-check((await panelBox("tracks"))?.x < 5, "F9 shows it again where it was");
+check((await panelBox("palette"))?.x < 5, "F2 shows it again where it was");
 check(await focusedInPanel(), "and focuses it");
+await page.keyboard.press("Control+F6");
+check(await page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="inspector"]') !== null), "Ctrl+F6 goes on to the inspector");
 await page.keyboard.press("Control+F6");
 check(await page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="mixer"]') !== null), "Ctrl+F6 goes on to the mixer");
 await page.keyboard.press("Control+F6");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+F6 goes on to the score");
 await page.keyboard.press("Control+F6");
-check(await focusedInPanel(), "Ctrl+F6 goes on to the first panel");
+check(await focusedInPanel(), "Ctrl+F6 goes round to the first panel");
 await page.keyboard.press("Control+Shift+F6");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+Shift+F6 goes back");
+
+
+// ---- The GP8-like default layout and the inspector -------------------------------------------
+
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+{
+  const palette = await panelBox("palette");
+  const inspector = await panelBox("inspector");
+  const mixer = await panelBox("mixer");
+  const score = await panelBox("score");
+  const toolbar = await box("#toolbar");
+  const dock = await box("#dock");
+  check(palette.x + palette.width <= score.x + 2, "default layout: palette left");
+  check(inspector.x >= score.x + score.width - 2, "default layout: inspector right");
+  check(mixer.y >= score.y + score.height - 2, "default layout: mixer bottom");
+  check(toolbar.y + toolbar.height <= dock.y + 1, "default layout: toolbar above the dock");
+  check(score.width >= 600, `the score is ${score.width.toFixed(0)} px wide at 1280x800 (at least 600)`);
+  check((await page.locator(".palette-empty").count()) === 1, "the palette shows its empty state without sections");
+
+  // Tab: the palette onto the inspector's group.
+  const tab = await box('.dv-tab:has-text("Edit palette")');
+  const target = await page.evaluate(() => {
+    const r = window.taktloft.dock.api.getPanel("inspector").group.element.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  });
+  await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tab.x + tab.width / 2 + 20, tab.y + 20, { steps: 4 });
+  await page.mouse.move(target.x, target.y, { steps: 14 });
+  await page.waitForTimeout(250);
+  await page.mouse.up();
+  await settle();
+  const joined = await page.evaluate(() => {
+    const api = window.taktloft.dock.api;
+    const p = api.getPanel("palette");
+    const i = api.getPanel("inspector");
+    return { same: p.group.id === i.group.id, active: api.activePanel?.id, tabs: p.group.panels.length };
+  });
+  check(joined.same && joined.tabs === 2, "dropping the palette on the inspector's centre makes two tabs in one group");
+  check(joined.active === "palette", "the dropped panel is the active tab");
+}
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+
+// The function keys: show and focus, hide, show again, for each panel.
+for (const [key, id] of [["F2", "palette"], ["F6", "inspector"], ["F8", "mixer"]]) {
+  await page.locator("#score").focus();
+  await page.keyboard.press(key);
+  await settle(200);
+  const focused = await page.evaluate((id) => document.activeElement?.closest?.(".tl-panel")?.dataset.panel === id, id);
+  check(focused, `${key} focuses the ${id}`);
+  await page.keyboard.press(key);
+  await settle(300);
+  check((await page.locator(`.tl-panel[data-panel="${id}"]`).count()) === 0, `${key} again hides it`);
+  await page.keyboard.press(key);
+  await settle(300);
+  check((await page.locator(`.tl-panel[data-panel="${id}"]`).count()) === 1, `${key} shows it again`);
+}
+// "Move to" with the keyboard, for each panel and each edge.
+for (const id of ["palette", "inspector", "mixer"]) {
+  await page.keyboard.press({ palette: "F2", inspector: "F6", mixer: "F8" }[id]);
+  await settle(200);
+  for (const edge of ["right", "top", "bottom", "left"]) {
+    await pickFromMenu(`[data-move="${edge}"]`);
+    const t = await panelBox(id);
+    const s = await panelBox("score");
+    const ok =
+      edge === "right" ? t.x >= s.x + s.width - 2 :
+      edge === "left" ? t.x + t.width <= s.x + 2 :
+      edge === "bottom" ? t.y >= s.y + s.height - 2 : t.y + t.height <= s.y + 2;
+    check(ok, `the View menu moves the ${id} to the ${edge}`);
+  }
+}
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+
+// The track list in the inspector filters the score and picks the track.
+{
+  await page.locator('.tl-panel[data-panel="inspector"] .track').nth(2).click();
+  await page.waitForFunction(() => window.taktloft.app.state.song.tracks.filter((t) => t.shown).length === 1, null, { timeout: 5000 });
+  check(await page.evaluate(() => window.taktloft.app.state.selection.track === 2), "clicking a track in the inspector shows only it and selects it");
+  check((await page.locator('.inspector-group[data-group="track"] h2').textContent()).includes("Bass"), "the Track group is named after the track");
+  await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+}
+
+// A section registered from outside appears in its group, in order.
+await page.evaluate(() => {
+  const el = (id, text) => Object.assign(document.createElement("p"), { id, textContent: text });
+  window.taktloft.registerSection({ id: "test.between", host: "inspector", group: "track", order: 15, title: () => "Test section", component: () => el("test-section", "hello") });
+  window.taktloft.registerSection({ id: "test.palette", host: "palette", group: "durations", order: 10, title: () => "Test", component: () => el("test-palette", "q") });
+});
+await settle(300);
+{
+  const order = await page.locator('.inspector-group[data-group="track"] > .inspector-section').evaluateAll((els) => els.map((e) => e.dataset.section));
+  check(order.indexOf("test.between") === order.indexOf("track.info") + 1, `a registered section is placed by its order (${order.join(", ")})`);
+  check((await page.locator("#test-section").count()) === 1, "and rendered");
+  check((await page.locator(".palette-empty").count()) === 0 && (await page.locator('.palette-group[data-group="durations"] #test-palette').count()) === 1, "a palette section shows in its group, replacing the empty state");
+}
+
+// Resize the bottom sash: the faders get longer.
+{
+  const faderHeight = () => page.locator('.channel-strip[data-track="0"] .fader-input').evaluate((e) => e.getBoundingClientRect().height);
+  const before = await faderHeight();
+  const mixer = await panelBox("mixer");
+  const sashes = await page.locator(".dv-sash").all();
+  let sash = null;
+  for (const c of sashes) {
+    const b = await c.boundingBox();
+    if (b && b.height < 12 && b.width > 200 && Math.abs(b.y + b.height / 2 - (mixer.y - 28)) < 40) sash = b;
+  }
+  check(sash !== null, "there is a sash above the mixer");
+  if (sash) {
+    await page.mouse.move(sash.x + sash.width / 2, sash.y + sash.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(sash.x + sash.width / 2, sash.y + sash.height / 2 - 40, { steps: 5 });
+    await page.mouse.move(sash.x + sash.width / 2, sash.y + sash.height / 2 - 80, { steps: 5 });
+    await page.mouse.up();
+    await settle();
+    const after = await faderHeight();
+    check(after > before + 40, `a taller mixer gives longer faders (${before.toFixed(0)} -> ${after.toFixed(0)} px)`);
+  }
+}
+
+// The mixer in its own window: a fader moved there changes the engine.
+{
+  await page.evaluate(() => window.taktloft.dock.reset());
+  await settle(400);
+  const wait = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
+  await page.evaluate(() => window.taktloft.dock.popout("mixer"));
+  const mixPopup = await wait;
+  check(mixPopup !== null, "the mixer opens in a separate window");
+  if (mixPopup) {
+    await mixPopup.waitForSelector(".channel-strip");
+    const fader = mixPopup.locator('.channel-strip[data-track="0"]').getByRole("slider", { name: "Volume fader" });
+    await fader.focus();
+    await mixPopup.keyboard.press("End");
+    await settle(300);
+    const api = await (await page.request.get(new URL("api/mixer", url).href)).json();
+    check(api.tracks[0].volume === -60, "a fader moved in the pop-out reaches the engine");
+    await mixPopup.keyboard.press("Home");
+    await mixPopup.locator('.channel-strip[data-track="0"] .db-readout').click();
+    await mixPopup.keyboard.type("0");
+    await mixPopup.keyboard.press("Enter");
+    await settle(300);
+    check(((await (await page.request.get(new URL("api/mixer", url).href)).json()).tracks[0].volume) === 0, "typing a level works in the pop-out too");
+    await mixPopup.close();
+    await settle(500);
+  }
+}
 
 // ---- 7. A pop-out window --------------------------------------------------------------------
 
 {
   await page.locator("#score").focus();
+  await page.keyboard.press("F6");
+  await settle(200);
   const popupPromise = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
   await pickFromMenu('[data-move="window"]');
   const popup = await popupPromise;
@@ -291,7 +445,7 @@ check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+S
   if (popup) {
     await popup.waitForSelector(".track-list", { timeout: 10000 });
     check(true, "the track list is in the pop-out");
-    check((await page.locator('.tl-panel[data-panel="tracks"]').count()) === 0, "and no longer in the main window");
+    check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 0, "and no longer in the main window");
     check(
       (await page.locator("#score").evaluate((c) => c.ownerDocument === document && c.closest(".tl-panel")?.dataset.panel === "score")) === true,
       "the score stays in the main window",
@@ -315,10 +469,10 @@ check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+S
     await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
     await settle(600);
     check(
-      (await page.locator('.dv-floating-groups .tl-panel[data-panel="tracks"], .dv-resize-container .tl-panel[data-panel="tracks"]').count()) === 1,
+      (await page.locator('.dv-floating-groups .tl-panel[data-panel="inspector"], .dv-resize-container .tl-panel[data-panel="inspector"]').count()) === 1,
       "after a reload with the window open, the panel comes back floating",
     );
-    await page.evaluate(() => window.taktloft.dock.moveTo("tracks", "left"));
+    await page.evaluate(() => window.taktloft.dock.moveTo("inspector", "right"));
     await settle();
     // And closing a pop-out docks the panel back.
     const second = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
@@ -326,16 +480,16 @@ check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+S
     const popup2 = await second;
     if (popup2) {
       await popup2.waitForSelector(".track-list");
-      // The first F9 focuses the panel unless it has the focus already; the next one hides it.
+      // The first F6 focuses the panel unless it has the focus already; the next one hides it.
       for (let k = 0; k < 3; k++) {
-        if (popup2.isClosed() || (await page.evaluate(() => window.taktloft.dock.api.getPanel("tracks") === undefined))) break;
-        await popup2.keyboard.press("F9").catch(() => undefined);
+        if (popup2.isClosed() || (await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector") === undefined))) break;
+        await popup2.keyboard.press("F6").catch(() => undefined);
         await settle(300);
       }
-      check(await page.evaluate(() => window.taktloft.dock.api.getPanel("tracks") === undefined), "F9 twice in the pop-out hides the panel");
-      await page.keyboard.press("F9");
+      check(await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector") === undefined), "F6 twice in the pop-out hides the panel");
+      await page.keyboard.press("F6");
       await settle(500);
-      check((await page.locator('.tl-panel[data-panel="tracks"]').count()) === 1, "F9 in the main window shows it again");
+      check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 1, "F6 in the main window shows it again");
       const popup3 = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
       await pickFromMenu('[data-move="window"]');
       const p3 = await popup3;
@@ -343,7 +497,7 @@ check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+S
         await p3.waitForSelector(".track-list");
         await p3.close();
         await settle(800);
-        check((await page.locator('.tl-panel[data-panel="tracks"]').count()) === 1, "closing the window puts the panel back in the main window");
+        check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 1, "closing the window puts the panel back in the main window");
       } else {
         check(false, "the third window opened");
       }
