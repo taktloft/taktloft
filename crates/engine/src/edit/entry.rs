@@ -734,7 +734,13 @@ fn apply_note_fx(e: &mut NoteEffects, fx: u8, on: bool, fret: u8) {
         note_fx::HARMONIC_NATURAL | note_fx::HARMONIC_ARTIFICIAL | note_fx::HARMONIC_PINCH => {
             e.harmonic = on.then(|| Harmonic {
                 kind: harmonic_kind(fx).to_string(),
-                fret: f32::from(fret),
+                // A natural harmonic's node is the fret it is played on; the others sound
+                // an octave above the fretted note, as Guitar Pro stores them.
+                fret: if fx == note_fx::HARMONIC_NATURAL {
+                    f32::from(fret)
+                } else {
+                    12.0
+                },
             });
         }
         note_fx::BEND => {

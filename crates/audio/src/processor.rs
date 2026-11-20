@@ -8,6 +8,10 @@ use std::any::Any;
 /// The action table a sequence can carry for its instrument ([`EventKind::Action`]).
 pub type Actions = dyn Any + Send + Sync;
 
+/// How far a [`EventKind::PitchBend`] can bend a note, in semitones, either way. Instruments
+/// set their bend range to this.
+pub const BEND_RANGE: f32 = 12.0;
+
 /// An event for an instrument, `frame` frames into the current block.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Event {
@@ -27,8 +31,22 @@ pub enum EventKind {
         channel: u8,
         key: u8,
     },
-    /// Release every sounding note (transport stopped).
+    /// Release every sounding note (transport stopped). Pitch bend and expression go back to
+    /// their rest values on every channel.
     AllNotesOff,
+    /// Bends every note sounding on `channel` (and those that start there next) by
+    /// `semitones`, up or down; at most [`BEND_RANGE`] either way. It stays until the next
+    /// pitch bend on the channel.
+    PitchBend {
+        channel: u8,
+        semitones: f32,
+    },
+    /// The loudness of `channel`'s notes as a factor from 0.0 to 1.0 (MIDI expression, CC 11):
+    /// fades and swells. It stays until the next one.
+    Expression {
+        channel: u8,
+        value: f32,
+    },
     /// An instrument's own kind of event: entry `index` of the action table its sequence
     /// carries (e.g. a string of the guitar engine plucked, bent or damped). Instruments that
     /// don't know the table ignore it.

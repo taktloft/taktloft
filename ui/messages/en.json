@@ -528,5 +528,19 @@
   "paletteShortDuplicate": "Dupl.",
   "paletteShortSection": "Section",
   "paletteShortMore": "More…",
-  "paletteMoreEffects": "All effects of the selected notes, in the inspector"
+  "paletteMoreEffects": "All effects of the selected notes, in the inspector",
+  "inspectorBend": "Bend",
+  "inspectorBendAmount": "Bend size (tones)",
+  "inspectorBendBend": "Bend",
+  "inspectorBendBendRelease": "Bend and release",
+  "inspectorBendPreBend": "Pre-bend",
+  "inspectorBendPreBendRelease": "Pre-bend and release",
+  "inspectorBendRelease": "Release",
+  "inspectorCustom": "Custom",
+  "inspectorWhammy": "Whammy bar",
+  "inspectorWhammyAmount": "Whammy size (tones)",
+  "inspectorWhammyDive": "Dive",
+  "inspectorWhammyDip": "Dip",
+  "inspectorWhammyHold": "Hold",
+  "inspectorWhammyRelease": "Release"
 }

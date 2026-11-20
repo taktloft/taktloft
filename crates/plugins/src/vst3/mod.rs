@@ -869,8 +869,12 @@ impl Vst3Processor {
                         }
                     }
                 }
-                // Built-in instruments' own events; plugins only take notes.
-                EventKind::Action { .. } => {}
+                // Built-in instruments' own events; plugins only take notes. Pitch bend and
+                // expression are not sent on yet: they need a bend range set per plugin
+                // (RPN), and the CLAP note-expression and VST3 parameter routes differ.
+                EventKind::Action { .. }
+                | EventKind::PitchBend { .. }
+                | EventKind::Expression { .. } => {}
             }
         }
     }

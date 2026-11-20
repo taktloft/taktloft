@@ -66,7 +66,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use audio::{
-    Engine, Graph, MASTER, Mixer, Note, Output, OutputRequest, Processor, Sequence, Track,
+    Control, ControlKind, Engine, Graph, MASTER, Mixer, Note, Output, OutputRequest, Processor,
+    Sequence, Track,
 };
 use model::Score;
 use playback::{Click, Cursor, Performance};
@@ -81,6 +82,22 @@ const FALLBACK_RATE: u32 = 48_000;
 
 /// General MIDI drum channel.
 const DRUM_CHANNEL: u8 = 9;
+/// The channels of a SoundFont track beyond its own (0) that notes with bends or fades play
+/// on, so a bend doesn't move the other notes of the track: all but the drum channel.
+const EFFECT_CHANNELS: [u8; 14] = [1, 2, 3, 4, 5, 6, 7, 8, 10, 11, 12, 13, 14, 15];
+/// Seconds an effect channel stays taken after its note ends, for the sound's release.
+const EFFECT_RELEASE: f64 = 0.5;
+/// Seconds between the pitch-bend and expression events of a curve.
+const CONTROL_STEP: f64 = 0.005;
+
+/// A note on the timeline with where it came from.
+struct Placed {
+    note: Note,
+    source: playback::PlayedNote,
+    /// The part of the note that plays, in seconds from its start (a note picked up while
+    /// sounding starts later than it was written).
+    window: (f64, f64),
+}
 /// Metronome sounds: General MIDI hi and low wood block.
 const CLICK_ACCENT: u8 = 76;
 const CLICK: u8 = 77;
@@ -290,9 +307,16 @@ impl Timeline {
     /// The sequence of one part: its notes on the timeline, on `channel`. Notes before the
     /// start are left out, but those still sounding there start at it ([`chased`]); the
     /// clicks of the count-in lie before the start and stay (`clicks`).
+    ///
+    /// With `curves` (a SoundFont part's [`playback::Part::curves`]), notes that bend or fade
+    /// get pitch-bend and expression events sampled from their curve. Those controls act on a
+    /// whole MIDI channel, so such a note goes on a free effect channel of the track's
+    /// instrument (one of [`EFFECT_CHANNELS`], with the same program, as Guitar Pro does)
+    /// and only falls back to `channel` when all of them are busy.
     fn sequence(
         &self,
         notes: &[playback::PlayedNote],
+        curves: &[playback::NoteCurve],
         channel: u8,
         clicks: bool,
         sample_rate: f64,
@@ -313,39 +337,120 @@ impl Timeline {
             let start_p = if clicks { n.start } else { n.start.max(lo) };
             let end_p = (n.start + n.length).min(hi);
             let start = base + (start_p - lo) / self.speed;
-            Note {
-                start,
-                length: (base + (end_p - lo) / self.speed - start).max(0.001),
-                channel,
-                key: n.key,
-                velocity: n.velocity,
+            Placed {
+                note: Note {
+                    start,
+                    length: (base + (end_p - lo) / self.speed - start).max(0.001),
+                    channel,
+                    key: n.key,
+                    velocity: n.velocity,
+                },
+                source: *n,
+                // The part of the note that sounds, in seconds from its start.
+                window: (start_p - n.start, end_p - n.start),
             }
         };
         let base = self.at(self.from);
-        let mut mapped: Vec<Note> = notes
+        let mut mapped: Vec<Placed> = notes
             .iter()
             .filter(|n| n.start < upto && (n.start >= lower || (!clicks && chased(n, self.from))))
             .map(|n| place(n, self.from, upto, base))
             .collect();
-        match section {
-            Some((start, end)) if self.starts_inside_loop() => {
-                let base_b = self.at(end);
-                // Count-in clicks can't be in the section here: a loop starts at its first bar.
-                mapped.extend(
-                    notes
-                        .iter()
-                        .filter(|n| {
-                            n.start < end && (n.start >= start || (!clicks && chased(n, start)))
-                        })
-                        .map(|n| place(n, start, end, base_b)),
-                );
-                let length = base_b + (end - start) / self.speed;
-                Sequence::looped(&mapped, length, base_b, sample_rate)
+        let mut section_end = None;
+        if let Some((start, end)) = section
+            && self.starts_inside_loop()
+        {
+            let base_b = self.at(end);
+            // Count-in clicks can't be in the section here: a loop starts at its first bar.
+            mapped.extend(
+                notes
+                    .iter()
+                    .filter(|n| {
+                        n.start < end && (n.start >= start || (!clicks && chased(n, start)))
+                    })
+                    .map(|n| place(n, start, end, base_b)),
+            );
+            section_end = Some((base_b, end - start));
+        }
+        let mut controls = Vec::new();
+        if !curves.is_empty() {
+            self.control_curves(&mut mapped, curves, &mut controls);
+        }
+        let notes: Vec<Note> = mapped.iter().map(|m| m.note).collect();
+        match (section, section_end) {
+            (Some(_), Some((base_b, span))) => {
+                let length = base_b + span / self.speed;
+                Sequence::looped_with(&notes, &controls, length, base_b, sample_rate)
             }
-            Some((start, end)) => {
-                Sequence::looped(&mapped, self.at(end), self.at(start), sample_rate)
+            (Some((start, end)), None) => {
+                Sequence::looped_with(&notes, &controls, self.at(end), self.at(start), sample_rate)
             }
-            None => Sequence::once(&mapped, sample_rate),
+            (None, _) => Sequence::once_with(&notes, &controls, sample_rate),
+        }
+    }
+
+    /// Gives the notes with a pitch or volume curve an effect channel and samples their
+    /// curves into `controls`: a value every [`CONTROL_STEP`] seconds while it changes.
+    fn control_curves(
+        &self,
+        mapped: &mut [Placed],
+        curves: &[playback::NoteCurve],
+        controls: &mut Vec<Control>,
+    ) {
+        let mut order: Vec<usize> = (0..mapped.len())
+            .filter(|&i| {
+                mapped[i]
+                    .source
+                    .curve
+                    .and_then(|c| curves.get(c as usize))
+                    .is_some_and(|c| c.bends() || c.fades())
+            })
+            .collect();
+        order.sort_by(|&a, &b| mapped[a].note.start.total_cmp(&mapped[b].note.start));
+        // When each effect channel is free again.
+        let mut free = [f64::NEG_INFINITY; 16];
+        for i in order {
+            let placed = &mut mapped[i];
+            let Some(curve) = placed.source.curve.and_then(|c| curves.get(c as usize)) else {
+                continue;
+            };
+            let note = &mut placed.note;
+            if let Some(&channel) = EFFECT_CHANNELS
+                .iter()
+                .find(|&&c| free[usize::from(c)] <= note.start)
+            {
+                free[usize::from(channel)] = note.start + note.length + EFFECT_RELEASE;
+                note.channel = channel;
+            }
+            let (from, to) = placed.window;
+            let step = CONTROL_STEP * self.speed;
+            let at = |t: f64| note.start + (t - from) / self.speed;
+            let (mut bend, mut level) = (None, None);
+            let mut t = from;
+            loop {
+                let cents = (curve.pitch_at(t) * 100.0).round() as i32;
+                if bend != Some(cents) {
+                    bend = Some(cents);
+                    controls.push(Control {
+                        time: at(t),
+                        channel: note.channel,
+                        kind: ControlKind::PitchBend(cents as f32 / 100.0),
+                    });
+                }
+                let steps = (curve.volume_at(t) * 127.0).round() as i32;
+                if level != Some(steps) {
+                    level = Some(steps);
+                    controls.push(Control {
+                        time: at(t),
+                        channel: note.channel,
+                        kind: ControlKind::Expression(steps as f32 / 127.0),
+                    });
+                }
+                if t >= to {
+                    break;
+                }
+                t = (t + step).min(to);
+            }
         }
     }
 
@@ -455,6 +560,7 @@ impl Timeline {
             velocity: if accent { 0.9 } else { 0.7 },
             string: None,
             articulation: None,
+            curve: None,
         };
         // The count-in comes before `from` in performance seconds.
         let mut notes: Vec<_> = count_in
@@ -1084,20 +1190,25 @@ fn tracks(
                 (Box::new(instrument), gain)
             }
             &Sound::SoundFont { program, drums } => {
-                let program = if drums {
-                    ChannelProgram {
+                // Melodic tracks get their program on the effect channels too, which notes
+                // with bends play on.
+                let programs: Vec<ChannelProgram> = if drums {
+                    vec![ChannelProgram {
                         channel: DRUM_CHANNEL,
                         bank: 128,
                         program: 0,
-                    }
+                    }]
                 } else {
-                    ChannelProgram {
-                        channel: 0,
-                        bank: 0,
-                        program,
-                    }
+                    std::iter::once(0)
+                        .chain(EFFECT_CHANNELS)
+                        .map(|channel| ChannelProgram {
+                            channel,
+                            bank: 0,
+                            program,
+                        })
+                        .collect()
                 };
-                let instrument = SoundFontInstrument::new(&name, font, sample_rate, &[program])?;
+                let instrument = SoundFontInstrument::new(&name, font, sample_rate, &programs)?;
                 (Box::new(instrument), 1.0)
             }
             Sound::Kit => match kit {
@@ -1322,9 +1433,16 @@ impl Plan {
                             .filter(|n| !n.articulation.is_some_and(playback::drums::is_choke))
                             .copied()
                             .collect();
-                        t.sequence(&notes, channel, false, sample_rate)
+                        t.sequence(&notes, &[], channel, false, sample_rate)
                     } else {
-                        t.sequence(&p.notes, channel, false, sample_rate)
+                        // Only the SoundFont is told about bends and fades; plugins would
+                        // need a bend range of their own (see `EventKind::PitchBend`).
+                        let curves = if matches!(sound, Sound::SoundFont { .. }) {
+                            &p.curves[..]
+                        } else {
+                            &[]
+                        };
+                        t.sequence(&p.notes, curves, channel, false, sample_rate)
                     }
                 }
                 // Kit keys: the articulations, chokes included.
@@ -1337,11 +1455,11 @@ impl Plan {
                             ..*n
                         })
                         .collect();
-                    t.sequence(&notes, DRUM_CHANNEL, false, sample_rate)
+                    t.sequence(&notes, &[], DRUM_CHANNEL, false, sample_rate)
                 }
             })
             .collect();
-        sequences.push(t.sequence(&self.clicks, DRUM_CHANNEL, true, sample_rate));
+        sequences.push(t.sequence(&self.clicks, &[], DRUM_CHANNEL, true, sample_rate));
         sequences
     }
 }

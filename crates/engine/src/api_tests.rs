@@ -579,3 +579,125 @@ fn the_first_palm_mute_of_a_staff_moves_the_staves() {
     let update = set_bar(&mut engine, 2, json!({"noteEffects": {"palmMute": true}})).unwrap();
     assert_eq!(flags(&update) & FLAG_RESET, 0, "the lane is there already");
 }
+
+#[test]
+fn bend_presets_are_set_read_and_drawn() {
+    let mut engine = Engine::demo();
+    let target = bars_selection(&engine, 0, 0);
+    assert_eq!(
+        inspect(&engine, target.clone())["notes"]["bendPreset"],
+        Value::Null
+    );
+    for (kind, amount) in [
+        ("bend", 100),
+        ("bendRelease", 50),
+        ("preBend", 150),
+        ("preBendRelease", 200),
+        ("release", 25),
+        ("bend", 300),
+    ] {
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"noteEffects": {"bendPreset": {"kind": kind, "amount": amount}}}),
+        )
+        .unwrap();
+        let info = inspect(&engine, target.clone());
+        assert_eq!(
+            info["notes"]["bendPreset"],
+            json!({"kind": kind, "amount": amount})
+        );
+        assert_eq!(info["notes"]["bend"], true);
+    }
+    // The curve is what the layout draws: a bend of 3 tones.
+    let score = engine.document().score();
+    let bent = score.tracks[0].staves[0].bars[0].voices[0]
+        .beats
+        .iter()
+        .flat_map(|b| &b.notes)
+        .find_map(|n| n.effects.bend)
+        .unwrap();
+    assert_eq!(
+        layout::notation::bend_shape(&bent).unwrap().steps,
+        vec![300]
+    );
+    // Bad requests are refused, `null` clears, and the B checkbox puts a full bend back.
+    assert!(
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"noteEffects": {"bendPreset": {"kind": "bend", "amount": 75}}}),
+        )
+        .is_err()
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"noteEffects": {"bendPreset": null}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["notes"]["bendPreset"], Value::Null);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"noteEffects": {"bend": true}}),
+    )
+    .unwrap();
+    assert_eq!(
+        inspect(&engine, target.clone())["notes"]["bendPreset"],
+        json!({"kind": "bend", "amount": 100})
+    );
+    // Undo goes back one step at a time.
+    undo(&mut engine);
+    assert_eq!(inspect(&engine, target)["notes"]["bendPreset"], Value::Null);
+}
+
+#[test]
+fn whammy_presets_are_set_and_read_on_the_beat() {
+    let mut engine = Engine::demo();
+    let target = bars_selection(&engine, 0, 0);
+    assert_eq!(
+        inspect(&engine, target.clone())["beats"]["whammy"],
+        Value::Null
+    );
+    for (kind, amount) in [("dive", 100), ("dip", 150), ("hold", 50), ("release", 250)] {
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"beatEffects": {"whammy": {"kind": kind, "amount": amount}}}),
+        )
+        .unwrap();
+        assert_eq!(
+            inspect(&engine, target.clone())["beats"]["whammy"],
+            json!({"kind": kind, "amount": amount})
+        );
+    }
+    // Dives go down.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"whammy": {"kind": "dive", "amount": 200}}}),
+    )
+    .unwrap();
+    let whammy = engine.document().score().tracks[0].staves[0].bars[0].voices[0].beats[0]
+        .marks
+        .whammy
+        .unwrap();
+    assert_eq!(whammy.destination.1, -200.0);
+    assert!(
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"beatEffects": {"whammy": {"kind": "dive", "amount": 25}}}),
+        )
+        .is_err()
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"whammy": null}}),
+    )
+    .unwrap();
+    assert_eq!(inspect(&engine, target)["beats"]["whammy"], Value::Null);
+}

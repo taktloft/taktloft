@@ -10,9 +10,12 @@
 import "./edit-sections.css";
 import { createEffect, createRoot, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import {
+  BEND_AMOUNTS,
+  BEND_KINDS,
   type BarJson,
   type BeatsJson,
   type Changes,
+  type CurvePreset,
   DYNAMIC_NAMES,
   type DurationJson,
   type Inspection,
@@ -26,6 +29,8 @@ import {
   type TargetName,
   type TrackPreset,
   type TripletFeel,
+  WHAMMY_AMOUNTS,
+  WHAMMY_KINDS,
 } from "../api";
 import type { AppStore } from "../app/store";
 import { problemText } from "../editor";
@@ -360,6 +365,12 @@ function TuningFields(props: { app: AppStore }) {
 
 // ---- The selection -----------------------------------------------------------------------------------
 
+/** The tuplet select's value for a duration (read once, so it can't see two different states). */
+function tupletValue(d: DurationJson | null): string {
+  if (!d) return "mixed";
+  return d.tuplet ? String(d.tuplet[0]) : "none";
+}
+
 function BeatFields(props: { app: AppStore }) {
   const data = useInspection();
   const beats = (): BeatsJson | null => data()?.beats ?? null;
@@ -388,7 +399,7 @@ function BeatFields(props: { app: AppStore }) {
         />
         <SelectField
           label={m.inspectorTuplet()}
-          value={asDuration(duration()) ? (asDuration(duration())!.tuplet ? String(asDuration(duration())!.tuplet![0]) : "none") : "mixed"}
+          value={tupletValue(asDuration(duration()))}
           options={[
             ["none", m.inspectorTupletNone()],
             ["3", m.inspectorTriplet()],
@@ -413,8 +424,111 @@ function BeatFields(props: { app: AppStore }) {
           value={beats()!.rest}
           onCommit={() => void editorApi().run("rest")}
         />
+        <CurveFields
+          id="whammy"
+          label={m.inspectorWhammy()}
+          amountLabel={m.inspectorWhammyAmount()}
+          value={beats()!.whammy}
+          kinds={WHAMMY_KINDS}
+          kindLabel={whammyKindLabel}
+          amounts={WHAMMY_AMOUNTS}
+          defaultAmount={100}
+          onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
+        />
       </div>
     </Show>
+  );
+}
+
+function bendKindLabel(kind: string): string {
+  switch (kind) {
+    case "bend":
+      return m.inspectorBendBend();
+    case "bendRelease":
+      return m.inspectorBendBendRelease();
+    case "preBend":
+      return m.inspectorBendPreBend();
+    case "preBendRelease":
+      return m.inspectorBendPreBendRelease();
+    default:
+      return m.inspectorBendRelease();
+  }
+}
+
+function whammyKindLabel(kind: string): string {
+  switch (kind) {
+    case "dive":
+      return m.inspectorWhammyDive();
+    case "dip":
+      return m.inspectorWhammyDip();
+    case "hold":
+      return m.inspectorWhammyHold();
+    default:
+      return m.inspectorWhammyRelease();
+  }
+}
+
+/** Tones as a fraction: 25 → ¼, 50 → ½, 100 → 1, 150 → 1½ (hundredths of a whole tone). */
+function tonesLabel(amount: number): string {
+  const whole = Math.floor(amount / 100);
+  const fraction = ({ 25: "¼", 50: "½", 75: "¾" } as Record<number, string>)[amount % 100] ?? "";
+  return whole === 0 ? fraction : `${whole}${fraction}`;
+}
+
+/** A curve's preset and size as two selects: the type, and the size in tones. `mixed` stands
+ *  for a selection whose notes differ; a curve that matches no preset reads "custom". */
+function CurveFields(props: {
+  id: string;
+  label: string;
+  amountLabel: string;
+  value: CurvePreset | null | "mixed";
+  kinds: ReadonlyArray<string>;
+  kindLabel: (kind: string) => string;
+  amounts: ReadonlyArray<number>;
+  defaultAmount: number;
+  onCommit: (preset: { kind: string; amount: number } | null) => void;
+}) {
+  const current = () => (props.value && props.value !== "mixed" ? props.value : null);
+  const preset = () => {
+    const c = current();
+    return c && c.kind !== "custom" && "amount" in c ? c : null;
+  };
+  const kind = () => (props.value === "mixed" ? "mixed" : props.value === null ? "none" : props.value.kind);
+  const amount = () => preset()?.amount ?? props.defaultAmount;
+  return (
+    <>
+      <Row label={props.label}>
+        <select
+          data-field={props.id}
+          value={kind()}
+          onChange={(event) => {
+            const value = event.currentTarget.value;
+            if (value === "none") props.onCommit(null);
+            else if (value !== "custom" && value !== "mixed") props.onCommit({ kind: value, amount: amount() });
+          }}
+        >
+          <Show when={kind() === "mixed"}>
+            <option value="mixed">{m.inspectorMixed()}</option>
+          </Show>
+          <option value="none">{m.inspectorNone()}</option>
+          <For each={props.kinds}>{(k) => <option value={k}>{props.kindLabel(k)}</option>}</For>
+          <Show when={kind() === "custom"}>
+            <option value="custom">{m.inspectorCustom()}</option>
+          </Show>
+        </select>
+      </Row>
+      <Show when={preset()}>
+        <Row label={props.amountLabel}>
+          <select
+            data-field={`${props.id}-amount`}
+            value={String(amount())}
+            onChange={(event) => props.onCommit({ kind: preset()!.kind, amount: Number(event.currentTarget.value) })}
+          >
+            <For each={props.amounts}>{(a) => <option value={String(a)}>{tonesLabel(a)}</option>}</For>
+          </select>
+        </Row>
+      </Show>
+    </>
   );
 }
 
@@ -474,6 +588,17 @@ function NoteFields(props: { app: AppStore }) {
             ["pinch", m.inspectorHarmonicPinch()],
           ]}
           onCommit={(harmonic) => void change(props.app, { noteEffects: { harmonic: harmonic === "none" ? null : harmonic } })}
+        />
+        <CurveFields
+          id="bend"
+          label={m.inspectorBend()}
+          amountLabel={m.inspectorBendAmount()}
+          value={notes()!.bendPreset}
+          kinds={BEND_KINDS}
+          kindLabel={bendKindLabel}
+          amounts={BEND_AMOUNTS}
+          defaultAmount={100}
+          onCommit={(bendPreset) => void change(props.app, { noteEffects: { bendPreset } })}
         />
       </div>
     </Show>

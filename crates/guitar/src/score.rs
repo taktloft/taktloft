@@ -32,7 +32,7 @@ use std::ops::Range;
 
 use model::{Dynamic, InstrumentKind, NotePitch, Score, StrokeDirection, StrokeKind};
 use playback::staff::StaffBars;
-use playback::{Occurrence, TempoMap, TempoPoint, beat_times};
+use playback::{Occurrence, TempoMap, TempoPoint, beat_times, harmonic, repeat};
 use timing::Rational;
 
 use crate::hand::Hand;
@@ -145,6 +145,9 @@ struct Played {
     effects: model::NoteEffects,
     /// Natural harmonic: sounds over the open string.
     open_pitch: f64,
+    /// Start and end of the written note in seconds, which bends and the whammy bar are
+    /// timed on (a trill or tremolo picking splits the note into several of these).
+    whole: (f64, f64),
 }
 
 fn velocity(dynamic: Dynamic) -> f32 {
@@ -270,18 +273,7 @@ pub fn is_bass(track: &model::Track) -> bool {
         || track.instrument.gp_type.to_lowercase().contains("bass")
 }
 
-/// The harmonic number for a node at `fret` (the string is touched at that fret's share of
-/// its length): the smallest n with a node there.
-pub fn harmonic_number(fret: f64) -> Option<u8> {
-    if fret <= 0.0 {
-        return None;
-    }
-    let share = 1.0 - (-fret / 12.0).exp2();
-    (2..=12u8).find(|&n| {
-        let m = (share * f64::from(n)).round();
-        m >= 1.0 && (share - m / f64::from(n)).abs() < 0.008
-    })
-}
+pub use playback::harmonic::harmonic_number;
 
 /// Compiles `bars` (master bar indices) of `score.tracks[track]` (first staff), played once
 /// in order with the score's tempo, starting at 0 seconds.
@@ -514,27 +506,68 @@ pub fn compile_occurrences(
                     if fx.dead {
                         end = end.min(start + 0.06);
                     }
-                    // The fretting hand lets go a little early or late.
-                    end += hand.jitter((0.1 * (end - start)).min(0.008));
-                    let note_start = start + draw.timing + offset;
-                    played.push(Played {
-                        start: note_start.max(0.0),
-                        end: end.max(note_start + 0.005),
-                        string: *string,
-                        pitch: open + f64::from(*fret),
-                        velocity: v.clamp(0.05, 1.0),
-                        upstroke: !fingers && !down,
-                        attack: if fingers {
-                            Attack::Finger
+                    let pitch = open + f64::from(*fret);
+                    // A trill alternates with its fret by hammering on and pulling off;
+                    // tremolo picking strikes the note again and again. Neither on a tied or
+                    // dead note.
+                    let trill = fx
+                        .trill
+                        .map(|t| open + f64::from(t))
+                        .filter(|&t| t != pitch && !note.tied && !fx.dead);
+                    let slices = if note.tied || fx.dead {
+                        repeat::slices(length, false, 0)
+                    } else {
+                        repeat::slices(length, trill.is_some(), beat.marks.tremolo_picking)
+                    };
+                    let split = slices.len() > 1;
+                    for (n, slice) in slices.iter().enumerate() {
+                        let last = n + 1 == slices.len();
+                        let (s0, s1) = if split {
+                            (seconds(at + slice.start), seconds(at + slice.end))
                         } else {
-                            Attack::Pick
-                        },
-                        touch: draw.touch,
-                        vibrato: ((0.3 * hand.vary(0.2)) as f32, (5.5 * hand.vary(0.1)) as f32),
-                        tied: note.tied,
-                        effects: note.effects.clone(),
-                        open_pitch: open,
-                    });
+                            (start, end)
+                        };
+                        let mut effects = fx.clone();
+                        // The beat's whammy bar bends all its notes like a bend of their own.
+                        effects.bend = effects.bend.or(beat.marks.whammy);
+                        if split {
+                            // Techniques of the written note belong to its start or end.
+                            if n > 0 {
+                                effects.slide_flags &= !0x30;
+                            }
+                            if !last {
+                                effects.slide_flags &= !0x0F;
+                                effects.hammer_pull = trill.is_some();
+                                effects.vibrato = false;
+                            }
+                        }
+                        let note_start = s0 + draw.timing + if n == 0 { offset } else { 0.0 };
+                        // The fretting hand lets go a little early or late.
+                        let s1 = s1 + hand.jitter((0.1 * (s1 - s0)).min(0.008));
+                        played.push(Played {
+                            start: note_start.max(0.0),
+                            end: s1.max(note_start + 0.005),
+                            string: *string,
+                            pitch: match trill {
+                                Some(t) if slice.alternate => t,
+                                _ => pitch,
+                            },
+                            velocity: (if trill.is_some() && n > 0 { 0.8 * v } else { v })
+                                .clamp(0.05, 1.0),
+                            upstroke: !fingers && !down,
+                            attack: if fingers {
+                                Attack::Finger
+                            } else {
+                                Attack::Pick
+                            },
+                            touch: draw.touch,
+                            vibrato: ((0.3 * hand.vary(0.2)) as f32, (5.5 * hand.vary(0.1)) as f32),
+                            tied: note.tied,
+                            effects,
+                            open_pitch: open,
+                            whole: (start, end),
+                        });
+                    }
                 }
             }
         }
@@ -574,7 +607,14 @@ pub fn compile_occurrences(
             let continues = note.tied && prev.is_some_and(|p| joined(p, note));
             let slid_into = prev.filter(|p| joined(p, note) && p.effects.slide_flags & 3 != 0);
             let hammered = prev.is_some_and(|p| p.effects.hammer_pull && joined(p, note));
-            let bend_start = fx.bend.map_or(0.0, |b| b.origin.1 / 50.0);
+            // Where the bend is when the note starts (a later note of a trill or tremolo is
+            // picked while the bend is under way).
+            let bend_points = fx.bend.map(|b| b.semitone_points());
+            let whole_length = (note.whole.1 - note.whole.0).max(1e-3);
+            let bend_start = bend_points.as_ref().map_or(0.0, |points| {
+                let fraction = (note.start - note.whole.0) / whole_length;
+                playback::curve::eval(points, fraction)
+            });
             if continues {
                 // A tie: nothing to play; a bend on the tied note goes on from where it is.
             } else if let Some(p) = slid_into {
@@ -621,17 +661,13 @@ pub fn compile_occurrences(
                     },
                 );
             } else {
+                // A harmonic sounds its partial over the open string (natural) or over the
+                // fretted note, see `playback::harmonic`.
                 let (base, harmonic) = match &fx.harmonic {
                     Some(h) => {
-                        let natural = h.kind.eq_ignore_ascii_case("natural");
-                        let node = if h.fret > 0.0 {
-                            f64::from(h.fret)
-                        } else {
-                            note.pitch - note.open_pitch
-                        };
-                        match harmonic_number(node) {
-                            Some(n) if natural => (note.open_pitch, n),
-                            Some(n) => (note.pitch, n),
+                        match harmonic::partial(&h.kind, h.fret, note.pitch - note.open_pitch) {
+                            Some(p) if p.over_open => (note.open_pitch, p.number),
+                            Some(p) => (note.pitch, p.number),
                             None => (note.pitch, 1),
                         }
                     }
@@ -650,7 +686,7 @@ pub fn compile_occurrences(
                     note.start,
                     string,
                     Action::Pluck {
-                        pitch: (from + f64::from(bend_start)) as f32,
+                        pitch: (from + bend_start) as f32,
                         velocity: note.velocity,
                         attack: if fx.tapped { Attack::Tap } else { note.attack },
                         mute: if fx.dead {
@@ -679,36 +715,25 @@ pub fn compile_occurrences(
                 }
             }
 
-            // Bends: straight lines between the curve's points.
-            if let Some(b) = fx.bend {
-                let length = note.end - note.start;
-                let mut points = vec![(b.origin.0, b.origin.1)];
-                if b.middle1.0 > b.origin.0 || b.middle2.0 > b.origin.0 {
-                    for m in [b.middle1, b.middle2] {
-                        if m.0 > points.last().unwrap().0 && m.0 < b.destination.0.max(1.0) {
-                            points.push(m);
-                        }
-                    }
-                } else if b.middle1.1 != 0.0 {
-                    points.push((50.0, b.middle1.1));
-                }
-                let dest_offset = if b.destination.0 > 0.0 {
-                    b.destination.0
-                } else {
-                    100.0
-                };
-                points.push((dest_offset, b.destination.1));
+            // Bends and the whammy bar: straight lines between the curve's points, timed on
+            // the whole written note.
+            if let Some(points) = &bend_points {
                 for w in points.windows(2) {
-                    let ((o0, v0), (o1, v1)) = (w[0], w[1]);
-                    if v0 == v1 || o1 <= o0 {
+                    let ((f0, v0), (f1, v1)) = (w[0], w[1]);
+                    let (t0, t1) = (
+                        note.whole.0 + f0 * whole_length,
+                        note.whole.0 + f1 * whole_length,
+                    );
+                    if v0 == v1 || t1 <= t0 || t1 <= note.start {
                         continue;
                     }
+                    let from = t0.max(note.start);
                     push(
-                        note.start + f64::from(o0) / 100.0 * length,
+                        from,
                         string,
                         Action::Glide {
-                            to: (note.pitch + f64::from(v1) / 50.0) as f32,
-                            frames: (f64::from(o1 - o0) / 100.0 * length * fs) as u32,
+                            to: (note.pitch + v1) as f32,
+                            frames: ((t1 - from) * fs) as u32,
                             stepped: false,
                         },
                     );

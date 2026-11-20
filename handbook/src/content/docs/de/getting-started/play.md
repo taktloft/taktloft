@@ -53,6 +53,38 @@ Ohne Auswahl wiederholt **Schleife** den Takt des Cursors. Ein zweiter Druck auf
 spielt wieder normal weiter; <kbd>Esc</kbd> hebt die Auswahl auf. Schaltest du die Schleife
 während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schleife.
 
+## Techniken, die du hörst
+
+Taktloft spielt die Techniken, die im Song notiert sind, auf Gitarren- und Bassspuren mit dem
+eigenen Gitarrenklang und auf jedem Instrument, das aus dem SoundFont spielt:
+
+- **Bendings** folgen der Kurve im Song: Ein Bending steigt über die Note, ein Pre-Bend beginnt
+  schon gezogen, ein Release kommt wieder herunter ([Bending-Vorgaben](/de/getting-started/inspector/#bendings-und-whammy-bar)).
+- **Der Whammy-Bar** senkt oder hebt alle Noten seines Schlags, ein Akkord bewegt sich also
+  zusammen.
+- **Slides** gleiten zur nächsten Note: Ein *Shift*-Slide schlägt die nächste Note neu an, ein
+  *Legato*-Slide nicht. Ein Slide hinein beginnt etwas unter oder über der Note, ein Slide
+  hinaus verlässt die Note nach unten oder oben und blendet aus.
+- **Vibrato** setzt einen Moment nach dem Notenanfang ein, etwa einen Viertelhalbton nach jeder
+  Seite.
+- **Triller** wechseln zwischen der Note und dem Bund des Trillers in Sechzehnteln
+  (Zweiunddreißigstel bei Noten, die kürzer als eine Viertel sind). **Tremolo-Picking** schlägt
+  die Note in Achteln, Sechzehnteln oder Zweiunddreißigsteln neu an, so viele Balken wie am
+  Notenhals.
+- **Flageoletts** klingen mit ihrem Oberton: Ein natürliches Flageolett am 12. Bund liegt eine
+  Oktave über der leeren Saite, am 7. oder 19. Bund eine Oktave und eine Quinte, am 5. oder 24.
+  zwei Oktaven, am 4. oder 9. zwei Oktaven und eine große Terz. Ein künstliches oder getapptes
+  Flageolett liegt eine Oktave über der gegriffenen Note, ein Pinch-Flageolett eine Oktave und
+  eine Quinte.
+- **Ein- und Ausblenden** (Einblenden, Ausblenden, Lautstärke-Schwellung) ändern die Lautstärke
+  über den Schlag.
+
+Im SoundFont spielt eine gezogene Note auf einem eigenen Kanal des Instruments, damit sie die
+anderen Noten der Spur nicht mitzieht; hat eine Spur viele gleichzeitig gezogene Noten, können
+die freien Kanäle ausgehen, und die letzten Bendings ziehen dann die ganze Spur mit.
+Instrument-Plugins spielen Triller, Tremolo-Picking und Flageoletts, aber noch keine Bendings,
+Slides, Vibrato, Whammy-Bar oder Ein- und Ausblenden.
+
 ## Spuren mischen
 
 Der Bereich **Mischpult** (Menü **Ansicht** oder <kbd>F8</kbd>) ist ein Mischpult am unteren

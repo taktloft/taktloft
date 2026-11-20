@@ -2007,3 +2007,40 @@ fn a_meter_region_plays_its_local_bars() {
     let after = ::guitar::score::compile(&score, guitar2, 23..32, 48_000, &options).unwrap();
     assert_eq!(whole.notes, before.notes + 56 + after.notes);
 }
+
+/// The pitch-bend events of a sequence, with the channels of the note-ons.
+fn bend_events(sequence: &mut Sequence) -> (Vec<(u8, f32)>, Vec<u8>) {
+    let mut out = Vec::with_capacity(1 << 20);
+    sequence.seek(0);
+    sequence.collect(0, 100_000_000, &mut out);
+    let mut bends = Vec::new();
+    let mut channels = Vec::new();
+    for e in &out {
+        match e.kind {
+            EventKind::PitchBend { channel, semitones } => bends.push((channel, semitones)),
+            EventKind::NoteOn { channel, .. } => channels.push(channel),
+            _ => {}
+        }
+    }
+    (bends, channels)
+}
+
+#[test]
+fn bends_become_pitch_bend_events_on_effect_channels() {
+    let score = score("gp5/bends.gp5");
+    let plan = Plan::new(&score, 0, &soundfont()).unwrap();
+    let part = &plan.timeline.performance.parts[0];
+    let curved = part.notes.iter().filter(|n| n.curve.is_some()).count();
+    assert!(curved > 0, "the file has bends");
+    let mut sequence = plan.sequences(&score, 2000.0, &[])[0].clone();
+    let (bends, channels) = bend_events(&mut sequence);
+    assert!(
+        bends.iter().any(|&(_, s)| s.abs() > 0.5),
+        "bends reach the sequence"
+    );
+    assert!(bends.iter().all(|&(_, s)| s.abs() <= audio::BEND_RANGE));
+    // Bent notes are on their own channels, the plain ones on the track's.
+    assert!(channels.iter().any(|&c| c != 0));
+    assert!(channels.iter().all(|&c| c != DRUM_CHANNEL));
+    assert!(bends.iter().all(|&(c, _)| c != DRUM_CHANNEL));
+}

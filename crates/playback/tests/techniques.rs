@@ -1,0 +1,449 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The guitar techniques as the playback compiler performs them (plan §12.2): trills,
+//! tremolo picking, harmonics, bends, the whammy bar, slides, vibrato and fades.
+
+use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SHIFT};
+use model::{
+    Bar, Beat, BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Harmonic, IdGen, Instrument,
+    InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue, Score, Staff,
+    Track, TripletFeel, Voice,
+};
+use playback::{Part, Performance};
+use timing::TimeSignature;
+
+/// A written note: string 0 (low E, key 40), fret, effects.
+fn note(ids: &mut IdGen, string: u8, fret: u8, effects: NoteEffects) -> Note {
+    Note {
+        id: ids.next_id(),
+        pitch: NotePitch::Fretted { string, fret },
+        tied: false,
+        effects,
+    }
+}
+
+fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -> Beat {
+    Beat {
+        id: ids.next_id(),
+        duration: Duration {
+            value,
+            dots: 0,
+            tuplet: None,
+        },
+        grace: None,
+        dynamic: Dynamic::MF,
+        stroke: None,
+        marks,
+        notes,
+    }
+}
+
+/// One 4/4 bar at 120 quarters per minute (a quarter is half a second) of `beats`, on a
+/// standard-tuned six-string guitar.
+fn compile(beats: Vec<Beat>) -> Part {
+    let mut ids = IdGen::default();
+    let score = Score {
+        master_bars: vec![MasterBar {
+            id: ids.next_id(),
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+            key_signature: KeySignature::default(),
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            targets: Vec::new(),
+            jumps: Vec::new(),
+            triplet_feel: TripletFeel::None,
+            double_bar: false,
+            free_time: false,
+        }],
+        tracks: vec![Track {
+            id: ids.next_id(),
+            name: String::new(),
+            short_name: String::new(),
+            color: [0; 3],
+            instrument: Instrument {
+                kind: InstrumentKind::Fretted,
+                gp_type: String::new(),
+                midi_program: 29,
+                drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: model::GpSound::default(),
+            },
+            staves: vec![Staff {
+                id: ids.next_id(),
+                tuning: vec![40, 45, 50, 55, 59, 64],
+                capo_fret: 0,
+                bars: vec![Bar {
+                    clef: Clef::Treble,
+                    voices: vec![Voice { slot: 0, beats }],
+                }],
+                regions: Vec::new(),
+            }],
+        }],
+        ..Score::default()
+    };
+    Performance::compile(&score).parts.remove(0)
+}
+
+fn fx() -> NoteEffects {
+    NoteEffects::default()
+}
+
+fn bend(points: [(f32, f32); 4]) -> Bend {
+    Bend {
+        origin: points[0],
+        middle1: points[1],
+        middle2: points[2],
+        destination: points[3],
+    }
+}
+
+/// A bend as the editor writes a full bend: up a whole tone, reached at 30 % and held.
+fn full_bend() -> Bend {
+    bend([(0.0, 0.0), (30.0, 100.0), (30.0, 100.0), (60.0, 100.0)])
+}
+
+#[test]
+fn a_trill_alternates_in_sixteenths() {
+    let mut ids = IdGen::default();
+    let n = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            trill: Some(7),
+            ..fx()
+        },
+    );
+    let b = beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![n]);
+    let part = compile(vec![b]);
+    assert_eq!(part.notes.len(), 4);
+    let keys: Vec<u8> = part.notes.iter().map(|n| n.key).collect();
+    assert_eq!(keys, [45, 47, 45, 47]);
+    // A sixteenth at 120 quarters per minute is 0.125 s.
+    for (i, n) in part.notes.iter().enumerate() {
+        assert!((n.start - 0.125 * i as f64).abs() < 1e-9, "{n:?}");
+        assert!((n.length - 0.125).abs() < 1e-9, "{n:?}");
+    }
+}
+
+#[test]
+fn a_short_trill_uses_thirty_seconds() {
+    let mut ids = IdGen::default();
+    let n = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            trill: Some(7),
+            ..fx()
+        },
+    );
+    let b = beat(&mut ids, NoteValue::Eighth, BeatMarks::default(), vec![n]);
+    let part = compile(vec![b]);
+    // An eighth is 0.25 s: four thirty-seconds of 0.0625 s.
+    assert_eq!(part.notes.len(), 4);
+    assert!((part.notes[1].start - 0.0625).abs() < 1e-9);
+}
+
+#[test]
+fn tremolo_picking_repeats_the_note() {
+    for (slashes, count) in [(1u8, 2usize), (2, 4), (3, 8)] {
+        let mut ids = IdGen::default();
+        let n = note(&mut ids, 1, 3, fx());
+        let marks = BeatMarks {
+            tremolo_picking: slashes,
+            ..BeatMarks::default()
+        };
+        let b = beat(&mut ids, NoteValue::Quarter, marks, vec![n]);
+        let part = compile(vec![b]);
+        assert_eq!(part.notes.len(), count, "{slashes} slashes");
+        assert!(part.notes.iter().all(|n| n.key == 48));
+        let step = 0.5 / count as f64;
+        for (i, n) in part.notes.iter().enumerate() {
+            assert!((n.start - step * i as f64).abs() < 1e-9);
+        }
+    }
+}
+
+#[test]
+fn harmonics_sound_their_partial() {
+    let harmonic = |kind: &str, fret: f32| NoteEffects {
+        harmonic: Some(Harmonic {
+            kind: kind.to_string(),
+            fret,
+        }),
+        ..fx()
+    };
+    let mut ids = IdGen::default();
+    // Natural harmonics on the low E string at the 12th, 7th, 5th and 4th fret; an
+    // artificial one on fret 5 (a 12 above), a pinch one on fret 5 (a 19 above).
+    let cases = [
+        (12u8, harmonic("Natural", 12.0), 52u8),
+        (7, harmonic("Natural", 7.0), 59),
+        (5, harmonic("Natural", 5.0), 64),
+        (4, harmonic("Natural", 4.0), 68),
+        (5, harmonic("Artificial", 12.0), 57),
+        (5, harmonic("Pinch", 12.0), 64),
+    ];
+    let beats = cases
+        .iter()
+        .map(|(fret, effects, _)| {
+            let n = note(&mut ids, 0, *fret, effects.clone());
+            beat(&mut ids, NoteValue::Eighth, BeatMarks::default(), vec![n])
+        })
+        .collect();
+    let part = compile(beats);
+    let keys: Vec<u8> = part.notes.iter().map(|n| n.key).collect();
+    let want: Vec<u8> = cases.iter().map(|c| c.2).collect();
+    assert_eq!(keys, want);
+}
+
+#[test]
+fn a_full_bend_rises_a_whole_tone_by_its_curve() {
+    let mut ids = IdGen::default();
+    let n = note(
+        &mut ids,
+        2,
+        7,
+        NoteEffects {
+            bend: Some(full_bend()),
+            ..fx()
+        },
+    );
+    let b = beat(&mut ids, NoteValue::Half, BeatMarks::default(), vec![n]);
+    let part = compile(vec![b]);
+    let note = part.notes[0];
+    // The key is the written one; the curve does the bending.
+    assert_eq!(note.key, 57);
+    let curve = &part.curves[note.curve.unwrap() as usize];
+    // A half note is one second long: the bend starts at the note, reaches 2 semitones
+    // (value 100) at 30 % and holds.
+    assert!(curve.pitch_at(0.0).abs() < 1e-6);
+    assert!((curve.pitch_at(0.15) - 1.0).abs() < 1e-6);
+    assert!((curve.pitch_at(0.3) - 2.0).abs() < 1e-6);
+    assert!((curve.pitch_at(0.9) - 2.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_pre_bend_starts_bent_and_a_release_comes_down() {
+    let mut ids = IdGen::default();
+    let pre = bend([(0.0, 100.0), (50.0, 100.0), (50.0, 100.0), (100.0, 0.0)]);
+    let n = note(
+        &mut ids,
+        2,
+        7,
+        NoteEffects {
+            bend: Some(pre),
+            ..fx()
+        },
+    );
+    let b = beat(&mut ids, NoteValue::Half, BeatMarks::default(), vec![n]);
+    let part = compile(vec![b]);
+    let curve = &part.curves[part.notes[0].curve.unwrap() as usize];
+    assert!((curve.pitch_at(0.0) - 2.0).abs() < 1e-6);
+    assert!((curve.pitch_at(0.5) - 2.0).abs() < 1e-6);
+    assert!((curve.pitch_at(0.75) - 1.0).abs() < 1e-6);
+    assert!(curve.pitch_at(1.0).abs() < 1e-6);
+}
+
+#[test]
+fn the_whammy_bar_bends_every_note_of_its_beat() {
+    let mut ids = IdGen::default();
+    let a = note(&mut ids, 1, 5, fx());
+    let b = note(&mut ids, 2, 5, fx());
+    let marks = BeatMarks {
+        // A dive of a whole tone, down and held.
+        whammy: Some(bend([
+            (0.0, 0.0),
+            (50.0, -100.0),
+            (50.0, -100.0),
+            (100.0, -100.0),
+        ])),
+        ..BeatMarks::default()
+    };
+    let chord = beat(&mut ids, NoteValue::Half, marks, vec![a, b]);
+    let c = note(&mut ids, 1, 5, fx());
+    let plain = beat(&mut ids, NoteValue::Half, BeatMarks::default(), vec![c]);
+    let part = compile(vec![chord, plain]);
+    assert_eq!(part.notes.len(), 3);
+    let curved: Vec<_> = part.notes.iter().filter(|n| n.curve.is_some()).collect();
+    assert_eq!(curved.len(), 2);
+    for n in curved {
+        let curve = &part.curves[n.curve.unwrap() as usize];
+        assert!(curve.pitch_at(0.0).abs() < 1e-6);
+        assert!((curve.pitch_at(0.5) + 2.0).abs() < 1e-6);
+        assert!((curve.pitch_at(1.0) + 2.0).abs() < 1e-6);
+    }
+    // The beat after it plays straight.
+    assert!(part.notes.last().unwrap().curve.is_none());
+}
+
+#[test]
+fn a_legato_slide_does_not_strike_its_destination() {
+    let mut ids = IdGen::default();
+    let a = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            slide_flags: LEGATO,
+            ..fx()
+        },
+    );
+    let b = note(&mut ids, 0, 9, fx());
+    let beats = vec![
+        beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![a]),
+        beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![b]),
+    ];
+    let part = compile(beats);
+    // One note that goes on through the second beat.
+    assert_eq!(part.notes.len(), 1);
+    let note = part.notes[0];
+    assert_eq!(note.key, 45);
+    assert!((note.length - 1.0).abs() < 1e-9);
+    let curve = &part.curves[note.curve.unwrap() as usize];
+    assert!(curve.pitch_at(0.1).abs() < 1e-6);
+    // Four frets up by the end of the first beat, and held through the second.
+    assert!((curve.pitch_at(0.5) - 4.0).abs() < 1e-6);
+    assert!((curve.pitch_at(0.9) - 4.0).abs() < 1e-6);
+}
+
+#[test]
+fn a_shift_slide_glides_and_strikes_the_destination() {
+    let mut ids = IdGen::default();
+    let a = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            slide_flags: SHIFT,
+            ..fx()
+        },
+    );
+    let b = note(&mut ids, 0, 2, fx());
+    let beats = vec![
+        beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![a]),
+        beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![b]),
+    ];
+    let part = compile(beats);
+    assert_eq!(part.notes.len(), 2);
+    let curve = &part.curves[part.notes[0].curve.unwrap() as usize];
+    // Three frets down at the end of the first note.
+    assert!((curve.pitch_at(0.5) + 3.0).abs() < 1e-6);
+    assert!(part.notes[1].curve.is_none());
+}
+
+#[test]
+fn slides_in_and_out() {
+    let mut ids = IdGen::default();
+    let a = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            slide_flags: IN_FROM_BELOW,
+            ..fx()
+        },
+    );
+    let b = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            slide_flags: OUT_DOWN,
+            ..fx()
+        },
+    );
+    let beats = vec![
+        beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![a]),
+        beat(&mut ids, NoteValue::Quarter, BeatMarks::default(), vec![b]),
+    ];
+    let part = compile(beats);
+    let slide_in = &part.curves[part.notes[0].curve.unwrap() as usize];
+    // Three semitones below at the start, at the key within a sixteenth (0.125 s).
+    assert!((slide_in.pitch_at(0.0) + 3.0).abs() < 1e-6);
+    assert!(slide_in.pitch_at(0.13).abs() < 1e-6);
+    let slide_out = &part.curves[part.notes[1].curve.unwrap() as usize];
+    assert!(slide_out.pitch_at(0.0).abs() < 1e-6);
+    assert!(slide_out.pitch_at(0.5) < -4.9);
+    // It fades while it goes.
+    assert!(slide_out.volume_at(0.5) < 0.3);
+    assert!((slide_out.volume_at(0.0) - 1.0).abs() < 1e-6);
+}
+
+#[test]
+fn vibrato_and_fades_have_curves() {
+    let mut ids = IdGen::default();
+    let a = note(
+        &mut ids,
+        0,
+        5,
+        NoteEffects {
+            vibrato: true,
+            ..fx()
+        },
+    );
+    let b = note(&mut ids, 0, 5, fx());
+    let swell = BeatMarks {
+        fade: Some(Fade::In),
+        ..BeatMarks::default()
+    };
+    let beats = vec![
+        beat(&mut ids, NoteValue::Half, BeatMarks::default(), vec![a]),
+        beat(&mut ids, NoteValue::Half, swell, vec![b]),
+    ];
+    let part = compile(beats);
+    let vibrato = &part.curves[part.notes[0].curve.unwrap() as usize];
+    let peak = (0..200)
+        .map(|i| vibrato.pitch_at(0.4 + f64::from(i) * 0.002).abs())
+        .fold(0.0, f64::max);
+    assert!(peak > 0.2 && peak < 0.3, "{peak}");
+    let fade = &part.curves[part.notes[1].curve.unwrap() as usize];
+    assert!(fade.volume_at(0.0) < 0.01);
+    assert!((fade.volume_at(0.5) - 0.5).abs() < 1e-6);
+    assert!(fade.volume_at(1.0) > 0.99);
+}
+
+#[test]
+fn plain_notes_have_no_curve() {
+    let mut ids = IdGen::default();
+    let a = note(&mut ids, 0, 5, fx());
+    let part = compile(vec![beat(
+        &mut ids,
+        NoteValue::Quarter,
+        BeatMarks::default(),
+        vec![a],
+    )]);
+    assert!(part.notes[0].curve.is_none() && part.curves.is_empty());
+}
+
+#[test]
+fn a_whammy_dive_over_tremolo_picking_goes_on_through_the_repeats() {
+    let mut ids = IdGen::default();
+    let a = note(&mut ids, 1, 5, fx());
+    let marks = BeatMarks {
+        tremolo_picking: 2,
+        whammy: Some(bend([
+            (0.0, 0.0),
+            (100.0, -100.0),
+            (100.0, -100.0),
+            (100.0, -100.0),
+        ])),
+        ..BeatMarks::default()
+    };
+    let part = compile(vec![beat(&mut ids, NoteValue::Half, marks, vec![a])]);
+    // A half note in sixteenths: eight notes of 0.125 s; each is lower than the one before.
+    assert_eq!(part.notes.len(), 8);
+    let at_start: Vec<f64> = part
+        .notes
+        .iter()
+        .map(|n| part.curves[n.curve.unwrap() as usize].pitch_at(0.0))
+        .collect();
+    assert!(at_start.windows(2).all(|w| w[1] < w[0]), "{at_start:?}");
+    assert!((at_start[4] + 1.0).abs() < 1e-6);
+}

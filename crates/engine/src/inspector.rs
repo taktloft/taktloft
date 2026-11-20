@@ -22,7 +22,7 @@ use crate::api::{
 };
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::protocol::Extras;
-use crate::{Engine, Error, MAX_FRET, micros, tracks};
+use crate::{Engine, Error, MAX_FRET, micros, techniques, tracks};
 
 fn rejected(problem: Problem, detail: impl Into<String>) -> Error {
     Error::Rejected(problem, detail.into())
@@ -166,6 +166,9 @@ fn beats_json(beats: &[Beat]) -> Value {
             Some(Slap::Slap) => json!("slap"),
             Some(Slap::Pop) => json!("pop"),
         })),
+        "whammy": tri(beats.iter().map(|b| {
+            techniques::preset_json(b.marks.whammy.as_ref(), techniques::whammy_kind)
+        })),
         "grace": tri(beats.iter().map(|b| match b.grace {
             None => Value::Null,
             Some(Grace::BeforeBeat) => json!("before"),
@@ -198,6 +201,9 @@ fn notes_json(notes: &[Note]) -> Value {
         })),
         "harmonic": tri(notes.iter().map(|n| json!(n.effects.harmonic.as_ref().map(|h| lower_first(&h.kind))))),
         "bend": flag(|n| n.effects.bend.is_some()),
+        "bendPreset": tri(notes.iter().map(|n| {
+            techniques::preset_json(n.effects.bend.as_ref(), techniques::bend_kind)
+        })),
         "trill": tri(notes.iter().map(|n| json!(n.effects.trill))),
         "dynamic": tri(notes.iter().map(|n| json!(n.effects.dynamic.map(dynamic_name)))),
     })
@@ -416,6 +422,16 @@ fn apply_beat_fx(p: &mut BeatProperties, fx: &PartialBeatFx) -> Result<(), Error
             Some(other) => return Err(Error::Request(format!("not a slap: {other}"))),
         };
     }
+    if let Some(whammy) = &fx.whammy {
+        p.marks.whammy = whammy
+            .as_ref()
+            .map(|w| {
+                techniques::whammy_preset(&w.kind, w.amount).ok_or_else(|| {
+                    Error::Request(format!("not a whammy bar preset: {} {}", w.kind, w.amount))
+                })
+            })
+            .transpose()?;
+    }
     if let Some(grace) = &fx.grace {
         p.grace = match grace.as_deref() {
             None => None,
@@ -475,16 +491,32 @@ fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), Error> {
         };
         e.harmonic = harmonic.as_ref().map(|kind| Harmonic {
             kind: upper_first(kind),
-            fret,
+            // A natural harmonic's node is the fret it is played on; the others sound an
+            // octave above the fretted note, as Guitar Pro stores them.
+            fret: if kind.eq_ignore_ascii_case("natural") {
+                fret
+            } else {
+                12.0
+            },
         });
     }
     if let Some(bend) = fx.bend {
-        e.bend = bend.then_some(model::Bend {
-            origin: (0.0, 0.0),
-            middle1: (30.0, 100.0),
-            middle2: (30.0, 100.0),
-            destination: (60.0, 100.0),
+        // The checkbox keeps a bend that is there (a preset or imported curve).
+        e.bend = bend.then(|| {
+            e.bend
+                .or_else(|| techniques::bend_preset("bend", 100))
+                .unwrap_or_default()
         });
+    }
+    if let Some(preset) = &fx.bend_preset {
+        e.bend = preset
+            .as_ref()
+            .map(|p| {
+                techniques::bend_preset(&p.kind, p.amount).ok_or_else(|| {
+                    Error::Request(format!("not a bend preset: {} {}", p.kind, p.amount))
+                })
+            })
+            .transpose()?;
     }
     if let Some(trill) = &fx.trill {
         e.trill = *trill;

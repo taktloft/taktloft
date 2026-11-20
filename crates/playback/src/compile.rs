@@ -5,14 +5,19 @@
 
 use std::collections::HashMap;
 
-use model::{Dynamic, Grace, Id, InstrumentKind, NotePitch, Score, Track, TripletFeel, Voice};
+use model::{
+    Bend, Dynamic, Fade, Grace, Id, InstrumentKind, NotePitch, Score, Track, TripletFeel, Voice,
+    slide,
+};
 use timing::Rational;
 
+use crate::curve::{NoteCurve, Vibrato, combine, strictly_rising};
 use crate::drums::drum_key;
 use crate::staff::StaffBars;
 use crate::swing;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
+use crate::{harmonic, repeat};
 
 /// A note as played: when, how long, which key, how hard.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -32,6 +37,9 @@ pub struct PlayedNote {
     /// number, which tells a rim shot, a half-open hi-hat or a choke from a plain hit.
     /// `key` stays the General MIDI note.
     pub articulation: Option<u8>,
+    /// Index into [`Part::curves`]: how the note bends, slides, vibrates or fades while it
+    /// sounds.
+    pub curve: Option<u32>,
 }
 
 /// The notes of one track.
@@ -43,6 +51,8 @@ pub struct Part {
     pub drums: bool,
     /// Sorted by start.
     pub notes: Vec<PlayedNote>,
+    /// The curves of the notes that have one ([`PlayedNote::curve`]).
+    pub curves: Vec<NoteCurve>,
 }
 
 /// A metronome click.
@@ -77,8 +87,31 @@ pub struct Cursor {
     pub offset: f64,
 }
 
+/// One written note's share of a span: the techniques that shape its sound.
+#[derive(Clone, Debug)]
+struct Seg {
+    start: Rational,
+    end: Rational,
+    bend: Option<Bend>,
+    /// The beat's whammy bar.
+    whammy: Option<Bend>,
+    fade: Option<Fade>,
+    vibrato: bool,
+    slide: u8,
+}
+
+impl Seg {
+    fn shapes(&self) -> bool {
+        self.bend.is_some()
+            || self.whammy.is_some()
+            || self.fade.is_some()
+            || self.vibrato
+            || self.slide != 0
+    }
+}
+
 /// A note span in whole notes before it is converted to seconds.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Debug)]
 struct Span {
     id: Id,
     start: Rational,
@@ -89,6 +122,18 @@ struct Span {
     string: Option<u8>,
     staff: usize,
     let_ring: bool,
+    /// Where the written note starts and ends, before trills, tremolo picking, staccato and
+    /// the like split or shorten it.
+    origin: Rational,
+    written_end: Rational,
+    /// The written notes this span sounds (more than one with ties); empty for notes
+    /// without techniques.
+    segs: Vec<Seg>,
+    /// Slides to the next note on the string: where the glide's note starts and ends, and how
+    /// far the next note is above the last one in semitones.
+    slide_to: Vec<(Rational, Rational, f64)>,
+    /// Played as part of the span before it (a legato slide's destination).
+    merged: bool,
 }
 
 /// How long a grace note lasts: a 32nd, or less if it is written shorter.
@@ -339,32 +384,68 @@ fn compile_track(
                 {
                     let beat = &voice.beats[beat];
                     for note in &beat.notes {
-                        let (key, string, articulation) = match note.pitch {
-                            NotePitch::Fretted { string, fret } => (
-                                staff
+                        let fx = &note.effects;
+                        // The key, the key a trill alternates with, and the string.
+                        let (key, trill_key, string, articulation) = match note.pitch {
+                            NotePitch::Fretted { string, fret } => {
+                                let open = staff
                                     .tuning
                                     .get(usize::from(string))
-                                    .map(|&open| open + fret + staff.capo_fret),
-                                Some(string),
-                                None,
-                            ),
-                            NotePitch::Pitched { midi } => (Some(midi), None, None),
+                                    .map(|&open| open + staff.capo_fret);
+                                let fretted = open.map(|open| open + fret);
+                                let key = match (&fx.harmonic, open, fretted) {
+                                    (Some(h), Some(open), Some(fretted)) if fretted < 128 => {
+                                        Some(harmonic::key(&h.kind, h.fret, open, fretted))
+                                    }
+                                    _ => fretted,
+                                };
+                                let trill =
+                                    fx.trill.and_then(|t| open.map(|open| open + t.min(127)));
+                                (key, trill, Some(string), None)
+                            }
+                            NotePitch::Pitched { midi } => (Some(midi), fx.trill, None, None),
                             NotePitch::Drum { piece } => {
                                 let piece = track.instrument.drum_pieces.get(usize::from(piece));
-                                (piece.map(|p| p.midi_note), None, piece.map(drum_key))
+                                (piece.map(|p| p.midi_note), None, None, piece.map(drum_key))
                             }
                         };
                         let Some(key) = key.filter(|&k| k < 128) else {
                             continue;
                         };
+                        let seg = Seg {
+                            start,
+                            end,
+                            bend: fx.bend,
+                            whammy: beat.marks.whammy,
+                            fade: beat.marks.fade,
+                            vibrato: fx.vibrato && !fx.dead,
+                            slide: if fx.dead { 0 } else { fx.slide_flags },
+                        };
                         if note.tied
                             && let Some(&i) = sounding.get(&(s, key))
                             && spans[i].end == start
                         {
-                            spans[i].end = end;
+                            let span = &mut spans[i];
+                            span.end = end;
+                            span.written_end = end;
+                            if !drums && (!span.segs.is_empty() || seg.shapes()) {
+                                if span.segs.is_empty() {
+                                    // The first note had no technique: an empty part to
+                                    // time the tied one from.
+                                    span.segs.push(Seg {
+                                        start: span.origin,
+                                        end: span.origin,
+                                        bend: None,
+                                        whammy: None,
+                                        fade: None,
+                                        vibrato: false,
+                                        slide: 0,
+                                    });
+                                }
+                                span.segs.push(seg);
+                            }
                             continue;
                         }
-                        let fx = &note.effects;
                         let mut velocity = velocity(note.effects.dynamic.unwrap_or(beat.dynamic));
                         let mut end = end;
                         let length = end - start;
@@ -389,46 +470,223 @@ fn compile_track(
                                 velocity *= 0.85;
                             }
                         }
-                        sounding.insert((s, key), spans.len());
-                        spans.push(Span {
-                            id: note.id,
-                            start,
-                            end,
-                            key,
-                            articulation,
-                            velocity: velocity.min(1.0),
-                            string,
-                            staff: s,
-                            let_ring: fx.let_ring && !fx.dead && !fx.palm_mute,
-                        });
+                        // A trill alternates with its fret, tremolo picking repeats the
+                        // note; neither on a dead note or a drum.
+                        let trill_key = trill_key.filter(|&k| k < 128 && k != key && !fx.dead);
+                        let slices = if fx.dead || drums {
+                            repeat::slices(end - start, false, 0)
+                        } else {
+                            repeat::slices(
+                                end - start,
+                                trill_key.is_some(),
+                                beat.marks.tremolo_picking,
+                            )
+                        };
+                        let whole = slices.len() == 1;
+                        for (n, slice) in slices.iter().enumerate() {
+                            let mut v = velocity;
+                            if trill_key.is_some() && n > 0 {
+                                v *= 0.8;
+                            }
+                            let key = match trill_key {
+                                Some(alt) if slice.alternate => alt,
+                                _ => key,
+                            };
+                            if whole {
+                                sounding.insert((s, key), spans.len());
+                            }
+                            spans.push(Span {
+                                id: note.id,
+                                start: start + slice.start,
+                                end: start + slice.end,
+                                key,
+                                articulation,
+                                velocity: v.min(1.0),
+                                string,
+                                staff: s,
+                                let_ring: fx.let_ring && !fx.dead && !fx.palm_mute,
+                                origin: start,
+                                written_end: end,
+                                segs: if !drums && seg.shapes() {
+                                    vec![seg.clone()]
+                                } else {
+                                    Vec::new()
+                                },
+                                slide_to: Vec::new(),
+                                merged: false,
+                            });
+                        }
                     }
                 }
             }
         }
     }
     let_ring(&mut spans);
-    let mut notes: Vec<PlayedNote> = spans
-        .into_iter()
-        .map(|span| {
-            let start = tempo.seconds(span.start);
-            PlayedNote {
-                id: span.id,
-                start,
-                length: tempo.seconds(span.end) - start,
-                key: span.key,
-                velocity: span.velocity,
-                string: span.string,
-                articulation: span.articulation,
-            }
-        })
-        .collect();
+    link_slides(&mut spans);
+    let mut curves: Vec<NoteCurve> = Vec::new();
+    let mut notes: Vec<PlayedNote> = Vec::with_capacity(spans.len());
+    for span in spans.iter().filter(|s| !s.merged) {
+        let start = tempo.seconds(span.start);
+        let curve = note_curve(span, tempo).map(|c| {
+            curves.push(c);
+            (curves.len() - 1) as u32
+        });
+        notes.push(PlayedNote {
+            id: span.id,
+            start,
+            length: tempo.seconds(span.end) - start,
+            key: span.key,
+            velocity: span.velocity,
+            string: span.string,
+            articulation: span.articulation,
+            curve,
+        });
+    }
     notes.sort_by(|a, b| a.start.total_cmp(&b.start));
     Part {
         track: index,
         program: track.instrument.midi_program,
         drums,
         notes,
+        curves,
     }
+}
+
+/// Joins a shift or legato slide to the next note on its string, if that one starts where
+/// the slide's note is written to end. A legato destination is not struck again: the slide's
+/// span goes on through it ([`Span::merged`]).
+fn link_slides(spans: &mut [Span]) {
+    let slides = slide::SHIFT | slide::LEGATO;
+    if !spans
+        .iter()
+        .any(|s| s.segs.last().is_some_and(|g| g.slide & slides != 0))
+    {
+        return;
+    }
+    // Spans per (staff, string) by start.
+    let mut lanes: HashMap<(usize, u8), Vec<usize>> = HashMap::new();
+    for (i, s) in spans.iter().enumerate() {
+        if let Some(string) = s.string {
+            lanes.entry((s.staff, string)).or_default().push(i);
+        }
+    }
+    for lane in lanes.values_mut() {
+        lane.sort_by_key(|&i| spans[i].start);
+    }
+    for i in 0..spans.len() {
+        if spans[i].merged {
+            continue;
+        }
+        let mut last_key = spans[i].key;
+        // A legato slide goes on into the next note, which may slide on again.
+        while let Some(flags) = spans[i].segs.last().map(|g| g.slide) {
+            let Some(string) = spans[i].string.filter(|_| flags & slides != 0) else {
+                break;
+            };
+            let at = spans[i].written_end;
+            let Some(&j) = lanes.get(&(spans[i].staff, string)).and_then(|lane| {
+                lane.iter()
+                    .find(|&&j| j != i && spans[j].start == at && !spans[j].merged)
+            }) else {
+                break;
+            };
+            let delta = f64::from(spans[j].key) - f64::from(last_key);
+            last_key = spans[j].key;
+            let glide_from = spans[i].segs.last().map_or(spans[i].start, |g| g.start);
+            spans[i].slide_to.push((glide_from, at, delta));
+            if flags & slide::LEGATO == 0 {
+                break;
+            }
+            let next = spans[j].clone();
+            spans[j].merged = true;
+            let span = &mut spans[i];
+            span.end = next.end;
+            span.written_end = next.written_end;
+            span.segs.extend(next.segs);
+        }
+    }
+}
+
+/// How the note of `span` moves in pitch and loudness, relative to its start; `None` if it
+/// stays as it is. The curve is worked out for the whole written note and then moved to the
+/// span's start (trills and tremolo picking split a note).
+fn note_curve(span: &Span, tempo: &TempoMap) -> Option<NoteCurve> {
+    if span.segs.is_empty() && span.slide_to.is_empty() {
+        return None;
+    }
+    let zero = tempo.seconds(span.origin);
+    let sec = |r: Rational| tempo.seconds(r) - zero;
+    let mut pitch: Vec<Vec<(f64, f64)>> = Vec::new();
+    let mut volume: Vec<Vec<(f64, f64)>> = Vec::new();
+    let mut vibrato: Option<Vibrato> = None;
+    // A part that is `rest` before `from`, then follows `points`, and holds its last value.
+    let part = |from: f64, rest: f64, points: Vec<(f64, f64)>| {
+        let mut out = Vec::with_capacity(points.len() + 1);
+        if from > 1e-3 {
+            out.push((from - 1e-3, rest));
+        }
+        out.extend(points);
+        strictly_rising(&mut out);
+        out
+    };
+    for (n, seg) in span.segs.iter().enumerate() {
+        let (a, b) = (sec(seg.start), sec(seg.end));
+        let len = (b - a).max(1e-3);
+        for curve in [seg.bend, seg.whammy].into_iter().flatten() {
+            let points = curve
+                .semitone_points()
+                .into_iter()
+                .map(|(o, v)| (a + o * len, v))
+                .collect();
+            pitch.push(part(a, 0.0, points));
+        }
+        if let Some(fade) = seg.fade {
+            let points = match fade {
+                Fade::In => vec![(a, 0.0), (b, 1.0)],
+                Fade::Out => vec![(a, 1.0), (b, 0.0)],
+                Fade::VolumeSwell => vec![(a, 0.0), ((a + b) / 2.0, 1.0), (b, 0.0)],
+            };
+            volume.push(part(a, 1.0, points));
+        }
+        if seg.vibrato {
+            vibrato.get_or_insert(Vibrato { start: a, until: b }).until = b;
+        }
+        // A slide in starts below or above the note and reaches it within a sixteenth.
+        if n == 0 && seg.slide & (slide::IN_FROM_BELOW | slide::IN_FROM_ABOVE) != 0 {
+            let from = if seg.slide & slide::IN_FROM_BELOW != 0 {
+                -3.0
+            } else {
+                3.0
+            };
+            let time = (sec(seg.start + Rational::new(1, 16)) - a).min(0.5 * len);
+            pitch.push(vec![(a, from), (a + time, 0.0)]);
+        }
+        // A slide out leaves the note over its last part, fading away.
+        if n + 1 == span.segs.len() && seg.slide & (slide::OUT_DOWN | slide::OUT_UP) != 0 {
+            let time = (0.4 * len).min(0.25);
+            let to = if seg.slide & slide::OUT_DOWN != 0 {
+                -5.0
+            } else {
+                5.0
+            };
+            pitch.push(part(b - time, 0.0, vec![(b - time, 0.0), (b, to)]));
+            volume.push(part(b - time, 1.0, vec![(b - time, 1.0), (b, 0.25)]));
+        }
+    }
+    for &(from, to, delta) in &span.slide_to {
+        let (a, b) = (sec(from), sec(to));
+        let time = (0.5 * (b - a)).min(0.12);
+        pitch.push(part(b - time, 0.0, vec![(b - time, 0.0), (b, delta)]));
+    }
+    let curve = NoteCurve {
+        pitch: combine(&pitch, |x, y| x + y).unwrap_or_default(),
+        volume: combine(&volume, |x, y| x * y).unwrap_or_default(),
+        vibrato,
+    };
+    if curve.is_empty() {
+        return None;
+    }
+    Some(curve.shifted(tempo.seconds(span.start) - zero))
 }
 
 /// A let-ring note sounds until the next note on its string (or key, without strings), at
@@ -442,17 +700,18 @@ fn let_ring(spans: &mut [Span]) {
     // The next start on the same (staff, string or key), scanning backwards.
     let mut next: HashMap<(usize, u16), Rational> = HashMap::new();
     for &i in order.iter().rev() {
-        let span = spans[i];
+        let span = &spans[i];
+        let (start, end, ring) = (span.start, span.end, span.let_ring);
         let lane = (
             span.staff,
             span.string
                 .map_or(u16::from(span.key), |s| 0x100 | u16::from(s)),
         );
-        if span.let_ring {
-            let limit = span.end + let_ring_tail();
+        if ring {
+            let limit = end + let_ring_tail();
             let stop = next.get(&lane).copied().unwrap_or(limit).min(limit);
-            spans[i].end = spans[i].end.max(stop);
+            spans[i].end = end.max(stop);
         }
-        next.insert(lane, span.start);
+        next.insert(lane, start);
     }
 }

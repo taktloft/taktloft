@@ -201,6 +201,9 @@ pub struct PartialNoteFx {
     #[serde(default, deserialize_with = "double_option")]
     pub harmonic: Option<Option<String>>,
     pub bend: Option<bool>,
+    /// A bend preset ([`crate::techniques`]: kind and amount), `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    pub bend_preset: Option<Option<crate::techniques::PresetJson>>,
     #[serde(default, deserialize_with = "double_option")]
     pub trill: Option<Option<u8>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -219,6 +222,9 @@ pub struct PartialBeatFx {
     pub slap: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub grace: Option<Option<String>>,
+    /// A whammy-bar preset ([`crate::techniques`]: kind and amount), `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    pub whammy: Option<Option<crate::techniques::PresetJson>>,
 }
 
 #[derive(Clone, Debug, Default, Deserialize)]

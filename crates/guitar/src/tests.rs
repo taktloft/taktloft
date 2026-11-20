@@ -3,7 +3,7 @@
 
 use std::f64::consts::PI;
 
-use crate::score::{Options, compile, harmonic_number};
+use crate::score::{Options, Performance, compile, harmonic_number};
 use crate::string::StringVoice;
 use crate::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch, etude};
 
@@ -712,4 +712,208 @@ fn single_coils_are_brighter_than_humbuckers_and_bridge_than_neck() {
     // The Strat's in-between settings sound two coils in parallel: brighter than the neck
     // humbucker by far (the clean part of the blind tests, ADR 0005 "Brightness").
     assert!(of("bridge-middle") > 1.4 * of("neck-humbucker"));
+}
+
+/// One bar of 4/4 with `beats` on a standard-tuned guitar, compiled at 120 quarters per
+/// minute.
+fn bar_of(beats: Vec<model::Beat>) -> Performance {
+    use model::{
+        Bar, Clef, Instrument, InstrumentKind, KeySignature, MasterBar, Staff, Track, TripletFeel,
+        Voice,
+    };
+    let mut ids = model::IdGen::default();
+    let score = model::Score {
+        master_bars: vec![MasterBar {
+            id: ids.next_id(),
+            time_signature: timing::TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+            key_signature: KeySignature::default(),
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            targets: Vec::new(),
+            jumps: Vec::new(),
+            triplet_feel: TripletFeel::None,
+            double_bar: false,
+            free_time: false,
+        }],
+        tracks: vec![Track {
+            id: ids.next_id(),
+            name: String::new(),
+            short_name: String::new(),
+            color: [0; 3],
+            instrument: Instrument {
+                kind: InstrumentKind::Fretted,
+                gp_type: String::new(),
+                midi_program: 29,
+                drum_pieces: Vec::new(),
+                pickup: None,
+                gp_sound: model::GpSound::default(),
+            },
+            staves: vec![Staff {
+                id: ids.next_id(),
+                tuning: vec![40, 45, 50, 55, 59, 64],
+                capo_fret: 0,
+                bars: vec![Bar {
+                    clef: Clef::Treble,
+                    voices: vec![Voice { slot: 0, beats }],
+                }],
+                regions: Vec::new(),
+            }],
+        }],
+        ..model::Score::default()
+    };
+    let options = Options {
+        humanize: false,
+        ..Options::default()
+    };
+    compile(&score, 0, 0..1, FS, &options).unwrap()
+}
+
+fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
+    model::Beat {
+        id: model::Id {
+            origin: 9,
+            counter: 1,
+        },
+        duration: model::Duration {
+            value: model::NoteValue::Quarter,
+            dots: 0,
+            tuplet: None,
+        },
+        grace: None,
+        dynamic: model::Dynamic::MF,
+        stroke: None,
+        marks,
+        notes,
+    }
+}
+
+fn fretted(string: u8, fret: u8, effects: model::NoteEffects) -> model::Note {
+    model::Note {
+        id: model::Id {
+            origin: 9,
+            counter: 10 + u32::from(string) * 100 + u32::from(fret),
+        },
+        pitch: model::NotePitch::Fretted { string, fret },
+        tied: false,
+        effects,
+    }
+}
+
+#[test]
+fn a_trill_hammers_and_pulls_between_its_notes() {
+    let trill = model::NoteEffects {
+        trill: Some(7),
+        ..Default::default()
+    };
+    let perf = bar_of(vec![quarter(
+        model::BeatMarks::default(),
+        vec![fretted(0, 5, trill)],
+    )]);
+    // Four sixteenths: one pluck, then hammer-on, pull-off, hammer-on at 45 and 47.
+    let pitches: Vec<(bool, f32)> = perf
+        .events
+        .iter()
+        .filter_map(|&(_, _, a)| match a {
+            Action::Pluck { pitch, .. } => Some((false, pitch)),
+            Action::Legato { pitch, .. } => Some((true, pitch)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(
+        pitches,
+        [(false, 45.0), (true, 47.0), (true, 45.0), (true, 47.0)]
+    );
+    // A sixteenth apart (0.125 s).
+    let frames: Vec<u64> = perf
+        .events
+        .iter()
+        .filter(|e| matches!(e.2, Action::Pluck { .. } | Action::Legato { .. }))
+        .map(|e| e.0)
+        .collect();
+    assert_eq!(frames[1] - frames[0], (0.125 * f64::from(FS)) as u64);
+}
+
+#[test]
+fn tremolo_picking_plucks_again_and_again() {
+    let marks = model::BeatMarks {
+        tremolo_picking: 2,
+        ..Default::default()
+    };
+    let perf = bar_of(vec![quarter(
+        marks,
+        vec![fretted(1, 3, model::NoteEffects::default())],
+    )]);
+    let plucks = perf
+        .events
+        .iter()
+        .filter(|e| matches!(e.2, Action::Pluck { .. }))
+        .count();
+    assert_eq!(plucks, 4);
+}
+
+#[test]
+fn the_whammy_bar_bends_every_string_of_the_beat() {
+    let marks = model::BeatMarks {
+        whammy: Some(model::Bend {
+            origin: (0.0, 0.0),
+            middle1: (50.0, -100.0),
+            middle2: (50.0, -100.0),
+            destination: (100.0, -100.0),
+        }),
+        ..Default::default()
+    };
+    let none = model::NoteEffects::default();
+    let perf = bar_of(vec![quarter(
+        marks,
+        vec![fretted(1, 5, none.clone()), fretted(2, 5, none)],
+    )]);
+    let mut dives: Vec<(u8, f32)> = perf
+        .events
+        .iter()
+        .filter_map(|&(_, string, a)| match a {
+            Action::Glide { to, .. } => Some((string, to)),
+            _ => None,
+        })
+        .collect();
+    dives.sort_by_key(|d| d.0);
+    // A whole tone below 50 and 55.
+    assert_eq!(dives, [(1, 48.0), (2, 53.0)]);
+}
+
+#[test]
+fn harmonics_sound_the_same_partials_as_the_soundfont_keys() {
+    // Natural 12 over the open string: the 2nd partial; pinch over fret 5: the 3rd.
+    let natural = model::NoteEffects {
+        harmonic: Some(model::Harmonic {
+            kind: "Natural".into(),
+            fret: 12.0,
+        }),
+        ..Default::default()
+    };
+    let pinch = model::NoteEffects {
+        harmonic: Some(model::Harmonic {
+            kind: "Pinch".into(),
+            fret: 12.0,
+        }),
+        ..Default::default()
+    };
+    let perf = bar_of(vec![
+        quarter(model::BeatMarks::default(), vec![fretted(0, 12, natural)]),
+        quarter(model::BeatMarks::default(), vec![fretted(0, 5, pinch)]),
+    ]);
+    let partials: Vec<(f32, u8)> = perf
+        .events
+        .iter()
+        .filter_map(|&(_, _, a)| match a {
+            Action::Pluck {
+                pitch, harmonic, ..
+            } => Some((pitch, harmonic)),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(partials, [(40.0, 2), (45.0, 3)]);
 }

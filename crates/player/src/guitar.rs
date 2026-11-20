@@ -144,7 +144,10 @@ impl Processor for GuitarInstrument {
                     }
                 }
                 // MIDI notes are for the SoundFont.
-                EventKind::NoteOn { .. } | EventKind::NoteOff { .. } => {}
+                EventKind::NoteOn { .. }
+                | EventKind::NoteOff { .. }
+                | EventKind::PitchBend { .. }
+                | EventKind::Expression { .. } => {}
             }
         }
         let frames = left.len().min(self.mono.len());

@@ -67,7 +67,9 @@ impl KitInstrument {
                     v.release(Release::Kill, &kit.regions[v.region as usize], self.rate);
                 }
             }
-            EventKind::Action { .. } => {}
+            EventKind::Action { .. }
+            | EventKind::PitchBend { .. }
+            | EventKind::Expression { .. } => {}
         }
     }
 

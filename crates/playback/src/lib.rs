@@ -18,17 +18,25 @@
 //!    mutes, dead and ghost notes, let ring. A staff with meter regions plays their local
 //!    bars where they start ([`staff`]).
 //!
-//! Not yet: bends, slides and vibrato (the SoundFont player has no pitch bend yet; the guitar
-//! engine performs them itself), compiling per bar with a cache so an edit recompiles one bar,
-//! articulation maps for third-party instruments.
+//! Techniques: trills and tremolo picking become many notes ([`repeat`]), harmonics sound
+//! their partial ([`harmonic`]), and bends, the whammy bar, slides, vibrato and fades become
+//! a [`curve::NoteCurve`] per note, which the player turns into pitch-bend and expression
+//! events.
+//!
+//! Not yet: compiling per bar with a cache so an edit recompiles one bar, articulation maps
+//! for third-party instruments.
 
 mod compile;
+pub mod curve;
 pub mod drums;
+pub mod harmonic;
+pub mod repeat;
 pub mod staff;
 pub mod swing;
 pub mod tempo;
 pub mod unroll;
 
 pub use compile::{BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times};
+pub use curve::NoteCurve;
 pub use tempo::{TempoMap, TempoPoint};
 pub use unroll::{Occurrence, unroll};

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-20
 area: sounds, formats
 ---
 
@@ -60,6 +60,23 @@ fetched at build time and checked against a pinned SHA-256.
   comparable to the idle 1.9 s on 4 vCPUs. A debug build takes ~11 s (our crates
   unoptimized). **verified**: own measurement, 2026-11-16
 
+### Pitch bend and expression in rustysynth
+
+- `Synthesizer::process_midi_message(channel, 0xE0, lsb, msb)` sets a channel's pitch bend
+  (14 bits, ±8192 → ±1 × the bend range); the default range is 2 semitones. RPN is honoured:
+  CC 101/100 select the parameter, CC 6/38 (data entry coarse/fine) set it, and RPN 0 is the
+  pitch-bend sensitivity in semitones and cents (RPN 1/2 fine and coarse tuning). A bend moves
+  the pitch of every voice on the channel, already sounding ones too (applied per render block
+  of 64 frames). **verified**: crate source (`channel.rs`, `synthesizer.rs`, `voice.rs`,
+  rustysynth 1.3.8) and a test that renders key 60 bent 7 semitones with RPN 0 set to 12
+  (`crates/synth`), 2026-11-20
+- CC 11 (expression, coarse; fine is CC 43) scales the channel's gain: the gain is
+  `(volume × expression)²`, so a factor `f` on the amplitude needs CC 11 = 127·√f.
+  **verified**: crate source `voice.rs` (`channel_gain = ve * ve`) and a test (a CC 11 for
+  amplitude 0.25 gives 1/16 of the energy), 2026-11-20
+- All 16 channels exist; channel 9 (index) plays drum kits only when bank 128 is selected.
+  **verified**: crate source, 2026-11-10 / 2026-11-20
+
 ## Dead ends
 
 - `MuseScore_General-License.md` (with a hyphen) does not exist on the mirror; the file is
@@ -74,3 +91,4 @@ fetched at build time and checked against a pinned SHA-256.
 
 - 2026-11-10: created during spike S3
 - 2026-11-16: mirror files and SHA-256 for the installers; load time in the installed app
+- 2026-11-20: pitch bend, RPN 0 and expression in rustysynth (M3-1, bends on SoundFonts)

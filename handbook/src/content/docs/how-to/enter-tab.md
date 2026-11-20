@@ -67,6 +67,8 @@ Each effect key toggles the effect on the note under the cursor, or on every sel
 <kbd>B</kbd> bend, <kbd>A</kbd> accent, <kbd>O</kbd> harmonic. For the whole beat:
 <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd> up-stroke. Dynamics are
 in the palette. If every selected note already has the effect, the key removes it from all.
+<kbd>B</kbd> sets a bend of one whole tone; other bends (pre-bend, release, ¼ to 3 tones) and the
+whammy bar are in the [inspector](/getting-started/inspector/#bends-and-the-whammy-bar).
 
 ## Bars
 
