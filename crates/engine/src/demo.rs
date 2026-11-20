@@ -199,6 +199,7 @@ fn fretted_track<const N: usize>(ids: &mut IdGen, name: &str, tuning: [u8; N]) -
             capo_fret: 0,
             bars: Vec::new(),
             regions: Vec::new(),
+            chords: Vec::new(),
         }],
     }
 }
@@ -233,6 +234,7 @@ fn drum_track(ids: &mut IdGen) -> Track {
             capo_fret: 0,
             bars: Vec::new(),
             regions: Vec::new(),
+            chords: Vec::new(),
         }],
     }
 }
@@ -253,6 +255,7 @@ fn beat(ids: &mut IdGen, duration: Duration, pitches: &[NotePitch]) -> Beat {
         dynamic: Dynamic::MF,
         stroke: None,
         marks: Default::default(),
+        chord: None,
         notes: pitches
             .iter()
             .map(|&pitch| Note {

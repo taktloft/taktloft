@@ -1022,6 +1022,7 @@ fn merge_engine() -> Engine {
             dynamic: model::Dynamic::MF,
             stroke: None,
             marks: Default::default(),
+            chord: None,
             notes: pieces
                 .iter()
                 .map(|&piece| model::Note {

@@ -267,6 +267,7 @@ mod tests {
             capo_fret: 0,
             bars: (0..bars).map(|_| empty_bar()).collect(),
             regions: Vec::new(),
+            chords: Vec::new(),
         };
         let track = Track {
             id: ids.next_id(),

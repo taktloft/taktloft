@@ -313,3 +313,71 @@ fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
     let (marks, _) = marks_of(&import("gp5/tremolo.gp5"));
     assert!(marks.iter().any(|m| m.whammy.is_some()));
 }
+
+/// The chords of the first staff and the name each chord beat shows, in order.
+fn chords_of(score: &model::Score) -> (Vec<model::Chord>, Vec<String>) {
+    let staff = &score.tracks[0].staves[0];
+    let names = staff
+        .bars
+        .iter()
+        .flat_map(|bar| bar.voices.iter())
+        .flat_map(|voice| voice.beats.iter())
+        .filter_map(|beat| beat.chord)
+        .map(|id| {
+            let chord = staff.chords.iter().find(|c| c.id == id).unwrap();
+            format!("{} {:?}", chord.name, chord.diagram.frets)
+        })
+        .collect();
+    (staff.chords.clone(), names)
+}
+
+/// Chord diagrams: the Guitar Pro 5 file stores one per beat, the newer ones a collection of
+/// the staff; all three files hold the same eight chords, the open C written first.
+#[test]
+fn chord_diagrams_are_imported_from_every_format() {
+    let (gp7, gp7_beats) = chords_of(&import("gp/chords.gp"));
+    let (gp5, gp5_beats) = chords_of(&import("gp5/chords.gp5"));
+    let (gpx, gpx_beats) = chords_of(&import("gpx/chords.gpx"));
+    assert_eq!(gp7.len(), 8);
+    assert_eq!(gp7_beats.len(), 8);
+    assert_eq!(gp7_beats, gp5_beats);
+    assert_eq!(gp7_beats, gpx_beats);
+    let strip = |chords: &[model::Chord]| -> Vec<_> {
+        chords
+            .iter()
+            .map(|c| (c.name.clone(), c.diagram.clone(), c.show_diagram))
+            .collect()
+    };
+    assert_eq!(strip(&gp7), strip(&gp5));
+    assert_eq!(strip(&gp7), strip(&gpx));
+
+    // Open C: x32010, the A string pressed at the third fret, with its fingering.
+    let c = &gp7[0];
+    assert_eq!(c.name, "C");
+    assert!(c.show_diagram);
+    assert_eq!(
+        c.diagram.frets,
+        [None, Some(3), Some(2), Some(0), Some(1), Some(0)]
+    );
+    assert_eq!(c.diagram.first_fret, 1);
+    assert_eq!(c.diagram.fingers[1], Some(model::Finger::Ring));
+    // The barre shape of C at the third fret, and D at the fifth with its window moved up.
+    assert_eq!(gp7[2].diagram.barres, [3]);
+    assert_eq!(gp7[6].diagram.first_fret, 5);
+    assert_eq!(
+        gp7[6].diagram.frets,
+        [None, Some(5), Some(7), Some(7), Some(7), Some(5)]
+    );
+}
+
+/// A chord that has a name but no diagram only shows its name.
+#[test]
+fn chord_without_a_diagram_is_a_name() {
+    let score = import("gp/chord-no-diagram.gp");
+    let (chords, beats) = chords_of(&score);
+    assert_eq!(chords.len(), 1);
+    assert_eq!(chords[0].name, "C");
+    assert!(!chords[0].show_diagram);
+    assert!(!chords[0].diagram.has_shape());
+    assert_eq!(beats.len(), 1);
+}

@@ -645,3 +645,138 @@ fn a_group_is_one_undo_step_and_sees_what_it_created() {
     assert_eq!(d.score().meta.album, "x");
     assert_read_model_is_current(&d);
 }
+
+fn chord(name: &str, frets: &[Option<u8>]) -> model::Chord {
+    model::Chord {
+        id: Id {
+            origin: 0,
+            counter: 0,
+        },
+        name: name.to_string(),
+        diagram: model::ChordDiagram {
+            first_fret: 1,
+            frets: frets.to_vec(),
+            fingers: Vec::new(),
+            barres: Vec::new(),
+        },
+        show_diagram: true,
+    }
+}
+
+#[test]
+fn chords_are_added_changed_removed_and_shown_by_beats() {
+    let mut d = document();
+    let staff = staff_id(d.score(), 0);
+    let am = chord("Am", &[None, Some(0), Some(2), Some(2), Some(1), Some(0)]);
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::AddChord {
+            staff,
+            chord: am.clone(),
+        },
+    );
+    assert_eq!(changes, vec![Change::Staff { staff }]);
+    let stored = &score.tracks[0].staves[0].chords;
+    assert_eq!(stored.len(), 1);
+    assert_eq!(stored[0].name, "Am");
+    assert_eq!(stored[0].diagram, am.diagram);
+    let id = stored[0].id;
+
+    let mut renamed = stored[0].clone();
+    renamed.name = "Am7".to_string();
+    renamed.show_diagram = false;
+    let (_, score) = round_trip(
+        &mut d,
+        Op::SetChord {
+            staff,
+            chord: renamed.clone(),
+        },
+    );
+    assert_eq!(score.tracks[0].staves[0].chords, [renamed.clone()]);
+
+    // A beat shows it; the beat's other properties and its notes stay.
+    let beat = beat_ref(d.score(), 0, 0, 0, 1);
+    let mut properties = beats(d.score(), 0, 0, 0)[1].properties();
+    let notes = beats(d.score(), 0, 0, 0)[1].notes.clone();
+    properties.chord = Some(id);
+    let (_, score) = round_trip(&mut d, Op::SetBeatProperties { beat, properties });
+    assert_eq!(beats(&score, 0, 0, 0)[1].chord, Some(id));
+    assert_eq!(beats(&score, 0, 0, 0)[1].notes, notes);
+
+    // Removing the chord and undoing brings it back with its ID, and the beat still refers
+    // to it.
+    let (_, score) = round_trip(&mut d, Op::RemoveChord { staff, chord: id });
+    assert!(score.tracks[0].staves[0].chords.is_empty());
+    d.undo().unwrap();
+    assert_eq!(d.score().tracks[0].staves[0].chords, [renamed]);
+    assert_eq!(beats(d.score(), 0, 0, 0)[1].chord, Some(id));
+
+    // The document, its snapshot and a document made from the score agree.
+    let reopened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(reopened.score(), d.score());
+    let rebuilt = Document::from_score(d.score().clone()).unwrap();
+    assert_eq!(rebuilt.score(), d.score());
+    assert_eq!(d.format_level(), document::FORMAT_LEVEL);
+}
+
+#[test]
+fn chords_of_missing_things_fail_cleanly() {
+    let mut d = document();
+    let staff = staff_id(d.score(), 0);
+    let ghost = Id {
+        origin: 9,
+        counter: 9,
+    };
+    let before = d.score().clone();
+    assert!(matches!(
+        d.apply(Op::RemoveChord {
+            staff,
+            chord: ghost
+        }),
+        Err(Error::NotFound("chord", _))
+    ));
+    let mut missing = chord("X", &[]);
+    missing.id = ghost;
+    assert!(matches!(
+        d.apply(Op::SetChord {
+            staff,
+            chord: missing
+        }),
+        Err(Error::NotFound("chord", _))
+    ));
+    let too_many = chord("X", &[Some(1); 40]);
+    assert!(matches!(
+        d.apply(Op::AddChord {
+            staff,
+            chord: too_many
+        }),
+        Err(Error::InvalidScore(_))
+    ));
+    assert_eq!(d.score(), &before);
+}
+
+#[test]
+fn chords_added_on_two_replicas_are_both_kept() {
+    let mut a = document();
+    let mut b = replica(&a);
+    let staff = staff_id(a.score(), 0);
+    a.apply(Op::AddChord {
+        staff,
+        chord: chord("C", &[]),
+    })
+    .unwrap();
+    b.apply(Op::AddChord {
+        staff,
+        chord: chord("G", &[]),
+    })
+    .unwrap();
+    sync(&mut a, &mut b);
+    let mut names: Vec<&str> = a.score().tracks[0].staves[0]
+        .chords
+        .iter()
+        .map(|c| c.name.as_str())
+        .collect();
+    names.sort();
+    assert_eq!(names, ["C", "G"]);
+    assert_same_score(a.score(), b.score(), "after sync");
+}

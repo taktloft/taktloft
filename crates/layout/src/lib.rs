@@ -158,6 +158,9 @@ pub struct Layout {
     /// Per drawn staff: its technique lanes.
     lanes: Vec<Lanes>,
     system: SystemLanes,
+    /// The shown staff (index into `model_staves`) whose chords are written above the first
+    /// staff.
+    chord_staff: Option<usize>,
     /// Where each staff's band starts: at the top of the space it needs above it (room for
     /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
     /// to the staff.
@@ -239,6 +242,10 @@ const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
 pub(crate) const DIRECTION_ROW: f32 = 1.4;
 const SECTION_LANE: f32 = 2.2;
+/// The chord names above the first staff, and the room of a fretboard diagram (with the
+/// x and o row over its strings); a diagram's name sits in a second name row above it.
+const CHORD_NAME_LANE: f32 = 2.0;
+pub(crate) const CHORD_DIAGRAM_LANE: f32 = 5.2;
 /// From a lane's top edge to the baseline of its text.
 const TEXT_BASELINE: f32 = 1.05;
 
@@ -290,6 +297,11 @@ pub struct SystemLanes {
     /// meet. `direction` is the baseline of the lower row.
     pub direction_rows: u8,
     pub section: Option<f32>,
+    /// Chords shown as a name only: the baseline of the name.
+    pub chord_name: Option<f32>,
+    /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
+    /// in the row above.
+    pub chord_diagram: Option<f32>,
 }
 
 /// Which lanes above the first staff a score needs: they depend on the master bars and the
@@ -301,10 +313,18 @@ struct SystemShape {
     /// (Fine, D.S., ×N) at its end, which could meet.
     direction_rows: u8,
     section: bool,
+    /// Which chords are shown above the first staff: bit 0 names only, bit 1 with a diagram.
+    chords: u8,
+    /// The shown staff whose chords they are.
+    chord_staff: Option<usize>,
 }
 
 impl SystemShape {
-    fn of(score: &Score) -> SystemShape {
+    fn of(score: &Score, options: &Options) -> SystemShape {
+        let (chord_staff, chords) = match chord_shape(score, options) {
+            Some((staff, kinds)) => (Some(staff), kinds),
+            None => (None, 0),
+        };
         let bars = &score.master_bars;
         let directions = bars.iter().any(|b| {
             !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
@@ -327,16 +347,59 @@ impl SystemShape {
                 (true, true) => 2,
             },
             section: !score.sections.is_empty(),
+            chords,
+            chord_staff,
         }
     }
 
-    fn of_lanes(lanes: &SystemLanes) -> SystemShape {
+    fn of_lanes(lanes: &SystemLanes, chord_staff: Option<usize>) -> SystemShape {
         SystemShape {
             volta: lanes.volta.is_some(),
             direction_rows: lanes.direction_rows,
             section: lanes.section.is_some(),
+            chords: u8::from(lanes.chord_name.is_some())
+                | u8::from(lanes.chord_diagram.is_some()) << 1,
+            chord_staff,
         }
     }
+}
+
+/// The first shown staff whose beats use chords, as its index among the shown staves, and
+/// which kinds of chord those beats show (bit 0: a name only, bit 1: a diagram). The chords
+/// of this staff are written above the first staff. Cheap for scores without chords: a
+/// staff without a chord list isn't looked into.
+fn chord_shape(score: &Score, options: &Options) -> Option<(usize, u8)> {
+    let mut model = 0;
+    for (track_index, track) in score.tracks.iter().enumerate() {
+        if !options.shows_track(track_index, score.tracks.len()) {
+            continue;
+        }
+        for staff in &track.staves {
+            if !staff.chords.is_empty() {
+                let shows = |chord: &model::Chord| chord.show_diagram && chord.diagram.has_shape();
+                let any_diagram = staff.chords.iter().any(shows);
+                let mut kinds = 0u8;
+                for beat in all_bars(staff).flat_map(Bar::beats) {
+                    let Some(chord) = beat
+                        .chord
+                        .and_then(|id| staff.chords.iter().find(|c| c.id == id))
+                    else {
+                        continue;
+                    };
+                    kinds |= if shows(chord) { 2 } else { 1 };
+                    // Without any diagram in the list the first use settles it.
+                    if kinds == 3 || !any_diagram {
+                        break;
+                    }
+                }
+                if kinds != 0 {
+                    return Some((model, kinds));
+                }
+            }
+            model += 1;
+        }
+    }
+    None
 }
 
 /// The bars of a staff as they are drawn: its own, and those of its polymeter regions.
@@ -545,7 +608,15 @@ impl Layout {
         };
         system.bar_number = edge - 1.1;
         edge -= 2.0;
-        let shape = SystemShape::of(score);
+        let shape = SystemShape::of(score, &options);
+        if shape.chords & 1 != 0 {
+            edge -= CHORD_NAME_LANE;
+            system.chord_name = Some(edge + CHORD_NAME_LANE - 0.5);
+        }
+        if shape.chords & 2 != 0 {
+            edge -= CHORD_DIAGRAM_LANE + CHORD_NAME_LANE;
+            system.chord_diagram = Some(edge + CHORD_NAME_LANE);
+        }
         if shape.volta {
             edge -= VOLTA_LANE;
             system.volta = Some(edge + 0.5);
@@ -572,6 +643,8 @@ impl Layout {
             &mut system.volta,
             &mut system.direction,
             &mut system.section,
+            &mut system.chord_name,
+            &mut system.chord_diagram,
         ]
         .into_iter()
         .flatten()
@@ -615,6 +688,7 @@ impl Layout {
             staves,
             lanes,
             system,
+            chord_staff: shape.chord_staff,
             band_tops,
             height: y + shift,
             starts,
@@ -645,11 +719,12 @@ impl Layout {
     }
 
     /// Whether `score` needs other lanes above the first staff than this layout has: the
-    /// first ending, navigation mark, jump or section added, or the last one removed. The
+    /// first ending, navigation mark, jump, section or chord added, or the last one removed. The
     /// layout must then be built again ([`Layout::new`]); relaying out bars doesn't move the
     /// staves.
     pub fn system_lanes_outdated(&self, score: &Score) -> bool {
-        SystemShape::of(score) != SystemShape::of_lanes(&self.system)
+        SystemShape::of(score, &self.options)
+            != SystemShape::of_lanes(&self.system, self.chord_staff)
     }
 
     /// Whether bar `bar` (a master or local bar ID) of staff `staff` now uses a technique its

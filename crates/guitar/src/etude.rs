@@ -227,6 +227,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
             capo_fret: 0,
             bars: Vec::new(),
             regions: Vec::new(),
+            chords: Vec::new(),
         }],
     }
 }
@@ -247,6 +248,7 @@ fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
                 dynamic: Dynamic::MF,
                 stroke: None,
                 marks: Default::default(),
+                chord: None,
                 notes: Vec::new(),
             }],
         }],
@@ -298,6 +300,7 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
                 dynamic: Dynamic::F,
                 stroke,
                 marks: Default::default(),
+                chord: None,
                 notes,
             }
         })

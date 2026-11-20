@@ -98,6 +98,7 @@ fn rest_beat(duration: Duration) -> Beat {
             dynamic: Dynamic::MF,
             stroke: None,
             marks: model::BeatMarks::default(),
+            chord: None,
         },
     )
 }

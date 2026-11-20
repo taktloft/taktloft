@@ -30,6 +30,7 @@ use crate::notation::{
 };
 use crate::{Column, Layout, StaffKind, StaffLayout, timeline};
 
+mod chords;
 mod form;
 pub(crate) mod marks;
 mod spanners;
@@ -1473,6 +1474,16 @@ impl<'a> Builder<'a, '_> {
             lefts[cell] = max_or(lefts[cell], -shape.left);
             rights[cell] = max_or(rights[cell], shape.right);
         }
+        // A chord written above a beat keeps its neighbours at a distance.
+        if let Some(staff) = self.cx.layout.chord_staff
+            && let Some(drawn) = self.drawn_staves(staff).next()
+        {
+            for (event, half) in self.chord_reaches() {
+                let cell = drawn * events + event;
+                lefts[cell] = max_or(lefts[cell], half);
+                rights[cell] = max_or(rights[cell], half);
+            }
+        }
         for bar in &self.bars {
             if !(bar.local && bar.start > self.t0 && bar.start < self.t1) {
                 continue;
@@ -1551,6 +1562,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_links(x, width, &runs);
         self.draw_tuplets(x, &runs);
         self.draw_techniques(x, width);
+        self.draw_chords(x);
         self.draw_bar_lines(x, width, header);
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);

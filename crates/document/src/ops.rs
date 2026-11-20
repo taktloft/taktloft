@@ -16,7 +16,7 @@
 //! every step and with the size of the document (ADR 0003).
 //!
 //! The set covers what the editor needs: notes (pitch, effects, ties, moving), beats and
-//! their properties, bars and their properties, sections, tempo, song information, tracks
+//! their properties (also the chord a beat shows; the chords themselves are staff entries), bars and their properties, sections, tempo, song information, tracks
 //! and tunings. How each one merges with the same operation on another replica is listed
 //! in ADR 0003: operations in voice lists are last-writer-wins per beat, map operations
 //! last-writer-wins per key, and inserts are always both kept.
@@ -31,7 +31,7 @@
 
 use loro::{LoroMap, LoroMovableList};
 use model::{
-    Bar, Beat, BeatProperties, Clef, Duration, Dynamic, Id, Instrument, LocalBar, MasterBar,
+    Bar, Beat, BeatProperties, Chord, Clef, Duration, Dynamic, Id, Instrument, LocalBar, MasterBar,
     MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch, Tempo,
 };
 use model::{ChannelMix, InsertSpec, KeySignature, SoundSpec, TripletFeel};
@@ -273,6 +273,23 @@ pub enum Op {
         staff: Id,
         fret: u8,
     },
+    /// Adds a chord to a staff's list. Creates the chord; the `id` of `chord` is ignored.
+    AddChord {
+        staff: Id,
+        chord: Chord,
+    },
+    /// Replaces name, diagram and visibility of the chord `chord.id`. Beats that refer to it
+    /// show the new one.
+    SetChord {
+        staff: Id,
+        chord: Chord,
+    },
+    /// Removes a chord from a staff's list. Beats that still refer to it show nothing; undo
+    /// brings the chord back with its ID.
+    RemoveChord {
+        staff: Id,
+        chord: Id,
+    },
     /// Sets a channel of the mixer: a track's, or the master's (`None`; only the volume
     /// counts). Written with [`Document::apply_untracked`].
     SetChannel {
@@ -332,6 +349,11 @@ pub(crate) enum Action {
         bar: Id,
         stored: Vec<u8>,
         before: Option<Id>,
+    },
+    /// Puts a removed chord back as it was.
+    PutChord {
+        staff: Id,
+        chord: Chord,
     },
     /// Puts a removed meter region back.
     PutRegion {
@@ -462,6 +484,25 @@ impl Document {
                 };
                 list.insert(index.unwrap_or(list.len()), stored)?;
                 Ok((None, Action::Op(Op::DeleteMasterBar { bar })))
+            }
+            Action::PutChord { staff, chord } => {
+                let known = self
+                    .staff(staff)
+                    .ok_or(Error::NotFound("staff", staff))?
+                    .chords
+                    .iter()
+                    .any(|candidate| candidate.id == chord.id);
+                if known {
+                    return Err(Error::AlreadyExists("chord", chord.id));
+                }
+                crate::check_chord(&chord)?;
+                self.staff_map(staff)
+                    .insert(&schema::chord_key(chord.id), codec::encode_chord(&chord))?;
+                let undo = Action::Op(Op::RemoveChord {
+                    staff,
+                    chord: chord.id,
+                });
+                Ok((None, undo))
             }
             Action::PutRegion { staff, region } => {
                 let known = self
@@ -655,6 +696,7 @@ impl Document {
                     dynamic: Dynamic::default(),
                     stroke: None,
                     marks: Default::default(),
+                    chord: None,
                     notes: Vec::new(),
                 };
                 self.mark_voice(voice)?;
@@ -1068,6 +1110,50 @@ impl Document {
                     .capo_fret;
                 self.staff_map(staff).insert("capo", i64::from(fret))?;
                 Ok((None, Action::Op(Op::SetCapo { staff, fret: old })))
+            }
+            Op::AddChord { staff, mut chord } => {
+                self.staff(staff).ok_or(Error::NotFound("staff", staff))?;
+                crate::check_chord(&chord)?;
+                chord.id = self.new_id();
+                self.staff_map(staff)
+                    .insert(&schema::chord_key(chord.id), codec::encode_chord(&chord))?;
+                let undo = Action::Op(Op::RemoveChord {
+                    staff,
+                    chord: chord.id,
+                });
+                Ok((Some(chord.id), undo))
+            }
+            Op::SetChord { staff, chord } => {
+                let old = self
+                    .staff(staff)
+                    .ok_or(Error::NotFound("staff", staff))?
+                    .chords
+                    .iter()
+                    .find(|candidate| candidate.id == chord.id)
+                    .ok_or(Error::NotFound("chord", chord.id))?
+                    .clone();
+                crate::check_chord(&chord)?;
+                self.staff_map(staff)
+                    .insert(&schema::chord_key(chord.id), codec::encode_chord(&chord))?;
+                Ok((None, Action::Op(Op::SetChord { staff, chord: old })))
+            }
+            Op::RemoveChord { staff, chord } => {
+                let removed = self
+                    .staff(staff)
+                    .ok_or(Error::NotFound("staff", staff))?
+                    .chords
+                    .iter()
+                    .find(|candidate| candidate.id == chord)
+                    .ok_or(Error::NotFound("chord", chord))?
+                    .clone();
+                self.staff_map(staff).delete(&schema::chord_key(chord))?;
+                Ok((
+                    None,
+                    Action::PutChord {
+                        staff,
+                        chord: removed,
+                    },
+                ))
             }
             Op::AddMeterRegion {
                 staff,

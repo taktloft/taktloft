@@ -20,10 +20,11 @@ use std::collections::{BTreeMap, HashMap};
 use std::str::FromStr;
 
 use model::{
-    Bar, Beat, BeatMarks, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic,
-    Fade, GpSound, Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar,
-    Meta, Note, NoteEffects, NotePitch, NoteValue, Score, Section, Slap, Staff, Stroke,
-    StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel, Tuplet, Voice,
+    Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump, DirectionTarget,
+    DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Harmonic, Id, IdGen, Instrument,
+    InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch, NoteValue, Score,
+    Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel,
+    Tuplet, Voice,
 };
 use roxmltree::{Document, Node};
 use timing::{Rational, TimeSignature};
@@ -132,6 +133,8 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
         ..Score::default()
     };
     let staff_count: usize = tracks.iter().map(|t| t.staves.len()).sum();
+    let chord_maps = std::mem::take(&mut im.chord_maps);
+    let no_chords = HashMap::new();
     for (index, node) in master_bar_nodes.iter().enumerate() {
         let (master_bar, section, bar_ids) = im.read_master_bar(*node)?;
         if let Some((letter, name)) = section {
@@ -162,6 +165,7 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                             tuning: &staff.tuning,
                             capo_fret: staff.capo_fret,
                             drum_pieces: track.instrument.drum_pieces.len(),
+                            chords: chord_maps.get(&staff.id).unwrap_or(&no_chords),
                         };
                         im.build_bar(template, &context, &store)?
                     }
@@ -210,6 +214,7 @@ struct BeatTemplate {
     dynamic: Dynamic,
     stroke: Option<Stroke>,
     marks: BeatMarks,
+    chord: Option<i64>,
     notes: Vec<i64>,
 }
 
@@ -234,6 +239,17 @@ struct NoteContext<'a> {
     tuning: &'a [u8],
     capo_fret: u8,
     drum_pieces: usize,
+    /// The staff's chords by the number the file gives them, for the beats' references.
+    chords: &'a HashMap<i64, Id>,
+}
+
+/// What a `<Properties>` element of a staff (or an older track) holds.
+#[derive(Default)]
+struct StaffProperties {
+    tuning: Vec<u8>,
+    capo: u8,
+    /// The file's number of each chord and the chord (with a placeholder ID).
+    chords: Vec<(i64, Chord)>,
 }
 
 /// A tempo automation before it is converted with the time signature of its bar.
@@ -250,6 +266,8 @@ struct RawTempo {
 #[derive(Default)]
 struct Importer {
     ids: IdGen,
+    /// Per staff: the file's number of each chord → the chord's ID.
+    chord_maps: HashMap<Id, HashMap<i64, Id>>,
     not_imported: BTreeMap<String, usize>,
     warnings: BTreeMap<String, usize>,
 }
@@ -376,8 +394,10 @@ impl Importer {
         let mut arpeggio = None;
         let mut brush_ticks = 0;
         let mut marks = BeatMarks::default();
+        let mut chord = None;
         for child in elements(node) {
             match child.tag_name().name() {
+                "Chord" => chord = text(child).trim().parse().ok(),
                 "Rhythm" => {
                     let rhythm_id: i64 = parse_attr(child, "ref")?
                         .ok_or_else(|| format_error(format!("beat {id} has no rhythm")))?;
@@ -495,6 +515,7 @@ impl Importer {
             dynamic,
             stroke,
             marks,
+            chord,
             notes,
         })
     }
@@ -647,6 +668,7 @@ impl Importer {
         // Older files keep tuning and capo on the track instead of the staff.
         let mut track_tuning = Vec::new();
         let mut track_capo = 0;
+        let mut track_chords = Vec::new();
         let mut percussion = false;
         let mut mixer = (None, None);
         for child in elements(node) {
@@ -702,19 +724,27 @@ impl Importer {
                         mixer = read_channel_strip(strip);
                     }
                 }
-                "Properties" => (track_tuning, track_capo) = self.read_staff_properties(child)?,
+                "Properties" => {
+                    let props = self.read_staff_properties(child)?;
+                    (track_tuning, track_capo, track_chords) =
+                        (props.tuning, props.capo, props.chords);
+                }
                 "Staves" => {
                     for staff in elements(child).filter(|s| s.has_tag_name("Staff")) {
-                        let (tuning, capo_fret) = match child_named(staff, "Properties") {
+                        let props = match child_named(staff, "Properties") {
                             Some(properties) => self.read_staff_properties(properties)?,
-                            None => (Vec::new(), 0),
+                            None => StaffProperties::default(),
                         };
+                        let id = self.ids.next_id();
+                        let (chords, numbers) = self.chords_with_ids(props.chords);
+                        self.chord_maps.insert(id, numbers);
                         track.staves.push(Staff {
-                            id: self.ids.next_id(),
-                            tuning,
-                            capo_fret,
+                            id,
+                            tuning: props.tuning,
+                            capo_fret: props.capo,
                             bars: Vec::new(),
                             regions: Vec::new(),
+                            chords,
                         });
                     }
                 }
@@ -737,12 +767,19 @@ impl Importer {
                 capo_fret: 0,
                 bars: Vec::new(),
                 regions: Vec::new(),
+                chords: Vec::new(),
             });
         }
         for staff in &mut track.staves {
             if staff.tuning.is_empty() && !track_tuning.is_empty() {
                 staff.tuning = track_tuning.clone();
                 staff.capo_fret = track_capo;
+            }
+            // Chords kept on the track belong to every staff that has none of its own.
+            if staff.chords.is_empty() && !track_chords.is_empty() {
+                let (chords, numbers) = self.chords_with_ids(track_chords.clone());
+                staff.chords = chords;
+                self.chord_maps.insert(staff.id, numbers);
             }
         }
         track.instrument.kind = if track.instrument.gp_type == "drumKit" || percussion {
@@ -768,9 +805,10 @@ impl Importer {
     }
 
     /// Reads tuning and capo from a `<Properties>` element of a staff (or an older track).
-    fn read_staff_properties(&mut self, properties: Node) -> Result<(Vec<u8>, u8)> {
+    fn read_staff_properties(&mut self, properties: Node) -> Result<StaffProperties> {
         let mut tuning = Vec::new();
         let mut capo = 0;
+        let mut chords = Vec::new();
         for property in elements(properties) {
             if !property.has_tag_name("Property") {
                 // <Name> holds the staff's name ("Standard" or empty), which Guitar Pro
@@ -792,12 +830,16 @@ impl Importer {
                     }
                 }
                 "CapoFret" => capo = parse(child_text(property, "Fret").unwrap_or("0"))?,
-                // Chord diagrams and partial capo: not in the model yet.
-                name @ ("ChordCollection" | "DiagramCollection") => {
-                    if child_named(property, "Items")
-                        .is_some_and(|items| elements(items).count() > 0)
-                    {
-                        self.skip(format!("Staff/Property {name}"));
+                // The chords of the staff: names only, or with a diagram. Both lists number
+                // their items; a beat refers to a number of either.
+                "ChordCollection" | "DiagramCollection" => {
+                    if let Some(items) = child_named(property, "Items") {
+                        for item in elements(items).filter(|i| i.has_tag_name("Item")) {
+                            let number = gpif_id(item)?;
+                            let chord = read_chord_item(item)?;
+                            chords.retain(|(known, _): &(i64, Chord)| *known != number);
+                            chords.push((number, chord));
+                        }
                     }
                 }
                 "PartialCapoFret" => {
@@ -815,7 +857,24 @@ impl Importer {
                 other => self.skip(format!("Staff/Property {other}")),
             }
         }
-        Ok((tuning, capo))
+        Ok(StaffProperties {
+            tuning,
+            capo,
+            chords,
+        })
+    }
+
+    /// Gives chords read from a file their IDs; also returns the file's numbers → IDs.
+    fn chords_with_ids(&mut self, chords: Vec<(i64, Chord)>) -> (Vec<Chord>, HashMap<i64, Id>) {
+        let mut numbers = HashMap::new();
+        let mut out = Vec::with_capacity(chords.len());
+        for (number, mut chord) in chords {
+            chord.id = self.ids.next_id();
+            numbers.insert(number, chord.id);
+            out.push(chord);
+        }
+        out.sort_by_key(|chord| chord.id);
+        (out, numbers)
     }
 
     /// Reads the track order and the tempo automations.
@@ -919,6 +978,9 @@ impl Importer {
             dynamic: template.dynamic,
             stroke: template.stroke,
             marks: template.marks.clone(),
+            chord: template
+                .chord
+                .and_then(|number| context.chords.get(&number).copied()),
             notes,
         })
     }
@@ -1135,6 +1197,85 @@ fn read_gp6_sound(rse: Node) -> Result<Option<GpSound>> {
         mixer_volume: None,
         mixer_pan: None,
     }))
+}
+
+/// A chord of a `ChordCollection` (name only) or a `DiagramCollection` (name and fretboard).
+/// Frets are given relative to `baseFret`, string 0 being the lowest; a string without an
+/// entry is not played. Two positions of one finger on the same fret are a barre.
+fn read_chord_item(item: Node) -> Result<Chord> {
+    let mut chord = Chord {
+        id: Id {
+            origin: 0,
+            counter: 0,
+        },
+        name: item.attribute("name").unwrap_or_default().to_string(),
+        diagram: ChordDiagram::default(),
+        show_diagram: false,
+    };
+    let Some(diagram) = child_named(item, "Diagram") else {
+        return Ok(chord);
+    };
+    let strings: usize = parse_attr(diagram, "stringCount")?.unwrap_or(6);
+    let base: u8 = parse_attr(diagram, "baseFret")?.unwrap_or(0);
+    let absolute = |fret: u32| -> u8 {
+        if fret == 0 {
+            0
+        } else {
+            u8::try_from(u32::from(base) + fret).unwrap_or(u8::MAX)
+        }
+    };
+    let strings = strings.min(16);
+    let mut frets = vec![None; strings];
+    for fret in elements(diagram).filter(|f| f.has_tag_name("Fret")) {
+        let string: usize = parse_attr(fret, "string")?.unwrap_or(usize::MAX);
+        let value: u32 = parse_attr(fret, "fret")?.unwrap_or(0);
+        if let Some(slot) = frets.get_mut(string) {
+            *slot = Some(absolute(value));
+        }
+    }
+    let mut fingers = vec![None; strings];
+    let mut barres: Vec<u8> = Vec::new();
+    let mut seen: Vec<(Finger, u8)> = Vec::new();
+    if let Some(fingering) = child_named(diagram, "Fingering") {
+        for position in elements(fingering).filter(|p| p.has_tag_name("Position")) {
+            let finger = match position.attribute("finger") {
+                Some("Thumb") => Finger::Thumb,
+                Some("Index") => Finger::Index,
+                Some("Middle") => Finger::Middle,
+                Some("Ring") => Finger::Ring,
+                Some("Pinky") => Finger::Pinky,
+                _ => continue,
+            };
+            let string: usize = parse_attr(position, "string")?.unwrap_or(usize::MAX);
+            let fret = absolute(parse_attr(position, "fret")?.unwrap_or(0));
+            if let Some(slot) = fingers.get_mut(string) {
+                *slot = Some(finger);
+            }
+            if seen.contains(&(finger, fret)) {
+                if !barres.contains(&fret) {
+                    barres.push(fret);
+                }
+            } else {
+                seen.push((finger, fret));
+            }
+        }
+    }
+    if fingers.iter().all(Option::is_none) {
+        fingers.clear();
+    }
+    chord.diagram = ChordDiagram {
+        first_fret: base.saturating_add(1),
+        frets,
+        fingers,
+        barres,
+    };
+    let shown = diagram
+        .children()
+        .filter(|p| p.has_tag_name("Property"))
+        .find(|p| p.attribute("name") == Some("ShowDiagram"))
+        .is_none_or(|p| p.attribute("value") == Some("true"));
+    chord.show_diagram = shown && chord.diagram.has_shape();
+    Ok(chord)
 }
 
 fn read_meta(node: Node) -> Meta {

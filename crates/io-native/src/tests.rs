@@ -357,3 +357,103 @@ mod journal_tests {
         let _ = std::fs::remove_dir_all(&dir);
     }
 }
+
+#[test]
+fn chords_and_the_beats_that_show_them_round_trip() {
+    use document::{NewStaff, NewTrack, Op, VoiceRef};
+    use model::{Chord, ChordDiagram, Clef, Duration, GpSound, Instrument, InstrumentKind};
+    use model::{NoteValue, Pickup};
+    use timing::TimeSignature;
+
+    let mut doc = document();
+    let track = doc
+        .apply(Op::AddTrack {
+            before: None,
+            track: NewTrack {
+                name: "Guitar".into(),
+                short_name: "Gtr".into(),
+                color: [1, 2, 3],
+                instrument: Instrument {
+                    kind: InstrumentKind::Fretted,
+                    gp_type: String::new(),
+                    midi_program: 25,
+                    drum_pieces: Vec::new(),
+                    pickup: None::<Pickup>,
+                    gp_sound: GpSound::default(),
+                },
+                staves: vec![NewStaff {
+                    tuning: vec![40, 45, 50, 55, 59, 64],
+                    capo_fret: 0,
+                    clef: Clef::Treble,
+                }],
+            },
+        })
+        .unwrap()
+        .unwrap();
+    let staff = doc.score().tracks[0].staves[0].id;
+    assert_eq!(doc.score().tracks[0].id, track);
+    let bar = doc
+        .apply(Op::InsertMasterBar {
+            before: None,
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+        })
+        .unwrap()
+        .unwrap();
+    let voice = VoiceRef {
+        staff,
+        bar,
+        voice: 0,
+    };
+    let beat = doc
+        .apply(Op::InsertBeat {
+            voice,
+            before: None,
+            duration: Duration {
+                value: NoteValue::Quarter,
+                dots: 0,
+                tuplet: None,
+            },
+        })
+        .unwrap()
+        .unwrap();
+    let chord = doc
+        .apply(Op::AddChord {
+            staff,
+            chord: Chord {
+                id: model::Id {
+                    origin: 0,
+                    counter: 0,
+                },
+                name: "Em7".into(),
+                diagram: ChordDiagram {
+                    first_fret: 1,
+                    frets: vec![Some(0), Some(2), Some(0), Some(0), Some(0), Some(0)],
+                    fingers: Vec::new(),
+                    barres: Vec::new(),
+                },
+                show_diagram: true,
+            },
+        })
+        .unwrap()
+        .unwrap();
+    let beat_ref = document::BeatRef { voice, beat };
+    let mut properties = doc.score().tracks[0].staves[0].bars[0].voices[0].beats[0].properties();
+    properties.chord = Some(chord);
+    doc.apply(Op::SetBeatProperties {
+        beat: beat_ref,
+        properties,
+    })
+    .unwrap();
+
+    let snapshot = doc.snapshot().unwrap();
+    let bytes = write(&out(&snapshot, &[])).unwrap();
+    let file = read(&bytes).unwrap();
+    let reopened = Document::open(&file.snapshot).unwrap();
+    assert_eq!(reopened.score(), doc.score());
+    let staff = &reopened.score().tracks[0].staves[0];
+    assert_eq!(staff.chords[0].name, "Em7");
+    assert_eq!(staff.bars[0].voices[0].beats[0].chord, Some(chord));
+}

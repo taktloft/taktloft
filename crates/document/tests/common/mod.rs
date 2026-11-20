@@ -50,6 +50,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         dynamic: Dynamic::MF,
         stroke: None,
         marks: Default::default(),
+        chord: None,
         notes: pitches.iter().map(|&pitch| note(ids, pitch)).collect(),
     }
 }
@@ -179,6 +180,7 @@ pub fn fixture() -> Score {
             capo_fret: 2,
             bars: guitar_bars,
             regions: Vec::new(),
+            chords: Vec::new(),
         }],
     };
 
@@ -229,6 +231,7 @@ pub fn fixture() -> Score {
             capo_fret: 0,
             bars: drum_bars,
             regions: Vec::new(),
+            chords: Vec::new(),
         }],
     };
 

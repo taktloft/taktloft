@@ -631,6 +631,7 @@ fn plain() -> Beat {
             dynamic: model::Dynamic::default(),
             stroke: None,
             marks: Default::default(),
+            chord: None,
             notes: Vec::new(),
         }
         .properties(),

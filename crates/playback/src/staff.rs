@@ -152,6 +152,7 @@ mod tests {
                     capo_fret: 0,
                     bars: (0..4).map(|_| bar()).collect(),
                     regions: vec![region],
+                    chords: Vec::new(),
                 }],
             }],
         }

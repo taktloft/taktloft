@@ -52,7 +52,7 @@ pub use ops::{BeatRef, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProper
 
 /// The format level this version of the app writes and the newest it can read (see the
 /// module documentation and `codec.rs`).
-pub const FORMAT_LEVEL: u32 = 1;
+pub const FORMAT_LEVEL: u32 = 2;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -113,7 +113,7 @@ pub enum Change {
     Meta,
     /// The mixer, the plugin inserts or the sound choices changed. Nothing in the layout.
     Mixer,
-    /// Tuning, capo or meter regions of a staff changed.
+    /// Tuning, capo, meter regions or chords of a staff changed.
     Staff {
         staff: Id,
     },
@@ -137,6 +137,7 @@ enum Dirty {
     Mixer,
     StaffProperties(Id),
     Regions(Id),
+    Chords(Id),
     Clef { staff: Id, bar: Id },
     Voice { staff: Id, bar: Id, voice: u8 },
 }
@@ -549,6 +550,13 @@ impl Document {
                         self.changes.push(Change::Staff { staff });
                     }
                 }
+                Dirty::Chords(staff) => {
+                    let chords = schema::read_chords(&self.store, staff)?;
+                    if let Some(target) = self.staff_mut(staff) {
+                        target.chords = chords;
+                        self.changes.push(Change::Staff { staff });
+                    }
+                }
                 Dirty::Clef { staff, bar } => {
                     let clef = schema::read_clef(&self.store, staff, bar)?;
                     self.update_clef(staff, bar, clef);
@@ -772,6 +780,7 @@ fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
                         dirty.push(Dirty::Voice { staff, bar, voice });
                     }
                     Some(schema::StaffKey::Region(_)) => dirty.push(Dirty::Regions(staff)),
+                    Some(schema::StaffKey::Chord(_)) => dirty.push(Dirty::Chords(staff)),
                     // Written once, when the track is added; no operation changes it.
                     Some(schema::StaffKey::DefaultClef) | None => {}
                 }
@@ -818,6 +827,9 @@ pub fn check_score(score: &Score) -> Result<(), Error> {
                     staff.bars.len()
                 ));
             }
+            for chord in &staff.chords {
+                check_chord(chord)?;
+            }
             let local_bars = staff
                 .regions
                 .iter()
@@ -849,6 +861,24 @@ pub fn check_score(score: &Score) -> Result<(), Error> {
     Ok(())
 }
 
+/// The most strings, fingers and barres a chord diagram can have.
+const MAX_CHORD_STRINGS: usize = 32;
+
+/// Refuses a chord the codec can't store.
+pub(crate) fn check_chord(chord: &model::Chord) -> Result<(), Error> {
+    let d = &chord.diagram;
+    if d.frets.len() > MAX_CHORD_STRINGS
+        || d.fingers.len() > MAX_CHORD_STRINGS
+        || d.barres.len() > MAX_CHORD_STRINGS
+        || d.frets.iter().flatten().any(|&fret| fret == u8::MAX)
+    {
+        return Err(Error::InvalidScore(
+            "a chord diagram has too many strings or frets".to_string(),
+        ));
+    }
+    Ok(())
+}
+
 /// Brings a score into the form the read model always has, so that a document made from a
 /// score equals the same document opened from its snapshot.
 fn normalize(score: &mut Score) {
@@ -857,6 +887,7 @@ fn normalize(score: &mut Score) {
         .sort_by_key(|change| (change.bar, change.offset, change.id));
     for staff in score.tracks.iter_mut().flat_map(|t| t.staves.iter_mut()) {
         staff.regions.sort_by_key(|region| region.id);
+        staff.chords.sort_by_key(|chord| chord.id);
         let local_bars = staff
             .regions
             .iter_mut()
