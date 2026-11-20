@@ -238,6 +238,7 @@ const session = installSession(view, transport, {
   showMessage: (text) => showMessage(text),
   setStatus: (text) => (status.textContent = text),
   confirmAll: () => confirmAll(),
+  tabName: () => songTabs().songs.find((s) => s.id === songTabs().active)?.name ?? "",
   anyDirty: () => songTabs().songs.some((s) => s.dirty),
 });
 // ---- Settings: interface size and the zoom a song opens with ------------------------------
@@ -1001,7 +1002,8 @@ async function start(): Promise<void> {
   showTitle();
   if (startFile.error) showMessage(`${problemText(startFile.error)} ${m.demoInstead()}`);
   else if (startFile.missing.length > 0) showMessage(m.restoreMissing({ name: startFile.missing.join(", ") }));
-  else if (startFile.restored && startFile.name) showMessage(m.restored({ name: startFile.name }));
+  else if (startFile.restored && startFile.name)
+    showMessage((startFile.restored_songs ?? 1) > 1 ? m.restoredSeveral({ names: startFile.name }) : m.restored({ name: startFile.name }));
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,

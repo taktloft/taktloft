@@ -142,6 +142,8 @@ struct StartFile {
     error: Option<OpenError>,
     /// Songs and their unsaved changes came back from the last session.
     restored: bool,
+    /// How many songs came back with unsaved changes.
+    restored_songs: usize,
     /// Songs of the last session that could not be brought back.
     missing: Vec<String>,
 }
@@ -270,6 +272,7 @@ fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
         name,
         error,
         restored: !restored.restored.is_empty(),
+        restored_songs: restored.restored.len(),
         missing: restored.missing,
     })
 }

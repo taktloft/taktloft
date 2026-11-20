@@ -21,6 +21,8 @@ export interface SessionHooks {
   confirmAll(): Promise<boolean>;
   /** Whether any song of the window has unsaved changes. */
   anyDirty(): boolean;
+  /** The name the song in front has on its tab (its file name once saved). */
+  tabName(): string;
 }
 
 export type Decision = "saved" | "discard" | "cancel";
@@ -126,7 +128,8 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
 
   async function confirmUnsaved(): Promise<Decision> {
     if (!(await refreshDirty())) return "discard";
-    const choice = await ask(view.system?.title ?? "");
+    // The name its tab shows: two songs can have the same title.
+    const choice = await ask(hooks.tabName() || view.system?.title || "");
     if (choice === "save") return (await save(false)) ? "saved" : "cancel";
     return choice;
   }

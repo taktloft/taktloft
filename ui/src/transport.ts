@@ -174,6 +174,8 @@ export interface StartFile {
   error: OpenProblem | null;
   /** Songs and their unsaved changes came back from the last session. */
   restored: boolean;
+  /** How many songs came back with unsaved changes (absent from older hosts). */
+  restored_songs?: number;
   /** Songs of the last session that could not be brought back (file names). */
   missing: string[];
 }
