@@ -417,6 +417,7 @@
   "discardChanges": "Discard changes",
   "cancel": "Cancel",
   "restored": "Restored {name} as you left it, with your unsaved changes.",
+  "restoredSeveral": "Restored {names} as you left them, with your unsaved changes.",
   "restoreMissing": "{name} could not be found and was not restored.",
   "newerFormat": "{name} was made with a newer version of Taktloft. Update Taktloft to open it.",
   "cmdSave": "Save the song",

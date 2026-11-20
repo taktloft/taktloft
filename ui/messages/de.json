@@ -417,6 +417,7 @@
   "discardChanges": "Änderungen verwerfen",
   "cancel": "Abbrechen",
   "restored": "{name} ist wieder so, wie du es verlassen hast, mit deinen ungespeicherten Änderungen.",
+  "restoredSeveral": "{names} sind wieder so, wie du sie verlassen hast, mit deinen ungespeicherten Änderungen.",
   "restoreMissing": "{name} wurde nicht gefunden und nicht wiederhergestellt.",
   "newerFormat": "{name} wurde mit einer neueren Version von Taktloft gemacht. Aktualisiere Taktloft, um sie zu öffnen.",
   "cmdSave": "Den Song speichern",

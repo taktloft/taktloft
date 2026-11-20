@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-11-20
 area: tooling, platforms
 ---
 
@@ -10,7 +10,8 @@ is the maintained library for VS Code-style docking: tabs, splits, drag-to-dock,
 layouts, floating groups and pop-out groups. Its pop-outs use `window.open` on a same-origin
 page and keep the panels in the main window's JS context. Inside Tauri 2 that needs an
 `on_new_window` handler. Real Tauri windows (`WebviewWindow`) don't share a JS heap and talk
-through Rust events.
+through Rust events. Pop-outs work in the Linux app (WebKitGTK, checked 2026-11-20); WebView2
+is unchecked.
 
 **Used by:** `docs/PLAN.md` §17 ("Starting M2": panel layout)
 
@@ -68,8 +69,12 @@ through Rust events.
   `renderer: "always"` lives in an overlay outside its group's DOM, so a canvas in it is never
   re-parented when panels move; `group.locked = true` refuses drops onto the group's centre
   but still allows the four edges; `group.header.hidden = true` hides the tab strip; a layout
-  with pop-outs reloads as floating groups when `popoutGroups` is converted to
-  `floatingGroups` before `fromJSON`; `onDidAddPopoutGroup` hands over the `Window`.
+  `onDidAddPopoutGroup` hands over the `Window`. While a group is popped out, dockview keeps
+  its old place in the grid as a **hidden, empty group** (`visible: false`), named in the
+  serialized pop-out's `gridReferenceGroup`. Restored as is (or with the pop-out turned into a
+  floating group, our first approach), that group comes back as an empty area; putting the
+  pop-out's `views` into it and setting `visible: true` before `fromJSON` docks the panels where
+  they were (`ui/src/shell/layout.ts`, since 2026-11-20).
 - **Solid in a pop-out:** Solid's event delegation registers per document (`document.$$EVENTS`),
   so a pop-out needs `delegateEvents([...DelegatedEvents], popup.document)`, or no click or
   keydown reaches the panel. `instanceof HTMLInputElement` fails across windows (other realm);
@@ -92,10 +97,11 @@ through Rust events.
   `CloseRequested` closes the `popout-*` windows. Because a page's `window.close()` may do
   nothing in a webview, the UI tells Rust (`close_popout`, matched by window title) when
   dockview lets go of a window (`onWillClosePopoutWindow`).
-  **unverified on Linux (WebKitGTK 2.52) and Windows (WebView2):** whether the opener's
-  window handle stays scriptable (dockview checks and reports `unscriptable`), whether `load`
-  fires on it, whether `window.close()` or `close_popout` closes it. Plan for the owner:
-  pop out the mixer, move a fader, close the window, close the main window with one open.
+  **Linux (WebKitGTK 2.52.6), verified 2026-11-20** (own test under Xvfb, real mouse and keys,
+  see [tauri-webview](tauri-webview.md)): the window opens at the panel's place and size, the
+  opener's handle is scriptable (a fader dragged in the pop-out reaches the engine and the
+  main window), Alt+F4 on the pop-out docks the panel back, Alt+F4 on the main window closes
+  the pop-out and the app exits within 0.5 s. **Windows (WebView2): unverified.**
 
 ## Dead ends
 
@@ -104,11 +110,12 @@ through Rust events.
 ## Open questions
 
 - Does a dockview pop-out through `on_new_window` keep `window.opener` (same JS heap) in
-  WebView2 and WebKitGTK? Test on both (see the checklist above; nothing has run in the
-  desktop app yet).
+  WebView2? (WebKitGTK: yes, 2026-11-20.)
 
 ## Changelog
 
+- 2026-11-20: pop-outs verified in the Linux app; dockview's hidden reference group and how
+  we restore pop-outs into it (replaces "reload as floating groups")
 - 2026-11-19: step 5: the Tauri pop-out design, unverified in the app
 - 2026-11-19: step 1 of the UI shell: CSS lives in `dockview`, enterprise option list, the
   behaviour we rely on, Solid delegation in pop-outs, measured bundle size

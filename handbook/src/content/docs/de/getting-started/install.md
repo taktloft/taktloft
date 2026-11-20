@@ -37,7 +37,8 @@ sudo apt install ./Taktloft_…_amd64.deb
 ```
 
 Starte Taktloft über das Anwendungsmenü oder mit `taktloft-desktop` im Terminal.
-`sudo apt remove taktloft` entfernt es wieder.
+Das Paket macht Taktloft außerdem zur App für `.tlft`-Dateien: Ein Doppelklick auf einen Song im
+Dateimanager öffnet ihn. `sudo apt remove taktloft` entfernt es wieder.
 
 **Andere Distributionen:** Das AppImage läuft ohne Installation. Mach es ausführbar und
 starte es:

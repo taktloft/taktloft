@@ -87,7 +87,11 @@ pub(crate) fn drum_coverage(track: &Track, keys: &[bool; 128]) -> Option<f64> {
         .collect();
     let (mut total, mut have) = (0u64, 0u64);
     for staff in &track.staves {
-        for bar in &staff.bars {
+        let local = staff
+            .regions
+            .iter()
+            .flat_map(|r| r.bars.iter().map(|l| &l.bar));
+        for bar in staff.bars.iter().chain(local) {
             for beat in bar.beats() {
                 for note in &beat.notes {
                     if let NotePitch::Drum { piece } = note.pitch {

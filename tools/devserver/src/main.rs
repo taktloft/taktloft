@@ -15,7 +15,8 @@
 //! POST /api/tracks?width=W[&tracks=0,2]   show only these tracks (all without the
 //!                                  parameter), then a new view as /api/view
 //! GET  /api/start                  the song opened at start: {"name": …, "error": null,
-//!                                  "restored": bool, "missing": [names]}; with
+//!                                  "restored": bool, "restored_songs": n,
+//!                                  "missing": [names]}; with
 //!                                  `--session-dir`, the song and view of the last session
 //!                                  (unsaved changes from its journal) come back first
 //! POST /api/open[?name=N&discard=1] a Taktloft or Guitar Pro file's bytes: opens it in place
@@ -156,6 +157,8 @@ struct StartInfo {
     /// A problem opening the file given at start (JSON), or why it wasn't opened.
     error: Option<String>,
     restored: bool,
+    /// How many songs came back with unsaved changes.
+    restored_songs: usize,
     missing: Vec<String>,
 }
 
@@ -186,6 +189,7 @@ fn main() -> Result<()> {
             .collect();
         if let Some((active, tabs, _)) = Tabs::from_restored(list) {
             start_info.restored = !names.is_empty();
+            start_info.restored_songs = names.len();
             start_info.name = (!names.is_empty()).then(|| names.join(", "));
             front = Some((active, tabs));
         }
@@ -335,10 +339,11 @@ fn serve(
             ("GET", "/api/start") => {
                 let start = shared.start.lock().unwrap();
                 let json = format!(
-                    r#"{{"name":{},"error":{},"restored":{},"missing":[{}]}}"#,
+                    r#"{{"name":{},"error":{},"restored":{},"restored_songs":{},"missing":[{}]}}"#,
                     start.name.as_deref().map_or("null".into(), json_string),
                     start.error.as_deref().unwrap_or("null"),
                     start.restored,
+                    start.restored_songs,
                     start
                         .missing
                         .iter()

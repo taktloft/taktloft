@@ -890,6 +890,10 @@ fn copy_answers_with_ascii_tab_and_pasting_without_a_clip_says_so() {
         run(&mut engine, &paste).problems[0].0,
         Problem::ClipboardEmpty
     );
+    // Our own ASCII tab, as a clipboard may hand it back (CR LF, a line break at the end),
+    // pastes our clip.
+    paste.text = Some(text.replace('\n', "\r\n") + "\r\n");
+    assert!(run(&mut engine, &paste).problems.is_empty());
 }
 
 #[test]

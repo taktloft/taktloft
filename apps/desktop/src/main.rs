@@ -142,6 +142,8 @@ struct StartFile {
     error: Option<OpenError>,
     /// Songs and their unsaved changes came back from the last session.
     restored: bool,
+    /// How many songs came back with unsaved changes.
+    restored_songs: usize,
     /// Songs of the last session that could not be brought back.
     missing: Vec<String>,
 }
@@ -270,6 +272,7 @@ fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
         name,
         error,
         restored: !restored.restored.is_empty(),
+        restored_songs: restored.restored.len(),
         missing: restored.missing,
     })
 }
@@ -633,6 +636,15 @@ fn copy(state: State<'_, AppState>, request: Request<'_>) -> Result<String, Stri
         return Err("a selection is raw bytes".into());
     };
     with_engine(&state, |engine| engine.copy(bytes))?.map_err(|e| e.to_string())
+}
+
+/// The system clipboard's text, for paste; none when it holds no text or can't be read. The
+/// UI can't read it itself: WebKitGTK refuses `navigator.clipboard.readText()`.
+#[tauri::command(async)]
+fn read_clipboard() -> Option<String> {
+    arboard::Clipboard::new()
+        .and_then(|mut c| c.get_text())
+        .ok()
 }
 
 /// What the editor needs to know about the engine, as JSON.
@@ -1642,7 +1654,8 @@ fn main() -> ExitCode {
             view_state,
             quit,
             recent_files,
-            close_popout
+            close_popout,
+            read_clipboard
         ])
         .run(context)
         .expect("error while running the app");

@@ -54,6 +54,12 @@ travel with it), `sounds/Taktloft_Rock_Kit.zip` and `licenses/` with `NOTICES.md
 CC BY 4.0 text (the kit's licence, with the attribution in `NOTICES.md`) and the fonts' OFL
 texts.
 
+The `.deb` registers `.tlft` files: `linux/taktloft-mime.xml` (installed into
+`/usr/share/mime/packages/`) tells the desktop that `*.tlft` is `application/x-taktloft`, and
+`linux/taktloft.desktop` (Tauri's template plus `%f`) passes the double-clicked file to the app.
+dpkg's triggers update the MIME and desktop databases. Check after installing:
+`xdg-mime query filetype song.tlft` and `xdg-open song.tlft`.
+
 Why NSIS and not MSI: NSIS installs per user without administrator rights, builds without
 the WiX toolset and can install WebView2 when it's missing; MSI mainly helps company-wide
 deployment, which nobody needs yet. Linux: the `.deb` for Debian and Ubuntu, the AppImage

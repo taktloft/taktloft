@@ -100,9 +100,10 @@ dort. Schließt du das Fenster, kehrt der Bereich dorthin zurück, wo er herkam.
 Fenster nicht öffnen (zum Beispiel wegen eines Pop-up-Blockers), schwebt der Bereich stattdessen
 im Hauptfenster, und eine Meldung sagt es dir.
 
-Startest du Taktloft neu, kommen Bereiche, die in eigenen Fenstern waren, schwebend im
-Hauptfenster zurück; öffne sie wieder in eigenen Fenstern, wenn du sie dort haben willst. Schließt
-du das Hauptfenster, schließen sich auch die Bereichsfenster.
+Startest du Taktloft neu, kommen Bereiche, die in eigenen Fenstern waren, dorthin zurück, wo sie
+vorher angedockt waren, als hättest du ihre Fenster geschlossen; öffne sie wieder in eigenen
+Fenstern, wenn du sie dort haben willst. Schließt du das Hauptfenster, schließen sich auch die
+Bereichsfenster.
 
 Eigene Fenster funktionieren im Browser und in der Desktop-App. In der Desktop-App sind sie in
 dieser Version neu und unter Linux geprüft; unter Windows sind sie noch nicht bestätigt. Kann das

@@ -25,7 +25,10 @@ strings, and the other way round; those staves are skipped with a message. Frets
 they are when the tuning differs.
 
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
-a text. Pasting back into Taktloft uses the exact copy.
+a text. Pasting back into Taktloft uses the exact copy. If you have copied something else
+since (a text in another program), the clipboard holds that, and
+<kbd>Ctrl</kbd>+<kbd>V</kbd> says there is nothing to paste: Taktloft doesn't read ASCII tab
+yet.
 
 ## Paste modes
 
