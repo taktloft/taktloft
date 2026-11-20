@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-17
+updated: 2026-11-20
 area: formats
 ---
 
@@ -209,8 +209,9 @@ in the benchmark file are **verified**.
   fade-in flag (0x10), slap/pop/tap (1, 2, 3) and the whammy curve (bend points).
   **reported**: alphaTab `Gp3To5Importer.ts` (the reading our `gp5.rs` follows), and checked
   by importing `effects.gp5`, `trills.gp5` and `tremolo.gp5`, 2026-11-17
-- Not imported yet (2026-11-17): fermatas, wide vibrato, wah-wah, fingering, rasgueado,
-  chords, free text; in GP5 only the fade-in flag is read (alphaTab reads no other fade there)
+- Not imported yet (2026-11-20): fermatas, wide vibrato, wah-wah, fingering, rasgueado,
+  free text, lyrics; in GP5 only the fade-in flag is read (alphaTab reads no other fade
+  there). Chord diagrams are imported since 2026-11-20 (next section)
 - Stroke marks on a beat: `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
   `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter,
@@ -260,6 +261,28 @@ in the benchmark file are **verified**.
   the first ledger line above, closed hi-hat (42) −1, kick (35) 8 = the bottom line, toms
   (48, 47, 45, 43) 2, 4, 5, 6. Layout uses it as it is (`crates/layout`). **verified**: own
   analysis of the benchmark song's kit (the 21 articulations it uses), 2026-11-11
+
+### Chord diagrams
+
+Sources: alphaTab `Gp3To5Importer.ts` (`readChord`) and `GpifParser.ts`
+(`_parseDiagramCollectionForStaff`, `_parseDiagramItemForChord`), develop branch, read
+2026-11-20 (**reported**); checked by importing alphaTab's `chords` test file in GP5, GPX and
+GP7, which give the same 8 chords on the same beats (**verified**, 2026-11-20, M3).
+
+- **GPIF:** per staff, `Property name="DiagramCollection"` (and `ChordCollection`) with
+  `Items/Item id name`. An item with `<Diagram stringCount fretCount baseFret barsStates>` has
+  `<Fret string fret>` children (string 0 = lowest; fret relative to `baseFret`, 0 = open; a
+  string without an entry is not played) and a `Fingering` of `<Position finger fret string>`.
+  `ShowDiagram`, `ShowName`, `ShowFingering` are `Property` children with a `value`. An item
+  without `<Diagram>` is a name only (`chord-no-diagram.gp`); its `<Chord>` child holds
+  KeyNote, BassNote, Degree. The beat's `<Chord>n</Chord>` names the item id in either
+  collection. alphaTab infers barres from a finger repeated on one fret; `barsStates` unused.
+- **GP5:** beat flag 0x02, then a record: 1 header byte, 16 bytes, a 21-byte name field (plus
+  length byte), 4 bytes, first fret (int32), 7 fret int32s **highest string first** (−1 = not
+  played; frets absolute), barre count (byte), 5 barre frets, 5 starts, 5 ends, 7 omission
+  bytes, 1 byte, 7 finger bytes (−2/−1 none, 0 thumb, 1–4 index–pinky), 1 show-fingering
+  byte. No per-chord "show diagram" flag; we show a diagram when some fret is set.
+- A track-level chord collection (GPIF) applies to every staff without its own (our reading).
 
 ### Tempo
 
@@ -427,3 +450,5 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-17: beat marks (tremolo picking, fade, whammy, slap/pop, trill, fermata) from the
   test files; the importer reads them (notation polish). Reviewed the note: beat elements
   bullet corrected (Tremolo is now seen, not only reported)
+- 2026-11-20: chord diagrams in GPIF and GP5 (M3); the importer reads them. Reviewed the note:
+  "not imported yet" list brought up to date; the rest is still current
