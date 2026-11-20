@@ -84,8 +84,23 @@ Jeder Befehl ist ein Rückgängig-Schritt, egal wie viele Noten er berührt.
 ## Die Bearbeitungspalette
 
 Die Palette links (<kbd>F2</kbd>, [Bereiche](/de/getting-started/panels/)) hat dieselben Befehle
-als Tasten, in Gruppen: Notenwerte, Punkte, Tuplets, Pausen und Bindungen; Stimmen und Dynamik;
-Effekte; Takte; Kopieren und Einfügen. Jede Gruppe ist ein Halt für <kbd>Tab</kbd>; die
+als Tasten, in Gruppen:
+
+- **Notenwerte:** Ganze bis Vierundsechzigstel, dann Punkt, Doppelpunkt, Triole, Quintole,
+  Septole, Pause und Haltebogen (⌒).
+- **Stimme:** 1 bis 4 (<kbd>Strg</kbd>+<kbd>1</kbd> … <kbd>4</kbd>).
+- **Dynamik:** *ppp* bis *fff*.
+- **Spieltechnik:** Palm Mute (P.M.), Let Ring, tote Noten und Ghost Notes,
+  Hammer-on/Pull-off, Slide, Bend, Vibrato, Akzent, Flageolett, Tremolo Picking und die
+  Anschlagsrichtung. **Mehr…** öffnet den [Inspektor](/de/getting-started/inspector/), der jeden
+  Effekt der gewählten Noten mit seinen Arten hat (welcher Slide, welches Flageolett).
+- **Schlag:** kürzer, länger, einen Schlag einfügen, ihn löschen.
+- **Takt:** einfügen, löschen, doppeln, einen Abschnitt beginnen oder entfernen, und Taktart
+  und Tonart.
+- **Bearbeiten:** kopieren, ausschneiden, einfügen, einfügen mit Verschieben, einfügen mit
+  Verschmelzen, rückgängig, wiederholen.
+
+Jede Gruppe ist ein Halt für <kbd>Tab</kbd>; die
 Pfeiltasten wechseln zwischen ihren Tasten, <kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> drückt
 eine. <kbd>Esc</kbd> geht zurück zur Partitur. Halte den Zeiger über eine Taste, um Name und
 Tastenkürzel zu sehen.

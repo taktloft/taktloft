@@ -10,6 +10,9 @@ description: Changes in each version of Taktloft.
 - A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
   play button and a display of bar, tempo, time signature and key, and an icon rail that shows
   and hides the panels ([Panels](/getting-started/panels/)).
+- The edit palette in clear groups (note values, voice, dynamics, technique, beat, bar,
+  edit), with music symbols for note values and dynamics and words for the techniques
+  ([The edit palette](/how-to/enter-tab/#the-edit-palette)).
 - The **focus layout** for practising and quick edits: only the score, with floating bars for
   the tracks and the common note values and techniques. Switch with **Studio | Focus**, the
   View menu or <kbd>F7</kbd> ([The focus layout](/getting-started/panels/#the-focus-layout)).

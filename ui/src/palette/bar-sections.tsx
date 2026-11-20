@@ -32,6 +32,15 @@ function BarControls(props: { app: AppStore }) {
   const bar = () => data()?.bar ?? null;
   return (
     <>
+      <PaletteButton
+        label={() => (bar()?.section ? m.paletteSectionRemove() : m.paletteSectionNew())}
+        text={() => m.paletteShortSection()}
+        pressed={() => bar()?.section != null}
+        disabled={() => !bar()}
+        onPress={() =>
+          void change(props.app, { section: bar()?.section ? null : { letter: "", name: m.paletteSectionDefaultName() } })
+        }
+      />
       <select
         class="palette-select"
         aria-label={m.inspectorTimeSignature()}
@@ -65,15 +74,7 @@ function BarControls(props: { app: AppStore }) {
       >
         <For each={KEY_NAMES}>{(name, k) => <option value={String(k() - 7)}>{name}</option>}</For>
       </select>
-      <PaletteButton
-        label={() => (bar()?.section ? m.paletteSectionRemove() : m.paletteSectionNew())}
-        glyph="§"
-        pressed={() => bar()?.section != null}
-        disabled={() => !bar()}
-        onPress={() =>
-          void change(props.app, { section: bar()?.section ? null : { letter: "", name: m.paletteSectionDefaultName() } })
-        }
-      />
+
     </>
   );
 }

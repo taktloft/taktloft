@@ -1,12 +1,16 @@
 /* SPDX-FileCopyrightText: 2026 Andreas Strasser */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The edit palette (palette/): groups of buttons, each group a toolbar. Theme tokens only. */
+/* The edit palette (palette/), as in the Studio mockup (docs/design/ui-redesign): groups with a
+   small uppercase title and the keys beside it, each a grid of quiet tiles: music characters
+   for note values and dynamics, short words for techniques and bars, icons for Edit. Theme
+   tokens only. */
 
 .palette {
+  container-type: inline-size;
   min-height: 0;
   overflow-y: auto;
-  padding: 6px 8px 12px;
+  padding: 4px 10px 16px;
 }
 
 .palette-empty {
@@ -14,8 +18,15 @@
   color: var(--muted);
 }
 
+.palette-group {
+  padding-top: 12px;
+}
+
 .palette-group h2 {
-  margin: 12px 2px 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin: 0 0 8px;
   font-size: 11px;
   font-weight: 600;
   letter-spacing: 0.06em;
@@ -23,49 +34,126 @@
   color: var(--faint);
 }
 
+.palette-hint {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 500 10.5px/16px Inter, system-ui, sans-serif;
+  letter-spacing: 0;
+  text-transform: none;
+  color: var(--muted);
+}
+
 .palette-toolbar {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  grid-template-columns: repeat(var(--columns, 4), minmax(0, 1fr));
   gap: 4px;
 }
 
 .palette-toolbar:focus-visible {
-  outline: 2px solid var(--pressed-border);
-  outline-offset: 1px;
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
 }
 
 .palette-button {
-  min-width: 32px;
-  height: 32px;
-  padding: 0 4px;
+  min-width: 0;
+  height: 30px;
+  padding: 0 2px;
   border: 1px solid transparent;
   border-radius: 6px;
   background: var(--bg2);
+  color: var(--text);
   font-size: 12px;
+  overflow: hidden;
 }
 
 .palette-button:hover:not(:disabled) {
   background: var(--bg3);
 }
 
-/* Music characters from Bravura (unicode-range in style.css), letters from the interface font. */
+.palette-button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  border-color: var(--primary-line);
+  color: var(--primary-text);
+}
+
+/* Music characters from Bravura (unicode-range in style.css). */
 .palette-glyph {
   font-family: Bravura, Inter, system-ui, sans-serif;
   font-size: 20px;
   line-height: 1;
-  /* Bravura's note heads sit on the baseline: lift them to the middle of the button. */
+  /* Bravura's note heads sit on the baseline: lift them to the middle of the tile. */
   position: relative;
   top: 0.12em;
 }
 
+/* Dynamics are wider marks: a little smaller, so "fff" fits a quarter of the panel. */
+.palette-group[data-group="dynamics"] .palette-glyph {
+  font-size: 18px;
+  top: 0.08em;
+}
+
+.palette-text {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 500;
+}
+
+.palette-button .icon {
+  width: 15px;
+  height: 15px;
+}
+
 .palette-button:focus-visible {
-  outline: 2px solid var(--pressed-border);
+  outline: 2px solid var(--primary-text);
   outline-offset: 1px;
 }
 
-/* The bar group's dropdowns (time and key signature) need room for their text. */
+/* The bar group's dropdowns (time and key signature) take half a row each. */
 .palette-toolbar select {
   grid-column: span 2;
+  width: 100%;
+  max-width: none;
   min-width: 0;
-  height: 32px;
+  height: 30px;
+  font-size: 12px;
+}
+
+/* Rests hang below the middle line in the font: lift them to the tile's middle. */
+.palette-glyph[data-glyph="\E4E5"] {
+  top: -0.05em;
+}
+
+/* A narrow palette (the default 220 px, or dragged smaller): smaller words and tighter tiles,
+   so every word still fits a quarter of the width. Wider, the tiles breathe. */
+@container (max-width: 210px) {
+  .palette-toolbar {
+    gap: 3px;
+  }
+
+  .palette-text {
+    font-size: 10.5px;
+    letter-spacing: -0.01em;
+  }
+
+  .palette-glyph {
+    font-size: 18px;
+  }
+}
+
+/* Very narrow: the word groups go to three columns. */
+@container (max-width: 170px) {
+  .palette-group[data-group="effects"] .palette-toolbar,
+  .palette-group[data-group="beat"] .palette-toolbar,
+  .palette-group[data-group="bar"] .palette-toolbar {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .palette-group[data-group="bar"] .palette-toolbar select,
+  .palette-button[data-span] {
+    grid-column: span 3;
+  }
 }

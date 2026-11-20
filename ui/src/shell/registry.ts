@@ -68,8 +68,8 @@ export function panelDefinitions(): readonly PanelDefinition[] {
 }
 
 export type SectionHost = "inspector" | "palette";
-/** Inspector groups: "song" | "track" | "selection". Palette groups: "durations" | "note" |
- *  "effects" | "bar" | "other". */
+/** Inspector groups: "song" | "track" | "selection". Palette groups (palette.tsx): "durations" |
+ *  "voice" | "dynamics" | "effects" | "beat" | "bar" | "note" | "other". */
 export interface SectionDefinition {
   id: string;
   host: SectionHost;

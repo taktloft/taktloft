@@ -82,7 +82,21 @@ Every command is one undo step, however many notes it touches.
 ## The edit palette
 
 The palette on the left ([<kbd>F2</kbd>](/getting-started/panels/)) has the same commands as
-buttons, in groups: note values, dots, tuplets, rests and ties; voices and dynamics; effects;
-bars; copy and paste. Each group is one stop for <kbd>Tab</kbd>; the arrow keys move between
+buttons, in groups:
+
+- **Note values:** whole to sixty-fourth, then dot, double dot, triplet, quintuplet,
+  septuplet, rest and tie (⌒).
+- **Voice:** 1 to 4 (<kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>4</kbd>).
+- **Dynamics:** *ppp* to *fff*.
+- **Technique:** palm mute (P.M.), let ring, dead and ghost notes, hammer-on/pull-off,
+  slide, bend, vibrato, accent, harmonic, tremolo picking and the strum direction.
+  **More…** opens the [inspector](/getting-started/inspector/), which has every effect of
+  the selected notes with its kinds (which slide, which harmonic).
+- **Beat:** shorter, longer, insert a beat, delete it.
+- **Bar:** insert, delete, duplicate, start or remove a section, and the time and key
+  signature.
+- **Edit:** copy, cut, paste, paste inserting, paste merging, undo, redo.
+
+Each group is one stop for <kbd>Tab</kbd>; the arrow keys move between
 its buttons and <kbd>Space</kbd> or <kbd>Enter</kbd> presses one. <kbd>Esc</kbd> goes back
 to the score. Hover a button to see its name and shortcut.
