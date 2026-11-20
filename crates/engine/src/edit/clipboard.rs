@@ -1012,7 +1012,7 @@ fn merge_voice(
         for n in sounding(&target).iter().chain(&sounding(&clip)) {
             add(n, &mut notes);
         }
-        let properties = match (t, c) {
+        let mut properties = match (t, c) {
             (Some(p), _) | (None, Some(p)) => p.beat.properties(),
             (None, None) => target
                 .iter()
@@ -1020,6 +1020,20 @@ fn merge_voice(
                 .find(|p| p.on < s && p.end > s)
                 .map_or_else(|| plain().properties(), |p| p.beat.properties()),
         };
+        match (t, c) {
+            // The syllables of both beats stay: the target's, and the clip's on lines the
+            // target has none on.
+            (Some(_), Some(c)) => {
+                for (line, syllable) in c.beat.lyrics.iter().enumerate() {
+                    if model::lyric_line(&properties.lyrics, line).is_empty() {
+                        model::set_lyric_line(&mut properties.lyrics, line, syllable);
+                    }
+                }
+            }
+            // The rest of a beat that goes on under the other one is not sung again.
+            (None, None) => properties.lyrics.clear(),
+            _ => {}
+        }
         let parts = Duration::decompose(e - s, properties.duration.tuplet)?;
         // Graces of the target stay in front of their beat.
         for (on, grace) in &target_graces {
@@ -1032,6 +1046,7 @@ fn merge_voice(
             properties.duration = duration;
             if i > 0 {
                 properties.grace = None;
+                properties.lyrics.clear();
             }
             let part_notes = if i == 0 {
                 notes.clone()

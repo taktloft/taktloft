@@ -97,6 +97,8 @@ pub(super) fn perform(
         EditCode::Undo
         | EditCode::Redo
         | EditCode::Paste
+        | EditCode::SetLyric
+        | EditCode::PasteLyrics
         | EditCode::Duplicate
         | EditCode::SectionMove
         | EditCode::SectionDelete

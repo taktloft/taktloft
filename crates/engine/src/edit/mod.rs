@@ -44,6 +44,7 @@ mod arranger;
 mod clipboard;
 mod cursor;
 mod entry;
+mod lyrics;
 mod selection;
 mod targets;
 #[cfg(test)]
@@ -97,12 +98,17 @@ pub enum EditCode {
     SectionMove = 25,
     SectionDelete = 26,
     SectionDuplicate = 27,
+    /// Sets the syllable of lyric line `a` on the sung beat at the cursor (the text; none:
+    /// only moves) and moves the cursor as `b` says (0 stays, 1 next sung beat, 2 previous).
+    SetLyric = 28,
+    /// Spreads the text over the sung beats from the cursor on, on lyric line `a`.
+    PasteLyrics = 29,
 }
 
 impl EditCode {
     pub fn from_u8(code: u8) -> Option<EditCode> {
         use EditCode::*;
-        const ALL: [EditCode; 27] = [
+        const ALL: [EditCode; 29] = [
             SetFret,
             RemoveNote,
             Undo,
@@ -130,6 +136,8 @@ impl EditCode {
             SectionMove,
             SectionDelete,
             SectionDuplicate,
+            SetLyric,
+            PasteLyrics,
         ];
         usize::from(code)
             .checked_sub(1)
@@ -247,6 +255,13 @@ pub enum Problem {
     NotesRemoved = 14,
     /// A chord was to be named from the notes of a beat that has none (or none on strings).
     NoNotes = 15,
+    /// Lyrics were typed or pasted where no beat after the cursor has a struck note.
+    NotSung = 16,
+    /// The text to paste has no syllables.
+    NoLyrics = 17,
+    /// A pasted text was longer than the sung beats left (the detail is how many
+    /// syllables were left over).
+    LyricsCut = 18,
 }
 
 /// What a command did.
@@ -303,6 +318,8 @@ pub(crate) fn perform(
         | ToggleBeatEffect | SetDynamic | InsertBars | DeleteBars | AddStaffPosition | MoveNote
         | ClearSelection => entry::perform(doc, entry, command),
         Paste => clipboard::paste(doc, clip, staff_order, command),
+        SetLyric => doc.group(|doc| lyrics::set_lyric(doc, command)),
+        PasteLyrics => doc.group(|doc| lyrics::paste_lyrics(doc, command)),
         Duplicate | SectionMove | SectionDelete | SectionDuplicate => {
             arranger::perform(doc, command)
         }

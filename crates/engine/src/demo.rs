@@ -109,6 +109,14 @@ pub fn score() -> Score {
         guitar1.staves[0].bars[bar].voices[0].beats[0].chord = chord;
     }
 
+    // A line of lyrics on the riff, one syllable per struck note from the third bar on.
+    model::apply_lyrics_text(
+        &mut guitar1.staves[0],
+        0,
+        2,
+        "Up the stairs to the loft we go, [chorus] ev-ery note a step in the glow",
+    );
+
     // Guitar 2: eight bars of 7/8 over seven bars of 4/4.
     let seven_eight = TimeSignature {
         numerator: 7,

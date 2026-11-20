@@ -170,6 +170,15 @@ fn beats_json(beats: &[Beat]) -> Value {
             techniques::preset_json(b.marks.whammy.as_ref(), techniques::whammy_kind)
         })),
         "chord": tri(beats.iter().map(|b| json!(b.chord.map(|c| c.to_string())))),
+        // The syllable of each lyric line (always five entries), and whether the beat can
+        // carry one (a struck note: no rest, grace beat or tied note).
+        "lyrics": tri(beats.iter().map(|b| {
+            let lines: Vec<&str> = (0..model::MAX_LYRIC_LINES)
+                .map(|line| model::lyric_line(&b.lyrics, line))
+                .collect();
+            json!(lines)
+        })),
+        "sung": tri(beats.iter().map(|b| json!(b.is_sung()))),
         "grace": tri(beats.iter().map(|b| match b.grace {
             None => Value::Null,
             Some(Grace::BeforeBeat) => json!("before"),
