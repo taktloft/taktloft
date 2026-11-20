@@ -100,7 +100,7 @@
   "insertRemove": "Dieses Plugin entfernen",
   "insertRemoveNamed": "{name} entfernen",
   "insertLatency": "Meldet eine Latenz von {frames} Samples (noch nicht ausgeglichen)",
-  "insertHint": "Plugins laufen von oben nach unten, vor der Lautstärke. Ihre Einstellungen werden noch nicht mit dem Song gespeichert.",
+  "insertHint": "Plugins laufen von oben nach unten, vor der Lautstärke. Taktloft merkt sich sie und ihre Einstellungen für diesen Song auf diesem Computer.",
   "settings": "Einstellungen",
   "settingsTooltip": "Einstellungen: Größe der Oberfläche und der Noten",
   "settingsUiSize": "Größe der Oberfläche",
