@@ -48,6 +48,11 @@
 //! POST /api/inserts/move?id=ID&to=I
 //! POST /api/inserts/bypass?id=ID&on=0|1
 //! POST /api/inserts/editor?id=ID&open=0|1   the plugin's own window (needs a display)
+//! GET  /api/sounds                 what each track plays on, with the kit's state and the
+//!                                  instrument plugins to choose from (`Session::sounds_json`)
+//! POST /api/sounds/set?track=N&kind=K[&plugin=KEY]   K: auto, soundfont, guitar,
+//!                                  guitar-clean, kit or plugin; answers with the sounds
+//! POST /api/sounds/editor?track=N&open=0|1   the instrument plugin's own window
 //!                                  each answers with the inserts as GET does (400 with a
 //!                                  message if the change can't be made)
 //! GET  /api/playback               where playback is, with the peak levels since the last
@@ -86,7 +91,7 @@ struct Args {
     #[arg(long)]
     soundfont: Option<PathBuf>,
     /// Drum kit (default: TAKTLOFT_KIT, or sounds/Taktloft_Rock_Kit.zip); loads in the
-    /// background, drums don't play it yet
+    /// background; drum tracks play it once it is ready
     #[arg(long)]
     kit: Option<PathBuf>,
     /// Where to cache the list of installed plugins (default: none, scan on every start)
@@ -385,6 +390,42 @@ fn serve(
                 match result {
                     Ok(()) => {
                         let json = session.inserts_json(score);
+                        (200, "application/json", json.into_bytes())
+                    }
+                    Err(message) => (400, "text/plain", message.into_bytes()),
+                }
+            }
+            // Sounds and instruments (M2)
+            ("GET", "/api/sounds") => {
+                let engine = engine.lock().unwrap();
+                let json = session
+                    .lock()
+                    .unwrap()
+                    .sounds_json(engine.document().score());
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", p) if p.starts_with("/api/sounds/") => {
+                let track = param("track").unwrap_or(0.0) as usize;
+                let engine = engine.lock().unwrap();
+                let score = engine.document().score();
+                let mut session = session.lock().unwrap();
+                let result: Result<(), String> = match &p["/api/sounds/".len()..] {
+                    "set" => {
+                        let kind = text_param("kind").unwrap_or("auto");
+                        let key = text_param("plugin").map(percent_decode);
+                        match player::SoundChoice::parse(kind, key.as_deref()) {
+                            Some(choice) => session.set_track_sound(score, track, choice),
+                            None => Err(format!("unknown sound {kind:?}")),
+                        }
+                    }
+                    "editor" => {
+                        session.set_sound_editor(track, param("open").is_some_and(|v| v != 0.0))
+                    }
+                    _ => Err("unknown request".to_string()),
+                };
+                match result {
+                    Ok(()) => {
+                        let json = session.sounds_json(score);
                         (200, "application/json", json.into_bytes())
                     }
                     Err(message) => (400, "text/plain", message.into_bytes()),

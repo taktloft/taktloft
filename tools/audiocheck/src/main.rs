@@ -14,6 +14,8 @@
 //! audiocheck transport song.gp --soundfont F.sf3 --count-in --loop 4..8 --speed 0.75
 //! audiocheck transport song.gp --soundfont F.sf3 --offline --wav out.wav --copies 8
 //! audiocheck kit Taktloft_Rock_Kit.zip --wav groove.wav   # the drum kit: cost, levels, checks
+//! audiocheck transport --demo --soundfont F.sf3 --kit K.zip --offline --wav drums.wav --track 3
+//! audiocheck transport --demo --soundfont F.sf3 --offline --instrument 0="clap:Surge XT"
 //! ```
 //!
 //! `transport` plays a score through the app's player (`crates/player`) and prints where the
@@ -82,7 +84,25 @@ enum Command {
 #[derive(Args)]
 struct TransportArgs {
     /// Guitar Pro file
-    song: PathBuf,
+    #[arg(required_unless_present = "demo")]
+    song: Option<PathBuf>,
+    /// Play the demo song (the one the app shows without a file) instead of a file
+    #[arg(long)]
+    demo: bool,
+    /// Drum kit (a .zip, .sfz or folder) for the drum tracks (default: $TAKTLOFT_KIT or the
+    /// kit next to the SoundFont's folder, if there is one)
+    #[arg(long)]
+    kit: Option<PathBuf>,
+    /// Drums on the SoundFont even if a kit is found
+    #[arg(long)]
+    no_kit: bool,
+    /// With --offline: an instrument plugin as the sound of a track, TRACK=NAME (NAME as in
+    /// `play --instrument`; repeatable)
+    #[arg(long = "instrument")]
+    instruments: Vec<String>,
+    /// With --instrument: extra plugin folder or file (repeatable)
+    #[arg(long = "path")]
+    paths: Vec<PathBuf>,
     /// SoundFont (SF2/SF3)
     #[arg(long)]
     soundfont: PathBuf,
@@ -126,7 +146,8 @@ struct TransportArgs {
     /// With --offline: helper threads (default: as many as the app uses)
     #[arg(long)]
     workers: Option<usize>,
-    /// Play this track (0-based) on the SoundFont even if it is a guitar or bass (repeatable)
+    /// Play this track (0-based) on the SoundFont even if it is a guitar, bass or drum track
+    /// (repeatable)
     #[arg(long = "soundfont-track")]
     soundfont_tracks: Vec<usize>,
     /// Play every guitar and bass on the SoundFont
@@ -216,9 +237,14 @@ struct PlayArgs {
 }
 
 fn transport(args: TransportArgs) -> Result<()> {
-    let bytes =
-        std::fs::read(&args.song).with_context(|| format!("reading {}", args.song.display()))?;
-    let mut score = io_gp::import(&bytes)?.score;
+    let mut score = match &args.song {
+        Some(song) => {
+            let bytes =
+                std::fs::read(song).with_context(|| format!("reading {}", song.display()))?;
+            io_gp::import(&bytes)?.score
+        }
+        None => engine::demo::score(),
+    };
     if !args.tracks.is_empty() {
         let mut index = 0;
         score.tracks.retain(|_| {
@@ -310,6 +336,24 @@ fn transport(args: TransportArgs) -> Result<()> {
             ..Default::default()
         },
     );
+    // Instrument plugins chosen with --instrument TRACK=NAME.
+    let mut plugin_tracks: Vec<(usize, PluginInfo)> = Vec::new();
+    let mut sounds = vec![player::SoundChoice::Auto; score.tracks.len()];
+    if !args.instruments.is_empty() {
+        let (found, _) = plugins::scan(&args.paths);
+        for text in &args.instruments {
+            let (track, selector) = text
+                .split_once('=')
+                .ok_or_else(|| anyhow!("{text:?}: expected TRACK=NAME"))?;
+            let track: usize = track.trim().parse()?;
+            if track >= score.tracks.len() {
+                bail!("the song has no track {track}");
+            }
+            let info = find_plugin(&found, selector.trim())?.clone();
+            sounds[track] = player::SoundChoice::Plugin(player::plugin_key(&info));
+            plugin_tracks.push((track, info));
+        }
+    }
     let settings = player::Settings {
         speed: args.speed,
         metronome: args.metronome,
@@ -317,10 +361,26 @@ fn transport(args: TransportArgs) -> Result<()> {
         looping,
         soundfont_tracks,
         no_amp_tracks,
+        sounds,
         mix: Some(mix),
     };
+    let kit = if args.no_kit {
+        None
+    } else {
+        match player::find_kit(args.kit.as_deref(), None) {
+            Some(path) => Some(Arc::new(
+                sampler::load(&path).with_context(|| format!("loading {}", path.display()))?,
+            )),
+            None => None,
+        }
+    };
     if args.offline {
-        return transport_offline(&args, &score, &font, &settings);
+        let sounds = player::Sounds {
+            font: font.clone(),
+            kit,
+            plugins: plugin_tracks,
+        };
+        return transport_offline(&args, &score, &sounds, &settings);
     }
     let request = OutputRequest {
         host: args.host,
@@ -329,6 +389,7 @@ fn transport(args: TransportArgs) -> Result<()> {
         buffer_frames: args.buffer,
     };
     let mut player = player::Player::new(font, request);
+    player.set_kit(kit);
     let started = Instant::now();
     player.play(&score, args.from.saturating_sub(1), &settings)?;
     println!(
@@ -363,12 +424,12 @@ fn transport(args: TransportArgs) -> Result<()> {
 fn transport_offline(
     args: &TransportArgs,
     score: &model::Score,
-    font: &Arc<synth::SoundFont>,
+    sounds: &player::Sounds,
     settings: &player::Settings,
 ) -> Result<()> {
     let block = args.buffer.unwrap_or(128) as usize;
     let rendered = player::render(
-        font,
+        sounds,
         score,
         args.from.saturating_sub(1),
         settings,
@@ -379,10 +440,12 @@ fn transport_offline(
     )?;
     let rate = f64::from(rendered.sample_rate);
     println!(
-        "{} tracks ({} on the guitar engine, {} of them through the amp) + metronome, {} workers, blocks of {block} frames",
+        "{} tracks ({} on the guitar engine, {} of them through the amp; {} on the drum kit, {} on instrument plugins) + metronome, {} workers, blocks of {block} frames",
         rendered.tracks - 1,
         rendered.guitar_tracks,
         rendered.amped_tracks,
+        rendered.kit_tracks,
+        rendered.plugin_tracks,
         rendered.workers
     );
     let block_seconds = block as f64 / rate;

@@ -1170,5 +1170,7 @@ mod tests {
         assert_eq!(kit[usize::from(drum_piece(38))].name, "Snare (hit)");
         assert_eq!(kit[usize::from(drum_piece(gs_drum(27)))].midi_note, 42);
         assert_eq!(kit[usize::from(drum_piece(100))].name, "Other");
+        // Key 51 is the ride's middle, not its edge (the kit tells them apart).
+        assert_eq!(kit[usize::from(drum_piece(51))].name, "Ride (middle)");
     }
 }

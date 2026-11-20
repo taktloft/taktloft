@@ -24,6 +24,11 @@
 //! are in the graph, and changes reach it as [`audio::InsertChange`]s without the audio
 //! thread allocating or freeing anything.
 //!
+//! A track's *instrument* can be a plugin too (ADR 0006): [`Inserts::load_instrument`]. It
+//! lives on the same host thread and in the same id space, so editor and state requests work
+//! the same; it is parked here while no graph runs, and the graph that stops hands it back
+//! ([`audio::Graph::take_instruments`]).
+//!
 //! Plugin state is saved with the song's other settings ([`crate::saved`]): the host thread
 //! asks each plugin for its state ([`Inserts::export`]) and hands it back to a plugin loaded
 //! again ([`Inserts::load_state`]).
@@ -41,7 +46,8 @@ use std::time::Duration;
 use audio::{Insert, MASTER, MAX_BLOCK, MAX_INSERTS, Processor};
 use plugins::{AudioSetup, Format, HostInfo, MainLoop, Plugin, PluginInfo};
 
-use crate::saved::SavedInsert;
+use crate::SoundChoice;
+use crate::saved::{SavedInsert, SavedSound};
 
 /// What the plugin host thread is asked to do.
 enum Request {
@@ -339,7 +345,19 @@ pub struct InsertView {
     pub editor_open: bool,
 }
 
-/// An insert of the song.
+/// An instrument plugin as the UI sees it.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InstrumentView {
+    pub id: u64,
+    pub name: String,
+    pub format: Format,
+    /// The plugin's catalog key.
+    pub key: String,
+    pub has_editor: bool,
+    pub editor_open: bool,
+}
+
+/// An insert of the song, or a track's instrument plugin.
 struct Entry {
     id: u64,
     name: String,
@@ -356,6 +374,8 @@ struct Entry {
 pub struct Inserts {
     host: Host,
     chains: BTreeMap<usize, Vec<Entry>>,
+    /// The instrument plugins, by track.
+    instruments: BTreeMap<usize, Entry>,
     /// Sample rate the plugins were activated for.
     rate: Option<u32>,
     /// Inserts removed from the running graph that haven't come back yet.
@@ -377,6 +397,7 @@ impl Inserts {
                 thread: None,
             },
             chains: BTreeMap::new(),
+            instruments: BTreeMap::new(),
             rate: None,
             leaving: Vec::new(),
         }
@@ -390,7 +411,7 @@ impl Inserts {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.chains.values().all(Vec::is_empty)
+        self.chains.values().all(Vec::is_empty) && self.instruments.is_empty()
     }
 
     pub fn len(&self, track: usize) -> usize {
@@ -439,9 +460,122 @@ impl Inserts {
             .collect()
     }
 
-    /// Gives insert `id` a state saved by [`Inserts::export`]; false if the plugin refuses it.
+    /// Gives insert (or instrument) `id` a state saved by [`Inserts::export`]; false if the
+    /// plugin refuses it.
     pub fn load_state(&self, id: u64, state: &[u8]) -> bool {
-        self.find(id).is_some() && self.host.load_state(id, state.to_vec())
+        self.has(id) && self.host.load_state(id, state.to_vec())
+    }
+
+    /// Whether `id` is an insert or an instrument of the song.
+    fn has(&self, id: u64) -> bool {
+        self.find(id).is_some() || self.instruments.values().any(|e| e.id == id)
+    }
+
+    /// The tracks that have an instrument plugin.
+    pub fn instrument_tracks(&self) -> Vec<usize> {
+        self.instruments.keys().copied().collect()
+    }
+
+    /// The instrument plugin of `track`, for the UI; `open` are the ids of the open editors.
+    pub fn instrument(&self, track: usize, open: &[u64]) -> Option<InstrumentView> {
+        self.instruments.get(&track).map(|e| InstrumentView {
+            id: e.id,
+            name: e.name.clone(),
+            format: e.format,
+            key: crate::catalog::key(&e.info),
+            has_editor: e.has_editor,
+            editor_open: open.contains(&e.id),
+        })
+    }
+
+    /// Every instrument plugin with its state, for saving with the song, by track.
+    pub fn export_instruments(&self) -> Vec<SavedSound> {
+        self.instruments
+            .iter()
+            .map(|(&track, e)| SavedSound {
+                track,
+                choice: SoundChoice::Plugin(crate::catalog::key(&e.info)),
+                name: e.name.clone(),
+                state: self.host.save_state(e.id),
+            })
+            .collect()
+    }
+
+    /// Loads `info` as the instrument of `track` for `rate`, replacing the one it has, and
+    /// parks it until a graph takes it ([`Inserts::take_instrument`]). Returns its id.
+    pub(crate) fn load_instrument(
+        &mut self,
+        track: usize,
+        info: &PluginInfo,
+        rate: u32,
+    ) -> Result<u64, String> {
+        self.remove_instrument(track);
+        self.rate = Some(rate);
+        let loaded = self.host().load(info, f64::from(rate))?;
+        self.instruments.insert(
+            track,
+            Entry {
+                id: loaded.id,
+                name: loaded.name,
+                format: info.format,
+                info: info.clone(),
+                bypass: Arc::new(AtomicBool::new(false)),
+                latency: loaded.latency,
+                has_editor: loaded.has_editor,
+                parked: Some(loaded.processor),
+            },
+        );
+        Ok(loaded.id)
+    }
+
+    /// For tests: an instrument plugin entry without a plugin, parking a silent processor.
+    #[cfg(test)]
+    pub(crate) fn park_test_instrument(&mut self, track: usize, name: &str) {
+        self.instruments.insert(
+            track,
+            Entry {
+                id: u64::MAX - track as u64,
+                name: name.into(),
+                format: Format::Clap,
+                info: PluginInfo {
+                    format: Format::Clap,
+                    path: "test.clap".into(),
+                    id: "test".into(),
+                    name: name.into(),
+                    vendor: String::new(),
+                    version: String::new(),
+                    kind: plugins::Kind::Instrument,
+                    categories: String::new(),
+                },
+                bypass: Arc::new(AtomicBool::new(false)),
+                latency: 0,
+                has_editor: false,
+                parked: Some(Box::new(audio::Silence)),
+            },
+        );
+    }
+
+    /// Takes the parked instrument of `track` for a new graph.
+    pub(crate) fn take_instrument(&mut self, track: usize) -> Option<Box<dyn Processor>> {
+        self.instruments.get_mut(&track)?.parked.take()
+    }
+
+    /// Keeps the instrument of `track`, back from a graph, until the next graph takes it. If
+    /// the track has no instrument plugin any more, the processor is dropped.
+    pub(crate) fn park_instrument(&mut self, track: usize, processor: Box<dyn Processor>) {
+        if let Some(entry) = self.instruments.get_mut(&track) {
+            entry.parked = Some(processor);
+        }
+    }
+
+    /// Removes the instrument plugin of `track`, shutting it down; true if there was one. Its
+    /// processor must be parked (the engine stopped first).
+    pub(crate) fn remove_instrument(&mut self, track: usize) -> bool {
+        let Some(entry) = self.instruments.remove(&track) else {
+            return false;
+        };
+        self.host.unload(entry.id, entry.parked);
+        true
     }
 
     /// The ids of the inserts whose editor is open.
@@ -577,7 +711,7 @@ impl Inserts {
     }
 
     pub fn open_editor(&mut self, id: u64) -> Result<(), String> {
-        if self.find(id).is_none() {
+        if !self.has(id) {
             return Err("no such insert".into());
         }
         self.host.open_editor(id)
@@ -598,6 +732,15 @@ impl Inserts {
         for id in gone {
             self.remove(id);
         }
+        let gone: Vec<usize> = self
+            .instruments
+            .keys()
+            .copied()
+            .filter(|&track| track >= tracks)
+            .collect();
+        for track in gone {
+            self.remove_instrument(track);
+        }
     }
 
     /// Shuts every plugin down; the processors still in a graph must have been taken out
@@ -609,12 +752,21 @@ impl Inserts {
             self.remove(id);
         }
         self.chains.clear();
+        for (_, entry) in std::mem::take(&mut self.instruments) {
+            self.host.unload(entry.id, entry.parked);
+        }
         self.leaving.clear();
     }
 
     /// Loads every insert again for `rate` (the device changed its sample rate). Plugin
     /// settings are lost. Everything must be parked.
     pub(crate) fn reload(&mut self, rate: u32) {
+        let instruments = std::mem::take(&mut self.instruments);
+        for (track, entry) in instruments {
+            self.host.unload(entry.id, entry.parked);
+            // A plugin that can't be loaded again is gone from the song.
+            let _ = self.load_instrument(track, &entry.info, rate);
+        }
         let old: Vec<(usize, Vec<Entry>)> = std::mem::take(&mut self.chains).into_iter().collect();
         for (track, chain) in old {
             for entry in chain {

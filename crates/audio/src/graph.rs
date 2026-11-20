@@ -483,6 +483,20 @@ impl Graph {
         all
     }
 
+    /// Takes every track's instrument out of the graph, with the number of its track, and puts
+    /// a [`Silence`] in its place. Main thread, with the graph back from the engine, so that
+    /// instrument plugins can be parked and outlive the graph like inserts.
+    pub fn take_instruments(&mut self) -> Vec<(usize, Box<dyn Processor>)> {
+        self.slots
+            .iter_mut()
+            .enumerate()
+            .map(|(i, slot)| {
+                let instrument = std::mem::replace(&mut slot.track.instrument, Box::new(Silence));
+                (i, instrument)
+            })
+            .collect()
+    }
+
     /// Audio thread: applies a change of inserts, between blocks. Allocates and frees
     /// nothing: chains have room for [`MAX_INSERTS`] from the start.
     pub fn change_inserts(&mut self, change: &mut InsertChange) {
@@ -534,6 +548,23 @@ impl Graph {
                 }
             }
         }
+    }
+}
+
+/// An instrument that plays nothing: a track whose instrument is missing (an instrument plugin
+/// that couldn't be loaded) or has been taken out ([`Graph::take_instruments`]).
+pub struct Silence;
+
+impl Processor for Silence {
+    fn name(&self) -> &str {
+        "silence"
+    }
+    fn process(&mut self, _: &[Event], left: &mut [f32], right: &mut [f32]) {
+        left.fill(0.0);
+        right.fill(0.0);
+    }
+    fn into_any(self: Box<Self>) -> Box<dyn std::any::Any + Send> {
+        self
     }
 }
 
@@ -991,6 +1022,21 @@ mod tests {
         ));
         assert_eq!(g.slots[1].track.inserts.len(), MAX_INSERTS);
         assert_eq!(g.slots[1].track.inserts.capacity(), capacity);
+    }
+
+    #[test]
+    fn instruments_can_be_taken_out_and_leave_silence() {
+        let mut g = graph();
+        let taken = g.take_instruments();
+        assert_eq!(taken.len(), 1);
+        assert_eq!(taken[0].0, 0);
+        assert_eq!(taken[0].1.name(), "gate");
+        assert!(g.tracks().all(|t| t.instrument.name() == "silence"));
+        // The silent graph still renders.
+        g.set_playing(true);
+        let (mut l, mut r) = (vec![1.0; 64], vec![1.0; 64]);
+        g.render(&mut l, &mut r);
+        assert!(l.iter().chain(&r).all(|&x| x == 0.0));
     }
 
     #[test]

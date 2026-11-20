@@ -31,7 +31,8 @@ sie die erste Spur.
 - **Spur:** Name und Instrument der Spur. Vorerst nur zum Lesen.
 - **Pegel und Panorama:** Fader, Pan-Regler, Mute und Solo der Spur, dieselben Bedienelemente wie
   auf ihrem Kanalzug im Mischpult.
-- **Klang:** Einen Klang pro Spur zu wählen kommt mit einem späteren Update.
+- **Klang:** was die Spur spielt: Automatisch, ein eingebauter Klang oder ein Instrument-Plugin
+  mit eigenem Fenster ([Einen Klang für eine Spur wählen](/de/how-to/choose-a-sound/)).
 - **Effekte (Inserts):** die Plugins der Spur.
 
 ## Auswahl

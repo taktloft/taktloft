@@ -29,7 +29,8 @@ it shows the first track.
 - **Track:** the track's name and instrument. Read-only for now.
 - **Level and pan:** a fader, a pan knob, mute and solo for the track, the same controls as on
   its mixer strip.
-- **Sound:** Choosing a sound per track comes with a later update.
+- **Sound:** what the track plays on: Automatic, a built-in sound or an instrument plugin
+  with its own window ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins.
 
 ## Selection

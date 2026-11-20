@@ -91,6 +91,46 @@ export interface InsertState {
   tracks: InsertInfo[][];
 }
 
+// Sounds and instruments (M2)
+
+/** What can play a track (`player::SoundChoice`). */
+export type SoundKind = "auto" | "soundfont" | "guitar" | "guitar-clean" | "kit" | "plugin";
+
+/** An installed instrument plugin to choose as a track's sound. */
+export interface InstrumentPlugin {
+  key: string;
+  name: string;
+  vendor: string;
+  format: "CLAP" | "VST3";
+  /** Its categories say it is a drum instrument. */
+  drum: boolean;
+}
+
+/** What one track plays on (`player::Session::sounds_json`). */
+export interface TrackSound {
+  /** What was chosen: "auto" until the user picks something. */
+  choice: SoundKind;
+  /** What plays after settling "auto" and any fallback. */
+  plays: Exclude<SoundKind, "auto">;
+  /** The choices this kind of track allows. */
+  options: SoundKind[];
+  /** The amp of a guitar that plays through one. */
+  amp: "clean" | "crunch" | "high-gain" | "bass" | null;
+  /** Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks. */
+  coverage: number | null;
+  /** Name of a saved instrument plugin that isn't installed (the track plays what "auto" picks). */
+  missing: string | null;
+  plugin: { key: string; name: string; format: "CLAP" | "VST3"; editor: boolean; editorOpen: boolean } | null;
+}
+
+export interface SoundState {
+  kit: { state: "ready" | "loading" | "missing" | "failed" };
+  /** A plugin scan is running. */
+  scanning: boolean;
+  instruments: InstrumentPlugin[];
+  tracks: TrackSound[];
+}
+
 /** What can be done to an insert that is there. */
 export type InsertAction =
   | { action: "remove" }
@@ -171,6 +211,13 @@ export interface Transport {
   addInsert(track: number | null, plugin: string): Promise<InsertState>;
   /** Removes, moves, bypasses an insert or opens its window; throws with the reason. */
   changeInsert(id: number, change: InsertAction): Promise<InsertState>;
+  /** What each track plays on, and what there is to choose from. */
+  sounds(): Promise<SoundState>;
+  /** Makes a track play `kind` (`plugin` is the instrument's `key`); throws with the reason.
+   * Loading a plugin takes as long as it needs; music that plays goes on from the current bar. */
+  setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState>;
+  /** Opens or closes the window of a track's instrument plugin. */
+  soundEditor(track: number, open: boolean): Promise<SoundState>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
 }
@@ -292,6 +339,17 @@ class TauriTransport implements Transport {
     return JSON.parse(
       (await this.tauri.core.invoke("insert_change", { id, action: change.action, to, on })) as string,
     ) as InsertState;
+  }
+  async sounds(): Promise<SoundState> {
+    return JSON.parse((await this.tauri.core.invoke("sounds")) as string) as SoundState;
+  }
+  async setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState> {
+    return JSON.parse(
+      (await this.tauri.core.invoke("set_sound", { track, kind, plugin: plugin ?? null })) as string,
+    ) as SoundState;
+  }
+  async soundEditor(track: number, open: boolean): Promise<SoundState> {
+    return JSON.parse((await this.tauri.core.invoke("sound_editor", { track, open })) as string) as SoundState;
   }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
@@ -471,6 +529,23 @@ class HttpTransport implements Transport {
             ? `&open=${change.on ? 1 : 0}`
             : "";
     return this.insertRequest(`api/inserts/${change.action}?id=${id}${extra}`);
+  }
+  async sounds(): Promise<SoundState> {
+    const response = await fetch("api/sounds");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as SoundState;
+  }
+  private async soundRequest(path: string): Promise<SoundState> {
+    const response = await fetch(path, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as SoundState;
+  }
+  async setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState> {
+    const key = plugin === undefined ? "" : `&plugin=${encodeURIComponent(plugin)}`;
+    return this.soundRequest(`api/sounds/set?track=${track}&kind=${kind}${key}`);
+  }
+  async soundEditor(track: number, open: boolean): Promise<SoundState> {
+    return this.soundRequest(`api/sounds/editor?track=${track}&open=${open ? 1 : 0}`);
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

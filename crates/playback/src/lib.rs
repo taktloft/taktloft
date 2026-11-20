@@ -22,6 +22,7 @@
 //! articulation maps for third-party instruments.
 
 mod compile;
+pub mod drums;
 pub mod swing;
 pub mod tempo;
 pub mod unroll;

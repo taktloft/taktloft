@@ -121,6 +121,47 @@ All numbers **verified** (own build and measurements, 2026-11-19).
   ride edge = loudest ride layers +2 dB; splash = crash +3 semitones, 1 s decay; high tom keys =
   toms +1.5 semitones. All to be judged by ear.
 
+## Drums on the kit and instrument plugins as a track's sound (ADR 0006 steps 3-5, 2026-11-20)
+
+All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128 frames, shared
+4-core machine, 2026-11-20).
+
+- **KIT_GAIN = 0.33** (-9.6 dB): the demo song's drum track (kick, snare, hi-hat, crash) renders
+  at -28.5 LUFS on the kit at gain 1.0 and -38.2 LUFS on the SoundFont's General MIDI kit, so the
+  kit at 0.33 matches it (-38.2 / -38.2 LUFS; the kit's peak is -15.6 dBFS against -18.1). With
+  the three guitars the demo mix measures -28.8 LUFS on the kit and -29.0 on the SoundFont.
+  Measured on the demo song only; the private corpus and the fixtures `drum-tabs.gp` and
+  `percussion-all.gp5` (which stay on the SoundFont: their coverage is 52 % and below 90 %) were
+  not used. `audiocheck transport --demo --offline --track 3 --kit K` vs `--no-kit`.
+- **Cost of the kit track:** 0.9-1.1 % median and 1.5-1.8 % 99th percentile of a 128-frame block
+  over 40-70 s of the demo drums; the first block of a render can cost 120-130 % (cold pages, a
+  one-off, not seen in the later ones). 0 allocations on the audio thread.
+- **Coverage rule:** a drum track plays the kit automatically when the kit has the sounds of
+  at least 90 % of its notes (by Guitar Pro articulation key); `drum-tabs.gp`, a catalog of
+  every Guitar Pro percussion piece, covers 52 %.
+- **Surge XT 1.3.4 as a track's instrument**, tested through the player
+  (`audiocheck transport --demo --offline --track 2 --instrument "0=clap:Surge XT"`, and
+  `vst3:`): the bass track of the demo song played on Surge XT's default patch renders at
+  -23.8 LUFS (CLAP) and -23.9 LUFS (VST3), peak -6.2 and -7.6 dBFS, 0 allocations, median 1.3 %
+  of a block. The notes reach the plugin (onsets at 0.04, 0.12, 0.14 s, as written). Source:
+  `surge-xt-linux-1.3.4-pluginsonly.tar.gz`, 97,294,804 bytes, SHA-256
+  `dd431b75f5fa197c4bffa6ca27ca46970f0a94c834119bb1db7decdeec4c28db`, from
+  github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/. It holds `Surge XT.clap`,
+  `Surge XT.vst3`, `Surge XT.lv2` and the same for `Surge XT Effects`, as bundles to copy to
+  `~/.clap` and `~/.vst3` (verified by extracting it, 2026-11-20).
+- **Install locations used in the handbook how-to** (standard, not looked up per product):
+  VST3 `C:\Program Files\Common Files\VST3` and CLAP `...\CLAP` on Windows; `~/.vst3`,
+  `~/.clap`, `/usr/lib/vst3`, `/usr/lib/clap` on Linux (the folders our scanner reads,
+  `plugin-hosting.md`). **Unverified** and therefore not stated in the how-to: the exact Windows
+  installer file names of Surge XT, whether Dexed, OB-Xf and Odin 2 offer both formats on both
+  systems, the OB-Xf download URL, and where each commercial drum plugin installs. The how-to
+  names the projects and says to check each project's page.
+- **Instrument plugin behaviour in the player:** an instrument is loaded on the plugin host
+  thread, parked while no graph runs and handed back by `Graph::take_instruments`; a plugin that
+  fails to load leaves the track on its automatic sound; switching sound while the music plays
+  restarts at the current bar (the graph is rebuilt, a plugin load takes as long as the plugin).
+  Drum plugins get General MIDI notes on channel 10 without chokes; pitched tracks get channel 1.
+
 ## Open questions
 
 - How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
@@ -135,3 +176,6 @@ All numbers **verified** (own build and measurements, 2026-11-19).
 - 2026-11-19: our sampler (`crates/sampler`) built; section added
 - 2026-11-19: the kit built and measured; sampler cost figures (fixed-point positions); summary
   updated
+- 2026-11-20: drums on the kit (KIT_GAIN, coverage), instrument plugins as a track's sound
+  (Surge XT tested through the player), install facts for the how-to; open question on the
+  stand-ins and mix still open

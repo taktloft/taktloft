@@ -427,7 +427,7 @@ fn presets(score: &Score, settings: &Settings) -> Vec<Option<amp::Preset>> {
         .iter()
         .filter_map(|s| match s {
             Sound::Guitar(_, preset) => Some(*preset),
-            Sound::SoundFont { .. } => None,
+            _ => None,
         })
         .collect()
 }
@@ -945,6 +945,7 @@ fn starting_inside_a_loop_plays_on_and_then_repeats_the_whole_section() {
             clock: 10.0,
         },
         &settings,
+        &Available::default(),
     )
     .unwrap();
     let t = &plan.timeline;
@@ -1060,8 +1061,8 @@ fn a_recue_hears_the_edit_from_the_play_position_on() {
         offset: cursor.offset,
         clock,
     };
-    let same = Plan::build(&score, origin, &settings).unwrap();
-    let after = Plan::build(&edited, origin, &settings).unwrap();
+    let same = Plan::build(&score, origin, &settings, &Available::default()).unwrap();
+    let after = Plan::build(&edited, origin, &settings, &Available::default()).unwrap();
     // The playhead didn't move.
     assert!((same.timeline.from - after.timeline.from).abs() < 1e-9);
     let count = |plan: &Plan, score: &Score| -> usize {
@@ -1123,6 +1124,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
             clock: at as f64 / f64::from(rate),
         },
         &settings,
+        &Available::default(),
     )
     .unwrap();
     let mut new_sequences = swapped.sequences(&edited, f64::from(rate), &[]);
@@ -1224,6 +1226,7 @@ fn recue_cost_of_a_song() {
                 clock: 10.0,
             },
             &settings,
+            &Available::default(),
         )
         .unwrap();
         let built = started.elapsed();
@@ -1296,7 +1299,7 @@ fn play_work() -> (Duration, Duration, Duration) {
         .iter()
         .filter_map(|sound| match sound {
             Sound::Guitar(setup, _) => Some(setup),
-            Sound::SoundFont { .. } => None,
+            _ => None,
         })
         .collect();
     assert!(guitars.len() >= 8, "the demo song has guitars");
@@ -1429,4 +1432,425 @@ fn session_loads_a_kit_in_the_background() {
             .contains("no drum kit found")
     );
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+// ---- What plays a track (ADR 0006, steps 3 and 4) ----
+
+/// What a loaded kit with every key of the Taktloft Rock Kit offers.
+fn rock_kit_keys() -> [bool; 128] {
+    let mut keys = [false; 128];
+    for key in [
+        29, 31, 35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 55, 57, 59,
+        91, 92, 93, 94, 95, 96, 97, 98, 126, 127,
+    ] {
+        keys[key] = true;
+    }
+    keys
+}
+
+fn with_kit() -> Available {
+    Available {
+        kit_keys: Some(rock_kit_keys()),
+        plugin_tracks: Vec::new(),
+    }
+}
+
+fn plugin_on(tracks: &[usize]) -> Available {
+    Available {
+        kit_keys: Some(rock_kit_keys()),
+        plugin_tracks: tracks.to_vec(),
+    }
+}
+
+fn choosing(choices: &[SoundChoice]) -> Settings {
+    Settings {
+        sounds: choices.to_vec(),
+        ..Settings::default()
+    }
+}
+
+fn drum_track(score: &Score) -> usize {
+    score
+        .tracks
+        .iter()
+        .position(|t| t.instrument.kind == model::InstrumentKind::Drums)
+        .expect("a drum track")
+}
+
+#[test]
+fn drum_tracks_play_the_kit_when_it_has_their_sounds() {
+    // The demo song's drums use kick, snare, hi-hat and crash: the kit has them all.
+    let demo = engine::demo::score();
+    let drums = drum_track(&demo);
+    let plan = Plan::with(&demo, 0, &Settings::default(), &with_kit()).unwrap();
+    assert_eq!(plan.instruments[drums], Sound::Kit);
+    // No kit: the SoundFont.
+    let plan = Plan::new(&demo, 0, &Settings::default()).unwrap();
+    assert!(matches!(
+        plan.instruments[drums],
+        Sound::SoundFont { drums: true, .. }
+    ));
+    // The fixture with every percussion piece of Guitar Pro is only half covered.
+    let tabs = score("gp/drum-tabs.gp");
+    let plan = Plan::with(&tabs, 0, &Settings::default(), &with_kit()).unwrap();
+    assert!(matches!(
+        plan.instruments[drum_track(&tabs)],
+        Sound::SoundFont { .. }
+    ));
+    // A kit with one key covers too little of the track.
+    let tabs = demo;
+    let mut keys = [false; 128];
+    keys[36] = true;
+    let poor = Available {
+        kit_keys: Some(keys),
+        plugin_tracks: Vec::new(),
+    };
+    let plan = Plan::with(&tabs, 0, &Settings::default(), &poor).unwrap();
+    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
+    // ... but a kit chosen by hand plays whatever it has.
+    let by_hand = choosing(&vec![SoundChoice::Kit; tabs.tracks.len()]);
+    let plan = Plan::with(&tabs, 0, &by_hand, &poor).unwrap();
+    assert_eq!(plan.instruments[drums], Sound::Kit);
+}
+
+#[test]
+fn percussion_the_kit_lacks_stays_on_the_soundfont() {
+    let percussion = score_with_drums();
+    let drums = drum_track(&percussion);
+    let covered = sounds::drum_coverage(&percussion.tracks[drums], &rock_kit_keys()).unwrap();
+    assert!(covered < KIT_COVERAGE, "coverage {covered}");
+    let plan = Plan::with(&percussion, 0, &Settings::default(), &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
+}
+
+#[test]
+fn explicit_choices_override_and_impossible_ones_are_ignored() {
+    let tabs = score("gp/drum-tabs.gp");
+    let drums = drum_track(&tabs);
+    let mut choices = vec![SoundChoice::Auto; tabs.tracks.len()];
+    choices[drums] = SoundChoice::SoundFont;
+    let plan = Plan::with(&tabs, 0, &choosing(&choices), &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
+    // `--soundfont-track` applies to drums too.
+    let settings = Settings {
+        soundfont_tracks: vec![drums],
+        ..Settings::default()
+    };
+    let plan = Plan::with(&tabs, 0, &settings, &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
+
+    // A kit on a guitar is ignored: the guitar engine plays it.
+    let riff = score("gp5/repeat-close.gp5");
+    let plan = Plan::with(&riff, 0, &choosing(&[SoundChoice::Kit]), &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[0], Sound::Guitar(..)));
+    // The guitar can be chosen clean, or sent to the SoundFont.
+    let plan = Plan::with(
+        &riff,
+        0,
+        &choosing(&[SoundChoice::GuitarClean]),
+        &with_kit(),
+    )
+    .unwrap();
+    assert!(matches!(plan.instruments[0], Sound::Guitar(_, None)));
+    let plan = Plan::with(&riff, 0, &choosing(&[SoundChoice::SoundFont]), &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[0], Sound::SoundFont { .. }));
+    // A guitar sound on drums is ignored too.
+    let mut choices = vec![SoundChoice::Kit; tabs.tracks.len()];
+    choices[drums] = SoundChoice::Guitar;
+    let plan = Plan::with(&tabs, 0, &choosing(&choices), &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
+    choices[drums] = SoundChoice::Kit;
+    let plan = Plan::with(&tabs, 0, &choosing(&choices), &with_kit()).unwrap();
+    assert_eq!(plan.instruments[drums], Sound::Kit);
+}
+
+/// The note-ons (key, channel) of a sequence.
+fn keys_and_channels(sequence: &mut Sequence) -> Vec<(u8, u8)> {
+    let mut out = Vec::with_capacity(8192);
+    sequence.seek(0);
+    sequence.collect(0, 10_000_000, &mut out);
+    out.iter()
+        .filter_map(|e| match e.kind {
+            EventKind::NoteOn { key, channel, .. } => Some((key, channel)),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn the_kit_gets_articulations_the_soundfont_gets_general_midi_without_chokes() {
+    let tabs = score("gp/drum-tabs.gp");
+    let drums = drum_track(&tabs);
+    let by_hand = choosing(&vec![SoundChoice::Kit; tabs.tracks.len()]);
+    let kit_plan = Plan::with(&tabs, 0, &by_hand, &with_kit()).unwrap();
+    let font_plan = Plan::new(&tabs, 0, &Settings::default()).unwrap();
+    let kit = keys_and_channels(&mut kit_plan.sequences(&tabs, RATE, &[])[drums]);
+    let font = keys_and_channels(&mut font_plan.sequences(&tabs, RATE, &[])[drums]);
+    assert!(kit.iter().all(|&(_, channel)| channel == 9));
+    assert!(font.iter().all(|&(_, channel)| channel == 9));
+    let keys: Vec<u8> = kit.iter().map(|&(k, _)| k).collect();
+    for key in [29, 31, 91, 92, 93, 94, 95] {
+        assert!(keys.contains(&key), "the fixture plays articulation {key}");
+    }
+    let chokes = keys
+        .iter()
+        .filter(|&&k| playback::drums::is_choke(k))
+        .count();
+    assert!(chokes > 0);
+    // The SoundFont plays everything else, on the plain notes.
+    assert_eq!(font.len() + chokes, kit.len());
+    assert!(font.iter().all(|&(k, _)| k < 91));
+    assert!(font.iter().any(|&(k, _)| k == 46) && font.iter().any(|&(k, _)| k == 38));
+}
+
+#[test]
+fn a_plugin_is_the_sound_only_while_the_track_has_one() {
+    let tabs = score("gp/drum-tabs.gp");
+    let drums = drum_track(&tabs);
+    let mut choices = vec![SoundChoice::Auto; tabs.tracks.len()];
+    choices[drums] = SoundChoice::Plugin("clap:x:1".into());
+    let settings = choosing(&choices);
+    // Chosen but not loaded: automatic.
+    let plan = Plan::with(&tabs, 0, &settings, &with_kit()).unwrap();
+    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
+    // Loaded: it plays, drums on channel 10 with General MIDI keys and no chokes.
+    let plan = Plan::with(&tabs, 0, &settings, &plugin_on(&[drums])).unwrap();
+    assert_eq!(plan.instruments[drums], Sound::Plugin { track: drums });
+    let font = Plan::new(&tabs, 0, &Settings::default()).unwrap();
+    let theirs = keys_and_channels(&mut plan.sequences(&tabs, RATE, &[])[drums]);
+    let general = keys_and_channels(&mut font.sequences(&tabs, RATE, &[])[drums]);
+    assert_eq!(theirs, general);
+    assert!(theirs.iter().all(|&(_, channel)| channel == 9));
+    // A pitched track on a plugin plays on channel 1 (0).
+    let riff = score("gp5/repeat-close.gp5");
+    let settings = choosing(&[SoundChoice::Plugin("clap:x:1".into())]);
+    let plan = Plan::with(&riff, 0, &settings, &plugin_on(&[0])).unwrap();
+    assert_eq!(plan.instruments[0], Sound::Plugin { track: 0 });
+    let played = keys_and_channels(&mut plan.sequences(&riff, RATE, &[])[0]);
+    assert!(!played.is_empty() && played.iter().all(|&(_, channel)| channel == 0));
+}
+
+#[test]
+fn instrument_plugins_are_parked_between_graphs() {
+    let mut inserts = Inserts::new();
+    assert!(inserts.instrument_tracks().is_empty());
+    inserts.park_test_instrument(2, "Synth");
+    assert_eq!(inserts.instrument_tracks(), [2]);
+    let view = inserts.instrument(2, &[]).unwrap();
+    assert_eq!(view.name, "Synth");
+    // A graph takes it; while it is away nothing is parked, and it comes back.
+    let processor = inserts.take_instrument(2).expect("parked");
+    assert_eq!(processor.name(), "silence");
+    assert!(inserts.take_instrument(2).is_none());
+    inserts.park_instrument(2, processor);
+    assert!(inserts.take_instrument(2).is_some());
+    // Instruments of tracks beyond the song are dropped with the song's other plugins.
+    inserts.park_instrument(2, Box::new(audio::Silence));
+    inserts.drop_beyond(2);
+    assert!(inserts.instrument_tracks().is_empty());
+}
+
+/// A session with the drum fixture opened as a song saved under `dir`.
+fn session_in(dir: &Path) -> (Session, Score, saved::SongKey) {
+    let mut session = Session::new(None, Default::default());
+    session.set_settings_dir(dir.to_path_buf());
+    let score = score("gp/drum-tabs.gp");
+    let key = saved::SongKey {
+        path: "song.gp".into(),
+        hash: saved::hash_bytes(b"song"),
+    };
+    session.open_song(&score, Some(key.clone()));
+    (session, score, key)
+}
+
+#[test]
+fn the_sound_of_a_track_is_saved_with_the_song() {
+    let dir = temp_dir("sounds-saved");
+    let (mut session, score, key) = session_in(&dir);
+    let drums = drum_track(&score);
+    assert!(session.sound_choices().is_empty());
+    // Nothing to play on: the choice is still taken, and the next play uses it.
+    session
+        .set_track_sound(&score, drums, SoundChoice::SoundFont)
+        .unwrap();
+    assert_eq!(session.sound_choices()[drums], SoundChoice::SoundFont);
+    // Impossible choices are refused and change nothing.
+    assert!(
+        session
+            .set_track_sound(&score, drums, SoundChoice::Guitar)
+            .is_err()
+    );
+    assert!(
+        session
+            .set_track_sound(&score, 99, SoundChoice::SoundFont)
+            .is_err()
+    );
+    assert!(
+        session
+            .set_track_sound(&score, drums, SoundChoice::Plugin("clap:nothing:0".into()))
+            .is_err()
+    );
+    assert_eq!(session.sound_choices()[drums], SoundChoice::SoundFont);
+    // Another session finds it again when the song opens.
+    let mut again = Session::new(None, Default::default());
+    again.set_settings_dir(dir.clone());
+    again.open_song(&score, Some(key.clone()));
+    assert_eq!(again.sound_choices()[drums], SoundChoice::SoundFont);
+    // Back to automatic: nothing is saved for it.
+    session
+        .set_track_sound(&score, drums, SoundChoice::Auto)
+        .unwrap();
+    let mut third = Session::new(None, Default::default());
+    third.set_settings_dir(dir.clone());
+    third.open_song(&score, Some(key));
+    assert!(
+        third
+            .sound_choices()
+            .iter()
+            .all(|c| *c == SoundChoice::Auto)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn sounds_json_lists_what_each_track_can_play() {
+    let dir = temp_dir("sounds-json");
+    let (mut session, tabs, _) = session_in(&dir);
+    let json = session.sounds_json(&tabs);
+    assert!(json.contains(r#""kit":{"state":"missing"}"#), "{json}");
+    assert!(json.contains(r#""scanning":"#));
+    // Without a kit a drum track plays the SoundFont and offers no kit.
+    let drums = drum_track(&tabs);
+    let tracks: Vec<&str> = json.split(r#"{"choice":"#).skip(1).collect();
+    assert_eq!(tracks.len(), tabs.tracks.len());
+    let own = tracks[drums];
+    assert!(
+        own.starts_with(r#""auto","plays":"soundfont","options":["auto","soundfont","plugin"]"#),
+        "{own}"
+    );
+    assert!(own.contains(r#""coverage":null"#) && own.contains(r#""plugin":null"#));
+    // A guitar offers the guitar sounds and names its amp.
+    let riff = score("gp/pick-slide.gp");
+    let json = session.sounds_json(&riff);
+    assert!(
+        json.contains(r#""plays":"guitar","options":["auto","guitar","guitar-clean","soundfont","plugin"],"amp":""#),
+        "{json}"
+    );
+    // With a kit loaded, drums offer it, play it and report the coverage.
+    let path = kit_zip_with_keys(&dir.join("sounds"), &[35, 36, 38, 42, 46, 49, 51]);
+    session.load_kit(Some(path));
+    session.wait_for_kit().unwrap();
+    let json = session.sounds_json(&tabs);
+    assert!(json.contains(r#""kit":{"state":"ready"}"#));
+    let own = json.split(r#"{"choice":"#).nth(drums + 1).unwrap();
+    assert!(
+        own.contains(r#""options":["auto","kit","soundfont","plugin"]"#),
+        "{own}"
+    );
+    assert!(own.contains(r#""coverage":0."#), "{own}");
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// A kit zip with a sine sample on each of `keys`.
+fn kit_zip_with_keys(dir: &Path, keys: &[u8]) -> std::path::PathBuf {
+    use std::io::{Cursor, Write};
+    let mut wav = Cursor::new(Vec::new());
+    let spec = hound::WavSpec {
+        channels: 1,
+        sample_rate: 44100,
+        bits_per_sample: 16,
+        sample_format: hound::SampleFormat::Int,
+    };
+    let mut w = hound::WavWriter::new(&mut wav, spec).unwrap();
+    for i in 0..22050 {
+        let fade = 1.0 - i as f32 / 22050.0;
+        w.write_sample((12000.0 * fade * (i as f32 * 0.07).sin()) as i16)
+            .unwrap();
+    }
+    w.finalize().unwrap();
+    let path = dir.join(KIT_FILE);
+    let mut zip = zip::ZipWriter::new(std::fs::File::create(&path).unwrap());
+    let stored =
+        zip::write::SimpleFileOptions::default().compression_method(zip::CompressionMethod::Stored);
+    zip.start_file("kit.sfz", stored).unwrap();
+    for key in keys {
+        zip.write_all(format!("<region> key={key} sample=a.wav\n").as_bytes())
+            .unwrap();
+    }
+    zip.start_file("a.wav", stored).unwrap();
+    zip.write_all(&wav.into_inner()).unwrap();
+    zip.finish().unwrap();
+    path
+}
+
+/// The SoundFont of a checkout that has fetched its sounds, if any (the metronome needs one).
+fn test_font() -> Option<Arc<synth::SoundFont>> {
+    let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop");
+    let path = find_soundfont(None, Some(&apps))?;
+    Some(synth::load_soundfont(&std::fs::read(path).ok()?).ok()?.font)
+}
+
+/// Renders the drums of the demo song (the only track kept) on `sounds`.
+fn render_demo_drums(sounds: &Sounds, settings: &Settings, seconds: f64) -> Rendered {
+    let mut demo = engine::demo::score();
+    let drums = drum_track(&demo);
+    demo.tracks = vec![demo.tracks.swap_remove(drums)];
+    render(sounds, &demo, 0, settings, 48_000, seconds, 128, Some(0)).unwrap()
+}
+
+fn peak(rendered: &Rendered) -> f32 {
+    rendered
+        .left
+        .iter()
+        .chain(&rendered.right)
+        .fold(0.0, |m, x| m.max(x.abs()))
+}
+
+#[test]
+fn a_synthetic_kit_plays_the_demo_drums_without_allocating() {
+    let Some(font) = test_font() else {
+        eprintln!("skipped: no SoundFont (run apps/desktop/scripts/fetch-sounds.sh)");
+        return;
+    };
+    let dir = temp_dir("render-kit");
+    let path = kit_zip_with_keys(&dir.join("sounds"), &[35, 36, 38, 42, 46, 49]);
+    let mut sounds = Sounds::new(&font);
+    sounds.kit = Some(Arc::new(sampler::load(&path).unwrap()));
+    let rendered = render_demo_drums(&sounds, &Settings::default(), 6.0);
+    assert_eq!(rendered.kit_tracks, 1);
+    assert_eq!(rendered.allocations, 0);
+    assert!(
+        rendered
+            .left
+            .iter()
+            .chain(&rendered.right)
+            .all(|x| x.is_finite())
+    );
+    let peak = peak(&rendered);
+    assert!(peak > 0.01 && peak < 1.0, "peak {peak}");
+    // The same drums without the kit are the SoundFont's.
+    let without = render_demo_drums(&Sounds::new(&font), &Settings::default(), 6.0);
+    assert_eq!(without.kit_tracks, 0);
+    assert_ne!(without.left, rendered.left);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_real_kit_plays_the_demo_drums() {
+    let Some(font) = test_font() else {
+        eprintln!("skipped: no SoundFont (run apps/desktop/scripts/fetch-sounds.sh)");
+        return;
+    };
+    let apps = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/desktop");
+    let Some(path) = find_kit(None, Some(&apps)) else {
+        eprintln!("skipped: no drum kit (build it with tools/kitbuild, or set TAKTLOFT_KIT)");
+        return;
+    };
+    let mut sounds = Sounds::new(&font);
+    sounds.kit = Some(Arc::new(sampler::load(&path).unwrap()));
+    let rendered = render_demo_drums(&sounds, &Settings::default(), 12.0);
+    assert_eq!(rendered.kit_tracks, 1);
+    assert_eq!(rendered.allocations, 0);
+    let peak = peak(&rendered);
+    assert!(peak > 0.05 && peak < 1.0, "peak {peak}");
 }

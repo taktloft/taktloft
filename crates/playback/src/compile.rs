@@ -8,6 +8,7 @@ use std::collections::HashMap;
 use model::{Dynamic, Grace, Id, InstrumentKind, NotePitch, Score, Track, TripletFeel, Voice};
 use timing::Rational;
 
+use crate::drums::drum_key;
 use crate::swing;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
@@ -26,6 +27,10 @@ pub struct PlayedNote {
     pub velocity: f32,
     /// String (0 = lowest) for fretted instruments.
     pub string: Option<u8>,
+    /// For drum notes, the kit key ([`crate::drums::drum_key`]): Guitar Pro's articulation
+    /// number, which tells a rim shot, a half-open hi-hat or a choke from a plain hit.
+    /// `key` stays the General MIDI note.
+    pub articulation: Option<u8>,
 }
 
 /// The notes of one track.
@@ -78,6 +83,7 @@ struct Span {
     start: Rational,
     end: Rational,
     key: u8,
+    articulation: Option<u8>,
     velocity: f32,
     string: Option<u8>,
     staff: usize,
@@ -326,23 +332,20 @@ fn compile_track(
                 {
                     let beat = &voice.beats[beat];
                     for note in &beat.notes {
-                        let (key, string) = match note.pitch {
+                        let (key, string, articulation) = match note.pitch {
                             NotePitch::Fretted { string, fret } => (
                                 staff
                                     .tuning
                                     .get(usize::from(string))
                                     .map(|&open| open + fret + staff.capo_fret),
                                 Some(string),
-                            ),
-                            NotePitch::Pitched { midi } => (Some(midi), None),
-                            NotePitch::Drum { piece } => (
-                                track
-                                    .instrument
-                                    .drum_pieces
-                                    .get(usize::from(piece))
-                                    .map(|p| p.midi_note),
                                 None,
                             ),
+                            NotePitch::Pitched { midi } => (Some(midi), None, None),
+                            NotePitch::Drum { piece } => {
+                                let piece = track.instrument.drum_pieces.get(usize::from(piece));
+                                (piece.map(|p| p.midi_note), None, piece.map(drum_key))
+                            }
                         };
                         let Some(key) = key.filter(|&k| k < 128) else {
                             continue;
@@ -385,6 +388,7 @@ fn compile_track(
                             start,
                             end,
                             key,
+                            articulation,
                             velocity: velocity.min(1.0),
                             string,
                             staff: s,
@@ -407,6 +411,7 @@ fn compile_track(
                 key: span.key,
                 velocity: span.velocity,
                 string: span.string,
+                articulation: span.articulation,
             }
         })
         .collect();

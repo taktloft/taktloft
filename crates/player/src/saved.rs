@@ -17,7 +17,11 @@
 //! master <dB>
 //! track <dB> <pan> <mute 0|1> <solo 0|1>        (one per track, in order)
 //! insert <track number|master> <bypass 0|1> <name, hex> <plugin key, hex> <state, hex|->
+//! sound <track number> <soundfont|guitar|guitar-clean|kit|plugin> <name, hex|-> <plugin key, hex|-> <state, hex|->
 //! ```
+//!
+//! A `sound` line is a track's chosen sound ([`SoundChoice`]); "automatic" isn't written. A
+//! plugin's name, key and state are those of its instrument.
 //!
 //! Numbers are written the way Rust prints them, which reads back exactly. The plugin key is
 //! [`crate::plugin_key`]; a plugin that has moved is found again by its format and id.
@@ -26,6 +30,7 @@ use std::path::{Path, PathBuf};
 
 use audio::MASTER;
 
+use crate::SoundChoice;
 use crate::mix::{MixState, TrackMix};
 
 const HEADER: &str = "taktloft-song 1";
@@ -63,12 +68,26 @@ pub struct SavedInsert {
     pub state: Option<Vec<u8>>,
 }
 
+/// A track's chosen sound that isn't automatic.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SavedSound {
+    pub track: usize,
+    pub choice: SoundChoice,
+    /// The instrument plugin's name, to say which one is missing (empty for the built-in
+    /// sounds).
+    pub name: String,
+    /// What the instrument plugin saved; none if it has none.
+    pub state: Option<Vec<u8>>,
+}
+
 /// The settings of one song.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct SavedSong {
     pub mix: Option<MixState>,
     /// In chain order, tracks one after the other.
     pub inserts: Vec<SavedInsert>,
+    /// What the tracks play on, if not left to the player; by track.
+    pub sounds: Vec<SavedSound>,
 }
 
 /// The file in `dir` that holds the settings of the song at `path`.
@@ -129,6 +148,19 @@ impl SavedSong {
                 insert.state.as_deref().map_or("-".into(), hex),
             ));
         }
+        for sound in &self.sounds {
+            let plugin = match &sound.choice {
+                SoundChoice::Plugin(key) => hex(key.as_bytes()),
+                _ => "-".to_string(),
+            };
+            out.push_str(&format!(
+                "sound {} {} {} {plugin} {}\n",
+                sound.track,
+                sound.choice.kind(),
+                hex(sound.name.as_bytes()),
+                sound.state.as_deref().map_or("-".into(), hex),
+            ));
+        }
         out
     }
 
@@ -173,6 +205,23 @@ impl SavedSong {
                         name,
                         key: plugin,
                         bypass,
+                        state: (!state.is_empty()).then_some(state),
+                    });
+                }
+                "sound" => {
+                    let track = fields.next()?.parse().ok()?;
+                    let kind = fields.next()?;
+                    let name = String::from_utf8(unhex(fields.next()?)?).ok()?;
+                    let plugin = String::from_utf8(unhex(fields.next()?)?).ok()?;
+                    let state = unhex(fields.next()?)?;
+                    // A kind a later version added is skipped, like an unknown line.
+                    let Some(choice) = SoundChoice::parse(kind, Some(&plugin)) else {
+                        continue;
+                    };
+                    song.sounds.push(SavedSound {
+                        track,
+                        choice,
+                        name,
                         state: (!state.is_empty()).then_some(state),
                     });
                 }
@@ -251,7 +300,45 @@ mod tests {
                     state: None,
                 },
             ],
+            sounds: vec![
+                SavedSound {
+                    track: 0,
+                    choice: SoundChoice::SoundFont,
+                    name: String::new(),
+                    state: None,
+                },
+                SavedSound {
+                    track: 3,
+                    choice: SoundChoice::Plugin("clap:org.example.synth:0123abcd".into()),
+                    name: "Synth ö".into(),
+                    state: Some(vec![9, 0, 255]),
+                },
+                SavedSound {
+                    track: 4,
+                    choice: SoundChoice::Kit,
+                    name: String::new(),
+                    state: None,
+                },
+            ],
         }
+    }
+
+    #[test]
+    fn songs_without_sound_lines_still_parse() {
+        let key = SongKey {
+            path: "x".into(),
+            hash: 7,
+        };
+        let text = "taktloft-song 1\nhash 0000000000000007\nmaster -1\ntrack 0 0 0 0\n";
+        let song = SavedSong::parse(text, &key).unwrap();
+        assert!(song.sounds.is_empty());
+        assert!(song.mix.is_some());
+        // A kind from a later version, or a malformed number, doesn't spoil the rest.
+        let text =
+            "taktloft-song 1\nhash 0000000000000007\nsound 1 harp - - -\nsound 2 kit - - -\n";
+        let song = SavedSong::parse(text, &key).unwrap();
+        assert_eq!(song.sounds.len(), 1);
+        assert_eq!(song.sounds[0].track, 2);
     }
 
     #[test]

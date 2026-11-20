@@ -5,9 +5,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ADR 0006: Virtual instruments (M2)
 
-- **Status:** steps 1 and 2 built, 2026-11-19 (the sampler, the kit build and shipping the
-  kit); drums on the kit, instrument plugins as a track's sound and the inspector come in
-  later steps and update this record. Not yet judged by ear.
+- **Status:** steps 1 to 5 built, 2026-11-19 and 2026-11-20 (the sampler, the kit build and
+  shipping the kit, drums on the kit, instrument plugins as a track's sound, the inspector's
+  Sound section). Not yet judged by ear.
 - **Code:** `crates/sampler`, `tools/kitbuild` ([README](../../tools/kitbuild/README.md))
 - **Vault:** [virtual-instruments](../../knowledge/virtual-instruments.md),
   [sound-content-licences](../../knowledge/sound-content-licences.md),
@@ -96,8 +96,35 @@ Deviations from the plan: the SnareRest hits are not used (measured: snare-like,
 stick; the side-stick keys use the softest snare layers at -6 dB instead, the plan's own
 fallback); round robins count per velocity layer; the kit holds less audio than estimated, so
 cymbal tails could be longer; the app loads the kit (`Session::load_kit`, `--kit`,
-`--check-sounds`) but drums don't play it until step 3. Not yet done by ear: the mix values, the
+`--check-sounds`) and drums play it from step 3. Not yet done by ear: the mix values, the
 stand-ins (rim shot, side stick, pedal and half-open hi-hat, ride edge, splash).
+
+**Drums on the kit (step 3).** `playback::drums::drum_key` turns a drum piece into a kit key
+(Guitar Pro 7's articulation number) from its General MIDI note and the technique in its name
+("Hi-Hat (half)" is 92); `PlayedNote::articulation` carries it, `key` stays the General MIDI
+note. A drum track plays the kit when it is loaded and has the sounds of at least 90 % of the
+track's notes, else the SoundFont, which also gets the plain notes without chokes
+(`playback::drums::is_choke`). `model::drums::gm_kit` named key 51 "Ride (edge)"; it is "Ride
+(middle)" (the edge is 93). `KIT_GAIN` is 0.33: the demo's drums measure -38.2 LUFS on the kit
+and on the SoundFont's drums. The kit track costs 0.9-1.1 % median and 1.5-1.8 % p99 of a block.
+Known limitation: the key comes from the name, which Guitar Pro localizes; the document model
+should carry the articulation number itself (`DrumPiece::articulation`) once the native format
+stores it.
+
+**Instrument plugins (step 4).** A track's sound is a `SoundChoice` (automatic, SoundFont,
+guitar, clean guitar, kit, plugin by catalog key), saved with the song as `sound` lines
+(`player::saved`), resolved per plan by `player::sounds::resolve`. An instrument plugin lives on
+the plugin host thread beside the inserts (same id space; editor and state requests unchanged),
+is parked in `Inserts` between graphs and taken out of a stopping graph by
+`Graph::take_instruments`. Notes go to the plugin on channel 1 (pitched) or channel 10 with
+General MIDI keys and no chokes (drums). Surge XT 1.3.4 plays a demo track as CLAP and as VST3
+through the player with 0 allocations on the audio thread (vault note). Switching sound while
+the music plays restarts it at the current bar. API: `Session::sounds_json`, `set_track_sound`,
+`set_sound_editor`; `sounds`, `set_sound`, `sound_editor` in the desktop app and
+`/api/sounds*` in the devserver.
+
+**The inspector (step 5).** `ui/src/inspector/sound.tsx` replaces the placeholder "Sound"
+section; handbook how-tos "Choose a sound for a track" and "Install free instruments".
 
 ## Later
 

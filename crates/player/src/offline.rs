@@ -13,7 +13,29 @@ use audio::{Cue, Graph};
 use model::Score;
 use synth::SoundFont;
 
-use crate::{Error, Plan, Settings, Sound, initial_mix, mixer_for, tracks};
+use crate::sounds::Available;
+use crate::{Error, Inserts, Plan, Settings, Sound, initial_mix, mixer_for, tracks};
+
+/// What the instruments of a render are made of.
+#[derive(Clone)]
+pub struct Sounds {
+    pub font: Arc<SoundFont>,
+    /// The drum kit drum tracks play on, if it is loaded.
+    pub kit: Option<Arc<sampler::Kit>>,
+    /// Instrument plugins by track (`Settings::sounds` must choose them too).
+    pub plugins: Vec<(usize, plugins::PluginInfo)>,
+}
+
+impl Sounds {
+    /// The SoundFont alone: no kit, no plugins.
+    pub fn new(font: &Arc<SoundFont>) -> Sounds {
+        Sounds {
+            font: Arc::clone(font),
+            kit: None,
+            plugins: Vec::new(),
+        }
+    }
+}
 
 /// What [`render`] produced.
 pub struct Rendered {
@@ -25,6 +47,9 @@ pub struct Rendered {
     /// Graph tracks (the metronome included) and how many of them play on the guitar engine.
     pub tracks: usize,
     pub guitar_tracks: usize,
+    /// How many of the tracks play on the drum kit and on instrument plugins.
+    pub kit_tracks: usize,
+    pub plugin_tracks: usize,
     /// How many of the guitar tracks play through the built-in amp.
     pub amped_tracks: usize,
     /// Threads that helped the rendering thread.
@@ -37,7 +62,7 @@ pub struct Rendered {
 /// `workers` helper threads (`None`: as many as the app would use).
 #[allow(clippy::too_many_arguments)]
 pub fn render(
-    font: &Arc<SoundFont>,
+    sounds: &Sounds,
     score: &Score,
     from_bar: usize,
     settings: &Settings,
@@ -46,8 +71,35 @@ pub fn render(
     block: usize,
     workers: Option<usize>,
 ) -> Result<Rendered, Error> {
-    let plan = Plan::new(score, from_bar, settings)?;
-    let (tracks, latencies) = tracks(font, &plan.instruments, sample_rate)?;
+    // Instrument plugins live on the plugin host thread, like in the app.
+    let mut inserts = Inserts::new();
+    for (track, info) in &sounds.plugins {
+        inserts
+            .load_instrument(*track, info, sample_rate)
+            .map_err(Error::Plugin)?;
+    }
+    let available = Available {
+        kit_keys: sounds.kit.as_ref().map(|kit| kit.keys()),
+        plugin_tracks: inserts.instrument_tracks(),
+    };
+    let plan = Plan::with(score, from_bar, settings, &available)?;
+    let (tracks, latencies) = tracks(
+        &sounds.font,
+        sounds.kit.as_ref(),
+        &plan.instruments,
+        sample_rate,
+        |track| inserts.take_instrument(track),
+    )?;
+    let kit_tracks = plan
+        .instruments
+        .iter()
+        .filter(|s| matches!(s, Sound::Kit))
+        .count();
+    let plugin_tracks = plan
+        .instruments
+        .iter()
+        .filter(|s| matches!(s, Sound::Plugin { .. }))
+        .count();
     let guitar_tracks = plan
         .instruments
         .iter()
@@ -96,7 +148,14 @@ pub fn render(
         });
     });
     let workers = graph.workers();
+    // Instrument plugins go back to their host to be shut down properly.
+    for (track, instrument) in graph.take_instruments() {
+        if matches!(plan.instruments.get(track), Some(Sound::Plugin { .. })) {
+            inserts.park_instrument(track, instrument);
+        }
+    }
     drop(graph.into_processors());
+    drop(inserts);
     Ok(Rendered {
         left,
         right,
@@ -104,6 +163,8 @@ pub fn render(
         block_times,
         tracks: track_count,
         guitar_tracks,
+        kit_tracks,
+        plugin_tracks,
         amped_tracks,
         workers,
         allocations,

@@ -19,7 +19,7 @@
 //! `sounds/MuseScore_General.sf3` next to the program or in the installer's resource folder
 //! (`player::find_soundfont`); it loads in the background while the song opens.
 //! The drum kit (`--kit`, `TAKTLOFT_KIT`, `sounds/Taktloft_Rock_Kit.zip`; `player::find_kit`)
-//! loads next to it; drums don't play it yet. `--check-sounds` loads both without opening a
+//! loads next to it; drum tracks play it once it is ready. `--check-sounds` loads both without opening a
 //! window, prints where they came from and how long loading took, and quits (it fails if
 //! either is missing). `--bench-keys N` types N fret numbers through the UI's key handler
 //! once the first page is up, prints the latencies and quits;
@@ -398,6 +398,7 @@ fn play(
         },
         soundfont_tracks: Vec::new(),
         no_amp_tracks: Vec::new(),
+        sounds: Vec::new(),
         mix: None,
     };
     let locking = Instant::now();
@@ -505,12 +506,13 @@ fn report_first_sound(app: AppHandle, times: PlayTimes) {
                 None => "not loaded".into(),
             };
             state.print(&format!(
-                "play → first sound {:.1} ms, at process start + {:.0} ms: score copy {:.1}, waiting for the player {:.1}, SoundFont {:.1}, compile {:.1}, device {:.1}, instruments {:.1}, stream {:.1}, sequences {:.1}, first block {:.1} ms (output latency {latency}); SoundFont {} at the press, {font}",
+                "play → first sound {:.1} ms, at process start + {:.0} ms: score copy {:.1}, waiting for the player {:.1}, SoundFont {:.1}, drum kit {:.1}, compile {:.1}, device {:.1}, instruments {:.1}, stream {:.1}, sequences {:.1}, first block {:.1} ms (output latency {latency}); SoundFont {} at the press, {font}",
                 ms(heard.duration_since(times.pressed)),
                 since_start(times.pressed),
                 ms(times.copied),
                 ms(times.locked),
                 ms(p.font_wait),
+                ms(p.kit_wait),
                 ms(p.compile),
                 ms(p.device),
                 ms(p.instruments),
@@ -641,6 +643,48 @@ fn insert_change(
         _ => return Err("unknown action".into()),
     }
     Ok(session.inserts_json(&score))
+}
+
+// Sounds and instruments (M2)
+
+/// What each track of the open song plays on, and the instruments and the kit that are there
+/// to choose from, as JSON (`player::Session::sounds_json`).
+#[tauri::command(async)]
+fn sounds(state: State<'_, AppState>) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    Ok(state
+        .player
+        .lock()
+        .map_err(|e| e.to_string())?
+        .sounds_json(&score))
+}
+
+/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar`, `guitar-clean`, `kit` or
+/// `plugin` with the catalog key `plugin`). Loading a plugin takes as long as the plugin
+/// needs; if the music plays it goes on from the current bar. Returns the sounds as `sounds`
+/// does.
+#[tauri::command(async)]
+fn set_sound(
+    state: State<'_, AppState>,
+    track: usize,
+    kind: String,
+    plugin: Option<String>,
+) -> Result<String, String> {
+    let choice = player::SoundChoice::parse(&kind, plugin.as_deref())
+        .ok_or_else(|| format!("unknown sound {kind:?}"))?;
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    session.set_track_sound(&score, track, choice)?;
+    Ok(session.sounds_json(&score))
+}
+
+/// Opens or closes the window of the instrument plugin of `track`. Returns the sounds.
+#[tauri::command(async)]
+fn sound_editor(state: State<'_, AppState>, track: usize, open: bool) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    session.set_sound_editor(track, open)?;
+    Ok(session.sounds_json(&score))
 }
 
 #[tauri::command]
@@ -952,7 +996,7 @@ fn main() -> ExitCode {
     let font = player::find_soundfont(options.soundfont.as_deref(), resources.as_deref());
     let kit = player::find_kit(options.kit.as_deref(), resources.as_deref());
     let mut session = player::Session::new(font.clone(), Default::default());
-    // Loads in the background next to the font; drums don't play it yet (ADR 0006).
+    // Loads in the background next to the font; drum tracks play it once it is ready (ADR 0006).
     session.load_kit(kit.clone());
     let state = AppState {
         started: Instant::now(),
@@ -1069,6 +1113,9 @@ fn main() -> ExitCode {
             inserts,
             insert_add,
             insert_change,
+            sounds,
+            set_sound,
+            sound_editor,
             pause,
             playback,
             report,

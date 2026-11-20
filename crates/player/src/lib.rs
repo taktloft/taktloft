@@ -13,8 +13,10 @@
 //! The *timeline* is what the sequences play: an optional one-bar count-in, then the score
 //! from the chosen bar at the chosen speed, either to the end or into a loop that repeats a
 //! range of bars. Guitars and basses play on the guitar engine (`crates/guitar`, ADR 0005),
-//! compiled on the same timeline ([`guitar`]); every other track gets a SoundFont instrument;
-//! a last track plays the metronome and the count-in on wood blocks.
+//! compiled on the same timeline ([`guitar`]); drum tracks play the Taktloft Rock Kit
+//! (`crates/sampler`, ADR 0006) when it is loaded, every other track gets a SoundFont
+//! instrument, or an instrument plugin if the user chose one ([`sounds`]); a last track plays
+//! the metronome and the count-in on wood blocks.
 //!
 //! The guitar's DI plays through the built-in amp (`crates/amp`, ADR 0005) that the track's
 //! sound calls for: [`amp::preset_for`] picks clean, crunch, high gain or bass from the amp
@@ -43,19 +45,21 @@ mod mix;
 mod offline;
 pub mod saved;
 mod session;
+mod sounds;
 
 pub use catalog::{Catalog, PATH_VARIABLE, key as plugin_key};
-pub use inserts::{InsertView, Inserts};
+pub use inserts::{InsertView, Inserts, InstrumentView};
 pub use mix::{
     MAX_DB, MixState, MixUpdate, TrackMix, initial_mix, update_from, volume_db_from_fader,
 };
-pub use offline::{Rendered, render};
+pub use offline::{Rendered, Sounds, render};
 
-pub use saved::{SavedInsert, SavedSong, SongKey, hash_bytes};
+pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes};
 pub use session::{
     FONT_FILE, FONT_VARIABLE, KIT_FILE, KIT_VARIABLE, Session, find_kit, find_soundfont,
     json_string, settings_from, status_json,
 };
+pub use sounds::{KIT_COVERAGE, SoundChoice};
 
 use std::ops::Range;
 use std::sync::Arc;
@@ -70,6 +74,7 @@ use synth::{ChannelProgram, SoundFont, SoundFontInstrument};
 use timing::Rational;
 
 use crate::guitar::{GUITAR_GAIN, GuitarInstrument, amp_gain};
+use crate::sounds::{Available, resolve};
 
 /// General MIDI drum channel.
 const DRUM_CHANNEL: u8 = 9;
@@ -78,6 +83,9 @@ const CLICK_ACCENT: u8 = 76;
 const CLICK: u8 = 77;
 /// Seconds the player keeps going after the last bar, so the last notes ring out.
 const TAIL: f64 = 2.0;
+/// The level of the drum kit's track, so that its drums are as loud as the SoundFont's General
+/// MIDI kit on the same songs (measured with `audiocheck transport --offline`, ADR 0006).
+pub const KIT_GAIN: f32 = 0.33;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -97,6 +105,8 @@ pub enum Error {
 pub struct PlayTimes {
     /// Waiting for the SoundFont to finish loading ([`Session::play`]).
     pub font_wait: std::time::Duration,
+    /// Waiting for the drum kit to finish loading.
+    pub kit_wait: std::time::Duration,
     /// Compiling the score into what plays ([`Plan`]).
     pub compile: std::time::Duration,
     /// Opening the output device (only when the graph is built anew).
@@ -135,6 +145,9 @@ pub struct Settings {
     pub soundfont_tracks: Vec<usize>,
     /// Guitar and bass tracks that play the guitar engine's DI without the built-in amp.
     pub no_amp_tracks: Vec<usize>,
+    /// What each track plays on, by track; tracks beyond the list (or left at
+    /// [`SoundChoice::Auto`]) get what the player picks.
+    pub sounds: Vec<SoundChoice>,
     /// The mixer to play with; `None` keeps the player's (which starts from the file).
     pub mix: Option<MixState>,
 }
@@ -148,6 +161,7 @@ impl Default for Settings {
             looping: None,
             soundfont_tracks: Vec::new(),
             no_amp_tracks: Vec::new(),
+            sounds: Vec::new(),
             mix: None,
         }
     }
@@ -155,6 +169,7 @@ impl Default for Settings {
 
 /// What plays a track.
 #[derive(Clone, Debug, PartialEq)]
+#[allow(clippy::enum_variant_names)]
 enum Sound {
     SoundFont {
         program: u8,
@@ -163,6 +178,12 @@ enum Sound {
     /// The guitar engine, for guitars and basses, with the amp preset the track's sound calls
     /// for (none: the clean DI).
     Guitar(::guitar::Setup, Option<amp::Preset>),
+    /// The Taktloft Rock Kit ([`sampler::KitInstrument`]), for drum tracks; kit keys.
+    Kit,
+    /// The instrument plugin loaded for the track ([`Inserts::load_instrument`]).
+    Plugin {
+        track: usize,
+    },
 }
 
 /// What the player is doing, for the UI.
@@ -430,6 +451,7 @@ impl Timeline {
             key: if accent { CLICK_ACCENT } else { CLICK },
             velocity: if accent { 0.9 } else { 0.7 },
             string: None,
+            articulation: None,
         };
         // The count-in comes before `from` in performance seconds.
         let mut notes: Vec<_> = count_in
@@ -457,6 +479,8 @@ pub struct Meters {
 /// Plays scores on one output device.
 pub struct Player {
     font: Arc<SoundFont>,
+    /// The drum kit drum tracks play on, once it has loaded.
+    kit: Option<Arc<sampler::Kit>>,
     request: OutputRequest,
     engine: Option<Engine>,
     sample_rate: f64,
@@ -487,6 +511,7 @@ impl Player {
     pub fn new(font: Arc<SoundFont>, request: OutputRequest) -> Player {
         Player {
             font,
+            kit: None,
             request,
             engine: None,
             sample_rate: 48_000.0,
@@ -520,7 +545,7 @@ impl Player {
     /// (8 high-gain, 4 crunch, 4 clean DI), 2 SoundFont`. The metronome isn't counted.
     pub fn instruments_summary(&self) -> String {
         let mut amps: Vec<(String, usize)> = Vec::new();
-        let (mut guitars, mut soundfont) = (0, 0);
+        let (mut guitars, mut soundfont, mut kits, mut plugins) = (0, 0, 0, 0);
         for sound in &self.instruments {
             match sound {
                 Sound::Guitar(_, preset) => {
@@ -540,13 +565,49 @@ impl Player {
                     }
                 }
                 Sound::SoundFont { .. } => soundfont += 1,
+                Sound::Kit => kits += 1,
+                Sound::Plugin { .. } => plugins += 1,
             }
         }
         let amps: Vec<String> = amps.iter().map(|(n, c)| format!("{c} {n}")).collect();
-        format!(
+        let mut text = format!(
             "{guitars} guitar engine ({}), {soundfont} SoundFont",
             amps.join(", ")
-        )
+        );
+        if kits > 0 {
+            text.push_str(&format!(", {kits} drum kit"));
+        }
+        if plugins > 0 {
+            text.push_str(&format!(", {plugins} instrument plugin"));
+        }
+        text
+    }
+
+    /// Hands the player the drum kit (or none) that drum tracks play on. The next play uses
+    /// it; a graph that is running with another kit is stopped.
+    pub fn set_kit(&mut self, kit: Option<Arc<sampler::Kit>>) {
+        let same = match (&self.kit, &kit) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            self.release_engine();
+            self.kit = kit;
+        }
+    }
+
+    /// What the plans choose from now: the kit's keys and the tracks with an instrument plugin.
+    pub(crate) fn available(&self) -> Available {
+        Available {
+            kit_keys: self.kit.as_ref().map(|kit| kit.keys()),
+            plugin_tracks: self.inserts.instrument_tracks(),
+        }
+    }
+
+    /// How the music playing now was started: its first bar and settings (without the mixer).
+    pub fn active(&self) -> Option<&(usize, Settings)> {
+        self.active.as_ref()
     }
 
     /// The audio callback's counters so far, the sample rate and the errors the driver
@@ -667,6 +728,35 @@ impl Player {
         self.inserts.close_editor(id);
     }
 
+    /// Makes plugin `info` the instrument of `track` (a track of a song with `tracks` tracks),
+    /// replacing the one it has; `None` unloads it. The audio engine is stopped (the next play
+    /// opens it again with the new instrument) and the plugin loaded at the sample rate the
+    /// device offers, which takes as long as the plugin needs.
+    pub fn set_instrument_plugin(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        info: Option<&plugins::PluginInfo>,
+    ) -> Result<(), Error> {
+        if track >= tracks {
+            return Err(Error::Plugin(format!("the song has no track {track}")));
+        }
+        self.reclaim();
+        self.release_engine();
+        self.inserts.remove_instrument(track);
+        let Some(info) = info else {
+            return Ok(());
+        };
+        let rate = self.plugin_rate()?;
+        if self.inserts.rate().is_some_and(|r| r != rate) {
+            self.inserts.reload(rate);
+        }
+        self.inserts
+            .load_instrument(track, info, rate)
+            .map(|_| ())
+            .map_err(Error::Plugin)
+    }
+
     /// Another song has been opened: its inserts start empty. Stops the engine (the next
     /// play opens it again).
     pub fn reset_inserts(&mut self) {
@@ -687,6 +777,12 @@ impl Player {
                 }
                 for (_, insert) in graph.take_inserts() {
                     self.inserts.park(insert);
+                }
+                // Instrument plugins go back to their host; the other instruments are freed.
+                for (track, instrument) in graph.take_instruments() {
+                    if matches!(self.instruments.get(track), Some(Sound::Plugin { .. })) {
+                        self.inserts.park_instrument(track, instrument);
+                    }
                 }
             }
             // The audio thread didn't answer: its graph, and the plugins' processors, are
@@ -723,7 +819,7 @@ impl Player {
     /// stream. A play right after it only compiles and cues the music. Does nothing when
     /// the engine already has these instruments.
     pub fn prepare(&mut self, score: &Score, settings: &Settings) -> Result<(), Error> {
-        let plan = Plan::new(score, 0, settings)?;
+        let plan = Plan::with(score, 0, settings, &self.available())?;
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
         } else if self.mix.tracks.len() != plan.instruments.len() {
@@ -744,7 +840,7 @@ impl Player {
     ) -> Result<(), Error> {
         self.times = PlayTimes::default();
         let started = Instant::now();
-        let plan = Plan::new(score, from_bar, settings)?;
+        let plan = Plan::with(score, from_bar, settings, &self.available())?;
         self.times.compile = started.elapsed();
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
@@ -786,6 +882,7 @@ impl Player {
     /// two blocks, at a frame chosen far enough ahead for the compile to be done.
     pub fn recue(&mut self, score: &Score) -> Result<bool, Error> {
         self.reclaim();
+        let available = self.available();
         let Some((from_bar, settings)) = self.active.clone() else {
             return Ok(false);
         };
@@ -828,6 +925,7 @@ impl Player {
                     clock,
                 },
                 &settings,
+                &available,
             )?;
             if plan.instruments != self.instruments {
                 return Ok(false);
@@ -900,7 +998,14 @@ impl Player {
         }
         self.inserts.drop_beyond(instruments.len());
         let mixer = mixer_for(&self.mix, instruments.len());
-        let (mut tracks, latencies) = tracks(&self.font, instruments, sample_rate)?;
+        let inserts = &mut self.inserts;
+        let (mut tracks, latencies) = tracks(
+            &self.font,
+            self.kit.as_ref(),
+            instruments,
+            sample_rate,
+            |track| inserts.take_instrument(track),
+        )?;
         for (i, track) in tracks.iter_mut().enumerate().take(instruments.len()) {
             track.inserts = self.inserts.take_parked(i);
         }
@@ -957,12 +1062,14 @@ fn guitar_instrument(
 
 fn tracks(
     font: &Arc<SoundFont>,
+    kit: Option<&Arc<sampler::Kit>>,
     instruments: &[Sound],
     sample_rate: u32,
+    mut plugin: impl FnMut(usize) -> Option<Box<dyn Processor>>,
 ) -> Result<(Vec<Track>, Vec<usize>), Error> {
     let mut latencies = Vec::with_capacity(instruments.len());
     let mut tracks = Vec::with_capacity(instruments.len() + 1);
-    let track = |name: String, sound: &Sound| -> Result<(Track, usize), Error> {
+    let mut track = |name: String, sound: &Sound| -> Result<(Track, usize), Error> {
         let mut latency = 0;
         let (instrument, gain): (Box<dyn Processor>, f32) = match sound {
             Sound::Guitar(setup, preset) => {
@@ -987,6 +1094,21 @@ fn tracks(
                 let instrument = SoundFontInstrument::new(&name, font, sample_rate, &[program])?;
                 (Box::new(instrument), 1.0)
             }
+            Sound::Kit => match kit {
+                Some(kit) => (
+                    Box::new(sampler::KitInstrument::new(kit, sample_rate)),
+                    KIT_GAIN,
+                ),
+                // A plan only picks the kit when there is one.
+                None => (Box::new(audio::Silence), 1.0),
+            },
+            &Sound::Plugin { track } => match plugin(track) {
+                Some(processor) => (processor, 1.0),
+                None => {
+                    eprintln!("the instrument plugin of track {} isn't loaded", track + 1);
+                    (Box::new(audio::Silence), 1.0)
+                }
+            },
         };
         let track = Track {
             name,
@@ -1041,11 +1163,27 @@ enum Origin {
 }
 
 impl Plan {
+    /// A plan with no kit and no instrument plugins to choose from.
+    #[cfg(test)]
     fn new(score: &Score, from_bar: usize, settings: &Settings) -> Result<Plan, Error> {
-        Plan::build(score, Origin::Bar(from_bar), settings)
+        Plan::with(score, from_bar, settings, &Available::default())
     }
 
-    fn build(score: &Score, origin: Origin, settings: &Settings) -> Result<Plan, Error> {
+    fn with(
+        score: &Score,
+        from_bar: usize,
+        settings: &Settings,
+        available: &Available,
+    ) -> Result<Plan, Error> {
+        Plan::build(score, Origin::Bar(from_bar), settings, available)
+    }
+
+    fn build(
+        score: &Score,
+        origin: Origin,
+        settings: &Settings,
+        available: &Available,
+    ) -> Result<Plan, Error> {
         let performance = Performance::compile(score);
         let (mut from_occurrence, mut resumed) = match origin {
             Origin::Bar(bar) => (
@@ -1121,29 +1259,7 @@ impl Plan {
         let instruments = performance
             .parts
             .iter()
-            .map(|p| {
-                let setup = (!settings.soundfont_tracks.contains(&p.track))
-                    .then(|| score.tracks.get(p.track).and_then(::guitar::score::setup))
-                    .flatten();
-                match setup {
-                    Some(setup) => {
-                        let track = &score.tracks[p.track];
-                        let preset = (!settings.no_amp_tracks.contains(&p.track))
-                            .then(|| {
-                                amp::preset_for(
-                                    track.instrument.gp_sound.effects.iter().map(String::as_str),
-                                    track.instrument.midi_program,
-                                )
-                            })
-                            .flatten();
-                        Sound::Guitar(setup, preset)
-                    }
-                    None => Sound::SoundFont {
-                        program: p.program,
-                        drums: p.drums,
-                    },
-                }
-            })
+            .map(|p| resolve(score, p.track, settings, available))
             .collect();
         let occurrences = from_occurrence
             ..looping
@@ -1190,9 +1306,32 @@ impl Plan {
                     let lead = latencies.get(i).copied().unwrap_or(0);
                     t.guitar_sequence(score, p.track, sample_rate, lead)
                 }
-                Sound::SoundFont { drums, .. } => {
-                    let channel = if *drums { DRUM_CHANNEL } else { 0 };
-                    t.sequence(&p.notes, channel, false, sample_rate)
+                // General MIDI keys: the SoundFont and plugins know no chokes.
+                Sound::SoundFont { .. } | Sound::Plugin { .. } => {
+                    let channel = if p.drums { DRUM_CHANNEL } else { 0 };
+                    if p.drums {
+                        let notes: Vec<playback::PlayedNote> = p
+                            .notes
+                            .iter()
+                            .filter(|n| !n.articulation.is_some_and(playback::drums::is_choke))
+                            .copied()
+                            .collect();
+                        t.sequence(&notes, channel, false, sample_rate)
+                    } else {
+                        t.sequence(&p.notes, channel, false, sample_rate)
+                    }
+                }
+                // Kit keys: the articulations, chokes included.
+                Sound::Kit => {
+                    let notes: Vec<playback::PlayedNote> = p
+                        .notes
+                        .iter()
+                        .map(|n| playback::PlayedNote {
+                            key: n.articulation.unwrap_or(n.key),
+                            ..*n
+                        })
+                        .collect();
+                    t.sequence(&notes, DRUM_CHANNEL, false, sample_rate)
                 }
             })
             .collect();

@@ -6,5 +6,9 @@ description: Step-by-step guides, one task per page.
 ---
 
 Each guide here explains one task from start to finish. They are added as the features they
-describe arrive. Until then, [Getting started](/getting-started/first-song/) covers everything
-Taktloft can do so far.
+describe arrive:
+
+- [Choose a sound for a track](/how-to/choose-a-sound/)
+- [Install free instruments](/how-to/install-free-instruments/)
+
+[Getting started](/getting-started/first-song/) covers everything else Taktloft can do so far.

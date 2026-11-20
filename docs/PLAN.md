@@ -817,8 +817,8 @@ Details: `ml/neural/README.md` on `neural-sound` (PR #13).
 **Drums:** samples via the SFZ player; drum maps for GM and common drum VSTis. Moved into M2
 (2026-11-19, §17 "Starting M2"): our own player with a kit built from MuldjordKit 3. Tier 3
 status (2026-11-19): the player (`crates/sampler`) and the kit build (`tools/kitbuild`) are
-built, the kit ships in the installers and loads at start; drums don't play it yet (ADR 0006,
-steps 1 and 2 done).
+built, the kit ships in the installers and loads at start; drums play it (ADR 0006, steps 1 to 3
+done 2026-11-20), and any CLAP/VST3 instrument can be a track's sound (steps 4 and 5).
 
 ### 12.4 Plugins and collaboration
 Plugins exist per machine. When a collaborator lacks one: show it as missing, bypass it, or play
@@ -1351,14 +1351,15 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
     per-track way back. sfizz is archived and DrumGizmo has no VST3/CLAP, so owning it is the
     safer path (§12.3, tier 3). **Built 2026-11-19** (ADR 0006 steps 1 and 2): `crates/sampler`
     and `tools/kitbuild`; the kit is in the installers and loads in the background; drums
-    play it from step 3.
+    play it (step 3, 2026-11-20), where it has their sounds.
   - **The default kit is built from MuldjordKit 3** (DrumGizmo, CC-BY-4.0, a rock/metal kit):
     `tools/kitbuild` mixes its 16 mic channels to stereo and keeps enough velocity layers and
     round robins for the installer, from the pinned original zip; the credit ships with it.
     Separate outputs per kit piece (as EZdrummer offers) come later.
   - **Any CLAP/VST3 instrument can play a track** (Surge XT for synths; commercial drum
     plugins such as EZdrummer with a General MIDI drum map), with its editor and state saved
-    with the song.
+    with the song. **Built 2026-11-20** (ADR 0006 steps 4 and 5): the Sound section of the
+    inspector; Surge XT tested through the player.
   - **Surge XT is not in the installer yet:** its factory patches' licence and the use of its
     name in a bundle are unverified (§21). Until then the handbook explains how to install it
     and other free instruments.
