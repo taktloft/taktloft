@@ -1425,6 +1425,21 @@ Owner's additions after trying M2 (2026-11-20), built the same day:
 7. Owner check: NAM in a guitar track's inserts with the track on DI, by ear; the insert rack
    with real plugins and their windows; the track overview on a long song of the band.
 
+**Owner checks run on Linux without a display (2026-11-20):** the desktop app (WebKitGTK
+2.52.6) under Xvfb with real X key and mouse events, PulseAudio null sink for sound
+([tauri-webview](../knowledge/tauri-webview.md)). Passed: check 1 (pop-outs: fader in the
+pop-out, Alt+F4 docks back, quitting with one open); check 2 (save, save as and open through
+the GTK dialogs, the prompt on closing, restore after `kill -9`, and the `.deb` association:
+`xdg-open song.tlft` opens it); check 3 (system clipboard, an edit while playing is cued in
+13 ms); check 6 (Ctrl+N, Ctrl+W, Ctrl+Tab, Ctrl+Shift+Tab, closing with two unsaved tabs).
+Fixed on the way: Ctrl+Shift+Tab and Shift+Tab (WebKitGTK reports "Unidentified"), pasting
+after copying elsewhere (WebKitGTK refuses clipboard reads), the `.deb` association (no `%f`,
+no MIME type), pop-outs leaving an empty area after a restart, the prompt's song name, and
+the demo's silent 7/8 part (meter regions weren't played). **Still for the owner:**
+everything on Windows; on Linux, listening (checks 4 and 7), plugins and their windows
+(check 6's last point, check 7), a real desktop with a clipboard manager, and the German texts
+(check 5).
+
 Known gaps, not blocking: the kit's
 release asset (`kit-rock-1`) and the Release workflow wait for Actions minutes; Surge XT is
 not bundled (§21 question 8); palette buttons use text and Unicode, not music-font glyphs.

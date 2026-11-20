@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-11-20
 area: platforms, rust, tooling
 ---
 
@@ -14,7 +14,10 @@ rendering). Measured on the VM: an IPC round trip takes about 1 ms up to ~190 KB
 private memory before any score is loaded. On Windows (WebView2) IPC and keystrokes are about
 as fast (2026-11-13). Installers come from the Tauri CLI (npm `@tauri-apps/cli`): NSIS on
 Windows, `.deb` and AppImage on Linux; resources such as the SoundFont land next to the exe
-on Windows and in `/usr/lib/<productName>` from the `.deb`.
+on Windows and in `/usr/lib/<productName>` from the `.deb`. The `.deb`'s file association
+needs our own `.desktop` template (`%f`) and a shared-mime-info file; WebKitGTK refuses
+`navigator.clipboard.readText()`, so paste reads the clipboard natively (2026-11-20). The
+Linux app can be driven for real under Xvfb (xdotool, tauri-driver).
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
 §18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
@@ -22,7 +25,7 @@ on Windows and in `/usr/lib/<productName>` from the `.deb`.
 **Related:** [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
 [keyboard-layouts](keyboard-layouts.md) (key events in the webviews),
 [msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md),
-[soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md), [docking-layout-and-windows](docking-layout-and-windows.md) (extra windows and pop-out panels)
+[soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md), [audio-devices-and-latency](audio-devices-and-latency.md), [docking-layout-and-windows](docking-layout-and-windows.md) (extra windows and pop-out panels)
 
 ## Findings
 
@@ -82,6 +85,17 @@ on Windows and in `/usr/lib/<productName>` from the `.deb`.
   linuxdeploy and its AppImage plugin from GitHub at build time. In a container without FUSE,
   run an AppImage with `--appimage-extract-and-run`. Stripping the binary takes it from
   113 MB to 13 MB. **verified**: own build, 2026-11-16
+- File associations on the `.deb` (CLI 2.12.4): `bundle.fileAssociations` only adds
+  `MimeType=` to the generated `.desktop` file; its `Exec=` has no `%f`/`%F` (the file isn't
+  passed) and no shared-mime-info definition is installed, so a type of our own
+  (`application/x-taktloft`) never matches a file. Fix: `bundle.linux.deb.desktopTemplate`
+  (Handlebars with `categories`, `comment`, `exec`, `icon`, `name`, `mime_type`) with
+  `Exec={{exec}} %f`, and `bundle.linux.deb.files` installing
+  `/usr/share/mime/packages/taktloft.xml`; the shared-mime-info and desktop-file-utils dpkg
+  triggers update the databases, no maintainer script needed. After `dpkg -i`:
+  `xdg-mime query filetype x.tlft` = `application/x-taktloft`, default app
+  `Taktloft.desktop`, `xdg-open x.tlft` opens the song. Not checked: NSIS's association on
+  Windows. **verified**: own build and install on Ubuntu 24.04 (container), 2026-11-20
 - NSIS by default downloads the WebView2 bootstrapper silently if WebView2 is missing
   (`WebviewInstallMode::DownloadBootstrapper { silent: true }`); `installMode: currentUser`
   needs no administrator rights. **verified**: tauri-utils 2.10.2 `config.rs`, 2026-11-16.
@@ -122,6 +136,29 @@ on Windows and in `/usr/lib/<productName>` from the `.deb`.
   **verified**: own measurement, 2026-11-11
 - Memory (private, demo song): app process 50 MB, `WebKitWebProcess` 186 MB,
   `WebKitNetworkProcess` 22 MB. **verified**: `/proc/PID/smaps_rollup`, 2026-11-11
+
+### WebKitGTK behaviour found by driving the app (2026-11-20)
+
+All **verified**: own test in the cloud container (Ubuntu 24.04, WebKitGTK 2.52.6, Xvfb,
+openbox, real X events from xdotool), 2026-11-20.
+
+- `navigator.clipboard.readText()` is refused (`NotAllowedError`), also right after a real
+  click; `writeText()` works (the text is on the X clipboard as `UTF8_STRING`,
+  `text/plain`, plus `org.webkitgtk.WebKit.custom-pasteboard-data`). We read it with
+  `arboard` in a command instead. Shift+Tab: see [keyboard-layouts](keyboard-layouts.md).
+- Pop-out windows (`window.open` answered with `on_new_window`) work; a window manager close
+  (`WM_DELETE_WINDOW`, Alt+F4) docks the panel back. `xdotool windowclose` is not a close: it
+  destroys the X window and GTK aborts the whole app (`BadWindow`). Test with Alt+F4 or the
+  close button.
+- With an X11 clipboard and no clipboard manager (bare Xvfb), the clipboard is empty once the
+  app that copied quits. Desktops run a manager that keeps it.
+- `tauri-driver` 2.1.0 (`cargo install`) with `WebKitWebDriver` (Ubuntu package
+  `webkit2gtk-driver`) reads the DOM and runs scripts in every window (`/window/handles`).
+  While a session is attached, the app doesn't exit when its last window closes. xdotool
+  `search --name` misses titles with non-ASCII characters (an en dash); `getwindowname` reads
+  them. The page's offset on screen is easiest measured from a real `mousemove`.
+- Audio without hardware (a PulseAudio null sink, recorded with `parec`):
+  [audio-devices-and-latency](audio-devices-and-latency.md).
 
 ### Chromium as a stand-in for WebView2
 
@@ -164,3 +201,5 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
 - 2026-11-16: installers (Tauri CLI, resources, resource folder, Linux bundles, NSIS); summary
   brought up to date (WebView2 was measured on 2026-11-13)
 - 2026-11-19: linked to docking-layout-and-windows
+- 2026-11-20: `.deb` file associations (template and MIME file); WebKitGTK clipboard,
+  pop-out close, test harness (Xvfb, xdotool, tauri-driver, PulseAudio)

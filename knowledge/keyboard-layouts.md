@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-13
+updated: 2026-11-20
 area: platforms, users
 ---
 
@@ -11,10 +11,11 @@ the key labelled Z has `code` "KeyY" and `key` "z"; shortcuts defined on `key` t
 follow the labels, which is what users expect for Ctrl+Z. AltGr types characters on many
 layouts; on Linux and in WebView2 on Windows it arrives as its own key (`key` "AltGraph")
 without Ctrl or Alt (on Windows after a synthetic ControlLeft keydown), so neither AltGraph
-nor Ctrl+Alt must be a shortcut.
+nor Ctrl+Alt must be a shortcut. WebKitGTK reports Shift+Tab with `key` "Unidentified"
+(repaired in `ui/src/keyfix.ts`).
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `ui/src/input.ts`,
-`ui/scripts/keyboard.mjs`, `docs/PLAN.md` §5.5 (complaint 7)
+`ui/scripts/keyboard.mjs`, `ui/src/keyfix.ts`, `docs/PLAN.md` §5.5 (complaint 7)
 
 **Related:** [tauri-webview](tauri-webview.md) (the webviews the events come from),
 [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (shortcuts breaking on
@@ -54,6 +55,11 @@ non-English layouts)
   followed by "@" / "KeyQ" with `ctrlKey` and `altKey` false; AltGr+7 gives "{", AltGr+Z
   "←", Shift+7 "/". **verified**: own test, `taktloft-desktop --keyboard-test` with
   `setxkbmap de` and `xdotool key`, 2026-11-11
+- WebKitGTK 2.52.6 (US layout, XTEST key presses): Shift+Tab and Ctrl+Shift+Tab arrive with
+  `key` "Unidentified" and `code` "Tab" (GTK maps Shift+Tab to the keysym ISO_Left_Tab, which
+  WebKitGTK doesn't name); Ctrl+Tab, Ctrl+N, Ctrl+W, Ctrl+PageUp/PageDown arrive normally and
+  aren't taken by the webview. Chromium gives `key` "Tab". **verified**: own test (capture
+  listener read through tauri-driver), 2026-11-20
 - On French AZERTY the top row types `& é " ' ( - è _ ç à` unshifted; digits need Shift
   (`key` "1" with Shift on `code` "Digit1"). **reported**: common knowledge of the layout;
   our handling tested only with synthetic events (Chromium), 2026-11-11
@@ -74,3 +80,5 @@ non-English layouts)
 
 - 2026-11-11: created in spike S2 (shortcut rules, QWERTZ test on Linux)
 - 2026-11-13: QWERTZ and AltGr on Windows (WebView2) verified; the Ctrl+Alt claim corrected
+- 2026-11-20: Shift+Tab is "Unidentified" in WebKitGTK; the open question on
+  `getLayoutMap()` left as is (unchecked since 2026-11-11)

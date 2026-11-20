@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-11-20
 area: audio, platforms
 ---
 
@@ -17,7 +17,7 @@ real-time device for tests.
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §10.3, §17 (S3),
 `crates/player`
 
-**Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md)
+**Related:** [rust-crates](rust-crates.md) (cpal version, features), [plugin-hosting](plugin-hosting.md), [tauri-webview](tauri-webview.md) (driving the desktop app in a container)
 
 ## Findings
 
@@ -68,6 +68,11 @@ real-time device for tests.
   time: with `--buffer 480`, 150 callbacks of 320 frames a second = 48,000 frames/s. Without
   a requested buffer it delivered only 8 callbacks in 2 s. A fresh stream's first ~0.3–0.5 s
   run ahead while PulseAudio fills its buffer. **verified**: own measurement, 2026-11-16
+- The same works in the cloud container (Ubuntu 24.04, PulseAudio 16) for the desktop app;
+  an app started with another `HOME` needs `PULSE_SERVER=unix:<socket>` (the socket from
+  `pactl info`, "Server String"), and `parec -d <sink>.monitor --file-format=wav` records what
+  it plays (the monitor runs at 44.1 kHz). The debug build reaches 53 % average load with
+  some overruns there (no real-time priority). **verified**: own test, 2026-11-20
 
 ### PipeWire on the development VM
 
