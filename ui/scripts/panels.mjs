@@ -323,7 +323,7 @@ await settle(500);
   check(mixer.y >= score.y + score.height - 2, "default layout: mixer bottom");
   check(toolbar.y + toolbar.height <= dock.y + 1, "default layout: toolbar above the dock");
   check(score.width >= 600, `the score is ${score.width.toFixed(0)} px wide at 1280x800 (at least 600)`);
-  check((await page.locator(".palette-empty").count()) === 1, "the palette shows its empty state without sections");
+  check((await page.locator(".palette-group").count()) >= 4, "the palette shows its groups of edit buttons");
 
   // Tab: the palette onto the inspector's group.
   const tab = await box('.dv-tab:has-text("Edit palette")');
@@ -402,7 +402,7 @@ await settle(300);
   const order = await page.locator('.inspector-group[data-group="track"] > .inspector-section').evaluateAll((els) => els.map((e) => e.dataset.section));
   check(order.indexOf("test.between") === order.indexOf("track.info") + 1, `a registered section is placed by its order (${order.join(", ")})`);
   check((await page.locator("#test-section").count()) === 1, "and rendered");
-  check((await page.locator(".palette-empty").count()) === 0 && (await page.locator('.palette-group[data-group="durations"] #test-palette').count()) === 1, "a palette section shows in its group, replacing the empty state");
+  check((await page.locator('.palette-group[data-group="durations"] #test-palette').count()) === 1, "a palette section shows in its group");
 }
 
 // Resize the bottom sash: the faders get longer.

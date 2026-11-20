@@ -7,19 +7,23 @@
 
 import { LatencyLog, nextFrame } from "./latency";
 import {
+  type Bar,
   type Beat,
   type ColumnData,
+  type CursorRef,
   type CursorUpdate,
-  type Command,
-  CommandKind,
   decodeUpdate,
-  encodeCommand,
+  EditCode,
+  type EditCommand,
+  encodeEdit,
   FLAG_CAN_REDO,
   FLAG_CAN_UNDO,
+  FLAG_DIRTY,
   FLAG_RESET,
   type Id,
   type Note,
   sameId,
+  type SelectionRef,
   START,
   StaffKind,
   type System,
@@ -59,8 +63,7 @@ const SYSTEM_GAP = 6;
 /** How long after the last resize or zoom the page view cuts its systems again. */
 const RELAYOUT_DELAY_MS = 120;
 /** Two digits typed within this time make one fret number (Guitar Pro does the same). */
-const DIGIT_WINDOW_MS = 600;
-const MAX_FRET = 30;
+export const DIGIT_WINDOW_MS = 600;
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
@@ -69,9 +72,48 @@ export interface Cursor {
   /** Model staff. */
   staff: number;
   column: number;
-  beat: Id;
-  /** String (0 = lowest) on fretted staves. */
+  /** The bar (master or local) the cursor is in. */
+  bar: Id;
+  voice: number;
+  /** null: the end slot, after the last beat of the voice in this bar, where typing appends. */
+  beat: Id | null;
+  /** Fretted: string (0 = lowest). Drums: index of the note in the beat, top first; 255: none. */
   string: number;
+}
+
+/** A place in the score the selection starts or ends at. `beat` null: the end of the bar. */
+export interface Pos {
+  column: number;
+  bar: Id;
+  beat: Id | null;
+}
+
+/** What is selected: a range of beats (or whole bars) over some model staves. */
+export interface SelectionState {
+  anchor: Pos;
+  /** The model staff the selection started on. */
+  anchorStaff: number;
+  focus: Pos;
+  /** First and last model staff (inclusive). */
+  staves: [number, number];
+  /** Bit k: voice k. */
+  voices: number;
+  /** Drum pieces; null: all. */
+  pieces: number[] | null;
+  wholeBars: boolean;
+}
+
+/** What is under a point of the score. */
+export interface Hit {
+  cursor: Cursor;
+  /** The note under the point, if the point is on one. */
+  note: Note | null;
+  /** The drawn staff (index into `system.staves`) and its kind. */
+  drawn: number;
+  /** Position within the staff, in half spaces from its top line (down positive). */
+  halfSpace: number;
+  /** x within the column, in staff spaces. */
+  local: number;
 }
 
 export class ScoreView {
@@ -96,24 +138,38 @@ export class ScoreView {
   /** The system width (staff spaces) the page view was last cut for. */
   private pageWidth = 0;
   private relayoutTimer: ReturnType<typeof setTimeout> | undefined;
-  /** Selected master bars, first and last (0-based, inclusive), or null. */
-  selection: [number, number] | null = null;
+  /** What is selected, or null. */
+  selection: SelectionState | null = null;
   /** Whether playback loops the selection (drawn in the loop colour). */
   looping = false;
-  /** The bar a selection grows from (where Shift+arrow or Shift+click started). */
-  private anchor: number | null = null;
   canUndo = false;
   canRedo = false;
+  /** The document changed since it was last saved (the engine says so with every write). */
+  dirty = false;
+  /** The highest fret the keyboard accepts (the engine's `MAX_FRET`, from `editorInfo`). */
+  maxFret = 30;
   lastTimings: Timings | null = null;
   readonly latency = new LatencyLog();
   /** Called after anything the toolbar shows has changed. */
   onStatus: () => void = () => {};
+  /** Called with each update after it was applied (edits, undo, inspector and grid writes). */
+  private readonly updateListeners = new Set<(update: Update) => void>();
+  /** Called when the cursor or the selection moved or changed. */
+  private readonly targetListeners = new Set<() => void>();
+  /** Called when a command did nothing, or not everything (code of the engine's `Problem`). */
+  onProblem: (code: number, detail: string) => void = () => {};
   /** Called when a new view starts (another song, other tracks, a change of structure). */
   onSystem: (system: System) => void = () => {};
   /** When the last column arrived (performance.now()), 0 until then. */
   allColumnsAt = 0;
   private edits: Promise<void> = Promise.resolve();
-  private lastDigit: { time: number; fret: number; beat: Id; string: number } | null = null;
+  private lastDigit: { time: number; value: number; beat: Id | null; string: number } | null = null;
+  /** The fret typed last: a double click on a string adds this one. */
+  lastFret = 0;
+  /** The rubber band being dragged, in CSS pixels of the canvas. */
+  band: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  /** Where a note being dragged would land (CSS pixels of the canvas). */
+  ghost: { x: number; y: number } | null = null;
   private drawScheduled = false;
   private readonly background = new QuadBatch();
   private readonly overlay = new QuadBatch();
@@ -279,6 +335,7 @@ export class ScoreView {
 
   apply(update: Update): void {
     if (update.flags & FLAG_RESET && update.system) {
+      this.keepTargetAcross(update.system);
       this.system = update.system;
       this.generation = update.generation;
       this.columns.clear();
@@ -313,19 +370,105 @@ export class ScoreView {
     }
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
+    if (update.flags & FLAG_DIRTY) this.dirty = true;
     if (update.timings.total > 0) this.lastTimings = update.timings;
     if (update.cursor) this.takeCursor(update.cursor);
     else if (this.cursor) this.cursor = this.refind(this.cursor);
+    if (update.selection) this.takeSelection(update.selection);
+    if (update.problem) this.onProblem(update.problem.code, update.problem.detail);
     this.onStatus();
+    for (const listener of this.updateListeners) listener(update);
+    if (update.cursor || update.selection || update.flags & FLAG_RESET) this.notifyTarget();
   }
 
-  /** The engine says where the cursor is after an editing command (update version 4). The
-   * end slot has no beat to point at yet, so the cursor stays where it was then. */
+  /** A new view (bars or tracks were added, removed or moved): the cursor and the selection
+   * name their staves and bars by ID, so they follow them to their new indices. */
+  private keepTargetAcross(next: System): void {
+    const old = this.system;
+    if (!old) return;
+    const staffIndex = (index: number): number => {
+      const id = old.modelStaves[index]?.id;
+      return id ? next.modelStaves.findIndex((s) => sameId(s.id, id)) : -1;
+    };
+    const barIndex = (bar: Id, fallback: number): number => {
+      const found = next.masterBars.findIndex((b) => sameId(b, bar));
+      return found >= 0 ? found : Math.min(fallback, next.masterBars.length - 1);
+    };
+    const cursor = this.cursor;
+    if (cursor) {
+      const staff = staffIndex(cursor.staff);
+      this.cursor = staff < 0 ? null : { ...cursor, staff, column: barIndex(cursor.bar, cursor.column) };
+    }
+    const selection = this.selection;
+    if (selection) {
+      const first = staffIndex(selection.staves[0]);
+      const last = staffIndex(selection.staves[1]);
+      const anchor = staffIndex(selection.anchorStaff);
+      if (first < 0 || last < 0 || anchor < 0) {
+        this.selection = null;
+      } else {
+        const pos = (p: Pos): Pos => ({ ...p, column: barIndex(p.bar, p.column) });
+        this.selection = {
+          ...selection,
+          anchor: pos(selection.anchor),
+          focus: pos(selection.focus),
+          anchorStaff: anchor,
+          staves: [Math.min(first, last), Math.max(first, last)],
+        };
+      }
+    }
+  }
+
+  /** Calls `listener` after every applied update. Returns the function that stops it. */
+  onUpdate(listener: (update: Update) => void): () => void {
+    this.updateListeners.add(listener);
+    return () => this.updateListeners.delete(listener);
+  }
+
+  /** Calls `listener` when the cursor or the selection moved. Returns the function that stops it. */
+  onTarget(listener: () => void): () => void {
+    this.targetListeners.add(listener);
+    return () => this.targetListeners.delete(listener);
+  }
+
+  private notifyTarget(): void {
+    for (const listener of this.targetListeners) listener();
+  }
+
+  /** Applies an update the engine sent for a request that wasn't an edit command (inspector
+   * and drum grid writes): the same as the answer to an edit. */
+  applyExternal(buffer: ArrayBuffer): void {
+    this.apply(decodeUpdate(buffer));
+    this.drawNow();
+  }
+
+  /** The engine says where the cursor is after an editing command (update version 4). */
   private takeCursor(c: CursorUpdate): void {
     const staff = this.system?.modelStaves.findIndex((s) => sameId(s.id, c.staff)) ?? -1;
-    if (staff < 0 || !c.beat) return;
+    if (staff < 0) return;
     const string = c.string === 255 ? (this.cursor?.string ?? 0) : c.string;
-    this.cursor = { staff, column: c.column, beat: c.beat, string };
+    this.cursor = { staff, column: c.column, bar: c.bar, voice: c.voice, beat: c.beat, string };
+    this.scrollToCursor();
+  }
+
+  /** The selection a paste left (update version 4). */
+  private takeSelection(ref: SelectionRef): void {
+    const system = this.system;
+    if (!system) return;
+    const indices = ref.staves
+      .map((id) => system.modelStaves.findIndex((s) => sameId(s.id, id)))
+      .filter((k) => k >= 0);
+    if (indices.length === 0) return;
+    const column = (bar: Id) => Math.max(0, system.masterBars.findIndex((b) => sameId(b, bar)));
+    this.selection = {
+      anchor: { column: column(ref.startBar), bar: ref.startBar, beat: ref.startBeat },
+      focus: { column: column(ref.endBar), bar: ref.endBar, beat: ref.endBeat },
+      anchorStaff: Math.min(...indices),
+      staves: [Math.min(...indices), Math.max(...indices)],
+      voices: ref.voices,
+      pieces: ref.pieces,
+      wholeBars: ref.wholeBars,
+    };
   }
 
   /** The first page: the system and the columns that fill the screen. */
@@ -350,10 +493,10 @@ export class ScoreView {
   async reopen(): Promise<void> {
     this.cursor = null;
     this.selection = null;
-    this.anchor = null;
     this.looping = false;
     this.playhead = null;
     this.lastDigit = null;
+    this.dirty = false;
     this.x = -2;
     this.y = 0;
     await this.open();
@@ -377,9 +520,11 @@ export class ScoreView {
       if (!this.cursor) {
         const column = this.columns.get(cursor.column);
         const beat = column?.beats.find((b) => b.voice === 0);
-        if (beat) this.cursor = { staff: beat.staff, column: cursor.column, beat: beat.id, string: 0 };
+        if (column && beat) this.cursor = this.cursorOn(column, beat, 0);
       }
     }
+    // The selection's staves are model staves: they keep their meaning.
+    this.notifyTarget();
     // The system may be shorter now.
     this.scrollBy(0, 0);
     this.drawNow();
@@ -488,20 +633,56 @@ export class ScoreView {
     }
     this.overlay.clear();
     this.drawSelection();
+    this.drawGestures();
     this.drawCursor();
     this.drawPlayhead();
     this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay);
     if (missing) this.fetchMissing();
   }
 
+  /** The rubber band and the ghost of a note being dragged. */
+  private drawGestures(): void {
+    const world = (cssX: number, cssY: number): [number, number] => [
+      this.x + cssX / this.scale,
+      this.y + cssY / this.scale,
+    ];
+    const edge = 0.12;
+    if (this.band) {
+      const [x0, y0] = world(Math.min(this.band.x0, this.band.x1), Math.min(this.band.y0, this.band.y1));
+      const [x1, y1] = world(Math.max(this.band.x0, this.band.x1), Math.max(this.band.y0, this.band.y1));
+      this.overlay.push(x0, y0, x1, y1, 0, ROLE_SELECTION, 2);
+      this.overlay.push(x0, y0, x1, y0, edge, ROLE_CURSOR_EDGE);
+      this.overlay.push(x0, y1, x1, y1, edge, ROLE_CURSOR_EDGE);
+      this.overlay.push(x0, y0, x0, y1, edge, ROLE_CURSOR_EDGE);
+      this.overlay.push(x1, y0, x1, y1, edge, ROLE_CURSOR_EDGE);
+    }
+    if (this.ghost) {
+      const [x, y] = world(this.ghost.x, this.ghost.y);
+      this.overlay.push(x - 0.9, y - 0.75, x + 0.9, y + 0.75, edge, ROLE_CURSOR_EDGE);
+      this.overlay.push(x - 0.9, y - 0.75, x + 0.9, y - 0.75, edge, ROLE_CURSOR_EDGE);
+      this.overlay.push(x - 0.9, y + 0.75, x + 0.9, y + 0.75, edge, ROLE_CURSOR_EDGE);
+    }
+  }
+
   private drawCursor(): void {
+    const cursor = this.cursor;
+    if (!cursor || !this.system) return;
+    const column = this.columns.get(cursor.column);
+    if (!column) return;
+    const model = this.system.modelStaves[cursor.staff];
+    if (!model) return;
+    let x: number;
+    let half: number;
     const found = this.cursorBeat();
-    if (!found || !this.system) return;
-    const { beat, column } = found;
-    const model = this.system.modelStaves[this.cursor!.staff];
-    const x = this.columnX(column.index) + beat.x;
+    if (found) {
+      x = this.columnX(column.index) + found.beat.x;
+      half = Math.max(0.9, (found.beat.x1 - found.beat.x0) / 2 + 0.2);
+    } else {
+      // The end slot: after the last beat of the voice, or at the start of an empty bar.
+      x = this.columnX(column.index) + this.endSlotX(column, cursor);
+      half = 0.9;
+    }
     const top = this.columnY(column.index);
-    const half = Math.max(0.9, (beat.x1 - beat.x0) / 2 + 0.2);
     const box = (y0: number, y1: number) => {
       this.overlay.push(x - half, y0, x + half, y1, 0, ROLE_CURSOR, 2);
       const edge = 0.12;
@@ -512,7 +693,7 @@ export class ScoreView {
     };
     if (model.tab >= 0) {
       const staff = this.system.staves[model.tab];
-      const line = staff.lines - 1 - Math.min(this.cursor!.string, staff.lines - 1);
+      const line = staff.lines - 1 - Math.min(cursor.string === 255 ? 0 : cursor.string, staff.lines - 1);
       const y = top + staff.top + line * staff.lineSpacing;
       box(y - 0.75, y + 0.75);
     } else if (model.standard >= 0) {
@@ -521,56 +702,208 @@ export class ScoreView {
     }
   }
 
-  private drawSelection(): void {
-    const staves = this.system?.staves;
-    if (!this.selection || !staves || staves.length === 0) return;
-    const [from, to] = this.selection;
-    if (this.offsets[from] === undefined) return;
-    const first = staves[0];
-    const last = staves[staves.length - 1];
-    const top = first.top - 2;
-    const bottom = last.top + (last.lines - 1) * last.lineSpacing + 2;
-    const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
-    if (!this.isPage) {
-      const x1 = this.offsets[Math.min(to + 1, this.offsets.length - 1)];
-      this.overlay.push(this.offsets[from], top, x1, bottom, 0, role, 2);
-      return;
-    }
-    // One rectangle per system the selected bars reach, for those in view.
+  /** x (in the column) of the end slot of the cursor's voice: right of the last beat, or at
+   * the left of an empty bar. */
+  private endSlotX(column: ColumnData, cursor: Pick<Cursor, "staff" | "bar" | "voice">): number {
+    let right = 0;
+    for (const beat of this.beatsOf(column, cursor.staff, cursor.bar, cursor.voice)) right = Math.max(right, beat.x1);
+    return right > 0 ? right + 1 : 1.5;
+  }
+
+  /** The beats of a voice in a bar of a model staff, left to right. */
+  beatsOf(column: ColumnData, staff: number, bar: Id, voice: number): Beat[] {
+    return column.beats
+      .filter((b) => b.staff === staff && b.voice === voice && sameId(column.bars[b.bar]?.id ?? bar, bar))
+      .sort((a, b) => a.x - b.x);
+  }
+
+  /** The bar a model staff has in a column. */
+  barOf(column: ColumnData, staff: number): Bar | null {
+    return column.bars.find((b) => b.staff === staff) ?? null;
+  }
+
+  /** The x ranges of the selection: per system in view (the horizontal view has one), from
+   * the first selected beat's left edge to the last one's right edge. */
+  private selectionSegments(selection: SelectionState): { system: number; x0: number; x1: number }[] {
+    const [a, b] = this.selectionOrder(selection);
+    const left = (pos: Pos): number => {
+      const column = this.columns.get(pos.column);
+      if (selection.wholeBars || !column) return this.barStartX(pos.column);
+      const beat = pos.beat ? column.beats.find((k) => sameId(k.id, pos.beat!)) : undefined;
+      return beat ? this.columnX(pos.column) + beat.x0 : this.barStartX(pos.column);
+    };
+    const right = (pos: Pos): number => {
+      const column = this.columns.get(pos.column);
+      if (selection.wholeBars || !column || !pos.beat) return this.barEndX(pos.column);
+      const beat = column.beats.find((k) => sameId(k.id, pos.beat!));
+      return beat ? this.columnX(pos.column) + beat.x1 : this.barEndX(pos.column);
+    };
+    if (!this.isPage) return [{ system: 0, x0: left(a), x1: right(b) }];
     const [firstSystem, lastSystem] = this.visibleSystems();
-    for (let k = Math.max(firstSystem, this.systemOf(from)); k <= Math.min(lastSystem, this.systemOf(to)); k++) {
-      const system = this.systems[k];
-      const a = Math.max(from, system.first);
-      const b = Math.min(to, system.end - 1);
-      const y = this.systemTop(k);
-      this.overlay.push(this.barStartX(a), y + top, this.barEndX(b), y + bottom, 0, role, 2);
+    const result: { system: number; x0: number; x1: number }[] = [];
+    const from = this.systemOf(a.column);
+    const to = this.systemOf(b.column);
+    for (let k = Math.max(firstSystem, from); k <= Math.min(lastSystem, to); k++) {
+      const info = this.systems[k];
+      result.push({
+        system: k,
+        x0: k === from ? left(a) : this.barStartX(info.first),
+        x1: k === to ? right(b) : this.barEndX(info.end - 1),
+      });
     }
+    return result;
+  }
+
+  private drawSelection(): void {
+    const system = this.system;
+    const selection = this.selection;
+    if (!selection || !system || system.staves.length === 0) return;
+    if (this.offsets[Math.min(selection.anchor.column, selection.focus.column)] === undefined) return;
+    // The drawn staves of the selected model staves, from the first to the last.
+    let first = Infinity;
+    let last = -1;
+    for (const [index, staff] of system.staves.entries()) {
+      if (staff.model >= selection.staves[0] && staff.model <= selection.staves[1]) {
+        first = Math.min(first, index);
+        last = Math.max(last, index);
+      }
+    }
+    if (last < 0) return;
+    const topStaff = system.staves[first];
+    const bottomStaff = system.staves[last];
+    const top = topStaff.top - 2;
+    const bottom = bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2;
+    const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
+    for (const segment of this.selectionSegments(selection)) {
+      const y = this.isPage ? this.systemTop(segment.system) : 0;
+      this.overlay.push(segment.x0, y + top, segment.x1, y + bottom, 0, role, 2);
+    }
+  }
+
+  /** The anchor and the focus, the earlier one first. */
+  private selectionOrder(selection: SelectionState): [Pos, Pos] {
+    const { anchor, focus } = selection;
+    return this.comparePos(anchor, focus) <= 0 ? [anchor, focus] : [focus, anchor];
+  }
+
+  /** Orders two places in the score: by bar, then by the beat's x (the end of the bar last). */
+  private comparePos(a: Pos, b: Pos): number {
+    if (a.column !== b.column) return a.column - b.column;
+    const x = (pos: Pos): number => {
+      if (!pos.beat) return Infinity;
+      const beat = this.columns.get(pos.column)?.beats.find((k) => sameId(k.id, pos.beat!));
+      return beat?.x ?? 0;
+    };
+    return x(a) - x(b);
+  }
+
+  /** The selected master bars, first and last (0-based, inclusive), or null. */
+  selectedBars(): [number, number] | null {
+    const s = this.selection;
+    if (!s) return null;
+    return [Math.min(s.anchor.column, s.focus.column), Math.max(s.anchor.column, s.focus.column)];
   }
 
   /** The bars to loop: the selection, else the cursor's bar, else null. */
   loopRange(): [number, number] | null {
-    if (this.selection) return this.selection;
+    const bars = this.selectedBars();
+    if (bars) return bars;
     const bar = this.cursor?.column;
     return bar === undefined ? null : [bar, bar];
   }
 
-  /** Grows the selection from the anchor to the cursor's bar (after a Shift move). */
-  extendSelection(from: number): void {
-    this.anchor ??= from;
-    const to = this.cursor?.column ?? from;
-    this.selection = [Math.min(this.anchor, to), Math.max(this.anchor, to)];
+  /** Selects whole master bars `first` to `last` (0-based, inclusive) on every staff shown. */
+  selectBars(first: number, last: number): void {
+    const system = this.system;
+    if (!system || system.masterBars.length === 0) return;
+    const clamp = (k: number) => Math.max(0, Math.min(system.masterBars.length - 1, k));
+    const [a, b] = [clamp(Math.min(first, last)), clamp(Math.max(first, last))];
+    this.selection = {
+      anchor: { column: a, bar: system.masterBars[a], beat: null },
+      focus: { column: b, bar: system.masterBars[b], beat: null },
+      anchorStaff: 0,
+      staves: [0, Math.max(0, system.modelStaves.length - 1)],
+      voices: 15,
+      pieces: null,
+      wholeBars: true,
+    };
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Selects the whole song on every staff shown. */
+  selectAll(): void {
+    this.selectBars(0, (this.system?.masterBars.length ?? 1) - 1);
+  }
+
+  /** The cursor as a position in the score. */
+  private cursorPos(): Pos | null {
+    const c = this.cursor;
+    return c ? { column: c.column, bar: c.bar, beat: c.beat } : null;
+  }
+
+  /** Where a selection grows from: the anchor of the selection (not one of whole bars), else
+   * the cursor. Take it before moving the cursor, hand it to `extendSelection` after. */
+  anchorInfo(): { pos: Pos; staff: number } | null {
+    const s = this.selection;
+    if (s && !s.wholeBars) return { pos: s.anchor, staff: s.anchorStaff };
+    const pos = this.cursorPos();
+    return pos && this.cursor ? { pos, staff: this.cursor.staff } : null;
+  }
+
+  /** Selects from `anchor` to the cursor, on the staves between the anchor's and the cursor's. */
+  extendSelection(anchor: { pos: Pos; staff: number }): void {
+    const focus = this.cursorPos();
+    const c = this.cursor;
+    if (!focus || !c) return;
+    this.selection = {
+      anchor: anchor.pos,
+      anchorStaff: anchor.staff,
+      focus,
+      staves: [Math.min(anchor.staff, c.staff), Math.max(anchor.staff, c.staff)],
+      voices: 15,
+      pieces: null,
+      wholeBars: false,
+    };
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Sets the selection from two places and the staves between them (rubber band). */
+  selectRange(anchor: Pos, focus: Pos, staves: [number, number]): void {
+    this.selection = { anchor, anchorStaff: staves[0], focus, staves, voices: 15, pieces: null, wholeBars: false };
+    this.notifyTarget();
     this.requestDraw();
   }
 
   clearSelection(): void {
+    if (!this.selection) return;
     this.selection = null;
-    this.anchor = null;
+    this.notifyTarget();
     this.requestDraw();
   }
 
-  /** The next Shift move or Shift click starts a new selection at the cursor. */
-  dropAnchor(): void {
-    this.anchor = null;
+
+  /** The selection in the binary form commands use, or null. */
+  selectionRef(): SelectionRef | null {
+    const s = this.selection;
+    const system = this.system;
+    if (!s || !system) return null;
+    const [a, b] = this.selectionOrder(s);
+    const staves: Id[] = [];
+    for (let k = s.staves[0]; k <= s.staves[1]; k++) {
+      if (system.modelStaves[k]) staves.push(system.modelStaves[k].id);
+    }
+    return {
+      startBar: s.wholeBars ? system.masterBars[a.column] : a.bar,
+      startBeat: s.wholeBars ? null : a.beat,
+      endBar: s.wholeBars ? system.masterBars[b.column] : b.bar,
+      endBeat: s.wholeBars ? null : b.beat,
+      staves,
+      voices: s.voices,
+      pieces: s.pieces,
+      wholeBars: s.wholeBars,
+    };
   }
 
   private drawPlayhead(): void {
@@ -618,49 +951,89 @@ export class ScoreView {
 
   // ---- Cursor ----------------------------------------------------------------------------
 
-  /** The beat the cursor is on, in the column data as it is now. */
+  /** The beat the cursor is on, in the column data as it is now; null at an end slot. */
   cursorBeat(): { beat: Beat; column: ColumnData; index: number } | null {
     const cursor = this.cursor;
-    if (!cursor) return null;
+    if (!cursor?.beat) return null;
     const column = this.columns.get(cursor.column);
     if (!column) return null;
-    const index = column.beats.findIndex((b) => b.staff === cursor.staff && sameId(b.id, cursor.beat));
+    const index = column.beats.findIndex((b) => b.staff === cursor.staff && sameId(b.id, cursor.beat!));
     return index < 0 ? null : { beat: column.beats[index], column, index };
   }
 
-  /** After a column was laid out again: the cursor's beat may be at another index. */
+  /** After a column was laid out again: the cursor's beat may be at another index, or gone
+   * (an undo took it away): then the cursor is at the end slot of its bar. */
   private refind(cursor: Cursor): Cursor | null {
+    if (!cursor.beat) return cursor;
     for (const column of [cursor.column, cursor.column - 1, cursor.column + 1]) {
       const data = this.columns.get(column);
-      if (data?.beats.some((b) => b.staff === cursor.staff && sameId(b.id, cursor.beat))) {
+      if (data?.beats.some((b) => b.staff === cursor.staff && sameId(b.id, cursor.beat!))) {
         return { ...cursor, column };
       }
     }
-    return cursor;
+    return this.columns.has(cursor.column) ? { ...cursor, beat: null } : cursor;
   }
 
-  /** The note on the cursor's string, if there is one. */
-  private cursorNote(): Note | null {
+  /** The notes of a beat in the order the cursor's `string` indexes them: by string on a
+   * fretted staff, from the top of the staff down on a drum staff. */
+  notesOfBeat(column: ColumnData, beat: Beat): Note[] {
+    const notes = column.notes.slice(beat.firstNote, beat.firstNote + beat.noteCount);
+    if (this.system?.modelStaves[beat.staff]?.instrument === 1) notes.sort((a, b) => a.yStandard - b.yStandard);
+    return notes;
+  }
+
+  /** The note the cursor is on, if it is on one. */
+  cursorNote(): Note | null {
     const found = this.cursorBeat();
-    if (!found) return null;
-    const { beat, column } = found;
-    for (let k = 0; k < beat.noteCount; k++) {
-      const note = column.notes[beat.firstNote + k];
-      if (note.string === this.cursor!.string) return note;
-    }
-    return null;
+    const cursor = this.cursor;
+    if (!found || !cursor) return null;
+    const notes = this.notesOfBeat(found.column, found.beat);
+    if (this.system?.modelStaves[cursor.staff]?.instrument === 1) return notes[cursor.string] ?? null;
+    return notes.find((n) => n.string === cursor.string) ?? null;
   }
 
-  /** Puts the cursor on whatever is under a point of the canvas (CSS pixels). */
-  click(cssX: number, cssY: number): void {
+  /** A cursor on a beat. */
+  cursorOn(column: ColumnData, beat: Beat, string: number): Cursor {
+    return {
+      staff: beat.staff,
+      column: column.index,
+      bar: column.bars[beat.bar].id,
+      voice: beat.voice,
+      beat: beat.id,
+      string,
+    };
+  }
+
+  /** A cursor at the end slot of a voice of a staff in a column, or null if the staff has no bar there. */
+  endSlot(column: ColumnData, staff: number, voice: number, string = 255): Cursor | null {
+    const bar = this.barOf(column, staff);
+    return bar ? { staff, column: column.index, bar: bar.id, voice, beat: null, string } : null;
+  }
+
+  /** The cursor in the form commands carry. */
+  cursorRef(): CursorRef | null {
+    const c = this.cursor;
+    const staff = c && this.system?.modelStaves[c.staff];
+    if (!c || !staff) return null;
+    return { staff: staff.id, bar: c.bar, voice: c.voice, beat: c.beat, string: c.string };
+  }
+
+  /** The x (in the column) the cursor is at. */
+  private cursorX(column: ColumnData, cursor: Cursor): number {
+    const found = this.cursorBeat();
+    return found ? found.beat.x : this.endSlotX(column, cursor);
+  }
+
+  /** What is under a point of the canvas (CSS pixels), or null. */
+  hit(cssX: number, cssY: number): Hit | null {
     const system = this.system;
-    if (!system) return;
+    if (!system) return null;
     let x = this.x + cssX / this.scale;
     let y = this.y + cssY / this.scale;
     let columnIndex: number;
     if (this.isPage) {
       const k = Math.floor((y - PAGE_MARGIN) / this.pitch);
-      if (k < 0 || k >= this.systems.length) return;
+      if (k < 0 || k >= this.systems.length) return null;
       y -= this.systemTop(k);
       x -= PAGE_MARGIN;
       // The column whose left edge is the last one before x (the first column takes the start).
@@ -670,41 +1043,77 @@ export class ScoreView {
     } else {
       columnIndex = this.columnAt(x);
     }
-    const staffIndex = system.staves.findIndex((s) => y >= s.top - 3 && y <= s.top + (s.lines - 1) * s.lineSpacing + 3);
-    if (staffIndex < 0) return;
-    const staff = system.staves[staffIndex];
+    const drawn = system.staves.findIndex((s) => y >= s.top - 3 && y <= s.top + (s.lines - 1) * s.lineSpacing + 3);
+    if (drawn < 0) return null;
+    const staff = system.staves[drawn];
     const column = this.columns.get(columnIndex);
-    if (!column) return;
+    if (!column) return null;
     const local = x - this.offsets[columnIndex];
+    const bar = this.barOf(column, staff.model);
+    if (!bar) return null;
+    const halfSpace = Math.round((y - staff.top) / (staff.lineSpacing / 2));
+    const preferred = this.cursor?.voice ?? 0;
     let best: Beat | null = null;
     for (const beat of column.beats) {
-      if (beat.staff !== staff.model) continue;
-      if (!best || Math.abs(beat.x - local) < Math.abs(best.x - local)) best = beat;
+      if (beat.staff !== staff.model || !sameId(column.bars[beat.bar].id, bar.id)) continue;
+      const nearer = !best || Math.abs(beat.x - local) < Math.abs(best.x - local) - 0.01;
+      const tie = best && Math.abs(Math.abs(beat.x - local) - Math.abs(best.x - local)) <= 0.01;
+      if (nearer || (tie && beat.voice === preferred && best!.voice !== preferred)) best = beat;
     }
-    if (!best) return;
+    if (!best) {
+      const cursor = this.endSlot(column, staff.model, preferred);
+      return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
+    }
+    const voiceBeats = this.beatsOf(column, staff.model, bar.id, best.voice);
+    const last = voiceBeats[voiceBeats.length - 1];
+    if (local > last.x1 + 0.5 && !(bar.full & (1 << best.voice))) {
+      const cursor = this.endSlot(column, staff.model, best.voice);
+      return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
+    }
     let string = 0;
+    let note: Note | null = null;
     const model = system.modelStaves[staff.model];
+    const notes = this.notesOfBeat(column, best);
     if (staff.kind === StaffKind.Tab) {
       const line = Math.round((y - staff.top) / staff.lineSpacing);
       string = Math.max(0, Math.min(staff.lines - 1, staff.lines - 1 - line));
+      note = notes.find((n) => n.string === string && Math.abs(n.yTab - y) < 0.9) ?? null;
+    } else if (model.instrument === 1) {
+      // Drums: the note nearest to the pointer, by its height on the staff.
+      string = notes.length > 0 ? 0 : 255;
+      let nearest = Infinity;
+      notes.forEach((n, k) => {
+        const distance = Math.abs(n.yStandard - y);
+        if (distance < nearest) {
+          nearest = distance;
+          string = k;
+          note = distance < 0.9 ? n : null;
+        }
+      });
     } else if (model.instrument === 0) {
       // Standard notation of a fretted instrument: the nearest note's string.
       let nearest = Infinity;
-      for (let k = 0; k < best.noteCount; k++) {
-        const note = column.notes[best.firstNote + k];
-        const distance = Math.abs(note.yStandard - y);
-        if (note.string !== 255 && distance < nearest) {
+      for (const n of notes) {
+        const distance = Math.abs(n.yStandard - y);
+        if (n.string !== 255 && distance < nearest) {
           nearest = distance;
-          string = note.string;
+          string = n.string;
+          note = distance < 0.9 ? n : null;
         }
       }
     }
-    this.cursor = { staff: staff.model, column: columnIndex, beat: best.id, string };
-    this.lastDigit = null;
-    this.requestDraw();
+    return { cursor: this.cursorOn(column, best, string), note, drawn, halfSpace, local };
   }
 
-  /** Puts the cursor on the first note of a fretted staff in view (for the benchmark). */
+  /** Puts the cursor on whatever is under a point of the canvas (CSS pixels). */
+  click(cssX: number, cssY: number): Hit | null {
+    const hit = this.hit(cssX, cssY);
+    if (hit) this.setCursor(hit.cursor);
+    this.requestDraw();
+    return hit;
+  }
+
+  /** The beats of fretted staves with notes, in view (for the benchmark). */
   beatsWithNotes(): { column: number; beat: Beat; note: Note }[] {
     const result: { column: number; beat: Beat; note: Note }[] = [];
     const [first, last] = this.visibleColumns();
@@ -724,66 +1133,146 @@ export class ScoreView {
   setCursor(cursor: Cursor): void {
     this.cursor = cursor;
     this.lastDigit = null;
+    this.notifyTarget();
   }
 
+  /** Moves the cursor like the arrow keys do; `bar`: by bars. Beyond the last beat of a bar
+   * that isn't full comes the end slot, where typing adds a beat. */
   move(dx: number, dy: number, bar: boolean): void {
-    const found = this.cursorBeat();
     const system = this.system;
-    if (!found || !system) return;
-    const cursor = this.cursor!;
+    const cursor = this.cursor;
+    if (!system || !cursor) return;
+    const column = this.columns.get(cursor.column);
+    if (!column) return;
     const model = system.modelStaves[cursor.staff];
+    const found = this.cursorBeat();
     if (dy !== 0) {
+      let moved = false;
       if (model.tab >= 0) {
         const strings = system.staves[model.tab].lines;
-        const string = cursor.string - dy; // up = higher string
+        const string = (cursor.string === 255 ? 0 : cursor.string) - dy; // up = higher string
         if (string >= 0 && string < strings) {
           this.cursor = { ...cursor, string };
-        } else {
-          this.moveToStaff(cursor.staff + dy, found.beat.x, found.column);
+          moved = true;
         }
-      } else {
-        this.moveToStaff(cursor.staff + dy, found.beat.x, found.column);
+      } else if (model.instrument === 1 && found) {
+        const count = found.beat.noteCount;
+        const string = cursor.string === 255 ? (dy > 0 ? -1 : count) : cursor.string;
+        if (string + dy >= 0 && string + dy < count) {
+          this.cursor = { ...cursor, string: string + dy };
+          moved = true;
+        }
       }
+      if (!moved) this.moveToStaff(cursor.staff + dy, this.cursorX(column, cursor), column, dy);
+    } else if (bar) {
+      this.moveToColumn(cursor.column + dx, "first");
     } else {
-      let columnIndex = found.column.index;
-      let target: Beat | null = null;
-      if (bar) {
-        columnIndex += dx;
-        const column = this.columns.get(columnIndex);
-        target = column?.beats.find((b) => b.staff === cursor.staff && b.voice === found.beat.voice) ?? null;
-      } else {
-        const same = (b: Beat) => b.staff === cursor.staff && b.voice === found.beat.voice;
-        const beats = found.column.beats.filter(same).sort((a, b) => a.x - b.x);
-        const position = beats.findIndex((b) => sameId(b.id, found.beat.id));
-        target = beats[position + dx] ?? null;
-        while (!target) {
-          columnIndex += dx;
-          const column = this.columns.get(columnIndex);
-          if (!column) break;
-          const others = column.beats.filter(same).sort((a, b) => a.x - b.x);
-          target = (dx > 0 ? others[0] : others[others.length - 1]) ?? null;
+      const beats = this.beatsOf(column, cursor.staff, cursor.bar, cursor.voice);
+      let at = beats.length;
+      if (cursor.beat) at = Math.max(0, beats.findIndex((b) => sameId(b.id, cursor.beat!)));
+      const target = at + dx;
+      if (target >= 0 && target < beats.length) {
+        this.cursor = this.cursorOn(column, beats[target], cursor.string);
+      } else if (target === beats.length && dx > 0 && cursor.beat) {
+        const row = this.barOf(column, cursor.staff);
+        if (row && !(row.full & (1 << cursor.voice))) {
+          this.cursor = { ...cursor, beat: null };
+        } else {
+          this.moveToColumn(cursor.column + 1, "first");
         }
+      } else {
+        this.moveToColumn(cursor.column + dx, dx > 0 ? "first" : "last");
       }
-      if (target) this.cursor = { ...cursor, column: columnIndex, beat: target.id };
     }
     this.lastDigit = null;
     this.scrollToCursor();
+    this.notifyTarget();
     this.requestDraw();
   }
 
-  private moveToStaff(staff: number, x: number, column: ColumnData): void {
-    if (!this.system || staff < 0 || staff >= this.system.modelStaves.length) return;
+  /** The cursor to the first or last beat of its voice in another bar, or its end slot if
+   * the bar has none (or the first beat of the next bar from a full one). */
+  private moveToColumn(index: number, which: "first" | "last"): void {
+    const cursor = this.cursor;
+    const column = this.columns.get(index);
+    if (!cursor || !column) return;
+    const beats = this.beatsOf(column, cursor.staff, this.barOf(column, cursor.staff)?.id ?? cursor.bar, cursor.voice);
+    const beat = which === "first" ? beats[0] : beats[beats.length - 1];
+    if (beat) this.cursor = this.cursorOn(column, beat, cursor.string);
+    else {
+      const slot = this.endSlot(column, cursor.staff, cursor.voice, cursor.string);
+      if (slot) this.cursor = slot;
+    }
+  }
+
+  /** Home and End: the first beat or the end slot of the bar; with `song`, of the whole song. */
+  moveToEdge(end: boolean, song: boolean): void {
+    const cursor = this.cursor;
+    if (!cursor) return;
+    if (song) {
+      const count = this.system?.masterBars.length ?? 1;
+      const index = end ? count - 1 : 0;
+      if (!this.columns.has(index)) return;
+      if (end) {
+        const slot = this.endSlot(this.columns.get(index)!, cursor.staff, cursor.voice, cursor.string);
+        if (slot) this.cursor = slot;
+      } else {
+        this.moveToColumn(index, "first");
+      }
+    } else if (end) {
+      this.cursor = { ...cursor, beat: null };
+    } else {
+      this.moveToColumn(cursor.column, "first");
+    }
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Edits another voice: the cursor goes to that voice's beat nearest in x, else its end slot. */
+  setVoice(voice: number): void {
+    const cursor = this.cursor;
+    const column = cursor && this.columns.get(cursor.column);
+    if (!cursor || !column || cursor.voice === voice) return;
+    const x = this.cursorX(column, cursor);
     let best: Beat | null = null;
-    for (const beat of column.beats) {
-      if (beat.staff !== staff) continue;
+    for (const beat of this.beatsOf(column, cursor.staff, cursor.bar, voice)) {
       if (!best || Math.abs(beat.x - x) < Math.abs(best.x - x)) best = beat;
     }
-    if (best) this.cursor = { staff, column: column.index, beat: best.id, string: 0 };
+    const next = best ? this.cursorOn(column, best, cursor.string) : this.endSlot(column, cursor.staff, voice, cursor.string);
+    if (next) this.cursor = next;
+    this.lastDigit = null;
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  private moveToStaff(staff: number, x: number, column: ColumnData, dy: number): void {
+    const system = this.system;
+    if (!system || staff < 0 || staff >= system.modelStaves.length) return;
+    let best: Beat | null = null;
+    const voice = this.cursor?.voice ?? 0;
+    for (const beat of column.beats) {
+      if (beat.staff !== staff) continue;
+      const better = !best || Math.abs(beat.x - x) < Math.abs(best.x - x) - 0.01;
+      if (better || (best && beat.voice === voice && best.voice !== voice && Math.abs(beat.x - x) <= Math.abs(best.x - x))) best = beat;
+    }
+    const target = system.modelStaves[staff];
+    // Coming from above, the top string; from below, the bottom one.
+    const string = target.tab >= 0 ? (dy > 0 ? system.staves[target.tab].lines - 1 : 0) : target.instrument === 1 ? 0 : 255;
+    if (best) {
+      this.cursor = this.cursorOn(column, best, string);
+    } else {
+      const slot = this.endSlot(column, staff, 0, string);
+      if (slot) this.cursor = slot;
+    }
   }
 
   scrollToCursor(): void {
-    const found = this.cursorBeat();
-    if (!found) return;
+    const cursor = this.cursor;
+    const column = cursor && this.columns.get(cursor.column);
+    if (!cursor || !column) return;
+    const found = { column, beat: { x: this.cursorX(column, cursor) } };
     if (this.isPage) {
       const top = this.columnY(found.column.index);
       const height = this.system?.height ?? 0;
@@ -882,19 +1371,29 @@ export class ScoreView {
 
   // ---- Edits -----------------------------------------------------------------------------
 
+  /** Resolves when the edits queued so far are applied. */
+  settled(): Promise<void> {
+    return this.edits;
+  }
+
   /**
    * Queues an edit. Edits run one after another, each on the state the previous one left,
    * so fast typing never drops or reorders keys (plan §5.1). `eventTime` is the key event's
-   * timestamp, for the latency log.
+   * timestamp, for the latency log. `after` runs once the engine's answer is applied.
    */
-  enqueue(make: () => Command | null, eventTime: number): Promise<void> {
+  enqueue(
+    make: () => EditCommand | Uint8Array | null,
+    eventTime: number,
+    after?: () => void,
+  ): Promise<void> {
     this.edits = this.edits.then(async () => {
       const command = make();
       if (!command) return;
-      const buffer = await this.transport.edit(encodeCommand(command));
+      const buffer = await this.transport.edit(command instanceof Uint8Array ? command : encodeEdit(command));
       const response = performance.now();
       const update = decodeUpdate(buffer);
       this.apply(update);
+      after?.();
       this.drawNow();
       const drawn = performance.now();
       const frame = await nextFrame();
@@ -912,64 +1411,68 @@ export class ScoreView {
     return this.edits;
   }
 
-  digit(digit: number, eventTime: number): Promise<void> {
+  /**
+   * Queues an editor command at the cursor as it is when the command runs. `selection`: the
+   * command works on the selected beats if there are any.
+   */
+  edit(
+    code: EditCode,
+    eventTime: number,
+    options: { a?: number; b?: number; c?: number; flags?: number; selection?: boolean; text?: string } = {},
+  ): Promise<void> {
+    // The selection is the one at the time of the call: the caller may clear it at once.
+    const selection = options.selection ? this.selectionRef() : null;
     return this.enqueue(() => {
-      const found = this.cursorBeat();
-      const system = this.system;
-      if (!found || !system) return null;
-      const cursor = this.cursor!;
-      const model = system.modelStaves[cursor.staff];
-      if (model.instrument !== 0) return null;
-      let fret = digit;
-      const last = this.lastDigit;
-      if (
-        last &&
-        eventTime - last.time < DIGIT_WINDOW_MS &&
-        sameId(last.beat, cursor.beat) &&
-        last.string === cursor.string &&
-        last.fret * 10 + digit <= MAX_FRET
-      ) {
-        fret = last.fret * 10 + digit;
-      }
-      this.lastDigit = { time: eventTime, fret, beat: cursor.beat, string: cursor.string };
-      const note = this.cursorNote();
-      const bar = found.column.bars[found.beat.bar];
-      return {
-        kind: CommandKind.SetFret,
-        voice: found.beat.voice,
-        string: cursor.string,
-        fret,
-        staff: model.id,
-        bar: bar.id,
-        beat: found.beat.id,
-        note: note?.id ?? null,
-      };
+      const cursor = this.cursorRef();
+      if (!cursor) return null;
+      const command: EditCommand = { code, cursor, a: options.a, b: options.b, c: options.c, flags: options.flags };
+      if (selection) command.selection = selection;
+      if (options.text !== undefined) command.text = options.text;
+      return command;
     }, eventTime);
   }
 
-  remove(eventTime: number): Promise<void> {
-    return this.enqueue(() => {
-      const found = this.cursorBeat();
-      const note = this.cursorNote();
-      if (!found || !note || !this.system) return null;
-      return {
-        kind: CommandKind.RemoveNote,
-        voice: found.beat.voice,
-        string: note.string,
-        fret: 0,
-        staff: this.system.modelStaves[this.cursor!.staff].id,
-        bar: found.column.bars[found.beat.bar].id,
-        beat: found.beat.id,
-        note: note.id,
-      };
-    }, eventTime);
-  }
-
-  history(kind: CommandKind.Undo | CommandKind.Redo, eventTime: number): Promise<void> {
-    const none: Id = [0, 0, 0];
+  /** A digit key: a fret on a fretted staff, a General MIDI drum number on a drum staff. Two
+   * digits typed within `DIGIT_WINDOW_MS` on the same beat and string make one number. */
+  type(digit: number, eventTime: number): Promise<void> {
     return this.enqueue(
-      () => ({ kind, voice: 0, string: 0, fret: 0, staff: none, bar: none, beat: none, note: null }),
+      () => {
+        const cursor = this.cursorRef();
+        const c = this.cursor;
+        const model = c && this.system?.modelStaves[c.staff];
+        if (!cursor || !c || !model || model.instrument === 2) return null;
+        const max = model.instrument === 1 ? 127 : this.maxFret;
+        const last = this.lastDigit;
+        let value = digit;
+        if (
+          last?.beat &&
+          eventTime - last.time < DIGIT_WINDOW_MS &&
+          c.beat &&
+          sameId(last.beat, c.beat) &&
+          last.string === c.string &&
+          last.value * 10 + digit <= max
+        ) {
+          value = last.value * 10 + digit;
+        }
+        this.lastDigit = { time: eventTime, value, beat: c.beat, string: c.string };
+        if (model.instrument === 0) this.lastFret = value;
+        return { code: EditCode.SetFret, cursor, a: value };
+      },
       eventTime,
+      // The beat to combine with is the one after the update: at an end slot the first digit
+      // makes it.
+      () => {
+        if (this.lastDigit && this.cursor) this.lastDigit.beat = this.cursor.beat;
+      },
     );
+  }
+
+  /** Undo or redo (the toolbar buttons and keys). The cursor stays where it is. */
+  history(code: EditCode.Undo | EditCode.Redo, eventTime: number): Promise<void> {
+    return this.enqueue(() => {
+      const none: Id = [0, 0, 0];
+      const cursor = this.cursorRef() ?? { staff: none, bar: none, voice: 0, beat: null, string: 255 };
+      return { code, cursor };
+    }, eventTime);
   }
 }

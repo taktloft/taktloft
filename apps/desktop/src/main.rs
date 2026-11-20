@@ -297,6 +297,91 @@ fn edit(
     Ok(response)
 }
 
+// ---- Editing (M2) ------------------------------------------------------------------------
+
+/// Copies a selection (raw bytes, `engine::edit`) into the engine's clipboard. Answers with
+/// JSON: `{"text": ASCII tab, "bars": n, "staves": n}`.
+#[tauri::command]
+fn copy(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("a selection is raw bytes".into());
+    };
+    with_engine(&state, |engine| engine.copy(bytes))?.map_err(|e| e.to_string())
+}
+
+/// What the editor needs to know about the engine, as JSON.
+#[tauri::command]
+fn editor_info() -> String {
+    engine::editor_info()
+}
+
+/// A refusal of the editor panels' API as the error of a command: JSON `{"problem": code,
+/// "detail": text}`; anything else its text.
+fn api_error(error: engine::Error) -> String {
+    match error {
+        engine::Error::Rejected(problem, detail) => serde_json::json!({
+            "problem": problem as u32,
+            "detail": detail,
+        })
+        .to_string(),
+        other => other.to_string(),
+    }
+}
+
+/// What the inspector shows for the cursor or the selection (JSON; see `engine::api`).
+#[tauri::command]
+fn inspect(state: State<'_, AppState>, request: String) -> Result<String, String> {
+    with_engine(&state, |engine| engine.inspect(&request))?.map_err(api_error)
+}
+
+/// Applies the inspector's changes; the answer is the update, like an edit's. Runs on the main
+/// thread like `edit`.
+#[tauri::command]
+fn inspect_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: String,
+) -> Result<Response, String> {
+    let message = with_engine(&state, |engine| engine.inspect_set(&request))?.map_err(api_error)?;
+    after_write(&app, &state);
+    Ok(Response::new(message))
+}
+
+/// The hits of a drum track on a grid (JSON).
+#[tauri::command]
+fn drum_grid(state: State<'_, AppState>, request: String) -> Result<String, String> {
+    with_engine(&state, |engine| engine.drum_grid(&request))?.map_err(api_error)
+}
+
+/// Sets or clears one hit of the drum grid; the answer is the update.
+#[tauri::command]
+fn drum_grid_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: String,
+) -> Result<Response, String> {
+    let message =
+        with_engine(&state, |engine| engine.drum_grid_set(&request))?.map_err(api_error)?;
+    after_write(&app, &state);
+    Ok(Response::new(message))
+}
+
+/// The sections of the song (JSON).
+#[tauri::command]
+fn sections(state: State<'_, AppState>) -> Result<String, String> {
+    with_engine(&state, |engine| engine.sections())
+}
+
+/// After a write: music that plays is cued again, so the change is heard.
+fn after_write(app: &AppHandle, state: &State<'_, AppState>) {
+    if state.playing.load(Ordering::Relaxed) {
+        cue_edit(
+            app.clone(),
+            state.latest_edit.fetch_add(1, Ordering::SeqCst) + 1,
+        );
+    }
+}
+
 /// Cues the song as it is now into the music that plays, on another thread: the edit's answer
 /// doesn't wait for the compile, and when edits come faster than it runs, only the latest is
 /// compiled (`number` is this edit's).
@@ -1105,6 +1190,13 @@ fn main() -> ExitCode {
             columns,
             tracks,
             edit,
+            copy,
+            editor_info,
+            inspect,
+            inspect_set,
+            drum_grid,
+            drum_grid_set,
+            sections,
             play,
             mixer,
             set_mixer,

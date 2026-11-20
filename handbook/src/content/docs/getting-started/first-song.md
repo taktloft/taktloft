@@ -75,7 +75,8 @@ the same.
 
 :::note
 Changes are not saved yet: saving comes with the editor (milestone M2). All shortcuts are in
-the [shortcut reference](/reference/keyboard-shortcuts/).
+the [shortcut reference](/reference/keyboard-shortcuts/). More on typing notes, durations, rests,
+ties and effects: [enter tab](/how-to/enter-tab/).
 :::
 
 Next: [play the song](/getting-started/play/).

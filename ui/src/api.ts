@@ -1,0 +1,266 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The types of the engine's JSON API for the edit palette, the inspector and the drum grid
+// (crates/engine/src/api.rs). Reads return JSON; every write returns the binary update, which
+// the UI applies like the answer to an edit. IDs are text ("1f3a.2c"); a value that differs
+// across a selection is "mixed".
+
+export type Tri<T> = T | "mixed";
+
+export interface CursorJson {
+  staff: string;
+  bar: string;
+  voice: number;
+  beat: string | null;
+  string: number;
+}
+
+export interface SelectionJson {
+  startBar: string;
+  startBeat: string | null;
+  endBar: string;
+  endBeat: string | null;
+  staves: string[];
+  voices: number;
+  pieces: number[] | null;
+  wholeBars: boolean;
+}
+
+export type Target = { cursor: CursorJson } | { selection: SelectionJson };
+
+export type NoteValueName =
+  | "long"
+  | "doubleWhole"
+  | "whole"
+  | "half"
+  | "quarter"
+  | "eighth"
+  | "sixteenth"
+  | "thirtySecond"
+  | "sixtyFourth"
+  | "oneHundredTwentyEighth"
+  | "twoHundredFiftySixth";
+
+export interface DurationJson {
+  value: NoteValueName;
+  dots: number;
+  tuplet: [number, number] | null;
+}
+
+export type DynamicName = "ppp" | "pp" | "p" | "mp" | "mf" | "f" | "ff" | "fff";
+export const DYNAMIC_NAMES: DynamicName[] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
+
+export interface KeyJson {
+  accidentals: number;
+  minor: boolean;
+}
+
+export interface TempoJson {
+  beatsPerMinute: number;
+  /** The beat's length in whole notes: a quarter is [1, 4]. */
+  beatUnit: [number, number];
+  ramp: boolean;
+}
+
+export interface SectionJson {
+  id: string;
+  letter: string;
+  name: string;
+}
+
+export interface SongJson {
+  title: string;
+  subtitle: string;
+  artist: string;
+  album: string;
+  words: string;
+  music: string;
+  copyright: string;
+  tabber: string;
+  instructions: string;
+  notices: string;
+}
+
+export interface StaffJson {
+  id: string;
+  tuning: number[];
+  capo: number;
+}
+
+export interface PieceJson {
+  index: number;
+  name: string;
+  midi: number;
+  line: number;
+}
+
+export interface TrackJson {
+  id: string;
+  index: number;
+  name: string;
+  shortName: string;
+  color: string;
+  instrument: { kind: "fretted" | "drums" | "pitched"; gpType: string; program: number; pickup: string | null };
+  staves: StaffJson[];
+  drumPieces: PieceJson[];
+}
+
+export type TripletFeel = "none" | "triplet8th" | "triplet16th" | "dotted8th" | "dotted16th" | "scottish8th" | "scottish16th";
+
+export interface BarJson {
+  index: number;
+  id: string;
+  timeSignature: [number, number];
+  keySignature: KeyJson;
+  tempo: TempoJson | null;
+  tempoChangeHere: string | null;
+  section: SectionJson | null;
+  repeatStart: boolean;
+  repeatEnd: number | null;
+  alternateEndings: number;
+  tripletFeel: TripletFeel;
+  doubleBar: boolean;
+}
+
+export interface BeatsJson {
+  count: number;
+  duration: Tri<DurationJson>;
+  dynamic: Tri<DynamicName>;
+  rest: Tri<boolean>;
+  tremoloPicking: Tri<number>;
+  stroke: Tri<string | null>;
+  fade: Tri<string | null>;
+  slap: Tri<string | null>;
+  grace: Tri<string | null>;
+}
+
+export interface NotesJson {
+  count: number;
+  palmMute: Tri<boolean>;
+  letRing: Tri<boolean>;
+  dead: Tri<boolean>;
+  ghost: Tri<boolean>;
+  vibrato: Tri<boolean>;
+  hammerPull: Tri<boolean>;
+  tapped: Tri<boolean>;
+  tied: Tri<boolean>;
+  staccato: Tri<boolean>;
+  tenuto: Tri<boolean>;
+  accent: Tri<"none" | "accent" | "heavy">;
+  slide: Tri<"none" | "shift" | "legato">;
+  harmonic: Tri<string | null>;
+  bend: Tri<boolean>;
+  trill: Tri<number | null>;
+  dynamic: Tri<DynamicName | null>;
+}
+
+/** What the inspector shows for the cursor or the selection. */
+export interface Inspection {
+  song: SongJson;
+  track: TrackJson | null;
+  bar: BarJson | null;
+  beats: BeatsJson | null;
+  notes: NotesJson | null;
+  /** The duration the next typed beat gets. */
+  entry: DurationJson;
+}
+
+export type Scope = "bar" | "untilNextChange";
+export type TrackPreset = "electricGuitar" | "acousticGuitar" | "bass" | "drums" | "piano";
+
+export interface Changes {
+  duration?: DurationJson;
+  dynamic?: DynamicName;
+  noteEffects?: Partial<{
+    palmMute: boolean;
+    letRing: boolean;
+    dead: boolean;
+    ghost: boolean;
+    vibrato: boolean;
+    hammerPull: boolean;
+    tapped: boolean;
+    tied: boolean;
+    staccato: boolean;
+    tenuto: boolean;
+    accent: "none" | "accent" | "heavy";
+    slide: "none" | "shift" | "legato";
+    harmonic: string | null;
+    bend: boolean;
+    trill: number | null;
+    dynamic: DynamicName | null;
+  }>;
+  beatEffects?: Partial<{
+    tremoloPicking: number;
+    stroke: string | null;
+    fade: string | null;
+    slap: string | null;
+    grace: string | null;
+  }>;
+  timeSignature?: { value: [number, number]; scope: Scope };
+  keySignature?: { value: KeyJson; scope: Scope };
+  /** null removes the tempo change at the bar. */
+  tempo?: TempoJson | null;
+  /** null removes the section that starts at the bar. */
+  section?: { letter: string; name: string } | null;
+  bar?: Partial<{
+    repeatStart: boolean;
+    repeatEnd: number | null;
+    alternateEndings: number;
+    tripletFeel: TripletFeel;
+    doubleBar: boolean;
+  }>;
+  track?: Partial<{ track: string; name: string; shortName: string; color: string }>;
+  tuning?: { staff: string; strings: number[]; keep: "frets" | "pitches" };
+  capo?: { staff: string; fret: number; keep: "frets" | "pitches" };
+  song?: Partial<SongJson>;
+  addTrack?: { preset: TrackPreset; after?: string | null; name?: string };
+  removeTrack?: string;
+  moveTrack?: { track: string; before: string | null };
+}
+
+export interface InspectorSet {
+  target: Target;
+  set: Changes;
+}
+
+export interface DrumGridRequest {
+  track: string;
+  voice: number;
+  firstBar: number;
+  bars: number;
+  /** The grid step in whole notes: [1, 16]. */
+  step: [number, number];
+}
+
+export interface DrumGrid {
+  pieces: PieceJson[];
+  bars: { id: string; index: number; steps: number; timeSignature: [number, number] }[];
+  hits: { bar: number; step: number; piece: number; dynamic: DynamicName; accent: boolean; note: string }[];
+  offGrid: number;
+}
+
+export interface DrumGridSet {
+  track: string;
+  voice: number;
+  bar: string;
+  step: [number, number];
+  index: number;
+  piece: number;
+  /** null clears the hit. */
+  hit: { dynamic: DynamicName; accent: boolean } | null;
+}
+
+export interface SectionList {
+  sections: { id: string; letter: string; name: string; firstBar: number; bars: number }[];
+}
+
+/** A request the engine refused (HTTP 422, or the error of a Tauri command). */
+export class ProblemError extends Error {
+  constructor(
+    readonly problem: number,
+    readonly detail: string,
+  ) {
+    super(`problem ${problem}: ${detail}`);
+  }
+}

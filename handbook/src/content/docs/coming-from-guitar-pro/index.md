@@ -27,4 +27,8 @@ never changes the file you open.
   so Taktloft doesn't use it) and the mixer at the bottom (<kbd>F8</kbd>, Guitar Pro's global
   view). Drag any of them elsewhere, or press a key twice to hide it
   ([panels](/getting-started/panels/)).
+- **Some editing keys differ.** A tie is <kbd>T</kbd>, looping is <kbd>L</kbd>, voices are
+  <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd>, and pasting has three modes:
+  overwrite, insert and merge ([copy and paste](/how-to/copy-and-paste/#paste-modes)). Typing
+  at the **end slot** after the last beat of a bar adds a beat ([enter tab](/how-to/enter-tab/)).
 - **One long line.** For now the song is shown as one horizontal line; a page view follows.

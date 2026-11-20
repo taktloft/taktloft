@@ -14,7 +14,9 @@ sind. Die Abschnitte stehen in Gruppen:
 
 ## Song
 
-- **Informationen:** Titel und Dateiname des Songs.
+- **Informationen:** Titel, Untertitel, Interpret, Album, Copyright und wer die Tabulatur geschrieben
+  hat. Ändere ein Feld und drück <kbd>Eingabe</kbd> oder verlass es; jede Änderung ist ein
+  Rückgängig-Schritt.
 - **Spuren:** die Liste der Spuren. Klick auf eine Spur, um nur diese zu zeigen;
   <kbd>Strg</kbd>+Klick und <kbd>Umschalt</kbd>+Klick fügen weitere hinzu. Siehe [Spuren
   auswählen](/de/getting-started/first-song/#spuren-auswählen). Die Spur, die du anklickst, ist
@@ -28,18 +30,34 @@ Die Gruppe heißt wie die gewählte Spur. Wähle eine Spur, indem du sie in der 
 oder ihr Namensband im [Mischpult](/de/getting-started/play/#spuren-mischen). Ohne Auswahl zeigt
 sie die erste Spur.
 
-- **Spur:** Name und Instrument der Spur. Vorerst nur zum Lesen.
+- **Spur:** Name, Kurzname und Farbe der Spur und eine Taste, um die Spur zu entfernen
+  (Rückgängig holt sie zurück). Das Instrument wird angezeigt.
 - **Pegel und Panorama:** Fader, Pan-Regler, Mute und Solo der Spur, dieselben Bedienelemente wie
   auf ihrem Kanalzug im Mischpult.
 - **Klang:** was die Spur spielt: Automatisch, ein eingebauter Klang oder ein Instrument-Plugin
   mit eigenem Fenster ([Einen Klang für eine Spur wählen](/de/how-to/choose-a-sound/)).
 - **Effekte (Inserts):** die Plugins der Spur.
+- **Stimmung** (Gitarren und Bässe): die Tonhöhe jeder Saite mit Tasten für einen Halbton hoch
+  oder runter, die höchste Saite hinzufügen oder entfernen, und der Kapodaster. Wähle, ob die
+  Noten ihre **Bünde** oder ihre **Tonhöhen** behalten (sie werden neu gegriffen; lässt sich eine
+  Note auf der neuen Stimmung nicht spielen, ändert sich nichts). Noten auf einer entfernten
+  Saite werden gelöscht.
 
 ## Auswahl
 
-Wenn du etwas in den Noten auswählst, erscheint hier eine dritte Gruppe mit den Einzelheiten der
-Auswahl, sobald das Bearbeiten kommt. Stimmung und Spielweise einer Spur erscheinen dann auch in
-der Gruppe Spur.
+Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor oder Auswahl:
+
+- **Schläge:** Notenwert, Punkte, Tuplet, Dynamik und Pause. Bei einer Auswahl zeigt ein Wert,
+  der abweicht, *gemischt*; ein gewählter Wert gilt für alle gewählten Schläge.
+- **Noten:** die Effekte (Palm Mute, Ausklingen, tote Note, Geisternote, Vibrato, Hammer-on oder
+  Pull-off, Tapping, gebunden, Staccato, Tenuto, Bending, Akzent, Slide, Flageolett), jeder als
+  Kontrollkästchen, das *gemischt* sein kann.
+- **Takt:** Taktart, Tonart, Tempo, Abschnittsname und -buchstabe, Wiederholungen, doppelter
+  Taktstrich und Triolen-Feeling des Takts am Cursor. Eine neue Takt- oder Tonart gilt für die
+  Takte bis zur nächsten Änderung davon, oder nur für diesen Takt, wenn du es so wählst. Die
+  Bearbeitungspalette hat Takt- und Tonart und eine Abschnittstaste für denselben Takt.
+
+Die Spielweise einer Spur erscheint später in der Gruppe Spur.
 
 <kbd>Esc</kbd> führt zurück zu den Noten. Wie jeden Bereich kannst du den Inspektor
 [verschieben, als Reiter anordnen, schweben lassen oder in einem eigenen Fenster

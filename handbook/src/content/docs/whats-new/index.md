@@ -7,6 +7,19 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The inspector edits: song information, a track's name, colour, tuning and capo (the notes keep
+  their frets or their pitches), adding and removing tracks, and, for the cursor or the
+  selection, note value, dynamic, effects, time and key signature, tempo, sections and repeats
+  ([The inspector](/getting-started/inspector/)).
+- The **Drum grid** panel: set, clear and shade drum hits on a grid of steps, with a velocity
+  per hit ([Enter drums](/how-to/enter-drums/#the-drum-grid)).
+- Editing in the score, Guitar Pro style: type frets, note values, dots, triplets, rests, ties,
+  voices and effects on the keyboard, add and delete bars, click, drag and rubber-band with the
+  mouse, copy, cut and paste (overwrite, insert or merge), and duplicate bars. The edit palette
+  has all of it as buttons. See [Enter tab](/how-to/enter-tab/),
+  [Edit with the mouse](/how-to/edit-with-the-mouse/) and
+  [Copy and paste](/how-to/copy-and-paste/). The shortcut reference is now generated from the
+  program's own shortcut list.
 - Choose a sound for each track in the inspector's **Sound** section: Automatic, the General
   MIDI sound, the guitar with or without amp, the drum kit, or any VST3 or CLAP instrument (a
   synthesizer such as Surge XT, or a drum plugin with General MIDI drum notes) with its own
