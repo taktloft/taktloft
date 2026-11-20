@@ -1402,7 +1402,15 @@ passes** on Windows and the Linux desktop:
    its state after a restart, switching a track's sound while playing, live meters.
 5. The German texts of the new UI and handbook pages (written by Claude).
 
-Known gaps, not blocking: one song per window (no tabs or New/Close song yet); the kit's
+Added after the status above (2026-11-20): several songs per window, one per tab, with New
+song, Close song, switching, moving tabs and all tabs restored ([ADR 0007](adr/0007-native-file-format.md),
+"Tabs"); its owner check: item 6 below.
+
+6. Tabs in the desktop app: Ctrl+N, Ctrl+W, Ctrl+Tab (WebView2 and WebKitGTK may take some of
+   these keys for themselves), closing the window with unsaved changes in two tabs, plugins
+   coming back when a song returns to the front.
+
+Known gaps, not blocking: the kit's
 release asset (`kit-rock-1`) and the Release workflow wait for Actions minutes; Surge XT is
 not bundled (§21 question 8); palette buttons use text and Unicode, not music-font glyphs.
 

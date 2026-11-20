@@ -420,9 +420,18 @@
   "discardChanges": "Änderungen verwerfen",
   "cancel": "Abbrechen",
   "restored": "{name} ist wieder so, wie du es verlassen hast, mit deinen ungespeicherten Änderungen.",
-  "restoredFirst": "Dein ungespeicherter Song von letztem Mal ist geöffnet. {name} wurde nicht geöffnet; öffne die Datei wieder, wenn du fertig bist.",
   "restoreMissing": "{name} wurde nicht gefunden und nicht wiederhergestellt.",
   "newerFormat": "{name} wurde mit einer neueren Version von Taktloft gemacht. Aktualisiere Taktloft, um sie zu öffnen.",
   "cmdSave": "Den Song speichern",
-  "cmdSaveAs": "Den Song unter einem neuen Namen speichern"
+  "cmdSaveAs": "Den Song unter einem neuen Namen speichern",
+  "cmdNewSong": "Einen neuen Song in einem neuen Tab beginnen",
+  "cmdCloseSong": "Den Song im Vordergrund schließen",
+  "cmdNextSong": "Zum nächsten Song wechseln",
+  "cmdPreviousSong": "Zum vorigen Song wechseln",
+  "songTabs": "Offene Songs",
+  "newSong": "Neuer Song",
+  "newSongTooltip": "Einen neuen Song in einem neuen Tab beginnen (Strg+N)",
+  "closeSongTab": "{song} schließen (Strg+W)",
+  "untitledSong": "Unbenannt",
+  "newSongTrack": "Gitarre"
 }

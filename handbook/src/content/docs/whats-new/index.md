@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Several songs in one window, one per tab: **+** or <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new
+  song, opening a file adds a tab, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches, <kbd>Ctrl</kbd>+<kbd>W</kbd>
+  closes, and tabs can be dragged. Each song keeps its view, mixer and plugins; copy in one and
+  paste into another. All tabs come back after a restart
+  ([Work on several songs](/how-to/several-songs/)).
 - Save and open: **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) and **Save as…**
   (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) write Taktloft's own `.taktloft` files, with
   the mixer, the plugins and the sound choices inside. A Guitar Pro file is never changed.

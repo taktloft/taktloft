@@ -41,11 +41,18 @@ impl Workspace {
                 eprintln!("taking over the old settings: {error}");
             }
         }
+        let (score, saved) = self.for_player();
+        session.open_song(&score, saved);
+    }
+
+    /// What [`Session::open_song`] needs to play this song: the score and its mixer, inserts
+    /// and sounds. For hosts that let go of the song before they take the player.
+    pub fn for_player(&self) -> (model::Score, Option<SavedSong>) {
         let score = self.engine.document().score().clone();
         let saved = player::saved::from_mixer(&score, &|hash| {
             self.engine.blob(hash).map(|b| b.as_ref().clone())
         });
-        session.open_song(&score, saved);
+        (score, saved)
     }
 
     /// Writes what the player changed into the song (see [`Session::take_changed`]). Returns

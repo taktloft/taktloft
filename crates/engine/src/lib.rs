@@ -129,7 +129,9 @@ pub struct Engine {
     /// Per column: whether the UI has been sent it since the view started (page view: an edit
     /// sends only what the UI holds).
     sent: Vec<bool>,
-    /// Counts views: a new one starts when the layout is made from scratch.
+    /// Counts views: a new one starts when the layout is made from scratch. The numbers come
+    /// from one counter for all songs ([`next_generation`]), so the UI can tell a view of the
+    /// song in another tab from late answers about this one.
     generation: u32,
     open_timings: OpenTimings,
     /// What was copied last (the clipboard of this window).
@@ -242,6 +244,19 @@ impl Engine {
     /// The demo song ([`demo`]).
     pub fn demo() -> Engine {
         Engine::from_score(demo::score()).expect("the demo song is valid")
+    }
+
+    /// A new, empty song ([`demo::blank`]): one guitar track named `track`.
+    pub fn blank(track: &str) -> Engine {
+        Engine::from_score(demo::blank(track)).expect("the blank song is valid")
+    }
+
+    /// Another song of the window takes over from `from` (the user switched tabs): what was
+    /// copied there can be pasted here.
+    pub fn take_over_from(&mut self, from: &mut Engine) {
+        if from.clipboard.is_some() {
+            self.clipboard = from.clipboard.take();
+        }
     }
 
     /// Opens another Guitar Pro file in place of the current song: a new document with all
@@ -474,7 +489,7 @@ impl Engine {
     /// comes through [`Engine::columns`].
     pub fn view(&mut self, width: f32, mode: ViewMode) -> Vec<u8> {
         let started = Instant::now();
-        self.generation += 1;
+        self.generation = next_generation();
         self.mode = mode;
         self.page_width = width;
         self.sent = vec![false; self.layout.column_count()];
@@ -761,7 +776,7 @@ impl Engine {
                         self.layout.set_page(self.document.score(), self.page_width);
                     }
                     self.sent = vec![false; self.layout.column_count()];
-                    self.generation += 1;
+                    self.generation = next_generation();
                     flags |= FLAG_RESET;
                     columns.clear();
                     changed_natural.clear();
@@ -948,6 +963,13 @@ pub(crate) fn not_found(what: &'static str, id: model::Id) -> Error {
 
 /// What the editor needs to know about the engine, as JSON: `{"maxFret": n,
 /// "nativeExtension": "taktloft"}`.
+/// The number of the next view, counted for all songs of the process.
+fn next_generation() -> u32 {
+    use std::sync::atomic::{AtomicU32, Ordering};
+    static NEXT: AtomicU32 = AtomicU32::new(1);
+    NEXT.fetch_add(1, Ordering::Relaxed)
+}
+
 pub fn editor_info() -> String {
     format!(
         "{{\"maxFret\":{MAX_FRET},\"nativeExtension\":\"{}\"}}",

@@ -16,6 +16,11 @@ export interface SessionHooks {
   setFileName(name: string): void;
   showMessage(text: string): void;
   setStatus(text: string): void;
+  /** Before the window closes: asks about the unsaved changes of every song (the one in
+   * front is asked about by `confirmUnsaved`). True if the window may close. */
+  confirmAll(): Promise<boolean>;
+  /** Whether any song of the window has unsaved changes. */
+  anyDirty(): boolean;
 }
 
 export type Decision = "saved" | "discard" | "cancel";
@@ -30,6 +35,9 @@ export interface SessionHandle {
   confirmUnsaved(): Promise<Decision>;
   /** Sends the view to the host now (it does so once a second on its own). */
   sendView(): Promise<void>;
+  /** While another song comes to the front, the view isn't sent (it would go to the wrong
+   * song) and the dirty mark isn't asked for. */
+  hold(on: boolean): void;
 }
 
 const SYNC_MS = 1000;
@@ -37,8 +45,10 @@ const SYNC_MS = 1000;
 export function installSession(view: ScoreView, transport: Transport, hooks: SessionHooks): SessionHandle {
   let lastView = "";
   let saving = false;
+  let held = false;
 
   async function refreshDirty(): Promise<boolean> {
+    if (held) return view.dirty;
     try {
       const info = await transport.songInfo();
       if (info.dirty !== view.dirty) {
@@ -52,6 +62,7 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
   }
 
   async function sendView(): Promise<void> {
+    if (held) return;
     const state = view.viewState();
     const text = JSON.stringify(state);
     if (text === lastView) return;
@@ -122,12 +133,12 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
 
   // The host and the browser tell the user before the window goes.
   transport.onCloseRequested(() => {
-    void confirmUnsaved().then((decision) => {
-      if (decision !== "cancel") void transport.quit();
+    void hooks.confirmAll().then((ok) => {
+      if (ok) void transport.quit();
     });
   });
   window.addEventListener("beforeunload", (event) => {
-    if (view.dirty) {
+    if (view.dirty || hooks.anyDirty()) {
       event.preventDefault();
       event.returnValue = "";
     }
@@ -140,5 +151,11 @@ export function installSession(view: ScoreView, transport: Transport, hooks: Ses
     void refreshDirty();
   }, SYNC_MS);
 
-  return { save, refreshDirty, confirmUnsaved, sendView };
+  function hold(on: boolean): void {
+    held = on;
+    // The next view is sent whatever the last one was: it is another song's.
+    if (!on) lastView = "";
+  }
+
+  return { save, refreshDirty, confirmUnsaved, sendView, hold };
 }

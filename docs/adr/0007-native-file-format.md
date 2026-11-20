@@ -90,13 +90,29 @@ songs (file, imported file, demo, title, an opaque `view` from the UI: mode, zoo
 cursor, shown tracks) and `songs/<id>/journal.tkj`. At start each song comes back from its
 journal if that has unsaved changes, else from its file. A song whose file is gone and that
 has no journal is reported. A deliberate close deletes the journal and keeps the entry, so the
-next start opens the file again; a crash leaves the journal. The index can hold several
-songs; the apps open one per window for now.
+next start opens the file again; a crash leaves the journal. The index lists the songs in tab
+order and names the active one (`active`); a new song is marked `blank` and comes back from its
+journal, which a deliberate close keeps (it has no file), unless its changes were discarded.
+
+**Tabs** (added 2026-11-20). A window holds several songs, one per tab
+(`workspace::Tabs`). The host keeps the song in front where it kept the only song before, so
+every request about "the song" is unchanged; the other songs are parked in `Tabs`, and
+switching swaps the two. Before the swap the player's state (mixer, plugins with their state,
+sounds) is written into the outgoing song and playback stops; afterwards the incoming song is
+opened in the player (`Workspace::for_player`, taken without holding the song, since the
+cueing thread takes the player first). The engine's clipboard moves to the song in front, so
+a copy pastes into another song. View generations come from one counter for all engines, so
+the UI never mistakes a view of one song for another's. Opening a file adds a tab after the
+active one (an untouched new song or demo gives up its tab; a file that is open already comes
+to the front); closing the active tab brings its right neighbour, else its left one; the last
+tab closed is replaced by a new song. API: `GET /api/songs`, `POST /api/songs/{new,switch,close,move}`
+(devserver), `songs`, `new_song`, `switch_song`, `close_song`, `move_song` (desktop).
 
 **Unsaved changes.** The engine tracks `dirty` (set by every change, cleared by a save that
-saw the latest revision) and reports it in every update (`FLAG_DIRTY`). The window title shows
-it. Opening another song or closing the window with unsaved changes asks first (desktop:
-`close-requested` event; the host refuses to open over unsaved changes without `discard`).
+saw the latest revision) and reports it in every update (`FLAG_DIRTY`). The window title and
+the song's tab show it. Closing a tab or the window with unsaved changes asks first, song by
+song (desktop: `close-requested` event; the host refuses to close a tab with unsaved changes
+without `discard`). Opening a song never asks: it gets a tab.
 
 ## Open points
 

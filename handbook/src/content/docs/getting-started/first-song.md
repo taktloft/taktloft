@@ -12,11 +12,10 @@ sidebar:
 Press <kbd>Ctrl</kbd>+<kbd>O</kbd> or click **Open…** in the toolbar and choose a Taktloft
 song (`.taktloft`) or a Guitar Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
 arrow next to **Open…** lists the songs you opened recently (the last eight that still
-exist; desktop app only). Opening a song stops playback and replaces the song on screen; the
-cursor, selection and loop start fresh. If a file can't be opened, a message says why and the
-song you had stays as it was. If the old song has unsaved changes, Taktloft asks first
-whether to save them, throw them away or keep the song ([save and
-restore](/how-to/save-and-restore/)).
+exist; desktop app only). The song opens in a tab of its own, next to the songs you have open,
+and playback stops. If a file can't be opened, a message says why and the song you had stays in
+front. Tabs, new songs and switching between songs are explained in [work on several
+songs](/how-to/several-songs/).
 
 You can also start Taktloft with the song file:
 

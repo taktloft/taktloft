@@ -45,7 +45,7 @@ use tauri::{
     WindowEvent, Wry,
 };
 use tauri_plugin_dialog::DialogExt as _;
-use workspace::{SessionDir, Workspace};
+use workspace::{SessionDir, Tabs, Workspace};
 
 /// How many recent files are remembered.
 const RECENT: usize = 8;
@@ -55,8 +55,12 @@ const IMPORT_EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
 
 struct AppState {
     started: Instant,
-    /// The open song; filled by the loading thread, and commands wait for it.
+    /// The song in front (the active tab); filled by the loading thread, and commands wait
+    /// for it.
     engine: Mutex<Option<Result<Workspace, String>>>,
+    /// The other songs of the window. Taken before `engine` for anything that changes which
+    /// song is in front; never held with the player.
+    tabs: Mutex<Option<Tabs>>,
     loaded: Condvar,
     options: Options,
     player: Mutex<player::Session>,
@@ -85,8 +89,8 @@ struct AppState {
 /// What the start did about the last session, for `session_state`.
 #[derive(Clone, Default, serde::Serialize)]
 struct RestoreInfo {
-    /// The song and its unsaved changes came back from the session.
-    restored: bool,
+    /// Songs that came back from the session with unsaved changes (their names).
+    restored: Vec<String>,
     /// Songs of the session that could not be brought back (file names).
     missing: Vec<String>,
 }
@@ -131,11 +135,12 @@ struct Config {
 /// What was opened at start.
 #[derive(serde::Serialize)]
 struct StartFile {
-    /// The file name (none for the demo song).
+    /// The file name (none for the demo song), or the names of the songs that came back with
+    /// unsaved changes.
     name: Option<String>,
     /// Why it couldn't be opened; the demo song is shown instead.
     error: Option<OpenError>,
-    /// The song and its unsaved changes came back from the last session.
+    /// Songs and their unsaved changes came back from the last session.
     restored: bool,
     /// Songs of the last session that could not be brought back.
     missing: Vec<String>,
@@ -257,14 +262,14 @@ fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
     let error = state.start_error.lock().map_err(|e| e.to_string())?.clone();
     let restored = state.restored.lock().map_err(|e| e.to_string())?.clone();
     let name = match (&state.options.file, &error) {
+        _ if !restored.restored.is_empty() => Some(restored.restored.join(", ")),
         (Some(path), None) => Some(file_name(path)),
-        _ if restored.restored => with_workspace(&state, |ws| ws.name()).ok(),
         _ => None,
     };
     Ok(StartFile {
         name,
         error,
-        restored: restored.restored,
+        restored: !restored.restored.is_empty(),
         missing: restored.missing,
     })
 }
@@ -290,44 +295,202 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
     dialog.blocking_pick_file()?.into_path().ok()
 }
 
-/// Opens a song in place of the current one; stops playback and adds it to the recent files.
-/// With unsaved changes in the current song it refuses (`unsaved`) unless `discard`: the UI
-/// asks the user first.
+/// Opens a song in a new tab and brings it to the front (a song that is open already just
+/// comes to the front); stops playback and adds it to the recent files. An unchanged new song
+/// or demo gives up its tab.
 #[tauri::command(async)]
 fn open_path(
     app: AppHandle,
     state: State<'_, AppState>,
     path: PathBuf,
-    discard: Option<bool>,
 ) -> Result<Opened, OpenError> {
     let name = file_name(&path);
-    sync_song(&state);
-    if discard != Some(true) && with_workspace(&state, |ws| ws.engine.is_dirty()).unwrap_or(false) {
-        return Err(OpenError {
-            kind: "unsaved",
-            name,
-            detail: String::new(),
-        });
+    let mut tabs = state.tabs.lock().map_err(|e| internal(&name, e))?;
+    let tabs = tabs
+        .as_mut()
+        .ok_or_else(|| internal(&name, "no song yet"))?;
+    let open =
+        with_workspace(&state, |ws| tabs.find_file(ws, &path)).map_err(|e| internal(&name, e))?;
+    if let Some(id) = open {
+        if with_workspace(&state, |ws| ws.id() != id).unwrap_or(false) {
+            leave_song(&state);
+            let _ = with_workspace(&state, |ws| tabs.switch(ws, &id));
+            enter_song(&app, &state);
+        }
+        remember(&state, &path);
+        return Ok(Opened { name });
     }
     let (mut opened, key) = read_song(&path, state.session.get())?;
-    state.playing.store(false, Ordering::Relaxed);
-    // Stops playback; the new song's mixer and plugins are what the song says (or, for a
-    // Guitar Pro file, what was saved for the file before the native format).
-    let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
-    let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
-    opened.open_in_player(&mut session, state.settings_dir().as_deref(), key);
-    drop(session);
-    let score = opened.engine.document().score().clone();
-    let mut guard = state.engine().map_err(|e| internal(&name, e))?;
-    let old = guard.replace(Ok(opened));
-    drop(guard);
-    if let Some(Ok(old)) = old {
-        // The journal of the song that was replaced is no longer needed.
+    leave_song(&state);
+    // The new song's mixer and plugins are what the song says (or, for a Guitar Pro file,
+    // what was saved for the file before the native format).
+    {
+        let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
+        opened.open_in_player(&mut session, state.settings_dir().as_deref(), key);
+    }
+    let replaced =
+        with_workspace(&state, |ws| tabs.add(ws, opened)).map_err(|e| internal(&name, e))?;
+    if let Some(old) = replaced {
         old.discard();
     }
+    let score = with_engine(&state, |engine| engine.document().score().clone())
+        .map_err(|e| internal(&name, e))?;
+    let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
     prepare_playback(app, score, number);
     remember(&state, &path);
     Ok(Opened { name })
+}
+
+/// Before another song comes to the front: playback stops, and what the player holds of the
+/// song in front (mixer, plugins and their state, sounds) goes into it.
+fn leave_song(state: &AppState) {
+    state.playing.store(false, Ordering::Relaxed);
+    if let Ok(mut player) = state.player.lock() {
+        player.pause();
+        player.save_settings();
+    }
+    sync_song(state);
+}
+
+/// The song now in front goes into the player, and its playback is prepared. The song is
+/// let go before the player is taken.
+fn enter_song(app: &AppHandle, state: &AppState) {
+    let Ok((score, saved)) = with_workspace(state, |ws| ws.for_player()) else {
+        return;
+    };
+    if let Ok(mut player) = state.player.lock() {
+        player.open_song(&score, saved);
+    }
+    let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
+    prepare_playback(app.clone(), score, number);
+}
+
+/// The songs of the window, in tab order: `{"active": id, "songs": [{"id","name","file",
+/// "imported","dirty"}, ...]}`.
+#[tauri::command]
+fn songs(state: State<'_, AppState>) -> Result<String, String> {
+    let tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_ref().ok_or("no song yet")?;
+    with_workspace(&state, |ws| tabs.json(ws))
+}
+
+/// A new, empty song in a new tab (`track`: the name of its guitar track, in the user's
+/// language). Answers with the tabs.
+#[tauri::command(async)]
+fn new_song(app: AppHandle, state: State<'_, AppState>, track: String) -> Result<String, String> {
+    let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_mut().ok_or("no song yet")?;
+    leave_song(&state);
+    let song = Workspace::blank(&track, state.session.get());
+    if let Some(old) = with_workspace(&state, |ws| tabs.add(ws, song))? {
+        old.discard();
+    }
+    enter_song(&app, &state);
+    with_workspace(&state, |ws| tabs.json(ws))
+}
+
+/// Brings the tab `id` to the front. Answers with the tabs.
+#[tauri::command(async)]
+fn switch_song(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<String, String> {
+    let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_mut().ok_or("no song yet")?;
+    match with_workspace(&state, |ws| (ws.id() == id, tabs.song(ws, &id).is_some()))? {
+        (_, false) => return Err("no such song".into()),
+        (true, true) => {}
+        (false, true) => {
+            leave_song(&state);
+            with_workspace(&state, |ws| tabs.switch(ws, &id))?;
+            enter_song(&app, &state);
+        }
+    }
+    with_workspace(&state, |ws| tabs.json(ws))
+}
+
+/// Closes the tab `id`; refuses with `unsaved` if the song has unsaved changes, unless
+/// `discard` (the UI asks first). The last tab is replaced by a new song (`track`: its guitar
+/// track's name). Answers with the tabs.
+#[tauri::command(async)]
+fn close_song(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    id: String,
+    discard: bool,
+    track: String,
+) -> Result<String, String> {
+    let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_mut().ok_or("no song yet")?;
+    let in_front = with_workspace(&state, |ws| ws.id() == id)?;
+    if in_front {
+        // The player's changes count as changes of the song.
+        if let Ok(mut player) = state.player.lock() {
+            player.save_settings();
+        }
+        sync_song(&state);
+    }
+    let dirty = with_workspace(&state, |ws| tabs.song(ws, &id).map(|s| s.engine.is_dirty()))?
+        .ok_or("no such song")?;
+    if dirty && !discard {
+        return Err("unsaved".into());
+    }
+    if in_front {
+        leave_song(&state);
+    }
+    let session = state.session.get();
+    let closed = with_workspace(&state, |ws| {
+        tabs.close(ws, &id, || Workspace::blank(&track, session))
+    })?;
+    if let Some(closed) = closed {
+        closed.song.discard();
+        if closed.switched {
+            enter_song(&app, &state);
+        }
+    }
+    with_workspace(&state, |ws| tabs.json(ws))
+}
+
+/// Moves the tab `id` to position `to`. Answers with the tabs.
+#[tauri::command]
+fn move_song(state: State<'_, AppState>, id: String, to: usize) -> Result<String, String> {
+    let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_mut().ok_or("no song yet")?;
+    if !with_workspace(&state, |ws| tabs.move_to(ws, &id, to))? {
+        return Err("no such song".into());
+    }
+    with_workspace(&state, |ws| tabs.json(ws))
+}
+
+/// Closes every song as the app quits: the journals go (a new song's stays), the session
+/// keeps the tabs.
+fn close_all(state: &AppState) {
+    let tabs = state.tabs.lock().ok().and_then(|mut t| t.take());
+    if let Ok(mut guard) = state.engine.lock()
+        && let Some(Ok(workspace)) = guard.take()
+    {
+        workspace.close();
+    }
+    if let Some(tabs) = tabs {
+        tabs.close_all();
+    }
+}
+
+/// Whether any song of the window has unsaved changes. Doesn't wait for a song that is busy.
+fn any_dirty(state: &AppState) -> bool {
+    let Ok(tabs) = state.tabs.try_lock() else {
+        return false;
+    };
+    let Ok(guard) = state.engine.try_lock() else {
+        return false;
+    };
+    let Some(Ok(active)) = guard.as_ref() else {
+        return false;
+    };
+    let Some(tabs) = tabs.as_ref() else {
+        return active.engine.is_dirty();
+    };
+    let json: serde_json::Value = serde_json::from_str(&tabs.json(active)).unwrap_or_default();
+    json["songs"]
+        .as_array()
+        .is_some_and(|songs| songs.iter().any(|s| s["dirty"] == true))
 }
 
 /// Saves the song: to its file, else (or with `as_new`) after asking for a name in the save
@@ -422,19 +585,15 @@ fn view_state(state: State<'_, AppState>) -> Result<String, String> {
     })
 }
 
-/// Quits the app after the UI asked the user about unsaved changes: the song is closed (its
-/// journal deleted, the session keeps it) and the app exits.
+/// Quits the app after the UI asked the user about unsaved changes: the songs are closed
+/// (their journals deleted, the session keeps them) and the app exits.
 #[tauri::command]
 fn quit(app: AppHandle, state: State<'_, AppState>) {
     sync_song(&state);
     if let Ok(mut player) = state.player.lock() {
         player.pause();
     }
-    if let Ok(mut guard) = state.engine.lock()
-        && let Some(Ok(workspace)) = guard.take()
-    {
-        workspace.close();
-    }
+    close_all(&state);
     app.exit(0);
 }
 
@@ -1200,60 +1359,53 @@ fn remember(state: &AppState, path: &Path) {
     let _ = std::fs::write(file, text);
 }
 
-/// The song of the last session (with its unsaved changes), or the song given on the command
-/// line, or the demo song. A file that can't be opened leaves the demo song and the reason.
-fn load(state: &AppState) -> (Workspace, Option<player::SongKey>) {
+/// The songs of the last session (with their unsaved changes), each in its tab, and the song
+/// given on the command line in one more (or its tab, if it is open already); else the demo
+/// song. A file that can't be opened leaves the reason. Returns the song in front and the
+/// tabs.
+fn load(state: &AppState) -> (Workspace, Tabs, Option<player::SongKey>) {
     let session = state.session.get();
-    let mut restored = None;
+    let mut front = None;
     if let Some(dir) = session {
-        let (mut list, missing) = Workspace::restore(dir);
+        let (list, missing) = Workspace::restore(dir);
+        let names: Vec<String> = list
+            .iter()
+            .filter(|r| r.from_journal)
+            .map(|r| r.workspace.name())
+            .collect();
         if let Ok(mut info) = state.restored.lock() {
             info.missing = missing;
+            info.restored = names;
         }
-        if !list.is_empty() {
-            restored = Some(list.remove(0));
-        }
+        front = Tabs::from_restored(list).map(|(active, tabs, _)| (active, tabs));
     }
+    let (mut active, mut tabs) = front.unwrap_or_else(|| {
+        let demo = Workspace::demo(session);
+        let tabs = Tabs::new(&demo);
+        (demo, tabs)
+    });
     let Some(path) = &state.options.file else {
-        return match restored {
-            Some(r) => {
-                if let Ok(mut info) = state.restored.lock() {
-                    info.restored = true;
-                }
-                (r.workspace, None)
-            }
-            None => (Workspace::demo(session), None),
-        };
+        return (active, tabs, None);
     };
-    // Unsaved work comes first; the file can be opened from the app.
-    match restored {
-        Some(r) if r.from_journal => {
-            if let Ok(mut info) = state.restored.lock() {
-                info.restored = true;
-            }
-            if let Ok(mut start_error) = state.start_error.lock() {
-                *start_error = Some(OpenError {
-                    kind: "restoredFirst",
-                    name: file_name(path),
-                    detail: String::new(),
-                });
-            }
-            return (r.workspace, None);
-        }
-        Some(r) => r.workspace.discard(),
-        None => {}
+    if let Some(id) = tabs.find_file(&active, path) {
+        tabs.switch(&mut active, &id);
+        remember(state, path);
+        return (active, tabs, None);
     }
     match read_song(path, session) {
         Ok((workspace, key)) => {
             remember(state, path);
-            (workspace, key)
+            if let Some(old) = tabs.add(&mut active, workspace) {
+                old.discard();
+            }
+            (active, tabs, key)
         }
         Err(error) => {
             state.print(&format!("can't open {}: {}", path.display(), error.detail));
             if let Ok(mut start_error) = state.start_error.lock() {
                 *start_error = Some(error);
             }
-            (Workspace::demo(session), None)
+            (active, tabs, None)
         }
     }
 }
@@ -1318,6 +1470,7 @@ fn main() -> ExitCode {
     let state = AppState {
         started: Instant::now(),
         engine: Mutex::new(None),
+        tabs: Mutex::new(None),
         loaded: Condvar::new(),
         player: Mutex::new(session),
         options,
@@ -1372,7 +1525,8 @@ fn main() -> ExitCode {
             std::thread::spawn(move || {
                 let state = handle.state::<AppState>();
                 let started = Instant::now();
-                let (engine, key) = load(&state);
+                let (engine, tabs, key) = load(&state);
+                *state.tabs.lock().unwrap() = Some(tabs);
                 let score = engine.document().score().clone();
                 let timings = engine.open_timings();
                 state.print(&format!(
@@ -1417,22 +1571,12 @@ fn main() -> ExitCode {
                 sync_song(&state);
                 // Unsaved changes: the UI asks what to do (`close-requested`) and quits with
                 // the `quit` command. The journal keeps the changes in the meantime.
-                let dirty = state
-                    .engine
-                    .try_lock()
-                    .ok()
-                    .and_then(|g| g.as_ref().and_then(|r| r.as_ref().ok()).map(|w| w.engine.is_dirty()))
-                    .unwrap_or(false);
-                if dirty {
+                if any_dirty(&state) {
                     api.prevent_close();
                     let _ = window.emit("close-requested", ());
                     return;
                 }
-                if let Ok(mut guard) = state.engine.lock()
-                    && let Some(Ok(workspace)) = guard.take()
-                {
-                    workspace.close();
-                }
+                close_all(&state);
                 // The panels' windows go with the main window; without this the app would
                 // keep running with only a pop-out left.
                 for (label, popout) in window.app_handle().webview_windows() {
@@ -1454,6 +1598,11 @@ fn main() -> ExitCode {
         })
         .invoke_handler(tauri::generate_handler![
             config,
+            songs,
+            new_song,
+            switch_song,
+            close_song,
+            move_song,
             atlas,
             view,
             columns,

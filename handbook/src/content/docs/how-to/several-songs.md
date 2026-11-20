@@ -1,0 +1,57 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Work on several songs
+description: Open songs side by side in tabs, start a new song, switch, move and close tabs.
+---
+
+Every song you open gets a tab of its own, in the row of tabs above the score. The song whose tab
+is in front is the one you see, edit, play and mix; the others wait as you left them.
+
+## Start a new song
+
+Press <kbd>Ctrl</kbd>+<kbd>N</kbd> or click **+** at the end of the tabs. The new song has one
+guitar track in standard tuning, 16 empty bars of 4/4 at 120 beats per minute and no title; its
+tab says **Untitled** until you give it a title in the [inspector](/getting-started/inspector/)
+or save it. The cursor waits on the top string of the first bar: type a fret to start.
+
+## Open songs in tabs
+
+[Opening a song](/getting-started/first-song/) (<kbd>Ctrl</kbd>+<kbd>O</kbd>, **Open…**, a
+recent file or a file dropped on the window) puts it in a new tab next to the one in front, and
+brings it to the front. Nothing is closed, so nothing asks about unsaved changes. A song that is
+open already just comes to the front. A new song or the demo that you haven't changed gives its
+tab to the song you open.
+
+## Switch between songs
+
+Click a tab, or press <kbd>Ctrl</kbd>+<kbd>Tab</kbd> (or <kbd>Ctrl</kbd>+<kbd>Page down</kbd>)
+for the next tab and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd> (or
+<kbd>Ctrl</kbd>+<kbd>Page up</kbd>) for the previous one. When a tab has the focus, the arrow
+keys move to its neighbours.
+
+Switching stops playback. Each song keeps its own view (page or horizontal view, zoom, scroll
+position, cursor, shown tracks), its undo history, its mixer, plugins and sounds. Plugins of
+the song that comes to the front load again with their settings, which can take a moment.
+
+What you copy in one song can be pasted into another: copy, switch, paste.
+
+## Move and close tabs
+
+Drag a tab to put it somewhere else in the row.
+
+Close a song with the **×** on its tab, a middle click on the tab, or
+<kbd>Ctrl</kbd>+<kbd>W</kbd> (or <kbd>Ctrl</kbd>+<kbd>F4</kbd>) for the song in front. If the song
+has unsaved changes, it comes to the front and Taktloft asks: **Save**, **Discard changes** or
+**Cancel**. When the song in front closes, the tab to its right comes to the front, else the one
+to its left. Closing the last song leaves a new, empty one.
+
+The dot after a song's name on its tab shows unsaved changes, as in the toolbar.
+
+## When you close Taktloft
+
+Taktloft asks about every song with unsaved changes, one after the other. The next start opens
+all tabs again, in the same order and with the same song in front; after a crash, the unsaved
+changes of every song come back too ([save and restore](/how-to/save-and-restore/)).
+
+Related: [shortcuts](/reference/keyboard-shortcuts/).

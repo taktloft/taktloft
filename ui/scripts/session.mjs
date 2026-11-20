@@ -173,26 +173,21 @@ await third;
 await waitDirty(false);
 check("saving a restored song clears the mark", !(await dirty()));
 
-// ---- Opening another song asks first -------------------------------------------------------------------
+// ---- Opening another song opens a tab of its own; the first keeps its changes -----------------
 await typeFret((afterEdit + 1) % 10);
 await waitDirty(true);
-let chooser = page.waitForEvent("filechooser");
+const chooser = page.waitForEvent("filechooser");
 await page.keyboard.press("Control+o");
 await (await chooser).setFiles(fixture);
-await page.waitForSelector("#unsaved");
-check("the unsaved prompt has three buttons", (await page.locator("#unsaved button").count()) === 3);
-await page.locator("#unsaved button[data-choice=cancel]").click();
-await page.waitForTimeout(300);
-check("cancel keeps the song and its changes", (await firstFret()) === (afterEdit + 1) % 10 && (await dirty()));
-chooser = page.waitForEvent("filechooser");
-await page.keyboard.press("Control+o");
-await (await chooser).setFiles(fixture);
-await page.waitForSelector("#unsaved");
-await page.locator("#unsaved button[data-choice=discard]").click();
-await page.waitForFunction(() => document.getElementById("status").textContent.length > 0 && !document.getElementById("unsaved"));
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2, null, { timeout: 10000 });
 await page.waitForFunction(() => window.taktloft.view.system?.tracks.length > 0);
 await page.waitForTimeout(500);
-check("discarding opens the other song", !(await dirty()));
+check("opening another song doesn't ask", !(await page.$("#unsaved")));
+check("the other song opens in front, unchanged", !(await dirty()));
+check(
+  "the first song's tab keeps its unsaved mark",
+  await page.evaluate(() => document.querySelector("#song-tabs [role=tab]").dataset.dirty === "true"),
+);
 const info = await (await fetch(`${url}api/song`)).json();
 check("it is a Guitar Pro import", info.imported !== null && info.file === null, info);
 

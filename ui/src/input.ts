@@ -38,6 +38,9 @@ export type Action =
   | { kind: "open" }
   | { kind: "save" }
   | { kind: "saveAs" }
+  | { kind: "newSong" }
+  | { kind: "closeSong" }
+  | { kind: "switchSong"; step: number }
   | { kind: "edit"; code: string; a?: number; b?: number; c?: number; flags?: number }
   | { kind: "voice"; voice: number }
   | { kind: "copy" }
