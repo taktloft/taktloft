@@ -1371,6 +1371,11 @@ export class ScoreView {
 
   // ---- Edits -----------------------------------------------------------------------------
 
+  /** Resolves when the edits queued so far are applied. */
+  settled(): Promise<void> {
+    return this.edits;
+  }
+
   /**
    * Queues an edit. Edits run one after another, each on the state the previous one left,
    * so fast typing never drops or reorders keys (plan §5.1). `eventTime` is the key event's

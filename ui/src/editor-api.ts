@@ -1,0 +1,139 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// What the edit palette, the inspector and the drum grid use to work with the score: the
+// current target (cursor or selection), the engine's inspector data, writes that come back as
+// updates, and a way to run keymap commands. The panels never touch the view directly.
+
+import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, Inspection, Target } from "./api";
+import type { EditorHandle } from "./editor";
+import { idText } from "./protocol";
+import type { Transport } from "./transport";
+import type { ScoreView } from "./view";
+
+export interface EditorApi {
+  /** The current cursor or selection, or null before there is a cursor. */
+  /** `cursorOnly`: the cursor even when something is selected (the track's settings follow the cursor). */
+  target(cursorOnly?: boolean): Target | null;
+  inspect(cursorOnly?: boolean): Promise<Inspection | null>;
+  /** Applies changes to the target as one undo step. Throws `ProblemError` if refused. */
+  set(changes: Changes, cursorOnly?: boolean): Promise<void>;
+  /** Runs a keymap command by id (what the palette's buttons do). */
+  run(commandId: string): void;
+  /** Selects whole bars, 1-based and inclusive, as the user counts them. */
+  selectBars(first: number, last: number): void;
+  /** After every applied update (edit, undo, inspector or grid write). Returns the stop function. */
+  onChange(listener: () => void): () => void;
+  /** When the cursor or the selection moved. */
+  onTargetChange(listener: () => void): () => void;
+  drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
+  setDrumHit(change: DrumGridSet): Promise<void>;
+}
+
+export function createEditorApi(view: ScoreView, transport: Transport, editor: EditorHandle): EditorApi {
+  const target = (cursorOnly = false): Target | null => {
+    const selection = cursorOnly ? null : view.selectionRef();
+    if (selection) {
+      return {
+        selection: {
+          startBar: idText(selection.startBar),
+          startBeat: selection.startBeat && idText(selection.startBeat),
+          endBar: idText(selection.endBar),
+          endBeat: selection.endBeat && idText(selection.endBeat),
+          staves: selection.staves.map(idText),
+          voices: selection.voices,
+          pieces: selection.pieces,
+          wholeBars: selection.wholeBars,
+        },
+      };
+    }
+    const cursor = view.cursorRef();
+    if (!cursor) return null;
+    return {
+      cursor: {
+        staff: idText(cursor.staff),
+        bar: idText(cursor.bar),
+        voice: cursor.voice,
+        beat: cursor.beat && idText(cursor.beat),
+        string: cursor.string,
+      },
+    };
+  };
+  const fallback = (): Target | null => {
+    const system = view.system;
+    if (!system || !system.modelStaves[0] || !system.masterBars[0]) return null;
+    return { cursor: { staff: idText(system.modelStaves[0].id), bar: idText(system.masterBars[0]), voice: 0, beat: null, string: 255 } };
+  };
+  return {
+    target,
+    async inspect(cursorOnly) {
+      const t = target(cursorOnly);
+      return t ? transport.inspect(t) : null;
+    },
+    async set(changes, cursorOnly) {
+      // Song and track changes need no cursor: any bar and staff will do.
+      const t = target(cursorOnly) ?? fallback();
+      if (!t) return;
+      // Queued behind the edits in flight, so it sees what they left.
+      await view.settled();
+      view.applyExternal(await transport.inspectSet({ target: t, set: changes }));
+    },
+    run: (id) => editor.run(id),
+    selectBars: (first, last) => editor.selectBars(first - 1, last - 1),
+    onChange(listener) {
+      return view.onUpdate(listener);
+    },
+    onTargetChange(listener) {
+      return view.onTarget(listener);
+    },
+    drumGrid: (request) => transport.drumGrid(request),
+    async setDrumHit(change) {
+      await view.settled();
+      view.applyExternal(await transport.drumGridSet(change));
+    },
+  };
+}
+
+let current: EditorApi | null = null;
+const changeListeners = new Set<() => void>();
+const targetListeners = new Set<() => void>();
+
+/** The editor of this window (set by main.ts once the score view exists). */
+export function setEditorApi(api: EditorApi): void {
+  current = api;
+  api.onChange(() => changeListeners.forEach((l) => l()));
+  api.onTargetChange(() => targetListeners.forEach((l) => l()));
+  // Panels that were made before the editor was there ask again.
+  targetListeners.forEach((l) => l());
+}
+
+/**
+ * The editor of this window. Panels are made before the score view is, so this answers "no
+ * target" until `setEditorApi` was called, and listeners wait for it.
+ */
+export function editorApi(): EditorApi {
+  return {
+    target: (cursorOnly) => current?.target(cursorOnly) ?? null,
+    inspect: async (cursorOnly) => (current ? current.inspect(cursorOnly) : null),
+    set: async (changes, cursorOnly) => {
+      await current?.set(changes, cursorOnly);
+    },
+    run: (id) => current?.run(id),
+    selectBars: (first, last) => current?.selectBars(first, last),
+    onChange(listener) {
+      changeListeners.add(listener);
+      return () => changeListeners.delete(listener);
+    },
+    onTargetChange(listener) {
+      targetListeners.add(listener);
+      return () => targetListeners.delete(listener);
+    },
+    drumGrid: (request) => {
+      if (!current) return Promise.reject(new Error("the editor is not installed yet"));
+      return current.drumGrid(request);
+    },
+    setDrumHit: async (change) => {
+      await current?.setDrumHit(change);
+    },
+  };
+}

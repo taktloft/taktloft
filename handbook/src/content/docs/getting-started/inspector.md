@@ -13,7 +13,8 @@ The **Inspector** (**View** menu, or <kbd>F6</kbd>) is a panel on the right, mad
 
 ## Song
 
-- **Information:** the song's title and file name.
+- **Information:** the song's title, subtitle, artist, album, copyright and who tabbed it. Edit
+  a field and press <kbd>Enter</kbd> or leave it; each change is one undo step.
 - **Tracks:** the list of tracks. Click a track to show only that track; <kbd>Ctrl</kbd>+click
   and <kbd>Shift</kbd>+click add more. See [Choose which tracks to
   show](/getting-started/first-song/#choose-which-tracks-to-show). The track you click is also
@@ -26,17 +27,32 @@ The group is named after the chosen track. Choose a track by clicking it in the 
 clicking its name tape in the [mixer](/getting-started/play/#mix-the-tracks). Without a choice,
 it shows the first track.
 
-- **Track:** the track's name and instrument. Read-only for now.
+- **Track:** the track's name, short name and colour, and a button to remove the track (undo
+  brings it back). The instrument is shown.
 - **Level and pan:** a fader, a pan knob, mute and solo for the track, the same controls as on
   its mixer strip.
 - **Sound:** Choosing a sound per track comes with a later update.
 - **Effects (inserts):** the track's plugins.
+- **Tuning** (guitars and basses): the pitch of every string with buttons for a semitone up or
+  down, add or remove the highest string, and the capo. Choose whether the notes keep their
+  **frets** or their **pitches** (they are fingered again; if a note can't be played on the new
+  tuning, nothing changes). Notes on a removed string are deleted.
 
 ## Selection
 
-When you select something in the score, a third group with the details of the selection will
-appear here once editing arrives. Tuning and playing style for a track will appear in the Track
-group then, too.
+With the cursor in the score, a third group shows the details of the cursor or the selection:
+
+- **Beats:** note value, dots, tuplet, dynamic and rest. Over a selection, a value that differs
+  shows as *mixed*; choosing one sets it for all selected beats.
+- **Notes:** the effects (palm mute, let ring, dead, ghost, vibrato, hammer-on or pull-off,
+  tapped, tied, staccato, tenuto, bend, accent, slide, harmonic), each as a checkbox that can be
+  *mixed*.
+- **Bar:** time signature, key signature, tempo, section name and letter, repeats, double bar
+  and triplet feel of the cursor's bar. A new time or key signature reaches the bars up to the
+  next change of it, or only this bar if you choose so. The edit palette has the time and key
+  signature and a section button for the same bar.
+
+Playing style for a track will appear in the Track group later.
 
 <kbd>Esc</kbd> returns to the score. Like any panel, the inspector can be
 [moved, tabbed, floated or opened in its own window](/getting-started/panels/).

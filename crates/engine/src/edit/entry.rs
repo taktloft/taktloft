@@ -137,7 +137,7 @@ fn same_place(a: NotePitch, b: NotePitch) -> bool {
     }
 }
 
-fn find_beat(score: &Score, target: BeatRef) -> Option<&Beat> {
+pub(super) fn find_beat(score: &Score, target: BeatRef) -> Option<&Beat> {
     let here = locate(score, target.voice.staff, target.voice.bar)?;
     here.bar
         .voices
@@ -154,7 +154,7 @@ fn missing(command: &EditCommand) -> Error {
 
 /// The note under the cursor's string in a beat: fretted: the note on that string; drums: the
 /// k-th note counted from the top of the staff; pitched: the k-th note.
-fn note_at<'a>(track: &model::Track, beat: &'a Beat, string: u8) -> Option<&'a Note> {
+pub(super) fn note_at<'a>(track: &model::Track, beat: &'a Beat, string: u8) -> Option<&'a Note> {
     match track.instrument.kind {
         InstrumentKind::Fretted => beat
             .notes
@@ -177,7 +177,7 @@ fn note_at<'a>(track: &model::Track, beat: &'a Beat, string: u8) -> Option<&'a N
 }
 
 /// The beats a command works on: those of the selection, else the cursor's beat.
-fn targets(score: &Score, command: &EditCommand) -> Vec<(BeatRef, Beat)> {
+pub(super) fn targets(score: &Score, command: &EditCommand) -> Vec<(BeatRef, Beat)> {
     if let Some(selection) = &command.selection {
         let Some(resolved) = selection::resolve(score, selection) else {
             return Vec::new();

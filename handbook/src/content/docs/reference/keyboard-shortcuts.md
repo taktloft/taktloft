@@ -74,6 +74,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste and push what is there to the right (insert) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>M</kbd> | Paste and combine with what is there (merge) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Duplicate the selected bars after the last of them, in all tracks ([More](/how-to/arrange-sections/)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it ([More](/how-to/enter-drums/)) |
 
 ## In the track list (Inspector)
 
@@ -122,3 +123,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Space</kbd>, <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |

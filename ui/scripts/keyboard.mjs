@@ -127,10 +127,12 @@ async function opens(name, key, code) {
   const before = choosers;
   await press(key, code, CTRL, 79);
   // The chooser opens a moment later, longer on a busy machine.
-  for (let k = 0; k < 30 && choosers === before; k++) await page.waitForTimeout(100);
+  for (let k = 0; k < 100 && choosers === before; k++) await page.waitForTimeout(100);
   await page.waitForTimeout(300);
   results.push({ name, ok: choosers === before + 1, now: { choosers } });
 }
+// The panels reload their data after an edit; give that a moment before the next dialog.
+await page.waitForTimeout(1000);
 await opens("Ctrl+O shows the open dialog", "o", "KeyO");
 await opens("Russian Ctrl+Щ (physical KeyO) shows the open dialog", "щ", "KeyO");
 

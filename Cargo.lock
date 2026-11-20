@@ -1304,6 +1304,8 @@ dependencies = [
  "io-gp",
  "layout",
  "model",
+ "serde",
+ "serde_json",
  "thiserror 2.0.21",
  "timing",
 ]
@@ -5080,6 +5082,7 @@ dependencies = [
  "model",
  "player",
  "serde",
+ "serde_json",
  "tauri",
  "tauri-build",
  "tauri-plugin-dialog",

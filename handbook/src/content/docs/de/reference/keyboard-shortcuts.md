@@ -74,6 +74,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd> | Einfügen und das Vorhandene nach rechts schieben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>M</kbd> | Einfügen und mit dem Vorhandenen verschmelzen ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die ausgewählten Takte hinter dem letzten verdoppeln, in allen Spuren ([Mehr](/de/how-to/arrange-sections/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Schlagzeug-Raster zeigen und fokussieren ([Mehr](/de/how-to/enter-drums/)) |
 
 ## In der Spurliste (Inspektor)
 
@@ -122,3 +123,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 
 | Tasten | Was sie tun |
 |---|---|
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Lauterer oder leiserer Schlag ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-drums/)) |

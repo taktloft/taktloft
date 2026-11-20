@@ -110,6 +110,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemCannotSplit();
     case 13:
       return m.problemLastTrack();
+    case 14:
+      return m.problemNotesRemoved({ detail });
     default:
       return m.problemUnknown({ code: String(code) });
   }

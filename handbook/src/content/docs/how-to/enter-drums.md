@@ -16,3 +16,26 @@ down. <kbd>Delete</kbd> removes the note the cursor is on.
 
 All other keys work as on strings: [enter tab](/how-to/enter-tab/). To build a groove from
 parts, copy a pattern and [merge](/how-to/copy-and-paste/#paste-modes) it.
+
+## The drum grid
+
+The **Drum grid** panel (**View** menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) shows
+a drum track as a grid: one row per drum piece, one column per step of the bar. It is tabbed
+with the mixer along the bottom and comes up by itself the first time the cursor goes onto a
+drum staff. It follows the cursor's bar.
+
+- **Click** a cell to set a hit (at mf), click a set cell to clear it. The score changes at
+  once, and each click is one undo step.
+- **Shift+click** sets a loud hit (f) with an accent.
+- The **mouse wheel** over a set cell, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
+  focused one, change its velocity from ppp to fff; the colour of the cell shows it.
+- The arrow keys move between the cells, <kbd>Space</kbd> or <kbd>Enter</kbd> press one,
+  <kbd>Esc</kbd> goes back to the score.
+- **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
+  1/24. **Bars** shows one, two or four bars. Hits that are not on the chosen grid (a triplet
+  on a sixteenth grid) are not shown; the panel counts them.
+
+A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
+next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
+elsewhere in the same bar survive. Every hit has its own velocity, shown in the
+[inspector](/getting-started/inspector/) as the note's dynamic.

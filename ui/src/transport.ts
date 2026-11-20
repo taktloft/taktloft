@@ -5,6 +5,9 @@
 // where it matters. In a browser (tools/devserver): HTTP to the same engine. The UI above
 // this file doesn't know which.
 
+import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, SectionList, Target } from "./api";
+import { ProblemError } from "./api";
+
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
   benchKeys: number;
@@ -179,6 +182,14 @@ export interface Transport {
   copy(selection: Uint8Array): Promise<CopyResult>;
   /** What the editor needs to know about the engine. */
   editorInfo(): Promise<EditorInfo>;
+  /** What the inspector shows for the cursor or the selection. */
+  inspect(target: Target): Promise<Inspection>;
+  /** Applies the inspector's changes as one undo step; the answer is an update. Throws `ProblemError`. */
+  inspectSet(change: InspectorSet): Promise<ArrayBuffer>;
+  drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
+  /** Sets or clears one hit; the answer is an update. Throws `ProblemError`. */
+  drumGridSet(request: DrumGridSet): Promise<ArrayBuffer>;
+  sections(): Promise<SectionList>;
 }
 
 /** The answer to `copy` (`Engine::copy`). */
@@ -320,6 +331,38 @@ class TauriTransport implements Transport {
   }
   async editorInfo(): Promise<EditorInfo> {
     return (await this.tauri.core.invoke("editor_info")) as EditorInfo;
+  }
+  /** A command's error: the engine's refusal is JSON with a problem code. */
+  private async call(command: string, args?: unknown): Promise<unknown> {
+    try {
+      return await this.tauri.core.invoke(command, args);
+    } catch (error) {
+      if (typeof error === "string" && error.startsWith('{"problem"')) {
+        const refusal = JSON.parse(error) as { problem: number; detail: string };
+        throw new ProblemError(refusal.problem, refusal.detail);
+      }
+      throw error;
+    }
+  }
+  async inspect(target: Target): Promise<Inspection> {
+    return JSON.parse((await this.call("inspect", { request: JSON.stringify(target) })) as string) as Inspection;
+  }
+  async inspectSet(change: InspectorSet): Promise<ArrayBuffer> {
+    return this.bytesFrom(await this.call("inspect_set", { request: JSON.stringify(change) }));
+  }
+  async drumGrid(request: DrumGridRequest): Promise<DrumGrid> {
+    return JSON.parse((await this.call("drum_grid", { request: JSON.stringify(request) })) as string) as DrumGrid;
+  }
+  async drumGridSet(request: DrumGridSet): Promise<ArrayBuffer> {
+    return this.bytesFrom(await this.call("drum_grid_set", { request: JSON.stringify(request) }));
+  }
+  async sections(): Promise<SectionList> {
+    return JSON.parse((await this.call("sections")) as string) as SectionList;
+  }
+  private bytesFrom(result: unknown): ArrayBuffer {
+    if (result instanceof ArrayBuffer) return result;
+    if (ArrayBuffer.isView(result)) return result.buffer as ArrayBuffer;
+    return new Uint8Array(result as number[]).buffer;
   }
 }
 
@@ -510,6 +553,33 @@ class HttpTransport implements Transport {
     const response = await fetch("api/editor-info");
     if (!response.ok) throw new Error(`api/editor-info: ${response.status}`);
     return (await response.json()) as EditorInfo;
+  }
+  /** POSTs JSON; a refusal (422) becomes a `ProblemError`. */
+  private async post(path: string, body?: unknown): Promise<Response> {
+    const response = await fetch(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+    if (response.status === 422) {
+      const refusal = (await response.json()) as { problem: number; detail: string };
+      throw new ProblemError(refusal.problem, refusal.detail);
+    }
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+    return response;
+  }
+  async inspect(target: Target): Promise<Inspection> {
+    return (await (await this.post("api/inspect", target)).json()) as Inspection;
+  }
+  async inspectSet(change: InspectorSet): Promise<ArrayBuffer> {
+    return (await this.post("api/inspect/set", change)).arrayBuffer();
+  }
+  async drumGrid(request: DrumGridRequest): Promise<DrumGrid> {
+    return (await (await this.post("api/drums", request)).json()) as DrumGrid;
+  }
+  async drumGridSet(request: DrumGridSet): Promise<ArrayBuffer> {
+    return (await this.post("api/drums/set", request)).arrayBuffer();
+  }
+  async sections(): Promise<SectionList> {
+    const response = await fetch("api/sections");
+    if (!response.ok) throw new Error(`api/sections: ${response.status}`);
+    return (await response.json()) as SectionList;
   }
 }
 

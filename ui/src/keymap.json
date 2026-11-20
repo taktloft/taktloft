@@ -61,6 +61,7 @@
   {"id": "pasteInsert", "context": "score", "keys": ["Ctrl+Shift+V"], "action": {"kind": "paste", "mode": 1}, "docs": "/how-to/copy-and-paste/#paste-modes"},
   {"id": "pasteMerge", "context": "score", "keys": ["Ctrl+M"], "action": {"kind": "paste", "mode": 2}, "docs": "/how-to/copy-and-paste/#paste-modes"},
   {"id": "duplicate", "context": "score", "keys": ["Ctrl+D"], "action": {"kind": "duplicate"}, "docs": "/how-to/arrange-sections/"},
+  {"id": "drumGrid", "context": "score", "keys": ["Ctrl+Shift+D"], "action": {"kind": "command", "id": "drumGrid"}, "docs": "/how-to/enter-drums/"},
   {"id": "trackMove", "context": "trackList", "keys": ["ArrowUp", "ArrowDown", "Home", "End"], "handledBy": "tracks.tsx", "docs": "/getting-started/inspector/#track"},
   {"id": "trackShow", "context": "trackList", "keys": ["Space", "Enter"], "handledBy": "tracks.tsx", "docs": "/getting-started/inspector/#track"},
   {"id": "trackToggle", "context": "trackList", "keys": ["Ctrl+Space", "Ctrl+Enter"], "handledBy": "tracks.tsx", "docs": "/getting-started/inspector/#track"},
@@ -83,5 +84,9 @@
   {"id": "paletteGroups", "context": "palette", "keys": ["Tab", "Shift+Tab"], "handledBy": "palette.tsx", "docs": "/how-to/enter-tab/#the-edit-palette"},
   {"id": "paletteButtons", "context": "palette", "keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End"], "show": ["←", "→", "↑", "↓", "Home", "End"], "handledBy": "palette.tsx", "docs": "/how-to/enter-tab/#the-edit-palette"},
   {"id": "palettePress", "context": "palette", "keys": ["Space", "Enter"], "handledBy": "palette.tsx", "docs": "/how-to/enter-tab/#the-edit-palette"},
-  {"id": "paletteLeave", "context": "palette", "keys": ["Escape"], "handledBy": "palette.tsx", "docs": "/how-to/enter-tab/#the-edit-palette"}
+  {"id": "paletteLeave", "context": "palette", "keys": ["Escape"], "handledBy": "palette.tsx", "docs": "/how-to/enter-tab/#the-edit-palette"},
+  {"id": "gridMove", "context": "drumGrid", "keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "show": ["←", "→", "↑", "↓"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridToggle", "context": "drumGrid", "keys": ["Space", "Enter"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridVelocity", "context": "drumGrid", "keys": ["PageUp", "PageDown"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridLeave", "context": "drumGrid", "keys": ["Escape"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"}
 ] }

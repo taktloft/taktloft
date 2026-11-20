@@ -10,6 +10,7 @@ sidebar:
 Taktloft's window is laid out like Guitar Pro's: the toolbar on top, the score in the middle and
 **panels** around it. By default:
 
+- The **Drum grid** is tabbed with the mixer along the bottom ([enter drums](/how-to/enter-drums/#the-drum-grid)).
 - The **Edit palette** is on the left (<kbd>F2</kbd>): note values, effects and bar symbols for
   editing, in groups ([enter tab](/how-to/enter-tab/#the-edit-palette)).
 - The **Inspector** is on the right (<kbd>F6</kbd>): the [song and the chosen

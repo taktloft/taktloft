@@ -12,6 +12,7 @@
     "frames": "node scripts/frames.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
     "test:editing": "node scripts/editing.mjs",
+    "test:inspector": "node scripts/inspector.mjs",
     "test:panels": "node scripts/panels.mjs",
     "test:playback": "node scripts/playback.mjs",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --no-emit-readme --no-emit-prettier-ignore --silent"

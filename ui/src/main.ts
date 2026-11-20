@@ -10,7 +10,11 @@ import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, setLanguage } from "./i18n";
+import { drumGridPanel, setDrumGridApi } from "./drumgrid";
 import { installEditor } from "./editor";
+import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
+import { registerEditInspector } from "./inspector/edit-sections";
+import { registerBarPalette } from "./palette/bar-sections";
 import { registerEditPalette } from "./palette/edit-sections";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
@@ -147,6 +151,10 @@ const app = createAppStore(transport, actions, inserts, {
 registerPanel(palettePanel);
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
+// Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
+registerPanel(drumGridPanel);
+setDrumGridApi(editorApi());
+registerEditInspector();
 
 // The old "trackPanel" preference is gone: the track list lives in the inspector now.
 try {
@@ -460,7 +468,11 @@ transport.onDrop(
 
 // ---- Track list and mixer state ----------------------------------------------------------
 
-view.onSystem = (system) => app.set("song", "tracks", reconcile(system.tracks));
+view.onSystem = (system) => {
+  app.set("song", "tracks", reconcile(system.tracks));
+  // Tracks were added or removed: the mixer follows.
+  if (system.tracks.length !== app.state.mixer.tracks.length && harness.ready) void refreshMixer();
+};
 
 /** Loads the mixer of the open song (it starts from the file, or what was saved for it). */
 async function refreshMixer(): Promise<void> {
@@ -518,7 +530,7 @@ void refreshInserts();
 // ---- Input -------------------------------------------------------------------------------
 
 /** Filled in once the drum grid panel exists (see below). */
-const drumGridHooks = { show: (): void => undefined };
+const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 
 /** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
 const editor = installEditor(view, transport, {
@@ -531,6 +543,25 @@ const editor = installEditor(view, transport, {
   drumGrid: () => drumGridHooks.show(),
 });
 registerEditPalette(editor);
+registerBarPalette();
+setEditorApi(createEditorApi(view, transport, editor));
+
+// The inspector's selection group is there while the cursor is; the track follows the cursor.
+// The drum grid comes up the first time the cursor goes onto a drum staff.
+let drumGridOffered = false;
+view.onTarget(() => {
+  const cursor = view.cursor;
+  const model = cursor && view.system?.modelStaves[cursor.staff];
+  actions.setInspector(cursor ? { target: true } : null);
+  if (model && app.state.selection.track !== model.track) app.set("selection", "track", model.track);
+  if (model?.instrument === 1 && !drumGridOffered) {
+    drumGridOffered = true;
+    dock.show("drumgrid", false);
+    // Its tab comes to the front (the mixer's is in front of it), without taking the focus.
+    dock.api.getPanel("drumgrid")?.api.setActive();
+    canvas.focus();
+  }
+});
 
 undoButton.addEventListener("click", () => void view.history(EditCode.Undo, performance.now()));
 redoButton.addEventListener("click", () => void view.history(EditCode.Redo, performance.now()));
@@ -645,6 +676,7 @@ const harness = {
   editor,
   app,
   dock,
+  editorApi: editorApi(),
   registerSection,
   benchKeys,
   benchIpc,

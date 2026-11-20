@@ -1,0 +1,148 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The editor's JSON API and the panels that use it (editor core step 4): the inspector's data
+// and writes through `window.taktloft.editorApi`, the track operations, and the drum grid
+// panel with velocity. Needs `tools/devserver` with the demo song.
+//
+//   node scripts/inspector.mjs [URL]
+
+import { chromium } from "playwright-core";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
+page.on("pageerror", (e) => console.log("page error:", e.message));
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+
+const results = [];
+function check(name, ok, detail) {
+  results.push({ name, ok });
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
+}
+const settle = () => page.evaluate(() => window.taktloft.view.settled());
+const inspect = () => page.evaluate(() => window.taktloft.editorApi.inspect());
+const set = (changes) => page.evaluate((c) => window.taktloft.editorApi.set(c), changes);
+const key = async (combo) => {
+  await page.keyboard.press(combo);
+  await settle();
+};
+
+// The cursor on the first beat of the first guitar's first bar.
+await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const target = v.beatsWithNotes()[0];
+  v.setCursor(v.cursorOn(v.columns.get(target.column), target.beat, target.note.string));
+});
+let info = await inspect();
+check("inspect names the track and the bar", info?.track?.name === "Guitar 1" && info.bar.index === 0, info?.track?.name);
+check("inspect reports the beat's duration", typeof info.beats.duration.value === "string", info.beats);
+
+await set({ duration: { value: "eighth", dots: 1, tuplet: null } });
+info = await inspect();
+check("a duration change from the inspector API", info.beats.duration.value === "eighth" && info.beats.duration.dots === 1, info.beats.duration);
+await set({ dynamic: "ff" });
+check("a dynamic change", (await inspect()).beats.dynamic === "ff");
+await key("Control+z");
+await key("Control+z");
+info = await inspect();
+check("undo takes both back, one step each", info.beats.dynamic !== "ff" && info.beats.duration.dots === 0, info.beats);
+
+await set({ noteEffects: { palmMute: true } });
+check("a note effect", (await inspect()).notes.palmMute === true);
+await key("Control+z");
+
+// A selection of two bars: values that differ are "mixed".
+await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
+info = await inspect();
+check("a selection inspects as many beats", info.beats.count > 1, info.beats?.count);
+await set({ keySignature: { value: { accidentals: 3, minor: false }, scope: "bar" } });
+check("a key signature for the bar", (await inspect()).bar.keySignature.accidentals === 3);
+await key("Control+z");
+
+await set({ tempo: { beatsPerMinute: 77, beatUnit: [1, 4], ramp: false } });
+check("a tempo change at the bar", (await inspect()).bar.tempo.beatsPerMinute === 77);
+await set({ tempo: null });
+check("removing it", (await inspect()).bar.tempoChangeHere === null);
+await key("Control+z");
+await key("Control+z");
+
+// The panels.
+check("the inspector shows the selection group", (await page.locator('.inspector-group[data-group="selection"]').count()) === 1);
+check("with the bar section", (await page.locator('.inspector-section[data-section="selection.bar"]').count()) === 1);
+check("the palette has the time and key signature controls", (await page.locator(".palette-select").count()) === 2);
+
+// Tracks.
+const tracks = () => page.evaluate(() => window.taktloft.app.state.song.tracks.map((t) => t.name));
+const before = await tracks();
+await set({ track: { name: "Lead" } });
+check("renaming the track", (await tracks())[0] === "Lead", await tracks());
+await key("Control+z");
+await set({ addTrack: { preset: "bass", name: "Extra" } });
+check("adding a track", (await tracks()).length === before.length + 1 && (await tracks()).at(-1) === "Extra");
+await key("Control+z");
+check("undo removes it", (await tracks()).length === before.length);
+await set({ tuning: { staff: (await inspect()).track.staves[0].id, strings: (await inspect()).track.staves[0].tuning.map((n) => n - 2), keep: "pitches" } });
+check("a new tuning that keeps the pitches", (await inspect()).track.staves[0].tuning[0] === 38);
+await key("Control+z");
+
+// The drum grid.
+const staff = await page.evaluate(() => window.taktloft.view.system.modelStaves.findIndex((s) => s.instrument === 1));
+await page.evaluate((staff) => {
+  const v = window.taktloft.view;
+  v.setCursor(v.endSlot(v.columns.get(0), staff, 0));
+}, staff);
+await page.waitForSelector(".drumgrid-cell", { timeout: 10000 }).catch(async (e) => {
+  await page.screenshot({ path: process.env.FAIL_SHOT ?? "/tmp/inspector-fail.png" });
+  throw e;
+});
+check("the drum grid comes up on a drum staff", (await page.locator('.tl-panel[data-panel="drumgrid"]').count()) === 1);
+const cell = page.locator('.drumgrid-cell[aria-pressed="false"][data-bar="0"][data-step="5"]').first();
+const piece = await cell.getAttribute("data-piece");
+const countBeats = () => page.evaluate((staff) => window.taktloft.view.columns.get(0).beats.filter((b) => b.staff === staff).reduce((n, b) => n + b.noteCount, 0), staff);
+const beatsBefore = await countBeats();
+await cell.click();
+await settle();
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "true", piece, { timeout: 5000 });
+check("clicking a cell sets a hit: the staff has one more note", (await countBeats()) === beatsBefore + 1, [beatsBefore, await countBeats()]);
+const hit = page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-step="5"]`);
+check("at mf", (await hit.getAttribute("title")) === "mf");
+await hit.click({ modifiers: ["Shift"] });
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("data-accent") === "true", piece, { timeout: 5000 });
+check("shift+click: loud with accent", (await hit.getAttribute("title")) === "f");
+await hit.focus();
+await page.keyboard.press("PageUp");
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("title") === "ff", piece, { timeout: 5000 });
+check("PageUp makes it louder", (await hit.getAttribute("title")) === "ff");
+await key("Control+z").catch(() => undefined);
+await page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-step="5"]`).focus();
+await page.keyboard.press("ArrowRight");
+check("arrow keys move between cells", (await page.evaluate(() => document.activeElement?.getAttribute("data-step"))) === "6");
+await page.keyboard.press("Escape");
+check("Escape goes back to the score", await page.evaluate(() => document.activeElement?.id === "score"));
+await page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-step="5"]`).click();
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "false", piece, { timeout: 5000 });
+check("clicking a set cell clears it", true);
+
+// Speed: an inspector write on one bar.
+const timing = await page.evaluate(async () => {
+  const times = [];
+  for (let k = 0; k < 20; k++) {
+    const started = performance.now();
+    await window.taktloft.editorApi.set({ dynamic: k % 2 ? "mf" : "f" });
+    times.push(performance.now() - started);
+  }
+  times.sort((a, b) => a - b);
+  return { p50: times[10], p99: times[19], engineMicros: window.taktloft.view.lastTimings.total };
+});
+console.log("inspector write round trip (ms):", JSON.stringify(timing));
+check("an inspector write on one bar takes the engine under 8 ms", timing.engineMicros < 8000, timing);
+
+const failed = results.filter((r) => !r.ok).length;
+console.log(`${results.length - failed} of ${results.length} passed`);
+await browser.close();
+process.exit(failed ? 1 : 0);

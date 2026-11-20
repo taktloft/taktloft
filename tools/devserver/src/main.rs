@@ -26,6 +26,13 @@
 //!                                  engine's clipboard; {"text": ASCII tab, "bars": n,
 //!                                  "staves": n}, or 400 if there is nothing to copy
 //! GET  /api/editor-info            {"maxFret": n}
+//! POST /api/inspect                {"cursor": …} or {"selection": …} → what the inspector shows,
+//!                                  JSON (`engine::api`; values that differ are "mixed")
+//! POST /api/inspect/set            {"target": …, "set": {…}} → update (one undo step); a refusal
+//!                                  is 422 with {"problem": code, "detail": text}
+//! POST /api/drums                  the drum grid of a track: JSON
+//! POST /api/drums/set              one hit set or cleared → update (422 as above)
+//! GET  /api/sections               the song's sections: JSON
 //! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
 //! POST /api/pause
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
@@ -315,6 +322,37 @@ fn serve(
             ("GET", "/api/editor-info") => {
                 (200, "application/json", engine::editor_info().into_bytes())
             }
+            ("POST", "/api/inspect") => json_answer(
+                engine
+                    .lock()
+                    .unwrap()
+                    .inspect(&String::from_utf8_lossy(&body)),
+            ),
+            ("POST", "/api/inspect/set") => {
+                let result = engine
+                    .lock()
+                    .unwrap()
+                    .inspect_set(&String::from_utf8_lossy(&body));
+                write_answer(result, engine, session, cueing)
+            }
+            ("POST", "/api/drums") => json_answer(
+                engine
+                    .lock()
+                    .unwrap()
+                    .drum_grid(&String::from_utf8_lossy(&body)),
+            ),
+            ("POST", "/api/drums/set") => {
+                let result = engine
+                    .lock()
+                    .unwrap()
+                    .drum_grid_set(&String::from_utf8_lossy(&body));
+                write_answer(result, engine, session, cueing)
+            }
+            ("GET", "/api/sections") => (
+                200,
+                "application/json",
+                engine.lock().unwrap().sections().into_bytes(),
+            ),
             ("POST", "/api/play") => {
                 let bar = param("bar").unwrap_or(0.0) as usize;
                 let settings = player::settings_from(param);
@@ -442,6 +480,54 @@ fn serve(
         writer.write_all(head.as_bytes())?;
         writer.write_all(&response)?;
         writer.flush()?;
+    }
+}
+
+// ---- Editing (M2) ------------------------------------------------------------------------
+
+type Answer = (u16, &'static str, Vec<u8>);
+
+/// The text answer of a read of the editor panels' API: JSON, or why not.
+fn json_answer(result: Result<String, engine::Error>) -> Answer {
+    match result {
+        Ok(json) => (200, "application/json", json.into_bytes()),
+        Err(error) => error_answer(&error),
+    }
+}
+
+/// A refusal is 422 with `{"problem": code, "detail": text}`; a bad request 400.
+fn error_answer(error: &engine::Error) -> Answer {
+    match error {
+        engine::Error::Rejected(problem, detail) => (
+            422,
+            "application/json",
+            format!(
+                "{{\"problem\":{},\"detail\":{}}}",
+                *problem as u32,
+                json_string(detail)
+            )
+            .into_bytes(),
+        ),
+        other => (400, "text/plain", other.to_string().into_bytes()),
+    }
+}
+
+/// The answer to a write of the editor panels' API: the update; while music plays, the change
+/// is heard from the play position on.
+fn write_answer(
+    result: Result<Vec<u8>, engine::Error>,
+    engine: &Arc<Mutex<Engine>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+) -> Answer {
+    match result {
+        Ok(message) => {
+            if cueing.playing.load(Ordering::Relaxed) {
+                cue_edit(engine, session, cueing);
+            }
+            (200, "application/octet-stream", message)
+        }
+        Err(error) => error_answer(&error),
     }
 }
 
