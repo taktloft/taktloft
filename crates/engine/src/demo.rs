@@ -9,9 +9,9 @@
 //! plan §9).
 
 use model::{
-    Bar, Beat, Clef, DrumPiece, Duration, Dynamic, IdGen, Instrument, InstrumentKind, KeySignature,
-    LocalBar, MasterBar, Meta, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Score,
-    Section, Staff, TempoChange, Track, TripletFeel, Voice,
+    Bar, Beat, Chord, Clef, DrumPiece, Duration, Dynamic, IdGen, Instrument, InstrumentKind,
+    KeySignature, LocalBar, MasterBar, Meta, MeterRegion, Note, NoteEffects, NotePitch, NoteValue,
+    Score, Section, Staff, TempoChange, Track, TripletFeel, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -82,6 +82,31 @@ pub fn score() -> Score {
         bass_bar.clef = Clef::Bass;
         bass.staves[0].bars.push(bass_bar);
         drums.staves[0].bars.push(groove(&mut ids, bar));
+    }
+
+    // Guitar 1 names its power chords: E5, G5 and A5 (the riff's roots), with diagrams.
+    let tuning = guitar1.staves[0].tuning.clone();
+    let mut chord_ids = Vec::new();
+    for (root, frets) in [(0u8, [0u8, 2, 2]), (3, [3, 5, 5]), (5, [5, 7, 7])] {
+        let notes: Vec<(u8, u8)> = frets
+            .iter()
+            .enumerate()
+            .map(|(string, &fret)| (string as u8, fret))
+            .collect();
+        let (name, diagram) = model::chord_from_notes(&tuning, 0, &notes);
+        let id = ids.next_id();
+        guitar1.staves[0].chords.push(Chord {
+            id,
+            name,
+            diagram,
+            show_diagram: true,
+        });
+        chord_ids.push((root, id));
+    }
+    for bar in [0, 4, 6, 24, 28, 30] {
+        let root = [0u8, 0, 3, 5][(bar / 2) % 4];
+        let chord = chord_ids.iter().find(|c| c.0 == root).map(|c| c.1);
+        guitar1.staves[0].bars[bar].voices[0].beats[0].chord = chord;
     }
 
     // Guitar 2: eight bars of 7/8 over seven bars of 4/4.

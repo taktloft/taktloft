@@ -44,7 +44,10 @@ it shows the first track.
 With the cursor in the score, a third group shows the details of the cursor or the selection:
 
 - **Beats:** note value, dots, tuplet, dynamic and rest. Over a selection, a value that differs
-  shows as *mixed*; choosing one sets it for all selected beats.
+  shows as *mixed*; choosing one sets it for all selected beats. At the end of the section,
+  **Chord** chooses the chord written above the beat from the track's chords, names a new one
+  from the beat's notes, and edits it: name, first fret, a fret per string and whether the
+  diagram is shown ([Chord diagrams](/how-to/chord-diagrams/)).
 - **Notes:** the effects (palm mute, let ring, dead, ghost, vibrato, hammer-on or pull-off,
   tapped, tied, staccato, tenuto, bend, accent, slide, harmonic), each as a checkbox that can be
   *mixed*.

@@ -162,6 +162,30 @@ export interface BeatsJson {
   slap: Tri<string | null>;
   grace: Tri<string | null>;
   whammy: Tri<CurvePreset | null>;
+  /** The ID of the beat's chord (one of `Inspection.chords`). */
+  chord: Tri<string | null>;
+}
+
+/** A chord of the staff under the cursor. Strings are lowest first. */
+export interface ChordInfo {
+  id: string;
+  name: string;
+  showDiagram: boolean;
+  firstFret: number;
+  /** Per string: null for a string that isn't played, 0 for an open one. */
+  frets: Array<number | null>;
+  /** Per string: null, or 0 (thumb) to 4 (pinky). */
+  fingers: Array<number | null>;
+  barres: number[];
+}
+
+/** A chord to add or to replace (`id` set). */
+export interface ChordEdit {
+  id?: string;
+  name: string;
+  showDiagram: boolean;
+  firstFret?: number;
+  frets: Array<number | null>;
 }
 
 /** A bend or whammy-bar curve: one of the presets with its size in hundredths of a whole tone
@@ -201,6 +225,8 @@ export interface Inspection {
   track: TrackJson | null;
   bar: BarJson | null;
   beats: BeatsJson | null;
+  /** The chords of the staff under the cursor; null without one. */
+  chords: ChordInfo[] | null;
   notes: NotesJson | null;
   /** The duration the next typed beat gets. */
   entry: DurationJson;
@@ -261,6 +287,13 @@ export interface Changes {
   addTrack?: { preset: TrackPreset; after?: string | null; name?: string };
   removeTrack?: string;
   moveTrack?: { track: string; before: string | null };
+  /** The chord of the target beats: an ID of the staff's chords, null for none. */
+  chord?: string | null;
+  addChord?: { chord: ChordEdit; setOnBeat: boolean };
+  /** A chord named and drawn from the notes of the target beats, put on them. */
+  chordFromNotes?: boolean;
+  setChord?: ChordEdit;
+  removeChord?: string;
 }
 
 export interface InspectorSet {

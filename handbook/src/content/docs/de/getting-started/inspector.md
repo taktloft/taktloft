@@ -48,7 +48,10 @@ sie die erste Spur.
 Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor oder Auswahl:
 
 - **Schläge:** Notenwert, Punkte, Tuplet, Dynamik und Pause. Bei einer Auswahl zeigt ein Wert,
-  der abweicht, *gemischt*; ein gewählter Wert gilt für alle gewählten Schläge.
+  der abweicht, *gemischt*; ein gewählter Wert gilt für alle gewählten Schläge. Am Ende des
+  Abschnitts wählt **Akkord** den Akkord über dem Schlag aus den Akkorden der Spur, benennt einen
+  neuen aus den Noten des Schlags und bearbeitet ihn: Name, erster Bund, ein Bund pro Saite und
+  ob das Diagramm gezeigt wird ([Akkorddiagramme](/de/how-to/chord-diagrams/)).
 - **Noten:** die Effekte (Palm Mute, Ausklingen, tote Note, Geisternote, Vibrato, Hammer-on oder
   Pull-off, Tapping, gebunden, Staccato, Tenuto, Bending, Akzent, Slide, Flageolett), jeder als
   Kontrollkästchen, das *gemischt* sein kann.

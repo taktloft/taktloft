@@ -244,8 +244,8 @@ pub(crate) const DIRECTION_ROW: f32 = 1.4;
 const SECTION_LANE: f32 = 2.2;
 /// The chord names above the first staff, and the room of a fretboard diagram (with the
 /// x and o row over its strings); a diagram's name sits in a second name row above it.
-const CHORD_NAME_LANE: f32 = 2.0;
-pub(crate) const CHORD_DIAGRAM_LANE: f32 = 5.2;
+const CHORD_NAME_LANE: f32 = 2.2;
+pub(crate) const CHORD_DIAGRAM_LANE: f32 = 6.2;
 /// From a lane's top edge to the baseline of its text.
 const TEXT_BASELINE: f32 = 1.05;
 

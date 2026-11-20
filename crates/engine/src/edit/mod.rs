@@ -245,6 +245,8 @@ pub enum Problem {
     LastTrack = 13,
     /// Notes on removed strings were deleted (the detail is how many).
     NotesRemoved = 14,
+    /// A chord was to be named from the notes of a beat that has none (or none on strings).
+    NoNotes = 15,
 }
 
 /// What a command did.

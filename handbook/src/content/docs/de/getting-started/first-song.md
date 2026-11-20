@@ -50,8 +50,9 @@ Tuplet-Klammern, Vorschlagnoten, Bendings („full“, „½“), Vibrato, Palm 
 Flageoletts, tote Noten (x), Geisternoten in Klammern und Akzente. Außerdem gezeichnet:
 Tremolopicking (Balken am Notenhals, auch an den Rhythmushälsen der Tab), Triller („tr“), Slap,
 Pop und Tap („S“, „P“, „T“), Einblenden, Ausblenden und Lautstärke-Swells (als Gabel) und die
-Ausschläge des Tremolohebels mit ihrer Größe („-full“). Noch nicht gezeichnet: Fermaten,
-breites Vibrato, Wah-Wah, Fingersatz, Rasgueado und Akkorddiagramme; Taktloft überspringt
+Ausschläge des Tremolohebels mit ihrer Größe („-full“) und Akkordnamen mit ihren
+Griffbrettdiagrammen über dem ersten System ([Akkorddiagramme](/de/how-to/chord-diagrams/)). Noch nicht gezeichnet: Fermaten,
+breites Vibrato, Wah-Wah, Fingersatz und Rasgueado; Taktloft überspringt
 auch, was die Dateien dazu speichern. Zeichen überdecken sich nicht: Hilfslinien bekommen Platz
 über und unter dem System, Beschriftungen einer Zeile rücken auseinander, und der Name eines
 Abschnitts wird gekürzt, wenn bald der nächste beginnt. Mit den Zoom-Knöpfen oder

@@ -82,7 +82,7 @@ impl ChordDiagram {
             .filter(|(_, f)| **f == Some(fret))
             .map(|(string, _)| string);
         let first = at.next()?;
-        let last = at.last().unwrap_or(first);
+        let last = at.next_back().unwrap_or(first);
         Some((first, last))
     }
 }

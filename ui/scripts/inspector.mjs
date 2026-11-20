@@ -101,6 +101,78 @@ await key("Control+z");
   check("undo takes the whammy steps back", (await inspect()).beats.whammy === null);
 }
 
+// Chord diagrams: the demo's first guitar writes E5 over its first beat.
+{
+  const beatsSection = page.locator('.inspector-section[data-section="selection.beats"]');
+  const chordsOf = async () => (await inspect()).chords;
+  let before = await chordsOf();
+  info = await inspect();
+  check("the staff lists its chords", before?.length === 3 && before[0].name === "E5", before);
+  check("a chord has a diagram", before[0].showDiagram && before[0].frets.join() === "0,2,2,,,", before[0]);
+  check("the first beat shows the first chord", info.beats.chord === before[0].id, info.beats.chord);
+  const choose = beatsSection.locator(".chord-fields select");
+  await choose.waitFor({ timeout: 5000 });
+  check("the inspector's choice shows it", (await choose.inputValue()) === before[0].id);
+  check("and its editor is open", (await beatsSection.locator(".chord-editor").count()) === 1);
+
+  // The next beat has the same notes: C names them E5 again, which is not added twice.
+  await page.evaluate(() => document.getElementById("score").focus());
+  await key("ArrowRight");
+  check("the next beat has no chord", (await inspect()).beats.chord === null);
+  await key("c");
+  info = await inspect();
+  check("C puts the chord of the notes on the beat", info.beats.chord === before[0].id, info.beats.chord);
+  check("without adding a second E5", (await chordsOf()).length === 3);
+  await key("Control+z");
+  check("undo takes it off again", (await inspect()).beats.chord === null);
+
+  // Choosing "no chord" and a chord from the select, then editing one with the editor.
+  await key("ArrowLeft");
+  await set({ chord: null });
+  check("no chord", (await inspect()).beats.chord === null);
+  await set({ chord: before[1].id });
+  check("another chord from the list", (await inspect()).beats.chord === before[1].id);
+  await key("Control+z");
+  await key("Control+z");
+  check("undone, the first chord is back", (await inspect()).beats.chord === before[0].id);
+
+  await beatsSection.locator(".chord-blank").click();
+  await settle();
+  // The editor now shows the new, nameless chord (the sections catch up when typing pauses).
+  await page.waitForFunction(() => document.querySelector(".chord-editor input[type=text]")?.value === "", null, { timeout: 5000 });
+  let chords = await chordsOf();
+  check("a new empty chord is added to the list", chords.length === 4 && chords.at(-1).name === "", chords.length);
+  const name = beatsSection.locator(".chord-editor input[type=text]").first();
+  await name.fill("Am7");
+  await name.press("Enter");
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).name === "Am7"), null, { timeout: 5000 });
+  chords = await chordsOf();
+  check("the editor names it", chords.at(-1).name === "Am7", chords.at(-1));
+  const frets = beatsSection.locator(".chord-fret");
+  await frets.nth(1).waitFor({ timeout: 5000 });
+  for (const [string, text] of [[1, "0"], [2, "2"], [3, "0"], [4, "1"], [5, "0"]]) {
+    const box = beatsSection.locator(".chord-fret").nth(string);
+    await box.fill(text);
+    await box.press("Enter");
+  }
+  // The saves run one after the other; wait for the last one.
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).frets.join() === ",0,2,0,1,0"), null, { timeout: 5000 });
+  chords = await chordsOf();
+  check("a fret per string, x for the lowest", chords.at(-1).frets.join() === ",0,2,0,1,0", chords.at(-1).frets);
+  await beatsSection.locator(".chord-editor .edit-check input").check();
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).showDiagram), null, { timeout: 5000 });
+  check("the diagram is shown", (await chordsOf()).at(-1).showDiagram === true);
+  await page.evaluate(() => window.taktloft.view.settled());
+  await beatsSection.locator(".chord-delete").click();
+  await settle();
+  check("deleting removes the chord and takes it off the beat", (await chordsOf()).length === 3 && (await inspect()).beats.chord === null);
+  await page.evaluate(() => document.getElementById("score").focus());
+  // add, name, 5 frets, show, delete: nine steps.
+  for (let k = 0; k < 9; k++) await key("Control+z");
+  chords = await chordsOf();
+  check("undo takes everything back", chords.length === 3 && (await inspect()).beats.chord === before[0].id, chords.length);
+}
+
 // A selection of two bars: values that differ are "mixed".
 await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
 info = await inspect();

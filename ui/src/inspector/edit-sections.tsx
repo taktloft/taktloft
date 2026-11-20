@@ -8,13 +8,15 @@
 // undo step per change. Mixed values of a selection show as "mixed".
 
 import "./edit-sections.css";
-import { createEffect, createRoot, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createEffect, createRoot, createSignal, For, Index, type JSX, onCleanup, Show } from "solid-js";
 import {
   BEND_AMOUNTS,
   BEND_KINDS,
   type BarJson,
   type BeatsJson,
   type Changes,
+  type ChordEdit,
+  type ChordInfo,
   type CurvePreset,
   DYNAMIC_NAMES,
   type DurationJson,
@@ -197,7 +199,13 @@ function SelectField(props: {
         <Show when={props.value === "mixed"}>
           <option value="mixed">{m.inspectorMixed()}</option>
         </Show>
-        <For each={props.options}>{([value, label]) => <option value={value}>{label}</option>}</For>
+        <For each={props.options}>
+          {([value, label]) => (
+            <option value={value} selected={value === props.value}>
+              {label}
+            </option>
+          )}
+        </For>
       </select>
     </Row>
   );
@@ -435,8 +443,123 @@ function BeatFields(props: { app: AppStore }) {
           defaultAmount={100}
           onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
         />
+        <ChordFields app={props.app} />
       </div>
     </Show>
+  );
+}
+
+/** The highest fret the chord editor accepts (the engine's limit). */
+const CHORD_MAX_FRET = 30;
+
+/**
+ * The beat's chord: a choice among the chords of the staff, a button that names one from the
+ * beat's notes, and a small editor (name, first fret, a fret per string, the diagram's
+ * visibility) for the chord the beat shows.
+ */
+function ChordFields(props: { app: AppStore }) {
+  const data = useInspection();
+  const chords = (): ChordInfo[] => data()?.chords ?? [];
+  const shown = (): string => {
+    const id = data()?.beats?.chord;
+    return id === "mixed" ? "mixed" : (id ?? "none");
+  };
+  const current = (): ChordInfo | null => chords().find((c) => c.id === shown()) ?? null;
+  // Saves go one after the other, each on the chord as the engine has it then: the inputs show
+  // what the last refresh saw, which may not include the box the user just left.
+  let queue: Promise<void> = Promise.resolve();
+  const save = (id: string, patch: (fresh: ChordInfo) => Partial<ChordEdit>) => {
+    queue = queue.then(async () => {
+      const fresh = (await editorApi().inspect(true))?.chords?.find((c) => c.id === id);
+      if (!fresh) return;
+      const setChord: ChordEdit = { id, name: fresh.name, showDiagram: fresh.showDiagram, firstFret: fresh.firstFret, frets: fresh.frets };
+      await change(props.app, { setChord: { ...setChord, ...patch(fresh) } }, true);
+    });
+  };
+  return (
+    <div class="edit-fields chord-fields" role="group" aria-label={m.inspectorChord()}>
+      <SelectField
+        label={m.inspectorChord()}
+        value={shown()}
+        options={[
+          ["none", m.inspectorChordNone()],
+          ...chords().map((c): [string, string] => [c.id, c.name || m.inspectorChordUnnamed()]),
+        ]}
+        onCommit={(id) => void change(props.app, { chord: id === "none" ? null : id })}
+      />
+      <span class="edit-buttons chord-buttons">
+        <button type="button" class="chord-from-notes" onClick={() => void change(props.app, { chordFromNotes: true }, true)}>
+          {m.inspectorChordFromNotes()}
+        </button>
+        <button
+          type="button"
+          class="chord-blank"
+          onClick={() => void change(props.app, { addChord: { chord: { name: "", showDiagram: false, frets: [] }, setOnBeat: true } }, true)}
+        >
+          {m.inspectorChordBlank()}
+        </button>
+      </span>
+      <Show when={current()}>
+        {(chord) => (
+          <div class="edit-fields chord-editor" role="group" aria-label={m.inspectorChordEdit()}>
+            <TextField label={m.inspectorChordName()} value={chord().name} onCommit={(name) => save(chord().id, () => ({ name }))} />
+            <Row label={m.inspectorChordFirstFret()}>
+              <input
+                type="number"
+                min="1"
+                max={CHORD_MAX_FRET}
+                value={chord().firstFret}
+                onChange={(event) => {
+                  const fret = Math.round(Number(event.currentTarget.value));
+                  if (fret >= 1 && fret <= CHORD_MAX_FRET) save(chord().id, () => ({ firstFret: fret }));
+                  else event.currentTarget.value = String(chord().firstFret);
+                }}
+              />
+            </Row>
+            <div class="edit-row" role="group" aria-label={m.inspectorChordFrets()}>
+              <span>{m.inspectorChordFrets()}</span>
+              <span class="chord-frets">
+                <Index each={chord().frets}>
+                  {(fret, index) => (
+                    <input
+                      type="text"
+                      class="chord-fret"
+                      inputmode="numeric"
+                      maxlength="2"
+                      value={fret() === null ? "x" : String(fret())}
+                      aria-label={m.inspectorChordString({ n: String(chord().frets.length - index) })}
+                      title={m.inspectorChordString({ n: String(chord().frets.length - index) })}
+                      onChange={(event) => {
+                        const text = event.currentTarget.value.trim().toLowerCase();
+                        const next = text === "" || text === "x" ? null : /^\d{1,2}$/.test(text) ? Number(text) : undefined;
+                        if (next === undefined || (next !== null && next > CHORD_MAX_FRET)) {
+                          event.currentTarget.value = fret() === null ? "x" : String(fret());
+                          return;
+                        }
+                        save(chord().id, (fresh) => {
+                          const frets = [...fresh.frets];
+                          frets[index] = next;
+                          return { frets };
+                        });
+                      }}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") event.currentTarget.blur();
+                      }}
+                    />
+                  )}
+                </Index>
+              </span>
+            </div>
+            <Check label={m.inspectorChordShowDiagram()} value={chord().showDiagram} onCommit={(showDiagram) => save(chord().id, () => ({ showDiagram }))} />
+            <span class="edit-buttons">
+              <button type="button" class="chord-delete" onClick={() => void change(props.app, { removeChord: chord().id }, true)}>
+                {m.inspectorChordDelete()}
+              </button>
+            </span>
+          </div>
+        )}
+      </Show>
+    </div>
   );
 }
 

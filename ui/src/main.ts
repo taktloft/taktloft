@@ -15,7 +15,8 @@ import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, setLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
-import { installEditor } from "./editor";
+import { ProblemError } from "./api";
+import { installEditor, problemText as editProblemText } from "./editor";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
 import { registerBarPalette } from "./palette/bar-sections";
@@ -793,6 +794,14 @@ const editor = installEditor(view, transport, {
   zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
   showMessage: (text) => showMessage(text),
   drumGrid: () => drumGridHooks.show(),
+  chordFromNotes: () => {
+    editorApi()
+      .set({ chordFromNotes: true }, true)
+      .catch((error) => {
+        if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail));
+        else showMessage(m.error({ message: String(error) }));
+      });
+  },
 });
 // "More…" in the palette's techniques: the inspector, whose selection group has every effect.
 registerEditPalette(editor, { more: () => dock.show("inspector", true) });

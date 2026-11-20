@@ -1290,7 +1290,7 @@ fn a_barre_chord_up_the_neck_shows_its_first_fret_and_a_bar() {
         .display
         .quads
         .iter()
-        .filter(|q| q.thickness == 0.5 && q.y1 < above_staves)
+        .filter(|q| q.thickness == 0.7 && q.y1 < above_staves)
         .count();
     assert_eq!(bars, 1);
 }

@@ -1358,5 +1358,83 @@ fn a_clip_goes_with_the_user_to_another_song() {
     assert!(demo.clipboard.is_none());
     let paste = EditCommand::new(EditCode::Paste, cursor(&blank, 0, 0, 0, None, 0));
     run(&mut blank, &paste);
-    assert_eq!(strip(beats(&blank, 0, 0, 0)), strip(beats(&demo, 0, 0, 0)));
+    // The beats are the same; the chord of the first one came along into the new song.
+    let unchorded = |beats: &[Beat]| -> Vec<Beat> {
+        strip(beats)
+            .into_iter()
+            .map(|mut b| {
+                b.chord = None;
+                b
+            })
+            .collect()
+    };
+    assert_eq!(
+        unchorded(beats(&blank, 0, 0, 0)),
+        unchorded(beats(&demo, 0, 0, 0))
+    );
+    let chords = &score(&blank).tracks[0].staves[0].chords;
+    assert_eq!(chords.len(), 1);
+    assert_eq!(beats(&blank, 0, 0, 0)[0].chord, Some(chords[0].id));
+    assert_eq!(chords[0].name, "E5");
+}
+
+#[test]
+fn a_pasted_beat_brings_its_chord_into_the_other_staff() {
+    let mut engine = engine();
+    // Guitar 1's first beat shows E5; guitar 2 has no chords.
+    assert!(beats(&engine, 0, 0, 0)[0].chord.is_some());
+    assert!(score(&engine).tracks[1].staves[0].chords.is_empty());
+    let before = score(&engine).clone();
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 1, 4, 0, Some(0), 0);
+    run(&mut engine, &EditCommand::new(EditCode::Paste, at));
+
+    let guitar2 = &score(&engine).tracks[1].staves[0];
+    assert_eq!(guitar2.chords.len(), 1);
+    let source = &score(&engine).tracks[0].staves[0];
+    let original = &source.chords[source
+        .chords
+        .iter()
+        .position(|c| Some(c.id) == beats(&engine, 0, 0, 0)[0].chord)
+        .unwrap()];
+    assert_eq!(guitar2.chords[0].name, original.name);
+    assert_eq!(guitar2.chords[0].diagram, original.diagram);
+    // The pasted beat refers to guitar 2's own chord, not to guitar 1's.
+    let pasted = beats(&engine, 1, 4, 0)[0].chord;
+    assert_eq!(pasted, Some(guitar2.chords[0].id));
+    assert_ne!(pasted, beats(&engine, 0, 0, 0)[0].chord);
+
+    // Pasting again finds the chord there: no second copy of it.
+    let at = cursor(&engine, 1, 5, 0, Some(0), 0);
+    run(&mut engine, &EditCommand::new(EditCode::Paste, at));
+    assert_eq!(score(&engine).tracks[1].staves[0].chords.len(), 1);
+    assert_eq!(beats(&engine, 1, 5, 0)[0].chord, pasted);
+
+    // Both pastes are taken back, chord and all, one step each.
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+
+    // Within one staff the chord stays the same entry.
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 9, 0, Some(0), 0);
+    run(&mut engine, &EditCommand::new(EditCode::Paste, at));
+    assert_eq!(score(&engine).tracks[0].staves[0].chords.len(), 3);
+    assert_eq!(
+        beats(&engine, 0, 9, 0)[0].chord,
+        beats(&engine, 0, 0, 0)[0].chord
+    );
+}
+
+#[test]
+fn a_clip_as_text_carries_its_chords() {
+    let mut engine = engine();
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let text = engine.clipboard_text().unwrap();
+    let clip = Clip::from_text(&text).unwrap();
+    assert_eq!(clip.staves[0].chords.len(), 1);
+    assert_eq!(clip.staves, engine.clipboard.as_ref().unwrap().staves);
 }

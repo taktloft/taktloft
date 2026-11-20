@@ -14,19 +14,19 @@ use super::marks::spread;
 use crate::display::color;
 use crate::glyphs::{GlyphId, Smufl, text_width};
 
-const NAME_SIZE: f32 = 1.5;
+const NAME_SIZE: f32 = 1.7;
 /// Distance between strings and between frets, in staff spaces.
-const STRING_GAP: f32 = 0.6;
-const FRET_GAP: f32 = 0.75;
+const STRING_GAP: f32 = 0.8;
+const FRET_GAP: f32 = 0.95;
 /// Frets the grid shows.
 const ROWS: usize = 5;
 /// The row of x and o above the grid.
-const SYMBOL_ROW: f32 = 0.95;
-const GRID_LINE: f32 = 0.08;
+const SYMBOL_ROW: f32 = 1.1;
+const GRID_LINE: f32 = 0.1;
 const NUT: f32 = 0.3;
-const DOT: f32 = 0.5;
-const SYMBOL: f32 = 0.5;
-const FRET_NUMBER_SIZE: f32 = 1.0;
+const DOT: f32 = 0.7;
+const SYMBOL: f32 = 0.65;
+const FRET_NUMBER_SIZE: f32 = 1.2;
 /// Room left of the grid for the number of its first fret.
 const NUMBER_ROOM: f32 = 0.9;
 
