@@ -13,6 +13,7 @@ import type { DockviewApi } from "dockview-core";
 import { DelegatedEvents, delegateEvents } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { installKeyFix } from "../keyfix";
 import type { Transport } from "../transport";
 import type { Dock } from "./dock";
 import { SCORE_ID } from "./registry";
@@ -39,6 +40,7 @@ function closeNative(popup: Window): void {
 
 /** Gives a pop-out window the theme, size and listeners of the main window. */
 export function prepareWindow(popup: Window, panelTitle: string): void {
+  installKeyFix(popup);
   delegateEvents([...DelegatedEvents], popup.document);
   syncWindow(popup);
   popup.document.title = m.popoutTitle({ panel: panelTitle });

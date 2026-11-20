@@ -6,6 +6,8 @@
 // the score, its input, playback, the songs, the theme from the accent colour (theme.ts), and
 // latency measurements (ADR 0004).
 
+// First: repairs key events before any other listener sees them.
+import "./keyfix";
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
 import { reconcile } from "solid-js/store";
