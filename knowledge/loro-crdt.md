@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-11-20
 area: collaboration
 ---
 
@@ -204,7 +204,13 @@ plus a marker entry 161 ms / 101 ms. Listing 12,425 root containers with `get_va
 ## Open questions
 
 - Does Loro state in a primary source that every 1.x release reads documents written by
-  earlier 1.x releases? Read the 1.0 post and the repository docs before M2 (native format).
+  earlier 1.x releases? Still open (2026-11-20). What we know: `encoding.rs` on Loro's main
+  branch refuses obsolete encoding modes and answers a newer mode with
+  `IncompatibleFutureEncodingError`, so an old reader fails cleanly instead of misreading.
+  **reported**: the file on GitHub, read by a subagent on 2026-11-20. Dead end: the loro.dev
+  1.0 post returned 403 to our fetcher (2026-11-20). Our native format (ADR 0007) also
+  refuses documents with a newer format level of its own, so a misread can't happen silently
+  on our side either.
 - (Answered 2026-11-19: Loro 1.18.0 adopted; it no longer depends on `im`, `bitmaps` or
   `sized-chunks`, and their `deny.toml` exceptions are removed. Whether 1.18 changed the
   undo cost or the concurrent-merge cost on the monster is not re-measured: the benchmark
@@ -227,3 +233,4 @@ plus a marker entry 161 ms / 101 ms. Listing 12,425 root containers with `get_va
 - 2026-11-11: reading a merge's ops (for reporting overridden changes); cost of merging
   concurrent changes
 - 2026-11-10: created during spike S1 (choice of granularity, container layout, undo)
+- 2026-11-20: snapshot compatibility across versions: what `encoding.rs` shows (reported), loro.dev 403 as a dead end; still open

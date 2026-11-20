@@ -71,7 +71,8 @@ check("removing it", (await inspect()).bar.tempoChangeHere === null);
 await key("Control+z");
 await key("Control+z");
 
-// The panels.
+// The panels. The inspector follows the cursor once typing pauses (120 ms, then idle time).
+await page.locator('.inspector-section[data-section="selection.bar"]').waitFor({ timeout: 3000 }).catch(() => {});
 check("the inspector shows the selection group", (await page.locator('.inspector-group[data-group="selection"]').count()) === 1);
 check("with the bar section", (await page.locator('.inspector-section[data-section="selection.bar"]').count()) === 1);
 check("the palette has the time and key signature controls", (await page.locator(".palette-select").count()) === 2);
