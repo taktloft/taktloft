@@ -461,3 +461,121 @@ fn sections_list_their_bars() {
         assert!(section["bars"].as_u64().unwrap() >= 1);
     }
 }
+
+/// Sets `changes` with the cursor on bar `bar`.
+fn set_bar(engine: &mut Engine, bar: usize, changes: Value) -> Result<Vec<u8>, Error> {
+    let target = cursor_on(engine, bar);
+    set(engine, target, changes)
+}
+
+/// The master bars in the order they are played.
+fn played(engine: &Engine) -> Vec<usize> {
+    playback::unroll(&engine.document().score().master_bars)
+        .iter()
+        .map(|o| o.bar)
+        .collect()
+}
+
+#[test]
+fn navigation_marks_and_jumps_are_set_read_and_played() {
+    let mut engine = Engine::demo();
+    // Segno on bar 2, "To Coda" after bar 4, "D.S. al Coda" after bar 6, Coda on bar 8.
+    set_bar(&mut engine, 1, json!({"bar": {"targets": ["segno"]}})).unwrap();
+    set_bar(&mut engine, 3, json!({"bar": {"jumps": ["daCoda"]}})).unwrap();
+    set_bar(
+        &mut engine,
+        5,
+        json!({"bar": {"jumps": ["dalSegnoAlCoda"]}}),
+    )
+    .unwrap();
+    set_bar(
+        &mut engine,
+        7,
+        json!({"bar": {"targets": ["coda", "coda"]}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, cursor_on(&engine, 7));
+    assert_eq!(
+        info["bar"]["targets"],
+        json!(["coda"]),
+        "duplicates are dropped"
+    );
+    assert_eq!(info["bar"]["jumps"], json!([]));
+    let info = inspect(&engine, cursor_on(&engine, 5));
+    assert_eq!(info["bar"]["jumps"], json!(["dalSegnoAlCoda"]));
+
+    let mut expected: Vec<usize> = (0..=5).collect();
+    expected.extend(1..=3);
+    expected.extend(7..32);
+    assert_eq!(played(&engine), expected);
+
+    // Each change is one undo step: without the Coda, "D.S. al Coda" plays on to the end.
+    undo(&mut engine);
+    assert_eq!(
+        inspect(&engine, cursor_on(&engine, 7))["bar"]["targets"],
+        json!([])
+    );
+    let mut expected: Vec<usize> = (0..=5).collect();
+    expected.extend(1..32);
+    assert_eq!(played(&engine), expected);
+}
+
+#[test]
+fn a_repeat_count_and_endings_are_set_and_played() {
+    let mut engine = Engine::demo();
+    // Bars 1–2 repeated, played three times; bar 2 only on passes 1 and 2, bar 3 on pass 3.
+    set_bar(&mut engine, 0, json!({"bar": {"repeatStart": true}})).unwrap();
+    set_bar(
+        &mut engine,
+        1,
+        json!({"bar": {"repeatEnd": 3, "alternateEndings": 0b011}}),
+    )
+    .unwrap();
+    set_bar(&mut engine, 2, json!({"bar": {"alternateEndings": 0b100}})).unwrap();
+    let info = inspect(&engine, cursor_on(&engine, 1));
+    assert_eq!(info["bar"]["repeatEnd"], 3);
+    assert_eq!(info["bar"]["alternateEndings"], 3);
+    assert_eq!(&played(&engine)[..7], &[0, 1, 0, 1, 0, 2, 3]);
+}
+
+#[test]
+fn bad_marks_jumps_and_counts_are_refused() {
+    let mut engine = Engine::demo();
+    let before = score(&engine);
+    for changes in [
+        json!({"bar": {"targets": ["segno", "nowhere"]}}),
+        json!({"bar": {"jumps": ["dalSegnoAlMoon"]}}),
+        json!({"bar": {"repeatEnd": 33}}),
+    ] {
+        assert!(set_bar(&mut engine, 1, changes).is_err());
+    }
+    assert_eq!(score(&engine), before);
+}
+
+#[test]
+fn the_first_mark_moves_the_staves_and_a_second_one_does_not() {
+    let mut engine = Engine::demo();
+    let update = set_bar(&mut engine, 1, json!({"bar": {"targets": ["segno"]}})).unwrap();
+    assert_ne!(
+        flags(&update) & FLAG_RESET,
+        0,
+        "a new lane above the staves: a new view"
+    );
+    let update = set_bar(&mut engine, 5, json!({"bar": {"targets": ["coda"]}})).unwrap();
+    assert_eq!(flags(&update) & FLAG_RESET, 0, "the lane is there already");
+    let update = set_bar(&mut engine, 3, json!({"bar": {"alternateEndings": 1}})).unwrap();
+    assert_ne!(flags(&update) & FLAG_RESET, 0, "the endings' lane");
+}
+
+#[test]
+fn the_first_palm_mute_of_a_staff_moves_the_staves() {
+    let mut engine = Engine::demo();
+    let update = set_bar(&mut engine, 0, json!({"noteEffects": {"palmMute": true}})).unwrap();
+    assert_ne!(
+        flags(&update) & FLAG_RESET,
+        0,
+        "a lane for palm mutes: a new view"
+    );
+    let update = set_bar(&mut engine, 2, json!({"noteEffects": {"palmMute": true}})).unwrap();
+    assert_eq!(flags(&update) & FLAG_RESET, 0, "the lane is there already");
+}

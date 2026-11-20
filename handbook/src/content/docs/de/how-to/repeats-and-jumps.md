@@ -1,0 +1,40 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Wiederholungen, Klammern und Sprünge
+description: Wiederholungszeichen, erste und zweite Klammer, Segno, Coda, Fine, D.C. und D.S.
+---
+
+Die Form eines Songs legst du pro Takt fest, im Abschnitt **Takt** des
+[Inspektors](/de/getting-started/inspector/). Setz den Cursor in den Takt, dann:
+
+- **Wiederholungsanfang** und **Wiederholungsende** zeichnen die Wiederholungszeichen. Mit
+  **Wiederholungsende** sagt **Gespielt (Mal)**, wie oft der Abschnitt insgesamt gespielt
+  wird: 2 für eine einfache Wiederholung, bis zu 32. Ab 3 zeigen die Noten es (×3) über dem
+  Takt.
+- **Klammer, im Durchgang** macht den Takt zu einer Klammer: Drück die Nummern der
+  Durchgänge, in denen er gespielt wird. Drück **1** und **2** im Takt vor dem
+  Wiederholungszeichen und **3** im Takt danach, und die Noten zeigen die Klammern *1., 2.*
+  und *3.*; eine Klammer kann über mehrere Takte gehen.
+- **Sprungmarken** setzt eine Marke auf den Takt: **Segno**, **Segno Segno**, **Coda**,
+  **Double Coda** (am Anfang des Takts gezeichnet) oder **Fine** (an seinem Ende).
+- **Sprung am Taktende** wählt, was nach dem Takt passiert: *D.C.* (zurück zum Anfang),
+  *D.S.* (zurück zum Segno), *D.S.S.* (zurück zum Segno Segno), jeweils auch *al Fine* (Ende
+  beim Fine) und *al Coda* oder *al Double Coda*; dazu **To Coda** oder **To Double Coda**, die
+  Stelle, an der die Musik zur Coda springt.
+
+Jede Änderung ist ein Rückgängig-Schritt.
+
+## Wie es gespielt wird
+
+Taktloft spielt den Song so, wie er notiert ist ([Einen Song abspielen](/de/getting-started/play/)):
+
+- Eine Wiederholung wird so oft gespielt, wie **Gespielt (Mal)** sagt; in jedem Durchgang
+  erklingen die Klammern dieses Durchgangs, die anderen werden übersprungen.
+- *D.C.* und *D.S.* springen einmal zurück. Nach dem Sprung werden Wiederholungen einmal
+  gespielt, mit ihrer letzten Klammer.
+- **To Coda** gilt erst nach einem Sprung *al Coda*; beim ersten Durchgang wird es übergangen.
+- *al Fine* endet im Takt mit **Fine**.
+
+Ein Beispiel: Ein Song mit Segno in Takt 2, **To Coda** nach Takt 4, *D.S. al Coda* nach
+Takt 6 und der Coda in Takt 8 spielt die Takte 1–6, dann 2–4, dann ab Takt 8 bis zum Ende.

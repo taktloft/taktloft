@@ -66,3 +66,12 @@
   height: 32px;
   max-width: 6.5em;
 }
+
+.edit-toggles {
+  flex-wrap: wrap;
+}
+
+.edit-toggles button {
+  min-width: 2em;
+  padding: 2px 6px;
+}

@@ -228,6 +228,10 @@ pub struct PartialBarJson {
     #[serde(default, deserialize_with = "double_option")]
     pub repeat_end: Option<Option<u32>>,
     pub alternate_endings: Option<u32>,
+    /// Navigation marks ([`TARGET_NAMES`]); replaces the bar's.
+    pub targets: Option<Vec<String>>,
+    /// Jumps at the end of the bar ([`JUMP_NAMES`]); replaces the bar's.
+    pub jumps: Option<Vec<String>>,
     pub triplet_feel: Option<String>,
     pub double_bar: Option<bool>,
 }
@@ -387,6 +391,30 @@ pub const VALUE_NAMES: [&str; 11] = [
 ];
 
 pub const DYNAMIC_NAMES: [&str; 8] = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
+
+/// The names of [`model::DirectionTarget`] in the inspector's JSON, in the enum's order.
+pub const TARGET_NAMES: [&str; 5] = ["coda", "doubleCoda", "segno", "segnoSegno", "fine"];
+
+/// The names of [`model::DirectionJump`] in the inspector's JSON, in the enum's order.
+pub const JUMP_NAMES: [&str; 14] = [
+    "daCapo",
+    "daCapoAlCoda",
+    "daCapoAlDoubleCoda",
+    "daCapoAlFine",
+    "dalSegno",
+    "dalSegnoAlCoda",
+    "dalSegnoAlDoubleCoda",
+    "dalSegnoAlFine",
+    "dalSegnoSegno",
+    "dalSegnoSegnoAlCoda",
+    "dalSegnoSegnoAlDoubleCoda",
+    "dalSegnoSegnoAlFine",
+    "daCoda",
+    "daDoubleCoda",
+];
+
+/// How many times a repeated range can be played, set in the inspector.
+pub const MAX_REPEAT: u32 = 32;
 
 pub const FEEL_NAMES: [&str; 7] = [
     "none",

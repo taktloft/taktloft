@@ -7,6 +7,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Repeats, endings and jumps in the inspector's **Bar** section: how many times a repeat is
+  played, which passes an ending is played on, the marks Segno, Segno Segno, Coda, Double Coda
+  and Fine, and the jumps D.C., D.S. and D.S.S. (al Fine, al Coda, al Double Coda) and To Coda
+  ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)).
+- Fixed: the first ending, mark or jump in a song, and a staff's first palm mute, let ring,
+  harmonic, vibrato, bend or whammy bar, weren't drawn until the song was opened again.
+- Fixed: a track's own bars in another time signature (the demo's 7/8 part) weren't played.
+
 - A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
   play button and a display of bar, tempo, time signature and key, and an icon rail that shows
   and hides the panels ([Panels](/getting-started/panels/)).

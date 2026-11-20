@@ -8,16 +8,17 @@ use std::time::Instant;
 
 use document::{NewTrack, Op, SectionText, TrackProperty, VoiceRef};
 use model::{
-    Beat, BeatProperties, Dynamic, Fade, Grace, Harmonic, Id, InstrumentKind, KeySignature,
-    MasterBarProperties, MetaField, Note, NotePitch, Score, Slap, Stroke, StrokeDirection,
-    StrokeKind, Tempo, Track, TripletFeel, articulation, slide,
+    Beat, BeatProperties, DirectionJump, DirectionTarget, Dynamic, Fade, Grace, Harmonic, Id,
+    InstrumentKind, KeySignature, MasterBarProperties, MetaField, Note, NotePitch, Score, Slap,
+    Stroke, StrokeDirection, StrokeKind, Tempo, Track, TripletFeel, articulation, slide,
 };
 use serde_json::{Map, Value, json};
 use timing::{Rational, TimeSignature};
 
 use crate::api::{
-    self, Changes, DurationJson, FEEL_NAMES, InspectorSet, PartialBeatFx, PartialNoteFx, Scope,
-    Target, duration_json, dynamic_name, parse, parse_duration, parse_dynamic, tri,
+    self, Changes, DurationJson, FEEL_NAMES, InspectorSet, JUMP_NAMES, MAX_REPEAT, PartialBeatFx,
+    PartialNoteFx, Scope, TARGET_NAMES, Target, duration_json, dynamic_name, parse, parse_duration,
+    parse_dynamic, tri,
 };
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::protocol::Extras;
@@ -126,6 +127,8 @@ fn bar_json(score: &Score, index: usize) -> Value {
         "repeatStart": bar.repeat_start,
         "repeatEnd": bar.repeat_end,
         "alternateEndings": bar.alternate_endings,
+        "targets": bar.targets.iter().map(|&t| TARGET_NAMES[t as usize]).collect::<Vec<_>>(),
+        "jumps": bar.jumps.iter().map(|&j| JUMP_NAMES[j as usize]).collect::<Vec<_>>(),
         "tripletFeel": FEEL_NAMES[bar.triplet_feel as usize],
         "doubleBar": bar.double_bar,
     })
@@ -311,6 +314,54 @@ impl Engine {
 }
 
 // ---- Writing ----------------------------------------------------------------------------------
+
+fn parse_target(name: &str) -> Result<DirectionTarget, Error> {
+    use DirectionTarget::*;
+    let at = TARGET_NAMES
+        .iter()
+        .position(|n| *n == name)
+        .ok_or_else(|| Error::Request(format!("not a navigation mark: {name}")))?;
+    Ok([Coda, DoubleCoda, Segno, SegnoSegno, Fine][at])
+}
+
+fn parse_jump(name: &str) -> Result<DirectionJump, Error> {
+    use DirectionJump::*;
+    let at = JUMP_NAMES
+        .iter()
+        .position(|n| *n == name)
+        .ok_or_else(|| Error::Request(format!("not a jump: {name}")))?;
+    Ok([
+        DaCapo,
+        DaCapoAlCoda,
+        DaCapoAlDoubleCoda,
+        DaCapoAlFine,
+        DalSegno,
+        DalSegnoAlCoda,
+        DalSegnoAlDoubleCoda,
+        DalSegnoAlFine,
+        DalSegnoSegno,
+        DalSegnoSegnoAlCoda,
+        DalSegnoSegnoAlDoubleCoda,
+        DalSegnoSegnoAlFine,
+        DaCoda,
+        DaDoubleCoda,
+    ][at])
+}
+
+/// Names to a list without duplicates, in the given order.
+fn parse_list<T: PartialEq>(
+    names: &[String],
+    parse: impl Fn(&str) -> Result<T, Error>,
+) -> Result<Vec<T>, Error> {
+    let mut out = Vec::new();
+    for name in names {
+        let value = parse(name)?;
+        if !out.contains(&value) {
+            out.push(value);
+        }
+    }
+    Ok(out)
+}
 
 fn parse_feel(name: &str) -> Result<TripletFeel, Error> {
     let at = FEEL_NAMES
@@ -684,7 +735,18 @@ fn plan(
             properties.repeat_start = v;
         }
         if let Some(v) = bar.repeat_end {
+            if v.is_some_and(|n| n > MAX_REPEAT) {
+                return Err(Error::Request(format!(
+                    "a range is played at most {MAX_REPEAT} times"
+                )));
+            }
             properties.repeat_end = v.filter(|n| *n >= 2);
+        }
+        if let Some(names) = &bar.targets {
+            properties.targets = parse_list(names, parse_target)?;
+        }
+        if let Some(names) = &bar.jumps {
+            properties.jumps = parse_list(names, parse_jump)?;
         }
         if let Some(v) = bar.alternate_endings {
             properties.alternate_endings = v;
