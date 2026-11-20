@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Bend presets in the inspector (bend, bend and release, pre-bend, pre-bend and release,
+  release; ¼ to 3 tones) and whammy-bar presets (dive, dip, hold, release; ½ to 2½ tones)
+  ([Bends and the whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
 - All guitar techniques are played: bends and the whammy bar, slides (shift and legato, in and
   out), vibrato, trills, tremolo picking, harmonics, and fades, on the guitar sound and on
   SoundFont instruments ([Techniques you hear](/getting-started/play/#techniques-you-hear)).

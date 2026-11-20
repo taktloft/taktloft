@@ -61,6 +61,25 @@ Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor
 
 Die Spielweise einer Spur erscheint später in der Gruppe Spur.
 
+### Bendings und Whammy-Bar
+
+Die Liste **Bending** im Bereich **Noten** setzt ein Bending mit einer Auswahl: *Bending* (hoch
+und gehalten), *Bending und Release* (hoch, gehalten, wieder herunter), *Pre-Bend* (schon
+gezogen angeschlagen), *Pre-Bend und Release* (gezogen angeschlagen, gehalten, dann
+heruntergelassen) und *Release* (gezogen angeschlagen und sofort heruntergelassen). Eine zweite
+Liste, **Bending-Weite (Töne)**, stellt ein, wie weit: ¼, ½, 1, 1½, 2 oder 3 Töne. Die Liste
+zeigt die Vorgabe, die die Note hat; eine Kurve, die zu keiner passt, etwa aus einer
+Guitar-Pro-Datei, heißt *Eigene Kurve* und behält ihre Form, bis du eine andere Vorgabe wählst.
+*Keine* entfernt das Bending. Das Kontrollkästchen **Ganzton-Bending** (und die Taste
+<kbd>B</kbd> in der [Palette](/de/how-to/enter-tab/#die-bearbeitungspalette)) setzt weiterhin
+ein Bending von einem Ganzton und lässt ein vorhandenes unverändert.
+
+Der Bereich **Schläge** hat dasselbe für den Whammy-Bar, der zum ganzen Schlag gehört und alle
+seine Noten bewegt: *Dive* (nach unten, am Ende gehalten), *Dip* (nach unten und wieder hoch),
+*Halten* (unten gehalten) und *Release* (von unten zurück zur Ruhe), mit einer Weite von ½ bis
+2½ Tönen. Dives und Dips gehen nach unten. Beides wird in den Noten gezeichnet und gespielt
+([Techniken, die du hörst](/de/getting-started/play/#techniken-die-du-hörst)).
+
 <kbd>Esc</kbd> führt zurück zu den Noten. Wie jeden Bereich kannst du den Inspektor
 [verschieben, als Reiter anordnen, schweben lassen oder in einem eigenen Fenster
 öffnen](/de/getting-started/panels/).

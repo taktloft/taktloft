@@ -161,7 +161,18 @@ export interface BeatsJson {
   fade: Tri<string | null>;
   slap: Tri<string | null>;
   grace: Tri<string | null>;
+  whammy: Tri<CurvePreset | null>;
 }
+
+/** A bend or whammy-bar curve: one of the presets with its size in hundredths of a whole tone
+ *  (100 = a whole tone), or `custom` for any other (e.g. imported) curve. */
+export type CurvePreset = { kind: string; amount: number } | { kind: "custom" };
+
+/** The bend presets, and the sizes (hundredths of a whole tone) of bends and whammy-bar presets. */
+export const BEND_KINDS = ["bend", "bendRelease", "preBend", "preBendRelease", "release"] as const;
+export const BEND_AMOUNTS = [25, 50, 100, 150, 200, 300] as const;
+export const WHAMMY_KINDS = ["dive", "dip", "hold", "release"] as const;
+export const WHAMMY_AMOUNTS = [50, 100, 150, 200, 250] as const;
 
 export interface NotesJson {
   count: number;
@@ -179,6 +190,7 @@ export interface NotesJson {
   slide: Tri<"none" | "shift" | "legato">;
   harmonic: Tri<string | null>;
   bend: Tri<boolean>;
+  bendPreset: Tri<CurvePreset | null>;
   trill: Tri<number | null>;
   dynamic: Tri<DynamicName | null>;
 }
@@ -215,6 +227,7 @@ export interface Changes {
     slide: "none" | "shift" | "legato";
     harmonic: string | null;
     bend: boolean;
+    bendPreset: { kind: string; amount: number } | null;
     trill: number | null;
     dynamic: DynamicName | null;
   }>;
@@ -224,6 +237,7 @@ export interface Changes {
     fade: string | null;
     slap: string | null;
     grace: string | null;
+    whammy: { kind: string; amount: number } | null;
   }>;
   timeSignature?: { value: [number, number]; scope: Scope };
   keySignature?: { value: KeyJson; scope: Scope };

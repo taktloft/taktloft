@@ -528,5 +528,19 @@
   "paletteShortDuplicate": "Doppeln",
   "paletteShortSection": "Abschn.",
   "paletteShortMore": "Mehr…",
-  "paletteMoreEffects": "Alle Effekte der gewählten Noten, im Inspektor"
+  "paletteMoreEffects": "Alle Effekte der gewählten Noten, im Inspektor",
+  "inspectorBend": "Bending",
+  "inspectorBendAmount": "Bending-Weite (Töne)",
+  "inspectorBendBend": "Bending",
+  "inspectorBendBendRelease": "Bending und Release",
+  "inspectorBendPreBend": "Pre-Bend",
+  "inspectorBendPreBendRelease": "Pre-Bend und Release",
+  "inspectorBendRelease": "Release",
+  "inspectorCustom": "Eigene Kurve",
+  "inspectorWhammy": "Whammy-Bar",
+  "inspectorWhammyAmount": "Whammy-Weite (Töne)",
+  "inspectorWhammyDive": "Dive",
+  "inspectorWhammyDip": "Dip",
+  "inspectorWhammyHold": "Halten",
+  "inspectorWhammyRelease": "Release"
 }

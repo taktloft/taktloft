@@ -782,8 +782,11 @@ into the sliding note). The player samples a curve into `PitchBend` and `Express
 5 ms; the SoundFont instrument sets RPN 0 to ±12 semitones, and a bent note plays on a free
 effect channel of its track (same program), falling back to the track channel. Plugin
 instruments get trills, tremolo picking and harmonics but no bend or expression events yet
-(they need a bend range per plugin; CLAP note expressions and VST3 parameters differ). Not yet:
-compiling per bar, articulation maps.
+(they need a bend range per plugin; CLAP note expressions and VST3 parameters differ). The
+inspector sets bends and the whammy bar by preset (`engine::techniques`: bend, bend and release,
+pre-bend, pre-bend and release, release at ¼–3 tones; dive, dip, hold, release at ½–2½ tones) and
+names a stored curve by the shape of its values, or "custom". Not yet: compiling per bar,
+articulation maps.
 
 ### 12.3 Sound sources
 

@@ -56,5 +56,21 @@ With the cursor in the score, a third group shows the details of the cursor or t
 
 Playing style for a track will appear in the Track group later.
 
+### Bends and the whammy bar
+
+The **Notes** section's **Bend** list sets a bend with one choice: *Bend* (up and held),
+*Bend and release* (up, held, back down), *Pre-bend* (struck already bent), *Pre-bend and
+release* (struck bent, held, then let down) and *Release* (struck bent and let down at once).
+A second list, **Bend size (tones)**, sets how far: ¼, ½, 1, 1½, 2 or 3 tones. The list shows
+the preset the note has; a curve that matches none of them, for example one from a Guitar Pro
+file, reads *Custom*, and keeps its shape until you choose another preset. *None* removes the
+bend. The **Full bend** checkbox (and the <kbd>B</kbd> key in the [palette](/how-to/enter-tab/#the-edit-palette))
+still sets a bend of one whole tone, and leaves a bend that is there alone.
+
+The **Beats** section has the same for the whammy bar, which belongs to the whole beat and
+moves all its notes: *Dive* (down and held at the end), *Dip* (down and back up), *Hold* (held
+down) and *Release* (from down back to rest), with a size from ½ to 2½ tones. Dives and dips go
+down. Both are drawn in the score and played ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
+
 <kbd>Esc</kbd> returns to the score. Like any panel, the inspector can be
 [moved, tabbed, floated or opened in its own window](/getting-started/panels/).

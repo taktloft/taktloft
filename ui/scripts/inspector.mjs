@@ -56,6 +56,51 @@ await set({ noteEffects: { palmMute: true } });
 check("a note effect", (await inspect()).notes.palmMute === true);
 await key("Control+z");
 
+// Bend presets and the whammy bar through the inspector's selects.
+{
+  const notes = page.locator('.inspector-section[data-section="selection.notes"]');
+  const bendKind = notes.locator('select[data-field="bend"]');
+  await bendKind.waitFor({ timeout: 3000 });
+  check("a note without a bend shows 'None'", (await bendKind.inputValue()) === "none");
+  check("and offers no size yet", (await notes.locator('select[data-field="bend-amount"]').count()) === 0);
+  await bendKind.selectOption("bendRelease");
+  await settle();
+  let preset = (await inspect()).notes.bendPreset;
+  check("choosing a bend type sets the preset, a whole tone", preset?.kind === "bendRelease" && preset.amount === 100, preset);
+  const amount = notes.locator('select[data-field="bend-amount"]');
+  await amount.waitFor({ timeout: 3000 });
+  await amount.selectOption("150");
+  await settle();
+  preset = (await inspect()).notes.bendPreset;
+  check("the size select changes the amount to 1½ tones", preset?.kind === "bendRelease" && preset.amount === 150, preset);
+  check("the selects show it", (await bendKind.inputValue()) === "bendRelease" && (await amount.inputValue()) === "150");
+  check("the full-bend checkbox is on too", (await inspect()).notes.bend === true);
+  await bendKind.selectOption("none");
+  await settle();
+  check("None removes the bend", (await inspect()).notes.bendPreset === null);
+  await key("Control+z");
+  await key("Control+z");
+  await key("Control+z");
+  check("undo takes the bend steps back", (await inspect()).notes.bendPreset === null);
+
+  const whammyKind = page.locator('.inspector-section[data-section="selection.beats"] select[data-field="whammy"]');
+  await whammyKind.waitFor({ timeout: 3000 });
+  await whammyKind.selectOption("dip");
+  await settle();
+  let whammy = (await inspect()).beats.whammy;
+  check("a whammy-bar dip of a whole tone", whammy?.kind === "dip" && whammy.amount === 100, whammy);
+  await page.locator('.inspector-section[data-section="selection.beats"] select[data-field="whammy-amount"]').selectOption("200");
+  await settle();
+  whammy = (await inspect()).beats.whammy;
+  check("its size changed to 2 tones", whammy?.kind === "dip" && whammy.amount === 200, whammy);
+  await set({ beatEffects: { whammy: null } });
+  check("cleared again", (await inspect()).beats.whammy === null);
+  await key("Control+z");
+  await key("Control+z");
+  await key("Control+z");
+  check("undo takes the whammy steps back", (await inspect()).beats.whammy === null);
+}
+
 // A selection of two bars: values that differ are "mixed".
 await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
 info = await inspect();
