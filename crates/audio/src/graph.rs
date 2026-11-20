@@ -597,7 +597,9 @@ mod tests {
                         EventKind::NoteOn { .. } => self.held += 1,
                         EventKind::NoteOff { .. } => self.held -= 1,
                         EventKind::AllNotesOff => self.held = 0,
-                        EventKind::Action { .. } => {}
+                        EventKind::Action { .. }
+                        | EventKind::PitchBend { .. }
+                        | EventKind::Expression { .. } => {}
                     }
                     next += 1;
                     self.events += 1;
@@ -702,7 +704,9 @@ mod tests {
                         EventKind::NoteOn { .. } => self.held += 1,
                         EventKind::NoteOff { .. } => self.held = self.held.saturating_sub(1),
                         EventKind::AllNotesOff => self.held = 0,
-                        EventKind::Action { .. } => {}
+                        EventKind::Action { .. }
+                        | EventKind::PitchBend { .. }
+                        | EventKind::Expression { .. } => {}
                     }
                     next += 1;
                 }

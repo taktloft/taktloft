@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- All guitar techniques are played: bends and the whammy bar, slides (shift and legato, in and
+  out), vibrato, trills, tremolo picking, harmonics, and fades, on the guitar sound and on
+  SoundFont instruments ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
 - Repeats, endings and jumps in the inspector's **Bar** section: how many times a repeat is
   played, which passes an ending is played on, the marks Segno, Segno Segno, Coda, Double Coda
   and Fine, and the jumps D.C., D.S. and D.S.S. (al Fine, al Coda, al Double Coda) and To Coda

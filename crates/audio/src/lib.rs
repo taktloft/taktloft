@@ -35,8 +35,8 @@ pub use graph::{
     Command, Cue, Discard, Graph, Insert, InsertChange, MASTER, MAX_INSERTS, Silence, Track,
 };
 pub use mixer::{MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
-pub use processor::{Actions, Event, EventKind, Processor};
-pub use sequence::{Note, Sequence};
+pub use processor::{Actions, BEND_RANGE, Event, EventKind, Processor};
+pub use sequence::{Control, ControlKind, Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};
 
 /// The largest number of frames any processor is asked to process at once. Device buffers

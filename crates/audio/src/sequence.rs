@@ -23,6 +23,23 @@ pub struct Note {
     pub velocity: f32,
 }
 
+/// A change of a channel's pitch bend or expression at a time on the timeline: the
+/// continuous curves of bends, slides, vibrato and fades, sampled by the player.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Control {
+    pub time: f64,
+    pub channel: u8,
+    pub kind: ControlKind,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum ControlKind {
+    /// Semitones, see [`EventKind::PitchBend`].
+    PitchBend(f32),
+    /// 0.0–1.0, see [`EventKind::Expression`].
+    Expression(f32),
+}
+
 /// Note events at absolute frame positions.
 #[derive(Clone, Debug, Default)]
 pub struct Sequence {
@@ -45,6 +62,26 @@ impl Sequence {
         Sequence::looped(notes, loop_seconds, 0.0, sample_rate)
     }
 
+    /// [`Sequence::looped`] with pitch-bend and expression `controls` between the notes.
+    pub fn looped_with(
+        notes: &[Note],
+        controls: &[Control],
+        length_seconds: f64,
+        loop_from_seconds: f64,
+        sample_rate: f64,
+    ) -> Sequence {
+        let length = ((length_seconds * sample_rate).round() as u64).max(1);
+        let wrap_to = ((loop_from_seconds.max(0.0) * sample_rate).round() as u64).min(length - 1);
+        let mut sequence = Sequence::build(notes, controls, sample_rate, Some(length));
+        sequence.wrap_to = Some(wrap_to);
+        sequence
+    }
+
+    /// [`Sequence::once`] with pitch-bend and expression `controls` between the notes.
+    pub fn once_with(notes: &[Note], controls: &[Control], sample_rate: f64) -> Sequence {
+        Sequence::build(notes, controls, sample_rate, None)
+    }
+
     /// Like [`Sequence::new`], but after `length_seconds` playback goes back to
     /// `loop_from_seconds` rather than to the start: what comes before is an intro.
     pub fn looped(
@@ -55,18 +92,24 @@ impl Sequence {
     ) -> Sequence {
         let length = ((length_seconds * sample_rate).round() as u64).max(1);
         let wrap_to = ((loop_from_seconds.max(0.0) * sample_rate).round() as u64).min(length - 1);
-        let mut sequence = Sequence::build(notes, sample_rate, Some(length));
+        let mut sequence = Sequence::build(notes, &[], sample_rate, Some(length));
         sequence.wrap_to = Some(wrap_to);
         sequence
     }
 
     /// The notes played once: the sequence ends after the last note-off.
     pub fn once(notes: &[Note], sample_rate: f64) -> Sequence {
-        Sequence::build(notes, sample_rate, None)
+        Sequence::build(notes, &[], sample_rate, None)
     }
 
-    /// Events of `notes`, cut to `length` frames if given (else as long as they need).
-    fn build(notes: &[Note], sample_rate: f64, length: Option<u64>) -> Sequence {
+    /// Events of `notes` and `controls`, cut to `length` frames if given (else as long as
+    /// they need).
+    fn build(
+        notes: &[Note],
+        controls: &[Control],
+        sample_rate: f64,
+        length: Option<u64>,
+    ) -> Sequence {
         let to_frame = |seconds: f64| (seconds.max(0.0) * sample_rate).round() as u64;
         let limit = length.unwrap_or(u64::MAX);
         let mut events = Vec::with_capacity(notes.len() * 2);
@@ -93,11 +136,35 @@ impl Sequence {
                 },
             ));
         }
+        for control in controls {
+            let at = to_frame(control.time);
+            if at + 1 >= limit {
+                continue;
+            }
+            events.push((
+                at,
+                match control.kind {
+                    ControlKind::PitchBend(semitones) => EventKind::PitchBend {
+                        channel: control.channel,
+                        semitones,
+                    },
+                    ControlKind::Expression(value) => EventKind::Expression {
+                        channel: control.channel,
+                        value,
+                    },
+                },
+            ));
+        }
         let rank = |kind: &EventKind| match kind {
             EventKind::NoteOff { .. } | EventKind::AllNotesOff => 0,
-            EventKind::NoteOn { .. } | EventKind::Action { .. } => 1,
+            // Before the note-ons of the same frame: a bent note starts bent.
+            EventKind::PitchBend { .. } | EventKind::Expression { .. } => 1,
+            EventKind::NoteOn { .. } | EventKind::Action { .. } => 2,
         };
         events.sort_by_key(|(frame, kind)| (*frame, rank(kind)));
+        if !controls.is_empty() {
+            events = rest_before_notes(events);
+        }
         let length = length.unwrap_or_else(|| events.last().map_or(0, |e| e.0 + 1));
         Sequence {
             events,
@@ -208,6 +275,58 @@ impl Sequence {
     }
 }
 
+/// Puts a channel back to no bend and full expression before a note starts on it, if the
+/// last control it got left it bent or faded and the note brings none of its own at that
+/// frame: a note without a curve must not be bent by the one before it.
+fn rest_before_notes(events: Vec<(u64, EventKind)>) -> Vec<(u64, EventKind)> {
+    // Per channel: (bent, faded, frame of the last control).
+    const REST: (bool, bool, u64) = (false, false, u64::MAX);
+    let mut state = [REST; 16];
+    let mut out = Vec::with_capacity(events.len() + 8);
+    for (frame, kind) in events {
+        match kind {
+            EventKind::PitchBend { channel, semitones } => {
+                let s = &mut state[usize::from(channel & 15)];
+                s.0 = semitones != 0.0;
+                s.2 = frame;
+            }
+            EventKind::Expression { channel, value } => {
+                let s = &mut state[usize::from(channel & 15)];
+                s.1 = value < 1.0;
+                s.2 = frame;
+            }
+            EventKind::NoteOn { channel, .. } => {
+                let s = &mut state[usize::from(channel & 15)];
+                if s.2 != frame && (s.0 || s.1) {
+                    if s.0 {
+                        out.push((
+                            frame,
+                            EventKind::PitchBend {
+                                channel,
+                                semitones: 0.0,
+                            },
+                        ));
+                    }
+                    if s.1 {
+                        out.push((
+                            frame,
+                            EventKind::Expression {
+                                channel,
+                                value: 1.0,
+                            },
+                        ));
+                    }
+                    *s = (false, false, frame);
+                }
+            }
+            EventKind::AllNotesOff => state = [REST; 16],
+            _ => {}
+        }
+        out.push((frame, kind));
+    }
+    out
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -245,6 +364,55 @@ mod tests {
         seq.collect(12, 4, &mut out);
         assert_eq!(frames(&out), vec![0, 3]);
         assert!(matches!(out[0].kind, EventKind::NoteOn { key: 60, .. }));
+    }
+
+    #[test]
+    fn controls_come_before_the_note_they_shape_and_rest_before_a_plain_one() {
+        let bend = |time: f64, channel: u8, semitones: f32| Control {
+            time,
+            channel,
+            kind: ControlKind::PitchBend(semitones),
+        };
+        // A bent note on channel 0 at 0.1 s, a plain one after it on the same channel, and
+        // a plain note on channel 1 that must be left alone.
+        let notes = [
+            note(0.1, 0.2, 60),
+            note(0.5, 0.2, 62),
+            Note {
+                channel: 1,
+                ..note(0.5, 0.2, 64)
+            },
+        ];
+        let controls = [bend(0.1, 0, 2.0), bend(0.2, 0, 1.0)];
+        let mut seq = Sequence::once_with(&notes, &controls, 100.0);
+        let mut out = Vec::with_capacity(32);
+        seq.collect(0, 100, &mut out);
+        let kinds: Vec<(u32, EventKind)> = out.iter().map(|e| (e.frame, e.kind)).collect();
+        // The bend precedes its note-on at the same frame.
+        assert_eq!(
+            kinds[0],
+            (
+                10,
+                EventKind::PitchBend {
+                    channel: 0,
+                    semitones: 2.0
+                }
+            )
+        );
+        assert!(matches!(kinds[1].1, EventKind::NoteOn { key: 60, .. }));
+        // Reset right before the plain note on the bent channel, none on channel 1.
+        let resets: Vec<_> = kinds
+            .iter()
+            .filter(
+                |(_, k)| matches!(k, EventKind::PitchBend { semitones, .. } if *semitones == 0.0),
+            )
+            .collect();
+        assert_eq!(resets.len(), 1);
+        assert_eq!(resets[0].0, 50);
+        assert!(matches!(
+            resets[0].1,
+            EventKind::PitchBend { channel: 0, .. }
+        ));
     }
 
     #[test]

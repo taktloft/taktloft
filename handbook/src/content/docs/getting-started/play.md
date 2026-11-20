@@ -53,6 +53,32 @@ Without a selection, **Loop** repeats the bar the cursor is in. Press **Loop** a
 normally; <kbd>Esc</kbd> clears the selection. Turning the loop on or off while the song plays
 starts it again from the loop's first bar.
 
+## Techniques you hear
+
+Taktloft plays the techniques written in the song, on guitar and bass tracks with its own
+guitar sound and on every instrument that plays from the SoundFont:
+
+- **Bends** follow the curve in the song: a bend rises over the note, a pre-bend starts
+  already bent, a release comes back down ([bend presets](/getting-started/inspector/#bends-and-the-whammy-bar)).
+- **The whammy bar** dips or dives all the notes of its beat, so a chord moves as one.
+- **Slides** glide to the next note: a *shift* slide strikes the next note again, a *legato*
+  slide does not. A slide in starts a little below or above the note, a slide out leaves the
+  note downwards or upwards and fades.
+- **Vibrato** sets in a moment after the note starts, about a quarter of a semitone either way.
+- **Trills** alternate the note with the trill's fret in sixteenth notes (thirty-seconds on
+  notes shorter than a quarter). **Tremolo picking** strikes the note again in eighths,
+  sixteenths or thirty-seconds, as many slashes as on the stem.
+- **Harmonics** sound their overtone: a natural harmonic on the 12th fret is an octave above
+  the open string, on the 7th or 19th fret an octave and a fifth, on the 5th or 24th two
+  octaves, on the 4th or 9th two octaves and a major third. An artificial or tapped harmonic is
+  an octave above the fretted note, a pinch harmonic an octave and a fifth.
+- **Fades** (fade in, fade out, volume swell) change the loudness over the beat.
+
+On the SoundFont, a bent note plays on its own channel of the instrument so that it doesn't
+bend the other notes of the track; a track with many bent notes at once may run out of free
+channels, and the last bends then move the whole track. Instrument plugins play trills, tremolo
+picking and harmonics, but not yet bends, slides, vibrato, the whammy bar or fades.
+
 ## Mix the tracks
 
 The **Mixer** panel (**View** menu, or <kbd>F8</kbd>) is a mixing desk along the bottom of the

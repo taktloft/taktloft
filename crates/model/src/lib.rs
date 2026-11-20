@@ -925,6 +925,49 @@ pub struct Bend {
     pub destination: (f32, f32),
 }
 
+impl Bend {
+    /// Semitones for a curve value: the values are 50 per semitone, so 100 is a whole tone.
+    pub const VALUE_PER_SEMITONE: f32 = 50.0;
+
+    /// The curve as points (offset, value) with offsets in percent of the note's (or beat's)
+    /// duration, rising: the origin, the middle points that lie between origin and
+    /// destination, and the destination (at 100 % when the file gives none). After the last
+    /// point the curve holds its value. This is how both the guitar engine and the playback
+    /// compiler read a Guitar Pro curve.
+    pub fn points(&self) -> Vec<(f32, f32)> {
+        let mut points = vec![self.origin];
+        if self.middle1.0 > self.origin.0 || self.middle2.0 > self.origin.0 {
+            for m in [self.middle1, self.middle2] {
+                if m.0 > points.last().map_or(0.0, |p| p.0) && m.0 < self.destination.0.max(1.0) {
+                    points.push(m);
+                }
+            }
+        } else if self.middle1.1 != 0.0 {
+            points.push((50.0, self.middle1.1));
+        }
+        let at = if self.destination.0 > 0.0 {
+            self.destination.0
+        } else {
+            100.0
+        };
+        points.push((at, self.destination.1));
+        points
+    }
+
+    /// [`Bend::points`] as (fraction of the duration 0–1, semitones).
+    pub fn semitone_points(&self) -> Vec<(f64, f64)> {
+        self.points()
+            .into_iter()
+            .map(|(o, v)| {
+                (
+                    f64::from(o.clamp(0.0, 100.0)) / 100.0,
+                    f64::from(v / Self::VALUE_PER_SEMITONE),
+                )
+            })
+            .collect()
+    }
+}
+
 /// Guitar Pro's articulation bits (`NoteEffects::accent_flags`; knowledge note
 /// `gp-file-format.md`).
 pub mod articulation {

@@ -770,8 +770,20 @@ the performance timeline with alphaTab's rules (all 55 of its playback-order tes
 [playback-order](../knowledge/playback-order.md)); the tempo map ramps linearly in beats and
 converts both ways in closed form; every track becomes notes in seconds with ties, triplet
 feel, grace notes, dynamics, accents, staccato, palm mutes, dead and ghost notes and let ring;
-metronome clicks and a one-bar count-in. `audiocheck --song` plays through it. Not yet: bends,
-slides and vibrato on SoundFonts (no pitch bend yet), compiling per bar, articulation maps. Guitar and bass notes carry string and fret, so the player gives them to the guitar engine (§10.3).
+metronome clicks and a one-bar count-in. `audiocheck --song` plays through it. Guitar and bass notes carry string and fret, so the player gives them to the guitar engine (§10.3).
+
+**Techniques (2026-11-20, M3-1):** trills (sixteenths, thirty-seconds on short notes) and tremolo
+picking (1/8, 1/16, 1/32 by slashes) are expanded into notes by one helper (`playback::repeat`)
+that the guitar engine uses too; harmonics sound their partial (`playback::harmonic`: natural =
+open string + the node's partial, artificial and tapped = fretted + the stored interval, usually
++12, pinch = fretted + 19); bends, whammy bar, slides, vibrato and fades are one `NoteCurve` per
+note (pitch in semitones, volume factor, analytic vibrato; legato slides merge the destination
+into the sliding note). The player samples a curve into `PitchBend` and `Expression` events every
+5 ms; the SoundFont instrument sets RPN 0 to ±12 semitones, and a bent note plays on a free
+effect channel of its track (same program), falling back to the track channel. Plugin
+instruments get trills, tremolo picking and harmonics but no bend or expression events yet
+(they need a bend range per plugin; CLAP note expressions and VST3 parameters differ). Not yet:
+compiling per bar, articulation maps.
 
 ### 12.3 Sound sources
 
