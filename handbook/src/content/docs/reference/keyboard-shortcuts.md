@@ -38,6 +38,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the song ([More](/how-to/save-and-restore/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save the song under a new name ([More](/how-to/save-and-restore/)) |
+| <kbd>Ctrl</kbd>+<kbd>N</kbd> | Start a new song in a new tab ([More](/how-to/several-songs/)) |
+| <kbd>Ctrl</kbd>+<kbd>W</kbd>, <kbd>Ctrl</kbd>+<kbd>F4</kbd> | Close the song in front ([More](/how-to/several-songs/)) |
+| <kbd>Ctrl</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Page down</kbd> | Go to the next song ([More](/how-to/several-songs/)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Tab</kbd>, <kbd>Ctrl</kbd>+<kbd>Page up</kbd> | Go to the previous song ([More](/how-to/several-songs/)) |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo ([More](/how-to/enter-tab/#undo-and-redo)) |
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo ([More](/how-to/enter-tab/#undo-and-redo)) |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |

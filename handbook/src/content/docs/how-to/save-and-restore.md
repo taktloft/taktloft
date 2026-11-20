@@ -8,9 +8,9 @@ description: Save songs, what Taktloft keeps while you work, and what comes back
 ## Save a song
 
 Press <kbd>Ctrl</kbd>+<kbd>S</kbd> or click **Save**. A song that has a Taktloft file is saved
-into it. A song without one (a Guitar Pro file you opened, or the demo) asks for a name first;
-the file gets the extension `.taktloft`. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> or
-**Save as…** saves under a new name.
+into it. A song without one (a Guitar Pro file you opened, a new song or the demo) asks for a
+name first; the file gets the extension `.taktloft`. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
+or **Save as…** saves under a new name.
 
 A Taktloft file holds everything: the notes with their history, the mixer, the plugins with
 their settings and the sound of each track. Saving never stops you from typing.
@@ -19,26 +19,32 @@ their settings and the sound of each track. Saving never stops you from typing.
 file; the original stays as it is. Plugins and the mixer you set up for a Guitar Pro song
 before this version are taken over once when you open it again.
 
-A song with unsaved changes has a dot after its name in the toolbar and the window title.
+A song with unsaved changes has a dot after its name in the toolbar, on its tab and in the window
+title.
 
-## Opening and closing with unsaved changes
+## Closing with unsaved changes
 
-When you open another song or close the window while the song has unsaved changes, Taktloft
-asks: **Save**, **Discard changes** or **Cancel** (keep working).
+When you close a song's tab or the window while a song has unsaved changes, Taktloft asks:
+**Save**, **Discard changes** or **Cancel** (keep working). Closing the window asks about each
+such song in turn. Opening another song never asks: it gets a tab of its own ([work on several
+songs](/how-to/several-songs/)).
 
 ## After a crash or a restart
 
 While you work, Taktloft writes your changes to a journal in its own folder, a moment after
-you make them. If Taktloft or the computer stops unexpectedly, the next start brings back the
-song with its unsaved changes, and the view as you left it: page or horizontal view, zoom,
-scroll position, cursor and shown tracks. A message tells you. Save to keep the changes; the
-file on disk stays as it was until you do.
+you make them. If Taktloft or the computer stops unexpectedly, the next start brings back every
+song that was open, each in its tab and with its unsaved changes, and the view as you left it:
+page or horizontal view, zoom, scroll position, cursor and shown tracks. A message names the
+songs whose changes came back. Save to keep the changes; the files on disk stay as they were
+until you do.
 
-When you close Taktloft yourself, the next start opens the same song again from its file. The
+When you close Taktloft yourself, the next start opens the same songs again from their files,
+in the same tabs; a new song that you never changed comes back empty. The
 journal and the session are kept in the folder for the app's data: on Windows
 `%APPDATA%\de.strassan.taktloft\session`, on Linux `~/.local/share/de.strassan.taktloft/session`,
 on macOS `~/Library/Application Support/de.strassan.taktloft/session`. If a song's file has
-gone and there are no changes to bring back, a message names it.
+gone and there are no changes to bring back, a message names it. A song given on the command
+line opens in one more tab.
 
 ## Files from newer versions
 

@@ -13,3 +13,4 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Schlagzeug eingeben](/de/how-to/enter-drums/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
 - [Speichern und Wiederherstellen](/de/how-to/save-and-restore/)
+- [An mehreren Songs arbeiten](/de/how-to/several-songs/)

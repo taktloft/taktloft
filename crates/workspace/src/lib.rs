@@ -7,18 +7,21 @@
 //!
 //! ```text
 //! <session folder>/session.json         {"version":1,"active":"<id>","songs":[{id, file,
-//!                                        imported, demo, title, view}]}
+//!                                        imported, demo, blank, title, view}]}
 //! <session folder>/songs/<id>/journal.tkj   the song's autosave journal (io_native::journal)
 //! ```
 //!
 //! A song comes from a Taktloft file ([`Source::Native`]), a Guitar Pro file that was
 //! imported ([`Source::Imported`]; it stays an import until it is saved under a Taktloft
-//! name, and saving never writes to the Guitar Pro file) or the demo ([`Source::Demo`]).
+//! name, and saving never writes to the Guitar Pro file), the demo ([`Source::Demo`]) or the
+//! "New song" command ([`Source::New`]).
 //!
-//! The index has room for several songs; the apps open one per window for now.
+//! A window has several songs, one per tab ([`Tabs`]): the index lists them in tab order and
+//! names the active one.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
+use std::sync::{Arc, Mutex};
 
 use document::Document;
 use engine::{Engine, JournalEvent, Opened};
@@ -26,8 +29,10 @@ use io_native::journal;
 use serde::{Deserialize, Serialize};
 
 mod player_glue;
+mod tabs;
 mod worker;
 
+pub use tabs::Tabs;
 pub use worker::SaveInfo;
 use worker::{Msg, SaveJob, Start, Worker};
 
@@ -60,6 +65,8 @@ pub enum Source {
     Imported(PathBuf),
     /// The demo song.
     Demo,
+    /// A new song, made with "New song"; it has no file until it is saved.
+    New,
 }
 
 /// One song in `session.json`.
@@ -74,6 +81,9 @@ pub struct SessionSong {
     pub imported: Option<String>,
     #[serde(default)]
     pub demo: bool,
+    /// A new song ("New song") that has no file yet: it comes back from its journal.
+    #[serde(default)]
+    pub blank: bool,
     #[serde(default)]
     pub title: String,
     /// What the UI keeps of the view (mode, zoom, scroll position, cursor, shown tracks):
@@ -102,25 +112,79 @@ impl Default for SessionIndex {
     }
 }
 
-/// The session folder.
+/// The session folder. Clones share the index the songs of the window write into.
 #[derive(Clone, Debug)]
-pub struct SessionDir(PathBuf);
+pub struct SessionDir {
+    dir: PathBuf,
+    /// The index as the open songs left it; written whole on every change.
+    index: Arc<Mutex<SessionIndex>>,
+}
 
 impl SessionDir {
     pub fn new(dir: impl Into<PathBuf>) -> SessionDir {
-        SessionDir(dir.into())
+        SessionDir {
+            dir: dir.into(),
+            index: Arc::new(Mutex::new(SessionIndex::default())),
+        }
     }
 
     pub fn path(&self) -> &Path {
-        &self.0
+        &self.dir
     }
 
     fn index_path(&self) -> PathBuf {
-        self.0.join("session.json")
+        self.dir.join("session.json")
     }
 
     fn journal_path(&self, id: &str) -> PathBuf {
-        self.0.join("songs").join(id).join("journal.tkj")
+        self.dir.join("songs").join(id).join("journal.tkj")
+    }
+
+    /// Changes the index the open songs keep, then writes it. Losing it is not worth an
+    /// error to the user: it is logged.
+    fn change(&self, f: impl FnOnce(&mut SessionIndex)) {
+        let index = {
+            let mut index = self.index.lock().unwrap_or_else(|e| e.into_inner());
+            f(&mut index);
+            index.clone()
+        };
+        if let Err(error) = self.write(&index) {
+            eprintln!("the session couldn't be written: {error}");
+        }
+    }
+
+    /// Puts a song's entry into the index (in place of its old one, else at the end); the
+    /// first song becomes the active one.
+    fn upsert(&self, song: SessionSong) {
+        self.change(|index| {
+            if index.active.is_none() {
+                index.active = Some(song.id.clone());
+            }
+            match index.songs.iter_mut().find(|s| s.id == song.id) {
+                Some(entry) => *entry = song,
+                None => index.songs.push(song),
+            }
+        });
+    }
+
+    /// Takes a song out of the index.
+    fn remove(&self, id: &str) {
+        self.change(|index| {
+            index.songs.retain(|s| s.id != id);
+            if index.active.as_deref() == Some(id) {
+                index.active = index.songs.first().map(|s| s.id.clone());
+            }
+        });
+    }
+
+    /// The songs in tab order and the active one. Songs not in `order` (one that is being
+    /// opened) go after them.
+    fn arrange(&self, order: &[String], active: &str) {
+        self.change(|index| {
+            let rank = |id: &str| order.iter().position(|o| o == id).unwrap_or(order.len());
+            index.songs.sort_by_key(|s| rank(&s.id));
+            index.active = Some(active.to_string());
+        });
     }
 
     /// The index; empty if there is none or it can't be read.
@@ -135,7 +199,7 @@ impl SessionDir {
     /// Writes the index through a temporary file. Losing it is not worth an error to the
     /// user: it returns the error for the caller to log.
     pub fn write(&self, index: &SessionIndex) -> Result<(), Error> {
-        std::fs::create_dir_all(&self.0)?;
+        std::fs::create_dir_all(&self.dir)?;
         io_native::write_atomic(&self.index_path(), &serde_json::to_vec_pretty(index)?)?;
         Ok(())
     }
@@ -146,6 +210,8 @@ pub struct Restored {
     pub workspace: Workspace,
     /// Whether the unsaved changes came back from the journal.
     pub from_journal: bool,
+    /// Whether it was the song in front (the active tab).
+    pub active: bool,
 }
 
 /// The song of a window.
@@ -291,6 +357,18 @@ impl Workspace {
         ))
     }
 
+    /// A new, empty song ([`Engine::blank`]) with one guitar track named `track`.
+    pub fn blank(track: &str, session: Option<&SessionDir>) -> Workspace {
+        Workspace::start(
+            Engine::blank(track),
+            Source::New,
+            session,
+            None,
+            true,
+            Vec::new(),
+        )
+    }
+
     /// The demo song.
     pub fn demo(session: Option<&SessionDir>) -> Workspace {
         Workspace::start(
@@ -309,10 +387,12 @@ impl Workspace {
     }
 
     /// Brings back the songs of the last session: unsaved changes from the journal, else the
-    /// file the song came from. Returns the workspaces, the one that was active first, and
-    /// the names of songs that could not be restored.
+    /// file the song came from. Returns the workspaces in tab order (one is marked active,
+    /// if any came back) and the names of songs that could not be restored.
     pub fn restore(session: &SessionDir) -> (Vec<Restored>, Vec<String>) {
         let index = session.read();
+        // The index is written again from what comes back.
+        session.change(|kept| *kept = SessionIndex::default());
         let mut restored = Vec::new();
         let mut missing = Vec::new();
         for song in &index.songs {
@@ -331,11 +411,19 @@ impl Workspace {
                 }
             }
         }
-        if let Some(active) = &index.active
-            && let Some(at) = restored.iter().position(|r| &r.workspace.id == active)
-        {
-            let first = restored.remove(at);
-            restored.insert(0, first);
+        let at = index
+            .active
+            .as_ref()
+            .and_then(|active| {
+                restored
+                    .iter()
+                    .position(|r: &Restored| &r.workspace.id == active)
+            })
+            .unwrap_or(0);
+        if let Some(r) = restored.get_mut(at) {
+            r.active = true;
+            let order: Vec<String> = restored.iter().map(|r| r.workspace.id.clone()).collect();
+            session.arrange(&order, &order[at]);
         }
         (restored, missing)
     }
@@ -352,7 +440,7 @@ impl Workspace {
     pub fn name(&self) -> String {
         match &self.source {
             Source::Native(path) | Source::Imported(path) => file_name(&path.to_string_lossy()),
-            Source::Demo => self.engine.document().score().meta.title.clone(),
+            Source::Demo | Source::New => self.engine.document().score().meta.title.clone(),
         }
     }
 
@@ -364,8 +452,13 @@ impl Workspace {
         }
     }
 
-    /// The song as JSON for the UI: `{"id","name","file","imported","dirty"}`.
+    /// The song as JSON for the UI: `{"id","name","file","imported","dirty"}`; a new song
+    /// that has no title yet has an empty name (the UI calls it "Untitled").
     pub fn info_json(&self) -> String {
+        self.info().to_string()
+    }
+
+    pub(crate) fn info(&self) -> serde_json::Value {
         serde_json::json!({
             "id": self.id,
             "name": self.name(),
@@ -376,7 +469,14 @@ impl Workspace {
             },
             "dirty": self.engine.is_dirty(),
         })
-        .to_string()
+    }
+
+    /// Whether the song is a new one or the demo that nobody has changed: opening a file
+    /// takes its tab.
+    pub fn is_untouched(&self) -> bool {
+        matches!(self.source, Source::New | Source::Demo)
+            && !self.engine.is_dirty()
+            && self.engine.revision() == 0
     }
 
     fn song_entry(&self) -> SessionSong {
@@ -388,23 +488,20 @@ impl Workspace {
                 _ => None,
             },
             demo: self.source == Source::Demo,
+            blank: self.source == Source::New,
             title: self.engine.document().score().meta.title.clone(),
             view: self.view.clone(),
         }
     }
 
     fn write_index(&self) {
-        let Some(session) = &self.session else {
-            return;
-        };
-        let index = SessionIndex {
-            version: 1,
-            active: Some(self.id.clone()),
-            songs: vec![self.song_entry()],
-        };
-        if let Err(error) = session.write(&index) {
-            eprintln!("the session couldn't be written: {error}");
+        if let Some(session) = &self.session {
+            session.upsert(self.song_entry());
         }
+    }
+
+    pub(crate) fn session(&self) -> Option<&SessionDir> {
+        self.session.as_ref()
     }
 
     /// Remembers the UI's view of the song (opaque JSON) in the session.
@@ -478,17 +575,28 @@ impl Workspace {
         self.worker.flush();
     }
 
-    /// Closes the song (the user has decided about unsaved changes): the journal is deleted,
-    /// and the session keeps the song, so that the next start opens its file again.
-    /// Dropping a workspace instead leaves the journal, as after a crash.
-    pub fn close(self) {
+    /// Closes the song as the app quits (the user has decided about unsaved changes): the
+    /// journal is deleted, and the session keeps the song, so that the next start opens its
+    /// file again. Dropping a workspace instead leaves the journal, as after a crash.
+    ///
+    /// A new song that is still empty keeps its journal, the only place it is kept; one whose
+    /// changes the user threw away goes with them.
+    pub fn close(mut self) {
+        if self.source == Source::New && self.engine.is_dirty() {
+            return self.discard();
+        }
         self.write_index();
-        self.discard();
+        self.engine.set_journal(None);
+        let keep = self.source == Source::New;
+        self.worker.close(!keep);
     }
 
-    /// Like [`Workspace::close`], for a song that another one replaces: the journal goes, and
-    /// the session index is left to the new song.
+    /// Closes the song for good (its tab was closed, or another song took its tab): the
+    /// journal goes, and so does its entry in the session.
     pub fn discard(mut self) {
+        if let Some(session) = &self.session {
+            session.remove(&self.id);
+        }
         self.engine.set_journal(None);
         self.worker.close(true);
     }
@@ -520,6 +628,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
             let source = match (&native, &imported) {
                 (Some(path), _) => Source::Native(path.clone()),
                 (None, Some(path)) => Source::Imported(path.clone()),
+                (None, None) if song.blank => Source::New,
                 (None, None) => Source::Demo,
             };
             // The old journal is replaced by one that starts from the recovered state.
@@ -536,8 +645,32 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
             return Some(Restored {
                 workspace,
                 from_journal: true,
+                active: false,
             });
         }
+    }
+    // A new song without changes: its journal holds it (there is no file).
+    if song.blank {
+        let recovered = journal::recover(&journal_path).ok()?;
+        let mut document = Document::open(&recovered.base).ok()?;
+        for updates in &recovered.updates {
+            document.apply_updates(updates).ok()?;
+        }
+        let mut workspace = Workspace::start(
+            Engine::from_document(document),
+            Source::New,
+            Some(session),
+            Some(song.id.clone()),
+            true,
+            recovered.blobs,
+        );
+        workspace.view = song.view.clone();
+        workspace.write_index();
+        return Some(Restored {
+            workspace,
+            from_journal: false,
+            active: false,
+        });
     }
     // Nothing unsaved: the file the song came from.
     let path = match (&native, &imported) {
@@ -557,6 +690,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
             return Some(Restored {
                 workspace,
                 from_journal: false,
+                active: false,
             });
         }
         _ => return None,
@@ -580,6 +714,7 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
     Some(Restored {
         workspace,
         from_journal: false,
+        active: false,
     })
 }
 

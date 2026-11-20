@@ -420,9 +420,18 @@
   "discardChanges": "Discard changes",
   "cancel": "Cancel",
   "restored": "Restored {name} as you left it, with your unsaved changes.",
-  "restoredFirst": "Your unsaved song from last time is open. {name} wasn't opened; open it again when you are done.",
   "restoreMissing": "{name} could not be found and was not restored.",
   "newerFormat": "{name} was made with a newer version of Taktloft. Update Taktloft to open it.",
   "cmdSave": "Save the song",
-  "cmdSaveAs": "Save the song under a new name"
+  "cmdSaveAs": "Save the song under a new name",
+  "cmdNewSong": "Start a new song in a new tab",
+  "cmdCloseSong": "Close the song in front",
+  "cmdNextSong": "Go to the next song",
+  "cmdPreviousSong": "Go to the previous song",
+  "songTabs": "Open songs",
+  "newSong": "New song",
+  "newSongTooltip": "Start a new song in a new tab (Ctrl+N)",
+  "closeSongTab": "Close {song} (Ctrl+W)",
+  "untitledSong": "Untitled",
+  "newSongTrack": "Guitar"
 }

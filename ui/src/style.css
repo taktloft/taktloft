@@ -34,7 +34,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 #toolbar,
 #statusbar,
-#message {
+#message,
+#song-tabs {
   zoom: var(--ui-zoom);
 }
 
@@ -460,4 +461,81 @@ input:focus-visible,
   justify-content: flex-end;
   gap: 8px;
   margin-top: 12px;
+}
+
+/* The tabs of the open songs, between the toolbar and the panels. */
+#song-tabs {
+  display: flex;
+  align-items: flex-end;
+  gap: 2px;
+  padding: 4px 8px 0;
+  background: var(--panel);
+  border-bottom: 1px solid var(--border);
+  white-space: nowrap;
+}
+
+.song-tab-list {
+  display: flex;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  scrollbar-width: thin;
+}
+
+.song-tab {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  max-width: 220px;
+  padding: 3px 4px 3px 10px;
+  margin-bottom: -1px;
+  border: 1px solid var(--border);
+  border-bottom: none;
+  border-radius: 5px 5px 0 0;
+  background: var(--panel);
+  color: var(--muted);
+  cursor: pointer;
+  user-select: none;
+}
+
+.song-tab[aria-selected="true"] {
+  background: var(--background);
+  color: var(--text);
+  border-top: 2px solid var(--pressed-border);
+  padding-top: 2px;
+}
+
+.song-tab:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: -2px;
+}
+
+.song-tab-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.song-tab-dirty {
+  min-width: 0.6em;
+  color: var(--pressed-border);
+}
+
+.song-tab-close,
+.song-tab-new {
+  min-width: 0;
+  padding: 0 5px;
+  border: none;
+  background: transparent;
+  color: inherit;
+  line-height: 1.3;
+}
+
+.song-tab-close:hover,
+.song-tab-new:hover {
+  background: var(--border);
+}
+
+.song-tab-new {
+  margin: 0 0 3px 4px;
+  font-size: 15px;
 }

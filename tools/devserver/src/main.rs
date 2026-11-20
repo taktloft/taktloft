@@ -102,7 +102,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use workspace::{Error as SaveError, SessionDir, Workspace};
+use workspace::{Error as SaveError, SessionDir, Tabs, Workspace};
 
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
@@ -145,6 +145,9 @@ struct Shared {
     save_dir: PathBuf,
     /// What happened at start, for `/api/start`.
     start: Mutex<StartInfo>,
+    /// The songs of the window apart from the one in front (`engine`). Taken before the song
+    /// for anything that changes which song is in front.
+    tabs: Mutex<Tabs>,
 }
 
 #[derive(Default)]
@@ -169,46 +172,61 @@ fn main() -> Result<()> {
     let started = Instant::now();
     let session_dir = args.session_dir.clone().map(SessionDir::new);
     let mut start_info = StartInfo::default();
-    let mut restored = None;
+    // Every song of the last session comes back in its tab; a file given on the command line
+    // opens in one more (or brings its tab to the front).
+    let mut front = None;
     if let Some(dir) = &session_dir {
-        let (mut list, missing) = Workspace::restore(dir);
+        let (list, missing) = Workspace::restore(dir);
         start_info.missing = missing;
-        if !list.is_empty() {
-            restored = Some(list.remove(0));
+        // The names of the songs that came back with unsaved changes.
+        let names: Vec<String> = list
+            .iter()
+            .filter(|r| r.from_journal)
+            .map(|r| r.workspace.name())
+            .collect();
+        if let Some((active, tabs, _)) = Tabs::from_restored(list) {
+            start_info.restored = !names.is_empty();
+            start_info.name = (!names.is_empty()).then(|| names.join(", "));
+            front = Some((active, tabs));
         }
     }
-    let mut workspace = None;
-    if let Some(path) = &args.file {
-        let path = path.canonicalize().unwrap_or_else(|_| path.clone());
-        match restored {
-            // Unsaved work comes first; the file can be opened from the app.
-            Some(r) if r.from_journal => {
-                start_info.error = Some(format!(
-                    r#"{{"kind":"restoredFirst","name":{},"detail":""}}"#,
-                    json_string(&file_name(&path))
-                ));
-                restored = Some(r);
-            }
-            other => {
-                if let Some(r) = other {
-                    r.workspace.discard();
-                }
-                restored = None;
-                let bytes =
-                    std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-                workspace = Some(Workspace::open(&bytes, &path, session_dir.as_ref())?);
+    let (mut workspace, tabs) = match &args.file {
+        Some(path) => {
+            let path = path.canonicalize().unwrap_or_else(|_| path.clone());
+            if !start_info.restored {
                 start_info.name = Some(file_name(&path));
             }
+            match front {
+                Some((mut active, mut tabs)) => {
+                    match tabs.find_file(&active, &path) {
+                        Some(id) => {
+                            tabs.switch(&mut active, &id);
+                        }
+                        None => {
+                            let bytes = std::fs::read(&path)
+                                .with_context(|| format!("reading {}", path.display()))?;
+                            let opened = Workspace::open(&bytes, &path, session_dir.as_ref())?;
+                            if let Some(old) = tabs.add(&mut active, opened) {
+                                old.discard();
+                            }
+                        }
+                    }
+                    (active, tabs)
+                }
+                None => {
+                    let bytes = std::fs::read(&path)
+                        .with_context(|| format!("reading {}", path.display()))?;
+                    let opened = Workspace::open(&bytes, &path, session_dir.as_ref())?;
+                    let tabs = Tabs::new(&opened);
+                    (opened, tabs)
+                }
+            }
         }
-    }
-    let mut workspace = match (workspace, restored) {
-        (Some(w), _) => w,
-        (None, Some(r)) => {
-            start_info.restored = true;
-            start_info.name = Some(r.workspace.name());
-            r.workspace
-        }
-        (None, None) => Workspace::demo(session_dir.as_ref()),
+        None => front.unwrap_or_else(|| {
+            let demo = Workspace::demo(session_dir.as_ref());
+            let tabs = Tabs::new(&demo);
+            (demo, tabs)
+        }),
     };
     let timings = workspace.open_timings();
     println!(
@@ -238,6 +256,7 @@ fn main() -> Result<()> {
         settings_dir: args.settings_dir.clone(),
         save_dir,
         start: Mutex::new(start_info),
+        tabs: Mutex::new(tabs),
     });
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
@@ -331,8 +350,29 @@ fn serve(
             }
             ("POST", "/api/open") => {
                 let name = text_param("name").map(percent_decode).unwrap_or_default();
+                open_song(engine, session, cueing, shared, &name, &body)
+            }
+            // Tabs: the songs of the window
+            ("GET", "/api/songs") => {
+                let tabs = shared.tabs.lock().unwrap();
+                let json = tabs.json(&engine.lock().unwrap());
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", p) if p.starts_with("/api/songs/") => {
+                let id = text_param("id").map(percent_decode).unwrap_or_default();
+                let track = text_param("track")
+                    .map(percent_decode)
+                    .unwrap_or_else(|| "Guitar".into());
                 let discard = param("discard") == Some(1.0);
-                open_song(engine, session, cueing, shared, &name, &body, discard)
+                let to = param("to").map(|t| t as usize);
+                song_tab(
+                    engine,
+                    session,
+                    cueing,
+                    shared,
+                    &p["/api/songs/".len()..],
+                    (&id, &track, discard, to),
+                )
             }
             ("GET", "/api/song") => (
                 200,
@@ -642,47 +682,76 @@ fn open_song(
     shared: &Shared,
     name: &str,
     body: &[u8],
-    discard: bool,
 ) -> Answer {
-    sync_song(engine, session);
-    if !discard && engine.lock().unwrap().is_dirty() {
-        return (
-            409,
-            "application/json",
-            br#"{"kind":"unsaved","detail":""}"#.to_vec(),
-        );
-    }
+    let mut tabs = shared.tabs.lock().unwrap();
     // A browser has no path: the upload is kept in the session folder, so that a restart can
     // open it again.
     let file = Path::new(name)
         .file_name()
         .map_or_else(|| "song".into(), |n| n.to_owned());
-    let path = match &shared.session {
+    let uploads = shared
+        .session
+        .as_ref()
+        .map(|dir| dir.path().join("uploads"));
+    let path = uploads
+        .as_ref()
+        .map_or_else(|| PathBuf::from(&file), |dir| dir.join(&file));
+    // The same file again: its tab comes to the front, unless it is a different file under
+    // the same name.
+    let open_id = tabs.find_file(&engine.lock().unwrap(), &path);
+    if let Some(id) = open_id
+        && std::fs::read(&path).is_ok_and(|on_disk| on_disk == body)
+    {
+        if engine.lock().unwrap().id() != id {
+            leave_song(engine, session, cueing);
+            tabs.switch(&mut engine.lock().unwrap(), &id);
+            enter_song(engine, session);
+        }
+        return (204, "text/plain", Vec::new());
+    }
+    let path = match &uploads {
         Some(dir) => {
-            let uploads = dir.path().join("uploads");
-            let _ = std::fs::create_dir_all(&uploads);
-            let path = uploads.join(&file);
+            let _ = std::fs::create_dir_all(dir);
+            // A different file under the name of an open one gets a name of its own.
+            let mut path = path.clone();
+            let mut n = 1;
+            while tabs.find_file(&engine.lock().unwrap(), &path).is_some() {
+                n += 1;
+                let stem = Path::new(&file)
+                    .file_stem()
+                    .unwrap_or_default()
+                    .to_string_lossy();
+                let ext = Path::new(&file).extension().map(|e| e.to_string_lossy());
+                path = dir.join(match ext {
+                    Some(ext) => format!("{stem} ({n}).{ext}"),
+                    None => format!("{stem} ({n})"),
+                });
+            }
             if std::fs::write(&path, body).is_err() {
                 PathBuf::from(&file)
             } else {
                 path
             }
         }
-        None => PathBuf::from(&file),
+        None => path,
     };
     match Workspace::open(body, &path, shared.session.as_ref()) {
         Ok(mut opened) => {
-            cueing.playing.store(false, Ordering::Relaxed);
+            leave_song(engine, session, cueing);
             let key = player::SongKey {
                 path: format!("upload:{name}"),
                 hash: player::hash_bytes(body),
             };
-            let mut session = session.lock().unwrap();
-            opened.open_in_player(&mut session, shared.settings_dir.as_deref(), Some(key));
-            drop(session);
-            let old = std::mem::replace(&mut *engine.lock().unwrap(), opened);
-            // The new song's index entry (written when it started) stays.
-            old.discard();
+            // Old settings of a Guitar Pro file go into the song before it is in front.
+            opened.open_in_player(
+                &mut session.lock().unwrap(),
+                shared.settings_dir.as_deref(),
+                Some(key),
+            );
+            let replaced = tabs.add(&mut engine.lock().unwrap(), opened);
+            if let Some(old) = replaced {
+                old.discard();
+            }
             (204, "text/plain", Vec::new())
         }
         Err(error) => {
@@ -697,6 +766,103 @@ fn open_song(
             (422, "application/json", json.into_bytes())
         }
     }
+}
+
+/// Before another song comes to the front: playback stops, and what the player holds of the
+/// song in front (mixer, plugins and their state, sounds) goes into it.
+fn leave_song(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+) {
+    cueing.playing.store(false, Ordering::Relaxed);
+    {
+        let mut session = session.lock().unwrap();
+        session.pause();
+        session.save_settings();
+    }
+    sync_song(engine, session);
+}
+
+/// The song now in front goes into the player. The song is let go before the player is
+/// taken (the cueing thread takes them the other way round).
+fn enter_song(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session>>) {
+    let (score, saved) = engine.lock().unwrap().for_player();
+    session.lock().unwrap().open_song(&score, saved);
+}
+
+/// `/api/songs/<what>`: a new song (`track`: the name of its guitar track), bringing a tab to
+/// the front (`id`), closing one (`id`; refused with 409 if it has unsaved changes, unless
+/// `discard`; the last tab is replaced by a new song) and moving one (`id`, `to`). The
+/// answer is the tabs, as `GET /api/songs`.
+fn song_tab(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+    shared: &Shared,
+    what: &str,
+    (id, track, discard, to): (&str, &str, bool, Option<usize>),
+) -> Answer {
+    let mut tabs = shared.tabs.lock().unwrap();
+    let in_front = engine.lock().unwrap().id().to_string();
+    match what {
+        "new" => {
+            leave_song(engine, session, cueing);
+            let song = Workspace::blank(track, shared.session.as_ref());
+            if let Some(old) = tabs.add(&mut engine.lock().unwrap(), song) {
+                old.discard();
+            }
+            enter_song(engine, session);
+        }
+        "switch" => {
+            if tabs.song(&engine.lock().unwrap(), id).is_none() {
+                return (404, "text/plain", b"no such song".to_vec());
+            }
+            if id != in_front {
+                leave_song(engine, session, cueing);
+                tabs.switch(&mut engine.lock().unwrap(), id);
+                enter_song(engine, session);
+            }
+        }
+        "close" => {
+            if id == in_front {
+                // The player's changes count as changes of the song.
+                session.lock().unwrap().save_settings();
+                sync_song(engine, session);
+            }
+            let dirty = match tabs.song(&engine.lock().unwrap(), id) {
+                Some(song) => song.is_dirty(),
+                None => return (404, "text/plain", b"no such song".to_vec()),
+            };
+            if dirty && !discard {
+                return (
+                    409,
+                    "application/json",
+                    br#"{"kind":"unsaved","detail":""}"#.to_vec(),
+                );
+            }
+            if id == in_front {
+                leave_song(engine, session, cueing);
+            }
+            let closed = tabs.close(&mut engine.lock().unwrap(), id, || {
+                Workspace::blank(track, shared.session.as_ref())
+            });
+            if let Some(closed) = closed {
+                closed.song.discard();
+                if closed.switched {
+                    enter_song(engine, session);
+                }
+            }
+        }
+        "move" => {
+            if !tabs.move_to(&engine.lock().unwrap(), id, to.unwrap_or(0)) {
+                return (404, "text/plain", b"no such song".to_vec());
+            }
+        }
+        _ => return (404, "text/plain", b"unknown request".to_vec()),
+    }
+    let json = tabs.json(&engine.lock().unwrap());
+    (200, "application/json", json.into_bytes())
 }
 
 /// The equivalent of the save dialog: the song goes to its own file, or to `--save-dir` under

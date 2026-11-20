@@ -12,11 +12,10 @@ sidebar:
 Drücke <kbd>Strg</kbd>+<kbd>O</kbd> oder klicke in der Werkzeugleiste auf **Öffnen…** und
 wähle einen Taktloft-Song (`.taktloft`) oder eine Guitar-Pro-Datei (`.gp5`, `.gpx` oder `.gp`). Du kannst eine Datei auch auf das
 Taktloft-Fenster ziehen. Der Pfeil neben **Öffnen…** listet die zuletzt geöffneten Songs (die
-letzten acht, die es noch gibt; nur in der Desktop-App). Beim Öffnen stoppt die Wiedergabe und
-der Song auf dem Bildschirm wird ersetzt; Cursor, Auswahl und Schleife beginnen neu. Lässt
-sich eine Datei nicht öffnen, sagt eine Meldung warum, und dein bisheriger Song bleibt, wie er
-war. Hat der alte Song ungespeicherte Änderungen, fragt Taktloft zuerst, ob du sie speichern,
-verwerfen oder den Song behalten willst ([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
+letzten acht, die es noch gibt; nur in der Desktop-App). Der Song öffnet sich in einem eigenen
+Tab neben den Songs, die du offen hast, und die Wiedergabe stoppt. Lässt sich eine Datei nicht
+öffnen, sagt eine Meldung warum, und dein bisheriger Song bleibt vorne. Tabs, neue Songs und das
+Wechseln zwischen Songs erklärt [An mehreren Songs arbeiten](/de/how-to/several-songs/).
 
 Du kannst Taktloft auch gleich mit der Song-Datei starten:
 

@@ -126,6 +126,55 @@ pub fn score() -> Score {
     }
 }
 
+/// How many bars a new song starts with.
+const BLANK_BARS: usize = 16;
+
+/// A new, empty song: one six-string guitar track (standard tuning) named `track`, 16 empty
+/// bars of 4/4 at 120 beats per minute, no title.
+pub fn blank(track: &str) -> Score {
+    let mut ids = IdGen::default();
+    let master_bars = (0..BLANK_BARS)
+        .map(|_| MasterBar {
+            id: ids.next_id(),
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+            key_signature: KeySignature {
+                accidentals: 0,
+                minor: false,
+            },
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            targets: Vec::new(),
+            jumps: Vec::new(),
+            triplet_feel: TripletFeel::None,
+            double_bar: false,
+            free_time: false,
+        })
+        .collect();
+    let mut guitar = fretted_track(&mut ids, track, [40, 45, 50, 55, 59, 64]);
+    guitar.staves[0].bars = (0..BLANK_BARS).map(|_| empty_bar()).collect();
+    let tempo = TempoChange {
+        id: ids.next_id(),
+        bar: 0,
+        offset: Rational::ZERO,
+        quarters_per_minute: 120.0,
+        beats_per_minute: 120.0,
+        beat_unit: Rational::new(1, 4),
+        ramp_to_next: false,
+    };
+    Score {
+        mixer: Default::default(),
+        meta: Meta::default(),
+        master_bars,
+        sections: Vec::new(),
+        tempo_changes: vec![tempo],
+        tracks: vec![guitar],
+    }
+}
+
 fn fretted_track<const N: usize>(ids: &mut IdGen, name: &str, tuning: [u8; N]) -> Track {
     Track {
         id: ids.next_id(),

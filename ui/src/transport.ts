@@ -145,9 +145,8 @@ export type InsertAction =
 /** Why a song couldn't be opened (the UI words the message from the catalog). */
 export interface OpenProblem {
   /** `unreadable`: the file can't be read; `unsupported`: not a song we open; `newer`: made
-   * with a newer version of Taktloft; `unsaved`: the open song has unsaved changes (asked
-   * before, not shown); `restoredFirst`: at start, the restored song kept the place of a file. */
-  kind: "unreadable" | "unsupported" | "newer" | "unsaved" | "restoredFirst";
+   * with a newer version of Taktloft. */
+  kind: "unreadable" | "unsupported" | "newer";
   /** The file name. */
   name: string;
   /** The reason in technical terms (from the operating system or the importer). */
@@ -170,9 +169,10 @@ export function sourceName(source: SongSource): string {
 
 /** The file opened at start: its name (none for the demo song), or why it couldn't be. */
 export interface StartFile {
+  /** The file's name, or the names of the songs that came back with unsaved changes. */
   name: string | null;
   error: OpenProblem | null;
-  /** The song and its unsaved changes came back from the last session. */
+  /** Songs and their unsaved changes came back from the last session. */
   restored: boolean;
   /** Songs of the last session that could not be brought back (file names). */
   missing: string[];
@@ -181,6 +181,7 @@ export interface StartFile {
 /** The open song (`workspace::Workspace::info_json`). */
 export interface SongInfo {
   id: string;
+  /** The file's name, else the song's title; empty for a new song without a title. */
   name: string;
   /** The Taktloft file it is saved in, if any. */
   file: string | null;
@@ -188,6 +189,13 @@ export interface SongInfo {
   imported: string | null;
   /** It has changes no file has. */
   dirty: boolean;
+}
+
+/** The songs of the window, one per tab, in tab order (`workspace::Tabs::json`). */
+export interface SongTabs {
+  /** The song in front: every other request is about it. */
+  active: string;
+  songs: SongInfo[];
 }
 
 /** What the UI keeps of the view between sessions (opaque to the engine). */
@@ -231,9 +239,21 @@ export interface Transport {
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
-  /** Opens a song in place of the current one and stops playback. Throws `OpenFailure`; with
-   * `unsaved` if the current song has unsaved changes and `discard` isn't set (ask first). */
-  open(source: SongSource, discard?: boolean): Promise<void>;
+  /** Opens a song in a new tab and brings it to the front (a song that is open already just
+   * comes to the front); stops playback. An unchanged new song or the unchanged demo gives up
+   * its tab. Throws `OpenFailure`. */
+  open(source: SongSource): Promise<void>;
+  /** The songs of the window. */
+  songs(): Promise<SongTabs>;
+  /** A new, empty song in a new tab, in front; `track` names its guitar track. */
+  newSong(track: string): Promise<SongTabs>;
+  /** Brings a song to the front; stops playback. */
+  switchSong(id: string): Promise<SongTabs>;
+  /** Closes a song's tab. Throws `Error("unsaved")` if it has unsaved changes and `discard`
+   * isn't set (ask first). The last tab is replaced by a new song (`track`). */
+  closeSong(id: string, discard: boolean, track: string): Promise<SongTabs>;
+  /** Moves a tab to position `to`. */
+  moveSong(id: string, to: number): Promise<SongTabs>;
   /** Saves the song: to its file, else (or with `asNew`) after asking for a name. A Guitar Pro
    * song is saved as a Taktloft file; the original is never written to. Throws with the reason. */
   save(asNew: boolean): Promise<SaveResult>;
@@ -354,10 +374,29 @@ class TauriTransport implements Transport {
     const path = (await this.tauri.core.invoke("open_dialog")) as string | null;
     return path === null ? null : { path };
   }
-  async open(source: SongSource, discard = false): Promise<void> {
+  async songs(): Promise<SongTabs> {
+    return JSON.parse((await this.tauri.core.invoke("songs")) as string) as SongTabs;
+  }
+  async newSong(track: string): Promise<SongTabs> {
+    return JSON.parse((await this.tauri.core.invoke("new_song", { track })) as string) as SongTabs;
+  }
+  async switchSong(id: string): Promise<SongTabs> {
+    return JSON.parse((await this.tauri.core.invoke("switch_song", { id })) as string) as SongTabs;
+  }
+  async closeSong(id: string, discard: boolean, track: string): Promise<SongTabs> {
+    try {
+      return JSON.parse((await this.tauri.core.invoke("close_song", { id, discard, track })) as string) as SongTabs;
+    } catch (error) {
+      throw new Error(String(error));
+    }
+  }
+  async moveSong(id: string, to: number): Promise<SongTabs> {
+    return JSON.parse((await this.tauri.core.invoke("move_song", { id, to })) as string) as SongTabs;
+  }
+  async open(source: SongSource): Promise<void> {
     if (!("path" in source)) throw new Error("the desktop app opens songs by path");
     try {
-      await this.tauri.core.invoke("open_path", { path: source.path, discard });
+      await this.tauri.core.invoke("open_path", { path: source.path });
     } catch (error) {
       if (isProblem(error)) throw new OpenFailure(error);
       throw error;
@@ -554,7 +593,28 @@ class HttpTransport implements Transport {
       input.click();
     });
   }
-  async open(source: SongSource, discard = false): Promise<void> {
+  private async tabs(path: string): Promise<SongTabs> {
+    const response = await fetch(path, path.startsWith("api/songs/") ? { method: "POST" } : undefined);
+    if (response.status === 409) throw new Error("unsaved");
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+    return (await response.json()) as SongTabs;
+  }
+  songs(): Promise<SongTabs> {
+    return this.tabs("api/songs");
+  }
+  newSong(track: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/new?track=${encodeURIComponent(track)}`);
+  }
+  switchSong(id: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/switch?id=${encodeURIComponent(id)}`);
+  }
+  closeSong(id: string, discard: boolean, track: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/close?id=${encodeURIComponent(id)}&discard=${discard ? 1 : 0}&track=${encodeURIComponent(track)}`);
+  }
+  moveSong(id: string, to: number): Promise<SongTabs> {
+    return this.tabs(`api/songs/move?id=${encodeURIComponent(id)}&to=${to}`);
+  }
+  async open(source: SongSource): Promise<void> {
     if (!("file" in source)) throw new Error("the browser opens songs from their contents");
     const name = source.file.name;
     let bytes: ArrayBuffer;
@@ -563,7 +623,7 @@ class HttpTransport implements Transport {
     } catch (error) {
       throw new OpenFailure({ kind: "unreadable", name, detail: String(error) });
     }
-    const response = await fetch(`api/open?name=${encodeURIComponent(name)}&discard=${discard ? 1 : 0}`, {
+    const response = await fetch(`api/open?name=${encodeURIComponent(name)}`, {
       method: "POST",
       body: bytes,
     });

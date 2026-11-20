@@ -19,6 +19,12 @@ export interface EditorHooks {
   toggleView(): void;
   chooseSong(): void;
   save(asNew: boolean): void;
+  /** A new song in a new tab. */
+  newSong(): void;
+  /** Closes the song in front (asks about unsaved changes). */
+  closeSong(): void;
+  /** Brings the next (1) or previous (-1) tab to the front. */
+  switchSong(step: number): void;
   /** Zooms the score by a factor, or back to the default size (null). */
   zoom(factor: number | null): void;
   showMessage(text: string): void;
@@ -311,6 +317,15 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         break;
       case "saveAs":
         hooks.save(true);
+        break;
+      case "newSong":
+        hooks.newSong();
+        break;
+      case "closeSong":
+        hooks.closeSong();
+        break;
+      case "switchSong":
+        hooks.switchSong(action.step);
         break;
       case "command":
         if (action.id === "drumGrid") hooks.drumGrid();

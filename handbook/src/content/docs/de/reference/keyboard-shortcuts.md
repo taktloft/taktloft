@@ -38,6 +38,10 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/de/getting-started/first-song/)) |
 | <kbd>Strg</kbd>+<kbd>S</kbd> | Den Song speichern ([Mehr](/de/how-to/save-and-restore/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd> | Den Song unter einem neuen Namen speichern ([Mehr](/de/how-to/save-and-restore/)) |
+| <kbd>Strg</kbd>+<kbd>N</kbd> | Einen neuen Song in einem neuen Tab beginnen ([Mehr](/de/how-to/several-songs/)) |
+| <kbd>Strg</kbd>+<kbd>W</kbd>, <kbd>Strg</kbd>+<kbd>F4</kbd> | Den Song im Vordergrund schließen ([Mehr](/de/how-to/several-songs/)) |
+| <kbd>Strg</kbd>+<kbd>Tab</kbd>, <kbd>Strg</kbd>+<kbd>Bild ↓</kbd> | Zum nächsten Song wechseln ([Mehr](/de/how-to/several-songs/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Tab</kbd>, <kbd>Strg</kbd>+<kbd>Bild ↑</kbd> | Zum vorigen Song wechseln ([Mehr](/de/how-to/several-songs/)) |
 | <kbd>Strg</kbd>+<kbd>Z</kbd> | Rückgängig ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Y</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Z</kbd> | Wiederholen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern ([Mehr](/de/getting-started/settings/)) |

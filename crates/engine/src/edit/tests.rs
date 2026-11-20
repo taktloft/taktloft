@@ -1324,3 +1324,34 @@ fn a_cursor_beat_that_undo_removed_falls_back_to_the_end_slot() {
     let outcome = run(&mut engine, &EditCommand::new(EditCode::Undo, typed));
     assert_eq!(outcome.cursor.unwrap().beat, None);
 }
+
+#[test]
+fn a_blank_song_takes_typing_in_its_first_bar() {
+    let mut engine = Engine::blank("Guitar");
+    assert_eq!(score(&engine).tracks.len(), 1);
+    assert_eq!(score(&engine).tracks[0].name, "Guitar");
+    assert!(score(&engine).meta.title.is_empty());
+    assert!(!engine.is_dirty());
+    let at = cursor(&engine, 0, 0, 0, None, 0);
+    let outcome = run(&mut engine, &fret_command(at, 3));
+    assert!(outcome.cursor.unwrap().beat.is_some());
+    assert_eq!(
+        beats(&engine, 0, 0, 0)[0].notes[0].pitch,
+        NotePitch::Fretted { string: 0, fret: 3 }
+    );
+    assert!(engine.is_dirty());
+}
+
+#[test]
+fn a_clip_goes_with_the_user_to_another_song() {
+    let mut demo = engine();
+    let mut blank = Engine::blank("Guitar");
+    // Guitar 1's first bar, whole, voice 1.
+    let wanted = selection(&demo, &[0], 0, 0, 1);
+    copy(&mut demo, &wanted);
+    blank.take_over_from(&mut demo);
+    assert!(demo.clipboard.is_none());
+    let paste = EditCommand::new(EditCode::Paste, cursor(&blank, 0, 0, 0, None, 0));
+    run(&mut blank, &paste);
+    assert_eq!(strip(beats(&blank, 0, 0, 0)), strip(beats(&demo, 0, 0, 0)));
+}
