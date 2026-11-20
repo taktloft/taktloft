@@ -158,11 +158,11 @@ Es kennt halboffene Hi-Hats, Rimshots und abgedämpfte Becken ([Das
 Schlagzeug](/de/reference/drum-kit/)). Percussion-Spuren mit Congas, Kuhglocken und Ähnlichem,
 die das Kit nicht hat, behalten die General-MIDI-Klänge. Alle anderen Instrumente spielen mit
 General-MIDI-Klängen aus der freien SoundFont *MuseScore General*, die mit den Installern
-kommt. Eine Spur kann auch ein *Instrument-Plugin* spielen (einen Synthesizer oder ein
-Schlagzeug-Plugin wie EZdrummer): Sein Fenster öffnet sich aus Taktloft, und seine
-Einstellungen werden mit dem Song gespeichert. Instrument-Plugins gibt es zur Auswahl, sobald
-der nächste Schritt den Klang pro Spur bringt; bis dahin wählt Taktloft den Klang selbst.
-Effekt-Plugins lassen sich
+kommt. Du kannst den Klang jeder Spur ändern, auch auf ein *Instrument-Plugin* (einen
+Synthesizer oder ein Schlagzeug-Plugin wie EZdrummer) mit eigenem Fenster, im Abschnitt
+**Klang** des Inspektors; die Wahl wird mit dem Song gespeichert ([Einen Klang für eine Spur
+wählen](/de/how-to/choose-a-sound/), [Kostenlose Instrumente
+installieren](/de/how-to/install-free-instruments/)). Effekt-Plugins lassen sich
 hinzufügen ([Plugins hinzufügen](#plugins-effekte-hinzufügen)). Hast du Taktloft aus dem Quellcode gebaut, bring die SoundFont zuerst an ihren Platz;
 siehe [Taktloft installieren](/de/getting-started/install/#klänge).
 

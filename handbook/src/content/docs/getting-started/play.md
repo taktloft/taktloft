@@ -133,7 +133,8 @@ Taktloft, or set `CLAP_PATH` for CLAP.
 - Taktloft doesn't compensate for a plugin's delay yet. A plugin that reports a latency
   (some limiters and linear-phase EQs) shows it in the list's tooltip; the track then sounds
   that much later than the others.
-- Only effects are offered; synthesizers and samplers can't be inserted.
+- Only effects are offered here; a synthesizer or sampler is a track's sound instead
+  ([Choose a sound for a track](/how-to/choose-a-sound/)).
 :::
 
 ## Sound
@@ -149,10 +150,11 @@ the same sample. It knows half-open hi-hats, rim shots and cymbal chokes
 ([The drum kit](/reference/drum-kit/)). Percussion tracks with congas, cowbells and the like,
 which the kit doesn't have, keep the General MIDI sounds. Every other instrument plays with
 General MIDI sounds from the free *MuseScore General* SoundFont, which comes with the
-installers. A track can also play an *instrument plugin* (a synthesizer, or a drum plugin
-such as EZdrummer): its window opens from Taktloft and its settings are saved with the song.
-Instrument plugins are offered once the next step brings the sound choice per track; until
-then Taktloft picks the sound itself. Effect plugins can be added
+installers. You can change the sound of any track, also to an *instrument plugin* (a
+synthesizer, or a drum plugin such as EZdrummer) with its own window, in the inspector's
+**Sound** section; the choice is saved with the song ([Choose a sound for a
+track](/how-to/choose-a-sound/), [Install free instruments](/how-to/install-free-instruments/)).
+Effect plugins can be added
 ([Add plugins](#add-plugins-effects)). If you built Taktloft from source, put the
 SoundFont in place first; see
 [Install Taktloft](/getting-started/install/#sounds).

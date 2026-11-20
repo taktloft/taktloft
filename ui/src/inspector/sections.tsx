@@ -17,6 +17,7 @@ import { Fader } from "../mixer/fader";
 import { Knob } from "../mixer/knob";
 import { instrumentType, dbText, panText, TrackList } from "../tracks";
 import { registerSection } from "../shell/registry";
+import { registerSoundSection } from "./sound";
 
 /** The track the inspector shows: the chosen one, else the first. */
 const current = (app: AppStore) => app.state.selection.track ?? 0;
@@ -185,10 +186,10 @@ export function registerBuiltinSections(): void {
     order: 30,
     title: () => m.inspectorSound(),
     when: hasTrack,
-    // Extension point: the virtual-instruments package replaces this with its own section
-    // (`registerSection({ id: "track.sound", override: true, ... })`).
-    component: () => <p class="pending">{m.inspectorSoundPending()}</p>,
+    // Replaced by the virtual instruments' section (sound.tsx, registered below).
+    component: () => <></>,
   });
+  registerSoundSection();
   registerSection({
     id: "track.inserts",
     host: "inspector",
