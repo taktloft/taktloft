@@ -440,3 +440,24 @@ input:focus-visible,
   color: var(--muted);
   font-size: 11px;
 }
+
+/* The prompt about unsaved changes. */
+#unsaved {
+  max-width: 28em;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+#unsaved::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+#unsaved .dialog-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 12px;
+}

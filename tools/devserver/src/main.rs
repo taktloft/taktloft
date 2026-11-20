@@ -14,18 +14,34 @@
 //! GET  /api/columns?from=A&to=B    columns A..B
 //! POST /api/tracks?width=W[&tracks=0,2]   show only these tracks (all without the
 //!                                  parameter), then a new view as /api/view
-//! GET  /api/start                  the file opened at start: {"name": …, "error": null}
-//! POST /api/open[?name=N]          a Guitar Pro file's bytes: opens it in place of the song
-//!                                  and stops playback; 204, or 422 with {"kind", "detail"};
-//!                                  with `--settings-dir`, the mix and plugins saved for a
-//!                                  song of that name (and content) come back
+//! GET  /api/start                  the song opened at start: {"name": …, "error": null,
+//!                                  "restored": bool, "missing": [names]}; with
+//!                                  `--session-dir`, the song and view of the last session
+//!                                  (unsaved changes from its journal) come back first
+//! POST /api/open[?name=N&discard=1] a Taktloft or Guitar Pro file's bytes: opens it in place
+//!                                  of the song and stops playback; 204, 409 with {"kind":
+//!                                  "unsaved"} if the song has unsaved changes and `discard`
+//!                                  isn't 1, or 422 with {"kind", "detail"} ("newer": made by a
+//!                                  newer version); with `--settings-dir`, the mix and plugins
+//!                                  saved for a Guitar Pro song of that name (and content)
+//!                                  come back (the one-time migration)
+//! GET  /api/song                   the open song: {"id","name","file","imported","dirty"}
+//! POST /api/save[?name=N]          saves the song (the equivalent of the save dialog): to its
+//!                                  own file, else to `--save-dir`/N (the extension is made
+//!                                  `.taktloft`; a Guitar Pro file is never written to). 409 with
+//!                                  {"needsName":true,"suggest":"…"} if a name is needed. The
+//!                                  answer is the file's bytes with `X-Taktloft-Name`, so a
+//!                                  browser can download it too; 422 {"detail"} on failure
+//! GET  /api/session                {"song": …, "view": {…}|null}: what the UI keeps of the view
+//! POST /api/view-state             JSON: the view (mode, zoom, scroll, cursor, shown tracks) to
+//!                                  remember in the session
 //! POST /api/edit                   52-byte edit command → update; while music plays, the
 //!                                  edit is heard from the play position on (`Session::recue`,
 //!                                  in the background)
 //! POST /api/copy                   a selection (binary, `engine::edit`) → copies it into the
 //!                                  engine's clipboard; {"text": ASCII tab, "bars": n,
 //!                                  "staves": n}, or 400 if there is nothing to copy
-//! GET  /api/editor-info            {"maxFret": n}
+//! GET  /api/editor-info            {"maxFret": n, "nativeExtension": "taktloft"}
 //! POST /api/inspect                {"cursor": …} or {"selection": …} → what the inspector shows,
 //!                                  JSON (`engine::api`; values that differ are "mixed")
 //! POST /api/inspect/set            {"target": …, "set": {…}} → update (one undo step); a refusal
@@ -86,7 +102,7 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use engine::Engine;
+use workspace::{Error as SaveError, SessionDir, Workspace};
 
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
@@ -108,9 +124,36 @@ struct Args {
     /// Where to cache the list of installed plugins (default: none, scan on every start)
     #[arg(long)]
     plugin_cache: Option<PathBuf>,
-    /// Where to keep the mix and plugins of each song (default: nowhere, nothing is saved)
+    /// Where the old per-song settings of Guitar Pro files are (the mix and plugins saved
+    /// before the native format); read once when such a file is opened (default: nowhere)
     #[arg(long)]
     settings_dir: Option<PathBuf>,
+    /// Where the autosave journal and the session (open song, view) are kept; without it,
+    /// nothing is restored after a restart
+    #[arg(long)]
+    session_dir: Option<PathBuf>,
+    /// Where "save" puts songs that have no file yet (default: the session folder's `saved`,
+    /// else the system's temporary folder)
+    #[arg(long)]
+    save_dir: Option<PathBuf>,
+}
+
+/// What the server knows besides the song.
+struct Shared {
+    session: Option<SessionDir>,
+    settings_dir: Option<PathBuf>,
+    save_dir: PathBuf,
+    /// What happened at start, for `/api/start`.
+    start: Mutex<StartInfo>,
+}
+
+#[derive(Default)]
+struct StartInfo {
+    name: Option<String>,
+    /// A problem opening the file given at start (JSON), or why it wasn't opened.
+    error: Option<String>,
+    restored: bool,
+    missing: Vec<String>,
 }
 
 /// What edits and playback tell each other: whether music plays (so an edit has to be cued
@@ -124,48 +167,78 @@ struct Cueing {
 fn main() -> Result<()> {
     let args = Args::parse();
     let started = Instant::now();
-    let engine = match &args.file {
-        Some(path) => {
-            let bytes =
-                std::fs::read(path).with_context(|| format!("reading {}", path.display()))?;
-            Engine::from_gp(&bytes)?
+    let session_dir = args.session_dir.clone().map(SessionDir::new);
+    let mut start_info = StartInfo::default();
+    let mut restored = None;
+    if let Some(dir) = &session_dir {
+        let (mut list, missing) = Workspace::restore(dir);
+        start_info.missing = missing;
+        if !list.is_empty() {
+            restored = Some(list.remove(0));
         }
-        None => Engine::demo(),
+    }
+    let mut workspace = None;
+    if let Some(path) = &args.file {
+        let path = path.canonicalize().unwrap_or_else(|_| path.clone());
+        match restored {
+            // Unsaved work comes first; the file can be opened from the app.
+            Some(r) if r.from_journal => {
+                start_info.error = Some(format!(
+                    r#"{{"kind":"restoredFirst","name":{},"detail":""}}"#,
+                    json_string(&file_name(&path))
+                ));
+                restored = Some(r);
+            }
+            other => {
+                if let Some(r) = other {
+                    r.workspace.discard();
+                }
+                restored = None;
+                let bytes =
+                    std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+                workspace = Some(Workspace::open(&bytes, &path, session_dir.as_ref())?);
+                start_info.name = Some(file_name(&path));
+            }
+        }
+    }
+    let mut workspace = match (workspace, restored) {
+        (Some(w), _) => w,
+        (None, Some(r)) => {
+            start_info.restored = true;
+            start_info.name = Some(r.workspace.name());
+            r.workspace
+        }
+        (None, None) => Workspace::demo(session_dir.as_ref()),
     };
-    let timings = engine.open_timings();
+    let timings = workspace.open_timings();
     println!(
         "opened in {:.1} ms (import {:.1} ms, document {:.1} ms)",
         started.elapsed().as_secs_f64() * 1000.0,
         timings.import,
         timings.document
     );
-    let engine = Arc::new(Mutex::new(engine));
     let font = player::find_soundfont(args.soundfont.as_deref(), None);
     let mut session = player::Session::new(font, Default::default());
     session.load_kit(player::find_kit(args.kit.as_deref(), None));
     if let Some(cache) = &args.plugin_cache {
         session.set_plugin_cache(cache.clone());
     }
-    if let Some(dir) = &args.settings_dir {
-        session.set_settings_dir(dir.clone());
-    }
-    if let Some(path) = &args.file {
-        let path = path.canonicalize().unwrap_or_else(|_| path.clone());
-        let key = std::fs::read(&path).ok().map(|bytes| player::SongKey {
-            path: path.display().to_string(),
-            hash: player::hash_bytes(&bytes),
-        });
-        session.open_song(engine.lock().unwrap().document().score(), key);
-    }
+    workspace.open_in_player(&mut session, args.settings_dir.as_deref(), None);
+    let engine = Arc::new(Mutex::new(workspace));
     let session = Arc::new(Mutex::new(session));
     let cueing = Arc::new(Cueing::default());
     let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
-    let start: Arc<Option<String>> = Arc::new(args.file.as_ref().map(|path| {
-        path.file_name().map_or_else(
-            || path.display().to_string(),
-            |n| n.to_string_lossy().into_owned(),
-        )
-    }));
+    let save_dir = args.save_dir.clone().unwrap_or_else(|| {
+        session_dir
+            .as_ref()
+            .map_or_else(std::env::temp_dir, |d| d.path().join("saved"))
+    });
+    let shared = Arc::new(Shared {
+        session: session_dir,
+        settings_dir: args.settings_dir.clone(),
+        save_dir,
+        start: Mutex::new(start_info),
+    });
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
     for stream in listener.incoming() {
@@ -174,18 +247,10 @@ fn main() -> Result<()> {
         let session = Arc::clone(&session);
         let atlas = Arc::clone(&atlas);
         let ui = args.ui.clone();
-        let start = Arc::clone(&start);
+        let shared = Arc::clone(&shared);
         let cueing = Arc::clone(&cueing);
         std::thread::spawn(move || {
-            if let Err(error) = serve(
-                stream,
-                &engine,
-                &session,
-                &cueing,
-                &atlas,
-                &ui,
-                start.as_deref(),
-            ) {
+            if let Err(error) = serve(stream, &engine, &session, &cueing, &atlas, &ui, &shared) {
                 eprintln!("connection: {error:#}");
             }
         });
@@ -196,12 +261,12 @@ fn main() -> Result<()> {
 /// Answers requests on one connection until the browser closes it.
 fn serve(
     stream: TcpStream,
-    engine: &Arc<Mutex<Engine>>,
+    engine: &Arc<Mutex<Workspace>>,
     session: &Arc<Mutex<player::Session>>,
     cueing: &Arc<Cueing>,
     atlas: &[u8],
     ui: &Path,
-    start: Option<&str>,
+    shared: &Shared,
 ) -> Result<()> {
     stream.set_nodelay(true)?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -249,35 +314,49 @@ fn serve(
         let (status, content_type, response) = match (method.as_str(), path) {
             ("GET", "/api/atlas") => (200, "application/octet-stream", atlas.to_vec()),
             ("GET", "/api/start") => {
-                let json = match start {
-                    Some(name) => format!(r#"{{"name":{},"error":null}}"#, json_string(name)),
-                    None => r#"{"name":null,"error":null}"#.to_string(),
-                };
+                let start = shared.start.lock().unwrap();
+                let json = format!(
+                    r#"{{"name":{},"error":{},"restored":{},"missing":[{}]}}"#,
+                    start.name.as_deref().map_or("null".into(), json_string),
+                    start.error.as_deref().unwrap_or("null"),
+                    start.restored,
+                    start
+                        .missing
+                        .iter()
+                        .map(|m| json_string(m))
+                        .collect::<Vec<_>>()
+                        .join(",")
+                );
                 (200, "application/json", json.into_bytes())
             }
-            ("POST", "/api/open") => match Engine::from_gp(&body) {
-                Ok(opened) => {
-                    cueing.playing.store(false, Ordering::Relaxed);
-                    let key = text_param("name").map(|name| player::SongKey {
-                        path: format!("upload:{}", percent_decode(name)),
-                        hash: player::hash_bytes(&body),
-                    });
-                    let mut engine = engine.lock().unwrap();
-                    engine.replace(opened);
-                    session
-                        .lock()
-                        .unwrap()
-                        .open_song(engine.document().score(), key);
-                    (204, "text/plain", Vec::new())
+            ("POST", "/api/open") => {
+                let name = text_param("name").map(percent_decode).unwrap_or_default();
+                let discard = param("discard") == Some(1.0);
+                open_song(engine, session, cueing, shared, &name, &body, discard)
+            }
+            ("GET", "/api/song") => (
+                200,
+                "application/json",
+                engine.lock().unwrap().info_json().into_bytes(),
+            ),
+            ("POST", "/api/save") => save_song(engine, session, shared, text_param("name")),
+            ("GET", "/api/session") => {
+                let engine = engine.lock().unwrap();
+                let view = engine
+                    .view_state()
+                    .map_or("null".to_string(), |v| v.to_string());
+                let json = format!(r#"{{"song":{},"view":{view}}}"#, engine.info_json());
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", "/api/view-state") => {
+                match serde_json::from_slice::<serde_json::Value>(&body) {
+                    Ok(view) => {
+                        engine.lock().unwrap().set_view(view);
+                        (204, "text/plain", Vec::new())
+                    }
+                    Err(error) => (400, "text/plain", error.to_string().into_bytes()),
                 }
-                Err(error) => {
-                    let json = format!(
-                        r#"{{"kind":"unsupported","detail":{}}}"#,
-                        json_string(&error.to_string())
-                    );
-                    (422, "application/json", json.into_bytes())
-                }
-            },
+            }
             ("POST", "/api/tracks") => {
                 let width = param("width").unwrap_or(200.0) as f32;
                 let tracks = text_param("tracks").map(|list| {
@@ -513,8 +592,23 @@ fn serve(
             },
             _ => (405, "text/plain", Vec::new()),
         };
+        // Anything that can change the mixer, the inserts or the sounds writes them into the
+        // song, so they are saved with it.
+        if method == "POST"
+            && (path == "/api/mixer"
+                || path == "/api/pause"
+                || path.starts_with("/api/inserts/")
+                || path.starts_with("/api/sounds/"))
+        {
+            sync_song(engine, session);
+        }
+        let saved_name = SAVED_NAME
+            .with(|n| n.borrow_mut().take())
+            .map_or_else(String::new, |n| {
+                format!("X-Taktloft-Name: {}\r\n", percent_encode(&n))
+            });
         let head = format!(
-            "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: keep-alive\r\n\r\n",
+            "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n{saved_name}Cache-Control: no-store\r\nConnection: keep-alive\r\n\r\n",
             if status < 300 { "OK" } else { "Error" },
             response.len()
         );
@@ -522,6 +616,181 @@ fn serve(
         writer.write_all(&response)?;
         writer.flush()?;
     }
+}
+
+// ---- Songs: open, save, and the player's settings in the song ----------------------------------
+
+fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// Writes what the player changed (mixer, inserts, sounds) into the song.
+fn sync_song(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session>>) {
+    let Some(changed) = session.lock().unwrap().take_changed() else {
+        return;
+    };
+    engine.lock().unwrap().take_player_changes(&changed);
+}
+
+fn open_song(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+    shared: &Shared,
+    name: &str,
+    body: &[u8],
+    discard: bool,
+) -> Answer {
+    sync_song(engine, session);
+    if !discard && engine.lock().unwrap().is_dirty() {
+        return (
+            409,
+            "application/json",
+            br#"{"kind":"unsaved","detail":""}"#.to_vec(),
+        );
+    }
+    // A browser has no path: the upload is kept in the session folder, so that a restart can
+    // open it again.
+    let file = Path::new(name)
+        .file_name()
+        .map_or_else(|| "song".into(), |n| n.to_owned());
+    let path = match &shared.session {
+        Some(dir) => {
+            let uploads = dir.path().join("uploads");
+            let _ = std::fs::create_dir_all(&uploads);
+            let path = uploads.join(&file);
+            if std::fs::write(&path, body).is_err() {
+                PathBuf::from(&file)
+            } else {
+                path
+            }
+        }
+        None => PathBuf::from(&file),
+    };
+    match Workspace::open(body, &path, shared.session.as_ref()) {
+        Ok(mut opened) => {
+            cueing.playing.store(false, Ordering::Relaxed);
+            let key = player::SongKey {
+                path: format!("upload:{name}"),
+                hash: player::hash_bytes(body),
+            };
+            let mut session = session.lock().unwrap();
+            opened.open_in_player(&mut session, shared.settings_dir.as_deref(), Some(key));
+            drop(session);
+            let old = std::mem::replace(&mut *engine.lock().unwrap(), opened);
+            // The new song's index entry (written when it started) stays.
+            old.discard();
+            (204, "text/plain", Vec::new())
+        }
+        Err(error) => {
+            let kind = match &error {
+                SaveError::Engine(e) if e.is_newer_format() => "newer",
+                _ => "unsupported",
+            };
+            let json = format!(
+                r#"{{"kind":"{kind}","detail":{}}}"#,
+                json_string(&error.to_string())
+            );
+            (422, "application/json", json.into_bytes())
+        }
+    }
+}
+
+/// The equivalent of the save dialog: the song goes to its own file, or to `--save-dir` under
+/// `name`; the answer is the file, for the browser to download.
+fn save_song(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    shared: &Shared,
+    name: Option<&str>,
+) -> Answer {
+    // The plugins' state first (it is part of the file).
+    session.lock().unwrap().save_settings();
+    sync_song(engine, session);
+    let (handle, target) = {
+        let mut workspace = engine.lock().unwrap();
+        let target = match (name, workspace.file()) {
+            (Some(name), _) => {
+                let name = percent_decode(name);
+                let name = Path::new(&name).file_name().map(|n| n.to_owned());
+                let Some(name) = name else {
+                    return (400, "text/plain", b"no file name".to_vec());
+                };
+                let _ = std::fs::create_dir_all(&shared.save_dir);
+                Some(workspace::native_path(&shared.save_dir.join(name)))
+            }
+            (None, Some(_)) => None,
+            (None, None) => {
+                let suggest = format!(
+                    "{}.{}",
+                    {
+                        let title = workspace.document().score().meta.title.clone();
+                        let stem = if title.trim().is_empty() {
+                            "song".to_string()
+                        } else {
+                            title
+                                .chars()
+                                .map(|c| {
+                                    if c.is_alphanumeric() || c == ' ' {
+                                        c
+                                    } else {
+                                        '-'
+                                    }
+                                })
+                                .collect()
+                        };
+                        stem.trim().to_string()
+                    },
+                    io_native::EXTENSION
+                );
+                return (
+                    409,
+                    "application/json",
+                    format!(
+                        r#"{{"needsName":true,"suggest":{}}}"#,
+                        json_string(&suggest)
+                    )
+                    .into_bytes(),
+                );
+            }
+        };
+        match workspace.begin_save(target.as_deref()) {
+            Ok(handle) => (handle, target),
+            Err(error) => return save_error(&error),
+        }
+    };
+    let _ = target;
+    // Waiting for the autosave thread, outside the lock: typing goes on meanwhile.
+    let result = handle.wait();
+    let (info, revision) = match result {
+        Ok(ok) => ok,
+        Err(error) => return save_error(&error),
+    };
+    engine.lock().unwrap().finish_save(&info, revision);
+    match std::fs::read(&info.path) {
+        Ok(bytes) => {
+            // The name travels in the body's first line? No: in a header; see `serve`.
+            SAVED_NAME.with(|n| *n.borrow_mut() = Some(file_name(&info.path)));
+            (200, "application/octet-stream", bytes)
+        }
+        Err(error) => (422, "application/json", save_json_error(&error.to_string())),
+    }
+}
+
+thread_local! {
+    /// The name of the file just saved, for the response header.
+    static SAVED_NAME: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
+}
+
+fn save_json_error(detail: &str) -> Vec<u8> {
+    format!(r#"{{"detail":{}}}"#, json_string(detail)).into_bytes()
+}
+
+fn save_error(error: &SaveError) -> Answer {
+    (422, "application/json", save_json_error(&error.to_string()))
 }
 
 // ---- Editing (M2) ------------------------------------------------------------------------
@@ -557,7 +826,7 @@ fn error_answer(error: &engine::Error) -> Answer {
 /// is heard from the play position on.
 fn write_answer(
     result: Result<Vec<u8>, engine::Error>,
-    engine: &Arc<Mutex<Engine>>,
+    engine: &Arc<Mutex<Workspace>>,
     session: &Arc<Mutex<player::Session>>,
     cueing: &Arc<Cueing>,
 ) -> Answer {
@@ -576,7 +845,7 @@ fn write_answer(
 /// answer doesn't wait for the compile, and when edits come faster than it runs, only the
 /// latest is compiled.
 fn cue_edit(
-    engine: &Arc<Mutex<Engine>>,
+    engine: &Arc<Mutex<Workspace>>,
     session: &Arc<Mutex<player::Session>>,
     cueing: &Arc<Cueing>,
 ) {
@@ -619,6 +888,19 @@ fn percent_decode(text: &str) -> String {
         }
     }
     String::from_utf8_lossy(&out).into_owned()
+}
+
+/// `text` with everything but letters, digits and `-_.` as `%XX`.
+fn percent_encode(text: &str) -> String {
+    let mut out = String::new();
+    for byte in text.bytes() {
+        if byte.is_ascii_alphanumeric() || b"-_.".contains(&byte) {
+            out.push(byte as char);
+        } else {
+            out.push_str(&format!("%{byte:02X}"));
+        }
+    }
+    out
 }
 
 /// `text` as a JSON string.

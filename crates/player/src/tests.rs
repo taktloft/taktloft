@@ -1157,21 +1157,19 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
     assert!(applied.sequences[0].event_count() > 0);
 }
 
+/// A score with the settings a session reported, as the document holds them.
+fn with_settings(score: &Score, song: &SavedSong) -> Score {
+    let mut score = score.clone();
+    score.mixer = saved::to_mixer(&score, song).0;
+    score
+}
+
 #[test]
-fn a_session_restores_the_mix_of_the_same_file_only() {
+fn a_session_takes_the_mix_from_the_song() {
     let score = score("gp5/repeat-close.gp5");
-    let dir = std::env::temp_dir().join(format!("taktloft-session-{}", std::process::id()));
-    let key = SongKey {
-        path: "song.gp5".into(),
-        hash: 7,
-    };
-    let session = |key: &SongKey| {
-        let mut session = Session::new(None, Default::default());
-        session.set_settings_dir(dir.clone());
-        session.open_song(&score, Some(key.clone()));
-        session
-    };
-    let mut first = session(&key);
+    let mut first = Session::new(None, Default::default());
+    first.open_song(&score, None);
+    assert!(first.take_changed().is_none());
     first.set_mixer(
         &score,
         Some(0),
@@ -1190,13 +1188,84 @@ fn a_session_restores_the_mix_of_the_same_file_only() {
         },
     );
     let saved = first.mixer(&score).clone();
-    // The next session opens the same file with the same mix.
-    let mut second = session(&key);
-    assert_eq!(second.mixer(&score), &saved);
+    let changed = first.take_changed().expect("the settings changed");
+    assert!(first.take_changed().is_none());
+    // The song holds them: the next session opens it with the same mix.
+    let song = with_settings(&score, &changed);
+    let mut second = Session::new(None, Default::default());
+    second.open_song(&song, saved::from_mixer(&song, &|_| None));
+    assert_eq!(second.mixer(&song), &saved);
     assert_eq!(saved.tracks[0].volume_db, -9.0);
-    // A file with other content starts from what the file says.
-    let mut changed = session(&SongKey { hash: 8, ..key });
-    assert_eq!(changed.mixer(&score), &initial_mix(&score));
+    // A song without settings starts from what its file says.
+    let mut plain = Session::new(None, Default::default());
+    plain.open_song(&score, saved::from_mixer(&score, &|_| None));
+    assert_eq!(plain.mixer(&score), &initial_mix(&score));
+    // Channels of tracks that are gone are dropped, the others kept by ID.
+    let mut fewer = song.clone();
+    fewer.tracks.remove(0);
+    let mut third = Session::new(None, Default::default());
+    third.open_song(&fewer, saved::from_mixer(&fewer, &|_| None));
+    assert_eq!(third.mixer(&fewer).tracks.len(), fewer.tracks.len());
+    assert_eq!(third.mixer(&fewer).master_db, -2.0);
+}
+
+#[test]
+fn the_old_settings_file_is_read_and_becomes_a_mixer() {
+    let score = score("gp5/repeat-close.gp5");
+    let dir = temp_dir("migrate");
+    let key = SongKey {
+        path: "song.gp5".into(),
+        hash: 7,
+    };
+    let old = SavedSong {
+        mix: Some(MixState {
+            tracks: initial_mix(&score).tracks,
+            master_db: -3.0,
+            metronome_db: 0.0,
+        }),
+        inserts: vec![SavedInsert {
+            track: audio::MASTER,
+            name: "Limiter".into(),
+            key: "vst3:AABB:00000001".into(),
+            bypass: true,
+            state: Some(vec![1, 2, 3]),
+        }],
+        sounds: vec![SavedSound {
+            track: 0,
+            choice: SoundChoice::SoundFont,
+            name: String::new(),
+            state: None,
+        }],
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(saved::file_for(&dir, &key.path), old.to_text(&key)).unwrap();
+    // Found for the same file content only.
+    assert!(
+        saved::load(
+            &dir,
+            &SongKey {
+                hash: 8,
+                ..key.clone()
+            }
+        )
+        .is_none()
+    );
+    let loaded = saved::load(&dir, &key).expect("the old file is read");
+    let (mixer, blobs) = saved::to_mixer(&score, &loaded);
+    assert_eq!(blobs.len(), 1);
+    assert_eq!(
+        mixer.chain(None)[0].state,
+        Some(saved::hash_state(&[1, 2, 3]))
+    );
+    assert_eq!(mixer.sound(score.tracks[0].id).unwrap().kind, "soundfont");
+    // And back: the song's settings equal the old file's.
+    let mut song = score.clone();
+    song.mixer = mixer;
+    let state = blobs[0].clone();
+    let back = saved::from_mixer(&song, &|h| (h == &state.0).then(|| state.1.clone())).unwrap();
+    let mut expected = old.clone();
+    expected.mix.as_mut().unwrap().metronome_db = 0.0;
+    assert_eq!(back, expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -1650,23 +1719,18 @@ fn instrument_plugins_are_parked_between_graphs() {
     assert!(inserts.instrument_tracks().is_empty());
 }
 
-/// A session with the drum fixture opened as a song saved under `dir`.
-fn session_in(dir: &Path) -> (Session, Score, saved::SongKey) {
+/// A session with the drum fixture opened as a song.
+fn session_in(_dir: &Path) -> (Session, Score, ()) {
     let mut session = Session::new(None, Default::default());
-    session.set_settings_dir(dir.to_path_buf());
     let score = score("gp/drum-tabs.gp");
-    let key = saved::SongKey {
-        path: "song.gp".into(),
-        hash: saved::hash_bytes(b"song"),
-    };
-    session.open_song(&score, Some(key.clone()));
-    (session, score, key)
+    session.open_song(&score, None);
+    (session, score, ())
 }
 
 #[test]
 fn the_sound_of_a_track_is_saved_with_the_song() {
     let dir = temp_dir("sounds-saved");
-    let (mut session, score, key) = session_in(&dir);
+    let (mut session, score, ()) = session_in(&dir);
     let drums = drum_track(&score);
     assert!(session.sound_choices().is_empty());
     // Nothing to play on: the choice is still taken, and the next play uses it.
@@ -1691,18 +1755,18 @@ fn the_sound_of_a_track_is_saved_with_the_song() {
             .is_err()
     );
     assert_eq!(session.sound_choices()[drums], SoundChoice::SoundFont);
-    // Another session finds it again when the song opens.
+    // The song holds it: another session finds it again when the song opens.
+    let song = with_settings(&score, &session.take_changed().expect("changed"));
     let mut again = Session::new(None, Default::default());
-    again.set_settings_dir(dir.clone());
-    again.open_song(&score, Some(key.clone()));
+    again.open_song(&song, saved::from_mixer(&song, &|_| None));
     assert_eq!(again.sound_choices()[drums], SoundChoice::SoundFont);
     // Back to automatic: nothing is saved for it.
     session
         .set_track_sound(&score, drums, SoundChoice::Auto)
         .unwrap();
+    let song = with_settings(&score, &session.take_changed().expect("changed"));
     let mut third = Session::new(None, Default::default());
-    third.set_settings_dir(dir.clone());
-    third.open_song(&score, Some(key));
+    third.open_song(&song, saved::from_mixer(&song, &|_| None));
     assert!(
         third
             .sound_choices()

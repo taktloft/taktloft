@@ -1,0 +1,144 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Saving, the unsaved-changes mark and prompt, and what lets the app come back after a crash
+// or a restart (ADR 0007): the engine journals every change on its own; this keeps the view
+// (mode, zoom, scroll, cursor, shown tracks) and the dirty state in step with the host.
+
+import { m } from "./i18n";
+import type { ScoreView } from "./view";
+import type { Transport } from "./transport";
+
+export interface SessionHooks {
+  /** The song's name for the title changed or it became (un)modified: show it again. */
+  refreshTitle(): void;
+  /** The file name the title falls back to, after a save under another name. */
+  setFileName(name: string): void;
+  showMessage(text: string): void;
+  setStatus(text: string): void;
+}
+
+export type Decision = "saved" | "discard" | "cancel";
+
+export interface SessionHandle {
+  /** Saves the song (`asNew`: asks for a name even if it has a file). True if it was saved. */
+  save(asNew: boolean): Promise<boolean>;
+  /** Asks the host whether the song has unsaved changes (the view's flag is only as new as
+   * the last update). */
+  refreshDirty(): Promise<boolean>;
+  /** If the song has unsaved changes, asks what to do with them: save, discard or cancel. */
+  confirmUnsaved(): Promise<Decision>;
+  /** Sends the view to the host now (it does so once a second on its own). */
+  sendView(): Promise<void>;
+}
+
+const SYNC_MS = 1000;
+
+export function installSession(view: ScoreView, transport: Transport, hooks: SessionHooks): SessionHandle {
+  let lastView = "";
+  let saving = false;
+
+  async function refreshDirty(): Promise<boolean> {
+    try {
+      const info = await transport.songInfo();
+      if (info.dirty !== view.dirty) {
+        view.dirty = info.dirty;
+        hooks.refreshTitle();
+      }
+      return info.dirty;
+    } catch {
+      return view.dirty;
+    }
+  }
+
+  async function sendView(): Promise<void> {
+    const state = view.viewState();
+    const text = JSON.stringify(state);
+    if (text === lastView) return;
+    lastView = text;
+    try {
+      await transport.setViewState(state);
+    } catch {
+      lastView = "";
+    }
+  }
+
+  async function save(asNew: boolean): Promise<boolean> {
+    if (saving) return false;
+    saving = true;
+    hooks.setStatus(m.saving({ name: view.system?.title || "…" }));
+    try {
+      const result = await transport.save(asNew);
+      if (result.status === "cancelled") return false;
+      // Edits made while the file was written stay marked: the host knows.
+      await refreshDirty();
+      hooks.setFileName(result.name);
+      hooks.refreshTitle();
+      hooks.setStatus(m.saved({ name: result.name }));
+      return true;
+    } catch (error) {
+      hooks.showMessage(m.saveFailed({ name: view.system?.title || "", detail: error instanceof Error ? error.message : String(error) }));
+      return false;
+    } finally {
+      saving = false;
+    }
+  }
+
+  /** The prompt: a modal dialog with three buttons. */
+  function ask(song: string): Promise<"save" | "discard" | "cancel"> {
+    return new Promise((resolve) => {
+      const dialog = document.createElement("dialog");
+      dialog.id = "unsaved";
+      const text = document.createElement("p");
+      text.textContent = m.unsavedChanges({ song: song || m.unsavedSong() });
+      const row = document.createElement("div");
+      row.className = "dialog-buttons";
+      const make = (choice: "save" | "discard" | "cancel", label: string) => {
+        const button = document.createElement("button");
+        button.textContent = label;
+        button.dataset.choice = choice;
+        button.addEventListener("click", () => {
+          dialog.close();
+          resolve(choice);
+        });
+        return button;
+      };
+      row.append(make("save", m.saveAndContinue()), make("discard", m.discardChanges()), make("cancel", m.cancel()));
+      dialog.append(text, row);
+      dialog.addEventListener("cancel", () => resolve("cancel"));
+      dialog.addEventListener("close", () => dialog.remove());
+      document.body.append(dialog);
+      dialog.showModal();
+      (row.firstChild as HTMLElement).focus();
+    });
+  }
+
+  async function confirmUnsaved(): Promise<Decision> {
+    if (!(await refreshDirty())) return "discard";
+    const choice = await ask(view.system?.title ?? "");
+    if (choice === "save") return (await save(false)) ? "saved" : "cancel";
+    return choice;
+  }
+
+  // The host and the browser tell the user before the window goes.
+  transport.onCloseRequested(() => {
+    void confirmUnsaved().then((decision) => {
+      if (decision !== "cancel") void transport.quit();
+    });
+  });
+  window.addEventListener("beforeunload", (event) => {
+    if (view.dirty) {
+      event.preventDefault();
+      event.returnValue = "";
+    }
+  });
+
+  // Once a second: the view for the next session, and whether the song is modified (the
+  // mixer and the inserts change it without an update).
+  setInterval(() => {
+    void sendView();
+    void refreshDirty();
+  }, SYNC_MS);
+
+  return { save, refreshDirty, confirmUnsaved, sendView };
+}

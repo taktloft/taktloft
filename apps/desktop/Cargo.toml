@@ -16,6 +16,7 @@ tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
 engine.workspace = true
+io-native.workspace = true
 layout.workspace = true
 model.workspace = true
 player.workspace = true
@@ -24,6 +25,7 @@ serde_json.workspace = true
 tauri = { version = "2.12", features = [] }
 # The open dialog, used from Rust only (the UI asks through the `open_dialog` command).
 tauri-plugin-dialog = "2.7"
+workspace.workspace = true
 
 [lints]
 workspace = true

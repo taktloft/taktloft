@@ -7,6 +7,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Save and open: **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) and **Save as…**
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) write Taktloft's own `.taktloft` files, with
+  the mixer, the plugins and the sound choices inside. A Guitar Pro file is never changed.
+  Taktloft keeps your work as you type, marks songs with unsaved changes, asks before
+  you lose them, and after a crash or a restart brings back your song with its unsaved changes,
+  the view and the cursor ([Save and restore](/how-to/save-and-restore/)).
 - The inspector edits: song information, a track's name, colour, tuning and capo (the notes keep
   their frets or their pitches), adding and removing tracks, and, for the cursor or the
   selection, note value, dynamic, effects, time and key signature, tempo, sections and repeats

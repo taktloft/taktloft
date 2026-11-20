@@ -113,6 +113,7 @@ pub fn score() -> Score {
         ramp_to_next: false,
     };
     Score {
+        mixer: Default::default(),
         meta: Meta {
             title: "Demo".into(),
             artist: "Taktloft".into(),

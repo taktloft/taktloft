@@ -94,11 +94,11 @@ Machst du den Bereich höher, werden die Fader länger; zieh ihn an einen andere
 eigenes Fenster, wie [jeden Bereich](/de/getting-started/panels/).
 
 Öffnest du einen Song zum ersten Mal, beginnt jede Spur mit der Lautstärke und dem Pan aus der
-Guitar-Pro-Datei. Taktloft merkt sich deine Mischpult-Einstellungen für jede Song-Datei: Öffnest
-du dieselbe Datei wieder, ist der Mix so, wie du ihn verlassen hast. Sie liegen im
-Einstellungsordner von Taktloft auf deinem Computer (nicht in der Song-Datei, die Taktloft nicht
-verändert); ein anderer Computer oder eine Datei, die du inzwischen in Guitar Pro geändert hast,
-beginnt wieder mit den Werten aus der Datei.
+Guitar-Pro-Datei. Deine Mischpult-Einstellungen gehören zum Song: Speicherst du ihn
+(<kbd>Strg</kbd>+<kbd>S</kbd>), ist der Mix beim nächsten Öffnen so, wie du ihn verlassen hast, auch auf
+einem anderen Computer. Eine Guitar-Pro-Datei wird nie verändert; speichere den Song als
+Taktloft-Datei, um den Mix zu behalten ([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
+Bis dahin hält Taktloft die Änderungen für dich fest, falls es unerwartet schließt.
 
 ## Plugins (Effekte) hinzufügen
 

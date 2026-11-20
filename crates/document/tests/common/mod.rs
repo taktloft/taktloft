@@ -233,6 +233,7 @@ pub fn fixture() -> Score {
     };
 
     Score {
+        mixer: Default::default(),
         meta: Meta {
             title: "Fixture".to_string(),
             artist: "The Tests".to_string(),

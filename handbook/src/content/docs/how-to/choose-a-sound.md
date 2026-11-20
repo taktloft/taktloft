@@ -38,9 +38,9 @@ the Taktloft window.
 
 ## What Taktloft remembers
 
-The choice is saved with the song, like the mixer: open the same song file again and every
+The choice is saved in the song, like the mixer: open the saved song again and every
 track plays what you chose. The plugin's own settings (the patch you made) are saved as well,
-when you change the choice, press **Pause**, open another song or close Taktloft.
+when you save the song ([save and restore](/how-to/save-and-restore/)).
 
 If a song uses a plugin that is no longer installed, the section says so and the track plays
 what Automatic would pick; Taktloft keeps the plugin's settings, so they are back when you

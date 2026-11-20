@@ -17,7 +17,7 @@ use synth::SoundFont;
 
 use audio::MASTER;
 
-use crate::saved::{self, SavedInsert, SavedSong, SavedSound, SongKey};
+use crate::saved::{SavedInsert, SavedSong, SavedSound};
 use crate::sounds::{Available, resolve};
 use crate::{
     AudioStats, InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Sound, SoundChoice,
@@ -103,14 +103,16 @@ pub struct Session {
     player: Option<Player>,
     /// The open song's mixer; `None` until asked for, then kept until another song opens.
     mix: Option<MixState>,
+    /// Whether the song's own mix has been set (by the song, or by the user): until then the
+    /// song says nothing about its mixer, and starts from what its file says.
+    mix_set: bool,
     /// Where the list of installed plugins is cached.
     plugin_cache: Option<PathBuf>,
     /// The installed plugins; scanned the first time they are asked for.
     catalog: Option<Catalog>,
-    /// Where the settings of songs are kept between sessions ([`saved`]).
-    settings_dir: Option<PathBuf>,
-    /// The open song's file, if it has one to save the settings under.
-    song: Option<SongKey>,
+    /// The settings as of the last change, for the host to write into the song
+    /// ([`Session::take_changed`]).
+    changed: Option<SavedSong>,
     /// Saved inserts that couldn't be restored (plugin not installed, or not loadable):
     /// kept in the saved settings so they come back when the plugin does.
     kept: Vec<SavedInsert>,
@@ -157,10 +159,10 @@ impl Session {
             request,
             player: None,
             mix: None,
+            mix_set: false,
             plugin_cache: None,
             catalog: None,
-            settings_dir: None,
-            song: None,
+            changed: None,
             kept: Vec::new(),
             missing: Vec::new(),
             saved_inserts: Vec::new(),
@@ -170,35 +172,28 @@ impl Session {
         }
     }
 
-    /// Keeps the settings of songs (mixer, plugin inserts and their state) in `dir`.
-    pub fn set_settings_dir(&mut self, dir: PathBuf) {
-        self.settings_dir = Some(dir);
-    }
-
-    /// Another song has been opened (`key`: its file, if it has one; without, nothing is
-    /// saved for it): playback stops, what the song being closed had is saved, and the new
-    /// song gets what was saved for it, if its file hasn't changed since: the mixer at once,
-    /// the plugin inserts (loaded again with their state) too, which can take a moment.
-    /// Plugins that are no longer installed are listed in [`Session::inserts_json`].
-    pub fn open_song(&mut self, score: &Score, key: Option<SongKey>) {
+    /// Another song has been opened (`saved`: what the song says about its mixer, inserts and
+    /// sounds, if anything; see [`crate::saved::from_mixer`]): playback stops, and the mixer
+    /// is taken over at once, the plugin inserts (loaded again with their state) too, which
+    /// can take a moment. Plugins that are no longer installed are listed in
+    /// [`Session::inserts_json`].
+    pub fn open_song(&mut self, score: &Score, saved: Option<SavedSong>) {
         // Pausing saves the song being closed (its plugins' state isn't saved otherwise).
         self.pause();
+        self.changed = None;
         self.reset_mixer();
-        self.song = key;
         self.kept.clear();
         self.missing.clear();
         self.saved_inserts.clear();
         self.sounds.clear();
         self.kept_sounds.clear();
         self.saved_sounds.clear();
-        let (Some(dir), Some(key)) = (&self.settings_dir, &self.song) else {
-            return;
-        };
-        let Some(song) = saved::load(dir, key) else {
+        let Some(song) = saved else {
             return;
         };
         if let Some(mix) = song.mix.filter(|m| m.tracks.len() == score.tracks.len()) {
             self.mix = Some(mix);
+            self.mix_set = true;
         }
         let inserts: Vec<SavedInsert> = song
             .inserts
@@ -214,6 +209,13 @@ impl Session {
             .collect();
         self.restore_sounds(score, sounds);
         self.saved_sounds = self.current_sounds();
+    }
+
+    /// The settings, if they changed since the last call: for the host to write into the
+    /// song's document (`Engine::set_song_state`). Called after every command that can change
+    /// them, and after pausing, which asks the plugins for their state again.
+    pub fn take_changed(&mut self) -> Option<SavedSong> {
+        self.changed.take()
     }
 
     /// Takes the saved sounds of the tracks back; instrument plugins are loaded again with
@@ -362,38 +364,22 @@ impl Session {
         inserts
     }
 
-    /// Writes the open song's settings, asking every plugin for its state. Called when
-    /// something changes that isn't saved by itself (inserts), when playback pauses, when
+    /// Notes the open song's settings, asking every plugin for its state. Called when
+    /// something changes that isn't noted by itself (inserts), when playback pauses, when
     /// another song opens and when the app closes.
     pub fn save_settings(&mut self) {
-        if self.song.is_none() {
-            return;
-        }
         self.saved_inserts = self.current_inserts();
         self.saved_sounds = self.current_sounds();
         self.write_settings();
     }
 
-    /// Writes the settings with the inserts of the last full save.
-    fn write_settings(&self) {
-        let (Some(dir), Some(key)) = (&self.settings_dir, &self.song) else {
-            return;
-        };
-        let song = SavedSong {
-            mix: self.mix.clone(),
+    /// Notes the settings with the inserts of the last full save.
+    fn write_settings(&mut self) {
+        self.changed = Some(SavedSong {
+            mix: if self.mix_set { self.mix.clone() } else { None },
             inserts: self.saved_inserts.clone(),
             sounds: self.saved_sounds.clone(),
-        };
-        if song.mix.is_none()
-            && song.inserts.is_empty()
-            && song.sounds.is_empty()
-            && !saved::file_for(dir, &key.path).exists()
-        {
-            return;
-        }
-        if let Err(error) = saved::save(dir, key, &song) {
-            eprintln!("saving the song's settings: {error}");
-        }
+        });
     }
 
     /// Keeps the list of installed plugins in `file` (in the app's config folder).
@@ -405,6 +391,7 @@ impl Session {
     /// inserts start empty.
     pub fn reset_mixer(&mut self) {
         self.mix = None;
+        self.mix_set = false;
         self.sounds.clear();
         if let Some(player) = &mut self.player {
             player.reset_inserts();
@@ -563,6 +550,15 @@ impl Session {
             player.set_mix(&mix);
         }
         self.mix = Some(mix);
+        // The metronome's level is the user's, not the song's.
+        if update.volume_db.is_some()
+            || update.pan.is_some()
+            || update.mute.is_some()
+            || update.solo.is_some()
+            || update.master_db.is_some()
+        {
+            self.mix_set = true;
+        }
         self.write_settings();
     }
 

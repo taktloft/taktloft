@@ -180,6 +180,7 @@ pub fn score() -> Score {
         }
     }
     Score {
+        mixer: Default::default(),
         meta: Meta {
             title: "Technique étude".into(),
             artist: "Taktloft".into(),

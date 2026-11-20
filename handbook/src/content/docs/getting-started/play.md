@@ -90,10 +90,11 @@ the score shows. Make the panel taller and the faders get longer; drag it to ano
 into its own window, like [any panel](/getting-started/panels/).
 
 When you open a song for the first time, each track starts with the volume and pan stored in
-the Guitar Pro file. Taktloft remembers your mixer settings for each song file: open the same
-file again and the mix is as you left it. They are kept in Taktloft's settings folder on your
-computer (not in the song file, which Taktloft doesn't change), so another computer, or a file
-you have changed in Guitar Pro in the meantime, starts from the file again.
+the Guitar Pro file. Your mixer settings are part of the song: save it (<kbd>Ctrl</kbd>+<kbd>S</kbd>)
+and the mix is as you left it when you open the file again, also on another computer. A Guitar Pro
+file is never changed; save the song as a Taktloft file to keep the mix ([save and
+restore](/how-to/save-and-restore/)). Until then Taktloft keeps the changes for you in case it
+closes unexpectedly.
 
 ## Add plugins (effects)
 
@@ -113,10 +114,9 @@ compressor, a different amp) after its sound. Click a slot at the top of a strip
 You can add, remove, reorder and bypass plugins while the song plays; the change is heard
 at once. A reverb or delay keeps ringing for a moment after you press **Pause**.
 
-**The plugins are remembered with the song**, like the mixer: their order, bypass and their
-own settings (what you turned in their window) come back when you open the same song file
-again. The settings are saved when you change the list, press **Pause**, open another song or
-close Taktloft. A plugin that is no longer installed is left out, and a message names it;
+**The plugins are saved in the song**, like the mixer: their order, bypass and their
+own settings (what you turned in their window) come back when you open the saved song again.
+The settings go into the song when you change the list or press **Pause**, and when you save. A plugin that is no longer installed is left out, and a message names it;
 Taktloft keeps its settings, so it is back when you install the plugin again.
 
 **Where Taktloft looks.** In the standard folders: on Windows `C:\Program Files\Common

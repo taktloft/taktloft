@@ -42,6 +42,7 @@ use model::{Bar, Clef, Id, IdGen, Score, Section, Staff};
 
 pub mod codec;
 mod merge;
+mod mixer;
 mod ops;
 mod schema;
 
@@ -110,6 +111,8 @@ pub enum Change {
     },
     Tempo,
     Meta,
+    /// The mixer, the plugin inserts or the sound choices changed. Nothing in the layout.
+    Mixer,
     /// Tuning, capo or meter regions of a staff changed.
     Staff {
         staff: Id,
@@ -131,6 +134,7 @@ enum Dirty {
     MasterBars,
     Tempo,
     Meta,
+    Mixer,
     StaffProperties(Id),
     Regions(Id),
     Clef { staff: Id, bar: Id },
@@ -159,6 +163,8 @@ pub struct Document {
     group: Option<Vec<Action>>,
     /// Whether this session has made sure the store names the format level.
     level_written: bool,
+    /// What [`Document::take_updates`] has handed out so far.
+    taken: VersionVector,
     /// Keeps the event subscription alive for as long as the document.
     _subscription: Subscription,
 }
@@ -215,7 +221,9 @@ impl Document {
             }
         }));
 
+        let taken = store.oplog_vv();
         Document {
+            taken,
             // Every session gets a fresh random peer ID from Loro; it doubles as the origin
             // of the IDs this session creates.
             ids: IdGen::new(store.peer_id()),
@@ -445,6 +453,33 @@ impl Document {
         Ok(self.store.export(ExportMode::shallow_snapshot(&now))?)
     }
 
+    /// Writes a mixer setting (`SetChannel`, `SetChain`, `SetSound`) that is not an undo step:
+    /// moving a fader is not something Undo takes back (as in Guitar Pro), and the redo stack
+    /// is kept.
+    pub fn apply_untracked(&mut self, op: Op) -> Result<(), Error> {
+        if !op.is_mixer() {
+            return Err(Error::InvalidScore(
+                "only mixer settings can be written without an undo step".into(),
+            ));
+        }
+        self.last_created.clear();
+        self.perform_and_refresh(Action::Op(op))?;
+        Ok(())
+    }
+
+    /// What has been written since the last call (or since the document was opened or made),
+    /// as updates for [`Store::import`] or [`Document::apply_updates`]; `None` if nothing.
+    /// This is what the autosave journals: small, and cheap enough to call after every edit.
+    pub fn take_updates(&mut self) -> Result<Option<Vec<u8>>, Error> {
+        let now = self.store.oplog_vv();
+        if now == self.taken {
+            return Ok(None);
+        }
+        let updates = self.store.export(ExportMode::updates(&self.taken))?;
+        self.taken = now;
+        Ok(Some(updates))
+    }
+
     /// Which changes this replica has seen. Send it to another replica and it can answer
     /// with exactly the updates that are missing here ([`Document::updates_since`]).
     pub fn version(&self) -> Vec<u8> {
@@ -494,6 +529,10 @@ impl Document {
                 Dirty::Meta => {
                     self.score.meta = schema::read_meta(&self.store)?;
                     self.changes.push(Change::Meta);
+                }
+                Dirty::Mixer => {
+                    self.score.mixer = mixer::read_mixer(&self.store);
+                    self.changes.push(Change::Mixer);
                 }
                 Dirty::StaffProperties(staff) => {
                     let (tuning, capo_fret) = schema::read_staff_properties(&self.store, staff)?;
@@ -714,6 +753,7 @@ fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
         schema::Container::Tracks => dirty.push(Dirty::Tracks),
         // The format level is read when a document is opened and written by `perform`.
         schema::Container::Format => {}
+        schema::Container::Mixer => dirty.push(Dirty::Mixer),
         schema::Container::Track(track) => dirty.push(Dirty::Track(track)),
         schema::Container::Voice { staff, bar, voice } => {
             dirty.push(Dirty::Voice { staff, bar, voice });
@@ -825,6 +865,44 @@ fn normalize(score: &mut Score) {
         for bar in staff.bars.iter_mut().chain(local_bars) {
             bar.voices.retain(|voice| !voice.beats.is_empty());
             bar.voices.sort_by_key(|voice| voice.slot);
+        }
+    }
+}
+
+/// A copy of a document's store without a read model: it takes in updates and writes
+/// snapshots. The autosave keeps one on its own thread, so that saving never has to touch
+/// the document that is being edited.
+pub struct Store {
+    store: LoroDoc,
+}
+
+impl Store {
+    /// A store from a snapshot of [`Document::snapshot`].
+    pub fn from_snapshot(snapshot: &[u8]) -> Result<Store, Error> {
+        let store = LoroDoc::from_snapshot(snapshot)?;
+        check_level(&store)?;
+        Ok(Store { store })
+    }
+
+    /// Merges updates from [`Document::take_updates`].
+    pub fn import(&mut self, updates: &[u8]) -> Result<(), Error> {
+        self.store.import(updates)?;
+        Ok(())
+    }
+
+    /// The whole store with its history, like [`Document::snapshot`].
+    pub fn snapshot(&self) -> Result<Vec<u8>, Error> {
+        Ok(self.store.export(ExportMode::Snapshot)?)
+    }
+}
+
+impl Document {
+    /// A handle on this document's store that another thread can export a snapshot from (it
+    /// shares the store: the export waits for a moment where nothing is being written). The
+    /// autosave takes its first snapshot this way, so that opening a song doesn't wait for it.
+    pub fn store_handle(&self) -> Store {
+        Store {
+            store: self.store.clone(),
         }
     }
 }

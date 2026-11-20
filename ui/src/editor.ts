@@ -18,6 +18,7 @@ export interface EditorHooks {
   toggleLoop(): void;
   toggleView(): void;
   chooseSong(): void;
+  save(asNew: boolean): void;
   /** Zooms the score by a factor, or back to the default size (null). */
   zoom(factor: number | null): void;
   showMessage(text: string): void;
@@ -304,6 +305,12 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         break;
       case "open":
         hooks.chooseSong();
+        break;
+      case "save":
+        hooks.save(false);
+        break;
+      case "saveAs":
+        hooks.save(true);
         break;
       case "command":
         if (action.id === "drumGrid") hooks.drumGrid();

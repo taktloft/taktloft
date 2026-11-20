@@ -13,4 +13,5 @@ Each guide here explains one task from start to finish.
 - [Enter drums](/how-to/enter-drums/)
 - [Arrange sections](/how-to/arrange-sections/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
+- [Save and restore](/how-to/save-and-restore/)
 - [Install free instruments](/how-to/install-free-instruments/)

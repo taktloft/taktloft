@@ -16,6 +16,7 @@ out "iterate" by the rule: amped −8.6, DI −1.0 against GP8 (ADR 0005, §17).
 **2026-11-16: Phase 0 is done.** After a fourth and fifth test the owner declared S4 done:
 the physical model is the default guitar sound, and the rest of its tuning moves to M5
 (Sound v2). M1 starts (§17).
+**2026-11-20: M2 (Editor) is built** and waits for the owner's check (§17, "M2 status").
 **2026-11-19: M1 (Player) is done** (owner); open points from it are listed in §17. M2 (Editor)
 starts, with two additions by the owner: a modular panel layout and virtual instruments for
 drums and synths (§17, "Starting M2").
@@ -909,7 +910,7 @@ not, see above).
 | GP3/4/5 (binary) | ✔ | – | P1 | Huge legacy corpus |
 | MusicXML 4 | ✔ | ✔ | P1 | Interchange with MuseScore/Dorico/Sibelius/Finale; meter regions exported on the shared grid with ties |
 | MIDI (SMF) | ✔ | ✔ | P1 | GP's MIDI export is a known complaint (§5.5); round-trip tested |
-| Native | ✔ | ✔ | P1 | ZIP: manifest + CRDT snapshot/updates + blobs; versioned and documented |
+| Native `.taktloft` | ✔ | ✔ | P1 | ZIP: manifest + CRDT snapshot + content-addressed blobs; a container version and a minimum format level per document; autosave journal beside it ([ADR 0007](adr/0007-native-file-format.md), M2) |
 | MuseScore `.mscz` | ✔ | – | P2 | Requested by GP users (§5.5); changes between 3.x and 4.x |
 | PDF / print / SVG / PNG | – | ✔ | P2 | |
 | Audio (WAV/FLAC/MP3/OGG) | ✔ | ✔ | P2 | Import for M6; export mixdown/stems |
@@ -1367,13 +1368,43 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
 First steps, in this order where they depend on each other (details in the work packages'
 pull requests):
 
-1. ✔ Close M1 (2026-11-19).
-2. Document operations for everything the editor changes, each with its undo; the native
-   file format with autosave and session restore; Loro 1.18 (ADR 0003's open points).
-3. The panel shell and the default layout; the console mixer.
-4. The drum sampler and its kit; instrument plugins per track; the inspector's sound section.
-5. Keyboard and mouse editing, selection, copy/paste v1, arranger v1, drum entry and the drum
-   grid, on top of 2 and 3.
+1. ✔ Close M1 (2026-11-19, PR #61).
+2. ✔ Document operations for everything the editor changes, each with its undo; a format
+   level per document (ADR 0003, decision 15); Loro 1.18; the engine's editing core: command
+   protocol v2, Guitar Pro-style entry rules, selection, clipboard (insert, overwrite, merge,
+   ASCII tab), bars, arranger (2026-11-19, PR #63). ✔ The native file format `.taktloft`
+   with the mixer, inserts and sounds inside the song, save and save as, a continuous
+   autosave journal and session restore ([ADR 0007](adr/0007-native-file-format.md);
+   2026-11-20, PR #67).
+3. ✔ The panel shell (`dockview-core`), the Guitar Pro-like default layout, the console
+   mixer with peak meters, pop-out windows (2026-11-19, PR #64).
+4. ✔ The drum sampler and the Taktloft Rock Kit (PR #62); drums play on the kit, any
+   CLAP/VST3 instrument as a track's sound (tested with Surge XT), the inspector's Sound
+   section (2026-11-20, PR #65; [ADR 0006](adr/0006-virtual-instruments.md)).
+5. ✔ Keyboard and mouse editing, selection, copy/paste v1, arranger v1, drum entry and the
+   drum grid, the edit palette and the inspector's editing sections (2026-11-20, PR #66).
+
+**M2 status (2026-11-20):** everything on M2's list and the owner's two additions are built
+and tested on Linux (Chromium through the devserver, 453 Rust tests, Playwright suites for
+keyboard, editing, inspector, panels, page view, sounds and sessions). Keystroke to frame
+drawn: 3.4 / 4.1 / 6.8 ms (p50/p90/p99, `measure.mjs`, 1,000 keys, demo song), budget 8 ms.
+CI couldn't run (no Actions minutes in November). **M2 is done once the owner's check
+passes** on Windows and the Linux desktop:
+
+1. Pop-out panel windows in the desktop app (WebView2 and WebKitGTK): pop out the mixer, move
+   a fader, close the window (the panel docks back), quit with a pop-out open.
+2. Save, save as and open with the native dialogs; the unsaved-changes prompt on closing;
+   the `.taktloft` file association (NSIS on Windows, `.deb` on Linux); session restore after
+   killing the app.
+3. Editing with the real system clipboard, and while a song plays.
+4. Sounds: listen to the Taktloft Rock Kit (its stand-ins for rim shot, side stick, pedal
+   and half-open hi-hat, ride edge, splash, high toms), an instrument plugin's window and
+   its state after a restart, switching a track's sound while playing, live meters.
+5. The German texts of the new UI and handbook pages (written by Claude).
+
+Known gaps, not blocking: one song per window (no tabs or New/Close song yet); the kit's
+release asset (`kit-rock-1`) and the Release workflow wait for Actions minutes; Surge XT is
+not bundled (§21 question 8); palette buttons use text and Unicode, not music-font glyphs.
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;
@@ -1604,7 +1635,8 @@ the file extension, so the code doesn't care what the product is called.
 ## 21. Open questions [DECIDE]
 
 1. **Name follow-up:** Taktloft is decided (§4.5). Still open: the manual TMview search (EU,
-   Germany, UK), registering the domains and a GitHub organization, the file extension.
+   Germany, UK), registering the domains and a GitHub organization, the file extension (M2 uses `.taktloft`
+   as a working default, defined in one constant: `io_native::EXTENSION`).
 2. **Plugin set B:** the drummer's list of plugins the band uses (§12.6). Also ask whether the
    band could re-amp their own amps for NAM captures.
 3. **Free tier limits and prices** (§4.1, §4.3): the cloud quota of the free tier and the final

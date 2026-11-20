@@ -36,6 +36,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |
 | <kbd>V</kbd> | Switch between the horizontal and the page view ([More](/getting-started/views/)) |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |
+| <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the song ([More](/how-to/save-and-restore/)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save the song under a new name ([More](/how-to/save-and-restore/)) |
 | <kbd>Ctrl</kbd>+<kbd>Z</kbd> | Undo ([More](/how-to/enter-tab/#undo-and-redo)) |
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo ([More](/how-to/enter-tab/#undo-and-redo)) |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |

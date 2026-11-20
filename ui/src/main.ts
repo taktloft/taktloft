@@ -19,6 +19,7 @@ import { registerEditPalette } from "./palette/edit-sections";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
+import { installSession } from "./session";
 import { decodeAtlas, EditCode } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
@@ -67,6 +68,8 @@ const message = document.getElementById("message")!;
 const messageText = document.getElementById("message-text")!;
 const messageClose = document.getElementById("message-close") as HTMLButtonElement;
 const dropOverlay = document.getElementById("drop-overlay")!;
+const saveButton = document.getElementById("save") as HTMLButtonElement;
+const saveAsButton = document.getElementById("save-as") as HTMLButtonElement;
 
 document.title = m.title();
 status.textContent = m.loading();
@@ -92,8 +95,20 @@ messageClose.textContent = "×";
 messageClose.title = m.dismiss();
 messageClose.setAttribute("aria-label", m.dismiss());
 dropOverlay.textContent = m.dropHint();
+saveButton.textContent = m.save();
+saveButton.title = m.saveTooltip();
+saveAsButton.textContent = m.saveAs();
+saveAsButton.title = m.saveAsTooltip();
 
 const transport = connect();
+saveButton.addEventListener("click", () => {
+  void session.save(false);
+  canvas.focus();
+});
+saveAsButton.addEventListener("click", () => {
+  void session.save(true);
+  canvas.focus();
+});
 
 // ---- The app store and the dock ------------------------------------------------------------
 
@@ -178,6 +193,15 @@ try {
   // Only a preference.
 }
 pageViewButton.setAttribute("aria-pressed", String(view.isPage));
+const session = installSession(view, transport, {
+  refreshTitle: () => {
+    shownDirty = view.dirty;
+    showTitle();
+  },
+  setFileName: (name) => (currentFileName = name),
+  showMessage: (text) => showMessage(text),
+  setStatus: (text) => (status.textContent = text),
+});
 // ---- Settings: interface size and the zoom a song opens with ------------------------------
 
 let defaultZoom = loadScoreSize() / 100;
@@ -224,7 +248,12 @@ themeButton.addEventListener("click", () => {
 
 // ---- Status ------------------------------------------------------------------------------
 
+let shownDirty = false;
 view.onStatus = () => {
+  if (view.dirty !== shownDirty) {
+    shownDirty = view.dirty;
+    showTitle();
+  }
   undoButton.disabled = !view.canUndo;
   redoButton.disabled = !view.canRedo;
   const timings = view.lastTimings;
@@ -400,19 +429,33 @@ messageClose.addEventListener("click", () => {
 });
 
 function problemText(problem: OpenProblem): string {
-  return problem.kind === "unreadable"
-    ? m.openUnreadable({ name: problem.name, detail: problem.detail })
-    : m.openUnsupported({ name: problem.name, detail: problem.detail });
+  switch (problem.kind) {
+    case "unreadable":
+      return m.openUnreadable({ name: problem.name, detail: problem.detail });
+    case "newer":
+      return m.newerFormat({ name: problem.name });
+    case "restoredFirst":
+      return m.restoredFirst({ name: problem.name });
+    default:
+      return m.openUnsupported({ name: problem.name, detail: problem.detail });
+  }
 }
 
 // ---- Songs: open dialog, recent files, drag and drop -------------------------------------
 
-/** The song's title in the toolbar and the window title: its title, else the file name. */
-function showTitle(fileName: string | null): void {
+/** The file name the title falls back to. */
+let currentFileName: string | null = null;
+
+/** The song's title in the toolbar and the window title: its title, else the file name; a
+ * song with unsaved changes is marked. */
+function showTitle(fileName: string | null = currentFileName): void {
+  currentFileName = fileName;
   const song = view.system?.title || fileName || "";
-  titleElement.textContent = song;
+  const shown = song && view.dirty ? m.unsavedTitle({ song }) : song;
+  titleElement.textContent = shown;
+  titleElement.dataset.dirty = String(view.dirty);
   app.set("song", { title: view.system?.title ?? "", fileName });
-  transport.setTitle(song ? m.windowTitle({ song }) : m.title());
+  transport.setTitle(song ? m.windowTitle({ song: shown }) : m.title());
 }
 
 let opening = false;
@@ -423,10 +466,16 @@ async function openSong(source: SongSource): Promise<void> {
   if (opening || !harness.ready) return;
   opening = true;
   const name = sourceName(source);
+  // Unsaved changes: save them, throw them away or stay.
+  if ((await session.confirmUnsaved()) === "cancel") {
+    opening = false;
+    canvas.focus();
+    return;
+  }
   const before = status.textContent;
   status.textContent = m.opening({ name });
   try {
-    await transport.open(source);
+    await transport.open(source, true);
     // The engine has stopped playback.
     if (playing) stopped();
     hideMessage();
@@ -538,6 +587,7 @@ const editor = installEditor(view, transport, {
   toggleLoop: () => void toggleLoop(),
   toggleView: () => void toggleView(),
   chooseSong: () => void chooseSong(),
+  save: (asNew) => void session.save(asNew),
   zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
   showMessage: (text) => showMessage(text),
   drumGrid: () => drumGridHooks.show(),
@@ -708,7 +758,18 @@ async function start(): Promise<void> {
     marks.atlasReceived = performance.now();
     return decodeAtlas(buffer);
   });
-  const opened = view.open().then(() => (marks.viewDrawn = performance.now()));
+  // The view the last session kept (or that a reload of the page left): its mode and zoom
+  // decide what the first page is.
+  const state = await transport.sessionState().catch(() => null);
+  if (state?.view) {
+    view.mode = state.view.mode;
+    view.zoom = state.view.zoom;
+    pageViewButton.setAttribute("aria-pressed", String(view.isPage));
+  }
+  const opened = view
+    .open()
+    .then(() => (state?.view ? view.restoreView(state.view) : undefined))
+    .then(() => (marks.viewDrawn = performance.now()));
   const [atlas] = await Promise.all([atlasLoaded, opened]);
   renderer.setAtlas(atlas);
   view.drawNow();
@@ -719,7 +780,10 @@ async function start(): Promise<void> {
   status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
   const startFile = await transport.startFile();
   showTitle(startFile.name);
-  if (startFile.error) showMessage(`${problemText(startFile.error)} ${m.demoInstead()}`);
+  if (startFile.error?.kind === "restoredFirst") showMessage(problemText(startFile.error));
+  else if (startFile.error) showMessage(`${problemText(startFile.error)} ${m.demoInstead()}`);
+  else if (startFile.missing.length > 0) showMessage(m.restoreMissing({ name: startFile.missing.join(", ") }));
+  else if (startFile.restored && startFile.name) showMessage(m.restored({ name: startFile.name }));
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,

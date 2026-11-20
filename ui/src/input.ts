@@ -36,6 +36,8 @@ export type Action =
   | { kind: "toggleView" }
   | { kind: "clearSelection" }
   | { kind: "open" }
+  | { kind: "save" }
+  | { kind: "saveAs" }
   | { kind: "edit"; code: string; a?: number; b?: number; c?: number; flags?: number }
   | { kind: "voice"; voice: number }
   | { kind: "copy" }

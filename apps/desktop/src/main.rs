@@ -45,16 +45,18 @@ use tauri::{
     WindowEvent, Wry,
 };
 use tauri_plugin_dialog::DialogExt as _;
+use workspace::{SessionDir, Workspace};
 
 /// How many recent files are remembered.
 const RECENT: usize = 8;
-/// The file types the open dialog offers: what `io_gp` imports (Guitar Pro 5–8).
-const EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
+/// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
+/// 5–8).
+const IMPORT_EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
 
 struct AppState {
     started: Instant,
-    /// Filled by the loading thread; commands wait for it.
-    engine: Mutex<Option<Result<Engine, String>>>,
+    /// The open song; filled by the loading thread, and commands wait for it.
+    engine: Mutex<Option<Result<Workspace, String>>>,
     loaded: Condvar,
     options: Options,
     player: Mutex<player::Session>,
@@ -72,6 +74,21 @@ struct AppState {
     play_stats: Mutex<Option<player::StatsSnapshot>>,
     /// Numbers the windows panels were opened in (`popout-0`, `popout-1`, ...).
     popouts: AtomicU32,
+    /// The session folder (autosave journal, open song and view), in the app's data folder.
+    session: OnceLock<SessionDir>,
+    /// What came back from the last session, for the UI at start.
+    restored: Mutex<RestoreInfo>,
+    /// Where the old per-song settings files are (read once for Guitar Pro songs).
+    settings: OnceLock<PathBuf>,
+}
+
+/// What the start did about the last session, for `session_state`.
+#[derive(Clone, Default, serde::Serialize)]
+struct RestoreInfo {
+    /// The song and its unsaved changes came back from the session.
+    restored: bool,
+    /// Songs of the session that could not be brought back (file names).
+    missing: Vec<String>,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -118,11 +135,15 @@ struct StartFile {
     name: Option<String>,
     /// Why it couldn't be opened; the demo song is shown instead.
     error: Option<OpenError>,
+    /// The song and its unsaved changes came back from the last session.
+    restored: bool,
+    /// Songs of the last session that could not be brought back.
+    missing: Vec<String>,
 }
 
 impl AppState {
     /// The engine, once loaded.
-    fn engine(&self) -> Result<MutexGuard<'_, Option<Result<Engine, String>>>, String> {
+    fn engine(&self) -> Result<MutexGuard<'_, Option<Result<Workspace, String>>>, String> {
         let mut guard = self.engine.lock().map_err(|e| e.to_string())?;
         while guard.is_none() {
             guard = self.loaded.wait(guard).map_err(|e| e.to_string())?;
@@ -131,6 +152,10 @@ impl AppState {
             return Err(error.clone());
         }
         Ok(guard)
+    }
+
+    fn settings_dir(&self) -> Option<PathBuf> {
+        self.settings.get().cloned()
     }
 
     fn print(&self, line: &str) {
@@ -153,9 +178,27 @@ impl AppState {
 fn with_engine<T>(state: &AppState, f: impl FnOnce(&mut Engine) -> T) -> Result<T, String> {
     let mut guard = state.engine()?;
     match guard.as_mut() {
-        Some(Ok(engine)) => Ok(f(engine)),
+        Some(Ok(workspace)) => Ok(f(&mut workspace.engine)),
         _ => Err("no engine".into()),
     }
+}
+
+/// Runs `f` on the open song with its file side (save, session).
+fn with_workspace<T>(state: &AppState, f: impl FnOnce(&mut Workspace) -> T) -> Result<T, String> {
+    let mut guard = state.engine()?;
+    match guard.as_mut() {
+        Some(Ok(workspace)) => Ok(f(workspace)),
+        _ => Err("no engine".into()),
+    }
+}
+
+/// Writes what the player changed (mixer, inserts, sounds) into the song. Called after every
+/// command that can change them. The player's lock is let go before the song's.
+fn sync_song(state: &AppState) {
+    let Some(changed) = state.player.lock().ok().and_then(|mut p| p.take_changed()) else {
+        return;
+    };
+    let _ = with_workspace(state, |ws| ws.take_player_changes(&changed));
 }
 
 #[tauri::command]
@@ -212,12 +255,17 @@ fn tracks(
 fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
     drop(state.engine()?);
     let error = state.start_error.lock().map_err(|e| e.to_string())?.clone();
+    let restored = state.restored.lock().map_err(|e| e.to_string())?.clone();
+    let name = match (&state.options.file, &error) {
+        (Some(path), None) => Some(file_name(path)),
+        _ if restored.restored => with_workspace(&state, |ws| ws.name()).ok(),
+        _ => None,
+    };
     Ok(StartFile {
-        name: match (&state.options.file, &error) {
-            (Some(path), None) => Some(file_name(path)),
-            _ => None,
-        },
+        name,
         error,
+        restored: restored.restored,
+        missing: restored.missing,
     })
 }
 
@@ -225,10 +273,17 @@ fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
 /// with `open_path`.
 #[tauri::command(async)]
 fn open_dialog(app: AppHandle) -> Option<PathBuf> {
+    let mut extensions = vec![io_native::EXTENSION];
+    extensions.extend(IMPORT_EXTENSIONS);
     let mut dialog = app
         .dialog()
         .file()
-        .add_filter("Guitar Pro (.gp, .gpx, .gp5)", &EXTENSIONS);
+        .add_filter(
+            "Taktloft, Guitar Pro (.taktloft, .gp, .gpx, .gp5)",
+            &extensions,
+        )
+        .add_filter("Taktloft (.taktloft)", &[io_native::EXTENSION])
+        .add_filter("Guitar Pro (.gp, .gpx, .gp5)", &IMPORT_EXTENSIONS);
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
     }
@@ -236,36 +291,151 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
 }
 
 /// Opens a song in place of the current one; stops playback and adds it to the recent files.
+/// With unsaved changes in the current song it refuses (`unsaved`) unless `discard`: the UI
+/// asks the user first.
 #[tauri::command(async)]
 fn open_path(
     app: AppHandle,
     state: State<'_, AppState>,
     path: PathBuf,
+    discard: Option<bool>,
 ) -> Result<Opened, OpenError> {
     let name = file_name(&path);
-    let (opened, key) = read_song(&path)?;
+    sync_song(&state);
+    if discard != Some(true) && with_workspace(&state, |ws| ws.engine.is_dirty()).unwrap_or(false) {
+        return Err(OpenError {
+            kind: "unsaved",
+            name,
+            detail: String::new(),
+        });
+    }
+    let (mut opened, key) = read_song(&path, state.session.get())?;
     state.playing.store(false, Ordering::Relaxed);
+    // Stops playback; the new song's mixer and plugins are what the song says (or, for a
+    // Guitar Pro file, what was saved for the file before the native format).
+    let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
+    let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
+    opened.open_in_player(&mut session, state.settings_dir().as_deref(), key);
+    drop(session);
+    let score = opened.engine.document().score().clone();
     let mut guard = state.engine().map_err(|e| internal(&name, e))?;
-    match guard.as_mut() {
-        Some(Ok(engine)) => engine.replace(opened),
-        _ => *guard = Some(Ok(opened)),
-    }
-    let score = match guard.as_ref() {
-        Some(Ok(engine)) => Some(engine.document().score().clone()),
-        _ => None,
-    };
+    let old = guard.replace(Ok(opened));
     drop(guard);
-    if let Some(score) = score {
-        // Stops playback; the new song's mixer and plugins are what was saved for this file
-        // (if it hasn't changed), else they start from the file.
-        let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
-        let mut session = state.player.lock().map_err(|e| internal(&name, e))?;
-        session.open_song(&score, Some(key));
-        drop(session);
-        prepare_playback(app, score, number);
+    if let Some(Ok(old)) = old {
+        // The journal of the song that was replaced is no longer needed.
+        old.discard();
     }
+    prepare_playback(app, score, number);
     remember(&state, &path);
     Ok(Opened { name })
+}
+
+/// Saves the song: to its file, else (or with `as_new`) after asking for a name in the save
+/// dialog. The answer says what happened: `{"status": "saved" | "cancelled", "name", "path"}`.
+/// A Guitar Pro song is saved as a `.taktloft` file; the original is never written to.
+#[tauri::command(async)]
+fn save(app: AppHandle, state: State<'_, AppState>, as_new: bool) -> Result<SaveResult, String> {
+    // The plugins' state is part of the file.
+    if let Ok(mut player) = state.player.lock() {
+        player.save_settings();
+    }
+    sync_song(&state);
+    let (file, title, imported) = with_workspace(&state, |ws| {
+        (
+            ws.file().map(Path::to_path_buf),
+            ws.engine.document().score().meta.title.clone(),
+            ws.name(),
+        )
+    })?;
+    let target = match (&file, as_new) {
+        (Some(path), false) => Some(path.clone()),
+        _ => {
+            let stem = if title.trim().is_empty() {
+                Path::new(&imported)
+                    .file_stem()
+                    .map_or("song".into(), |s| s.to_string_lossy().into_owned())
+            } else {
+                title
+            };
+            let mut dialog = app
+                .dialog()
+                .file()
+                .add_filter("Taktloft (.taktloft)", &[io_native::EXTENSION])
+                .set_file_name(format!("{stem}.{}", io_native::EXTENSION));
+            if let Some(dir) = file.as_deref().and_then(Path::parent) {
+                dialog = dialog.set_directory(dir);
+            }
+            if let Some(window) = app.get_webview_window("main") {
+                dialog = dialog.set_parent(&window);
+            }
+            match dialog.blocking_save_file().and_then(|p| p.into_path().ok()) {
+                Some(path) => Some(path),
+                None => {
+                    return Ok(SaveResult {
+                        status: "cancelled",
+                        name: String::new(),
+                        path: String::new(),
+                    });
+                }
+            }
+        }
+    };
+    // The autosave thread writes the file; this thread waits for it without holding the song.
+    let handle = with_workspace(&state, |ws| ws.begin_save(target.as_deref()))?
+        .map_err(|e| e.to_string())?;
+    let (info, revision) = handle.wait().map_err(|e| e.to_string())?;
+    with_workspace(&state, |ws| ws.finish_save(&info, revision))?;
+    remember(&state, &info.path);
+    Ok(SaveResult {
+        status: "saved",
+        name: file_name(&info.path),
+        path: info.path.display().to_string(),
+    })
+}
+
+#[derive(serde::Serialize)]
+struct SaveResult {
+    status: &'static str,
+    name: String,
+    path: String,
+}
+
+/// The open song as JSON: `{"id","name","file","imported","dirty"}`.
+#[tauri::command]
+fn song_info(state: State<'_, AppState>) -> Result<String, String> {
+    with_workspace(&state, |ws| ws.info_json())
+}
+
+/// What the UI remembers of the song's view (opaque JSON), for the next start.
+#[tauri::command]
+fn set_view_state(state: State<'_, AppState>, view: String) -> Result<(), String> {
+    let view = serde_json::from_str(&view).map_err(|e| e.to_string())?;
+    with_workspace(&state, |ws| ws.set_view(view))
+}
+
+/// The view the last session kept, as JSON (`null` if none).
+#[tauri::command]
+fn view_state(state: State<'_, AppState>) -> Result<String, String> {
+    with_workspace(&state, |ws| {
+        ws.view_state()
+            .map_or("null".to_string(), |v| v.to_string())
+    })
+}
+
+/// Quits the app after the UI asked the user about unsaved changes: the song is closed (its
+/// journal deleted, the session keeps it) and the app exits.
+#[tauri::command]
+fn quit(app: AppHandle, state: State<'_, AppState>) {
+    sync_song(&state);
+    if let Ok(mut player) = state.player.lock() {
+        player.pause();
+    }
+    if let Ok(mut guard) = state.engine.lock()
+        && let Some(Ok(workspace)) = guard.take()
+    {
+        workspace.close();
+    }
+    app.exit(0);
 }
 
 /// The recent files that still exist, the last opened first.
@@ -649,7 +819,10 @@ fn set_mixer(
     };
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.set_mixer(&score, track, &update);
-    Ok(session.mixer(&score).to_json())
+    let json = session.mixer(&score).to_json();
+    drop(session);
+    sync_song(&state);
+    Ok(json)
 }
 
 /// The installed plugins that can be inserts as JSON (`player::Catalog::to_json`); the first
@@ -698,7 +871,10 @@ fn insert_add(
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.add_insert(&score, track, index, &plugin)?;
-    Ok(session.inserts_json(&score))
+    let json = session.inserts_json(&score);
+    drop(session);
+    sync_song(&state);
+    Ok(json)
 }
 
 /// Changes one insert (`action`: `remove`, `move` to `to`, `bypass` to `on`, `editor`
@@ -727,7 +903,10 @@ fn insert_change(
         "editor" => session.set_insert_editor(id, on.unwrap_or(true))?,
         _ => return Err("unknown action".into()),
     }
-    Ok(session.inserts_json(&score))
+    let json = session.inserts_json(&score);
+    drop(session);
+    sync_song(&state);
+    Ok(json)
 }
 
 // Sounds and instruments (M2)
@@ -760,7 +939,10 @@ fn set_sound(
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.set_track_sound(&score, track, choice)?;
-    Ok(session.sounds_json(&score))
+    let json = session.sounds_json(&score);
+    drop(session);
+    sync_song(&state);
+    Ok(json)
 }
 
 /// Opens or closes the window of the instrument plugin of `track`. Returns the sounds.
@@ -769,7 +951,10 @@ fn sound_editor(state: State<'_, AppState>, track: usize, open: bool) -> Result<
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.set_sound_editor(track, open)?;
-    Ok(session.sounds_json(&score))
+    let json = session.sounds_json(&score);
+    drop(session);
+    sync_song(&state);
+    Ok(json)
 }
 
 #[tauri::command]
@@ -778,6 +963,9 @@ fn pause(state: State<'_, AppState>) -> Result<(), String> {
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     report_audio(&state, &session);
     session.pause();
+    drop(session);
+    // Pausing asks the plugins for their state again.
+    sync_song(&state);
     Ok(())
 }
 
@@ -958,21 +1146,28 @@ fn internal(name: &str, error: impl ToString) -> OpenError {
     }
 }
 
-/// Reads and imports a song; the key says which file's settings (mixer, plugins) it gets.
-fn read_song(path: &Path) -> Result<(Engine, player::SongKey), OpenError> {
+/// Reads a song (a Taktloft file or a Guitar Pro file). The key says which file's old
+/// settings (before the native format) a Guitar Pro song may take over.
+fn read_song(
+    path: &Path,
+    session: Option<&SessionDir>,
+) -> Result<(Workspace, Option<player::SongKey>), OpenError> {
     let name = file_name(path);
     let bytes = std::fs::read(path).map_err(|e| internal(&name, e))?;
-    let engine = Engine::from_gp(&bytes).map_err(|e| OpenError {
-        kind: "unsupported",
+    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
+    let workspace = Workspace::open(&bytes, &path, session).map_err(|e| OpenError {
+        kind: match &e {
+            workspace::Error::Engine(e) if e.is_newer_format() => "newer",
+            _ => "unsupported",
+        },
         name,
         detail: e.to_string(),
     })?;
-    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
     let key = player::SongKey {
         path: path.display().to_string(),
         hash: player::hash_bytes(&bytes),
     };
-    Ok((engine, key))
+    Ok((workspace, Some(key)))
 }
 
 fn read_recent(state: &AppState) -> Vec<PathBuf> {
@@ -1005,23 +1200,60 @@ fn remember(state: &AppState, path: &Path) {
     let _ = std::fs::write(file, text);
 }
 
-/// The song given on the command line, or the demo song. A file that can't be opened leaves
-/// the demo song and the reason.
-fn load(state: &AppState) -> (Engine, Option<player::SongKey>) {
+/// The song of the last session (with its unsaved changes), or the song given on the command
+/// line, or the demo song. A file that can't be opened leaves the demo song and the reason.
+fn load(state: &AppState) -> (Workspace, Option<player::SongKey>) {
+    let session = state.session.get();
+    let mut restored = None;
+    if let Some(dir) = session {
+        let (mut list, missing) = Workspace::restore(dir);
+        if let Ok(mut info) = state.restored.lock() {
+            info.missing = missing;
+        }
+        if !list.is_empty() {
+            restored = Some(list.remove(0));
+        }
+    }
     let Some(path) = &state.options.file else {
-        return (Engine::demo(), None);
+        return match restored {
+            Some(r) => {
+                if let Ok(mut info) = state.restored.lock() {
+                    info.restored = true;
+                }
+                (r.workspace, None)
+            }
+            None => (Workspace::demo(session), None),
+        };
     };
-    match read_song(path) {
-        Ok((engine, key)) => {
+    // Unsaved work comes first; the file can be opened from the app.
+    match restored {
+        Some(r) if r.from_journal => {
+            if let Ok(mut info) = state.restored.lock() {
+                info.restored = true;
+            }
+            if let Ok(mut start_error) = state.start_error.lock() {
+                *start_error = Some(OpenError {
+                    kind: "restoredFirst",
+                    name: file_name(path),
+                    detail: String::new(),
+                });
+            }
+            return (r.workspace, None);
+        }
+        Some(r) => r.workspace.discard(),
+        None => {}
+    }
+    match read_song(path, session) {
+        Ok((workspace, key)) => {
             remember(state, path);
-            (engine, Some(key))
+            (workspace, key)
         }
         Err(error) => {
             state.print(&format!("can't open {}: {}", path.display(), error.detail));
             if let Ok(mut start_error) = state.start_error.lock() {
                 *start_error = Some(error);
             }
-            (Engine::demo(), None)
+            (Workspace::demo(session), None)
         }
     }
 }
@@ -1096,6 +1328,9 @@ fn main() -> ExitCode {
         latest_open: AtomicU64::new(0),
         play_stats: Mutex::new(None),
         popouts: AtomicU32::new(0),
+        session: OnceLock::new(),
+        restored: Mutex::new(RestoreInfo::default()),
+        settings: OnceLock::new(),
     };
     if state.options.check_sounds {
         return check_sounds(&state, font, kit);
@@ -1122,8 +1357,14 @@ fn main() -> ExitCode {
                 let _ = state.recent.set(dir.join("recent.txt"));
                 if let Ok(mut session) = state.player.lock() {
                     session.set_plugin_cache(dir.join("plugins.tsv"));
-                    session.set_settings_dir(dir.join("songs"));
                 }
+                let _ = state.settings.set(dir.join("songs"));
+            }
+            // The autosave journal and the session (open song, view) live in the app's data
+            // folder.
+            if let Ok(dir) = app.path().app_data_dir() {
+                let state = app.state::<AppState>();
+                let _ = state.session.set(SessionDir::new(dir.join("session")));
             }
             report_font_loaded(app.handle().clone());
             // Open the song while the webview starts.
@@ -1143,26 +1384,54 @@ fn main() -> ExitCode {
                 ));
                 *state.engine.lock().unwrap() = Some(Ok(engine));
                 state.loaded.notify_all();
-                // What was saved for the song comes back (plugins load in the background of
-                // the first page, not before it).
+                // What the song says about its mixer and plugins comes back (plugins load in the
+                // background of the first page, not before it).
                 let number = state.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
-                if key.is_some()
-                    && let Ok(mut session) = state.player.lock()
-                {
-                    session.open_song(&score, key);
-                }
+                let old = state.settings_dir();
+                let score = if let Ok(mut session) = state.player.lock() {
+                    let mut guard = state.engine.lock().unwrap();
+                    if let Some(Ok(ws)) = guard.as_mut() {
+                        ws.open_in_player(&mut session, old.as_deref(), key);
+                        ws.engine.document().score().clone()
+                    } else {
+                        score
+                    }
+                } else {
+                    score
+                };
                 prepare_playback(handle.clone(), score, number);
             });
             Ok(())
         })
         // Files dropped on the window: the UI opens the first one with `open_path`.
         .on_window_event(|window, event| {
-            if let WindowEvent::CloseRequested { .. } = event
+            if let WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
             {
-                if let Ok(mut session) = window.app_handle().state::<AppState>().player.lock() {
+                let app = window.app_handle();
+                let state = app.state::<AppState>();
+                if let Ok(mut session) = state.player.lock() {
                     // The state of plugins is saved when the app closes.
                     session.save_settings();
+                }
+                sync_song(&state);
+                // Unsaved changes: the UI asks what to do (`close-requested`) and quits with
+                // the `quit` command. The journal keeps the changes in the meantime.
+                let dirty = state
+                    .engine
+                    .try_lock()
+                    .ok()
+                    .and_then(|g| g.as_ref().and_then(|r| r.as_ref().ok()).map(|w| w.engine.is_dirty()))
+                    .unwrap_or(false);
+                if dirty {
+                    api.prevent_close();
+                    let _ = window.emit("close-requested", ());
+                    return;
+                }
+                if let Ok(mut guard) = state.engine.lock()
+                    && let Some(Ok(workspace)) = guard.take()
+                {
+                    workspace.close();
                 }
                 // The panels' windows go with the main window; without this the app would
                 // keep running with only a pop-out left.
@@ -1214,10 +1483,37 @@ fn main() -> ExitCode {
             start_file,
             open_dialog,
             open_path,
+            save,
+            song_info,
+            set_view_state,
+            view_state,
+            quit,
             recent_files,
             close_popout
         ])
         .run(context)
         .expect("error while running the app");
     ExitCode::SUCCESS
+}
+
+#[cfg(test)]
+mod tests {
+    /// The installer registers the file extension of our own songs: it has to be the one the
+    /// code uses (`io_native::EXTENSION`), which is the only place it is written.
+    #[test]
+    fn the_file_association_is_the_native_extension() {
+        let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tauri.bundle.json");
+        let config: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(path).unwrap()).unwrap();
+        let associations = config["bundle"]["fileAssociations"].as_array().unwrap();
+        assert_eq!(associations.len(), 1);
+        let extensions: Vec<&str> = associations[0]["ext"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|e| e.as_str().unwrap())
+            .collect();
+        assert_eq!(extensions, [io_native::EXTENSION]);
+        assert_eq!(associations[0]["mimeType"], io_native::MIME);
+    }
 }
