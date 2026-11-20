@@ -227,6 +227,34 @@ pub struct PartialBeatFx {
     pub whammy: Option<Option<crate::techniques::PresetJson>>,
 }
 
+/// A chord to add or to replace (`id` set). Strings are lowest first, `null` is a string that
+/// isn't played, 0 an open one.
+#[derive(Clone, Debug, Default, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ChordJson {
+    /// The chord to replace; absent when adding one.
+    pub id: Option<IdText>,
+    #[serde(default)]
+    pub name: String,
+    #[serde(default)]
+    pub show_diagram: bool,
+    /// The fret at the top of the grid; absent: 1.
+    pub first_fret: Option<u8>,
+    #[serde(default)]
+    pub frets: Vec<Option<u8>>,
+    /// Frets where a bar lies across the strings; absent: found from the frets.
+    pub barres: Option<Vec<u8>>,
+}
+
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct AddChordJson {
+    pub chord: ChordJson,
+    /// Also put it on the beat(s) of the target.
+    #[serde(default)]
+    pub set_on_beat: bool,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PartialBarJson {
@@ -326,6 +354,19 @@ pub struct Changes {
     pub add_track: Option<AddTrackJson>,
     pub remove_track: Option<IdText>,
     pub move_track: Option<MoveTrackJson>,
+    /// The chord of the target beats: an ID of the staff's chords, `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    pub chord: Option<Option<IdText>>,
+    /// Adds a chord to the target's staff.
+    pub add_chord: Option<AddChordJson>,
+    /// Names a chord from the notes of the target beats (the beat at the cursor, or those of
+    /// the selection that have notes), adds it to the staff unless it has the same one, and
+    /// puts it on the beat.
+    pub chord_from_notes: Option<bool>,
+    /// Replaces a chord of the target's staff.
+    pub set_chord: Option<ChordJson>,
+    /// Removes a chord of the target's staff; beats that showed it show none.
+    pub remove_chord: Option<IdText>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

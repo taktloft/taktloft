@@ -100,6 +100,9 @@ pub enum Smufl {
     Tremolo2,
     Tremolo3,
     OrnamentTrill,
+    FretboardFilledCircle,
+    FretboardX,
+    FretboardO,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -192,6 +195,9 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::Tremolo2, "tremolo2", 0xE221),
     (Smufl::Tremolo3, "tremolo3", 0xE222),
     (Smufl::OrnamentTrill, "ornamentTrill", 0xE566),
+    (Smufl::FretboardFilledCircle, "fretboardFilledCircle", 0xE858),
+    (Smufl::FretboardX, "fretboardX", 0xE859),
+    (Smufl::FretboardO, "fretboardO", 0xE85A),
 ];
 
 /// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the

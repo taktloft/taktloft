@@ -761,6 +761,7 @@ fn bar_of(beats: Vec<model::Beat>) -> Performance {
                     voices: vec![Voice { slot: 0, beats }],
                 }],
                 regions: Vec::new(),
+                chords: Vec::new(),
             }],
         }],
         ..model::Score::default()
@@ -787,6 +788,7 @@ fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
         dynamic: model::Dynamic::MF,
         stroke: None,
         marks,
+        chord: None,
         notes,
     }
 }

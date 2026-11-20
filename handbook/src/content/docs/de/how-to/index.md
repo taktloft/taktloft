@@ -11,6 +11,7 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Mit der Maus bearbeiten](/de/how-to/edit-with-the-mouse/)
 - [Kopieren und Einfügen](/de/how-to/copy-and-paste/)
 - [Schlagzeug eingeben](/de/how-to/enter-drums/)
+- [Akkorddiagramme](/de/how-to/chord-diagrams/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
 - [Wiederholungen, Klammern und Sprünge](/de/how-to/repeats-and-jumps/)
 - [Speichern und Wiederherstellen](/de/how-to/save-and-restore/)

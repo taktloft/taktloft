@@ -38,6 +38,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, pitches: &[NotePitch]) -> Beat {
         dynamic: Dynamic::MF,
         stroke: None,
         marks: Default::default(),
+        chord: None,
         notes: pitches
             .iter()
             .map(|&pitch| Note {
@@ -112,6 +113,7 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
             capo_fret: 0,
             bars,
             regions: Vec::new(),
+            chords: Vec::new(),
         }],
     }
 }
@@ -1181,4 +1183,149 @@ fn a_staffs_first_palm_mute_needs_a_new_lane() {
         .effects
         .palm_mute = true;
     assert!(!layout.bar_needs_new_lanes(&score, staff, score.master_bars[0].id));
+}
+
+fn chord(ids: &mut IdGen, name: &str, frets: &[Option<u8>], show_diagram: bool) -> model::Chord {
+    model::Chord {
+        id: ids.next_id(),
+        name: name.to_string(),
+        diagram: model::ChordDiagram {
+            first_fret: 1,
+            frets: frets.to_vec(),
+            fingers: Vec::new(),
+            barres: Vec::new(),
+        },
+        show_diagram,
+    }
+}
+
+const OPEN_C: [Option<u8>; 6] = [None, Some(3), Some(2), Some(0), Some(1), Some(0)];
+
+#[test]
+fn the_first_chord_gets_a_lane_and_a_diagram_is_drawn() {
+    let mut score = guitar_score(2);
+    let before = Layout::new(&score, Options::default());
+    assert!(before.system_lanes().chord_name.is_none());
+    assert!(before.system_lanes().chord_diagram.is_none());
+
+    let mut ids = IdGen::new(7);
+    let c = chord(&mut ids, "C", &OPEN_C, true);
+    let id = c.id;
+    score.tracks[0].staves[0].chords.push(c);
+    // A chord that no beat uses needs no lane.
+    assert!(!before.system_lanes_outdated(&score));
+    score.tracks[0].staves[0].bars[0].voices[0].beats[0].chord = Some(id);
+    assert!(
+        before.system_lanes_outdated(&score),
+        "the first chord needs its lane"
+    );
+
+    let mut layout = all_columns(&score);
+    assert!(!layout.system_lanes_outdated(&score));
+    let lanes = layout.system_lanes();
+    assert!(
+        lanes.chord_name.is_none(),
+        "only diagrams: no name-only row"
+    );
+    let top = lanes.chord_diagram.expect("a lane for the diagram");
+    assert!(top < lanes.bar_number, "above the bar numbers");
+    assert!(
+        layout.staves()[0].top > before.staves()[0].top,
+        "the staves move down for it"
+    );
+    layout.lay_out(&score, 0..2);
+    let column = layout.column(0).unwrap();
+    // C is x32010: one x, two open strings, three pressed.
+    assert_eq!(glyph_count(column, Smufl::FretboardX), 1);
+    assert_eq!(glyph_count(column, Smufl::FretboardO), 2);
+    assert_eq!(glyph_count(column, Smufl::FretboardFilledCircle), 3);
+    // The name sits above the diagram.
+    let name = column
+        .display
+        .glyphs
+        .iter()
+        .find(|g| g.glyph == text_glyph('C'))
+        .expect("the name");
+    assert!(name.y < top);
+    // The second column has no chord.
+    assert_eq!(
+        glyph_count(layout.column(1).unwrap(), Smufl::FretboardFilledCircle),
+        0
+    );
+
+    // Hiding the diagram leaves the name, in a lane of its own just above the staff.
+    score.tracks[0].staves[0].chords[0].show_diagram = false;
+    let mut layout = all_columns(&score);
+    let lanes = layout.system_lanes();
+    assert!(lanes.chord_diagram.is_none());
+    assert!(lanes.chord_name.is_some());
+    layout.lay_out(&score, 0..1);
+    let column = layout.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::FretboardFilledCircle), 0);
+    assert_eq!(glyph_count(column, text_glyph('C')), 1);
+}
+
+#[test]
+fn a_barre_chord_up_the_neck_shows_its_first_fret_and_a_bar() {
+    let mut score = guitar_score(1);
+    let mut ids = IdGen::new(7);
+    let mut f = chord(
+        &mut ids,
+        "F",
+        &[Some(8), Some(10), Some(10), Some(9), Some(8), Some(8)],
+        true,
+    );
+    f.diagram.first_fret = 8;
+    f.diagram.barres = vec![8];
+    let id = f.id;
+    score.tracks[0].staves[0].chords.push(f);
+    score.tracks[0].staves[0].bars[0].voices[0].beats[0].chord = Some(id);
+    let layout = all_columns(&score);
+    let column = layout.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::FretboardFilledCircle), 6);
+    // The number of the first fret is text, drawn next to the grid.
+    assert_eq!(glyph_count(column, text_glyph('8')), 1);
+    let above_staves = layout.staves()[0].top;
+    let bars = column
+        .display
+        .quads
+        .iter()
+        .filter(|q| q.thickness == 0.7 && q.y1 < above_staves)
+        .count();
+    assert_eq!(bars, 1);
+}
+
+#[test]
+fn only_a_shown_track_writes_its_chords() {
+    let mut score = guitar_score(1);
+    let second = score.tracks[0].clone();
+    score.tracks.push(second);
+    let mut ids = IdGen::new(7);
+    let c = chord(&mut ids, "C", &OPEN_C, true);
+    let id = c.id;
+    score.tracks[1].staves[0].chords.push(c);
+    score.tracks[1].staves[0].bars[0].voices[0].beats[0].chord = Some(id);
+    let only = |track: usize| Options {
+        tracks: Some(vec![track]),
+        ..Options::default()
+    };
+    assert!(
+        Layout::new(&score, only(0))
+            .system_lanes()
+            .chord_diagram
+            .is_none()
+    );
+    assert!(
+        Layout::new(&score, only(1))
+            .system_lanes()
+            .chord_diagram
+            .is_some()
+    );
+    // With both shown, the chords of the second staff are written above the first.
+    assert!(
+        Layout::new(&score, Options::default())
+            .system_lanes()
+            .chord_diagram
+            .is_some()
+    );
 }

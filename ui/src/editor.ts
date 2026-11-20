@@ -30,6 +30,8 @@ export interface EditorHooks {
   showMessage(text: string): void;
   /** Shows the drum grid and focuses it. */
   drumGrid(): void;
+  /** Names a chord from the notes at the cursor and puts it on the beat. */
+  chordFromNotes(): void;
 }
 
 /** What the palette and the inspector can do with the editor. */
@@ -119,6 +121,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemLastTrack();
     case 14:
       return m.problemNotesRemoved({ detail });
+    case 15:
+      return m.problemNoNotes();
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -324,6 +328,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         break;
       case "command":
         if (action.id === "drumGrid") hooks.drumGrid();
+        else if (action.id === "chordFromNotes") hooks.chordFromNotes();
         break;
     }
   }

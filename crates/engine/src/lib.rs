@@ -26,6 +26,7 @@ use layout::{Layout, Options};
 use model::{NotePitch, Score};
 
 pub mod api;
+mod chords;
 pub mod demo;
 mod drums;
 pub mod edit;

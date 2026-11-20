@@ -35,6 +35,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -
         dynamic: Dynamic::MF,
         stroke: None,
         marks,
+        chord: None,
         notes,
     }
 }
@@ -82,6 +83,7 @@ fn compile(beats: Vec<Beat>) -> Part {
                     voices: vec![Voice { slot: 0, beats }],
                 }],
                 regions: Vec::new(),
+                chords: Vec::new(),
             }],
         }],
         ..Score::default()

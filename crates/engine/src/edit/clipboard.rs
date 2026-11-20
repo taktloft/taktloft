@@ -5,10 +5,12 @@
 //! bars also the bars' properties and the tempo changes. Pasting overwrites, inserts or
 //! merges.
 
+use std::collections::HashMap;
+
 use document::{Document, Error, Op, VoiceRef};
 use model::{
-    Beat, Duration, Id, InstrumentKind, MasterBar, MasterBarProperties, Note, NotePitch, Score,
-    Tempo,
+    Beat, Chord, Duration, Id, InstrumentKind, MasterBar, MasterBarProperties, Note, NotePitch,
+    Score, Tempo,
 };
 use timing::Rational;
 
@@ -46,6 +48,9 @@ pub struct ClipStaff {
     pub capo: u8,
     /// Per voice: the beats with their onsets from the start of the clip.
     pub voices: [Vec<(Rational, Beat)>; 4],
+    /// The chords of the source staff that the copied beats refer to. A beat pasted into
+    /// another staff gets the chord of that staff that equals one of these, or a new one.
+    pub chords: Vec<Chord>,
 }
 
 /// Copies the selection; `NothingSelected` if there is nothing to copy.
@@ -71,11 +76,23 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
             }
             voices[usize::from(hit.voice).min(3)].push((hit.onset - resolved.start, beat));
         }
+        let chords = staff
+            .chords
+            .iter()
+            .filter(|chord| {
+                voices
+                    .iter()
+                    .flatten()
+                    .any(|(_, beat)| beat.chord == Some(chord.id))
+            })
+            .cloned()
+            .collect();
         staves.push(ClipStaff {
             kind: track.instrument.kind,
             tuning: staff.tuning.clone(),
             capo: staff.capo_fret,
             voices,
+            chords,
         });
     }
     if staves.iter().all(|s| s.voices.iter().all(Vec::is_empty)) {
@@ -344,6 +361,13 @@ impl Clip {
                 }
             }
         }
+        // The chords come after everything older versions read, so they ignore them.
+        for staff in &self.staves {
+            w.u32(staff.chords.len() as u32);
+            for chord in &staff.chords {
+                w.bytes(&document::codec::encode_chord(chord));
+            }
+        }
         format!("{TEXT_HEADER}{}", base64_encode(&w.0))
     }
 
@@ -397,7 +421,17 @@ impl Clip {
                 tuning,
                 capo,
                 voices,
+                chords: Vec::new(),
             });
+        }
+        // Clips written before chords existed end here.
+        for staff in &mut staves {
+            let Some(count) = r.u32() else { break };
+            for _ in 0..count {
+                staff
+                    .chords
+                    .push(document::codec::decode_chord(r.bytes()?).ok()?);
+            }
         }
         let mut clip = Clip {
             length,
@@ -497,10 +531,21 @@ pub(crate) fn paste(
         };
     let (here_index, cursor_start) = (here.index, here.start);
     let mut layered = false;
-    let span = doc.group(|doc| match mode {
-        INSERT => insert(doc, source, &pairs, command, cursor_start),
-        MERGE => merge(doc, source, &pairs, t0, command, &mut layered),
-        _ => overwrite(doc, source, &pairs, t0, here_index, command),
+    let span = doc.group(|doc| {
+        // Beats that show a chord bring it along: the new staff gets the chord unless it has
+        // it (the same one, or an equal one), and the beats refer to that one.
+        let adopted;
+        let source = if source.staves.iter().any(|s| !s.chords.is_empty()) {
+            adopted = adopt_chords(doc, source, &pairs)?;
+            &adopted
+        } else {
+            source
+        };
+        match mode {
+            INSERT => insert(doc, source, &pairs, command, cursor_start),
+            MERGE => merge(doc, source, &pairs, t0, command, &mut layered),
+            _ => overwrite(doc, source, &pairs, t0, here_index, command),
+        }
     })?;
     if layered {
         outcome.problems.push((Problem::Layered, String::new()));
@@ -539,6 +584,45 @@ pub(crate) fn paste(
         })
         .or(Some(cursor));
     Ok(outcome)
+}
+
+/// A copy of `source` whose beats refer to chords of the staves they are pasted into: a
+/// chord the staff has (same ID, else the same name and diagram) is used, any other is added
+/// to the staff. A reference to a chord the clip doesn't carry is dropped.
+fn adopt_chords(doc: &mut Document, source: &Clip, pairs: &[(usize, Id)]) -> Result<Clip, Error> {
+    let mut clip = source.clone();
+    for &(k, target) in pairs {
+        let mut map: HashMap<Id, Id> = HashMap::new();
+        for chord in &source.staves[k].chords {
+            let known = staff_of(doc.score(), target).and_then(|(_, staff)| {
+                staff
+                    .chords
+                    .iter()
+                    .find(|c| c.id == chord.id)
+                    .or_else(|| {
+                        staff
+                            .chords
+                            .iter()
+                            .find(|c| c.name == chord.name && c.diagram == chord.diagram)
+                    })
+                    .map(|c| c.id)
+            });
+            let id = match known {
+                Some(id) => id,
+                None => doc
+                    .apply(Op::AddChord {
+                        staff: target,
+                        chord: chord.clone(),
+                    })?
+                    .ok_or(Error::NotFound("chord", chord.id))?,
+            };
+            map.insert(chord.id, id);
+        }
+        for (_, beat) in clip.staves[k].voices.iter_mut().flatten() {
+            beat.chord = beat.chord.and_then(|chord| map.get(&chord).copied());
+        }
+    }
+    Ok(clip)
 }
 
 /// The selection that covers `start..end` on the staves: from the beat at `start` in `voice`
@@ -631,6 +715,7 @@ fn plain() -> Beat {
             dynamic: model::Dynamic::default(),
             stroke: None,
             marks: Default::default(),
+            chord: None,
             notes: Vec::new(),
         }
         .properties(),

@@ -15,6 +15,7 @@
 //!                                     b:<bar>          what the staff stores per bar (clef)
 //!                                     v:<bar>:<voice>  marker: this voice has a list
 //!                                     r:<region>       a meter region with its local bars
+//!                                     c:<chord>        a chord of the staff (name, diagram)
 //! "v:<staff>:<bar>:<voice>"    list   the beats of one voice of one bar, one value each
 //! ```
 //!
@@ -74,6 +75,10 @@ pub(crate) fn voice_key(bar: Id, voice: u8) -> String {
 
 pub(crate) fn region_key(region: Id) -> String {
     format!("r:{region}")
+}
+
+pub(crate) fn chord_key(chord: Id) -> String {
+    format!("c:{chord}")
 }
 
 pub(crate) fn level_key(level: u32) -> String {
@@ -170,6 +175,7 @@ pub(crate) enum StaffKey {
         voice: u8,
     },
     Region(Id),
+    Chord(Id),
 }
 
 /// `None` for keys this version doesn't know; they are left alone.
@@ -184,6 +190,7 @@ pub(crate) fn parse_staff_key(key: &str) -> Option<StaffKey> {
     match kind {
         "b" => Some(StaffKey::Bar(Id::parse(rest)?)),
         "r" => Some(StaffKey::Region(Id::parse(rest)?)),
+        "c" => Some(StaffKey::Chord(Id::parse(rest)?)),
         "v" => {
             let (bar, voice) = rest.split_once(':')?;
             Some(StaffKey::Voice {
@@ -499,6 +506,7 @@ pub(crate) fn read_staff(
         capo_fret: 0,
         bars: vec![empty_bar; master_bars.len()],
         regions: Vec::new(),
+        chords: Vec::new(),
     };
     let mut voices: Vec<(Id, u8)> = Vec::new();
     let mut result = Ok(());
@@ -513,6 +521,7 @@ pub(crate) fn read_staff(
     });
     result?;
     staff.regions.sort_by_key(|region| region.id);
+    staff.chords.sort_by_key(|chord| chord.id);
 
     for (bar_id, slot) in voices {
         let beats = read_voice(doc, id, bar_id, slot)?;
@@ -554,6 +563,9 @@ fn read_staff_entry(
                 .regions
                 .push(codec::decode_region(binary(value, "meter region")?)?);
         }
+        StaffKey::Chord(_) => staff
+            .chords
+            .push(codec::decode_chord(binary(value, "chord")?)?),
     }
     Ok(())
 }
@@ -619,6 +631,25 @@ fn read_voices(doc: &LoroDoc, staff: Id, bar: Id) -> Result<Vec<Voice>, Error> {
         }
     }
     Ok(voices)
+}
+
+/// The chords of a staff, ordered by ID.
+pub(crate) fn read_chords(doc: &LoroDoc, staff: Id) -> Result<Vec<model::Chord>, Error> {
+    let map = doc.get_map(staff_name(staff));
+    let mut chords = Vec::new();
+    let mut result = Ok(());
+    map.for_each(|key, value| {
+        if result.is_err() || !matches!(parse_staff_key(key), Some(StaffKey::Chord(_))) {
+            return;
+        }
+        match binary(&value, "chord").and_then(|bytes| Ok(codec::decode_chord(bytes)?)) {
+            Ok(chord) => chords.push(chord),
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    chords.sort_by_key(|chord| chord.id);
+    Ok(chords)
 }
 
 /// The meter regions of a staff with the content of their local bars, ordered by ID.
@@ -799,6 +830,9 @@ fn write_staff(doc: &LoroDoc, staff: &Staff, master_bars: &[MasterBar]) -> Resul
     for (bar, master) in staff.bars.iter().zip(master_bars) {
         map.insert(&bar_key(master.id), codec::encode_bar_properties(bar.clef))?;
         write_voices(doc, &map, staff.id, master.id, bar)?;
+    }
+    for chord in &staff.chords {
+        map.insert(&chord_key(chord.id), codec::encode_chord(chord))?;
     }
     for region in &staff.regions {
         map.insert(&region_key(region.id), codec::encode_region(region))?;

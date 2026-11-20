@@ -178,6 +178,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
         dynamic: Dynamic::MF,
         stroke: None,
         marks: BeatMarks::default(),
+        chord: None,
         notes,
     };
     // Same beat dynamic (mf) on both; the second note asks for ff, the third for pp.
@@ -225,6 +226,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
                     voices: vec![Voice { slot: 0, beats }],
                 }],
                 regions: Vec::new(),
+                chords: Vec::new(),
             }],
         }],
         ..Score::default()

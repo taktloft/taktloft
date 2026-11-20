@@ -21,7 +21,8 @@
 //!       │  └─ voices    up to 4
 //!       │     └─ beats  duration, grace, dynamic, stroke; a beat without notes is a rest
 //!       │        └─ notes   string + fret, pitch, or drum piece; tie; effects
-//!       └─ regions      polymeter: own bars for a range of master bars (module `meter`)
+//!       ├─ regions      polymeter: own bars for a range of master bars (module `meter`)
+//!       └─ chords       name and diagram; beats refer to them by ID (module `chord`)
 //! ```
 //!
 //! Master bars, sections, tempo changes, tracks, staves, meter regions and their local bars,
@@ -35,8 +36,13 @@ use std::fmt;
 
 use timing::{Rational, TimeSignature};
 
+mod chord;
 mod meter;
 
+pub use chord::{
+    Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,
+    name_from_pitches,
+};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 
 /// Stable identity of an object in the score (plan §9, rule 1), unique across all replicas of
@@ -568,6 +574,8 @@ pub struct Staff {
     /// Polymeter: ranges of master bars in which this staff has its own bars. Where a region
     /// applies, its local bars replace `bars` (see [`Score::staff_timeline`]).
     pub regions: Vec<MeterRegion>,
+    /// The chords beats of this staff can refer to, ordered by ID.
+    pub chords: Vec<Chord>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -606,6 +614,9 @@ pub struct Beat {
     pub stroke: Option<Stroke>,
     /// Marks that colour the whole beat: tremolo picking, fades, slap and pop, whammy bar.
     pub marks: BeatMarks,
+    /// The chord written above the beat: an entry of [`Staff::chords`]. A reference to a
+    /// chord that isn't there (removed by someone else meanwhile) shows nothing.
+    pub chord: Option<Id>,
     /// Empty: the beat is a rest.
     pub notes: Vec<Note>,
 }
@@ -618,6 +629,7 @@ pub struct BeatProperties {
     pub dynamic: Dynamic,
     pub stroke: Option<Stroke>,
     pub marks: BeatMarks,
+    pub chord: Option<Id>,
 }
 
 /// Marks on a beat that Guitar Pro stores per beat (or per note, but meant for the beat).
@@ -687,6 +699,7 @@ impl Beat {
             dynamic: self.dynamic,
             stroke: self.stroke,
             marks: self.marks.clone(),
+            chord: self.chord,
         }
     }
 
@@ -696,6 +709,7 @@ impl Beat {
         self.dynamic = p.dynamic;
         self.stroke = p.stroke;
         self.marks = p.marks;
+        self.chord = p.chord;
     }
 
     /// A rest with these properties.
@@ -707,6 +721,7 @@ impl Beat {
             dynamic: p.dynamic,
             stroke: p.stroke,
             marks: p.marks,
+            chord: p.chord,
             notes: Vec::new(),
         }
     }
@@ -1180,6 +1195,7 @@ mod tests {
             dynamic: Dynamic::MF,
             stroke: None,
             marks: BeatMarks::default(),
+            chord: None,
             notes: Vec::new(),
         };
         assert_eq!(beat.bar_fill(), Rational::new(1, 8));

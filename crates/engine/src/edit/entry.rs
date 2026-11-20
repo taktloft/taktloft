@@ -114,6 +114,7 @@ fn new_beat(duration: Duration, notes: Vec<Note>) -> Beat {
         dynamic: Dynamic::default(),
         stroke: None,
         marks: BeatMarks::default(),
+        chord: None,
         notes,
     }
 }

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-17
+updated: 2026-11-20
 area: notation, legal
 ---
 
@@ -61,6 +61,9 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
   hairpins and the whammy curve is drawn from lines, so they need no glyph. **verified**: the
   glyphs rendered as expected in the page view (visual check, 2026-11-17); code points from
   SMuFL's glyph names, not re-checked against `glyphnames.json`.
+- Chord diagrams (M3, 2026-11-20): fretboardFilledCircle E858 (dots), fretboardX E859 and
+  fretboardO E85A (not played / open over a string); grid, nut and barre are drawn from lines.
+  **verified**: code points checked against SMuFL's `glyphnames.json`, 2026-11-20
 - Engraving rules applied for the marks (own decisions, from common practice, not
   researched against a style guide; **unverified**): tremolo slashes go on the stem on the
   notes' side of the beams (or flag); stem tips decide where they sit, so a beamed beat's
@@ -115,3 +118,4 @@ font), `crates/layout/fonts/README.md`, `crates/layout/src/glyph_list.rs`,
 - 2026-11-11: created in spike S2 (fonts for the score renderer, licences, SMuFL metadata)
 - 2026-11-16: added the notation pass's code points and how curves are drawn
 - 2026-11-17: tremolo and trill glyphs (notation polish); reviewed the note, nothing else outdated
+- 2026-11-20: fretboard glyphs for chord diagrams (M3); reviewed the note, nothing outdated

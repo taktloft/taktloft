@@ -75,3 +75,24 @@
   min-width: 2em;
   padding: 2px 6px;
 }
+
+.chord-fields {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.chord-buttons {
+  flex-wrap: wrap;
+}
+
+.chord-frets {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 3px;
+}
+
+.chord-frets .chord-fret {
+  width: 2.2em;
+  text-align: center;
+}

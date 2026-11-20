@@ -165,6 +165,13 @@ Facts about Loro used here, with sources and our measurements:
     velocity); older versions stay readable. A staff map has a `clef` key, the default clef of
     bars without a `b:<bar>` entry, so adding a track is O(1) and bars others insert
     meanwhile get the clef too. The full file-format decision follows in ADR 0006.
+    **Level 2** (2026-11-20, M3): chords. A staff map has one `c:<chord>` entry per chord (name,
+    diagram, shown or not; `codec::encode_chord`), and a beat refers to its chord by ID: beats
+    with a chord are written as value version 5, all others stay version 4, so a song without
+    chords keeps its size. Older readers would drop the reference, so `FORMAT_LEVEL` is 2 and
+    they refuse the document. Chord operations (add, replace, remove) are last-writer-wins per
+    chord; a beat's chord is a beat property (`SetBeatProperties`). Removing a chord leaves
+    references on beats of others dangling, which the layout shows as no chord.
     The operations added for the editor, each with its exact inverse, merge as follows:
     note effects, ties, beat properties, clearing and inserting beats: last-writer-wins per
     beat (inserts are always both kept); moving a note keeps its ID and fails with

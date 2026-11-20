@@ -22,7 +22,7 @@ use crate::api::{
 };
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::protocol::Extras;
-use crate::{Engine, Error, MAX_FRET, micros, techniques, tracks};
+use crate::{Engine, Error, MAX_FRET, chords, micros, techniques, tracks};
 
 fn rejected(problem: Problem, detail: impl Into<String>) -> Error {
     Error::Rejected(problem, detail.into())
@@ -169,6 +169,7 @@ fn beats_json(beats: &[Beat]) -> Value {
         "whammy": tri(beats.iter().map(|b| {
             techniques::preset_json(b.marks.whammy.as_ref(), techniques::whammy_kind)
         })),
+        "chord": tri(beats.iter().map(|b| json!(b.chord.map(|c| c.to_string())))),
         "grace": tri(beats.iter().map(|b| match b.grace {
             None => Value::Null,
             Some(Grace::BeforeBeat) => json!("before"),
@@ -241,6 +242,10 @@ impl Engine {
             track_of(score, cursor.staff).map_or(Value::Null, |(i, t)| track_json(score, i, t)),
         );
         out.insert(
+            "chords".into(),
+            chords::staff_of(score, cursor.staff).map_or(Value::Null, chords::chords_json),
+        );
+        out.insert(
             "bar".into(),
             edit::master_index(score, cursor.bar)
                 .filter(|&i| i < score.master_bars.len())
@@ -293,9 +298,15 @@ impl Engine {
             &request.set,
             &mut notes,
         )?;
+        let chord_changes = chords::wanted(&request.set);
+        let mut chord_error = None;
         let result = self.document.group(|doc| {
             for op in ops {
                 doc.apply(op)?;
+            }
+            if chord_changes {
+                // Its own errors (a refusal, a bad request) are not the document's.
+                chord_error = chords::apply(doc, &cursor, selection.as_ref(), &request.set).err();
             }
             Ok(())
         });
@@ -304,6 +315,9 @@ impl Engine {
         let (flags, columns) = self.relayout();
         let layout_time = micros(layout_started);
         result?;
+        if let Some(error) = chord_error {
+            return Err(error);
+        }
         let problem = notes.first().map(|(p, d)| (*p as u32, d.as_str()));
         Ok(self.encode(
             flags,

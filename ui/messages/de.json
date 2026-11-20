@@ -542,5 +542,19 @@
   "inspectorWhammyDive": "Dive",
   "inspectorWhammyDip": "Dip",
   "inspectorWhammyHold": "Halten",
-  "inspectorWhammyRelease": "Release"
+  "inspectorWhammyRelease": "Release",
+  "inspectorChord": "Akkord",
+  "inspectorChordNone": "Kein Akkord",
+  "inspectorChordUnnamed": "(ohne Namen)",
+  "inspectorChordFromNotes": "Neu aus den Noten",
+  "inspectorChordBlank": "Neuer leerer Akkord",
+  "inspectorChordName": "Name",
+  "inspectorChordFirstFret": "Erster Bund",
+  "inspectorChordFrets": "Bünde, tiefste Saite zuerst (x = nicht gespielt)",
+  "inspectorChordString": "Saite {n}",
+  "inspectorChordShowDiagram": "Diagramm anzeigen",
+  "inspectorChordDelete": "Diesen Akkord löschen",
+  "inspectorChordEdit": "Akkord bearbeiten",
+  "problemNoNotes": "Der Schlag hat keine Noten, aus denen sich ein Akkord bilden ließe.",
+  "cmdChordFromNotes": "Akkord aus den Noten am Cursor (Name und Diagramm)"
 }

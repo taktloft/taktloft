@@ -542,5 +542,19 @@
   "inspectorWhammyDive": "Dive",
   "inspectorWhammyDip": "Dip",
   "inspectorWhammyHold": "Hold",
-  "inspectorWhammyRelease": "Release"
+  "inspectorWhammyRelease": "Release",
+  "inspectorChord": "Chord",
+  "inspectorChordNone": "No chord",
+  "inspectorChordUnnamed": "(no name)",
+  "inspectorChordFromNotes": "New from the notes",
+  "inspectorChordBlank": "New empty chord",
+  "inspectorChordName": "Name",
+  "inspectorChordFirstFret": "First fret",
+  "inspectorChordFrets": "Frets, lowest string first (x = not played)",
+  "inspectorChordString": "String {n}",
+  "inspectorChordShowDiagram": "Show the diagram",
+  "inspectorChordDelete": "Delete this chord",
+  "inspectorChordEdit": "Edit the chord",
+  "problemNoNotes": "The beat has no notes to name a chord from.",
+  "cmdChordFromNotes": "Chord from the notes at the cursor (name and diagram)"
 }

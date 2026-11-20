@@ -25,10 +25,10 @@
 //! as in `model` (the tests check that the two agree).
 
 use model::{
-    Bar, Beat, BeatMarks, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic,
-    Fade, GpSound, Grace, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar,
-    MasterBar, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke,
-    StrokeDirection, StrokeKind, TempoChange, TripletFeel, Tuplet,
+    Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump, DirectionTarget,
+    DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Harmonic, Id, Instrument,
+    InstrumentKind, KeySignature, LocalBar, MasterBar, MeterRegion, Note, NoteEffects, NotePitch,
+    NoteValue, Pickup, Slap, Stroke, StrokeDirection, StrokeKind, TempoChange, TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
@@ -36,8 +36,13 @@ use timing::{Rational, TimeSignature};
 const VERSION: u8 = 1;
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
-/// 4 the per-note dynamic (`HAS_DYNAMIC`).
-const BEAT_VERSION: u8 = 4;
+/// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference. Only a beat that has a
+/// chord is written as version 5 (the reference follows the marks); the others stay version 4.
+const BEAT_VERSION: u8 = 5;
+/// The newest version a beat without a chord is written as.
+const BEAT_VERSION_PLAIN: u8 = 4;
+/// Format version of chords.
+const CHORD_VERSION: u8 = 1;
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
 /// instruments have neither), version 3 the mixer volume and pan.
 const INSTRUMENT_VERSION: u8 = 3;
@@ -353,7 +358,12 @@ impl<'a> Reader<'a> {
 // ---- Beats and notes ------------------------------------------------------------------------
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let mut w = Writer::with_version(25 + beat.notes.len() * 20, BEAT_VERSION);
+    let version = if beat.chord.is_some() {
+        BEAT_VERSION
+    } else {
+        BEAT_VERSION_PLAIN
+    };
+    let mut w = Writer::with_version(25 + beat.notes.len() * 20, version);
     w.id(beat.id);
     w.u8(beat.duration.value as u8);
     w.u8(beat.duration.dots);
@@ -371,6 +381,9 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     w.u8(beat.dynamic as u8);
     encode_stroke(&mut w, beat.stroke);
     encode_marks(&mut w, &beat.marks);
+    if let Some(chord) = beat.chord {
+        w.id(chord);
+    }
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
         encode_note(&mut w, note);
@@ -587,6 +600,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     } else {
         BeatMarks::default()
     };
+    let chord = if version >= 5 { Some(r.id()?) } else { None };
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
@@ -604,6 +618,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         dynamic,
         stroke,
         marks,
+        chord,
         notes,
     })
 }
@@ -1028,6 +1043,84 @@ pub fn decode_region(bytes: &[u8]) -> Result<MeterRegion> {
     })
 }
 
+// ---- Chords ---------------------------------------------------------------------------------
+
+const FINGERS: [Finger; 5] = [
+    Finger::Thumb,
+    Finger::Index,
+    Finger::Middle,
+    Finger::Ring,
+    Finger::Pinky,
+];
+
+/// A chord: ID, name, whether the diagram is shown, the window's first fret, the strings
+/// (a count, then per string 0 for not played or 1 + fret, and 0 for no finger or 1 + the
+/// finger's position in [`FINGERS`]; the fingers may be fewer than the strings), and the
+/// barre frets.
+pub fn encode_chord(chord: &Chord) -> Vec<u8> {
+    let d = &chord.diagram;
+    let mut w = Writer::with_version(32 + chord.name.len() + d.frets.len() * 2, CHORD_VERSION);
+    w.id(chord.id);
+    w.text(&chord.name);
+    w.u8(u8::from(chord.show_diagram));
+    w.u8(d.first_fret);
+    w.u8(d.frets.len() as u8);
+    for fret in &d.frets {
+        w.u8(fret.map_or(0, |fret| fret.saturating_add(1)));
+    }
+    w.u8(d.fingers.len() as u8);
+    for finger in &d.fingers {
+        w.u8(finger.map_or(0, |finger| finger as u8 + 1));
+    }
+    w.u8(d.barres.len() as u8);
+    for fret in &d.barres {
+        w.u8(*fret);
+    }
+    w.bytes
+}
+
+pub fn decode_chord(bytes: &[u8]) -> Result<Chord> {
+    let mut r = Reader::with_versions(bytes, "chord", CHORD_VERSION)?.0;
+    let id = r.id()?;
+    let name = r.text()?;
+    let show_diagram = r.u8()? != 0;
+    let first_fret = r.u8()?;
+    let count = r.u8()?;
+    let mut frets = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        frets.push(r.u8()?.checked_sub(1));
+    }
+    let count = r.u8()?;
+    let mut fingers = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        fingers.push(match r.u8()? {
+            0 => None,
+            code => Some(
+                *FINGERS
+                    .get(usize::from(code - 1))
+                    .ok_or_else(|| r.damaged())?,
+            ),
+        });
+    }
+    let count = r.u8()?;
+    let mut barres = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        barres.push(r.u8()?);
+    }
+    r.finish()?;
+    Ok(Chord {
+        id,
+        name,
+        diagram: ChordDiagram {
+            first_fret,
+            frets,
+            fingers,
+            barres,
+        },
+        show_diagram,
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -1069,6 +1162,9 @@ mod tests {
         for (code, value) in PICKUPS.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
+        for (code, value) in FINGERS.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
     }
 
     fn full_beat() -> Beat {
@@ -1101,6 +1197,7 @@ mod tests {
                     destination: (100.0, 0.0),
                 }),
             },
+            chord: Some(id(77)),
             notes: vec![
                 Note {
                     id: id(2),
@@ -1153,6 +1250,40 @@ mod tests {
     }
 
     #[test]
+    fn chords_round_trip_and_beats_without_one_stay_version_4() {
+        let chord = Chord {
+            id: id(5),
+            name: "Am7".to_string(),
+            diagram: ChordDiagram {
+                first_fret: 5,
+                frets: vec![None, Some(0), Some(7), Some(5), Some(5), Some(5)],
+                fingers: vec![None, None, Some(Finger::Ring), Some(Finger::Index)],
+                barres: vec![5],
+            },
+            show_diagram: true,
+        };
+        assert_eq!(decode_chord(&encode_chord(&chord)), Ok(chord.clone()));
+        let name_only = Chord {
+            id: id(6),
+            name: "C#".to_string(),
+            diagram: ChordDiagram::default(),
+            show_diagram: false,
+        };
+        assert_eq!(decode_chord(&encode_chord(&name_only)), Ok(name_only));
+        let mut bytes = encode_chord(&chord);
+        bytes[0] = 2;
+        assert!(matches!(
+            decode_chord(&bytes),
+            Err(DecodeError::NewerVersion { .. })
+        ));
+
+        let mut beat = full_beat();
+        assert_eq!(encode_beat(&beat)[0], 5);
+        beat.chord = None;
+        assert_eq!(encode_beat(&beat)[0], 4);
+    }
+
+    #[test]
     fn beats_round_trip() {
         let beat = full_beat();
         let bytes = encode_beat(&beat);
@@ -1170,6 +1301,7 @@ mod tests {
             dynamic: Dynamic::MF,
             stroke: None,
             marks: BeatMarks::default(),
+            chord: None,
             notes: Vec::new(),
         };
         let bytes = encode_beat(&rest);
@@ -1244,7 +1376,7 @@ mod tests {
 
         // Without a dynamic the v4 bytes are the v3 bytes plus the new version number.
         let bytes = encode_beat(&beat);
-        assert_eq!(bytes[0], BEAT_VERSION);
+        assert_eq!(bytes[0], BEAT_VERSION_PLAIN);
         assert_eq!(bytes[1..], V3_BEAT[1..]);
 
         // With one: flag bit 11 and the index follow the trill.

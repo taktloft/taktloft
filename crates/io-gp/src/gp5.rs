@@ -15,10 +15,11 @@
 use std::collections::BTreeMap;
 
 use model::{
-    Bar, Beat, BeatMarks, Bend, Clef, DirectionJump, DirectionTarget, DrumPiece, Duration, Dynamic,
-    Fade, GpSound, Grace, Harmonic, IdGen, Instrument, InstrumentKind, KeySignature, MasterBar,
-    Meta, Note, NoteEffects, NotePitch, NoteValue, Score, Section, Slap, Staff, Stroke,
-    StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel, Tuplet, Voice,
+    Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump, DirectionTarget,
+    DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Harmonic, IdGen, Instrument,
+    InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch, NoteValue, Score,
+    Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel,
+    Tuplet, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -210,6 +211,8 @@ struct TrackState {
     clef: Clef,
     /// The last fret per voice and string (stored order), for tied notes.
     last_fret: [[u8; 7]; 2],
+    /// The chords the track's beats showed so far; identical ones are kept once.
+    chords: Vec<Chord>,
 }
 
 /// The 19 navigation marks in the order the file lists their bars.
@@ -369,6 +372,9 @@ impl Gp5<'_> {
                 let bar = self.read_bar(state, bar_index, &mut score.tempo_changes)?;
                 track.staves[0].bars.push(bar);
             }
+        }
+        for (track, state) in score.tracks.iter_mut().zip(states) {
+            track.staves[0].chords = state.chords;
         }
         self.stored.bars = bar_count * track_count;
         score.tempo_changes.sort_by_key(|c| (c.bar, c.offset));
@@ -558,6 +564,7 @@ impl Gp5<'_> {
                 capo_fret: u8::try_from(capo).unwrap_or(0),
                 bars: Vec::new(),
                 regions: Vec::new(),
+                chords: Vec::new(),
             }],
         };
         let state = TrackState {
@@ -565,6 +572,7 @@ impl Gp5<'_> {
             strings,
             clef,
             last_fret: [[0; 7]; 2],
+            chords: Vec::new(),
         };
         Ok((track, state))
     }
@@ -654,10 +662,11 @@ impl Gp5<'_> {
             dots,
             tuplet,
         };
-        if flags & 0x02 != 0 {
-            self.read_chord()?;
-            self.skip("Beat/Chord");
-        }
+        let chord = if flags & 0x02 != 0 {
+            self.read_chord(state)?
+        } else {
+            None
+        };
         if flags & 0x04 != 0 {
             self.data.string_sized()?;
             self.skip("Beat/Text");
@@ -717,6 +726,7 @@ impl Gp5<'_> {
             dynamic,
             stroke: None,
             marks: BeatMarks::default(),
+            chord: None,
             notes: grace_notes,
         });
         self.stored.notes += notes.len();
@@ -730,18 +740,86 @@ impl Gp5<'_> {
                 tremolo_picking: self.tremolo_picking,
                 ..marks
             },
+            chord,
             notes,
         };
         Ok((grace, beat, empty))
     }
 
-    fn read_chord(&mut self) -> Result<()> {
+    /// Reads the chord diagram of a beat and returns the ID of the track's chord that equals
+    /// it (adding one the first time). Frets and fingers are stored for the highest string
+    /// first and for 7 strings whatever the track has; barres as a count and 5 fret numbers
+    /// (their start and end strings are not needed: a bar spans the strings played at its
+    /// fret).
+    fn read_chord(&mut self, state: &mut TrackState) -> Result<Option<model::Id>> {
         let d = &mut self.data;
         d.skip(17)?;
-        d.string_in_field(21)?;
-        d.skip(4 + 4 + 7 * 4)?; // first fret, frets per string
-        d.skip(1 + 5)?; // barres
-        d.skip(26)
+        let name = d.string_in_field(21)?;
+        d.skip(4)?;
+        let first_fret = d.i32()?;
+        let mut stored = [0i32; 7];
+        for fret in &mut stored {
+            *fret = d.i32()?;
+        }
+        let barre_count = usize::from(d.u8()?);
+        let mut barre_frets = [0u8; 5];
+        for fret in &mut barre_frets {
+            *fret = d.u8()?;
+        }
+        d.skip(5 + 5)?; // where the bars start and end
+        d.skip(7 + 1)?; // omitted notes
+        let mut fingers = [0i8; 7];
+        for finger in &mut fingers {
+            *finger = d.i8()?;
+        }
+        d.skip(1)?; // show fingering
+        let strings = state.strings.min(7);
+        let mut frets = vec![None; strings];
+        let mut model_fingers = vec![None; strings];
+        for stored_string in 0..strings {
+            let string = strings - 1 - stored_string;
+            frets[string] = u8::try_from(stored[stored_string]).ok();
+            model_fingers[string] = match fingers[stored_string] {
+                0 => Some(Finger::Thumb),
+                1 => Some(Finger::Index),
+                2 => Some(Finger::Middle),
+                3 => Some(Finger::Ring),
+                4 => Some(Finger::Pinky),
+                _ => None,
+            };
+        }
+        if model_fingers.iter().all(Option::is_none) {
+            model_fingers.clear();
+        }
+        let diagram = ChordDiagram {
+            first_fret: u8::try_from(first_fret).unwrap_or(1).max(1),
+            frets,
+            fingers: model_fingers,
+            barres: barre_frets[..barre_count.min(5)]
+                .iter()
+                .copied()
+                .filter(|&fret| fret > 0)
+                .collect(),
+        };
+        // A chord that stores no fret is a name only.
+        let show_diagram = diagram.has_shape();
+        let name = name.trim().to_string();
+        if name.is_empty() && !show_diagram {
+            return Ok(None);
+        }
+        if let Some(known) = state.chords.iter().find(|known| {
+            known.name == name && known.diagram == diagram && known.show_diagram == show_diagram
+        }) {
+            return Ok(Some(known.id));
+        }
+        let id = self.ids.next_id();
+        state.chords.push(Chord {
+            id,
+            name,
+            diagram,
+            show_diagram,
+        });
+        Ok(Some(id))
     }
 
     fn read_beat_effects(&mut self) -> Result<(Option<Stroke>, BeatMarks)> {
