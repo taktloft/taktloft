@@ -84,7 +84,7 @@ impl<'a> Builder<'a, '_> {
                 continue;
             };
             let lanes = layout.lanes[drawn];
-            if lanes == Lanes::default() {
+            if lanes.techniques() == Lanes::default() {
                 continue;
             }
             let moments = self.moments(drawn, x);
