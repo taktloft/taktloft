@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+
+Tells Linux desktops that *.tlft files are Taktloft songs (installed by the .deb into
+/usr/share/mime/packages/; dpkg's shared-mime-info trigger updates the database). A .tlft
+file is a zip archive (ADR 0007), hence sub-class-of.
+-->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-taktloft">
+    <comment>Taktloft song</comment>
+    <comment xml:lang="de">Taktloft-Song</comment>
+    <sub-class-of type="application/zip"/>
+    <glob pattern="*.tlft"/>
+  </mime-type>
+</mime-info>

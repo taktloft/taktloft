@@ -37,7 +37,11 @@
     },
     "linux": {
       "deb": {
-        "depends": ["libasound2t64 | libasound2"]
+        "depends": ["libasound2t64 | libasound2"],
+        "desktopTemplate": "linux/taktloft.desktop",
+        "files": {
+          "/usr/share/mime/packages/taktloft.xml": "linux/taktloft-mime.xml"
+        }
       }
     }
   }
