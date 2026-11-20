@@ -39,14 +39,16 @@ Wunsch anordnen; Taktloft merkt sich die Anordnung.
 ## Die Spurübersicht
 
 Wie das Spurenfeld von Guitar Pro zeigt die **Spurübersicht** jede Spur in einer Zeile, mit
-einem Raster der Takte des Songs: Ein Takt ist in der Farbe der Spur gefüllt, wo die Spur
-spielt, und leer, wo sie pausiert. Über dem Raster stehen die Abschnitte (Intro, Strophe, …)
-und die Taktnummern. Der Takt mit dem Cursor ist umrandet, und während der Song spielt,
-leuchtet der Takt, der gerade klingt.
+einem Raster der Takte des Songs: Ein Takt ist eine Kachel in der Farbe der Spur, wo die Spur
+spielt, und eine schlichte graue Kachel, wo sie pausiert. Das Raster füllt die Breite des
+Bereichs. Darüber stehen die Abschnitte (Intro, Strophe, …) und die Taktnummern. Der Takt mit
+dem Cursor ist umrandet, und während der Song spielt, markiert eine bernsteinfarbene Linie den
+Takt, der gerade klingt.
 
 Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur. Jede Zeile hat auch ein
-kleines Mischpult: **M** (stumm), **S** (solo) und einen Lautstärkeregler (ein Doppelklick setzt
-ihn auf 0 dB). Es sind dieselben Einstellungen wie im
+kleines Mischpult: **M** (stumm), **S** (solo), einen Lautstärkeregler (ein Doppelklick setzt
+ihn auf 0 dB) und, während der Song spielt, eine Pegelanzeige (grün, bernsteinfarben bei hohem
+Pegel, rot kurz vor dem Übersteuern). Es sind dieselben Einstellungen wie im
 [Mischpult](/de/getting-started/play/#spuren-mischen); ein Klick auf den Namen einer Spur zeigt
 ihre Einstellungen im Inspektor.
 

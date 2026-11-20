@@ -3,10 +3,14 @@ SPDX-FileCopyrightText: 2026 Andreas Strasser
 SPDX-License-Identifier: GPL-3.0-or-later
 */
 
+/* The track overview, as in the Studio mockup (docs/design/ui-redesign): quiet track heads
+   with M, S, a volume slider and a level meter; the bars as rounded tiles in each track's own
+   colour (--track-color, from the song), stretched to the panel's width; the sections above
+   with a line in the accent; the cursor's bar outlined, a playhead line with a marker. */
+
 .overview {
-  --head: 236px;
-  --row: 26px;
-  --cell-empty: rgb(127 127 140 / 0.12);
+  --head: 268px;
+  --row: 34px;
   height: 100%;
   overflow: auto;
   font-size: 12px;
@@ -21,6 +25,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   position: relative;
   width: max-content;
   min-width: 100%;
+  padding-bottom: 6px;
 }
 
 .ov-row {
@@ -28,10 +33,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
   height: var(--row);
 }
 
-.ov-sections,
-.ov-numbers {
-  height: 18px;
+.ov-sections {
+  height: 24px;
 }
+
+.ov-numbers {
+  height: 16px;
+}
+
+/* ---- Track heads ---------------------------------------------------------------------------- */
 
 .ov-head {
   position: sticky;
@@ -39,38 +49,46 @@ SPDX-License-Identifier: GPL-3.0-or-later
   z-index: 2;
   display: flex;
   align-items: center;
-  gap: 3px;
+  gap: 6px;
   flex: 0 0 var(--head);
   width: var(--head);
-  padding: 0 6px 0 8px;
-  background: var(--panel);
-  border-right: 1px solid var(--border);
-  border-left: 4px solid var(--track-color, transparent);
+  padding: 0 10px 0 8px;
+  background: var(--bg1);
+  border-right: 1px solid var(--line);
+  /* The track's colour as a slim bar at the left edge. */
+  box-shadow: inset 3px 0 0 var(--track-color, transparent);
 }
 
 .ov-corner {
-  border-left-color: transparent;
+  box-shadow: none;
 }
 
-.ov-track .ov-head,
-.ov-track .ov-cells {
-  border-bottom: 1px solid var(--border);
+.ov-track .ov-head {
+  border-bottom: 1px solid var(--line);
 }
 
 .ov-head.selected {
-  background: var(--pressed);
+  background: var(--primary-soft);
 }
 
 .ov-name {
   display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: flex-start;
+  gap: 8px;
   flex: 1;
   min-width: 0;
-  padding: 0 2px;
+  height: 28px;
+  padding: 0 4px;
   border: none;
   background: transparent;
+  color: var(--text);
+  font-weight: 500;
   text-align: left;
+}
+
+.ov-name:hover {
+  background: var(--bg3);
 }
 
 .ov-name span {
@@ -81,39 +99,113 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 .ov-name svg {
   flex: 0 0 auto;
-  width: 14px;
-  height: 14px;
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
 }
 
 .ov-head .mix-toggle {
+  flex: none;
   min-width: 0;
-  width: 20px;
-  height: 18px;
+  width: 22px;
+  height: 20px;
   padding: 0;
-  font-size: 10px;
+  border: none;
+  border-radius: 4px;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+
+.ov-head .mix-toggle:hover {
+  background: var(--bg3);
+  color: var(--text);
 }
 
 .ov-head .mix-toggle.mute[aria-pressed="true"] {
   background: var(--danger);
-  border-color: var(--danger);
   color: var(--on-danger);
 }
 
 .ov-head .mix-toggle.solo[aria-pressed="true"] {
   background: var(--warning);
-  border-color: var(--warning);
   color: var(--on-warning);
 }
 
+/* The volume: a thin track filled in the accent up to the level, a round thumb. */
 .ov-volume {
-  width: 70px;
-  accent-color: var(--pressed-border);
+  flex: none;
+  width: 84px;
+  height: 16px;
+  margin: 0;
+  background: transparent;
+  appearance: none;
+  -webkit-appearance: none;
+  cursor: pointer;
 }
+
+.ov-volume::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: linear-gradient(to right, var(--primary) var(--fill, 50%), var(--bg3) var(--fill, 50%));
+}
+
+.ov-volume::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 14px;
+  height: 14px;
+  margin-top: -5px;
+  border-radius: 50%;
+  background: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.4);
+}
+
+.ov-volume::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--bg3);
+}
+
+.ov-volume::-moz-range-progress {
+  height: 4px;
+  border-radius: 2px;
+  background: var(--primary);
+}
+
+.ov-volume::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: none;
+  border-radius: 50%;
+  background: var(--text);
+}
+
+.ov-volume:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+  border-radius: 4px;
+}
+
+/* The level meter: green, amber, red from the bottom, lit up to the level. */
+.ov-meter {
+  flex: none;
+  width: 5px;
+  height: 22px;
+  border-radius: 2px;
+  background:
+    linear-gradient(to top, transparent var(--level, 0%), var(--bg2) var(--level, 0%)),
+    linear-gradient(to top, var(--success) 0 60%, var(--warning) 60% 85%, var(--danger) 85%);
+}
+
+/* ---- The bars ------------------------------------------------------------------------------- */
 
 .ov-cells {
   position: relative;
-  display: flex;
-  width: calc(var(--bars) * var(--cell));
+  display: grid;
+  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
+  flex: 1 0 calc(var(--bars) * var(--cell));
+  padding: 0 8px 0 4px;
   cursor: pointer;
 }
 
@@ -122,60 +214,95 @@ SPDX-License-Identifier: GPL-3.0-or-later
   cursor: default;
 }
 
+.ov-track .ov-cells {
+  border-bottom: 1px solid var(--line);
+}
+
+/* A bar: a rounded tile inside its cell, so the tiles have gaps between them. */
 .ov-cell {
-  flex: 0 0 var(--cell);
-  height: 100%;
-  border-right: 1px solid var(--background);
-  background: var(--cell-empty);
+  position: relative;
+  min-width: 0;
 }
 
-.ov-cell.filled {
-  background: var(--track-color);
+.ov-cell::before {
+  content: "";
+  position: absolute;
+  inset: 5px 1px;
+  border-radius: 3px;
+  background: var(--bg2);
 }
 
-.ov-cell.section-start {
-  border-left: 1px solid var(--muted);
+.ov-cell.filled::before {
+  /* The track's colour, a little softened towards the panel, as in the mockup. */
+  background: color-mix(in oklab, var(--track-color) 72%, var(--bg1));
+}
+
+.ov-cell.section-start::before {
+  left: 3px;
 }
 
 .ov-number {
-  flex: 0 0 var(--cell);
+  min-width: 0;
   overflow: visible;
-  color: var(--muted);
-  font-size: 9px;
-  line-height: 18px;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 16px;
   white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+.ov-sections .ov-cells {
+  margin: 0 8px 0 4px;
+  padding: 0;
 }
 
 .ov-section {
   position: absolute;
-  top: 1px;
-  bottom: 1px;
+  top: 4px;
+  bottom: 2px;
   overflow: hidden;
-  padding: 0 4px;
-  border-left: 1px solid var(--muted);
-  border-radius: 2px;
-  background: rgb(127 127 140 / 0.18);
-  font-size: 10px;
-  line-height: 16px;
+  padding: 0 6px;
+  border-left: 2px solid var(--primary-line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
+.ov-section b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+/* ---- Cursor and playhead: placed by bar over the grid (head + 4 px … 8 px from the end) --- */
+
 .ov-marker {
   position: absolute;
-  top: 36px;
-  bottom: 0;
-  width: var(--cell);
+  top: 40px;
+  bottom: 6px;
+  left: calc(var(--head) + 4px + (100% - var(--head) - 12px) * var(--at) / var(--bars));
+  width: calc((100% - var(--head) - 12px) / var(--bars));
   pointer-events: none;
   z-index: 1;
 }
 
 .ov-cursor {
-  outline: 2px solid var(--pressed-border);
-  outline-offset: -1px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 2px var(--primary-text);
 }
 
 .ov-playing {
-  background: rgb(255 255 255 / 0.28);
-  outline: 1px solid var(--text);
+  width: 2px;
+  margin-left: -1px;
+  background: var(--playhead);
+}
+
+.ov-playing::before {
+  content: "";
+  position: absolute;
+  top: -6px;
+  left: -4px;
+  border: 5px solid transparent;
+  border-top-color: var(--playhead);
 }
