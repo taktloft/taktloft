@@ -5,6 +5,10 @@
 // with a grid of the song's bars coloured where the track plays, the sections above it, the
 // cursor's bar and the bar that plays marked. Each row has a little mixer: mute, solo and a
 // volume slider. A click on a bar puts the cursor there.
+//
+// Drawn as in the Studio mockup (docs/design/ui-redesign): the grid fills the panel's width
+// (bars never narrower than CELL), each bar a rounded tile in the track's own colour, empty
+// bars as quiet tiles, a level meter beside each track's volume while the song plays.
 
 import "./overview.css";
 import { createEffect, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
@@ -16,7 +20,7 @@ import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { dbText, Icon, instrumentType } from "../tracks";
 import type { Overview } from "../transport";
 
-/** The width of a bar in the grid, in CSS px. */
+/** The narrowest a bar gets in the grid, in CSS px; wider panels stretch the bars. */
 const CELL = 16;
 const MIN_DB = -60;
 const MAX_DB = 6;
@@ -31,6 +35,13 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
   const mix = () => app.state.mixer.tracks[props.track];
   const name = () => info()?.name || m.trackUnnamed({ number: props.track + 1 });
   const volume = () => mix()?.volume ?? 0;
+  /** The level meter: the peak since the last poll, as a fraction of the meter's −60…+6 dB. */
+  const level = () => {
+    const peak = app.state.meters?.tracks[props.track] ?? 0;
+    if (peak <= 0) return 0;
+    const db = 20 * Math.log10(peak);
+    return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
+  };
   const set = (change: Parameters<typeof app.actions.setMix>[1]) => app.actions.setMix(props.track, change);
   return (
     <div
@@ -67,6 +78,7 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
       <input
         type="range"
         class="ov-volume"
+        style={{ "--fill": `${((volume() - MIN_DB) / (MAX_DB - MIN_DB)) * 100}%` }}
         min={MIN_DB}
         max={MAX_DB}
         step={0.5}
@@ -84,6 +96,7 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
           }
         }}
       />
+      <span class="ov-meter" aria-hidden="true" style={{ "--level": `${level() * 100}%` }} />
     </div>
   );
 }
@@ -131,9 +144,10 @@ function OverviewPanel(props: PanelProps) {
 
   function click(event: MouseEvent, track: number): void {
     const cells = event.currentTarget as HTMLElement;
-    const zoom = Number(getComputedStyle(cells.ownerDocument.documentElement).getPropertyValue("--ui-zoom")) || 1;
-    const x = (event.clientX - cells.getBoundingClientRect().left) / zoom;
-    const bar = Math.floor(x / CELL);
+    // The bars share the grid's width (both in screen pixels, so the interface zoom cancels).
+    const box = cells.getBoundingClientRect();
+    const bars = data()?.bars ?? 0;
+    const bar = Math.floor(((event.clientX - box.left) / box.width) * bars);
     if (bar < 0 || bar >= (data()?.bars ?? 0)) return;
     app.actions.selectTrack(track);
     if (editorApi().goTo(track, bar)) app.actions.focusScore();
@@ -160,7 +174,10 @@ function OverviewPanel(props: PanelProps) {
                   {(section) => (
                     <span
                       class="ov-section"
-                      style={{ left: `${section.firstBar * CELL}px`, width: `${section.bars * CELL}px` }}
+                      style={{
+                        left: `${(section.firstBar / overview().bars) * 100}%`,
+                        width: `${(section.bars / overview().bars) * 100}%`,
+                      }}
                       title={`${section.letter} ${section.name}`.trim()}
                     >
                       <b>{section.letter}</b> {section.name}
@@ -189,7 +206,7 @@ function OverviewPanel(props: PanelProps) {
                       count: [...track().filled].filter((c) => c === "1").length,
                       bars: overview().bars,
                     })}
-                    style={{ "--track-color": rgb(track().color, 0.85) }}
+                    style={{ "--track-color": rgb(track().color) }}
                     onClick={(event) => click(event, index)}
                   >
                     <Index each={[...track().filled]}>
@@ -208,10 +225,10 @@ function OverviewPanel(props: PanelProps) {
               )}
             </Index>
             <Show when={cursor()}>
-              {(at) => <div class="ov-marker ov-cursor" style={{ left: `calc(var(--head) + ${at().bar * CELL}px)` }} />}
+              {(at) => <div class="ov-marker ov-cursor" style={{ "--at": at().bar }} />}
             </Show>
             <Show when={playingBar() !== null}>
-              <div class="ov-marker ov-playing" style={{ left: `calc(var(--head) + ${(playingBar() ?? 0) * CELL}px)` }} />
+              <div class="ov-marker ov-playing" style={{ "--at": playingBar() ?? 0 }} />
             </Show>
           </div>
         )}

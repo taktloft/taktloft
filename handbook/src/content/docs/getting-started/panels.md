@@ -35,13 +35,14 @@ arrange to suit you; Taktloft remembers the arrangement.
 ## The track overview
 
 Like the track panel of Guitar Pro, the **Track overview** lists every track in a row, with a
-grid of the song's bars: a bar is filled in the track's colour where the track plays, and
-empty where it rests. The sections (Intro, Verse, …) are named above the grid, with the bar
-numbers. The bar with the cursor is outlined, and while the song plays the bar that sounds is
-lit.
+grid of the song's bars: a bar is a tile in the track's colour where the track plays, and a
+plain grey tile where it rests. The grid stretches to the width of the panel. The sections
+(Intro, Verse, …) are named above it, with the bar numbers. The bar with the cursor is
+outlined, and while the song plays an amber line marks the bar that sounds.
 
 Click a bar to put the cursor there, on that track. Each row also has a small mixer: **M**
-(mute), **S** (solo) and a volume slider (a double-click sets it to 0 dB). They are the same
+(mute), **S** (solo), a volume slider (a double-click sets it to 0 dB) and, while the song
+plays, a level meter (green, amber at loud levels, red near clipping). They are the same
 settings as in the [mixer](/getting-started/play/#mix-the-tracks); click a track's name to
 show its settings in the inspector.
 

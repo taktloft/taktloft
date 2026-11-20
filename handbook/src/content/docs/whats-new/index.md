@@ -13,6 +13,9 @@ description: Changes in each version of Taktloft.
 - The edit palette in clear groups (note values, voice, dynamics, technique, beat, bar,
   edit), with music symbols for note values and dynamics and words for the techniques
   ([The edit palette](/how-to/enter-tab/#the-edit-palette)).
+- The track overview in the same style: the bars as tiles in each track's colour across the
+  whole panel, a level meter per track while playing, and a playhead line
+  ([The track overview](/getting-started/panels/#the-track-overview)).
 - The **focus layout** for practising and quick edits: only the score, with floating bars for
   the tracks and the common note values and techniques. Switch with **Studio | Focus**, the
   View menu or <kbd>F7</kbd> ([The focus layout](/getting-started/panels/#the-focus-layout)).

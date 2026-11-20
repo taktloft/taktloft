@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Studio and focus layouts and the accent colour in a real browser: the layout switch,
+// The Studio and focus layouts, the track overview and the accent colour in a real browser: the layout switch,
 // F7, the View menu entry, a panel key leaving the focus layout, the choice surviving a
 // reload, the focus layout's track switcher and edit bar, the icon rail, the accent presets
 // and a custom colour (with the WCAG checks of theme.ts), the theme button and the transport's
@@ -115,6 +115,44 @@ check(!(await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector")
 check((await page.locator('#rail [data-panel="inspector"]').getAttribute("aria-pressed")) === "false", "and its button is off");
 await page.click('#rail [data-panel="inspector"]');
 check(await page.evaluate(() => window.taktloft.dock.isVisible("inspector")), "the rail shows it again");
+
+// ---- The track overview ----------------------------------------------------------------------
+
+await page.click('#rail [data-panel="overview"]');
+await page.waitForSelector(".overview .ov-track");
+const overview = await page.evaluate(() => fetch("api/overview").then((r) => r.json()));
+check((await page.locator(".ov-track").count()) === overview.tracks.length, "the overview has a row per track");
+const tiles = await page.evaluate(() => [...document.querySelectorAll(".ov-track")].map((r) => r.querySelectorAll(".ov-cell.filled").length));
+check(tiles.join() === overview.tracks.map((t) => [...t.filled].filter((c) => c === "1").length).join(), "a tile for every bar a track plays");
+{
+  const cells = page.locator('.ov-track[data-track="3"] .ov-cells');
+  const box = await cells.boundingBox();
+  const head = await page.evaluate(() => document.querySelector(".ov-head").getBoundingClientRect().width);
+  check(box.x + box.width > (await page.evaluate(() => document.querySelector(".overview").getBoundingClientRect().right)) - 12, `the grid stretches to the panel (${head.toFixed(0)} px heads)`);
+  // The middle of bar 10's tile.
+  const tile = await page.locator('.ov-track[data-track="3"] .ov-cell').nth(9).boundingBox();
+  await page.mouse.click(tile.x + tile.width / 2, tile.y + tile.height / 2);
+  await page.waitForFunction(() => window.taktloft.editorApi.cursorAt()?.bar === 9, null, { timeout: 5000 }).catch(() => undefined);
+  const at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
+  check(at?.track === 3 && at?.bar === 9, `a click on a bar puts the cursor there (${JSON.stringify(at)})`);
+  check((await page.locator(".ov-cursor").count()) === 1, "and outlines it");
+}
+// Each track keeps its own colour (the demo's guitars and drums differ), whatever the accent.
+const tileColours = await page.evaluate(() =>
+  [0, 3].map((t) => getComputedStyle(document.querySelector(`.ov-track[data-track="${t}"] .ov-cell.filled`), "::before").backgroundColor),
+);
+check(tileColours[0] !== tileColours[1], `each track's tiles are in its own colour (${tileColours.join(" / ")})`);
+await page.evaluate(() => {
+  window.taktloft.app.set("playback", "status", { state: "playing", bar: 12, offset: 0, x: null });
+  window.taktloft.app.set("meters", { tracks: [0.5, 0.3, 0.7, 0.9], master: [0.6, 0.6] });
+});
+check((await page.locator(".ov-playing").count()) === 1, "a line marks the bar that plays");
+check((await page.locator(".ov-meter").first().getAttribute("style")).includes("--level"), "each track has a level meter");
+await page.evaluate(() => {
+  window.taktloft.app.set("playback", "status", { state: "stopped" });
+  window.taktloft.app.set("meters", null);
+});
+await page.keyboard.press("F9");
 
 // ---- Accent colour and theme -----------------------------------------------------------------
 
