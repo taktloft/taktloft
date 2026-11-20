@@ -377,6 +377,7 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
                     stroke: None,
                     marks: model::BeatMarks::default(),
                     chord: None,
+                    lyrics: Vec::new(),
                 },
             )
         })

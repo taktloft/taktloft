@@ -716,6 +716,7 @@ fn plain() -> Beat {
             stroke: None,
             marks: Default::default(),
             chord: None,
+            lyrics: Vec::new(),
             notes: Vec::new(),
         }
         .properties(),

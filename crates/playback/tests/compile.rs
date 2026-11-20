@@ -179,6 +179,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
         stroke: None,
         marks: BeatMarks::default(),
         chord: None,
+        lyrics: Vec::new(),
         notes,
     };
     // Same beat dynamic (mf) on both; the second note asks for ff, the third for pp.

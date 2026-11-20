@@ -179,6 +179,17 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
             }
         }
     }
+    if !im.beat_lyrics {
+        for track in &mut tracks {
+            for (line, start, text) in im
+                .track_lyrics
+                .remove(&track.staves[0].id)
+                .unwrap_or_default()
+            {
+                model::apply_lyrics_text(&mut track.staves[0], line, start, &text);
+            }
+        }
+    }
     score.tracks = tracks;
     score.tempo_changes = build_tempo_changes(&mut im, &raw_tempo, &score.master_bars)?;
 
@@ -215,6 +226,7 @@ struct BeatTemplate {
     stroke: Option<Stroke>,
     marks: BeatMarks,
     chord: Option<i64>,
+    lyrics: Vec<String>,
     notes: Vec<i64>,
 }
 
@@ -268,6 +280,11 @@ struct Importer {
     ids: IdGen,
     /// Per staff: the file's number of each chord → the chord's ID.
     chord_maps: HashMap<Id, HashMap<i64, Id>>,
+    /// Per first staff of a track: its lyric lines as (line, first bar, text), for songs whose
+    /// beats carry no lyrics of their own.
+    track_lyrics: HashMap<Id, Vec<(usize, usize, String)>>,
+    /// Whether any beat has lyrics of its own (Guitar Pro 7 writes both; the beats win).
+    beat_lyrics: bool,
     not_imported: BTreeMap<String, usize>,
     warnings: BTreeMap<String, usize>,
 }
@@ -395,9 +412,20 @@ impl Importer {
         let mut brush_ticks = 0;
         let mut marks = BeatMarks::default();
         let mut chord = None;
+        let mut lyrics = Vec::new();
         for child in elements(node) {
             match child.tag_name().name() {
                 "Chord" => chord = text(child).trim().parse().ok(),
+                "Lyrics" => {
+                    for line in elements(child).filter(|l| l.has_tag_name("Line")) {
+                        lyrics.push(text(line).trim().to_string());
+                    }
+                    lyrics.truncate(model::MAX_LYRIC_LINES);
+                    while lyrics.last().is_some_and(String::is_empty) {
+                        lyrics.pop();
+                    }
+                    self.beat_lyrics |= !lyrics.is_empty();
+                }
                 "Rhythm" => {
                     let rhythm_id: i64 = parse_attr(child, "ref")?
                         .ok_or_else(|| format_error(format!("beat {id} has no rhythm")))?;
@@ -516,6 +544,7 @@ impl Importer {
             stroke,
             marks,
             chord,
+            lyrics,
             notes,
         })
     }
@@ -671,8 +700,25 @@ impl Importer {
         let mut track_chords = Vec::new();
         let mut percussion = false;
         let mut mixer = (None, None);
+        let mut lyric_lines = Vec::new();
         for child in elements(node) {
             match child.tag_name().name() {
+                "Lyrics" => {
+                    // Five lines, each with its text and the bar it starts in (0-based).
+                    for (line, node) in elements(child)
+                        .filter(|l| l.has_tag_name("Line"))
+                        .take(model::MAX_LYRIC_LINES)
+                        .enumerate()
+                    {
+                        let text = child_text(node, "Text").unwrap_or_default();
+                        let start = child_text(node, "Offset")
+                            .and_then(|offset| offset.trim().parse().ok())
+                            .unwrap_or(0);
+                        if !text.trim().is_empty() {
+                            lyric_lines.push((line, start, text.to_string()));
+                        }
+                    }
+                }
                 "Name" => track.name = text(child).to_string(),
                 "ShortName" => track.short_name = text(child).to_string(),
                 "Color" => {
@@ -769,6 +815,9 @@ impl Importer {
                 regions: Vec::new(),
                 chords: Vec::new(),
             });
+        }
+        if !lyric_lines.is_empty() {
+            self.track_lyrics.insert(track.staves[0].id, lyric_lines);
         }
         for staff in &mut track.staves {
             if staff.tuning.is_empty() && !track_tuning.is_empty() {
@@ -981,6 +1030,7 @@ impl Importer {
             chord: template
                 .chord
                 .and_then(|number| context.chords.get(&number).copied()),
+            lyrics: template.lyrics.clone(),
             notes,
         })
     }

@@ -780,3 +780,34 @@ fn chords_added_on_two_replicas_are_both_kept() {
     assert_eq!(names, ["C", "G"]);
     assert_same_score(a.score(), b.score(), "after sync");
 }
+
+#[test]
+fn lyrics_are_a_beat_property_with_undo() {
+    let mut d = document();
+    let beat = beat_ref(d.score(), 0, 0, 0, 0);
+    let mut properties = beats(d.score(), 0, 0, 0)[0].properties();
+    let notes = beats(d.score(), 0, 0, 0)[0].notes.clone();
+    properties.lyrics = vec!["Hel-".to_string(), String::new(), "x".to_string()];
+    let (_, score) = round_trip(
+        &mut d,
+        Op::SetBeatProperties {
+            beat,
+            properties: properties.clone(),
+        },
+    );
+    assert_eq!(beats(&score, 0, 0, 0)[0].lyrics, properties.lyrics);
+    assert_eq!(beats(&score, 0, 0, 0)[0].notes, notes);
+
+    // More lines than a beat has are refused and change nothing.
+    properties.lyrics = vec!["a".to_string(); model::MAX_LYRIC_LINES + 1];
+    assert!(d.apply(Op::SetBeatProperties { beat, properties }).is_err());
+    assert_eq!(beats(d.score(), 0, 0, 0)[0].lyrics.len(), 3);
+
+    d.undo().unwrap();
+    assert!(beats(d.score(), 0, 0, 0)[0].lyrics.is_empty());
+    let reopened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(reopened.score(), d.score());
+    d.redo().unwrap();
+    assert_eq!(beats(d.score(), 0, 0, 0)[0].lyrics.len(), 3);
+    assert_read_model_is_current(&d);
+}

@@ -1023,6 +1023,7 @@ fn merge_engine() -> Engine {
             stroke: None,
             marks: Default::default(),
             chord: None,
+            lyrics: Vec::new(),
             notes: pieces
                 .iter()
                 .map(|&piece| model::Note {

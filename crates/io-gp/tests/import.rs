@@ -521,3 +521,78 @@ fn malformed_input_is_an_error_not_a_panic() {
     let broken = FIXTURE.replace("<Fret>3</Fret>", "<Fret>three</Fret>");
     assert!(matches!(import_gpif(&broken), Err(Error::Format(_))));
 }
+
+/// The syllables of the guitar's first voice, bar by bar, one string per lyric line used.
+fn guitar_lyrics(score: &Score) -> Vec<Vec<Vec<String>>> {
+    score.tracks[0].staves[0]
+        .bars
+        .iter()
+        .map(|bar| {
+            bar.voices
+                .iter()
+                .flat_map(|voice| voice.beats.iter())
+                .map(|beat| beat.lyrics.clone())
+                .collect()
+        })
+        .collect()
+}
+
+/// A track's lyric lines are spread over its sung beats from each line's first bar: rests,
+/// grace beats and tied notes are skipped.
+#[test]
+fn track_lyrics_are_spread_over_the_sung_beats() {
+    let lyrics = r#"<Lyrics dispatched="true">
+<Line><Text><![CDATA[Hel-lo wor-ld [chorus]
+a b+c]]></Text><Offset>0</Offset></Line>
+<Line><Text><![CDATA[x y]]></Text><Offset>1</Offset></Line>
+<Line><Text><![CDATA[]]></Text><Offset>0</Offset></Line>
+</Lyrics>"#;
+    let xml = FIXTURE.replace(
+        "<Name><![CDATA[Guitar]]></Name>",
+        &format!("<Name><![CDATA[Guitar]]></Name>{lyrics}"),
+    );
+    let import = import_gpif(&xml).unwrap();
+    assert!(
+        !import
+            .info
+            .not_imported
+            .keys()
+            .any(|k| k.contains("Lyrics"))
+    );
+    let bars = guitar_lyrics(&import.score);
+    let texts = |bar: usize| -> Vec<Vec<&str>> {
+        bars[bar]
+            .iter()
+            .map(|beat| beat.iter().map(String::as_str).collect())
+            .collect()
+    };
+    assert_eq!(
+        texts(0),
+        [["Hel-"], ["lo"], ["wor-"], ["ld"]],
+        "line 1 starts on the first beat"
+    );
+    // The grace beat has none; line 2 starts here.
+    assert_eq!(
+        texts(1),
+        [vec![], vec!["a", "x"], vec!["b c", "y"], vec![], vec![]]
+    );
+}
+
+/// Beats with lyrics of their own win over the track's text.
+#[test]
+fn beat_lyrics_win_over_the_track_text() {
+    let xml = FIXTURE
+        .replace(
+            "<Name><![CDATA[Guitar]]></Name>",
+            r#"<Name><![CDATA[Guitar]]></Name><Lyrics dispatched="true"><Line><Text>ignored</Text><Offset>0</Offset></Line></Lyrics>"#,
+        )
+        .replace(
+            r#"<Beat id="3"><Dynamic>MF</Dynamic>"#,
+            r#"<Beat id="3"><Dynamic>MF</Dynamic><Lyrics><Line><![CDATA[la-]]></Line><Line><![CDATA[]]></Line><Line><![CDATA[third]]></Line></Lyrics>"#,
+        );
+    let bars = guitar_lyrics(&import_gpif(&xml).unwrap().score);
+    assert!(bars[0].iter().all(|beat| beat.is_empty()));
+    // Beat 3 is shared by three beats of the bar, which each show it.
+    assert_eq!(bars[1][1], ["la-", "", "third"]);
+    assert_eq!(bars[1][0], Vec::<String>::new());
+}

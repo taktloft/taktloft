@@ -246,7 +246,7 @@ fn mixer_start_values() {
     assert!((volume("gp/lyrics-null.gp") - 0.58).abs() < 1e-6);
     assert!((volume("gp/chords.gp") - 0.72).abs() < 1e-6);
     for file in [
-        "gp5/notes.gp5",
+        "gp5/slides.gp5",
         "gp5/effects.gp5",
         "gp5/layout-configuration-multi-track-all.gp5",
     ] {
@@ -380,4 +380,101 @@ fn chord_without_a_diagram_is_a_name() {
     assert!(!chords[0].show_diagram);
     assert!(!chords[0].diagram.has_shape());
     assert_eq!(beats.len(), 1);
+}
+
+/// The lyrics of the first track: per beat, its non-empty lines as `line:syllable`; rests and
+/// beats without lyrics are left out.
+fn lyrics_of(score: &model::Score) -> Vec<String> {
+    score.tracks[0].staves[0]
+        .bars
+        .iter()
+        .flat_map(|bar| bar.voices.iter())
+        .flat_map(|voice| voice.beats.iter())
+        .filter(|beat| !beat.lyrics.is_empty())
+        .map(|beat| {
+            beat.lyrics
+                .iter()
+                .enumerate()
+                .filter(|(_, text)| !text.is_empty())
+                .map(|(line, text)| format!("{line}:{text}"))
+                .collect::<Vec<_>>()
+                .join(" ")
+        })
+        .collect()
+}
+
+/// Lyrics in a Guitar Pro 5 file (a track's lines, spread over its beats), in a Guitar Pro 7
+/// file whose beats carry them, and the files with empty or templated lyrics.
+#[test]
+fn lyrics_are_imported_from_every_format() {
+    let gp7 = lyrics_of(&import("gp/beat-lyrics.gp"));
+    assert_eq!(&gp7[..4], ["0:This", "0:is", "0:a", "0:test file"]);
+    for file in [
+        "gp/lyrics-null.gp",
+        "gp/lyrics-template.gp",
+        "gpx/lyrics-template.gpx",
+    ] {
+        assert!(lyrics_of(&import(file)).is_empty(), "{file}");
+    }
+}
+
+/// Replaces the lyrics block of a Guitar Pro 5 file: the song's texts, the notice lines, then
+/// the track number and five lines of start bar and text.
+fn with_gp5_lyrics(file: &str, track: i32, lines: &[(i32, &str)]) -> Vec<u8> {
+    let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/alphatab")
+        .join(file);
+    let bytes = std::fs::read(path).unwrap();
+    let int = |at: usize| i32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+    // The nine texts (a 4-byte size, a length byte, the text), then the notice lines.
+    let mut at = 31;
+    for _ in 0..9 {
+        at += 5 + usize::from(bytes[at + 4]);
+    }
+    let notices = int(at);
+    at += 4;
+    for _ in 0..notices {
+        at += 5 + usize::from(bytes[at + 4]);
+    }
+    let mut end = at + 4;
+    for _ in 0..5 {
+        end += 4;
+        end += 4 + int(end);
+    }
+    let mut out = bytes[..at].to_vec();
+    out.extend(track.to_le_bytes());
+    for line in 0..5 {
+        let (bar, text) = lines.get(line).copied().unwrap_or((1, ""));
+        out.extend(bar.to_le_bytes());
+        out.extend((text.len() as i32).to_le_bytes());
+        out.extend(text.as_bytes());
+    }
+    out.extend(&bytes[end..]);
+    out
+}
+
+/// Guitar Pro 5 keeps the lyrics of one track as five lines, each with its first bar.
+#[test]
+fn gp5_lyrics_are_spread_over_the_beats_of_the_track() {
+    let file = with_gp5_lyrics("gp5/slides.gp5", 1, &[(1, "Hel-lo wor-ld"), (2, "x y z")]);
+    let score = io_gp::import(&file).unwrap().score;
+    let lyrics = lyrics_of(&score);
+    assert!(lyrics.len() >= 4, "{lyrics:?}");
+    assert_eq!(&lyrics[..4], ["0:Hel-", "0:lo", "0:wor-", "0:ld"]);
+    // The second line starts at the second bar.
+    let staff = &score.tracks[0].staves[0];
+    let second_bar: Vec<_> = staff.bars[1]
+        .voices
+        .iter()
+        .flat_map(|voice| voice.beats.iter())
+        .filter(|beat| beat.lyrics.len() > 1)
+        .map(|beat| beat.lyrics[1].as_str())
+        .collect();
+    assert_eq!(second_bar, ["x", "y", "z"]);
+
+    // A track that doesn't exist is a warning, no crash.
+    let file = with_gp5_lyrics("gp5/slides.gp5", 9, &[(1, "a b")]);
+    let import = io_gp::import(&file).unwrap();
+    assert!(lyrics_of(&import.score).is_empty());
+    assert_eq!(import.info.warnings.len(), 1);
 }

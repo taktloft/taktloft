@@ -281,6 +281,7 @@ fn beat(ids: &mut IdGen, duration: Duration, pitches: &[NotePitch]) -> Beat {
         stroke: None,
         marks: Default::default(),
         chord: None,
+        lyrics: Vec::new(),
         notes: pitches
             .iter()
             .map(|&pitch| Note {

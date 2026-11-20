@@ -278,15 +278,16 @@ impl Gp5<'_> {
             },
         };
 
-        // Lyrics: the track they belong to, then five lines with their first bar.
-        d.skip(4)?;
-        let mut lyrics = false;
-        for _ in 0..5 {
-            d.skip(4)?;
-            lyrics |= !d.string_int()?.trim().is_empty();
-        }
-        if lyrics {
-            self.skip("Score/Lyrics");
+        // Lyrics: the track they belong to (1-based), then five lines with their first bar
+        // (1-based) and text.
+        let lyrics_track = d.i32()?;
+        let mut lyric_lines = Vec::new();
+        for line in 0..model::MAX_LYRIC_LINES {
+            let start_bar = d.i32()?;
+            let text = d.string_int()?;
+            if !text.trim().is_empty() {
+                lyric_lines.push((line, start_bar, text));
+            }
         }
         let d = &mut self.data;
         if self.version >= 510 {
@@ -375,6 +376,20 @@ impl Gp5<'_> {
         }
         for (track, state) in score.tracks.iter_mut().zip(states) {
             track.staves[0].chords = state.chords;
+        }
+        if !lyric_lines.is_empty() {
+            let track = usize::try_from(lyrics_track - 1)
+                .ok()
+                .and_then(|track| score.tracks.get_mut(track));
+            match track {
+                Some(track) => {
+                    for (line, start_bar, text) in lyric_lines {
+                        let start = usize::try_from(start_bar - 1).unwrap_or(0);
+                        model::apply_lyrics_text(&mut track.staves[0], line, start, &text);
+                    }
+                }
+                None => self.warn("lyrics of a track that doesn't exist (dropped)"),
+            }
         }
         self.stored.bars = bar_count * track_count;
         score.tempo_changes.sort_by_key(|c| (c.bar, c.offset));
@@ -727,6 +742,7 @@ impl Gp5<'_> {
             stroke: None,
             marks: BeatMarks::default(),
             chord: None,
+            lyrics: Vec::new(),
             notes: grace_notes,
         });
         self.stored.notes += notes.len();
@@ -741,6 +757,7 @@ impl Gp5<'_> {
                 ..marks
             },
             chord,
+            lyrics: Vec::new(),
             notes,
         };
         Ok((grace, beat, empty))

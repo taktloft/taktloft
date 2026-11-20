@@ -359,7 +359,7 @@ mod journal_tests {
 }
 
 #[test]
-fn chords_and_the_beats_that_show_them_round_trip() {
+fn chords_lyrics_and_the_beats_that_show_them_round_trip() {
     use document::{NewStaff, NewTrack, Op, VoiceRef};
     use model::{Chord, ChordDiagram, Clef, Duration, GpSound, Instrument, InstrumentKind};
     use model::{NoteValue, Pickup};
@@ -442,6 +442,7 @@ fn chords_and_the_beats_that_show_them_round_trip() {
     let beat_ref = document::BeatRef { voice, beat };
     let mut properties = doc.score().tracks[0].staves[0].bars[0].voices[0].beats[0].properties();
     properties.chord = Some(chord);
+    properties.lyrics = vec!["Hel-".into(), String::new(), "lö".into()];
     doc.apply(Op::SetBeatProperties {
         beat: beat_ref,
         properties,
@@ -456,4 +457,5 @@ fn chords_and_the_beats_that_show_them_round_trip() {
     let staff = &reopened.score().tracks[0].staves[0];
     assert_eq!(staff.chords[0].name, "Em7");
     assert_eq!(staff.bars[0].voices[0].beats[0].chord, Some(chord));
+    assert_eq!(staff.bars[0].voices[0].beats[0].lyrics, ["Hel-", "", "lö"]);
 }

@@ -789,6 +789,7 @@ fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
         stroke: None,
         marks,
         chord: None,
+        lyrics: Vec::new(),
         notes,
     }
 }

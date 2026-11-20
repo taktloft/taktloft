@@ -849,6 +849,15 @@ pub fn check_score(score: &Score) -> Result<(), Error> {
                             voice.slot
                         ));
                     }
+                    if voice
+                        .beats
+                        .iter()
+                        .any(|beat| check_lyrics(&beat.lyrics).is_err())
+                    {
+                        return invalid(format!(
+                            "track {track_index} has a beat with too many lyric lines"
+                        ));
+                    }
                     if voice.beats.iter().any(|beat| beat.notes.len() > 255) {
                         return invalid(format!(
                             "track {track_index} has a beat with more than 255 notes"
@@ -857,6 +866,17 @@ pub fn check_score(score: &Score) -> Result<(), Error> {
                 }
             }
         }
+    }
+    Ok(())
+}
+
+/// Refuses lyrics the codec can't store: more lines than a beat has.
+pub(crate) fn check_lyrics(lyrics: &[String]) -> Result<(), Error> {
+    if lyrics.len() > model::MAX_LYRIC_LINES {
+        return Err(Error::InvalidScore(format!(
+            "a beat can't have more than {} lyric lines",
+            model::MAX_LYRIC_LINES
+        )));
     }
     Ok(())
 }

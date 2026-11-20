@@ -115,6 +115,7 @@ fn new_beat(duration: Duration, notes: Vec<Note>) -> Beat {
         stroke: None,
         marks: BeatMarks::default(),
         chord: None,
+        lyrics: Vec::new(),
         notes,
     }
 }
