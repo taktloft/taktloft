@@ -6,8 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # ADR 0007: The native file format, autosave and session restore
 
 Status: built (M2 editor core, step 5), 2026-11-20. Resolves "format evolution is not solved"
-in [ADR 0003](0003-document-store.md). The extension is a working default (plan §21,
-question 1).
+in [ADR 0003](0003-document-store.md). The extension is `.tlft` (owner, 2026-11-20; it was
+`.taktloft` until then).
 
 ## Context
 
@@ -18,7 +18,7 @@ back as the user left it.
 
 ## Decisions
 
-**Extension.** `.taktloft`, media type `application/x-taktloft`, both in one place:
+**Extension.** `.tlft`, media type `application/x-taktloft`, both in one place:
 `io_native::EXTENSION` and `io_native::MIME`. The UI asks `editor_info` for it, the dialogs and
 docgen read the constant, and a test pins `apps/desktop/tauri.bundle.json`
 (`bundle.fileAssociations`) to it. Changing it is one edit.
@@ -67,7 +67,7 @@ Guitar Pro file is opened whose document has no settings (`migrate_old_settings`
 native file there is nothing else that keeps them. It is never written again and stays until
 1.0.
 
-**Guitar Pro files stay imports.** "Save" on one asks for a `.taktloft` name; the name gets
+**Guitar Pro files stay imports.** "Save" on one asks for a `.tlft` name; the name gets
 the extension, and an existing file that is not a Taktloft song is never overwritten.
 
 **Autosave** (`crates/workspace`, `io_native::journal`). The engine hands every change to a

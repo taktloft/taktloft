@@ -9,6 +9,10 @@ Taktloft spielt Schlagzeug mit dem eigenen Kit und alles andere mit General-MIDI
 Synthesizer, Orgeln, Klaviere und andere Schlagzeuge installiere ein VST3- oder CLAP-Instrument
 und wähle es als Klang der Spur. Taktloft bringt keine mit: Du lädst sie bei ihren Herstellern.
 
+Gitarren und Bässe spielen auf Taktlofts eigener Gitarren-Engine, solange du nichts anderes
+wählst; sie ist für sie gemacht. Behalte sie für Gitarren- und Bassstimmen und nimm Plugins für
+Synthesizer-Stimmen.
+
 ## Surge XT
 
 *Surge XT* ist ein kostenloser Open-Source-Synthesizer mit einer großen Sammlung von Klängen.

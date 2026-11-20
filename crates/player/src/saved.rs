@@ -14,7 +14,7 @@
 //! file's path, holding the content hash of the file it was saved for. That file is still
 //! *read*, once, when a Guitar Pro file is opened and its document has no settings of its
 //! own: [`load`] finds it and the host writes it into the document. It stays on disk until
-//! 1.0 (it is the only copy for songs that were never saved as `.taktloft`).
+//! 1.0 (it is the only copy for songs that were never saved as `.tlft`).
 //!
 //! ```text
 //! taktloft-song 1

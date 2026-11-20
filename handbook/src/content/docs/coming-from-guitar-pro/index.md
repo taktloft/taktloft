@@ -11,9 +11,9 @@ bring your songs along.
 ## Your files
 
 Taktloft opens the files of Guitar Pro 5, 6, 7 and 8 (`.gp5`, `.gpx` and `.gp`); Guitar Pro 3
-and 4 follow later. It saves songs in its own format, `.taktloft`. The [file format reference](/reference/file-formats/) always lists exactly what works,
+and 4 follow later. It saves songs in its own format, `.tlft`. The [file format reference](/reference/file-formats/) always lists exactly what works,
 and what Taktloft can't read from a file yet. Taktloft
-never changes a Guitar Pro file: **Save** asks for a `.taktloft` name and writes a new file
+never changes a Guitar Pro file: **Save** asks for a `.tlft` name and writes a new file
 next to it ([save and restore](/how-to/save-and-restore/)).
 
 ## What works differently

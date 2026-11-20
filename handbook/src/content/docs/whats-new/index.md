@@ -7,13 +7,23 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The mixer's strips have an **Inserts** rack, like Studio One's console: **+** adds an effect
+  plugin, the power button bypasses it, a click on its name shows its window, and rows can be
+  dragged into another order ([Add plugins](/getting-started/play/#add-plugins-effects)).
+- **DI | Amp** for guitar and bass tracks, in the mixer and in the inspector's Sound section:
+  play the plain DI signal and put your own amp plugin, such as Neural Amp Modeler, in the
+  inserts ([Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam)).
+- The **Track overview** panel (<kbd>F9</kbd>), next to the mixer: every track with a grid of
+  the bars it plays in, the sections above, and mute, solo and volume per track
+  ([Panels](/getting-started/panels/#the-track-overview)).
+- Taktloft's own files now end in `.tlft`.
 - Several songs in one window, one per tab: **+** or <kbd>Ctrl</kbd>+<kbd>N</kbd> starts a new
   song, opening a file adds a tab, <kbd>Ctrl</kbd>+<kbd>Tab</kbd> switches, <kbd>Ctrl</kbd>+<kbd>W</kbd>
   closes, and tabs can be dragged. Each song keeps its view, mixer and plugins; copy in one and
   paste into another. All tabs come back after a restart
   ([Work on several songs](/how-to/several-songs/)).
 - Save and open: **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>) and **Save as…**
-  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) write Taktloft's own `.taktloft` files, with
+  (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>) write Taktloft's own `.tlft` files, with
   the mixer, the plugins and the sound choices inside. A Guitar Pro file is never changed.
   Taktloft keeps your work as you type, marks songs with unsaved changes, asks before
   you lose them, and after a crash or a restart brings back your song with its unsaved changes,

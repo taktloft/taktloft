@@ -10,7 +10,7 @@ Taktloft speichert Songs in einem eigenen Format und öffnet sie mit allem, was 
 
 | Format | Endung | Taktloft |
 |---|---|---|
-| Taktloft-Song | `.taktloft` | **Öffnet und speichert** |
+| Taktloft-Song | `.tlft` | **Öffnet und speichert** |
 | Guitar Pro 7 und 8 | `.gp` | **Öffnet** |
 | Guitar Pro 6 | `.gpx` | **Öffnet** |
 | Guitar Pro 5 | `.gp5` | **Öffnet** |

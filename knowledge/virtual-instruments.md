@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-11-20
 area: sounds, plugins
 ---
 
@@ -11,7 +11,9 @@ was in 2022. Drumlabooh (GPL-3) is alive but has one maintainer. So the drum pla
 own Rust sampler reading SFZ kits (plan §12.3, tier 3), built 2026-11-19 with a 15.6 MB kit from
 MuldjordKit3. For synths, Surge XT (GPL-3, VST3 +
 CLAP on Windows and Linux) is the strongest open choice. Its factory-content licence and the
-use of its name in a bundle are not stated anywhere we read (as of 2026-11-19).
+use of its name in a bundle are not stated anywhere we read (as of 2026-11-19). It is not
+bundled: the owner listened to it playing the demo bass and found it doesn't sound good for
+bass (2026-11-20); bass stays on our guitar engine.
 
 **Used by:** `docs/PLAN.md` §12.3, §12.6, §17 ("Starting M2": virtual instruments)
 
@@ -165,8 +167,8 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 ## Open questions
 
 - How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
-- Surge XT: under what licence are the factory patches and wavetables, and may an installer
-  ship it under its own name? Ask the Surge Synth Team, or read the notes in `resources/data`.
+- Surge XT's content licence no longer matters for us (not bundled, plan §21 question 8);
+  keep only if bundling a synth comes up again.
 - Dexed and OB-Xf: which Windows x64 VST3/CLAP files exist?
 
 ## Changelog
@@ -179,3 +181,5 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 - 2026-11-20: drums on the kit (KIT_GAIN, coverage), instrument plugins as a track's sound
   (Surge XT tested through the player), install facts for the how-to; open question on the
   stand-ins and mix still open
+- 2026-11-20: the owner's verdict on Surge XT for bass (not good; not bundled); summary and
+  open question updated

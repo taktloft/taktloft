@@ -16,6 +16,8 @@ export interface InsertPopoverProps {
   label: string;
   /** The slot the popover opens from. */
   anchor: HTMLElement;
+  /** Opens with the plugin search. */
+  pick?: boolean;
   onClose: () => void;
 }
 
@@ -39,14 +41,14 @@ export function InsertPopover(props: InsertPopoverProps) {
   };
   onMount(() => {
     doc.addEventListener("mousedown", outside);
-    element.querySelector<HTMLElement>("button:not(:disabled), input")?.focus();
+    if (!props.pick) element.querySelector<HTMLElement>("button:not(:disabled), input")?.focus();
   });
   onCleanup(() => doc.removeEventListener("mousedown", outside));
 
   return (
     <Portal mount={doc.body}>
       <div ref={element} class="insert-popover" style={style}>
-        <InsertPanel ctl={props.ctl} track={props.track} label={props.label} onClose={props.onClose} />
+        <InsertPanel ctl={props.ctl} track={props.track} label={props.label} pick={props.pick} onClose={props.onClose} />
       </div>
     </Portal>
   );

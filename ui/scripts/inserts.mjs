@@ -1,7 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The plugin inserts of a track (src/inserts.tsx): opens the insert popover of the first track, adds
+// The plugin inserts of a track (src/inserts.tsx): opens the full insert list ("⋯" in the insert
+// rack) of the first track, adds
 // plugins through the search, bypasses, moves and removes them with the mouse and the
 // keyboard, and checks the engine's list after each step. Needs `tools/devserver` with
 // at least one effect plugin installed (a CLAP or VST3 effect in the standard folders, or in
@@ -35,17 +36,17 @@ const api = async (path) => (await (await page.request.get(new URL(path, url).hr
 const engineIds = async () => (await api("api/inserts")).tracks[0].map((i) => i.id);
 const engineNames = async () => (await api("api/inserts")).tracks[0].map((i) => i.name);
 const popover = page.locator(".insert-popover");
-const slots = page.locator('.channel-strip[data-track="0"] .insert-slot:not(.add)');
+const slots = page.locator('.channel-strip[data-track="0"] .rack-slot');
 
 // Start clean (the server may have inserts from an earlier run).
 for (const id of await engineIds()) await page.request.post(new URL(`api/inserts/remove?id=${id}`, url).href);
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
-const fx = page.locator('.channel-strip[data-track="0"] .insert-slot.add');
+const fx = page.locator('.channel-strip[data-track="0"] .rack-more');
 check((await popover.count()) === 0, "the inserts popover starts closed");
 await fx.click();
-check((await popover.count()) === 1, "the empty insert slot opens the popover");
+check((await popover.count()) === 1, "the rack's ⋯ opens the popover");
 check(await page.getByText("No plugins yet.").isVisible(), "an empty list says so");
 
 // Add by search, with the keyboard: Enter adds the first match.
@@ -65,7 +66,7 @@ check(
   await page.getByRole("button", { name: "Add plugin…" }).evaluate((el) => el === document.activeElement),
   "the focus is back on Add plugin",
 );
-check((await slots.count()) === 1, "the strip shows a slot for the insert");
+check((await slots.count()) === 1, "the rack shows a row for the insert");
 
 // Add a second one by clicking.
 await page.getByRole("button", { name: "Add plugin…" }).click();
@@ -99,7 +100,7 @@ await page.keyboard.press("Escape");
 check((await page.locator(".picker").count()) === 0, "Escape closes the search first");
 await page.keyboard.press("Escape");
 check((await popover.count()) === 0, "a second Escape closes the popover");
-check(await page.evaluate(() => document.activeElement?.closest(".insert-slots") !== null), "the focus goes back to the insert slot");
+check(await page.evaluate(() => document.activeElement?.closest(".insert-rack") !== null), "the focus goes back to the insert rack");
 
 if (shots) {
   await page.emulateMedia({ colorScheme: "dark" });

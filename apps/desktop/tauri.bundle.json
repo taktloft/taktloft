@@ -9,7 +9,7 @@
     "category": "Music",
     "fileAssociations": [
       {
-        "ext": ["taktloft"],
+        "ext": ["tlft"],
         "name": "Taktloft song",
         "description": "Taktloft song",
         "mimeType": "application/x-taktloft",
