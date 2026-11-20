@@ -791,7 +791,8 @@ const editor = installEditor(view, transport, {
   showMessage: (text) => showMessage(text),
   drumGrid: () => drumGridHooks.show(),
 });
-registerEditPalette(editor);
+// "More…" in the palette's techniques: the inspector, whose selection group has every effect.
+registerEditPalette(editor, { more: () => dock.show("inspector", true) });
 registerBarPalette();
 setEditorApi(createEditorApi(view, transport, editor));
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);

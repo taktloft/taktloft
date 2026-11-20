@@ -5,32 +5,56 @@
 // editor core registers (registry.ts); until then it says what will come. Every group is a
 // toolbar: the arrow keys move between its buttons, Tab moves to the next group.
 //
-// What goes where (the groups, in this order):
+// What goes where (the groups, in this order; the Studio mockup, docs/design/ui-redesign):
 //  - durations: note values, dots, tuplets, rests, ties;
-//  - note: voices, articulations (accent, staccato, ...) and note effects' basics;
-//  - effects: bend, slide, hammer-on, vibrato, palm mute, harmonics, ...;
-//  - bar: time signature, key signature, repeats, sections;
-//  - other: everything else.
+//  - voice: the four voices;
+//  - dynamics: ppp … fff;
+//  - effects ("Technique"): palm mute, let ring, bend, slide, hammer-on, vibrato, harmonics, ...;
+//  - beat: longer, shorter, insert, delete;
+//  - bar: insert, delete, duplicate, sections, time and key signature;
+//  - other ("Edit"): the clipboard, undo and redo.
+// A group lays its buttons out in a grid of its own number of columns. Buttons show a music
+// character (note values, dynamics), a short word (techniques, bars) or an icon (Edit).
 // The editor core supplies data (`PaletteButton`s inside a section); it never touches this file.
 
 import "./palette.css";
 import { createComponent, For, type JSX, Show } from "solid-js";
+import { Icon, type IconName } from "../icon";
 import { m } from "../i18n";
 import { type PanelDefinition, type PanelProps, sections } from "../shell/registry";
 
-const GROUPS: Array<{ id: string; title: () => string }> = [
-  { id: "durations", title: () => m.paletteDurations() },
-  { id: "note", title: () => m.paletteNote() },
-  { id: "effects", title: () => m.paletteEffects() },
-  { id: "bar", title: () => m.paletteBar() },
-  { id: "other", title: () => m.paletteOther() },
+interface Group {
+  id: string;
+  title: () => string;
+  /** Columns of the group's grid. */
+  columns: number;
+  /** The keys, shown beside the title, e.g. "Ctrl 1–4". */
+  hint?: string;
+}
+
+const GROUPS: Group[] = [
+  { id: "durations", title: () => m.paletteDurations(), columns: 7 },
+  { id: "voice", title: () => m.paletteVoice(), columns: 4, hint: "Ctrl 1–4" },
+  { id: "dynamics", title: () => m.paletteDynamics(), columns: 4 },
+  { id: "effects", title: () => m.paletteTechnique(), columns: 4 },
+  { id: "beat", title: () => m.paletteBeat(), columns: 4, hint: "+ − Ins" },
+  { id: "bar", title: () => m.paletteBar(), columns: 4 },
+  // "note" is where sections of other packages went before the redesign: still shown.
+  { id: "note", title: () => m.paletteNote(), columns: 4 },
+  { id: "other", title: () => m.paletteEdit(), columns: 7 },
 ];
 
 export interface PaletteButtonProps {
   /** The name for people and screen readers. */
   label: () => string;
   /** A music-font (SMuFL) character, or a short text. */
-  glyph: string;
+  glyph?: string;
+  /** A short word shown instead of the glyph ("Let ring"); the label stays the name. */
+  text?: () => string;
+  /** An icon shown instead of the glyph. */
+  icon?: IconName;
+  /** Columns the tile takes in its group's grid (default 1). */
+  span?: number;
   pressed?: () => boolean;
   disabled?: () => boolean;
   /** Shown in the tooltip, e.g. "5". */
@@ -48,11 +72,21 @@ export function PaletteButton(props: PaletteButtonProps): JSX.Element {
       aria-pressed={props.pressed ? props.pressed() : undefined}
       disabled={props.disabled?.() ?? false}
       title={props.shortcut ? `${props.label()} (${props.shortcut})` : props.label()}
+      data-span={props.span && props.span > 1 ? String(props.span) : undefined}
+      style={props.span && props.span > 1 ? { "grid-column": `span ${props.span}` } : undefined}
       onClick={() => props.onPress()}
     >
-      <span class="palette-glyph" aria-hidden="true">
-        {props.glyph}
-      </span>
+      {props.icon ? (
+        <Icon name={props.icon} />
+      ) : props.text ? (
+        <span class="palette-text" aria-hidden="true">
+          {props.text()}
+        </span>
+      ) : (
+        <span class="palette-glyph" aria-hidden="true" data-glyph={props.glyph}>
+          {props.glyph}
+        </span>
+      )}
     </button>
   );
 }
@@ -134,8 +168,13 @@ function PalettePanel(props: PanelProps) {
         <For each={GROUPS}>
           {(group) => (
             <Show when={inGroup(group.id).length > 0}>
-              <section class="palette-group" data-group={group.id}>
-                <h2>{group.title()}</h2>
+              <section class="palette-group" data-group={group.id} style={{ "--columns": String(group.columns) }}>
+                <h2>
+                  <span>{group.title()}</span>
+                  <Show when={group.hint}>
+                    <kbd class="palette-hint">{group.hint}</kbd>
+                  </Show>
+                </h2>
                 <Toolbar label={group.title()}>
                   <For each={inGroup(group.id)}>{(def) => createComponent(def.component, { app })}</For>
                 </Toolbar>

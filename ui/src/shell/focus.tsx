@@ -157,7 +157,14 @@ export function FocusTools(props: { app: AppStore; layout: LayoutControl }) {
         </ul>
       </div>
       <Show when={!collapsed()}>
-        <div class="focus-float focus-edit" role="toolbar" aria-label={m.focusEditBar()} onClick={backToScore}>
+        <div
+          class="focus-float focus-edit"
+          role="group"
+          aria-label={m.focusEditBar()}
+          // A click keeps the focus (and so the keys) in the score.
+          onMouseDown={(event) => event.preventDefault()}
+          onClick={backToScore}
+        >
           <For each={groups}>
             {(items, at) => (
               <>

@@ -14,10 +14,18 @@ import { panelDefinitions } from "./registry";
 
 const ICONS: Record<string, IconName> = {
   palette: "pen-line",
-  inspector: "sliders-horizontal",
+  overview: "list-music",
   mixer: "sliders-vertical",
-  overview: "rows-3",
   drumgrid: "drum",
+  inspector: "panel-right",
+};
+
+/** The rail's order, as in the Studio mockup: edit, tracks, mixer, then the rest. Panels
+ *  without a place here follow in the registry's order. */
+const ORDER = ["palette", "overview", "mixer", "drumgrid", "inspector"];
+const rank = (id: string) => {
+  const at = ORDER.indexOf(id);
+  return at < 0 ? ORDER.length : at;
 };
 
 export function Rail(props: { dock: Dock; app: AppStore }) {
@@ -33,7 +41,7 @@ export function Rail(props: { dock: Dock; app: AppStore }) {
   };
 
   return (
-    <For each={panelDefinitions()}>
+    <For each={[...panelDefinitions()].sort((a, b) => rank(a.id) - rank(b.id))}>
       {(def) => (
         <button
           type="button"
