@@ -1,0 +1,899 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The inspector's API (see [`crate::api`]): what is under the cursor or in the selection as
+//! JSON, and the changes the inspector and the edit palette make, each one undo step.
+
+use std::time::Instant;
+
+use document::{NewTrack, Op, SectionText, TrackProperty, VoiceRef};
+use model::{
+    Beat, BeatProperties, Dynamic, Fade, Grace, Harmonic, Id, InstrumentKind, KeySignature,
+    MasterBarProperties, MetaField, Note, NotePitch, Score, Slap, Stroke, StrokeDirection,
+    StrokeKind, Tempo, Track, TripletFeel, articulation, slide,
+};
+use serde_json::{Map, Value, json};
+use timing::{Rational, TimeSignature};
+
+use crate::api::{
+    self, Changes, DurationJson, FEEL_NAMES, InspectorSet, PartialBeatFx, PartialNoteFx, Scope,
+    Target, duration_json, dynamic_name, parse, parse_duration, parse_dynamic, tri,
+};
+use crate::edit::{self, CursorRef, Problem, Selection};
+use crate::protocol::Extras;
+use crate::{Engine, Error, MAX_FRET, micros, tracks};
+
+fn rejected(problem: Problem, detail: impl Into<String>) -> Error {
+    Error::Rejected(problem, detail.into())
+}
+
+fn color_text(color: [u8; 3]) -> String {
+    format!("#{:02x}{:02x}{:02x}", color[0], color[1], color[2])
+}
+
+fn parse_color(text: &str) -> Result<[u8; 3], Error> {
+    let hex = text.strip_prefix('#').unwrap_or(text);
+    if hex.len() != 6 {
+        return Err(Error::Request(format!("not a colour: {text}")));
+    }
+    let byte = |k: usize| {
+        u8::from_str_radix(&hex[k..k + 2], 16)
+            .map_err(|_| Error::Request(format!("not a colour: {text}")))
+    };
+    Ok([byte(0)?, byte(2)?, byte(4)?])
+}
+
+fn lower_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or(String::new(), |c| {
+        c.to_lowercase().collect::<String>() + chars.as_str()
+    })
+}
+
+fn upper_first(text: &str) -> String {
+    let mut chars = text.chars();
+    chars.next().map_or(String::new(), |c| {
+        c.to_uppercase().collect::<String>() + chars.as_str()
+    })
+}
+
+// ---- Reading ---------------------------------------------------------------------------------
+
+fn track_json(score: &Score, index: usize, track: &Track) -> Value {
+    let kind = match track.instrument.kind {
+        InstrumentKind::Fretted => "fretted",
+        InstrumentKind::Drums => "drums",
+        InstrumentKind::Pitched => "pitched",
+    };
+    let pickup = track.instrument.pickup.and_then(|p| {
+        model::Pickup::ALL
+            .iter()
+            .find(|(_, candidate)| *candidate == p)
+            .map(|(name, _)| *name)
+    });
+    let _ = score;
+    json!({
+        "id": track.id.to_string(),
+        "index": index,
+        "name": track.name,
+        "shortName": track.short_name,
+        "color": color_text(track.color),
+        "instrument": {
+            "kind": kind,
+            "gpType": track.instrument.gp_type,
+            "program": track.instrument.midi_program,
+            "pickup": pickup,
+        },
+        "staves": track.staves.iter().map(|s| json!({
+            "id": s.id.to_string(),
+            "tuning": s.tuning,
+            "capo": s.capo_fret,
+        })).collect::<Vec<_>>(),
+        "drumPieces": track.instrument.drum_pieces.iter().enumerate().map(|(k, p)| json!({
+            "index": k,
+            "name": p.name,
+            "midi": p.midi_note,
+            "line": p.staff_line,
+        })).collect::<Vec<_>>(),
+    })
+}
+
+fn bar_json(score: &Score, index: usize) -> Value {
+    let bar = &score.master_bars[index];
+    let tempo_at = |change: &model::TempoChange| (change.bar, change.offset);
+    let in_effect = score
+        .tempo_changes
+        .iter()
+        .filter(|c| tempo_at(c) <= (index, Rational::ZERO))
+        .max_by(|a, b| tempo_at(a).cmp(&tempo_at(b)));
+    let here = score
+        .tempo_changes
+        .iter()
+        .find(|c| c.bar == index && c.offset.is_zero());
+    let section = score.sections.iter().find(|s| s.first_bar == index);
+    json!({
+        "index": index,
+        "id": bar.id.to_string(),
+        "timeSignature": [bar.time_signature.numerator, bar.time_signature.denominator],
+        "keySignature": {"accidentals": bar.key_signature.accidentals, "minor": bar.key_signature.minor},
+        "tempo": in_effect.map(|c| json!({
+            "beatsPerMinute": c.beats_per_minute,
+            "beatUnit": [c.beat_unit.num(), c.beat_unit.den()],
+            "ramp": c.ramp_to_next,
+        })),
+        "tempoChangeHere": here.map(|c| c.id.to_string()),
+        "section": section.map(|s| json!({"id": s.id.to_string(), "letter": s.letter, "name": s.name})),
+        "repeatStart": bar.repeat_start,
+        "repeatEnd": bar.repeat_end,
+        "alternateEndings": bar.alternate_endings,
+        "tripletFeel": FEEL_NAMES[bar.triplet_feel as usize],
+        "doubleBar": bar.double_bar,
+    })
+}
+
+fn stroke_name(stroke: Option<Stroke>) -> Value {
+    match stroke {
+        None => Value::Null,
+        Some(s) => json!(match (s.direction, s.kind) {
+            (StrokeDirection::Down, StrokeKind::Arpeggio) => "arpeggioDown",
+            (StrokeDirection::Up, StrokeKind::Arpeggio) => "arpeggioUp",
+            (StrokeDirection::Down, _) => "down",
+            (StrokeDirection::Up, _) => "up",
+        }),
+    }
+}
+
+fn beats_json(beats: &[Beat]) -> Value {
+    json!({
+        "count": beats.len(),
+        "duration": tri(beats.iter().map(|b| duration_json(b.duration))),
+        "dynamic": tri(beats.iter().map(|b| json!(dynamic_name(b.dynamic)))),
+        "rest": tri(beats.iter().map(|b| json!(b.is_rest()))),
+        "tremoloPicking": tri(beats.iter().map(|b| json!(b.marks.tremolo_picking))),
+        "stroke": tri(beats.iter().map(|b| stroke_name(b.stroke))),
+        "fade": tri(beats.iter().map(|b| match b.marks.fade {
+            None => Value::Null,
+            Some(Fade::In) => json!("in"),
+            Some(Fade::Out) => json!("out"),
+            Some(Fade::VolumeSwell) => json!("swell"),
+        })),
+        "slap": tri(beats.iter().map(|b| match b.marks.slap {
+            None => Value::Null,
+            Some(Slap::Tap) => json!("tap"),
+            Some(Slap::Slap) => json!("slap"),
+            Some(Slap::Pop) => json!("pop"),
+        })),
+        "grace": tri(beats.iter().map(|b| match b.grace {
+            None => Value::Null,
+            Some(Grace::BeforeBeat) => json!("before"),
+            Some(Grace::OnBeat) => json!("on"),
+        })),
+    })
+}
+
+fn notes_json(notes: &[Note]) -> Value {
+    let flag = |f: fn(&Note) -> bool| tri(notes.iter().map(|n| json!(f(n))));
+    json!({
+        "count": notes.len(),
+        "palmMute": flag(|n| n.effects.palm_mute),
+        "letRing": flag(|n| n.effects.let_ring),
+        "dead": flag(|n| n.effects.dead),
+        "ghost": flag(|n| n.effects.ghost),
+        "vibrato": flag(|n| n.effects.vibrato),
+        "hammerPull": flag(|n| n.effects.hammer_pull),
+        "tapped": flag(|n| n.effects.tapped),
+        "tied": flag(|n| n.tied),
+        "staccato": flag(|n| n.effects.accent_flags & articulation::STACCATO != 0),
+        "tenuto": flag(|n| n.effects.accent_flags & articulation::TENUTO != 0),
+        "accent": tri(notes.iter().map(|n| {
+            let f = n.effects.accent_flags;
+            json!(if f & articulation::HEAVY_ACCENT != 0 { "heavy" } else if f & articulation::ACCENT != 0 { "accent" } else { "none" })
+        })),
+        "slide": tri(notes.iter().map(|n| {
+            let f = n.effects.slide_flags;
+            json!(if f & slide::LEGATO != 0 { "legato" } else if f & slide::SHIFT != 0 { "shift" } else { "none" })
+        })),
+        "harmonic": tri(notes.iter().map(|n| json!(n.effects.harmonic.as_ref().map(|h| lower_first(&h.kind))))),
+        "bend": flag(|n| n.effects.bend.is_some()),
+        "trill": tri(notes.iter().map(|n| json!(n.effects.trill))),
+        "dynamic": tri(notes.iter().map(|n| json!(n.effects.dynamic.map(dynamic_name)))),
+    })
+}
+
+fn track_of(score: &Score, staff: Id) -> Option<(usize, &Track)> {
+    score
+        .tracks
+        .iter()
+        .enumerate()
+        .find(|(_, t)| t.staves.iter().any(|s| s.id == staff))
+}
+
+impl Engine {
+    /// What the inspector shows for a target (`{"cursor": …}` or `{"selection": …}`): the
+    /// song, the track, the bar, the beats and notes, and the duration the next typed beat
+    /// gets. Values that differ across a selection are `"mixed"`.
+    pub fn inspect(&self, request: &str) -> Result<String, Error> {
+        let target: Target = parse(request)?;
+        let (cursor, selection) = target.resolve()?;
+        let score = self.document.score();
+        let meta = &score.meta;
+        let mut out = Map::new();
+        out.insert(
+            "song".into(),
+            json!({
+                "title": meta.title, "subtitle": meta.subtitle, "artist": meta.artist,
+                "album": meta.album, "words": meta.words, "music": meta.music,
+                "copyright": meta.copyright, "tabber": meta.tabber,
+                "instructions": meta.instructions, "notices": meta.notices,
+            }),
+        );
+        out.insert(
+            "track".into(),
+            track_of(score, cursor.staff).map_or(Value::Null, |(i, t)| track_json(score, i, t)),
+        );
+        out.insert(
+            "bar".into(),
+            edit::master_index(score, cursor.bar)
+                .filter(|&i| i < score.master_bars.len())
+                .map_or(Value::Null, |i| bar_json(score, i)),
+        );
+        let beats: Vec<Beat> = edit::target_beats(score, &cursor, selection.as_ref())
+            .into_iter()
+            .map(|(_, b)| b)
+            .collect();
+        out.insert(
+            "beats".into(),
+            if beats.is_empty() {
+                Value::Null
+            } else {
+                beats_json(&beats)
+            },
+        );
+        let notes: Vec<Note> = edit::target_notes(score, &cursor, selection.as_ref())
+            .into_iter()
+            .map(|(_, n)| n)
+            .collect();
+        out.insert(
+            "notes".into(),
+            if notes.is_empty() {
+                Value::Null
+            } else {
+                notes_json(&notes)
+            },
+        );
+        out.insert(
+            "entry".into(),
+            duration_json(edit::entry_duration_at(score, &self.entry, &cursor)),
+        );
+        Ok(Value::Object(out).to_string())
+    }
+
+    /// Applies the changes of a request (`{"target": …, "set": {…}}`) as one undo step and
+    /// answers with the update, like an edit. A change that can't be made answers
+    /// [`Error::Rejected`] and changes nothing.
+    pub fn inspect_set(&mut self, request: &str) -> Result<Vec<u8>, Error> {
+        let started = Instant::now();
+        let request: InspectorSet = parse(request)?;
+        let (cursor, selection) = request.target.resolve()?;
+        let mut notes = Vec::new();
+        let ops = plan(
+            self.document.score(),
+            &self.entry,
+            &cursor,
+            selection.as_ref(),
+            &request.set,
+            &mut notes,
+        )?;
+        let result = self.document.group(|doc| {
+            for op in ops {
+                doc.apply(op)?;
+            }
+            Ok(())
+        });
+        let operation = micros(started);
+        let layout_started = Instant::now();
+        let (flags, columns) = self.relayout();
+        let layout_time = micros(layout_started);
+        result?;
+        let problem = notes.first().map(|(p, d)| (*p as u32, d.as_str()));
+        Ok(self.encode(
+            flags,
+            &columns,
+            operation,
+            layout_time,
+            started,
+            Extras {
+                problem,
+                ..Extras::default()
+            },
+        ))
+    }
+}
+
+// ---- Writing ----------------------------------------------------------------------------------
+
+fn parse_feel(name: &str) -> Result<TripletFeel, Error> {
+    let at = FEEL_NAMES
+        .iter()
+        .position(|n| *n == name)
+        .ok_or_else(|| Error::Request(format!("not a triplet feel: {name}")))?;
+    Ok([
+        TripletFeel::None,
+        TripletFeel::Triplet8th,
+        TripletFeel::Triplet16th,
+        TripletFeel::Dotted8th,
+        TripletFeel::Dotted16th,
+        TripletFeel::Scottish8th,
+        TripletFeel::Scottish16th,
+    ][at])
+}
+
+fn apply_beat_fx(p: &mut BeatProperties, fx: &PartialBeatFx) -> Result<(), Error> {
+    if let Some(n) = fx.tremolo_picking {
+        p.marks.tremolo_picking = n.min(3);
+    }
+    if let Some(stroke) = &fx.stroke {
+        p.stroke = match stroke.as_deref() {
+            None => None,
+            Some(name) => {
+                let (direction, kind) = match name {
+                    "down" => (StrokeDirection::Down, StrokeKind::Pick),
+                    "up" => (StrokeDirection::Up, StrokeKind::Pick),
+                    "arpeggioDown" => (StrokeDirection::Down, StrokeKind::Arpeggio),
+                    "arpeggioUp" => (StrokeDirection::Up, StrokeKind::Arpeggio),
+                    other => return Err(Error::Request(format!("not a stroke: {other}"))),
+                };
+                Some(Stroke { direction, kind })
+            }
+        };
+    }
+    if let Some(fade) = &fx.fade {
+        p.marks.fade = match fade.as_deref() {
+            None => None,
+            Some("in") => Some(Fade::In),
+            Some("out") => Some(Fade::Out),
+            Some("swell") => Some(Fade::VolumeSwell),
+            Some(other) => return Err(Error::Request(format!("not a fade: {other}"))),
+        };
+    }
+    if let Some(slap) = &fx.slap {
+        p.marks.slap = match slap.as_deref() {
+            None => None,
+            Some("tap") => Some(Slap::Tap),
+            Some("slap") => Some(Slap::Slap),
+            Some("pop") => Some(Slap::Pop),
+            Some(other) => return Err(Error::Request(format!("not a slap: {other}"))),
+        };
+    }
+    if let Some(grace) = &fx.grace {
+        p.grace = match grace.as_deref() {
+            None => None,
+            Some("before") => Some(Grace::BeforeBeat),
+            Some("on") => Some(Grace::OnBeat),
+            Some(other) => return Err(Error::Request(format!("not a grace: {other}"))),
+        };
+    }
+    Ok(())
+}
+
+fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), Error> {
+    let e = &mut note.effects;
+    let set = |target: &mut bool, value: Option<bool>| {
+        if let Some(v) = value {
+            *target = v;
+        }
+    };
+    set(&mut e.palm_mute, fx.palm_mute);
+    set(&mut e.let_ring, fx.let_ring);
+    set(&mut e.dead, fx.dead);
+    set(&mut e.ghost, fx.ghost);
+    set(&mut e.vibrato, fx.vibrato);
+    set(&mut e.hammer_pull, fx.hammer_pull);
+    set(&mut e.tapped, fx.tapped);
+    set(&mut note.tied, fx.tied);
+    let bit = |flags: &mut u8, mask: u8, value: Option<bool>| match value {
+        Some(true) => *flags |= mask,
+        Some(false) => *flags &= !mask,
+        None => {}
+    };
+    bit(&mut e.accent_flags, articulation::STACCATO, fx.staccato);
+    bit(&mut e.accent_flags, articulation::TENUTO, fx.tenuto);
+    if let Some(accent) = &fx.accent {
+        e.accent_flags &= !(articulation::ACCENT | articulation::HEAVY_ACCENT);
+        match accent.as_str() {
+            "none" => {}
+            "accent" => e.accent_flags |= articulation::ACCENT,
+            "heavy" => e.accent_flags |= articulation::HEAVY_ACCENT,
+            other => return Err(Error::Request(format!("not an accent: {other}"))),
+        }
+    }
+    if let Some(slide_kind) = &fx.slide {
+        e.slide_flags &= !(slide::SHIFT | slide::LEGATO);
+        match slide_kind.as_str() {
+            "none" => {}
+            "shift" => e.slide_flags |= slide::SHIFT,
+            "legato" => e.slide_flags |= slide::LEGATO,
+            other => return Err(Error::Request(format!("not a slide: {other}"))),
+        }
+    }
+    if let Some(harmonic) = &fx.harmonic {
+        let fret = match note.pitch {
+            NotePitch::Fretted { fret, .. } => f32::from(fret),
+            NotePitch::Pitched { midi } => f32::from(midi),
+            NotePitch::Drum { .. } => 0.0,
+        };
+        e.harmonic = harmonic.as_ref().map(|kind| Harmonic {
+            kind: upper_first(kind),
+            fret,
+        });
+    }
+    if let Some(bend) = fx.bend {
+        e.bend = bend.then_some(model::Bend {
+            origin: (0.0, 0.0),
+            middle1: (30.0, 100.0),
+            middle2: (30.0, 100.0),
+            destination: (60.0, 100.0),
+        });
+    }
+    if let Some(trill) = &fx.trill {
+        e.trill = *trill;
+    }
+    if let Some(dynamic) = &fx.dynamic {
+        e.dynamic = dynamic.as_deref().map(parse_dynamic).transpose()?;
+    }
+    Ok(())
+}
+
+/// The master bars a signature change reaches: the target's, and with `UntilNextChange` the
+/// ones after it that had the same value, up to the first that differs.
+fn signature_range<T: PartialEq>(
+    score: &Score,
+    index: usize,
+    scope: Scope,
+    value: impl Fn(&model::MasterBar) -> T,
+) -> Vec<usize> {
+    let old = value(&score.master_bars[index]);
+    let mut range = vec![index];
+    if scope == Scope::UntilNextChange {
+        for (k, bar) in score.master_bars.iter().enumerate().skip(index + 1) {
+            if value(bar) != old {
+                break;
+            }
+            range.push(k);
+        }
+    }
+    range
+}
+
+/// The ops for a change of tuning or capo with the notes fingered again so that they keep
+/// their pitch (`keep: "pitches"`). Nothing changes if a note can't be fingered.
+fn refret(score: &Score, staff_id: Id, new_tuning: &[u8], new_capo: u8) -> Result<Vec<Op>, Error> {
+    let (_, track) = track_of(score, staff_id).ok_or(crate::not_found("staff", staff_id))?;
+    let staff = track
+        .staves
+        .iter()
+        .find(|s| s.id == staff_id)
+        .ok_or(crate::not_found("staff", staff_id))?;
+    let mut ops = Vec::new();
+    for entry in score.staff_timeline(staff) {
+        for voice in &entry.bar.voices {
+            let mut changed = false;
+            let mut beats = voice.beats.clone();
+            for beat in &mut beats {
+                let mut taken: Vec<u8> = Vec::new();
+                for note in &mut beat.notes {
+                    let NotePitch::Fretted { string, fret } = note.pitch else {
+                        continue;
+                    };
+                    let Some(&open) = staff.tuning.get(usize::from(string)) else {
+                        continue;
+                    };
+                    let sounding = i32::from(open) + i32::from(staff.capo_fret) + i32::from(fret);
+                    let fits = |s: usize| {
+                        let f = sounding - i32::from(new_tuning[s]) - i32::from(new_capo);
+                        (0..=i32::from(MAX_FRET)).contains(&f).then_some(f as u8)
+                    };
+                    let same = usize::from(string);
+                    let choice = if same < new_tuning.len() && !taken.contains(&string) {
+                        fits(same).map(|f| (string, f))
+                    } else {
+                        None
+                    }
+                    .or_else(|| {
+                        (0..new_tuning.len())
+                            .filter(|s| !taken.contains(&(*s as u8)))
+                            .filter_map(|s| fits(s).map(|f| (s as u8, f)))
+                            .min_by_key(|(_, f)| *f)
+                    });
+                    let Some((new_string, new_fret)) = choice else {
+                        return Err(rejected(Problem::NoString, ""));
+                    };
+                    taken.push(new_string);
+                    if (new_string, new_fret) != (string, fret) {
+                        changed = true;
+                    }
+                    note.pitch = NotePitch::Fretted {
+                        string: new_string,
+                        fret: new_fret,
+                    };
+                }
+            }
+            if changed {
+                ops.push(Op::SetVoice {
+                    voice: VoiceRef {
+                        staff: staff_id,
+                        bar: entry.id,
+                        voice: voice.slot,
+                    },
+                    beats,
+                });
+            }
+        }
+    }
+    Ok(ops)
+}
+
+/// `RemoveNote` for every note on a string the staff won't have any more.
+fn drop_strings(score: &Score, staff_id: Id, strings: usize) -> (Vec<Op>, usize) {
+    let mut ops = Vec::new();
+    let Some((_, track)) = track_of(score, staff_id) else {
+        return (ops, 0);
+    };
+    let Some(staff) = track.staves.iter().find(|s| s.id == staff_id) else {
+        return (ops, 0);
+    };
+    for entry in score.staff_timeline(staff) {
+        for voice in &entry.bar.voices {
+            for beat in &voice.beats {
+                for note in &beat.notes {
+                    if matches!(note.pitch, NotePitch::Fretted { string, .. } if usize::from(string) >= strings)
+                    {
+                        ops.push(Op::RemoveNote {
+                            note: document::NoteRef {
+                                beat: document::BeatRef {
+                                    voice: VoiceRef {
+                                        staff: staff_id,
+                                        bar: entry.id,
+                                        voice: voice.slot,
+                                    },
+                                    beat: beat.id,
+                                },
+                                note: note.id,
+                            },
+                        });
+                    }
+                }
+            }
+        }
+    }
+    let count = ops.len();
+    (ops, count)
+}
+
+fn plan(
+    score: &Score,
+    entry: &edit::EntryState,
+    cursor: &CursorRef,
+    selection: Option<&Selection>,
+    ch: &Changes,
+    notices: &mut Vec<(Problem, String)>,
+) -> Result<Vec<Op>, Error> {
+    let _ = entry;
+    let mut ops: Vec<Op> = Vec::new();
+    let bar_index = edit::master_index(score, cursor.bar).filter(|&i| i < score.master_bars.len());
+    let need_bar = || bar_index.ok_or(crate::not_found("bar", cursor.bar));
+
+    // Beats and notes.
+    if ch.duration.is_some() || ch.dynamic.is_some() || ch.beat_effects.is_some() {
+        let beats = edit::target_beats(score, cursor, selection);
+        if beats.is_empty() {
+            return Err(rejected(Problem::NothingSelected, ""));
+        }
+        let duration = ch
+            .duration
+            .as_ref()
+            .map(|d: &DurationJson| parse_duration(d))
+            .transpose()?;
+        let dynamic = ch.dynamic.as_deref().map(parse_dynamic).transpose()?;
+        for (target, beat) in beats {
+            let mut p = beat.properties();
+            if let Some(d) = duration {
+                p.duration = d;
+            }
+            if let Some(d) = dynamic {
+                p.dynamic = d;
+            }
+            if let Some(fx) = &ch.beat_effects {
+                apply_beat_fx(&mut p, fx)?;
+            }
+            if p != beat.properties() {
+                ops.push(Op::SetBeatProperties {
+                    beat: target,
+                    properties: p,
+                });
+            }
+        }
+    }
+    if let Some(fx) = &ch.note_effects {
+        let notes = edit::target_notes(score, cursor, selection);
+        if notes.is_empty() {
+            return Err(rejected(Problem::NothingSelected, ""));
+        }
+        for (target, note) in notes {
+            let mut changed = note.clone();
+            apply_note_fx(&mut changed, fx)?;
+            if changed.tied != note.tied {
+                ops.push(Op::SetTie {
+                    note: target,
+                    tied: changed.tied,
+                });
+            }
+            if changed.effects != note.effects {
+                ops.push(Op::SetNoteEffects {
+                    note: target,
+                    effects: changed.effects,
+                });
+            }
+        }
+    }
+
+    // Bars.
+    let master = |index: usize| {
+        let bar = &score.master_bars[index];
+        (bar.id, bar.properties())
+    };
+    if let Some(change) = &ch.time_signature {
+        let [numerator, denominator] = change.value;
+        if numerator == 0 || denominator == 0 || !denominator.is_power_of_two() || denominator > 64
+        {
+            return Err(Error::Request("not a time signature".into()));
+        }
+        let index = need_bar()?;
+        for k in signature_range(score, index, change.scope, |b| b.time_signature) {
+            let (id, mut properties) = master(k);
+            properties.time_signature = TimeSignature {
+                numerator,
+                denominator,
+            };
+            ops.push(Op::SetMasterBarProperties {
+                bar: id,
+                properties,
+            });
+        }
+    }
+    if let Some(change) = &ch.key_signature {
+        if !(-7..=7).contains(&change.value.accidentals) {
+            return Err(Error::Request("not a key signature".into()));
+        }
+        let index = need_bar()?;
+        for k in signature_range(score, index, change.scope, |b| b.key_signature) {
+            let (id, mut properties) = master(k);
+            properties.key_signature = KeySignature {
+                accidentals: change.value.accidentals,
+                minor: change.value.minor,
+            };
+            ops.push(Op::SetMasterBarProperties {
+                bar: id,
+                properties,
+            });
+        }
+    }
+    if let Some(bar) = &ch.bar {
+        let (id, mut properties): (Id, MasterBarProperties) = master(need_bar()?);
+        if let Some(v) = bar.repeat_start {
+            properties.repeat_start = v;
+        }
+        if let Some(v) = bar.repeat_end {
+            properties.repeat_end = v.filter(|n| *n >= 2);
+        }
+        if let Some(v) = bar.alternate_endings {
+            properties.alternate_endings = v;
+        }
+        if let Some(v) = &bar.triplet_feel {
+            properties.triplet_feel = parse_feel(v)?;
+        }
+        if let Some(v) = bar.double_bar {
+            properties.double_bar = v;
+        }
+        ops.push(Op::SetMasterBarProperties {
+            bar: id,
+            properties,
+        });
+    }
+    if let Some(tempo) = &ch.tempo {
+        let index = need_bar()?;
+        let bar = score.master_bars[index].id;
+        let existing = score
+            .tempo_changes
+            .iter()
+            .find(|c| c.bar == index && c.offset.is_zero());
+        match (tempo, existing) {
+            (None, Some(change)) => ops.push(Op::RemoveTempoChange { change: change.id }),
+            (None, None) => {}
+            (Some(t), existing) => {
+                let [n, d] = t.beat_unit;
+                if t.beats_per_minute <= 0.0 || n <= 0 || d <= 0 {
+                    return Err(Error::Request("not a tempo".into()));
+                }
+                let unit = Rational::new(n, d);
+                let tempo = Tempo {
+                    quarters_per_minute: t.beats_per_minute * unit.to_f64() * 4.0,
+                    beats_per_minute: t.beats_per_minute,
+                    beat_unit: unit,
+                    ramp_to_next: t.ramp,
+                };
+                ops.push(match existing {
+                    Some(change) => Op::SetTempoChange {
+                        change: change.id,
+                        bar,
+                        offset: Rational::ZERO,
+                        tempo,
+                    },
+                    None => Op::AddTempoChange {
+                        bar,
+                        offset: Rational::ZERO,
+                        tempo,
+                    },
+                });
+            }
+        }
+    }
+    if let Some(section) = &ch.section {
+        let bar = score.master_bars[need_bar()?].id;
+        ops.push(Op::SetSection {
+            bar,
+            section: section.as_ref().map(|s| SectionText {
+                letter: s.letter.clone(),
+                name: s.name.clone(),
+            }),
+        });
+    }
+
+    // Tracks and staves.
+    if let Some(track) = &ch.track {
+        let id = match &track.track {
+            Some(id) => id.id()?,
+            None => {
+                track_of(score, cursor.staff)
+                    .ok_or(crate::not_found("staff", cursor.staff))?
+                    .1
+                    .id
+            }
+        };
+        if let Some(name) = &track.name {
+            ops.push(Op::SetTrackProperty {
+                track: id,
+                property: TrackProperty::Name(name.clone()),
+            });
+        }
+        if let Some(name) = &track.short_name {
+            ops.push(Op::SetTrackProperty {
+                track: id,
+                property: TrackProperty::ShortName(name.clone()),
+            });
+        }
+        if let Some(color) = &track.color {
+            ops.push(Op::SetTrackProperty {
+                track: id,
+                property: TrackProperty::Color(parse_color(color)?),
+            });
+        }
+    }
+    if let Some(tuning) = &ch.tuning {
+        let staff = tuning.staff.id()?;
+        if tuning.strings.is_empty() || tuning.strings.len() > 12 {
+            return Err(Error::Request("a staff has 1 to 12 strings".into()));
+        }
+        let capo = staff_capo(score, staff)?;
+        match tuning.keep.as_str() {
+            "frets" => {
+                let (removals, removed) = drop_strings(score, staff, tuning.strings.len());
+                if removed > 0 {
+                    notices.push((Problem::NotesRemoved, removed.to_string()));
+                }
+                ops.extend(removals);
+            }
+            "pitches" => ops.extend(refret(score, staff, &tuning.strings, capo)?),
+            other => return Err(Error::Request(format!("not a keep rule: {other}"))),
+        }
+        ops.push(Op::SetTuning {
+            staff,
+            tuning: tuning.strings.clone(),
+        });
+    }
+    if let Some(capo) = &ch.capo {
+        let staff = capo.staff.id()?;
+        if capo.fret > MAX_FRET {
+            return Err(Error::Request("the capo is too high".into()));
+        }
+        match capo.keep.as_str() {
+            "frets" => {}
+            "pitches" => {
+                let tuning = staff_tuning(score, staff)?;
+                ops.extend(refret(score, staff, &tuning, capo.fret)?);
+            }
+            other => return Err(Error::Request(format!("not a keep rule: {other}"))),
+        }
+        ops.push(Op::SetCapo {
+            staff,
+            fret: capo.fret,
+        });
+    }
+
+    // Song information.
+    if let Some(song) = &ch.song {
+        let fields = [
+            (MetaField::Title, &song.title),
+            (MetaField::Subtitle, &song.subtitle),
+            (MetaField::Artist, &song.artist),
+            (MetaField::Album, &song.album),
+            (MetaField::Words, &song.words),
+            (MetaField::Music, &song.music),
+            (MetaField::Copyright, &song.copyright),
+            (MetaField::Tabber, &song.tabber),
+            (MetaField::Instructions, &song.instructions),
+            (MetaField::Notices, &song.notices),
+        ];
+        for (field, text) in fields {
+            if let Some(text) = text
+                && score.meta.get(field) != text
+            {
+                ops.push(Op::SetMeta {
+                    field,
+                    text: text.clone(),
+                });
+            }
+        }
+    }
+
+    // The track list.
+    if let Some(add) = &ch.add_track {
+        let new: NewTrack = tracks::new_track(&add.preset, add.name.clone(), score.tracks.len())?;
+        let before = match &add.after {
+            Some(after) => {
+                let after = after.id()?;
+                let at = score
+                    .tracks
+                    .iter()
+                    .position(|t| t.id == after)
+                    .ok_or(crate::not_found("track", after))?;
+                score.tracks.get(at + 1).map(|t| t.id)
+            }
+            None => None,
+        };
+        ops.push(Op::AddTrack { before, track: new });
+    }
+    if let Some(remove) = &ch.remove_track {
+        let id = remove.id()?;
+        if score.tracks.len() <= 1 {
+            return Err(rejected(Problem::LastTrack, ""));
+        }
+        ops.push(Op::RemoveTrack { track: id });
+    }
+    if let Some(change) = &ch.move_track {
+        ops.push(Op::MoveTrack {
+            track: change.track.id()?,
+            before: change.before.as_ref().map(api::IdText::id).transpose()?,
+        });
+    }
+    let _: Option<Dynamic> = None;
+    Ok(ops)
+}
+
+fn staff_capo(score: &Score, staff: Id) -> Result<u8, Error> {
+    let (_, track) = track_of(score, staff).ok_or(crate::not_found("staff", staff))?;
+    Ok(track
+        .staves
+        .iter()
+        .find(|s| s.id == staff)
+        .map_or(0, |s| s.capo_fret))
+}
+
+fn staff_tuning(score: &Score, staff: Id) -> Result<Vec<u8>, Error> {
+    let (_, track) = track_of(score, staff).ok_or(crate::not_found("staff", staff))?;
+    Ok(track
+        .staves
+        .iter()
+        .find(|s| s.id == staff)
+        .map_or_else(Vec::new, |s| s.tuning.clone()))
+}

@@ -1,0 +1,463 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The inspector, the track operations and the drum grid (the JSON API of [`crate::api`]).
+
+use model::{Clef, InstrumentKind, NotePitch, Score};
+use serde_json::{Value, json};
+use timing::Rational;
+
+use crate::edit::{EditCode, EditCommand, encode_edit};
+use crate::protocol::FLAG_RESET;
+use crate::{Engine, Error};
+
+fn score(engine: &Engine) -> Score {
+    engine.document().score().clone()
+}
+
+/// A cursor target on the first beat of a bar of the first staff.
+fn cursor_on(engine: &Engine, bar: usize) -> Value {
+    let score = engine.document().score();
+    let staff = &score.tracks[0].staves[0];
+    let beat = staff.bars[bar].voices[0].beats[0].id;
+    json!({"cursor": {
+        "staff": staff.id.to_string(),
+        "bar": score.master_bars[bar].id.to_string(),
+        "voice": 0,
+        "beat": beat.to_string(),
+        "string": 255,
+    }})
+}
+
+/// A selection of whole bars `first..=last` on the first staff.
+fn bars_selection(engine: &Engine, first: usize, last: usize) -> Value {
+    let score = engine.document().score();
+    json!({"selection": {
+        "startBar": score.master_bars[first].id.to_string(),
+        "startBeat": null,
+        "endBar": score.master_bars[last].id.to_string(),
+        "endBeat": null,
+        "staves": [score.tracks[0].staves[0].id.to_string()],
+        "voices": 15,
+        "pieces": null,
+        "wholeBars": true,
+    }})
+}
+
+fn set(engine: &mut Engine, target: Value, changes: Value) -> Result<Vec<u8>, Error> {
+    engine.inspect_set(&json!({"target": target, "set": changes}).to_string())
+}
+
+fn inspect(engine: &Engine, target: Value) -> Value {
+    serde_json::from_str(&engine.inspect(&target.to_string()).unwrap()).unwrap()
+}
+
+fn undo(engine: &mut Engine) {
+    let cursor = crate::edit::CursorRef {
+        staff: engine.document().score().tracks[0].staves[0].id,
+        bar: engine.document().score().master_bars[0].id,
+        voice: 0,
+        beat: None,
+        string: 255,
+    };
+    let command = EditCommand::new(EditCode::Undo, cursor);
+    engine.edit(&encode_edit(&command)).unwrap();
+}
+
+fn flags(update: &[u8]) -> u32 {
+    u32::from_le_bytes(update[8..12].try_into().unwrap())
+}
+
+#[test]
+fn inspecting_the_cursor_names_the_track_bar_and_beat() {
+    let engine = Engine::demo();
+    let info = inspect(&engine, cursor_on(&engine, 0));
+    assert_eq!(
+        info["track"]["name"],
+        engine.document().score().tracks[0].name
+    );
+    assert_eq!(info["bar"]["index"], 0);
+    assert_eq!(info["bar"]["timeSignature"], json!([4, 4]));
+    assert_eq!(info["beats"]["count"], 1);
+    assert!(info["entry"]["value"].as_str().is_some());
+}
+
+#[test]
+fn a_mixed_selection_says_mixed_where_values_differ() {
+    let engine = Engine::demo();
+    let score = engine.document().score();
+    let beats = &score.tracks[0].staves[0].bars[0].voices[0].beats;
+    let all_same = beats.iter().all(|b| b.duration == beats[0].duration);
+    let info = inspect(&engine, bars_selection(&engine, 0, 0));
+    assert_eq!(info["beats"]["count"], beats.len());
+    if all_same {
+        assert_ne!(info["beats"]["duration"], "mixed");
+    } else {
+        assert_eq!(info["beats"]["duration"], "mixed");
+    }
+    // Every beat is not a rest and not all are rests in the demo's first bar.
+    assert_ne!(info["beats"]["rest"], Value::Null);
+}
+
+#[test]
+fn a_duration_change_on_many_beats_is_one_undo_step() {
+    let mut engine = Engine::demo();
+    let before = score(&engine);
+    let target = bars_selection(&engine, 0, 0);
+    set(
+        &mut engine,
+        target,
+        json!({"duration": {"value": "sixteenth", "dots": 0, "tuplet": null}}),
+    )
+    .unwrap();
+    let changed = score(&engine);
+    assert!(
+        changed.tracks[0].staves[0].bars[0].voices[0]
+            .beats
+            .iter()
+            .all(|b| b.duration.value == model::NoteValue::Sixteenth)
+    );
+    undo(&mut engine);
+    assert_eq!(score(&engine), before);
+}
+
+#[test]
+fn a_key_signature_stops_at_the_next_change() {
+    let mut engine = Engine::demo();
+    let bar2 = {
+        let score = engine.document().score();
+        json!({"cursor": {
+            "staff": score.tracks[0].staves[0].id.to_string(),
+            "bar": score.master_bars[2].id.to_string(),
+        }})
+    };
+    set(
+        &mut engine,
+        bar2,
+        json!({"keySignature": {"value": {"accidentals": 2, "minor": false}, "scope": "bar"}}),
+    )
+    .unwrap();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target,
+        json!({"keySignature": {"value": {"accidentals": -3, "minor": true}, "scope": "untilNextChange"}}),
+    )
+    .unwrap();
+    let keys: Vec<i8> = engine
+        .document()
+        .score()
+        .master_bars
+        .iter()
+        .take(4)
+        .map(|b| b.key_signature.accidentals)
+        .collect();
+    assert_eq!(&keys[..3], &[-3, -3, 2], "{keys:?}");
+}
+
+#[test]
+fn a_tempo_is_set_and_removed_at_a_bar() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 1);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempo": {"beatsPerMinute": 90.0, "beatUnit": [1, 4], "ramp": false}}),
+    )
+    .unwrap();
+    let found = engine
+        .document()
+        .score()
+        .tempo_changes
+        .iter()
+        .find(|c| c.bar == 1 && c.offset.is_zero())
+        .copied();
+    assert_eq!(found.map(|c| c.beats_per_minute), Some(90.0));
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["bar"]["tempo"]["beatsPerMinute"], 90.0);
+    set(&mut engine, target, json!({"tempo": null})).unwrap();
+    assert!(
+        !engine
+            .document()
+            .score()
+            .tempo_changes
+            .iter()
+            .any(|c| c.bar == 1 && c.offset.is_zero())
+    );
+}
+
+#[test]
+fn adding_a_drum_track_resets_the_view_and_removing_it_can_be_undone() {
+    let mut engine = Engine::demo();
+    let tracks = engine.document().score().tracks.len();
+    let target = cursor_on(&engine, 0);
+    let update = set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"preset": "drums", "name": "Kit"}}),
+    )
+    .unwrap();
+    assert_ne!(flags(&update) & FLAG_RESET, 0);
+    let score = score(&engine);
+    assert_eq!(score.tracks.len(), tracks + 1);
+    let added = score.tracks.last().unwrap();
+    assert_eq!(added.instrument.kind, InstrumentKind::Drums);
+    assert_eq!(added.staves[0].bars[0].clef, Clef::Neutral);
+    assert!(!added.instrument.drum_pieces.is_empty());
+
+    let before = engine.document().score().clone();
+    set(
+        &mut engine,
+        target,
+        json!({"removeTrack": added.id.to_string()}),
+    )
+    .unwrap();
+    assert_eq!(engine.document().score().tracks.len(), tracks);
+    undo(&mut engine);
+    assert_eq!(engine.document().score(), &before);
+}
+
+#[test]
+fn the_last_track_stays() {
+    let mut engine = Engine::demo();
+    let ids: Vec<String> = engine
+        .document()
+        .score()
+        .tracks
+        .iter()
+        .map(|t| t.id.to_string())
+        .collect();
+    let target = cursor_on(&engine, 0);
+    for id in &ids[1..] {
+        set(&mut engine, target.clone(), json!({"removeTrack": id})).unwrap();
+    }
+    let result = set(&mut engine, target, json!({"removeTrack": ids[0]}));
+    assert!(matches!(
+        result,
+        Err(Error::Rejected(crate::edit::Problem::LastTrack, _))
+    ));
+}
+
+fn sounding(score: &Score) -> Vec<i32> {
+    let staff = &score.tracks[0].staves[0];
+    staff
+        .bars
+        .iter()
+        .flat_map(|b| b.beats())
+        .flat_map(|b| &b.notes)
+        .filter_map(|n| match n.pitch {
+            NotePitch::Fretted { string, fret } => Some(
+                i32::from(staff.tuning[usize::from(string)])
+                    + i32::from(staff.capo_fret)
+                    + i32::from(fret),
+            ),
+            _ => None,
+        })
+        .collect()
+}
+
+#[test]
+fn a_new_tuning_that_keeps_the_pitches_fingers_the_notes_again() {
+    let mut engine = Engine::demo();
+    let before = sounding(engine.document().score());
+    let staff = engine.document().score().tracks[0].staves[0].clone();
+    let lower: Vec<u8> = staff.tuning.iter().map(|t| t - 2).collect();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target,
+        json!({"tuning": {"staff": staff.id.to_string(), "strings": lower, "keep": "pitches"}}),
+    )
+    .unwrap();
+    let after = score(&engine);
+    assert_eq!(after.tracks[0].staves[0].tuning, lower);
+    assert_eq!(sounding(&after), before);
+}
+
+#[test]
+fn a_tuning_that_cannot_finger_a_note_changes_nothing() {
+    let mut engine = Engine::demo();
+    let before = score(&engine);
+    let staff = before.tracks[0].staves[0].clone();
+    let target = cursor_on(&engine, 0);
+    let result = set(
+        &mut engine,
+        target,
+        json!({"tuning": {"staff": staff.id.to_string(), "strings": [120, 121], "keep": "pitches"}}),
+    );
+    assert!(matches!(
+        result,
+        Err(Error::Rejected(crate::edit::Problem::NoString, _))
+    ));
+    assert_eq!(score(&engine), before);
+}
+
+#[test]
+fn a_bad_request_is_an_error_not_a_panic() {
+    let mut engine = Engine::demo();
+    assert!(matches!(engine.inspect("{"), Err(Error::Request(_))));
+    let target = cursor_on(&engine, 0);
+    let result = set(&mut engine, target, json!({"duration": {"value": "nope"}}));
+    assert!(matches!(result, Err(Error::Request(_))));
+}
+
+// ---- The drum grid ---------------------------------------------------------------------------
+
+fn drum_track(engine: &Engine) -> (String, usize) {
+    let score = engine.document().score();
+    let (index, track) = score
+        .tracks
+        .iter()
+        .enumerate()
+        .find(|(_, t)| t.instrument.kind == InstrumentKind::Drums)
+        .expect("the demo has drums");
+    (track.id.to_string(), index)
+}
+
+fn fill(engine: &Engine, track: usize, bar: usize) -> Rational {
+    engine.document().score().tracks[track].staves[0].bars[bar]
+        .voices
+        .iter()
+        .find(|v| v.slot == 0)
+        .map_or(Rational::ZERO, |v| {
+            v.beats.iter().map(|b| b.bar_fill()).sum()
+        })
+}
+
+fn grid(engine: &Engine, track: &str, step: [u32; 2]) -> Value {
+    let request = json!({"track": track, "voice": 0, "firstBar": 0, "bars": 1, "step": step});
+    serde_json::from_str(&engine.drum_grid(&request.to_string()).unwrap()).unwrap()
+}
+
+fn set_hit(engine: &mut Engine, track: &str, step: [u32; 2], index: u32, hit: Value) {
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "bar": bar, "step": step, "index": index, "piece": 0, "hit": hit});
+    engine.drum_grid_set(&request.to_string()).unwrap();
+}
+
+#[test]
+fn the_grid_reads_the_demo_drums() {
+    let engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let grid = grid(&engine, &track, [1, 16]);
+    assert_eq!(grid["bars"][0]["steps"], 16);
+    assert!(!grid["pieces"].as_array().unwrap().is_empty());
+    assert!(grid["offGrid"].is_number());
+}
+
+#[test]
+fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    // Start from an empty bar of drums: one whole-bar rest.
+    let bar = engine.document().score().master_bars[0].id;
+    let staff = engine.document().score().tracks[track_index].staves[0].id;
+    let doc = &mut engine.document;
+    let voice = document::VoiceRef {
+        staff,
+        bar,
+        voice: 0,
+    };
+    let rest = model::Duration {
+        value: model::NoteValue::Quarter,
+        dots: 0,
+        tuplet: None,
+    };
+    let beats: Vec<model::Beat> = (0..4)
+        .map(|_| {
+            model::Beat::rest(
+                model::Id {
+                    origin: 0,
+                    counter: 0,
+                },
+                model::BeatProperties {
+                    duration: rest,
+                    grace: None,
+                    dynamic: model::Dynamic::MF,
+                    stroke: None,
+                    marks: model::BeatMarks::default(),
+                },
+            )
+        })
+        .collect();
+    doc.apply(document::Op::SetVoice { voice, beats }).unwrap();
+    let _ = engine.relayout();
+    let length = Rational::ONE;
+    assert_eq!(fill(&engine, track_index, 0), length);
+
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 16],
+        1,
+        json!({"dynamic": "f", "accent": true}),
+    );
+    let g = grid(&engine, &track, [1, 16]);
+    let hits = g["hits"].as_array().unwrap();
+    assert_eq!(hits.len(), 1);
+    assert_eq!(hits[0]["step"], 1);
+    assert_eq!(hits[0]["dynamic"], "f");
+    assert_eq!(hits[0]["accent"], true);
+    assert_eq!(fill(&engine, track_index, 0), length);
+    // The first quarter became: a sixteenth rest, the hit, an eighth rest.
+    let first: Vec<_> = engine.document().score().tracks[track_index].staves[0].bars[0].voices[0]
+        .beats
+        .iter()
+        .take(3)
+        .map(|b| (b.duration.value, b.is_rest()))
+        .collect();
+    assert_eq!(
+        first,
+        [
+            (model::NoteValue::Sixteenth, true),
+            (model::NoteValue::Sixteenth, false),
+            (model::NoteValue::Eighth, true)
+        ]
+    );
+
+    // A louder hit changes the velocity in place.
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 16],
+        1,
+        json!({"dynamic": "ff", "accent": false}),
+    );
+    assert_eq!(grid(&engine, &track, [1, 16])["hits"][0]["dynamic"], "ff");
+
+    set_hit(&mut engine, &track, [1, 16], 1, Value::Null);
+    assert!(
+        grid(&engine, &track, [1, 16])["hits"]
+            .as_array()
+            .unwrap()
+            .is_empty()
+    );
+    let beats = &engine.document().score().tracks[track_index].staves[0].bars[0].voices[0].beats;
+    assert_eq!(beats.len(), 4, "the rests are quarters again");
+    assert!(beats.iter().all(|b| b.is_rest()));
+}
+
+#[test]
+fn hits_off_the_grid_are_counted() {
+    let mut engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    // A hit on a sixteenth grid, read on a triplet grid: the grid doesn't see it.
+    set_hit(
+        &mut engine,
+        &track,
+        [1, 16],
+        1,
+        json!({"dynamic": "mf", "accent": false}),
+    );
+    let g = grid(&engine, &track, [1, 12]);
+    assert!(g["offGrid"].as_u64().unwrap() >= 1);
+}
+
+#[test]
+fn sections_list_their_bars() {
+    let engine = Engine::demo();
+    let sections: Value = serde_json::from_str(&engine.sections()).unwrap();
+    for section in sections["sections"].as_array().unwrap() {
+        assert!(section["bars"].as_u64().unwrap() >= 1);
+    }
+}

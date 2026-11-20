@@ -45,11 +45,16 @@ mod clipboard;
 mod cursor;
 mod entry;
 mod selection;
+mod targets;
 #[cfg(test)]
 mod tests;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
+pub(crate) use entry::{DYNAMICS, NOTE_VALUES};
+pub(crate) use targets::{
+    beats as target_beats, entry_duration as entry_duration_at, master_index, notes as target_notes,
+};
 
 /// The highest fret the keyboard accepts.
 pub const MAX_FRET: u8 = 30;
@@ -235,6 +240,11 @@ pub enum Problem {
     NoString = 9,
     RegionCrossesSection = 10,
     TooManyNotes = 11,
+    /// A grid hit or a split that the rhythm can't be cut for.
+    CannotSplit = 12,
+    LastTrack = 13,
+    /// Notes on removed strings were deleted (the detail is how many).
+    NotesRemoved = 14,
 }
 
 /// What a command did.

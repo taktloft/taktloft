@@ -25,9 +25,13 @@ use document::{BeatRef, Change, Document, NoteRef, Op, VoiceRef};
 use layout::{Layout, Options};
 use model::{NotePitch, Score};
 
+pub mod api;
 pub mod demo;
+mod drums;
 pub mod edit;
+mod inspector;
 pub mod protocol;
+mod tracks;
 
 pub use edit::MAX_FRET;
 use protocol::{
@@ -45,6 +49,12 @@ pub enum Error {
     InvalidCommand(usize),
     #[error("there is nothing to copy")]
     NothingToCopy,
+    /// A JSON request that is not valid (the editor panels' API).
+    #[error("the request is not valid: {0}")]
+    Request(String),
+    /// A request the engine refuses: the UI words it from the problem code.
+    #[error("refused: {1} ({0:?})")]
+    Rejected(edit::Problem, String),
 }
 
 /// How long opening took, in milliseconds.
@@ -81,6 +91,9 @@ pub struct Engine {
     /// What was copied last (the clipboard of this window).
     clipboard: Option<edit::Clip>,
     entry: edit::EntryState,
+    /// The tracks shown in the layout, by ID (None: all), so that adding or removing tracks
+    /// doesn't show the wrong ones.
+    shown_tracks: Option<Vec<model::Id>>,
 }
 
 impl Engine {
@@ -103,6 +116,7 @@ impl Engine {
             open_timings,
             clipboard: None,
             entry: edit::EntryState::default(),
+            shown_tracks: None,
         })
     }
 
@@ -142,6 +156,13 @@ impl Engine {
     /// with `None` ([`Options::tracks`]). The layout starts again; the UI asks for a new
     /// [`Engine::view`]. Playback is not affected: it plays the document.
     pub fn show_tracks(&mut self, tracks: Option<Vec<usize>>) {
+        let score = self.document.score();
+        self.shown_tracks = tracks.as_ref().map(|indices| {
+            indices
+                .iter()
+                .filter_map(|&i| score.tracks.get(i).map(|t| t.id))
+                .collect()
+        });
         let options = Options {
             tracks,
             ..self.layout.options().clone()
@@ -407,6 +428,21 @@ impl Engine {
         ))
     }
 
+    /// The shown tracks as indices into the score's tracks (None: all, also when the tracks
+    /// that were shown are gone).
+    fn shown_indices(&self) -> Option<Vec<usize>> {
+        let ids = self.shown_tracks.as_ref()?;
+        let score = self.document.score();
+        let indices: Vec<usize> = score
+            .tracks
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| ids.contains(&t.id))
+            .map(|(i, _)| i)
+            .collect();
+        (!indices.is_empty()).then_some(indices)
+    }
+
     /// Brings the layout up to date with what the document changed since the last call.
     /// Returns the update flags (`FLAG_RESET` if the structure changed, `FLAG_TITLE`,
     /// `FLAG_DIRTY`) and the columns the UI has to get again.
@@ -438,7 +474,11 @@ impl Engine {
                 Change::Tempo | Change::Meta => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
                     // The structure changed: a new view. The UI asks for its columns again.
-                    self.layout = Layout::new(self.document.score(), self.layout.options().clone());
+                    let options = Options {
+                        tracks: self.shown_indices(),
+                        ..self.layout.options().clone()
+                    };
+                    self.layout = Layout::new(self.document.score(), options);
                     if self.mode == ViewMode::Page {
                         self.layout.set_page(self.document.score(), self.page_width);
                     }
@@ -620,6 +660,16 @@ impl Engine {
     }
 }
 
+/// A document error: the thing a request names isn't there.
+pub(crate) fn not_found(what: &'static str, id: model::Id) -> Error {
+    document::Error::NotFound(what, id).into()
+}
+
+/// What the editor needs to know about the engine, as JSON: `{"maxFret": n}`.
+pub fn editor_info() -> String {
+    format!("{{\"maxFret\":{MAX_FRET}}}")
+}
+
 /// Text as a JSON string literal.
 fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);
@@ -643,5 +693,7 @@ fn micros(since: Instant) -> f32 {
     since.elapsed().as_secs_f32() * 1e6
 }
 
+#[cfg(test)]
+mod api_tests;
 #[cfg(test)]
 mod tests;

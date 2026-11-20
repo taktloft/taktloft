@@ -1,0 +1,661 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The inspector's editing sections (editor core): the song's information, the track's name,
+// colour, tuning and capo, and, for the cursor or the selection, the beats' note value and
+// dynamic, the notes' effects and the bar's time and key signature, tempo, section and
+// repeats. They read the engine's JSON (`Inspection`) and write through `EditorApi.set`, one
+// undo step per change. Mixed values of a selection show as "mixed".
+
+import "./edit-sections.css";
+import { createEffect, createRoot, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import {
+  type BarJson,
+  type BeatsJson,
+  type Changes,
+  DYNAMIC_NAMES,
+  type DurationJson,
+  type Inspection,
+  type NoteValueName,
+  type NotesJson,
+  ProblemError,
+  type TrackPreset,
+  type TripletFeel,
+} from "../api";
+import type { AppStore } from "../app/store";
+import { problemText } from "../editor";
+import { editorApi } from "../editor-api";
+import { m } from "../i18n";
+import { registerSection } from "../shell/registry";
+
+/**
+ * How long the inspector waits after the last edit or cursor move before it asks the engine
+ * again. Asking after every keystroke put several requests in front of the next keystroke's
+ * edit and broke the 8 ms budget (plan §5.1), so the inspector catches up when typing pauses.
+ */
+export const INSPECT_DELAY_MS = 120;
+
+/**
+ * Runs `work` once the edits have paused for INSPECT_DELAY_MS and the browser is idle, so a
+ * keystroke never waits behind it. Returns the function that cancels it.
+ */
+export function whenIdle(work: () => void): () => void {
+  let idle: number | undefined;
+  const timer = setTimeout(() => {
+    idle = typeof requestIdleCallback === "function" ? requestIdleCallback(work, { timeout: 500 }) : undefined;
+    if (idle === undefined) work();
+  }, INSPECT_DELAY_MS);
+  return () => {
+    clearTimeout(timer);
+    if (idle !== undefined) cancelIdleCallback(idle);
+  };
+}
+
+interface SharedInspection {
+  data: () => Inspection | null;
+  users: number;
+  stop: () => void;
+}
+
+/** One inspection per kind (cursor or cursor-and-selection), shared by every section. */
+const shared = new Map<boolean, SharedInspection>();
+
+/** The inspection of the current target, kept up to date (shared, refreshed when edits pause). */
+export function useInspection(cursorOnly = false): () => Inspection | null {
+  let entry = shared.get(cursorOnly);
+  if (!entry) {
+    const created = createRoot((dispose) => {
+      const [data, setData] = createSignal<Inspection | null>(null);
+      let cancel: (() => void) | undefined;
+      let generation = 0;
+      const reload = async () => {
+        const mine = ++generation;
+        try {
+          const found = await editorApi().inspect(cursorOnly);
+          // Re-rendering the sections is work on the UI thread: also only when idle.
+          const apply = () => mine === generation && setData(found);
+          if (typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: 500 });
+          else apply();
+        } catch {
+          if (mine === generation) setData(null);
+        }
+      };
+      const later = () => {
+        cancel?.();
+        cancel = whenIdle(() => void reload());
+      };
+      const api = editorApi();
+      const offTarget = api.onTargetChange(later);
+      const offChange = api.onChange(later);
+      void reload();
+      return {
+        data,
+        users: 0,
+        stop: () => {
+          cancel?.();
+          offTarget();
+          offChange();
+          dispose();
+        },
+      };
+    });
+    entry = created;
+    shared.set(cursorOnly, entry);
+  }
+  const mine = entry;
+  mine.users += 1;
+  onCleanup(() => {
+    mine.users -= 1;
+    if (mine.users === 0) {
+      mine.stop();
+      shared.delete(cursorOnly);
+    }
+  });
+  return mine.data;
+}
+
+/** Makes a change; a refusal is shown as a message. */
+export async function change(app: AppStore, changes: Changes, cursorOnly = false): Promise<void> {
+  try {
+    await editorApi().set(changes, cursorOnly);
+  } catch (error) {
+    if (error instanceof ProblemError) app.actions.showMessage(problemText(error.problem, error.detail));
+    else app.actions.showMessage(m.error({ message: String(error) }));
+  }
+}
+
+const VALUES: NoteValueName[] = ["whole", "half", "quarter", "eighth", "sixteenth", "thirtySecond", "sixtyFourth"];
+const valueLabel = (v: string): string =>
+  ({
+    whole: m.paletteValueWhole(),
+    half: m.paletteValueHalf(),
+    quarter: m.paletteValueQuarter(),
+    eighth: m.paletteValueEighth(),
+    sixteenth: m.paletteValueSixteenth(),
+    thirtySecond: m.paletteValueThirtySecond(),
+    sixtyFourth: m.paletteValueSixtyFourth(),
+  })[v] ?? v;
+
+function Row(props: { label: string; children: JSX.Element }) {
+  return (
+    <label class="edit-row">
+      <span>{props.label}</span>
+      {props.children}
+    </label>
+  );
+}
+
+function TextField(props: { label: string; value: string; onCommit: (value: string) => void }) {
+  return (
+    <Row label={props.label}>
+      <input
+        type="text"
+        value={props.value}
+        onChange={(event) => props.onCommit(event.currentTarget.value)}
+        onKeyDown={(event) => {
+          if (event.key === "Enter") event.currentTarget.blur();
+        }}
+      />
+    </Row>
+  );
+}
+
+/** A checkbox that can show "mixed" (some of the selection have it). */
+function Check(props: { label: string; value: boolean | "mixed" | undefined; onCommit: (value: boolean) => void }) {
+  return (
+    <label class="edit-check">
+      <input
+        type="checkbox"
+        checked={props.value === true}
+        ref={(input) => createEffect(() => (input.indeterminate = props.value === "mixed"))}
+        onChange={(event) => props.onCommit(event.currentTarget.checked)}
+      />
+      <span>{props.label}</span>
+    </label>
+  );
+}
+
+function SelectField(props: {
+  label: string;
+  value: string;
+  options: Array<[string, string]>;
+  onCommit: (value: string) => void;
+}) {
+  return (
+    <Row label={props.label}>
+      <select value={props.value} onChange={(event) => props.onCommit(event.currentTarget.value)}>
+        <Show when={props.value === "mixed"}>
+          <option value="mixed">{m.inspectorMixed()}</option>
+        </Show>
+        <For each={props.options}>{([value, label]) => <option value={value}>{label}</option>}</For>
+      </select>
+    </Row>
+  );
+}
+
+// ---- Song and track --------------------------------------------------------------------------
+
+function SongFields(props: { app: AppStore }) {
+  const data = useInspection();
+  const field = (key: "title" | "subtitle" | "artist" | "album" | "copyright" | "tabber", label: () => string) => (
+    <TextField label={label()} value={data()?.song[key] ?? ""} onCommit={(v) => void change(props.app, { song: { [key]: v } })} />
+  );
+  return (
+    <div class="edit-fields">
+      {field("title", () => m.inspectorSongTitle())}
+      {field("subtitle", () => m.inspectorSongSubtitle())}
+      {field("artist", () => m.inspectorSongArtist())}
+      {field("album", () => m.inspectorSongAlbum())}
+      {field("copyright", () => m.inspectorSongCopyright())}
+      {field("tabber", () => m.inspectorSongTabber())}
+    </div>
+  );
+}
+
+function AddTrack(props: { app: AppStore }) {
+  const [preset, setPreset] = createSignal<TrackPreset>("electricGuitar");
+  const names: Array<[TrackPreset, string]> = [
+    ["electricGuitar", m.trackPresetElectricGuitar()],
+    ["acousticGuitar", m.trackPresetAcousticGuitar()],
+    ["bass", m.trackPresetBass()],
+    ["drums", m.trackPresetDrums()],
+    ["piano", m.trackPresetPiano()],
+  ];
+  return (
+    <div class="edit-fields">
+      <SelectField label={m.inspectorAddTrackKind()} value={preset()} options={names} onCommit={(v) => setPreset(v as TrackPreset)} />
+      <button
+        type="button"
+        onClick={() => {
+          void change(props.app, {
+            addTrack: { preset: preset(), name: names.find(([id]) => id === preset())?.[1] ?? "" },
+          }, true);
+        }}
+      >
+        {m.inspectorAddTrack()}
+      </button>
+    </div>
+  );
+}
+
+function TrackFields(props: { app: AppStore }) {
+  const data = useInspection(true);
+  const track = () => data()?.track ?? null;
+  return (
+    <Show when={track()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
+      {(t) => (
+        <div class="edit-fields">
+          <TextField label={m.inspectorTrackName()} value={t().name} onCommit={(name) => void change(props.app, { track: { name } }, true)} />
+          <TextField
+            label={m.inspectorTrackShortName()}
+            value={t().shortName}
+            onCommit={(shortName) => void change(props.app, { track: { shortName } }, true)}
+          />
+          <Row label={m.inspectorTrackColor()}>
+            <input type="color" value={t().color} onChange={(event) => void change(props.app, { track: { color: event.currentTarget.value } }, true)} />
+          </Row>
+          <button
+            type="button"
+            onClick={() => void change(props.app, { removeTrack: t().id }, true)}
+            title={m.inspectorRemoveTrackTooltip()}
+          >
+            {m.inspectorRemoveTrack()}
+          </button>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+const NOTE_NAMES = ["C", "C♯", "D", "D♯", "E", "F", "F♯", "G", "G♯", "A", "A♯", "B"];
+const noteName = (midi: number): string => `${NOTE_NAMES[midi % 12]}${Math.floor(midi / 12) - 1}`;
+
+function TuningFields(props: { app: AppStore }) {
+  const data = useInspection(true);
+  const [keep, setKeep] = createSignal<"frets" | "pitches">("pitches");
+  const staff = () => data()?.track?.staves[0] ?? null;
+  const setString = (strings: number[]) => {
+    const s = staff();
+    if (s) void change(props.app, { tuning: { staff: s.id, strings, keep: keep() } }, true);
+  };
+  return (
+    <Show when={staff()}>
+      {(s) => (
+        <div class="edit-fields">
+          <For each={s().tuning.map((midi, k) => ({ midi, k })).reverse()}>
+            {({ midi, k }) => (
+              <Row label={m.inspectorString({ n: k + 1, note: noteName(midi) })}>
+                <span class="edit-stepper">
+                  <button type="button" aria-label={m.inspectorLower()} onClick={() => setString(s().tuning.map((v, j) => (j === k ? Math.max(0, v - 1) : v)))}>
+                    −
+                  </button>
+                  <output>{midi}</output>
+                  <button type="button" aria-label={m.inspectorRaise()} onClick={() => setString(s().tuning.map((v, j) => (j === k ? Math.min(127, v + 1) : v)))}>
+                    +
+                  </button>
+                </span>
+              </Row>
+            )}
+          </For>
+          <div class="edit-buttons">
+            <button type="button" onClick={() => setString([...s().tuning, Math.max(0, s().tuning[s().tuning.length - 1] + 5)])} disabled={s().tuning.length >= 12}>
+              {m.inspectorAddString()}
+            </button>
+            <button type="button" onClick={() => setString(s().tuning.slice(0, -1))} disabled={s().tuning.length <= 1}>
+              {m.inspectorRemoveString()}
+            </button>
+          </div>
+          <SelectField
+            label={m.inspectorKeep()}
+            value={keep()}
+            options={[
+              ["pitches", m.inspectorKeepPitches()],
+              ["frets", m.inspectorKeepFrets()],
+            ]}
+            onCommit={(v) => setKeep(v as "frets" | "pitches")}
+          />
+          <Row label={m.inspectorCapo()}>
+            <input
+              type="number"
+              min="0"
+              max="30"
+              value={s().capo}
+              onChange={(event) =>
+                void change(props.app, { capo: { staff: s().id, fret: Number(event.currentTarget.value), keep: keep() } }, true)
+              }
+            />
+          </Row>
+        </div>
+      )}
+    </Show>
+  );
+}
+
+// ---- The selection -----------------------------------------------------------------------------------
+
+function BeatFields(props: { app: AppStore }) {
+  const data = useInspection();
+  const beats = (): BeatsJson | null => data()?.beats ?? null;
+  const duration = (): DurationJson | "mixed" | undefined => beats()?.duration;
+  const asDuration = (d: DurationJson | "mixed" | undefined): DurationJson | null => (d && d !== "mixed" ? d : null);
+  return (
+    <Show when={beats()} fallback={<p class="pending">{m.inspectorNoBeats()}</p>}>
+      <div class="edit-fields">
+        <SelectField
+          label={m.inspectorValue()}
+          value={asDuration(duration())?.value ?? "mixed"}
+          options={VALUES.map((v): [string, string] => [v, valueLabel(v)])}
+          onCommit={(value) => {
+            const d = asDuration(duration());
+            void change(props.app, { duration: { value: value as NoteValueName, dots: d?.dots ?? 0, tuplet: d?.tuplet ?? null } });
+          }}
+        />
+        <SelectField
+          label={m.inspectorDots()}
+          value={String(asDuration(duration())?.dots ?? "mixed")}
+          options={[0, 1, 2].map((n): [string, string] => [String(n), String(n)])}
+          onCommit={(dots) => {
+            const d = asDuration(duration());
+            if (d) void change(props.app, { duration: { ...d, dots: Number(dots) } });
+          }}
+        />
+        <SelectField
+          label={m.inspectorTuplet()}
+          value={asDuration(duration()) ? (asDuration(duration())!.tuplet ? String(asDuration(duration())!.tuplet![0]) : "none") : "mixed"}
+          options={[
+            ["none", m.inspectorTupletNone()],
+            ["3", m.inspectorTriplet()],
+            ["5", m.paletteQuintuplet()],
+            ["7", m.paletteSeptuplet()],
+          ]}
+          onCommit={(value) => {
+            const d = asDuration(duration());
+            if (!d) return;
+            const normal = value === "3" ? 2 : 4;
+            void change(props.app, { duration: { ...d, tuplet: value === "none" ? null : [Number(value), normal] } });
+          }}
+        />
+        <SelectField
+          label={m.inspectorDynamic()}
+          value={beats()!.dynamic}
+          options={DYNAMIC_NAMES.map((d): [string, string] => [d, d])}
+          onCommit={(dynamic) => void change(props.app, { dynamic: dynamic as (typeof DYNAMIC_NAMES)[number] })}
+        />
+        <Check
+          label={m.inspectorRest()}
+          value={beats()!.rest}
+          onCommit={() => void editorApi().run("rest")}
+        />
+      </div>
+    </Show>
+  );
+}
+
+function NoteFields(props: { app: AppStore }) {
+  const data = useInspection();
+  const notes = (): NotesJson | null => data()?.notes ?? null;
+  const flag = (key: keyof NotesJson, label: () => string) => (
+    <Check
+      label={label()}
+      value={notes()![key] as boolean | "mixed"}
+      onCommit={(value) => void change(props.app, { noteEffects: { [key]: value } })}
+    />
+  );
+  return (
+    <Show when={notes()} fallback={<p class="pending">{m.inspectorNoNotes()}</p>}>
+      <div class="edit-fields edit-checks">
+        {flag("palmMute", () => m.cmdPalmMute())}
+        {flag("letRing", () => m.cmdLetRing())}
+        {flag("dead", () => m.cmdDeadNote())}
+        {flag("ghost", () => m.cmdGhostNote())}
+        {flag("vibrato", () => m.cmdVibrato())}
+        {flag("hammerPull", () => m.cmdHammerPull())}
+        {flag("tapped", () => m.inspectorTapped())}
+        {flag("tied", () => m.inspectorTied())}
+        {flag("staccato", () => m.inspectorStaccato())}
+        {flag("tenuto", () => m.inspectorTenuto())}
+        {flag("bend", () => m.cmdBend())}
+      </div>
+      <div class="edit-fields">
+        <SelectField
+          label={m.cmdAccent()}
+          value={notes()!.accent}
+          options={[
+            ["none", m.inspectorNone()],
+            ["accent", m.inspectorAccent()],
+            ["heavy", m.inspectorHeavyAccent()],
+          ]}
+          onCommit={(accent) => void change(props.app, { noteEffects: { accent: accent as "none" | "accent" | "heavy" } })}
+        />
+        <SelectField
+          label={m.cmdSlide()}
+          value={notes()!.slide}
+          options={[
+            ["none", m.inspectorNone()],
+            ["shift", m.inspectorSlideShift()],
+            ["legato", m.inspectorSlideLegato()],
+          ]}
+          onCommit={(slide) => void change(props.app, { noteEffects: { slide: slide as "none" | "shift" | "legato" } })}
+        />
+        <SelectField
+          label={m.cmdHarmonic()}
+          value={notes()!.harmonic === null ? "none" : String(notes()!.harmonic)}
+          options={[
+            ["none", m.inspectorNone()],
+            ["natural", m.inspectorHarmonicNatural()],
+            ["artificial", m.inspectorHarmonicArtificial()],
+            ["pinch", m.inspectorHarmonicPinch()],
+          ]}
+          onCommit={(harmonic) => void change(props.app, { noteEffects: { harmonic: harmonic === "none" ? null : harmonic } })}
+        />
+      </div>
+    </Show>
+  );
+}
+
+const KEYS: Array<[string, string]> = Array.from({ length: 15 }, (_, k): [string, string] => {
+  const accidentals = k - 7;
+  const names = ["C♭", "G♭", "D♭", "A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯"];
+  return [String(accidentals), `${names[k]} (${accidentals > 0 ? `${accidentals}♯` : accidentals < 0 ? `${-accidentals}♭` : "0"})`];
+});
+
+const FEELS: TripletFeel[] = ["none", "triplet8th", "triplet16th", "dotted8th", "dotted16th", "scottish8th", "scottish16th"];
+
+export function BarFields(props: { app: AppStore }) {
+  const data = useInspection();
+  const bar = (): BarJson | null => data()?.bar ?? null;
+  const [scope, setScope] = createSignal<"bar" | "untilNextChange">("untilNextChange");
+  return (
+    <Show when={bar()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
+      {(b) => (
+        <div class="edit-fields">
+          <p class="edit-bar-title">{m.inspectorBarNumber({ n: b().index + 1 })}</p>
+          <Row label={m.inspectorTimeSignature()}>
+            <span class="edit-pair">
+              <input
+                type="number"
+                min="1"
+                max="32"
+                value={b().timeSignature[0]}
+                aria-label={m.inspectorBeatsPerBar()}
+                onChange={(event) =>
+                  void change(props.app, { timeSignature: { value: [Number(event.currentTarget.value), b().timeSignature[1]], scope: scope() } })
+                }
+              />
+              <span>/</span>
+              <select
+                value={String(b().timeSignature[1])}
+                aria-label={m.inspectorBeatUnit()}
+                onChange={(event) =>
+                  void change(props.app, { timeSignature: { value: [b().timeSignature[0], Number(event.currentTarget.value)], scope: scope() } })
+                }
+              >
+                <For each={[1, 2, 4, 8, 16, 32]}>{(d) => <option value={String(d)}>{d}</option>}</For>
+              </select>
+            </span>
+          </Row>
+          <SelectField
+            label={m.inspectorKeySignature()}
+            value={String(b().keySignature.accidentals)}
+            options={KEYS}
+            onCommit={(v) =>
+              void change(props.app, { keySignature: { value: { accidentals: Number(v), minor: b().keySignature.minor }, scope: scope() } })
+            }
+          />
+          <Check
+            label={m.inspectorMinor()}
+            value={b().keySignature.minor}
+            onCommit={(minor) =>
+              void change(props.app, { keySignature: { value: { accidentals: b().keySignature.accidentals, minor }, scope: scope() } })
+            }
+          />
+          <SelectField
+            label={m.inspectorScope()}
+            value={scope()}
+            options={[
+              ["untilNextChange", m.inspectorScopeUntil()],
+              ["bar", m.inspectorScopeBar()],
+            ]}
+            onCommit={(v) => setScope(v as "bar" | "untilNextChange")}
+          />
+          <Row label={m.inspectorTempo()}>
+            <span class="edit-pair">
+              <input
+                type="number"
+                min="20"
+                max="400"
+                value={b().tempo?.beatsPerMinute ?? 120}
+                onChange={(event) =>
+                  void change(props.app, {
+                    tempo: {
+                      beatsPerMinute: Number(event.currentTarget.value),
+                      beatUnit: b().tempo?.beatUnit ?? [1, 4],
+                      ramp: b().tempo?.ramp ?? false,
+                    },
+                  })
+                }
+              />
+              <button
+                type="button"
+                disabled={b().tempoChangeHere === null}
+                title={m.inspectorTempoRemove()}
+                aria-label={m.inspectorTempoRemove()}
+                onClick={() => void change(props.app, { tempo: null })}
+              >
+                ×
+              </button>
+            </span>
+          </Row>
+          <TextField
+            label={m.inspectorSection()}
+            value={b().section?.name ?? ""}
+            onCommit={(name) =>
+              void change(props.app, { section: name === "" && !b().section?.letter ? null : { letter: b().section?.letter ?? "", name } })
+            }
+          />
+          <TextField
+            label={m.inspectorSectionLetter()}
+            value={b().section?.letter ?? ""}
+            onCommit={(letter) =>
+              void change(props.app, { section: letter === "" && !b().section?.name ? null : { letter, name: b().section?.name ?? "" } })
+            }
+          />
+          <Check label={m.inspectorRepeatStart()} value={b().repeatStart} onCommit={(repeatStart) => void change(props.app, { bar: { repeatStart } })} />
+          <Check
+            label={m.inspectorRepeatEnd()}
+            value={b().repeatEnd !== null}
+            onCommit={(on) => void change(props.app, { bar: { repeatEnd: on ? 2 : null } })}
+          />
+          <Check label={m.inspectorDoubleBar()} value={b().doubleBar} onCommit={(doubleBar) => void change(props.app, { bar: { doubleBar } })} />
+          <SelectField
+            label={m.inspectorTripletFeel()}
+            value={b().tripletFeel}
+            options={FEELS.map((f): [string, string] => [f, feelLabel(f)])}
+            onCommit={(f) => void change(props.app, { bar: { tripletFeel: f as TripletFeel } })}
+          />
+        </div>
+      )}
+    </Show>
+  );
+}
+
+const feelLabel = (f: TripletFeel): string =>
+  ({
+    none: m.inspectorNone(),
+    triplet8th: m.inspectorFeelTriplet8th(),
+    triplet16th: m.inspectorFeelTriplet16th(),
+    dotted8th: m.inspectorFeelDotted8th(),
+    dotted16th: m.inspectorFeelDotted16th(),
+    scottish8th: m.inspectorFeelScottish8th(),
+    scottish16th: m.inspectorFeelScottish16th(),
+  })[f];
+
+let registered = false;
+
+/** Registers the editing sections into the inspector (replacing the shell's read-only ones). */
+export function registerEditInspector(): void {
+  if (registered) return;
+  registered = true;
+  const hasTrack = (app: AppStore) => app.state.song.tracks.length > 0;
+  registerSection({
+    id: "song.info",
+    host: "inspector",
+    group: "song",
+    order: 10,
+    title: () => m.inspectorSongInfo(),
+    component: (p) => <SongFields app={p.app} />,
+    override: true,
+  });
+  registerSection({
+    id: "song.addTrack",
+    host: "inspector",
+    group: "song",
+    order: 25,
+    title: () => m.inspectorAddTrack(),
+    component: (p) => <AddTrack app={p.app} />,
+  });
+  registerSection({
+    id: "track.info",
+    host: "inspector",
+    group: "track",
+    order: 10,
+    title: () => m.inspectorTrackInfo(),
+    when: hasTrack,
+    component: (p) => <TrackFields app={p.app} />,
+    override: true,
+  });
+  registerSection({
+    id: "track.tuning",
+    host: "inspector",
+    group: "track",
+    order: 50,
+    title: () => m.inspectorTuning(),
+    when: (app) => hasTrack(app) && app.state.song.tracks[app.state.selection.track ?? 0]?.strings > 0,
+    component: (p) => <TuningFields app={p.app} />,
+    override: true,
+  });
+  registerSection({
+    id: "selection.beats",
+    host: "inspector",
+    group: "selection",
+    order: 10,
+    title: () => m.inspectorBeats(),
+    component: (p) => <BeatFields app={p.app} />,
+  });
+  registerSection({
+    id: "selection.notes",
+    host: "inspector",
+    group: "selection",
+    order: 20,
+    title: () => m.inspectorNotes(),
+    component: (p) => <NoteFields app={p.app} />,
+  });
+  registerSection({
+    id: "selection.bar",
+    host: "inspector",
+    group: "selection",
+    order: 30,
+    title: () => m.inspectorBar(),
+    component: (p) => <BarFields app={p.app} />,
+  });
+}

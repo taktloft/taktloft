@@ -1,0 +1,68 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The inspector's editing sections and the palette's bar controls. Theme tokens only. */
+
+.edit-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.edit-row {
+  display: grid;
+  grid-template-columns: minmax(6em, 40%) 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-row > span:first-child {
+  color: var(--muted);
+}
+
+.edit-row input[type="text"],
+.edit-row input[type="number"],
+.edit-row select {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.edit-row input[type="color"] {
+  width: 3em;
+  padding: 0;
+}
+
+.edit-check {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.edit-checks {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 2px 8px;
+}
+
+.edit-pair,
+.edit-stepper,
+.edit-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.edit-pair input {
+  width: 4.5em;
+}
+
+.edit-bar-title {
+  margin: 0;
+  font-weight: 600;
+}
+
+.palette-select {
+  height: 32px;
+  max-width: 6.5em;
+}

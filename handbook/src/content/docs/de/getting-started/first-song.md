@@ -77,6 +77,7 @@ Vertippt? <kbd>Strg</kbd>+<kbd>Z</kbd> macht es rückgängig, <kbd>Strg</kbd>+<k
 
 :::note
 Änderungen werden noch nicht gespeichert: Speichern kommt mit dem Editor (Meilenstein M2).
+Mehr zu Noten, Notenwerten, Pausen, Bindungen und Effekten: [Tabulatur eingeben](/de/how-to/enter-tab/).
 Alle Tastenkürzel stehen in der [Tastenkürzel-Referenz](/de/reference/keyboard-shortcuts/).
 :::
 

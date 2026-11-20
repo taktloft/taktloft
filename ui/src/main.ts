@@ -10,10 +10,16 @@ import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, setLanguage } from "./i18n";
+import { drumGridPanel, setDrumGridApi } from "./drumgrid";
+import { installEditor } from "./editor";
+import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
+import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
+import { registerBarPalette } from "./palette/bar-sections";
+import { registerEditPalette } from "./palette/edit-sections";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
-import { CommandKind, decodeAtlas } from "./protocol";
+import { decodeAtlas, EditCode } from "./protocol";
 import { DARK, LIGHT, Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
@@ -22,7 +28,7 @@ import { mixerPanel } from "./mixer/mixer";
 import { palettePanel } from "./palette/palette";
 import { installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
-import { popoutKeyHandlers, syncWindows } from "./shell/popout";
+import { syncWindows } from "./shell/popout";
 import { registerPanel, registerSection } from "./shell/registry";
 import { ViewMenu } from "./shell/viewmenu";
 import { dbText } from "./tracks";
@@ -145,6 +151,10 @@ const app = createAppStore(transport, actions, inserts, {
 registerPanel(palettePanel);
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
+// Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
+registerPanel(drumGridPanel);
+setDrumGridApi(editorApi());
+registerEditInspector();
 
 // The old "trackPanel" preference is gone: the track list lives in the inspector now.
 try {
@@ -307,7 +317,7 @@ async function togglePlay(): Promise<void> {
   // Looping: from the loop's first bar. Else from the cursor's bar, the selection's first
   // bar, or the first bar in view.
   const loop = view.looping ? view.loopRange() : null;
-  const bar = loop?.[0] ?? view.selection?.[0] ?? view.cursor?.column ?? view.visibleColumns()[0];
+  const bar = loop?.[0] ?? view.selectedBars()?.[0] ?? view.cursor?.column ?? view.visibleColumns()[0];
   try {
     await transport.play(bar, {
       speed: Number(speedSelect.value),
@@ -336,7 +346,7 @@ async function toggleLoop(): Promise<void> {
   // Looping without a selection loops the cursor's bar: show it.
   if (view.looping && !view.selection) {
     const range = view.loopRange();
-    if (range) view.selection = range;
+    if (range) view.selectBars(range[0], range[1]);
   }
   loopButton.setAttribute("aria-pressed", String(view.looping));
   view.requestDraw();
@@ -458,7 +468,11 @@ transport.onDrop(
 
 // ---- Track list and mixer state ----------------------------------------------------------
 
-view.onSystem = (system) => app.set("song", "tracks", reconcile(system.tracks));
+view.onSystem = (system) => {
+  app.set("song", "tracks", reconcile(system.tracks));
+  // Tracks were added or removed: the mixer follows.
+  if (system.tracks.length !== app.state.mixer.tracks.length && harness.ready) void refreshMixer();
+};
 
 /** Loads the mixer of the open song (it starts from the file, or what was saved for it). */
 async function refreshMixer(): Promise<void> {
@@ -515,91 +529,51 @@ void refreshInserts();
 
 // ---- Input -------------------------------------------------------------------------------
 
-/** The keys of the score and the song, for the main window and every pop-out window. */
-function handleGlobalKey(event: KeyboardEvent): void {
-  // `tagName`, not instanceof: the target may belong to a pop-out window (another realm).
-  const tag = (event.target as Element | null)?.tagName;
-  if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
-  // Space and Enter on a focused button press that button, nothing else.
-  if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
-  const action = resolve(event);
-  if (!action) return;
-  event.preventDefault();
-  const time = event.timeStamp;
-  switch (action.kind) {
-    case "digit":
-      void view.digit(action.digit, time);
-      break;
-    case "delete":
-      void view.remove(time);
-      break;
-    case "undo":
-      void view.history(CommandKind.Undo, time);
-      break;
-    case "redo":
-      void view.history(CommandKind.Redo, time);
-      break;
-    case "move": {
-      const from = view.cursor?.column;
-      view.move(action.dx, action.dy, action.bar);
-      if (action.extend && from !== undefined) view.extendSelection(from);
-      else if (!view.looping) view.clearSelection();
-      else view.dropAnchor();
-      break;
-    }
-    case "loop":
-      void toggleLoop();
-      break;
-    case "toggleView":
-      void toggleView();
-      break;
-    case "clearSelection":
-      view.clearSelection();
-      break;
-    case "zoom":
-      view.setZoom(view.zoom * action.factor);
-      break;
-    case "zoomReset":
-      view.setZoom(defaultZoom);
-      break;
-    case "play":
-      void togglePlay();
-      break;
-    case "open":
-      void chooseSong();
-      break;
-  }
-}
-window.addEventListener("keydown", handleGlobalKey);
-popoutKeyHandlers.push(handleGlobalKey);
+/** Filled in once the drum grid panel exists (see below). */
+const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 
-canvas.addEventListener("mousedown", (event) => {
-  const rect = canvas.getBoundingClientRect();
-  const from = view.cursor?.column;
-  view.click(event.clientX - rect.left, event.clientY - rect.top);
-  if (event.shiftKey && from !== undefined) view.extendSelection(from);
-  else if (!view.looping) view.clearSelection();
-  else view.dropAnchor();
-  canvas.focus();
+/** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
+const editor = installEditor(view, transport, {
+  togglePlay: () => void togglePlay(),
+  toggleLoop: () => void toggleLoop(),
+  toggleView: () => void toggleView(),
+  chooseSong: () => void chooseSong(),
+  zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
+  showMessage: (text) => showMessage(text),
+  drumGrid: () => drumGridHooks.show(),
 });
-canvas.addEventListener(
-  "wheel",
-  (event) => {
-    event.preventDefault();
-    const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientWidth : 1;
-    if (event.ctrlKey) {
-      const rect = canvas.getBoundingClientRect();
-      view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
-    } else if (event.shiftKey || view.isPage) {
-      view.scrollBy(0, (event.deltaY * pixels) / view.scale);
-    } else {
-      view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
-    }
-  },
-  { passive: false },
-);
-undoButton.addEventListener("click", () => void view.history(CommandKind.Undo, performance.now()));
-redoButton.addEventListener("click", () => void view.history(CommandKind.Redo, performance.now()));
+registerEditPalette(editor);
+registerBarPalette();
+setEditorApi(createEditorApi(view, transport, editor));
+
+// The inspector's selection group is there while the cursor is; the track follows the cursor.
+// The drum grid comes up the first time the cursor goes onto a drum staff.
+// The store follows the cursor only once typing pauses: updating it re-renders the
+// inspector's track sections, which on every keystroke broke the 8 ms budget (plan §5.1).
+let drumGridOffered = false;
+let cancelFollow: (() => void) | undefined;
+function followCursor(): void {
+  const cursor = view.cursor;
+  const model = cursor && view.system?.modelStaves[cursor.staff];
+  if ((app.state.inspector !== null) !== Boolean(cursor)) actions.setInspector(cursor ? { target: true } : null);
+  if (model && app.state.selection.track !== model.track) app.set("selection", "track", model.track);
+}
+view.onTarget(() => {
+  cancelFollow?.();
+  cancelFollow = whenIdle(followCursor);
+  const cursor = view.cursor;
+  const model = cursor && view.system?.modelStaves[cursor.staff];
+  if (model?.instrument === 1 && !drumGridOffered) {
+    drumGridOffered = true;
+    dock.show("drumgrid", false);
+    // Its tab comes to the front (the mixer's is in front of it), without taking the focus.
+    dock.api.getPanel("drumgrid")?.api.setActive();
+    canvas.focus();
+  }
+});
+
+undoButton.addEventListener("click", () => void view.history(EditCode.Undo, performance.now()));
+redoButton.addEventListener("click", () => void view.history(EditCode.Redo, performance.now()));
 zoomIn.addEventListener("click", () => view.setZoom(view.zoom * 1.25));
 zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
 new ResizeObserver(() => view.resize()).observe(canvas);
@@ -631,7 +605,7 @@ async function benchKeys(count: number) {
   view.latency.clear();
   for (let k = 0; k < count; k++) {
     const target = targets[k % targets.length];
-    view.setCursor({ staff: target.beat.staff, column: target.column, beat: target.beat.id, string: target.note.string });
+    view.setCursor(view.cursorOn(view.columns.get(target.column)!, target.beat, target.note.string));
     const digit = (target.note.fret + 1 + (k % 9)) % 10;
     window.dispatchEvent(new KeyboardEvent("keydown", { key: String(digit), code: `Digit${digit}` }));
     await view.enqueue(() => null, 0);
@@ -678,7 +652,7 @@ async function benchIpc(rounds = 200) {
 function startKeyboardTest(): void {
   const first = view.beatsWithNotes()[0];
   if (!first) return;
-  view.setCursor({ staff: first.beat.staff, column: first.column, beat: first.beat.id, string: first.note.string });
+  view.setCursor(view.cursorOn(view.columns.get(first.column)!, first.beat, first.note.string));
   view.requestDraw();
   const fret = () => {
     const found = view.cursorBeat();
@@ -708,8 +682,10 @@ function startKeyboardTest(): void {
 // For test harnesses (Playwright, the desktop app's --bench-keys).
 const harness = {
   view,
+  editor,
   app,
   dock,
+  editorApi: editorApi(),
   registerSection,
   benchKeys,
   benchIpc,

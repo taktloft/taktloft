@@ -1,0 +1,512 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The drum grid's API: a drum track's hits on a grid of steps (read), and one hit set or
+//! cleared (write, with the velocity). The grid writes fine-grained operations, not whole
+//! voices, so a bandmate's edits elsewhere in the same bar survive a merge.
+
+use std::time::Instant;
+
+use document::{BeatRef, NoteRef, Op, VoiceRef};
+use model::{
+    Beat, BeatProperties, Duration, Dynamic, Id, Note, NoteEffects, NotePitch, Score, Tuplet,
+    articulation,
+};
+use serde_json::{Value, json};
+use timing::Rational;
+
+use crate::api::{DrumGridRequest, DrumGridSet, dynamic_name, parse, parse_dynamic};
+use crate::edit::Problem;
+use crate::protocol::Extras;
+use crate::{Engine, Error, micros};
+
+fn step_of(step: [u32; 2]) -> Result<Rational, Error> {
+    if step[0] == 0 || step[1] == 0 {
+        return Err(Error::Request("a grid step needs a size".into()));
+    }
+    Ok(Rational::new(i64::from(step[0]), i64::from(step[1])))
+}
+
+/// `a / b` as a whole number, if it is one.
+fn quotient(a: Rational, b: Rational) -> Option<i64> {
+    let (num, den) = (a.num() * b.den(), a.den() * b.num());
+    (den != 0 && num % den == 0).then_some(num / den)
+}
+
+fn drum_staff(score: &Score, track: Id) -> Result<&model::Staff, Error> {
+    let track = score
+        .tracks
+        .iter()
+        .find(|t| t.id == track)
+        .ok_or(crate::not_found("track", track))?;
+    track
+        .staves
+        .first()
+        .ok_or_else(|| Error::Request("the track has no staff".into()))
+}
+
+/// The beats of a voice of a master bar, with their onsets in the bar.
+fn voice_beats(staff: &model::Staff, bar: usize, voice: u8) -> Vec<(Rational, Beat)> {
+    let mut at = Rational::ZERO;
+    staff
+        .bars
+        .get(bar)
+        .and_then(|b| b.voices.iter().find(|v| v.slot == voice))
+        .map(|v| {
+            v.beats
+                .iter()
+                .map(|beat| {
+                    let onset = at;
+                    at += beat.bar_fill();
+                    (onset, beat.clone())
+                })
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+fn velocity(beat: &Beat, note: &Note) -> Dynamic {
+    note.effects.dynamic.unwrap_or(beat.dynamic)
+}
+
+/// Writes `length` as durations, with a triplet if the plain notes can't (so a triplet grid
+/// works in a bar that has no triplets yet).
+fn decompose(length: Rational, prefer: Option<Tuplet>) -> Option<Vec<Duration>> {
+    let triplet = Some(Tuplet {
+        actual: 3,
+        normal: 2,
+    });
+    let order = if prefer.is_some() {
+        [prefer, None, triplet]
+    } else {
+        [None, triplet, None]
+    };
+    order
+        .into_iter()
+        .find_map(|tuplet| Duration::decompose(length, tuplet))
+}
+
+fn rest_beat(duration: Duration) -> Beat {
+    Beat::rest(
+        Id {
+            origin: 0,
+            counter: 0,
+        },
+        BeatProperties {
+            duration,
+            grace: None,
+            dynamic: Dynamic::MF,
+            stroke: None,
+            marks: model::BeatMarks::default(),
+        },
+    )
+}
+
+fn hit_beat(duration: Duration, piece: u16, effects: NoteEffects) -> Beat {
+    let mut beat = rest_beat(duration);
+    beat.notes.push(Note {
+        id: Id {
+            origin: 0,
+            counter: 0,
+        },
+        pitch: NotePitch::Drum { piece },
+        tied: false,
+        effects,
+    });
+    beat
+}
+
+fn hit_effects(dynamic: Dynamic, accent: bool) -> NoteEffects {
+    NoteEffects {
+        dynamic: Some(dynamic),
+        accent_flags: if accent { articulation::ACCENT } else { 0 },
+        ..NoteEffects::default()
+    }
+}
+
+impl Engine {
+    /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
+    /// `{"pieces": […], "bars": [{"id", "index", "steps", "timeSignature"}], "hits":
+    /// [{"bar", "step", "piece", "dynamic", "accent", "note"}], "offGrid": n}` (`bar` counts
+    /// from the first bar of the request). Hits that aren't on a step are counted, not shown.
+    pub fn drum_grid(&self, request: &str) -> Result<String, Error> {
+        let request: DrumGridRequest = parse(request)?;
+        let step = step_of(request.step)?;
+        let score = self.document.score();
+        let track_id = request.track.id()?;
+        let staff = drum_staff(score, track_id)?;
+        let track = score
+            .tracks
+            .iter()
+            .find(|t| t.id == track_id)
+            .ok_or(crate::not_found("track", track_id))?;
+        let mut bars = Vec::new();
+        let mut hits = Vec::new();
+        let mut off_grid = 0usize;
+        let last = (request.first_bar + request.bars).min(score.master_bars.len());
+        for index in request.first_bar..last {
+            let master = &score.master_bars[index];
+            let length = master.time_signature.bar_length();
+            let k = bars.len();
+            bars.push(json!({
+                "id": master.id.to_string(),
+                "index": index,
+                "steps": quotient(length, step).unwrap_or_else(|| {
+                    (length.num() * step.den()) / (length.den() * step.num())
+                }),
+                "timeSignature": [master.time_signature.numerator, master.time_signature.denominator],
+            }));
+            for (onset, beat) in voice_beats(staff, index, request.voice) {
+                if beat.grace.is_some() {
+                    continue;
+                }
+                for note in &beat.notes {
+                    let NotePitch::Drum { piece } = note.pitch else {
+                        continue;
+                    };
+                    match quotient(onset, step) {
+                        Some(at) => hits.push(json!({
+                            "bar": k,
+                            "step": at,
+                            "piece": piece,
+                            "dynamic": dynamic_name(velocity(&beat, note)),
+                            "accent": note.effects.accent_flags
+                                & (articulation::ACCENT | articulation::HEAVY_ACCENT) != 0,
+                            "note": note.id.to_string(),
+                        })),
+                        None => off_grid += 1,
+                    }
+                }
+            }
+        }
+        let pieces: Vec<Value> = track
+            .instrument
+            .drum_pieces
+            .iter()
+            .enumerate()
+            .map(|(k, p)| {
+                json!({"index": k, "name": p.name, "midi": p.midi_note, "line": p.staff_line})
+            })
+            .collect();
+        Ok(json!({
+            "pieces": pieces,
+            "bars": bars,
+            "hits": hits,
+            "offGrid": off_grid,
+        })
+        .to_string())
+    }
+
+    /// Sets (with its velocity) or clears one hit of the grid and answers with the update.
+    pub fn drum_grid_set(&mut self, request: &str) -> Result<Vec<u8>, Error> {
+        let started = Instant::now();
+        let request: DrumGridSet = parse(request)?;
+        let step = step_of(request.step)?;
+        let hit = request
+            .hit
+            .as_ref()
+            .map(|h| parse_dynamic(&h.dynamic).map(|d| (d, h.accent)))
+            .transpose()?;
+        let track_id = request.track.id()?;
+        let bar_id = request.bar.id()?;
+        let score = self.document.score();
+        let index = score
+            .master_bar_index(bar_id)
+            .ok_or(crate::not_found("bar", bar_id))?;
+        let staff = drum_staff(score, track_id)?;
+        let staff_id = staff.id;
+        let beats = voice_beats(staff, index, request.voice);
+        let length = score.master_bars[index].time_signature.bar_length();
+        let at = Rational::new(i64::from(request.index), 1) * step;
+        if at >= length {
+            return Err(Error::Request("that step is outside the bar".into()));
+        }
+        let voice = VoiceRef {
+            staff: staff_id,
+            bar: bar_id,
+            voice: request.voice,
+        };
+        let piece = request.piece;
+        // A refusal comes before any write: the group stays empty.
+        let mut refused = None;
+        let result = self.document.group(|doc| {
+            match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
+                Ok(()) => Ok(()),
+                Err(Error::Document(error)) => Err(error),
+                Err(other) => {
+                    refused = Some(other);
+                    Ok(())
+                }
+            }
+        });
+        let operation = micros(started);
+        let layout_started = Instant::now();
+        let (flags, columns) = self.relayout();
+        let layout_time = micros(layout_started);
+        if let Some(error) = refused {
+            return Err(error);
+        }
+        result?;
+        Ok(self.encode(
+            flags,
+            &columns,
+            operation,
+            layout_time,
+            started,
+            Extras::default(),
+        ))
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn write_hit(
+    doc: &mut document::Document,
+    voice: VoiceRef,
+    beats: &[(Rational, Beat)],
+    at: Rational,
+    step: Rational,
+    length: Rational,
+    piece: u16,
+    hit: Option<(Dynamic, bool)>,
+) -> Result<(), Error> {
+    let cannot = || Error::Rejected(Problem::CannotSplit, String::new());
+    let ref_of = |beat: Id| BeatRef { voice, beat };
+    let exact = beats
+        .iter()
+        .find(|(onset, b)| *onset == at && b.grace.is_none());
+    fn has_piece_in(b: &Beat, piece: u16) -> Option<&Note> {
+        b.notes
+            .iter()
+            .find(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece))
+    }
+    let Some((dynamic, accent)) = hit else {
+        // Clear the hit, then close up the rests it leaves.
+        let Some((_, beat)) = exact else {
+            return Ok(());
+        };
+        let Some(note) = has_piece_in(beat, piece) else {
+            return Ok(());
+        };
+        doc.apply(Op::RemoveNote {
+            note: NoteRef {
+                beat: ref_of(beat.id),
+                note: note.id,
+            },
+        })?;
+        let mut list: Vec<(Rational, Id, Duration, bool)> = beats
+            .iter()
+            .map(|(o, b)| {
+                (
+                    *o,
+                    b.id,
+                    b.duration,
+                    b.grace.is_none() && (b.id == beat.id && beat.notes.len() == 1 || b.is_rest()),
+                )
+            })
+            .collect();
+        merge_rests(doc, voice, &mut list)?;
+        return Ok(());
+    };
+    let effects = hit_effects(dynamic, accent);
+    if let Some((_, beat)) = exact {
+        match has_piece_in(beat, piece) {
+            Some(note) => {
+                doc.apply(Op::SetNoteEffects {
+                    note: NoteRef {
+                        beat: ref_of(beat.id),
+                        note: note.id,
+                    },
+                    effects: NoteEffects {
+                        dynamic: effects.dynamic,
+                        accent_flags: (note.effects.accent_flags
+                            & !(articulation::ACCENT | articulation::HEAVY_ACCENT))
+                            | effects.accent_flags,
+                        ..note.effects.clone()
+                    },
+                })?;
+            }
+            None => {
+                let id = doc
+                    .apply(Op::AddNote {
+                        beat: ref_of(beat.id),
+                        pitch: NotePitch::Drum { piece },
+                    })?
+                    .ok_or_else(cannot)?;
+                doc.apply(Op::SetNoteEffects {
+                    note: NoteRef {
+                        beat: ref_of(beat.id),
+                        note: id,
+                    },
+                    effects,
+                })?;
+            }
+        }
+        return Ok(());
+    }
+    let triplet = (step.den() % 3 == 0).then_some(Tuplet {
+        actual: 3,
+        normal: 2,
+    });
+    let covering = beats
+        .iter()
+        .enumerate()
+        .find(|(_, (onset, b))| b.grace.is_none() && *onset < at && at < *onset + b.bar_fill());
+    match covering {
+        Some((position, (onset, cover))) => {
+            // Split the beat that covers the step: what comes before it, the hit, the rest.
+            let end = *onset + cover.bar_fill();
+            let own = cover.duration.tuplet;
+            let before = decompose(at - *onset, own).ok_or_else(cannot)?;
+            let hit_length = step.min(end - at);
+            let hit_duration = decompose(hit_length, own.or(triplet))
+                .ok_or_else(cannot)?
+                .remove(0);
+            let after_length = end - at - hit_duration.length();
+            let after = if after_length.is_zero() {
+                Vec::new()
+            } else {
+                decompose(after_length, own).ok_or_else(cannot)?
+            };
+            let mut properties = cover.properties();
+            properties.duration = before[0];
+            doc.apply(Op::SetBeatProperties {
+                beat: ref_of(cover.id),
+                properties,
+            })?;
+            let mut insert: Vec<Beat> = before[1..].iter().map(|d| rest_beat(*d)).collect();
+            insert.push(hit_beat(hit_duration, piece, effects));
+            insert.extend(after.into_iter().map(rest_beat));
+            let next = beats.get(position + 1).map(|(_, b)| b.id);
+            doc.apply(Op::InsertBeats {
+                voice,
+                before: next,
+                beats: insert,
+            })?;
+        }
+        None => {
+            // Past the end of the voice (or an empty voice): rests up to the step, the hit,
+            // and rests to the end of the bar.
+            let fill: Rational = beats.iter().map(|(_, b)| b.bar_fill()).sum();
+            if fill > at {
+                return Err(cannot());
+            }
+            let mut insert = Vec::new();
+            if at > fill {
+                insert.extend(
+                    decompose(at - fill, triplet)
+                        .ok_or_else(cannot)?
+                        .into_iter()
+                        .map(rest_beat),
+                );
+            }
+            let hit_duration = decompose(step.min(length - at), triplet)
+                .ok_or_else(cannot)?
+                .remove(0);
+            insert.push(hit_beat(hit_duration, piece, effects));
+            let after = length - at - hit_duration.length();
+            if after > Rational::ZERO {
+                insert.extend(
+                    decompose(after, triplet)
+                        .ok_or_else(cannot)?
+                        .into_iter()
+                        .map(rest_beat),
+                );
+            }
+            doc.apply(Op::InsertBeats {
+                voice,
+                before: None,
+                beats: insert,
+            })?;
+        }
+    }
+    Ok(())
+}
+
+/// Joins neighbouring rests whose sum is one duration of at most a quarter note that starts
+/// where it fits (a value starts on a multiple of its own length), until nothing joins. `list` holds (onset, id,
+/// duration, is a rest now).
+fn merge_rests(
+    doc: &mut document::Document,
+    voice: VoiceRef,
+    list: &mut Vec<(Rational, Id, Duration, bool)>,
+) -> Result<(), Error> {
+    'again: loop {
+        for k in 0..list.len().saturating_sub(1) {
+            let (onset, id, duration, rest) = list[k];
+            let (_, next_id, next_duration, next_rest) = list[k + 1];
+            if !(rest && next_rest) || duration.tuplet != next_duration.tuplet {
+                continue;
+            }
+            let sum = duration.length() + next_duration.length();
+            let Some(parts) = Duration::decompose(sum, duration.tuplet) else {
+                continue;
+            };
+            // Up to a quarter note: the grid clears a hit, it doesn't rewrite the bar's rests.
+            if parts.len() != 1 || sum > Rational::new(1, 4) || quotient(onset, sum).is_none() {
+                continue;
+            }
+            // The first beat's other properties stay; the second one goes.
+            let beat = doc
+                .score()
+                .tracks
+                .iter()
+                .flat_map(|t| &t.staves)
+                .find(|s| s.id == voice.staff)
+                .and_then(|s| {
+                    s.bars.iter().find_map(|bar| {
+                        bar.voices
+                            .iter()
+                            .flat_map(|v| &v.beats)
+                            .find(|b| b.id == id)
+                    })
+                })
+                .cloned();
+            let Some(beat) = beat else {
+                return Ok(());
+            };
+            let mut properties = beat.properties();
+            properties.duration = parts[0];
+            doc.apply(Op::SetBeatProperties {
+                beat: BeatRef { voice, beat: id },
+                properties,
+            })?;
+            doc.apply(Op::DeleteBeat {
+                beat: BeatRef {
+                    voice,
+                    beat: next_id,
+                },
+            })?;
+            list[k].2 = parts[0];
+            list.remove(k + 1);
+            continue 'again;
+        }
+        return Ok(());
+    }
+}
+
+impl Engine {
+    /// The sections of the song as JSON (for the arranger): `{"sections": [{"id", "letter",
+    /// "name", "firstBar", "bars"}]}`; a section runs to the next one, or the song's end.
+    pub fn sections(&self) -> String {
+        let score = self.document.score();
+        let sections: Vec<Value> = score
+            .sections
+            .iter()
+            .enumerate()
+            .map(|(k, s)| {
+                let end = score
+                    .sections
+                    .get(k + 1)
+                    .map_or(score.master_bars.len(), |n| n.first_bar);
+                json!({
+                    "id": s.id.to_string(),
+                    "letter": s.letter,
+                    "name": s.name,
+                    "firstBar": s.first_bar,
+                    "bars": end.saturating_sub(s.first_bar),
+                })
+            })
+            .collect();
+        json!({ "sections": sections }).to_string()
+    }
+}
