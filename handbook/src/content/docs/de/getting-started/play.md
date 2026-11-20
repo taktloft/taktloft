@@ -151,8 +151,18 @@ nachgebildet, und der Tonabnehmer folgt dem in der Guitar-Pro-Datei gespeicherte
 E-Bässe spielen dann durch einen eingebauten Verstärker mit Lautsprecherbox, ausgewählt nach
 dem in der Datei gespeicherten Klang (Verstärker und Effektpedale, sonst das Instrument):
 clean, Crunch, High Gain oder Bass. Eine verzerrte Stimme klingt also verzerrt, eine saubere
-bleibt sauber. Akustik- und Nylongitarren spielen ohne Verstärker. Alle anderen Instrumente spielen mit General-MIDI-Klängen
-aus der freien SoundFont *MuseScore General*, die mit den Installern kommt. Effekt-Plugins lassen sich
+bleibt sauber. Akustik- und Nylongitarren spielen ohne Verstärker. Schlagzeugspuren spielen das *Taktloft Rock
+Kit*, ein gesampeltes akustisches Rock-Schlagzeug mit mehreren Anschlagstärken und
+abwechselnden Schlägen je Trommel, damit ein schneller Wirbel nicht dasselbe Sample wiederholt.
+Es kennt halboffene Hi-Hats, Rimshots und abgedämpfte Becken ([Das
+Schlagzeug](/de/reference/drum-kit/)). Percussion-Spuren mit Congas, Kuhglocken und Ähnlichem,
+die das Kit nicht hat, behalten die General-MIDI-Klänge. Alle anderen Instrumente spielen mit
+General-MIDI-Klängen aus der freien SoundFont *MuseScore General*, die mit den Installern
+kommt. Eine Spur kann auch ein *Instrument-Plugin* spielen (einen Synthesizer oder ein
+Schlagzeug-Plugin wie EZdrummer): Sein Fenster öffnet sich aus Taktloft, und seine
+Einstellungen werden mit dem Song gespeichert. Instrument-Plugins gibt es zur Auswahl, sobald
+der nächste Schritt den Klang pro Spur bringt; bis dahin wählt Taktloft den Klang selbst.
+Effekt-Plugins lassen sich
 hinzufügen ([Plugins hinzufügen](#plugins-effekte-hinzufügen)). Hast du Taktloft aus dem Quellcode gebaut, bring die SoundFont zuerst an ihren Platz;
 siehe [Taktloft installieren](/de/getting-started/install/#klänge).
 

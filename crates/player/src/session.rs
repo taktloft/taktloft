@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the desktop app and `tools/devserver` share: finding and loading the SoundFont in
-//! the background, the player, and the status as a small JSON message for the UI.
+//! What the desktop app and `tools/devserver` share: finding and loading the SoundFont and the
+//! drum kit in the background, the player, what each track plays on (the SoundFont, the guitar
+//! engine, the drum kit or an instrument plugin, chosen per track and saved with the song), and
+//! the status as a small JSON message for the UI.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -15,9 +17,11 @@ use synth::SoundFont;
 
 use audio::MASTER;
 
-use crate::saved::{self, SavedInsert, SavedSong, SongKey};
+use crate::saved::{self, SavedInsert, SavedSong, SavedSound, SongKey};
+use crate::sounds::{Available, resolve};
 use crate::{
-    AudioStats, InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Status, initial_mix,
+    AudioStats, InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Sound, SoundChoice,
+    Status, initial_mix,
 };
 use crate::{Catalog, Meters};
 
@@ -82,6 +86,8 @@ enum Font {
 enum KitState {
     /// No kit was asked for.
     Unset,
+    /// There is no kit to be found.
+    Absent,
     Loading(Receiver<Result<Arc<sampler::Kit>, String>>),
     Ready(Arc<sampler::Kit>),
     Failed(String),
@@ -113,6 +119,12 @@ pub struct Session {
     /// The inserts as of the last full save, so a mixer change can be saved without asking
     /// every plugin for its state again.
     saved_inserts: Vec<SavedInsert>,
+    /// What each track of the open song plays on, by track (missing: automatic).
+    sounds: Vec<SoundChoice>,
+    /// Saved instrument plugins that couldn't be restored, kept for when they come back.
+    kept_sounds: Vec<SavedSound>,
+    /// The sounds as of the last full save (see `saved_inserts`).
+    saved_sounds: Vec<SavedSound>,
 }
 
 impl Session {
@@ -152,6 +164,9 @@ impl Session {
             kept: Vec::new(),
             missing: Vec::new(),
             saved_inserts: Vec::new(),
+            sounds: Vec::new(),
+            kept_sounds: Vec::new(),
+            saved_sounds: Vec::new(),
         }
     }
 
@@ -173,6 +188,9 @@ impl Session {
         self.kept.clear();
         self.missing.clear();
         self.saved_inserts.clear();
+        self.sounds.clear();
+        self.kept_sounds.clear();
+        self.saved_sounds.clear();
         let (Some(dir), Some(key)) = (&self.settings_dir, &self.song) else {
             return;
         };
@@ -189,6 +207,112 @@ impl Session {
             .collect();
         self.restore_inserts(score, inserts);
         self.saved_inserts = self.current_inserts();
+        let sounds: Vec<SavedSound> = song
+            .sounds
+            .into_iter()
+            .filter(|s| s.track < score.tracks.len())
+            .collect();
+        self.restore_sounds(score, sounds);
+        self.saved_sounds = self.current_sounds();
+    }
+
+    /// Takes the saved sounds of the tracks back; instrument plugins are loaded again with
+    /// their state, and those that can't be are remembered by name.
+    fn restore_sounds(&mut self, score: &Score, sounds: Vec<SavedSound>) {
+        if sounds
+            .iter()
+            .any(|s| matches!(s.choice, SoundChoice::Plugin(_)))
+        {
+            self.wait_for_scan();
+        }
+        for item in sounds {
+            let SoundChoice::Plugin(key) = &item.choice else {
+                self.set_choice(score, item.track, item.choice);
+                continue;
+            };
+            let loaded = match self.catalog().find_saved(key) {
+                Some(info) => self.load_instrument(score, item.track, Some(&info)),
+                None => Err("not installed".to_string()),
+            };
+            match loaded {
+                Ok(()) => {
+                    self.set_choice(score, item.track, item.choice.clone());
+                    if let (Some(player), Some(state)) = (&self.player, &item.state)
+                        && let Some(view) = player.inserts().instrument(item.track, &[])
+                    {
+                        player.inserts().load_state(view.id, state);
+                    }
+                }
+                Err(_) => {
+                    self.missing.push(item.name.clone());
+                    self.kept_sounds.push(item);
+                }
+            }
+        }
+    }
+
+    /// Waits for a running plugin scan (a first scan, with no cache yet, takes seconds).
+    fn wait_for_scan(&mut self) {
+        let catalog = self.catalog().clone();
+        let mut waited = 0;
+        while catalog.is_scanning() && waited < 1200 {
+            std::thread::sleep(std::time::Duration::from_millis(50));
+            waited += 1;
+        }
+    }
+
+    /// Remembers that `track` plays `choice` (no check, no restart).
+    fn set_choice(&mut self, score: &Score, track: usize, choice: SoundChoice) {
+        self.sounds.resize(score.tracks.len(), SoundChoice::Auto);
+        if let Some(slot) = self.sounds.get_mut(track) {
+            *slot = choice;
+        }
+    }
+
+    /// Loads `info` as the instrument of `track` (`None`: unloads it), if that changes
+    /// anything. Waits for the SoundFont and the kit (the player needs them).
+    fn load_instrument(
+        &mut self,
+        score: &Score,
+        track: usize,
+        info: Option<&plugins::PluginInfo>,
+    ) -> Result<(), String> {
+        let tracks = score.tracks.len();
+        if info.is_none()
+            && !self
+                .player
+                .as_ref()
+                .is_some_and(|p| p.inserts().instrument_tracks().contains(&track))
+        {
+            return Ok(());
+        }
+        let player = self.player()?;
+        player
+            .set_instrument_plugin(tracks, track, info)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The choices that aren't automatic, with the instrument plugins' state, and those
+    /// plugins that couldn't be restored.
+    fn current_sounds(&self) -> Vec<SavedSound> {
+        let mut sounds: Vec<SavedSound> = self
+            .sounds
+            .iter()
+            .enumerate()
+            .filter(|(_, c)| !matches!(c, SoundChoice::Auto | SoundChoice::Plugin(_)))
+            .map(|(track, choice)| SavedSound {
+                track,
+                choice: choice.clone(),
+                name: String::new(),
+                state: None,
+            })
+            .collect();
+        if let Some(player) = &self.player {
+            sounds.extend(player.inserts().export_instruments());
+        }
+        sounds.extend(self.kept_sounds.iter().cloned());
+        sounds.sort_by_key(|s| s.track);
+        sounds
     }
 
     /// Loads the saved inserts again; those that can't be loaded are remembered by name.
@@ -246,6 +370,7 @@ impl Session {
             return;
         }
         self.saved_inserts = self.current_inserts();
+        self.saved_sounds = self.current_sounds();
         self.write_settings();
     }
 
@@ -257,9 +382,11 @@ impl Session {
         let song = SavedSong {
             mix: self.mix.clone(),
             inserts: self.saved_inserts.clone(),
+            sounds: self.saved_sounds.clone(),
         };
         if song.mix.is_none()
             && song.inserts.is_empty()
+            && song.sounds.is_empty()
             && !saved::file_for(dir, &key.path).exists()
         {
             return;
@@ -278,6 +405,7 @@ impl Session {
     /// inserts start empty.
     pub fn reset_mixer(&mut self) {
         self.mix = None;
+        self.sounds.clear();
         if let Some(player) = &mut self.player {
             player.reset_inserts();
         }
@@ -439,12 +567,10 @@ impl Session {
     }
 
     /// Starts loading the drum kit (from [`find_kit`]) on another thread; `None` records that
-    /// there is none. Drums don't play it yet (ADR 0006, step 3).
+    /// there is none. Drum tracks play it once it has loaded ([`Session::player`] waits).
     pub fn load_kit(&mut self, path: Option<PathBuf>) {
         self.kit = match path {
-            None => KitState::Failed(format!(
-                "no drum kit found: put {KIT_FILE} into a folder \"sounds\" next to the program, or name one in {KIT_VARIABLE}"
-            )),
+            None => KitState::Absent,
             Some(path) => {
                 let (send, receive) = channel();
                 std::thread::spawn(move || {
@@ -486,6 +612,9 @@ impl Session {
         match &self.kit {
             KitState::Ready(kit) => Ok(Arc::clone(kit)),
             KitState::Failed(error) => Err(error.clone()),
+            KitState::Absent => Err(format!(
+                "no drum kit found: put {KIT_FILE} into a folder \"sounds\" next to the program, or name one in {KIT_VARIABLE}"
+            )),
             _ => Err("no drum kit was asked for".into()),
         }
     }
@@ -612,16 +741,20 @@ impl Session {
         }
     }
 
-    /// The player, once the SoundFont has loaded (waits for it).
+    /// The player, once the SoundFont and the drum kit have loaded (waits for them; a kit that
+    /// failed to load is no kit, and drums play on the SoundFont).
     fn player(&mut self) -> Result<&mut Player, String> {
         self.wait_for_font()?;
-        match &self.font {
-            Font::Ready(font) => Ok(self
+        let kit = self.wait_for_kit().ok();
+        let player = match &self.font {
+            Font::Ready(font) => self
                 .player
-                .get_or_insert_with(|| Player::new(font.clone(), self.request.clone()))),
-            Font::Failed(error) => Err(error.clone()),
+                .get_or_insert_with(|| Player::new(font.clone(), self.request.clone())),
+            Font::Failed(error) => return Err(error.clone()),
             Font::Loading(_) => unreachable!(),
-        }
+        };
+        player.set_kit(kit);
+        Ok(player)
     }
 
     /// Gets playback of `score` ready (see [`Player::prepare`]), so that the first play
@@ -629,6 +762,7 @@ impl Session {
     pub fn prepare(&mut self, score: &Score) -> Result<(), String> {
         let settings = Settings {
             mix: Some(self.mixer(score).clone()),
+            sounds: self.sounds.clone(),
             ..Settings::default()
         };
         self.player()?
@@ -644,16 +778,230 @@ impl Session {
     ) -> Result<(), String> {
         let settings = Settings {
             mix: Some(self.mixer(score).clone()),
+            sounds: self.sounds.clone(),
             ..settings.clone()
         };
         let started = Instant::now();
-        let player = self.player()?;
+        let _ = self.wait_for_font();
         let font_wait = started.elapsed();
+        let started = Instant::now();
+        let _ = self.wait_for_kit();
+        let kit_wait = started.elapsed();
+        let player = self.player()?;
         let played = player
             .play(score, from_bar, &settings)
             .map_err(|e| e.to_string());
         player.times.font_wait = font_wait;
+        player.times.kit_wait = kit_wait;
         played
+    }
+
+    // Sounds and instruments (M2)
+
+    /// What each track of the open song plays on, by track (shorter than the song: the rest
+    /// is automatic).
+    pub fn sound_choices(&self) -> &[SoundChoice] {
+        &self.sounds
+    }
+
+    /// Makes track `track` of `score` play `choice`, and saves it with the song. A plugin is
+    /// looked up in the catalog (waiting for a running scan) and loaded, which takes as long as
+    /// the plugin needs. If the music plays, it starts again from the bar it was at (the
+    /// instruments change, so the graph is built anew); else the next play uses it.
+    pub fn set_track_sound(
+        &mut self,
+        score: &Score,
+        track: usize,
+        choice: SoundChoice,
+    ) -> Result<(), String> {
+        let t = score
+            .tracks
+            .get(track)
+            .ok_or_else(|| "the song has no such track".to_string())?;
+        crate::sounds::validate(t, &choice)?;
+        let info =
+            match &choice {
+                SoundChoice::Plugin(key) => {
+                    if self.catalog().find(key).is_none() {
+                        self.wait_for_scan();
+                    }
+                    Some(self.catalog().find(key).ok_or_else(|| {
+                        "that plugin is not in the list (scan again?)".to_string()
+                    })?)
+                }
+                _ => None,
+            };
+        if choice == SoundChoice::Kit {
+            // Waits for the kit; without one there is nothing to choose.
+            let player = self.player()?;
+            if player.available().kit_keys.is_none() {
+                return Err("the drum kit isn't installed".into());
+            }
+        }
+        // Where the music plays now, to go on from there.
+        let restart = self.player.as_mut().and_then(|p| match p.status() {
+            Status::Playing(cursor) => p.active().map(|(_, s)| (cursor.bar, s.clone())),
+            Status::CountIn { .. } => p.active().cloned(),
+            Status::Stopped => None,
+        });
+        let loaded = self.load_instrument(score, track, info.as_ref());
+        if let Err(error) = loaded {
+            // The plugin it had is gone.
+            if matches!(self.sounds.get(track), Some(SoundChoice::Plugin(_))) {
+                self.set_choice(score, track, SoundChoice::Auto);
+            }
+            return Err(error);
+        }
+        self.set_choice(score, track, choice);
+        self.kept_sounds.retain(|s| s.track != track);
+        self.save_settings();
+        match restart {
+            Some((bar, settings)) => {
+                let settings = Settings {
+                    count_in: false,
+                    ..settings
+                };
+                self.play(score, bar, &settings)?;
+            }
+            // The graph is rebuilt, so have it ready for the next play.
+            None if self.player.is_some() => {
+                let _ = self.prepare(score);
+            }
+            None => {}
+        }
+        Ok(())
+    }
+
+    /// Opens (or closes) the window of the instrument plugin of `track`.
+    pub fn set_sound_editor(&mut self, track: usize, open: bool) -> Result<(), String> {
+        let player = self
+            .player
+            .as_mut()
+            .ok_or("the track has no instrument plugin")?;
+        let id = player
+            .inserts()
+            .instrument(track, &[])
+            .map(|v| v.id)
+            .ok_or("the track has no instrument plugin")?;
+        self.set_insert_editor(id, open)
+    }
+
+    /// The sounds of `score` as JSON, for the inspector:
+    ///
+    /// ```text
+    /// {"kit":{"state":"ready|loading|missing|failed"},"scanning":false,
+    ///  "instruments":[{"key":"…","name":"Surge XT","vendor":"…","format":"CLAP","drum":false}],
+    ///  "tracks":[{"choice":"auto","plays":"guitar","options":["auto","guitar",…],
+    ///             "amp":"crunch","coverage":null,"missing":null,
+    ///             "plugin":{"key":"…","name":"…","format":"CLAP","editor":true,"editorOpen":false}}]}
+    /// ```
+    ///
+    /// `plays` is what the track plays after settling "automatic" and any fallback (`guitar`,
+    /// `guitar-clean`, `soundfont`, `kit` or `plugin`); `options` are the choices the track
+    /// allows; `coverage` is the share of a drum track's notes the kit has sounds for (0 to 1).
+    /// Doesn't wait for anything.
+    pub fn sounds_json(&mut self, score: &Score) -> String {
+        self.kit_loading();
+        let kit_state = match &self.kit {
+            KitState::Ready(_) => "ready",
+            KitState::Loading(_) => "loading",
+            KitState::Unset | KitState::Absent => "missing",
+            KitState::Failed(_) => "failed",
+        };
+        let kit_keys = match &self.kit {
+            KitState::Ready(kit) => Some(kit.keys()),
+            _ => None,
+        };
+        let open = self
+            .player
+            .as_ref()
+            .map_or_else(Vec::new, |p| p.inserts().open_editors());
+        let available = Available {
+            kit_keys,
+            plugin_tracks: self
+                .player
+                .as_ref()
+                .map_or_else(Vec::new, |p| p.inserts().instrument_tracks()),
+        };
+        let settings = Settings {
+            sounds: self.sounds.clone(),
+            ..Settings::default()
+        };
+        let tracks: Vec<String> = (0..score.tracks.len())
+            .map(|i| {
+                let track = &score.tracks[i];
+                let sound = resolve(score, i, &settings, &available);
+                let (plays, amp) = match &sound {
+                    Sound::Guitar(_, Some(preset)) => ("guitar", Some(amp_name(*preset))),
+                    Sound::Guitar(_, None) => ("guitar-clean", None),
+                    Sound::SoundFont { .. } => ("soundfont", None),
+                    Sound::Kit => ("kit", None),
+                    Sound::Plugin { .. } => ("plugin", None),
+                };
+                let choice = match self.sounds.get(i) {
+                    Some(c) => c.kind(),
+                    None => "auto",
+                };
+                let mut options = vec!["auto"];
+                if ::guitar::score::setup(track).is_some() {
+                    options.extend(["guitar", "guitar-clean"]);
+                }
+                if kit_keys.is_some() && track.instrument.kind == model::InstrumentKind::Drums {
+                    options.push("kit");
+                }
+                options.extend(["soundfont", "plugin"]);
+                let options: Vec<String> = options.iter().map(|o| json_string(o)).collect();
+                let coverage = kit_keys
+                    .as_ref()
+                    .and_then(|keys| crate::sounds::drum_coverage(track, keys))
+                    .map_or("null".to_string(), |c| format!("{c:.4}"));
+                let missing = self
+                    .kept_sounds
+                    .iter()
+                    .find(|s| s.track == i)
+                    .map_or("null".to_string(), |s| json_string(&s.name));
+                let plugin = self
+                    .player
+                    .as_ref()
+                    .and_then(|p| p.inserts().instrument(i, &open))
+                    .map_or("null".to_string(), |v| {
+                        format!(
+                            r#"{{"key":{},"name":{},"format":"{}","editor":{},"editorOpen":{}}}"#,
+                            json_string(&v.key),
+                            json_string(&v.name),
+                            v.format.name(),
+                            v.has_editor,
+                            v.editor_open
+                        )
+                    });
+                format!(
+                    r#"{{"choice":"{choice}","plays":"{plays}","options":[{}],"amp":{},"coverage":{coverage},"missing":{missing},"plugin":{plugin}}}"#,
+                    options.join(","),
+                    amp.map_or("null".to_string(), json_string),
+                )
+            })
+            .collect();
+        let catalog = self.catalog();
+        let instruments: Vec<String> = catalog
+            .instruments()
+            .iter()
+            .map(|p| {
+                format!(
+                    r#"{{"key":{},"name":{},"vendor":{},"format":"{}","drum":{}}}"#,
+                    json_string(&crate::plugin_key(p)),
+                    json_string(&p.name),
+                    json_string(&p.vendor),
+                    p.format.name(),
+                    crate::catalog::is_drum(p)
+                )
+            })
+            .collect();
+        format!(
+            r#"{{"kit":{{"state":"{kit_state}"}},"scanning":{},"instruments":[{}],"tracks":[{}]}}"#,
+            catalog.is_scanning(),
+            instruments.join(","),
+            tracks.join(",")
+        )
     }
 
     pub fn pause(&mut self) {
@@ -681,6 +1029,15 @@ impl Session {
     /// The levels since the last call, for the level meters; `None` while nothing plays.
     pub fn meters(&self) -> Option<Meters> {
         self.player.as_ref().and_then(Player::meters)
+    }
+}
+
+fn amp_name(preset: amp::Preset) -> &'static str {
+    match preset {
+        amp::Preset::Clean => "clean",
+        amp::Preset::Crunch => "crunch",
+        amp::Preset::HighGain => "high-gain",
+        amp::Preset::Bass => "bass",
     }
 }
 

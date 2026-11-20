@@ -143,8 +143,16 @@ the pickup follows the one stored in the Guitar Pro file. Electric guitars and b
 play through a built-in amp with a speaker cabinet, chosen from the sound stored in the file
 (its amp and pedals, or else the instrument): clean, crunch, high gain or bass. A distorted
 part therefore sounds distorted, and a clean one stays clean. Acoustic and nylon-string
-guitars play without an amp. Every other instrument plays with General MIDI sounds from the free *MuseScore General* SoundFont,
-which comes with the installers. Effect plugins can be added
+guitars play without an amp. Drum tracks play the *Taktloft Rock Kit*, a sampled acoustic rock
+kit with several strengths and alternating hits for each drum, so a fast roll doesn't repeat
+the same sample. It knows half-open hi-hats, rim shots and cymbal chokes
+([The drum kit](/reference/drum-kit/)). Percussion tracks with congas, cowbells and the like,
+which the kit doesn't have, keep the General MIDI sounds. Every other instrument plays with
+General MIDI sounds from the free *MuseScore General* SoundFont, which comes with the
+installers. A track can also play an *instrument plugin* (a synthesizer, or a drum plugin
+such as EZdrummer): its window opens from Taktloft and its settings are saved with the song.
+Instrument plugins are offered once the next step brings the sound choice per track; until
+then Taktloft picks the sound itself. Effect plugins can be added
 ([Add plugins](#add-plugins-effects)). If you built Taktloft from source, put the
 SoundFont in place first; see
 [Install Taktloft](/getting-started/install/#sounds).

@@ -280,6 +280,7 @@ dependencies = [
  "anyhow",
  "audio",
  "clap",
+ "engine",
  "io-gp",
  "model",
  "playback",

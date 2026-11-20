@@ -51,6 +51,12 @@ pub fn key(info: &PluginInfo) -> String {
     )
 }
 
+/// Whether `info` is a drum instrument: its categories say "drum" (EZdrummer, Superior Drummer,
+/// Addictive Drums, ... list "Instrument|Drum" or similar).
+pub fn is_drum(info: &PluginInfo) -> bool {
+    info.categories.to_lowercase().contains("drum")
+}
+
 impl Catalog {
     /// The list from `cache` (if there is one); scans in the background if there is none.
     pub fn new(cache: Option<PathBuf>) -> Catalog {
@@ -110,6 +116,22 @@ impl Catalog {
     /// Every plugin found, effects and instruments.
     pub fn plugins(&self) -> Vec<PluginInfo> {
         self.state.lock().unwrap().plugins.clone()
+    }
+
+    /// The instruments found (CLAP and VST3 plugins the scan calls instruments), drum plugins
+    /// first, then by name.
+    pub fn instruments(&self) -> Vec<PluginInfo> {
+        let mut list: Vec<PluginInfo> = self
+            .state
+            .lock()
+            .unwrap()
+            .plugins
+            .iter()
+            .filter(|p| p.kind == Kind::Instrument)
+            .cloned()
+            .collect();
+        list.sort_by_key(|p| (!is_drum(p), p.name.to_lowercase()));
+        list
     }
 
     /// The plugin a song saved under `saved_key`: the one with that [`key`], else one with the
@@ -254,6 +276,28 @@ mod tests {
             kind: Kind::Effect,
             categories: "fx|reverb".into(),
         }
+    }
+
+    #[test]
+    fn instruments_are_listed_with_drum_plugins_first() {
+        let mut synth = info(Format::Clap, "Zebra", "/a/zebra.clap");
+        synth.kind = Kind::Instrument;
+        synth.categories = "instrument|synthesizer".into();
+        let mut drums = info(Format::Vst3, "Zonk Drummer", "/b/zonk.vst3");
+        drums.kind = Kind::Instrument;
+        drums.categories = "Instrument|Drum".into();
+        let effect = info(Format::Clap, "Room", "/a/room.clap");
+        let catalog = Catalog {
+            state: Arc::new(Mutex::new(State {
+                plugins: vec![synth, effect, drums],
+                ..State::default()
+            })),
+            cache: None,
+        };
+        let names: Vec<String> = catalog.instruments().into_iter().map(|p| p.name).collect();
+        assert_eq!(names, ["Zonk Drummer", "Zebra"]);
+        assert!(is_drum(&catalog.instruments()[0]));
+        assert!(!is_drum(&catalog.instruments()[1]));
     }
 
     #[test]

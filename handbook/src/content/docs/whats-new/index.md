@@ -7,9 +7,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
-- The installers now include the *Taktloft Rock Kit*, a sampled acoustic drum kit made from
-  *MuldjordKit3* by Lars Muldjord (CC BY 4.0). Taktloft loads it at start; drums will play it
-  in the next version. `--check-sounds` reports it, and the credits are in
+- Behind the scenes, any VST3 or CLAP instrument can now be the sound of a track (a synth, or a
+  drum plugin with General MIDI drum notes), saved with the song; the choice appears in the
+  inspector in the next step ([Play a song](/getting-started/play/#sound)).
+- Drums now play the *Taktloft Rock Kit*, a sampled acoustic drum kit made from
+  *MuldjordKit3* by Lars Muldjord (CC BY 4.0), with half-open hi-hats, rim shots and chokes
+  ([The drum kit](/reference/drum-kit/)). Percussion the kit doesn't have stays on the General
+  MIDI sound. The installers include the kit and Taktloft loads it at start;
+  `--check-sounds` reports it, and the credits are in
   [Credits and licences](/reference/credits/) and in the installer's `licenses` folder
   ([Install Taktloft](/getting-started/install/)).
 - A console mixer: a panel along the bottom with a channel strip per track (insert slots, pan

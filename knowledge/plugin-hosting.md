@@ -134,6 +134,15 @@ All **verified**: own measurement, devserver with the player's inserts, Linux, 2
   `surge-xt-linux-1.3.4-pluginsonly.tar.gz` (contains "Surge XT Effects" as CLAP and VST3).
   Copy the bundles to `~/.clap` and `~/.vst3`; never commit them.
 
+### Instruments per track (M2, 2026-11-20)
+
+- Surge XT 1.3.4 (CLAP and VST3, Linux) plays a score track through the player's graph: notes
+  and velocities arrive, 0 allocations on the audio thread, median 1.3 % of a 128-frame block;
+  see [virtual-instruments](virtual-instruments.md). The instrument's processor is parked by
+  `Inserts` between graphs like an insert's, sharing the host thread and ids, so editor and state
+  requests work unchanged. **Verified** offline only; the editor window and the state round trip
+  of an instrument were not exercised on a display (no display in the test container).
+
 ### Plugin state (M1, 2026-11-17)
 
 - **CLAP**: `clack-extensions` 0.2.0's host-side `PluginState` saves into any `std::io::Write`

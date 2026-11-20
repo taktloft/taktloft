@@ -888,7 +888,7 @@ pub mod drums {
         ("High Tom (hit)", 2, 48),
         ("Crash high (hit)", -2, 49),
         ("High Floor Tom (hit)", 1, 50),
-        ("Ride (edge)", 0, 51),
+        ("Ride (middle)", 0, 51),
         ("China (hit)", -3, 52),
         ("Ride (bell)", 0, 53),
         ("Tambourine (hit)", 3, 54),
