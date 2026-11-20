@@ -1,0 +1,265 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Editing in the score (plan M2 editor core): keyboard entry, mouse, selection, clipboard,
+// bars, undo, and the keystroke latency. Needs `tools/devserver` with the demo song.
+//
+//   node scripts/editing.mjs [URL]
+//
+// Real key events and mouse input go through Chromium (Playwright), the same pipeline the
+// app's users have.
+
+import { chromium } from "playwright-core";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const context = await browser.newContext({
+  viewport: { width: 1500, height: 950 },
+  permissions: ["clipboard-read", "clipboard-write"],
+});
+const page = await context.newPage();
+page.on("console", (msg) => msg.type() === "error" && console.log("console error:", msg.text()));
+page.on("request", (r) => process.env.TRACE && r.url().includes("api/edit") && console.log("edit request", r.postDataBuffer()?.length, r.postDataBuffer()?.[1]));
+page.on("pageerror", (e) => console.log("page error:", e.message));
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+
+const results = [];
+function check(name, ok, detail) {
+  results.push({ name, ok });
+  console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
+}
+
+/** Waits for the queued edits and the frame after them. */
+const settle = () => page.evaluate(() => window.taktloft.view.enqueue(() => null, 0));
+async function key(combo) {
+  await page.keyboard.press(combo);
+  await settle();
+}
+/** The canvas moves when the message bar appears: ask again each time. */
+const at = async (x, y) => {
+  const box = await page.locator("#score").boundingBox();
+  return [box.x + x, box.y + y];
+};
+
+/** What the first guitar staff has in a bar: its beats left to right, voice 0 unless given. */
+const beats = (column, voice = 0, staff = 0) =>
+  page.evaluate(
+    ([column, voice, staff]) => {
+      const v = window.taktloft.view;
+      const c = v.columns.get(column);
+      if (!c) return null;
+      return c.beats
+        .filter((b) => b.staff === staff && b.voice === voice)
+        .sort((a, b) => a.x - b.x)
+        .map((b) => ({
+          rest: b.rest,
+          notes: Array.from({ length: b.noteCount }, (_, k) => ({ string: c.notes[b.firstNote + k].string, fret: c.notes[b.firstNote + k].fret })),
+        }));
+    },
+    [column, voice, staff],
+  );
+const cursor = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    const c = v.cursor;
+    return c && { column: c.column, voice: c.voice, string: c.string, endSlot: c.beat === null, staff: c.staff };
+  });
+const bars = () => page.evaluate(() => window.taktloft.view.system.masterBars.length);
+/** Page coordinates of a beat's string on the tab staff of model staff 0 in a column. */
+const where = (column, index, string) =>
+  page.evaluate(
+    ([column, index, string]) => {
+      const v = window.taktloft.view;
+      const system = v.system;
+      const tab = system.staves[system.modelStaves[0].tab];
+      const c = v.columns.get(column);
+      const list = c.beats.filter((b) => b.staff === 0 && b.voice === 0).sort((a, b) => a.x - b.x);
+      const beat = list[index];
+      const line = tab.lines - 1 - string;
+      return { x: (v.offsets[column] + beat.x - v.x) * v.scale, y: (tab.top + line * tab.lineSpacing - v.y) * v.scale };
+    },
+    [column, index, string],
+  );
+
+// Click the first note of the first guitar's tab staff, as the keyboard test does.
+const first = await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const system = v.system;
+  const tab = system.staves[system.modelStaves[0].tab];
+  const column = v.columns.get(0);
+  const beat = column.beats.find((b) => b.staff === 0 && b.noteCount > 0 && b.voice === 0);
+  const note = column.notes[beat.firstNote];
+  return {
+    x: (v.offsets[0] + beat.x - v.x) * v.scale,
+    y: (tab.top + (tab.lines - 1 - note.string) * tab.lineSpacing - v.y) * v.scale,
+    string: note.string,
+  };
+});
+await page.mouse.click(...(await at(first.x, first.y)));
+const barsBefore = await bars();
+
+// ---- Bars, end slot, typing ----------------------------------------------------------------
+await key("Control+Insert");
+check("Ctrl+Insert adds a bar", (await bars()) === barsBefore + 1);
+let c = await cursor();
+check("the cursor is at the end slot of the new bar", c?.endSlot === true && c.column === 0, c);
+await page.keyboard.press("0");
+await settle();
+await page.waitForTimeout(700);
+// The cursor stays on the beat it made; the right arrow goes on to the end slot.
+await key("ArrowRight");
+await page.keyboard.press("3");
+await settle();
+await page.waitForTimeout(700);
+await key("ArrowRight");
+await page.keyboard.press("5");
+await settle();
+let list = await beats(0);
+check("typing 0 3 5 at the end slot makes three beats", list?.length === 3, list);
+check("with those frets", list?.map((b) => b.notes[0]?.fret).join() === "0,3,5", list);
+c = await cursor();
+check("the cursor stays on the new beat", c?.endSlot === false, c);
+
+// ---- Two-digit frets at an end slot ----------------------------------------------------------
+await page.waitForTimeout(700);
+await key("End");
+await page.keyboard.press("1");
+await page.keyboard.press("2");
+await settle();
+list = await beats(0);
+check("1 2 quickly at the end slot makes one beat with fret 12", list?.length === 4 && list[3].notes[0]?.fret === 12, list);
+
+// ---- Rests, dots, ties, voices ---------------------------------------------------------------
+await key("End");
+await key("r");
+list = await beats(0);
+check("R at the end slot adds a rest", list?.length === 5 && list[4].rest === true, list);
+await key(".");
+await key("Shift+T");
+check("dot and triplet keep the beat", (await beats(0))?.length === 5);
+await key("t");
+await key("Control+2");
+c = await cursor();
+check("Ctrl+2 edits voice 2 (end slot)", c?.voice === 1 && c.endSlot === true, c);
+await page.keyboard.press("7");
+await settle();
+list = await beats(0, 1);
+check("typing in voice 2 starts it", list?.length === 1 && list[0].notes[0]?.fret === 7, list);
+await key("Control+1");
+await key("Control+z");
+await key("Control+z");
+
+// ---- Selection, copy and paste --------------------------------------------------------------------
+const start = await where(0, 0, first.string);
+await page.mouse.click(...(await at(start.x, start.y)));
+await key("Shift+ArrowRight");
+await key("Shift+ArrowRight");
+const selection = await page.evaluate(() => {
+  const s = window.taktloft.view.selection;
+  return s && { staves: s.staves, whole: s.wholeBars };
+});
+check("Shift+Right twice selects", selection?.staves?.length === 2, selection);
+const original = await beats(1);
+await key("Control+c");
+await page.waitForTimeout(300);
+const clip = await page.evaluate(() => navigator.clipboard.readText()).catch(() => "");
+check("Ctrl+C puts ASCII tab on the system clipboard", clip.includes("|") || clip.includes("-"), clip.slice(0, 40));
+await key("Control+ArrowRight");
+await key("Home");
+await key("Control+v");
+await page.waitForTimeout(300);
+console.log("after paste message:", await page.locator("#message-text").textContent());
+const pasted = await beats(1);
+const source = await beats(0);
+check(
+  "Ctrl+V overwrites with the copied frets",
+  pasted && source && pasted.slice(0, 3).map((b) => b.notes.map((n) => n.fret).join("/")).join() === source.slice(0, 3).map((b) => b.notes.map((n) => n.fret).join("/")).join(),
+  { original: original?.slice(0, 3), pasted: pasted?.slice(0, 3), source: source?.slice(0, 3), clip },
+);
+await key("Control+z");
+check("Ctrl+Z restores the bar", JSON.stringify(await beats(1)) === JSON.stringify(original));
+
+// ---- Mouse: double click and drag ---------------------------------------------------------------
+const spot = await where(0, 1, 5 > first.string ? first.string + 1 : first.string - 1);
+await page.mouse.dblclick(...(await at(spot.x, spot.y)));
+await settle();
+list = await beats(0);
+check("double click on a string adds a note", list?.[1]?.notes.length === 2, list?.[1]);
+const note = list[3].notes[0];
+const other = note.string === 0 ? 1 : note.string - 1;
+const from = await where(0, 3, note.string);
+const to = await where(0, 3, other);
+await page.waitForTimeout(600);
+console.log("hit at drag start:", JSON.stringify(await page.evaluate(([x, y]) => { const h = window.taktloft.view.hit(x, y); return h && { note: h.note?.fret, string: h.cursor.string, beat: h.cursor.beat !== null }; }, [from.x, from.y])));
+await page.mouse.move(...(await at(from.x, from.y)));
+await page.mouse.down();
+await page.mouse.move(...(await at((from.x + to.x) / 2, (from.y + to.y) / 2)), { steps: 4 });
+await page.mouse.move(...(await at(to.x, to.y)), { steps: 4 });
+await page.mouse.up();
+await settle();
+list = await beats(0);
+console.log("message:", await page.locator("#message-text").textContent());
+check("dragging a note to another string moves it", list?.[3]?.notes.some((n) => n.string === other) && !list[3].notes.some((n) => n.string === note.string && n.fret === note.fret), { note, other, now: list?.[3] });
+await key("Control+z");
+await key("Control+z");
+
+// ---- Rubber band ---------------------------------------------------------------------------------
+const band = await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const s = v.system;
+  const a = s.staves.find((k) => k.model === 0);
+  const b = [...s.staves].reverse().find((k) => k.model === 1);
+  return {
+    x0: (v.offsets[1] + 0.2 - v.x) * v.scale,
+    x1: (v.offsets[2] - 0.2 - v.x) * v.scale,
+    y0: (a.top - 2.5 - v.y) * v.scale,
+    y1: (b.top + (b.lines - 1) * b.lineSpacing - v.y) * v.scale,
+  };
+});
+await page.mouse.move(...(await at(band.x0, band.y0)));
+await page.mouse.down();
+await page.mouse.move(...(await at(band.x1, band.y1)), { steps: 6 });
+await page.mouse.up();
+const picked = await page.evaluate(() => window.taktloft.view.selection?.staves);
+check("rubber band over two staves selects both", picked && picked[1] - picked[0] >= 1, picked);
+
+// ---- Bars: duplicate and delete ------------------------------------------------------------------
+await page.evaluate(() => window.taktloft.view.selectBars(1, 1));
+const n = await bars();
+await key("Control+d");
+check("Ctrl+D duplicates the selected bar", (await bars()) === n + 1);
+await key("Control+z");
+check("undo takes the copy away", (await bars()) === n);
+await page.evaluate(() => window.taktloft.view.selectBars(1, 1));
+await key("Control+Delete");
+check("Ctrl+Delete deletes the bar", (await bars()) === n - 1, await page.locator("#message-text").textContent());
+await key("Control+z");
+check("undo brings it back", (await bars()) === n);
+
+// ---- Keystroke latency ----------------------------------------------------------------------------
+const latency = await page.evaluate(async () => {
+  const v = window.taktloft.view;
+  v.latency.clear();
+  const target = v.beatsWithNotes()[0];
+  v.setCursor(v.cursorOn(v.columns.get(target.column), target.beat, target.note.string));
+  for (let k = 0; k < 60; k++) {
+    window.dispatchEvent(new KeyboardEvent("keydown", { key: String(k % 10), code: `Digit${k % 10}` }));
+    await v.enqueue(() => null, 0);
+    await new Promise((r) => requestAnimationFrame(() => r()));
+  }
+  return { frame: v.latency.stats("frame"), response: v.latency.stats("response"), engine: v.latency.stats("engine") };
+});
+console.log("latency (ms): frame", JSON.stringify(latency.frame), "response", JSON.stringify(latency.response));
+// The frame time of a software renderer in a VM is one 60 Hz tick or more: only the
+// engine round trip is a check; the frame numbers are printed for the record.
+if (latency.response.p99 >= 8) console.log("WARN keystroke to engine answer p99 is", latency.response.p99, "ms (budget 8 ms; a busy VM may exceed it)");
+check("keystroke to engine answer p99 under 25 ms", latency.response.p99 < 25, latency.response);
+
+const failed = results.filter((r) => !r.ok).length;
+console.log(`${results.length - failed} of ${results.length} passed`);
+await browser.close();
+process.exit(failed ? 1 : 0);

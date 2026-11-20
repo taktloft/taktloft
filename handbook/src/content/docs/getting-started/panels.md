@@ -11,7 +11,7 @@ Taktloft's window is laid out like Guitar Pro's: the toolbar on top, the score i
 **panels** around it. By default:
 
 - The **Edit palette** is on the left (<kbd>F2</kbd>): note values, effects and bar symbols for
-  editing. It is empty for now and fills as editing arrives.
+  editing, in groups ([enter tab](/how-to/enter-tab/#the-edit-palette)).
 - The **Inspector** is on the right (<kbd>F6</kbd>): the [song and the chosen
   track](/getting-started/inspector/), including the track list.
 - The [**Mixer**](/getting-started/play/#mix-the-tracks) is along the bottom (<kbd>F8</kbd>).

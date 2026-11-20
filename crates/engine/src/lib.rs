@@ -620,6 +620,11 @@ impl Engine {
     }
 }
 
+/// What the editor needs to know about the engine, as JSON: `{"maxFret": n}`.
+pub fn editor_info() -> String {
+    format!("{{\"maxFret\":{MAX_FRET}}}")
+}
+
 /// Text as a JSON string literal.
 fn json_string(text: &str) -> String {
     let mut out = String::with_capacity(text.len() + 2);

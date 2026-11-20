@@ -17,7 +17,12 @@ pub struct Page {
 }
 
 pub fn generated() -> Vec<Page> {
-    vec![file_formats(Lang::En), file_formats(Lang::De)]
+    vec![
+        file_formats(Lang::En),
+        file_formats(Lang::De),
+        keyboard_shortcuts(Lang::En),
+        keyboard_shortcuts(Lang::De),
+    ]
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -106,6 +111,165 @@ fn file_formats(lang: Lang) -> Page {
     }
     Page {
         path: format!("{}reference/file-formats.md", lang.prefix()),
+        text,
+    }
+}
+
+// ---- Keyboard shortcuts, from ui/src/keymap.json -----------------------------------------------
+
+/// The key as a person reads it: `Ctrl+Shift+Z` becomes `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>`.
+fn key_html(spec: &str, lang: Lang) -> String {
+    let mut modifiers = Vec::new();
+    let mut rest = spec;
+    loop {
+        if let Some(tail) = rest.strip_prefix("Ctrl+").filter(|t| !t.is_empty()) {
+            modifiers.push(if lang == Lang::En { "Ctrl" } else { "Strg" });
+            rest = tail;
+        } else if let Some(tail) = rest.strip_prefix("Shift+").filter(|t| !t.is_empty()) {
+            modifiers.push(if lang == Lang::En {
+                "Shift"
+            } else {
+                "Umschalt"
+            });
+            rest = tail;
+        } else {
+            break;
+        }
+    }
+    let name = match (rest, lang) {
+        ("Space", Lang::De) => "Leertaste".to_string(),
+        ("Delete", Lang::De) => "Entf".to_string(),
+        ("Backspace", Lang::De) => "Rücktaste".to_string(),
+        ("Insert", Lang::De) => "Einfg".to_string(),
+        ("Home", Lang::De) => "Pos1".to_string(),
+        ("End", Lang::De) => "Ende".to_string(),
+        ("PageUp", Lang::De) => "Bild ↑".to_string(),
+        ("PageDown", Lang::De) => "Bild ↓".to_string(),
+        ("Enter", Lang::De) => "Eingabe".to_string(),
+        ("PageUp", Lang::En) => "Page up".to_string(),
+        ("PageDown", Lang::En) => "Page down".to_string(),
+        ("Escape", _) => "Esc".to_string(),
+        ("ArrowLeft", _) => "←".to_string(),
+        ("ArrowRight", _) => "→".to_string(),
+        ("ArrowUp", _) => "↑".to_string(),
+        ("ArrowDown", _) => "↓".to_string(),
+        (other, _) if other.starts_with("Digit") => other[5..].to_string(),
+        (other, _) if other.chars().count() == 1 => other.to_uppercase(),
+        (other, _) => other.to_string(),
+    };
+    modifiers
+        .into_iter()
+        .chain(std::iter::once(name.as_str()))
+        .map(|k| format!("<kbd>{k}</kbd>"))
+        .collect::<Vec<_>>()
+        .join("+")
+}
+
+/// A `show` entry such as `0 … 9` keeps its ellipsis between two keys.
+fn shown_html(entry: &str, lang: Lang) -> String {
+    entry
+        .split(" … ")
+        .map(|k| key_html(k, lang))
+        .collect::<Vec<_>>()
+        .join(" … ")
+}
+
+fn keyboard_shortcuts(lang: Lang) -> Page {
+    let ui = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../ui");
+    let read = |path: &str| -> serde_json::Value {
+        let text = std::fs::read_to_string(ui.join(path))
+            .unwrap_or_else(|e| panic!("reading ui/{path}: {e}"));
+        serde_json::from_str(&text).unwrap_or_else(|e| panic!("parsing ui/{path}: {e}"))
+    };
+    let keymap = read("src/keymap.json");
+    let messages = read(if lang == Lang::En {
+        "messages/en.json"
+    } else {
+        "messages/de.json"
+    });
+    let english = read("messages/en.json");
+    let (title, description, intro, columns, more, contexts) = match lang {
+        Lang::En => (
+            "Keyboard shortcuts",
+            "Every keyboard shortcut in Taktloft.",
+            "Shortcuts are matched on the character a key types, so they work on every keyboard \
+             layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, \
+             <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown.",
+            "| Keys | What it does |\n|---|---|\n",
+            "More",
+            [
+                ("score", "In the score"),
+                ("trackList", "In the track list (Inspector)"),
+                ("mixer", "In the mixer"),
+                ("panels", "Panels"),
+                ("palette", "In the edit palette"),
+                ("drumGrid", "In the drum grid"),
+            ],
+        ),
+        Lang::De => (
+            "Tastenkürzel",
+            "Alle Tastenkürzel in Taktloft.",
+            "Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren \
+             daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). \
+             Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.",
+            "| Tasten | Was sie tun |\n|---|---|\n",
+            "Mehr",
+            [
+                ("score", "In der Partitur"),
+                ("trackList", "In der Spurliste (Inspektor)"),
+                ("mixer", "Im Mixer"),
+                ("panels", "Bereiche"),
+                ("palette", "In der Bearbeitungspalette"),
+                ("drumGrid", "Im Schlagzeug-Raster"),
+            ],
+        ),
+    };
+    let header = "# SPDX-FileCopyrightText: 2026 Andreas Strasser\n\
+                  # SPDX-License-Identifier: CC-BY-4.0\n\
+                  # Generated by tools/docgen from ui/src/keymap.json and ui/messages: change those, not this page.\n";
+    let mut text =
+        format!("---\n{header}title: {title}\ndescription: {description}\n---\n\n{intro}\n");
+    let commands = keymap["commands"]
+        .as_array()
+        .expect("keymap.json: commands");
+    for (context, heading) in contexts {
+        write!(text, "\n## {heading}\n\n{columns}").unwrap();
+        for command in commands.iter().filter(|c| c["context"] == context) {
+            let id = command["id"].as_str().expect("keymap.json: id");
+            let docs = command["docs"]
+                .as_str()
+                .unwrap_or_else(|| panic!("keymap command {id} has no `docs`"));
+            let mut name = String::from("cmd");
+            name.extend(id.chars().next().unwrap().to_uppercase());
+            name.push_str(&id[1..]);
+            let description = messages[&name]
+                .as_str()
+                .or_else(|| english[&name].as_str())
+                .unwrap_or_else(|| panic!("keymap command {id} has no message {name}"));
+            let keys = command["show"]
+                .as_array()
+                .or_else(|| command["keys"].as_array())
+                .expect("keymap.json: keys");
+            let keys: Vec<String> = keys
+                .iter()
+                .map(|k| shown_html(k.as_str().unwrap(), lang))
+                .collect();
+            // German headings have German anchors: the German links go to the page.
+            let link = if lang == Lang::De {
+                format!("/de{}", docs.split('#').next().unwrap_or(docs))
+            } else {
+                docs.to_string()
+            };
+            writeln!(
+                text,
+                "| {} | {description} ([{more}]({link})) |",
+                keys.join(", ")
+            )
+            .unwrap();
+        }
+    }
+    Page {
+        path: format!("{}reference/keyboard-shortcuts.md", lang.prefix()),
         text,
     }
 }

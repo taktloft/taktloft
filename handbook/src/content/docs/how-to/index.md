@@ -5,6 +5,10 @@ title: How-to guides
 description: Step-by-step guides, one task per page.
 ---
 
-Each guide here explains one task from start to finish. They are added as the features they
-describe arrive. Until then, [Getting started](/getting-started/first-song/) covers everything
-Taktloft can do so far.
+Each guide here explains one task from start to finish.
+
+- [Enter tab with the keyboard](/how-to/enter-tab/)
+- [Edit with the mouse](/how-to/edit-with-the-mouse/)
+- [Copy and paste](/how-to/copy-and-paste/)
+- [Enter drums](/how-to/enter-drums/)
+- [Arrange sections](/how-to/arrange-sections/)

@@ -1,0 +1,509 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Editing the score with keyboard and mouse (plan M2 editor core, step 3): the keys of
+// keymap.json, mouse clicks, drags and double clicks, the clipboard. The engine applies the
+// Guitar Pro rules (crates/engine/src/edit); this file only says what was asked, at the cursor
+// or on the selection.
+
+import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
+import { m } from "./i18n";
+import { EDIT_KEEP_FRET, EditCode, encodeSelection, type Id, sameId } from "./protocol";
+import { popoutKeyHandlers } from "./shell/popout";
+import type { Transport } from "./transport";
+import { DIGIT_WINDOW_MS, type Pos, type ScoreView } from "./view";
+
+export interface EditorHooks {
+  togglePlay(): void;
+  toggleLoop(): void;
+  toggleView(): void;
+  chooseSong(): void;
+  /** Zooms the score by a factor, or back to the default size (null). */
+  zoom(factor: number | null): void;
+  showMessage(text: string): void;
+  /** Shows the drum grid and focuses it. */
+  drumGrid(): void;
+}
+
+/** What the palette and the inspector can do with the editor. */
+export interface EditorHandle {
+  /** Runs a score command of keymap.json by its id (what its key would do). */
+  run(commandId: string): void;
+  /** Runs an engine edit code by name with arguments (palette buttons without a key). */
+  edit(code: string, options: { a?: number; b?: number; c?: number }): void;
+  /** Selects whole bars, 0-based and inclusive. */
+  selectBars(first: number, last: number): void;
+}
+
+const CODES: Record<string, EditCode> = {
+  SetFret: EditCode.SetFret,
+  RemoveNote: EditCode.RemoveNote,
+  Undo: EditCode.Undo,
+  Redo: EditCode.Redo,
+  SetNoteValue: EditCode.SetNoteValue,
+  Longer: EditCode.Longer,
+  Shorter: EditCode.Shorter,
+  ToggleDot: EditCode.ToggleDot,
+  ToggleDoubleDot: EditCode.ToggleDoubleDot,
+  ToggleTuplet: EditCode.ToggleTuplet,
+  ToggleRest: EditCode.ToggleRest,
+  ToggleTie: EditCode.ToggleTie,
+  InsertBeat: EditCode.InsertBeat,
+  DeleteBeat: EditCode.DeleteBeat,
+  ToggleNoteEffect: EditCode.ToggleNoteEffect,
+  ToggleBeatEffect: EditCode.ToggleBeatEffect,
+  SetDynamic: EditCode.SetDynamic,
+  InsertBars: EditCode.InsertBars,
+  DeleteBars: EditCode.DeleteBars,
+  AddStaffPosition: EditCode.AddStaffPosition,
+  MoveNote: EditCode.MoveNote,
+  Paste: EditCode.Paste,
+  ClearSelection: EditCode.ClearSelection,
+  Duplicate: EditCode.Duplicate,
+};
+
+/** The commands that work on the selected beats when there is a selection. */
+const ON_SELECTION = new Set<EditCode>([
+  EditCode.RemoveNote,
+  EditCode.SetNoteValue,
+  EditCode.Longer,
+  EditCode.Shorter,
+  EditCode.ToggleDot,
+  EditCode.ToggleDoubleDot,
+  EditCode.ToggleTuplet,
+  EditCode.ToggleRest,
+  EditCode.ToggleTie,
+  EditCode.DeleteBeat,
+  EditCode.ToggleNoteEffect,
+  EditCode.ToggleBeatEffect,
+  EditCode.SetDynamic,
+  EditCode.DeleteBars,
+  EditCode.ClearSelection,
+]);
+
+/** What the user is told when a command did nothing (code of the engine's `Problem`). */
+export function problemText(code: number, detail: string): string {
+  switch (code) {
+    case 1:
+      return m.problemNoteOutOfRange({ detail });
+    case 2:
+      return m.problemNotInKit({ detail });
+    case 3:
+      return m.problemOccupied();
+    case 4:
+      return m.problemClipboardEmpty();
+    case 5:
+      return m.problemNothingSelected();
+    case 6:
+      return m.problemLastBar();
+    case 7:
+      return m.problemIncompatible();
+    case 8:
+      return m.problemLayered();
+    case 9:
+      return m.problemNoString();
+    case 10:
+      return m.problemRegionCrossesSection();
+    case 11:
+      return m.problemTooManyNotes();
+    case 12:
+      return m.problemCannotSplit();
+    case 13:
+      return m.problemLastTrack();
+    default:
+      return m.problemUnknown({ code: String(code) });
+  }
+}
+
+/** A drag of less than this many pixels is a click. */
+const DRAG_PIXELS = 4;
+
+export function installEditor(view: ScoreView, transport: Transport, hooks: EditorHooks): EditorHandle {
+  const canvas = view.canvas;
+
+  view.onProblem = (code, detail) => hooks.showMessage(problemText(code, detail));
+  void transport
+    .editorInfo()
+    .then((info) => (view.maxFret = info.maxFret))
+    .catch(() => undefined);
+
+  // ---- Clipboard -------------------------------------------------------------------------
+
+  /** The copy in progress: a paste typed right after it waits for it. */
+  let copying: Promise<unknown> = Promise.resolve();
+
+  function copy(): Promise<boolean> {
+    const done = copyNow();
+    copying = done;
+    return done;
+  }
+
+  async function copyNow(): Promise<boolean> {
+    const ref = view.selectionRef();
+    if (!ref) {
+      hooks.showMessage(m.problemNothingSelected());
+      return false;
+    }
+    try {
+      const result = await transport.copy(encodeSelection(ref));
+      try {
+        await navigator.clipboard.writeText(result.text);
+      } catch {
+        // The engine keeps the clip; pasting in this window works without the system clipboard.
+        hooks.showMessage(m.editClipboardDenied());
+      }
+      hooks.showMessage(m.editCopied({ bars: result.bars }));
+      return true;
+    } catch {
+      hooks.showMessage(m.problemNothingSelected());
+      return false;
+    }
+  }
+
+  async function paste(mode: number, time: number): Promise<void> {
+    await copying;
+    let text: string | undefined;
+    try {
+      text = await navigator.clipboard.readText();
+    } catch {
+      // No access to the system clipboard: the engine pastes its own clip.
+      text = undefined;
+    }
+    await view.edit(EditCode.Paste, time, { a: mode, text });
+  }
+
+  // ---- Drums: the first digit waits for a second one -----------------------------------------
+
+  /** A General MIDI drum number has two digits (27 to 87): the first digit waits for a second. */
+  let drumDigit: { value: number; timer: ReturnType<typeof setTimeout>; time: number } | null = null;
+
+  function flushDrumDigit(): void {
+    if (!drumDigit) return;
+    clearTimeout(drumDigit.timer);
+    const { value, time } = drumDigit;
+    drumDigit = null;
+    void view.edit(EditCode.SetFret, time, { a: value });
+  }
+
+  function typeDigit(digit: number, time: number): void {
+    const model = view.cursor && view.system?.modelStaves[view.cursor.staff];
+    if (model?.instrument !== 1) {
+      void view.type(digit, time);
+      return;
+    }
+    if (drumDigit && drumDigit.value * 10 + digit <= 127) {
+      const value = drumDigit.value * 10 + digit;
+      clearTimeout(drumDigit.timer);
+      drumDigit = null;
+      void view.edit(EditCode.SetFret, time, { a: value });
+      return;
+    }
+    flushDrumDigit();
+    drumDigit = { value: digit, time, timer: setTimeout(flushDrumDigit, DIGIT_WINDOW_MS) };
+  }
+
+  // ---- Commands --------------------------------------------------------------------------------
+
+  function sendEdit(action: Extract<Action, { kind: "edit" }>, time: number): void {
+    const code = CODES[action.code];
+    if (code === undefined) return;
+    const options: Parameters<ScoreView["edit"]>[2] = {
+      a: action.a,
+      b: action.b,
+      c: action.c,
+      flags: action.flags,
+      selection: ON_SELECTION.has(code),
+    };
+    if (code === EditCode.InsertBars) options.a = 1;
+    void view.edit(code, time, options);
+    // The beats and bars a selection covered are gone.
+    if (code === EditCode.DeleteBeat || code === EditCode.DeleteBars) view.clearSelection();
+  }
+
+  function duplicate(time: number): void {
+    const cursor = view.cursor;
+    if (!view.selection && cursor) view.selectBars(cursor.column, cursor.column);
+    const bars = view.selectedBars();
+    if (!bars) return;
+    // Duplicating works on whole bars: the selection grows to them.
+    view.selectBars(bars[0], bars[1]);
+    void view.edit(EditCode.Duplicate, time, { selection: true });
+  }
+
+  function perform(action: Resolved, time: number): void {
+    switch (action.kind) {
+      case "digit":
+        // Set by the key event: `digitOf` needs it.
+        break;
+      case "delete":
+        void view.edit(EditCode.RemoveNote, time, { selection: true });
+        break;
+      case "undo":
+        void view.history(EditCode.Undo, time);
+        break;
+      case "redo":
+        void view.history(EditCode.Redo, time);
+        break;
+      case "move": {
+        flushDrumDigit();
+        const anchor = view.anchorInfo();
+        view.move(action.dx, action.dy, action.bar);
+        if (action.extend && anchor) view.extendSelection(anchor);
+        else if (!view.looping) view.clearSelection();
+        break;
+      }
+      case "home":
+      case "end":
+        flushDrumDigit();
+        view.moveToEdge(action.kind === "end", action.song);
+        if (!view.looping) view.clearSelection();
+        break;
+      case "voice":
+        view.setVoice(action.voice);
+        break;
+      case "edit":
+        flushDrumDigit();
+        sendEdit(action, time);
+        break;
+      case "copy":
+        void copy();
+        break;
+      case "cut":
+        void copy().then((ok) => {
+          if (ok) void view.edit(EditCode.ClearSelection, time, { selection: true });
+        });
+        break;
+      case "paste":
+        void paste(action.mode, time);
+        break;
+      case "selectAll":
+        view.selectAll();
+        break;
+      case "duplicate":
+        duplicate(time);
+        break;
+      case "loop":
+        hooks.toggleLoop();
+        break;
+      case "toggleView":
+        hooks.toggleView();
+        break;
+      case "clearSelection":
+        view.clearSelection();
+        break;
+      case "zoom":
+        hooks.zoom(action.factor);
+        break;
+      case "zoomReset":
+        hooks.zoom(null);
+        break;
+      case "play":
+        hooks.togglePlay();
+        break;
+      case "open":
+        hooks.chooseSong();
+        break;
+      case "command":
+        if (action.id === "drumGrid") hooks.drumGrid();
+        break;
+    }
+  }
+
+  /** The keys of the score and the song, for the main window and every pop-out window. */
+  function handleKey(event: KeyboardEvent): void {
+    // `tagName`, not instanceof: the target may belong to a pop-out window (another realm).
+    const tag = (event.target as Element | null)?.tagName;
+    if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    // Space and Enter on a focused button press that button, nothing else.
+    if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
+    const action = resolve(event);
+    if (!action) return;
+    event.preventDefault();
+    if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
+    else perform(action, event.timeStamp);
+  }
+  window.addEventListener("keydown", handleKey);
+  popoutKeyHandlers.push(handleKey);
+
+  // ---- Mouse ---------------------------------------------------------------------------------
+
+  type Gesture =
+    | { kind: "note"; x: number; y: number; hit: NonNullable<ReturnType<ScoreView["hit"]>>; shift: boolean; dragging: boolean }
+    | { kind: "band"; x: number; y: number; dragging: boolean };
+  let gesture: Gesture | null = null;
+
+  const point = (event: MouseEvent): [number, number] => {
+    const rect = canvas.getBoundingClientRect();
+    return [event.clientX - rect.left, event.clientY - rect.top];
+  };
+
+  canvas.addEventListener("mousedown", (event) => {
+    if (event.button !== 0) return;
+    flushDrumDigit();
+    const [x, y] = point(event);
+    canvas.focus();
+    const hit = view.hit(x, y);
+    if (event.shiftKey) {
+      // Shift+click: the selection grows from where the cursor (or the selection) started.
+      const anchor = view.anchorInfo();
+      if (hit) view.setCursor(hit.cursor);
+      if (anchor) view.extendSelection(anchor);
+      return;
+    }
+    if (hit) view.setCursor(hit.cursor);
+    if (!view.looping) view.clearSelection();
+    view.requestDraw();
+    gesture = hit?.note
+      ? { kind: "note", x, y, hit, shift: false, dragging: false }
+      : { kind: "band", x, y, dragging: false };
+  });
+
+  window.addEventListener("mousemove", (event) => {
+    if (!gesture) return;
+    const [x, y] = point(event);
+    if (!gesture.dragging && Math.hypot(x - gesture.x, y - gesture.y) < DRAG_PIXELS) return;
+    gesture.dragging = true;
+    if (gesture.kind === "note") {
+      view.ghost = { x, y };
+    } else {
+      view.band = { x0: gesture.x, y0: gesture.y, x1: x, y1: y };
+    }
+    view.requestDraw();
+  });
+
+  window.addEventListener("mouseup", (event) => {
+    const current = gesture;
+    gesture = null;
+    view.ghost = null;
+    view.band = null;
+    if (!current?.dragging) {
+      view.requestDraw();
+      return;
+    }
+    const [x, y] = point(event);
+    if (current.kind === "note") moveNote(current.hit, x, y, event.shiftKey);
+    else rubberBand(current.x, current.y, x, y);
+    view.requestDraw();
+  });
+
+  /** Drops a dragged note on a place: another string of its beat, or another beat. */
+  function moveNote(from: NonNullable<ReturnType<ScoreView["hit"]>>, x: number, y: number, keepFret: boolean): void {
+    const target = view.hit(x, y);
+    const note = from.note;
+    if (!target || !note || target.cursor.staff !== from.cursor.staff) return;
+    const sourceCursor = view.cursorRef();
+    const staff = view.system?.modelStaves[from.cursor.staff];
+    if (!sourceCursor || !staff) return;
+    const source = { ...sourceCursor, staff: staff.id, bar: from.cursor.bar, voice: from.cursor.voice, beat: from.cursor.beat, string: from.cursor.string };
+    const sameSpot = sameId(target.cursor.bar, from.cursor.bar) && target.cursor.beat !== null && from.cursor.beat !== null && sameId(target.cursor.beat, from.cursor.beat) && target.cursor.string === from.cursor.string;
+    if (sameSpot) return;
+    void view.enqueue(
+      () => ({
+        code: EditCode.MoveNote,
+        cursor: source,
+        flags: keepFret ? EDIT_KEEP_FRET : 0,
+        target: {
+          bar: target.cursor.bar,
+          beat: target.cursor.beat,
+          voice: target.cursor.voice,
+          string: target.cursor.string,
+          fret: note.fret,
+        },
+      }),
+      performance.now(),
+    );
+  }
+
+  /** Selects the staves a dragged rectangle touches, from the first beat in it to the last. */
+  function rubberBand(x0: number, y0: number, x1: number, y1: number): void {
+    const system = view.system;
+    if (!system) return;
+    const [left, right] = [Math.min(x0, x1), Math.max(x0, x1)];
+    const [top, bottom] = [Math.min(y0, y1), Math.max(y0, y1)];
+    const scale = view.scale;
+    const worldTop = view.y + top / scale;
+    const worldBottom = view.y + bottom / scale;
+    // The staves whose band the rectangle touches (the horizontal view has one system).
+    const touched = new Set<number>();
+    const systemTop = view.isPage ? view.systemTop(Math.max(0, Math.floor((worldTop - 2) / view.pitch))) : 0;
+    for (const staff of system.staves) {
+      const staffTop = systemTop + staff.top - 1;
+      const staffBottom = systemTop + staff.top + (staff.lines - 1) * staff.lineSpacing + 1;
+      if (staffBottom >= worldTop && staffTop <= worldBottom) touched.add(staff.model);
+    }
+    if (touched.size === 0) return;
+    const worldLeft = view.x + left / scale;
+    const worldRight = view.x + right / scale;
+    let first: Pos | null = null;
+    let last: Pos | null = null;
+    const [from, to] = view.visibleColumns();
+    for (let c = from; c <= to; c++) {
+      const column = view.columns.get(c);
+      if (!column) continue;
+      const base = view.columnX(c);
+      for (const beat of [...column.beats].sort((a, b) => a.x - b.x)) {
+        if (!touched.has(beat.staff)) continue;
+        const bx = base + beat.x;
+        if (bx < worldLeft || bx > worldRight) continue;
+        const pos = { column: c, bar: column.bars[beat.bar].id as Id, beat: beat.id };
+        first ??= pos;
+        last = pos;
+      }
+    }
+    if (!first || !last) return;
+    view.selectRange(first, last, [Math.min(...touched), Math.max(...touched)]);
+  }
+
+
+  canvas.addEventListener("dblclick", (event) => {
+    const [x, y] = point(event);
+    const hit = view.hit(x, y);
+    const system = view.system;
+    if (!hit || !system) return;
+    const staff = system.staves[hit.drawn];
+    view.setCursor(hit.cursor);
+    const cursor = view.cursorRef();
+    if (!cursor) return;
+    const time = event.timeStamp;
+    if (staff.kind === 1) {
+      // A tab line: the note of the last fret typed.
+      void view.edit(EditCode.SetFret, time, { a: view.lastFret });
+    } else {
+      void view.edit(EditCode.AddStaffPosition, time, { a: Math.max(0, Math.min(255, hit.halfSpace + 64)) });
+    }
+  });
+
+  canvas.addEventListener(
+    "wheel",
+    (event) => {
+      event.preventDefault();
+      const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientWidth : 1;
+      if (event.ctrlKey) {
+        const rect = canvas.getBoundingClientRect();
+        view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
+      } else if (event.shiftKey || view.isPage) {
+        view.scrollBy(0, (event.deltaY * pixels) / view.scale);
+      } else {
+        view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
+      }
+    },
+    { passive: false },
+  );
+
+  return {
+    run(commandId: string): void {
+      const command = commandById(commandId);
+      if (!command) return;
+      if (command.kind === "digit") return;
+      perform(command, performance.now());
+    },
+    edit(code: string, options: { a?: number; b?: number; c?: number }): void {
+      flushDrumDigit();
+      sendEdit({ kind: "edit", code, ...options }, performance.now());
+    },
+    selectBars(first: number, last: number): void {
+      view.selectBars(first, last);
+    },
+  };
+}
+

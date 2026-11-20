@@ -1,0 +1,14 @@
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+title: Anleitungen
+description: Schritt-für-Schritt-Anleitungen, eine Aufgabe pro Seite.
+---
+
+Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
+
+- [Tabulatur mit der Tastatur eingeben](/de/how-to/enter-tab/)
+- [Mit der Maus bearbeiten](/de/how-to/edit-with-the-mouse/)
+- [Kopieren und Einfügen](/de/how-to/copy-and-paste/)
+- [Schlagzeug eingeben](/de/how-to/enter-drums/)
+- [Abschnitte arrangieren](/de/how-to/arrange-sections/)

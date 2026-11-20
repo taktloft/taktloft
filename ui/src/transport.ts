@@ -173,6 +173,24 @@ export interface Transport {
   changeInsert(id: number, change: InsertAction): Promise<InsertState>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
+  // Editing (M2)
+  /** Copies a selection (binary, `encodeSelection`) into the engine's clipboard; `text` is the
+   * ASCII tab for the system clipboard. Throws if there is nothing to copy. */
+  copy(selection: Uint8Array): Promise<CopyResult>;
+  /** What the editor needs to know about the engine. */
+  editorInfo(): Promise<EditorInfo>;
+}
+
+/** The answer to `copy` (`Engine::copy`). */
+export interface CopyResult {
+  text: string;
+  bars: number;
+  staves: number;
+}
+
+export interface EditorInfo {
+  /** The highest fret the keyboard accepts. */
+  maxFret: number;
 }
 
 interface TauriGlobal {
@@ -295,6 +313,13 @@ class TauriTransport implements Transport {
   }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
+  }
+  // Editing (M2)
+  async copy(selection: Uint8Array): Promise<CopyResult> {
+    return JSON.parse((await this.tauri.core.invoke("copy", selection)) as string) as CopyResult;
+  }
+  async editorInfo(): Promise<EditorInfo> {
+    return (await this.tauri.core.invoke("editor_info")) as EditorInfo;
   }
 }
 
@@ -474,6 +499,17 @@ class HttpTransport implements Transport {
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });
+  }
+  // Editing (M2)
+  async copy(selection: Uint8Array): Promise<CopyResult> {
+    const response = await fetch("api/copy", { method: "POST", body: selection as BodyInit });
+    if (!response.ok) throw new Error(`api/copy: ${response.status} ${await response.text()}`);
+    return (await response.json()) as CopyResult;
+  }
+  async editorInfo(): Promise<EditorInfo> {
+    const response = await fetch("api/editor-info");
+    if (!response.ok) throw new Error(`api/editor-info: ${response.status}`);
+    return (await response.json()) as EditorInfo;
   }
 }
 

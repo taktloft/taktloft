@@ -22,6 +22,10 @@
 //! POST /api/edit                   52-byte edit command → update; while music plays, the
 //!                                  edit is heard from the play position on (`Session::recue`,
 //!                                  in the background)
+//! POST /api/copy                   a selection (binary, `engine::edit`) → copies it into the
+//!                                  engine's clipboard; {"text": ASCII tab, "bars": n,
+//!                                  "staves": n}, or 400 if there is nothing to copy
+//! GET  /api/editor-info            {"maxFret": n}
 //! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
 //! POST /api/pause
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
@@ -303,6 +307,14 @@ fn serve(
                 }
                 Err(error) => (400, "text/plain", error.to_string().into_bytes()),
             },
+            // Editing (M2)
+            ("POST", "/api/copy") => match engine.lock().unwrap().copy(&body) {
+                Ok(json) => (200, "application/json", json.into_bytes()),
+                Err(error) => (400, "text/plain", error.to_string().into_bytes()),
+            },
+            ("GET", "/api/editor-info") => {
+                (200, "application/json", engine::editor_info().into_bytes())
+            }
             ("POST", "/api/play") => {
                 let bar = param("bar").unwrap_or(0.0) as usize;
                 let settings = player::settings_from(param);

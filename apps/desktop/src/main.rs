@@ -297,6 +297,24 @@ fn edit(
     Ok(response)
 }
 
+// ---- Editing (M2) ------------------------------------------------------------------------
+
+/// Copies a selection (raw bytes, `engine::edit`) into the engine's clipboard. Answers with
+/// JSON: `{"text": ASCII tab, "bars": n, "staves": n}`.
+#[tauri::command]
+fn copy(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
+    let InvokeBody::Raw(bytes) = request.body() else {
+        return Err("a selection is raw bytes".into());
+    };
+    with_engine(&state, |engine| engine.copy(bytes))?.map_err(|e| e.to_string())
+}
+
+/// What the editor needs to know about the engine, as JSON.
+#[tauri::command]
+fn editor_info() -> String {
+    engine::editor_info()
+}
+
 /// Cues the song as it is now into the music that plays, on another thread: the edit's answer
 /// doesn't wait for the compile, and when edits come faster than it runs, only the latest is
 /// compiled (`number` is this edit's).
@@ -1061,6 +1079,8 @@ fn main() -> ExitCode {
             columns,
             tracks,
             edit,
+            copy,
+            editor_info,
             play,
             mixer,
             set_mixer,

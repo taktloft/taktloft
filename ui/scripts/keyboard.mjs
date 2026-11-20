@@ -46,7 +46,7 @@ const state = () =>
         if (note.string === v.cursor.string) fret = note.fret;
       }
     }
-    return { fret, zoom: v.zoom, canUndo: v.canUndo };
+    return { fret, zoom: v.zoom, canUndo: v.canUndo, voice: v.cursor?.voice ?? null, dirty: v.dirty };
   });
 
 // Click the first note of the first guitar's tab staff.
@@ -110,6 +110,15 @@ await check("Numpad 5 enters 5", async () => {
   await page.waitForTimeout(700);
   await press("5", "Numpad5", 0, 101);
 }, { fret: 5 });
+
+// Editing keys (editor core): voices on Ctrl+1..4 by the physical key, rests, dots, ties.
+await check("Ctrl+2 edits voice 2", () => press("2", "Digit2", CTRL, 50), { voice: 1 });
+await check("AZERTY Ctrl+& (physical Digit1) edits voice 1", () => press("&", "Digit1", CTRL, 49), { voice: 0 });
+await check("QWERTZ + (its own key) lengthens without touching the fret", () => press("+", "BracketRight", 0, 187), { fret: 5 });
+await check(". dots the beat", () => press(".", "Period", 0, 190), { fret: 5 });
+await check("T ties (a note on this string already: toggles the tie)", () => press("t", "KeyT", 0, 84), { fret: 5 });
+await check("R makes the beat a rest", () => press("r", "KeyR", 0, 82), { fret: null });
+await check("Ctrl+Z brings the note back", () => press("z", "KeyZ", CTRL, 90), { fret: 5 });
 
 // Ctrl+O: the browser's file chooser stands in for the open dialog.
 let choosers = 0;

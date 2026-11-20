@@ -11,7 +11,7 @@ Das Fenster von Taktloft ist wie das von Guitar Pro aufgebaut: die Werkzeugleist
 Noten in der Mitte und **Bereiche** darum herum. Standardmäßig:
 
 - Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
-  Bearbeiten. Sie ist vorerst leer und füllt sich, sobald das Bearbeiten kommt.
+  Bearbeiten, in Gruppen ([Tabulatur eingeben](/de/how-to/enter-tab/)).
 - Der **Inspektor** rechts (<kbd>F6</kbd>): der [Song und die gewählte
   Spur](/de/getting-started/inspector/), samt Spurenliste.
 - Das [**Mischpult**](/de/getting-started/play/#spuren-mischen) unten (<kbd>F8</kbd>).

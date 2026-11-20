@@ -7,6 +7,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Editing in the score, Guitar Pro style: type frets, note values, dots, triplets, rests, ties,
+  voices and effects on the keyboard, add and delete bars, click, drag and rubber-band with the
+  mouse, copy, cut and paste (overwrite, insert or merge), and duplicate bars. The edit palette
+  has all of it as buttons. See [Enter tab](/how-to/enter-tab/),
+  [Edit with the mouse](/how-to/edit-with-the-mouse/) and
+  [Copy and paste](/how-to/copy-and-paste/). The shortcut reference is now generated from the
+  program's own shortcut list.
+
 - The installers now include the *Taktloft Rock Kit*, a sampled acoustic drum kit made from
   *MuldjordKit3* by Lars Muldjord (CC BY 4.0). Taktloft loads it at start; drums will play it
   in the next version. `--check-sounds` reports it, and the credits are in
