@@ -1967,3 +1967,43 @@ fn a_bass_plays_the_simulated_bass_unless_the_user_chooses_another_sound() {
         Sound::Guitar(_, None)
     ));
 }
+
+/// The demo's Guitar 2 plays bars 17–23 in 7/8 (a meter region): eight local bars of seven
+/// eighths. Both the SoundFont compiler and the guitar engine play them, in time.
+#[test]
+fn a_meter_region_plays_its_local_bars() {
+    let score = engine::demo::score();
+    let guitar2 = score
+        .tracks
+        .iter()
+        .position(|t| t.name == "Guitar 2")
+        .unwrap();
+    let performance = playback::Performance::compile(&score);
+    let (from, to) = (performance.bar_seconds[16], performance.bar_seconds[23]);
+    let notes: Vec<_> = performance.parts[guitar2]
+        .notes
+        .iter()
+        .filter(|n| n.start >= from - 1e-9 && n.start < to - 1e-9)
+        .collect();
+    // 8 bars × 7 eighths, one note each.
+    assert_eq!(notes.len(), 56);
+    // Evenly spaced eighths across the bar lines of the master bars.
+    let eighth = (to - from) / 56.0;
+    for (k, note) in notes.iter().enumerate() {
+        let expected = from + eighth * k as f64;
+        assert!(
+            (note.start - expected).abs() < 1e-6,
+            "note {k} at {}",
+            note.start
+        );
+    }
+
+    // The guitar engine: the region alone, and the song played through it.
+    let options = ::guitar::score::Options::default();
+    let region = ::guitar::score::compile(&score, guitar2, 16..23, 48_000, &options).unwrap();
+    assert_eq!(region.notes, 56);
+    let whole = ::guitar::score::compile(&score, guitar2, 0..32, 48_000, &options).unwrap();
+    let before = ::guitar::score::compile(&score, guitar2, 0..16, 48_000, &options).unwrap();
+    let after = ::guitar::score::compile(&score, guitar2, 23..32, 48_000, &options).unwrap();
+    assert_eq!(whole.notes, before.notes + 56 + after.notes);
+}

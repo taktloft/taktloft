@@ -9,6 +9,7 @@ use model::{Dynamic, Grace, Id, InstrumentKind, NotePitch, Score, Track, Triplet
 use timing::Rational;
 
 use crate::drums::drum_key;
+use crate::staff::StaffBars;
 use crate::swing;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
@@ -315,17 +316,23 @@ fn compile_track(
     // The span a tie on (staff, key) would continue.
     let mut sounding: HashMap<(usize, u8), usize> = HashMap::new();
     let mut times = Vec::new();
+    let staves: Vec<StaffBars> = track
+        .staves
+        .iter()
+        .map(|staff| StaffBars::new(score, staff))
+        .collect();
     for occurrence in bars {
         let feel = score
             .master_bars
             .get(occurrence.bar)
             .map_or(TripletFeel::None, |b| b.triplet_feel);
-        for (s, staff) in track.staves.iter().enumerate() {
-            let Some(bar) = staff.bars.get(occurrence.bar) else {
-                continue;
-            };
-            for voice in &bar.voices {
-                beat_times(feel, occurrence, voice, &mut times);
+        for (s, (staff, placed)) in track.staves.iter().zip(&staves).enumerate() {
+            for (placed, voice) in placed
+                .in_master(occurrence.bar)
+                .iter()
+                .flat_map(|p| p.bar.voices.iter().map(move |v| (p, v)))
+            {
+                beat_times(feel, &placed.within(occurrence), voice, &mut times);
                 for &BeatTime {
                     beat, start, end, ..
                 } in &times

@@ -15,7 +15,8 @@
 //! 2. [`tempo`] builds the tempo map on that timeline, with ramps.
 //! 3. [`compile`](Performance::compile) walks every track through the occurrences and
 //!    performs the notes: ties, triplet feel, grace notes, dynamics, accents, staccato, palm
-//!    mutes, dead and ghost notes, let ring.
+//!    mutes, dead and ghost notes, let ring. A staff with meter regions plays their local
+//!    bars where they start ([`staff`]).
 //!
 //! Not yet: bends, slides and vibrato (the SoundFont player has no pitch bend yet; the guitar
 //! engine performs them itself), compiling per bar with a cache so an edit recompiles one bar,
@@ -23,6 +24,7 @@
 
 mod compile;
 pub mod drums;
+pub mod staff;
 pub mod swing;
 pub mod tempo;
 pub mod unroll;

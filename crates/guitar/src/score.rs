@@ -31,6 +31,7 @@
 use std::ops::Range;
 
 use model::{Dynamic, InstrumentKind, NotePitch, Score, StrokeDirection, StrokeKind};
+use playback::staff::StaffBars;
 use playback::{Occurrence, TempoMap, TempoPoint, beat_times};
 use timing::Rational;
 
@@ -194,7 +195,11 @@ fn ratio(a: Rational, b: Rational) -> Rational {
 /// do; so does a guitar part whose chords mostly skip strings (fingerstyle: a pick would hit
 /// the strings in between). Octave shapes, which skip one string and are played with a pick
 /// with the middle string muted, don't count.
-fn plays_with_fingers(track: &model::Track, bars: impl Iterator<Item = usize>) -> bool {
+fn plays_with_fingers(
+    track: &model::Track,
+    staff_bars: &StaffBars,
+    bars: impl Iterator<Item = usize>,
+) -> bool {
     let name = track.instrument.gp_type.to_lowercase();
     if is_bass(track)
         || track.instrument.midi_program == 24
@@ -204,10 +209,7 @@ fn plays_with_fingers(track: &model::Track, bars: impl Iterator<Item = usize>) -
         return true;
     }
     let (mut chords, mut skipping) = (0usize, 0usize);
-    let Some(staff) = track.staves.first() else {
-        return false;
-    };
-    for bar in bars.filter_map(|i| staff.bars.get(i)) {
+    for bar in bars.flat_map(|i| staff_bars.in_master(i).iter().map(|p| p.bar)) {
         for beat in bar.beats() {
             let mut strings: Vec<u8> = beat
                 .notes
@@ -359,21 +361,23 @@ pub fn compile_occurrences(
     let setup = setup(t).ok_or(Error::NotFretted(track))?;
     let tuning = setup.tuning.clone();
 
-    let fingers = plays_with_fingers(t, bars.iter().map(|o| o.bar));
+    let staff_bars = StaffBars::new(score, staff);
+    let fingers = plays_with_fingers(t, &staff_bars, bars.iter().map(|o| o.bar));
     let mut hand = Hand::new(options.humanize, options.seed);
 
     let mut played: Vec<Played> = Vec::new();
     let mut times = Vec::new();
     for occurrence in bars {
-        let Some(bar) = staff.bars.get(occurrence.bar) else {
-            continue;
-        };
-        let master = &score.master_bars[occurrence.bar];
-        let feel = master.triplet_feel;
-        let beat_unit = Rational::new(1, i64::from(master.time_signature.denominator.max(1)));
-        for voice in &bar.voices {
+        let feel = score.master_bars[occurrence.bar].triplet_feel;
+        // Inside a meter region, the region's local bars that start in this master bar.
+        for (placed, voice) in staff_bars
+            .in_master(occurrence.bar)
+            .iter()
+            .flat_map(|p| p.bar.voices.iter().map(move |v| (p, v)))
+        {
+            let beat_unit = Rational::new(1, i64::from(placed.time_signature.denominator.max(1)));
             let grid = picking_grid(voice);
-            beat_times(feel, occurrence, voice, &mut times);
+            beat_times(feel, &placed.within(occurrence), voice, &mut times);
             for time in &times {
                 let beat = &voice.beats[time.beat];
                 let length = beat.duration.length();

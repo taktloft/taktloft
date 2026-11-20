@@ -453,7 +453,8 @@ fn merge_rests(
                 .flat_map(|t| &t.staves)
                 .find(|s| s.id == voice.staff)
                 .and_then(|s| {
-                    s.bars.iter().find_map(|bar| {
+                    let local = s.regions.iter().flat_map(|r| r.bars.iter().map(|l| &l.bar));
+                    s.bars.iter().chain(local).find_map(|bar| {
                         bar.voices
                             .iter()
                             .flat_map(|v| &v.beats)
