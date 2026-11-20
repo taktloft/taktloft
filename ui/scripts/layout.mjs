@@ -1,0 +1,186 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Studio and focus layouts and the accent colour in a real browser: the layout switch,
+// F7, the View menu entry, a panel key leaving the focus layout, the choice surviving a
+// reload, the focus layout's track switcher and edit bar, the icon rail, the accent presets
+// and a custom colour (with the WCAG checks of theme.ts), the theme button and the transport's
+// display. Needs `tools/devserver` with the demo song.
+//
+//   node scripts/layout.mjs [URL]
+
+import { chromium } from "playwright-core";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+let failed = 0;
+function check(ok, what) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failed++;
+}
+
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+// A clean start on the first load only; reloads keep what the page saved.
+await context.addInitScript(() => {
+  if (!sessionStorage.getItem("layout-test")) {
+    localStorage.clear();
+    sessionStorage.setItem("layout-test", "1");
+  }
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+
+const layout = () => page.evaluate(() => document.body.dataset.layout);
+const visibleGroups = () =>
+  page.evaluate(() => window.taktloft.dock.api.groups.filter((g) => g.api.location.type === "grid" && g.api.isVisible).length);
+const shownTracks = () =>
+  page.evaluate(() => window.taktloft.app.state.song.tracks.filter((t) => t.shown).map((t) => t.name).join());
+
+// ---- The layouts ----------------------------------------------------------------------------
+
+check((await layout()) === "studio", "starts in the Studio layout");
+const studioGroups = await visibleGroups();
+check(studioGroups > 1, `Studio shows the panels (${studioGroups} groups)`);
+await page.click('#layout-switch [data-layout="focus"]');
+check((await layout()) === "focus", "the switch turns on the focus layout");
+check((await visibleGroups()) === 1, "only the score is left");
+check(await page.locator(".focus-edit").isVisible(), "the edit bar floats over the score");
+check(await page.locator(".focus-tracks").isVisible(), "the track switcher floats over the score");
+check(!(await page.locator("#rail").isVisible()), "the rail steps aside");
+check(await page.locator("#play").isVisible(), "play stays");
+check(!(await page.locator("#save").isVisible()), "saving steps aside");
+
+await page.locator("#score").focus();
+await page.keyboard.press("F7");
+check((await layout()) === "studio", "F7 goes back to Studio");
+check((await visibleGroups()) === studioGroups, "every panel is back where it was");
+await page.keyboard.press("F7");
+check((await layout()) === "focus", "F7 turns on the focus layout");
+await page.keyboard.press("F8");
+check((await layout()) === "studio", "a panel key (F8) goes back to Studio");
+check(await page.evaluate(() => window.taktloft.dock.isVisible("mixer")), "and shows its panel");
+
+await page.click('#layout-switch [data-layout="focus"]');
+await page.waitForTimeout(400);
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+check((await layout()) === "focus", "the focus layout is remembered");
+check((await visibleGroups()) === 1, "and the panels stay aside after a reload");
+
+await page.click("#view-menu-button");
+check((await page.locator('[data-action="focus-layout"]').getAttribute("aria-checked")) === "true", "the View menu ticks the focus layout");
+await page.click('[data-action="focus-layout"]');
+check((await layout()) === "studio", "the View menu goes back to Studio");
+
+// ---- The focus layout's floating bars --------------------------------------------------------
+
+await page.keyboard.press("F7");
+await page.locator(".focus-track", { hasText: "Bass" }).click();
+await page.waitForFunction(() => window.taktloft.app.state.song.tracks.filter((t) => t.shown).length === 1, null, { timeout: 5000 });
+check((await shownTracks()) === "Bass", "the track switcher shows only the bass");
+await page.locator(".focus-track", { hasText: "All tracks" }).click();
+await page.waitForFunction(() => window.taktloft.app.state.song.tracks.every((t) => t.shown), null, { timeout: 5000 });
+check(true, "and every track again");
+
+// The edit bar runs the palette's commands: a quarter on the first note.
+await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const first = v.beatsWithNotes()[0];
+  v.setCursor(v.cursorOn(v.columns.get(first.column), first.beat, first.note.string));
+});
+// Counts the edits that reach the score (independent of what earlier tests left to undo).
+await page.evaluate(() => {
+  window.layoutEdits = 0;
+  window.taktloft.editorApi.onChange(() => window.layoutEdits++);
+});
+await page.locator('.focus-edit [aria-label="Quarter note"]').click();
+await page.waitForFunction(() => window.layoutEdits > 0, null, { timeout: 5000 }).catch(() => undefined);
+check(await page.evaluate(() => window.layoutEdits > 0), "the edit bar's quarter note edits the score");
+check(await page.evaluate(() => document.activeElement?.id === "score"), "and the keys stay with the score");
+await page.keyboard.press("Control+z");
+await page.keyboard.press("F7");
+
+// ---- The rail --------------------------------------------------------------------------------
+
+await page.click('#rail [data-panel="inspector"]');
+check(!(await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector") !== undefined)), "the rail hides the inspector");
+check((await page.locator('#rail [data-panel="inspector"]').getAttribute("aria-pressed")) === "false", "and its button is off");
+await page.click('#rail [data-panel="inspector"]');
+check(await page.evaluate(() => window.taktloft.dock.isVisible("inspector")), "the rail shows it again");
+
+// ---- Accent colour and theme -----------------------------------------------------------------
+
+const root = (name) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
+const blue = await root("--primary");
+check(blue !== "", "the accent is applied on start");
+await page.click("#settings");
+check((await page.locator('[data-accent="blue"]').getAttribute("aria-checked")) === "true", "blue is the default accent");
+await page.click('[data-accent="red"]');
+check((await root("--primary")) !== blue, "red changes the colours at once");
+check((await page.evaluate(() => localStorage.getItem("accent"))) === "red", "and is remembered");
+await page.keyboard.press("ArrowRight");
+check((await page.evaluate(() => localStorage.getItem("accent"))) === "green", "the arrow keys move between the presets");
+for (const pick of ["#ffe14d", "#00e5ff", "#808080", "#000000", "#ffffff"]) {
+  await page.locator("#accent-picker").evaluate((el, v) => {
+    el.value = v;
+    el.dispatchEvent(new Event("input", { bubbles: true }));
+  }, pick);
+  const worst = await page.evaluate(() => {
+    const css = (n) => document.documentElement.style.getPropertyValue(n);
+    const lum = (hex) => {
+      const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2];
+    };
+    const ratio = (a, b) => {
+      const [x, y] = [lum(css(a)), lum(css(b))].sort((p, q) => q - p);
+      return (x + 0.05) / (y + 0.05);
+    };
+    return Math.min(ratio("--on-primary", "--primary") / 4.5, ratio("--primary-text", "--bg1") / 4.5, ratio("--text", "--primary-soft") / 4.5, ratio("--primary", "--bg1") / 3);
+  });
+  check(worst >= 1, `custom accent ${pick}: text and controls stay readable (${worst.toFixed(2)})`);
+}
+check((await page.evaluate(() => localStorage.getItem("accent"))) === "#ffffff", "a custom colour is remembered");
+// Every corner of the colour space, both themes: theme.ts's nine WCAG pairs.
+const sweep = await page.evaluate(() => {
+  const { tokens, contrastChecks, oklchHex } = window.taktloft.theme;
+  let checks = 0;
+  const failures = [];
+  for (let h = 0; h < 360; h += 5)
+    for (const l of [0.1, 0.3, 0.5, 0.7, 0.9, 0.98])
+      for (const c of [0, 0.03, 0.08, 0.15, 0.25])
+        for (const theme of ["dark", "light"]) {
+          const pick = oklchHex(l, c, h);
+          for (const k of contrastChecks(tokens(pick, theme))) {
+            checks++;
+            if (k.ratio < k.minimum) failures.push(`${pick} ${theme} ${k.name} ${k.ratio.toFixed(2)}`);
+          }
+        }
+  return { checks, failures };
+});
+check(sweep.failures.length === 0, `${sweep.checks} contrast checks over the colour space pass${sweep.failures.length ? `: ${sweep.failures.slice(0, 5).join("; ")}` : ""}`);
+await page.keyboard.press("Escape");
+
+const theme = () => page.evaluate(() => document.documentElement.dataset.theme);
+const before = await theme();
+await page.click("#theme");
+check((await theme()) !== before, "the theme button switches the theme");
+check(await page.evaluate(() => window.taktloft.view.renderer.theme.name === document.documentElement.dataset.theme), "the score follows");
+
+// ---- The transport's display -----------------------------------------------------------------
+
+await page.waitForFunction(() => /\d/.test(document.querySelector(".lcd-tempo b")?.textContent ?? ""), null, { timeout: 5000 }).catch(() => undefined);
+check(/^\d+$/.test(await page.locator(".lcd-tempo b").textContent()), "the display shows the tempo");
+check(/minor|major/.test(await page.locator(".lcd-key b").textContent()), "and the key");
+
+check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
+await browser.close();
+console.log(failed === 0 ? "all passed" : `${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

@@ -1,0 +1,131 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Colour System</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  html, body { overflow: hidden; }
+  body { padding: 28px 32px; display: grid; grid-template-columns: 340px 1fr; gap: 32px; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 650; letter-spacing: -.01em; }
+  h2 { font-size: 13px; margin: 0 0 10px; font-weight: 600; }
+  p { margin: 0 0 14px; color: var(--muted); max-width: 70ch; }
+
+  /* The settings popover as it would appear in the app */
+  .pop { background: var(--bg1); border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 20px 50px -12px #000a; padding: 16px; align-self: start; }
+  .pop h3 { margin: 0 0 12px; font-size: 14px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .lab { font-size: 12px; color: var(--muted); margin: 14px 0 8px; }
+  .swatches { display: flex; gap: 10px; }
+  .sw { width: 40px; height: 40px; border-radius: 12px; position: relative; display: grid; place-items: center; color: #fff; }
+  .sw.on { box-shadow: 0 0 0 2px var(--bg1), 0 0 0 4px var(--text); }
+  .sw.custom { background: conic-gradient(from 0deg, oklch(.55 .15 25), oklch(.55 .15 90), oklch(.55 .15 150), oklch(.55 .15 220), oklch(.55 .15 300), oklch(.55 .15 25)); }
+  .names { display: flex; gap: 10px; font-size: 11px; color: var(--faint); }
+  .names span { width: 40px; text-align: center; }
+  .picker { margin-top: 12px; border: 1px solid var(--line); border-radius: 10px; padding: 10px; background: var(--bg0); }
+  .sv { height: 120px; border-radius: 7px; position: relative;
+        background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, var(--pick-hue)); }
+  .sv b { position: absolute; width: 14px; height: 14px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #0006; transform: translate(-50%, -50%); }
+  .hue { height: 12px; border-radius: 6px; margin-top: 10px; position: relative;
+         background: linear-gradient(to right, red, yellow, lime, cyan, blue, magenta, red); }
+  .hue b { position: absolute; top: -2px; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #fff; box-shadow: 0 0 0 1px #0006; transform: translateX(-50%); }
+  .hexrow { display: flex; gap: 8px; margin-top: 10px; align-items: center; }
+  .input { flex: 1; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border-radius: 7px; background: var(--bg2); border: 1px solid var(--border); }
+  .input i { width: 14px; height: 14px; border-radius: 4px; }
+  .note { font-size: 11.5px; color: var(--faint); margin-top: 8px; line-height: 1.4; }
+  .seg { display: flex; padding: 2px; background: var(--bg0); border: 1px solid var(--line); border-radius: 8px; }
+  .seg span { flex: 1; text-align: center; padding: 5px 0; border-radius: 6px; color: var(--muted); }
+  .seg span.on { background: var(--bg3); color: var(--text); }
+  .btn { height: 30px; display: grid; place-items: center; border-radius: 8px; background: var(--primary); color: var(--on-primary); font-weight: 500; margin-top: 14px; }
+
+  /* Token sheet */
+  .sheet { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; }
+  .card { border-radius: 12px; overflow: hidden; border: 1px solid var(--line); }
+  .card .t { padding: 8px 10px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; }
+  .card .t small { font-weight: 400; color: inherit; opacity: .7; font-size: 11px; }
+  .mini { padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+  .mini .bar { display: flex; gap: 6px; align-items: center; }
+  .mini .b { height: 26px; padding: 0 10px; border-radius: 7px; display: grid; place-items: center; font-size: 12px; font-weight: 500; }
+  .strip { display: grid; grid-template-columns: repeat(8, 1fr); height: 22px; }
+  .pass { font-size: 11px; padding: 6px 10px; display: flex; justify-content: space-between; }
+  .legend { display: flex; gap: 14px; font-size: 11px; color: var(--faint); margin-top: 10px; flex-wrap: wrap; }
+  .legend span { display: flex; align-items: center; gap: 5px; }
+  .legend i { width: 10px; height: 10px; border-radius: 3px; border: 1px solid var(--line); }
+  .rules { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px 18px; margin-top: 18px; }
+  .rules div { font-size: 12px; color: var(--muted); }
+  .rules b { color: var(--text); display: block; font-weight: 600; margin-bottom: 2px; }
+</style>
+</head>
+<body data-mode="dark">
+  <div class="pop">
+    <h3><i data-i="palette"></i>Appearance</h3>
+    <div class="lab">Theme</div>
+    <div class="seg"><span>Light</span><span class="on">Dark</span><span>System</span></div>
+    <div class="lab">Accent colour</div>
+    <div class="swatches">
+      <div class="sw" data-swatch="red"></div>
+      <div class="sw" data-swatch="green"></div>
+      <div class="sw" data-swatch="blue"></div>
+      <div class="sw" data-swatch="purple"></div>
+      <div class="sw custom"><i data-i="pipette"></i></div>
+    </div>
+    <div class="names"><span>Red</span><span>Green</span><span>Blue</span><span>Purple</span><span>Custom</span></div>
+    <div class="picker" style="--pick-hue:#ff7a00">
+      <div class="sv"><b style="left:82%;top:22%;background:#cc6a1f"></b></div>
+      <div class="hue"><b style="left:7.5%;background:#ff7a00"></b></div>
+      <div class="hexrow"><div class="input num"><i style="background:#cc6a1f"></i>#CC6A1F</div><div class="input" style="flex:0 0 76px">OKLCH</div></div>
+      <div class="note">Any colour works: Taktloft keeps its hue and strength and sets the lightness itself, so text stays readable in light and dark (WCAG AA).</div>
+    </div>
+    <div class="btn">Done</div>
+  </div>
+
+  <div>
+    <h1>One colour in, the whole palette out</h1>
+    <p>Every colour of the window and of the score is derived from the accent in OKLCH. Neutrals carry a trace of its hue, the accent appears only where something is active or selected (60 / 30 / 10). Below, the four defaults in both themes; the line under each card is the automatic contrast check.</p>
+    <div class="sheet" id="sheet"></div>
+    <div class="legend">Colour strip per card: window · panel · control · border · muted text · text · accent soft · accent solid</div>
+    <div class="rules">
+      <div><b>Hue from the user</b>Accent hue and chroma come from the pick; a grey pick gives a graphite theme.</div>
+      <div><b>Lightness from us</b>Solid accent kept between L 0.54–0.60 (dark) and 0.42–0.56 (light); text roles fixed.</div>
+      <div><b>Text on accent</b>White or near-black, whichever has more contrast: yellow picks get dark text.</div>
+      <div><b>Tinted neutrals</b>Greys get ≤ 0.012 chroma of the accent hue, so the window feels of one piece.</div>
+      <div><b>Fixed meanings</b>Error red, warning amber, success green and the playhead don't follow the accent.</div>
+      <div><b>Score included</b>Section names, cursor, selection and region lines use the accent too.</div>
+    </div>
+  </div>
+
+<script type="module">
+  import { PRESETS, palette, checks } from "./palette.js";
+  const sheet = document.getElementById("sheet");
+  for (const mode of ["dark", "light"]) for (const name of Object.keys(PRESETS)) {
+    const t = palette(PRESETS[name], mode);
+    const results = checks(t);
+    const worst = Math.min(...results.map(([, v, min]) => v / min));
+    const ok = results.every(([, v, min]) => v >= min);
+    const min = results.filter(([n]) => n.includes("text") || n.includes("Text")).reduce((m, [, v]) => Math.min(m, v), 99);
+    const card = document.createElement("div");
+    card.className = "card";
+    card.style.background = t.bg1;
+    card.style.color = t.text;
+    card.style.borderColor = t.line;
+    card.innerHTML = `
+      <div class="t" style="background:${t.bg0}"><span>${name[0].toUpperCase() + name.slice(1)}</span><small>${mode} · ${t.primary}</small></div>
+      <div class="mini">
+        <div class="bar"><span class="b" style="background:${t.primary};color:${t.onPrimary}">Play</span>
+          <span class="b" style="background:${t.primarySoft};color:${t.primaryText}">Loop</span>
+          <span class="b" style="background:${t.bg2};color:${t.text};box-shadow:inset 0 0 0 1px ${t.border}">Count-in</span></div>
+        <div class="bar" style="font-size:12px"><span style="color:${t.primaryText};font-weight:600">A Intro</span><span style="color:${t.muted}">· 32 bars</span>
+          <span style="margin-left:auto;width:8px;height:8px;border-radius:50%;background:${t.success}"></span><span style="width:8px;height:8px;border-radius:50%;background:${t.warning}"></span><span style="width:8px;height:8px;border-radius:50%;background:${t.danger}"></span></div>
+      </div>
+      <div class="strip">${[t.bg0, t.bg1, t.bg2, t.border, t.muted, t.text, t.primarySoft, t.primary].map((c) => `<i style="background:${c}"></i>`).join("")}</div>
+      <div class="pass" style="background:${t.bg0};color:${ok ? t.success : t.danger}"><span>${ok ? "✓ all 9 contrast checks" : "✗ check failed"}</span><span class="num" style="color:${t.muted}">text ≥ ${min.toFixed(1)} : 1</span></div>`;
+    sheet.append(card);
+  }
+  const t = window.tokens ?? palette(PRESETS.blue, "dark");
+</script>
+<script type="module" src="boot.js"></script>
+</body>
+</html>

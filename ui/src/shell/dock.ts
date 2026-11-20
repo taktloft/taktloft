@@ -62,6 +62,13 @@ export interface Dock {
   focusPanel(id: string): void;
   /** The score canvas. */
   canvas: HTMLCanvasElement;
+  /** The focus layout (shell/focus.tsx): every docked panel steps aside for the score (its
+   *  place is kept); off, they come back. */
+  setFocusLayout(on: boolean): void;
+  isFocusLayout(): boolean;
+  /** Called before a panel is shown or the layout reset while the focus layout is on: the
+   *  focus layout ends first. Returns the function that stops it. */
+  onLeaveFocus(fn: () => void): () => void;
 }
 
 export interface DockOptions {
@@ -88,6 +95,22 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const listeners = new Set<() => void>();
   let last: string | null = null;
   let api!: DockviewApi;
+  let focusLayout = false;
+  const leaveFocus = new Set<() => void>();
+
+  /** Hides (focus layout) or shows every docked group but the score's. */
+  function applyFocusLayout(): void {
+    const score = scoreGroup();
+    for (const group of api.groups) {
+      if (group === score || group.api.location.type !== "grid") continue;
+      if (group.api.isVisible === focusLayout) group.api.setVisible(!focusLayout);
+    }
+  }
+
+  /** A panel is about to be shown: the focus layout ends (the panels come back). */
+  function endFocusLayout(): void {
+    if (focusLayout) for (const fn of [...leaveFocus]) fn();
+  }
 
   const notify = () => listeners.forEach((fn) => fn());
 
@@ -293,6 +316,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       }
     },
     show(id, focus = false) {
+      endFocusLayout();
       const existing = api.getPanel(id);
       if (existing) {
         existing.api.setActive();
@@ -310,6 +334,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       panel.api.close();
     },
     moveTo(id, place) {
+      endFocusLayout();
       const panel = api.getPanel(id);
       const score = scoreGroup();
       if (!panel || !score || id === SCORE_ID) return;
@@ -335,6 +360,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     },
     popout: (id) => popoutPanel(dock, app, id),
     reset() {
+      endFocusLayout();
       clearSavedLayout();
       defaultLayout();
       app.actions.showMessage(m.layoutResetDone());
@@ -349,6 +375,16 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       return panel ? placeOfPanel(panel) : (places.get(id) ?? null);
     },
     elementOf: (id) => elements.get(id),
+    setFocusLayout(on) {
+      focusLayout = on;
+      applyFocusLayout();
+      notify();
+    },
+    isFocusLayout: () => focusLayout,
+    onLeaveFocus(fn) {
+      leaveFocus.add(fn);
+      return () => leaveFocus.delete(fn);
+    },
     focusPanel(id) {
       focusFirst(id);
       // The panel may have been added or shown a moment ago.

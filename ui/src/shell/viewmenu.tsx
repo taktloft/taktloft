@@ -7,14 +7,17 @@
 
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
+import { Icon } from "../icon";
 import { m } from "../i18n";
 import type { Dock, Place } from "./dock";
+import { FOCUS_KEY, type LayoutControl } from "./focus";
 import { canPopout } from "./popout";
 import { panelDefinition, panelDefinitions } from "./registry";
 
 export interface ViewMenuProps {
   dock: Dock;
   app: AppStore;
+  layout: LayoutControl;
 }
 
 export function ViewMenu(props: ViewMenuProps) {
@@ -101,7 +104,8 @@ export function ViewMenu(props: ViewMenuProps) {
 
   function toggle(id: string): void {
     close(false);
-    if (props.dock.api.getPanel(id)) {
+    // In the focus layout every panel is out of sight: choosing one brings Studio back with it.
+    if (props.dock.api.getPanel(id) && props.layout.mode() === "studio") {
       props.dock.hide(id);
       props.app.actions.focusScore();
     } else {
@@ -115,6 +119,12 @@ export function ViewMenu(props: ViewMenuProps) {
     if (!id) return;
     if (place === "window") void props.dock.popout(id);
     else props.dock.moveTo(id, place);
+  }
+
+  function toggleLayout(): void {
+    close(false);
+    props.layout.toggle();
+    props.app.actions.focusScore();
   }
 
   function reset(): void {
@@ -144,7 +154,8 @@ export function ViewMenu(props: ViewMenuProps) {
         aria-controls="view-menu"
         onClick={() => (open() ? close(false) : show())}
       >
-        {m.viewMenu()}
+        <Icon name="layout-grid" />
+        <span class="button-label">{m.viewMenu()}</span>
       </button>
       <Show when={open()}>
         <ul
@@ -157,17 +168,31 @@ export function ViewMenu(props: ViewMenuProps) {
           style={{ left: `${position().left}px`, top: `${position().top}px` }}
           onKeyDown={keydown}
         >
+          <li
+            role="menuitemcheckbox"
+            aria-checked={props.layout.mode() === "focus"}
+            tabindex="-1"
+            data-action="focus-layout"
+            onClick={toggleLayout}
+          >
+            <span class="menu-check" aria-hidden="true">
+              {props.layout.mode() === "focus" ? "✓" : ""}
+            </span>
+            <span class="menu-label">{m.layoutFocusMenu()}</span>
+            <kbd>{FOCUS_KEY}</kbd>
+          </li>
+          <li role="separator" />
           <For each={panelDefinitions()}>
             {(def) => (
               <li
                 role="menuitemcheckbox"
-                aria-checked={checked(def.id)}
+                aria-checked={checked(def.id) && props.layout.mode() === "studio"}
                 tabindex="-1"
                 data-panel={def.id}
                 onClick={() => toggle(def.id)}
               >
                 <span class="menu-check" aria-hidden="true">
-                  {checked(def.id) ? "✓" : ""}
+                  {checked(def.id) && props.layout.mode() === "studio" ? "✓" : ""}
                 </span>
                 <span class="menu-label">{def.title()}</span>
                 <Show when={def.shortcut}>

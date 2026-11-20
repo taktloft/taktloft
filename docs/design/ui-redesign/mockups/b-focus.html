@@ -1,0 +1,146 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup B: Focus</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { display: grid; grid-template-rows: 54px 1fr; height: 100vh; }
+  header { display: flex; align-items: center; gap: 12px; padding: 0 14px; background: var(--bg0); border-bottom: 1px solid var(--line); position: relative; z-index: 2; }
+  .ibtn { width: 32px; height: 32px; display: grid; place-items: center; border-radius: 8px; color: var(--muted); }
+  .ibtn.on { background: var(--primary-soft); color: var(--primary-text); }
+  .song b { font-size: 14px; font-weight: 600; }
+  .song div { font-size: 11.5px; color: var(--faint); }
+  .saved { display: flex; align-items: center; gap: 6px; font-size: 11.5px; color: var(--faint); }
+  .saved i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+  .pill { position: absolute; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; height: 40px; padding: 0 6px;
+          background: var(--bg1); border: 1px solid var(--line); border-radius: 999px; }
+  .play { width: 32px; height: 32px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; }
+  .play svg { fill: currentColor; }
+  .pos { padding: 0 10px; font-weight: 600; font-size: 14px; }
+  .pos small { font-weight: 400; color: var(--faint); font-size: 12px; margin-left: 6px; }
+  .vsep { width: 1px; height: 20px; background: var(--line); margin: 0 4px; }
+  .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .avatar { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600; background: var(--bg3); border: 2px solid var(--bg0); margin-left: -5px; }
+  .btn { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 8px; font-weight: 500; }
+  .btn.primary { background: var(--primary); color: var(--on-primary); }
+
+  .desk { position: relative; overflow: hidden; background: var(--bg0);
+          background-image: radial-gradient(circle at 50% 0, color-mix(in oklab, var(--primary) 9%, transparent), transparent 60%); }
+  .paper { position: absolute; left: 50%; top: 24px; width: 1040px; bottom: -40px; transform: translateX(-50%);
+           background: #fff; border-radius: 6px; box-shadow: 0 1px 0 #ffffff10, 0 20px 50px -10px #0009; overflow: hidden; }
+  .paper .head { height: 92px; display: flex; flex-direction: column; align-items: center; justify-content: center; color: #222; position: relative; }
+  .paper .head b { font-size: 28px; font-weight: 600; letter-spacing: -.01em; font-family: "Inter Display", Inter, sans-serif; }
+  .paper .head span { font-size: 12px; color: #777; }
+  .paper .head .tempo { position: absolute; left: 22px; bottom: 6px; font-size: 13px; color: #333; }
+  .paper .score { position: absolute; top: 80px; left: 0; right: 0; bottom: 0; background: #fff; }
+  .paper .score img { width: 1040px; }
+
+  .float { position: absolute; background: color-mix(in oklab, var(--bg1) 88%, transparent); backdrop-filter: blur(14px);
+           border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 10px 30px -8px #0008; }
+  .tools { left: 16px; top: 50%; transform: translateY(-50%); display: flex; flex-direction: column; gap: 4px; padding: 6px; }
+  .tools .ibtn { width: 36px; height: 36px; }
+  .tools hr { border: 0; height: 1px; background: var(--line); margin: 2px 4px; }
+
+  .tracks { right: 16px; top: 24px; width: 172px; padding: 6px; }
+  .tracks h5 { margin: 4px 8px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); font-weight: 600; }
+  .trk { display: flex; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 8px; color: var(--muted); }
+  .trk.on { background: var(--primary-soft); color: var(--text); }
+  .trk .d { width: 8px; height: 8px; border-radius: 3px; }
+  .trk .ic { margin-left: auto; width: 14px; height: 14px; color: var(--faint); }
+
+  .context { left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; align-items: center; gap: 2px; padding: 6px; border-radius: 16px; }
+  .where { padding: 0 10px 0 8px; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .where b { color: var(--text); font-weight: 600; }
+  .t { min-width: 34px; height: 34px; display: grid; place-items: center; border-radius: 9px; color: var(--text); padding: 0 8px; font-size: 12.5px; }
+  .t.on { background: var(--primary); color: var(--on-primary); }
+  .t .glyph { font-size: 21px; position: relative; top: 3px; }
+  .t.soft { color: var(--muted); }
+
+  .zoom { right: 16px; bottom: 18px; display: flex; align-items: center; gap: 4px; padding: 4px; border-radius: 12px; }
+  .seg { display: flex; padding: 2px; border-radius: 8px; }
+  .seg span { padding: 4px 9px; border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .seg span.on { background: var(--bg3); color: var(--text); }
+  .zoom .num { padding: 0 4px; color: var(--muted); font-size: 12px; }
+  .hint { left: 16px; bottom: 22px; font-size: 11.5px; color: var(--faint); display: flex; gap: 6px; align-items: center; position: absolute; }
+</style>
+</head>
+<body data-mode="dark">
+  <header>
+    <div class="ibtn"><i data-i="panel-left"></i></div>
+    <div class="song"><b>Demo</b><div>E minor · 120 BPM · 4 tracks</div></div>
+    <span class="saved"><i></i>Saved</span>
+    <div class="pill">
+      <div class="ibtn"><i data-i="skip-back"></i></div>
+      <div class="play"><i data-i="play"></i></div>
+      <div class="pos num">1.1<small>0:00 / 1:04</small></div>
+      <div class="vsep"></div>
+      <div class="ibtn on"><i data-i="repeat"></i></div>
+      <div class="ibtn on"><i data-i="metronome"></i></div>
+      <div class="pos num" style="font-weight:500;font-size:13px"><span class="glyph" style="font-size:17px;position:relative;top:3px">&#xE1D5;</span>&nbsp;120<small>100 %</small></div>
+    </div>
+    <div class="right">
+      <div class="ibtn"><i data-i="undo-2"></i></div>
+      <div class="ibtn" style="opacity:.4"><i data-i="redo-2"></i></div>
+      <div style="display:flex;margin:0 6px 0 14px"><div class="avatar" style="background:var(--primary);color:var(--on-primary)">AS</div><div class="avatar">MK</div><div class="avatar">JL</div></div>
+      <div class="btn primary"><i data-i="share-2"></i>Share</div>
+      <div class="ibtn"><i data-i="settings"></i></div>
+    </div>
+  </header>
+
+  <div class="desk">
+    <div class="paper">
+      <div class="head"><b>Demo</b><span>Taktloft demo song</span><div class="tempo num"><span class="glyph" style="font-size:18px">&#xE1D5;</span> = 120</div></div>
+      <div class="score"><img data-score="narrow" data-score-mode="light" alt=""></div>
+    </div>
+
+    <div class="float tools">
+      <div class="ibtn on"><i data-i="pen-line"></i></div>
+      <div class="ibtn"><i data-i="layout-grid"></i></div>
+      <hr>
+      <div class="ibtn"><i data-i="sliders-vertical"></i></div>
+      <div class="ibtn"><i data-i="audio-lines"></i></div>
+      <div class="ibtn"><i data-i="message-square"></i></div>
+      <hr>
+      <div class="ibtn"><i data-i="search"></i></div>
+    </div>
+
+    <div class="float tracks">
+      <h5>Tracks</h5>
+      <div class="trk on"><span class="d" style="background:var(--primary-text)"></span>Guitar 1<i data-i="eye"></i></div>
+      <div class="trk"><span class="d" style="background:oklch(from var(--primary-text) l c calc(h + 40))"></span>Guitar 2<i data-i="eye"></i></div>
+      <div class="trk"><span class="d" style="background:oklch(from var(--primary-text) l c calc(h - 40))"></span>Bass<i data-i="eye"></i></div>
+      <div class="trk"><span class="d" style="background:oklch(from var(--primary-text) l c calc(h + 80))"></span>Drums<i data-i="eye"></i></div>
+    </div>
+
+    <div class="float context">
+      <div class="where">Guitar 1 · <b>Bar 1</b> · beat 1</div>
+      <div class="vsep"></div>
+      <div class="t"><span class="glyph">&#xE1D3;</span></div>
+      <div class="t"><span class="glyph">&#xE1D5;</span></div>
+      <div class="t on"><span class="glyph">&#xE1D7;</span></div>
+      <div class="t"><span class="glyph">&#xE1D9;</span></div>
+      <div class="t soft">·</div>
+      <div class="t soft">3</div>
+      <div class="vsep"></div>
+      <div class="t">P.M.</div>
+      <div class="t">Let ring</div>
+      <div class="t">Slide</div>
+      <div class="t">Bend</div>
+      <div class="t">H/P</div>
+      <div class="vsep"></div>
+      <div class="t soft"><i data-i="ellipsis"></i></div>
+    </div>
+
+    <div class="float zoom">
+      <div class="seg"><span>Strip</span><span class="on">Page</span></div>
+      <div class="ibtn" style="width:26px;height:26px"><i data-i="zoom-out"></i></div><span class="num">88 %</span><div class="ibtn" style="width:26px;height:26px"><i data-i="zoom-in"></i></div>
+    </div>
+  </div>
+<script type="module" src="boot.js"></script>
+</body>
+</html>

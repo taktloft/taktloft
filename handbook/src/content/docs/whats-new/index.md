@@ -7,6 +7,15 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
+  play button and a display of bar, tempo, time signature and key, and an icon rail that shows
+  and hides the panels ([Panels](/getting-started/panels/)).
+- The **focus layout** for practising and quick edits: only the score, with floating bars for
+  the tracks and the common note values and techniques. Switch with **Studio | Focus**, the
+  View menu or <kbd>F7</kbd> ([The focus layout](/getting-started/panels/#the-focus-layout)).
+- Choose an **accent colour** in the settings: red, green, blue or purple, or any colour.
+  Every colour of the window and the score is built from it and stays readable
+  ([Settings](/getting-started/settings/#accent-colour)).
 - The mixer's strips have an **Inserts** rack, like Studio One's console: **+** adds an effect
   plugin, the power button bypasses it, a click on its name shows its window, and rows can be
   dragged into another order ([Add plugins](/getting-started/play/#add-plugins-effects)).

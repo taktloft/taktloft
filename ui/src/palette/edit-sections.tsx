@@ -44,27 +44,29 @@ const value = (label: () => string, glyph: string, c: number): Item => ({
 });
 
 const durations: Item[] = [
-  value(() => m.paletteValueWhole(), "1", 2),
-  value(() => m.paletteValueHalf(), "1/2", 3),
-  value(() => m.paletteValueQuarter(), "1/4", 4),
-  value(() => m.paletteValueEighth(), "1/8", 5),
-  value(() => m.paletteValueSixteenth(), "1/16", 6),
-  value(() => m.paletteValueThirtySecond(), "1/32", 7),
-  value(() => m.paletteValueSixtyFourth(), "1/64", 8),
+  value(() => m.paletteValueWhole(), "\uE1D2", 2),
+  value(() => m.paletteValueHalf(), "\uE1D3", 3),
+  value(() => m.paletteValueQuarter(), "\uE1D5", 4),
+  value(() => m.paletteValueEighth(), "\uE1D7", 5),
+  value(() => m.paletteValueSixteenth(), "\uE1D9", 6),
+  value(() => m.paletteValueThirtySecond(), "\uE1DB", 7),
+  value(() => m.paletteValueSixtyFourth(), "\uE1DD", 8),
   { label: () => m.cmdDurationLonger(), glyph: "+", shortcut: "+", run: "durationLonger" },
   { label: () => m.cmdDurationShorter(), glyph: "−", shortcut: "-", run: "durationShorter" },
-  { label: () => m.cmdDot(), glyph: "•", shortcut: ".", run: "dot" },
-  { label: () => m.paletteDoubleDot(), glyph: "••", run: { code: "ToggleDoubleDot" } },
+  { label: () => m.cmdDot(), glyph: "\uE1E7", shortcut: ".", run: "dot" },
+  { label: () => m.paletteDoubleDot(), glyph: "\uE1E7\uE1E7", run: { code: "ToggleDoubleDot" } },
   { label: () => m.cmdTriplet(), glyph: "3", shortcut: "Shift+T", run: "triplet" },
   { label: () => m.paletteQuintuplet(), glyph: "5", run: { code: "ToggleTuplet", a: 5, b: 4 } },
   { label: () => m.paletteSeptuplet(), glyph: "7", run: { code: "ToggleTuplet", a: 7, b: 4 } },
-  { label: () => m.cmdRest(), glyph: "𝄽", shortcut: "R", run: "rest" },
+  { label: () => m.cmdRest(), glyph: "\uE4E5", shortcut: "R", run: "rest" },
   { label: () => m.cmdTie(), glyph: "‿", shortcut: "T", run: "tie" },
-  { label: () => m.cmdInsertBeat(), glyph: "+𝄽", shortcut: "Insert", run: "insertBeat" },
+  { label: () => m.cmdInsertBeat(), glyph: "+\uE4E5", shortcut: "Insert", run: "insertBeat" },
   { label: () => m.cmdDeleteBeat(), glyph: "×", shortcut: "Shift+Delete", run: "deleteBeat" },
 ];
 
 const DYNAMICS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
+/** The dynamics' SMuFL characters (Bravura), in the order above. */
+const DYNAMIC_GLYPHS = ["\uE52A", "\uE52B", "\uE520", "\uE52C", "\uE52D", "\uE522", "\uE52F", "\uE530"];
 
 const notes: Item[] = [
   ...[1, 2, 3, 4].map(
@@ -78,7 +80,7 @@ const notes: Item[] = [
   ...DYNAMICS.map(
     (name, a): Item => ({
       label: () => m.paletteDynamic({ name }),
-      glyph: name,
+      glyph: DYNAMIC_GLYPHS[a],
       run: { code: "SetDynamic", a },
     }),
   ),
@@ -117,6 +119,20 @@ const other: Item[] = [
   { label: () => m.cmdUndo(), glyph: "↶", shortcut: "Ctrl+Z", run: "undo" },
   { label: () => m.cmdRedo(), glyph: "↷", shortcut: "Ctrl+Y", run: "redo" },
 ];
+
+/** The few tools the focus layout's edit bar offers (shell/focus.tsx): the common note
+ *  values, dot, triplet, rest and tie, and the techniques a guitarist types most. */
+export function focusItems(): Item[][] {
+  const pick = (list: Item[], ids: Array<string | number>) =>
+    ids.map((id) => list.find((i) => (typeof i.run === "string" ? i.run === id : i.run.c === id))!);
+  return [
+    pick(durations, [3, 4, 5, 6]),
+    pick(durations, ["dot", "triplet", "rest", "tie"]),
+    pick(effects, ["palmMute", "letRing", "hammerPull", "slide", "bend", "vibrato"]),
+  ];
+}
+
+export { Buttons as PaletteButtons, type Item as PaletteItem };
 
 let registered = false;
 

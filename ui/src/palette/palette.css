@@ -15,18 +15,18 @@
 }
 
 .palette-group h2 {
-  margin: 8px 2px 4px;
+  margin: 12px 2px 8px;
   font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--muted);
+  color: var(--faint);
 }
 
 .palette-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 3px;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(34px, 1fr));
+  gap: 4px;
 }
 
 .palette-toolbar:focus-visible {
@@ -37,16 +37,35 @@
 .palette-button {
   min-width: 32px;
   height: 32px;
-  padding: 0;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: var(--bg2);
+  font-size: 12px;
 }
 
+.palette-button:hover:not(:disabled) {
+  background: var(--bg3);
+}
+
+/* Music characters from Bravura (unicode-range in style.css), letters from the interface font. */
 .palette-glyph {
-  font-family: Bravura, "Noto Music", system-ui, sans-serif;
-  font-size: 18px;
+  font-family: Bravura, Inter, system-ui, sans-serif;
+  font-size: 20px;
   line-height: 1;
+  /* Bravura's note heads sit on the baseline: lift them to the middle of the button. */
+  position: relative;
+  top: 0.12em;
 }
 
 .palette-button:focus-visible {
   outline: 2px solid var(--pressed-border);
   outline-offset: 1px;
+}
+
+/* The bar group's dropdowns (time and key signature) need room for their text. */
+.palette-toolbar select {
+  grid-column: span 2;
+  min-width: 0;
+  height: 32px;
 }

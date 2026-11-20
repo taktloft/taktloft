@@ -181,7 +181,9 @@ for (const edge of ["right", "bottom", "top", "left"]) {
   await pickFromMenu(`[data-move="${edge}"]`);
   check(await relative(edge), `the View menu moves the panel to the ${edge}`);
   score = await panelBox("score");
-  check(score.width > 300 && score.height > 200, `the score keeps its size with the panel at the ${edge}`);
+  // 180 px: at 1280 × 800 with the palette on top and the mixer below, the Studio layout's
+  // two-row header (title bar and transport, 79 px) leaves the score about 197 px.
+  check(score.width > 300 && score.height > 180, `the score keeps its size with the panel at the ${edge} (${score.width.toFixed(0)} × ${score.height.toFixed(0)})`);
 }
 const canvasOk = await page.evaluate(() => {
   const c = document.getElementById("score");
@@ -272,7 +274,8 @@ await pickFromMenu('[data-action="reset"]');
 await settle(600);
 {
   const t = await panelBox("palette");
-  check(Math.abs(t.width - 220) <= 3 && t.x < 5, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
+  // At the dock's left edge (the icon rail is left of the dock).
+  check(Math.abs(t.width - 220) <= 3 && t.x < (await box("#dock")).x + 5, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
   check((await page.locator("#message-text").textContent()).includes("default places"), "a message says the layout was reset");
   check((await savedLayout()) !== null, "the layout key is written again");
 }
@@ -293,7 +296,7 @@ check((await page.locator('.tl-panel[data-panel="palette"]').count()) === 0, "F2
 check(await page.evaluate(() => document.activeElement?.id === "score"), "the focus goes back to the score");
 await page.keyboard.press("F2");
 await settle(300);
-check((await panelBox("palette"))?.x < 5, "F2 shows it again where it was");
+check((await panelBox("palette"))?.x < (await box("#dock")).x + 5, "F2 shows it again where it was");
 check(await focusedInPanel(), "and focuses it");
 await page.keyboard.press("Control+F6");
 check(await page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="inspector"]') !== null), "Ctrl+F6 goes on to the inspector");

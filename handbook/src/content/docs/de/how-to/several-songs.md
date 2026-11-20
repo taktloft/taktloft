@@ -20,7 +20,7 @@ Takts: tippe einen Bund, um anzufangen.
 ## Songs in Tabs öffnen
 
 [Öffnest du einen Song](/de/getting-started/first-song/) (<kbd>Strg</kbd>+<kbd>O</kbd>,
-**Öffnen…**, eine zuletzt geöffnete Datei oder eine Datei, die du auf das Fenster ziehst), kommt
+der Ordner-Knopf, eine zuletzt geöffnete Datei oder eine Datei, die du auf das Fenster ziehst), kommt
 er in einen neuen Tab neben dem vorderen und nach vorne. Dabei wird nichts geschlossen, also
 fragt auch nichts nach ungespeicherten Änderungen. Ein Song, der schon offen ist, kommt nur nach
 vorne. Ein neuer Song oder der Demo-Song, den du nicht verändert hast, überlässt seinen Tab dem
@@ -53,7 +53,7 @@ Tab rechts von ihm nach vorne, sonst der links. Schließt du den letzten Song, b
 leerer.
 
 Der Punkt hinter dem Namen eines Songs auf seinem Tab zeigt ungespeicherte Änderungen, wie in der
-Werkzeugleiste.
+Titelleiste.
 
 ## Wenn du Taktloft schließt
 

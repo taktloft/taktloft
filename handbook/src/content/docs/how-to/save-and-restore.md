@@ -7,10 +7,10 @@ description: Save songs, what Taktloft keeps while you work, and what comes back
 
 ## Save a song
 
-Press <kbd>Ctrl</kbd>+<kbd>S</kbd> or click **Save**. A song that has a Taktloft file is saved
+Press <kbd>Ctrl</kbd>+<kbd>S</kbd> or click **Save** (the disk button in the transport). A song that has a Taktloft file is saved
 into it. A song without one (a Guitar Pro file you opened, a new song or the demo) asks for a
 name first; the file gets the extension `.tlft`. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd>
-or **Save as…** saves under a new name.
+or **Save as…** (the button with two disks) saves under a new name.
 
 A Taktloft file holds everything: the notes with their history, the mixer, the plugins with
 their settings and the sound of each track. Saving never stops you from typing.
@@ -19,7 +19,7 @@ their settings and the sound of each track. Saving never stops you from typing.
 file; the original stays as it is. Plugins and the mixer you set up for a Guitar Pro song
 before this version are taken over once when you open it again.
 
-A song with unsaved changes has a dot after its name in the toolbar, on its tab and in the window
+A song with unsaved changes has a dot after its name in the title bar, on its tab and in the window
 title.
 
 ## Closing with unsaved changes

@@ -1,0 +1,82 @@
+[
+ {
+  "name": "a-studio",
+  "page": "a-studio.html",
+  "query": {
+   "primary": "blue",
+   "mode": "dark"
+  }
+ },
+ {
+  "name": "b-focus",
+  "page": "b-focus.html",
+  "query": {
+   "primary": "purple",
+   "mode": "dark"
+  }
+ },
+ {
+  "name": "c-workbench",
+  "page": "c-workbench.html",
+  "query": {
+   "primary": "green",
+   "mode": "light"
+  }
+ },
+ {
+  "name": "palette",
+  "page": "palette.html",
+  "query": {
+   "primary": "blue",
+   "mode": "dark"
+  },
+  "width": 1440,
+  "height": 700
+ },
+ {
+  "name": "v-a-red-dark",
+  "page": "a-studio.html",
+  "query": {
+   "primary": "red",
+   "mode": "dark"
+  }
+ },
+ {
+  "name": "v-a-purple-light",
+  "page": "a-studio.html",
+  "query": {
+   "primary": "purple",
+   "mode": "light"
+  }
+ },
+ {
+  "name": "v-b-green-light",
+  "page": "b-focus.html",
+  "query": {
+   "primary": "green",
+   "mode": "light"
+  }
+ },
+ {
+  "name": "v-c-blue-dark",
+  "page": "c-workbench.html",
+  "query": {
+   "primary": "blue",
+   "mode": "dark"
+  }
+ },
+ {
+  "name": "v-a-custom-orange",
+  "page": "a-studio.html",
+  "query": {
+   "primary": "#cc6a1f",
+   "mode": "dark"
+  }
+ },
+ {
+  "name": "variants",
+  "page": "variants.html",
+  "width": 1440,
+  "height": 960
+ }
+]

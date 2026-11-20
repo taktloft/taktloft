@@ -1360,9 +1360,13 @@ export class ScoreView {
     this.y = Math.max(0, Math.min(Math.max(0, limit), this.y));
   }
 
+  /** Called after every zoom change (the toolbar shows the zoom). */
+  onZoom: () => void = () => undefined;
+
   setZoom(zoom: number, anchorCssX = this.canvas.clientWidth / 2): void {
     const worldX = this.x + anchorCssX / this.scale;
     this.zoom = Math.max(0.3, Math.min(5, zoom));
+    this.onZoom();
     if (this.isPage) {
       // The systems fill the width: a new zoom cuts them again, once it has settled.
       this.x = 0;

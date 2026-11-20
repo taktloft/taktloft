@@ -1,0 +1,306 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup A: Studio</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { display: grid; grid-template-rows: 40px 56px 1fr 200px 26px; height: 100vh; }
+
+  /* Title bar: app mark, song tabs, command search */
+  .title { display: flex; align-items: center; gap: 10px; padding: 0 10px; background: var(--bg0); }
+  .mark { width: 22px; height: 22px; border-radius: 6px; background: var(--primary); color: var(--on-primary);
+          display: grid; place-items: center; font-weight: 700; font-size: 13px; }
+  .tabs { display: flex; gap: 2px; align-self: end; }
+  .tab { display: flex; align-items: center; gap: 8px; height: 32px; padding: 0 10px 0 12px; border-radius: 8px 8px 0 0;
+         color: var(--muted); }
+  .tab.on { background: var(--bg1); color: var(--text); }
+  .tab .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--primary-text); }
+  .tab .ic { width: 14px; height: 14px; color: var(--faint); }
+  .cmd { margin: 0 auto; width: 380px; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+         background: var(--bg1); border: 1px solid var(--line); border-radius: 8px; color: var(--faint); }
+  .cmd .kbd { margin-left: auto; }
+  .ibtn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+  .ibtn.on { background: var(--primary-soft); color: var(--primary-text); }
+  .avatar { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 11px; font-weight: 600;
+            background: var(--bg3); color: var(--text); border: 2px solid var(--bg0); margin-left: -6px; }
+
+  /* Transport */
+  .transport { display: flex; align-items: center; gap: 14px; padding: 0 12px; background: var(--bg1);
+               border-bottom: 1px solid var(--line); }
+  .group { display: flex; align-items: center; gap: 2px; }
+  .sep { width: 1px; height: 24px; background: var(--line); }
+  .lcd { display: flex; align-items: stretch; height: 40px; background: var(--bg0); border: 1px solid var(--line);
+         border-radius: 10px; overflow: hidden; }
+  .lcd > div { display: flex; flex-direction: column; justify-content: center; padding: 0 14px; border-right: 1px solid var(--line); }
+  .lcd > div:last-child { border-right: 0; }
+  .lcd b { font-size: 16px; font-weight: 600; letter-spacing: .01em; }
+  .lcd small { font-size: 10px; text-transform: uppercase; letter-spacing: .06em; color: var(--faint); }
+  .play { width: 40px; height: 40px; border-radius: 50%; background: var(--primary); color: var(--on-primary);
+          display: grid; place-items: center; box-shadow: 0 0 0 4px var(--primary-soft); }
+  .play .ic { width: 18px; height: 18px; }
+  .play svg { fill: currentColor; }
+  .toggle { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 10px; border-radius: 7px; color: var(--muted); }
+  .toggle.on { background: var(--primary-soft); color: var(--primary-text); }
+  .seg { display: flex; padding: 2px; background: var(--bg0); border: 1px solid var(--line); border-radius: 8px; }
+  .seg span { padding: 4px 10px; border-radius: 6px; color: var(--muted); }
+  .seg span.on { background: var(--bg3); color: var(--text); }
+  .zoom { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .grow { flex: 1; }
+
+  /* Main area */
+  main { display: grid; grid-template-columns: 48px 236px 1fr 292px; min-height: 0; }
+  .rail { background: var(--bg0); border-right: 1px solid var(--line); display: flex; flex-direction: column; align-items: center;
+          gap: 4px; padding-top: 8px; }
+  .rail .ibtn { width: 36px; height: 36px; position: relative; }
+  .rail .ibtn.on::before { content: ""; position: absolute; left: -6px; top: 8px; bottom: 8px; width: 3px; border-radius: 2px; background: var(--primary-text); }
+  .rail .bottom { margin-top: auto; margin-bottom: 8px; }
+  .panel { background: var(--bg1); border-right: 1px solid var(--line); overflow: hidden; }
+  .phead { display: flex; align-items: center; height: 36px; padding: 0 12px; font-weight: 600; border-bottom: 1px solid var(--line); }
+  .phead .ic { margin-left: auto; color: var(--faint); }
+  .sect { padding: 10px 12px 4px; }
+  .sect h4 { margin: 0 0 8px; font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .06em; color: var(--faint);
+             display: flex; justify-content: space-between; }
+  .sect h4 span { text-transform: none; letter-spacing: 0; font-weight: 400; }
+  .grid { display: grid; gap: 4px; }
+  .g7 { grid-template-columns: repeat(7, 1fr); }
+  .g6 { grid-template-columns: repeat(6, 1fr); }
+  .g4 { grid-template-columns: repeat(4, 1fr); }
+  .tool { height: 30px; display: grid; place-items: center; border-radius: 6px; background: var(--bg2); color: var(--text);
+          border: 1px solid transparent; font-size: 12px; }
+  .tool.on { background: var(--primary-soft); border-color: var(--primary-line); color: var(--primary-text); }
+  .tool .glyph { font-size: 20px; position: relative; top: 2px; }
+  .tool.label { font-size: 11.5px; }
+
+  .score { border-right: 1px solid var(--line); }
+  .score .crumb { position: absolute; top: 10px; right: 12px; display: flex; gap: 6px; }
+  .chip { padding: 3px 8px; border-radius: 999px; background: var(--bg2); color: var(--muted); font-size: 11.5px; border: 1px solid var(--line); }
+
+  .insp { background: var(--bg1); overflow: hidden; }
+  .itabs { display: flex; gap: 4px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  .itabs span { padding: 5px 10px; border-radius: 6px; color: var(--muted); }
+  .itabs span.on { background: var(--bg2); color: var(--text); }
+  .track { display: flex; gap: 10px; align-items: center; padding: 12px; border-bottom: 1px solid var(--line); }
+  .ticon { width: 34px; height: 34px; border-radius: 8px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary-text); }
+  .ticon .ic { width: 18px; height: 18px; }
+  .field { display: grid; grid-template-columns: 92px 1fr; align-items: center; gap: 8px; padding: 5px 12px; }
+  .field label { color: var(--muted); }
+  .input { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-radius: 6px;
+           background: var(--bg2); border: 1px solid var(--border); }
+  .input .ic { width: 14px; height: 14px; color: var(--faint); }
+  .strings { display: flex; gap: 4px; }
+  .strings span { flex: 1; text-align: center; padding: 4px 0; border-radius: 5px; background: var(--bg2); font-weight: 500; }
+  .chain { margin: 4px 12px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+  .chain div { display: flex; align-items: center; gap: 8px; padding: 7px 10px; border-bottom: 1px solid var(--line); }
+  .chain div:last-child { border-bottom: 0; color: var(--faint); }
+  .led { width: 7px; height: 7px; border-radius: 50%; background: var(--success); }
+
+  /* Arrangement: track lanes with mixer controls + bar overview */
+  .arr { display: grid; grid-template-columns: 284px 1fr; grid-template-rows: 30px 1fr; background: var(--bg1); border-top: 1px solid var(--line); }
+  .arr .bar { grid-column: 1 / 3; display: flex; align-items: center; gap: 14px; padding: 0 12px; border-bottom: 1px solid var(--line); }
+  .arr .bar b { font-weight: 600; }
+  .arr .bar span { color: var(--muted); }
+  .arr .bar span.on { color: var(--text); }
+  .heads { border-right: 1px solid var(--line); }
+  .lane { height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border-bottom: 1px solid var(--line); }
+  .lane .ic { color: var(--muted); }
+  .lane .name { width: 70px; font-weight: 500; white-space: nowrap; }
+  .ms { width: 22px; height: 20px; display: grid; place-items: center; border-radius: 4px; font-size: 11px; font-weight: 600; background: var(--bg2); color: var(--muted); }
+  .ms.solo { background: var(--warning); color: #1a1405; }
+  .slider { position: relative; flex: 1; height: 4px; border-radius: 2px; background: var(--bg3); }
+  .slider i { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 2px; background: var(--primary); }
+  .slider b { position: absolute; top: -5px; width: 14px; height: 14px; border-radius: 50%; background: var(--text); box-shadow: 0 1px 3px #0006; }
+  .meter { width: 5px; height: 26px; border-radius: 2px; background: linear-gradient(to top, var(--success) 0 60%, var(--warning) 60% 85%, var(--danger) 85%); opacity: .9;
+           mask: linear-gradient(to top, #000 var(--lvl), #0003 var(--lvl)); }
+  .lanes { position: relative; overflow: hidden; }
+  .ruler { height: 0; }
+  .sections { display: flex; height: 0; }
+  .row { height: 36px; display: grid; grid-template-columns: repeat(32, 1fr); gap: 2px; padding: 5px 8px; border-bottom: 1px solid var(--line); }
+  .row i { border-radius: 3px; background: color-mix(in oklab, var(--tc) 55%, var(--bg1)); }
+  .row i.e { background: var(--bg2); }
+  .row i.sel { outline: 2px solid var(--primary-text); outline-offset: -1px; }
+  .ph { position: absolute; top: 0; bottom: 0; left: calc(8px + (100% - 16px) * 0.4 / 32); width: 2px; background: var(--playhead); }
+  .ph::before { content: ""; position: absolute; top: 0; left: -4px; border: 5px solid transparent; border-top-color: var(--playhead); }
+  .secrow { border-bottom: 1px solid var(--line); display: grid; grid-template-columns: repeat(4, 1fr); gap: 2px; padding: 0 8px; height: 22px; align-items: center; }
+  .secrow span { font-size: 11px; color: var(--muted); border-left: 2px solid var(--primary-line); padding-left: 6px; }
+
+  .status { display: flex; align-items: center; gap: 16px; padding: 0 12px; font-size: 11.5px; color: var(--faint); background: var(--bg0); border-top: 1px solid var(--line); }
+  .status .ok { display: flex; align-items: center; gap: 6px; }
+  .status .ok i { width: 6px; height: 6px; border-radius: 50%; background: var(--success); }
+</style>
+</head>
+<body data-mode="dark">
+  <header class="title">
+    <div class="mark">T</div>
+    <div class="tabs">
+      <div class="tab on"><span class="dot"></span>Demo<i data-i="x"></i></div>
+      <div class="tab">Untitled 2<i data-i="x"></i></div>
+      <div class="ibtn"><i data-i="plus"></i></div>
+    </div>
+    <div class="cmd"><i data-i="search"></i>Search commands, tracks, bars… <span class="kbd">Ctrl K</span></div>
+    <div class="group"><div class="avatar" style="background:var(--primary-soft);color:var(--primary-text)">AS</div><div class="avatar">MK</div></div>
+    <div class="ibtn"><i data-i="share-2"></i></div>
+    <div class="ibtn"><i data-i="settings"></i></div>
+  </header>
+
+  <div class="transport">
+    <div class="group">
+      <div class="ibtn"><i data-i="folder-open"></i></div>
+      <div class="ibtn"><i data-i="save"></i></div>
+      <div class="ibtn"><i data-i="undo-2"></i></div>
+      <div class="ibtn" style="opacity:.4"><i data-i="redo-2"></i></div>
+    </div>
+    <div class="sep"></div>
+    <div class="group" style="gap:6px">
+      <div class="ibtn"><i data-i="skip-back"></i></div>
+      <div class="play"><i data-i="play"></i></div>
+      <div class="ibtn"><i data-i="square"></i></div>
+    </div>
+    <div class="lcd num">
+      <div><small>Bar</small><b>1.1.000</b></div>
+      <div><small>Time</small><b>0:00.0</b></div>
+      <div><small>Tempo</small><b>120</b></div>
+      <div><small>Meter</small><b>4/4</b></div>
+      <div><small>Key</small><b>E min</b></div>
+    </div>
+    <div class="group">
+      <div class="toggle on"><i data-i="repeat"></i>Loop</div>
+      <div class="toggle on"><i data-i="metronome"></i>Click</div>
+      <div class="toggle">Count-in</div>
+      <div class="toggle num">100 %<i data-i="chevron-down"></i></div>
+    </div>
+    <div class="grow"></div>
+    <div class="seg"><span class="on">Strip</span><span>Page</span></div>
+    <div class="zoom num"><i data-i="zoom-out"></i>105 %<i data-i="zoom-in"></i></div>
+  </div>
+
+  <main>
+    <nav class="rail">
+      <div class="ibtn on"><i data-i="pen-line"></i></div>
+      <div class="ibtn"><i data-i="list-music"></i></div>
+      <div class="ibtn"><i data-i="sliders-vertical"></i></div>
+      <div class="ibtn"><i data-i="audio-lines"></i></div>
+      <div class="ibtn"><i data-i="message-square"></i></div>
+      <div class="ibtn bottom"><i data-i="circle-dot"></i></div>
+    </nav>
+
+    <aside class="panel">
+      <div class="phead">Edit<i data-i="ellipsis"></i></div>
+      <div class="sect">
+        <h4>Duration <span class="kbd">1–7</span></h4>
+        <div class="grid g7">
+          <div class="tool"><span class="glyph">&#xE1D2;</span></div>
+          <div class="tool"><span class="glyph">&#xE1D3;</span></div>
+          <div class="tool"><span class="glyph">&#xE1D5;</span></div>
+          <div class="tool on"><span class="glyph">&#xE1D7;</span></div>
+          <div class="tool"><span class="glyph">&#xE1D9;</span></div>
+          <div class="tool"><span class="glyph">&#xE1DB;</span></div>
+          <div class="tool"><span class="glyph">&#xE1DD;</span></div>
+        </div>
+        <div class="grid g6" style="margin-top:4px">
+          <div class="tool label">·</div><div class="tool label">··</div><div class="tool label">3</div>
+          <div class="tool label">5</div><div class="tool"><span class="glyph">&#xE4E5;</span></div><div class="tool label">Tie</div>
+        </div>
+      </div>
+      <div class="sect">
+        <h4>Voice</h4>
+        <div class="grid g4"><div class="tool on">1</div><div class="tool">2</div><div class="tool">3</div><div class="tool">4</div></div>
+      </div>
+      <div class="sect">
+        <h4>Dynamics</h4>
+        <div class="grid g4">
+          <div class="tool"><span class="glyph">&#xE52B;</span></div><div class="tool"><span class="glyph">&#xE520;</span></div>
+          <div class="tool"><span class="glyph">&#xE52C;</span></div><div class="tool on"><span class="glyph">&#xE52D;</span></div>
+          <div class="tool"><span class="glyph">&#xE522;</span></div><div class="tool"><span class="glyph">&#xE52F;</span></div>
+          <div class="tool"><span class="glyph">&#xE52A;</span></div><div class="tool"><span class="glyph">&#xE530;</span></div>
+        </div>
+      </div>
+      <div class="sect">
+        <h4>Technique</h4>
+        <div class="grid g4">
+          <div class="tool label on">P.M.</div><div class="tool label">Let ring</div><div class="tool label">Dead</div><div class="tool label">Ghost</div>
+          <div class="tool label">H / P</div><div class="tool label">Slide</div><div class="tool label">Bend</div><div class="tool label">Vibrato</div>
+          <div class="tool label">Accent</div><div class="tool label">Harm.</div><div class="tool label">Trem.</div><div class="tool label">More…</div>
+        </div>
+      </div>
+      <div class="sect">
+        <h4>Bar</h4>
+        <div class="grid g4">
+          <div class="tool label">Insert</div><div class="tool label">Delete</div><div class="tool label">Repeat</div><div class="tool label">Section</div>
+        </div>
+      </div>
+    </aside>
+
+    <section class="score">
+      <img data-score="strip" alt="">
+      <div class="crumb"><span class="chip">Guitar 1 · String 6 · Bar 1</span></div>
+    </section>
+
+    <aside class="insp">
+      <div class="itabs"><span class="on">Track</span><span>Song</span><span>Note</span></div>
+      <div class="track">
+        <div class="ticon"><i data-i="guitar"></i></div>
+        <div><div style="font-weight:600">Guitar 1</div><div class="muted">Electric guitar · 6 strings</div></div>
+      </div>
+      <div class="sect" style="padding-bottom:0"><h4>Notation</h4></div>
+      <div class="field"><label>Show</label><div class="seg" style="width:max-content"><span class="on">Both</span><span>Score</span><span>Tab</span></div></div>
+      <div class="field"><label>Tuning</label><div class="input">Standard (E)<i data-i="chevron-down"></i></div></div>
+      <div class="field"><label></label><div class="strings num"><span>E</span><span>A</span><span>D</span><span>G</span><span>B</span><span>E</span></div></div>
+      <div class="field"><label>Capo</label><div class="input num">None<i data-i="chevron-down"></i></div></div>
+      <div class="sect" style="padding-bottom:0;margin-top:6px"><h4>Sound</h4></div>
+      <div class="field"><label>Instrument</label><div class="input">Taktloft Guitar<i data-i="chevron-down"></i></div></div>
+      <div class="chain">
+        <div><span class="led"></span>Amp · Crunch<i data-i="sliders-horizontal" style="margin-left:auto;color:var(--faint)"></i></div>
+        <div><span class="led"></span>Cabinet 4×12<i data-i="sliders-horizontal" style="margin-left:auto;color:var(--faint)"></i></div>
+        <div><i data-i="plus"></i>Add effect</div>
+      </div>
+    </aside>
+  </main>
+
+  <section class="arr">
+    <div class="bar"><b>Tracks</b><span class="on">Overview</span><span>Mixer</span><span>Automation</span><span class="grow"></span><span class="num">32 bars · 1:04</span><i data-i="plus" class="muted"></i></div>
+    <div class="heads"><div style="height:22px;border-bottom:1px solid var(--line)"></div>
+      <div class="lane"><i data-i="guitar"></i><span class="name">Guitar 1</span><span class="ms">M</span><span class="ms">S</span><div class="slider"><i style="width:72%"></i><b style="left:calc(72% - 7px)"></b></div><span class="meter" style="--lvl:70%"></span></div>
+      <div class="lane"><i data-i="guitar"></i><span class="name">Guitar 2</span><span class="ms">M</span><span class="ms">S</span><div class="slider"><i style="width:64%"></i><b style="left:calc(64% - 7px)"></b></div><span class="meter" style="--lvl:55%"></span></div>
+      <div class="lane"><i data-i="guitar"></i><span class="name">Bass</span><span class="ms">M</span><span class="ms solo">S</span><div class="slider"><i style="width:70%"></i><b style="left:calc(70% - 7px)"></b></div><span class="meter" style="--lvl:80%"></span></div>
+      <div class="lane"><i data-i="drum"></i><span class="name">Drums</span><span class="ms">M</span><span class="ms">S</span><div class="slider"><i style="width:78%"></i><b style="left:calc(78% - 7px)"></b></div><span class="meter" style="--lvl:90%"></span></div>
+    </div>
+    <div class="lanes" id="lanes">
+      <div class="ph"></div>
+    </div>
+  </section>
+
+  <footer class="status num">
+    <span class="ok"><i></i>Saved</span><span>48 kHz · 128 samples · 2.7 ms</span><span>CPU 4 %</span><span class="grow"></span><span>Keystroke 3 ms</span><span>Taktloft 0.4</span>
+  </footer>
+
+<script type="module">
+  // Bar overview: one cell per bar and track, coloured by the track's hue (derived from the primary).
+  const lanes = document.getElementById("lanes");
+  const empty = [[], [], [], []];
+  for (let b = 16; b < 24; b++) empty[0].push(b);
+  const hues = [0, 40, -40, 80];
+  const sec = document.createElement("div");
+  sec.className = "secrow";
+  sec.innerHTML = "<span>A Intro</span><span>B Verse</span><span>C Odd part</span><span>D Chorus</span>";
+  lanes.append(sec);
+  hues.forEach((d, t) => {
+    const row = document.createElement("div");
+    row.className = "row";
+    row.style.setProperty("--tc", `oklch(from var(--primary) 0.62 0.11 calc(h + ${d}))`);
+    for (let b = 0; b < 32; b++) {
+      const i = document.createElement("i");
+      if (empty[t].includes(b)) i.className = "e";
+      if (t === 0 && b < 4) i.className = "sel";
+      row.append(i);
+    }
+    lanes.append(row);
+  });
+</script>
+<script type="module" src="boot.js"></script>
+</body>
+</html>

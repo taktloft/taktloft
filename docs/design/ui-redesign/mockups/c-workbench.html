@@ -1,0 +1,195 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mockup C: Workbench</title>
+<link rel="stylesheet" href="base.css">
+<style>
+  body { display: grid; grid-template-columns: 244px 1fr; height: 100vh; }
+  .ibtn { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 7px; color: var(--muted); }
+  .ibtn.on { background: var(--primary-soft); color: var(--primary-text); }
+
+  /* Sidebar: song, tracks, library */
+  .side { background: var(--bg0); border-right: 1px solid var(--line); display: flex; flex-direction: column; padding: 10px 10px; gap: 2px; }
+  .brand { display: flex; align-items: center; gap: 8px; padding: 4px 6px 12px; font-weight: 700; font-size: 14px; }
+  .brand .mark { width: 24px; height: 24px; border-radius: 7px; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; font-size: 13px; }
+  .brand .ibtn { margin-left: auto; }
+  .side h6 { margin: 14px 8px 6px; font-size: 11px; font-weight: 600; color: var(--faint); text-transform: uppercase; letter-spacing: .06em; display: flex; justify-content: space-between; align-items: center; }
+  .side h6 .ic { width: 14px; height: 14px; }
+  .item { display: flex; align-items: center; gap: 9px; height: 32px; padding: 0 8px; border-radius: 7px; color: var(--muted); }
+  .item.on { background: var(--bg2); color: var(--text); box-shadow: 0 1px 2px #0000000d, 0 0 0 1px var(--line); }
+  .item .ic { color: var(--faint); }
+  .item.on .ic { color: var(--primary-text); }
+  .trackitem { height: 46px; }
+  .trackitem .sw { width: 28px; height: 28px; border-radius: 7px; display: grid; place-items: center; color: #fff; }
+  .trackitem .sw .ic { color: #fff; width: 15px; height: 15px; }
+  .trackitem small { display: block; font-size: 11px; color: var(--faint); }
+  .trackitem .tg { margin-left: auto; display: flex; gap: 2px; }
+  .trackitem .tg span { width: 20px; height: 18px; border-radius: 4px; font-size: 10.5px; font-weight: 600; display: grid; place-items: center; color: var(--faint); }
+  .trackitem .tg span.solo { background: var(--warning); color: #fff; }
+  .side .foot { margin-top: auto; display: flex; flex-direction: column; gap: 2px; }
+
+  .work { display: grid; grid-template-rows: 52px 46px 1fr 112px; min-width: 0; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 0 14px; background: var(--bg1); }
+  .crumbs { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .crumbs b { color: var(--text); font-weight: 600; }
+  .modes { position: absolute; left: calc(244px + (100vw - 244px) / 2); transform: translateX(-50%); display: flex; padding: 3px; gap: 2px; background: var(--bg3); border-radius: 10px; }
+  .modes span { display: flex; align-items: center; gap: 6px; padding: 5px 14px; border-radius: 8px; color: var(--muted); font-weight: 500; }
+  .modes span.on { background: var(--bg2); color: var(--text); box-shadow: 0 1px 3px #0000001f; }
+  .modes span.on .ic { color: var(--primary-text); }
+  .top .right { margin-left: auto; display: flex; align-items: center; gap: 6px; }
+  .btn { height: 30px; display: flex; align-items: center; gap: 6px; padding: 0 12px; border-radius: 8px; font-weight: 500; border: 1px solid var(--border); background: var(--bg2); }
+  .btn.primary { background: var(--primary); color: var(--on-primary); border-color: transparent; }
+
+  /* Ribbon: the tools of the current mode, labelled groups */
+  .ribbon { display: flex; align-items: center; gap: 4px; padding: 0 10px; background: var(--bg1); border-bottom: 1px solid var(--line); border-top: 1px solid var(--line); }
+  .grp { display: flex; align-items: center; gap: 2px; padding: 0 8px; border-right: 1px solid var(--line); height: 30px; }
+  .grp:last-child { border-right: 0; }
+  .grp > small { font-size: 10.5px; color: var(--faint); margin-right: 6px; text-transform: uppercase; letter-spacing: .05em; font-weight: 600; }
+  .t { min-width: 28px; height: 28px; display: grid; place-items: center; border-radius: 6px; padding: 0 6px; font-size: 12px; }
+  .t.on { background: var(--primary-soft); color: var(--primary-text); box-shadow: inset 0 0 0 1px var(--primary-line); }
+  .t .glyph { font-size: 19px; position: relative; top: 3px; }
+
+  .mid { display: grid; grid-template-columns: 1fr 272px; min-height: 0; }
+  .score { border-right: 1px solid var(--line); }
+  .score .cursorinfo { position: absolute; left: 16px; bottom: 12px; display: flex; gap: 6px; }
+  .chip { padding: 4px 9px; border-radius: 999px; background: var(--bg2); border: 1px solid var(--line); color: var(--muted); font-size: 11.5px; box-shadow: 0 1px 2px #0000000f; }
+
+  .props { background: var(--bg1); overflow: hidden; padding: 4px 0; }
+  .props h5 { display: flex; align-items: center; gap: 6px; margin: 0; padding: 12px 14px 8px; font-size: 12px; font-weight: 600; }
+  .props h5 .ic { width: 14px; height: 14px; color: var(--faint); }
+  .row { display: grid; grid-template-columns: 84px 1fr; gap: 8px; align-items: center; padding: 4px 14px; }
+  .row label { color: var(--muted); }
+  .input { height: 28px; display: flex; align-items: center; justify-content: space-between; padding: 0 8px; border-radius: 7px; background: var(--bg2); border: 1px solid var(--border); }
+  .input .ic { width: 14px; height: 14px; color: var(--faint); }
+  .seg { display: flex; padding: 2px; background: var(--bg3); border-radius: 8px; }
+  .seg span { flex: 1; text-align: center; padding: 3px 0; border-radius: 6px; color: var(--muted); font-size: 12px; }
+  .seg span.on { background: var(--bg2); color: var(--text); box-shadow: 0 1px 2px #0000001a; }
+  .divider { height: 1px; background: var(--line); margin: 10px 0 2px; }
+  .knobs { display: flex; gap: 16px; padding: 6px 14px; }
+  .knob { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 11px; color: var(--muted); }
+  .knob i { width: 34px; height: 34px; border-radius: 50%; background: conic-gradient(from 225deg, var(--primary) 0 var(--v), var(--bg3) var(--v) 270deg, transparent 270deg); display: grid; place-items: center; }
+  .knob i::after { content: ""; width: 24px; height: 24px; border-radius: 50%; background: var(--bg2); box-shadow: 0 1px 2px #0002; }
+
+  /* Bottom: transport + timeline of sections */
+  .timeline { display: grid; grid-template-rows: 48px 1fr; background: var(--bg1); border-top: 1px solid var(--line); }
+  .tp { display: flex; align-items: center; gap: 10px; padding: 0 12px; }
+  .play { width: 34px; height: 34px; border-radius: 50%; background: var(--primary); color: var(--on-primary); display: grid; place-items: center; }
+  .play svg { fill: currentColor; }
+  .time { font-size: 15px; font-weight: 600; }
+  .time small { font-weight: 400; color: var(--faint); font-size: 12px; margin-left: 4px; }
+  .pillv { display: flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 8px; background: var(--bg2); border: 1px solid var(--line); }
+  .toggle { display: flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 8px; color: var(--muted); }
+  .toggle.on { background: var(--primary-soft); color: var(--primary-text); }
+  .tl { position: relative; margin: 0 12px 12px; display: grid; grid-template-columns: 8fr 8fr 8fr 8fr; gap: 3px; }
+  .sec { border-radius: 7px; padding: 6px 9px; font-size: 12px; font-weight: 500; background: var(--bg3); color: var(--muted); display: flex; flex-direction: column; justify-content: space-between; }
+  .sec small { font-size: 11px; color: var(--faint); font-weight: 400; }
+  .sec.on { background: var(--primary-soft); color: var(--primary-text); box-shadow: inset 0 0 0 1px var(--primary-line); }
+  .sec .bars { display: flex; gap: 2px; }
+  .sec .bars i { flex: 1; height: 4px; border-radius: 2px; background: color-mix(in oklab, currentColor 30%, transparent); }
+  .loop { position: absolute; left: 0; width: 25%; top: -6px; height: 4px; border-radius: 2px; background: var(--playhead); }
+  .ph { position: absolute; top: -10px; bottom: 0; left: 0.6%; width: 2px; background: var(--text); border-radius: 1px; }
+</style>
+</head>
+<body data-mode="light">
+  <aside class="side">
+    <div class="brand"><div class="mark">T</div>Taktloft<div class="ibtn"><i data-i="search"></i></div></div>
+    <div class="item"><i data-i="house"></i>Home</div>
+    <div class="item"><i data-i="book-open"></i>Library</div>
+    <div class="item"><i data-i="list-music"></i>Setlists</div>
+    <h6>Demo · tracks <i data-i="plus"></i></h6>
+    <div class="item trackitem on"><span class="sw" id="sw0"><i data-i="guitar"></i></span><div>Guitar 1<small>Standard E · 6 str.</small></div><div class="tg"><span>M</span><span>S</span></div></div>
+    <div class="item trackitem"><span class="sw" id="sw1"><i data-i="guitar"></i></span><div>Guitar 2<small>Standard E · 6 str.</small></div><div class="tg"><span>M</span><span>S</span></div></div>
+    <div class="item trackitem"><span class="sw" id="sw2"><i data-i="guitar"></i></span><div>Bass<small>Standard E · 4 str.</small></div><div class="tg"><span>M</span><span class="solo">S</span></div></div>
+    <div class="item trackitem"><span class="sw" id="sw3"><i data-i="drum"></i></span><div>Drums<small>Rock kit</small></div><div class="tg"><span>M</span><span>S</span></div></div>
+    <div class="foot">
+      <div class="item"><i data-i="message-square"></i>Comments<span class="chip" style="margin-left:auto;padding:0 7px">2</span></div>
+      <div class="item"><i data-i="settings"></i>Settings</div>
+    </div>
+  </aside>
+
+  <div class="work">
+    <div class="top">
+      <div class="crumbs"><span>Library</span><span class="faint">/</span><b>Demo</b><span class="chip" style="margin-left:6px">Saved</span></div>
+      <div class="modes"><span class="on"><i data-i="pen-line"></i>Write</span><span><i data-i="play"></i>Practice</span><span><i data-i="sliders-vertical"></i>Mix</span></div>
+      <div class="right">
+        <div class="ibtn"><i data-i="undo-2"></i></div><div class="ibtn" style="opacity:.4"><i data-i="redo-2"></i></div>
+        <div class="btn"><i data-i="users"></i>3</div>
+        <div class="btn primary"><i data-i="share-2"></i>Share</div>
+      </div>
+    </div>
+
+    <div class="ribbon">
+      <div class="grp"><small>Note</small>
+        <div class="t"><span class="glyph">&#xE1D2;</span></div><div class="t"><span class="glyph">&#xE1D3;</span></div><div class="t"><span class="glyph">&#xE1D5;</span></div>
+        <div class="t on"><span class="glyph">&#xE1D7;</span></div><div class="t"><span class="glyph">&#xE1D9;</span></div><div class="t"><span class="glyph">&#xE1DB;</span></div>
+        <div class="t">·</div><div class="t">3</div><div class="t"><span class="glyph">&#xE4E5;</span></div>
+      </div>
+      <div class="grp"><small>Voice</small><div class="t on">1</div><div class="t">2</div><div class="t">3</div><div class="t">4</div></div>
+      <div class="grp"><small>Dyn.</small><div class="t"><span class="glyph">&#xE520;</span></div><div class="t on"><span class="glyph">&#xE52D;</span></div><div class="t"><span class="glyph">&#xE522;</span></div><div class="t"><i data-i="chevron-down"></i></div></div>
+      <div class="grp"><small>Tech.</small><div class="t on">P.M.</div><div class="t">Let ring</div><div class="t">Slide</div><div class="t">Bend</div><div class="t">H/P</div><div class="t"><i data-i="ellipsis"></i></div></div>
+      <div class="grp"><small>Bar</small><div class="t"><i data-i="plus"></i></div><div class="t"><i data-i="repeat"></i></div><div class="t"><i data-i="ellipsis"></i></div></div>
+    </div>
+
+    <div class="mid">
+      <section class="score">
+        <img data-score="strip" alt="">
+        <div class="cursorinfo"><span class="chip">Guitar 1 · string 6 · fret 0</span><span class="chip">Bar 1 · beat 1</span></div>
+      </section>
+      <aside class="props">
+        <h5><i data-i="guitar"></i>Guitar 1</h5>
+        <div class="row"><label>Notation</label><div class="seg"><span class="on">Both</span><span>Score</span><span>Tab</span></div></div>
+        <div class="row"><label>Tuning</label><div class="input">E A D G B E<i data-i="chevron-down"></i></div></div>
+        <div class="row"><label>Capo</label><div class="input">None<i data-i="chevron-down"></i></div></div>
+        <div class="divider"></div>
+        <h5><i data-i="audio-lines"></i>Sound</h5>
+        <div class="row"><label>Instrument</label><div class="input">Taktloft Guitar<i data-i="chevron-down"></i></div></div>
+        <div class="row"><label>Amp</label><div class="input">Crunch<i data-i="chevron-down"></i></div></div>
+        <div class="knobs">
+          <div class="knob"><i style="--v:150deg"></i>Gain</div>
+          <div class="knob"><i style="--v:130deg"></i>Bass</div>
+          <div class="knob"><i style="--v:160deg"></i>Mid</div>
+          <div class="knob"><i style="--v:120deg"></i>Treble</div>
+        </div>
+        <div class="divider"></div>
+        <h5><i data-i="sliders-horizontal"></i>Mix</h5>
+        <div class="row"><label>Volume</label><div class="input num">−2.0 dB<span class="faint">▾</span></div></div>
+        <div class="row"><label>Pan</label><div class="input num">L 15<span class="faint">▾</span></div></div>
+      </aside>
+    </div>
+
+    <div class="timeline">
+      <div class="tp">
+        <div class="ibtn"><i data-i="skip-back"></i></div>
+        <div class="play"><i data-i="play"></i></div>
+        <div class="time num">1.1<small>0:00 / 1:04</small></div>
+        <div class="pillv num"><span class="glyph" style="font-size:16px;position:relative;top:3px">&#xE1D5;</span> 120</div>
+        <div class="pillv num">4/4</div>
+        <div class="pillv">E minor</div>
+        <div style="flex:1"></div>
+        <div class="toggle on"><i data-i="repeat"></i>Loop A</div>
+        <div class="toggle on"><i data-i="metronome"></i>Click</div>
+        <div class="toggle">Count-in</div>
+        <div class="toggle num">Speed 100 %</div>
+        <div class="toggle num"><i data-i="zoom-in"></i>105 %</div>
+      </div>
+      <div class="tl">
+        <div class="loop"></div>
+        <div class="sec on"><span>A · Intro</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="sec"><span>B · Verse</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="sec"><span>C · Odd part <small>7/8 in Gtr 2</small></span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="sec"><span>D · Chorus</span><div class="bars"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div></div>
+        <div class="ph"></div>
+      </div>
+    </div>
+  </div>
+<script type="module">
+  [0, 40, -40, 80].forEach((d, i) => document.getElementById("sw" + i).style.background = `oklch(from var(--primary) 0.58 0.12 calc(h + ${d}))`);
+</script>
+<script type="module" src="boot.js"></script>
+</body>
+</html>

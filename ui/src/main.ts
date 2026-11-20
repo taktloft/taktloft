@@ -1,8 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The spike S2 app: one score in the horizontal view, a cursor, fret entry, undo, zoom, light
-// and dark theme, and latency measurements (ADR 0004).
+// The app's window: the Studio layout (title bar with the song tabs, transport row, icon rail,
+// the dock with the score and the panels, status bar) or the focus layout (shell/focus.tsx);
+// the score, its input, playback, the songs, the theme from the accent colour (theme.ts), and
+// latency measurements (ADR 0004).
 
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
@@ -22,7 +24,7 @@ import { OpenButtons } from "./open";
 import { installSession } from "./session";
 import { SongTabStrip } from "./songtabs";
 import { decodeAtlas, EditCode } from "./protocol";
-import { DARK, LIGHT, Renderer } from "./renderer";
+import { Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
 import { inspectorPanel } from "./inspector/inspector";
@@ -34,6 +36,21 @@ import { createDock } from "./shell/dock";
 import { syncWindows } from "./shell/popout";
 import { registerPanel, registerSection } from "./shell/registry";
 import { ViewMenu } from "./shell/viewmenu";
+import { FocusTools, installLayoutMode, LayoutSwitch } from "./shell/focus";
+import { Rail } from "./shell/rail";
+import { iconSvg, setIconButton } from "./icon";
+import { Lcd } from "./lcd";
+import {
+  type Accent,
+  applyTheme as applyColours,
+  contrastChecks,
+  loadAccent,
+  oklchHex,
+  saveAccent,
+  scoreTheme,
+  type ThemeName,
+  tokens as themeTokens,
+} from "./theme";
 import { dbText } from "./tracks";
 import {
   connect,
@@ -73,35 +90,39 @@ const messageClose = document.getElementById("message-close") as HTMLButtonEleme
 const dropOverlay = document.getElementById("drop-overlay")!;
 const saveButton = document.getElementById("save") as HTMLButtonElement;
 const saveAsButton = document.getElementById("save-as") as HTMLButtonElement;
+const zoomLevel = document.getElementById("zoom-level")!;
 
 document.title = m.title();
 status.textContent = m.loading();
-undoButton.textContent = m.undo();
-redoButton.textContent = m.redo();
+setIconButton(undoButton, "undo-2", m.undo());
+setIconButton(redoButton, "redo-2", m.redo());
 zoomIn.title = m.zoomIn();
 zoomOut.title = m.zoomOut();
+setIconButton(zoomIn, "zoom-in", m.zoomIn());
+setIconButton(zoomOut, "zoom-out", m.zoomOut());
 themeButton.title = m.themeTooltip();
 document.getElementById("hint")!.textContent = m.hint();
-playButton.textContent = m.play();
 playButton.title = m.playTooltip();
+setIconButton(playButton, "play", m.play());
 speedSelect.title = m.speed();
 for (const percent of [25, 50, 75, 90, 100, 110, 125, 150]) {
   speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === 100));
 }
 document.getElementById("metronome-label")!.textContent = m.metronome();
+document.getElementById("metronome-icon")!.innerHTML = iconSvg("metronome");
 document.getElementById("count-in-label")!.textContent = m.countIn();
-loopButton.textContent = m.loop();
 loopButton.title = m.loopTooltip();
-pageViewButton.textContent = m.pageView();
+setIconButton(loopButton, "repeat", m.loop(), m.loop());
 pageViewButton.title = m.pageViewTooltip();
+setIconButton(pageViewButton, "file-text", m.pageView(), m.pageView());
 messageClose.textContent = "×";
 messageClose.title = m.dismiss();
 messageClose.setAttribute("aria-label", m.dismiss());
 dropOverlay.textContent = m.dropHint();
-saveButton.textContent = m.save();
 saveButton.title = m.saveTooltip();
-saveAsButton.textContent = m.saveAs();
+setIconButton(saveButton, "save", m.save());
 saveAsButton.title = m.saveAsTooltip();
+setIconButton(saveAsButton, "save-all", m.saveAs());
 
 const transport = connect();
 saveButton.addEventListener("click", () => {
@@ -185,11 +206,16 @@ try {
 applyUiSize(loadUiSize());
 // The dock takes the score canvas out of its holder: before the renderer is made.
 const dock = createDock(document.getElementById("dock")!, app);
-render(() => createComponent(ViewMenu, { dock, app }), document.getElementById("view-controls")!);
 installShortcuts(dock, app);
 
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
+
+// Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
+const layout = installLayoutMode(dock, () => view.resize());
+render(() => createComponent(ViewMenu, { dock, app, layout }), document.getElementById("view-controls")!);
+render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);
+render(() => createComponent(Rail, { dock, app }), document.getElementById("rail")!);
 // The view the song was last shown in.
 try {
   if (localStorage.getItem("view") === "page") view.mode = "page";
@@ -219,6 +245,11 @@ view.zoom = defaultZoom;
 render(
   () =>
     createComponent(SettingsButton, {
+      onAccent: (value: Accent) => {
+        accent = value;
+        saveAccent(value);
+        applyTheme(app.state.ui.theme);
+      },
       onUiSize: (percent: number) => {
         applyUiSize(percent);
         app.set("ui", "uiSize", percent);
@@ -235,13 +266,15 @@ render(
 );
 const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
 
-// ---- Theme: follows the system until chosen, then remembered ---------------------------------
+// ---- Theme: follows the system until chosen, then remembered; colours from the accent -------
 
+let accent: Accent = loadAccent();
 const media = window.matchMedia("(prefers-color-scheme: dark)");
-function applyTheme(name: "light" | "dark"): void {
-  renderer.theme = name === "dark" ? DARK : LIGHT;
-  document.documentElement.dataset.theme = name;
-  themeButton.textContent = name === "dark" ? m.themeLight() : m.themeDark();
+function applyTheme(name: ThemeName): void {
+  const tokens = applyColours(document.documentElement, accent, name);
+  renderer.theme = scoreTheme(tokens, name);
+  // The button offers the other theme.
+  setIconButton(themeButton, name === "dark" ? "sun" : "moon", name === "dark" ? m.themeLight() : m.themeDark());
   app.set("ui", "theme", name);
   syncWindows(dock);
   view.requestDraw();
@@ -287,7 +320,7 @@ view.onStatus = () => {
 let playing = false;
 
 function showPlayback(state: PlaybackStatus | null): void {
-  playButton.textContent = playing ? m.pause() : m.play();
+  setIconButton(playButton, playing ? "pause" : "play", playing ? m.pause() : m.play());
   if (!state || state.state === "stopped") {
     playbackStatus.hidden = true;
     return;
@@ -527,6 +560,7 @@ async function showFront(): Promise<void> {
     view.mode = state.view.mode;
     view.zoom = state.view.zoom;
   }
+  showZoom();
   pageViewButton.setAttribute("aria-pressed", String(view.isPage));
   await view.reopen();
   if (state?.view) await view.restoreView(state.view);
@@ -760,6 +794,8 @@ const editor = installEditor(view, transport, {
 registerEditPalette(editor);
 registerBarPalette();
 setEditorApi(createEditorApi(view, transport, editor));
+render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
+render(() => createComponent(FocusTools, { app, layout }), document.getElementById("focus-holder")!);
 
 // The inspector's selection group is there while the cursor is; the track follows the cursor.
 // The drum grid comes up the first time the cursor goes onto a drum staff.
@@ -778,7 +814,8 @@ view.onTarget(() => {
   cancelFollow = whenIdle(followCursor);
   const cursor = view.cursor;
   const model = cursor && view.system?.modelStaves[cursor.staff];
-  if (model?.instrument === 1 && !drumGridOffered) {
+  // Not in the focus layout: showing a panel would end it.
+  if (model?.instrument === 1 && !drumGridOffered && !dock.isFocusLayout()) {
     drumGridOffered = true;
     // Not over the track overview: a click on a drum track's bar there brings the cursor here.
     const overview = dock.api.getPanel("overview");
@@ -795,6 +832,12 @@ undoButton.addEventListener("click", () => void view.history(EditCode.Undo, perf
 redoButton.addEventListener("click", () => void view.history(EditCode.Redo, performance.now()));
 zoomIn.addEventListener("click", () => view.setZoom(view.zoom * 1.25));
 zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
+/** The zoom next to the buttons; follows Ctrl+wheel and the keys too. */
+function showZoom(): void {
+  zoomLevel.textContent = `${Math.round(view.zoom * 100)} %`;
+}
+view.onZoom = showZoom;
+showZoom();
 new ResizeObserver(() => view.resize()).observe(canvas);
 
 /** Moving the window to a screen with another pixel ratio changes no size, so the
@@ -906,6 +949,8 @@ const harness = {
   dock,
   editorApi: editorApi(),
   registerSection,
+  /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
+  theme: { tokens: themeTokens, contrastChecks, oklchHex },
   benchKeys,
   benchIpc,
   firstPage: 0,
@@ -934,6 +979,7 @@ async function start(): Promise<void> {
     view.mode = state.view.mode;
     view.zoom = state.view.zoom;
     pageViewButton.setAttribute("aria-pressed", String(view.isPage));
+    showZoom();
   }
   const opened = view
     .open()

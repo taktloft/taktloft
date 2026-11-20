@@ -9,14 +9,16 @@ sidebar:
 
 ## Starten und anhalten
 
-Drücke die <kbd>Leertaste</kbd> oder den Knopf **Abspielen**. Taktloft spielt ab dem Takt,
-in dem der Cursor steht; ohne Cursor ab dem ersten Takt auf dem Bildschirm. Eine orange
-Linie folgt der Musik, und die Ansicht scrollt mit. Noch einmal die <kbd>Leertaste</kbd>
-oder **Pause** hält an.
+Drücke die <kbd>Leertaste</kbd> oder den runden Knopf **Abspielen**. Taktloft spielt ab dem
+Takt, in dem der Cursor steht; ohne Cursor ab dem ersten Takt auf dem Bildschirm. Eine
+bernsteinfarbene Linie folgt der Musik, und die Ansicht scrollt mit. Noch einmal die
+<kbd>Leertaste</kbd> oder **Pause** (derselbe Knopf) hält an.
 
 Taktloft spielt den Song so, wie er notiert ist: Wiederholungen, erste und zweite Klammer,
 *D.C.*, *D.S.*, *al Coda* und *al Fine* werden befolgt, und Tempowechsel, auch allmähliche,
-sind zu hören. Die Statusleiste unten zeigt, welcher Takt gerade spielt.
+sind zu hören. Die Anzeige neben dem Abspielknopf zeigt, welcher Takt gerade spielt (und beim Einzähler die
+Schläge); hält der Song an, zeigt sie wieder den Takt des Cursors, mit Tempo, Taktart und Tonart
+dort.
 
 ## Üben
 
@@ -41,8 +43,9 @@ gilt für den Anfang einer Schleife und für das Ende des Einzählers.
 So übst du ein paar Takte immer wieder:
 
 1. Klicke in den ersten Takt, halte <kbd>Umschalt</kbd> und klicke in den letzten. Oder halte
-   <kbd>Umschalt</kbd> und gehe mit den Pfeiltasten weiter. Die gewählten Takte werden blau.
-2. Drücke **Schleife** oder <kbd>L</kbd>. Die Takte werden orange.
+   <kbd>Umschalt</kbd> und gehe mit den Pfeiltasten weiter. Die gewählten Takte nehmen die
+   [Akzentfarbe](/de/getting-started/settings/#akzentfarbe) an.
+2. Drücke **Schleife** oder <kbd>L</kbd>. Die Takte werden bernsteinfarben.
 3. Drücke die <kbd>Leertaste</kbd>. Taktloft spielt die Takte und beginnt wieder beim ersten,
    bis du anhältst.
 

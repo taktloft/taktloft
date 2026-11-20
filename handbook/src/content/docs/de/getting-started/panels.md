@@ -7,8 +7,23 @@ sidebar:
   order: 4
 ---
 
-Das Fenster von Taktloft ist wie das von Guitar Pro aufgebaut: die Werkzeugleiste oben, die
-Noten in der Mitte und **Bereiche** darum herum. Standardmäßig:
+Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen rund um die Noten,
+und **Fokus**, nur mit den Noten (siehe [die Fokus-Ansicht](#die-fokus-ansicht) unten). Im
+Studio:
+
+- Die **Titelleiste** oben enthält die Tabs deiner offenen Songs, den Namen des Songs, den
+  Schalter **Studio | Fokus**, den Knopf für das Farbschema (Sonne oder Mond) und die
+  Einstellungen (Zahnrad).
+- Darunter die **Transportleiste**: Öffnen und Speichern, Rückgängig und Wiederholen, der
+  runde Knopf **Abspielen**, eine Anzeige mit Takt, Tempo, Taktart und Tonart am Cursor,
+  **Schleife**, **Metronom**, **Einzähler** und das Tempo, und rechts das Menü **Ansicht**,
+  **Seitenansicht** und der Zoom.
+- Die **Leiste** am linken Rand hat einen Knopf für jeden Bereich: Er leuchtet, solange der
+  Bereich zu sehen ist. Ein Klick zeigt den Bereich (oder holt seinen Reiter nach vorne), ein
+  Klick auf einen leuchtenden Knopf blendet ihn aus. In einem schmalen Fenster macht die
+  Leiste den Noten Platz; das Menü Ansicht und die Tasten unten erreichen weiterhin jeden
+  Bereich.
+- Die Noten in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
 
 - Das **Schlagzeug-Raster** liegt als Reiter beim Mischpult unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
 - Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
@@ -37,7 +52,8 @@ ihre Einstellungen im Inspektor.
 
 ## Ein- und ausblenden
 
-Öffne das Menü **Ansicht** in der Werkzeugleiste. Jeder Bereich hat ein Häkchen; wähle ihn, um
+Klicke den Knopf des Bereichs in der Leiste links, oder öffne das Menü **Ansicht** in der
+Transportleiste. Jeder Bereich hat ein Häkchen; wähle ihn, um
 ihn ein- oder auszublenden. Bereiche haben auch eine Taste (Funktionstasten, damit sie auf jeder
 Tastaturbelegung funktionieren):
 
@@ -90,6 +106,25 @@ Eigene Fenster funktionieren im Browser und in der Desktop-App. In der Desktop-A
 dieser Version neu und unter Linux geprüft; unter Windows sind sie noch nicht bestätigt. Kann das
 System das Fenster nicht erstellen, schwebt der Bereich stattdessen im Hauptfenster, wie oben
 beschrieben.
+
+## Die Fokus-Ansicht
+
+Zum Üben und für schnelle Änderungen wechselst du zu **Fokus**: mit dem Schalter
+**Studio | Fokus** in der Titelleiste, **Ansicht** → **Fokus-Ansicht** oder <kbd>F7</kbd>. Die
+Noten füllen das Fenster, und die Transportleiste behält, was du zum Üben brauchst: Abspielen,
+die Anzeige, **Schleife**, **Metronom**, **Einzähler**, das Tempo, Rückgängig, die Ansicht und
+den Zoom. Zwei kleine Leisten schweben über den Noten:
+
+- **Spuren**, oben rechts: Klicke eine Spur an, um nur sie zu sehen, oder **Alle Spuren**.
+- Unten die üblichen Notenwerte (Halbe bis Sechzehntel), Punkt, Triole, Pause und
+  Haltebogen, dazu Palm Mute, Let Ring, Hammer-on/Pull-off, Slide, Bend und Vibrato. Sie
+  funktionieren wie die [Bearbeitungspalette](/de/how-to/enter-tab/), und die Tasten wirken
+  weiter in den Noten.
+
+Die Bereiche behalten ihre Plätze. Drücke <kbd>F7</kbd> oder wähle **Studio**, um sie
+zurückzuholen. Zeigst du einen Bereich (mit seiner Taste, etwa <kbd>F8</kbd> für das
+Mischpult, oder über das Menü Ansicht), kehrt Taktloft von selbst zu Studio zurück. Taktloft
+merkt sich die Ansicht für das nächste Mal.
 
 ## Zurücksetzen
 

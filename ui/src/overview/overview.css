@@ -94,15 +94,15 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 
 .ov-head .mix-toggle.mute[aria-pressed="true"] {
-  background: #e0702a;
-  border-color: #e0702a;
-  color: #fff;
+  background: var(--danger);
+  border-color: var(--danger);
+  color: var(--on-danger);
 }
 
 .ov-head .mix-toggle.solo[aria-pressed="true"] {
-  background: #e6c229;
-  border-color: #e6c229;
-  color: #222;
+  background: var(--warning);
+  border-color: var(--warning);
+  color: var(--on-warning);
 }
 
 .ov-volume {

@@ -16,8 +16,8 @@
   --dv-edge-drop-strip-size: 8px;
   --dv-tabs-container-scrollbar-color: var(--muted);
   --dv-icon-hover-background-color: var(--pressed);
-  --dv-floating-box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
-  --dv-floating-border: 1px solid var(--border);
+  --dv-floating-box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.45);
+  --dv-floating-border: 1px solid var(--line);
   --dv-overlay-z-index: 999;
   --dv-tab-font-size: inherit;
   --dv-border-radius: 0px;
@@ -38,21 +38,21 @@
   --dv-floating-titlebar-background-color: var(--dv-tabs-and-actions-container-background-color);
   --dv-floating-titlebar-border-bottom: var(--dv-floating-border);
 
-  --dv-group-view-background-color: var(--panel);
-  --dv-tabs-and-actions-container-background-color: var(--panel);
-  --dv-activegroup-visiblepanel-tab-background-color: var(--background);
-  --dv-activegroup-hiddenpanel-tab-background-color: var(--panel);
-  --dv-inactivegroup-visiblepanel-tab-background-color: var(--background);
-  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--panel);
-  --dv-tab-divider-color: var(--border);
+  --dv-group-view-background-color: var(--bg1);
+  --dv-tabs-and-actions-container-background-color: var(--bg1);
+  --dv-activegroup-visiblepanel-tab-background-color: var(--bg1);
+  --dv-activegroup-hiddenpanel-tab-background-color: var(--bg1);
+  --dv-inactivegroup-visiblepanel-tab-background-color: var(--bg1);
+  --dv-inactivegroup-hiddenpanel-tab-background-color: var(--bg1);
+  --dv-tab-divider-color: transparent;
   --dv-activegroup-visiblepanel-tab-color: var(--text);
-  --dv-activegroup-hiddenpanel-tab-color: var(--muted);
+  --dv-activegroup-hiddenpanel-tab-color: var(--faint);
   --dv-inactivegroup-visiblepanel-tab-color: var(--text);
-  --dv-inactivegroup-hiddenpanel-tab-color: var(--muted);
-  --dv-separator-border: var(--border);
-  --dv-paneview-header-border-color: var(--border);
+  --dv-inactivegroup-hiddenpanel-tab-color: var(--faint);
+  --dv-separator-border: var(--line);
+  --dv-paneview-header-border-color: var(--line);
   --dv-scrollbar-background-color: var(--muted);
-  --dv-context-menu-background-color: var(--button);
+  --dv-context-menu-background-color: var(--bg1);
   --dv-context-menu-color: var(--text);
 }
 
@@ -74,4 +74,31 @@
 .dockview-theme-taktloft {
   color: var(--text);
   background: var(--background);
+}
+
+/* Tabs: the panel's name in bold, the one in front underlined in the accent. */
+.dockview-theme-taktloft .dv-tabs-and-actions-container {
+  border-bottom: 1px solid var(--line);
+}
+
+.dockview-theme-taktloft .dv-tab {
+  position: relative;
+  padding: 0 12px;
+  font-weight: 600;
+}
+
+.dockview-theme-taktloft .dv-tab.dv-active-tab::after {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 0;
+  height: 2px;
+  border-radius: 2px 2px 0 0;
+  background: var(--primary-text);
+}
+
+/* The focus layout (shell/focus.tsx): only the score; floating panels step aside too. */
+body[data-layout="focus"] .dockview-theme-taktloft .dv-resize-container {
+  display: none;
 }
