@@ -490,17 +490,21 @@ await settle(300);
     const main = await page.evaluate(() => document.documentElement.dataset.theme);
     check(before !== after && after === main, `the pop-out follows the theme (${before} -> ${after})`);
     await page.locator("#theme").click();
-    // The reload with the window open: the panel comes back floating.
+    // The reload with the window open: the panel comes back docked where it was, and no
+    // empty area is left where it had been.
     await settle(600);
     await page.reload();
     await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
     await settle(600);
     check(
-      (await page.locator('.dv-floating-groups .tl-panel[data-panel="inspector"], .dv-resize-container .tl-panel[data-panel="inspector"]').count()) === 1,
-      "after a reload with the window open, the panel comes back floating",
+      (await page.locator('.dv-floating-groups .tl-panel[data-panel="inspector"], .dv-resize-container .tl-panel[data-panel="inspector"]').count()) === 0 &&
+        (await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector")?.group.api.location.type)) === "grid",
+      "after a reload with the window open, the panel comes back docked",
     );
-    await page.evaluate(() => window.taktloft.dock.moveTo("inspector", "right"));
-    await settle();
+    check(
+      (await page.evaluate(() => window.taktloft.dock.api.groups.filter((g) => g.api.location.type === "grid" && g.panels.length === 0 && g.api.isVisible).length)) === 0,
+      "and no empty group is left in the main window",
+    );
     // And closing a pop-out docks the panel back.
     const second = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
     await pickFromMenu('[data-move="window"]');

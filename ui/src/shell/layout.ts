@@ -5,9 +5,10 @@
 // Taktloft starts. A saved layout that can't be used (another version, broken, or without the
 // score) is dropped and the default layout is built instead. Pop-out windows are not opened
 // again on start (a window opening by itself is a surprise, and a blocked one has nowhere to
-// go): their panels come back as floating groups.
+// go): their panels come back where they were docked before they went into a window, as when
+// the window is closed; a floating group if that place is gone.
 
-import type { DockviewApi, SerializedDockview } from "dockview-core";
+import type { DockviewApi, SerializedDockview, SerializedGridObject } from "dockview-core";
 
 export const LAYOUT_KEY = "layout";
 /** Raised when the default layout changes in a way a saved one must not survive. */
@@ -56,12 +57,40 @@ export function saveLayoutOnChange(api: DockviewApi, before: () => void): void {
   });
 }
 
-/** Pop-out groups become floating groups: where they were, or a default place. */
-function popoutsToFloating(data: SerializedDockview): SerializedDockview {
+type GridNode = SerializedGridObject<{ id: string; views: string[]; activeView?: string }>;
+
+/** The leaf of the grid holding group `id`. */
+function findLeaf(node: GridNode, id: string): GridNode | undefined {
+  if (node.type === "leaf") return (node.data as { id: string }).id === id ? node : undefined;
+  for (const child of node.data as GridNode[]) {
+    const found = findLeaf(child, id);
+    if (found) return found;
+  }
+  return undefined;
+}
+
+/**
+ * Pop-out groups go back into the main window. While a panel is in a window, dockview keeps
+ * its old place in the grid as a hidden, empty group (`gridReferenceGroup`); the panels return
+ * there, as when the window closes. Without that place (an older layout), they float.
+ * Without this, the hidden group would come back as an empty area next to the score.
+ */
+function returnPopouts(data: SerializedDockview): SerializedDockview {
   const { popoutGroups, ...rest } = data;
   if (!popoutGroups || popoutGroups.length === 0) return rest;
+  // A copy: the saved layout stays as it was.
+  const grid = structuredClone(rest.grid);
   const floatingGroups = [...(rest.floatingGroups ?? [])];
-  popoutGroups.forEach((popout, n) => {
+  const unplaced = popoutGroups.filter((popout) => {
+    const leaf = popout.gridReferenceGroup ? findLeaf(grid.root as GridNode, popout.gridReferenceGroup) : undefined;
+    const group = leaf?.data as { views: string[]; activeView?: string } | undefined;
+    if (!leaf || !group || group.views.length > 0 || !popout.data) return true;
+    group.views = [...popout.data.views];
+    group.activeView = popout.data.activeView;
+    leaf.visible = true;
+    return false;
+  });
+  unplaced.forEach((popout, n) => {
     const box = popout.position;
     floatingGroups.push({
       ...(popout.data ? { data: popout.data } : {}),
@@ -75,7 +104,7 @@ function popoutsToFloating(data: SerializedDockview): SerializedDockview {
       },
     });
   });
-  return { ...rest, floatingGroups };
+  return { ...rest, grid, floatingGroups };
 }
 
 /**
@@ -98,7 +127,7 @@ export function restoreLayout(
   }
   if (!saved || saved.version !== LAYOUT_VERSION || !saved.dock?.panels?.["score"]) return false;
   try {
-    api.fromJSON(popoutsToFloating(saved.dock));
+    api.fromJSON(returnPopouts(saved.dock));
   } catch {
     clearSavedLayout();
     return false;
