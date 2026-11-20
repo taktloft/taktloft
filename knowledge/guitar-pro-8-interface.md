@@ -15,7 +15,8 @@ mixer is a table, not console strips.
 
 **Related:** [docking-layout-and-windows](docking-layout-and-windows.md) (how we build
 movable panels), [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (the UI
-complaints), [guitar-pro-8-baseline](guitar-pro-8-baseline.md)
+complaints), [guitar-pro-8-baseline](guitar-pro-8-baseline.md),
+[ui-design-and-colour](ui-design-and-colour.md) (design principles and the redesign mockups)
 
 ## Findings
 
@@ -70,4 +71,5 @@ read through a summarizing fetcher.
 
 ## Changelog
 
+- 2026-11-20: linked the UI design note; reviewed, nothing outdated
 - 2026-11-19: created for M2's default layout (research by a subagent)

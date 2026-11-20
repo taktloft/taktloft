@@ -1,0 +1,13 @@
+<!doctype html>
+<!-- SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later -->
+<html><head><meta charset="utf-8"><title>Variants</title><style>
+body{margin:0;background:#111;display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:12px;font:600 15px Inter,sans-serif;color:#ddd}
+figure{margin:0}img{width:100%;display:block;border-radius:8px}figcaption{padding:6px 2px 0}
+</style></head><body>
+<figure><img src="screenshots/v-a-red-dark.png"><figcaption>A Studio · red · dark</figcaption></figure>
+<figure><img src="screenshots/v-a-purple-light.png"><figcaption>A Studio · purple · light</figcaption></figure>
+<figure><img src="screenshots/v-b-green-light.png"><figcaption>B Focus · green · light</figcaption></figure>
+<figure><img src="screenshots/v-c-blue-dark.png"><figcaption>C Workbench · blue · dark</figcaption></figure>
+<script>Promise.all([...document.images].map(i=>i.decode())).then(()=>document.body.dataset.ready="1")</script>
+</body></html>
