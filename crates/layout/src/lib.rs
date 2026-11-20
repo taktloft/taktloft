@@ -292,6 +292,53 @@ pub struct SystemLanes {
     pub section: Option<f32>,
 }
 
+/// Which lanes above the first staff a score needs: they depend on the master bars and the
+/// sections only, so this is cheap enough to ask after every edit.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+struct SystemShape {
+    volta: bool,
+    /// 0 without directions; 2 when a bar has a sign (Segno, Coda) at its start and text
+    /// (Fine, D.S., ×N) at its end, which could meet.
+    direction_rows: u8,
+    section: bool,
+}
+
+impl SystemShape {
+    fn of(score: &Score) -> SystemShape {
+        let bars = &score.master_bars;
+        let directions = bars.iter().any(|b| {
+            !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
+        });
+        let two_rows = bars.iter().any(|b| {
+            b.targets
+                .iter()
+                .any(|&t| !notation::target_signs(t).0.is_empty())
+                && (!b.jumps.is_empty()
+                    || b.repeat_end.is_some_and(|n| n > 2)
+                    || b.targets
+                        .iter()
+                        .any(|&t| !notation::target_signs(t).1.is_empty()))
+        });
+        SystemShape {
+            volta: bars.iter().any(|b| b.alternate_endings != 0),
+            direction_rows: match (directions, two_rows) {
+                (false, _) => 0,
+                (true, false) => 1,
+                (true, true) => 2,
+            },
+            section: !score.sections.is_empty(),
+        }
+    }
+
+    fn of_lanes(lanes: &SystemLanes) -> SystemShape {
+        SystemShape {
+            volta: lanes.volta.is_some(),
+            direction_rows: lanes.direction_rows,
+            section: lanes.section.is_some(),
+        }
+    }
+}
+
 /// The bars of a staff as they are drawn: its own, and those of its polymeter regions.
 fn all_bars(staff: &model::Staff) -> impl Iterator<Item = &Bar> {
     staff.bars.iter().chain(
@@ -316,8 +363,12 @@ struct Uses {
 
 impl Uses {
     fn of(staff: &model::Staff) -> Uses {
+        Uses::of_bars(all_bars(staff))
+    }
+
+    fn of_bars<'a>(bars: impl Iterator<Item = &'a Bar>) -> Uses {
         let mut uses = Uses::default();
-        for beat in all_bars(staff).flat_map(Bar::beats) {
+        for beat in bars.flat_map(Bar::beats) {
             uses.marks |= beat.marks.fade.is_some() || beat.marks.slap.is_some();
             uses.whammy |= beat.marks.whammy.is_some();
             for note in &beat.notes {
@@ -325,6 +376,17 @@ impl Uses {
             }
         }
         uses
+    }
+
+    /// Whether a technique used here has no lane in `lanes`.
+    fn lacks_lane_in(&self, lanes: &Lanes) -> bool {
+        (self.let_ring && lanes.let_ring.is_none())
+            || (self.palm_mute && lanes.palm_mute.is_none())
+            || (self.harmonic && lanes.harmonic.is_none())
+            || (self.vibrato && lanes.vibrato.is_none())
+            || (self.bend && lanes.bend.is_none())
+            || (self.marks && lanes.marks.is_none())
+            || (self.whammy && lanes.whammy.is_none())
     }
 
     fn note(&mut self, note: &model::Note) {
@@ -483,32 +545,18 @@ impl Layout {
         };
         system.bar_number = edge - 1.1;
         edge -= 2.0;
-        if score.master_bars.iter().any(|b| b.alternate_endings != 0) {
+        let shape = SystemShape::of(score);
+        if shape.volta {
             edge -= VOLTA_LANE;
             system.volta = Some(edge + 0.5);
         }
-        let directions = score.master_bars.iter().any(|b| {
-            !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
-        });
-        if directions {
-            // A bar with a sign (Segno, Coda) at its start and text (Fine, D.S., ×N) at its
-            // end may need two rows.
-            let two_rows = score.master_bars.iter().any(|b| {
-                b.targets
-                    .iter()
-                    .any(|&t| !notation::target_signs(t).0.is_empty())
-                    && (!b.jumps.is_empty()
-                        || b.repeat_end.is_some_and(|n| n > 2)
-                        || b.targets
-                            .iter()
-                            .any(|&t| !notation::target_signs(t).1.is_empty()))
-            });
-            system.direction_rows = if two_rows { 2 } else { 1 };
+        if shape.direction_rows > 0 {
+            system.direction_rows = shape.direction_rows;
             let height = DIRECTION_LANE + f32::from(system.direction_rows - 1) * DIRECTION_ROW;
             edge -= height;
             system.direction = Some(edge + height - 0.5);
         }
-        if !score.sections.is_empty() {
+        if shape.section {
             edge -= SECTION_LANE;
             system.section = Some(edge + SECTION_LANE - 0.5);
         }
@@ -594,6 +642,49 @@ impl Layout {
 
     pub fn system_lanes(&self) -> SystemLanes {
         self.system
+    }
+
+    /// Whether `score` needs other lanes above the first staff than this layout has: the
+    /// first ending, navigation mark, jump or section added, or the last one removed. The
+    /// layout must then be built again ([`Layout::new`]); relaying out bars doesn't move the
+    /// staves.
+    pub fn system_lanes_outdated(&self, score: &Score) -> bool {
+        SystemShape::of(score) != SystemShape::of_lanes(&self.system)
+    }
+
+    /// Whether bar `bar` (a master or local bar ID) of staff `staff` now uses a technique its
+    /// staff has no lane for (the staff's first palm mute, say). The layout must then be built
+    /// again ([`Layout::new`]); relaying out the bar doesn't move the staves. A lane that is no
+    /// longer used only leaves room until then.
+    pub fn bar_needs_new_lanes(&self, score: &Score, staff: Id, bar: Id) -> bool {
+        let Some(entry) = self.model_staves.iter().find(|s| s.id == staff) else {
+            return false;
+        };
+        let Some(model) = score
+            .tracks
+            .get(entry.track)
+            .and_then(|t| t.staves.get(entry.staff))
+        else {
+            return false;
+        };
+        let content = match self.master_index.get(&bar) {
+            Some(&index) => model.bars.get(index),
+            None => model
+                .regions
+                .iter()
+                .flat_map(|r| &r.bars)
+                .find(|l| l.id == bar)
+                .map(|l| &l.bar),
+        };
+        let Some(content) = content else {
+            return false;
+        };
+        // The techniques have their lanes on the tab when there is one (the standard staff
+        // above it has none), else on the staff itself.
+        let Some(lanes) = entry.tab.or(entry.standard).and_then(|i| self.lanes.get(i)) else {
+            return false;
+        };
+        Uses::of_bars(std::iter::once(content)).lacks_lane_in(lanes)
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

@@ -1125,3 +1125,60 @@ fn bar_targets_say_which_voices_are_full() {
     assert_eq!(full(1), 0, "three quarters don't");
     assert_eq!(full(2), 0b0001, "a half note in voice 1 doesn't fill it");
 }
+
+#[test]
+fn the_first_ending_mark_or_section_outdates_the_system_lanes() {
+    let mut score = guitar_score(2);
+    let layout = Layout::new(&score, Options::default());
+    assert!(!layout.system_lanes_outdated(&score));
+    score.master_bars[1].alternate_endings = 0b10;
+    assert!(
+        layout.system_lanes_outdated(&score),
+        "the endings need their lane"
+    );
+    let layout = Layout::new(&score, Options::default());
+    assert!(!layout.system_lanes_outdated(&score));
+    // A second ending on another bar fits the lane that is there.
+    score.master_bars[0].alternate_endings = 0b01;
+    assert!(!layout.system_lanes_outdated(&score));
+    score.master_bars[0]
+        .targets
+        .push(model::DirectionTarget::Segno);
+    assert!(
+        layout.system_lanes_outdated(&score),
+        "a mark needs the direction lane"
+    );
+    let layout = Layout::new(&score, Options::default());
+    // A jump on the same bar as the sign needs the second row.
+    score.master_bars[0]
+        .jumps
+        .push(model::DirectionJump::DaCapo);
+    assert!(layout.system_lanes_outdated(&score));
+    // Removing everything again gives the room back.
+    let layout = Layout::new(&score, Options::default());
+    for bar in &mut score.master_bars {
+        bar.alternate_endings = 0;
+        bar.targets.clear();
+        bar.jumps.clear();
+    }
+    assert!(layout.system_lanes_outdated(&score));
+}
+
+#[test]
+fn a_staffs_first_palm_mute_needs_a_new_lane() {
+    let mut score = guitar_score(2);
+    let layout = Layout::new(&score, Options::default());
+    let staff = score.tracks[0].staves[0].id;
+    let bar = score.master_bars[1].id;
+    assert!(!layout.bar_needs_new_lanes(&score, staff, bar));
+    score.tracks[0].staves[0].bars[1].voices[0].beats[0].notes[0]
+        .effects
+        .palm_mute = true;
+    assert!(layout.bar_needs_new_lanes(&score, staff, bar));
+    // Once the layout has the lane, another palm mute fits it.
+    let layout = Layout::new(&score, Options::default());
+    score.tracks[0].staves[0].bars[0].voices[0].beats[0].notes[0]
+        .effects
+        .palm_mute = true;
+    assert!(!layout.bar_needs_new_lanes(&score, staff, score.master_bars[0].id));
+}

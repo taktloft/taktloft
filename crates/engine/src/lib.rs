@@ -738,6 +738,20 @@ impl Engine {
     }
 
     /// Brings the layout up to date with what the document changed since the last call.
+    /// Builds the layout again, for the tracks shown and in the current view mode.
+    fn rebuild_layout(&mut self) {
+        let options = Options {
+            tracks: self.shown_indices(),
+            ..self.layout.options().clone()
+        };
+        self.layout = Layout::new(self.document.score(), options);
+        if self.mode == ViewMode::Page {
+            self.layout.set_page(self.document.score(), self.page_width);
+        }
+        self.sent = vec![false; self.layout.column_count()];
+        self.generation = next_generation();
+    }
+
     /// Returns the update flags (`FLAG_RESET` if the structure changed, `FLAG_TITLE`,
     /// `FLAG_DIRTY`) and the columns the UI has to get again.
     fn relayout(&mut self) -> (u32, Vec<usize>) {
@@ -754,8 +768,18 @@ impl Engine {
         // A column holds every staff of its bar: one layout per bar, however many staves
         // changed in it (a paste changes all of them).
         let mut laid_out_bars: Vec<model::Id> = Vec::new();
+        let mut reset = false;
         for change in changes {
             match change {
+                Change::Bar { staff, bar }
+                    if self
+                        .layout
+                        .bar_needs_new_lanes(self.document.score(), staff, bar) =>
+                {
+                    // The staff's first use of a technique: a lane for it moves the staves.
+                    reset = true;
+                    break;
+                }
                 Change::Bar { bar, .. } | Change::MasterBar { bar } => {
                     if laid_out_bars.contains(&bar) {
                         continue;
@@ -767,23 +791,19 @@ impl Engine {
                 }
                 Change::Tempo | Change::Meta | Change::Mixer => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
-                    // The structure changed: a new view. The UI asks for its columns again.
-                    let options = Options {
-                        tracks: self.shown_indices(),
-                        ..self.layout.options().clone()
-                    };
-                    self.layout = Layout::new(self.document.score(), options);
-                    if self.mode == ViewMode::Page {
-                        self.layout.set_page(self.document.score(), self.page_width);
-                    }
-                    self.sent = vec![false; self.layout.column_count()];
-                    self.generation = next_generation();
-                    flags |= FLAG_RESET;
-                    columns.clear();
-                    changed_natural.clear();
+                    reset = true;
                     break;
                 }
             }
+        }
+        // The first ending, navigation mark or section, or the last one gone: the lanes above
+        // the staves change, which moves every staff.
+        if reset || self.layout.system_lanes_outdated(self.document.score()) {
+            // A new view. The UI asks for its columns again.
+            self.rebuild_layout();
+            flags |= FLAG_RESET;
+            columns.clear();
+            changed_natural.clear();
         }
         if self.mode == ViewMode::Page && !changed_natural.is_empty() {
             columns = self.rebreak(&changed_natural);
