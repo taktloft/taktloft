@@ -13,7 +13,7 @@ import { m, setLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
 import { installEditor } from "./editor";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
-import { registerEditInspector } from "./inspector/edit-sections";
+import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
 import { registerBarPalette } from "./palette/bar-sections";
 import { registerEditPalette } from "./palette/edit-sections";
 import { resolve } from "./input";
@@ -548,12 +548,21 @@ setEditorApi(createEditorApi(view, transport, editor));
 
 // The inspector's selection group is there while the cursor is; the track follows the cursor.
 // The drum grid comes up the first time the cursor goes onto a drum staff.
+// The store follows the cursor only once typing pauses: updating it re-renders the
+// inspector's track sections, which on every keystroke broke the 8 ms budget (plan §5.1).
 let drumGridOffered = false;
-view.onTarget(() => {
+let cancelFollow: (() => void) | undefined;
+function followCursor(): void {
   const cursor = view.cursor;
   const model = cursor && view.system?.modelStaves[cursor.staff];
-  actions.setInspector(cursor ? { target: true } : null);
+  if ((app.state.inspector !== null) !== Boolean(cursor)) actions.setInspector(cursor ? { target: true } : null);
   if (model && app.state.selection.track !== model.track) app.set("selection", "track", model.track);
+}
+view.onTarget(() => {
+  cancelFollow?.();
+  cancelFollow = whenIdle(followCursor);
+  const cursor = view.cursor;
+  const model = cursor && view.system?.modelStaves[cursor.staff];
   if (model?.instrument === 1 && !drumGridOffered) {
     drumGridOffered = true;
     dock.show("drumgrid", false);

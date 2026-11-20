@@ -15,6 +15,7 @@ import type { EditorApi } from "./editor-api";
 import { problemText } from "./editor";
 import { m } from "./i18n";
 import type { PanelDefinition, PanelProps } from "./shell/registry";
+import { whenIdle } from "./inspector/edit-sections";
 
 let api: EditorApi | null = null;
 
@@ -50,13 +51,15 @@ function DrumGridPanel(props: PanelProps) {
   const isDrums = () => inspection()?.track?.instrument.kind === "drums";
   const step = () => STEPS.find((s) => s.id === stepId())!.step;
 
-  let pending = false;
+  // Asked again when edits pause, not after every keystroke (see INSPECT_DELAY_MS).
+  let cancel: (() => void) | undefined;
+  const later = () => {
+    cancel?.();
+    cancel = whenIdle(() => void reload());
+  };
+  onCleanup(() => cancel?.());
   async function reload(): Promise<void> {
-    if (!api || pending) return;
-    pending = true;
-    // One reload per burst of updates.
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    pending = false;
+    if (!api) return;
     try {
       const found = await api.inspect(true);
       setInspection(found);
@@ -78,8 +81,8 @@ function DrumGridPanel(props: PanelProps) {
     void reload();
   });
   if (api) {
-    const offTarget = api.onTargetChange(() => void reload());
-    const offChange = api.onChange(() => void reload());
+    const offTarget = api.onTargetChange(later);
+    const offChange = api.onChange(later);
     onCleanup(() => {
       offTarget();
       offChange();
@@ -113,6 +116,9 @@ function DrumGridPanel(props: PanelProps) {
         piece,
         hit,
       });
+      // The grid's own click shows at once; edits elsewhere wait for typing to pause.
+      cancel?.();
+      await reload();
     } catch (error) {
       if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
     }

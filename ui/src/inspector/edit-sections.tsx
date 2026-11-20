@@ -8,7 +8,7 @@
 // undo step per change. Mixed values of a selection show as "mixed".
 
 import "./edit-sections.css";
-import { createEffect, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createEffect, createRoot, createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import {
   type BarJson,
   type BeatsJson,
@@ -28,30 +28,90 @@ import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { registerSection } from "../shell/registry";
 
-/** The inspection of the current target, kept up to date. */
-export function useInspection(cursorOnly = false): () => Inspection | null {
-  const [data, setData] = createSignal<Inspection | null>(null);
-  let pending = false;
-  const reload = async () => {
-    if (pending) return;
-    pending = true;
-    await new Promise((resolve) => setTimeout(resolve, 0));
-    pending = false;
-    try {
-      setData(await editorApi().inspect(cursorOnly));
-    } catch {
-      setData(null);
-    }
+/**
+ * How long the inspector waits after the last edit or cursor move before it asks the engine
+ * again. Asking after every keystroke put several requests in front of the next keystroke's
+ * edit and broke the 8 ms budget (plan §5.1), so the inspector catches up when typing pauses.
+ */
+export const INSPECT_DELAY_MS = 120;
+
+/**
+ * Runs `work` once the edits have paused for INSPECT_DELAY_MS and the browser is idle, so a
+ * keystroke never waits behind it. Returns the function that cancels it.
+ */
+export function whenIdle(work: () => void): () => void {
+  let idle: number | undefined;
+  const timer = setTimeout(() => {
+    idle = typeof requestIdleCallback === "function" ? requestIdleCallback(work, { timeout: 500 }) : undefined;
+    if (idle === undefined) work();
+  }, INSPECT_DELAY_MS);
+  return () => {
+    clearTimeout(timer);
+    if (idle !== undefined) cancelIdleCallback(idle);
   };
-  const api = editorApi();
-  const offTarget = api.onTargetChange(() => void reload());
-  const offChange = api.onChange(() => void reload());
+}
+
+interface SharedInspection {
+  data: () => Inspection | null;
+  users: number;
+  stop: () => void;
+}
+
+/** One inspection per kind (cursor or cursor-and-selection), shared by every section. */
+const shared = new Map<boolean, SharedInspection>();
+
+/** The inspection of the current target, kept up to date (shared, refreshed when edits pause). */
+export function useInspection(cursorOnly = false): () => Inspection | null {
+  let entry = shared.get(cursorOnly);
+  if (!entry) {
+    const created = createRoot((dispose) => {
+      const [data, setData] = createSignal<Inspection | null>(null);
+      let cancel: (() => void) | undefined;
+      let generation = 0;
+      const reload = async () => {
+        const mine = ++generation;
+        try {
+          const found = await editorApi().inspect(cursorOnly);
+          // Re-rendering the sections is work on the UI thread: also only when idle.
+          const apply = () => mine === generation && setData(found);
+          if (typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: 500 });
+          else apply();
+        } catch {
+          if (mine === generation) setData(null);
+        }
+      };
+      const later = () => {
+        cancel?.();
+        cancel = whenIdle(() => void reload());
+      };
+      const api = editorApi();
+      const offTarget = api.onTargetChange(later);
+      const offChange = api.onChange(later);
+      void reload();
+      return {
+        data,
+        users: 0,
+        stop: () => {
+          cancel?.();
+          offTarget();
+          offChange();
+          dispose();
+        },
+      };
+    });
+    entry = created;
+    shared.set(cursorOnly, entry);
+  }
+  const mine = entry;
+  mine.users += 1;
   onCleanup(() => {
-    offTarget();
-    offChange();
+    mine.users -= 1;
+    if (mine.users === 0) {
+      mine.stop();
+      shared.delete(cursorOnly);
+    }
   });
-  void reload();
-  return data;
+  return mine.data;
 }
 
 /** Makes a change; a refusal is shown as a message. */
