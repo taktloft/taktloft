@@ -9,6 +9,9 @@ Taktloft plays drums with its own kit and everything else with General MIDI soun
 synthesizers, organs, pianos and other drum kits, install a VST3 or CLAP instrument and choose
 it as the track's sound. Taktloft doesn't include any: you download them from their makers.
 
+Guitars and basses play on Taktloft's own guitar engine unless you choose otherwise; it is
+made for them, so keep it for guitar and bass parts and use plugins for synth parts.
+
 ## Surge XT
 
 *Surge XT* is a free, open-source synthesizer with a large library of patches.

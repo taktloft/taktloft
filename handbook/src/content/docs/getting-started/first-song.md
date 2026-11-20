@@ -10,7 +10,7 @@ sidebar:
 ## Open a song
 
 Press <kbd>Ctrl</kbd>+<kbd>O</kbd> or click **Open…** in the toolbar and choose a Taktloft
-song (`.taktloft`) or a Guitar Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
+song (`.tlft`) or a Guitar Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
 arrow next to **Open…** lists the songs you opened recently (the last eight that still
 exist; desktop app only). The song opens in a tab of its own, next to the songs you have open,
 and playback stops. If a file can't be opened, a message says why and the song you had stays in

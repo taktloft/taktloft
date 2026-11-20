@@ -363,8 +363,8 @@ registers (TMview blocks automated search). Details:
 - **"Studio":** not part of the name; it would promise a DAW that only arrives in Phase 3, and
   MuseScore's editor is, as far as we know (not checked), now called "MuseScore Studio". It may name a later edition or the recording
   workspace.
-- **File extension [DECIDE later]:** `.taktloft` (clear) or `.tloft` (short); check neither is
-  in use before the native format ships.
+- **File extension: `.tlft`** (owner, 2026-11-20; replaces the working default `.taktloft`).
+  Media type `application/x-taktloft`, unchanged.
 - **Sibling name:** Taktpad is also clean and could name a part of the product (e.g. the input
   view).
 
@@ -910,7 +910,7 @@ not, see above).
 | GP3/4/5 (binary) | ✔ | – | P1 | Huge legacy corpus |
 | MusicXML 4 | ✔ | ✔ | P1 | Interchange with MuseScore/Dorico/Sibelius/Finale; meter regions exported on the shared grid with ties |
 | MIDI (SMF) | ✔ | ✔ | P1 | GP's MIDI export is a known complaint (§5.5); round-trip tested |
-| Native `.taktloft` | ✔ | ✔ | P1 | ZIP: manifest + CRDT snapshot + content-addressed blobs; a container version and a minimum format level per document; autosave journal beside it ([ADR 0007](adr/0007-native-file-format.md), M2) |
+| Native `.tlft` | ✔ | ✔ | P1 | ZIP: manifest + CRDT snapshot + content-addressed blobs; a container version and a minimum format level per document; autosave journal beside it ([ADR 0007](adr/0007-native-file-format.md), M2) |
 | MuseScore `.mscz` | ✔ | – | P2 | Requested by GP users (§5.5); changes between 3.x and 4.x |
 | PDF / print / SVG / PNG | – | ✔ | P2 | |
 | Audio (WAV/FLAC/MP3/OGG) | ✔ | ✔ | P2 | Import for M6; export mixdown/stems |
@@ -1372,7 +1372,7 @@ pull requests):
 2. ✔ Document operations for everything the editor changes, each with its undo; a format
    level per document (ADR 0003, decision 15); Loro 1.18; the engine's editing core: command
    protocol v2, Guitar Pro-style entry rules, selection, clipboard (insert, overwrite, merge,
-   ASCII tab), bars, arranger (2026-11-19, PR #63). ✔ The native file format `.taktloft`
+   ASCII tab), bars, arranger (2026-11-19, PR #63). ✔ The native file format `.tlft`
    with the mixer, inserts and sounds inside the song, save and save as, a continuous
    autosave journal and session restore ([ADR 0007](adr/0007-native-file-format.md);
    2026-11-20, PR #67).
@@ -1394,7 +1394,7 @@ passes** on Windows and the Linux desktop:
 1. Pop-out panel windows in the desktop app (WebView2 and WebKitGTK): pop out the mixer, move
    a fader, close the window (the panel docks back), quit with a pop-out open.
 2. Save, save as and open with the native dialogs; the unsaved-changes prompt on closing;
-   the `.taktloft` file association (NSIS on Windows, `.deb` on Linux); session restore after
+   the `.tlft` file association (NSIS on Windows, `.deb` on Linux); session restore after
    killing the app.
 3. Editing with the real system clipboard, and while a song plays.
 4. Sounds: listen to the Taktloft Rock Kit (its stand-ins for rim shot, side stick, pedal
@@ -1409,6 +1409,21 @@ song, Close song, switching, moving tabs and all tabs restored ([ADR 0007](adr/0
 6. Tabs in the desktop app: Ctrl+N, Ctrl+W, Ctrl+Tab (WebView2 and WebKitGTK may take some of
    these keys for themselves), closing the window with unsaved changes in two tabs, plugins
    coming back when a song returns to the front.
+
+Owner's additions after trying M2 (2026-11-20), built the same day:
+- The default bass stays Taktloft's simulated bass (Surge XT doesn't sound good; §21 q. 8).
+- The mixer adds effects itself: an insert rack per strip modelled on Studio One's console
+  (+ to add, power button to bypass, click the name for the plugin's window, drag to move).
+- **DI | Amp** per guitar or bass track, in the mixer strip and the inspector's Sound section,
+  so the DI can go through an amp plugin such as NAM in the inserts.
+- A **Track overview** panel next to the mixer, like Guitar Pro's track panel: every track with
+  a grid of the bars it plays in, the sections above, mute, solo and volume.
+- The file extension is `.tlft` (§4.5).
+- Without an audio device, plugins load at 48 kHz instead of failing, so inserts can be set up
+  anyway (they are loaded again at the device's rate when music plays).
+
+7. Owner check: NAM in a guitar track's inserts with the track on DI, by ear; the insert rack
+   with real plugins and their windows; the track overview on a long song of the band.
 
 Known gaps, not blocking: the kit's
 release asset (`kit-rock-1`) and the Release workflow wait for Actions minutes; Surge XT is
@@ -1643,8 +1658,8 @@ the file extension, so the code doesn't care what the product is called.
 ## 21. Open questions [DECIDE]
 
 1. **Name follow-up:** Taktloft is decided (§4.5). Still open: the manual TMview search (EU,
-   Germany, UK), registering the domains and a GitHub organization, the file extension (M2 uses `.taktloft`
-   as a working default, defined in one constant: `io_native::EXTENSION`).
+   Germany, UK), registering the domains and a GitHub organization. (The file extension is decided: `.tlft`,
+   owner 2026-11-20; one constant, `io_native::EXTENSION`.)
 2. **Plugin set B:** the drummer's list of plugins the band uses (§12.6). Also ask whether the
    band could re-amp their own amps for NAM captures.
 3. **Free tier limits and prices** (§4.1, §4.3): the cloud quota of the free tier and the final
@@ -1667,11 +1682,10 @@ the file extension, so the code doesn't care what the product is called.
    The session loaded all 38 plugins installed there (ADR 0002); the list itself is still to
    get.
 
-8. **Surge XT in the installer?** Its code is GPL-3.0, but under what licence are its factory
-   patches and wavetables, and may we ship it under its own name? Ask the Surge Synth Team
-   ([virtual-instruments](../knowledge/virtual-instruments.md)). Until then users install it
-   themselves (handbook how-to). Also: the file extension of the native format (question 1)
-   is needed by M2; it uses a working default until it is decided.
+8. ~~**Surge XT in the installer?**~~ Answered (owner, 2026-11-20): no. Surge XT doesn't
+   sound good enough for bass, and the default bass stays Taktloft's own simulated bass
+   (guitar engine). Users can still install any instrument plugin themselves (handbook
+   how-to). The file extension is decided too: `.tlft` (question 1).
 
 Resolved 2026-11-16: the session token may now change workflow files; the handbook's CI steps
 are in (§18.1).

@@ -16,9 +16,23 @@ Taktloft's window is laid out like Guitar Pro's: the toolbar on top, the score i
 - The **Inspector** is on the right (<kbd>F6</kbd>): the [song and the chosen
   track](/getting-started/inspector/), including the track list.
 - The [**Mixer**](/getting-started/play/#mix-the-tracks) is along the bottom (<kbd>F8</kbd>).
+- The **Track overview** is tabbed with the mixer (<kbd>F9</kbd>), see below.
 
 The score is always in the middle and always in the main window. Everything else you can
 arrange to suit you; Taktloft remembers the arrangement.
+
+## The track overview
+
+Like the track panel of Guitar Pro, the **Track overview** lists every track in a row, with a
+grid of the song's bars: a bar is filled in the track's colour where the track plays, and
+empty where it rests. The sections (Intro, Verse, …) are named above the grid, with the bar
+numbers. The bar with the cursor is outlined, and while the song plays the bar that sounds is
+lit.
+
+Click a bar to put the cursor there, on that track. Each row also has a small mixer: **M**
+(mute), **S** (solo) and a volume slider (a double-click sets it to 0 dB). They are the same
+settings as in the [mixer](/getting-started/play/#mix-the-tracks); click a track's name to
+show its settings in the inspector.
 
 ## Show and hide
 
@@ -30,6 +44,7 @@ the panel. Panels also have a key (function keys, so they work on every keyboard
 | Edit palette | <kbd>F2</kbd> |
 | Inspector | <kbd>F6</kbd> |
 | Mixer | <kbd>F8</kbd> |
+| Track overview | <kbd>F9</kbd> |
 
 Press a key to show the panel and move the focus into it. If the panel is shown but the
 focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in

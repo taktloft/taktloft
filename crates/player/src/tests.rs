@@ -1918,3 +1918,36 @@ fn the_real_kit_plays_the_demo_drums() {
     let peak = peak(&rendered);
     assert!(peak > 0.05 && peak < 1.0, "peak {peak}");
 }
+
+/// The bass plays Taktloft's own simulated bass unless the user chooses otherwise, also when
+/// an instrument plugin is loaded on its track (owner, 2026-11-20: a synth doesn't sound good
+/// enough for bass).
+#[test]
+fn automatic_bass_is_the_simulated_bass() {
+    let score = engine::demo::score();
+    let bass = score.tracks.iter().position(|t| t.name == "Bass").unwrap();
+    let settings = Settings::default();
+    let available = crate::sounds::Available {
+        kit_keys: None,
+        plugin_tracks: vec![bass],
+    };
+    match crate::sounds::resolve(&score, bass, &settings, &available) {
+        Sound::Guitar(setup, preset) => {
+            assert_eq!(setup.strings().len(), 4, "a four-string bass");
+            assert_eq!(preset, Some(amp::Preset::Bass));
+        }
+        other => panic!("the bass plays {other:?}"),
+    }
+    // Without the amp it is the DI of the same simulated bass.
+    let clean = Settings {
+        sounds: vec![SoundChoice::Auto; bass]
+            .into_iter()
+            .chain([SoundChoice::GuitarClean])
+            .collect(),
+        ..Settings::default()
+    };
+    assert!(matches!(
+        crate::sounds::resolve(&score, bass, &clean, &available),
+        Sound::Guitar(_, None)
+    ));
+}

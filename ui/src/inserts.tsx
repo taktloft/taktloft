@@ -103,6 +103,8 @@ export interface InsertPanelProps {
   track: number | null;
   /** Names the panel for screen readers: "Inserts: Lead guitar". */
   label: string;
+  /** Opens with the plugin search (the mixer's "+"). */
+  pick?: boolean;
   /** Closes the panel; focus goes back to its FX button. */
   onClose: () => void;
 }
@@ -130,13 +132,24 @@ export function InsertPanel(props: InsertPanelProps) {
   }
 
   function closePicker(): void {
+    if (props.pick) {
+      props.onClose();
+      return;
+    }
     setPicking(false);
     queueMicrotask(() => addButton?.focus());
   }
 
+  if (props.pick) queueMicrotask(openPicker);
+
   async function pick(key: string, name: string): Promise<void> {
     setPicking(false);
     await props.ctl.add(props.track, key, name);
+    // From the mixer's "+": done once the plugin is in.
+    if (props.pick) {
+      props.onClose();
+      return;
+    }
     // The button is disabled while the plugin loads.
     addButton?.focus();
   }

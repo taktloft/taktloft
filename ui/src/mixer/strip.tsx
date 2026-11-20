@@ -1,79 +1,143 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A channel strip like a mixing desk's, top to bottom: insert slots, (a place for an EQ), pan
-// knob, mute and solo, the fader with its scale and level meter, the level as a number (click
-// to type one) and, at the foot, the scribble strip with the track's icon and name. The
-// master has the same strip without pan, mute and solo.
+// A channel strip like a mixing desk's (Studio One's console as the model), top to bottom: for
+// guitars and basses the DI/Amp switch, the insert rack, (a place for an EQ), pan knob, mute
+// and solo, the fader with its scale and level meter, the level as a number (click to type
+// one) and, at the foot, the scribble strip with the track's icon and name. The master has the
+// same strip without the switch, pan, mute and solo.
 
 import { createSignal, For, type JSX, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { AmpSwitch } from "../inspector/sound";
 import { Icon, instrumentType, dbText, panText } from "../tracks";
 import { Fader, MAX_DB, MIN_DB } from "./fader";
 import { InsertPopover } from "./insertpopover";
 import { Knob } from "./knob";
 import { Meter } from "./meter";
 
-const abbreviate = (name: string) => (name.length > 9 ? `${name.slice(0, 8)}…` : name);
-
-/** The insert slots of one channel; a click opens the inserts in a popover. */
-function InsertSlots(props: { app: AppStore; track: number | null; label: string }) {
+/**
+ * The insert rack of one channel, like Studio One's: a header with "+" (the plugin search,
+ * in a popover) and one row per insert in processing order. A row's power button bypasses
+ * the plugin, its name shows the plugin's window, × removes it; drag a row to move it. "⋯"
+ * opens the full list with the buttons to move inserts by keyboard.
+ */
+function InsertRack(props: { app: AppStore; track: number | null; label: string }) {
   const [anchor, setAnchor] = createSignal<HTMLElement | null>(null);
-  const list = () => props.app.inserts.of(props.track);
-  const full = () => list().length >= props.app.inserts.state().max;
+  const [picking, setPicking] = createSignal(false);
+  const [dragging, setDragging] = createSignal<number | null>(null);
+  const ctl = props.app.inserts;
+  const list = () => ctl.of(props.track);
+  const full = () => list().length >= ctl.state().max;
 
-  function open(element: HTMLElement): void {
-    void props.app.inserts.refresh();
+  function open(element: HTMLElement, pick: boolean): void {
+    void ctl.refresh();
+    setPicking(pick);
     setAnchor(element);
   }
   function close(): void {
     const element = anchor();
     setAnchor(null);
-    // The slot that opened it may be gone (the insert was removed): the "+" slot then.
-    const target = element?.isConnected ? element : element?.closest(".insert-slots")?.querySelector<HTMLElement>(".add");
+    const target = element?.isConnected ? element : element?.closest(".insert-rack")?.querySelector<HTMLElement>(".rack-add");
     target?.focus();
   }
 
   return (
-    <div class="insert-slots" role="group" aria-label={props.label}>
-      <For each={list()}>
-        {(insert, index) => (
-          <button
-            type="button"
-            class="insert-slot"
-            classList={{ bypassed: insert.bypass }}
-            title={insert.bypass ? m.mixInsertBypassed({ name: insert.name }) : insert.name}
-            aria-label={m.mixInsertSlot({
-              number: index() + 1,
-              name: insert.bypass ? m.mixInsertBypassed({ name: insert.name }) : insert.name,
-            })}
-            aria-expanded={anchor() !== null}
-            onClick={(event) => open(event.currentTarget)}
-          >
-            {abbreviate(insert.name)}
-          </button>
-        )}
-      </For>
-      <Show when={!full()}>
+    <div class="insert-rack" role="group" aria-label={m.mixInsertsOf({ track: props.label })}>
+      <div class="rack-header">
+        <span class="rack-title">{m.mixInserts()}</span>
         <button
           type="button"
-          class="insert-slot add"
-          title={m.mixInsertEmpty()}
-          aria-label={m.mixInsertEmpty()}
-          aria-expanded={anchor() !== null}
-          onClick={(event) => open(event.currentTarget)}
+          class="rack-more"
+          title={m.mixInsertsAll()}
+          aria-label={m.mixInsertsAll()}
+          aria-expanded={anchor() !== null && !picking()}
+          onClick={(event) => open(event.currentTarget, false)}
+        >
+          ⋯
+        </button>
+        <button
+          type="button"
+          class="rack-add"
+          disabled={full() || ctl.loading() !== null}
+          title={full() ? m.insertFull({ max: ctl.state().max }) : m.mixInsertAdd()}
+          aria-label={m.mixInsertAdd()}
+          aria-expanded={anchor() !== null && picking()}
+          onClick={(event) => open(event.currentTarget, true)}
         >
           +
         </button>
-      </Show>
+      </div>
+      <ul class="rack-list">
+        <For each={list()}>
+          {(insert, index) => (
+            <li
+              class="rack-slot"
+              classList={{ bypassed: insert.bypass, "drop-target": dragging() !== null && dragging() !== insert.id }}
+              draggable={true}
+              onDragStart={(event) => {
+                setDragging(insert.id);
+                event.dataTransfer?.setData("text/x-taktloft-insert", String(insert.id));
+                if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
+              }}
+              onDragEnd={() => setDragging(null)}
+              onDragOver={(event) => {
+                if (dragging() === null) return;
+                event.preventDefault();
+              }}
+              onDrop={(event) => {
+                const id = dragging();
+                setDragging(null);
+                if (id === null || id === insert.id) return;
+                event.preventDefault();
+                void ctl.change(id, { action: "move", to: index() });
+              }}
+            >
+              <button
+                type="button"
+                class="rack-power"
+                aria-pressed={!insert.bypass}
+                aria-label={m.mixInsertPower({ name: insert.name })}
+                title={insert.bypass ? m.mixInsertBypassed({ name: insert.name }) : m.mixInsertOn({ name: insert.name })}
+                onClick={() => void ctl.change(insert.id, { action: "bypass", on: !insert.bypass })}
+              >
+                ⏻
+              </button>
+              <button
+                type="button"
+                class="rack-name"
+                aria-pressed={insert.editorOpen}
+                aria-label={m.mixInsertSlot({ number: index() + 1, name: insert.name })}
+                title={insert.editor ? m.mixInsertOpen({ name: insert.name }) : `${insert.name}: ${m.insertNoEditor()}`}
+                onClick={() => {
+                  if (insert.editor) void ctl.change(insert.id, { action: "editor", on: !insert.editorOpen });
+                }}
+              >
+                {insert.name}
+              </button>
+              <button
+                type="button"
+                class="rack-remove"
+                aria-label={m.insertRemoveNamed({ name: insert.name })}
+                title={m.insertRemove()}
+                onClick={() => void ctl.change(insert.id, { action: "remove" })}
+              >
+                ×
+              </button>
+            </li>
+          )}
+        </For>
+      </ul>
+      <Show when={ctl.loading()}>{(name) => <p class="rack-status">{m.insertLoading({ name: name() })}</p>}</Show>
       <Show when={anchor()}>
         {(element) => (
           <InsertPopover
-            ctl={props.app.inserts}
+            ctl={ctl}
             track={props.track}
             label={m.insertsOf({ track: props.label })}
             anchor={element()}
+            pick={picking()}
             onClose={close}
           />
         )}
@@ -165,7 +229,8 @@ export function ChannelStrip(props: { track: number; app: AppStore }) {
 
   return (
     <Strip class="track-strip" track={props.track} label={m.mixerStripOf({ track: name() })} selected={selected()}>
-      <InsertSlots app={app} track={props.track} label={name()} />
+      <AmpSwitch app={app} track={props.track} compact />
+      <InsertRack app={app} track={props.track} label={name()} />
       <div class="eq-slot" hidden>
         {/* 3-band EQ: later (extension point) */}
       </div>
@@ -234,7 +299,8 @@ export function MasterStrip(props: { app: AppStore }) {
   const app = props.app;
   return (
     <Strip class="master-strip" label={m.mixMasterStrip()}>
-      <InsertSlots app={app} track={null} label={m.insertsMaster()} />
+      <div class="amp-switch-space" />
+      <InsertRack app={app} track={null} label={m.insertsMaster()} />
       <div class="pan-row" />
       <div class="mute-solo" />
       <div class="fader-row">

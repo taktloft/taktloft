@@ -319,7 +319,7 @@ mod journal_tests {
         let dir = dir("compact");
         let path = dir.join("journal.tkj");
         let (base, updates, last) = history();
-        let mut journal = Journal::create(&path, &base, Some("/songs/a.taktloft")).unwrap();
+        let mut journal = Journal::create(&path, &base, Some("/songs/a.tlft")).unwrap();
         assert!(journal::recover(&path).unwrap().clean);
         let hash = hash_blob(b"state");
         journal.append_blob(&hash, b"state").unwrap();
@@ -329,7 +329,7 @@ mod journal_tests {
         let r = journal::recover(&path).unwrap();
         assert!(!r.clean, "an update after SAVED makes it dirty");
         assert_eq!(r.blobs, vec![(hash, b"state".to_vec())]);
-        assert_eq!(r.saved.as_ref().unwrap().path, "/songs/a.taktloft");
+        assert_eq!(r.saved.as_ref().unwrap().path, "/songs/a.tlft");
 
         let size = journal.size();
         journal
@@ -343,7 +343,7 @@ mod journal_tests {
         // Appending goes on after compaction.
         journal.append_updates(&updates[0]).unwrap();
         assert_eq!(journal::recover(&path).unwrap().updates.len(), 1);
-        journal.append_saved("/songs/a.taktloft").unwrap();
+        journal.append_saved("/songs/a.tlft").unwrap();
         assert!(journal::recover(&path).unwrap().clean);
 
         // Resuming cuts off a torn tail.

@@ -84,6 +84,7 @@
   {"id": "panelPalette", "context": "panels", "keys": ["F2"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelInspector", "context": "panels", "keys": ["F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelMixer", "context": "panels", "keys": ["F8"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
+  {"id": "panelOverview", "context": "panels", "keys": ["F9"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelNext", "context": "panels", "keys": ["Ctrl+F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelPrevious", "context": "panels", "keys": ["Ctrl+Shift+F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelLeave", "context": "panels", "keys": ["Escape"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},

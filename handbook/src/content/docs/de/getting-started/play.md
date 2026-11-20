@@ -53,12 +53,15 @@ während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schlei
 ## Spuren mischen
 
 Der Bereich **Mischpult** (Menü **Ansicht** oder <kbd>F8</kbd>) ist ein Mischpult am unteren
-Fensterrand: ein Kanalzug pro Spur und rechts der **Master**. Von oben nach unten hat ein
-Kanalzug:
+Fensterrand: ein Kanalzug pro Spur und rechts der **Master**, aufgebaut wie die Konsole einer
+DAW wie Studio One. Von oben nach unten hat ein Kanalzug:
 
-- **Insert-Slots:** die Plugin-Effekte der Spur (siehe [Plugins
-  hinzufügen](#plugins-effekte-hinzufügen)). Ein Slot mit Namen ist ein Plugin; mit dem Slot
-  **+** fügst du eines hinzu.
+- Bei einer Gitarren- oder Bassspur **DI | Amp**: **Amp** spielt die Spur durch Taktlofts
+  Amp-Simulation, **DI** spielt die reine Gitarre oder den reinen Bass wie aus einer DI-Box,
+  damit ein Amp-Plugin in den Inserts ihn formen kann ([Ein eigenes Amp-Plugin
+  verwenden](/de/how-to/choose-a-sound/)).
+- Das **Inserts**-Rack: die Plugin-Effekte der Spur in der Reihenfolge, in der sie laufen
+  (siehe [Plugins hinzufügen](#plugins-effekte-hinzufügen)). **+** fügt eines hinzu.
 - Den **Pan**-Drehregler, von ganz links bis ganz rechts. Zieh ihn nach oben oder unten, oder
   fokussiere ihn und nimm die Pfeiltasten (5 % pro Schritt, mit <kbd>Umschalt</kbd> 1 %);
   <kbd>Entf</kbd> oder ein Doppelklick stellt ihn in die Mitte.
@@ -103,19 +106,25 @@ Bis dahin hält Taktloft die Änderungen für dich fest, falls es unerwartet sch
 ## Plugins (Effekte) hinzufügen
 
 Jede Spur und der Master können VST3- und CLAP-Effekt-Plugins (einen Hall, einen EQ, einen
-Kompressor, einen anderen Verstärker) hinter ihrem Klang laufen lassen. Klick auf einen Slot oben im Kanalzug im
-[Mischpult](#spuren-mischen) (den Slot **+** oder den Namen eines Plugins), um die Plugin-Liste zu öffnen:
+Kompressor, einen Verstärker wie Neural Amp Modeler) hinter ihrem Klang laufen lassen. Sie
+sitzen im **Inserts**-Rack oben in jedem Kanalzug im [Mischpult](#spuren-mischen):
 
-- **Plugin hinzufügen …** öffnet eine Suche über die Plugins auf deinem Rechner. Tipp einen Teil
+- **+** im Kopf des Racks öffnet eine Suche über die Plugins auf deinem Rechner. Tipp einen Teil
   des Namens und drück <kbd>Enter</kbd>, um den ersten Treffer hinzuzufügen, oder wähl einen mit
   den Pfeiltasten oder der Maus. Eine Spur hat Platz für acht.
-- **Bypass** überspringt ein Plugin, ohne es zu entfernen. **↑** und **↓** ändern die
-  Reihenfolge; die Plugins laufen von oben nach unten, vor Lautstärke und Panorama der Spur.
-  **×** entfernt ein Plugin.
-- **Fenster** zeigt das eigene Fenster des Plugins mit seinen Reglern, falls es eins hat.
-  Plugin-Fenster öffnen sich getrennt vom Taktloft-Fenster. Schließ eins mit seinem eigenen
-  Schließen-Knopf.
-- <kbd>Esc</kbd> schließt die Suche, dann die Liste; der Fokus geht zurück zum Slot.
+- Jedes Plugin hat eine Zeile: Der **Einschaltknopf** (⏻) links überbrückt es (überspringt es,
+  ohne es zu entfernen; ein überbrücktes Plugin ist grau und durchgestrichen), ein Klick auf
+  seinen **Namen** zeigt oder verbirgt das eigene Fenster des Plugins mit seinen Reglern, und
+  **×** (wenn du auf die Zeile zeigst) entfernt es. Zieh eine Zeile auf eine andere, um die
+  Reihenfolge zu ändern; die Plugins laufen von oben nach unten, vor Lautstärke und Panorama
+  der Spur.
+- **⋯** öffnet die ganze Liste der Plugins des Kanals, mit **↑** und **↓**, um sie per Tastatur
+  zu verschieben, und **Plugin hinzufügen …**.
+- Plugin-Fenster öffnen sich getrennt vom Taktloft-Fenster. Schließ eins mit seinem eigenen
+  Schließen-Knopf. <kbd>Esc</kbd> schließt die Suche oder die Liste; der Fokus geht zurück zum
+  Rack.
+
+Der Abschnitt **Master-Effekte** im Inspektor hat dieselbe Liste für den Master.
 
 Du kannst Plugins hinzufügen, entfernen, umsortieren und umgehen, während der Song spielt; die
 Änderung ist sofort zu hören. Ein Hall oder Echo klingt nach **Pause** noch kurz nach.

@@ -10,15 +10,30 @@ sidebar:
 Das Fenster von Taktloft ist wie das von Guitar Pro aufgebaut: die Werkzeugleiste oben, die
 Noten in der Mitte und **Bereiche** darum herum. Standardmäßig:
 
-- Das **Schlagzeug-Raster** liegt als Reiter beim Mixer unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
+- Das **Schlagzeug-Raster** liegt als Reiter beim Mischpult unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
 - Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
   Bearbeiten, in Gruppen ([Tabulatur eingeben](/de/how-to/enter-tab/)).
 - Der **Inspektor** rechts (<kbd>F6</kbd>): der [Song und die gewählte
   Spur](/de/getting-started/inspector/), samt Spurenliste.
 - Das [**Mischpult**](/de/getting-started/play/#spuren-mischen) unten (<kbd>F8</kbd>).
+- Die **Spurübersicht** liegt als Reiter beim Mischpult (<kbd>F9</kbd>), siehe unten.
 
 Die Noten bleiben immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
 Wunsch anordnen; Taktloft merkt sich die Anordnung.
+
+## Die Spurübersicht
+
+Wie das Spurenfeld von Guitar Pro zeigt die **Spurübersicht** jede Spur in einer Zeile, mit
+einem Raster der Takte des Songs: Ein Takt ist in der Farbe der Spur gefüllt, wo die Spur
+spielt, und leer, wo sie pausiert. Über dem Raster stehen die Abschnitte (Intro, Strophe, …)
+und die Taktnummern. Der Takt mit dem Cursor ist umrandet, und während der Song spielt,
+leuchtet der Takt, der gerade klingt.
+
+Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur. Jede Zeile hat auch ein
+kleines Mischpult: **M** (stumm), **S** (solo) und einen Lautstärkeregler (ein Doppelklick setzt
+ihn auf 0 dB). Es sind dieselben Einstellungen wie im
+[Mischpult](/de/getting-started/play/#spuren-mischen); ein Klick auf den Namen einer Spur zeigt
+ihre Einstellungen im Inspektor.
 
 ## Ein- und ausblenden
 
@@ -31,6 +46,7 @@ Tastaturbelegung funktionieren):
 | Bearbeitungspalette | <kbd>F2</kbd> |
 | Inspektor | <kbd>F6</kbd> |
 | Mischpult | <kbd>F8</kbd> |
+| Spurübersicht | <kbd>F9</kbd> |
 
 Eine Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im

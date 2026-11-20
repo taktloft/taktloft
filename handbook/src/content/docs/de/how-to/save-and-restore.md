@@ -9,7 +9,7 @@ description: Songs speichern, was Taktloft während der Arbeit festhält und was
 
 Drücke <kbd>Strg</kbd>+<kbd>S</kbd> oder klicke auf **Speichern**. Ein Song mit Taktloft-Datei wird
 in diese Datei gespeichert. Ein Song ohne eine (eine geöffnete Guitar-Pro-Datei, ein neuer Song
-oder der Demo-Song) fragt zuerst nach einem Namen; die Datei bekommt die Endung `.taktloft`.
+oder der Demo-Song) fragt zuerst nach einem Namen; die Datei bekommt die Endung `.tlft`.
 <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd> oder **Speichern unter …** speichert unter einem
 neuen Namen.
 
@@ -17,7 +17,7 @@ Eine Taktloft-Datei enthält alles: die Noten mit ihrem Verlauf, das Mischpult, 
 ihren Einstellungen und den Klang jeder Spur. Beim Speichern kannst du weitertippen.
 
 **Eine Guitar-Pro-Datei wird nie verändert.** Speicherst du einen Song, den du aus einer solchen
-geöffnet hast, entsteht eine `.taktloft`-Datei; das Original bleibt, wie es ist. Plugins und
+geöffnet hast, entsteht eine `.tlft`-Datei; das Original bleibt, wie es ist. Plugins und
 Mischpult, die du für einen Guitar-Pro-Song vor dieser Version eingerichtet hast, werden beim
 erneuten Öffnen einmal übernommen.
 

@@ -52,11 +52,14 @@ starts it again from the loop's first bar.
 ## Mix the tracks
 
 The **Mixer** panel (**View** menu, or <kbd>F8</kbd>) is a mixing desk along the bottom of the
-window: one channel strip per track, and the **Master** strip on the right. From top to
-bottom, a strip has:
+window: one channel strip per track, and the **Master** strip on the right, laid out like the
+console of a DAW such as Studio One. From top to bottom, a strip has:
 
-- **Insert slots:** the track's plugin effects (see [Add plugins](#add-plugins-effects)). A
-  slot with a name is a plugin; the **+** slot adds one.
+- For a guitar or bass track, **DI | Amp**: **Amp** plays the track through Taktloft's amp
+  simulation, **DI** plays the plain guitar or bass, as from a DI box, so that an amp plugin in
+  the inserts can shape it ([Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam)).
+- The **Inserts** rack: the track's plugin effects in the order they run (see [Add
+  plugins](#add-plugins-effects)). **+** adds one.
 - The **pan** knob, from far left to far right. Drag it up or down, or focus it and use the
   arrow keys (5 % a step, <kbd>Shift</kbd> for 1 %); <kbd>Delete</kbd> or a double-click
   centres it.
@@ -99,17 +102,23 @@ closes unexpectedly.
 ## Add plugins (effects)
 
 Each track, and the master, can run VST3 and CLAP effect plugins (a reverb, an EQ, a
-compressor, a different amp) after its sound. Click a slot at the top of a strip in the
-[mixer](#mix-the-tracks) (the **+** slot, or a plugin's name) to open the list of its plugins:
+compressor, an amp such as Neural Amp Modeler) after its sound. They sit in the **Inserts**
+rack near the top of each strip in the [mixer](#mix-the-tracks):
 
-- **Add plugin…** opens a search over the plugins on your computer. Type part of a name and
-  press <kbd>Enter</kbd> to add the first match, or pick one with the arrow keys or the mouse.
-  A track has room for eight.
-- **Bypass** skips a plugin without removing it. **↑** and **↓** change the order; plugins
-  run from top to bottom, before the track's volume and pan. **×** removes a plugin.
-- **Window** shows the plugin's own window with its knobs, if it has one. Plugin windows open
-  separately from the Taktloft window. Close one with its own close button.
-- <kbd>Esc</kbd> closes the search, then the list; the focus goes back to the slot.
+- **+** in the rack's header opens a search over the plugins on your computer. Type part of a
+  name and press <kbd>Enter</kbd> to add the first match, or pick one with the arrow keys or
+  the mouse. A track has room for eight.
+- Each plugin has a row: the **power button** (⏻) on the left bypasses it (skips it without
+  removing it; a bypassed plugin is grey and crossed out), a click on its **name** shows or
+  hides the plugin's own window with its knobs, and **×** (when you point at the row) removes
+  it. Drag a row onto another to change the order; plugins run from top to bottom, before the
+  track's volume and pan.
+- **⋯** opens the full list of the channel's plugins, with **↑** and **↓** to move them by
+  keyboard, and **Add plugin…**.
+- Plugin windows open separately from the Taktloft window. Close one with its own close
+  button. <kbd>Esc</kbd> closes the search or the list; the focus goes back to the rack.
+
+The inspector's **Master effects** section has the same list for the master.
 
 You can add, remove, reorder and bypass plugins while the song plays; the change is heard
 at once. A reverb or delay keeps ringing for a moment after you press **Pause**.

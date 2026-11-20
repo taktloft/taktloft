@@ -48,3 +48,5 @@ Run `tools/devserver` first (the demo song unless a file is given). They use the
 | `npm run measure -- --keys 1000` | First page, time until all columns are in, and the keystroke benchmark |
 | `npm run frames` | Frame times while scrolling |
 | `node scripts/screenshots.mjs DIR` | Screenshots of the demo song for documentation (refuses other songs: corpus songs are private) |
+| `node scripts/tabs.mjs` | Several songs in tabs: New, switching, copy between songs, moving and closing tabs, restore after a restart (starts its own devserver) |
+| `cargo build -p testplugin && node scripts/mixer.mjs` | The mixer's insert rack, DI/Amp, the track overview; with the CLAP test plugin (`tools/testplugin`) and its own devserver. Needs a SoundFont (`TAKTLOFT_SOUNDFONT`) |

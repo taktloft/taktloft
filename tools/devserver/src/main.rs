@@ -28,7 +28,7 @@
 //! GET  /api/song                   the open song: {"id","name","file","imported","dirty"}
 //! POST /api/save[?name=N]          saves the song (the equivalent of the save dialog): to its
 //!                                  own file, else to `--save-dir`/N (the extension is made
-//!                                  `.taktloft`; a Guitar Pro file is never written to). 409 with
+//!                                  `.tlft`; a Guitar Pro file is never written to). 409 with
 //!                                  {"needsName":true,"suggest":"…"} if a name is needed. The
 //!                                  answer is the file's bytes with `X-Taktloft-Name`, so a
 //!                                  browser can download it too; 422 {"detail"} on failure
@@ -472,6 +472,11 @@ fn serve(
                     .drum_grid_set(&String::from_utf8_lossy(&body));
                 write_answer(result, engine, session, cueing)
             }
+            ("GET", "/api/overview") => (
+                200,
+                "application/json",
+                engine.lock().unwrap().overview().into_bytes(),
+            ),
             ("GET", "/api/sections") => (
                 200,
                 "application/json",

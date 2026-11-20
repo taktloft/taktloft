@@ -1,0 +1,181 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+.overview {
+  --head: 236px;
+  --row: 26px;
+  --cell-empty: rgb(127 127 140 / 0.12);
+  height: 100%;
+  overflow: auto;
+  font-size: 12px;
+}
+
+.ov-empty {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.ov-table {
+  position: relative;
+  width: max-content;
+  min-width: 100%;
+}
+
+.ov-row {
+  display: flex;
+  height: var(--row);
+}
+
+.ov-sections,
+.ov-numbers {
+  height: 18px;
+}
+
+.ov-head {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  flex: 0 0 var(--head);
+  width: var(--head);
+  padding: 0 6px 0 8px;
+  background: var(--panel);
+  border-right: 1px solid var(--border);
+  border-left: 4px solid var(--track-color, transparent);
+}
+
+.ov-corner {
+  border-left-color: transparent;
+}
+
+.ov-track .ov-head,
+.ov-track .ov-cells {
+  border-bottom: 1px solid var(--border);
+}
+
+.ov-head.selected {
+  background: var(--pressed);
+}
+
+.ov-name {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex: 1;
+  min-width: 0;
+  padding: 0 2px;
+  border: none;
+  background: transparent;
+  text-align: left;
+}
+
+.ov-name span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-name svg {
+  flex: 0 0 auto;
+  width: 14px;
+  height: 14px;
+}
+
+.ov-head .mix-toggle {
+  min-width: 0;
+  width: 20px;
+  height: 18px;
+  padding: 0;
+  font-size: 10px;
+}
+
+.ov-head .mix-toggle.mute[aria-pressed="true"] {
+  background: #e0702a;
+  border-color: #e0702a;
+  color: #fff;
+}
+
+.ov-head .mix-toggle.solo[aria-pressed="true"] {
+  background: #e6c229;
+  border-color: #e6c229;
+  color: #222;
+}
+
+.ov-volume {
+  width: 70px;
+  accent-color: var(--pressed-border);
+}
+
+.ov-cells {
+  position: relative;
+  display: flex;
+  width: calc(var(--bars) * var(--cell));
+  cursor: pointer;
+}
+
+.ov-sections .ov-cells,
+.ov-numbers .ov-cells {
+  cursor: default;
+}
+
+.ov-cell {
+  flex: 0 0 var(--cell);
+  height: 100%;
+  border-right: 1px solid var(--background);
+  background: var(--cell-empty);
+}
+
+.ov-cell.filled {
+  background: var(--track-color);
+}
+
+.ov-cell.section-start {
+  border-left: 1px solid var(--muted);
+}
+
+.ov-number {
+  flex: 0 0 var(--cell);
+  overflow: visible;
+  color: var(--muted);
+  font-size: 9px;
+  line-height: 18px;
+  white-space: nowrap;
+}
+
+.ov-section {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  overflow: hidden;
+  padding: 0 4px;
+  border-left: 1px solid var(--muted);
+  border-radius: 2px;
+  background: rgb(127 127 140 / 0.18);
+  font-size: 10px;
+  line-height: 16px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ov-marker {
+  position: absolute;
+  top: 36px;
+  bottom: 0;
+  width: var(--cell);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.ov-cursor {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: -1px;
+}
+
+.ov-playing {
+  background: rgb(255 255 255 / 0.28);
+  outline: 1px solid var(--text);
+}

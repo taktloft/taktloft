@@ -109,7 +109,7 @@ fn a_saved_song_opens_with_the_same_score_mixer_inserts_and_sounds() {
     assert!(ws.engine.is_dirty());
     // A song that has no file needs a name.
     assert!(matches!(ws.begin_save(None), Err(Error::NeedsName)));
-    let path = dir.join("my song.taktloft");
+    let path = dir.join("my song.tlft");
     let info = ws.save_blocking(Some(&path)).unwrap();
     assert_eq!(info.path, path);
     assert!(!ws.engine.is_dirty());
@@ -146,14 +146,14 @@ fn a_guitar_pro_import_is_never_overwritten() {
     assert!(matches!(ws.begin_save(None), Err(Error::NeedsName)));
     // Save under the Guitar Pro name: it becomes a Taktloft name next to it.
     let info = ws.save_blocking(Some(&gp)).unwrap();
-    assert_eq!(info.path, dir.join("tabs.taktloft"));
+    assert_eq!(info.path, dir.join("tabs.tlft"));
     assert_eq!(std::fs::read(&gp).unwrap(), original);
-    assert_eq!(ws.source(), &Source::Native(dir.join("tabs.taktloft")));
+    assert_eq!(ws.source(), &Source::Native(dir.join("tabs.tlft")));
     // "Save" now goes to the Taktloft file.
     ws.save_blocking(None).unwrap();
     assert_eq!(std::fs::read(&gp).unwrap(), original);
     // An existing file that isn't ours is not replaced either.
-    let other = dir.join("notes.taktloft");
+    let other = dir.join("notes.tlft");
     std::fs::write(&other, b"not a song").unwrap();
     assert!(matches!(
         ws.begin_save(Some(&other)),
@@ -163,7 +163,7 @@ fn a_guitar_pro_import_is_never_overwritten() {
     // The saved file opens as a Taktloft song with the imported score.
     let reopened = Workspace::open(
         &std::fs::read(info.path).unwrap(),
-        &dir.join("tabs.taktloft"),
+        &dir.join("tabs.tlft"),
         None,
     )
     .unwrap();
@@ -190,7 +190,7 @@ fn a_newer_file_is_refused_with_a_clear_error() {
         ..Default::default()
     })
     .unwrap();
-    let error = Workspace::open(&bytes, Path::new("x.taktloft"), None)
+    let error = Workspace::open(&bytes, Path::new("x.tlft"), None)
         .err()
         .unwrap();
     assert!(
@@ -201,7 +201,7 @@ fn a_newer_file_is_refused_with_a_clear_error() {
     let mut manifest_newer = bytes.clone();
     // Corrupt files give errors, not panics.
     manifest_newer.truncate(manifest_newer.len() / 2);
-    assert!(Workspace::open(&manifest_newer, Path::new("x.taktloft"), None).is_err());
+    assert!(Workspace::open(&manifest_newer, Path::new("x.tlft"), None).is_err());
     ws.engine.mark_changed_quiet();
 }
 
@@ -209,7 +209,7 @@ fn a_newer_file_is_refused_with_a_clear_error() {
 fn unsaved_changes_come_back_after_a_crash() {
     let dir = temp("crash");
     let session = SessionDir::new(dir.join("session"));
-    let song = dir.join("song.taktloft");
+    let song = dir.join("song.tlft");
 
     // A saved song with changes after the save, and a view.
     let mut ws = Workspace::demo(Some(&session));
@@ -415,7 +415,7 @@ fn the_old_settings_file_moves_into_the_song_once() {
     ws.open_in_player(&mut session, Some(&settings), None);
     assert_eq!(ws.engine.document().score().mixer, changed);
     // A native song never reads the old files.
-    let path = dir.join("tabs.taktloft");
+    let path = dir.join("tabs.tlft");
     ws.save_blocking(Some(&path)).unwrap();
     let mut native = Workspace::open(&std::fs::read(&path).unwrap(), &path, None).unwrap();
     native.open_in_player(&mut session, Some(&settings), None);
@@ -569,7 +569,7 @@ fn tabs_open_switch_move_and_close_songs() {
 fn all_tabs_come_back_in_order_with_the_active_one() {
     let dir = temp("tabs-restore");
     let session = SessionDir::new(dir.join("session"));
-    let song = dir.join("song.taktloft");
+    let song = dir.join("song.tlft");
 
     let mut active = Workspace::demo(Some(&session));
     active.save_blocking(Some(&song)).unwrap();

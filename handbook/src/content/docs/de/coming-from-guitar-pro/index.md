@@ -13,9 +13,9 @@ deine Songs kommen also mit.
 Taktloft öffnet die Dateien von Guitar Pro 5, 6, 7 und 8 (`.gp5`, `.gpx` und `.gp`); Guitar
 Pro 3 und 4 folgen später. Die [Dateiformat-Referenz](/de/reference/file-formats/) zeigt immer genau, was
 geht und was Taktloft aus einer Datei noch nicht lesen kann. Taktloft
-ändert eine Guitar-Pro-Datei nie: **Speichern** fragt nach einem `.taktloft`-Namen und schreibt
+ändert eine Guitar-Pro-Datei nie: **Speichern** fragt nach einem `.tlft`-Namen und schreibt
 eine neue Datei daneben ([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)). Eigene
-Songs speichert Taktloft im Format `.taktloft`.
+Songs speichert Taktloft im Format `.tlft`.
 
 ## Was anders funktioniert
 

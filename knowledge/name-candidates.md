@@ -1,16 +1,18 @@
 ---
-updated: 2026-11-09
+updated: 2026-11-20
 area: naming, legal
 ---
 
 # Product name candidates
 
 **Summary:** Six names passed a domain and product check on 2026-11-08. All but Riffwerk have
-.com, .app, .io and .de free, and no music product with these names was found. No trademark
-search has been done yet. Domain availability changes, so check again before registering.
+.com, .app, .io and .de free, and no music product with these names was found. Only a screen
+of US register mirrors has been done, no full trademark search (TMview by hand is still open).
+Domain availability changes, so check again before registering.
 
 **Decision (2026-11-09):** the owner chose **Taktloft** (`docs/PLAN.md` §4.5). The other names
-stay as runners-up in case the EU/German register search finds a conflict.
+stay as runners-up in case the EU/German register search finds a conflict. The file extension
+is **`.tlft`** (owner, 2026-11-20); no program using it was found.
 
 **Used by:** `docs/PLAN.md` §4.5 (name decision), §21 (open questions)
 
@@ -153,6 +155,15 @@ EU and German registers were **not** searched, see dead ends)
   headless browser the app loads but runs no search). Don't try to get around this; search
   TMview, EUIPO eSearch and DPMAregister by hand. (2026-11-09)
 
+**The file extension `.tlft`** (chosen by the owner 2026-11-20, replacing the working default
+`.taktloft`): a web search for ".tlft" file extension found no program that uses it; the
+aggregator sites list only the similar `.tlf` (OpenGL Stonehenge data, Gear track lists),
+`.lft` (ChiWriter fonts, TatukGIS), `.tft` and `.tfl`. Aggregators are incomplete, so this
+only shows that no widely known format uses it. **reported**: web search, 2026-11-20,
+[filext: TLF](https://filext.com/file-extension/TLF),
+[file-extension.org: LFT](https://file-extension.org/extensions/lft),
+[fileinfo: TFL](https://fileinfo.com/extension/tfl)
+
 **Locking a name in: tools and costs**
 
 - **TMview** (tmdn.org) searches trademarks in the EU and national offices, including Germany,
@@ -180,3 +191,5 @@ EU and German registers were **not** searched, see dead ends)
 - 2026-11-09: owner chose Taktloft
 - 2026-11-09: cross-checked with trademark-gp-abbreviation: corrected the claim that "Guitar"
   and "Pro" are Arobas trademarks; added the two legal questions; combined the TMview searches
+- 2026-11-20: the file extension `.tlft` checked (no program found using it); summary corrected
+  (a US register screen was done)
