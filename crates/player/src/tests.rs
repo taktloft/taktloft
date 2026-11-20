@@ -1919,35 +1919,51 @@ fn the_real_kit_plays_the_demo_drums() {
     assert!(peak > 0.05 && peak < 1.0, "peak {peak}");
 }
 
-/// The bass plays Taktloft's own simulated bass unless the user chooses otherwise, also when
-/// an instrument plugin is loaded on its track (owner, 2026-11-20: a synth doesn't sound good
-/// enough for bass).
+/// A bass left on Automatic plays Taktloft's own simulated bass with the bass amp (owner,
+/// 2026-11-20); a bass the user puts on an instrument plugin plays the plugin, and one put on
+/// DI plays the simulated bass without the amp.
 #[test]
-fn automatic_bass_is_the_simulated_bass() {
+fn a_bass_plays_the_simulated_bass_unless_the_user_chooses_another_sound() {
     let score = engine::demo::score();
     let bass = score.tracks.iter().position(|t| t.name == "Bass").unwrap();
-    let settings = Settings::default();
-    let available = crate::sounds::Available {
-        kit_keys: None,
-        plugin_tracks: vec![bass],
+    let choose = |choice: SoundChoice| Settings {
+        sounds: (0..score.tracks.len())
+            .map(|t| {
+                if t == bass {
+                    choice.clone()
+                } else {
+                    SoundChoice::Auto
+                }
+            })
+            .collect(),
+        ..Settings::default()
     };
-    match crate::sounds::resolve(&score, bass, &settings, &available) {
+    let nothing_loaded = crate::sounds::Available::default();
+    match crate::sounds::resolve(&score, bass, &Settings::default(), &nothing_loaded) {
         Sound::Guitar(setup, preset) => {
             assert_eq!(setup.strings().len(), 4, "a four-string bass");
             assert_eq!(preset, Some(amp::Preset::Bass));
         }
-        other => panic!("the bass plays {other:?}"),
+        other => panic!("Automatic plays {other:?}"),
     }
-    // Without the amp it is the DI of the same simulated bass.
-    let clean = Settings {
-        sounds: vec![SoundChoice::Auto; bass]
-            .into_iter()
-            .chain([SoundChoice::GuitarClean])
-            .collect(),
-        ..Settings::default()
+    // The user's plugin, once it is loaded on the track, is what plays.
+    let plugin_loaded = crate::sounds::Available {
+        kit_keys: None,
+        plugin_tracks: vec![bass],
     };
+    let plugin = choose(SoundChoice::Plugin("clap:some.synth:1".into()));
     assert!(matches!(
-        crate::sounds::resolve(&score, bass, &clean, &available),
+        crate::sounds::resolve(&score, bass, &plugin, &plugin_loaded),
+        Sound::Plugin { track } if track == bass
+    ));
+    // DI: the same simulated bass without the amp.
+    assert!(matches!(
+        crate::sounds::resolve(
+            &score,
+            bass,
+            &choose(SoundChoice::GuitarClean),
+            &nothing_loaded
+        ),
         Sound::Guitar(_, None)
     ));
 }
