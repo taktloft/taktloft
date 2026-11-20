@@ -10,40 +10,64 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <title>Taktloft</title>
     <link rel="icon" href="data:," />
   </head>
-  <body>
+  <body data-layout="studio">
+    <!-- The Studio layout (docs/design/ui-redesign): a title bar with the song tabs, a
+         transport row, an icon rail beside the panels, and the status bar. In the focus
+         layout (src/shell/focus.tsx) the transport shrinks and everything but the score
+         steps aside. -->
     <header id="toolbar">
-      <span id="open-controls" class="group"></span>
-      <span class="group">
-        <button id="save"></button>
-        <button id="save-as"></button>
-      </span>
-      <span id="view-controls" class="group"></span>
-      <strong id="title"></strong>
-      <span class="group">
-        <button id="play"></button>
-        <select id="speed"></select>
-        <button id="loop"></button>
-      </span>
-      <label><input type="checkbox" id="metronome" /> <span id="metronome-label"></span></label>
-      <input type="range" id="metronome-volume" min="-60" max="6" step="1" value="0" />
-      <label><input type="checkbox" id="count-in" /> <span id="count-in-label"></span></label>
-      <button id="undo" disabled></button>
-      <button id="redo" disabled></button>
-      <span class="group">
-        <button id="zoom-out">−</button>
-        <button id="zoom-in">+</button>
-      </span>
-      <button id="page-view" aria-pressed="false"></button>
-      <button id="theme"></button>
-      <span id="settings-controls" class="group"></span>
-      <span id="hint"></span>
+      <div id="titlebar">
+        <span id="app-mark" aria-hidden="true">T</span>
+        <nav id="song-tabs-holder"></nav>
+        <strong id="title"></strong>
+        <span id="layout-switch" class="group"></span>
+        <button id="theme"></button>
+        <span id="settings-controls" class="group"></span>
+      </div>
+      <div id="transport">
+        <span class="group file-group">
+          <span id="open-controls" class="group"></span>
+          <button id="save"></button>
+          <button id="save-as"></button>
+        </span>
+        <span class="group edit-group">
+          <button id="undo" disabled></button>
+          <button id="redo" disabled></button>
+        </span>
+        <span class="separator" aria-hidden="true"></span>
+        <span class="group play-group">
+          <button id="play"></button>
+        </span>
+        <span id="lcd-holder"></span>
+        <span class="group practice-group">
+          <button id="loop" class="toggle"></button>
+          <label class="toggle" id="metronome-toggle">
+            <input type="checkbox" id="metronome" />
+            <span id="metronome-icon" aria-hidden="true"></span><span id="metronome-label"></span>
+          </label>
+          <input type="range" id="metronome-volume" min="-60" max="6" step="1" value="0" />
+          <label class="toggle"><input type="checkbox" id="count-in" /> <span id="count-in-label"></span></label>
+          <select id="speed"></select>
+        </span>
+        <span class="spacer"></span>
+        <span class="group view-group">
+          <span id="view-controls" class="group"></span>
+          <button id="page-view" class="toggle" aria-pressed="false"></button>
+          <button id="zoom-out"></button>
+          <span id="zoom-level" class="num" aria-live="off"></span>
+          <button id="zoom-in"></button>
+        </span>
+      </div>
     </header>
-    <nav id="song-tabs-holder"></nav>
     <div id="message" role="alert" hidden>
       <span id="message-text"></span>
       <button id="message-close"></button>
     </div>
-    <main id="dock" class="dockview-theme-taktloft"></main>
+    <div id="workspace">
+      <nav id="rail"></nav>
+      <main id="dock" class="dockview-theme-taktloft"></main>
+      <div id="focus-holder"></div>
+    </div>
     <!-- The score canvas waits here until the dock (src/shell/dock.ts) takes it into the score panel. -->
     <div id="score-holder" hidden>
       <canvas id="score" tabindex="0"></canvas>
@@ -52,6 +76,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <footer id="statusbar">
       <span id="status"></span>
       <span id="playback" hidden></span>
+      <span id="hint"></span>
       <span id="latency"></span>
       <span id="engine-status"></span>
     </footer>

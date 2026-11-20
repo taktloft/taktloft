@@ -5,6 +5,7 @@
 // no paths to remember).
 
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { Icon } from "./icon";
 import { m } from "./i18n";
 
 export interface OpenButtonsProps {
@@ -91,8 +92,8 @@ export function OpenButtons(props: OpenButtonsProps) {
 
   return (
     <>
-      <button type="button" id="open" title={m.openTooltip()} onClick={() => props.onOpen()}>
-        {m.open()}
+      <button type="button" id="open" class="icon-button" title={m.openTooltip()} aria-label={m.open()} onClick={() => props.onOpen()}>
+        <Icon name="folder-open" />
       </button>
       <Show when={props.recent}>
         <button

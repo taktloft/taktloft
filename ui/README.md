@@ -26,9 +26,15 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 
 | File | What |
 |---|---|
-| `src/main.ts` | Start-up (atlas and first page in parallel), toolbar, input, the keystroke and IPC benchmarks, the keyboard test, the `window.taktloft` hooks for test harnesses |
+| `src/main.ts` | Start-up (atlas and first page in parallel), the title bar and transport, input, the keystroke and IPC benchmarks, the keyboard test, the `window.taktloft` hooks for test harnesses |
+| `index.html` | The window's skeleton in the Studio layout (`docs/design/ui-redesign/`): title bar, transport, rail, dock, status bar |
+| `src/theme.ts` | Every colour from the user's accent colour (OKLCH): the CSS tokens, the score renderer's colour roles, the WCAG contrast checks |
+| `src/shell/focus.tsx` | The Studio and focus layouts: the switch, F7, the focus layout's floating track switcher and edit bar |
+| `src/shell/rail.tsx` | The icon rail: one button per panel |
+| `src/lcd.tsx` | The transport's display: bar, tempo, time signature, key |
+| `src/icon.tsx`, `src/lucide.ts` | Icons: Lucide's (ISC, `LICENSES/ISC.txt`; only the icons used, copied from `lucide-static` 0.460.0) and our own |
 | `src/view.ts` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns |
-| `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; the light and dark palettes |
+| `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; its colours come from `theme.ts` |
 | `src/protocol.ts` | Decoding the engine's binary messages, encoding edit commands (format: `crates/engine/src/protocol.rs`) |
 | `src/input.ts` | Keyboard shortcuts that work on every layout (rules at the top of the file) |
 | `src/transport.ts` | Tauri IPC in the app, HTTP in a browser |
@@ -47,6 +53,7 @@ Run `tools/devserver` first (the demo song unless a file is given). They use the
 | `npm run test:playback` | Edits made while the song plays keep it playing, and the metronome volume slider reaches the engine and is remembered. Needs a devserver with an audio device |
 | `npm run measure -- --keys 1000` | First page, time until all columns are in, and the keystroke benchmark |
 | `npm run frames` | Frame times while scrolling |
+| `npm run test:layout` | The Studio and focus layouts (switch, F7, panel keys, View menu, remembered), the focus layout's bars, the rail, the accent colours with a contrast sweep over the whole colour space, the theme button, the display |
 | `node scripts/screenshots.mjs DIR` | Screenshots of the demo song for documentation (refuses other songs: corpus songs are private) |
 | `node scripts/tabs.mjs` | Several songs in tabs: New, switching, copy between songs, moving and closing tabs, restore after a restart (starts its own devserver) |
 | `cargo build -p testplugin && node scripts/mixer.mjs` | The mixer's insert rack, DI/Amp, the track overview; with the CLAP test plugin (`tools/testplugin`) and its own devserver. Needs a SoundFont (`TAKTLOFT_SOUNDFONT`) |

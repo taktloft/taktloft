@@ -45,13 +45,21 @@ export function prepareWindow(popup: Window, panelTitle: string): void {
   for (const handler of popoutKeyHandlers) popup.addEventListener("keydown", handler);
 }
 
-/** Copies the theme and the interface size from the main window. */
+/** Copies the theme (its colour tokens), the layout and the interface size from the main
+ *  window. */
 export function syncWindow(popup: Window): void {
   const from = document.documentElement;
   const to = popup.document.documentElement;
   if (from.dataset.theme) to.dataset.theme = from.dataset.theme;
   to.lang = from.lang;
-  to.style.setProperty("--ui-zoom", from.style.getPropertyValue("--ui-zoom") || "1");
+  // Every custom property the main window sets on its root: the colours of theme.ts and
+  // --ui-zoom.
+  for (let k = 0; k < from.style.length; k++) {
+    const name = from.style.item(k);
+    if (name.startsWith("--")) to.style.setProperty(name, from.style.getPropertyValue(name));
+  }
+  to.style.colorScheme = from.style.colorScheme;
+  if (!to.style.getPropertyValue("--ui-zoom")) to.style.setProperty("--ui-zoom", "1");
 }
 
 /** For theme and interface size changes: every open pop-out follows. */

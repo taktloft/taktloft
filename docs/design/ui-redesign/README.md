@@ -8,8 +8,21 @@ SPDX-License-Identifier: GPL-3.0-or-later
 The owner asked for a full redesign that follows common design principles, with a colour
 palette that is derived from a primary colour the user picks. This folder holds the proposal:
 three mockups of the main window (as it looks right after start, with the demo song open), a
-colour system, and the research behind both. **Nothing in the app has changed yet.** The owner
-picks a direction first (plan §21, question 9).
+colour system, and the research behind both.
+
+**Decided (owner, 2026-11-20):** mockup A, **Studio**, is built, with mockup B's idea as a
+second layout, **Focus**, for practising and basic editing (switch: title bar, View menu, F7).
+The colour engine is `ui/src/theme.ts`; `mockups/palette.js` is the proposal it grew from (the
+light theme's band and the lightness nudge below were added while building it). The app as
+built:
+
+![Studio, dark, blue](screenshots/app-studio-dark-blue.png)
+
+![Focus, dark, purple](screenshots/app-focus-dark-purple.png)
+
+![Studio, light, green](screenshots/app-studio-light-green.png)
+
+![Settings with the accent colours](screenshots/app-settings-dark-red.png)
 
 Research facts and sources: [`knowledge/ui-design-and-colour.md`](../../../knowledge/ui-design-and-colour.md).
 
@@ -48,14 +61,15 @@ HCT):
 | Token group | How it is derived |
 |---|---|
 | Neutrals: window, panel, control, hover, borders, text | Fixed lightness steps per theme; the accent's hue at chroma ≤ 0.012, so the greys are slightly tinted |
-| Accent solid: buttons, play, active toggles | The user's hue and chroma; lightness clamped to 0.54–0.60 (dark) or 0.42–0.56 (light) |
+| Accent solid: buttons, play, active toggles | The user's hue and chroma; lightness clamped to 0.54–0.60 (dark) or 0.42–0.54 (light), then moved away from the panels until white or black text on it reaches 4.5:1 |
 | Accent text, accent soft, accent line | Same hue; lightness set for text (0.80 dark / 0.46 light) and selected backgrounds |
 | Text on the accent | White or near-black, whichever has more contrast (yellow picks get dark text) |
 | Error, warning, success, playhead | Fixed hues; they don't follow the accent |
 | Score (WebGL roles) | Ink, staff and bar lines from the neutrals; section names, cursor, selection and region lines from the accent |
 
-All four defaults pass all nine contrast checks in both themes, and so do yellow, cyan and
-grey picks (`node mockups/check.mjs`). A grey pick gives a graphite theme. Track colours (in
+All four defaults pass all nine contrast checks in both themes, and so does every pick: the app's
+test (`npm run test:layout` in `ui/`) sweeps 2,160 colours over the whole OKLCH space in both
+themes, 38,880 checks. A grey pick gives a graphite theme. Track colours (in
 the bar overview) are hue rotations of the accent, so they always match it.
 
 Implementation note: the engine must produce plain sRGB values because the score renderer

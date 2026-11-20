@@ -1,0 +1,175 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Two layouts of the window (owner, 2026-11-20): Studio, the full workspace with the rail and
+// every panel, and Focus, for practising and basic editing: the score fills the window, the
+// transport keeps what practising needs (play, loop, click, count-in, speed), and two small
+// floating bars offer the rest: the tracks to show, and the common note values and techniques.
+// Switch with the title bar's switch, the View menu or F7; Taktloft remembers the choice.
+// Showing a panel (its key, the View menu) goes back to Studio, so nothing is ever out of reach.
+
+import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import type { AppStore } from "../app/store";
+import { Icon } from "../icon";
+import { m } from "../i18n";
+import { focusItems, PaletteButtons } from "../palette/edit-sections";
+import type { Dock } from "./dock";
+
+export type LayoutMode = "studio" | "focus";
+
+/** The function key that switches the layout (layout-independent, like the panel keys). */
+export const FOCUS_KEY = "F7";
+
+function load(): LayoutMode {
+  try {
+    return localStorage.getItem("layoutMode") === "focus" ? "focus" : "studio";
+  } catch {
+    return "studio";
+  }
+}
+
+export interface LayoutControl {
+  mode: () => LayoutMode;
+  set(mode: LayoutMode): void;
+  toggle(): void;
+}
+
+/** Applies the remembered layout and returns the control the switch and the keys use.
+ *  `resize` is called after every change (the score's size changes). */
+export function installLayoutMode(dock: Dock, resize: () => void): LayoutControl {
+  const [mode, setMode] = createSignal<LayoutMode>(load());
+  const apply = () => {
+    document.body.dataset.layout = mode();
+    dock.setFocusLayout(mode() === "focus");
+    // The panels' groups change size a frame later.
+    requestAnimationFrame(resize);
+  };
+  const control: LayoutControl = {
+    mode,
+    set(next) {
+      if (next === mode()) return;
+      setMode(next);
+      try {
+        localStorage.setItem("layoutMode", next);
+      } catch {
+        // Only a preference.
+      }
+      apply();
+    },
+    toggle: () => control.set(mode() === "focus" ? "studio" : "focus"),
+  };
+  dock.onLeaveFocus(() => control.set("studio"));
+  apply();
+  window.addEventListener("keydown", (event) => {
+    if (event.key !== FOCUS_KEY || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+    event.preventDefault();
+    control.toggle();
+  });
+  return control;
+}
+
+/** Studio | Focus, in the title bar. */
+export function LayoutSwitch(props: { layout: LayoutControl; onChange?: () => void }) {
+  const option = (value: LayoutMode, label: string, tooltip: string): JSX.Element => (
+    <button
+      type="button"
+      role="radio"
+      data-layout={value}
+      aria-checked={props.layout.mode() === value}
+      tabindex={props.layout.mode() === value ? 0 : -1}
+      title={`${tooltip} (${FOCUS_KEY})`}
+      onClick={() => {
+        props.layout.set(value);
+        props.onChange?.();
+      }}
+    >
+      {label}
+    </button>
+  );
+  return (
+    <div
+      class="segmented"
+      role="radiogroup"
+      aria-label={m.layoutSwitch()}
+      onKeyDown={(event) => {
+        if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+        event.preventDefault();
+        props.layout.toggle();
+        queueMicrotask(() =>
+          (event.currentTarget as HTMLElement).querySelector<HTMLElement>('[aria-checked="true"]')?.focus(),
+        );
+      }}
+    >
+      {option("studio", m.layoutStudio(), m.layoutStudioTooltip())}
+      {option("focus", m.layoutFocus(), m.layoutFocusTooltip())}
+    </div>
+  );
+}
+
+/** The floating bars of the focus layout, over the score. */
+export function FocusTools(props: { app: AppStore; layout: LayoutControl }) {
+  const app = props.app;
+  const tracks = () => app.state.song.tracks;
+  const allShown = () => tracks().every((t) => t.shown);
+  const showOnly = (index: number) => void app.actions.showTracks([index]).then(() => app.actions.focusScore());
+  const groups = focusItems();
+  // Keep the score's keys working: a click on a bar's button must not keep the focus there.
+  const backToScore = () => requestAnimationFrame(() => app.actions.focusScore());
+  const [collapsed, setCollapsed] = createSignal(false);
+  const narrow = window.matchMedia("(max-width: 720px)");
+  const follow = () => setCollapsed(narrow.matches);
+  follow();
+  narrow.addEventListener("change", follow);
+  onCleanup(() => narrow.removeEventListener("change", follow));
+
+  return (
+    <Show when={props.layout.mode() === "focus"}>
+      <div class="focus-float focus-tracks" role="group" aria-label={m.focusTracks()}>
+        <h2>{m.focusTracks()}</h2>
+        <ul>
+          <li>
+            <button
+              type="button"
+              class="focus-track"
+              aria-pressed={allShown()}
+              onClick={() => void app.actions.showTracks(null).then(() => app.actions.focusScore())}
+            >
+              <Icon name="eye" />
+              <span>{m.focusAllTracks()}</span>
+            </button>
+          </li>
+          <For each={tracks()}>
+            {(track, index) => (
+              <li>
+                <button
+                  type="button"
+                  class="focus-track"
+                  aria-pressed={!allShown() && track.shown}
+                  title={m.focusShowOnly({ track: track.name })}
+                  onClick={() => showOnly(index())}
+                >
+                  <Icon name={track.instrument === 1 ? "drum" : "guitar"} />
+                  <span>{track.name}</span>
+                </button>
+              </li>
+            )}
+          </For>
+        </ul>
+      </div>
+      <Show when={!collapsed()}>
+        <div class="focus-float focus-edit" role="toolbar" aria-label={m.focusEditBar()} onClick={backToScore}>
+          <For each={groups}>
+            {(items, at) => (
+              <>
+                <Show when={at() > 0}>
+                  <span class="focus-separator" aria-hidden="true" />
+                </Show>
+                <PaletteButtons items={items} />
+              </>
+            )}
+          </For>
+        </div>
+      </Show>
+    </Show>
+  );
+}

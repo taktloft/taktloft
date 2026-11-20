@@ -1,55 +1,14 @@
 /* SPDX-FileCopyrightText: 2026 Andreas Strasser */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The console mixer (mixer/): channel strips like an analog mixing desk. Every colour is a
-   token, so both themes (and pop-out windows, which get data-theme) work. */
+/* The console mixer (mixer/): channel strips like a mixing desk. Every colour is a token set
+   by theme.ts, so both themes, every accent colour and pop-out windows work. */
 
 :root {
-  --console-bg: #c9ccd2;
-  --strip-bg: linear-gradient(#e4e6ea, #d4d7dc);
-  --strip-edge: #a9adb5;
-  --strip-highlight: #ffffff80;
-  --scribble-bg: #f6f1dc;
-  --scribble-text: #1b1b1f;
-  --fader-slot: #2a2b30;
-  --fader-cap: linear-gradient(#f2f2f2, #b9bcc2);
-  --fader-cap-line: #1b1b1f;
-  --scale-text: #44464d;
-  --knob-body: radial-gradient(circle at 35% 30%, #fafafa, #a6a9b0);
-  --knob-pointer: #e0702a;
-  --knob-arc: #e0702a;
-  --meter-bg: #1c1d21;
-  --meter-off: #34363c;
-  --meter-green: #2fbf5a;
-  --meter-yellow: #e8c547;
-  --meter-red: #e5484d;
-  --mute-on: #d9a400;
-  --solo-on: #2f7fd6;
-  --insert-slot-bg: #1f2024;
-  --insert-slot-text: #d8d8de;
-  --insert-slot-bypass: #6b6b74;
+  /* The colours (--console-bg, --fader-cap, --meter-green, ...) come from theme.ts, derived
+     from the accent colour. */
   --strip-width: 92px;
   --master-width: 96px;
-}
-
-:root[data-theme="dark"] {
-  --console-bg: #141518;
-  --strip-bg: linear-gradient(#26272c, #1e1f23);
-  --strip-edge: #0d0e10;
-  --strip-highlight: #ffffff14;
-  --scribble-bg: #d9d2b4;
-  --scribble-text: #16171a;
-  --fader-slot: #0b0b0d;
-  --fader-cap: linear-gradient(#5a5c63, #2e3036);
-  --fader-cap-line: #ffa25c;
-  --scale-text: #9a9aa4;
-  --knob-body: radial-gradient(circle at 35% 30%, #5d6068, #25262b);
-  --knob-pointer: #ffa25c;
-  --knob-arc: #ffa25c;
-  --meter-bg: #0b0b0d;
-  --meter-off: #23252a;
-  --insert-slot-bg: #0f1012;
-  --insert-slot-text: #c9c9d1;
 }
 
 .console {
@@ -162,7 +121,7 @@
 }
 
 .knob-body {
-  fill: #9a9da5;
+  fill: var(--knob-body);
   stroke: var(--strip-edge);
 }
 
@@ -192,13 +151,13 @@
 .mix-toggle.mute[aria-pressed="true"] {
   background: var(--mute-on);
   border-color: var(--mute-on);
-  color: #1b1b1f;
+  color: var(--on-danger);
 }
 
 .mix-toggle.solo[aria-pressed="true"] {
   background: var(--solo-on);
   border-color: var(--solo-on);
-  color: #ffffff;
+  color: var(--on-warning);
 }
 
 /* The fader takes the height that is left: a taller panel gives a longer fader. */
@@ -459,7 +418,7 @@
 }
 
 .rack-power[aria-pressed="true"] {
-  color: #6cc7ff;
+  color: var(--primary-text);
 }
 
 .rack-power[aria-pressed="false"] {
@@ -476,7 +435,7 @@
 }
 
 .rack-name[aria-pressed="true"] {
-  color: #ffd27a !important;
+  color: var(--warning) !important;
 }
 
 .rack-slot.bypassed .rack-name {

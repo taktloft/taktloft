@@ -2,18 +2,36 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Settings
-description: Make the interface and the score bigger or smaller.
+description: Choose the accent colour, and make the interface and the score bigger or smaller.
 sidebar:
   order: 5
 ---
 
-Click the **⚙** button at the right end of the toolbar to open the settings. Use <kbd>Tab</kbd>
-and the arrow keys to choose, and <kbd>Esc</kbd> to close them. Taktloft remembers both
-settings for the next time.
+Click the gear button at the right end of the title bar to open the settings. Use <kbd>Tab</kbd>
+and the arrow keys to choose, and <kbd>Esc</kbd> to close them. Taktloft remembers the settings
+for the next time.
+
+## Accent colour
+
+The colour of the play button, of what is switched on or selected, and of the section names
+and the cursor in the score. Choose **red**, **green**, **blue** (the default) or **purple**,
+or click the rainbow swatch to pick any colour. Taktloft builds all its colours from this one:
+the greys get a trace of it, so the window looks of one piece, in the light and the dark theme.
+
+Any colour works. Taktloft keeps its hue and strength and sets the brightness itself, so that
+text on it and next to it stays readable (it checks the contrast the accessibility guidelines,
+WCAG 2.2 AA, ask for). A very light pick such as yellow comes out darker, with dark text on it;
+grey gives a graphite look. Red for errors and mute, amber for solo and the playhead, and green
+for OK keep their meaning whatever you choose.
+
+## Light and dark
+
+Taktloft follows your system's light or dark setting until you click the sun or moon button in
+the title bar; then it remembers your choice.
 
 ## Interface size
 
-Scales the toolbar, the panels (such as the inspector and the mixer), the messages and the status bar, from
+Scales the title bar, the transport, the rail, the panels (such as the inspector and the mixer), the messages and the status bar, from
 90 % to 200 %. Choose a larger size on a 4K screen or if you sit far from the screen. The
 score is not affected; it has its own size (below).
 

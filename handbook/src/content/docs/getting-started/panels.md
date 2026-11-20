@@ -7,8 +7,19 @@ sidebar:
   order: 4
 ---
 
-Taktloft's window is laid out like Guitar Pro's: the toolbar on top, the score in the middle and
-**panels** around it. By default:
+Taktloft's window has two layouts: **Studio**, with every panel around the score, and
+**Focus**, with only the score (see [the focus layout](#the-focus-layout) below). In Studio:
+
+- The **title bar** at the top holds the tabs of your open songs, the song's name, the
+  **Studio | Focus** switch, the theme button (sun or moon) and the settings (gear).
+- The **transport** below it: open and save, undo and redo, the round **Play** button, a
+  display with the bar, tempo, time signature and key at the cursor, **Loop**, **Metronome**,
+  **Count-in** and the speed, and on the right the **View** menu, **Page view** and the zoom.
+- The **rail** along the left edge has a button for each panel: it is lit while the panel is
+  shown. Click it to show the panel (or bring its tab to the front), click a lit one to hide
+  it. In a narrow window the rail makes room for the score; the View menu and the keys below
+  still reach every panel.
+- The score is in the middle, with the **panels** around it. By default:
 
 - The **Drum grid** is tabbed with the mixer along the bottom ([enter drums](/how-to/enter-drums/#the-drum-grid)).
 - The **Edit palette** is on the left (<kbd>F2</kbd>): note values, effects and bar symbols for
@@ -36,7 +47,7 @@ show its settings in the inspector.
 
 ## Show and hide
 
-Open the **View** menu in the toolbar. Each panel has a checkmark; choose it to show or hide
+Click a panel's button on the rail, or open the **View** menu in the transport. Each panel has a checkmark; choose it to show or hide
 the panel. Panels also have a key (function keys, so they work on every keyboard layout):
 
 | Panel | Key |
@@ -82,6 +93,22 @@ closes the panel windows too.
 Separate windows work in the browser and in the desktop app. In the desktop app they are new in
 this version and checked on Linux; on Windows they are not confirmed yet. If the system can't
 create the window, the panel floats in the main window instead, as described above.
+
+## The focus layout
+
+For practising and quick edits, switch to **Focus**: the **Studio | Focus** switch in the title
+bar, **View** → **Focus layout**, or <kbd>F7</kbd>. The score fills the window and the
+transport keeps what practising needs: play, the display, **Loop**, **Metronome**,
+**Count-in**, the speed, undo, the view and the zoom. Two small bars float over the score:
+
+- **Tracks**, at the top right: click a track to see only it, or **All tracks**.
+- At the bottom, the common note values (half to sixteenth), dot, triplet, rest and tie, and
+  palm mute, let ring, hammer-on/pull-off, slide, bend and vibrato. They work like the
+  [edit palette](/how-to/enter-tab/#the-edit-palette), and the keys keep working in the score.
+
+The panels keep their places. Press <kbd>F7</kbd> or choose **Studio** to bring them back.
+Showing a panel (its key, such as <kbd>F8</kbd> for the mixer, or the View menu) goes back to
+Studio by itself. Taktloft remembers the layout for the next time.
 
 ## Reset
 

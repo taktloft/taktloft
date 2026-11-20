@@ -7,7 +7,7 @@ sidebar:
   order: 4
 ---
 
-Taktloft shows a song in one of two views. Switch with the **Page view** button or
+Taktloft shows a song in one of two views. Switch with the **Page view** button in the transport or
 <kbd>V</kbd>; Taktloft remembers your choice for the next time. The bar you are working on
 stays in view when you switch.
 
@@ -29,7 +29,7 @@ other, like a printed score. Scroll with the mouse wheel.
 - Endings and ties that continue into the next line carry on there.
 - Bar numbers stand above every bar.
 - When you resize the window or zoom, the lines are broken again for the new width.
-- Selected and looped bars are highlighted line by line, and the orange line moves from line
+- Selected and looped bars are highlighted line by line, and the amber line moves from line
   to line while the song plays; the view scrolls to the line being played.
 
 Click a note to put the cursor there. The arrow keys move on into the next line.

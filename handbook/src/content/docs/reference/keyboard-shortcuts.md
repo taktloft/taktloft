@@ -113,6 +113,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F6</kbd> | The same for the inspector ([More](/getting-started/panels/)) |
 | <kbd>F8</kbd> | The same for the mixer ([More](/getting-started/panels/)) |
 | <kbd>F9</kbd> | The same for the track overview ([More](/getting-started/panels/)) |
+| <kbd>F7</kbd> | Switch between the Studio layout and the focus layout ([More](/getting-started/panels/#the-focus-layout)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel ([More](/getting-started/panels/)) |
 | <kbd>Esc</kbd> | In a panel: back to the score ([More](/getting-started/panels/)) |

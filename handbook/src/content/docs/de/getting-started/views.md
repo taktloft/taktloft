@@ -8,7 +8,7 @@ sidebar:
 ---
 
 Taktloft zeigt einen Song in einer von zwei Ansichten. Wechsle mit dem Knopf
-**Seitenansicht** oder mit <kbd>V</kbd>; Taktloft merkt sich deine Wahl für das nächste Mal.
+**Seitenansicht** in der Transportleiste oder mit <kbd>V</kbd>; Taktloft merkt sich deine Wahl für das nächste Mal.
 Der Takt, an dem du arbeitest, bleibt beim Wechseln im Bild.
 
 ## Horizontale Ansicht
@@ -30,7 +30,7 @@ stehen, wie in einer gedruckten Partitur. Mit dem Mausrad scrollst du.
 - Taktnummern stehen über jedem Takt.
 - Wenn du das Fenster in der Größe änderst oder zoomst, wird für die neue Breite neu
   umbrochen.
-- Ausgewählte und wiederholte Takte werden Zeile für Zeile hervorgehoben, und die orange
+- Ausgewählte und wiederholte Takte werden Zeile für Zeile hervorgehoben, und die bernsteinfarbene
   Linie wandert beim Abspielen von Zeile zu Zeile; die Ansicht scrollt zur gespielten Zeile.
 
 Klicke eine Note an, um den Cursor dorthin zu setzen. Die Pfeiltasten gehen in die nächste

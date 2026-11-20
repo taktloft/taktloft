@@ -1687,13 +1687,10 @@ the file extension, so the code doesn't care what the product is called.
    (guitar engine). Users can still install any instrument plugin themselves (handbook
    how-to). The file extension is decided too: `.tlft` (question 1).
 
-9. **UI redesign direction:** three mockups of the main window (A Studio, B Focus,
-   C Workbench) and a colour system derived from one user-picked accent colour (presets red,
-   green, blue, purple in dark tones, plus a colour picker; WCAG AA checked for every pick)
-   are in [`docs/design/ui-redesign/`](design/ui-redesign/README.md), research in
-   [ui-design-and-colour](../knowledge/ui-design-and-colour.md). The owner picks one (or a
-   mix); then it is built into `ui/` with the handbook updated.
-
+Resolved 2026-11-20: UI redesign direction: mockup A, **Studio**, built, plus a **Focus**
+layout (mockup B's idea) for practising and basic editing; colours from one user-picked accent
+([`docs/design/ui-redesign/`](design/ui-redesign/README.md),
+[ui-design-and-colour](../knowledge/ui-design-and-colour.md)).
 Resolved 2026-11-16: the session token may now change workflow files; the handbook's CI steps
 are in (§18.1).
 Resolved 2026-11-16: S4 is done by the owner's decision; the model is the default sound,

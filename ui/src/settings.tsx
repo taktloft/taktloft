@@ -1,11 +1,13 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The settings popover (plan §1, complaint 3): the size of the interface and the zoom a song
-// opens with. Both are remembered in localStorage.
+// The settings popover (plan §1, complaint 3): the accent colour, the size of the interface and
+// the zoom a song opens with. All are remembered in localStorage.
 
 import { createSignal, For, onCleanup, Show } from "solid-js";
+import { Icon } from "./icon";
 import { m } from "./i18n";
+import { ACCENT_PRESETS, type Accent, type AccentPreset, isPreset, loadAccent, oklchHex } from "./theme";
 
 /** The interface sizes on offer, in percent. */
 export const UI_SIZES = [90, 100, 110, 125, 150, 175, 200];
@@ -39,7 +41,22 @@ export function applyUiSize(percent: number): void {
   document.documentElement.style.setProperty("--ui-zoom", String(percent / 100));
 }
 
+const PRESET_NAMES: Record<AccentPreset, () => string> = {
+  red: () => m.accentRed(),
+  green: () => m.accentGreen(),
+  blue: () => m.accentBlue(),
+  purple: () => m.accentPurple(),
+};
+
+/** The swatch colour of a preset: its own colour, as the user sees it in the dark theme. */
+function swatch(preset: AccentPreset): string {
+  const { l, c, h } = ACCENT_PRESETS[preset];
+  return oklchHex(Math.max(l, 0.54), c, h);
+}
+
 export interface SettingsProps {
+  /** Called with the new accent colour; the caller saves and applies it. */
+  onAccent: (accent: Accent) => void;
   /** Called with the new interface size (percent) after it was saved. */
   onUiSize: (percent: number) => void;
   /** Called with the new default score size (percent) after it was saved. */
@@ -50,6 +67,11 @@ export function SettingsButton(props: SettingsProps) {
   const [open, setOpen] = createSignal(false);
   const [uiSize, setUiSize] = createSignal(loadUiSize());
   const [scoreSize, setScoreSize] = createSignal(loadScoreSize());
+  const [accent, setAccent] = createSignal<Accent>(loadAccent());
+  const chooseAccent = (value: Accent) => {
+    setAccent(value);
+    props.onAccent(value);
+  };
   const [position, setPosition] = createSignal({ right: 0, top: 0 });
   let button!: HTMLButtonElement;
   let panel: HTMLDivElement | undefined;
@@ -61,7 +83,7 @@ export function SettingsButton(props: SettingsProps) {
     const rect = button.getBoundingClientRect();
     setPosition({ right: Math.max(0, window.innerWidth - rect.right) / zoom, top: (rect.bottom + 2) / zoom });
     setOpen(true);
-    panel?.querySelector<HTMLElement>("select")?.focus();
+    queueMicrotask(() => panel?.querySelector<HTMLElement>('[role="radio"][aria-checked="true"], select')?.focus());
   }
 
   function close(focusButton: boolean): void {
@@ -81,7 +103,7 @@ export function SettingsButton(props: SettingsProps) {
       event.preventDefault();
     } else if (event.key === "Tab") {
       // Tab cycles inside the popover: it is small and modal in spirit.
-      const fields = [...(panel?.querySelectorAll<HTMLElement>("select") ?? [])];
+      const fields = [...(panel?.querySelectorAll<HTMLElement>('select, input, [role="radio"][aria-checked="true"]') ?? [])];
       const at = fields.indexOf(document.activeElement as HTMLElement);
       fields[(at + (event.shiftKey ? -1 : 1) + fields.length) % fields.length]?.focus();
       event.preventDefault();
@@ -101,7 +123,7 @@ export function SettingsButton(props: SettingsProps) {
         aria-expanded={open()}
         onClick={() => (open() ? close(false) : show())}
       >
-        ⚙
+        <Icon name="settings" />
       </button>
       <Show when={open()}>
         <div
@@ -112,6 +134,58 @@ export function SettingsButton(props: SettingsProps) {
           style={{ right: `${position().right}px`, top: `${position().top}px` }}
           onKeyDown={keydown}
         >
+          <div class="settings-row accent-row">
+            <span id="accent-label">{m.settingsAccent()}</span>
+            <div
+              class="accent-swatches"
+              role="radiogroup"
+              aria-labelledby="accent-label"
+              onKeyDown={(event) => {
+                // The arrow keys move between the swatches, as in any radio group.
+                if (!["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"].includes(event.key)) return;
+                const names = Object.keys(ACCENT_PRESETS) as AccentPreset[];
+                const at = names.indexOf(accent() as AccentPreset);
+                const step = event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 1;
+                const next = names[(Math.max(at, 0) + step + names.length) % names.length];
+                chooseAccent(next);
+                queueMicrotask(() => panel?.querySelector<HTMLElement>(`[data-accent="${next}"]`)?.focus());
+                event.preventDefault();
+                event.stopPropagation();
+              }}
+            >
+              <For each={Object.keys(ACCENT_PRESETS) as AccentPreset[]}>
+                {(preset) => (
+                  <button
+                    type="button"
+                    role="radio"
+                    class="accent-swatch"
+                    data-accent={preset}
+                    aria-checked={accent() === preset}
+                    tabindex={accent() === preset ? 0 : -1}
+                    aria-label={PRESET_NAMES[preset]()}
+                    title={PRESET_NAMES[preset]()}
+                    style={{ background: swatch(preset) }}
+                    onClick={() => chooseAccent(preset)}
+                  />
+                )}
+              </For>
+              <label
+                class="accent-swatch accent-custom"
+                title={m.accentCustom()}
+                data-checked={String(!isPreset(accent()))}
+                style={isPreset(accent()) ? {} : { background: accent() }}
+              >
+                <input
+                  type="color"
+                  id="accent-picker"
+                  aria-label={m.accentCustom()}
+                  value={isPreset(accent()) ? swatch(accent() as AccentPreset) : accent()}
+                  onInput={(e) => chooseAccent(e.currentTarget.value as Accent)}
+                />
+              </label>
+            </div>
+          </div>
+          <p>{m.settingsAccentHint()}</p>
           <label>
             <span>{m.settingsUiSize()}</span>
             <select

@@ -1,0 +1,58 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The icon rail at the left edge of the Studio layout: one button per panel. A button is on
+// while its panel is shown; a click shows the panel (or brings its tab to the front) and
+// focuses it, a click on a button that is on hides the panel. Wherever the panel is docked,
+// floating or in its own window, the rail finds it.
+
+import { createSignal, For, onCleanup } from "solid-js";
+import type { AppStore } from "../app/store";
+import { Icon, type IconName } from "../icon";
+import type { Dock } from "./dock";
+import { panelDefinitions } from "./registry";
+
+const ICONS: Record<string, IconName> = {
+  palette: "pen-line",
+  inspector: "sliders-horizontal",
+  mixer: "sliders-vertical",
+  overview: "rows-3",
+  drumgrid: "drum",
+};
+
+export function Rail(props: { dock: Dock; app: AppStore }) {
+  const [tick, setTick] = createSignal(0);
+  onCleanup(props.dock.onChange(() => setTick((t) => t + 1)));
+  // Tabs coming to the front don't change the layout: follow them too.
+  const active = props.dock.api.onDidActivePanelChange(() => setTick((t) => t + 1));
+  onCleanup(() => active.dispose());
+
+  const shown = (id: string) => {
+    tick();
+    return !props.dock.isFocusLayout() && props.dock.isVisible(id);
+  };
+
+  return (
+    <For each={panelDefinitions()}>
+      {(def) => (
+        <button
+          type="button"
+          data-panel={def.id}
+          aria-pressed={shown(def.id)}
+          aria-label={def.title()}
+          title={def.shortcut ? `${def.title()} (${def.shortcut})` : def.title()}
+          onClick={() => {
+            if (shown(def.id)) {
+              props.dock.hide(def.id);
+              props.app.actions.focusScore();
+            } else {
+              props.dock.show(def.id, true);
+            }
+          }}
+        >
+          <Icon name={ICONS[def.id] ?? "layout-grid"} />
+        </button>
+      )}
+    </For>
+  );
+}

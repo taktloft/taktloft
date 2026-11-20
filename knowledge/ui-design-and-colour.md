@@ -12,7 +12,7 @@ checklist. Palettes generated from one colour work best in a perceptual space (O
 HCT): Linear and Material 3 both do it, and fixing lightness per role keeps contrast
 predictable. WCAG 2.2 AA requires 4.5:1 for text and 3:1 for UI parts and focus.
 
-**Used by:** `docs/PLAN.md` §21 question 9 (redesign direction);
+**Used by:** `docs/PLAN.md` §21 question 9 (redesign direction, decided 2026-11-20); `ui/src/theme.ts`;
 [`docs/design/ui-redesign/`](../docs/design/ui-redesign/README.md)
 
 **Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (the layout we compete with),
@@ -92,11 +92,15 @@ predictable. WCAG 2.2 AA requires 4.5:1 for text and 3:1 for UI parts and focus.
 
 **Own measurement**
 
-- Our generator (`docs/design/ui-redesign/mockups/palette.js`) fixes lightness per role and
-  clamps the solid accent to L 0.54–0.60 (dark) and 0.42–0.56 (light). With those bands, the
-  four defaults (red, green, blue, purple at L 0.50) and picks of #ffe14d, #808080 and
-  #00e5ff pass all nine WCAG checks in both themes (`node check.mjs`, 2026-11-20). A dark
-  accent at L 0.50 on a dark panel misses 3:1, which is why the dark band starts at 0.54.
+- Our generator (`ui/src/theme.ts`, grown from the mockups' `palette.js`) fixes lightness per
+  role and clamps the solid accent to L 0.54–0.60 (dark) and 0.42–0.54 (light). Measured
+  2026-11-20 with `npm run test:layout` (a sweep of 2,160 picks over hue, lightness and chroma,
+  both themes, 9 WCAG pairs each = 38,880 checks):
+  - A dark accent at L 0.50 on a dark panel misses 3:1, which is why the dark band starts at 0.54.
+  - With the light band up to 0.56, cyan (#00e5ff) gave 4.49:1 for white text: the band ends at 0.54.
+  - 98 checks still failed: greens and cyans at middle lightness are too light for white text
+    and too dark for black. Moving the accent's lightness away from the panels (up in dark,
+    down in light, 0.01 per step) until one of them reaches 4.5:1 fixed all of them: 0 failures.
 
 ## Dead ends
 
@@ -111,4 +115,6 @@ predictable. WCAG 2.2 AA requires 4.5:1 for text and 3:1 for UI parts and focus.
 
 ## Changelog
 
+- 2026-11-20: own measurement updated to the built engine (light band 0.54, lightness nudge,
+  the 38,880-check sweep); used by the Studio/Focus layouts in the app
 - 2026-11-20: created for the UI redesign proposal (trends, principles, colour systems)

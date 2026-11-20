@@ -9,20 +9,23 @@ sidebar:
 
 ## Start and stop
 
-Press <kbd>Space</kbd> or the **Play** button. Taktloft plays from the bar the cursor is in;
-without a cursor, from the first bar on screen. An orange line follows the music, and the
-view scrolls along. <kbd>Space</kbd> again, or **Pause**, stops.
+Press <kbd>Space</kbd> or the round **Play** button. Taktloft plays from the bar the cursor is in;
+without a cursor, from the first bar on screen. An amber line follows the music, and the
+view scrolls along. <kbd>Space</kbd> again, or **Pause** (the same button), stops.
 
 Taktloft plays the song as written: repeats, first and second endings, *D.C.*, *D.S.*,
 *al Coda* and *al Fine* are followed, and tempo changes, including gradual ones, are heard.
-The status bar at the bottom shows which bar is playing.
+The display next to the Play button shows which bar is playing (and the beats of the
+count-in); when the song stops it shows the cursor's bar again, with the tempo, time signature
+and key there.
 
 ## Practise
 
 Next to the **Play** button:
 
 - **Speed:** choose from 25 % to 150 % of the written tempo. The pitch stays the same.
-- **Metronome:** a click on every beat, louder on the first beat of each bar.
+- **Metronome:** a click on every beat, louder on the first beat of each bar. It is lit while
+  it is on.
 - **Count-in:** one bar of clicks before the music starts.
 - The slider next to **Metronome** sets how loud the clicks are, from silent to +6 dB;
   double-click it to go back to 0 dB. The level is yours, not the song's: Taktloft remembers
@@ -40,8 +43,9 @@ same goes for the start of a loop and for the end of the count-in.
 To practise a few bars again and again:
 
 1. Click the first bar, then hold <kbd>Shift</kbd> and click the last bar. Or hold
-   <kbd>Shift</kbd> and move with the arrow keys. The selected bars turn blue.
-2. Press **Loop** or <kbd>L</kbd>. The bars turn orange.
+   <kbd>Shift</kbd> and move with the arrow keys. The selected bars take on the [accent
+   colour](/getting-started/settings/#accent-colour).
+2. Press **Loop** or <kbd>L</kbd>. The bars turn amber.
 3. Press <kbd>Space</kbd>. Taktloft plays the bars and starts again at the first one until you
    stop.
 
