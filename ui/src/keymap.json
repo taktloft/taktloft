@@ -23,6 +23,8 @@
   {"id": "loop", "context": "score", "keys": ["L"], "action": {"kind": "loop"}, "docs": "/getting-started/play/#loop-a-passage"},
   {"id": "toggleView", "context": "score", "keys": ["V"], "action": {"kind": "toggleView"}, "docs": "/getting-started/views/"},
   {"id": "open", "context": "score", "keys": ["Ctrl+O"], "action": {"kind": "open"}, "docs": "/getting-started/first-song/"},
+  {"id": "save", "context": "score", "keys": ["Ctrl+S"], "action": {"kind": "save"}, "docs": "/how-to/save-and-restore/"},
+  {"id": "saveAs", "context": "score", "keys": ["Ctrl+Shift+S"], "action": {"kind": "saveAs"}, "docs": "/how-to/save-and-restore/"},
   {"id": "undo", "context": "score", "keys": ["Ctrl+Z"], "action": {"kind": "undo"}, "docs": "/how-to/enter-tab/#undo-and-redo"},
   {"id": "redo", "context": "score", "keys": ["Ctrl+Y", "Ctrl+Shift+Z"], "action": {"kind": "redo"}, "docs": "/how-to/enter-tab/#undo-and-redo"},
   {"id": "zoomIn", "context": "score", "keys": ["Ctrl++", "Ctrl+="], "show": ["Ctrl++"], "action": {"kind": "zoom", "factor": 1.25}, "docs": "/getting-started/settings/"},

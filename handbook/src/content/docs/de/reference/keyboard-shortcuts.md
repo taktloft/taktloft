@@ -36,6 +36,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
 | <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Mehr](/de/getting-started/views/)) |
 | <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/de/getting-started/first-song/)) |
+| <kbd>Strg</kbd>+<kbd>S</kbd> | Den Song speichern ([Mehr](/de/how-to/save-and-restore/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>S</kbd> | Den Song unter einem neuen Namen speichern ([Mehr](/de/how-to/save-and-restore/)) |
 | <kbd>Strg</kbd>+<kbd>Z</kbd> | Rückgängig ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Y</kbd>, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>Z</kbd> | Wiederholen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern ([Mehr](/de/getting-started/settings/)) |

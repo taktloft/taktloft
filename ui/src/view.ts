@@ -21,7 +21,9 @@ import {
   FLAG_DIRTY,
   FLAG_RESET,
   type Id,
+  idText,
   type Note,
+  parseIdText,
   sameId,
   type SelectionRef,
   START,
@@ -42,7 +44,7 @@ import {
   ROLE_STAFF_LINE,
   type Renderer,
 } from "./renderer";
-import type { Transport } from "./transport";
+import type { Transport, ViewState } from "./transport";
 
 /** CSS pixels per staff space at zoom 1. */
 const BASE_SCALE = 8;
@@ -144,8 +146,10 @@ export class ScoreView {
   looping = false;
   canUndo = false;
   canRedo = false;
-  /** The document changed since it was last saved (the engine says so with every write). */
+  /** The document has changes no file has (the engine says so with every update). */
   dirty = false;
+  /** The tracks shown (indices), null for all. */
+  private shown: number[] | null = null;
   /** The highest fret the keyboard accepts (the engine's `MAX_FRET`, from `editorInfo`). */
   maxFret = 30;
   lastTimings: Timings | null = null;
@@ -370,7 +374,7 @@ export class ScoreView {
     }
     this.canUndo = (update.flags & FLAG_CAN_UNDO) !== 0;
     this.canRedo = (update.flags & FLAG_CAN_REDO) !== 0;
-    if (update.flags & FLAG_DIRTY) this.dirty = true;
+    this.dirty = (update.flags & FLAG_DIRTY) !== 0;
     if (update.timings.total > 0) this.lastTimings = update.timings;
     if (update.cursor) this.takeCursor(update.cursor);
     else if (this.cursor) this.cursor = this.refind(this.cursor);
@@ -497,6 +501,7 @@ export class ScoreView {
     this.playhead = null;
     this.lastDigit = null;
     this.dirty = false;
+    this.shown = null;
     this.x = -2;
     this.y = 0;
     await this.open();
@@ -508,6 +513,7 @@ export class ScoreView {
    * shown, else it moves to the first shown staff in the same bar.
    */
   async showTracks(tracks: number[] | null): Promise<void> {
+    this.shown = tracks;
     const cursor = this.cursor;
     const staffId = cursor && this.system ? this.system.modelStaves[cursor.staff]?.id : undefined;
     this.cursor = null;
@@ -528,6 +534,50 @@ export class ScoreView {
     // The system may be shorter now.
     this.scrollBy(0, 0);
     this.drawNow();
+    this.fetchMissing();
+  }
+
+  /** What the next session needs to bring this view back: mode, zoom, scroll position, the
+   * cursor and the shown tracks. */
+  viewState(): ViewState {
+    const c = this.cursor;
+    const staff = c && this.system?.modelStaves[c.staff];
+    return {
+      mode: this.mode,
+      zoom: this.zoom,
+      x: Math.round(this.x * 100) / 100,
+      y: Math.round(this.y * 100) / 100,
+      cursor:
+        c && staff
+          ? { staff: idText(staff.id), bar: idText(c.bar), beat: c.beat && idText(c.beat), voice: c.voice, string: c.string }
+          : null,
+      tracks: this.shown,
+    };
+  }
+
+  /** Brings back what `viewState` saved, after the song's first page is here (the mode and
+   * the zoom are set before it: they decide what the first page is). */
+  async restoreView(state: ViewState): Promise<void> {
+    if (state.tracks && state.tracks.length > 0 && state.tracks.length !== this.system?.tracks.length) {
+      await this.showTracks(state.tracks);
+    }
+    this.x = state.x;
+    this.y = state.y;
+    const system = this.system;
+    const wanted = state.cursor;
+    if (system && wanted) {
+      const staffId = parseIdText(wanted.staff);
+      const bar = parseIdText(wanted.bar);
+      const beat = wanted.beat === null ? null : parseIdText(wanted.beat);
+      const staff = staffId ? system.modelStaves.findIndex((s) => sameId(s.id, staffId)) : -1;
+      const column = bar ? system.masterBars.findIndex((b) => sameId(b, bar)) : -1;
+      if (staff >= 0 && column >= 0 && bar && (wanted.beat === null || beat)) {
+        this.cursor = { staff, column, bar, voice: wanted.voice, beat, string: wanted.string };
+        this.notifyTarget();
+      }
+    }
+    this.clampScroll();
+    this.requestDraw();
     this.fetchMissing();
   }
 

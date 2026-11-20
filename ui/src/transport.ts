@@ -7,6 +7,7 @@
 
 import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, SectionList, Target } from "./api";
 import { ProblemError } from "./api";
+import { m } from "./i18n";
 
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
@@ -143,8 +144,10 @@ export type InsertAction =
 
 /** Why a song couldn't be opened (the UI words the message from the catalog). */
 export interface OpenProblem {
-  /** `unreadable`: the file can't be read; `unsupported`: not a Guitar Pro file we import. */
-  kind: "unreadable" | "unsupported";
+  /** `unreadable`: the file can't be read; `unsupported`: not a song we open; `newer`: made
+   * with a newer version of Taktloft; `unsaved`: the open song has unsaved changes (asked
+   * before, not shown); `restoredFirst`: at start, the restored song kept the place of a file. */
+  kind: "unreadable" | "unsupported" | "newer" | "unsaved" | "restoredFirst";
   /** The file name. */
   name: string;
   /** The reason in technical terms (from the operating system or the importer). */
@@ -169,10 +172,51 @@ export function sourceName(source: SongSource): string {
 export interface StartFile {
   name: string | null;
   error: OpenProblem | null;
+  /** The song and its unsaved changes came back from the last session. */
+  restored: boolean;
+  /** Songs of the last session that could not be brought back (file names). */
+  missing: string[];
 }
 
-/** File types the open dialog offers: what the importer reads (Guitar Pro 5–8). */
-export const SONG_EXTENSIONS = [".gp", ".gpx", ".gp5"];
+/** The open song (`workspace::Workspace::info_json`). */
+export interface SongInfo {
+  id: string;
+  name: string;
+  /** The Taktloft file it is saved in, if any. */
+  file: string | null;
+  /** The Guitar Pro file it was imported from, if it is an import. */
+  imported: string | null;
+  /** It has changes no file has. */
+  dirty: boolean;
+}
+
+/** What the UI keeps of the view between sessions (opaque to the engine). */
+export interface ViewState {
+  mode: "horizontal" | "page";
+  zoom: number;
+  /** Scroll position in staff spaces. */
+  x: number;
+  y: number;
+  /** The cursor, with IDs in their text form. */
+  cursor: { staff: string; bar: string; beat: string | null; voice: number; string: number } | null;
+  /** The shown tracks (indices), null for all. */
+  tracks: number[] | null;
+}
+
+export interface SessionState {
+  song: SongInfo;
+  view: ViewState | null;
+}
+
+/** How a save went. */
+export interface SaveResult {
+  status: "saved" | "cancelled";
+  name: string;
+}
+
+/** File types the open dialog of a browser offers besides the native one: what the importer
+ * reads (Guitar Pro 5–8). The native extension comes from the engine (`EditorInfo`). */
+export const IMPORT_EXTENSIONS = [".gp", ".gpx", ".gp5"];
 
 export interface Transport {
   readonly name: string;
@@ -187,8 +231,23 @@ export interface Transport {
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
-  /** Opens a song in place of the current one and stops playback. Throws `OpenFailure`. */
-  open(source: SongSource): Promise<void>;
+  /** Opens a song in place of the current one and stops playback. Throws `OpenFailure`; with
+   * `unsaved` if the current song has unsaved changes and `discard` isn't set (ask first). */
+  open(source: SongSource, discard?: boolean): Promise<void>;
+  /** Saves the song: to its file, else (or with `asNew`) after asking for a name. A Guitar Pro
+   * song is saved as a Taktloft file; the original is never written to. Throws with the reason. */
+  save(asNew: boolean): Promise<SaveResult>;
+  /** The open song: its name, file and whether it has unsaved changes. */
+  songInfo(): Promise<SongInfo>;
+  /** The open song and the view the last session kept of it. */
+  sessionState(): Promise<SessionState>;
+  /** Remembers the view of the open song for the next start. */
+  setViewState(view: ViewState): Promise<void>;
+  /** Calls `handler` when the window is being closed and the song has unsaved changes (the
+   * desktop app; a browser warns by itself). The handler decides, then calls `quit`. */
+  onCloseRequested(handler: () => void): void;
+  /** Closes the app after the user decided about unsaved changes (desktop). */
+  quit(): Promise<void>;
   /** Paths of recently opened songs, the last first (empty where there are none: browser). */
   recentFiles(): Promise<string[]>;
   /** Calls `drop` for a song dropped on the window, `hover` while files are dragged over it. */
@@ -249,6 +308,8 @@ export interface CopyResult {
 export interface EditorInfo {
   /** The highest fret the keyboard accepts. */
   maxFret: number;
+  /** The extension of Taktloft's own songs, without the dot. */
+  nativeExtension: string;
 }
 
 interface TauriGlobal {
@@ -293,14 +354,34 @@ class TauriTransport implements Transport {
     const path = (await this.tauri.core.invoke("open_dialog")) as string | null;
     return path === null ? null : { path };
   }
-  async open(source: SongSource): Promise<void> {
+  async open(source: SongSource, discard = false): Promise<void> {
     if (!("path" in source)) throw new Error("the desktop app opens songs by path");
     try {
-      await this.tauri.core.invoke("open_path", { path: source.path });
+      await this.tauri.core.invoke("open_path", { path: source.path, discard });
     } catch (error) {
       if (isProblem(error)) throw new OpenFailure(error);
       throw error;
     }
+  }
+  async save(asNew: boolean): Promise<SaveResult> {
+    return (await this.tauri.core.invoke("save", { asNew })) as SaveResult;
+  }
+  async songInfo(): Promise<SongInfo> {
+    return JSON.parse((await this.tauri.core.invoke("song_info")) as string) as SongInfo;
+  }
+  async sessionState(): Promise<SessionState> {
+    const song = await this.songInfo();
+    const view = JSON.parse((await this.tauri.core.invoke("view_state")) as string) as ViewState | null;
+    return { song, view };
+  }
+  async setViewState(view: ViewState): Promise<void> {
+    await this.tauri.core.invoke("set_view_state", { view: JSON.stringify(view) });
+  }
+  onCloseRequested(handler: () => void): void {
+    void this.tauri.event.listen<null>("close-requested", () => handler());
+  }
+  async quit(): Promise<void> {
+    await this.tauri.core.invoke("quit");
   }
   async recentFiles(): Promise<string[]> {
     return (await this.tauri.core.invoke("recent_files")) as string[];
@@ -426,6 +507,8 @@ class TauriTransport implements Transport {
 
 class HttpTransport implements Transport {
   readonly name = "http";
+  /** From the engine once `editorInfo` has been asked (the editor does at start). */
+  private nativeExtension = "taktloft";
   private async bytes(path: string, body?: Uint8Array): Promise<ArrayBuffer> {
     const response = await fetch(path, body ? { method: "POST", body: body as BodyInit } : undefined);
     if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
@@ -462,7 +545,7 @@ class HttpTransport implements Transport {
     return new Promise((resolve) => {
       const input = document.createElement("input");
       input.type = "file";
-      input.accept = SONG_EXTENSIONS.join(",");
+      input.accept = [`.${this.nativeExtension}`, ...IMPORT_EXTENSIONS].join(",");
       input.addEventListener("change", () => {
         const file = input.files?.[0];
         resolve(file ? { file } : null);
@@ -471,7 +554,7 @@ class HttpTransport implements Transport {
       input.click();
     });
   }
-  async open(source: SongSource): Promise<void> {
+  async open(source: SongSource, discard = false): Promise<void> {
     if (!("file" in source)) throw new Error("the browser opens songs from their contents");
     const name = source.file.name;
     let bytes: ArrayBuffer;
@@ -480,7 +563,10 @@ class HttpTransport implements Transport {
     } catch (error) {
       throw new OpenFailure({ kind: "unreadable", name, detail: String(error) });
     }
-    const response = await fetch(`api/open?name=${encodeURIComponent(name)}`, { method: "POST", body: bytes });
+    const response = await fetch(`api/open?name=${encodeURIComponent(name)}&discard=${discard ? 1 : 0}`, {
+      method: "POST",
+      body: bytes,
+    });
     if (response.ok) return;
     const problem = (await response.json().catch(() => null)) as Partial<OpenProblem> | null;
     throw new OpenFailure({
@@ -489,6 +575,51 @@ class HttpTransport implements Transport {
       detail: problem?.detail ?? `${response.status}`,
     });
   }
+  async save(asNew: boolean): Promise<SaveResult> {
+    let name: string | null = null;
+    if (asNew) {
+      const info = await this.songInfo();
+      name = window.prompt(m.saveAsPrompt(), info.file ? (info.file.split(/[\\/]/).pop() ?? "") : "");
+      if (name === null) return { status: "cancelled", name: "" };
+    }
+    for (;;) {
+      const query = name === null ? "" : `?name=${encodeURIComponent(name)}`;
+      const response = await fetch(`api/save${query}`, { method: "POST" });
+      if (response.status === 409) {
+        // The song has no file yet: the browser has no save dialog, so it asks for a name.
+        const need = (await response.json()) as { suggest: string };
+        name = window.prompt(m.saveAsPrompt(), need.suggest);
+        if (name === null) return { status: "cancelled", name: "" };
+        continue;
+      }
+      if (!response.ok) {
+        const refusal = (await response.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(refusal?.detail ?? `${response.status}`);
+      }
+      const saved = decodeURIComponent(response.headers.get("X-Taktloft-Name") ?? name ?? "song");
+      // The browser keeps the file too: a download.
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = saved;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return { status: "saved", name: saved };
+    }
+  }
+  async songInfo(): Promise<SongInfo> {
+    return (await (await fetch("api/song")).json()) as SongInfo;
+  }
+  async sessionState(): Promise<SessionState> {
+    return (await (await fetch("api/session")).json()) as SessionState;
+  }
+  async setViewState(view: ViewState): Promise<void> {
+    await fetch("api/view-state", { method: "POST", body: JSON.stringify(view) });
+  }
+  onCloseRequested(): void {
+    // A browser asks by itself (`beforeunload`, see session.ts).
+  }
+  async quit(): Promise<void> {}
   async recentFiles(): Promise<string[]> {
     return [];
   }
@@ -627,7 +758,9 @@ class HttpTransport implements Transport {
   async editorInfo(): Promise<EditorInfo> {
     const response = await fetch("api/editor-info");
     if (!response.ok) throw new Error(`api/editor-info: ${response.status}`);
-    return (await response.json()) as EditorInfo;
+    const info = (await response.json()) as EditorInfo;
+    this.nativeExtension = info.nativeExtension;
+    return info;
   }
   /** POSTs JSON; a refusal (422) becomes a `ProblemError`. */
   private async post(path: string, body?: unknown): Promise<Response> {

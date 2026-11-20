@@ -41,10 +41,10 @@ getrennt vom Taktloft-Fenster.
 
 ## Was Taktloft sich merkt
 
-Die Wahl wird mit dem Song gespeichert, wie das Mischpult: Öffnest du dieselbe Songdatei
+Die Wahl wird im Song gespeichert, wie das Mischpult: Öffnest du den gespeicherten Song
 wieder, spielt jede Spur, was du gewählt hast. Auch die eigenen Einstellungen des Plugins (der
-Klang, den du gebaut hast) werden gespeichert, wenn du die Wahl änderst, **Pause** drückst,
-einen anderen Song öffnest oder Taktloft schließt.
+Klang, den du gebaut hast) werden gespeichert, wenn du den Song speicherst
+([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
 
 Nutzt ein Song ein Plugin, das nicht mehr installiert ist, sagt der Abschnitt das, und die Spur
 spielt, was „Automatisch“ wählen würde; Taktloft behält die Einstellungen des Plugins, sie sind

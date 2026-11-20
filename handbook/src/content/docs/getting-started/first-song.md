@@ -9,12 +9,14 @@ sidebar:
 
 ## Open a song
 
-Press <kbd>Ctrl</kbd>+<kbd>O</kbd> or click **Open…** in the toolbar and choose a Guitar
-Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
+Press <kbd>Ctrl</kbd>+<kbd>O</kbd> or click **Open…** in the toolbar and choose a Taktloft
+song (`.taktloft`) or a Guitar Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
 arrow next to **Open…** lists the songs you opened recently (the last eight that still
 exist; desktop app only). Opening a song stops playback and replaces the song on screen; the
 cursor, selection and loop start fresh. If a file can't be opened, a message says why and the
-song you had stays as it was. Changes to the old song are not saved yet, so they are gone.
+song you had stays as it was. If the old song has unsaved changes, Taktloft asks first
+whether to save them, throw them away or keep the song ([save and
+restore](/how-to/save-and-restore/)).
 
 You can also start Taktloft with the song file:
 
@@ -74,7 +76,8 @@ Made a mistake? <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes it, and <kbd>Ctrl</kbd>+<kbd
 the same.
 
 :::note
-Changes are not saved yet: saving comes with the editor (milestone M2). All shortcuts are in
+Save with <kbd>Ctrl</kbd>+<kbd>S</kbd>: a Guitar Pro song is saved as a Taktloft file, and the
+original stays as it is ([save and restore](/how-to/save-and-restore/)). All shortcuts are in
 the [shortcut reference](/reference/keyboard-shortcuts/). More on typing notes, durations, rests,
 ties and effects: [enter tab](/how-to/enter-tab/).
 :::
