@@ -25,7 +25,10 @@ Schlagzeug lässt sich nicht auf Saiten einfügen und umgekehrt; diese Zeilen we
 Meldung übersprungen. Bünde bleiben unverändert, wenn die Stimmung abweicht.
 
 Taktloft legt die Noten auch als ASCII-Tabulatur in die Zwischenablage des Systems, sodass du
-sie in einen Text einfügen kannst. Das Einfügen zurück in Taktloft nutzt die exakte Kopie.
+sie in einen Text einfügen kannst. Das Einfügen zurück in Taktloft nutzt die exakte Kopie. Hast
+du seitdem etwas anderes kopiert (einen Text in einem anderen Programm), liegt das in der
+Zwischenablage, und <kbd>Strg</kbd>+<kbd>V</kbd> meldet, dass es nichts einzufügen gibt:
+ASCII-Tabulatur liest Taktloft noch nicht.
 
 ## Einfügemodi
 

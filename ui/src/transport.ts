@@ -316,6 +316,9 @@ export interface Transport {
   /** Copies a selection (binary, `encodeSelection`) into the engine's clipboard; `text` is the
    * ASCII tab for the system clipboard. Throws if there is nothing to copy. */
   copy(selection: Uint8Array): Promise<CopyResult>;
+  /** The system clipboard's text, for paste; undefined when there is none or it can't be read
+   * (then the engine pastes its own copy). */
+  readClipboard(): Promise<string | undefined>;
   /** What the editor needs to know about the engine. */
   editorInfo(): Promise<EditorInfo>;
   /** What the inspector shows for the cursor or the selection. */
@@ -518,6 +521,10 @@ class TauriTransport implements Transport {
   // Editing (M2)
   async copy(selection: Uint8Array): Promise<CopyResult> {
     return JSON.parse((await this.tauri.core.invoke("copy", selection)) as string) as CopyResult;
+  }
+  async readClipboard(): Promise<string | undefined> {
+    // Natively: WebKitGTK (Linux) refuses navigator.clipboard.readText().
+    return ((await this.tauri.core.invoke("read_clipboard").catch(() => null)) as string | null) ?? undefined;
   }
   async editorInfo(): Promise<EditorInfo> {
     return (await this.tauri.core.invoke("editor_info")) as EditorInfo;
@@ -829,6 +836,13 @@ class HttpTransport implements Transport {
     const response = await fetch("api/copy", { method: "POST", body: selection as BodyInit });
     if (!response.ok) throw new Error(`api/copy: ${response.status} ${await response.text()}`);
     return (await response.json()) as CopyResult;
+  }
+  async readClipboard(): Promise<string | undefined> {
+    try {
+      return await navigator.clipboard.readText();
+    } catch {
+      return undefined;
+    }
   }
   async editorInfo(): Promise<EditorInfo> {
     const response = await fetch("api/editor-info");

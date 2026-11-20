@@ -171,13 +171,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
 
   async function paste(mode: number, time: number): Promise<void> {
     await copying;
-    let text: string | undefined;
-    try {
-      text = await navigator.clipboard.readText();
-    } catch {
-      // No access to the system clipboard: the engine pastes its own clip.
-      text = undefined;
-    }
+    // Without access to the system clipboard, the engine pastes its own clip.
+    const text = await transport.readClipboard();
     await view.edit(EditCode.Paste, time, { a: mode, text });
   }
 

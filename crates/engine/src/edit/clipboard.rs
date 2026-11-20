@@ -415,6 +415,14 @@ impl Clip {
 
 // ---- Paste ----------------------------------------------------------------------------------
 
+/// Whether the system clipboard's `text` is the ASCII tab we wrote: the clipboard may change
+/// line endings (Windows stores CR LF) or the whitespace at the end.
+fn same_text(ours: &str, text: &str) -> bool {
+    ours.trim_end()
+        .lines()
+        .eq(text.trim_end().lines().map(str::trim_end))
+}
+
 const INSERT: u8 = 1;
 const MERGE: u8 = 2;
 
@@ -428,7 +436,7 @@ pub(crate) fn paste(
     // Which clip: ours, or one another window wrote as text.
     let foreign;
     let source: &Clip = match &command.text {
-        Some(text) if clip.as_ref().is_none_or(|own| &own.text != text) => {
+        Some(text) if clip.as_ref().is_none_or(|own| !same_text(&own.text, text)) => {
             foreign = Clip::from_text(text);
             match &foreign {
                 Some(clip) => clip,

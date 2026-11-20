@@ -23,6 +23,9 @@ player.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tauri = { version = "2.12", features = [] }
+# Reads the system clipboard for paste: WebKitGTK refuses `navigator.clipboard.readText()`.
+# Text only (no default features: no image support).
+arboard = { version = "3.6", default-features = false }
 # The open dialog, used from Rust only (the UI asks through the `open_dialog` command).
 tauri-plugin-dialog = "2.7"
 workspace.workspace = true

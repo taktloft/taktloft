@@ -638,6 +638,15 @@ fn copy(state: State<'_, AppState>, request: Request<'_>) -> Result<String, Stri
     with_engine(&state, |engine| engine.copy(bytes))?.map_err(|e| e.to_string())
 }
 
+/// The system clipboard's text, for paste; none when it holds no text or can't be read. The
+/// UI can't read it itself: WebKitGTK refuses `navigator.clipboard.readText()`.
+#[tauri::command(async)]
+fn read_clipboard() -> Option<String> {
+    arboard::Clipboard::new()
+        .and_then(|mut c| c.get_text())
+        .ok()
+}
+
 /// What the editor needs to know about the engine, as JSON.
 #[tauri::command]
 fn editor_info() -> String {
@@ -1645,7 +1654,8 @@ fn main() -> ExitCode {
             view_state,
             quit,
             recent_files,
-            close_popout
+            close_popout,
+            read_clipboard
         ])
         .run(context)
         .expect("error while running the app");
