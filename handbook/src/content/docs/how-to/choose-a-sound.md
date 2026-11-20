@@ -16,7 +16,7 @@ in the inspector's track group, and pick one of the options. Which options you s
 the track:
 
 - **Automatic** (the default) shows what it plays now. A guitar or bass plays with Taktloft's
-  guitar sound through the amp its sound calls for. A drum track plays the *Taktloft Rock Kit*
+  own simulated guitar or bass through the amp its sound calls for. A drum track plays the *Taktloft Rock Kit*
   when the kit has the drums the track uses; percussion with congas, cowbells and the like
   stays on the General MIDI sound. Everything else plays the General MIDI sound.
 - **Taktloft guitar with amp** and **Taktloft guitar, clean (no amp)**, for guitars and basses.
@@ -29,6 +29,20 @@ the track:
   arrow keys or the mouse. On a drum track, drum plugins are listed first. If the list is
   empty, install an instrument first ([Install free instruments](/how-to/install-free-instruments/))
   and press **Scan again**. <kbd>Esc</kbd> closes the search.
+
+## Use your own amp plugin (NAM)
+
+For a guitar or bass track, the **Sound** section and the track's strip in the
+[mixer](/getting-started/play/#mix-the-tracks) have a switch, **DI | Amp**:
+
+- **Amp** (the usual setting) plays the track through Taktloft's amp simulation.
+- **DI** plays the plain guitar or bass, as if it came from a DI box, without any amp.
+
+To use an amp plugin instead, such as *Neural Amp Modeler* (NAM) with a capture of your amp,
+switch the track to **DI** and add the plugin to the track's **Inserts** in the mixer
+(**+**, then type its name; [Add plugins](/getting-started/play/#add-plugins-effects)). Open its
+window by clicking its name in the rack to load a capture. The switch is saved with the song,
+like the plugins.
 
 ## A plugin's window
 

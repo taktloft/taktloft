@@ -191,6 +191,14 @@ export interface SongInfo {
   dirty: boolean;
 }
 
+/** The track overview (`engine::Engine::overview`): where each track plays, and the sections. */
+export interface Overview {
+  bars: number;
+  sections: { letter: string; name: string; firstBar: number; bars: number }[];
+  /** `filled`: one character per bar, "1" where the track has notes. */
+  tracks: { name: string; color: [number, number, number]; filled: string }[];
+}
+
 /** The songs of the window, one per tab, in tab order (`workspace::Tabs::json`). */
 export interface SongTabs {
   /** The song in front: every other request is about it. */
@@ -316,6 +324,8 @@ export interface Transport {
   /** Sets or clears one hit; the answer is an update. Throws `ProblemError`. */
   drumGridSet(request: DrumGridSet): Promise<ArrayBuffer>;
   sections(): Promise<SectionList>;
+  /** Which bars each track plays in, for the track overview. */
+  overview(): Promise<Overview>;
 }
 
 /** The answer to `copy` (`Engine::copy`). */
@@ -537,6 +547,9 @@ class TauriTransport implements Transport {
   async sections(): Promise<SectionList> {
     return JSON.parse((await this.call("sections")) as string) as SectionList;
   }
+  async overview(): Promise<Overview> {
+    return JSON.parse((await this.call("overview")) as string) as Overview;
+  }
   private bytesFrom(result: unknown): ArrayBuffer {
     if (result instanceof ArrayBuffer) return result;
     if (ArrayBuffer.isView(result)) return result.buffer as ArrayBuffer;
@@ -547,7 +560,7 @@ class TauriTransport implements Transport {
 class HttpTransport implements Transport {
   readonly name = "http";
   /** From the engine once `editorInfo` has been asked (the editor does at start). */
-  private nativeExtension = "taktloft";
+  private nativeExtension = "tlft";
   private async bytes(path: string, body?: Uint8Array): Promise<ArrayBuffer> {
     const response = await fetch(path, body ? { method: "POST", body: body as BodyInit } : undefined);
     if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
@@ -843,6 +856,11 @@ class HttpTransport implements Transport {
   }
   async drumGridSet(request: DrumGridSet): Promise<ArrayBuffer> {
     return (await this.post("api/drums/set", request)).arrayBuffer();
+  }
+  async overview(): Promise<Overview> {
+    const response = await fetch("api/overview");
+    if (!response.ok) throw new Error(`api/overview: ${response.status}`);
+    return (await response.json()) as Overview;
   }
   async sections(): Promise<SectionList> {
     const response = await fetch("api/sections");

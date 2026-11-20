@@ -10,7 +10,7 @@ sidebar:
 ## Einen Song öffnen
 
 Drücke <kbd>Strg</kbd>+<kbd>O</kbd> oder klicke in der Werkzeugleiste auf **Öffnen…** und
-wähle einen Taktloft-Song (`.taktloft`) oder eine Guitar-Pro-Datei (`.gp5`, `.gpx` oder `.gp`). Du kannst eine Datei auch auf das
+wähle einen Taktloft-Song (`.tlft`) oder eine Guitar-Pro-Datei (`.gp5`, `.gpx` oder `.gp`). Du kannst eine Datei auch auf das
 Taktloft-Fenster ziehen. Der Pfeil neben **Öffnen…** listet die zuletzt geöffneten Songs (die
 letzten acht, die es noch gibt; nur in der Desktop-App). Der Song öffnet sich in einem eigenen
 Tab neben den Songs, die du offen hast, und die Wiedergabe stoppt. Lässt sich eine Datei nicht

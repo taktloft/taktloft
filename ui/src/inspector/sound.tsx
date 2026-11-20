@@ -41,15 +41,22 @@ export function createSoundController(transport: Transport): SoundController {
   let polling: ReturnType<typeof setTimeout> | undefined;
   const dispose = () => clearTimeout(polling);
 
-  async function refresh(): Promise<void> {
-    clearTimeout(polling);
-    try {
-      const next = await transport.sounds();
-      setState(next);
-      if (next.kit.state === "loading" || next.scanning) polling = setTimeout(() => void refresh(), 600);
-    } catch {
-      // Without a player the state stays as it was.
-    }
+  // Several parts ask at once (the inspector, every mixer strip's switch): one request.
+  let pending: Promise<void> | null = null;
+  function refresh(): Promise<void> {
+    pending ??= (async () => {
+      clearTimeout(polling);
+      try {
+        const next = await transport.sounds();
+        setState(next);
+        if (next.kit.state === "loading" || next.scanning) polling = setTimeout(() => void refresh(), 600);
+      } catch {
+        // Without a player the state stays as it was.
+      } finally {
+        pending = null;
+      }
+    })();
+    return pending;
   }
 
   async function run(work: () => Promise<SoundState>): Promise<void> {
@@ -86,7 +93,8 @@ export function createSoundController(transport: Transport): SoundController {
 
 const controllers = new WeakMap<AppStore, SoundController>();
 
-function controllerFor(app: AppStore): SoundController {
+/** The one sound controller of a window's app store: the inspector and the mixer share it. */
+export function controllerFor(app: AppStore): SoundController {
   let controller = controllers.get(app);
   if (!controller) {
     controller = createSoundController(app.transport);
@@ -130,6 +138,56 @@ function optionText(kind: SoundKind, sound: TrackSound): string {
     default:
       return sound.plugin ? m.soundChosenPlugin({ name: sound.plugin.name }) : m.soundChoosePlugin();
   }
+}
+
+/**
+ * The switch between the clean DI signal and Taktloft's amp simulation for a guitar or bass
+ * track (the mixer strip has it at the top, the inspector's Sound section too). With DI the
+ * track's inserts get the plain guitar, for an amp plugin such as Neural Amp Modeler. Nothing
+ * for tracks the guitar engine can't play.
+ */
+export function AmpSwitch(props: { app: AppStore; track: number; compact?: boolean }) {
+  const ctl = controllerFor(props.app);
+  // The state is read when the switch appears and when another song or track list is open.
+  createEffect(on(() => [props.app.state.song.title, props.app.state.song.tracks.length], () => void ctl.refresh()));
+  const sound = (): TrackSound | undefined => ctl.state().tracks[props.track];
+  const available = () => {
+    const s = sound();
+    return s !== undefined && s.options.includes("guitar") && s.options.includes("guitar-clean");
+  };
+  const name = () => props.app.state.song.tracks[props.track]?.name || m.trackUnnamed({ number: props.track + 1 });
+  const set = (kind: SoundKind) => {
+    if (sound()?.plays !== kind) void ctl.set(props.track, kind);
+  };
+  return (
+    <Show when={available()} fallback={props.compact ? <div class="amp-switch-space" /> : null}>
+      <div class="amp-switch" classList={{ compact: props.compact === true }} role="group" aria-label={m.soundAmpSwitchOf({ track: name() })}>
+        <Show when={!props.compact}>
+          <span class="amp-switch-label">{m.soundAmpSwitch()}</span>
+        </Show>
+        <button
+          type="button"
+          class="amp-switch-di"
+          aria-pressed={sound()?.plays === "guitar-clean"}
+          title={m.soundDiTooltip()}
+          disabled={ctl.loading() !== null}
+          onClick={() => set("guitar-clean")}
+        >
+          {m.soundDiShort()}
+        </button>
+        <button
+          type="button"
+          class="amp-switch-amp"
+          aria-pressed={sound()?.plays === "guitar"}
+          title={m.soundAmpTooltip({ amp: sound()?.amp ? ampName(sound()!.amp!) : "" })}
+          disabled={ctl.loading() !== null}
+          onClick={() => set("guitar")}
+        >
+          {m.soundAmpShort()}
+        </button>
+      </div>
+    </Show>
+  );
 }
 
 export function SoundSection(props: { app: AppStore }) {
@@ -220,6 +278,10 @@ export function SoundSection(props: { app: AppStore }) {
       {(current) => (
         <fieldset class="sound" onKeyDown={keydown}>
           <legend>{m.soundGroupLabel({ track: info()?.name || m.trackUnnamed({ number: track() + 1 }) })}</legend>
+          <AmpSwitch app={props.app} track={track()} />
+          <Show when={current().plays === "guitar-clean"}>
+            <p class="sound-note">{m.soundDiHint()}</p>
+          </Show>
           <For each={current().options}>
             {(kind) => (
               <label class="sound-option">

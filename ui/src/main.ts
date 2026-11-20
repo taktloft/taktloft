@@ -27,6 +27,7 @@ import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
 import { inspectorPanel } from "./inspector/inspector";
 import { mixerPanel } from "./mixer/mixer";
+import { overviewPanel } from "./overview/overview";
 import { palettePanel } from "./palette/palette";
 import { installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
@@ -168,6 +169,7 @@ const app = createAppStore(transport, actions, inserts, {
 registerPanel(palettePanel);
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
+registerPanel(overviewPanel);
 // Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
 registerPanel(drumGridPanel);
 setDrumGridApi(editorApi());
@@ -778,9 +780,13 @@ view.onTarget(() => {
   const model = cursor && view.system?.modelStaves[cursor.staff];
   if (model?.instrument === 1 && !drumGridOffered) {
     drumGridOffered = true;
+    // Not over the track overview: a click on a drum track's bar there brings the cursor here.
+    const overview = dock.api.getPanel("overview");
+    const overviewInFront = overview?.api.isVisible ?? false;
     dock.show("drumgrid", false);
     // Its tab comes to the front (the mixer's is in front of it), without taking the focus.
-    dock.api.getPanel("drumgrid")?.api.setActive();
+    if (overviewInFront) overview?.api.setActive();
+    else dock.api.getPanel("drumgrid")?.api.setActive();
     canvas.focus();
   }
 });

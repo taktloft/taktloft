@@ -30,6 +30,7 @@ pub mod demo;
 mod drums;
 pub mod edit;
 mod inspector;
+mod overview;
 pub mod protocol;
 mod tracks;
 

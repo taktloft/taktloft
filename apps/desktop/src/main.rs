@@ -283,11 +283,8 @@ fn open_dialog(app: AppHandle) -> Option<PathBuf> {
     let mut dialog = app
         .dialog()
         .file()
-        .add_filter(
-            "Taktloft, Guitar Pro (.taktloft, .gp, .gpx, .gp5)",
-            &extensions,
-        )
-        .add_filter("Taktloft (.taktloft)", &[io_native::EXTENSION])
+        .add_filter("Taktloft, Guitar Pro (.tlft, .gp, .gpx, .gp5)", &extensions)
+        .add_filter("Taktloft (.tlft)", &[io_native::EXTENSION])
         .add_filter("Guitar Pro (.gp, .gpx, .gp5)", &IMPORT_EXTENSIONS);
     if let Some(window) = app.get_webview_window("main") {
         dialog = dialog.set_parent(&window);
@@ -495,7 +492,7 @@ fn any_dirty(state: &AppState) -> bool {
 
 /// Saves the song: to its file, else (or with `as_new`) after asking for a name in the save
 /// dialog. The answer says what happened: `{"status": "saved" | "cancelled", "name", "path"}`.
-/// A Guitar Pro song is saved as a `.taktloft` file; the original is never written to.
+/// A Guitar Pro song is saved as a `.tlft` file; the original is never written to.
 #[tauri::command(async)]
 fn save(app: AppHandle, state: State<'_, AppState>, as_new: bool) -> Result<SaveResult, String> {
     // The plugins' state is part of the file.
@@ -523,7 +520,7 @@ fn save(app: AppHandle, state: State<'_, AppState>, as_new: bool) -> Result<Save
             let mut dialog = app
                 .dialog()
                 .file()
-                .add_filter("Taktloft (.taktloft)", &[io_native::EXTENSION])
+                .add_filter("Taktloft (.tlft)", &[io_native::EXTENSION])
                 .set_file_name(format!("{stem}.{}", io_native::EXTENSION));
             if let Some(dir) = file.as_deref().and_then(Path::parent) {
                 dialog = dialog.set_directory(dir);
@@ -696,6 +693,12 @@ fn drum_grid_set(
 }
 
 /// The sections of the song (JSON).
+/// The track overview: which bars each track plays in, and the sections (JSON).
+#[tauri::command]
+fn overview(state: State<'_, AppState>) -> Result<String, String> {
+    with_engine(&state, |engine| engine.overview())
+}
+
 #[tauri::command]
 fn sections(state: State<'_, AppState>) -> Result<String, String> {
     with_engine(&state, |engine| engine.sections())
@@ -1615,6 +1618,7 @@ fn main() -> ExitCode {
             drum_grid,
             drum_grid_set,
             sections,
+            overview,
             play,
             mixer,
             set_mixer,

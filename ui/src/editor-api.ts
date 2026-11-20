@@ -22,6 +22,11 @@ export interface EditorApi {
   run(commandId: string): void;
   /** Selects whole bars, 1-based and inclusive, as the user counts them. */
   selectBars(first: number, last: number): void;
+  /** Puts the cursor on track `track`'s first beat in bar `bar` (both 0-based) and scrolls
+   * there. False if the track isn't shown. */
+  goTo(track: number, bar: number): boolean;
+  /** The track and the bar (0-based) of the cursor, or null. */
+  cursorAt(): { track: number; bar: number } | null;
   /** After every applied update (edit, undo, inspector or grid write). Returns the stop function. */
   onChange(listener: () => void): () => void;
   /** When the cursor or the selection moved. */
@@ -80,6 +85,33 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     },
     run: (id) => editor.run(id),
     selectBars: (first, last) => editor.selectBars(first - 1, last - 1),
+    goTo(track, bar) {
+      const system = view.system;
+      if (!system || bar < 0 || bar >= system.masterBars.length) return false;
+      const staff = system.modelStaves.findIndex((s) => s.track === track);
+      if (staff < 0) return false;
+      // The top string, as after a click there.
+      const string = Math.max(system.modelStaves[staff].strings - 1, 0);
+      const column = view.columns.get(bar);
+      const first = column?.beats.find((b) => b.staff === staff && b.voice === 0);
+      const cursor = column
+        ? first
+          ? view.cursorOn(column, first, string)
+          : view.endSlot(column, staff, 0, string)
+        : { staff, column: bar, bar: system.masterBars[bar], voice: 0, beat: null, string };
+      if (!cursor) return false;
+      view.clearSelection();
+      view.setCursor(cursor);
+      view.scrollToCursor();
+      view.fetchMissing();
+      view.requestDraw();
+      return true;
+    },
+    cursorAt() {
+      const cursor = view.cursor;
+      const staff = cursor && view.system?.modelStaves[cursor.staff];
+      return cursor && staff ? { track: staff.track, bar: cursor.column } : null;
+    },
     onChange(listener) {
       return view.onUpdate(listener);
     },
@@ -120,6 +152,8 @@ export function editorApi(): EditorApi {
     },
     run: (id) => current?.run(id),
     selectBars: (first, last) => current?.selectBars(first, last),
+    goTo: (track, bar) => current?.goTo(track, bar) ?? false,
+    cursorAt: () => current?.cursorAt() ?? null,
     onChange(listener) {
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);

@@ -112,6 +112,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F2</kbd> | Show the edit palette and focus it; focus it if shown; hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>F6</kbd> | The same for the inspector ([More](/getting-started/panels/)) |
 | <kbd>F8</kbd> | The same for the mixer ([More](/getting-started/panels/)) |
+| <kbd>F9</kbd> | The same for the track overview ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel ([More](/getting-started/panels/)) |
 | <kbd>Esc</kbd> | In a panel: back to the score ([More](/getting-started/panels/)) |

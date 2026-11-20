@@ -16,7 +16,8 @@ Abschnitt **Klang** in der Spurgruppe des Inspektors und wähle eine der Optione
 siehst, hängt von der Spur ab:
 
 - **Automatisch** (die Voreinstellung) zeigt, was gerade spielt. Eine Gitarre oder ein Bass
-  spielt mit Taktlofts Gitarrenklang durch den Verstärker, den ihr Klang verlangt. Eine
+  spielt mit Taktlofts eigener simulierter Gitarre oder eigenem simuliertem Bass durch den
+  Verstärker, den ihr Klang verlangt. Eine
   Schlagzeugspur spielt das *Taktloft Rock Kit*, wenn das Kit die Trommeln hat, die die Spur
   benutzt; Percussion mit Congas, Kuhglocken und Ähnlichem bleibt beim General-MIDI-Klang. Alles
   andere spielt den General-MIDI-Klang.
@@ -32,6 +33,22 @@ siehst, hängt von der Spur ab:
   zuerst. Ist die Liste leer, installiere zuerst ein Instrument ([Kostenlose Instrumente
   installieren](/de/how-to/install-free-instruments/)) und drück **Erneut suchen**.
   <kbd>Esc</kbd> schließt die Suche.
+
+## Ein eigenes Amp-Plugin verwenden (NAM)
+
+Bei einer Gitarren- oder Bassspur haben der Abschnitt **Klang** und der Kanalzug der Spur im
+[Mischpult](/de/getting-started/play/#spuren-mischen) einen Schalter, **DI | Amp**:
+
+- **Amp** (die übliche Einstellung) spielt die Spur durch Taktlofts Amp-Simulation.
+- **DI** spielt die reine Gitarre oder den reinen Bass, als käme er aus einer DI-Box, ohne
+  Verstärker.
+
+Willst du stattdessen ein Amp-Plugin nehmen, etwa *Neural Amp Modeler* (NAM) mit einem Capture
+deines Verstärkers, schalte die Spur auf **DI** und füge das Plugin in die **Inserts** der Spur
+im Mischpult ein (**+**, dann seinen Namen tippen; [Plugins
+hinzufügen](/de/getting-started/play/#plugins-effekte-hinzufügen)). Öffne sein Fenster mit einem
+Klick auf seinen Namen im Rack, um ein Capture zu laden. Der Schalter wird mit dem Song
+gespeichert, wie die Plugins.
 
 ## Das Fenster eines Plugins
 

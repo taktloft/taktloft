@@ -28,7 +28,7 @@
   --insert-slot-bg: #1f2024;
   --insert-slot-text: #d8d8de;
   --insert-slot-bypass: #6b6b74;
-  --strip-width: 78px;
+  --strip-width: 92px;
   --master-width: 96px;
 }
 
@@ -385,4 +385,175 @@
 .insert-popover button:focus-visible {
   outline: 2px solid var(--pressed-border);
   outline-offset: 1px;
+}
+
+/* The insert rack (Studio One's model): a header with "⋯" and "+", then one row per insert:
+   power, name, remove. */
+.insert-rack {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-height: 38px;
+  padding: 2px;
+  border-radius: 3px;
+  background: var(--insert-slot-bg);
+}
+
+.rack-header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 0 2px;
+  color: var(--insert-slot-bypass);
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.rack-title {
+  flex: 1;
+}
+
+.rack-header button,
+.rack-slot button {
+  min-width: 0;
+  padding: 0 3px;
+  border: none;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--insert-slot-text);
+  font-size: 11px;
+  line-height: 16px;
+}
+
+.rack-header button:hover:not(:disabled),
+.rack-slot button:hover {
+  background: rgb(255 255 255 / 0.12);
+}
+
+.rack-add {
+  font-weight: 600;
+}
+
+.rack-list {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  max-height: 120px;
+}
+
+.rack-slot {
+  display: flex;
+  align-items: center;
+  border-radius: 2px;
+  background: rgb(255 255 255 / 0.06);
+  cursor: grab;
+}
+
+.rack-slot.drop-target {
+  outline: 1px dashed var(--insert-slot-text);
+}
+
+.rack-power[aria-pressed="true"] {
+  color: #6cc7ff;
+}
+
+.rack-power[aria-pressed="false"] {
+  color: var(--insert-slot-bypass);
+}
+
+.rack-name {
+  flex: 1;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 10px !important;
+}
+
+.rack-name[aria-pressed="true"] {
+  color: #ffd27a !important;
+}
+
+.rack-slot.bypassed .rack-name {
+  color: var(--insert-slot-bypass);
+  text-decoration: line-through;
+}
+
+.rack-remove {
+  opacity: 0;
+}
+
+.rack-slot:hover .rack-remove,
+.rack-remove:focus-visible {
+  opacity: 1;
+}
+
+.rack-status {
+  margin: 0;
+  padding: 0 2px;
+  color: var(--insert-slot-bypass);
+  font-size: 9px;
+}
+
+/* DI / Amp, at the top of a guitar or bass strip and in the inspector. */
+.amp-switch {
+  display: flex;
+  align-items: center;
+  gap: 0;
+}
+
+.amp-switch button {
+  flex: 1;
+  min-width: 0;
+  height: 18px;
+  padding: 0 4px;
+  font-size: 10px;
+  line-height: 1;
+  border-radius: 0;
+}
+
+.amp-switch button:first-of-type {
+  border-radius: 4px 0 0 4px;
+}
+
+.amp-switch button:last-of-type {
+  border-radius: 0 4px 4px 0;
+  margin-left: -1px;
+}
+
+.amp-switch button[aria-pressed="true"] {
+  background: var(--pressed);
+  border-color: var(--pressed-border);
+  position: relative;
+}
+
+.amp-switch:not(.compact) {
+  margin: 2px 0 6px;
+  gap: 6px;
+}
+
+.amp-switch:not(.compact) .amp-switch-label {
+  margin-right: 4px;
+}
+
+.amp-switch:not(.compact) button {
+  flex: 0 0 auto;
+  height: auto;
+  padding: 2px 10px;
+  font-size: inherit;
+}
+
+.amp-switch-space {
+  height: 18px;
+}
+
+.amp-switch,
+.amp-switch-space,
+.insert-rack {
+  flex-shrink: 0;
 }

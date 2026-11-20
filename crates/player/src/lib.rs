@@ -76,6 +76,9 @@ use timing::Rational;
 use crate::guitar::{GUITAR_GAIN, GuitarInstrument, amp_gain};
 use crate::sounds::{Available, resolve};
 
+/// The sample rate plugins are loaded at while there is no audio device.
+const FALLBACK_RATE: u32 = 48_000;
+
 /// General MIDI drum channel.
 const DRUM_CHANNEL: u8 = 9;
 /// Metronome sounds: General MIDI hi and low wood block.
@@ -639,11 +642,14 @@ impl Player {
 
     /// The sample rate plugins have to be activated for: the running engine's, else what the
     /// device offers.
+    /// The sample rate plugins are loaded at: the device's. Without a device (unplugged, or a
+    /// machine without sound), 48 kHz, so that inserts can still be set up; they are loaded
+    /// again at the device's rate when music plays.
     fn plugin_rate(&mut self) -> Result<u32, Error> {
         if self.engine.is_some() {
             return Ok(self.sample_rate as u32);
         }
-        Ok(Output::open(&self.request)?.sample_rate())
+        Ok(Output::open(&self.request).map_or(FALLBACK_RATE, |o| o.sample_rate()))
     }
 
     /// Puts plugin `info` at `index` of the chain of `track` (0-based, or [`audio::MASTER`]),

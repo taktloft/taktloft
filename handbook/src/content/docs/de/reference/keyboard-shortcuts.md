@@ -111,7 +111,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 |---|---|
 | <kbd>F2</kbd> | Die Bearbeitungspalette zeigen und fokussieren; fokussieren, wenn sie sichtbar ist; ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F6</kbd> | Dasselbe für den Inspektor ([Mehr](/de/getting-started/panels/)) |
-| <kbd>F8</kbd> | Dasselbe für den Mixer ([Mehr](/de/getting-started/panels/)) |
+| <kbd>F8</kbd> | Dasselbe für das Mischpult ([Mehr](/de/getting-started/panels/)) |
+| <kbd>F9</kbd> | Dasselbe für die Spurübersicht ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich verschieben, die Partitur eingeschlossen ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich verschieben ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Esc</kbd> | In einem Bereich: zurück zur Partitur ([Mehr](/de/getting-started/panels/)) |

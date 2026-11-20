@@ -33,9 +33,9 @@ use sha2::{Digest, Sha256};
 
 pub mod journal;
 
-/// The file extension, without the dot. A working default: the owner hasn't decided (plan
-/// §21, question 1). This is the only place it is written.
-pub const EXTENSION: &str = "taktloft";
+/// The file extension, without the dot (owner, 2026-11-20). This is the only place it is
+/// written.
+pub const EXTENSION: &str = "tlft";
 /// The media type, and the content of the first entry of the container.
 pub const MIME: &str = "application/x-taktloft";
 /// The newest container version this version reads and the one it writes.
