@@ -134,8 +134,8 @@ check(
   { filled, overview: overview.tracks.map((t) => t.filled) },
 );
 check("the sections are named", (await page.locator(".ov-section").count()) === 4 && (await page.locator(".ov-section").nth(1).innerText()).includes("Verse"));
-const cells = page.locator('.ov-track[data-track="3"] .ov-cells');
-await cells.click({ position: { x: 16 * 9 + 6, y: 8 } });
+// The tenth bar's tile, wherever the overview's width puts it.
+await page.locator('.ov-track[data-track="3"] .ov-cell').nth(9).click();
 await page.waitForTimeout(300);
 const at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("a click puts the cursor on that track and bar", at?.track === 3 && at?.bar === 9, at);

@@ -119,9 +119,37 @@ export interface BarJson {
   repeatStart: boolean;
   repeatEnd: number | null;
   alternateEndings: number;
+  /** Navigation marks on the bar. */
+  targets: TargetName[];
+  /** Jumps at the end of the bar. */
+  jumps: JumpName[];
   tripletFeel: TripletFeel;
   doubleBar: boolean;
 }
+
+export const TARGET_NAMES = ["segno", "segnoSegno", "coda", "doubleCoda", "fine"] as const;
+export type TargetName = (typeof TARGET_NAMES)[number];
+
+export const JUMP_NAMES = [
+  "daCapo",
+  "daCapoAlFine",
+  "daCapoAlCoda",
+  "daCapoAlDoubleCoda",
+  "dalSegno",
+  "dalSegnoAlFine",
+  "dalSegnoAlCoda",
+  "dalSegnoAlDoubleCoda",
+  "dalSegnoSegno",
+  "dalSegnoSegnoAlFine",
+  "dalSegnoSegnoAlCoda",
+  "dalSegnoSegnoAlDoubleCoda",
+  "daCoda",
+  "daDoubleCoda",
+] as const;
+export type JumpName = (typeof JUMP_NAMES)[number];
+
+/** How many times a repeated range can be played (the engine's limit). */
+export const MAX_REPEAT = 32;
 
 export interface BeatsJson {
   count: number;
@@ -207,6 +235,8 @@ export interface Changes {
     repeatStart: boolean;
     repeatEnd: number | null;
     alternateEndings: number;
+    targets: TargetName[];
+    jumps: JumpName[];
     tripletFeel: TripletFeel;
     doubleBar: boolean;
   }>;

@@ -77,6 +77,43 @@ check("the inspector shows the selection group", (await page.locator('.inspector
 check("with the bar section", (await page.locator('.inspector-section[data-section="selection.bar"]').count()) === 1);
 check("the palette has the time and key signature controls", (await page.locator(".palette-select").count()) === 2);
 
+// Repeats, endings, navigation marks and jumps through the bar section's controls.
+{
+  const bar = page.locator('.inspector-section[data-section="selection.bar"]');
+  const barInfo = async () => (await inspect()).bar;
+  await bar.getByRole("button", { name: "Segno", exact: true }).click();
+  await settle();
+  check("the Segno button sets the mark", (await barInfo()).targets.join() === "segno", (await barInfo()).targets);
+  // The section follows once the inspector refreshes (after typing pauses).
+  const pressed = await bar
+    .locator('button[aria-pressed="true"]', { hasText: /^Segno$/ })
+    .waitFor({ timeout: 2000 })
+    .then(() => true, () => false);
+  check("and shows it pressed", pressed);
+  await bar.getByRole("button", { name: "Played on pass 2" }).click();
+  await settle();
+  check("an ending on pass 2", (await barInfo()).alternateEndings === 2, (await barInfo()).alternateEndings);
+  await bar.getByRole("group", { name: "Jump at the bar's end" }).count();
+  await bar.locator("select").filter({ has: page.locator('option[value="dalSegnoAlCoda"]') }).selectOption("dalSegnoAlCoda");
+  await settle();
+  check("a jump from the list", (await barInfo()).jumps.join() === "dalSegnoAlCoda", (await barInfo()).jumps);
+  await bar.getByLabel("Repeat end").check();
+  await settle();
+  const times = bar.getByRole("spinbutton", { name: "Played (times)" });
+  await times.fill("4");
+  await times.press("Enter");
+  await times.blur();
+  await settle();
+  check("a repeat played four times", (await barInfo()).repeatEnd === 4, (await barInfo()).repeatEnd);
+  await times.fill("99");
+  await times.blur();
+  await settle();
+  check("more than the limit is clamped", (await barInfo()).repeatEnd === 32, (await barInfo()).repeatEnd);
+  for (let k = 0; k < 6; k++) await key("Control+z");
+  const back = await barInfo();
+  check("undo takes all of it back", back.targets.length === 0 && back.jumps.length === 0 && back.alternateEndings === 0 && back.repeatEnd === null, back);
+}
+
 // Tracks.
 const tracks = () => page.evaluate(() => window.taktloft.app.state.song.tracks.map((t) => t.name));
 const before = await tracks();

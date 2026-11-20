@@ -16,9 +16,14 @@ import {
   DYNAMIC_NAMES,
   type DurationJson,
   type Inspection,
+  JUMP_NAMES,
+  type JumpName,
+  MAX_REPEAT,
   type NoteValueName,
   type NotesJson,
   ProblemError,
+  TARGET_NAMES,
+  type TargetName,
   type TrackPreset,
   type TripletFeel,
 } from "../api";
@@ -190,6 +195,28 @@ function SelectField(props: {
         <For each={props.options}>{([value, label]) => <option value={value}>{label}</option>}</For>
       </select>
     </Row>
+  );
+}
+
+/** A row of toggle buttons under one label (a group, not a `<label>`: a click on the label
+ *  text must not press the first button). */
+function Toggles(props: {
+  label: string;
+  items: Array<{ text: string; title: string; pressed: boolean; onToggle: () => void }>;
+}) {
+  return (
+    <div class="edit-row" role="group" aria-label={props.label}>
+      <span>{props.label}</span>
+      <span class="edit-buttons edit-toggles">
+        <For each={props.items}>
+          {(item) => (
+            <button type="button" aria-pressed={item.pressed} title={item.title} aria-label={item.title} onClick={() => item.onToggle()}>
+              {item.text}
+            </button>
+          )}
+        </For>
+      </span>
+    </div>
   );
 }
 
@@ -566,6 +593,53 @@ export function BarFields(props: { app: AppStore }) {
             value={b().repeatEnd !== null}
             onCommit={(on) => void change(props.app, { bar: { repeatEnd: on ? 2 : null } })}
           />
+          <Show when={b().repeatEnd !== null}>
+            <Row label={m.inspectorRepeatCount()}>
+              <input
+                type="number"
+                min="2"
+                max={MAX_REPEAT}
+                value={b().repeatEnd ?? 2}
+                onChange={(event) => {
+                  const times = Math.round(Number(event.currentTarget.value));
+                  const clamped = Number.isFinite(times) ? Math.min(MAX_REPEAT, Math.max(2, times)) : 2;
+                  event.currentTarget.value = String(clamped);
+                  void change(props.app, { bar: { repeatEnd: clamped } });
+                }}
+              />
+            </Row>
+          </Show>
+          <Toggles
+            label={m.inspectorEndings()}
+            items={[1, 2, 3, 4, 5, 6, 7, 8].map((pass) => ({
+              text: String(pass),
+              title: m.inspectorEndingPass({ pass }),
+              pressed: (b().alternateEndings & (1 << (pass - 1))) !== 0,
+              onToggle: () => void change(props.app, { bar: { alternateEndings: b().alternateEndings ^ (1 << (pass - 1)) } }),
+            }))}
+          />
+          <Toggles
+            label={m.inspectorMarks()}
+            items={TARGET_NAMES.map((name) => ({
+              text: targetLabel(name),
+              title: targetLabel(name),
+              pressed: b().targets.includes(name),
+              onToggle: () => {
+                const now = b().targets;
+                void change(props.app, { bar: { targets: now.includes(name) ? now.filter((t) => t !== name) : [...now, name] } });
+              },
+            }))}
+          />
+          <SelectField
+            label={m.inspectorJump()}
+            value={b().jumps[0] ?? "none"}
+            options={[["none", m.inspectorNone()], ...JUMP_NAMES.map((j): [string, string] => [j, jumpLabel(j)])]}
+            onCommit={(value) => {
+              // The first jump is the one shown; others an imported bar may have stay.
+              const rest = b().jumps.slice(1).filter((j) => j !== value);
+              void change(props.app, { bar: { jumps: value === "none" ? rest : [value as JumpName, ...rest] } });
+            }}
+          />
           <Check label={m.inspectorDoubleBar()} value={b().doubleBar} onCommit={(doubleBar) => void change(props.app, { bar: { doubleBar } })} />
           <SelectField
             label={m.inspectorTripletFeel()}
@@ -578,6 +652,33 @@ export function BarFields(props: { app: AppStore }) {
     </Show>
   );
 }
+
+const targetLabel = (t: TargetName): string =>
+  ({
+    segno: m.markSegno(),
+    segnoSegno: m.markSegnoSegno(),
+    coda: m.markCoda(),
+    doubleCoda: m.markDoubleCoda(),
+    fine: m.markFine(),
+  })[t];
+
+const jumpLabel = (j: JumpName): string =>
+  ({
+    daCapo: m.jumpDaCapo(),
+    daCapoAlFine: m.jumpDaCapoAlFine(),
+    daCapoAlCoda: m.jumpDaCapoAlCoda(),
+    daCapoAlDoubleCoda: m.jumpDaCapoAlDoubleCoda(),
+    dalSegno: m.jumpDalSegno(),
+    dalSegnoAlFine: m.jumpDalSegnoAlFine(),
+    dalSegnoAlCoda: m.jumpDalSegnoAlCoda(),
+    dalSegnoAlDoubleCoda: m.jumpDalSegnoAlDoubleCoda(),
+    dalSegnoSegno: m.jumpDalSegnoSegno(),
+    dalSegnoSegnoAlFine: m.jumpDalSegnoSegnoAlFine(),
+    dalSegnoSegnoAlCoda: m.jumpDalSegnoSegnoAlCoda(),
+    dalSegnoSegnoAlDoubleCoda: m.jumpDalSegnoSegnoAlDoubleCoda(),
+    daCoda: m.jumpDaCoda(),
+    daDoubleCoda: m.jumpDaDoubleCoda(),
+  })[j];
 
 const feelLabel = (f: TripletFeel): string =>
   ({
