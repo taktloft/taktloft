@@ -505,6 +505,9 @@ await settle(300);
       (await page.evaluate(() => window.taktloft.dock.api.groups.filter((g) => g.api.location.type === "grid" && g.panels.length === 0 && g.api.isVisible).length)) === 0,
       "and no empty group is left in the main window",
     );
+    // Makes the inspector the panel used last, which the View menu's "Move to" acts on.
+    await page.evaluate(() => window.taktloft.dock.moveTo("inspector", "right"));
+    await settle();
     // And closing a pop-out docks the panel back.
     const second = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
     await pickFromMenu('[data-move="window"]');
