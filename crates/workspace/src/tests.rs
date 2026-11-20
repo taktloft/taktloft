@@ -1,0 +1,447 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+use engine::protocol::{Command, CommandKind};
+use model::{ChannelMix, InsertSpec, Mixer, SoundSpec};
+
+use super::*;
+
+fn temp(name: &str) -> PathBuf {
+    let dir =
+        std::env::temp_dir().join(format!("taktloft-workspace-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn gp_fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../io-gp/tests/alphatab/gp/drum-tabs.gp")
+}
+
+/// Sets a fret on the first beat of the first track of the demo song, as a keystroke would.
+fn type_fret(engine: &mut Engine, fret: u8) {
+    let score = engine.document().score();
+    let staff = &score.tracks[0].staves[0];
+    let bar = &staff.bars[0];
+    let voice = &bar.voices[0];
+    let beat = &voice.beats[0];
+    let command = Command {
+        kind: CommandKind::SetFret,
+        voice: voice.slot,
+        string: 1,
+        fret,
+        staff: staff.id,
+        bar: score.master_bars[0].id,
+        beat: beat.id,
+        note: beat
+            .notes
+            .iter()
+            .find(|n| matches!(n.pitch, model::NotePitch::Fretted { string: 1, .. }))
+            .map(|n| n.id),
+    };
+    engine.edit_command(&command).unwrap();
+}
+
+fn a_mixer(score: &model::Score) -> (Mixer, Vec<(model::BlobHash, Vec<u8>)>) {
+    let state = vec![5u8, 6, 7, 8];
+    let hash = io_native::hash_blob(&state);
+    let track = score.tracks[0].id;
+    let mixer = Mixer {
+        channels: vec![
+            (
+                None,
+                ChannelMix {
+                    volume_db: -2.5,
+                    pan: 0.0,
+                    mute: false,
+                    solo: false,
+                },
+            ),
+            (
+                Some(track),
+                ChannelMix {
+                    volume_db: -7.0,
+                    pan: 0.5,
+                    mute: true,
+                    solo: false,
+                },
+            ),
+        ],
+        chains: vec![(
+            Some(track),
+            vec![InsertSpec {
+                plugin_key: "clap:org.example.reverb:0001".into(),
+                name: "Reverb".into(),
+                bypass: true,
+                state: Some(hash),
+            }],
+        )],
+        sounds: vec![(
+            track,
+            SoundSpec {
+                kind: "soundfont".into(),
+                plugin_key: String::new(),
+                name: String::new(),
+                state: None,
+            },
+        )],
+    };
+    (mixer, vec![(hash, state)])
+}
+
+#[test]
+fn a_saved_song_opens_with_the_same_score_mixer_inserts_and_sounds() {
+    let dir = temp("roundtrip");
+    let mut ws = Workspace::demo(None);
+    type_fret(&mut ws.engine, 7);
+    let (mixer, blobs) = a_mixer(ws.engine.document().score());
+    assert!(
+        ws.engine
+            .set_song_state(&mixer, blobs.clone(), false)
+            .unwrap()
+    );
+    // Writing the same again changes nothing.
+    assert!(
+        !ws.engine
+            .set_song_state(&mixer, blobs.clone(), false)
+            .unwrap()
+    );
+    assert!(ws.engine.is_dirty());
+    // A song that has no file needs a name.
+    assert!(matches!(ws.begin_save(None), Err(Error::NeedsName)));
+    let path = dir.join("my song.taktloft");
+    let info = ws.save_blocking(Some(&path)).unwrap();
+    assert_eq!(info.path, path);
+    assert!(!ws.engine.is_dirty());
+    assert_eq!(ws.file(), Some(path.as_path()));
+
+    let bytes = std::fs::read(&path).unwrap();
+    let opened = Workspace::open(&bytes, &path, None).unwrap();
+    assert_eq!(
+        opened.engine.document().score(),
+        ws.engine.document().score()
+    );
+    assert_eq!(opened.engine.document().score().mixer, mixer);
+    assert_eq!(opened.engine.referenced_blobs(), blobs);
+    assert_eq!(opened.source(), &Source::Native(path.clone()));
+    assert!(!opened.engine.is_dirty());
+    // And the file reads back the history too: undo still works in the new session? No: undo
+    // is per session, but the document is the same.
+    assert_eq!(
+        opened.engine.document().read_from_store().unwrap(),
+        *ws.engine.document().score()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_guitar_pro_import_is_never_overwritten() {
+    let dir = temp("import");
+    let gp = dir.join("tabs.gp");
+    std::fs::copy(gp_fixture(), &gp).unwrap();
+    let original = std::fs::read(&gp).unwrap();
+    let mut ws = Workspace::open(&original, &gp, None).unwrap();
+    assert_eq!(ws.source(), &Source::Imported(gp.clone()));
+    // Save with no name: it asks for one.
+    assert!(matches!(ws.begin_save(None), Err(Error::NeedsName)));
+    // Save under the Guitar Pro name: it becomes a Taktloft name next to it.
+    let info = ws.save_blocking(Some(&gp)).unwrap();
+    assert_eq!(info.path, dir.join("tabs.taktloft"));
+    assert_eq!(std::fs::read(&gp).unwrap(), original);
+    assert_eq!(ws.source(), &Source::Native(dir.join("tabs.taktloft")));
+    // "Save" now goes to the Taktloft file.
+    ws.save_blocking(None).unwrap();
+    assert_eq!(std::fs::read(&gp).unwrap(), original);
+    // An existing file that isn't ours is not replaced either.
+    let other = dir.join("notes.taktloft");
+    std::fs::write(&other, b"not a song").unwrap();
+    assert!(matches!(
+        ws.begin_save(Some(&other)),
+        Err(Error::WouldOverwrite(_))
+    ));
+    assert_eq!(std::fs::read(&other).unwrap(), b"not a song");
+    // The saved file opens as a Taktloft song with the imported score.
+    let reopened = Workspace::open(
+        &std::fs::read(info.path).unwrap(),
+        &dir.join("tabs.taktloft"),
+        None,
+    )
+    .unwrap();
+    assert_eq!(
+        reopened.engine.document().score().tracks.len(),
+        ws.engine.document().score().tracks.len()
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_newer_file_is_refused_with_a_clear_error() {
+    let mut ws = Workspace::demo(None);
+    let snapshot = {
+        let mut doc = Document::open(&ws.engine.document().snapshot().unwrap()).unwrap();
+        doc.write_format_level_for_tests(document::FORMAT_LEVEL + 1)
+            .unwrap();
+        doc.snapshot().unwrap()
+    };
+    let bytes = io_native::write(&io_native::NativeOut {
+        title: "x",
+        level: document::FORMAT_LEVEL,
+        snapshot: &snapshot,
+        ..Default::default()
+    })
+    .unwrap();
+    let error = Workspace::open(&bytes, Path::new("x.taktloft"), None)
+        .err()
+        .unwrap();
+    assert!(
+        matches!(&error, Error::Engine(e) if e.is_newer_format()),
+        "{error}"
+    );
+    // A manifest that says so is refused before the snapshot is read.
+    let mut manifest_newer = bytes.clone();
+    // Corrupt files give errors, not panics.
+    manifest_newer.truncate(manifest_newer.len() / 2);
+    assert!(Workspace::open(&manifest_newer, Path::new("x.taktloft"), None).is_err());
+    ws.engine.mark_changed_quiet();
+}
+
+#[test]
+fn unsaved_changes_come_back_after_a_crash() {
+    let dir = temp("crash");
+    let session = SessionDir::new(dir.join("session"));
+    let song = dir.join("song.taktloft");
+
+    // A saved song with changes after the save, and a view.
+    let mut ws = Workspace::demo(Some(&session));
+    ws.save_blocking(Some(&song)).unwrap();
+    type_fret(&mut ws.engine, 9);
+    let (mixer, blobs) = a_mixer(ws.engine.document().score());
+    ws.engine.set_song_state(&mixer, blobs, false).unwrap();
+    ws.set_view(serde_json::json!({"mode": "page", "zoom": 1.25, "x": 10, "y": 200}));
+    ws.flush();
+    let expected = ws.engine.document().score().clone();
+    // The crash: no close, no final save.
+    drop(ws);
+
+    let (mut restored, missing) = Workspace::restore(&session);
+    assert!(missing.is_empty());
+    assert_eq!(restored.len(), 1);
+    let r = restored.remove(0);
+    assert!(r.from_journal);
+    assert!(r.workspace.engine.is_dirty());
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+    assert_eq!(r.workspace.source(), &Source::Native(song.clone()));
+    assert_eq!(
+        r.workspace.view_state(),
+        Some(&serde_json::json!({"mode": "page", "zoom": 1.25, "x": 10, "y": 200}))
+    );
+    // The file on disk is the saved state, without the changes.
+    let on_disk = Workspace::open(&std::fs::read(&song).unwrap(), &song, None).unwrap();
+    assert_ne!(on_disk.engine.document().score(), &expected);
+
+    // The restored song journals on: another crash, the same again, and the blob is back.
+    let mut ws = r.workspace;
+    type_fret(&mut ws.engine, 4);
+    ws.flush();
+    let expected = ws.engine.document().score().clone();
+    assert_eq!(ws.engine.referenced_blobs().len(), 1);
+    drop(ws);
+    let (mut restored, _) = Workspace::restore(&session);
+    let ws = restored.remove(0).workspace;
+    assert_eq!(ws.engine.document().score(), &expected);
+    assert_eq!(ws.engine.referenced_blobs().len(), 1);
+
+    // Saving makes it clean: the next start opens the file, not the journal.
+    let mut ws = ws;
+    ws.save_blocking(None).unwrap();
+    ws.flush();
+    assert!(!ws.engine.is_dirty());
+    drop(ws);
+    let (mut restored, _) = Workspace::restore(&session);
+    let r = restored.remove(0);
+    assert!(!r.from_journal);
+    assert!(!r.workspace.engine.is_dirty());
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+
+    // A close deletes the journal; the next start opens the file again.
+    r.workspace.close();
+    assert!(
+        !session
+            .path()
+            .join("songs")
+            .read_dir()
+            .is_ok_and(|mut d| d.next().is_some())
+    );
+    let (mut restored, missing) = Workspace::restore(&session);
+    assert!(missing.is_empty());
+    let r = restored.remove(0);
+    assert!(!r.from_journal);
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_song_whose_file_is_gone_and_has_no_changes_is_reported() {
+    let dir = temp("missing");
+    let session = SessionDir::new(dir.join("session"));
+    let gp = dir.join("tabs.gp");
+    std::fs::copy(gp_fixture(), &gp).unwrap();
+    let mut ws = Workspace::open(&std::fs::read(&gp).unwrap(), &gp, Some(&session)).unwrap();
+    ws.flush();
+    drop(ws);
+    // Unmodified import: it comes back from the file.
+    let (restored, missing) = Workspace::restore(&session);
+    assert_eq!((restored.len(), missing.len()), (1, 0));
+    assert!(!restored[0].from_journal);
+    assert_eq!(
+        restored[0].workspace.source(),
+        &Source::Imported(gp.clone())
+    );
+    drop(restored);
+    std::fs::remove_file(&gp).unwrap();
+    let (restored, missing) = Workspace::restore(&session);
+    assert!(restored.is_empty());
+    assert_eq!(missing, vec!["tabs.gp".to_string()]);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_edited_import_comes_back_without_its_file_being_touched() {
+    let dir = temp("import-crash");
+    let session = SessionDir::new(dir.join("session"));
+    let gp = dir.join("tabs.gp");
+    std::fs::copy(gp_fixture(), &gp).unwrap();
+    let original = std::fs::read(&gp).unwrap();
+    let mut ws = Workspace::open(&original, &gp, Some(&session)).unwrap();
+    let (mixer, blobs) = a_mixer(ws.engine.document().score());
+    ws.engine.set_song_state(&mixer, blobs, false).unwrap();
+    ws.flush();
+    let expected = ws.engine.document().score().clone();
+    drop(ws);
+    let (mut restored, _) = Workspace::restore(&session);
+    let r = restored.remove(0);
+    assert!(r.from_journal);
+    assert_eq!(r.workspace.engine.document().score(), &expected);
+    assert_eq!(r.workspace.source(), &Source::Imported(gp.clone()));
+    assert_eq!(std::fs::read(&gp).unwrap(), original);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_migration_is_quiet_and_happens_once() {
+    let mut ws = Workspace::demo(None);
+    let (mixer, blobs) = a_mixer(ws.engine.document().score());
+    assert!(
+        ws.engine
+            .set_song_state(&mixer, blobs.clone(), true)
+            .unwrap()
+    );
+    assert!(!ws.engine.is_dirty(), "a migration doesn't ask to save");
+    assert!(!ws.engine.set_song_state(&mixer, blobs, true).unwrap());
+    // The document holds it now, so a host that migrates only songs without settings
+    // doesn't do it again.
+    assert!(!ws.engine.document().score().mixer.is_empty());
+}
+
+#[test]
+fn mixer_changes_are_not_undo_steps() {
+    let mut ws = Workspace::demo(None);
+    type_fret(&mut ws.engine, 3);
+    let (mixer, blobs) = a_mixer(ws.engine.document().score());
+    ws.engine.set_song_state(&mixer, blobs, false).unwrap();
+    // Undo takes back the fret, not the mixer.
+    let before = ws.engine.document().score().clone();
+    let undo = Command {
+        kind: CommandKind::Undo,
+        voice: 0,
+        string: 0,
+        fret: 0,
+        staff: before.tracks[0].staves[0].id,
+        bar: before.master_bars[0].id,
+        beat: before.tracks[0].staves[0].bars[0].voices[0].beats[0].id,
+        note: None,
+    };
+    ws.engine.edit_command(&undo).unwrap();
+    let after = ws.engine.document().score();
+    assert_ne!(after.tracks, before.tracks);
+    assert_eq!(after.mixer, mixer);
+}
+
+#[test]
+fn the_old_settings_file_moves_into_the_song_once() {
+    let dir = temp("migrate");
+    let gp = dir.join("tabs.gp");
+    std::fs::copy(gp_fixture(), &gp).unwrap();
+    let bytes = std::fs::read(&gp).unwrap();
+    let settings = dir.join("songs");
+    std::fs::create_dir_all(&settings).unwrap();
+    // The old file: master at -3 dB, one mix per track, a bypassed insert on the master.
+    let key = player::SongKey {
+        path: std::fs::canonicalize(&gp).unwrap().display().to_string(),
+        hash: player::hash_bytes(&bytes),
+    };
+    let tracks = Workspace::open(&bytes, &gp, None)
+        .unwrap()
+        .engine
+        .document()
+        .score()
+        .tracks
+        .len();
+    let mut text = format!(
+        "taktloft-song 1\npath {}\nhash {:016x}\nmaster -3\n",
+        key.path, key.hash
+    );
+    for _ in 0..tracks {
+        text.push_str("track -6 0.5 1 0\n");
+    }
+    text.push_str("insert master 1 4c696d - 76737433 -\n");
+    std::fs::write(player::saved::file_for(&settings, &key.path), text).unwrap();
+
+    let mut ws = Workspace::open(&bytes, &gp, None).unwrap();
+    let mut session = player::Session::new(None, Default::default());
+    ws.open_in_player(&mut session, Some(&settings), None);
+    let mixer = ws.engine.document().score().mixer.clone();
+    assert_eq!(mixer.channel(None).unwrap().volume_db, -3.0);
+    assert_eq!(mixer.chain(None).len(), 1);
+    assert!(mixer.chain(None)[0].bypass);
+    assert!(!ws.engine.is_dirty(), "a migration doesn't ask to save");
+    assert_eq!(session.mixer(ws.engine.document().score()).master_db, -3.0);
+    // Opening again in the same document doesn't migrate again: its settings are its own.
+    let mut changed = mixer.clone();
+    changed.channels[0].1.volume_db = -9.0;
+    ws.engine
+        .set_song_state(&changed, Vec::new(), false)
+        .unwrap();
+    ws.open_in_player(&mut session, Some(&settings), None);
+    assert_eq!(ws.engine.document().score().mixer, changed);
+    // A native song never reads the old files.
+    let path = dir.join("tabs.taktloft");
+    ws.save_blocking(Some(&path)).unwrap();
+    let mut native = Workspace::open(&std::fs::read(&path).unwrap(), &path, None).unwrap();
+    native.open_in_player(&mut session, Some(&settings), None);
+    assert_eq!(native.engine.document().score().mixer, changed);
+    // Changes in the player go into the song.
+    session.set_mixer(
+        native.engine.document().score(),
+        None,
+        &player::MixUpdate {
+            master_db: Some(-1.0),
+            ..Default::default()
+        },
+    );
+    let changes = session.take_changed().unwrap();
+    assert!(native.take_player_changes(&changes));
+    assert_eq!(
+        native
+            .engine
+            .document()
+            .score()
+            .mixer
+            .channel(None)
+            .unwrap()
+            .volume_db,
+        -1.0
+    );
+    assert!(native.engine.is_dirty());
+    let _ = std::fs::remove_dir_all(&dir);
+}

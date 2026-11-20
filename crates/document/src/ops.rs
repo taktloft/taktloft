@@ -34,12 +34,12 @@ use model::{
     Bar, Beat, BeatProperties, Clef, Duration, Dynamic, Id, Instrument, LocalBar, MasterBar,
     MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch, Tempo,
 };
-use model::{KeySignature, TripletFeel};
+use model::{ChannelMix, InsertSpec, KeySignature, SoundSpec, TripletFeel};
 use timing::TimeSignature;
 
 use crate::codec::{self, SectionMark};
-use crate::schema;
 use crate::{Document, Error};
+use crate::{mixer, schema};
 
 /// One voice of one bar of one staff. `bar` is a master bar ID, or a local bar ID inside a
 /// meter region. The voice doesn't have to hold beats yet.
@@ -273,6 +273,34 @@ pub enum Op {
         staff: Id,
         fret: u8,
     },
+    /// Sets a channel of the mixer: a track's, or the master's (`None`; only the volume
+    /// counts). Written with [`Document::apply_untracked`].
+    SetChannel {
+        track: Option<Id>,
+        mix: ChannelMix,
+    },
+    /// Sets the plugin inserts of a channel, in processing order. Written with
+    /// [`Document::apply_untracked`].
+    SetChain {
+        track: Option<Id>,
+        inserts: Vec<InsertSpec>,
+    },
+    /// Sets what a track plays on; `None` leaves it to the player. Written with
+    /// [`Document::apply_untracked`].
+    SetSound {
+        track: Id,
+        sound: Option<SoundSpec>,
+    },
+}
+
+impl Op {
+    /// Whether this is a mixer setting, which [`Document::apply_untracked`] takes.
+    pub fn is_mixer(&self) -> bool {
+        matches!(
+            self,
+            Op::SetChannel { .. } | Op::SetChain { .. } | Op::SetSound { .. }
+        )
+    }
 }
 
 /// Everything [`Document::perform`] can do: the public operations, and the actions that put
@@ -901,6 +929,18 @@ impl Document {
                     .get_map(schema::TEMPO)
                     .delete(&change.to_string())?;
                 Ok((None, Action::PutTempo { change, stored }))
+            }
+            Op::SetChannel { track, mix } => {
+                mixer::write_channel(&self.store, track, &mix)?;
+                Ok((None, Action::Op(Op::SetChannel { track, mix })))
+            }
+            Op::SetChain { track, inserts } => {
+                mixer::write_chain(&self.store, track, &inserts)?;
+                Ok((None, Action::Op(Op::SetChain { track, inserts })))
+            }
+            Op::SetSound { track, sound } => {
+                mixer::write_sound(&self.store, track, sound.as_ref())?;
+                Ok((None, Action::Op(Op::SetSound { track, sound })))
             }
             Op::SetMeta { field, text } => {
                 let map = self.store.get_map(schema::META);

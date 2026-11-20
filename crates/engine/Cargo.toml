@@ -13,6 +13,7 @@ publish.workspace = true
 [dependencies]
 document.workspace = true
 io-gp.workspace = true
+io-native.workspace = true
 layout.workspace = true
 model.workspace = true
 serde.workspace = true

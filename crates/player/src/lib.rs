@@ -54,7 +54,7 @@ pub use mix::{
 };
 pub use offline::{Rendered, Sounds, render};
 
-pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes};
+pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
 pub use session::{
     FONT_FILE, FONT_VARIABLE, KIT_FILE, KIT_VARIABLE, Session, find_kit, find_soundfont,
     json_string, settings_from, status_json,

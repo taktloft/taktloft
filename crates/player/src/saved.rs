@@ -1,14 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the player remembers about a song between sessions: the mixer and the plugin inserts
-//! with their state.
+//! What the player remembers about a song: the mixer, the plugin inserts with their state and
+//! the sound choices ([`SavedSong`]), and how that goes into and out of the song itself.
 //!
-//! M1 only reads Guitar Pro files, so there is no file of ours to keep this in (the native
-//! format comes with M2). It goes into the app's config folder instead, one small text file
-//! per song, named after a hash of the song file's path, and holds the content hash of the
-//! file it was saved for: when the file has changed, what was saved doesn't fit it any more
-//! and is ignored.
+//! Since the native file format (ADR 0007) these live in the song's document (`model::Mixer`,
+//! the CRDT containers `mixer`, `chains` and `sounds`, with plugin states as blobs of the
+//! file): [`from_mixer`] makes a `SavedSong` out of a score for the player to take over,
+//! and [`to_mixer`] the other way round. Nothing is written to a side file any more.
+//!
+//! **Migration.** Guitar Pro files opened before the native format had their settings in a
+//! small text file per song in the app's config folder, named after a hash of the song
+//! file's path, holding the content hash of the file it was saved for. That file is still
+//! *read*, once, when a Guitar Pro file is opened and its document has no settings of its
+//! own: [`load`] finds it and the host writes it into the document. It stays on disk until
+//! 1.0 (it is the only copy for songs that were never saved as `.taktloft`).
 //!
 //! ```text
 //! taktloft-song 1
@@ -30,8 +36,11 @@ use std::path::{Path, PathBuf};
 
 use audio::MASTER;
 
+use model::{BlobHash, ChannelMix, InsertSpec, Mixer, Score, SoundSpec};
+use sha2::{Digest, Sha256};
+
 use crate::SoundChoice;
-use crate::mix::{MixState, TrackMix};
+use crate::mix::{MixState, TrackMix, initial_mix};
 
 const HEADER: &str = "taktloft-song 1";
 
@@ -90,11 +99,12 @@ pub struct SavedSong {
     pub sounds: Vec<SavedSound>,
 }
 
-/// The file in `dir` that holds the settings of the song at `path`.
+/// The old settings file in `dir` that holds the settings of the song at `path`.
 pub fn file_for(dir: &Path, path: &str) -> PathBuf {
     dir.join(format!("{:016x}.song", hash_bytes(path.as_bytes())))
 }
 
+#[cfg(test)]
 fn hex(bytes: &[u8]) -> String {
     if bytes.is_empty() {
         return "-".into();
@@ -115,7 +125,9 @@ fn unhex(text: &str) -> Option<Vec<u8>> {
 }
 
 impl SavedSong {
-    /// The text to store for the song `key`.
+    /// The text of a settings file for the song `key` (the migration only reads them; tests
+    /// make them).
+    #[cfg(test)]
     pub fn to_text(&self, key: &SongKey) -> String {
         let mut out = format!(
             "{HEADER}\npath {}\nhash {:016x}\n",
@@ -242,22 +254,184 @@ impl SavedSong {
     }
 }
 
-/// Writes `song` for `key` into `dir` (made if missing), through a temporary file so a crash
-/// leaves the old one. Failing to save is not worth an error to the user: it returns it for
-/// the caller to log.
-pub fn save(dir: &Path, key: &SongKey, song: &SavedSong) -> std::io::Result<()> {
-    std::fs::create_dir_all(dir)?;
-    let file = file_for(dir, &key.path);
-    let temporary = file.with_extension("tmp");
-    std::fs::write(&temporary, song.to_text(key))?;
-    std::fs::rename(&temporary, &file)
-}
-
 /// The saved settings of the song `key` from `dir`: none if there are none, they can't be
 /// read, or they were saved for a file with other content.
 pub fn load(dir: &Path, key: &SongKey) -> Option<SavedSong> {
     let text = std::fs::read_to_string(file_for(dir, &key.path)).ok()?;
     SavedSong::parse(&text, key)
+}
+
+// ---- In and out of the document ---------------------------------------------------------
+
+/// Blobs (plugin states) by hash.
+pub type Blobs = Vec<(BlobHash, Vec<u8>)>;
+
+/// The SHA-256 of a plugin state: the name of its blob.
+pub fn hash_state(state: &[u8]) -> BlobHash {
+    Sha256::digest(state).into()
+}
+
+/// The settings a score's mixer holds, for the player to take over (see
+/// [`crate::Session::open_song`]): channels, chains and sounds by track ID become tracks by
+/// index; entries of tracks that are gone are dropped. `blob` gives a plugin state by hash
+/// (a state that isn't there becomes no state). `None` if the score's mixer is empty: the
+/// song starts from what its file says.
+pub fn from_mixer(score: &Score, blob: &dyn Fn(&BlobHash) -> Option<Vec<u8>>) -> Option<SavedSong> {
+    let mixer = &score.mixer;
+    if mixer.is_empty() {
+        return None;
+    }
+    let index = |id: model::Id| score.tracks.iter().position(|t| t.id == id);
+    let mix = (!mixer.channels.is_empty()).then(|| {
+        let mut mix = initial_mix(score);
+        for (track, channel) in &mixer.channels {
+            match track {
+                None => mix.master_db = channel.volume_db,
+                Some(id) => {
+                    if let Some(slot) = index(*id).and_then(|i| mix.tracks.get_mut(i)) {
+                        *slot = TrackMix {
+                            volume_db: channel.volume_db,
+                            pan: channel.pan,
+                            mute: channel.mute,
+                            solo: channel.solo,
+                        };
+                    }
+                }
+            }
+        }
+        mix
+    });
+    let mut inserts = Vec::new();
+    let mut chains: Vec<_> = mixer
+        .chains
+        .iter()
+        .filter_map(|(track, chain)| match track {
+            None => Some((MASTER, chain)),
+            Some(id) => index(*id).map(|i| (i, chain)),
+        })
+        .collect();
+    // Tracks in order, the master last (as the player exports them).
+    chains.sort_by_key(|(track, _)| *track);
+    for (track, chain) in chains {
+        for insert in chain {
+            inserts.push(SavedInsert {
+                track,
+                name: insert.name.clone(),
+                key: insert.plugin_key.clone(),
+                bypass: insert.bypass,
+                state: insert.state.as_ref().and_then(blob),
+            });
+        }
+    }
+    let mut sounds = Vec::new();
+    for (id, sound) in &mixer.sounds {
+        let (Some(track), Some(choice)) = (
+            index(*id),
+            SoundChoice::parse(&sound.kind, Some(&sound.plugin_key)),
+        ) else {
+            continue;
+        };
+        sounds.push(SavedSound {
+            track,
+            choice,
+            name: sound.name.clone(),
+            state: sound.state.as_ref().and_then(blob),
+        });
+    }
+    sounds.sort_by_key(|s| s.track);
+    Some(SavedSong {
+        mix,
+        inserts,
+        sounds,
+    })
+}
+
+/// The mixer for the document, and the blobs (plugin states) it names: the other way round
+/// from [`from_mixer`]. Tracks are named by their ID in `score`.
+pub fn to_mixer(score: &Score, song: &SavedSong) -> (Mixer, Blobs) {
+    let mut mixer = Mixer::default();
+    let mut blobs = Vec::new();
+    let mut state = |state: &Option<Vec<u8>>| -> Option<BlobHash> {
+        let state = state.as_ref().filter(|s| !s.is_empty())?;
+        let hash = hash_state(state);
+        blobs.push((hash, state.clone()));
+        Some(hash)
+    };
+    if let Some(mix) = &song.mix {
+        mixer.channels.push((
+            None,
+            ChannelMix {
+                volume_db: mix.master_db,
+                pan: 0.0,
+                mute: false,
+                solo: false,
+            },
+        ));
+        for (track, t) in score.tracks.iter().zip(&mix.tracks) {
+            mixer.channels.push((
+                Some(track.id),
+                ChannelMix {
+                    volume_db: t.volume_db,
+                    pan: t.pan,
+                    mute: t.mute,
+                    solo: t.solo,
+                },
+            ));
+        }
+    }
+    for insert in &song.inserts {
+        let track = if insert.track == MASTER {
+            None
+        } else if let Some(track) = score.tracks.get(insert.track) {
+            Some(track.id)
+        } else {
+            continue;
+        };
+        let spec = InsertSpec {
+            plugin_key: insert.key.clone(),
+            name: insert.name.clone(),
+            bypass: insert.bypass,
+            state: state(&insert.state),
+        };
+        match mixer.chains.iter_mut().find(|(t, _)| *t == track) {
+            Some((_, chain)) => chain.push(spec),
+            None => mixer.chains.push((track, vec![spec])),
+        }
+    }
+    for sound in &song.sounds {
+        let Some(track) = score.tracks.get(sound.track) else {
+            continue;
+        };
+        let plugin_key = match &sound.choice {
+            SoundChoice::Plugin(key) => key.clone(),
+            _ => String::new(),
+        };
+        mixer.sounds.push((
+            track.id,
+            SoundSpec {
+                kind: sound.choice.kind().to_string(),
+                plugin_key,
+                name: sound.name.clone(),
+                state: state(&sound.state),
+            },
+        ));
+    }
+    mixer.channels.sort_by_key(|e| e.0);
+    mixer.chains.sort_by_key(|e| e.0);
+    mixer.sounds.sort_by_key(|e| e.0);
+    (mixer, blobs)
+}
+
+/// The settings of the old side file for a Guitar Pro song that has none in its document yet,
+/// as a mixer and blobs for `Engine::set_song_state` (the one-time migration; see the module
+/// documentation). `None` if the document has settings already, or there is no file, or it
+/// belongs to another version of the song file.
+pub fn migrate_old_settings(score: &Score, dir: &Path, key: &SongKey) -> Option<(Mixer, Blobs)> {
+    if !score.mixer.is_empty() {
+        return None;
+    }
+    let old = load(dir, key)?;
+    Some(to_mixer(score, &old))
 }
 
 #[cfg(test)]
@@ -355,7 +529,8 @@ mod tests {
         assert_eq!(SavedSong::parse(&text, &key), Some(expected.clone()));
 
         let dir = std::env::temp_dir().join(format!("taktloft-saved-{}", std::process::id()));
-        save(&dir, &key, &saved).unwrap();
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(file_for(&dir, &key.path), &text).unwrap();
         assert_eq!(load(&dir, &key), Some(expected));
         // The same path with other content (the file was changed): nothing is taken over.
         let changed = SongKey {

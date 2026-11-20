@@ -108,6 +108,86 @@ pub struct Score {
     /// Ordered by position.
     pub tempo_changes: Vec<TempoChange>,
     pub tracks: Vec<Track>,
+    /// What the song says about how it sounds: mixer, plugin inserts, sound choices.
+    pub mixer: Mixer,
+}
+
+/// One mixer channel: a track's, or the master's (where only `volume_db` counts).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChannelMix {
+    /// `-60` and below is silence.
+    pub volume_db: f32,
+    /// -1.0 (left) to 1.0 (right).
+    pub pan: f32,
+    pub mute: bool,
+    pub solo: bool,
+}
+
+/// A hash of a blob (plugin state; later audio): SHA-256.
+pub type BlobHash = [u8; 32];
+
+/// One plugin insert on a channel's chain.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InsertSpec {
+    /// The plugin's catalog key (format, id, ...), to find it again.
+    pub plugin_key: String,
+    /// The plugin's name, to say which one is missing.
+    pub name: String,
+    pub bypass: bool,
+    /// The plugin's saved state, as a blob in the file.
+    pub state: Option<BlobHash>,
+}
+
+/// What a track plays on when the user chose it (not left to the player).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoundSpec {
+    /// `soundfont`, `guitar`, `guitar-clean`, `kit` or `plugin`.
+    pub kind: String,
+    /// The instrument plugin's catalog key (kind `plugin`).
+    pub plugin_key: String,
+    pub name: String,
+    pub state: Option<BlobHash>,
+}
+
+/// The mixer, plugin inserts and sound choices of a song (plan §9: "Mixer ... own CRDT
+/// container"). Channels are named by track ID, so a removed and restored track keeps its
+/// settings. Every list is sorted by key, so two equal mixers compare equal.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mixer {
+    /// `None` is the master. A track without an entry starts from what the file says.
+    pub channels: Vec<(Option<Id>, ChannelMix)>,
+    /// `None` is the master's chain; a channel without an entry has no inserts.
+    pub chains: Vec<(Option<Id>, Vec<InsertSpec>)>,
+    /// Tracks that don't play on automatic.
+    pub sounds: Vec<(Id, SoundSpec)>,
+}
+
+impl Mixer {
+    /// Whether nothing is set.
+    pub fn is_empty(&self) -> bool {
+        self.channels.is_empty() && self.chains.is_empty() && self.sounds.is_empty()
+    }
+
+    pub fn channel(&self, track: Option<Id>) -> Option<&ChannelMix> {
+        self.channels
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map(|(_, c)| c)
+    }
+
+    pub fn chain(&self, track: Option<Id>) -> &[InsertSpec] {
+        self.chains
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map_or(&[], |(_, c)| c)
+    }
+
+    pub fn sound(&self, track: Id) -> Option<&SoundSpec> {
+        self.sounds
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map(|(_, s)| s)
+    }
 }
 
 #[derive(Clone, Debug, Default, PartialEq, Eq)]

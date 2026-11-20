@@ -45,6 +45,8 @@ pub enum Error {
     Import(#[from] io_gp::Error),
     #[error(transparent)]
     Document(#[from] document::Error),
+    #[error(transparent)]
+    Native(io_native::Error),
     #[error("the command is not valid ({0} bytes)")]
     InvalidCommand(usize),
     #[error("there is nothing to copy")]
@@ -55,6 +57,48 @@ pub enum Error {
     /// A request the engine refuses: the UI words it from the problem code.
     #[error("refused: {1} ({0:?})")]
     Rejected(edit::Problem, String),
+}
+
+impl Error {
+    /// Whether the file was made with a newer version of the app (the UI words that
+    /// message).
+    pub fn is_newer_format(&self) -> bool {
+        matches!(
+            self,
+            Error::Document(document::Error::NewerFormat { .. })
+                | Error::Native(
+                    io_native::Error::NewerContainer(_) | io_native::Error::NewerFormat(_)
+                )
+        )
+    }
+}
+
+impl From<io_native::Error> for Error {
+    fn from(error: io_native::Error) -> Error {
+        match error {
+            io_native::Error::NewerFormat(level) => {
+                Error::Document(document::Error::NewerFormat { level })
+            }
+            other => Error::Native(other),
+        }
+    }
+}
+
+/// What the autosave is told: the engine hands it everything that has to reach the journal.
+pub enum JournalEvent {
+    /// Updates of the document since the previous event.
+    Updates(Vec<u8>),
+    /// A blob (a plugin's state) the document names.
+    Blob(model::BlobHash, std::sync::Arc<Vec<u8>>),
+}
+
+/// Where a song came from, and what the engine kept of it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Opened {
+    /// A Taktloft file.
+    Native,
+    /// A Guitar Pro file, imported.
+    GuitarPro,
 }
 
 /// How long opening took, in milliseconds.
@@ -94,30 +138,37 @@ pub struct Engine {
     /// The tracks shown in the layout, by ID (None: all), so that adding or removing tracks
     /// doesn't show the wrong ones.
     shown_tracks: Option<Vec<model::Id>>,
+    /// Whether the song has changes the file (or the import) doesn't have.
+    dirty: bool,
+    /// Counts the changes made, so a save that ran while the user kept typing doesn't mark
+    /// the newer changes saved.
+    revision: u64,
+    /// Where the journal is fed (the autosave); none without one.
+    journal: Option<Box<dyn FnMut(JournalEvent) + Send>>,
+    /// The blobs the mixer names (plugin states), by hash.
+    blobs: std::collections::BTreeMap<model::BlobHash, std::sync::Arc<Vec<u8>>>,
+    /// What a file has that this version doesn't know: kept to be written again.
+    extras: NativeExtras,
+}
+
+/// What a Taktloft file holds that this version doesn't read, to be written back.
+#[derive(Clone, Debug, Default)]
+pub struct NativeExtras {
+    pub manifest: serde_json::Map<String, serde_json::Value>,
+    pub entries: Vec<(String, Vec<u8>)>,
 }
 
 impl Engine {
     pub fn from_score(score: Score) -> Result<Engine, Error> {
         let started = Instant::now();
         let document = Document::from_score(score)?;
-        let open_timings = OpenTimings {
+        let document_time = started.elapsed().as_secs_f64() * 1000.0;
+        let mut engine = Engine::from_document(document);
+        engine.open_timings = OpenTimings {
             import: 0.0,
-            document: started.elapsed().as_secs_f64() * 1000.0,
+            document: document_time,
         };
-        let layout = Layout::new(document.score(), Options::default());
-        let sent = vec![false; layout.column_count()];
-        Ok(Engine {
-            document,
-            layout,
-            mode: ViewMode::Horizontal,
-            page_width: 0.0,
-            sent,
-            generation: 0,
-            open_timings,
-            clipboard: None,
-            entry: edit::EntryState::default(),
-            shown_tracks: None,
-        })
+        Ok(engine)
     }
 
     /// Opens a Guitar Pro file from its bytes.
@@ -130,6 +181,64 @@ impl Engine {
         Ok(engine)
     }
 
+    /// Opens a song from its bytes: a Taktloft file (sniffed: a ZIP whose first entry is the
+    /// `mimetype`) or a Guitar Pro file.
+    pub fn from_bytes(bytes: &[u8]) -> Result<(Engine, Opened), Error> {
+        if io_native::is_native(bytes) {
+            Ok((Engine::from_native(bytes)?, Opened::Native))
+        } else {
+            Ok((Engine::from_gp(bytes)?, Opened::GuitarPro))
+        }
+    }
+
+    /// Opens a Taktloft file: the snapshot, the updates after it, the blobs.
+    pub fn from_native(bytes: &[u8]) -> Result<Engine, Error> {
+        let started = Instant::now();
+        let file = io_native::read(bytes)?;
+        let mut document = Document::open(&file.snapshot)?;
+        for updates in &file.updates {
+            document.apply_updates(updates)?;
+        }
+        // What opening applied is in the file already.
+        let _ = document.take_updates();
+        let mut engine = Engine::from_document(document);
+        engine.open_timings.document = started.elapsed().as_secs_f64() * 1000.0;
+        engine.blobs = file
+            .blobs
+            .into_iter()
+            .map(|(hash, data)| (hash, std::sync::Arc::new(data)))
+            .collect();
+        engine.extras = NativeExtras {
+            manifest: file.extra_manifest,
+            entries: file.extra_entries,
+        };
+        Ok(engine)
+    }
+
+    /// An engine for a document that was opened or recovered.
+    pub fn from_document(mut document: Document) -> Engine {
+        document.take_changes();
+        let layout = Layout::new(document.score(), Options::default());
+        let sent = vec![false; layout.column_count()];
+        Engine {
+            document,
+            layout,
+            mode: ViewMode::Horizontal,
+            page_width: 0.0,
+            sent,
+            generation: 0,
+            open_timings: OpenTimings::default(),
+            clipboard: None,
+            entry: edit::EntryState::default(),
+            shown_tracks: None,
+            dirty: false,
+            revision: 0,
+            journal: None,
+            blobs: std::collections::BTreeMap::new(),
+            extras: NativeExtras::default(),
+        }
+    }
+
     /// The demo song ([`demo`]).
     pub fn demo() -> Engine {
         Engine::from_score(demo::score()).expect("the demo song is valid")
@@ -139,7 +248,7 @@ impl Engine {
     /// tracks shown, undo history cleared. Views keep counting, so the UI can tell the new
     /// song's messages from late answers about the old one. On error nothing changes.
     pub fn open(&mut self, bytes: &[u8]) -> Result<(), Error> {
-        self.replace(Engine::from_gp(bytes)?);
+        self.replace(Engine::from_bytes(bytes)?.0);
         Ok(())
     }
 
@@ -171,6 +280,175 @@ impl Engine {
             self.layout = Layout::new(self.document.score(), options);
             self.sent = vec![false; self.layout.column_count()];
         }
+    }
+
+    /// Whether the song has changes that no file has (the title shows a mark).
+    pub fn is_dirty(&self) -> bool {
+        self.dirty
+    }
+
+    /// Counts the changes made since the song was opened ([`Engine::mark_saved`]).
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The song was saved as of `revision` (from [`Engine::revision`], taken when the save
+    /// began): it is clean unless it changed since.
+    pub fn mark_saved(&mut self, revision: u64) {
+        if self.revision == revision {
+            self.dirty = false;
+        }
+    }
+
+    /// Takes the changes of the document into account: the song is dirty, and the journal
+    /// gets what was written.
+    fn changed(&mut self) {
+        self.dirty = true;
+        self.revision += 1;
+        self.flush_journal();
+    }
+
+    /// Feeds the journal with the updates written since the last time. Cheap enough for
+    /// every keystroke; the worker on the other end does the writing.
+    pub fn flush_journal(&mut self) {
+        if self.journal.is_none() {
+            return;
+        }
+        match self.document.take_updates() {
+            Ok(Some(updates)) => {
+                if let Some(journal) = &mut self.journal {
+                    journal(JournalEvent::Updates(updates));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => eprintln!("the autosave couldn't take the changes: {error}"),
+        }
+    }
+
+    /// Where the journal is fed from now on. What was written before isn't sent: whoever
+    /// sets the journal up starts it from a snapshot ([`Document::store_handle`]).
+    pub fn set_journal(&mut self, journal: Option<Box<dyn FnMut(JournalEvent) + Send>>) {
+        // What is written before this point is in the snapshot the journal starts from.
+        let _ = self.document.take_updates();
+        self.journal = journal;
+    }
+
+    /// Takes blobs back that a recovered journal held.
+    pub fn restore_blobs(&mut self, blobs: Vec<(model::BlobHash, Vec<u8>)>) {
+        for (hash, data) in blobs {
+            self.blobs.insert(hash, std::sync::Arc::new(data));
+        }
+    }
+
+    /// Marks the song as having unsaved changes without counting one: for a song that was
+    /// recovered from the journal.
+    pub fn mark_changed_quiet(&mut self) {
+        self.dirty = true;
+    }
+
+    /// The blob with this hash (a plugin's state), if the song has it.
+    pub fn blob(&self, hash: &model::BlobHash) -> Option<std::sync::Arc<Vec<u8>>> {
+        self.blobs.get(hash).cloned()
+    }
+
+    /// The blobs the mixer names, to be written to a file.
+    pub fn referenced_blobs(&self) -> Vec<(model::BlobHash, Vec<u8>)> {
+        let mixer = &self.document.score().mixer;
+        let mut hashes: Vec<model::BlobHash> = mixer
+            .chains
+            .iter()
+            .flat_map(|(_, chain)| chain.iter().filter_map(|i| i.state))
+            .chain(mixer.sounds.iter().filter_map(|(_, s)| s.state))
+            .collect();
+        hashes.sort_unstable();
+        hashes.dedup();
+        hashes
+            .into_iter()
+            .filter_map(|h| self.blobs.get(&h).map(|b| (h, b.as_ref().clone())))
+            .collect()
+    }
+
+    /// What the file has that this version doesn't know, to write it back.
+    pub fn native_extras(&self) -> &NativeExtras {
+        &self.extras
+    }
+
+    /// Writes the mixer, inserts and sounds of the song (from the player) into the document,
+    /// as far as they differ from what it has, without undo steps. The blobs (plugin states)
+    /// are kept and sent to the journal. Marks the song changed unless `quiet` (a migration
+    /// of an old settings file doesn't ask the user to save).
+    pub fn set_song_state(
+        &mut self,
+        mixer: &model::Mixer,
+        blobs: Vec<(model::BlobHash, Vec<u8>)>,
+        quiet: bool,
+    ) -> Result<bool, Error> {
+        use document::Op;
+        for (hash, data) in blobs {
+            if !self.blobs.contains_key(&hash) {
+                let data = std::sync::Arc::new(data);
+                if let Some(journal) = &mut self.journal {
+                    journal(JournalEvent::Blob(hash, data.clone()));
+                }
+                self.blobs.insert(hash, data);
+            }
+        }
+        let current = self.document.score().mixer.clone();
+        let mut ops = Vec::new();
+        for (track, mix) in &mixer.channels {
+            if current.channel(*track) != Some(mix) {
+                ops.push(Op::SetChannel {
+                    track: *track,
+                    mix: *mix,
+                });
+            }
+        }
+        for (track, chain) in &mixer.chains {
+            if current.chain(*track) != chain.as_slice() {
+                ops.push(Op::SetChain {
+                    track: *track,
+                    inserts: chain.clone(),
+                });
+            }
+        }
+        // A chain that was emptied.
+        for (track, chain) in &current.chains {
+            if !chain.is_empty() && mixer.chain(*track).is_empty() {
+                ops.push(Op::SetChain {
+                    track: *track,
+                    inserts: Vec::new(),
+                });
+            }
+        }
+        for (track, sound) in &mixer.sounds {
+            if current.sound(*track) != Some(sound) {
+                ops.push(Op::SetSound {
+                    track: *track,
+                    sound: Some(sound.clone()),
+                });
+            }
+        }
+        for (track, _) in &current.sounds {
+            if mixer.sound(*track).is_none() {
+                ops.push(Op::SetSound {
+                    track: *track,
+                    sound: None,
+                });
+            }
+        }
+        if ops.is_empty() {
+            return Ok(false);
+        }
+        for op in ops {
+            self.document.apply_untracked(op)?;
+        }
+        self.document.take_changes();
+        if quiet {
+            self.flush_journal();
+        } else {
+            self.changed();
+        }
+        Ok(true)
     }
 
     pub fn document(&self) -> &Document {
@@ -452,7 +730,7 @@ impl Engine {
         let mut flags = FLAG_OFFSETS;
         let changes = self.document.take_changes();
         if !changes.is_empty() {
-            flags |= FLAG_DIRTY;
+            self.changed();
         }
         if changes.contains(&Change::Meta) {
             flags |= FLAG_TITLE;
@@ -471,7 +749,7 @@ impl Engine {
                     changed_natural.extend(changed.iter().copied());
                     columns.extend(changed);
                 }
-                Change::Tempo | Change::Meta => {}
+                Change::Tempo | Change::Meta | Change::Mixer => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
                     // The structure changed: a new view. The UI asks for its columns again.
                     let options = Options {
@@ -635,6 +913,9 @@ impl Engine {
     ) -> Vec<u8> {
         let encoding_started = Instant::now();
         let mut flags = flags;
+        if self.dirty {
+            flags |= FLAG_DIRTY;
+        }
         if self.document.can_undo() {
             flags |= FLAG_CAN_UNDO;
         }
@@ -665,9 +946,13 @@ pub(crate) fn not_found(what: &'static str, id: model::Id) -> Error {
     document::Error::NotFound(what, id).into()
 }
 
-/// What the editor needs to know about the engine, as JSON: `{"maxFret": n}`.
+/// What the editor needs to know about the engine, as JSON: `{"maxFret": n,
+/// "nativeExtension": "taktloft"}`.
 pub fn editor_info() -> String {
-    format!("{{\"maxFret\":{MAX_FRET}}}")
+    format!(
+        "{{\"maxFret\":{MAX_FRET},\"nativeExtension\":\"{}\"}}",
+        io_native::EXTENSION
+    )
 }
 
 /// Text as a JSON string literal.

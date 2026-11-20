@@ -7,8 +7,17 @@
     "copyright": "© 2026 Andreas Strasser. GPL-3.0-or-later.",
     "license": "GPL-3.0-or-later",
     "category": "Music",
+    "fileAssociations": [
+      {
+        "ext": ["taktloft"],
+        "name": "Taktloft song",
+        "description": "Taktloft song",
+        "mimeType": "application/x-taktloft",
+        "role": "Editor"
+      }
+    ],
     "shortDescription": "Tab player and editor for bands",
-    "longDescription": "Taktloft plays and edits guitar tabs and scores: Guitar Pro 5 to 8 files, with sounds included.",
+    "longDescription": "Taktloft plays and edits guitar tabs and scores: Guitar Pro 5 to 8 files and its own song files, with sounds included.",
     "resources": {
       "sounds/MuseScore_General.sf3": "sounds/MuseScore_General.sf3",
       "licenses/MuseScore_General_License.md": "sounds/MuseScore_General_License.md",

@@ -330,6 +330,7 @@ impl Gp5<'_> {
         let track_count = d.count(MAX_TRACKS, "track count")?;
 
         let mut score = Score {
+            mixer: Default::default(),
             meta,
             master_bars: Vec::with_capacity(bar_count),
             sections: Vec::new(),

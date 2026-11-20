@@ -116,9 +116,15 @@ pub(crate) enum Container {
     Tempo,
     Tracks,
     Format,
+    /// The mixer, chains or sounds map (see `mixer.rs`).
+    Mixer,
     Track(Id),
     Staff(Id),
-    Voice { staff: Id, bar: Id, voice: u8 },
+    Voice {
+        staff: Id,
+        bar: Id,
+        voice: u8,
+    },
 }
 
 pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
@@ -128,6 +134,9 @@ pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
         TEMPO => return Some(Container::Tempo),
         TRACKS => return Some(Container::Tracks),
         FORMAT => return Some(Container::Format),
+        crate::mixer::MIXER | crate::mixer::CHAINS | crate::mixer::SOUNDS => {
+            return Some(Container::Mixer);
+        }
         _ => {}
     }
     let (kind, rest) = name.split_once(':')?;
@@ -722,6 +731,7 @@ pub(crate) fn read_score(doc: &LoroDoc) -> Result<Score, Error> {
         tracks.push(read_track(doc, id, &master_bars, &bar_index)?);
     }
     Ok(Score {
+        mixer: crate::mixer::read_mixer(doc),
         meta,
         master_bars,
         sections,
@@ -764,6 +774,7 @@ pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
         tracks.push(codec::encode_id(track.id))?;
         write_track(doc, track, &score.master_bars)?;
     }
+    crate::mixer::write_mixer(doc, &score.mixer)?;
     Ok(())
 }
 
