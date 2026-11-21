@@ -35,8 +35,8 @@ use vst3::Steinberg::Vst::{
     AudioBusBuffers, AudioBusBuffers__type0, BusInfo, Event as VstEvent, Event__type0,
     IAudioProcessor, IAudioProcessorTrait, IComponent, IComponentHandler, IComponentTrait,
     IConnectionPoint, IConnectionPointTrait, IEditController, IEditControllerTrait, IEventList,
-    IParameterChanges, NoteOffEvent, NoteOnEvent, ParamID, ParamValue, ProcessContext, ProcessData,
-    ProcessSetup, SpeakerArrangement,
+    IMidiMapping, IMidiMappingTrait, IParameterChanges, NoteOffEvent, NoteOnEvent, ParamID,
+    ParamValue, ProcessContext, ProcessData, ProcessSetup, SpeakerArrangement,
 };
 use vst3::Steinberg::{
     FUnknown, IBStream, IPlugFrame, IPlugView, IPlugViewTrait, IPluginBaseTrait, IPluginFactory,
@@ -46,6 +46,7 @@ use vst3::Steinberg::{
 };
 use vst3::{ComPtr, ComWrapper, Interface};
 
+use crate::midi::MidiMap;
 use crate::window::{WindowId, Windows, no_editor};
 use crate::{AudioSetup, Error, Format, HostInfo, Kind, PluginInfo};
 
@@ -432,6 +433,17 @@ impl Vst3Plugin {
                     (Some(_), false) => "single-component",
                 }
             );
+            // Pitch bend and expression reach a VST3 plugin as parameters, which its
+            // IMidiMapping names (only asked of an instrument that takes events).
+            let midi_map = match controller.as_ref().and_then(|c| c.cast::<IMidiMapping>()) {
+                Some(mapping) if event_inputs > 0 => MidiMap::resolve(|channel, controller| {
+                    let mut id: ParamID = 0;
+                    (mapping.getMidiControllerAssignment(0, channel, controller, &mut id)
+                        == kResultOk)
+                        .then_some(id)
+                }),
+                _ => MidiMap::default(),
+            };
             let vst_processor = Vst3Processor::new(
                 info.name.clone(),
                 processor.clone(),
@@ -440,6 +452,7 @@ impl Vst3Plugin {
                 inputs.main,
                 outputs.main,
                 event_inputs > 0,
+                midi_map,
                 edits_rx,
                 setup,
             );
@@ -712,6 +725,10 @@ struct Vst3Processor {
     edits: rtrb::Consumer<(ParamID, ParamValue)>,
     context: ProcessContext,
     held: [u128; 16],
+    /// Where the plugin maps pitch bend and expression.
+    midi_map: MidiMap,
+    /// Channels with a bend or expression other than the rest value.
+    bent: u16,
     processing: bool,
 }
 
@@ -730,6 +747,7 @@ impl Vst3Processor {
         main_in: Option<usize>,
         main_out: Option<usize>,
         has_event_input: bool,
+        midi_map: MidiMap,
         edits: rtrb::Consumer<(ParamID, ParamValue)>,
         setup: AudioSetup,
     ) -> Vst3Processor {
@@ -787,6 +805,8 @@ impl Vst3Processor {
             edits,
             context,
             held: [0; 16],
+            midi_map,
+            bent: 0,
             processing: false,
         }
     }
@@ -825,16 +845,59 @@ impl Vst3Processor {
     }
 
     fn push_events(&mut self, events: &[AudioEvent]) {
-        let Some(list) = &self.events else { return };
-        list.clear();
+        if let Some(list) = &self.events {
+            list.clear();
+        }
         for e in events {
+            if let Some(list) = &self.events {
+                Self::push_note(list, &mut self.held, e);
+            }
+            self.push_controls(e);
+        }
+    }
+
+    /// Pitch bend and expression as parameter points, where the plugin maps them to a
+    /// parameter (its `IMidiMapping`); otherwise they are dropped.
+    fn push_controls(&mut self, e: &AudioEvent) {
+        let frame = e.frame as i32;
+        match e.kind {
+            EventKind::PitchBend { channel, semitones } => {
+                if let Some((id, v)) = self.midi_map.bend(channel, semitones) {
+                    self.bent |= 1 << (channel & 15);
+                    self.param_in.add_point(id, frame, v);
+                }
+            }
+            EventKind::Expression { channel, value } => {
+                if let Some((id, v)) = self.midi_map.expression(channel, value) {
+                    self.bent |= 1 << (channel & 15);
+                    self.param_in.add_point(id, frame, v);
+                }
+            }
+            EventKind::AllNotesOff => {
+                // Notes stopped while bent or faded must not leave the channel that way.
+                let bent = std::mem::take(&mut self.bent);
+                for channel in (0..16u8).filter(|c| bent & (1 << c) != 0) {
+                    if let Some((id, v)) = self.midi_map.bend(channel, 0.0) {
+                        self.param_in.add_point(id, frame, v);
+                    }
+                    if let Some((id, v)) = self.midi_map.expression(channel, 1.0) {
+                        self.param_in.add_point(id, frame, v);
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn push_note(list: &ComWrapper<EventList>, held: &mut [u128; 16], e: &AudioEvent) {
+        {
             match e.kind {
                 EventKind::NoteOn {
                     channel,
                     key,
                     velocity,
                 } => {
-                    self.held[usize::from(channel & 15)] |= 1 << (key & 127);
+                    held[usize::from(channel & 15)] |= 1 << (key & 127);
                     list.push(Self::note_event(
                         e.frame,
                         kNoteOnEvent as i32,
@@ -844,7 +907,7 @@ impl Vst3Processor {
                     ));
                 }
                 EventKind::NoteOff { channel, key } => {
-                    self.held[usize::from(channel & 15)] &= !(1 << (key & 127));
+                    held[usize::from(channel & 15)] &= !(1 << (key & 127));
                     list.push(Self::note_event(
                         e.frame,
                         kNoteOffEvent as i32,
@@ -855,7 +918,7 @@ impl Vst3Processor {
                 }
                 EventKind::AllNotesOff => {
                     for channel in 0..16u8 {
-                        let mut keys = std::mem::take(&mut self.held[usize::from(channel)]);
+                        let mut keys = std::mem::take(&mut held[usize::from(channel)]);
                         while keys != 0 {
                             let key = keys.trailing_zeros() as u8;
                             keys &= keys - 1;
@@ -869,9 +932,7 @@ impl Vst3Processor {
                         }
                     }
                 }
-                // Built-in instruments' own events; plugins only take notes. Pitch bend and
-                // expression are not sent on yet: they need a bend range set per plugin
-                // (RPN), and the CLAP note-expression and VST3 parameter routes differ.
+                // Built-in instruments' own events, and the controls (`push_controls`).
                 EventKind::Action { .. }
                 | EventKind::PitchBend { .. }
                 | EventKind::Expression { .. } => {}
@@ -905,11 +966,11 @@ impl Processor for Vst3Processor {
                 }
             }
         }
-        self.push_events(events);
         self.param_in.clear();
         while let Ok((id, value)) = self.edits.pop() {
             self.param_in.set(id, value);
         }
+        self.push_events(events);
         let events_ptr: *mut IEventList = self
             .events
             .as_ref()

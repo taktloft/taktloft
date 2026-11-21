@@ -82,8 +82,14 @@ eigenen Gitarrenklang und auf jedem Instrument, das aus dem SoundFont spielt:
 Im SoundFont spielt eine gezogene Note auf einem eigenen Kanal des Instruments, damit sie die
 anderen Noten der Spur nicht mitzieht; hat eine Spur viele gleichzeitig gezogene Noten, können
 die freien Kanäle ausgehen, und die letzten Bendings ziehen dann die ganze Spur mit.
-Instrument-Plugins spielen Triller, Tremolo-Picking und Flageoletts, aber noch keine Bendings,
-Slides, Vibrato, Whammy-Bar oder Ein- und Ausblenden.
+
+Instrument-Plugins spielen all das ebenfalls, als MIDI-Pitch-Bend und Expression (CC 11). Ein
+CLAP-Instrument, das MIDI annimmt, bekommt sie mit einem Bend-Bereich von 12 Halbtönen in beide
+Richtungen (RPN 0). Ein VST3-Instrument bekommt sie nur, wenn es Pitch Bend oder Expression einem
+Parameter zuordnet (seine MIDI-Zuordnung); eines ohne Zuordnung spielt die Noten ohne Bendings,
+Slides, Vibrato, Whammy-Bar und Ein- und Ausblenden. Ein VST3-Instrument bendet in seinem eigenen
+Bend-Bereich, meist 2 Halbtöne; große Bendings klingen deshalb kleiner als notiert, solange du den
+Bereich nicht auf 12 Halbtöne stellst.
 
 ## Spuren mischen
 

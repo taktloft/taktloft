@@ -1498,13 +1498,10 @@ impl Plan {
                             .collect();
                         t.sequence(&notes, &[], channel, false, sample_rate)
                     } else {
-                        // Only the SoundFont is told about bends and fades; plugins would
-                        // need a bend range of their own (see `EventKind::PitchBend`).
-                        let curves = if matches!(sound, Sound::SoundFont { .. }) {
-                            &p.curves[..]
-                        } else {
-                            &[]
-                        };
+                        // The SoundFont and instrument plugins get the bends and fades as
+                        // pitch-bend and expression events (a plugin applies them if it takes
+                        // MIDI, or maps them as VST3 parameters).
+                        let curves = &p.curves[..];
                         t.sequence(&p.notes, curves, channel, false, sample_rate)
                     }
                 }

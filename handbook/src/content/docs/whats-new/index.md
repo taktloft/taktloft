@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
+  instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
+  map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
 - Volume and pan changes during the song from Guitar Pro files (automation in Guitar Pro 7 and
   8, mix table changes in Guitar Pro 5) are imported as automation lanes and played.
 - **Automation** (<kbd>F4</kbd>): a new panel with lanes for the tempo, the master volume and

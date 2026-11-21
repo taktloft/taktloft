@@ -41,6 +41,7 @@ use clack_host::events::Match;
 use clack_host::events::event_types::{MidiEvent, NoteOffEvent, NoteOnEvent};
 use clack_host::prelude::*;
 
+use crate::midi;
 use crate::window::{WindowId, Windows, no_editor};
 use crate::{AudioSetup, Error, HostInfo as OurHostInfo, Kind, PluginInfo};
 
@@ -356,8 +357,9 @@ fn audio_ports(instance: &mut PluginInstance<Host>, is_input: bool) -> Ports {
     ports
 }
 
-/// The note input port and whether it takes CLAP note events (else MIDI).
-fn note_port(instance: &mut PluginInstance<Host>) -> Option<(u16, bool)> {
+/// The note input port, whether it takes CLAP note events (else MIDI), and whether it takes
+/// MIDI (pitch bend and expression go as MIDI).
+fn note_port(instance: &mut PluginInstance<Host>) -> Option<(u16, bool, bool)> {
     let ext: Option<PluginNotePorts> =
         instance.access_handler(|h| h.plugin.get().and_then(|p| p.get_extension()));
     let ext = ext?;
@@ -368,7 +370,8 @@ fn note_port(instance: &mut PluginInstance<Host>) -> Option<(u16, bool)> {
     }
     let info = ext.get(&handle, 0, true, &mut buffer)?;
     let clap = info.supported_dialects.supports(NoteDialect::Clap);
-    Some((0, clap))
+    let midi = info.supported_dialects.supports(NoteDialect::Midi);
+    Some((0, clap, midi))
 }
 
 impl ClapPlugin {
@@ -432,8 +435,8 @@ impl ClapPlugin {
             outputs.channels,
             outputs.main,
             match notes {
-                Some((_, true)) => "CLAP",
-                Some((_, false)) => "MIDI",
+                Some((_, true, _)) => "CLAP",
+                Some((_, false, _)) => "MIDI",
                 None => "none",
             }
         );
@@ -470,7 +473,10 @@ impl ClapPlugin {
             main_in: inputs.main,
             main_out: outputs.main,
             events: EventBuffer::with_capacity(1024),
-            notes,
+            notes: notes.map(|(port, clap, _)| (port, clap)),
+            midi: notes.is_some_and(|(_, _, midi)| midi),
+            ranged: 0,
+            bent: 0,
             held: [0; 16],
             steady_time: 0,
         };
@@ -735,6 +741,12 @@ struct ClapProcessor {
     main_out: Option<usize>,
     events: EventBuffer,
     notes: Option<(u16, bool)>,
+    /// The note port takes MIDI, which pitch bend and expression are sent as.
+    midi: bool,
+    /// Channels whose pitch-bend range was set (RPN 0) already.
+    ranged: u16,
+    /// Channels with a bend or expression other than the rest value.
+    bent: u16,
     /// Held keys per channel, for all-notes-off.
     held: [u128; 16],
     steady_time: u64,
@@ -776,13 +788,50 @@ impl ClapProcessor {
                         self.note_off(time, port, clap, channel, key);
                     }
                 }
+                // Notes stopped while bent or faded must not leave the channel that way.
+                if self.midi {
+                    let bent = std::mem::take(&mut self.bent);
+                    for channel in (0..16u8).filter(|c| bent & (1 << c) != 0) {
+                        for m in [
+                            midi::bend_message(channel, 0.0),
+                            midi::expression_message(channel, 1.0),
+                        ] {
+                            self.events.push(&MidiEvent::new(time, port, m));
+                        }
+                    }
+                }
             }
-            // Built-in instruments' own events; plugins only take notes. Pitch bend and
-            // expression are not sent on yet: they need a bend range set per plugin (RPN),
-            // and the CLAP note-expression and VST3 parameter routes differ per plugin.
-            EventKind::Action { .. }
-            | EventKind::PitchBend { .. }
-            | EventKind::Expression { .. } => {}
+            EventKind::PitchBend { channel, semitones } => {
+                if !self.midi {
+                    return;
+                }
+                let bit = 1 << (channel & 15);
+                if self.ranged & bit == 0 {
+                    // The plugin bends over its own default range until told ours.
+                    self.ranged |= bit;
+                    for m in midi::bend_range_messages(channel) {
+                        self.events.push(&MidiEvent::new(time, port, m));
+                    }
+                }
+                self.bent |= bit;
+                self.events.push(&MidiEvent::new(
+                    time,
+                    port,
+                    midi::bend_message(channel, semitones),
+                ));
+            }
+            EventKind::Expression { channel, value } => {
+                if self.midi {
+                    self.bent |= 1 << (channel & 15);
+                    self.events.push(&MidiEvent::new(
+                        time,
+                        port,
+                        midi::expression_message(channel, value),
+                    ));
+                }
+            }
+            // Built-in instruments' own events.
+            EventKind::Action { .. } => {}
         }
     }
 
