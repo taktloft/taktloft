@@ -5,9 +5,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ADR 0008: Automation lanes
 
-Status: part A built (M3-7: model, document store, import, playback, audio, engine API),
-2026-11-21. Part B (panel, editing, clipboard, arranger, handbook) is open; its list is at
-the end. Plan §5.3, §9, §10.2, §12.2.
+Status: built (M3-7), 2026-11-21: part A (model, document store, import, playback, audio,
+engine API) and part B (panel, point editing, clipboard, arranger, handbook; decisions 10 to
+13 and the last section). Plan §5.3, §9, §10.2, §12.2.
 
 ## Context
 
@@ -151,8 +151,8 @@ jump takes about 10 ms; it is not sample-accurate (not needed for faders). After
 gains **snap** to the value at the cue's position (no ramp from the old value), so a seek, a
 loop start or a re-cue starts at the right level. The audio crate keeps its own copy of the
 straight-line evaluation (it has no dependency on `model` or `playback`); a player test
-checks that both agree. The fader in the mixer panel doesn't move with automation (part B
-may show it).
+checks that both agree. The fader in the mixer panel doesn't move with automation (left out in part B, see
+the end).
 
 **9. Engine API** (`engine::automation`; for part B and tests). Reads return JSON, writes
 the binary update of `engine::protocol` like every write of the panels' API.
@@ -175,21 +175,60 @@ the binary update of `engine::protocol` like every write of the panels' API.
   `automation`, `automation_set`. Writes cue the playing music again.
 - The tempo lane uses the existing tempo operations (`inspect_set` with `tempo`, decision 4).
 
-## What part B must still do
+**10. Engine additions for the panel (part B).** `Engine::automation()` also answers what the
+panel draws on: `bars` (each master bar's length as `[n, d]`), `signatures` (its time
+signature, whose denominator is the beat the grid snaps to), `barIds`, `tracks` (track IDs by
+index) and `tempo` (the tempo changes in order: `id`, `bar`, `offset`, `beatsPerMinute`,
+`quartersPerMinute`, `beatUnit`, `ramp`). The tempo is still not a lane in the model
+(decision 4). Its writes go through `inspect_set` as planned, which gained two optional fields
+next to `tempo`: `tempoOffset` (`[n, d]` into the target's bar; the old operation only reached
+a bar's start) and `tempoChange` (the ID of the change to set, which then also moves to the
+target bar and offset, or to remove). The panel targets any bar through
+`EditorApi::setAtBar`, which makes a cursor target on the bar's ID.
 
-- The lane panel under the staves (time-aligned with the bars, see ADR 0004 for how panels
-  share the column x), a lane picker per track and for the master, the tempo shown as a lane
-  (Step and Linear only) next to the volume and pan lanes.
-- Point editing: draw, drag (bar/offset by snap grid, value with fine and coarse steps),
-  delete, shape change per point, numeric entry (dB, pan, bar and offset), each edit as an
-  `automation_set` `put` while dragging only committed at the end (one undo step), ids kept.
-- Show the automated value in the mixer fader while playing (optional).
-- Copy and paste of automation together with the music (bar ranges paste the lanes'
-  points of the range, with the paste modes), duplicate/move a section in the arranger
-  moving its points (plan §5.2 "including tempo, time signatures and automation"; points are
-  anchored to bar IDs, so a bar move already moves them, a duplicate needs copies), and
-  deleting bars (hidden points stay in the lane until it is replaced).
-- Handbook page for lanes (EN and DE), shortcuts, whats-new; message catalog strings; the
-  Playwright suites.
+**11. Clipboard.** A clip of **whole bars** carries `Clip::automation`: per lane its target
+kind (master volume, track volume, track pan), the clip staff that stands for the track (the
+first copied staff of the track) and the points as offsets from the clip start with value and
+shape (copied tracks and the master only; part of a bar, and paste special, carry none). The
+text form appends them after the chords (older clips end earlier and read as without lanes).
+Paste maps a track's lane to the track of each target staff its clip staff goes to (fan-out
+and cross-track included; a repeat or fill lays the points out per copy) and writes whole
+lanes with `SetAutomationPoints` inside the paste's undo group: **insert** adds (points after
+the insertion move with their bars by themselves), **overwrite** drops the existing points of
+the pasted bars in the lanes the clip has points for and adds the new, **merge** keeps all and
+adds. Lanes the clip doesn't carry stay. Points are placed bar to bar by the clip's bar
+lengths, an offset past a shorter target bar goes to the bar's end.
+
+**12. Arranger.** Duplicating a section or bars adds copies of the points inside the range to
+the same lanes, anchored to the new bars (`Op::SetAutomationPoints` after the bars are
+inserted). Moving bars needs nothing (points hold bar IDs; tested). Deleting bars hides their
+points as decision 5 says and undo brings them back (tested); later writes of the lane keep the
+hidden points.
+
+**13. The panel** (`ui/src/automation/`; panel `automation`, bottom edge, tabbed after the
+track overview, **not shown in the default layout**, key F4). It has its own timeline of bars
+(section names, numbers, the cursor's bar and the playhead like the overview), zoomed with the
+buttons or Ctrl+wheel and scrolling to follow the cursor; **it is not aligned with the score's
+columns** (ADR 0004; not required). All bars have the same width and a place inside a bar is a
+share of it; curves are drawn linear in musical time. Lanes with points are shown, the others
+sit behind the "Lane" picker (a chosen empty lane is only a UI state until its first point;
+deleting the last point removes the stored lane). Editing: click adds (snap bar, beat, 1/8,
+1/16 or off; Shift frees it), drag moves in time and value with a preview and **one `put` on
+release** (ids kept; Ctrl/Alt fine steps; several selected points move together), Delete
+removes, shape by toolbar or context menu, numeric fields (value, bar, beat) for one point,
+arrows/Tab/Enter/Escape on the keyboard, Ctrl+Z/Y in the panel. The curves are drawn with
+`ui/src/automation/curve.ts`, a copy of `CurveShape::ease`; `ease-fixture.json` holds 32
+values that a Rust test (`engine::automation`) and `scripts/automation.mjs` check against the
+model and the TypeScript. The tempo lane is edited one point at a time (no multi-selection),
+offers Step and Linear, shows quarter notes per minute as its axis and the point's own beat
+unit in the BPM field, and keeps its first point at the start of the song. Tests:
+`npm run test:automation`, Rust tests in `edit/tests.rs` (clipboard, arranger, undo) and
+`api_tests.rs`.
+
+## Left out of part B
+
+- Showing the automated value moving on the mixer fader while playing (optional in the plan;
+  not simple, since the engine reports the playing position per bar only).
 - Open: ease-out shape, per-point merging for collaborators, plugin parameters as targets, the
-  GP5 "applies to all tracks" flags, whether GP's mix table transition is in quarter notes.
+  GP5 "applies to all tracks" flags, whether GP's mix table transition is in quarter notes,
+  curved tempo shapes (decision 4), a tempo lane that edits several points at once.

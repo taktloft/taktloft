@@ -427,6 +427,10 @@ exponential, S-curve), snap to grid, numeric entry, copy/paste together with the
 tempo lane uses the same editor (accelerando/ritardando as ramps, converted exactly by the
 tempo map, §10). Per-track volume, pan and plugin parameters use it too.
 
+Built 2026-11-21 ([ADR 0008](adr/0008-automation-lanes.md)): volume, pan and master lanes, the
+tempo on the same panel (step and linear), copy and paste and the arranger carry the points;
+plugin parameters and a moving mixer fader are not built.
+
 ### 5.4 Audio
 - **Multiple audio tracks**, sample-accurate alignment, per-track volume/pan/plugins.
 - **Alignment tools:** offset; **sync points** that bend the tempo map to a recording that wasn't

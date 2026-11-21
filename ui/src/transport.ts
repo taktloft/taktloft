@@ -8,6 +8,7 @@
 import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, SectionList, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "./i18n";
+import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
 
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
@@ -193,6 +194,19 @@ export interface SongInfo {
   dirty: boolean;
 }
 
+/** A write to a lane (`engine::automation::AutomationSet`). A point with an `id` keeps it. */
+export type AutomationSet =
+  | { op: "put"; target: LaneTarget; track?: string; points: AutomationPointSet[] }
+  | { op: "remove"; lane: string };
+
+export interface AutomationPointSet {
+  id?: string;
+  bar: number;
+  offset: Rat;
+  value: number;
+  shape: Shape;
+}
+
 /** The track overview (`engine::Engine::overview`): where each track plays, and the sections. */
 export interface Overview {
   bars: number;
@@ -331,6 +345,10 @@ export interface Transport {
   sections(): Promise<SectionList>;
   /** Which bars each track plays in, for the track overview. */
   overview(): Promise<Overview>;
+  /** The automation lanes, the bars they sit on and the tempo changes (`Engine::automation`). */
+  automation(): Promise<AutomationData>;
+  /** One change to a lane as one undo step (`Engine::automation_set`); the answer is an update. */
+  automationSet(request: AutomationSet): Promise<ArrayBuffer>;
 }
 
 /** The answer to `copy` (`Engine::copy`). */
@@ -562,6 +580,12 @@ class TauriTransport implements Transport {
   }
   async overview(): Promise<Overview> {
     return JSON.parse((await this.call("overview")) as string) as Overview;
+  }
+  async automation(): Promise<AutomationData> {
+    return JSON.parse((await this.call("automation")) as string) as AutomationData;
+  }
+  async automationSet(request: AutomationSet): Promise<ArrayBuffer> {
+    return this.bytesFrom(await this.call("automation_set", { request: JSON.stringify(request) }));
   }
   private bytesFrom(result: unknown): ArrayBuffer {
     if (result instanceof ArrayBuffer) return result;
@@ -881,6 +905,14 @@ class HttpTransport implements Transport {
     const response = await fetch("api/overview");
     if (!response.ok) throw new Error(`api/overview: ${response.status}`);
     return (await response.json()) as Overview;
+  }
+  async automation(): Promise<AutomationData> {
+    const response = await fetch("api/automation");
+    if (!response.ok) throw new Error(`api/automation: ${response.status}`);
+    return (await response.json()) as AutomationData;
+  }
+  async automationSet(request: AutomationSet): Promise<ArrayBuffer> {
+    return (await this.post("api/automation/set", request)).arrayBuffer();
   }
   async sections(): Promise<SectionList> {
     const response = await fetch("api/sections");

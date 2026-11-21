@@ -32,6 +32,9 @@ Studio:
   Spur](/de/getting-started/inspector/), samt Spurenliste.
 - Das [**Mischpult**](/de/getting-started/play/#spuren-mischen) unten (<kbd>F8</kbd>).
 - Die **Spurübersicht** liegt als Reiter beim Mischpult (<kbd>F9</kbd>), siehe unten.
+- Der Bereich **Automation** (<kbd>F4</kbd>) ist zunächst nicht sichtbar; öffne ihn mit seiner Taste
+  oder über das Menü Ansicht, dann liegt er ebenfalls als Reiter beim Mischpult:
+  [Automation](/de/how-to/automation/).
 
 Die Noten bleiben immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
 Wunsch anordnen; Taktloft merkt sich die Anordnung.
@@ -65,6 +68,7 @@ Tastaturbelegung funktionieren):
 | Inspektor | <kbd>F6</kbd> |
 | Mischpult | <kbd>F8</kbd> |
 | Spurübersicht | <kbd>F9</kbd> |
+| Automation | <kbd>F4</kbd> |
 
 Eine Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im

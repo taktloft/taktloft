@@ -141,7 +141,11 @@ fn points(score: &model::Score, json: &[PointJson]) -> Result<Vec<PointAt>, Erro
 }
 
 impl Engine {
-    /// All automation lanes: `{"lanes": [{"id", "target", "track", "trackIndex", "unit",
+    /// All automation lanes and what the lane panel draws them on: `{"bars": [[n, d], ...]
+    /// (each master bar's length in whole notes), "barIds", "tracks" (the track IDs), "signatures": [[n, d], ...] (its time
+    /// signature), "tempo": [{"id", "bar", "offset": [n, d],
+    /// "beatsPerMinute", "quartersPerMinute", "beatUnit": [n, d], "ramp"}] (the tempo
+    /// changes in order), "lanes": [{"id", "target", "track", "trackIndex", "unit",
     /// "min", "max", "points": [{"id", "bar", "barId", "offset": [n, d], "value",
     /// "shape"}]}]}`. `target` is `"masterVolume"`, `"trackVolume"` or `"trackPan"`; volumes
     /// are in dB (-60 to 6, the lane adds to the fader), pans -1 to 1 (the lane replaces the
@@ -149,8 +153,28 @@ impl Engine {
     /// `Score::tempo_changes`).
     pub fn automation(&self) -> String {
         let score = self.document.score();
-        json!({"lanes": score.automation.iter().map(|l| lane_json(l, score)).collect::<Vec<_>>()})
-            .to_string()
+        json!({
+            "lanes": score.automation.iter().map(|l| lane_json(l, score)).collect::<Vec<_>>(),
+            "bars": score.master_bars.iter().map(|b| {
+                let length = b.time_signature.bar_length();
+                json!([length.num(), length.den()])
+            }).collect::<Vec<_>>(),
+            "tracks": score.tracks.iter().map(|t| t.id.to_string()).collect::<Vec<_>>(),
+            "barIds": score.master_bars.iter().map(|b| b.id.to_string()).collect::<Vec<_>>(),
+            "signatures": score.master_bars.iter().map(|b| {
+                json!([b.time_signature.numerator, b.time_signature.denominator])
+            }).collect::<Vec<_>>(),
+            "tempo": score.tempo_changes.iter().map(|c| json!({
+                "id": c.id.to_string(),
+                "bar": c.bar,
+                "offset": [c.offset.num(), c.offset.den()],
+                "beatsPerMinute": c.beats_per_minute,
+                "quartersPerMinute": c.quarters_per_minute,
+                "beatUnit": [c.beat_unit.num(), c.beat_unit.den()],
+                "ramp": c.ramp_to_next,
+            })).collect::<Vec<_>>(),
+        })
+        .to_string()
     }
 
     /// Changes a lane as one undo step and answers with the update. Refusals (a value out of

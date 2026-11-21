@@ -14,6 +14,7 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Akkorddiagramme](/de/how-to/chord-diagrams/)
 - [Liedtext](/de/how-to/lyrics/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
+- [Automation: Lautstärke, Panorama und Tempo im Zeitverlauf](/de/how-to/automation/)
 - [Swing und Grooves](/de/how-to/swing-and-grooves/)
 - [Verschiedene Taktarten pro Spur (Polymeter)](/de/how-to/polymeter/)
 - [Wiederholungen, Klammern und Sprünge](/de/how-to/repeats-and-jumps/)

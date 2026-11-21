@@ -16,7 +16,7 @@ and what Taktloft can't read from a file yet. Taktloft
 never changes a Guitar Pro file: **Save** asks for a `.tlft` name and writes a new file
 next to it ([save and restore](/how-to/save-and-restore/)). Volume and pan changes that a
 Guitar Pro file makes during the song (automation in 7 and 8, mix table changes in 5) are
-played as they are, but there is no panel to see or edit them yet.
+imported as [automation lanes](/how-to/automation/): you can see, edit and play them.
 
 ## What works differently
 

@@ -28,6 +28,8 @@ Taktloft's window has two layouts: **Studio**, with every panel around the score
   track](/getting-started/inspector/), including the track list.
 - The [**Mixer**](/getting-started/play/#mix-the-tracks) is along the bottom (<kbd>F8</kbd>).
 - The **Track overview** is tabbed with the mixer (<kbd>F9</kbd>), see below.
+- The **Automation** panel (<kbd>F4</kbd>) is not shown at first; open it with its key or the
+  View menu and it is tabbed with the mixer too: [automation](/how-to/automation/).
 
 The score is always in the middle and always in the main window. Everything else you can
 arrange to suit you; Taktloft remembers the arrangement.
@@ -57,6 +59,7 @@ the panel. Panels also have a key (function keys, so they work on every keyboard
 | Inspector | <kbd>F6</kbd> |
 | Mixer | <kbd>F8</kbd> |
 | Track overview | <kbd>F9</kbd> |
+| Automation | <kbd>F4</kbd> |
 
 Press a key to show the panel and move the focus into it. If the panel is shown but the
 focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in

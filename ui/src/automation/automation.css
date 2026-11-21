@@ -1,0 +1,259 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* The automation panel: a toolbar, and a scrolling table of lanes under a timeline of the
+   song's bars (section names, bar numbers), with the cursor's bar and the playhead marked. */
+
+.auto {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  font-size: 12px;
+}
+
+.au-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg1);
+}
+
+.au-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--muted);
+}
+
+.au-field input {
+  width: 64px;
+}
+
+.au-group {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.au-group button[aria-pressed="true"] {
+  background: var(--primary-soft);
+  color: var(--text);
+  box-shadow: inset 0 0 0 1px var(--primary-line);
+}
+
+.au-scroll {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+}
+
+.au-empty {
+  padding: 8px 12px;
+  color: var(--muted);
+}
+
+.au-table {
+  position: relative;
+  width: calc(var(--head) + var(--bars) * var(--bw) + 12px);
+  padding-bottom: 6px;
+}
+
+.au-row {
+  display: flex;
+}
+
+.au-sections {
+  height: 24px;
+}
+
+.au-numbers {
+  height: 16px;
+}
+
+.au-head {
+  position: sticky;
+  left: 0;
+  z-index: 3;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 var(--head);
+  width: var(--head);
+  padding: 0 8px;
+  background: var(--bg1);
+  border-right: 1px solid var(--line);
+  box-shadow: inset 3px 0 0 var(--lane-color, transparent);
+}
+
+.au-lane .au-head {
+  border-bottom: 1px solid var(--line);
+}
+
+.au-name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.au-range {
+  color: var(--faint);
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.au-remove {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.au-remove:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.au-cells {
+  position: relative;
+  flex: 0 0 calc(var(--bars) * var(--bw));
+}
+
+.au-section {
+  position: absolute;
+  top: 4px;
+  bottom: 2px;
+  overflow: hidden;
+  padding: 0 6px;
+  border-left: 2px solid var(--primary-line);
+  color: var(--muted);
+  font-size: 11px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.au-section b {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.au-number {
+  position: absolute;
+  padding-left: 3px;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 16px;
+  font-variant-numeric: tabular-nums;
+}
+
+.au-svg {
+  display: block;
+  flex: none;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg0, var(--bg1));
+  touch-action: none;
+  cursor: crosshair;
+}
+
+.au-svg:focus-visible,
+.au-point:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+.au-grid {
+  fill: none;
+  stroke: var(--line);
+  stroke-width: 1;
+}
+
+.au-grid.beat {
+  stroke-opacity: 0.45;
+}
+
+.au-neutral {
+  stroke: var(--faint);
+  stroke-dasharray: 3 3;
+  stroke-width: 1;
+}
+
+.au-curve {
+  fill: none;
+  stroke-width: 2;
+  pointer-events: none;
+}
+
+.au-point {
+  stroke: var(--bg1);
+  stroke-width: 1.5;
+  cursor: grab;
+}
+
+.au-point.selected {
+  stroke: var(--primary-text);
+  stroke-width: 2.5;
+}
+
+.au-drag {
+  fill: var(--text);
+  font-size: 11px;
+  pointer-events: none;
+}
+
+.au-marker {
+  position: absolute;
+  top: 40px;
+  bottom: 6px;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.au-cursor {
+  width: var(--bw);
+  box-shadow: inset 0 0 0 2px var(--primary-text);
+  border-radius: 3px;
+  opacity: 0.55;
+}
+
+.au-playing {
+  width: 2px;
+  margin-left: -1px;
+  background: var(--playhead);
+}
+
+.au-menu {
+  position: fixed;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  min-width: 140px;
+  padding: 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  box-shadow: 0 4px 14px rgb(0 0 0 / 0.35);
+}
+
+.au-menu button {
+  border: none;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+}
+
+.au-menu button:hover,
+.au-menu button:focus-visible {
+  background: var(--bg3);
+}

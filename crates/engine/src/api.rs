@@ -379,6 +379,12 @@ pub struct Changes {
     /// `null` removes the tempo change at the target's bar.
     #[serde(default, deserialize_with = "double_option")]
     pub tempo: Option<Option<TempoJson>>,
+    /// With `tempo`: where in the target's bar the change sits, in whole notes
+    /// (`[numerator, denominator]`; default the start of the bar). The tempo lane uses it.
+    pub tempo_offset: Option<[i64; 2]>,
+    /// With `tempo`: the ID of the tempo change to set or remove (a set moves it to the
+    /// target's bar and `tempo_offset`), instead of the one at the bar's position.
+    pub tempo_change: Option<IdText>,
     /// `null` removes the section that starts at the target's bar.
     #[serde(default, deserialize_with = "double_option")]
     pub section: Option<Option<SectionTextJson>>,
