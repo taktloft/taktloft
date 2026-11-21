@@ -499,9 +499,77 @@ fn a_sections_groove_round_trips() {
     let snapshot = doc.snapshot().unwrap();
     let bytes = write(&out(&snapshot, &[])).unwrap();
     let file = read(&bytes).unwrap();
-    // Still format level 2: an older level-2 build refuses the bar as written by a newer
-    // version instead of dropping the groove.
-    assert_eq!(file.manifest.level, 2);
+    // The groove needs no level of its own: a level-2 build refuses the bar as written by a
+    // newer version instead of dropping the groove (the document's level is higher now for
+    // the automation lanes, ADR 0008).
+    assert_eq!(file.manifest.level, document::FORMAT_LEVEL);
     let reopened = Document::open(&file.snapshot).unwrap();
     assert_eq!(reopened.score().sections[0].groove, Some(groove));
+}
+
+#[test]
+fn automation_lanes_round_trip_through_a_file() {
+    use model::{
+        AutomationLane, AutomationPoint, AutomationTarget, CurveShape, Id, KeySignature, MasterBar,
+        TripletFeel,
+    };
+    let bar = |counter: u32| MasterBar {
+        id: Id { origin: 0, counter },
+        time_signature: timing::TimeSignature {
+            numerator: 4,
+            denominator: 4,
+        },
+        key_signature: KeySignature {
+            accidentals: 0,
+            minor: false,
+        },
+        repeat_start: false,
+        repeat_end: None,
+        alternate_endings: 0,
+        targets: Vec::new(),
+        jumps: Vec::new(),
+        triplet_feel: TripletFeel::None,
+        double_bar: false,
+        free_time: false,
+    };
+    let mut score = Score {
+        master_bars: vec![bar(1), bar(2)],
+        ..Score::default()
+    };
+    score.automation.push(AutomationLane {
+        id: Id {
+            origin: 0,
+            counter: 10,
+        },
+        target: AutomationTarget::MasterVolume,
+        points: vec![
+            AutomationPoint {
+                id: Id {
+                    origin: 0,
+                    counter: 11,
+                },
+                bar: 0,
+                offset: timing::Rational::ZERO,
+                value: 0.0,
+                shape: CurveShape::Exponential,
+            },
+            AutomationPoint {
+                id: Id {
+                    origin: 0,
+                    counter: 12,
+                },
+                bar: 1,
+                offset: timing::Rational::new(1, 4),
+                value: -9.5,
+                shape: CurveShape::Step,
+            },
+        ],
+    });
+    let doc = Document::from_score(score).unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    let bytes = write(&out(&snapshot, &[])).unwrap();
+    let file = read(&bytes).unwrap();
+    let reopened = Document::open(&file.snapshot).unwrap();
+    assert_eq!(reopened.score().automation, doc.score().automation);
+    assert_eq!(reopened.score().automation[0].points.len(), 2);
 }

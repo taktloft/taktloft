@@ -240,6 +240,7 @@ pub fn fixture() -> Score {
 
     Score {
         mixer: Default::default(),
+        automation: Vec::new(),
         meta: Meta {
             title: "Fixture".to_string(),
             artist: "The Tests".to_string(),

@@ -23,9 +23,13 @@
 //! a [`curve::NoteCurve`] per note, which the player turns into pitch-bend and expression
 //! events.
 //!
+//! Automation lanes of volume and pan become curves in seconds on the same timeline
+//! ([`automation`]).
+//!
 //! Not yet: compiling per bar with a cache so an edit recompiles one bar, articulation maps
 //! for third-party instruments.
 
+pub mod automation;
 mod compile;
 pub mod curve;
 pub mod drums;

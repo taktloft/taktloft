@@ -181,6 +181,7 @@ pub fn score() -> Score {
     }
     Score {
         mixer: Default::default(),
+        automation: Vec::new(),
         meta: Meta {
             title: "Technique étude".into(),
             artist: "Taktloft".into(),

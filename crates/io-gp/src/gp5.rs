@@ -335,6 +335,7 @@ impl Gp5<'_> {
 
         let mut score = Score {
             mixer: Default::default(),
+            automation: Vec::new(),
             meta,
             master_bars: Vec::with_capacity(bar_count),
             sections: Vec::new(),

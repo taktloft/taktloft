@@ -13,7 +13,7 @@
 //!
 //! ```text
 //! Score
-//! ├─ meta, sections, tempo changes
+//! ├─ meta, sections, tempo changes, automation lanes (volume, pan)
 //! ├─ master_bars        shared by all tracks: time and key signature, repeats, endings
 //! └─ tracks
 //!    └─ staves          a piano has two; tuning and capo are per staff
@@ -36,11 +36,16 @@ use std::fmt;
 
 use timing::{Rational, TimeSignature};
 
+mod automation;
 mod chord;
 mod groove;
 mod lyrics;
 mod meter;
 
+pub use automation::{
+    AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
+    VOLUME_MAX_DB, VOLUME_MIN_DB,
+};
 pub use chord::{
     Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,
     name_from_pitches,
@@ -117,6 +122,9 @@ pub struct Score {
     pub sections: Vec<Section>,
     /// Ordered by position.
     pub tempo_changes: Vec<TempoChange>,
+    /// Volume and pan lanes (module `automation`), at most one per target, ordered by ID.
+    /// Lanes of tracks that don't exist are not listed.
+    pub automation: Vec<AutomationLane>,
     pub tracks: Vec<Track>,
     /// What the song says about how it sounds: mixer, plugin inserts, sound choices.
     pub mixer: Mixer,

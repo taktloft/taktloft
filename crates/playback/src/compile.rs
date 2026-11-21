@@ -10,6 +10,7 @@ use model::{
 };
 use timing::Rational;
 
+use crate::automation::{self, AutomationCurve};
 use crate::curve::{NoteCurve, Vibrato, combine, strictly_rising};
 use crate::drums::drum_key;
 use crate::groove::BarFeel;
@@ -71,6 +72,9 @@ pub struct Performance {
     pub bar_seconds: Vec<f64>,
     pub tempo: TempoMap,
     pub parts: Vec<Part>,
+    /// The volume and pan lanes of the score in seconds on the performance timeline, one
+    /// curve per lane that has points ([`automation`]).
+    pub automation: Vec<AutomationCurve>,
     /// Time signature beats of each master bar, for the metronome: (beats, beat length).
     beats: Vec<(u32, Rational)>,
 }
@@ -250,6 +254,7 @@ impl Performance {
             .enumerate()
             .map(|(i, track)| compile_track(score, i, track, &bars, &tempo))
             .collect();
+        let automation = automation::compile(score, &bars, &tempo);
         let beats = score
             .master_bars
             .iter()
@@ -274,6 +279,7 @@ impl Performance {
             bar_seconds,
             tempo,
             parts,
+            automation,
             beats,
         }
     }

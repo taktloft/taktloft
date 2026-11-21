@@ -806,7 +806,7 @@ impl Engine {
                     changed_natural.extend(changed.iter().copied());
                     columns.extend(changed);
                 }
-                Change::Tempo | Change::Meta | Change::Mixer => {}
+                Change::Tempo | Change::Automation | Change::Meta | Change::Mixer => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
                     reset = true;
                     break;
