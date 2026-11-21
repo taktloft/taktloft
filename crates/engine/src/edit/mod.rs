@@ -24,7 +24,8 @@
 //! 44  u32  tail length
 //! 48  u32  0 (reserved)
 //! 52  tail: [Selection if SELECTION][MoveTarget if code = MoveNote]
-//!           [section id, bar id before if code is a Section code][UTF-8 text if TEXT]
+//!           [section id, bar id before if code is a Section code][PasteOptions if OPTIONS]
+//!           [UTF-8 text if TEXT]
 //! ```
 //!
 //! Selection (also in updates and in `copy`): `id start bar, id start beat (FF = bar start),
@@ -33,6 +34,12 @@
 //! u16, zero padding to a multiple of four`.
 //!
 //! MoveTarget: `id bar, id beat (FF = end slot), u8 voice, u8 string, u8 fret, u8 0`.
+//!
+//! PasteOptions (a paste without them pastes everything once, from the cursor's staff on):
+//! `u8 what (0 all, 1 rhythm, 2 pitches, 3 effects, 4 dynamics), u8 flags (1 = keep pitch), i8
+//! octaves, u8 0, u16 repeat, u16 fill bars, u16 piece count, u16 remap count, u16 staff
+//! count, u16 0, pieces × u16, remap × (u16 from, u16 to), staves × id, zero padding to a
+//! multiple of four`. The mode (insert, overwrite, merge) is `a`.
 //!
 //! The keyboard rules are in `entry.rs`, copy and paste in `clipboard.rs`, bars and
 //! sections in `arranger.rs`.
@@ -45,6 +52,7 @@ mod clipboard;
 mod cursor;
 mod entry;
 mod lyrics;
+mod paste;
 mod selection;
 mod targets;
 #[cfg(test)]
@@ -53,6 +61,7 @@ mod tests;
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES};
+pub use paste::{PasteOptions, PasteWhat};
 pub(crate) use selection::master_range;
 pub(crate) use targets::{
     beats as target_beats, entry_duration as entry_duration_at, master_index, notes as target_notes,
@@ -68,6 +77,7 @@ pub const FLAG_SELECTION: u8 = 1;
 pub const FLAG_TEXT: u8 = 2;
 pub const FLAG_KEEP_FRET: u8 = 4;
 pub const FLAG_AFTER: u8 = 8;
+pub const FLAG_OPTIONS: u8 = 16;
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 #[repr(u8)]
@@ -212,6 +222,8 @@ pub struct EditCommand {
     pub selection: Option<Selection>,
     pub target: Option<MoveTarget>,
     pub section: Option<SectionTail>,
+    /// Paste: what to paste and where (see [`PasteOptions`]).
+    pub paste: Option<PasteOptions>,
     pub text: Option<String>,
 }
 
@@ -228,6 +240,7 @@ impl EditCommand {
             selection: None,
             target: None,
             section: None,
+            paste: None,
             text: None,
         }
     }
@@ -274,6 +287,12 @@ pub enum Problem {
     RegionRemainder = 22,
     /// Inserting or deleting bars would cut a track's own meter in two.
     RegionInside = 23,
+    /// A paste into another instrument left out notes that have no string on the target (the
+    /// detail is how many).
+    NotesDropped = 24,
+    /// A paste into another instrument moved notes by octaves to bring them into the
+    /// instrument's range (the detail is how many).
+    NotesShifted = 25,
 }
 
 /// What a command did.
@@ -467,7 +486,7 @@ pub fn decode_edit(bytes: &[u8]) -> Option<EditCommand> {
     let mut r = Reader { bytes, at: 1 };
     let code = EditCode::from_u8(r.u8()?)?;
     let flags = r.u8()?;
-    if flags & !15 != 0 {
+    if flags & !31 != 0 {
         return None;
     }
     let voice = r.u8()?;
@@ -500,6 +519,7 @@ pub fn decode_edit(bytes: &[u8]) -> Option<EditCommand> {
         selection: None,
         target: None,
         section: None,
+        paste: None,
         text: None,
     };
     if flags & FLAG_SELECTION != 0 {
@@ -529,6 +549,9 @@ pub fn decode_edit(bytes: &[u8]) -> Option<EditCommand> {
             before: r.id()?,
         });
     }
+    if flags & FLAG_OPTIONS != 0 {
+        command.paste = Some(PasteOptions::read(&mut r)?);
+    }
     if flags & FLAG_TEXT != 0 {
         let rest = r.take(bytes.len() - r.at)?;
         command.text = Some(String::from_utf8(rest.to_vec()).ok()?);
@@ -554,6 +577,10 @@ pub fn encode_edit(command: &EditCommand) -> Vec<u8> {
     if let Some(section) = &command.section {
         put_id(&mut tail, Some(section.section));
         put_id(&mut tail, section.before);
+    }
+    if let Some(options) = &command.paste {
+        flags |= FLAG_OPTIONS;
+        options.encode(&mut tail);
     }
     if let Some(text) = &command.text {
         flags |= FLAG_TEXT;

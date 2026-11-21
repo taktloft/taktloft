@@ -41,7 +41,8 @@
 //!                                  in the background)
 //! POST /api/copy                   a selection (binary, `engine::edit`) → copies it into the
 //!                                  engine's clipboard; {"text": ASCII tab, "bars": n,
-//!                                  "staves": n}, or 400 if there is nothing to copy
+//!                                  "staves": n, "kinds": [..], "pieces": [..]}, or 400 if
+//!                                  there is nothing to copy
 //! GET  /api/editor-info            {"maxFret": n, "nativeExtension": "taktloft"}
 //! POST /api/inspect                {"cursor": …} or {"selection": …} → what the inspector shows,
 //!                                  JSON (`engine::api`; values that differ are "mixed")

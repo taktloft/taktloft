@@ -16,7 +16,9 @@ abgelehnt. <kbd>↑</kbd> <kbd>↓</kbd> gehen durch die Noten des Schlags, von 
 
 Alle anderen Tasten wirken wie bei Saiten: [Tabulatur eingeben](/de/how-to/enter-tab/). Um einen
 Groove aus Teilen zu bauen, kopiere ein Muster und [verschmelze](/de/how-to/copy-and-paste/#einfügemodi)
-es.
+es. Mit [Inhalte einfügen](/de/how-to/copy-and-paste/#inhalte-einfügen) kannst du nur einzelne
+Instrumente einfügen (etwa Bassdrum und Snare), Takte mit einem Muster füllen und ein
+Instrument umbelegen, zum Beispiel die geschlossene Hi-Hat auf das Ride.
 
 ## Das Schlagzeug-Raster
 

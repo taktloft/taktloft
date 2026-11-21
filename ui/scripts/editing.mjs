@@ -296,6 +296,132 @@ check("undo brings it back", (await bars()) === n);
   check("undo takes the lyrics back", (await lyricsAt()).lyrics.every((l) => l === ""), (await lyricsAt()).lyrics);
 }
 
+// ---- Paste special ------------------------------------------------------------------------------
+{
+  /** The tab beats of a model staff's bar: rest or the frets, left to right. */
+  const tabBeats = (column, model) =>
+    page.evaluate(
+      ([column, model]) => {
+        const v = window.taktloft.view;
+        const c = v.columns.get(column);
+        return c.beats
+          .filter((b) => b.staff === model && b.voice === 0)
+          .sort((a, b) => a.x - b.x)
+          .map((b) => (b.rest ? "r" : Array.from({ length: b.noteCount }, (_, k) => c.notes[b.firstNote + k].fret).join("/")));
+      },
+      [column, model],
+    );
+  /** Copies one bar of one track (only its staff when `alone`). */
+  const copyBar = async (track, bar, alone = true) => {
+    await page.evaluate(([t, b, alone]) => {
+      const api = window.taktloft.editorApi;
+      api.goTo(t, b);
+      api.selectBars(b + 1, b + 1);
+      const view = window.taktloft.view;
+      if (alone) view.selection.staves = [t, t];
+      document.getElementById("message-text").textContent = "";
+    }, [track, bar, alone]);
+    await key("Control+c");
+    await page.waitForFunction(() => /copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 });
+  };
+  const dialog = page.locator("dialog.paste-special[open]");
+  const openDialog = async () => {
+    await key("Control+Shift+M");
+    await dialog.waitFor({ timeout: 5000 });
+  };
+  const goTo = (track, bar) => page.evaluate(([t, b]) => window.taktloft.editorApi.goTo(t, b), [track, bar]);
+  // The bar of guitar 1 with the dotted rhythm and a rest (five beats), and the bars around it.
+  const dottedBar = await page.evaluate(() => {
+    const v = window.taktloft.view;
+    for (let c = 1; c < 24; c++) {
+      const list = v.columns.get(c)?.beats.filter((b) => b.staff === 0 && b.voice === 0) ?? [];
+      if (list.length === 5 && list.some((b) => b.rest)) return c;
+    }
+    return -1;
+  });
+  check("the demo's dotted bar is there", dottedBar > 0, dottedBar);
+  const source = await tabBeats(dottedBar, 0);
+
+  // Rhythm only: the dotted bar's rhythm onto the eight eighths before it.
+  await copyBar(0, dottedBar);
+  const target = dottedBar - 1;
+  const targetBefore = await tabBeats(target, 0);
+  await goTo(0, target);
+  await openDialog();
+  check("Ctrl+Shift+M opens the paste special dialog", (await dialog.count()) === 1);
+  check("the dialog's first field has the focus", await page.evaluate(() => document.activeElement?.id === "paste-special-what"));
+  await page.selectOption("#paste-special-what", "1");
+  check("with rhythm only the mode is off", await page.locator("input[name=paste-mode]").first().isDisabled());
+  await key("Enter");
+  await page.waitForTimeout(300);
+  await settle();
+  check("Enter pastes and closes the dialog", (await dialog.count()) === 0);
+  const rhythmOnly = await tabBeats(target, 0);
+  // Four beats of the clip sound: the first four notes of the target go onto them.
+  const wanted = [targetBefore[0], targetBefore[1], "r", targetBefore[2], targetBefore[3]];
+  check("rhythm only: the clip's beats, the target's notes", JSON.stringify(rhythmOnly) === JSON.stringify(wanted), { source, targetBefore, rhythmOnly });
+  await key("Control+z");
+  check("Ctrl+Z takes rhythm only back in one step", JSON.stringify(await tabBeats(target, 0)) === JSON.stringify(targetBefore));
+  await goTo(0, target);
+  await openDialog();
+  check("the dialog remembers what you chose", (await page.inputValue("#paste-special-what")) === "1");
+  await key("Escape");
+  check("Esc cancels the dialog", (await dialog.count()) === 0);
+  check("Esc in the dialog changes nothing", JSON.stringify(await tabBeats(target, 0)) === JSON.stringify(targetBefore));
+
+  // Fan-out: the dotted bar into guitar 1 and guitar 2 in the bar after it, one undo step.
+  await copyBar(0, dottedBar);
+  const after = dottedBar + 1;
+  const guitar1Before = await tabBeats(after, 0);
+  const guitar2Before = await tabBeats(after, 1);
+  await goTo(0, after);
+  await openDialog();
+  await page.selectOption("#paste-special-what", "0");
+  await page.locator(".paste-special-tracks input[type=checkbox]").nth(1).check();
+  await key("Enter");
+  await page.waitForTimeout(300);
+  await settle();
+  const one = await tabBeats(after, 0);
+  const two = await tabBeats(after, 1);
+  check("fan-out pastes into both guitars", JSON.stringify(one) === JSON.stringify(source) && JSON.stringify(two) === JSON.stringify(source), { source, one, two });
+  await key("Control+z");
+  check("one undo takes both back", JSON.stringify(await tabBeats(after, 1)) === JSON.stringify(guitar2Before) && JSON.stringify(await tabBeats(after, 0)) === JSON.stringify(guitar1Before));
+
+  // Fill: the dotted bar over four bars, the fifth stays.
+  await copyBar(0, dottedBar);
+  const first = dottedBar + 1;
+  const fifth = await tabBeats(first + 4, 0);
+  await goTo(0, first);
+  await openDialog();
+  await page.selectOption("#paste-special-what", "0");
+  await page.fill("#paste-special-fill", "4");
+  await key("Enter");
+  await page.waitForTimeout(300);
+  await settle();
+  const filled = await Promise.all([0, 1, 2, 3].map((k) => tabBeats(first + k, 0)));
+  check("fill 4 bars repeats the clip", filled.every((b) => JSON.stringify(b) === JSON.stringify(source)), filled);
+  check("the fill stops at its fourth bar", JSON.stringify(await tabBeats(first + 4, 0)) === JSON.stringify(fifth));
+  await key("Control+z");
+
+  // Drums: the dialog lists the pieces of a drum clip.
+  await copyBar(3, dottedBar);
+  await goTo(3, dottedBar);
+  await openDialog();
+  const rows = await page.locator(".paste-special-piece").count();
+  check("a drum clip shows its pieces", rows >= 3 && (await page.locator(".paste-special-drums").isVisible()), rows);
+  check("a drum clip hides the string options", !(await page.locator(".paste-special-strings").isVisible()));
+  check("the remap offers the kit's other pieces", (await page.locator(".paste-special-remap").first().locator("option").count()) >= 4);
+  await key("Escape");
+  check("a melodic clip shows the string options", await (async () => {
+    await copyBar(0, dottedBar);
+    await goTo(0, target);
+    await openDialog();
+    const shown = (await page.locator(".paste-special-strings").isVisible()) && !(await page.locator(".paste-special-drums").isVisible());
+    await key("Escape");
+    return shown;
+  })());
+}
+
 // ---- Keystroke latency ----------------------------------------------------------------------------
 const latency = await page.evaluate(async () => {
   const v = window.taktloft.view;

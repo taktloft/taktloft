@@ -472,6 +472,7 @@ export const EDIT_SELECTION = 1;
 export const EDIT_TEXT = 2;
 export const EDIT_KEEP_FRET = 4;
 export const EDIT_AFTER = 8;
+export const EDIT_OPTIONS = 16;
 
 /** Where the cursor is. `beat: null` is the end slot of the voice. `string` 255: none. */
 export interface CursorRef {
@@ -509,8 +510,46 @@ export interface EditCommand {
   target?: { bar: Id; beat: Id | null; voice: number; string: number; fret: number };
   /** The section commands: the section, and the bar a copy or move goes in front of (null: the end). */
   section?: { section: Id; before: Id | null };
+  /** Paste: what to paste and where (paste special); without it, everything once from the cursor's staff. */
+  paste?: PasteOptions;
   /** Paste: the system clipboard's text. */
   text?: string;
+}
+
+/** What a paste writes: 0 everything, 1 rhythm, 2 pitches, 3 effects, 4 dynamics. */
+export type PasteWhat = 0 | 1 | 2 | 3 | 4;
+
+/** The options of a paste (`crates/engine/src/edit/paste.rs`). */
+export interface PasteOptions {
+  what: PasteWhat;
+  /** How often the clip is pasted one after the other (1: once). */
+  repeat: number;
+  /** Fill this many bars with the clip, repeated and cut at the end (0: no fill). */
+  fillBars: number;
+  /** Between fretted staves: keep the pitch (find strings and frets) instead of the fret shape. */
+  keepPitch: boolean;
+  /** Octaves added when pitches are converted. */
+  octaves: number;
+  /** Drums: only these pieces of the clip (none: all). */
+  pieces: number[];
+  /** Drums: pieces pasted as other pieces, [from, to]. */
+  remap: [number, number][];
+  /** The staves to paste into (none: the cursor's staff and those after it). */
+  staves: Id[];
+}
+
+/** The paste options in the binary form of a command's tail. */
+function encodePasteOptions(o: PasteOptions): number[] {
+  const out: number[] = [o.what, o.keepPitch ? 1 : 0, o.octaves & 0xff, 0];
+  for (const value of [o.repeat, o.fillBars, o.pieces.length, o.remap.length, o.staves.length, 0]) putU16(out, value);
+  for (const piece of o.pieces) putU16(out, piece);
+  for (const [from, to] of o.remap) {
+    putU16(out, from);
+    putU16(out, to);
+  }
+  for (const staff of o.staves) putId(out, staff);
+  while (out.length % 4 !== 0) out.push(0);
+  return out;
 }
 
 function putId(out: number[], id: Id | null): void {
@@ -555,6 +594,10 @@ export function encodeEdit(c: EditCommand): Uint8Array {
   if (c.section) {
     putId(tail, c.section.section);
     putId(tail, c.section.before);
+  }
+  if (c.paste) {
+    flags |= EDIT_OPTIONS;
+    tail.push(...encodePasteOptions(c.paste));
   }
   if (c.text !== undefined) {
     flags |= EDIT_TEXT;

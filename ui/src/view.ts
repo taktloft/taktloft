@@ -24,6 +24,7 @@ import {
   idText,
   type Note,
   parseIdText,
+  type PasteOptions,
   sameId,
   type SelectionRef,
   START,
@@ -1536,7 +1537,15 @@ export class ScoreView {
   edit(
     code: EditCode,
     eventTime: number,
-    options: { a?: number; b?: number; c?: number; flags?: number; selection?: boolean; text?: string } = {},
+    options: {
+      a?: number;
+      b?: number;
+      c?: number;
+      flags?: number;
+      selection?: boolean;
+      text?: string;
+      paste?: PasteOptions;
+    } = {},
   ): Promise<void> {
     // The selection is the one at the time of the call: the caller may clear it at once.
     const selection = options.selection ? this.selectionRef() : null;
@@ -1546,6 +1555,7 @@ export class ScoreView {
       const command: EditCommand = { code, cursor, a: options.a, b: options.b, c: options.c, flags: options.flags };
       if (selection) command.selection = selection;
       if (options.text !== undefined) command.text = options.text;
+      if (options.paste) command.paste = options.paste;
       return command;
     }, eventTime);
   }

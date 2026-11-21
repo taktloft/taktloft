@@ -7,6 +7,15 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Copy and paste v2: **Paste special** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) pastes
+  only the rhythm, the pitches and frets, the effects and articulations, or the dynamics of a
+  copy onto what is already there; repeats a copy or fills a number of bars with it; pastes into
+  several tracks at once; for drums, leaves pieces out, clears only the pasted pieces when it
+  overwrites, and remaps pieces (hi-hat to ride). Between fretted staves of different tunings and
+  between strings and keys you can keep the pitch (Taktloft finds strings and frets, and moves
+  notes by octaves into range) or the fret shape; notes on strings the target lacks are left out
+  with a message instead of landing on strings that don't exist
+  ([Paste special](/how-to/copy-and-paste/#paste-special)).
 - Polymeter: a track can have its **own meter** for a range of bars, for example a guitar in 7/8
   over drums in 4/4. In the inspector's **Bar** group, **Meter of this track** makes one over the
   selected bars (the track's notes flow over the new bar lines, split with ties), changes the time

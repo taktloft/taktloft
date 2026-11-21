@@ -151,6 +151,7 @@ const other: Item[] = [
   { label: () => m.cmdPaste(), icon: "clipboard-paste", shortcut: "Ctrl+V", run: "paste" },
   { label: () => m.cmdPasteInsert(), icon: "clipboard-plus", shortcut: "Ctrl+Shift+V", run: "pasteInsert" },
   { label: () => m.cmdPasteMerge(), icon: "merge", shortcut: "Ctrl+M", run: "pasteMerge" },
+  { label: () => m.cmdPasteSpecial(), icon: "clipboard-list", shortcut: "Ctrl+Shift+M", run: "pasteSpecial" },
   { label: () => m.cmdUndo(), icon: "undo-2", shortcut: "Ctrl+Z", run: "undo" },
   { label: () => m.cmdRedo(), icon: "redo-2", shortcut: "Ctrl+Y", run: "redo" },
 ];
