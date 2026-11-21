@@ -19,6 +19,7 @@ use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
 mod clap;
+mod midi;
 mod scan;
 mod vst3;
 mod window;

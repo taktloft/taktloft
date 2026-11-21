@@ -61,7 +61,18 @@ pub struct GuitarInstrument {
     strings: u8,
     scratch: Vec<guitar::Event>,
     mono: Vec<f32>,
+    /// Expression changes of the block: (frame, gain), in order. Never grows past its capacity.
+    levels: Vec<(u32, f32)>,
+    /// The gain now and the one it glides to.
+    gain: f32,
+    target: f32,
+    /// Per-sample step of the glide to a new gain, from the sample rate.
+    smoothing: f32,
 }
+
+/// How long the gain takes to settle on a new expression value, in seconds: slow enough not
+/// to click, fast enough to follow a fade written as steps.
+const GAIN_GLIDE: f32 = 0.004;
 
 impl GuitarInstrument {
     pub fn new(setup: &Setup, sample_rate: u32) -> GuitarInstrument {
@@ -78,6 +89,10 @@ impl GuitarInstrument {
             settling: false,
             scratch: Vec::with_capacity(SCRATCH),
             mono: vec![0.0; audio::MAX_BLOCK],
+            levels: Vec::with_capacity(SCRATCH),
+            gain: 1.0,
+            target: 1.0,
+            smoothing: 1.0 - (-1.0 / (GAIN_GLIDE * sample_rate as f32)).exp(),
         }
     }
 
@@ -114,6 +129,7 @@ impl Processor for GuitarInstrument {
     ) {
         let table = actions.and_then(|a| a.downcast_ref::<GuitarActions>());
         self.scratch.clear();
+        self.levels.clear();
         for event in events {
             match event.kind {
                 EventKind::Action { index } => {
@@ -125,7 +141,17 @@ impl Processor for GuitarInstrument {
                         });
                     }
                 }
+                EventKind::Expression { value, .. } => {
+                    let level = (event.frame, value.clamp(0.0, 1.0));
+                    if self.levels.len() < self.levels.capacity() {
+                        self.levels.push(level);
+                    } else {
+                        // A full block: the last change is the one that counts.
+                        self.target = level.1;
+                    }
+                }
                 EventKind::AllNotesOff => {
+                    self.levels.push((event.frame, 1.0));
                     self.settling = self.amp.is_some();
                     for string in 0..self.strings {
                         for action in [
@@ -143,16 +169,32 @@ impl Processor for GuitarInstrument {
                         }
                     }
                 }
-                // MIDI notes are for the SoundFont.
+                // MIDI notes are for the SoundFont and plugins, and so are pitch bends: the
+                // guitar gets its bends, slides, vibrato and whammy as glide and vibrato
+                // actions on the strings.
                 EventKind::NoteOn { .. }
                 | EventKind::NoteOff { .. }
-                | EventKind::PitchBend { .. }
-                | EventKind::Expression { .. } => {}
+                | EventKind::PitchBend { .. } => {}
             }
         }
         let frames = left.len().min(self.mono.len());
         let mono = &mut self.mono[..frames];
         self.guitar.process(&self.scratch, mono);
+        // Expression is the track's volume knob, before the amp.
+        if self.gain != 1.0 || self.target != 1.0 || !self.levels.is_empty() {
+            let mut next = 0;
+            for (i, x) in mono.iter_mut().enumerate() {
+                while next < self.levels.len() && self.levels[next].0 as usize <= i {
+                    self.target = self.levels[next].1;
+                    next += 1;
+                }
+                self.gain += (self.target - self.gain) * self.smoothing;
+                *x *= self.gain;
+            }
+            if (self.target - self.gain).abs() < 1e-4 {
+                self.gain = self.target;
+            }
+        }
         if let Some(amp) = &mut self.amp {
             amp.process(mono);
             // After a stop or a seek the old sound must not leak into what plays next: once it
@@ -190,6 +232,7 @@ pub fn sequence(
     sequence_events(
         performance.setup.tuning.len() as u8,
         &performance.events,
+        &[],
         frames,
         looping,
         lead,
@@ -259,6 +302,7 @@ pub fn resume(events: &[(u64, u8, Action)], start: u64, sample_rate: u32) -> Str
 pub fn sequence_events(
     strings: u8,
     events_in: &[(u64, u8, Action)],
+    levels_in: &[(u64, f32)],
     frames: u64,
     looping: Option<(u64, u64)>,
     lead: u64,
@@ -266,6 +310,13 @@ pub fn sequence_events(
     let mut table = Vec::with_capacity(events_in.len() + 2 * usize::from(strings));
     let mut events = Vec::with_capacity(table.capacity());
     let end = looping.map_or(u64::MAX, |(end, _)| end);
+    // Expression changes (a fade), early by `lead` like the actions: the gain comes before
+    // the amp, too.
+    let mut levels: Vec<(u64, f32)> = levels_in
+        .iter()
+        .filter(|l| l.0 < end)
+        .map(|&(frame, value)| (frame.saturating_sub(lead), value))
+        .collect();
     for &(frame, string, action) in events_in {
         if frame >= end {
             break;
@@ -288,7 +339,22 @@ pub fn sequence_events(
                     table.push((string, action));
                 }
             }
+            if !levels.is_empty() {
+                // A fade doesn't carry over the loop.
+                levels.push((at, 1.0));
+            }
             if lead > 0 {
+                // The loop's first levels, early enough for the next pass.
+                let first = levels_in.partition_point(|l| l.0 < wrap);
+                for &(frame, value) in &levels_in[first..] {
+                    if frame >= wrap + lead || frame >= end {
+                        break;
+                    }
+                    if frame.saturating_sub(lead) >= wrap {
+                        continue;
+                    }
+                    levels.push(((end + frame - wrap).saturating_sub(lead).max(at + 1), value));
+                }
                 // The loop's first events, early enough for the next pass.
                 let first = events_in.partition_point(|e| e.0 < wrap);
                 for &(frame, string, action) in &events_in[first..] {
@@ -315,4 +381,159 @@ pub fn sequence_events(
         length,
         looping.map(|(_, wrap)| wrap),
     )
+    .with_expression(levels)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use guitar::{Attack, Kind, Mute, Touch};
+
+    const RATE: u32 = 48_000;
+    const BLOCK: usize = 256;
+
+    fn setup() -> Setup {
+        Setup::new(Kind::Guitar, vec![40, 45, 50, 55, 59, 64])
+    }
+
+    fn pluck(pitch: f32) -> Action {
+        Action::Pluck {
+            pitch,
+            velocity: 0.8,
+            attack: Attack::Pick,
+            mute: Mute::Open,
+            harmonic: 1,
+            upstroke: false,
+            touch: Touch::default(),
+        }
+    }
+
+    /// Plays `actions` (second, action on string 4; indices in the table are their order)
+    /// plus `controls` (second, event) for `seconds`, through the instrument's events.
+    fn play(actions: &[(f64, Action)], controls: &[(f64, EventKind)], seconds: f64) -> Vec<f32> {
+        let table = GuitarActions(actions.iter().map(|&(_, a)| (4, a)).collect());
+        let at = |t: f64| (t * f64::from(RATE)).round() as usize;
+        let mut all: Vec<(usize, EventKind)> = actions
+            .iter()
+            .enumerate()
+            .map(|(i, &(t, _))| (at(t), EventKind::Action { index: i as u32 }))
+            .chain(controls.iter().map(|&(t, k)| (at(t), k)))
+            .collect();
+        all.sort_by_key(|e| e.0);
+        let mut instrument = GuitarInstrument::new(&setup(), RATE);
+        let mut out = vec![0.0; at(seconds)];
+        let mut right = vec![0.0; BLOCK];
+        for (b, chunk) in out.chunks_mut(BLOCK).enumerate() {
+            let start = b * BLOCK;
+            let events: Vec<Event> = all
+                .iter()
+                .filter(|e| e.0 >= start && e.0 < start + chunk.len())
+                .map(|&(f, kind)| Event {
+                    frame: (f - start) as u32,
+                    kind,
+                })
+                .collect();
+            let n = chunk.len();
+            instrument.process_actions(&events, Some(&table), chunk, &mut right[..n]);
+        }
+        out
+    }
+
+    /// Fundamental by autocorrelation, searched between 250 and 520 Hz.
+    fn frequency(x: &[f32]) -> f64 {
+        let (lo, hi) = (RATE as usize / 520, RATE as usize / 250);
+        let corr = |lag: usize| -> f64 {
+            x[..x.len() - lag]
+                .iter()
+                .zip(&x[lag..])
+                .map(|(a, b)| f64::from(a * b))
+                .sum()
+        };
+        let best = (lo..hi)
+            .max_by(|&a, &b| corr(a).total_cmp(&corr(b)))
+            .unwrap();
+        f64::from(RATE) / best as f64
+    }
+
+    fn rms(x: &[f32]) -> f32 {
+        (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+    }
+
+    #[test]
+    fn a_glide_raises_the_pitch_of_the_string() {
+        // A bend of a whole tone (the engine's own glide, which the score compiler emits for
+        // bends, slides and the whammy bar) raises the frequency by about 12 %.
+        let out = play(
+            &[
+                (0.0, pluck(66.0)),
+                (
+                    0.2,
+                    Action::Glide {
+                        to: 68.0,
+                        frames: 4800,
+                        stepped: false,
+                    },
+                ),
+            ],
+            &[],
+            1.0,
+        );
+        let before = frequency(&out[RATE as usize / 10..RATE as usize / 5]);
+        let after = frequency(&out[RATE as usize * 6 / 10..RATE as usize * 8 / 10]);
+        let ratio = after / before;
+        assert!((ratio - 2f64.powf(2.0 / 12.0)).abs() < 0.04, "{ratio}");
+    }
+
+    #[test]
+    fn expression_is_a_gain_on_the_sound() {
+        let note = [(0.0, pluck(66.0))];
+        let loud = play(&note, &[], 0.6);
+        let half = play(
+            &note,
+            &[(
+                0.0,
+                EventKind::Expression {
+                    channel: 0,
+                    value: 0.5,
+                },
+            )],
+            0.6,
+        );
+        let window = RATE as usize / 10..RATE as usize / 2;
+        let ratio = rms(&half[window.clone()]) / rms(&loud[window]);
+        assert!((ratio - 0.5).abs() < 0.02, "{ratio}");
+        // A fade out to nothing silences the string.
+        let faded = play(
+            &note,
+            &[(
+                0.1,
+                EventKind::Expression {
+                    channel: 0,
+                    value: 0.0,
+                },
+            )],
+            0.6,
+        );
+        assert!(rms(&faded[RATE as usize / 4..RATE as usize / 2]) < 1e-4);
+    }
+
+    #[test]
+    fn a_stop_brings_the_expression_back_to_full() {
+        let out = play(
+            &[(0.0, pluck(66.0)), (0.5, pluck(66.0))],
+            &[
+                (
+                    0.0,
+                    EventKind::Expression {
+                        channel: 0,
+                        value: 0.0,
+                    },
+                ),
+                (0.4, EventKind::AllNotesOff),
+            ],
+            0.9,
+        );
+        assert!(rms(&out[RATE as usize / 10..RATE as usize / 4]) < 1e-4);
+        assert!(rms(&out[RATE as usize * 11 / 20..RATE as usize * 4 / 5]) > 1e-3);
+    }
 }

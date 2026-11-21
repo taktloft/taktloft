@@ -801,8 +801,39 @@ impl IEventListTrait for EventList {
 /// One parameter's value for a block (a single point at offset 0), or a sink that accepts
 /// and discards points (for the plugin's output changes).
 pub(crate) struct ParamQueue {
-    point: UnsafeCell<(ParamID, ParamValue)>,
+    point: UnsafeCell<QueuePoints>,
     sink: bool,
+}
+
+/// Points per parameter and block: more are folded into the last one.
+const QUEUE_POINTS: usize = 64;
+
+/// One parameter's points in a block, sorted by sample offset.
+struct QueuePoints {
+    id: ParamID,
+    len: usize,
+    points: [(i32, ParamValue); QUEUE_POINTS],
+}
+
+impl QueuePoints {
+    const EMPTY: QueuePoints = QueuePoints {
+        id: 0,
+        len: 0,
+        points: [(0, 0.0); QUEUE_POINTS],
+    };
+
+    /// Appends a point; at the same offset as the last one, or with the queue full, the
+    /// last point takes the value instead.
+    fn add(&mut self, offset: i32, value: ParamValue) {
+        match self.points[..self.len].last_mut() {
+            Some(last) if last.0 == offset => last.1 = value,
+            _ if self.len < QUEUE_POINTS => {
+                self.points[self.len] = (offset, value);
+                self.len += 1;
+            }
+            _ => self.points[QUEUE_POINTS - 1] = (offset, value),
+        }
+    }
 }
 
 // SAFETY: as for `EventList`: audio thread only, one process call at a time.
@@ -817,11 +848,15 @@ impl Class for ParamQueue {
 impl IParamValueQueueTrait for ParamQueue {
     unsafe fn getParameterId(&self) -> ParamID {
         // SAFETY: see the `Sync` impl.
-        unsafe { (*self.point.get()).0 }
+        unsafe { (*self.point.get()).id }
     }
 
     unsafe fn getPointCount(&self) -> int32 {
-        if self.sink { 0 } else { 1 }
+        if self.sink {
+            return 0;
+        }
+        // SAFETY: see the `Sync` impl.
+        unsafe { (*self.point.get()).len as int32 }
     }
 
     unsafe fn getPoint(
@@ -830,15 +865,20 @@ impl IParamValueQueueTrait for ParamQueue {
         sample_offset: *mut int32,
         value: *mut ParamValue,
     ) -> tresult {
-        if self.sink || index != 0 || sample_offset.is_null() || value.is_null() {
+        if self.sink || sample_offset.is_null() || value.is_null() {
             return kInvalidArgument;
         }
         // SAFETY: non-null out-pointers; see the `Sync` impl for the cell.
         unsafe {
-            *sample_offset = 0;
-            *value = (*self.point.get()).1;
+            let queue = &*self.point.get();
+            match usize::try_from(index) {
+                Ok(i) if i < queue.len => {
+                    (*sample_offset, *value) = queue.points[i];
+                    kResultOk
+                }
+                _ => kInvalidArgument,
+            }
         }
-        kResultOk
     }
 
     unsafe fn addPoint(
@@ -877,7 +917,7 @@ impl ParameterChanges {
             queues: (0..capacity)
                 .map(|_| {
                     ComWrapper::new(ParamQueue {
-                        point: UnsafeCell::new((0, 0.0)),
+                        point: UnsafeCell::new(QueuePoints::EMPTY),
                         sink: false,
                     })
                 })
@@ -890,7 +930,7 @@ impl ParameterChanges {
     pub(crate) fn output() -> ParameterChanges {
         ParameterChanges {
             queues: vec![ComWrapper::new(ParamQueue {
-                point: UnsafeCell::new((0, 0.0)),
+                point: UnsafeCell::new(QueuePoints::EMPTY),
                 sink: true,
             })],
             count: UnsafeCell::new(0),
@@ -904,20 +944,30 @@ impl ParameterChanges {
         unsafe { *self.count.get() = 0 };
     }
 
-    /// Sets `id` to `value` for this block (the latest value wins). Audio thread only.
+    /// Sets `id` to `value` from the start of this block (the latest value wins). Audio
+    /// thread only.
     pub(crate) fn set(&self, id: ParamID, value: ParamValue) {
+        self.add_point(id, 0, value);
+    }
+
+    /// Adds a point for `id` at `offset` frames into the block; points of one parameter must
+    /// come in order of offset. Audio thread only.
+    pub(crate) fn add_point(&self, id: ParamID, offset: i32, value: ParamValue) {
         // SAFETY: see the `Sync` impl; the queues' cells likewise.
         unsafe {
             let count = &mut *self.count.get();
             for q in &self.queues[..*count] {
-                let point = &mut *q.point.get();
-                if point.0 == id {
-                    point.1 = value;
+                let queue = &mut *q.point.get();
+                if queue.id == id {
+                    queue.add(offset, value);
                     return;
                 }
             }
             if *count < self.queues.len() {
-                *self.queues[*count].point.get() = (id, value);
+                let queue = &mut *self.queues[*count].point.get();
+                queue.id = id;
+                queue.len = 0;
+                queue.add(offset, value);
                 *count += 1;
             }
         }
@@ -1010,6 +1060,32 @@ mod tests {
             let mut out = [0u8; 8];
             stream.read(out.as_mut_ptr() as *mut c_void, 8, &mut n);
             assert_eq!((&out[..5], n), (&b"state"[..], 5));
+        }
+    }
+
+    #[test]
+    fn parameter_points_keep_their_sample_offsets() {
+        let changes = ParameterChanges::input(4);
+        changes.add_point(7, 0, 0.5);
+        changes.add_point(9, 10, 0.1);
+        changes.add_point(7, 32, 0.75);
+        changes.add_point(7, 32, 0.8);
+        // SAFETY: the queues are ours and nothing else touches them.
+        unsafe {
+            assert_eq!(changes.getParameterCount(), 2);
+            let queue = &*changes.queues[0].point.get();
+            assert_eq!(queue.id, 7);
+            assert_eq!(&queue.points[..queue.len], &[(0, 0.5), (32, 0.8)]);
+            let queue = &*changes.queues[1].point.get();
+            assert_eq!(&queue.points[..queue.len], &[(10, 0.1)]);
+        }
+        changes.clear();
+        changes.add_point(9, 3, 0.2);
+        // SAFETY: as above.
+        unsafe {
+            assert_eq!(changes.getParameterCount(), 1);
+            let queue = &*changes.queues[0].point.get();
+            assert_eq!((queue.id, queue.len), (9, 1));
         }
     }
 }

@@ -76,8 +76,14 @@ guitar sound and on every instrument that plays from the SoundFont:
 
 On the SoundFont, a bent note plays on its own channel of the instrument so that it doesn't
 bend the other notes of the track; a track with many bent notes at once may run out of free
-channels, and the last bends then move the whole track. Instrument plugins play trills, tremolo
-picking and harmonics, but not yet bends, slides, vibrato, the whammy bar or fades.
+channels, and the last bends then move the whole track.
+
+Instrument plugins play all of these too, as MIDI pitch bend and expression (CC 11). A CLAP
+instrument that takes MIDI gets them, with the bend range set to 12 semitones either way (RPN 0).
+A VST3 instrument gets them only if it maps pitch bend or expression to a parameter (its MIDI
+mapping); one that doesn't, plays the notes without bends, slides, vibrato, the whammy bar or
+fades. A VST3 instrument bends over its own bend range, usually 2 semitones, so large bends sound
+smaller than written unless you set its range to 12 semitones.
 
 ## Mix the tracks
 

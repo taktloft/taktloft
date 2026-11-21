@@ -2298,3 +2298,79 @@ fn audio_and_playback_agree_about_straight_lines() {
         assert!((out.pan[0] - want).abs() < 1e-6, "frame {frame}");
     }
 }
+
+/// Renders the first guitar track of `plan` from the start for `seconds`, through the graph.
+fn render_guitar(score: &Score, plan: &Plan, seconds: f64) -> Vec<f32> {
+    use audio::{Cue, Graph};
+
+    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+        panic!("not a guitar");
+    };
+    let rate = 48_000;
+    let track = Track {
+        name: "guitar".into(),
+        instrument: Box::new(guitar::GuitarInstrument::new(setup, rate)),
+        inserts: Vec::new(),
+        sequence: Sequence::default(),
+        gain: guitar::GUITAR_GAIN,
+    };
+    let mut graph = Graph::with_workers(vec![track], Vec::new(), 0);
+    let mut sequences = plan.sequences(score, f64::from(rate), &[]);
+    sequences.truncate(1);
+    graph.cue(&mut Cue {
+        sequences,
+        automation: Default::default(),
+        position: 0,
+        at: None,
+    });
+    graph.set_playing(true);
+    let mut left = vec![0.0; (seconds * f64::from(rate)) as usize];
+    let mut right = left.clone();
+    for (l, r) in left.chunks_mut(128).zip(right.chunks_mut(128)) {
+        graph.render(l, r);
+    }
+    left
+}
+
+#[test]
+fn a_fade_in_on_a_guitar_track_ramps_the_level_up() {
+    let score = score("gp/effects.gp");
+    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let part = &plan.timeline.performance.parts[0];
+    // The first note of a beat with a fade-in.
+    let note = part
+        .notes
+        .iter()
+        .find(|n| {
+            n.curve
+                .and_then(|c| part.curves.get(c as usize))
+                .is_some_and(|c| c.fades() && c.volume_at(0.0) < 0.01 && c.volume_at(1e3) > 0.99)
+        })
+        .expect("a fade-in in the file");
+    let rate = 48_000.0;
+    let seconds = note.start + note.length + 0.2;
+    let faded = render_guitar(&score, &plan, seconds);
+    // The same track without the fades.
+    let mut plain_plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    plain_plan.timeline.performance.parts[0].curves.clear();
+    let plain = render_guitar(&score, &plain_plan, seconds);
+    let rms = |x: &[f32], from: f64, to: f64| {
+        let x = &x[(from * rate) as usize..(to * rate) as usize];
+        (x.iter().map(|v| v * v).sum::<f32>() / x.len() as f32).sqrt()
+    };
+    let (a, b) = (note.start, note.start + note.length);
+    let quarter = note.length / 4.0;
+    let early = rms(&faded, a, a + quarter) / rms(&plain, a, a + quarter);
+    let late = rms(&faded, b - quarter, b) / rms(&plain, b - quarter, b);
+    assert!(early < 0.4, "start of the fade {early}");
+    assert!(
+        late > 0.6 && late > 1.8 * early,
+        "end of the fade {late} vs {early}"
+    );
+    // Before the fade nothing changes.
+    let before = rms(&faded, 0.0, a) / rms(&plain, 0.0, a).max(1e-9);
+    assert!(
+        (before - 1.0).abs() < 0.01 || rms(&plain, 0.0, a) < 1e-6,
+        "{before}"
+    );
+}

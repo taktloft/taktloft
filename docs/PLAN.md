@@ -1492,8 +1492,12 @@ couldn't run (no Actions minutes):
    inspector (PR #76).
 2. ✔ All GP techniques with playback: bends, whammy, slides, vibrato and fades as pitch-bend and
    expression curves on the SoundFont player; harmonics at their pitches; trills and tremolo
-   picking; bend and whammy presets (PR #77). Plugin instruments get no pitch bend or
-   expression yet.
+   picking; bend and whammy presets (PR #77). Plugin instruments get the bends and fades as MIDI
+   pitch bend and expression: CLAP instruments that take MIDI (bend range set to ±12 by RPN 0),
+   VST3 instruments only if they map pitch bend or CC 11 to a parameter (`IMidiMapping`), at
+   their own bend range. The guitar engine takes bends, slides, vibrato and the whammy bar as
+   glide and vibrato actions, and its fades (in, out, swell) as expression events, a gain before
+   the amp.
 3. ✔ Chord diagrams: model, import (GP5, GPIF), names and fretboards above the score, editor,
    "chord from the notes" (C) (PR #78).
 4. ✔ Lyrics: import, layout, entry mode (Shift+L), pasting a text (PR #79).
