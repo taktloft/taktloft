@@ -7,6 +7,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Swing and grooves: a section can have a groove that plays in all tracks: a swing amount (50 to
+  75 %, defined like a drum machine's: 66.7 % is the triplet feel) on eighths or sixteenths, and
+  one of eight groove templates (laid back, pushed, funk sixteenths, hip-hop, shuffle, bossa nova,
+  reggae, rock backbeat) with an amount. Set it in the inspector's new **Groove** group; it goes
+  along when a section is duplicated or moved and replaces the bars' triplet feel while playing
+  ([Swing and grooves](/how-to/swing-and-grooves/)). Older versions can't open a song with a groove.
 - Lyrics: one syllable per note, up to five lines, written under the staff with hyphens
   between the syllables of a word. Type them (<kbd>Shift</kbd>+<kbd>L</kbd>) or paste a whole text
   and spread it over the notes; lyrics of Guitar Pro files are imported and go along with copy and

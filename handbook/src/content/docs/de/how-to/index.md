@@ -14,6 +14,7 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Akkorddiagramme](/de/how-to/chord-diagrams/)
 - [Liedtext](/de/how-to/lyrics/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
+- [Swing und Grooves](/de/how-to/swing-and-grooves/)
 - [Wiederholungen, Klammern und Sprünge](/de/how-to/repeats-and-jumps/)
 - [Speichern und Wiederherstellen](/de/how-to/save-and-restore/)
 - [An mehreren Songs arbeiten](/de/how-to/several-songs/)

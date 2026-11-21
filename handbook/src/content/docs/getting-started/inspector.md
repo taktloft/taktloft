@@ -58,6 +58,10 @@ With the cursor in the score, a third group shows the details of the cursor or t
   bar and triplet feel of the cursor's bar. A new time or key signature reaches the bars up to the
   next change of it, or only this bar if you choose so. The edit palette has the time and key
   signature and a section button for the same bar.
+- **Groove:** the swing and groove template of the section the cursor's bar belongs to: a box to
+  switch the groove on, the grid (eighths or sixteenths), the swing (a slider and a number, 50 to
+  75 %), the template and its amount. A groove replaces the triplet feel of the section's bars
+  when the song plays, and the **Bar** group says so ([Swing and grooves](/how-to/swing-and-grooves/)).
 
 Playing style for a track will appear in the Track group later.
 

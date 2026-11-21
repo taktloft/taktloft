@@ -17,5 +17,6 @@ Takten:
 3. <kbd>Strg</kbd>+<kbd>Entf</kbd> löscht sie; der letzte Takt eines Songs bleibt.
 
 Kopieren und Einfügen ganzer Takte ([Einfügemodi](/de/how-to/copy-and-paste/#einfügemodi))
-verschiebt sie an eine andere Stelle. Jeder Schritt lässt sich mit <kbd>Strg</kbd>+<kbd>Z</kbd>
+verschiebt sie an eine andere Stelle. Der [Groove](/de/how-to/swing-and-grooves/) eines Abschnitts
+geht mit, wenn du den Abschnitt duplizierst oder verschiebst. Jeder Schritt lässt sich mit <kbd>Strg</kbd>+<kbd>Z</kbd>
 rückgängig machen.

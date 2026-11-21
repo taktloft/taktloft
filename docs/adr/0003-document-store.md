@@ -176,6 +176,12 @@ Facts about Loro used here, with sources and our measurements:
     written as value version 6 (a flags byte for the chord reference, then the lyric lines, one
     string per line, up to five), and a reader of version 5 refuses it as too new instead of
     misreading it. Lyrics are a beat property (`SetBeatProperties`, undo included).
+    **Grooves** (2026-11-21, M3) also stay in level 2: a section's groove (grid, swing as an
+    exact fraction of 16-bit parts, template index, amount) is stored after the section's name
+    in the master bar value, which is version 2 only for a bar whose section has one (flag
+    `HAS_GROOVE`); a reader of version 1 refuses such a bar as too new. It is part of the
+    section mark, so it moves, duplicates and merges with the section (`SetSectionGroove`, last
+    writer wins per master bar; renaming a section keeps it, removing the section takes it).
     The operations added for the editor, each with its exact inverse, merge as follows:
     note effects, ties, beat properties, clearing and inserting beats: last-writer-wins per
     beat (inserts are always both kept); moving a note keeps its ID and fails with
