@@ -922,3 +922,98 @@ fn the_inspector_shows_the_lyrics_of_the_beat_and_the_first_syllable_gives_the_s
     assert_eq!(lanes.lyric_lines, 1);
     assert!(lanes.lyrics.is_some());
 }
+
+#[test]
+fn a_sections_groove_is_set_read_changed_cleared_and_undone() {
+    let mut engine = Engine::demo();
+    // The demo's second section starts at bar 8 (index); bar 10 lies inside it.
+    let in_verse = cursor_on(&engine, 10);
+    let info = inspect(&engine, in_verse.clone());
+    assert_eq!(info["bar"]["groove"], Value::Null);
+    assert_eq!(info["bar"]["grooveSection"]["firstBar"], 8);
+
+    let groove =
+        json!({"grid": "sixteenth", "swingPermille": 580, "template": "hipHop", "amount": 60});
+    set(&mut engine, in_verse.clone(), json!({"groove": groove})).unwrap();
+    let section = engine.document().score().section_at(10).unwrap().clone();
+    let stored = section.groove.unwrap();
+    assert_eq!(stored.swing, Rational::new(29, 50));
+    assert_eq!(stored.template, Some(model::GrooveTemplate::HipHop));
+    assert_eq!(stored.amount, 60);
+    // Every bar of the section reports it, the others don't.
+    for (bar, wanted) in [(8, true), (15, true), (7, false), (16, false)] {
+        let target = cursor_on(&engine, bar);
+        assert_eq!(
+            inspect(&engine, target)["bar"]["groove"] == groove,
+            wanted,
+            "bar {bar}"
+        );
+    }
+
+    // 667 is the exact triplet.
+    set(
+        &mut engine,
+        in_verse.clone(),
+        json!({"groove": {"grid": "eighth", "swingPermille": 667, "template": null, "amount": 100}}),
+    )
+    .unwrap();
+    assert_eq!(
+        engine
+            .document()
+            .score()
+            .section_at(10)
+            .unwrap()
+            .groove
+            .unwrap()
+            .swing,
+        Rational::new(2, 3)
+    );
+    assert_eq!(
+        inspect(&engine, in_verse.clone())["bar"]["groove"]["swingPermille"],
+        667
+    );
+
+    // One undo step each.
+    undo(&mut engine);
+    assert_eq!(
+        engine.document().score().section_at(10).unwrap().groove,
+        Some(stored)
+    );
+    set(&mut engine, in_verse.clone(), json!({"groove": null})).unwrap();
+    assert_eq!(
+        engine.document().score().section_at(10).unwrap().groove,
+        None
+    );
+    undo(&mut engine);
+    assert_eq!(
+        engine.document().score().section_at(10).unwrap().groove,
+        Some(stored)
+    );
+
+    // Refused: out of range, unknown names.
+    for bad in [
+        json!({"grid": "eighth", "swingPermille": 800, "template": null, "amount": 100}),
+        json!({"grid": "eighth", "swingPermille": 400, "template": null, "amount": 100}),
+        json!({"grid": "eighth", "swingPermille": 600, "template": null, "amount": 101}),
+        json!({"grid": "third", "swingPermille": 600, "template": null, "amount": 100}),
+        json!({"grid": "eighth", "swingPermille": 600, "template": "polka", "amount": 100}),
+    ] {
+        assert!(set(&mut engine, in_verse.clone(), json!({"groove": bad})).is_err());
+    }
+    assert_eq!(
+        engine.document().score().section_at(10).unwrap().groove,
+        Some(stored)
+    );
+}
+
+#[test]
+fn a_bar_outside_every_section_has_no_groove_to_set() {
+    let mut engine = Engine::demo();
+    // Take the first section away: bar 0 belongs to none.
+    set_bar(&mut engine, 0, json!({"section": null})).unwrap();
+    assert!(engine.document().score().section_at(0).is_none());
+    let info = inspect(&engine, cursor_on(&engine, 0));
+    assert_eq!(info["bar"]["grooveSection"], Value::Null);
+    let groove = json!({"grid": "eighth", "swingPermille": 600, "template": null, "amount": 100});
+    assert!(set_bar(&mut engine, 0, json!({"groove": groove})).is_err());
+}

@@ -1595,3 +1595,65 @@ fn copied_lyrics_travel_with_the_beats_and_a_merge_keeps_both_sets() {
     run(&mut e, &paste);
     assert_eq!(beats(&e, 1, 4, 0)[0].lyrics, ["mine", "x"]);
 }
+
+#[test]
+fn duplicating_and_moving_a_section_carry_its_groove() {
+    use model::{Groove, GrooveTemplate, SwingGrid};
+
+    let mut engine = engine();
+    let groove = Groove {
+        grid: SwingGrid::Sixteenth,
+        swing: Rational::new(7, 12),
+        template: Some(GrooveTemplate::Funk16ths),
+        amount: 80,
+    };
+    let verse = score(&engine).sections[1].id;
+    {
+        let mut doc = document::Document::from_score(score(&engine).clone()).unwrap();
+        doc.apply(document::Op::SetSectionGroove {
+            bar: bar(&engine, 8),
+            groove: Some(groove),
+        })
+        .unwrap();
+        engine = Engine::from_score(doc.score().clone()).unwrap();
+    }
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let groove_of = |engine: &Engine, name: &str| {
+        score(engine)
+            .sections
+            .iter()
+            .find(|s| s.name == name)
+            .map(|s| s.groove)
+    };
+
+    // A copy at the end of the song has the groove too, and so does the original.
+    let mut command = EditCommand::new(EditCode::SectionDuplicate, at);
+    command.section = Some(SectionTail {
+        section: verse,
+        before: None,
+    });
+    let outcome = run(&mut engine, &command);
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let s = score(&engine);
+    let copy = s.sections.last().unwrap();
+    assert_eq!((copy.first_bar, copy.name.as_str()), (32, "Verse"));
+    assert_eq!(copy.groove, Some(groove));
+    assert_eq!(s.sections[1].groove, Some(groove));
+    assert_eq!(groove_of(&engine, "Chorus"), Some(None));
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine).sections.len(), 4);
+
+    // Moving the verse behind the odd part takes its groove along and leaves the others alone.
+    let mut command = EditCommand::new(EditCode::SectionMove, at);
+    command.section = Some(SectionTail {
+        section: verse,
+        before: Some(bar(&engine, 24)),
+    });
+    run(&mut engine, &command);
+    let s = score(&engine);
+    let names: Vec<_> = s.sections.iter().map(|x| x.name.as_str()).collect();
+    assert_eq!(names, vec!["Intro", "Odd part", "Verse", "Chorus"]);
+    assert_eq!(s.sections[2].groove, Some(groove));
+    assert_eq!(s.sections[1].groove, None);
+    assert_eq!(s.sections[3].groove, None);
+}
