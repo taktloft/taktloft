@@ -1657,3 +1657,963 @@ fn duplicating_and_moving_a_section_carry_its_groove() {
     assert_eq!(s.sections[1].groove, None);
     assert_eq!(s.sections[3].groove, None);
 }
+
+// ---- Paste special, filters, fill, fan-out, other instruments ---------------------------------
+
+fn fretted(string: u8, fret: u8) -> NotePitch {
+    NotePitch::Fretted { string, fret }
+}
+
+/// A beat with hand-made IDs (the document gives fresh ones when it stores them).
+fn hand(counter: &mut u32, value: NoteValue, pitches: &[NotePitch]) -> Beat {
+    let mut next = || {
+        *counter += 1;
+        Id {
+            origin: 0,
+            counter: 4_000_000 + *counter,
+        }
+    };
+    Beat {
+        id: next(),
+        duration: Duration {
+            value,
+            dots: 0,
+            tuplet: None,
+        },
+        grace: None,
+        dynamic: model::Dynamic::MF,
+        stroke: None,
+        marks: Default::default(),
+        chord: None,
+        lyrics: Vec::new(),
+        notes: pitches
+            .iter()
+            .map(|&pitch| model::Note {
+                id: next(),
+                pitch,
+                tied: false,
+                effects: Default::default(),
+            })
+            .collect(),
+    }
+}
+
+fn put(score: &mut Score, track: usize, bar: usize, beats: Vec<Beat>) {
+    score.tracks[track].staves[0].bars[bar].voices = vec![Voice { slot: 0, beats }];
+}
+
+fn options() -> PasteOptions {
+    PasteOptions::default()
+}
+
+fn paste_with(engine: &mut Engine, at: CursorRef, mode: u8, options: PasteOptions) -> Outcome {
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = mode;
+    paste.paste = Some(options);
+    run(engine, &paste)
+}
+
+/// The fretted notes of every beat of a voice, (string, fret), lowest string first.
+fn frets(beats: &[Beat]) -> Vec<Vec<(u8, u8)>> {
+    beats
+        .iter()
+        .map(|b| {
+            let mut notes: Vec<(u8, u8)> = b
+                .notes
+                .iter()
+                .filter_map(|n| match n.pitch {
+                    NotePitch::Fretted { string, fret } => Some((string, fret)),
+                    _ => None,
+                })
+                .collect();
+            notes.sort();
+            notes
+        })
+        .collect()
+}
+
+fn pieces_of(beats: &[Beat]) -> Vec<Vec<u16>> {
+    beats
+        .iter()
+        .map(|b| {
+            let mut p: Vec<u16> = b
+                .notes
+                .iter()
+                .filter_map(|n| match n.pitch {
+                    NotePitch::Drum { piece } => Some(piece),
+                    _ => None,
+                })
+                .collect();
+            p.sort();
+            p
+        })
+        .collect()
+}
+
+fn lengths(beats: &[Beat]) -> Vec<Rational> {
+    beats.iter().map(Beat::bar_fill).collect()
+}
+
+/// Guitar 1: bar 0 four quarters on string 2 (frets 3, 5, 7, 8), the second with a palm mute
+/// and the third forte; bar 1 eight eighths (frets 0 to 7 on string 0), the first with
+/// vibrato, a down-stroke and piano.
+fn special_engine() -> Engine {
+    let mut score = crate::demo::score();
+    let mut n = 0;
+    let quarters: Vec<Beat> = [3u8, 5, 7, 8]
+        .iter()
+        .map(|&f| hand(&mut n, NoteValue::Quarter, &[fretted(2, f)]))
+        .collect();
+    let mut quarters = quarters;
+    quarters[1].notes[0].effects.palm_mute = true;
+    quarters[2].dynamic = model::Dynamic::F;
+    let mut eighths: Vec<Beat> = (0..8u8)
+        .map(|f| hand(&mut n, NoteValue::Eighth, &[fretted(0, f)]))
+        .collect();
+    eighths[0].notes[0].effects.vibrato = true;
+    eighths[0].stroke = Some(model::Stroke {
+        direction: model::StrokeDirection::Down,
+        kind: model::StrokeKind::Pick,
+    });
+    eighths[0].dynamic = model::Dynamic::P;
+    put(&mut score, 0, 0, quarters);
+    put(&mut score, 0, 1, eighths);
+    Engine::from_score(score).unwrap()
+}
+
+#[test]
+fn paste_options_travel_in_the_command_and_garbage_in_them_is_refused() {
+    let at = CursorRef {
+        staff: sample_id(10),
+        bar: sample_id(11),
+        voice: 1,
+        beat: None,
+        string: 3,
+    };
+    let mut command = EditCommand::new(EditCode::Paste, at);
+    command.a = 2;
+    command.paste = Some(PasteOptions {
+        what: PasteWhat::Effects,
+        repeat: 4,
+        fill_bars: 12,
+        keep_pitch: true,
+        octaves: -1,
+        pieces: vec![0, 1, 9],
+        remap: vec![(2, 3), (5, 6)],
+        staves: vec![sample_id(1), sample_id(2)],
+    });
+    for text in [None, Some("clip".to_string())] {
+        for selection in [None, Some(sample_selection())] {
+            command.text = text.clone();
+            command.selection = selection;
+            let bytes = encode_edit(&command);
+            assert_eq!(decode_edit(&bytes).as_ref(), Some(&command));
+        }
+    }
+    // Without options the command is what it always was (the flag is off).
+    command.paste = None;
+    command.text = None;
+    command.selection = None;
+    let bytes = encode_edit(&command);
+    assert_eq!(bytes.len(), HEADER_BYTES);
+    assert_eq!(bytes[2] & FLAG_OPTIONS, 0);
+    assert_eq!(decode_edit(&bytes), Some(command.clone()));
+    // An unknown "what", and options that are cut short.
+    command.paste = Some(options());
+    let mut bytes = encode_edit(&command);
+    bytes[HEADER_BYTES] = 9;
+    assert!(decode_edit(&bytes).is_none());
+    let bytes = encode_edit(&command);
+    assert!(decode_edit(&bytes[..bytes.len() - 4]).is_none());
+}
+
+#[test]
+fn rhythm_only_puts_the_targets_notes_on_the_clips_durations() {
+    let mut engine = special_engine();
+    let wanted = selection(&engine, &[0], 1, 1, 1);
+    copy(&mut engine, &wanted);
+    let before = score(&engine).clone();
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let outcome = paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            what: PasteWhat::Rhythm,
+            ..options()
+        },
+    );
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let after = beats(&engine, 0, 0, 0);
+    // Eight eighths; the four notes come round twice, with their own effects and dynamics.
+    assert_eq!(after.len(), 8);
+    assert!(after.iter().all(|b| b.duration.value == NoteValue::Eighth));
+    assert_eq!(
+        frets(after),
+        [3u8, 5, 7, 8, 3, 5, 7, 8].map(|f| vec![(2, f)]).to_vec()
+    );
+    assert!(after[1].notes[0].effects.palm_mute && after[5].notes[0].effects.palm_mute);
+    assert_eq!(after[2].dynamic, model::Dynamic::F);
+    // The clip's own notes, effects and dynamics are not pasted.
+    assert!(!after[0].notes[0].effects.vibrato && after[0].stroke.is_none());
+    assert_eq!(after[0].dynamic, model::Dynamic::MF);
+    // Another bar is untouched, and the whole thing is one undo step.
+    assert_eq!(
+        beats(&engine, 0, 1, 0),
+        &before.tracks[0].staves[0].bars[1].voices[0].beats
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn rhythm_only_without_notes_in_the_target_writes_rests_and_rests_stay_rests() {
+    let mut score = crate::demo::score();
+    let mut n = 0;
+    let mut clip = vec![
+        hand(&mut n, NoteValue::Quarter, &[fretted(0, 1)]),
+        hand(&mut n, NoteValue::Quarter, &[]),
+        hand(&mut n, NoteValue::Half, &[fretted(0, 2)]),
+    ];
+    clip[0].notes[0].tied = false;
+    put(&mut score, 0, 0, clip);
+    put(
+        &mut score,
+        0,
+        1,
+        vec![hand(&mut n, NoteValue::Whole, &[fretted(3, 9)])],
+    );
+    put(&mut score, 0, 2, Vec::new());
+    let mut engine = Engine::from_score(score).unwrap();
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let rhythm = PasteOptions {
+        what: PasteWhat::Rhythm,
+        ..options()
+    };
+    // The whole note's note goes onto the first and the third beat (it comes round); the rest
+    // stays a rest.
+    let at = cursor(&engine, 0, 1, 0, Some(0), 0);
+    paste_with(&mut engine, at, 0, rhythm.clone());
+    let after = beats(&engine, 0, 1, 0);
+    assert_eq!(
+        frets(after),
+        vec![vec![(3, 9)], vec![], vec![(3, 9)]],
+        "{after:?}"
+    );
+    assert_eq!(lengths(after), lengths(beats(&engine, 0, 0, 0)));
+    // Into an empty bar: nothing to take notes from, so nothing is written.
+    let at = cursor(&engine, 0, 2, 0, None, 0);
+    paste_with(&mut engine, at, 0, rhythm);
+    assert!(beats(&engine, 0, 2, 0).iter().all(|b| b.notes.is_empty()));
+}
+
+#[test]
+fn pitches_only_puts_the_clips_notes_on_the_targets_rhythm() {
+    let mut engine = special_engine();
+    let wanted = selection(&engine, &[0], 1, 1, 1);
+    copy(&mut engine, &wanted);
+    let before = score(&engine).clone();
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            what: PasteWhat::Pitches,
+            ..options()
+        },
+    );
+    let after = beats(&engine, 0, 0, 0);
+    assert_eq!(frets(after), [0u8, 1, 2, 3].map(|f| vec![(0, f)]).to_vec());
+    // Durations, effects and dynamics are the target's; the clip's vibrato isn't pasted.
+    assert!(after.iter().all(|b| b.duration.value == NoteValue::Quarter));
+    assert!(after[1].notes[0].effects.palm_mute);
+    assert!(!after[0].notes[0].effects.vibrato);
+    assert_eq!(after[2].dynamic, model::Dynamic::F);
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+    // Reversed: four notes onto eight beats go round twice.
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 1, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            what: PasteWhat::Pitches,
+            ..options()
+        },
+    );
+    assert_eq!(
+        frets(beats(&engine, 0, 1, 0)),
+        [3u8, 5, 7, 8, 3, 5, 7, 8].map(|f| vec![(2, f)]).to_vec()
+    );
+    // Vibrato stays on the first target beat; the stroke too.
+    assert!(beats(&engine, 0, 1, 0)[0].notes[0].effects.vibrato);
+    assert!(beats(&engine, 0, 1, 0)[0].stroke.is_some());
+}
+
+#[test]
+fn effects_only_and_dynamics_only_land_on_notes_at_the_same_onsets() {
+    let mut engine = special_engine();
+    // The clip: bar 1 (eighths). Bar 0 is quarters: the onsets 0, 1/4, 1/2, 3/4 of bar 0 are
+    // the clip's eighths 0, 2, 4, 6.
+    let wanted = selection(&engine, &[0], 1, 1, 1);
+    copy(&mut engine, &wanted);
+    let before = score(&engine).clone();
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            what: PasteWhat::Effects,
+            ..options()
+        },
+    );
+    let after = beats(&engine, 0, 0, 0);
+    // The first quarter gets the vibrato and the stroke of the first eighth; the palm mute
+    // of the second quarter goes (the clip's eighth there has none). Frets, durations and
+    // dynamics stay.
+    assert!(after[0].notes[0].effects.vibrato && after[0].stroke.is_some());
+    assert!(!after[1].notes[0].effects.palm_mute);
+    assert_eq!(
+        frets(after),
+        frets(&before.tracks[0].staves[0].bars[0].voices[0].beats)
+    );
+    assert_eq!(after[0].dynamic, model::Dynamic::MF);
+    assert_eq!(after[2].dynamic, model::Dynamic::F);
+    assert_eq!(
+        lengths(after),
+        lengths(&before.tracks[0].staves[0].bars[0].voices[0].beats)
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            what: PasteWhat::Dynamics,
+            ..options()
+        },
+    );
+    let after = beats(&engine, 0, 0, 0);
+    // Piano on the first quarter; the other onsets of the clip are mezzo-forte.
+    assert_eq!(after[0].dynamic, model::Dynamic::P);
+    assert_eq!(after[2].dynamic, model::Dynamic::MF);
+    // No effects came along.
+    assert!(!after[0].notes[0].effects.vibrato && after[0].stroke.is_none());
+    assert!(after[1].notes[0].effects.palm_mute);
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn special_pastes_ignore_the_mode_and_leave_the_bars_alone() {
+    let mut engine = special_engine();
+    let wanted = selection(&engine, &[0], 1, 1, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        1, // insert
+        PasteOptions {
+            what: PasteWhat::Pitches,
+            ..options()
+        },
+    );
+    assert_eq!(score(&engine).master_bars.len(), 32);
+}
+
+/// The drum staff (track 3): bar 0 kick, snare, kick, snare quarters; bar 1 hi-hat eighths with
+/// a kick on the first two eighths too.
+fn drum_engine() -> Engine {
+    let mut score = crate::demo::score();
+    let mut n = 0;
+    let drum = |piece: u16| NotePitch::Drum { piece };
+    let groove: Vec<Beat> = [0u16, 1, 0, 1]
+        .iter()
+        .map(|&p| hand(&mut n, NoteValue::Quarter, &[drum(p)]))
+        .collect();
+    let hats: Vec<Beat> = (0..8)
+        .map(|i| {
+            let mut pieces = vec![drum(2)];
+            if i < 2 {
+                pieces.push(drum(0));
+            }
+            hand(&mut n, NoteValue::Eighth, &pieces)
+        })
+        .collect();
+    put(&mut score, 3, 0, groove);
+    put(&mut score, 3, 1, hats);
+    put(&mut score, 3, 2, Vec::new());
+    Engine::from_score(score).unwrap()
+}
+
+#[test]
+fn a_piece_filter_copies_only_those_pieces_and_merging_keeps_both_grooves() {
+    let mut engine = drum_engine();
+    // The hi-hat eighths onto the groove, merged, only the hi-hat (the kick of bar 1 stays out).
+    let wanted = selection(&engine, &[3], 1, 1, 1);
+    let json = copy(&mut engine, &wanted);
+    // The answer says what the clip holds, for the paste dialog.
+    assert!(json.contains("\"kinds\":[1]"), "{json}");
+    assert!(
+        json.contains("\"pieces\":[{\"piece\":0,\"name\":\"Kick\"},{\"piece\":2,\"name\":\"Hi-hat (closed)\"}]"),
+        "{json}"
+    );
+    let at = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let before = score(&engine).clone();
+    paste_with(
+        &mut engine,
+        at,
+        2,
+        PasteOptions {
+            pieces: vec![2],
+            ..options()
+        },
+    );
+    let merged = beats(&engine, 3, 0, 0);
+    assert_eq!(merged.len(), 8);
+    assert_eq!(
+        pieces_of(merged),
+        vec![
+            vec![0, 2],
+            vec![2],
+            vec![1, 2],
+            vec![2],
+            vec![0, 2],
+            vec![2],
+            vec![1, 2],
+            vec![2]
+        ]
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn overwriting_with_a_piece_filter_clears_only_those_pieces() {
+    let mut engine = drum_engine();
+    // The clip: the groove of bar 0 (kick, snare, kick, snare). Onto bar 1 (hi-hat eighths with
+    // two kicks) with the kick only: the kicks of bar 1 are replaced by the clip's, the snare
+    // isn't pasted, the hi-hat stays.
+    let wanted = selection(&engine, &[3], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 3, 1, 0, Some(0), 0);
+    let before = score(&engine).clone();
+    let outcome = paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            pieces: vec![0],
+            ..options()
+        },
+    );
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let after = beats(&engine, 3, 1, 0);
+    assert_eq!(
+        pieces_of(after),
+        vec![
+            vec![0, 2],
+            vec![2],
+            vec![2],
+            vec![2],
+            vec![0, 2],
+            vec![2],
+            vec![2],
+            vec![2]
+        ]
+    );
+    assert_eq!(after.len(), 8);
+    let total: Rational = after.iter().map(Beat::bar_fill).sum();
+    assert_eq!(total, Rational::ONE);
+    // Without the filter, overwrite replaces everything.
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+    paste_with(&mut engine, at, 0, options());
+    assert_eq!(
+        pieces_of(beats(&engine, 3, 1, 0)),
+        vec![vec![0], vec![1], vec![0], vec![1]]
+    );
+}
+
+#[test]
+fn drum_pieces_are_remapped_on_paste() {
+    let mut engine = drum_engine();
+    // The hi-hat (2) becomes the crash (3); the kick stays. A beat that would get a piece
+    // twice keeps one.
+    let wanted = selection(&engine, &[3], 1, 1, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 3, 2, 0, None, 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            remap: vec![(2, 3), (0, 3)],
+            ..options()
+        },
+    );
+    assert_eq!(
+        pieces_of(beats(&engine, 3, 2, 0)),
+        vec![
+            vec![3],
+            vec![3],
+            vec![3],
+            vec![3],
+            vec![3],
+            vec![3],
+            vec![3],
+            vec![3]
+        ]
+    );
+    // Remapping with a merge: the ride-like crash goes onto the groove next to the snare.
+    let at = cursor(&engine, 3, 0, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        2,
+        PasteOptions {
+            remap: vec![(2, 3)],
+            pieces: vec![2],
+            ..options()
+        },
+    );
+    assert_eq!(pieces_of(beats(&engine, 3, 0, 0))[2], vec![1, 3]);
+}
+
+#[test]
+fn fill_n_bars_repeats_the_clip_and_is_one_undo_step() {
+    let mut engine = special_engine();
+    let wanted = selection(&engine, &[0], 0, 1, 1);
+    copy(&mut engine, &wanted);
+    let before = score(&engine).clone();
+    let at = cursor(&engine, 0, 4, 0, Some(0), 0);
+    // Five bars from a two-bar clip: it comes round two and a half times.
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            fill_bars: 5,
+            ..options()
+        },
+    );
+    for (offset, source) in [(0, 0), (1, 1), (2, 0), (3, 1), (4, 0)] {
+        assert_eq!(
+            strip(beats(&engine, 0, 4 + offset, 0)),
+            strip(beats(&engine, 0, source, 0)),
+            "bar {}",
+            4 + offset
+        );
+    }
+    assert_eq!(
+        strip(beats(&engine, 0, 9, 0)),
+        strip(&before.tracks[0].staves[0].bars[9].voices[0].beats)
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+    // A repeat count is the same thing without the cut; insert makes the bars.
+    paste_with(
+        &mut engine,
+        at,
+        1,
+        PasteOptions {
+            repeat: 3,
+            ..options()
+        },
+    );
+    assert_eq!(score(&engine).master_bars.len(), 38);
+    assert_eq!(
+        strip(beats(&engine, 0, 4 + 4, 0)),
+        strip(beats(&engine, 0, 0, 0))
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+    // Insert and fill 3 bars makes exactly three.
+    paste_with(
+        &mut engine,
+        at,
+        1,
+        PasteOptions {
+            fill_bars: 3,
+            ..options()
+        },
+    );
+    assert_eq!(score(&engine).master_bars.len(), 35);
+}
+
+#[test]
+fn filling_with_part_of_a_bar_repeats_it_and_stops_at_the_last_bar_asked_for() {
+    let mut engine = special_engine();
+    // Two quarters (3, 5) repeated over two bars: four copies per bar.
+    let mut wanted = selection(&engine, &[0], 0, 0, 1);
+    wanted.whole_bars = false;
+    wanted.start_beat = Some(beat_id(&engine, 0, 0, 0, 0));
+    wanted.end_beat = Some(beat_id(&engine, 0, 0, 0, 1));
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 4, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            fill_bars: 2,
+            ..options()
+        },
+    );
+    for bar in [4, 5] {
+        assert_eq!(
+            frets(beats(&engine, 0, bar, 0)),
+            [3u8, 5, 3, 5, 3, 5, 3, 5].map(|f| vec![(2, f)])[..]
+                .iter()
+                .take(4)
+                .cloned()
+                .collect::<Vec<_>>()
+        );
+    }
+    assert!(beats(&engine, 0, 6, 0).len() > 2);
+}
+
+#[test]
+fn fan_out_pastes_the_clip_into_every_chosen_staff() {
+    let engine = special_engine();
+    // Guitar 1's bar 0 (strings 2) plus a note on string 5, to see what the bass gets.
+    let mut song = score(&engine).clone();
+    let mut n = 100;
+    let mut with_high = song.tracks[0].staves[0].bars[0].voices[0].beats.clone();
+    with_high[3] = hand(&mut n, NoteValue::Quarter, &[fretted(2, 8), fretted(5, 3)]);
+    song.tracks[0].staves[0].bars[0].voices[0].beats = with_high;
+    let mut engine = Engine::from_score(song).unwrap();
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let before = engine.document().score().clone();
+    let at = cursor(&engine, 0, 4, 0, Some(0), 0);
+    let chosen = vec![staff(&engine, 1), staff(&engine, 2)];
+    let outcome = paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            staves: chosen,
+            ..options()
+        },
+    );
+    // Guitar 2 gets the bar as it is; the bass has no string 5: one note is left out. The
+    // cursor's own staff (guitar 1) is not a target.
+    assert_eq!(
+        frets(beats(&engine, 1, 4, 0)),
+        frets(beats(&engine, 0, 0, 0))
+    );
+    let bass = frets(beats(&engine, 2, 4, 0));
+    assert_eq!(bass[3], vec![(2, 8)]);
+    assert_eq!(bass[0], vec![(2, 3)]);
+    assert_eq!(
+        strip(beats(&engine, 0, 4, 0)),
+        strip(&before.tracks[0].staves[0].bars[4].voices[0].beats)
+    );
+    assert_eq!(
+        outcome.problems[0],
+        (Problem::NotesDropped, "1".to_string())
+    );
+    let selection = outcome.selection.unwrap();
+    assert_eq!(selection.staves, vec![staff(&engine, 1), staff(&engine, 2)]);
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn fan_out_gives_the_nth_clip_staff_to_the_nth_target() {
+    let mut engine = special_engine();
+    let wanted = selection(&engine, &[0, 2], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 6, 0, Some(0), 0);
+    let chosen = vec![staff(&engine, 2), staff(&engine, 0), staff(&engine, 1)];
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            staves: chosen,
+            ..options()
+        },
+    );
+    // The first clip staff (guitar 1) goes to the bass, the second (the bass) to guitar 1; a
+    // third target gets nothing.
+    assert_eq!(
+        frets(beats(&engine, 2, 6, 0)),
+        frets(beats(&engine, 0, 0, 0))
+    );
+    assert_eq!(
+        strip(beats(&engine, 0, 6, 0)),
+        strip(beats(&engine, 2, 0, 0))
+    );
+    assert_ne!(
+        strip(beats(&engine, 1, 6, 0)),
+        strip(beats(&engine, 0, 0, 0))
+    );
+}
+
+#[test]
+fn keeping_the_pitch_finds_strings_on_the_other_tuning() {
+    let mut score = crate::demo::score();
+    let mut n = 0;
+    // Guitar: A (string 1, fret 2) = 47, a low E (string 0, open) = 40, an octave-high note
+    // (string 5, fret 24) = 88 that a bass can't play.
+    put(
+        &mut score,
+        0,
+        0,
+        vec![
+            hand(&mut n, NoteValue::Quarter, &[fretted(1, 2)]),
+            hand(&mut n, NoteValue::Quarter, &[fretted(0, 0)]),
+            hand(&mut n, NoteValue::Quarter, &[fretted(5, 24)]),
+            hand(&mut n, NoteValue::Quarter, &[fretted(1, 2), fretted(2, 2)]),
+        ],
+    );
+    let mut engine = Engine::from_score(score).unwrap();
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 2, 4, 0, Some(0), 0);
+    // Bass tuning 28, 33, 38, 43: 47 is fret 4 on the G string, 40 is fret 2 on the D string
+    // (lowest fret), 88 is out of reach: moved down two octaves to 64 (fret 21 on the G string).
+    let outcome = paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            keep_pitch: true,
+            ..options()
+        },
+    );
+    let bass = frets(beats(&engine, 2, 4, 0));
+    assert_eq!(bass[0], vec![(3, 4)]);
+    assert_eq!(bass[1], vec![(2, 2)]);
+    assert_eq!(bass[2], vec![(3, 21)]);
+    // 47 and 50: both can't be on the G string; the chord stays within reach of each other.
+    assert_eq!(bass[3].len(), 2);
+    assert_eq!(
+        outcome.problems[0],
+        (Problem::NotesShifted, "1".to_string())
+    );
+    // An octave down first: 47 - 12 = 35 is fret 2 on the A string.
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            keep_pitch: true,
+            octaves: -1,
+            ..options()
+        },
+    );
+    let bass = frets(beats(&engine, 2, 4, 0));
+    assert_eq!(bass[0], vec![(1, 2)]);
+    assert_eq!(bass[1], vec![(0, 0)]);
+    // Without the option the fret shape stays: the same frets on the same strings.
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    paste_with(&mut engine, at, 0, options());
+    let bass = frets(beats(&engine, 2, 4, 0));
+    assert_eq!(bass[0], vec![(1, 2)]);
+    assert_eq!(bass[1], vec![(0, 0)]);
+    assert_eq!(bass[2], vec![]);
+}
+
+#[test]
+fn a_tuning_change_keeps_pitches_and_a_tied_note_stays_on_its_string() {
+    let mut score = crate::demo::score();
+    let mut n = 0;
+    // Drop D on guitar 2: the low string is a whole tone lower.
+    score.tracks[1].staves[0].tuning = vec![38, 45, 50, 55, 59, 64];
+    let mut second = hand(&mut n, NoteValue::Quarter, &[fretted(0, 2)]);
+    second.notes[0].tied = true;
+    put(
+        &mut score,
+        0,
+        0,
+        vec![
+            hand(&mut n, NoteValue::Quarter, &[fretted(0, 2)]),
+            second,
+            hand(&mut n, NoteValue::Half, &[fretted(0, 0)]),
+        ],
+    );
+    let mut engine = Engine::from_score(score).unwrap();
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 1, 4, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            keep_pitch: true,
+            ..options()
+        },
+    );
+    // 42 (F#) is fret 4 on the dropped string, but fret 2 on... no: the A string (45) can't
+    // reach it; the low string it is, fret 4. The tied note stays there; E (40) is fret 2.
+    let pasted = beats(&engine, 1, 4, 0);
+    assert_eq!(
+        frets(pasted),
+        vec![vec![(0, 4)], vec![(0, 4)], vec![(0, 2)]]
+    );
+    assert!(pasted[1].notes[0].tied);
+}
+
+#[test]
+fn fretted_and_pitched_staves_convert_and_drums_refuse() {
+    let mut score = crate::demo::score();
+    let mut n = 0;
+    // Guitar 2 becomes a keyboard.
+    score.tracks[1].instrument.kind = model::InstrumentKind::Pitched;
+    score.tracks[1].staves[0].tuning = Vec::new();
+    put(
+        &mut score,
+        0,
+        0,
+        vec![
+            hand(&mut n, NoteValue::Half, &[fretted(1, 2), fretted(0, 0)]),
+            hand(&mut n, NoteValue::Half, &[fretted(5, 1)]),
+        ],
+    );
+    put(
+        &mut score,
+        1,
+        1,
+        vec![hand(
+            &mut n,
+            NoteValue::Whole,
+            &[
+                NotePitch::Pitched { midi: 47 },
+                NotePitch::Pitched { midi: 64 },
+            ],
+        )],
+    );
+    let mut engine = Engine::from_score(score).unwrap();
+    let before = score_of(&engine);
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 1, 4, 0, Some(0), 0);
+    let order: Vec<Id> = engine
+        .layout()
+        .model_staves()
+        .iter()
+        .map(|s| s.id)
+        .collect();
+    assert_eq!(order[1], staff(&engine, 1));
+    let chosen = vec![staff(&engine, 1)];
+    let outcome = paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            staves: chosen,
+            ..options()
+        },
+    );
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let pitched: Vec<Vec<u8>> = beats(&engine, 1, 4, 0)
+        .iter()
+        .map(|b| {
+            let mut v: Vec<u8> = b
+                .notes
+                .iter()
+                .map(|n| match n.pitch {
+                    NotePitch::Pitched { midi } => midi,
+                    _ => 0,
+                })
+                .collect();
+            v.sort();
+            v
+        })
+        .collect();
+    assert_eq!(pitched, vec![vec![40, 47], vec![65]]);
+    // And back: the keyboard's bar onto the guitar, re-fingered (47 = A string fret 2; 64 is
+    // the open high E string, which sounds the lowest fret).
+    let wanted = selection(&engine, &[1], 1, 1, 1);
+    copy(&mut engine, &wanted);
+    let at = cursor(&engine, 0, 5, 0, Some(0), 0);
+    paste_with(&mut engine, at, 0, options());
+    let frets_back = frets(beats(&engine, 0, 5, 0));
+    assert_eq!(frets_back.len(), 1);
+    assert!(frets_back[0].contains(&(5, 0)), "{frets_back:?}");
+    // Drums and melodic staves don't mix, either way: nothing changes.
+    let wanted = selection(&engine, &[0], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let drums = cursor(&engine, 3, 0, 0, Some(0), 0);
+    let before_drums = score_of(&engine);
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::Paste, drums));
+    assert_eq!(outcome.problems[0].0, Problem::Incompatible);
+    assert_eq!(score_of(&engine), before_drums);
+    let wanted = selection(&engine, &[3], 0, 0, 1);
+    copy(&mut engine, &wanted);
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::Paste, at));
+    assert_eq!(outcome.problems[0].0, Problem::Incompatible);
+    assert_ne!(before, score_of(&engine));
+}
+
+fn score_of(engine: &Engine) -> Score {
+    engine.document().score().clone()
+}
+
+#[test]
+fn pasting_32_bars_into_7_tracks_is_fast() {
+    let mut score = crate::demo::score();
+    // Three more guitars, with IDs of their own.
+    let mut next = 8_000_000u32;
+    for source in 0..3 {
+        let mut track = score.tracks[source].clone();
+        let mut fresh = || {
+            next += 1;
+            Id {
+                origin: 0,
+                counter: next,
+            }
+        };
+        track.id = fresh();
+        for staff in &mut track.staves {
+            staff.id = fresh();
+            for chord in &mut staff.chords {
+                chord.id = fresh();
+            }
+            for bar in &mut staff.bars {
+                for beat in bar.voices.iter_mut().flat_map(|v| &mut v.beats) {
+                    beat.id = fresh();
+                    beat.chord = None;
+                    for note in &mut beat.notes {
+                        note.id = fresh();
+                    }
+                }
+            }
+            staff.regions.clear();
+        }
+        score.tracks.push(track);
+    }
+    let mut engine = Engine::from_score(score).unwrap();
+    assert_eq!(score_of(&engine).tracks.len(), 7);
+    let all: Vec<usize> = (0..7).collect();
+    let wanted = selection(&engine, &all, 0, 31, 15);
+    copy(&mut engine, &wanted);
+    // 32 bars of 7 tracks onto the last 32 of a song that is made longer first.
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 1;
+    paste.paste = Some(options());
+    let started = std::time::Instant::now();
+    let outcome = run(&mut engine, &paste);
+    let took = started.elapsed();
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    assert_eq!(score_of(&engine).master_bars.len(), 64);
+    println!("pasting 32 bars x 7 tracks (insert, with layout): {took:?}");
+    if !cfg!(debug_assertions) {
+        assert!(took.as_millis() < 100, "{took:?}");
+    }
+}

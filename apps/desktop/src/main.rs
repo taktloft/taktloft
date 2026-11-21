@@ -629,7 +629,7 @@ fn edit(
 // ---- Editing (M2) ------------------------------------------------------------------------
 
 /// Copies a selection (raw bytes, `engine::edit`) into the engine's clipboard. Answers with
-/// JSON: `{"text": ASCII tab, "bars": n, "staves": n}`.
+/// JSON: `{"text": ASCII tab, "bars": n, "staves": n, "kinds": [..], "pieces": [..]}`.
 #[tauri::command]
 fn copy(state: State<'_, AppState>, request: Request<'_>) -> Result<String, String> {
     let InvokeBody::Raw(bytes) = request.body() else {
