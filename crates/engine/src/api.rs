@@ -278,6 +278,10 @@ pub struct ChordJson {
     pub frets: Vec<Option<u8>>,
     /// Frets where a bar lies across the strings; absent: found from the frets.
     pub barres: Option<Vec<u8>>,
+    /// Per string, lowest first: the finger that presses it, 1 to 4 for index to pinky and 0
+    /// for the thumb; null for none. Absent: the chord keeps its fingers while its frets stay
+    /// the same, and has none otherwise.
+    pub fingers: Option<Vec<Option<u8>>>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

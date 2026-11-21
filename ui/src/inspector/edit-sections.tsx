@@ -524,6 +524,8 @@ function LyricsFields(props: { app: AppStore }) {
 
 /** The highest fret the chord editor accepts (the engine's limit). */
 const CHORD_MAX_FRET = 30;
+/** The fingers a string can have: the value the engine takes, and the label (null: none). */
+const FINGER_CHOICES: Array<[string, string | null]> = [["", null], ["0", "T"], ["1", "1"], ["2", "2"], ["3", "3"], ["4", "4"]];
 
 /**
  * The beat's chord: a choice among the chords of the staff, a button that names one from the
@@ -545,7 +547,7 @@ function ChordFields(props: { app: AppStore }) {
     queue = queue.then(async () => {
       const fresh = (await editorApi().inspect(true))?.chords?.find((c) => c.id === id);
       if (!fresh) return;
-      const setChord: ChordEdit = { id, name: fresh.name, showDiagram: fresh.showDiagram, firstFret: fresh.firstFret, frets: fresh.frets };
+      const setChord: ChordEdit = { id, name: fresh.name, showDiagram: fresh.showDiagram, firstFret: fresh.firstFret, frets: fresh.frets, fingers: fresh.fingers };
       await change(props.app, { setChord: { ...setChord, ...patch(fresh) } }, true);
     });
   };
@@ -619,6 +621,37 @@ function ChordFields(props: { app: AppStore }) {
                         if (event.key === "Enter") event.currentTarget.blur();
                       }}
                     />
+                  )}
+                </Index>
+              </span>
+            </div>
+            <div class="edit-row" role="group" aria-label={m.inspectorChordFingers()}>
+              <span>{m.inspectorChordFingers()}</span>
+              <span class="chord-frets">
+                <Index each={chord().frets}>
+                  {(_, index) => (
+                    <select
+                      class="chord-finger"
+                      aria-label={m.inspectorChordFinger({ n: String(chord().frets.length - index) })}
+                      title={m.inspectorChordFinger({ n: String(chord().frets.length - index) })}
+                      onChange={(event) => {
+                        const text = event.currentTarget.value;
+                        const finger = text === "" ? null : Number(text);
+                        save(chord().id, (fresh) => {
+                          const fingers = Array.from({ length: fresh.frets.length }, (_, string) => fresh.fingers[string] ?? null);
+                          fingers[index] = finger;
+                          return { fingers };
+                        });
+                      }}
+                    >
+                      <For each={FINGER_CHOICES}>
+                        {([value, label]) => (
+                          <option value={value} selected={value === (chord().fingers[index] === null || chord().fingers[index] === undefined ? "" : String(chord().fingers[index]))}>
+                            {label ?? m.inspectorChordFingerNone()}
+                          </option>
+                        )}
+                      </For>
+                    </select>
                   )}
                 </Index>
               </span>

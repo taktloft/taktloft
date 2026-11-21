@@ -11,9 +11,10 @@ number of the first fret and a bar across the strings of a barre. Chords belong 
 staff: each staff has its own list, and every beat of that staff can refer to one of them.
 Changing a chord in the list changes it everywhere it is shown.
 
-The chords are written above the first staff of the song, at their beat. If several tracks are
-shown, the chords of the first track that uses any are written. The first chord in a song makes
-room above the staves, so the whole score moves down a little.
+The chords are written above the staff of their track, at their beat. If several tracks are
+shown, every track that uses chords writes its own above its own top staff; a track without
+chords gets no extra room. The first chord of a track makes room above its staff (a name needs
+less than a diagram), so the staves below move down a little.
 
 ## Put a chord on a beat
 
@@ -50,6 +51,10 @@ With a chord on the beat, the inspector shows its editor under the **Chord** cho
 - **Frets:** one box per string, the lowest string first (the numbers are the strings as Guitar
   Pro counts them, 1 being the highest). Type a fret number, 0 for an open string, or *x* for a
   string that is not played.
+- **Fingers:** one choice per string, the lowest string first: none, *T* (thumb) or 1 to 4
+  (index to pinky). A chord with fingers shows them as small numbers under its diagram, under
+  the strings they press, the way Guitar Pro does; only a chord with fingers takes the extra
+  room under its diagram.
 - **Show the diagram:** without it only the name is written.
 - **Delete this chord** removes it from the list and from every beat that showed it; undo brings
   both back.
@@ -66,8 +71,9 @@ into another song works the same way. Pasting takes the chords back with undo.
 
 Chord names and diagrams of Guitar Pro 5 and of Guitar Pro 6, 7 and 8 files are imported. A chord
 that has a name but no diagram in the file shows only its name. Guitar Pro 5 repeats the diagram
-on every beat that shows it; Taktloft keeps one chord per different diagram. The fingering is kept
-in the file but not drawn yet, and Guitar Pro's switch to hide all diagrams is not used.
+on every beat that shows it; Taktloft keeps one chord per different diagram. The fingering is
+imported and drawn under the diagram; Guitar Pro's switches to hide all diagrams or all fingers
+are not used.
 
 Songs with chords are saved in a newer file level: older versions of Taktloft refuse to open
 them rather than lose the chords.

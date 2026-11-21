@@ -112,6 +112,10 @@
   gap: 3px;
 }
 
+.chord-frets .chord-finger {
+  width: 3.2em;
+}
+
 .chord-frets .chord-fret {
   width: 2.2em;
   text-align: center;
