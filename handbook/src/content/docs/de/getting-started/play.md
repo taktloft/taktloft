@@ -129,6 +129,15 @@ vielleicht verzerrt). Klick auf das Licht, um es zu löschen. Der Master hat fü
 und rechts, eine Anzeige. Die Anzeigen zeigen Spitzenwerte, wie an einem Pult, keine
 Lautheit.
 
+**Automatisierte Regler.** Ein Fader oder Pan-Regler, dessen Spur eine
+[Automationsspur](/de/how-to/automation/) dafür hat, zeigt ein **A** und folgt der Spur: Beim
+Abspielen bewegt er sich mit der Kurve, im Stillstand zeigt er den Wert am Takt des Cursors. Eine
+Lautstärkespur addiert ihre Dezibel zum Fader (der Fader ist die Grundeinstellung, 0 dB auf der
+Spur heißt keine Änderung), angezeigt wird also die Summe; eine Panoramaspur ersetzt beim Spielen
+das Panorama des Reglers. Solange du den Regler festhältst, oder einen Moment nach einer Eingabe
+mit den Tasten, zeigt er seine eigene Einstellung, die Grundeinstellung, die du änderst; danach
+zeigt er wieder die Spur. Ohne Spur ist ein Regler wie bisher.
+
 Der **Master** hat weder Pan noch Mute oder Solo; sein Fader stellt den Pegel von allem
 zusammen ein, und seine Insert-Slots nehmen Plugins auf dem Master auf. Mit <kbd>Tab</kbd>
 erreichst du jedes Bedienelement; <kbd>Esc</kbd> führt zurück zu den Noten. Änderungen sind

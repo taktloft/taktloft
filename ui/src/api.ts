@@ -335,6 +335,8 @@ export interface Changes {
   tempoOffset?: [number, number];
   /** With `tempo`: the tempo change to set (moving it to the bar) or remove. */
   tempoChange?: string;
+  /** Several tempo changes set or removed (`tempo: null`) at once: one undo step. */
+  tempoEdits?: { change: string; bar: string; offset?: [number, number]; tempo: TempoJson | null }[];
   /** null removes the section that starts at the bar. */
   section?: { letter: string; name: string } | null;
   /** Sets or clears (null) the groove of the section the bar belongs to. */

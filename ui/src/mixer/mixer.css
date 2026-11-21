@@ -516,3 +516,27 @@
 .insert-rack {
   flex-shrink: 0;
 }
+
+/* A control that an automation lane drives: it shows the lane's value and carries an "A". */
+.pan-row,
+.fader-row {
+  position: relative;
+}
+
+.auto-badge {
+  position: absolute;
+  top: 0;
+  left: 0;
+  padding: 0 4px;
+  border: 1px solid var(--strip-edge);
+  border-radius: 2px;
+  color: var(--insert-slot-text);
+  font-size: 9px;
+  line-height: 12px;
+  cursor: help;
+}
+
+.knob.automated .knob-arc,
+.fader.automated .fader-input {
+  accent-color: var(--primary);
+}

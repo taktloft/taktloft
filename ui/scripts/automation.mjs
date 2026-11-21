@@ -174,6 +174,103 @@ await page.evaluate(() => window.taktloft.editorApi.run("undo"));
 await settle(700);
 check((await api("api/automation")).tempo.at(-1).ramp === false, "undo takes the ramp back");
 
+// ---- Several tempo points: select, move and delete them together ---------------------------
+
+{
+  const tempoPoints = page.locator('.au-lane[data-lane="tempo"] .au-point');
+  const tbox2 = await tempoSvg.boundingBox();
+  const start = (await api("api/automation")).tempo;
+  for (const bar of [10, 12]) {
+    await page.mouse.click(tbox2.x + bar * bw, tbox2.y + tbox2.height * 0.3);
+    await settle(700);
+  }
+  let now = (await api("api/automation")).tempo;
+  check(now.length === start.length + 2, "two more tempo points were added");
+  const n = now.length;
+  await tempoPoints.nth(n - 2).click();
+  await tempoPoints.nth(n - 1).click({ modifiers: ["Shift"] });
+  check((await page.locator('.au-lane[data-lane="tempo"] .au-point.selected, .au-lane[data-lane="tempo"] .au-point[aria-selected="true"]').count()) === 2, "Shift-click selects a second tempo point");
+  await tempoPoints.nth(n - 1).focus();
+  await page.keyboard.press("ArrowUp");
+  await settle(700);
+  let moved = (await api("api/automation")).tempo;
+  check(
+    moved.length === n && moved[n - 2].quartersPerMinute > now[n - 2].quartersPerMinute && moved[n - 1].quartersPerMinute > now[n - 1].quartersPerMinute,
+    "both selected tempo points moved together",
+  );
+  check(moved[n - 2].id === now[n - 2].id && moved[n - 1].id === now[n - 1].id, "the points kept their ids");
+  await page.keyboard.press("ArrowRight");
+  await settle(700);
+  const later = (await api("api/automation")).tempo;
+  check(later[n - 2].bar * 100 + later[n - 2].offset[0] !== moved[n - 2].bar * 100 + moved[n - 2].offset[0] || later[n - 2].offset[0] !== moved[n - 2].offset[0], "an arrow key moves both in time");
+  // One undo undoes the time move of both; one more the value move of both.
+  await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+  await settle(700);
+  let back = (await api("api/automation")).tempo;
+  check(JSON.stringify(back.slice(n - 2)) === JSON.stringify(moved.slice(n - 2)), "one undo restores both points' places");
+  await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+  await settle(700);
+  back = (await api("api/automation")).tempo;
+  check(JSON.stringify(back) === JSON.stringify(now), "one more undo restores both values");
+  // Delete both at once; one undo brings both back.
+  await tempoPoints.nth(n - 2).click();
+  if ((await page.locator(".au-point.selected").count()) !== 2) await tempoPoints.nth(n - 1).click({ modifiers: ["Shift"] });
+  await tempoPoints.nth(n - 1).focus();
+  await page.keyboard.press("Delete");
+  await settle(700);
+  check((await api("api/automation")).tempo.length === n - 2, `Delete removes both selected tempo points (${(await api("api/automation")).tempo.length} of ${n}, selected ${await page.locator(".au-point.selected").count()})`);
+  await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+  await settle(700);
+  back = (await api("api/automation")).tempo;
+  check(JSON.stringify(back) === JSON.stringify(now), "one undo brings both back");
+  // Leave the song as it was.
+  for (let i = 0; i < 2; i++) {
+    await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+    await settle(500);
+  }
+  check((await api("api/automation")).tempo.length === start.length, "the two added points are undone");
+}
+
+// ---- The mixer follows the lane -------------------------------------------------------------
+
+const readout = () => page.locator('.track-strip[data-track="0"] .db-readout').first().textContent();
+const dbOf = (text) => (text.includes("∞") ? -60 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, "")));
+let trackId;
+{
+  trackId = (await api("api/automation")).tracks[0];
+  await page.evaluate(
+    (track) =>
+      window.taktloft.editorApi.setAutomation({
+        op: "put",
+        target: "trackVolume",
+        track,
+        points: [
+          { bar: 0, offset: [0, 1], value: 0, shape: "linear" },
+          { bar: 4, offset: [0, 1], value: -12, shape: "linear" },
+        ],
+      }),
+    trackId,
+  );
+  await settle(900);
+  await page.evaluate(() => window.taktloft.dock.show("mixer"));
+  await settle(400);
+  check((await page.locator('.track-strip[data-track="0"] .auto-badge').count()) === 1, "an automated fader carries the A marker");
+  check((await page.locator('.track-strip[data-track="1"] .auto-badge').count()) === 0, "a fader without a lane does not");
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await settle(500);
+  const atStart = dbOf(await readout());
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 4));
+  await settle(500);
+  const atFour = dbOf(await readout());
+  check(Math.abs(atStart - atFour - 12) < 0.11, `the fader shows the lane at the cursor's bar (${atStart} dB at bar 1, ${atFour} dB at bar 5)`);
+  const knob = page.locator('.track-strip[data-track="0"] .knob');
+  check((await knob.getAttribute("class")).includes("automated") === false, "the pan knob of a track without a pan lane is not marked");
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await settle(500);
+  await page.evaluate(() => window.taktloft.dock.show("automation"));
+  await settle(400);
+}
+
 // ---- Play with the lanes ------------------------------------------------------------------
 
 await page.locator("#play").click();
@@ -181,6 +278,26 @@ await page.waitForFunction(async () => (await (await fetch("api/playback")).json
 await settle(1500);
 const playing = await api("api/playback");
 check(playing.state === "playing", "the song plays with automation lanes");
+{
+  // The volume lane falls over four bars: the shown level falls while the song plays.
+  await page.evaluate(() => window.taktloft.dock.show("mixer"));
+  await settle(300);
+  const first = dbOf(await readout());
+  await page.waitForFunction(
+    ([from]) => {
+      const text = document.querySelector('.track-strip[data-track="0"] .db-readout')?.textContent ?? "";
+      const db = text.includes("∞") ? -60 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, ""));
+      return db < from - 0.5;
+    },
+    [first],
+    { timeout: 10000 },
+  ).then(
+    () => check(true, "the fader's level follows the lane while playing"),
+    () => check(false, "the fader's level follows the lane while playing"),
+  );
+  await page.evaluate(() => window.taktloft.dock.show("automation"));
+  await settle(300);
+}
 check((await page.locator(".au-playing").count()) === 1, "the playhead is marked in the panel");
 await page.locator("#play").click();
 await settle(500);

@@ -17,6 +17,11 @@ description: Changes in each version of Taktloft.
   (step, linear, exponential, S-curve), type values, and draw accelerando and ritardando as
   ramps. Copying whole bars takes the automation along, and duplicating or moving a section does
   too. See [automation](/how-to/automation/).
+- The mixer's faders and pan knobs follow the automation: they move with the lane while the
+  song plays and show its value at the cursor when it is stopped, marked **A**; the control
+  itself still sets the trim ([mixer](/getting-started/play/#mix-the-tracks)).
+- In the Automation panel the tempo lane selects, moves and deletes several points together
+  (<kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click), as one undo step.
 - Copy and paste v2: **Paste special** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) pastes
   only the rhythm, the pitches and frets, the effects and articulations, or the dynamics of a
   copy onto what is already there; repeats a copy or fills a number of bars with it; pastes into

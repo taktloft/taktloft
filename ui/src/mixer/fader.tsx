@@ -6,7 +6,7 @@
 // scale. It is a native `<input type="range">` underneath, so it keeps its role, its value
 // and the screen reader's behaviour; the keys are ours (decibel steps, not position steps).
 
-import { createMemo, For } from "solid-js";
+import { createMemo, createSignal, For, onCleanup } from "solid-js";
 import { dbText } from "../tracks";
 
 /** The mixer's limits, as in `player::mix`: -60 dB is "-infinity". */
@@ -72,16 +72,30 @@ export interface FaderProps {
   label: string;
   /** Escape: back to the score. */
   onLeave?: () => void;
+  /** What an automation lane makes the fader show now (decibels); `value` is what the user
+   *  sets (the trim). While the fader is held or being keyed, it shows `value`. */
+  display?: number | null;
 }
 
 const round = (db: number) => (db <= MIN_DB ? MIN_DB : Math.round(db * 10) / 10);
 
 export function Fader(props: FaderProps) {
   let input!: HTMLInputElement;
-  const position = createMemo(() => Math.round(dbToPos(props.value) * 1000));
+  const [held, setHeld] = createSignal(false);
+  let release: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(release));
+  /** Held while dragged, or for a moment after a key. */
+  function hold(until?: number): void {
+    setHeld(true);
+    clearTimeout(release);
+    if (until) release = setTimeout(() => setHeld(false), until);
+  }
+  const shown = () => (props.display == null || held() ? props.value : props.display);
+  const position = createMemo(() => Math.round(dbToPos(shown()) * 1000));
   const set = (db: number) => props.onChange(Math.max(MIN_DB, Math.min(MAX_DB, round(db))));
 
   function keydown(event: KeyboardEvent): void {
+    if (event.key.startsWith("Arrow") || event.key.startsWith("Page") || event.key === "Home" || event.key === "End") hold(1500);
     const fine = event.shiftKey ? 0.1 : 0.5;
     switch (event.key) {
       case "ArrowUp":
@@ -116,6 +130,14 @@ export function Fader(props: FaderProps) {
 
   /** Dragging with Shift or Ctrl moves the fader at a quarter of the speed. */
   function pointerdown(event: PointerEvent): void {
+    hold();
+    const letGo = () => {
+      window.removeEventListener("pointerup", letGo);
+      window.removeEventListener("pointercancel", letGo);
+      hold(400);
+    };
+    window.addEventListener("pointerup", letGo);
+    window.addEventListener("pointercancel", letGo);
     if (!event.shiftKey && !event.ctrlKey) return;
     event.preventDefault();
     input.focus();
@@ -136,7 +158,7 @@ export function Fader(props: FaderProps) {
   }
 
   return (
-    <div class="fader">
+    <div class="fader" classList={{ automated: props.display != null }}>
       <div class="fader-scale" aria-hidden="true">
         <For each={MARKS}>
           {([db, text]) => (
@@ -155,8 +177,8 @@ export function Fader(props: FaderProps) {
         step="1"
         value={position()}
         aria-label={props.label}
-        aria-valuetext={dbText(props.value)}
-        title={`${props.label}: ${dbText(props.value)}`}
+        aria-valuetext={dbText(shown())}
+        title={`${props.label}: ${dbText(shown())}`}
         onInput={(event) => {
           const pos = Number(event.currentTarget.value) / 1000;
           set(pos <= 0 ? MIN_DB : posToDb(pos));

@@ -255,6 +255,70 @@ fn a_tempo_change_is_added_at_an_offset_moved_by_id_and_listed_for_the_lane_pane
 }
 
 #[test]
+fn several_tempo_edits_are_one_command_and_one_undo_step() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    for (bar, bpm) in [(2, 100.0), (4, 110.0), (6, 120.0)] {
+        let target = cursor_on(&engine, bar);
+        set(
+            &mut engine,
+            target,
+            json!({"tempo": {"beatsPerMinute": bpm}}),
+        )
+        .unwrap();
+    }
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    let tempo = read["tempo"].as_array().unwrap().clone();
+    assert_eq!(tempo.len(), 4);
+    let bars = read["barIds"].as_array().unwrap().clone();
+    let (a, b, c) = (&tempo[1], &tempo[2], &tempo[3]);
+    // Move two of them (a bar later, one at a half bar) and remove the third.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempoEdits": [
+            {"change": a["id"], "bar": bars[3], "tempo": {"beatsPerMinute": 90.0}},
+            {"change": b["id"], "bar": bars[5], "offset": [1, 2], "tempo": {"beatsPerMinute": 95.0, "ramp": true}},
+            {"change": c["id"], "bar": bars[0], "tempo": null},
+        ]}),
+    )
+    .unwrap();
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    let now = read["tempo"].as_array().unwrap();
+    assert_eq!(now.len(), 3);
+    assert_eq!(
+        (now[1]["id"].clone(), now[1]["bar"].clone()),
+        (a["id"].clone(), json!(3))
+    );
+    assert_eq!(now[1]["beatsPerMinute"], 90.0);
+    assert_eq!(
+        (
+            now[2]["id"].clone(),
+            now[2]["bar"].clone(),
+            now[2]["offset"].clone(),
+            now[2]["ramp"].clone()
+        ),
+        (b["id"].clone(), json!(5), json!([1, 2]), json!(true))
+    );
+    // One undo takes all three back.
+    undo(&mut engine);
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    assert_eq!(read["tempo"], Value::Array(tempo.clone()));
+    // A change that doesn't exist refuses the whole command.
+    let bad = set(
+        &mut engine,
+        target,
+        json!({"tempoEdits": [
+            {"change": a["id"], "bar": bars[3], "tempo": {"beatsPerMinute": 70.0}},
+            {"change": "ffffffffffffffff", "bar": bars[3], "tempo": null},
+        ]}),
+    );
+    assert!(bad.is_err());
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    assert_eq!(read["tempo"][1]["beatsPerMinute"], 100.0);
+}
+
+#[test]
 fn adding_a_drum_track_resets_the_view_and_removing_it_can_be_undone() {
     let mut engine = Engine::demo();
     let tracks = engine.document().score().tracks.len();
