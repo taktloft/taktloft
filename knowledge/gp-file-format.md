@@ -383,8 +383,13 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   a hide-tempo byte (≥ 5.10); then a flags byte (≥ 4.00: "applies to all tracks" bits), wah type
   (≥ 5.00), two strings (≥ 5.10). alphaTab makes volume, balance, instrument and tempo
   automations, always linear, and ignores the duration. **reported**: alphaTab
-  `Gp3To5Importer.ts`, main branch, read 2026-11-21. Our importer reads volume and balance as
-  0–16 and the duration as quarter notes (**unverified**), and ignores the all-tracks flags.
+  `Gp3To5Importer.ts`, main branch, read 2026-11-21. No reader defines the duration's unit:
+  the dguitar GP4 format page says "in beats", TuxGuitar (`GP5InputStream.readMixChange`) and
+  PyGuitarPro 0.11 (`readMixTableChangeDurations`, from its PyPI wheel) read and keep or skip it
+  without converting, and none scales mix-change volume or balance (TuxGuitar's `×8 − 1` to
+  0–127 applies to the channel table only). **reported**, read 2026-11-21. Our importer reads
+  volume and balance as 0–16 and the duration as quarter notes (unit **unverified**; the same as
+  beats in 4/4; a GP file with a ramp in 6/8 would settle it), and ignores the all-tracks flags.
 - **Note:** flags (0x02 heavy accent, 0x40 accent, 0x04 ghost, 0x20 type: 2 tied, 3 dead,
   0x10 dynamic 1–8 = ppp–fff, default f, 0x80 fingering, 0x01 duration percent as f64), fret
   int8 (negative = dead), 1 byte of accidental spelling, effects (bend points with offsets
@@ -425,6 +430,8 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-21: `raw.githubusercontent.com/CoderLine/alphaTab/develop/packages/alphatab/src/importer/Gp3To5Importer.ts`
   answered 404 to one fetch while the same path on `main` worked (the day before, `develop`
   worked for the chord reader): use `main` if `develop` fails
+- `raw.githubusercontent.com/Perlence/PyGuitarPro/{master,main}/guitarpro/*.py`: 404
+  (2026-11-21); `pip download pyguitarpro` (wheel 0.11) has the source
 - Searching for how GP's RSE pickup settings are numbered found nothing beyond GP6's note
   that the sound bank list shows the pickup-selector position (search, 2026-11-15). Again
   2026-11-16: a GP6 support article's example names a "Strat guitar (MB pickup)", i.e.
@@ -488,3 +495,6 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-21: lyrics in GP5 and GPIF and alphaTab's splitting rules (M3); importer reads them
 - 2026-11-21: GP5 mix table change layout; later GPIF volume/pan automations are imported as
   lanes (corrected the "not imported" line). Reviewed the note; nothing else outdated
+- 2026-11-21: mix table duration unit and volume range checked in TuxGuitar, PyGuitarPro and the
+  dguitar page: still undefined; PyGuitarPro raw-GitHub paths 404 (use the PyPI wheel).
+  Reviewed the note; nothing else outdated

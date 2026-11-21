@@ -14,7 +14,8 @@ continuously; both are our own choices and still need a check against Guitar Pro
 
 **Used by:** `docs/PLAN.md` §12.2 (playback compiler), `crates/playback`
 
-**Related:** [gp-file-format](gp-file-format.md) (how repeats, endings, directions and
+**Related:** [groove-timing](groove-timing.md) (measured swing and microtiming);
+[gp-file-format](gp-file-format.md) (how repeats, endings, directions and
 triplet feel are stored)
 
 ## Findings
@@ -76,3 +77,4 @@ showed no commit SHA.
 
 - 2026-11-16: created for the playback compiler (`crates/playback`): alphaTab's playback-order
   rules and test cases, tempo, triplet feel and grace notes.
+- 2026-11-21: linked the new groove-timing note (measured swing). Reviewed the note; still current
