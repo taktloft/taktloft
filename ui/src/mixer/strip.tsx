@@ -7,11 +7,12 @@
 // one) and, at the foot, the scribble strip with the track's icon and name. The master has the
 // same strip without the switch, pan, mute and solo.
 
-import { createSignal, For, type JSX, Show } from "solid-js";
+import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { AmpSwitch } from "../inspector/sound";
 import { Icon, instrumentType, dbText, panText } from "../tracks";
+import type { Followed } from "./automated";
 import { Fader, MAX_DB, MIN_DB } from "./fader";
 import { InsertPopover } from "./insertpopover";
 import { Knob } from "./knob";
@@ -147,7 +148,7 @@ function InsertRack(props: { app: AppStore; track: number | null; label: string 
 }
 
 /** The level in decibels as text on a button; a click turns it into a field to type one. */
-function DbField(props: { value: number; onChange: (db: number) => void; onLeave: () => void }) {
+function DbField(props: { value: number; display?: number | null; onChange: (db: number) => void; onLeave: () => void }) {
   const [editing, setEditing] = createSignal(false);
   let button: HTMLButtonElement | undefined;
 
@@ -172,10 +173,10 @@ function DbField(props: { value: number; onChange: (db: number) => void; onLeave
           ref={button}
           class="db-readout"
           title={m.mixTypeValue()}
-          aria-label={`${m.mixTypeValue()}: ${dbText(props.value)}`}
+          aria-label={`${m.mixTypeValue()}: ${dbText(props.display ?? props.value)}`}
           onClick={() => setEditing(true)}
         >
-          {dbText(props.value)}
+          {dbText(props.display ?? props.value)}
         </button>
       }
     >
@@ -219,13 +220,27 @@ function Strip(props: { class: string; children: JSX.Element; label: string; tra
   );
 }
 
-export function ChannelStrip(props: { track: number; app: AppStore }) {
+/** The marker of a control an automation lane drives: it shows the lane's value, the control sets the trim. */
+function AutoBadge(props: { on: boolean; pan?: boolean }) {
+  return (
+    <Show when={props.on}>
+      <span class="auto-badge" role="img" title={props.pan ? m.mixAutomatedPan() : m.mixAutomatedVolume()} aria-label={m.mixAutomated()}>
+        A
+      </span>
+    </Show>
+  );
+}
+
+export function ChannelStrip(props: { track: number; app: AppStore; followed: Followed }) {
   const app = props.app;
   const info = () => app.state.song.tracks[props.track];
   const mix = () => app.state.mixer.tracks[props.track];
   const name = () => info()?.name || m.trackUnnamed({ number: props.track + 1 });
   const selected = () => app.state.selection.track === props.track;
   const change = app.actions.setMix;
+  // Memos, so a value that does not change (most frames) updates nothing.
+  const shownVolume = createMemo(() => props.followed.volume(props.track, mix()?.volume ?? 0));
+  const shownPan = createMemo(() => props.followed.pan(props.track));
 
   return (
     <Strip class="track-strip" track={props.track} label={m.mixerStripOf({ track: name() })} selected={selected()}>
@@ -239,9 +254,11 @@ export function ChannelStrip(props: { track: number; app: AppStore }) {
           value={mix()?.pan ?? 0}
           label={m.mixPanKnob()}
           valueText={panText(mix()?.pan ?? 0)}
+          display={shownPan()}
           onChange={(pan) => change(props.track, { pan })}
           onLeave={app.actions.focusScore}
         />
+        <AutoBadge on={shownPan() !== null} pan />
       </div>
       <div class="mute-solo">
         <button
@@ -269,15 +286,18 @@ export function ChannelStrip(props: { track: number; app: AppStore }) {
         <Fader
           value={mix()?.volume ?? 0}
           label={m.mixFader()}
+          display={shownVolume()}
           onChange={(volume) => change(props.track, { volume })}
           onLeave={app.actions.focusScore}
         />
         <Show when={app.state.meters}>
           <Meter level={() => app.state.meters?.tracks[props.track] ?? 0} />
         </Show>
+        <AutoBadge on={shownVolume() !== null} />
       </div>
       <DbField
         value={mix()?.volume ?? 0}
+        display={shownVolume()}
         onChange={(volume) => change(props.track, { volume })}
         onLeave={app.actions.focusScore}
       />
@@ -295,8 +315,9 @@ export function ChannelStrip(props: { track: number; app: AppStore }) {
   );
 }
 
-export function MasterStrip(props: { app: AppStore }) {
+export function MasterStrip(props: { app: AppStore; followed: Followed }) {
   const app = props.app;
+  const shownVolume = createMemo(() => props.followed.volume(null, app.state.mixer.master));
   return (
     <Strip class="master-strip" label={m.mixMasterStrip()}>
       <div class="amp-switch-space" />
@@ -307,15 +328,18 @@ export function MasterStrip(props: { app: AppStore }) {
         <Fader
           value={app.state.mixer.master}
           label={m.mixMaster()}
+          display={shownVolume()}
           onChange={(master) => app.actions.setMix(null, { master })}
           onLeave={app.actions.focusScore}
         />
         <Show when={app.state.meters}>
           <Meter level={() => app.state.meters?.master ?? [0, 0]} />
         </Show>
+        <AutoBadge on={shownVolume() !== null} />
       </div>
       <DbField
         value={app.state.mixer.master}
+        display={shownVolume()}
         onChange={(master) => app.actions.setMix(null, { master })}
         onLeave={app.actions.focusScore}
       />

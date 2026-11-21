@@ -17,8 +17,8 @@ use timing::{Rational, TimeSignature};
 
 use crate::api::{
     self, Changes, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, InspectorSet, JUMP_NAMES,
-    MAX_REPEAT, PartialBeatFx, PartialNoteFx, Scope, TARGET_NAMES, Target, duration_json,
-    dynamic_name, parse, parse_duration, parse_dynamic, tri,
+    MAX_REPEAT, PartialBeatFx, PartialNoteFx, Scope, TARGET_NAMES, Target, TempoJson,
+    duration_json, dynamic_name, parse, parse_duration, parse_dynamic, tri,
 };
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::protocol::Extras;
@@ -740,6 +740,67 @@ fn drop_strings(score: &Score, staff_id: Id, strings: usize) -> (Vec<Op>, usize)
     (ops, count)
 }
 
+/// A place in a bar from a request's `[numerator, denominator]` (default: the bar's start).
+fn tempo_position(offset: Option<[i64; 2]>) -> Result<Rational, Error> {
+    match offset {
+        None => Ok(Rational::ZERO),
+        Some([n, d]) if n >= 0 && d > 0 => Ok(Rational::new(n, d)),
+        Some(_) => Err(Error::Request("not a tempo position".into())),
+    }
+}
+
+/// The operation that sets (`Some`) or removes (`None`) the tempo change `existing` (by ID, else
+/// the one at the bar and offset), moving it to `index` and `offset`; nothing for a removal
+/// where there is none.
+fn tempo_op(
+    score: &Score,
+    index: usize,
+    offset: Rational,
+    existing: Option<Id>,
+    tempo: Option<&TempoJson>,
+) -> Result<Option<Op>, Error> {
+    let bar = score.master_bars[index].id;
+    let existing = match existing {
+        Some(id) => Some(
+            score
+                .tempo_changes
+                .iter()
+                .find(|c| c.id == id)
+                .ok_or(crate::not_found("tempo change", id))?,
+        ),
+        None => score
+            .tempo_changes
+            .iter()
+            .find(|c| c.bar == index && c.offset == offset),
+    };
+    Ok(match (tempo, existing) {
+        (None, Some(change)) => Some(Op::RemoveTempoChange { change: change.id }),
+        (None, None) => None,
+        (Some(t), existing) => {
+            let [n, d] = t.beat_unit;
+            if t.beats_per_minute <= 0.0 || n <= 0 || d <= 0 {
+                return Err(Error::Request("not a tempo".into()));
+            }
+            let unit = Rational::new(n, d);
+            let tempo = Tempo {
+                quarters_per_minute: t.beats_per_minute * unit.to_f64() * 4.0,
+                beats_per_minute: t.beats_per_minute,
+                beat_unit: unit,
+                ramp_to_next: t.ramp,
+            };
+            Some(match existing {
+                Some(change) => Op::SetTempoChange {
+                    change: change.id,
+                    bar,
+                    offset,
+                    tempo,
+                },
+                None => Op::AddTempoChange { bar, offset, tempo },
+            })
+        }
+    })
+}
+
 fn plan(
     score: &Score,
     entry: &edit::EntryState,
@@ -883,54 +944,27 @@ fn plan(
     }
     if let Some(tempo) = &ch.tempo {
         let index = need_bar()?;
-        let bar = score.master_bars[index].id;
-        let offset = match ch.tempo_offset {
-            None => Rational::ZERO,
-            Some([n, d]) if n >= 0 && d > 0 => Rational::new(n, d),
-            Some(_) => return Err(Error::Request("not a tempo position".into())),
-        };
+        let offset = tempo_position(ch.tempo_offset)?;
         let existing = match &ch.tempo_change {
-            Some(id) => {
-                let id = id.id()?;
-                Some(
-                    score
-                        .tempo_changes
-                        .iter()
-                        .find(|c| c.id == id)
-                        .ok_or(crate::not_found("tempo change", id))?,
-                )
-            }
-            None => score
-                .tempo_changes
-                .iter()
-                .find(|c| c.bar == index && c.offset == offset),
+            Some(id) => Some(id.id()?),
+            None => None,
         };
-        match (tempo, existing) {
-            (None, Some(change)) => ops.push(Op::RemoveTempoChange { change: change.id }),
-            (None, None) => {}
-            (Some(t), existing) => {
-                let [n, d] = t.beat_unit;
-                if t.beats_per_minute <= 0.0 || n <= 0 || d <= 0 {
-                    return Err(Error::Request("not a tempo".into()));
-                }
-                let unit = Rational::new(n, d);
-                let tempo = Tempo {
-                    quarters_per_minute: t.beats_per_minute * unit.to_f64() * 4.0,
-                    beats_per_minute: t.beats_per_minute,
-                    beat_unit: unit,
-                    ramp_to_next: t.ramp,
-                };
-                ops.push(match existing {
-                    Some(change) => Op::SetTempoChange {
-                        change: change.id,
-                        bar,
-                        offset,
-                        tempo,
-                    },
-                    None => Op::AddTempoChange { bar, offset, tempo },
-                });
-            }
-        }
+        ops.extend(tempo_op(score, index, offset, existing, tempo.as_ref())?);
+    }
+    // Several tempo edits of the lane panel: all in this one command, so one undo step.
+    for edit in ch.tempo_edits.iter().flatten() {
+        let bar = edit.bar.id()?;
+        let index = edit::master_index(score, bar)
+            .filter(|&i| i < score.master_bars.len())
+            .ok_or(crate::not_found("bar", bar))?;
+        let offset = tempo_position(edit.offset)?;
+        ops.extend(tempo_op(
+            score,
+            index,
+            offset,
+            Some(edit.change.id()?),
+            edit.tempo.as_ref(),
+        )?);
     }
     if let Some(section) = &ch.section {
         let bar = score.master_bars[need_bar()?].id;

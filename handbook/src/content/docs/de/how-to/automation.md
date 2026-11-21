@@ -76,9 +76,19 @@ Die Tempospur zeigt die Tempowechsel des Songs und kennt nur **Sprung** (das Tem
 nächsten Punkt) und **Linear** (eine allmähliche Änderung, **Accelerando** oder **Ritardando**,
 bis zum nächsten Punkt). Klicke, um einen Tempowechsel zu setzen; das Feld BPM ist das Tempo in
 Schlägen pro Minute. Der erste Tempowechsel am Anfang des Songs kann seinen Wert ändern, aber
-nicht seine Stelle. Tempopunkte bearbeitest du einzeln. Es ist dasselbe Tempo, das du im
+nicht seine Stelle. Tempopunkte lassen sich wie die der anderen Spuren gemeinsam auswählen und bearbeiten (siehe
+unten). Es ist dasselbe Tempo, das du im
 [Inspektor](/de/getting-started/inspector/) für einen Takt eintragen kannst, der aber nur den
 Taktanfang erreicht; die Spur reicht auch in einen Takt hinein.
+
+## Mehrere Punkte auswählen
+
+In jeder Spur, auch in der Tempospur, nimmt <kbd>Umschalt</kbd>+Klick oder <kbd>Strg</kbd>+Klick
+einen Punkt in die Auswahl auf oder heraus. Ziehst du einen der gewählten Punkte, bewegen sich
+alle, in Zeit und Wert; die Pfeiltasten und die Formtasten wirken auf alle, und <kbd>Entf</kbd>
+löscht alle. Das Verschieben oder Löschen mehrerer Punkte ist ein einziger Rückgängig-Schritt. In
+der Tempospur bleibt der erste Tempowechsel beim Verschieben am Anfang des Songs, und der Song
+behält mindestens einen Tempowechsel.
 
 ## Mit der Tastatur
 
@@ -104,5 +114,8 @@ Punkte darin verborgen; Rückgängig holt sie zurück.
 - Beim Spielen ändern sich Lautstärke und Panorama etwa alle 20 Millisekunden, das klingt glatt;
   ein Sprung dauert etwa 10 Millisekunden. Es ist nicht sample-genau, was ein Regler auch nicht
   braucht.
-- Die Regler im Mischpult bewegen sich (noch) nicht mit der Automation.
+- Die Regler und Pan-Regler im [Mischpult](/de/getting-started/play/#spuren-mischen) folgen den
+  Spuren (mit **A** markiert). Ein Takt, der zweimal gespielt wird (Wiederholung), zeigt den Wert
+  der Spur an seiner Stelle; das weicht von dem Gehörten nur dort ab, wo eine Blende vom einen
+  Durchgang in den nächsten läuft.
 - Plugin-Parameter lassen sich noch nicht automatisieren.

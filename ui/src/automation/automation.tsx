@@ -10,6 +10,7 @@
 
 import "./automation.css";
 import { createEffect, createMemo, createRoot, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
+import type { Changes } from "../api";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
@@ -276,29 +277,40 @@ function AutomationPanel(props: PanelProps) {
     setPending((p) => p.filter((k) => k !== row.key));
   }
 
-  async function saveTempo(point: UiPoint | null, removeId?: string): Promise<void> {
+  /** Writes tempo points (a set of them) and removes others, as one command and so one undo step. */
+  async function saveTempo(points: UiPoint[], removeIds: string[] = []): Promise<void> {
     const tl = timeline();
     const d = data();
-    if (!tl || !d) return;
-    if (removeId) {
-      await editorApi().setAtBar(d.barIds[0], { tempo: null, tempoChange: removeId });
+    if (!tl || !d || (points.length === 0 && removeIds.length === 0)) return;
+    const edits: NonNullable<Changes["tempoEdits"]> = [
+      ...removeIds.map((change) => ({ change, bar: d.barIds[0], tempo: null })),
+      ...points.map((point) => {
+        const { bar, offset } = toPlace(tl, point.time);
+        const unit = point.unit ?? [1, 4];
+        const beats = Math.round((point.value / ((unit[0] / unit[1]) * 4)) * 100) / 100;
+        return {
+          change: point.id,
+          bar: d.barIds[bar],
+          offset: offset as [number, number],
+          tempo: { beatsPerMinute: beats, beatUnit: unit, ramp: point.shape === "linear" },
+        };
+      }),
+    ];
+    // A new point (no ID yet) is an addition at its place, which the single form does.
+    const added = edits.filter((e) => !e.change);
+    const known = edits.filter((e) => e.change);
+    if (added.length > 0 && known.length === 0 && added.length === 1) {
+      const [one] = added;
+      await editorApi().setAtBar(one.bar, { tempo: one.tempo, tempoOffset: one.offset });
       return;
     }
-    if (!point) return;
-    const { bar, offset } = toPlace(tl, point.time);
-    const unit = point.unit ?? [1, 4];
-    const beats = Math.round((point.value / ((unit[0] / unit[1]) * 4)) * 100) / 100;
-    await editorApi().setAtBar(d.barIds[bar], {
-      tempo: { beatsPerMinute: beats, beatUnit: unit, ramp: point.shape === "linear" },
-      tempoOffset: offset,
-      tempoChange: point.id || undefined,
-    });
+    await editorApi().setAtBar(d.barIds[0], { tempoEdits: known });
   }
 
-  /** Writes a changed set of points of a row (a tempo row: its one changed point). */
-  async function commit(row: Row, points: UiPoint[], changed?: UiPoint): Promise<void> {
+  /** Writes a changed set of points of a row (a tempo row: the changed ones). */
+  async function commit(row: Row, points: UiPoint[], changed?: UiPoint[]): Promise<void> {
     await guarded(async () => {
-      if (row.kind === "tempo") await saveTempo(changed ?? null);
+      if (row.kind === "tempo") await saveTempo(changed ?? []);
       else await saveLane(row, points);
     });
   }
@@ -336,7 +348,7 @@ function AutomationPanel(props: PanelProps) {
       unit: row.kind === "tempo" ? (row.points.filter((p) => p.time <= time).pop()?.unit ?? [1, 4]) : undefined,
     };
     selectAfter(row.key, time);
-    await commit(row, [...row.points, point], point);
+    await commit(row, [...row.points, point], [point]);
   }
 
   async function removeSelected(): Promise<void> {
@@ -345,8 +357,10 @@ function AutomationPanel(props: PanelProps) {
     if (!row || sel.ids.length === 0) return;
     select("", []);
     if (row.kind === "tempo") {
-      if (row.points.length <= 1) return;
-      await guarded(() => saveTempo(null, sel.ids[0]));
+      // The song keeps at least one tempo.
+      const ids = sel.ids.slice(0, Math.max(row.points.length - 1, 0));
+      if (ids.length === 0) return;
+      await guarded(() => saveTempo([], ids));
       return;
     }
     await commit(row, row.points.filter((p) => !sel.ids.includes(p.id)));
@@ -357,15 +371,18 @@ function AutomationPanel(props: PanelProps) {
     const row = rows().find((r) => r.key === sel.row);
     if (!row || !row.shapes.includes(shape)) return;
     const points = row.points.map((p) => (sel.ids.includes(p.id) ? { ...p, shape } : p));
-    await commit(row, points, points.find((p) => p.id === sel.ids[0]));
+    await commit(row, points, points.filter((p) => sel.ids.includes(p.id)));
   }
+
+  /** The tempo's first point stays at the start of the song when a selection moves. */
+  const movedTime = (row: Row, point: UiPoint, dTime: number) => (row.kind === "tempo" && point.time === 0 ? 0 : point.time + dTime);
 
   /** Moves the selected points of a row by a time and a value, as one write. */
   async function moveBy(row: Row, ids: string[], dTime: number, dValue: number): Promise<void> {
     const tl = timeline();
     if (!tl) return;
-    const moved = row.points.map((p) => (ids.includes(p.id) ? { ...p, time: p.time + dTime, value: clamp(row, p.value + dValue) } : p));
-    await commit(row, moved, moved.find((p) => p.id === ids[0]));
+    const moved = row.points.map((p) => (ids.includes(p.id) ? { ...p, time: movedTime(row, p, dTime), value: clamp(row, p.value + dValue) } : p));
+    await commit(row, moved, moved.filter((p) => ids.includes(p.id)));
     setRefocus(ids[0]);
   }
 
@@ -395,7 +412,7 @@ function AutomationPanel(props: PanelProps) {
     const p = preview();
     const tl = timeline();
     if (!p || p.row !== row.key || !tl) return row.points;
-    return row.points.map((pt) => (p.ids.has(pt.id) ? { ...pt, time: pt.time + p.dTime, value: clamp(row, pt.value + p.dValue) } : pt));
+    return row.points.map((pt) => (p.ids.has(pt.id) ? { ...pt, time: movedTime(row, pt, p.dTime), value: clamp(row, pt.value + p.dValue) } : pt));
   };
   const ordered = (row: Row) => [...shown(row)].sort((a, b) => a.time - b.time);
 
@@ -436,8 +453,8 @@ function AutomationPanel(props: PanelProps) {
     if (!point) return;
     const sel = selection();
     let ids = sel.row === row.key ? sel.ids : [];
-    if (event.ctrlKey || event.metaKey || (event.shiftKey && row.kind !== "tempo")) {
-      ids = ids.includes(id) ? ids.filter((i) => i !== id) : row.kind === "tempo" ? [id] : [...ids, id];
+    if (event.ctrlKey || event.metaKey || event.shiftKey) {
+      ids = ids.includes(id) ? ids.filter((i) => i !== id) : [...ids, id];
     } else if (!ids.includes(id)) ids = [id];
     select(row.key, ids);
     if (!ids.includes(id)) return;
@@ -467,9 +484,12 @@ function AutomationPanel(props: PanelProps) {
     const raw = tl.timeAt(Math.max(pos, 0));
     const target = event.shiftKey || grid() === "off" ? raw : snap(tl, raw, grid());
     let dTime = d.locked ? 0 : target - d.anchor.time;
-    const times = row.points.filter((p) => d.ids.includes(p.id)).map((p) => p.time);
-    dTime = Math.max(dTime, -Math.min(...times));
-    dTime = Math.min(dTime, tl.end - Math.max(...times));
+    // The tempo's first point stays put, so it doesn't limit the others.
+    const times = row.points.filter((p) => d.ids.includes(p.id) && movedTime(row, p, 1) !== 0).map((p) => p.time);
+    if (times.length > 0) {
+      dTime = Math.max(dTime, -Math.min(...times));
+      dTime = Math.min(dTime, tl.end - Math.max(...times));
+    } else dTime = 0;
     const fine = event.ctrlKey || event.altKey;
     const per = (ROW_H - 2 * PAD) / (row.max - row.min);
     const delta = (-(event.clientY - d.y0) / per) * (fine ? 0.2 : 1);
@@ -636,7 +656,7 @@ function AutomationPanel(props: PanelProps) {
       time = tl.starts[place.bar] + Math.min(Math.max((number - 1) * tl.beats[place.bar], 0), tl.lengths[place.bar]);
     }
     const next = { ...first, time, value: clamp(row, value) };
-    void commit(row, row.points.map((p) => (p.id === first.id ? next : p)), next);
+    void commit(row, row.points.map((p) => (p.id === first.id ? next : p)), [next]);
     setRefocus(first.id);
   }
 

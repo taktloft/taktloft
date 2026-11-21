@@ -1514,9 +1514,9 @@ couldn't run (no Actions minutes):
 The native format is at level 3 (chords, lyrics, grooves, automation; ADR 0003, decision 15).
 **Owner check, M3:** listen to the techniques and grooves (the template values were chosen by
 ear) and to imported volume/pan changes in the band's songs; chord diagrams, lyrics and the
-polymeter editing on a real song; the German texts. Known gaps: plugin instruments without
-bends; the mixer fader
-doesn't move with automation; MusicXML clipboard and plugin-parameter lanes (M4/M5).
+polymeter editing on a real song; the German texts. The mixer's faders and pan knobs follow
+the automation (ADR 0008, decision 14) and the tempo lane edits several points at once. Known
+gaps: plugin instruments without bends; MusicXML clipboard and plugin-parameter lanes (M4/M5).
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;

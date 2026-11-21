@@ -369,6 +369,19 @@ pub struct MoveTrackJson {
     pub before: Option<IdText>,
 }
 
+/// One edit of [`Changes::tempo_edits`]: the tempo change `change`, moved to the bar with ID
+/// `bar` at `offset` (whole notes into it, default the start) with `tempo`, or removed when
+/// `tempo` is `null`.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct TempoEditJson {
+    pub change: IdText,
+    pub bar: IdText,
+    pub offset: Option<[i64; 2]>,
+    #[serde(default)]
+    pub tempo: Option<TempoJson>,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Changes {
@@ -389,6 +402,9 @@ pub struct Changes {
     /// With `tempo`: the ID of the tempo change to set or remove (a set moves it to the
     /// target's bar and `tempo_offset`), instead of the one at the bar's position.
     pub tempo_change: Option<IdText>,
+    /// Several tempo edits at once (the lane panel moving or deleting a selection), one undo
+    /// step. Each names the change to set or remove and, for a set, where it goes.
+    pub tempo_edits: Option<Vec<TempoEditJson>>,
     /// `null` removes the section that starts at the target's bar.
     #[serde(default, deserialize_with = "double_option")]
     pub section: Option<Option<SectionTextJson>>,

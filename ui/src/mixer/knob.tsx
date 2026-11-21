@@ -4,6 +4,9 @@
 // A rotary knob (the pan control): drag up or down, or use the arrow keys. It is a `slider`
 // for screen readers, with its value as text ("30 left").
 
+import { createSignal, onCleanup } from "solid-js";
+import { panText } from "../tracks";
+
 export interface KnobProps {
   /** -1 (full left) to 1 (full right). */
   value: number;
@@ -12,13 +15,26 @@ export interface KnobProps {
   /** The value for people: "centre", "30 left". */
   valueText: string;
   onLeave?: () => void;
+  /** What an automation lane makes the knob show now; `value` is what the user sets. While
+   *  the knob is held or being keyed, it shows `value`. */
+  display?: number | null;
 }
 
 const SWEEP = 135; // degrees either side of the top
 
 export function Knob(props: KnobProps) {
   const clamp = (v: number) => Math.max(-1, Math.min(1, Math.round(v * 100) / 100));
-  const angle = () => props.value * SWEEP;
+  const [held, setHeld] = createSignal(false);
+  let release: ReturnType<typeof setTimeout> | undefined;
+  onCleanup(() => clearTimeout(release));
+  function hold(until?: number): void {
+    setHeld(true);
+    clearTimeout(release);
+    if (until) release = setTimeout(() => setHeld(false), until);
+  }
+  const shown = () => (props.display == null || held() ? props.value : props.display);
+  const text = () => (shown() === props.value ? props.valueText : panText(shown()));
+  const angle = () => shown() * SWEEP;
 
   function point(deg: number, radius: number): [number, number] {
     const rad = ((deg - 90) * Math.PI) / 180;
@@ -34,6 +50,7 @@ export function Knob(props: KnobProps) {
   };
 
   function keydown(event: KeyboardEvent): void {
+    if (event.key.startsWith("Arrow") || event.key === "Home" || event.key === "End" || event.key === "Delete") hold(1500);
     const step = event.shiftKey ? 0.01 : 0.05;
     switch (event.key) {
       case "ArrowUp":
@@ -65,6 +82,7 @@ export function Knob(props: KnobProps) {
 
   function pointerdown(event: PointerEvent): void {
     event.preventDefault();
+    hold();
     const element = event.currentTarget as HTMLElement;
     element.focus();
     element.setPointerCapture(event.pointerId);
@@ -76,6 +94,7 @@ export function Knob(props: KnobProps) {
       props.onChange(clamp(start + ((startY - e.clientY) / 100) * speed));
     };
     const up = () => {
+      hold(400);
       element.removeEventListener("pointermove", move);
       element.removeEventListener("pointerup", up);
       element.removeEventListener("pointercancel", up);
@@ -88,14 +107,15 @@ export function Knob(props: KnobProps) {
   return (
     <div
       class="knob"
+      classList={{ automated: props.display != null }}
       role="slider"
       tabindex="0"
       aria-label={props.label}
       aria-valuemin="-100"
       aria-valuemax="100"
-      aria-valuenow={Math.round(props.value * 100)}
-      aria-valuetext={props.valueText}
-      title={`${props.label}: ${props.valueText}`}
+      aria-valuenow={Math.round(shown() * 100)}
+      aria-valuetext={text()}
+      title={`${props.label}: ${text()}`}
       onKeyDown={keydown}
       onPointerDown={pointerdown}
       onDblClick={() => props.onChange(0)}

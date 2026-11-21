@@ -69,9 +69,18 @@ The last point's shape does nothing. If two points sit at the same place, the va
 The tempo lane shows the song's tempo changes and uses only **Step** (the tempo changes at the
 next point) and **Linear** (a gradual change, **accelerando** or **ritardando**, up to the next
 point). Click to add a tempo change; the BPM field is the tempo in beats per minute. The first
-tempo change, at the start of the song, can change its value but not its place. Tempo points are
-edited one at a time. It is the same tempo you can type in the [inspector](/getting-started/inspector/)
+tempo change, at the start of the song, can change its value but not its place. Tempo points can be
+selected and edited together like those of the other lanes (see below). It is the same tempo you can type in the [inspector](/getting-started/inspector/)
 for a bar, which only reaches the start of a bar; the lane also reaches into a bar.
+
+## Select several points
+
+In every lane, including the tempo lane, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+click adds a
+point to the selection or takes it out. Dragging one of the selected points moves them all, in
+time and value; the arrow keys and the shape buttons work on all of them and <kbd>Delete</kbd>
+removes them all. A move or a delete of several points is one undo step. In the tempo lane the
+first tempo change stays at the start of the song when the selection moves, and the song keeps at
+least one tempo change.
 
 ## With the keyboard
 
@@ -95,5 +104,8 @@ one moves them. Deleting bars hides the points in them; undo brings them back.
 - While the song plays, the volume and pan change about every 20 milliseconds, which sounds
   smooth; a step takes about 10 milliseconds. It is not sample-accurate, which a fader does not
   need.
-- The faders in the mixer do not move with the automation (yet).
+- The faders and pan knobs in the [mixer](/getting-started/play/#mix-the-tracks) follow the
+  lanes (marked **A**). A bar that plays twice (a repeat) shows the lane's value at its place,
+  which differs from what you hear only in the stretch where a fade runs from one pass into the
+  next.
 - Plugin parameters can't be automated yet.

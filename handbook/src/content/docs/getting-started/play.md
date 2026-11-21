@@ -121,6 +121,15 @@ and a half, and the small light above the meter turns red when the signal reache
 Master strip has one meter for each side, left and right. The meters show peaks, as on a
 console, not loudness.
 
+**Automated controls.** A fader or pan knob whose track has an
+[automation](/how-to/automation/) lane for it shows an **A** and follows the lane: while the song
+plays it moves with the curve, and while it is stopped it shows the value at the bar with the
+cursor. A volume lane adds its decibels to the fader (the fader is the trim, 0 dB on the lane means
+no change), so the level shown is the sum; a pan lane replaces the knob's pan while the song plays.
+While you hold the control, or for a moment after you used the keys, it shows its own setting,
+the trim, which is what you change; then it goes back to showing the lane. Without a lane, a
+control is as before.
+
 The **Master** strip has no pan, mute or solo; its fader sets the level of everything together,
 and its insert slots hold plugins on the master. Press <kbd>Tab</kbd> to reach every control;
 <kbd>Esc</kbd> returns to the score. Changes are heard immediately, also while the song plays,

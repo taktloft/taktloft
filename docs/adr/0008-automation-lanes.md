@@ -151,8 +151,7 @@ jump takes about 10 ms; it is not sample-accurate (not needed for faders). After
 gains **snap** to the value at the cue's position (no ramp from the old value), so a seek, a
 loop start or a re-cue starts at the right level. The audio crate keeps its own copy of the
 straight-line evaluation (it has no dependency on `model` or `playback`); a player test
-checks that both agree. The fader in the mixer panel doesn't move with automation (left out in part B, see
-the end).
+checks that both agree. The mixer's fader and pan knob follow the lanes (decision 14).
 
 **9. Engine API** (`engine::automation`; for part B and tests). Reads return JSON, writes
 the binary update of `engine::protocol` like every write of the panels' API.
@@ -219,16 +218,33 @@ removes, shape by toolbar or context menu, numeric fields (value, bar, beat) for
 arrows/Tab/Enter/Escape on the keyboard, Ctrl+Z/Y in the panel. The curves are drawn with
 `ui/src/automation/curve.ts`, a copy of `CurveShape::ease`; `ease-fixture.json` holds 32
 values that a Rust test (`engine::automation`) and `scripts/automation.mjs` check against the
-model and the TypeScript. The tempo lane is edited one point at a time (no multi-selection),
+model and the TypeScript. The tempo lane selects, moves and deletes several points at once (decision 14),
 offers Step and Linear, shows quarter notes per minute as its axis and the point's own beat
 unit in the BPM field, and keeps its first point at the start of the song. Tests:
 `npm run test:automation`, Rust tests in `edit/tests.rs` (clipboard, arranger, undo) and
 `api_tests.rs`.
 
+**14. Follow-up (2026-11-21).** *The mixer follows the lanes.* The mixer panel evaluates the
+lanes itself (`ui/src/mixer/automated.ts`, with `valueAt` of `curve.ts`) instead of the engine
+reporting the automated gain and pan with the meter levels. Reason: the engine is only cued
+while playing, and a stopped song should show the value at the cursor too (a DAW's "read" mode);
+one source in the UI serves both, from the data the automation panel already reads
+(`GET /api/automation`, reloaded when the document changes). While playing the time is the
+status' bar and offset (whole notes), stopped it is the start of the cursor's bar. A repeat's
+pass is not told apart, which only differs between passes (documented in the handbook). A
+volume lane is shown as fader plus lane dB (as the engine adds them, `-60` is silence), a pan
+lane replaces the knob's value. The control keeps editing the trim: while it is held (and for
+1.5 s after a key, 0.4 s after a release) it shows the trim, then goes back to the lane; strips
+and knobs with a lane carry an "A" with a tooltip saying so. Per-strip memos round the value
+(0.1 dB, 0.01 pan) so a steady value updates nothing; the status already updates once per
+frame. *The tempo lane edits several points at once.* `inspect_set` gained `tempoEdits`
+(`[{change, bar, offset?, tempo | null}]`, `TempoEditJson`): all edits are ops of one command, so
+one undo step, a missing change refuses the whole command. The panel selects with Shift/Ctrl
+click like the other lanes; the point at the start of the song keeps its place when a
+selection moves, and one tempo change always remains.
+
 ## Left out of part B
 
-- Showing the automated value moving on the mixer fader while playing (optional in the plan;
-  not simple, since the engine reports the playing position per bar only).
 - Open: ease-out shape, per-point merging for collaborators, plugin parameters as targets, the
   GP5 "applies to all tracks" flags, whether GP's mix table transition is in quarter notes,
-  curved tempo shapes (decision 4), a tempo lane that edits several points at once.
+  curved tempo shapes (decision 4).
