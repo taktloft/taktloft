@@ -430,7 +430,8 @@ tempo map, §10). Per-track volume, pan and plugin parameters use it too.
 
 Built 2026-11-21 ([ADR 0008](adr/0008-automation-lanes.md)): volume, pan and master lanes, the
 tempo on the same panel (step and linear), copy and paste and the arranger carry the points;
-plugin parameters and a moving mixer fader are not built.
+the mixer's faders and pan knobs follow the lanes (2026-11-21). Plugin parameters are not built
+yet (M4/M5).
 
 ### 5.4 Audio
 - **Multiple audio tracks**, sample-accurate alignment, per-track volume/pan/plugins.
