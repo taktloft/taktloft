@@ -207,3 +207,27 @@ impl Engine {
         ))
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use model::CurveShape;
+
+    /// The panel draws curves with its own copy of `CurveShape::ease` (ui/src/automation/
+    /// curve.ts); both are checked against this table of values.
+    #[test]
+    fn the_ui_fixture_of_curve_values_agrees_with_the_model() {
+        let text = include_str!("../../../ui/src/automation/ease-fixture.json");
+        let rows: Vec<serde_json::Value> = serde_json::from_str(text).unwrap();
+        assert_eq!(rows.len(), 32);
+        for row in rows {
+            let shape = CurveShape::from_name(row["shape"].as_str().unwrap()).unwrap();
+            let u = row["u"].as_f64().unwrap();
+            let want = row["value"].as_f64().unwrap();
+            assert!(
+                (shape.ease(u) - want).abs() < 1e-12,
+                "{shape:?} at {u}: {} against {want}",
+                shape.ease(u)
+            );
+        }
+    }
+}

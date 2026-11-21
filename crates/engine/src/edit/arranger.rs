@@ -8,6 +8,7 @@ use std::ops::Range;
 use document::{Document, Error, Op, SectionText, VoiceRef};
 use model::{Id, Score};
 
+use super::automation;
 use super::selection::master_range;
 use super::{CursorRef, EditCode, EditCommand, Outcome, Problem};
 
@@ -115,8 +116,8 @@ fn move_range(
 }
 
 /// Copies the master bars of `range` in front of `before` (the end of the song if `None`):
-/// the bars' properties, section marks (with their grooves), content of every staff, tempo changes and meter
-/// regions that lie wholly inside the range. A region that crosses the range's edge stops
+/// the bars' properties, section marks (with their grooves), content of every staff, tempo changes,
+/// automation points and meter regions that lie wholly inside the range. A region that crosses the range's edge stops
 /// the copy.
 fn duplicate(
     doc: &mut Document,
@@ -162,6 +163,22 @@ fn duplicate(
         .iter()
         .filter(|c| range.contains(&c.bar))
         .map(|c| (c.bar - range.start, c.offset, c.tempo()))
+        .collect();
+    // The automation points inside the range, per lane (target and points as bar offset,
+    // offset into the bar, value, shape).
+    let lanes: Vec<(model::AutomationTarget, Vec<automation::NewPoint>)> = score
+        .automation
+        .iter()
+        .map(|lane| {
+            let points = lane
+                .points
+                .iter()
+                .filter(|p| range.contains(&p.bar))
+                .map(|p| (p.bar - range.start, p.offset, p.value, p.shape))
+                .collect();
+            (lane.target, points)
+        })
+        .filter(|(_, points): &(_, Vec<_>)| !points.is_empty())
         .collect();
     // Content of the master-grid bars of every staff.
     let mut contents: Vec<(Id, usize, u8, Vec<model::Beat>)> = Vec::new();
@@ -218,6 +235,22 @@ fn duplicate(
                 offset: at,
                 tempo,
             })?;
+        }
+        for (target, points) in lanes {
+            // The new bars' indices: the copy sits in front of `before`.
+            let first = match before {
+                Some(before) => doc
+                    .score()
+                    .master_bar_index(before)
+                    .map(|i| i - ids.len())
+                    .ok_or(Error::NotFound("bar", before))?,
+                None => doc.score().master_bars.len() - ids.len(),
+            };
+            let points: Vec<_> = points
+                .into_iter()
+                .map(|(bar, offset, value, shape)| (first + bar, offset, value, shape))
+                .collect();
+            automation::write(doc, target, 0..0, &points)?;
         }
         for (staff, a, b, region) in regions {
             doc.apply(Op::AddMeterRegion {
