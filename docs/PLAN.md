@@ -788,6 +788,16 @@ pre-bend, pre-bend and release, release at ¼–3 tones; dive, dip, hold, releas
 names a stored curve by the shape of its values, or "custom". Not yet: compiling per bar,
 articulation maps.
 
+**Swing and grooves (2026-11-21, M3-4):** a section can carry a groove (`model::Groove`, stored
+with the section, ADR 0003 decision 15): swing as a drum machine defines it (the second note of a
+pair of eighths or sixteenths at 50 % straight, 66.7 % triplet, 75 % dotted; an exact fraction)
+and an optional template of eight built-ins (laid back, pushed, funk sixteenths, hip-hop, shuffle,
+bossa nova, reggae one drop, rock backbeat; own values) with an amount. `playback::groove::BarFeel`
+replaces the bar's triplet feel where the compiler placed notes: swing first, then the
+template's interpolated timing offsets and velocity factors, for the SoundFont notes and the
+guitar engine alike; the clicks stay straight. Guitar Pro has no swing amount, so imports keep
+their triplet feel.
+
 ### 12.3 Sound sources
 
 | Tier | Source | Gives | Effort |

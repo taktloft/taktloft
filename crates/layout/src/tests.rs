@@ -1090,6 +1090,7 @@ fn a_bar_with_a_sign_and_a_jump_gets_a_second_row_of_directions() {
         first_bar: 0,
         letter: String::new(),
         name: "Intro".into(),
+        groove: None,
     });
     let plain = Layout::new(&score, Options::default());
     assert_eq!(plain.system_lanes().direction_rows, 0);

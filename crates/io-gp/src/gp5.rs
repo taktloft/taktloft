@@ -453,6 +453,7 @@ impl Gp5<'_> {
                 first_bar: index,
                 letter: String::new(),
                 name,
+                groove: None,
             });
         }
         let d = &mut self.data;

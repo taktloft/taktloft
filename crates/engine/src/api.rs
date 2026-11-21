@@ -181,6 +181,21 @@ pub struct SectionTextJson {
     pub name: String,
 }
 
+/// A section's groove in the inspector's JSON.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct GrooveJson {
+    /// `"eighth"` or `"sixteenth"` ([`GRID_NAMES`]).
+    pub grid: String,
+    /// 500 (straight) to 750 (dotted); 666 and 667 are the triplet.
+    pub swing_permille: u16,
+    /// A template's name ([`model::GrooveTemplate::key`]); `null` for none.
+    #[serde(default)]
+    pub template: Option<String>,
+    /// 0 to 100.
+    pub amount: u8,
+}
+
 #[derive(Clone, Debug, Default, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct PartialNoteFx {
@@ -346,6 +361,10 @@ pub struct Changes {
     /// `null` removes the section that starts at the target's bar.
     #[serde(default, deserialize_with = "double_option")]
     pub section: Option<Option<SectionTextJson>>,
+    /// Sets (`null` clears) the groove of the section the target's bar belongs to; an error
+    /// if the bar is in no section.
+    #[serde(default, deserialize_with = "double_option")]
+    pub groove: Option<Option<GrooveJson>>,
     pub bar: Option<PartialBarJson>,
     pub track: Option<PartialTrackJson>,
     pub tuning: Option<TuningChange>,
@@ -472,6 +491,9 @@ pub const FEEL_NAMES: [&str; 7] = [
     "scottish8th",
     "scottish16th",
 ];
+
+/// The names of [`model::SwingGrid`] in the inspector's JSON, in the enum's order.
+pub const GRID_NAMES: [&str; 2] = ["eighth", "sixteenth"];
 
 pub fn duration_json(d: Duration) -> Value {
     json!({

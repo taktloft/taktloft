@@ -63,6 +63,11 @@ Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor
   Takts am Cursor. Eine neue Takt- oder Tonart gilt für die
   Takte bis zur nächsten Änderung davon, oder nur für diesen Takt, wenn du es so wählst. Die
   Bearbeitungspalette hat Takt- und Tonart und eine Abschnittstaste für denselben Takt.
+- **Groove:** Swing und Groove-Vorlage des Abschnitts, zu dem der Takt am Cursor gehört: ein
+  Kästchen zum Einschalten, das Raster (Achteln oder Sechzehnteln), der Swing (Regler und Zahl, 50
+  bis 75 %), die Vorlage und ihre Stärke. Ein Groove ersetzt beim Abspielen das Triolen-Feeling
+  der Takte des Abschnitts, und der Bereich **Takt** sagt das
+  ([Swing und Grooves](/de/how-to/swing-and-grooves/)).
 
 Die Spielweise einer Spur erscheint später in der Gruppe Spur.
 

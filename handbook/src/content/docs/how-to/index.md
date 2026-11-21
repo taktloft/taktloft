@@ -14,6 +14,7 @@ Each guide here explains one task from start to finish.
 - [Chord diagrams](/how-to/chord-diagrams/)
 - [Lyrics](/how-to/lyrics/)
 - [Arrange sections](/how-to/arrange-sections/)
+- [Swing and grooves](/how-to/swing-and-grooves/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Save and restore](/how-to/save-and-restore/)

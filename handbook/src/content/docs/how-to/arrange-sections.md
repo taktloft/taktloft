@@ -15,4 +15,5 @@ changes and polymeter; a panel for it follows. For now you work from a selection
 3. <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes them; the last bar of a song stays.
 
 Copy and paste of whole bars ([paste modes](/how-to/copy-and-paste/#paste-modes)) moves them
-elsewhere. Every step can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.
+elsewhere. A section's [groove](/how-to/swing-and-grooves/) goes along when you duplicate
+or move the section. Every step can be undone with <kbd>Ctrl</kbd>+<kbd>Z</kbd>.

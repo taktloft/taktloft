@@ -16,9 +16,9 @@ use serde_json::{Map, Value, json};
 use timing::{Rational, TimeSignature};
 
 use crate::api::{
-    self, Changes, DurationJson, FEEL_NAMES, InspectorSet, JUMP_NAMES, MAX_REPEAT, PartialBeatFx,
-    PartialNoteFx, Scope, TARGET_NAMES, Target, duration_json, dynamic_name, parse, parse_duration,
-    parse_dynamic, tri,
+    self, Changes, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, InspectorSet, JUMP_NAMES,
+    MAX_REPEAT, PartialBeatFx, PartialNoteFx, Scope, TARGET_NAMES, Target, duration_json,
+    dynamic_name, parse, parse_duration, parse_dynamic, tri,
 };
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::protocol::Extras;
@@ -99,6 +99,41 @@ fn track_json(score: &Score, index: usize, track: &Track) -> Value {
     })
 }
 
+fn groove_json(g: &model::Groove) -> Value {
+    json!({
+        "grid": GRID_NAMES[g.grid as usize],
+        "swingPermille": g.swing_permille(),
+        "template": g.template.map(|t| t.key()),
+        "amount": g.amount,
+    })
+}
+
+fn parse_groove(g: &GrooveJson) -> Result<model::Groove, Error> {
+    let grid = match GRID_NAMES.iter().position(|n| *n == g.grid) {
+        Some(0) => model::SwingGrid::Eighth,
+        Some(_) => model::SwingGrid::Sixteenth,
+        None => return Err(Error::Request(format!("not a swing grid: {}", g.grid))),
+    };
+    if !(500..=750).contains(&g.swing_permille) || g.amount > 100 {
+        return Err(Error::Request(
+            "swing is 50 to 75 percent and the amount 0 to 100".into(),
+        ));
+    }
+    let template = match &g.template {
+        None => None,
+        Some(key) => Some(
+            model::GrooveTemplate::from_key(key)
+                .ok_or_else(|| Error::Request(format!("not a groove template: {key}")))?,
+        ),
+    };
+    Ok(model::Groove {
+        grid,
+        swing: model::Groove::swing_from_permille(g.swing_permille),
+        template,
+        amount: g.amount,
+    })
+}
+
 fn bar_json(score: &Score, index: usize) -> Value {
     let bar = &score.master_bars[index];
     let tempo_at = |change: &model::TempoChange| (change.bar, change.offset);
@@ -112,6 +147,8 @@ fn bar_json(score: &Score, index: usize) -> Value {
         .iter()
         .find(|c| c.bar == index && c.offset.is_zero());
     let section = score.sections.iter().find(|s| s.first_bar == index);
+    // The groove is the one of the section the bar belongs to, which may start earlier.
+    let in_section = score.section_at(index);
     json!({
         "index": index,
         "id": bar.id.to_string(),
@@ -124,6 +161,8 @@ fn bar_json(score: &Score, index: usize) -> Value {
         })),
         "tempoChangeHere": here.map(|c| c.id.to_string()),
         "section": section.map(|s| json!({"id": s.id.to_string(), "letter": s.letter, "name": s.name})),
+        "groove": in_section.and_then(|s| s.groove).map(|g| groove_json(&g)),
+        "grooveSection": in_section.map(|s| json!({"id": s.id.to_string(), "firstBar": s.first_bar})),
         "repeatStart": bar.repeat_start,
         "repeatEnd": bar.repeat_end,
         "alternateEndings": bar.alternate_endings,
@@ -863,6 +902,17 @@ fn plan(
                 letter: s.letter.clone(),
                 name: s.name.clone(),
             }),
+        });
+    }
+
+    if let Some(groove) = &ch.groove {
+        let index = need_bar()?;
+        let section = score.section_at(index).ok_or_else(|| {
+            Error::Request("a groove belongs to a section: name this bar's section first".into())
+        })?;
+        ops.push(Op::SetSectionGroove {
+            bar: score.master_bars[section.first_bar].id,
+            groove: groove.as_ref().map(parse_groove).transpose()?,
         });
     }
 

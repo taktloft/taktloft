@@ -29,6 +29,7 @@
 mod compile;
 pub mod curve;
 pub mod drums;
+pub mod groove;
 pub mod harmonic;
 pub mod repeat;
 pub mod staff;
@@ -38,5 +39,6 @@ pub mod unroll;
 
 pub use compile::{BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times};
 pub use curve::NoteCurve;
+pub use groove::BarFeel;
 pub use tempo::{TempoMap, TempoPoint};
 pub use unroll::{Occurrence, unroll};

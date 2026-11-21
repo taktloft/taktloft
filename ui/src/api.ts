@@ -108,6 +108,17 @@ export interface TrackJson {
 
 export type TripletFeel = "none" | "triplet8th" | "triplet16th" | "dotted8th" | "dotted16th" | "scottish8th" | "scottish16th";
 
+export const GROOVE_TEMPLATES = ["laidBack", "pushed", "funk16ths", "hipHop", "shuffle", "bossaNova", "reggaeOneDrop", "backbeat"] as const;
+export type GrooveTemplateName = (typeof GROOVE_TEMPLATES)[number];
+
+/** A section's swing and groove template. `swingPermille` is 500 (straight) to 750 (dotted). */
+export interface GrooveJson {
+  grid: "eighth" | "sixteenth";
+  swingPermille: number;
+  template: GrooveTemplateName | null;
+  amount: number;
+}
+
 export interface BarJson {
   index: number;
   id: string;
@@ -116,6 +127,10 @@ export interface BarJson {
   tempo: TempoJson | null;
   tempoChangeHere: string | null;
   section: SectionJson | null;
+  /** The groove of the section the bar belongs to (which may start before it). */
+  groove: GrooveJson | null;
+  /** That section: its ID and the index of its first bar; null before the first section. */
+  grooveSection: { id: string; firstBar: number } | null;
   repeatStart: boolean;
   repeatEnd: number | null;
   alternateEndings: number;
@@ -275,6 +290,8 @@ export interface Changes {
   tempo?: TempoJson | null;
   /** null removes the section that starts at the bar. */
   section?: { letter: string; name: string } | null;
+  /** Sets or clears (null) the groove of the section the bar belongs to. */
+  groove?: GrooveJson | null;
   bar?: Partial<{
     repeatStart: boolean;
     repeatEnd: number | null;

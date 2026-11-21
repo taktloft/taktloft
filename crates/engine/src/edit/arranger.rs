@@ -115,7 +115,7 @@ fn move_range(
 }
 
 /// Copies the master bars of `range` in front of `before` (the end of the song if `None`):
-/// the bars' properties, section marks, content of every staff, tempo changes and meter
+/// the bars' properties, section marks (with their grooves), content of every staff, tempo changes and meter
 /// regions that lie wholly inside the range. A region that crosses the range's edge stops
 /// the copy.
 fn duplicate(
@@ -142,7 +142,7 @@ fn duplicate(
         .iter()
         .map(|b| b.properties())
         .collect();
-    let marks: Vec<(usize, SectionText)> = score
+    let marks: Vec<(usize, SectionText, Option<model::Groove>)> = score
         .sections
         .iter()
         .filter(|s| range.contains(&s.first_bar))
@@ -153,6 +153,7 @@ fn duplicate(
                     letter: s.letter.clone(),
                     name: s.name.clone(),
                 },
+                s.groove,
             )
         })
         .collect();
@@ -189,11 +190,17 @@ fn duplicate(
             bars: props,
         })?;
         let ids = doc.created().to_vec();
-        for (offset, text) in marks {
+        for (offset, text, groove) in marks {
             doc.apply(Op::SetSection {
                 bar: ids[offset],
                 section: Some(text),
             })?;
+            if groove.is_some() {
+                doc.apply(Op::SetSectionGroove {
+                    bar: ids[offset],
+                    groove,
+                })?;
+            }
         }
         for (staff, offset, slot, beats) in contents {
             doc.apply(Op::SetVoice {

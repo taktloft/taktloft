@@ -260,6 +260,64 @@ check("the palette has the time and key signature controls", (await page.locator
   check("undo takes all of it back", back.targets.length === 0 && back.jumps.length === 0 && back.alternateEndings === 0 && back.repeatEnd === null, back);
 }
 
+// The groove of the cursor's section: the Groove group, its controls and undo.
+{
+  const groove = page.locator('.inspector-section[data-section="selection.groove"]');
+  const barInfo = async () => (await inspect()).bar;
+  await groove.waitFor({ timeout: 3000 });
+  check("the inspector has a Groove group", (await groove.count()) === 1);
+  const info = await barInfo();
+  check("the cursor's section has no groove yet", info.groove === null && info.grooveSection?.firstBar === 0, info.grooveSection);
+  // Controls follow the engine's data once typing pauses; wait for what a step shows.
+  const shows = (selector, value) =>
+    page
+      .waitForFunction(([s, v]) => document.querySelector(`.inspector-section[data-section="selection.groove"] ${s}`)?.value === v, [selector, value], { timeout: 4000 })
+      .then(() => true, () => false);
+  await groove.getByLabel("Give the section a groove").check();
+  await settle();
+  check("switching it on gives the triplet swing", (await barInfo()).groove?.swingPermille === 667 && (await barInfo()).groove.grid === "eighth", (await barInfo()).groove);
+  check("the controls appear", await shows("select", "eighth"));
+  await groove.locator("select").first().selectOption("sixteenth");
+  await settle();
+  check("the grid is switched to sixteenths", (await barInfo()).groove?.grid === "sixteenth", (await barInfo()).groove);
+  check("and the control shows it", await shows("select", "sixteenth"));
+  const swing = groove.getByRole("spinbutton", { name: /^Swing/ }).or(groove.locator('input[data-field="groove-swing"]'));
+  await swing.fill("58");
+  await swing.blur();
+  await settle();
+  check("a swing of 58 % is stored as 580 per mille", (await barInfo()).groove?.swingPermille === 580, (await barInfo()).groove);
+  await swing.fill("90");
+  await swing.blur();
+  await settle();
+  check("more than 75 % is clamped", (await barInfo()).groove?.swingPermille === 750, (await barInfo()).groove);
+  check("the slider shows it", await shows('input[data-field="groove-swing-slider"]', "75"));
+  const amountNumber = groove.locator('input[data-field="groove-amount"]');
+  check("the amount is off without a template", await amountNumber.isDisabled());
+  await groove.locator("select").nth(1).selectOption("hipHop");
+  await settle();
+  check("a template is chosen", (await barInfo()).groove?.template === "hipHop", (await barInfo()).groove);
+  check(
+    "and the amount is on",
+    await page
+      .waitForFunction(() => document.querySelector('input[data-field="groove-amount"]')?.disabled === false, null, { timeout: 4000 })
+      .then(() => true, () => false),
+  );
+  await amountNumber.fill("60");
+  await amountNumber.blur();
+  await settle();
+  check("an amount of 60 %", (await barInfo()).groove?.amount === 60, (await barInfo()).groove);
+  // The bar's own triplet feel is replaced: the bar section says so.
+  await set({ bar: { tripletFeel: "triplet8th" } });
+  const hint = page.locator('.inspector-section[data-section="selection.bar"] [data-field="groove-overrides"]');
+  await hint.waitFor({ timeout: 4000 }).catch(() => {});
+  check("a hint says the groove replaces the triplet feel", (await hint.count()) === 1);
+  // Undo: triplet feel, amount, template, swing (twice), grid, on.
+  for (let k = 0; k < 6; k++) await key("Control+z");
+  check("undo takes the groove's steps back one by one", (await barInfo()).groove?.swingPermille === 667 && (await barInfo()).groove.grid === "eighth" && (await barInfo()).groove.template === null, (await barInfo()).groove);
+  await key("Control+z");
+  check("and finally the groove itself", (await barInfo()).groove === null && (await barInfo()).tripletFeel === "none", await barInfo());
+}
+
 // Tracks.
 const tracks = () => page.evaluate(() => window.taktloft.app.state.song.tracks.map((t) => t.name));
 const before = await tracks();
