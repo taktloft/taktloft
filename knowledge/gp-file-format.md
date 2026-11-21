@@ -126,7 +126,9 @@ in the benchmark file are **verified**.
   **reported**; consistent with the centred 0.5 values and the matching automations 11 and 12). Not known: the
   fader's taper to decibels (GP doesn't document it); Taktloft uses the MIDI controller's
   square law with 0 dB at 0.8, **unverified**. Later automations of these two parameters
-  (volume and pan changes during the song) are not imported. GP5: the file's table of 4 ports
+  (volume and pan changes during the song) are imported as automation lanes since 2026-11-21
+  (volume relative to the start fader, `Linear` → linear ramp; [ADR 0008](../docs/adr/0008-automation-lanes.md)).
+  No alphaTab `.gp` test file has such an automation after bar 0 (all 49 checked, 2026-11-21). GP5: the file's table of 4 ports
   × 16 channels holds per channel the program, then **volume** and **balance** bytes (0–16;
   a new channel has 13 and 8 = centre; alphaTab and TuxGuitar scale them, **reported**, from memory), then chorus,
   reverb, phaser, tremolo; a track points to its channel by port and channel number.
@@ -375,6 +377,14 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - **Beat:** flags (0x01 dotted, 0x02 chord, 0x04 text, 0x08 effects, 0x10 mix table, 0x20
   tuplet, 0x40 status), duration as int8 (−2 whole … 4 sixty-fourth), tuplet as int32 (3, 5,
   6, 7, 9–13), string bits (0x40 = first, highest string), int16 flags2 (beaming, ottava).
+- **Mix table change** (beat flag 0x10): instrument (s8), RSE bank (16 bytes, ≥ 5.00), volume,
+  balance, chorus, reverb, phaser, tremolo (s8 each, negative = unchanged), tempo name, tempo
+  (int32); then one duration byte per set parameter ("in number of beats"), for the tempo also
+  a hide-tempo byte (≥ 5.10); then a flags byte (≥ 4.00: "applies to all tracks" bits), wah type
+  (≥ 5.00), two strings (≥ 5.10). alphaTab makes volume, balance, instrument and tempo
+  automations, always linear, and ignores the duration. **reported**: alphaTab
+  `Gp3To5Importer.ts`, main branch, read 2026-11-21. Our importer reads volume and balance as
+  0–16 and the duration as quarter notes (**unverified**), and ignores the all-tracks flags.
 - **Note:** flags (0x02 heavy accent, 0x40 accent, 0x04 ghost, 0x20 type: 2 tied, 3 dead,
   0x10 dynamic 1–8 = ppp–fff, default f, 0x80 fingering, 0x01 duration percent as f64), fret
   int8 (negative = dead), 1 byte of accidental spelling, effects (bend points with offsets
@@ -412,6 +422,9 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - `https://raw.githubusercontent.com/CoderLine/alphaTab/develop/src/importer/GpifParser.ts`:
   404; the repository is now a monorepo, the parser is under `packages/alphatab/src/importer/`
   (2026-11-09)
+- 2026-11-21: `raw.githubusercontent.com/CoderLine/alphaTab/develop/packages/alphatab/src/importer/Gp3To5Importer.ts`
+  answered 404 to one fetch while the same path on `main` worked (the day before, `develop`
+  worked for the chord reader): use `main` if `develop` fails
 - Searching for how GP's RSE pickup settings are numbered found nothing beyond GP6's note
   that the sound bank list shows the pickup-selector position (search, 2026-11-15). Again
   2026-11-16: a GP6 support article's example names a "Strat guitar (MB pickup)", i.e.
@@ -473,3 +486,5 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-20: chord diagrams in GPIF and GP5 (M3); the importer reads them. Reviewed the note:
   "not imported yet" list brought up to date; the rest is still current
 - 2026-11-21: lyrics in GP5 and GPIF and alphaTab's splitting rules (M3); importer reads them
+- 2026-11-21: GP5 mix table change layout; later GPIF volume/pan automations are imported as
+  lanes (corrected the "not imported" line). Reviewed the note; nothing else outdated
