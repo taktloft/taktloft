@@ -717,6 +717,11 @@ fn single_coils_are_brighter_than_humbuckers_and_bridge_than_neck() {
 /// One bar of 4/4 with `beats` on a standard-tuned guitar, compiled at 120 quarters per
 /// minute.
 fn bar_of(beats: Vec<model::Beat>) -> Performance {
+    bar_in_section(beats, None)
+}
+
+/// [`bar_of`] with the bar in a section that has `groove`.
+fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Performance {
     use model::{
         Bar, Clef, Instrument, InstrumentKind, KeySignature, MasterBar, Staff, Track, TripletFeel,
         Voice,
@@ -738,6 +743,13 @@ fn bar_of(beats: Vec<model::Beat>) -> Performance {
             triplet_feel: TripletFeel::None,
             double_bar: false,
             free_time: false,
+        }],
+        sections: vec![model::Section {
+            id: ids.next_id(),
+            first_bar: 0,
+            letter: String::new(),
+            name: String::new(),
+            groove,
         }],
         tracks: vec![Track {
             id: ids.next_id(),
@@ -919,4 +931,50 @@ fn harmonics_sound_the_same_partials_as_the_soundfont_keys() {
         })
         .collect();
     assert_eq!(partials, [(40.0, 2), (45.0, 3)]);
+}
+
+#[test]
+fn a_section_groove_moves_and_accents_the_picked_notes() {
+    let eighth = |counter: u32| {
+        let mut beat = quarter(
+            model::BeatMarks::default(),
+            vec![fretted(0, 3, model::NoteEffects::default())],
+        );
+        beat.id.counter = counter;
+        beat.duration.value = model::NoteValue::Eighth;
+        beat
+    };
+    let beats = || (1..=4).map(eighth).collect::<Vec<_>>();
+    let plucks = |perf: &Performance| -> Vec<(u64, f32)> {
+        perf.events
+            .iter()
+            .filter_map(|&(frame, _, action)| match action {
+                Action::Pluck { velocity, .. } => Some((frame, velocity)),
+                _ => None,
+            })
+            .collect()
+    };
+    let straight = plucks(&bar_of(beats()));
+    assert_eq!(straight.len(), 4);
+    let groove = model::Groove {
+        grid: model::SwingGrid::Eighth,
+        swing: model::Groove::triplet(),
+        template: Some(model::GrooveTemplate::Shuffle),
+        amount: 100,
+    };
+    let swung = plucks(&bar_in_section(beats(), Some(groove)));
+    // A quarter lasts 0.5 s at 120 per minute. The on-beat notes stay, the off-beat ones move
+    // by a third of an eighth (swing 2/3) plus the template's 33 % of an eighth, and are
+    // softer; the picking hand's own timing is off (humanize is off).
+    let frames = |seconds: f64| (seconds * f64::from(FS)) as i64;
+    assert_eq!(swung[0].0, straight[0].0);
+    assert_eq!(swung[2].0, straight[2].0);
+    for k in [1, 3] {
+        let moved = swung[k].0 as i64 - straight[k].0 as i64;
+        // A whole note lasts 2 s.
+        let wanted = frames(2.0 * (1.0 / 24.0 + 0.33 / 8.0));
+        assert!((moved - wanted).abs() < 200, "{moved} vs {wanted}");
+        assert!(swung[k].1 < straight[k].1 * 0.9);
+    }
+    assert!((swung[0].1 - straight[0].1).abs() < 1e-6);
 }

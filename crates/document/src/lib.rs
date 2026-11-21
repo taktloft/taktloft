@@ -813,6 +813,9 @@ pub fn check_score(score: &Score) -> Result<(), Error> {
                 "section {index} doesn't start after the section before it"
             ));
         }
+        if section.groove.is_some_and(|g| !g.is_valid()) {
+            return invalid(format!("the groove of section {index} is out of range"));
+        }
     }
     for (index, change) in score.tempo_changes.iter().enumerate() {
         if change.bar >= bar_count {

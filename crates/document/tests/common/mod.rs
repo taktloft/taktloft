@@ -102,12 +102,14 @@ pub fn fixture() -> Score {
             first_bar: 0,
             letter: "A".to_string(),
             name: "Intro".to_string(),
+            groove: None,
         },
         Section {
             id: ids.next_id(),
             first_bar: 3,
             letter: "B".to_string(),
             name: "Verse".to_string(),
+            groove: None,
         },
     ];
     let tempo_changes = vec![

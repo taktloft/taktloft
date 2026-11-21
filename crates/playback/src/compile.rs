@@ -6,15 +6,14 @@
 use std::collections::HashMap;
 
 use model::{
-    Bend, Dynamic, Fade, Grace, Id, InstrumentKind, NotePitch, Score, Track, TripletFeel, Voice,
-    slide,
+    Bend, Dynamic, Fade, Grace, Id, InstrumentKind, NotePitch, Score, Track, Voice, slide,
 };
 use timing::Rational;
 
 use crate::curve::{NoteCurve, Vibrato, combine, strictly_rising};
 use crate::drums::drum_key;
+use crate::groove::BarFeel;
 use crate::staff::StaffBars;
-use crate::swing;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
 use crate::{harmonic, repeat};
@@ -152,19 +151,16 @@ pub struct BeatTime {
     /// triplet feel applied, grace notes placed before or on the beat.
     pub start: Rational,
     pub end: Rational,
+    /// The groove's velocity factor for this beat, in percent (100 when there is none).
+    pub gain: u16,
 }
 
 /// When the beats of `voice` sound in `occurrence`: the timing every instrument shares (the
 /// SoundFont's notes, the guitar engine's strokes). Beats that start after the bar line and
 /// grace notes without room are left out. `out` is cleared first.
-pub fn beat_times(
-    feel: TripletFeel,
-    occurrence: &Occurrence,
-    voice: &Voice,
-    out: &mut Vec<BeatTime>,
-) {
+pub fn beat_times(feel: &BarFeel, occurrence: &Occurrence, voice: &Voice, out: &mut Vec<BeatTime>) {
     out.clear();
-    let place = |offset: Rational| occurrence.start + swing::apply(feel, offset);
+    let place = |offset: Rational| occurrence.start + feel.place(offset);
     let mut offset = Rational::ZERO;
     // On-beat grace notes delay the next beat by this much.
     let mut delay = Rational::ZERO;
@@ -202,6 +198,7 @@ pub fn beat_times(
                 offset: at,
                 start,
                 end,
+                gain: feel.gain(at),
             });
         }
     }
@@ -367,19 +364,20 @@ fn compile_track(
         .map(|staff| StaffBars::new(score, staff))
         .collect();
     for occurrence in bars {
-        let feel = score
-            .master_bars
-            .get(occurrence.bar)
-            .map_or(TripletFeel::None, |b| b.triplet_feel);
+        let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
         for (s, (staff, placed)) in track.staves.iter().zip(&staves).enumerate() {
             for (placed, voice) in placed
                 .in_master(occurrence.bar)
                 .iter()
                 .flat_map(|p| p.bar.voices.iter().map(move |v| (p, v)))
             {
-                beat_times(feel, &placed.within(occurrence), voice, &mut times);
+                beat_times(&feel, &placed.within(occurrence), voice, &mut times);
                 for &BeatTime {
-                    beat, start, end, ..
+                    beat,
+                    start,
+                    end,
+                    gain,
+                    ..
                 } in &times
                 {
                     let beat = &voice.beats[beat];
@@ -446,7 +444,9 @@ fn compile_track(
                             }
                             continue;
                         }
-                        let mut velocity = velocity(note.effects.dynamic.unwrap_or(beat.dynamic));
+                        let mut velocity = velocity(note.effects.dynamic.unwrap_or(beat.dynamic))
+                            * f32::from(gain)
+                            / 100.0;
                         let mut end = end;
                         let length = end - start;
                         if fx.dead {

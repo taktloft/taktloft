@@ -459,3 +459,49 @@ fn chords_lyrics_and_the_beats_that_show_them_round_trip() {
     assert_eq!(staff.bars[0].voices[0].beats[0].chord, Some(chord));
     assert_eq!(staff.bars[0].voices[0].beats[0].lyrics, ["Hel-", "", "lö"]);
 }
+
+#[test]
+fn a_sections_groove_round_trips() {
+    use document::Op;
+    use model::{Groove, GrooveTemplate, SwingGrid};
+    use timing::{Rational, TimeSignature};
+
+    let mut doc = document();
+    let bar = doc
+        .apply(Op::InsertMasterBar {
+            before: None,
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+        })
+        .unwrap()
+        .unwrap();
+    doc.apply(Op::SetSection {
+        bar,
+        section: Some(document::SectionText {
+            letter: "A".into(),
+            name: "Verse".into(),
+        }),
+    })
+    .unwrap();
+    let groove = Groove {
+        grid: SwingGrid::Eighth,
+        swing: Rational::new(2, 3),
+        template: Some(GrooveTemplate::Shuffle),
+        amount: 40,
+    };
+    doc.apply(Op::SetSectionGroove {
+        bar,
+        groove: Some(groove),
+    })
+    .unwrap();
+    let snapshot = doc.snapshot().unwrap();
+    let bytes = write(&out(&snapshot, &[])).unwrap();
+    let file = read(&bytes).unwrap();
+    // Still format level 2: an older level-2 build refuses the bar as written by a newer
+    // version instead of dropping the groove.
+    assert_eq!(file.manifest.level, 2);
+    let reopened = Document::open(&file.snapshot).unwrap();
+    assert_eq!(reopened.score().sections[0].groove, Some(groove));
+}

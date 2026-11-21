@@ -285,6 +285,7 @@ pub(crate) fn read_master_bars(doc: &LoroDoc) -> Result<(Vec<MasterBar>, Vec<Sec
                         first_bar: bars.len(),
                         letter: section.letter,
                         name: section.name,
+                        groove: section.groove,
                     });
                 }
                 bars.push(bar);
@@ -790,6 +791,7 @@ pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
             id: section.id,
             letter: section.letter.clone(),
             name: section.name.clone(),
+            groove: section.groove,
         });
         master_bars.push(codec::encode_master_bar(bar, mark.as_ref()))?;
     }

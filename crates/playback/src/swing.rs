@@ -29,9 +29,19 @@ fn shape(feel: TripletFeel) -> Option<(Rational, Rational)> {
 
 /// Where `offset` (whole notes from the bar start) is played under `feel`.
 pub fn apply(feel: TripletFeel, offset: Rational) -> Rational {
-    let Some((unit, middle)) = shape(feel) else {
+    match shape(feel) {
+        Some((unit, middle)) => warp(unit, middle, offset),
+        None => offset,
+    }
+}
+
+/// Where `offset` is played when every pair of grid notes of length `unit` has its second note
+/// at `middle` (a fraction of the pair; 1/2 is straight). This is the swing of a section's
+/// groove ([`crate::groove`]): a drum machine's swing percentage is `middle`.
+pub fn warp(unit: Rational, middle: Rational, offset: Rational) -> Rational {
+    if middle == Rational::new(1, 2) {
         return offset;
-    };
+    }
     // unit = 1/d: the beat this offset falls in is floor(offset * d).
     let d = unit.den() / unit.num();
     let beat = Rational::integer((offset.num() * d).div_euclid(offset.den()));
@@ -74,6 +84,15 @@ mod tests {
             apply(TripletFeel::Dotted8th, Rational::new(1, 8)),
             Rational::new(3, 16)
         );
+    }
+
+    #[test]
+    fn warp_of_a_straight_middle_changes_nothing() {
+        let unit = Rational::new(1, 4);
+        for n in 0..16 {
+            let x = Rational::new(n, 16);
+            assert_eq!(warp(unit, Rational::new(1, 2), x), x);
+        }
     }
 
     #[test]

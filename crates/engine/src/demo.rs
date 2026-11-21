@@ -59,6 +59,7 @@ pub fn score() -> Score {
         first_bar,
         letter: letter.into(),
         name: name.into(),
+        groove: None,
     })
     .collect();
 

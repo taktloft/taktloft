@@ -811,3 +811,95 @@ fn lyrics_are_a_beat_property_with_undo() {
     assert_eq!(beats(d.score(), 0, 0, 0)[0].lyrics.len(), 3);
     assert_read_model_is_current(&d);
 }
+
+#[test]
+fn a_sections_groove_is_set_undone_kept_through_renames_and_refused_where_invalid() {
+    use model::{Groove, GrooveTemplate, SwingGrid};
+
+    let mut d = document();
+    let first = bar_id(d.score(), 0);
+    let groove = Groove {
+        grid: SwingGrid::Sixteenth,
+        swing: Rational::new(58, 100),
+        template: Some(GrooveTemplate::HipHop),
+        amount: 70,
+    };
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::SetSectionGroove {
+            bar: first,
+            groove: Some(groove),
+        },
+    );
+    assert_eq!(
+        changes,
+        vec![Change::MasterBar { bar: first }, Change::Tempo]
+    );
+    assert_eq!(score.sections[0].groove, Some(groove));
+    assert_eq!(score.sections[1].groove, None);
+
+    // Renaming the section keeps its groove (and its ID); undo restores the old text only.
+    let id = d.score().sections[0].id;
+    d.apply(Op::SetSection {
+        bar: first,
+        section: Some(SectionText {
+            letter: "Z".into(),
+            name: "Renamed".into(),
+        }),
+    })
+    .unwrap();
+    let section = &d.score().sections[0];
+    assert_eq!((section.id, section.groove), (id, Some(groove)));
+    d.undo().unwrap();
+    assert_eq!(d.score().sections[0].groove, Some(groove));
+
+    // Removing the section and undoing brings the groove back with it.
+    d.apply(Op::SetSection {
+        bar: first,
+        section: None,
+    })
+    .unwrap();
+    d.undo().unwrap();
+    assert_eq!(d.score().sections[0].groove, Some(groove));
+
+    // Clearing the groove.
+    let (_, score) = round_trip(
+        &mut d,
+        Op::SetSectionGroove {
+            bar: first,
+            groove: None,
+        },
+    );
+    assert_eq!(score.sections[0].groove, None);
+
+    // A bar without a section has no groove to set; swing beyond 75 % is refused.
+    let plain = bar_id(d.score(), 1);
+    assert!(
+        d.apply(Op::SetSectionGroove {
+            bar: plain,
+            groove: Some(groove),
+        })
+        .is_err()
+    );
+    let too_much = Groove {
+        swing: Rational::new(4, 5),
+        ..groove
+    };
+    assert!(
+        d.apply(Op::SetSectionGroove {
+            bar: first,
+            groove: Some(too_much),
+        })
+        .is_err()
+    );
+    assert_read_model_is_current(&d);
+
+    // It survives a save and a reload of the store.
+    d.apply(Op::SetSectionGroove {
+        bar: first,
+        groove: Some(groove),
+    })
+    .unwrap();
+    let reopened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(reopened.score().sections[0].groove, Some(groove));
+}

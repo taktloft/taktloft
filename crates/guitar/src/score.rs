@@ -32,7 +32,7 @@ use std::ops::Range;
 
 use model::{Dynamic, InstrumentKind, NotePitch, Score, StrokeDirection, StrokeKind};
 use playback::staff::StaffBars;
-use playback::{Occurrence, TempoMap, TempoPoint, beat_times, harmonic, repeat};
+use playback::{BarFeel, Occurrence, TempoMap, TempoPoint, beat_times, harmonic, repeat};
 use timing::Rational;
 
 use crate::hand::Hand;
@@ -360,7 +360,7 @@ pub fn compile_occurrences(
     let mut played: Vec<Played> = Vec::new();
     let mut times = Vec::new();
     for occurrence in bars {
-        let feel = score.master_bars[occurrence.bar].triplet_feel;
+        let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
         // Inside a meter region, the region's local bars that start in this master bar.
         for (placed, voice) in staff_bars
             .in_master(occurrence.bar)
@@ -369,7 +369,7 @@ pub fn compile_occurrences(
         {
             let beat_unit = Rational::new(1, i64::from(placed.time_signature.denominator.max(1)));
             let grid = picking_grid(voice);
-            beat_times(feel, &placed.within(occurrence), voice, &mut times);
+            beat_times(&feel, &placed.within(occurrence), voice, &mut times);
             for time in &times {
                 let beat = &voice.beats[time.beat];
                 let length = beat.duration.length();
@@ -411,7 +411,7 @@ pub fn compile_occurrences(
                 } else {
                     0.96
                 };
-                let written = velocity(beat.dynamic) * accent;
+                let written = velocity(beat.dynamic) * accent * f32::from(time.gain) / 100.0;
                 let mut stroke = hand.stroke(start, written);
                 // Nothing can be played before the performance starts.
                 stroke.timing = stroke.timing.max(-start);

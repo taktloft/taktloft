@@ -37,6 +37,7 @@ use std::fmt;
 use timing::{Rational, TimeSignature};
 
 mod chord;
+mod groove;
 mod lyrics;
 mod meter;
 
@@ -44,6 +45,7 @@ pub use chord::{
     Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,
     name_from_pitches,
 };
+pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 
@@ -416,6 +418,17 @@ pub struct Section {
     /// Short marker such as "A"; often empty.
     pub letter: String,
     pub name: String,
+    /// Swing and groove template of the section's bars; it replaces their triplet feel in
+    /// playback.
+    pub groove: Option<Groove>,
+}
+
+impl Score {
+    /// The section a master bar belongs to: the last one that starts at or before it.
+    pub fn section_at(&self, bar: usize) -> Option<&Section> {
+        let n = self.sections.partition_point(|s| s.first_bar <= bar);
+        n.checked_sub(1).map(|i| &self.sections[i])
+    }
 }
 
 #[derive(Clone, Copy, PartialEq, Debug)]

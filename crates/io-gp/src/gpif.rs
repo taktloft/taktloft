@@ -143,6 +143,7 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                 first_bar: index,
                 letter,
                 name,
+                groove: None,
             });
         }
         score.master_bars.push(master_bar);
