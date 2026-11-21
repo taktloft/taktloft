@@ -19,7 +19,7 @@ use document::Error;
 use model::{Beat, Id, InstrumentKind, Note, NoteEffects, NotePitch, Score, Staff};
 use timing::Rational;
 
-use super::clipboard::{Clip, ClipStaff, target_voice};
+use super::clipboard::{Clip, ClipLane, ClipStaff, ClipTarget, target_voice};
 use super::cursor::{locate, staff_of};
 use super::{CursorRef, MAX_FRET, Problem, Reader, put_id};
 
@@ -214,6 +214,27 @@ pub(crate) fn prepare(
         whole_bars: source.whole_bars,
         master: source.master.clone(),
         tempo: source.tempo.clone(),
+        // A track's lane goes to every prepared staff that stands for its clip staff.
+        automation: source
+            .automation
+            .iter()
+            .flat_map(|lane| {
+                let staves: Vec<usize> = if lane.target == ClipTarget::MasterVolume {
+                    vec![0]
+                } else {
+                    pairs
+                        .iter()
+                        .enumerate()
+                        .filter(|(_, p)| p.0 == lane.staff)
+                        .map(|(j, _)| j)
+                        .collect()
+                };
+                staves.into_iter().map(|staff| ClipLane {
+                    staff,
+                    ..lane.clone()
+                })
+            })
+            .collect(),
         bar_lines: source.bar_lines.clone(),
         staves,
         pieces: Vec::new(),
@@ -607,6 +628,7 @@ fn expand(mut clip: Clip, options: &PasteOptions, window: Option<Rational>) -> C
     };
     // The bars of the first copy are repeated with it.
     let tempo = std::mem::take(&mut clip.tempo);
+    let automation = std::mem::take(&mut clip.automation);
     for staff in &mut clip.staves {
         for voice in &mut staff.voices {
             let first = std::mem::take(voice);
@@ -634,6 +656,21 @@ fn expand(mut clip: Clip, options: &PasteOptions, window: Option<Rational>) -> C
                 if *offset + shift < length {
                     clip.tempo.push((*offset + shift, *change));
                 }
+            }
+        }
+        for lane in &automation {
+            let mut copy = lane.clone();
+            copy.points = (0..copies)
+                .flat_map(|r| {
+                    let shift = one * Rational::integer(r as i64);
+                    lane.points
+                        .iter()
+                        .map(move |&(at, v, s)| (at + shift, v, s))
+                })
+                .filter(|&(at, _, _)| at < length)
+                .collect();
+            if !copy.points.is_empty() {
+                clip.automation.push(copy);
             }
         }
     } else {
@@ -707,6 +744,7 @@ fn special(
     clip.whole_bars = false;
     clip.master.clear();
     clip.tempo.clear();
+    clip.automation.clear();
 }
 
 fn rest_of(beat: &Beat) -> Beat {

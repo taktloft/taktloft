@@ -48,6 +48,7 @@ use document::{Document, Error};
 use model::Id;
 
 mod arranger;
+mod automation;
 mod clipboard;
 mod cursor;
 mod entry;

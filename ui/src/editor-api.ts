@@ -8,7 +8,7 @@
 import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, Inspection, Target } from "./api";
 import type { EditorHandle } from "./editor";
 import { EditCode, idText } from "./protocol";
-import type { Transport } from "./transport";
+import type { AutomationSet, Transport } from "./transport";
 import type { ScoreView } from "./view";
 
 export interface EditorApi {
@@ -33,6 +33,10 @@ export interface EditorApi {
   onTargetChange(listener: () => void): () => void;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
   setDrumHit(change: DrumGridSet): Promise<void>;
+  /** Writes one change to an automation lane as one undo step. Throws if the engine refuses. */
+  setAutomation(request: AutomationSet): Promise<void>;
+  /** Applies song-level changes (the tempo) at the bar with this ID, whatever the cursor is. */
+  setAtBar(barId: string, changes: Changes): Promise<void>;
   /** Writes a syllable (text; undefined: only move) on lyric line `line` of the sung beat at the
    * cursor, then moves the cursor: 0 stays, 1 next, 2 previous sung beat. */
   setLyric(line: number, text: string | undefined, move: 0 | 1 | 2): Promise<void>;
@@ -130,6 +134,17 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       await view.settled();
       view.applyExternal(await transport.drumGridSet(change));
     },
+    async setAutomation(request) {
+      await view.settled();
+      view.applyExternal(await transport.automationSet(request));
+    },
+    async setAtBar(barId, changes) {
+      const staff = view.system?.modelStaves[0];
+      if (!staff) return;
+      await view.settled();
+      const target: Target = { cursor: { staff: idText(staff.id), bar: barId, voice: 0, beat: null, string: 255 } };
+      view.applyExternal(await transport.inspectSet({ target, set: changes }));
+    },
   };
 }
 
@@ -175,6 +190,12 @@ export function editorApi(): EditorApi {
     },
     setDrumHit: async (change) => {
       await current?.setDrumHit(change);
+    },
+    setAutomation: async (request) => {
+      await current?.setAutomation(request);
+    },
+    setAtBar: async (barId, changes) => {
+      await current?.setAtBar(barId, changes);
     },
     setLyric: async (line, text, move) => {
       await current?.setLyric(line, text, move);

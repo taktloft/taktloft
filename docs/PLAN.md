@@ -16,6 +16,7 @@ out "iterate" by the rule: amped −8.6, DI −1.0 against GP8 (ADR 0005, §17).
 **2026-11-16: Phase 0 is done.** After a fourth and fifth test the owner declared S4 done:
 the physical model is the default guitar sound, and the rest of its tuning moves to M5
 (Sound v2). M1 starts (§17).
+**2026-11-21: M3 (Notation depth) is built** and waits for the owner's check (§17, "M3 status").
 **2026-11-20: M2 (Editor) is built** and waits for the owner's check (§17, "M2 status").
 **2026-11-19: M1 (Player) is done** (owner); open points from it are listed in §17. M2 (Editor)
 starts, with two additions by the owner: a modular panel layout and virtual instruments for
@@ -426,6 +427,10 @@ DAW-style **automation lanes**: breakpoints drawn with the mouse, curve shapes (
 exponential, S-curve), snap to grid, numeric entry, copy/paste together with the music. The
 tempo lane uses the same editor (accelerando/ritardando as ramps, converted exactly by the
 tempo map, §10). Per-track volume, pan and plugin parameters use it too.
+
+Built 2026-11-21 ([ADR 0008](adr/0008-automation-lanes.md)): volume, pan and master lanes, the
+tempo on the same panel (step and linear), copy and paste and the arranger carry the points;
+plugin parameters and a moving mixer fader are not built.
 
 ### 5.4 Audio
 - **Multiple audio tracks**, sample-accurate alignment, per-track volume/pan/plugins.
@@ -1476,6 +1481,36 @@ everything on Windows; on Linux, listening (checks 4 and 7), plugins and their w
 Known gaps, not blocking: the kit's
 release asset (`kit-rock-1`) and the Release workflow wait for Actions minutes; Surge XT is
 not bundled (§21 question 8); palette buttons use text and Unicode, not music-font glyphs.
+
+### M3 status (2026-11-21)
+
+Everything on M3's list is built and tested on Linux (Rust tests, Playwright suites through the
+devserver; the playback suites with a PulseAudio null sink), one pull request per package; CI
+couldn't run (no Actions minutes):
+
+1. ✔ Repeats with counts, alternate endings, Segno/Coda/Fine and the jumps, editable in the
+   inspector (PR #76).
+2. ✔ All GP techniques with playback: bends, whammy, slides, vibrato and fades as pitch-bend and
+   expression curves on the SoundFont player; harmonics at their pitches; trills and tremolo
+   picking; bend and whammy presets (PR #77). Plugin instruments get no pitch bend or
+   expression yet.
+3. ✔ Chord diagrams: model, import (GP5, GPIF), names and fretboards above the score, editor,
+   "chord from the notes" (C) (PR #78).
+4. ✔ Lyrics: import, layout, entry mode (Shift+L), pasting a text (PR #79).
+5. ✔ Swing amount and groove templates per section, in playback and the inspector (PR #80).
+6. ✔ Polymeter editing: create, change and remove meter regions, with re-barring (PR #81).
+7. ✔ Copy/paste v2: paste special, drum filter and remap, fill, fan-out, keep pitch or frets
+   across instruments (Ctrl+Shift+M) (PR #82).
+8. ✔ Automation lanes: master and track volume and pan with four curve shapes, imported from GP,
+   played through the mixer; the Automation panel (F4) with the tempo lane; automation travels
+   with copy/paste and the arranger ([ADR 0008](adr/0008-automation-lanes.md); PRs #83, #84).
+
+The native format is at level 3 (chords, lyrics, grooves, automation; ADR 0003, decision 15).
+**Owner check, M3:** listen to the techniques and grooves (the template values were chosen by
+ear) and to imported volume/pan changes in the band's songs; chord diagrams, lyrics and the
+polymeter editing on a real song; the German texts. Known gaps: plugin instruments without
+bends; fingering not drawn; chords only above the first track that has them; the mixer fader
+doesn't move with automation; MusicXML clipboard and plugin-parameter lanes (M4/M5).
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;

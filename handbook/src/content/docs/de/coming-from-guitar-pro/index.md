@@ -16,8 +16,8 @@ geht und was Taktloft aus einer Datei noch nicht lesen kann. Taktloft
 ändert eine Guitar-Pro-Datei nie: **Speichern** fragt nach einem `.tlft`-Namen und schreibt
 eine neue Datei daneben ([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
 Änderungen von Lautstärke und Panorama, die eine Guitar-Pro-Datei während des Songs macht
-(Automation in 7 und 8, Mixtabellen-Änderungen in 5), spielt Taktloft wie geschrieben ab;
-anzeigen oder bearbeiten kann man sie noch nicht. Eigene
+(Automation in 7 und 8, Mixtabellen-Änderungen in 5), übernimmt Taktloft als [Automationsspuren](/de/how-to/automation/); du kannst sie
+ansehen, bearbeiten und abspielen. Eigene
 Songs speichert Taktloft im Format `.tlft`.
 
 ## Was anders funktioniert

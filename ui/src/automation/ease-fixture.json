@@ -1,0 +1,162 @@
+[
+ {
+  "shape": "step",
+  "u": 0,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 0.1,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 0.25,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 0.5,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 0.75,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 0.9,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 0.999,
+  "value": 0.0
+ },
+ {
+  "shape": "step",
+  "u": 1,
+  "value": 1.0
+ },
+ {
+  "shape": "linear",
+  "u": 0,
+  "value": 0
+ },
+ {
+  "shape": "linear",
+  "u": 0.1,
+  "value": 0.1
+ },
+ {
+  "shape": "linear",
+  "u": 0.25,
+  "value": 0.25
+ },
+ {
+  "shape": "linear",
+  "u": 0.5,
+  "value": 0.5
+ },
+ {
+  "shape": "linear",
+  "u": 0.75,
+  "value": 0.75
+ },
+ {
+  "shape": "linear",
+  "u": 0.9,
+  "value": 0.9
+ },
+ {
+  "shape": "linear",
+  "u": 0.999,
+  "value": 0.999
+ },
+ {
+  "shape": "linear",
+  "u": 1,
+  "value": 1
+ },
+ {
+  "shape": "exponential",
+  "u": 0,
+  "value": 0.0
+ },
+ {
+  "shape": "exponential",
+  "u": 0.1,
+  "value": 0.009176150619697393
+ },
+ {
+  "shape": "exponential",
+  "u": 0.25,
+  "value": 0.03205860328008499
+ },
+ {
+  "shape": "exponential",
+  "u": 0.5,
+  "value": 0.11920292202211756
+ },
+ {
+  "shape": "exponential",
+  "u": 0.75,
+  "value": 0.3560857401120277
+ },
+ {
+  "shape": "exponential",
+  "u": 0.9,
+  "value": 0.6641690883298138
+ },
+ {
+  "shape": "exponential",
+  "u": 0.999,
+  "value": 0.9959335089626064
+ },
+ {
+  "shape": "exponential",
+  "u": 1,
+  "value": 1.0
+ },
+ {
+  "shape": "sCurve",
+  "u": 0,
+  "value": 0
+ },
+ {
+  "shape": "sCurve",
+  "u": 0.1,
+  "value": 0.028000000000000004
+ },
+ {
+  "shape": "sCurve",
+  "u": 0.25,
+  "value": 0.15625
+ },
+ {
+  "shape": "sCurve",
+  "u": 0.5,
+  "value": 0.5
+ },
+ {
+  "shape": "sCurve",
+  "u": 0.75,
+  "value": 0.84375
+ },
+ {
+  "shape": "sCurve",
+  "u": 0.9,
+  "value": 0.972
+ },
+ {
+  "shape": "sCurve",
+  "u": 0.999,
+  "value": 0.9999970019999997
+ },
+ {
+  "shape": "sCurve",
+  "u": 1,
+  "value": 1
+ }
+]

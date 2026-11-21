@@ -2,18 +2,19 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Copy and paste: a clip is the selected beats of each staff with their onsets, and for whole
-//! bars also the bars' properties and the tempo changes. Pasting overwrites, inserts or
+//! bars also the bars' properties, the tempo changes and the automation points. Pasting overwrites, inserts or
 //! merges.
 
 use std::collections::HashMap;
 
 use document::{Document, Error, Op, VoiceRef};
 use model::{
-    Beat, Chord, Duration, Id, InstrumentKind, MasterBar, MasterBarProperties, Note, NotePitch,
-    Score, Tempo,
+    AutomationTarget, Beat, Chord, CurveShape, Duration, Id, InstrumentKind, MasterBar,
+    MasterBarProperties, Note, NotePitch, Score, Tempo,
 };
 use timing::Rational;
 
+use super::automation;
 use super::cursor::{locate, staff_of};
 use super::paste::{self, PasteWhat};
 use super::selection::{self, master_of, master_range};
@@ -35,6 +36,9 @@ pub struct Clip {
     pub master: Vec<MasterBarProperties>,
     /// Tempo changes, with offsets into the clip.
     pub tempo: Vec<(Rational, Tempo)>,
+    /// The automation points of the copied tracks and of the master volume (whole bars
+    /// only; part of a bar carries none).
+    pub automation: Vec<ClipLane>,
     /// Where bar lines fall inside the clip.
     pub bar_lines: Vec<Rational>,
     pub staves: Vec<ClipStaff>,
@@ -43,6 +47,25 @@ pub struct Clip {
     pub pieces: Vec<(u16, String)>,
     /// The ASCII tab sent to the system clipboard.
     pub text: String,
+}
+
+/// Which lane a clip's automation points belong to.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum ClipTarget {
+    MasterVolume,
+    TrackVolume,
+    TrackPan,
+}
+
+/// The points of one lane in the clip. A track's lane goes to the track of the target staff
+/// that the clip's staff `staff` is pasted into.
+#[derive(Clone, Debug, PartialEq)]
+pub struct ClipLane {
+    pub target: ClipTarget,
+    /// The clip staff (first of its track) that stands for the track; 0 for the master.
+    pub staff: usize,
+    /// Offsets from the start of the clip, with value and the curve to the next point.
+    pub points: Vec<(Rational, f32, CurveShape)>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -64,10 +87,12 @@ pub struct ClipStaff {
 pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem> {
     let resolved = selection::resolve(score, selection).ok_or(Problem::NothingSelected)?;
     let mut staves = Vec::new();
+    let mut staff_tracks: Vec<Id> = Vec::new();
     for &staff_id in &selection.staves {
         let Some((track, staff)) = staff_of(score, staff_id) else {
             continue;
         };
+        staff_tracks.push(track.id);
         let one = selection::Resolved {
             staves: vec![staff_id],
             ..resolved.clone()
@@ -112,7 +137,7 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
         .filter(|&&s| s > resolved.start && s < resolved.end)
         .map(|&s| s - resolved.start)
         .collect();
-    let (mut master, mut tempo) = (Vec::new(), Vec::new());
+    let (mut master, mut tempo, mut automation) = (Vec::new(), Vec::new(), Vec::new());
     let mut start = resolved.start;
     let mut end = resolved.end;
     if selection.whole_bars
@@ -129,12 +154,42 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
                 tempo.push((starts[change.bar] - start + change.offset, change.tempo()));
             }
         }
+        for lane in &score.automation {
+            let (target, staff) = match lane.target {
+                AutomationTarget::MasterVolume => (ClipTarget::MasterVolume, 0),
+                AutomationTarget::TrackVolume(track) | AutomationTarget::TrackPan(track) => {
+                    let Some(staff) = staff_tracks.iter().position(|&t| t == track) else {
+                        continue;
+                    };
+                    let kind = if lane.target.is_volume() {
+                        ClipTarget::TrackVolume
+                    } else {
+                        ClipTarget::TrackPan
+                    };
+                    (kind, staff)
+                }
+            };
+            let points: Vec<_> = lane
+                .points
+                .iter()
+                .filter(|p| range.contains(&p.bar))
+                .map(|p| (starts[p.bar] - start + p.offset, p.value, p.shape))
+                .collect();
+            if !points.is_empty() {
+                automation.push(ClipLane {
+                    target,
+                    staff,
+                    points,
+                });
+            }
+        }
     }
     let mut clip = Clip {
         length: end - start,
         whole_bars: selection.whole_bars && !master.is_empty(),
         master,
         tempo,
+        automation,
         bar_lines,
         staves,
         pieces: Vec::new(),
@@ -313,6 +368,9 @@ impl Put {
     fn i64(&mut self, v: i64) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
+    fn f32(&mut self, v: f32) {
+        self.0.extend_from_slice(&v.to_le_bytes());
+    }
     fn f64(&mut self, v: f64) {
         self.0.extend_from_slice(&v.to_le_bytes());
     }
@@ -342,6 +400,9 @@ impl<'a> Get<'a> {
     }
     fn i64(&mut self) -> Option<i64> {
         Some(i64::from_le_bytes(self.take(8)?.try_into().ok()?))
+    }
+    fn f32(&mut self) -> Option<f32> {
+        Some(f32::from_le_bytes(self.take(4)?.try_into().ok()?))
     }
     fn f64(&mut self) -> Option<f64> {
         Some(f64::from_le_bytes(self.take(8)?.try_into().ok()?))
@@ -398,6 +459,18 @@ impl Clip {
             w.u32(staff.chords.len() as u32);
             for chord in &staff.chords {
                 w.bytes(&document::codec::encode_chord(chord));
+            }
+        }
+        // The automation comes after the chords, for the same reason.
+        w.u32(self.automation.len() as u32);
+        for lane in &self.automation {
+            w.u8(lane.target as u8);
+            w.u32(lane.staff as u32);
+            w.u32(lane.points.len() as u32);
+            for (offset, value, shape) in &lane.points {
+                w.rational(*offset);
+                w.f32(*value);
+                w.u8(*shape as u8);
             }
         }
         format!("{TEXT_HEADER}{}", base64_encode(&w.0))
@@ -466,11 +539,37 @@ impl Clip {
                     .push(document::codec::decode_chord(r.bytes()?).ok()?);
             }
         }
+        // Clips written before automation existed end here.
+        let mut automation = Vec::new();
+        if let Some(count) = r.u32() {
+            for _ in 0..count {
+                let target = match r.u8()? {
+                    0 => ClipTarget::MasterVolume,
+                    1 => ClipTarget::TrackVolume,
+                    2 => ClipTarget::TrackPan,
+                    _ => return None,
+                };
+                let staff = r.u32()? as usize;
+                let mut points = Vec::new();
+                for _ in 0..r.u32()? {
+                    let offset = r.rational()?;
+                    let value = r.f32()?;
+                    let shape = CurveShape::ALL.get(usize::from(r.u8()?))?.1;
+                    points.push((offset, value, shape));
+                }
+                automation.push(ClipLane {
+                    target,
+                    staff,
+                    points,
+                });
+            }
+        }
         let mut clip = Clip {
             length,
             whole_bars,
             master,
             tempo,
+            automation,
             bar_lines,
             staves,
             pieces: Vec::new(),
@@ -636,6 +735,10 @@ pub(crate) fn paste(
                 None => overwrite(doc, source, pairs, t0, here_index, command),
             },
         }
+        .and_then(|span| {
+            paste_automation(doc, clip, pairs, here_index, mode)?;
+            Ok(span)
+        })
     })?;
     if layered {
         outcome.problems.push((Problem::Layered, String::new()));
@@ -1049,6 +1152,83 @@ fn insert(
         })?;
     }
     Ok((start, start + source.length))
+}
+
+/// Writes the clip's automation into the lanes of the pasted-into tracks, bar to bar from
+/// master bar `first`. Insert adds to the lanes (what follows has moved with its bars),
+/// overwrite replaces the points in the pasted range of the lanes the clip carries, merge
+/// keeps what is there. Lanes the clip doesn't carry stay as they are.
+fn paste_automation(
+    doc: &mut Document,
+    clip: &Clip,
+    pairs: &[(usize, Id)],
+    first: usize,
+    mode: u8,
+) -> Result<(), Error> {
+    if clip.automation.is_empty() || !clip.whole_bars {
+        return Ok(());
+    }
+    let score = doc.score();
+    let count = clip
+        .master
+        .len()
+        .min(score.master_bars.len().saturating_sub(first));
+    if count == 0 {
+        return Ok(());
+    }
+    let mut starts = Vec::with_capacity(count);
+    let mut at = Rational::ZERO;
+    for properties in &clip.master[..count] {
+        starts.push(at);
+        at += properties.time_signature.bar_length();
+    }
+    let mut jobs: Vec<(AutomationTarget, Vec<automation::NewPoint>)> = Vec::new();
+    for lane in &clip.automation {
+        let points: Vec<automation::NewPoint> = lane
+            .points
+            .iter()
+            .filter_map(|&(offset, value, shape)| {
+                let i = starts.iter().rposition(|&s| s <= offset)?;
+                // Inside the bar the clip put it; at most at the target bar's end.
+                let bar = &score.master_bars[first + i];
+                let within = (offset - starts[i]).min(bar.time_signature.bar_length());
+                Some((first + i, within, value, shape))
+            })
+            .collect();
+        let mut targets: Vec<AutomationTarget> = Vec::new();
+        match lane.target {
+            ClipTarget::MasterVolume => targets.push(AutomationTarget::MasterVolume),
+            ClipTarget::TrackVolume | ClipTarget::TrackPan => {
+                for &(k, staff) in pairs {
+                    let Some((track, _)) = staff_of(score, staff) else {
+                        continue;
+                    };
+                    if k != lane.staff {
+                        continue;
+                    }
+                    targets.push(if lane.target == ClipTarget::TrackVolume {
+                        AutomationTarget::TrackVolume(track.id)
+                    } else {
+                        AutomationTarget::TrackPan(track.id)
+                    });
+                }
+            }
+        }
+        for target in targets {
+            if !jobs.iter().any(|(t, _)| *t == target) {
+                jobs.push((target, points.clone()));
+            }
+        }
+    }
+    for (target, points) in jobs {
+        let replace = if mode == INSERT || mode == MERGE {
+            0..0
+        } else {
+            first..first + count
+        };
+        automation::write(doc, target, replace, &points)?;
+    }
+    Ok(())
 }
 
 // ---- Merge ----------------------------------------------------------------------------------

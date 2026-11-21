@@ -38,13 +38,20 @@ yet.
 - **Overwrite** (<kbd>Ctrl</kbd>+<kbd>V</kbd>): the pasted notes replace what is in their time
   span.
 - **Insert** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd>): whole bars are inserted before the
-  cursor's bar in all tracks, with their time signatures and tempo changes; anything else
+  cursor's bar in all tracks, with their time signatures and tempo changes (and [automation](/how-to/automation/#copy-paste-and-arrange)); anything else
   is inserted before the cursor beat and pushes the rest to the right.
 - **Merge** (<kbd>Ctrl</kbd>+<kbd>M</kbd>): the pasted notes are combined with the notes
   already there. Copy a hi-hat pattern of eighth notes and merge it onto a kick and snare
   groove of quarter notes, and you get one bar with all three; the kick and snare keep their
   places. If the rhythms can't be written together, the pasted beats go into a free voice and
   Taktloft says so.
+
+Whole bars also carry the [automation](/how-to/automation/#copy-paste-and-arrange) points inside
+them (volume and pan of the copied tracks, and the master volume). Overwrite replaces the points
+in the pasted bars of the lanes the copy has points for, insert adds them (the points after the
+inserted bars move along with their bars), merge keeps the points there and adds the new ones.
+When you paste into other tracks, each lane goes to the track its notes go to. Part of a bar
+carries no automation.
 
 A paste is one undo step.
 
@@ -100,5 +107,5 @@ described under [Duplicate](#duplicate).
 ## Duplicate
 
 <kbd>Ctrl</kbd>+<kbd>D</kbd> copies the selected bars, in all tracks, right after the last of
-them, with their time signatures, tempo changes and section marks. Without a selection it
+them, with their time signatures, tempo changes, automation points and section marks. Without a selection it
 duplicates the cursor's bar.

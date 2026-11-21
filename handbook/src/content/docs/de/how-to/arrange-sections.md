@@ -6,7 +6,7 @@ description: Takte und Abschnitte verdoppeln, verschieben und löschen.
 ---
 
 Ein **Abschnitt** ist ein benannter Block des Songs (Strophe, Refrain, …), der an einem Takt
-beginnt. Die Engine kann ganze Abschnitte samt Noten, Tempowechseln und [Polymeter](/de/how-to/polymeter/) verdoppeln,
+beginnt. Die Engine kann ganze Abschnitte samt Noten, Tempowechseln, [Automation](/de/how-to/automation/) und [Polymeter](/de/how-to/polymeter/) verdoppeln,
 verschieben und löschen; ein Bereich dafür folgt. Vorerst arbeitest du mit einer Auswahl von
 Takten:
 
@@ -18,5 +18,7 @@ Takten:
 
 Kopieren und Einfügen ganzer Takte ([Einfügemodi](/de/how-to/copy-and-paste/#einfügemodi))
 verschiebt sie an eine andere Stelle. Der [Groove](/de/how-to/swing-and-grooves/) eines Abschnitts
-geht mit, wenn du den Abschnitt duplizierst oder verschiebst. Jeder Schritt lässt sich mit <kbd>Strg</kbd>+<kbd>Z</kbd>
+geht mit, wenn du den Abschnitt duplizierst oder verschiebst, ebenso die Automationspunkte der
+Takte: Beim Duplizieren werden sie kopiert, beim Verschieben wandern sie mit, und beim Löschen
+von Takten werden die Punkte darin verborgen (Rückgängig holt sie zurück). Jeder Schritt lässt sich mit <kbd>Strg</kbd>+<kbd>Z</kbd>
 rückgängig machen.

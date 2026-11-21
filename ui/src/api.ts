@@ -329,6 +329,10 @@ export interface Changes {
   meter?: MeterChange;
   /** null removes the tempo change at the bar. */
   tempo?: TempoJson | null;
+  /** With `tempo`: whole notes into the bar (default 0). */
+  tempoOffset?: [number, number];
+  /** With `tempo`: the tempo change to set (moving it to the bar) or remove. */
+  tempoChange?: string;
   /** null removes the section that starts at the bar. */
   section?: { letter: string; name: string } | null;
   /** Sets or clears (null) the groove of the section the bar belongs to. */

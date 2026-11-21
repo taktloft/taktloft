@@ -39,13 +39,21 @@ ASCII-Tabulatur liest Taktloft noch nicht.
 - **Überschreiben** (<kbd>Strg</kbd>+<kbd>V</kbd>): Die eingefügten Noten ersetzen, was in
   ihrer Zeitspanne liegt.
 - **Einschieben** (<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd>): Ganze Takte werden vor dem
-  Takt des Cursors in allen Spuren eingefügt, mit Taktarten und Tempowechseln; alles andere
+  Takt des Cursors in allen Spuren eingefügt, mit Taktarten und Tempowechseln (und [Automation](/de/how-to/automation/#kopieren-einfügen-und-arrangieren)); alles andere
   wird vor dem Schlag des Cursors eingeschoben und schiebt den Rest nach rechts.
 - **Verschmelzen** (<kbd>Strg</kbd>+<kbd>M</kbd>): Die eingefügten Noten werden mit den
   vorhandenen kombiniert. Kopiere ein Hi-Hat-Muster aus Achteln und verschmelze es mit einem
   Groove aus Bassdrum und Snare in Vierteln, dann hast du einen Takt mit allen dreien; Bassdrum
   und Snare behalten ihre Plätze. Lassen sich die Rhythmen nicht zusammen schreiben, kommen die
   eingefügten Schläge in eine freie Stimme, und Taktloft sagt es.
+
+Ganze Takte nehmen auch die [Automation](/de/how-to/automation/#kopieren-einfügen-und-arrangieren)-Punkte
+in ihnen mit (Lautstärke und Panorama der kopierten Spuren und die Gesamtlautstärke).
+Überschreiben ersetzt die Punkte in den eingefügten Takten der Spuren, für die die Kopie Punkte
+hat; Einschieben fügt sie hinzu (die Punkte nach den eingefügten Takten wandern mit ihren Takten);
+Verschmelzen behält die vorhandenen Punkte und ergänzt die neuen. Beim Einfügen in andere Spuren
+geht jede Spur an die Spur, in die ihre Noten gehen. Ein Teil eines Takts nimmt keine Automation
+mit.
 
 Ein Einfügen ist ein Rückgängig-Schritt.
 

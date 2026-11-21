@@ -8,8 +8,12 @@ description: Changes in each version of Taktloft.
 ## Not released yet
 
 - Volume and pan changes during the song from Guitar Pro files (automation in Guitar Pro 7 and
-  8, mix table changes in Guitar Pro 5) are imported as automation lanes and played; the
-  panel for seeing and editing lanes follows.
+  8, mix table changes in Guitar Pro 5) are imported as automation lanes and played.
+- **Automation** (<kbd>F4</kbd>): a new panel with lanes for the tempo, the master volume and
+  every track's volume and pan. Click to add points, drag them, choose the curve between them
+  (step, linear, exponential, S-curve), type values, and draw accelerando and ritardando as
+  ramps. Copying whole bars takes the automation along, and duplicating or moving a section does
+  too. See [automation](/how-to/automation/).
 - Copy and paste v2: **Paste special** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd>) pastes
   only the rhythm, the pitches and frets, the effects and articulations, or the dynamics of a
   copy onto what is already there; repeats a copy or fills a number of bars with it; pastes into

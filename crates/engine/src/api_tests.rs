@@ -187,6 +187,74 @@ fn a_tempo_is_set_and_removed_at_a_bar() {
 }
 
 #[test]
+fn a_tempo_change_is_added_at_an_offset_moved_by_id_and_listed_for_the_lane_panel() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 2);
+    set(
+        &mut engine,
+        target,
+        json!({"tempo": {"beatsPerMinute": 100.0, "beatUnit": [1, 4], "ramp": true},
+               "tempoOffset": [1, 2]}),
+    )
+    .unwrap();
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    assert_eq!(read["bars"].as_array().unwrap().len(), 32);
+    assert_eq!(read["bars"][0], json!([1, 1]));
+    let tempo = read["tempo"].as_array().unwrap();
+    assert_eq!(tempo.len(), 2);
+    assert_eq!(
+        (
+            tempo[1]["bar"].clone(),
+            tempo[1]["offset"].clone(),
+            tempo[1]["ramp"].clone()
+        ),
+        (json!(2), json!([1, 2]), json!(true))
+    );
+    // The same change moved to bar 3, a quarter in, with another tempo: one undo step.
+    let id = tempo[1]["id"].as_str().unwrap().to_string();
+    let target = cursor_on(&engine, 3);
+    set(
+        &mut engine,
+        target,
+        json!({"tempo": {"beatsPerMinute": 80.0}, "tempoOffset": [1, 4], "tempoChange": id}),
+    )
+    .unwrap();
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    let tempo = read["tempo"].as_array().unwrap();
+    assert_eq!(tempo.len(), 2);
+    assert_eq!(tempo[1]["id"], id.as_str());
+    assert_eq!(
+        (
+            tempo[1]["bar"].clone(),
+            tempo[1]["offset"].clone(),
+            tempo[1]["beatsPerMinute"].clone()
+        ),
+        (json!(3), json!([1, 4]), json!(80.0))
+    );
+    undo(&mut engine);
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    assert_eq!(read["tempo"][1]["bar"], 2);
+    // Removed by its ID; a made-up ID is refused.
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempo": null, "tempoChange": id}),
+    )
+    .unwrap();
+    let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+    assert_eq!(read["tempo"].as_array().unwrap().len(), 1);
+    assert!(
+        set(
+            &mut engine,
+            target,
+            json!({"tempo": null, "tempoChange": id})
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn adding_a_drum_track_resets_the_view_and_removing_it_can_be_undone() {
     let mut engine = Engine::demo();
     let tracks = engine.document().score().tracks.len();

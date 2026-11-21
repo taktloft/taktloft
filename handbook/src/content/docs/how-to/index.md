@@ -14,6 +14,7 @@ Each guide here explains one task from start to finish.
 - [Chord diagrams](/how-to/chord-diagrams/)
 - [Lyrics](/how-to/lyrics/)
 - [Arrange sections](/how-to/arrange-sections/)
+- [Automation: volume, pan and tempo over time](/how-to/automation/)
 - [Swing and grooves](/how-to/swing-and-grooves/)
 - [Different meters per track (polymeter)](/how-to/polymeter/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)

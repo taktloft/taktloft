@@ -884,10 +884,27 @@ fn plan(
     if let Some(tempo) = &ch.tempo {
         let index = need_bar()?;
         let bar = score.master_bars[index].id;
-        let existing = score
-            .tempo_changes
-            .iter()
-            .find(|c| c.bar == index && c.offset.is_zero());
+        let offset = match ch.tempo_offset {
+            None => Rational::ZERO,
+            Some([n, d]) if n >= 0 && d > 0 => Rational::new(n, d),
+            Some(_) => return Err(Error::Request("not a tempo position".into())),
+        };
+        let existing = match &ch.tempo_change {
+            Some(id) => {
+                let id = id.id()?;
+                Some(
+                    score
+                        .tempo_changes
+                        .iter()
+                        .find(|c| c.id == id)
+                        .ok_or(crate::not_found("tempo change", id))?,
+                )
+            }
+            None => score
+                .tempo_changes
+                .iter()
+                .find(|c| c.bar == index && c.offset == offset),
+        };
         match (tempo, existing) {
             (None, Some(change)) => ops.push(Op::RemoveTempoChange { change: change.id }),
             (None, None) => {}
@@ -907,14 +924,10 @@ fn plan(
                     Some(change) => Op::SetTempoChange {
                         change: change.id,
                         bar,
-                        offset: Rational::ZERO,
+                        offset,
                         tempo,
                     },
-                    None => Op::AddTempoChange {
-                        bar,
-                        offset: Rational::ZERO,
-                        tempo,
-                    },
+                    None => Op::AddTempoChange { bar, offset, tempo },
                 });
             }
         }

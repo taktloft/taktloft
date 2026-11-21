@@ -33,6 +33,7 @@ import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
 import { inspectorPanel } from "./inspector/inspector";
 import { mixerPanel } from "./mixer/mixer";
+import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
 import { palettePanel } from "./palette/palette";
 import { installShortcuts } from "./shell/commands";
@@ -195,6 +196,7 @@ registerPanel(palettePanel);
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
+registerPanel(automationPanel);
 // Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
 registerPanel(drumGridPanel);
 setDrumGridApi(editorApi());
