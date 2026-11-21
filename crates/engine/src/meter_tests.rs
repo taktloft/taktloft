@@ -801,3 +801,67 @@ fn consecutive_rests_are_joined_and_tuplets_stay() {
         ]
     );
 }
+
+#[test]
+fn rests_join_only_where_they_do_not_hide_the_beat() {
+    use NoteValue::Quarter;
+    let mut engine = Engine::blank("Guitar");
+    // Rests on beats 2-3 stay two quarters; on beats 3-4 they are a half rest.
+    put(
+        &mut engine,
+        0,
+        &[
+            plain(Quarter, 0, Some((1, false))),
+            plain(Quarter, 0, None),
+            plain(Quarter, 0, None),
+            plain(Quarter, 0, Some((1, false))),
+        ],
+    );
+    put(
+        &mut engine,
+        1,
+        &[
+            plain(Quarter, 0, Some((1, false))),
+            plain(Quarter, 0, Some((1, false))),
+            plain(Quarter, 0, None),
+            plain(Quarter, 0, None),
+        ],
+    );
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [4, 4]}),
+    )
+    .unwrap();
+    let lengths: Vec<_> = shape(&engine).into_iter().map(|b| b.0).collect();
+    let q = Rational::new(1, 4);
+    assert_eq!(&lengths[..4], [q; 4]);
+    assert_eq!(&lengths[4..], [q, q, Rational::new(1, 2)]);
+}
+
+#[test]
+fn a_dotted_half_cut_by_3_4_comes_back_dotted() {
+    use NoteValue::{Half, Quarter};
+    let mut engine = Engine::blank("Guitar");
+    put(
+        &mut engine,
+        0,
+        &[
+            plain(Quarter, 0, Some((1, false))),
+            plain(Half, 1, Some((4, false))),
+        ],
+    );
+    let original = shape(&engine);
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [3, 4]}),
+    )
+    .unwrap();
+    assert!(shape(&engine).iter().any(|b| b.2));
+    let local = first_local_bar(&engine, 0);
+    meter_at(&mut engine, local, json!({"op": "remove"})).unwrap();
+    assert_eq!(shape(&engine), original);
+}

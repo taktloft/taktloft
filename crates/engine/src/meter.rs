@@ -298,7 +298,12 @@ fn join_ties(items: Vec<(Rational, Beat)>, lengths: &[Rational]) -> Vec<(Rationa
                 break;
             }
             if let Some([duration]) = Duration::decompose(total, None).as_deref() {
-                best = Some((j, *duration));
+                // A rest must not hide the beat: it starts at a multiple of its undotted length.
+                let base = duration.value.length();
+                let steps = (*onset - starts[k]) * Rational::new(base.den(), base.num());
+                if !first.notes.is_empty() || steps.den() == 1 {
+                    best = Some((j, *duration));
+                }
             }
         }
         let mut beat = first.clone();
