@@ -57,7 +57,8 @@ Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor
 - **Noten:** die Effekte (Palm Mute, Ausklingen, tote Note, Geisternote, Vibrato, Hammer-on oder
   Pull-off, Tapping, gebunden, Staccato, Tenuto, Bending, Akzent, Slide, Flageolett), jeder als
   Kontrollkästchen, das *gemischt* sein kann.
-- **Takt:** Taktart, Tonart, Tempo, Abschnittsname und -buchstabe, Wiederholungen und
+- **Takt:** ganz oben **Taktart dieser Spur** (eine eigene Taktart der Spur über einige Takte,
+  [Verschiedene Taktarten pro Spur](/de/how-to/polymeter/)), dann Taktart, Tonart, Tempo, Abschnittsname und -buchstabe, Wiederholungen und
   Klammern, Sprungmarken und Sprünge ([Wiederholungen, Klammern und
   Sprünge](/de/how-to/repeats-and-jumps/)), doppelter Taktstrich und Triolen-Feeling des
   Takts am Cursor. Eine neue Takt- oder Tonart gilt für die

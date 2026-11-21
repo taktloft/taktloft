@@ -158,3 +158,47 @@ pub(crate) fn master_of(score: &Score, bar: Id) -> Option<usize> {
         .find(|r| r.bars.iter().any(|b| b.id == bar))
         .and_then(|r| score.master_bar_index(r.first_bar))
 }
+
+/// How the master bars `range` meet the staves' meter regions: the regions wholly inside it
+/// as (staff, region), or `Err` if one reaches over its edge (or, with `inside_only`, if
+/// `range` is empty and sits inside one).
+pub(crate) fn regions_in(
+    score: &Score,
+    range: &std::ops::Range<usize>,
+) -> Result<Vec<(Id, Id)>, ()> {
+    let mut inside = Vec::new();
+    for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+        for region in &staff.regions {
+            let (Some(a), Some(b)) = (
+                score.master_bar_index(region.first_bar),
+                score.master_bar_index(region.last_bar),
+            ) else {
+                continue;
+            };
+            if a >= range.end || b < range.start {
+                continue;
+            }
+            if a >= range.start && b < range.end {
+                inside.push((staff.id, region.id));
+            } else {
+                return Err(());
+            }
+        }
+    }
+    Ok(inside)
+}
+
+/// The index of the last master bar a bar covers: the bar itself, or the end of the region
+/// of a local bar.
+pub(crate) fn master_end_of(score: &Score, bar: Id) -> Option<usize> {
+    if let Some(index) = score.master_bar_index(bar) {
+        return Some(index);
+    }
+    score
+        .tracks
+        .iter()
+        .flat_map(|t| &t.staves)
+        .flat_map(|s| &s.regions)
+        .find(|r| r.bars.iter().any(|b| b.id == bar))
+        .and_then(|r| score.master_bar_index(r.last_bar))
+}

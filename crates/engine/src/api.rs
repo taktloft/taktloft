@@ -153,6 +153,25 @@ pub struct SignatureChange<T> {
     pub scope: Scope,
 }
 
+/// A change of the meter of the target's staff (polymeter, plan §9; see [`crate::meter`]).
+#[derive(Clone, Copy, Debug, Deserialize)]
+#[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
+pub enum MeterChange {
+    /// Gives the staff its own bars over the selected master bars (else the cursor's bar),
+    /// in this time signature; the last bar is shorter if they don't fit.
+    Create { time_signature: [u8; 2] },
+    /// Changes the time signature of the cursor's local bar: of that bar, or of it and the
+    /// bars after it up to the next change.
+    SetSignature {
+        time_signature: [u8; 2],
+        scope: Scope,
+    },
+    /// Back to the shared master bars.
+    Remove,
+    /// Makes the local bars add up to the master bars again.
+    Fix,
+}
+
 #[derive(Clone, Copy, Debug, Deserialize)]
 pub struct KeyJson {
     pub accidentals: i8,
@@ -355,6 +374,8 @@ pub struct Changes {
     pub beat_effects: Option<PartialBeatFx>,
     pub time_signature: Option<SignatureChange<[u8; 2]>>,
     pub key_signature: Option<SignatureChange<KeyJson>>,
+    /// Polymeter: the meter of the target's staff.
+    pub meter: Option<MeterChange>,
     /// `null` removes the tempo change at the target's bar.
     #[serde(default, deserialize_with = "double_option")]
     pub tempo: Option<Option<TempoJson>>,

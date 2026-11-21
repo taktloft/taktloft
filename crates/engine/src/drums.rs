@@ -45,13 +45,12 @@ fn drum_staff(score: &Score, track: Id) -> Result<&model::Staff, Error> {
         .ok_or_else(|| Error::Request("the track has no staff".into()))
 }
 
-/// The beats of a voice of a master bar, with their onsets in the bar.
-fn voice_beats(staff: &model::Staff, bar: usize, voice: u8) -> Vec<(Rational, Beat)> {
+/// The beats of a voice of a bar, with their onsets in the bar.
+fn voice_beats(bar: &model::Bar, voice: u8) -> Vec<(Rational, Beat)> {
     let mut at = Rational::ZERO;
-    staff
-        .bars
-        .get(bar)
-        .and_then(|b| b.voices.iter().find(|v| v.slot == voice))
+    bar.voices
+        .iter()
+        .find(|v| v.slot == voice)
         .map(|v| {
             v.beats
                 .iter()
@@ -146,19 +145,28 @@ impl Engine {
         let mut hits = Vec::new();
         let mut off_grid = 0usize;
         let last = (request.first_bar + request.bars).min(score.master_bars.len());
-        for index in request.first_bar..last {
-            let master = &score.master_bars[index];
-            let length = master.time_signature.bar_length();
+        // The bars the staff has: master bars, and its own bars inside a meter region.
+        let starts = score.master_bar_starts();
+        let timeline = score.staff_timeline(staff);
+        for entry in &timeline {
+            let index = starts
+                .partition_point(|&s| s <= entry.start)
+                .saturating_sub(1);
+            if index < request.first_bar || index >= last {
+                continue;
+            }
+            let length = entry.time_signature.bar_length();
             let k = bars.len();
             bars.push(json!({
-                "id": master.id.to_string(),
+                "id": entry.id.to_string(),
                 "index": index,
                 "steps": quotient(length, step).unwrap_or_else(|| {
                     (length.num() * step.den()) / (length.den() * step.num())
                 }),
-                "timeSignature": [master.time_signature.numerator, master.time_signature.denominator],
+                "timeSignature": [entry.time_signature.numerator, entry.time_signature.denominator],
+                "local": entry.region.is_some(),
             }));
-            for (onset, beat) in voice_beats(staff, index, request.voice) {
+            for (onset, beat) in voice_beats(entry.bar, request.voice) {
                 if beat.grace.is_some() {
                     continue;
                 }
@@ -212,13 +220,16 @@ impl Engine {
         let track_id = request.track.id()?;
         let bar_id = request.bar.id()?;
         let score = self.document.score();
-        let index = score
-            .master_bar_index(bar_id)
-            .ok_or(crate::not_found("bar", bar_id))?;
         let staff = drum_staff(score, track_id)?;
         let staff_id = staff.id;
-        let beats = voice_beats(staff, index, request.voice);
-        let length = score.master_bars[index].time_signature.bar_length();
+        // A master bar, or a local bar of the staff's own meter.
+        let entry = score
+            .staff_timeline(staff)
+            .into_iter()
+            .find(|entry| entry.id == bar_id)
+            .ok_or(crate::not_found("bar", bar_id))?;
+        let beats = voice_beats(entry.bar, request.voice);
+        let length = entry.time_signature.bar_length();
         let at = Rational::new(i64::from(request.index), 1) * step;
         if at >= length {
             return Err(Error::Request("that step is outside the bar".into()));

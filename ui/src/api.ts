@@ -238,11 +238,43 @@ export interface NotesJson {
   dynamic: Tri<DynamicName | null>;
 }
 
+/** What is wrong with a staff's meter region (the totals of its local bars and the master bars). */
+export interface MeterProblem {
+  kind: "lengthMismatch" | "crossesSection" | "brokenRange" | "overlap";
+  /** For `lengthMismatch`: the two lengths in whole notes, as [numerator, denominator]. */
+  master?: [number, number];
+  local?: [number, number];
+}
+
+/** The staff's own meter under the cursor (polymeter), and what making one would do. */
+export interface MeterInfo {
+  staff: string;
+  /** The cursor is in a local bar of a region. */
+  local: boolean;
+  region: {
+    id: string;
+    /** The master bars it covers (indices). */
+    firstBar: number;
+    lastBar: number;
+    /** The time signature of each local bar. */
+    signatures: [number, number][];
+    /** The cursor's local bar. */
+    index: number;
+    problem: MeterProblem | null;
+    /** Whether "fix" makes the totals match again. */
+    fixable: boolean;
+  } | null;
+  /** The master bars a new region would cover; \`problem\` is the code of why it can't (or null). */
+  create: { firstBar: number | null; lastBar: number | null; problem: number | null };
+}
+
 /** What the inspector shows for the cursor or the selection. */
 export interface Inspection {
   song: SongJson;
   track: TrackJson | null;
   bar: BarJson | null;
+  /** Polymeter: the staff's own meter; null without a staff. */
+  meter: MeterInfo | null;
   beats: BeatsJson | null;
   /** The chords of the staff under the cursor; null without one. */
   chords: ChordInfo[] | null;
@@ -252,6 +284,14 @@ export interface Inspection {
 }
 
 export type Scope = "bar" | "untilNextChange";
+
+/** A change of the target staff's meter: its own bars over the selected master bars, a new
+ * time signature for its local bars, back to the shared meter, or the totals made to match. */
+export type MeterChange =
+  | { op: "create"; timeSignature: [number, number] }
+  | { op: "setSignature"; timeSignature: [number, number]; scope: Scope }
+  | { op: "remove" }
+  | { op: "fix" };
 export type TrackPreset = "electricGuitar" | "acousticGuitar" | "bass" | "drums" | "piano";
 
 export interface Changes {
@@ -286,6 +326,7 @@ export interface Changes {
   }>;
   timeSignature?: { value: [number, number]; scope: Scope };
   keySignature?: { value: KeyJson; scope: Scope };
+  meter?: MeterChange;
   /** null removes the tempo change at the bar. */
   tempo?: TempoJson | null;
   /** null removes the section that starts at the bar. */
@@ -333,7 +374,7 @@ export interface DrumGridRequest {
 
 export interface DrumGrid {
   pieces: PieceJson[];
-  bars: { id: string; index: number; steps: number; timeSignature: [number, number] }[];
+  bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean }[];
   hits: { bar: number; step: number; piece: number; dynamic: DynamicName; accent: boolean; note: string }[];
   offGrid: number;
 }

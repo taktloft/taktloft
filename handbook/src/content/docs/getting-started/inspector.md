@@ -53,7 +53,8 @@ With the cursor in the score, a third group shows the details of the cursor or t
 - **Notes:** the effects (palm mute, let ring, dead, ghost, vibrato, hammer-on or pull-off,
   tapped, tied, staccato, tenuto, bend, accent, slide, harmonic), each as a checkbox that can be
   *mixed*.
-- **Bar:** time signature, key signature, tempo, section name and letter, repeats and endings,
+- **Bar:** at the top **Meter of this track** (an own time signature for the track over some
+  bars, [Different meters per track](/how-to/polymeter/)), then time signature, key signature, tempo, section name and letter, repeats and endings,
   navigation marks and jumps ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)), double
   bar and triplet feel of the cursor's bar. A new time or key signature reaches the bars up to the
   next change of it, or only this bar if you choose so. The edit palette has the time and key

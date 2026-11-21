@@ -31,6 +31,7 @@ pub mod demo;
 mod drums;
 pub mod edit;
 mod inspector;
+mod meter;
 mod overview;
 pub mod protocol;
 mod techniques;
@@ -1025,5 +1026,7 @@ fn micros(since: Instant) -> f32 {
 
 #[cfg(test)]
 mod api_tests;
+#[cfg(test)]
+mod meter_tests;
 #[cfg(test)]
 mod tests;

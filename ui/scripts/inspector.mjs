@@ -370,6 +370,84 @@ await page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-ste
 await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "false", piece, { timeout: 5000 });
 check("clicking a set cell clears it", true);
 
+// Polymeter: an own meter for a track (plan §9, M3-5). A new empty track, 7/8 over two 4/4 bars.
+{
+  await set({ addTrack: { preset: "electricGuitar", name: "Poly" } });
+  await settle();
+  const trackIndex = (await page.evaluate(() => window.taktloft.app.state.song.tracks.length)) - 1;
+  await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), trackIndex);
+  await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
+  await settle();
+  const own = page.locator('[data-field="meter"]');
+  await own.locator('[data-field="meter-create"]').waitFor({ timeout: 5000 });
+  check("a track without its own meter offers to make one over the selected bars", (await own.locator('[data-field="meter-create"]').innerText()).includes("1") && (await own.locator('[data-field="meter-create"]').isEnabled()));
+  await own.locator('[data-field="meter-numerator"]').fill("7");
+  await own.locator('[data-field="meter-numerator"]').dispatchEvent("change");
+  await own.locator('[data-field="meter-denominator"]').selectOption("8");
+  await own.locator('[data-field="meter-create"]').click();
+  await own.locator('[data-field="meter-own"]').waitFor({ timeout: 5000 });
+  await settle();
+  let meter = (await inspect()).meter;
+  check("7/8 over two 4/4 bars: two 7/8 bars and a short 2/8", JSON.stringify(meter.region?.signatures) === "[[7,8],[7,8],[2,8]]" && meter.local, meter);
+  check("the region covers bars 1 and 2, the cursor is in its first local bar", meter.region.firstBar === 0 && meter.region.lastBar === 1 && meter.region.index === 0, meter.region);
+  // Typing a note goes into the local bar.
+  await page.evaluate(() => document.getElementById("score")?.focus());
+  await page.keyboard.press("3");
+  await settle();
+  await page.waitForTimeout(700);
+  info = await inspect();
+  check("a note typed in the local bar lands in it", info.beats?.count === 1 && info.meter.local && info.meter.region.index === 0, info.beats);
+  // Arrow keys walk through the local bars (bar lines that aren't the master ones).
+  await page.keyboard.press("Control+ArrowRight");
+  await settle();
+  check("Ctrl+Right goes to the next local bar, not the next master bar", (await inspect()).meter.region?.index === 1, (await inspect()).meter.region);
+  await page.keyboard.press("Control+ArrowRight");
+  await settle();
+  check("and on to the short last bar", (await inspect()).meter.region?.index === 2);
+  await page.keyboard.press("Control+ArrowRight");
+  await settle();
+  check("and out of the region into the next master bar", (await inspect()).meter.local === false && (await inspect()).bar.index === 2, (await inspect()).bar);
+  await page.keyboard.press("Control+ArrowLeft");
+  await settle();
+  check("Ctrl+Left comes back to the last local bar", (await inspect()).meter.region?.index === 2);
+  // The local time signature: 5/8 for the bar and the ones after it.
+  await page.keyboard.press("Control+ArrowLeft");
+  await page.keyboard.press("Control+ArrowLeft");
+  await settle();
+  await own.locator('[data-field="meter-local-numerator"]').fill("5");
+  await own.locator('[data-field="meter-local-numerator"]').dispatchEvent("change");
+  await page.waitForFunction(() => document.querySelector('[data-field="meter"] [data-field="meter-own"]')?.textContent?.includes("of 4"), null, { timeout: 5000 });
+  await settle();
+  meter = (await inspect()).meter;
+  check("a new local time signature refills the region", JSON.stringify(meter.region.signatures) === "[[5,8],[5,8],[5,8],[1,8]]" && meter.region.problem === null, meter.region);
+  // The master bar changes under it: the totals stop matching, and the fix mends them.
+  await set({ timeSignature: { value: [3, 4], scope: "bar" } });
+  await own.locator('[data-field="meter-problem"]').waitFor({ timeout: 5000 });
+  check("totals that don't match are a problem", (await own.locator('[data-field="meter-problem"]').getAttribute("data-kind")) === "lengthMismatch");
+  await own.locator('[data-field="meter-fix"]').click();
+  await page.waitForFunction(() => document.querySelector('[data-field="meter-problem"]') === null, null, { timeout: 5000 });
+  check("the fix makes them match again", (await inspect()).meter.region.problem === null);
+  await key("Control+z");
+  check("undo brings the problem back", (await inspect()).meter.region?.problem?.kind === "lengthMismatch");
+  await key("Control+z");
+  // Back to the shared meter: the note goes back to the master bar.
+  await own.locator('[data-field="meter-remove"]').click();
+  await own.locator('[data-field="meter-shared"]').waitFor({ timeout: 5000 });
+  await settle();
+  info = await inspect();
+  check("taking the meter back leaves the shared bars, with the note", info.meter.region === null && info.bar.index === 0 && info.beats?.count === 1, [info.meter, info.beats]);
+  await key("Control+z");
+  check("undo puts the own meter back", (await inspect()).meter.local === true);
+  await key("Control+z");
+  await key("Control+z");
+  // Back on the first guitar's first note for what follows.
+  await page.evaluate(() => {
+    const v = window.taktloft.view;
+    const target = v.beatsWithNotes()[0];
+    v.setCursor(v.cursorOn(v.columns.get(target.column), target.beat, target.note.string));
+  });
+}
+
 // Speed: an inspector write on one bar.
 const timing = await page.evaluate(async () => {
   const times = [];

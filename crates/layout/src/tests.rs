@@ -365,6 +365,56 @@ fn an_edit_lays_out_only_its_column_again() {
     assert!((offsets[3] - offsets_before[3] - change).abs() < 1e-4);
 }
 
+/// A region whose local bars don't add up to its master bars is drawn like an overfull bar
+/// (plan §9, rule 4); one that fits isn't.
+#[test]
+fn a_region_that_does_not_fit_is_marked() {
+    let build = |local: usize| {
+        let mut ids = IdGen::default();
+        let master_bars = vec![
+            master_bar(&mut ids, ts(4, 4)),
+            master_bar(&mut ids, ts(4, 4)),
+        ];
+        let mut guitar = track(
+            &mut ids,
+            InstrumentKind::Fretted,
+            vec![bar(Vec::new()), bar(Vec::new())],
+        );
+        let bars = (0..local)
+            .map(|_| LocalBar {
+                id: ids.next_id(),
+                time_signature: ts(4, 4),
+                bar: bar(Vec::new()),
+            })
+            .collect();
+        guitar.staves[0].regions.push(MeterRegion {
+            id: ids.next_id(),
+            first_bar: master_bars[0].id,
+            last_bar: master_bars[1].id,
+            bars,
+        });
+        Score {
+            master_bars,
+            tracks: vec![guitar],
+            ..Score::default()
+        }
+    };
+    let marked = |score: &Score| {
+        let layout = all_columns(score);
+        (0..2).any(|i| {
+            layout
+                .column(i)
+                .unwrap()
+                .display
+                .quads
+                .iter()
+                .any(|q| q.color == color::ERROR)
+        })
+    };
+    assert!(!marked(&build(2)));
+    assert!(marked(&build(3)));
+}
+
 #[test]
 fn an_overfull_bar_is_marked_and_keeps_its_beats() {
     let mut ids = IdGen::default();

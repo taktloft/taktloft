@@ -53,6 +53,7 @@ mod tests;
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
 pub(crate) use entry::{DYNAMICS, NOTE_VALUES};
+pub(crate) use selection::master_range;
 pub(crate) use targets::{
     beats as target_beats, entry_duration as entry_duration_at, master_index, notes as target_notes,
 };
@@ -262,6 +263,17 @@ pub enum Problem {
     /// A pasted text was longer than the sung beats left (the detail is how many
     /// syllables were left over).
     LyricsCut = 18,
+    /// A new meter region would meet a region the staff has already.
+    RegionExists = 19,
+    /// A new meter region would cross the edge of a section.
+    RegionSection = 20,
+    /// The cursor is in no meter region.
+    NoRegion = 21,
+    /// The bars of a region can't be filled up exactly with the signature (the rest can't
+    /// be written as a time signature).
+    RegionRemainder = 22,
+    /// Inserting or deleting bars would cut a track's own meter in two.
+    RegionInside = 23,
 }
 
 /// What a command did.

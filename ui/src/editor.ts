@@ -131,6 +131,16 @@ export function problemText(code: number, detail: string): string {
       return m.problemNoLyrics();
     case 18:
       return m.problemLyricsCut({ detail });
+    case 19:
+      return m.problemRegionExists();
+    case 20:
+      return m.problemRegionSection();
+    case 21:
+      return m.problemNoRegion();
+    case 22:
+      return m.problemRegionRemainder();
+    case 23:
+      return m.problemRegionInside();
     default:
       return m.problemUnknown({ code: String(code) });
   }

@@ -22,7 +22,7 @@ use crate::api::{
 };
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::protocol::Extras;
-use crate::{Engine, Error, MAX_FRET, chords, micros, techniques, tracks};
+use crate::{Engine, Error, MAX_FRET, chords, meter, micros, techniques, tracks};
 
 fn rejected(problem: Problem, detail: impl Into<String>) -> Error {
     Error::Rejected(problem, detail.into())
@@ -290,6 +290,10 @@ impl Engine {
             track_of(score, cursor.staff).map_or(Value::Null, |(i, t)| track_json(score, i, t)),
         );
         out.insert(
+            "meter".into(),
+            meter::meter_json(score, &cursor, selection.as_ref()),
+        );
+        out.insert(
             "chords".into(),
             chords::staff_of(score, cursor.staff).map_or(Value::Null, chords::chords_json),
         );
@@ -348,7 +352,19 @@ impl Engine {
         )?;
         let chord_changes = chords::wanted(&request.set);
         let mut chord_error = None;
+        let mut new_cursor = None;
+        let mut meter_error = None;
         let result = self.document.group(|doc| {
+            // Checked before it changes anything, so a refusal leaves the document alone.
+            if let Some(change) = &request.set.meter {
+                match meter::apply(doc, &cursor, selection.as_ref(), change) {
+                    Ok(moved) => new_cursor = Some(moved),
+                    Err(error) => {
+                        meter_error = Some(error);
+                        return Ok(());
+                    }
+                }
+            }
             for op in ops {
                 doc.apply(op)?;
             }
@@ -363,10 +379,18 @@ impl Engine {
         let (flags, columns) = self.relayout();
         let layout_time = micros(layout_started);
         result?;
+        if let Some(error) = meter_error {
+            return Err(error);
+        }
         if let Some(error) = chord_error {
             return Err(error);
         }
         let problem = notes.first().map(|(p, d)| (*p as u32, d.as_str()));
+        // A change of meter replaces the bars the cursor was in.
+        let cursor = new_cursor.map(|c| {
+            let column = self.column_of(c.bar);
+            (c, column)
+        });
         Ok(self.encode(
             flags,
             &columns,
@@ -374,6 +398,7 @@ impl Engine {
             layout_time,
             started,
             Extras {
+                cursor,
                 problem,
                 ..Extras::default()
             },

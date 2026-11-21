@@ -649,7 +649,9 @@ yet; Guitar Pro can't do it).
 - **Cost now:** the layout aligns tracks by time rather than by bar (§11), and musical positions
   are offsets from a master bar or local bar (§10). Both are cheap to design in now and
   expensive to retrofit.
-- **Cost later:** the editing UI for regions (M3), and export: GP and most MusicXML importers
+- **Cost later:** ~~the editing UI for regions (M3)~~ built (M3-5, 2026-11-21: inspector's
+  "Meter of this track", re-barring with ties, fix for totals that stopped matching; bars can't
+  be inserted into or half-deleted from a region), and export: GP and most MusicXML importers
   expect shared bar lines, so regions are exported on the shared grid with ties (lossy, with a
   warning).
 

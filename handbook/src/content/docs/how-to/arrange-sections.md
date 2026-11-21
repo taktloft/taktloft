@@ -7,7 +7,7 @@ description: Duplicate, move and delete bars and sections.
 
 A **section** is a named block of the song (Verse, Chorus, …) that starts at a bar. The
 engine can duplicate, move and delete whole sections together with their notes, tempo
-changes and polymeter; a panel for it follows. For now you work from a selection of bars:
+changes and [polymeter](/how-to/polymeter/); a panel for it follows. For now you work from a selection of bars:
 
 1. Select the bars (for instance with <kbd>Shift</kbd>+<kbd>click</kbd>, or the bars of the
    section by dragging).
