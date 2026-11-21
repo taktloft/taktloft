@@ -32,6 +32,7 @@ use crate::{Column, Layout, StaffKind, StaffLayout, timeline};
 
 mod chords;
 mod form;
+mod lyrics;
 pub(crate) mod marks;
 mod spanners;
 mod techniques;
@@ -1484,6 +1485,12 @@ impl<'a> Builder<'a, '_> {
                 rights[cell] = max_or(rights[cell], half);
             }
         }
+        // The syllables under the beats of a staff keep their neighbours at a distance.
+        for (drawn, event, half) in self.lyric_reaches() {
+            let cell = drawn * events + event;
+            lefts[cell] = max_or(lefts[cell], half);
+            rights[cell] = max_or(rights[cell], half);
+        }
         for bar in &self.bars {
             if !(bar.local && bar.start > self.t0 && bar.start < self.t1) {
                 continue;
@@ -1563,6 +1570,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_tuplets(x, &runs);
         self.draw_techniques(x, width);
         self.draw_chords(x);
+        self.draw_lyrics(x, width);
         self.draw_bar_lines(x, width, header);
         if let Some(repeat_x) = header.repeat_x {
             self.draw_repeat_start(repeat_x);

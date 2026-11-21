@@ -240,6 +240,62 @@ check("Ctrl+Delete deletes the bar", (await bars()) === n - 1, await page.locato
 await key("Control+z");
 check("undo brings it back", (await bars()) === n);
 
+// ---- Lyrics: typing syllables and pasting a text ---------------------------------------------------
+{
+  const lyricsAt = async () => (await page.evaluate(() => window.taktloft.editorApi.inspect(true))).beats;
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await page.evaluate(() => document.getElementById("score").focus());
+  check("a beat with a note is sung", (await lyricsAt()).sung === true);
+  await key("Shift+L");
+  const entry = page.locator(".lyrics-entry");
+  check("Shift+L opens the lyrics entry", await entry.isVisible());
+  await page.locator("#lyrics-line").selectOption({ value: "1" });
+  const input = page.locator("#lyrics-input");
+  await input.waitFor({ state: "visible" });
+  await input.pressSequentially("Hel");
+  await input.press("-");
+  await settle();
+  await page.waitForFunction(() => document.getElementById("lyrics-input").value === "", null, { timeout: 5000 });
+  check("a hyphen commits the syllable and moves on", true);
+  await input.pressSequentially("lo");
+  await input.press(" ");
+  await settle();
+  await input.pressSequentially("world");
+  await input.press("Enter");
+  await settle();
+  check("Enter leaves the entry", !(await entry.isVisible()));
+  const typed = [];
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  for (let k = 0; k < 3; k++) {
+    typed.push((await lyricsAt()).lyrics?.[1]);
+    await key("ArrowRight");
+  }
+  check("the syllables are on the first three beats, line 2", typed.join("|") === "Hel-|lo|world", [typed, await lyricsAt()]);
+  // Backspace on an empty field goes back; the beat's own syllable is shown.
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await page.evaluate(() => document.getElementById("score").focus());
+  await key("ArrowRight");
+  await key("Shift+L");
+  await page.waitForFunction(() => document.getElementById("lyrics-input").value === "lo", null, { timeout: 5000 });
+  check("the entry shows the syllable already there", true);
+  await input.press("Shift+Tab");
+  await page.waitForFunction(() => document.getElementById("lyrics-input").value === "Hel-", null, { timeout: 5000 });
+  check("Shift+Tab goes back to the previous note", true);
+  await page.locator("#lyrics-paste-toggle").click();
+  await page.locator("#lyrics-paste-text").fill("la-la-la oh yeah");
+  await page.locator("#lyrics-spread").click();
+  await settle();
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[1] === "la-"), null, { timeout: 5000 });
+  check("pasted text is spread from the cursor on", true);
+  await input.press("Escape");
+  check("Escape leaves", !(await entry.isVisible()));
+  await page.evaluate(() => document.getElementById("score").focus());
+  // Three typed syllables and one paste: four undo steps (the commit before leaving wrote the last one).
+  for (let k = 0; k < 4; k++) await key("Control+z");
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  check("undo takes the lyrics back", (await lyricsAt()).lyrics.every((l) => l === ""), (await lyricsAt()).lyrics);
+}
+
 // ---- Keystroke latency ----------------------------------------------------------------------------
 const latency = await page.evaluate(async () => {
   const v = window.taktloft.view;

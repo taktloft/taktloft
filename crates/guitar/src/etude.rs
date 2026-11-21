@@ -249,6 +249,7 @@ fn rest_bar(ids: &mut IdGen, clef: Clef) -> Bar {
                 stroke: None,
                 marks: Default::default(),
                 chord: None,
+                lyrics: Vec::new(),
                 notes: Vec::new(),
             }],
         }],
@@ -301,6 +302,7 @@ fn parse_bar(ids: &mut IdGen, text: &str) -> Vec<Beat> {
                 stroke,
                 marks: Default::default(),
                 chord: None,
+                lyrics: Vec::new(),
                 notes,
             }
         })

@@ -86,7 +86,7 @@ the same counts.
 ## Consequences and open points
 
 - **Not imported yet** (seen in the benchmark file): fades, hairpins, whammy bar, slap/pop,
-  track transposition, lyrics, track automations (volume, pan and sound changes during the song; the starting volume and pan are imported since the mixer, 2026-11-16), the drum
+  track transposition, track automations (volume, pan and sound changes during the song; the starting volume and pan are imported since the mixer, 2026-11-16), the drum
   notation patch. Bends, accents and slides are kept as Guitar Pro's raw values. Each of these
   is a small addition when M1/M3 needs it; `gpstat` lists them for any file.
 - **Paths only covered by the synthetic test fixture:** multi-staff tracks (piano), repeats,
@@ -106,7 +106,7 @@ the same counts.
   and accent bits). Drum tracks get Guitar Pro 7's default kit (one piece per General MIDI
   note). All 46 test files import; for 31 features the notes match the GP7 files (rests are
   spelled differently, so the test compares notes with their start times). Not imported yet:
-  chord diagrams, beat texts, lyrics, mix table changes other than tempo, trills, tremolo
+  beat texts, mix table changes other than tempo, trills, tremolo
   picking, whammy bar, fingering. `.gp3`/`.gp4` are recognised and refused (later, owner
   2026-11-16).
 - **Guitar Pro's sound (RSE, M1 step 5, 2026-11-16):** each instrument keeps the sound the

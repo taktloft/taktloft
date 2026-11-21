@@ -37,12 +37,14 @@ use std::fmt;
 use timing::{Rational, TimeSignature};
 
 mod chord;
+mod lyrics;
 mod meter;
 
 pub use chord::{
     Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,
     name_from_pitches,
 };
+pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
 
 /// Stable identity of an object in the score (plan §9, rule 1), unique across all replicas of
@@ -617,6 +619,10 @@ pub struct Beat {
     /// The chord written above the beat: an entry of [`Staff::chords`]. A reference to a
     /// chord that isn't there (removed by someone else meanwhile) shows nothing.
     pub chord: Option<Id>,
+    /// The lyrics sung on the beat: one syllable per lyric line (the index is the line), empty
+    /// for no syllable on that line; at most [`MAX_LYRIC_LINES`] lines. A syllable ending in `-`
+    /// continues its word on the next sung beat; `_` alone extends the previous syllable.
+    pub lyrics: Vec<String>,
     /// Empty: the beat is a rest.
     pub notes: Vec<Note>,
 }
@@ -630,6 +636,7 @@ pub struct BeatProperties {
     pub stroke: Option<Stroke>,
     pub marks: BeatMarks,
     pub chord: Option<Id>,
+    pub lyrics: Vec<String>,
 }
 
 /// Marks on a beat that Guitar Pro stores per beat (or per note, but meant for the beat).
@@ -700,6 +707,7 @@ impl Beat {
             stroke: self.stroke,
             marks: self.marks.clone(),
             chord: self.chord,
+            lyrics: self.lyrics.clone(),
         }
     }
 
@@ -710,6 +718,7 @@ impl Beat {
         self.stroke = p.stroke;
         self.marks = p.marks;
         self.chord = p.chord;
+        self.lyrics = p.lyrics;
     }
 
     /// A rest with these properties.
@@ -722,6 +731,7 @@ impl Beat {
             stroke: p.stroke,
             marks: p.marks,
             chord: p.chord,
+            lyrics: p.lyrics,
             notes: Vec::new(),
         }
     }
@@ -1196,6 +1206,7 @@ mod tests {
             stroke: None,
             marks: BeatMarks::default(),
             chord: None,
+            lyrics: Vec::new(),
             notes: Vec::new(),
         };
         assert_eq!(beat.bar_fill(), Rational::new(1, 8));

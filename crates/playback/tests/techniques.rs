@@ -36,6 +36,7 @@ fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -
         stroke: None,
         marks,
         chord: None,
+        lyrics: Vec::new(),
         notes,
     }
 }

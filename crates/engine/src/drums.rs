@@ -99,6 +99,7 @@ fn rest_beat(duration: Duration) -> Beat {
             stroke: None,
             marks: model::BeatMarks::default(),
             chord: None,
+            lyrics: Vec::new(),
         },
     )
 }

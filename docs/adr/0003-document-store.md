@@ -172,6 +172,10 @@ Facts about Loro used here, with sources and our measurements:
     they refuse the document. Chord operations (add, replace, remove) are last-writer-wins per
     chord; a beat's chord is a beat property (`SetBeatProperties`). Removing a chord leaves
     references on beats of others dangling, which the layout shows as no chord.
+    **Lyrics** (2026-11-21, M3) stay in level 2, which is not released yet: a beat with lyrics is
+    written as value version 6 (a flags byte for the chord reference, then the lyric lines, one
+    string per line, up to five), and a reader of version 5 refuses it as too new instead of
+    misreading it. Lyrics are a beat property (`SetBeatProperties`, undo included).
     The operations added for the editor, each with its exact inverse, merge as follows:
     note effects, ties, beat properties, clearing and inserting beats: last-writer-wins per
     beat (inserts are always both kept); moving a note keeps its ID and fails with

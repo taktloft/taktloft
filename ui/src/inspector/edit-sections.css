@@ -96,3 +96,16 @@
   width: 2.2em;
   text-align: center;
 }
+
+.lyrics-fields {
+  margin-top: 4px;
+  padding-top: 6px;
+  border-top: 1px solid var(--border);
+}
+
+.lyrics-fields textarea {
+  min-width: 0;
+  width: 100%;
+  box-sizing: border-box;
+  resize: vertical;
+}

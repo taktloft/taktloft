@@ -38,6 +38,7 @@ import type { AppStore } from "../app/store";
 import { problemText } from "../editor";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
+import { LYRIC_LINES, lyricLine, setLyricLine } from "../lyrics";
 import { registerSection } from "../shell/registry";
 
 /**
@@ -444,8 +445,75 @@ function BeatFields(props: { app: AppStore }) {
           onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
         />
         <ChordFields app={props.app} />
+        <LyricsFields app={props.app} />
       </div>
     </Show>
+  );
+}
+
+/**
+ * The beat's lyrics: the line to work on, the syllable of the beat on it, and a text to spread
+ * over the sung beats from here on. Writes go through the engine's lyric commands (the same
+ * as typing in the lyrics entry), so the beat must be one that can carry a syllable.
+ */
+function LyricsFields(props: { app: AppStore }) {
+  const data = useInspection(true);
+  const syllable = (): string => {
+    const lyrics = data()?.beats?.lyrics;
+    return lyrics && lyrics !== "mixed" ? (lyrics[lyricLine()] ?? "") : "";
+  };
+  const sung = (): boolean => data()?.beats?.sung === true;
+  const [text, setText] = createSignal("");
+  const run = async (work: () => Promise<void>) => {
+    try {
+      await work();
+    } catch (error) {
+      props.app.actions.showMessage(m.error({ message: String(error) }));
+    }
+  };
+  return (
+    <div class="edit-fields lyrics-fields" role="group" aria-label={m.inspectorLyrics()}>
+      <SelectField
+        label={m.inspectorLyricsLine()}
+        value={String(lyricLine())}
+        options={Array.from({ length: LYRIC_LINES }, (_, n): [string, string] => [String(n), String(n + 1)])}
+        onCommit={(line) => setLyricLine(Number(line))}
+      />
+      <Row label={m.inspectorLyricsSyllable()}>
+        <input
+          type="text"
+          class="lyric-syllable"
+          value={syllable()}
+          disabled={!sung()}
+          onChange={(event) => void run(() => editorApi().setLyric(lyricLine(), event.currentTarget.value.trim(), 0))}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") event.currentTarget.blur();
+          }}
+        />
+      </Row>
+      <button type="button" class="lyrics-enter" onClick={() => editorApi().run("enterLyrics")}>
+        {m.inspectorLyricsEnter()}
+      </button>
+      <label class="edit-row lyrics-paste-row">
+        <span>{m.inspectorLyricsPaste()}</span>
+        <textarea class="lyric-text" rows="3" value={text()} onInput={(event) => setText(event.currentTarget.value)} />
+      </label>
+      <span class="edit-buttons">
+        <button
+          type="button"
+          class="lyrics-spread"
+          disabled={text().trim() === ""}
+          onClick={() =>
+            void run(async () => {
+              await editorApi().pasteLyrics(lyricLine(), text());
+              setText("");
+            })
+          }
+        >
+          {m.inspectorLyricsSpread()}
+        </button>
+      </span>
+    </div>
   );
 }
 

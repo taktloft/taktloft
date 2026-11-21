@@ -7,7 +7,7 @@
 
 import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, Inspection, Target } from "./api";
 import type { EditorHandle } from "./editor";
-import { idText } from "./protocol";
+import { EditCode, idText } from "./protocol";
 import type { Transport } from "./transport";
 import type { ScoreView } from "./view";
 
@@ -33,6 +33,11 @@ export interface EditorApi {
   onTargetChange(listener: () => void): () => void;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
   setDrumHit(change: DrumGridSet): Promise<void>;
+  /** Writes a syllable (text; undefined: only move) on lyric line `line` of the sung beat at the
+   * cursor, then moves the cursor: 0 stays, 1 next, 2 previous sung beat. */
+  setLyric(line: number, text: string | undefined, move: 0 | 1 | 2): Promise<void>;
+  /** Spreads a text over the sung beats from the cursor on (one undo step). */
+  pasteLyrics(line: number, text: string): Promise<void>;
 }
 
 export function createEditorApi(view: ScoreView, transport: Transport, editor: EditorHandle): EditorApi {
@@ -118,6 +123,8 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     onTargetChange(listener) {
       return view.onTarget(listener);
     },
+    setLyric: (line, text, move) => view.edit(EditCode.SetLyric, performance.now(), { a: line, b: move, text }),
+    pasteLyrics: (line, text) => view.edit(EditCode.PasteLyrics, performance.now(), { a: line, text }),
     drumGrid: (request) => transport.drumGrid(request),
     async setDrumHit(change) {
       await view.settled();
@@ -168,6 +175,12 @@ export function editorApi(): EditorApi {
     },
     setDrumHit: async (change) => {
       await current?.setDrumHit(change);
+    },
+    setLyric: async (line, text, move) => {
+      await current?.setLyric(line, text, move);
+    },
+    pasteLyrics: async (line, text) => {
+      await current?.pasteLyrics(line, text);
     },
   };
 }

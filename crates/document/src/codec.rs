@@ -36,11 +36,17 @@ use timing::{Rational, TimeSignature};
 const VERSION: u8 = 1;
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
-/// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference. Only a beat that has a
-/// chord is written as version 5 (the reference follows the marks); the others stay version 4.
-const BEAT_VERSION: u8 = 5;
-/// The newest version a beat without a chord is written as.
+/// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics.
+/// Only a beat that has a chord is written as version 5 (the reference follows the marks), only
+/// one with lyrics as version 6 (a flags byte, the chord reference if flagged, then the lyric
+/// lines); the others stay version 4.
+const BEAT_VERSION: u8 = 6;
+/// The newest version a beat without a chord or lyrics is written as.
 const BEAT_VERSION_PLAIN: u8 = 4;
+/// The version of a beat with a chord and no lyrics.
+const BEAT_VERSION_CHORD: u8 = 5;
+/// Version 6 flag: the beat has a chord reference.
+const BEAT_HAS_CHORD: u8 = 1;
 /// Format version of chords.
 const CHORD_VERSION: u8 = 1;
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
@@ -358,8 +364,10 @@ impl<'a> Reader<'a> {
 // ---- Beats and notes ------------------------------------------------------------------------
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let version = if beat.chord.is_some() {
+    let version = if !beat.lyrics.is_empty() {
         BEAT_VERSION
+    } else if beat.chord.is_some() {
+        BEAT_VERSION_CHORD
     } else {
         BEAT_VERSION_PLAIN
     };
@@ -381,8 +389,21 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     w.u8(beat.dynamic as u8);
     encode_stroke(&mut w, beat.stroke);
     encode_marks(&mut w, &beat.marks);
+    if version >= BEAT_VERSION {
+        w.u8(if beat.chord.is_some() {
+            BEAT_HAS_CHORD
+        } else {
+            0
+        });
+    }
     if let Some(chord) = beat.chord {
         w.id(chord);
+    }
+    if version >= BEAT_VERSION {
+        w.u8(beat.lyrics.len() as u8);
+        for syllable in &beat.lyrics {
+            w.text(syllable);
+        }
     }
     w.u8(beat.notes.len() as u8);
     for note in &beat.notes {
@@ -600,7 +621,22 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     } else {
         BeatMarks::default()
     };
-    let chord = if version >= 5 { Some(r.id()?) } else { None };
+    let has_chord = match version {
+        ..=4 => false,
+        5 => true,
+        _ => r.u8()? & BEAT_HAS_CHORD != 0,
+    };
+    let chord = if has_chord { Some(r.id()?) } else { None };
+    let mut lyrics = Vec::new();
+    if version >= 6 {
+        let count = r.u8()?;
+        if usize::from(count) > model::MAX_LYRIC_LINES {
+            return Err(r.damaged());
+        }
+        for _ in 0..count {
+            lyrics.push(r.text()?);
+        }
+    }
     let note_count = r.u8()?;
     let mut notes = Vec::with_capacity(usize::from(note_count));
     for _ in 0..note_count {
@@ -619,6 +655,7 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
         stroke,
         marks,
         chord,
+        lyrics,
         notes,
     })
 }
@@ -1198,6 +1235,7 @@ mod tests {
                 }),
             },
             chord: Some(id(77)),
+            lyrics: vec!["Hel-".to_string(), String::new(), "lö_".to_string()],
             notes: vec![
                 Note {
                     id: id(2),
@@ -1250,6 +1288,31 @@ mod tests {
     }
 
     #[test]
+    fn lyrics_round_trip_with_and_without_a_chord_and_version_5_still_reads() {
+        let mut beat = full_beat();
+        assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat.clone()));
+        beat.chord = None;
+        assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat.clone()));
+        // The version 5 bytes of the same beat without lyrics: the flags byte and the line
+        // count are the only difference.
+        let mut v5 = full_beat();
+        v5.lyrics.clear();
+        let v5_bytes = encode_beat(&v5);
+        assert_eq!(v5_bytes[0], 5);
+        assert_eq!(decode_beat(&v5_bytes), Ok(v5));
+        // Damaged: more lines than a beat has (a rest with three empty lines: the count byte
+        // is followed by three 4-byte lengths and the note count).
+        let mut rest = full_beat();
+        rest.notes.clear();
+        rest.lyrics = vec![String::new(); 3];
+        let mut bytes = encode_beat(&rest);
+        let count_at = bytes.len() - 1 - 12 - 1;
+        assert_eq!(bytes[count_at], 3);
+        bytes[count_at] = 6;
+        assert!(decode_beat(&bytes).is_err());
+    }
+
+    #[test]
     fn chords_round_trip_and_beats_without_one_stay_version_4() {
         let chord = Chord {
             id: id(5),
@@ -1278,6 +1341,8 @@ mod tests {
         ));
 
         let mut beat = full_beat();
+        assert_eq!(encode_beat(&beat)[0], 6);
+        beat.lyrics.clear();
         assert_eq!(encode_beat(&beat)[0], 5);
         beat.chord = None;
         assert_eq!(encode_beat(&beat)[0], 4);
@@ -1302,6 +1367,7 @@ mod tests {
             stroke: None,
             marks: BeatMarks::default(),
             chord: None,
+            lyrics: Vec::new(),
             notes: Vec::new(),
         };
         let bytes = encode_beat(&rest);

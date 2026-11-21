@@ -51,7 +51,9 @@ Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor
   der abweicht, *gemischt*; ein gewählter Wert gilt für alle gewählten Schläge. Am Ende des
   Abschnitts wählt **Akkord** den Akkord über dem Schlag aus den Akkorden der Spur, benennt einen
   neuen aus den Noten des Schlags und bearbeitet ihn: Name, erster Bund, ein Bund pro Saite und
-  ob das Diagramm gezeigt wird ([Akkorddiagramme](/de/how-to/chord-diagrams/)).
+  ob das Diagramm gezeigt wird ([Akkorddiagramme](/de/how-to/chord-diagrams/)). **Liedtext** hat
+  die Zeile (1 bis 5), die Silbe des Schlags darin und ein Feld, um einen Text einzufügen und ab
+  hier auf die Noten zu verteilen ([Liedtext](/de/how-to/lyrics/)).
 - **Noten:** die Effekte (Palm Mute, Ausklingen, tote Note, Geisternote, Vibrato, Hammer-on oder
   Pull-off, Tapping, gebunden, Staccato, Tenuto, Bending, Akzent, Slide, Flageolett), jeder als
   Kontrollkästchen, das *gemischt* sein kann.

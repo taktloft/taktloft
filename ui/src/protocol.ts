@@ -462,6 +462,10 @@ export const enum EditCode {
   SectionMove,
   SectionDelete,
   SectionDuplicate,
+  /** a: the lyric line (0–4), b: where the cursor goes (0 stays, 1 next, 2 previous sung beat); text: the syllable (none: only moves). */
+  SetLyric,
+  /** a: the lyric line; text: the text spread over the sung beats from the cursor on. */
+  PasteLyrics,
 }
 
 export const EDIT_SELECTION = 1;

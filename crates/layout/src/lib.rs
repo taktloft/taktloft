@@ -248,6 +248,10 @@ const CHORD_NAME_LANE: f32 = 2.2;
 pub(crate) const CHORD_DIAGRAM_LANE: f32 = 6.2;
 /// From a lane's top edge to the baseline of its text.
 const TEXT_BASELINE: f32 = 1.05;
+/// Lyrics: the height of one line below a staff, and from the top of the room to the
+/// baseline of the first.
+pub(crate) const LYRIC_LINE: f32 = 1.9;
+const LYRIC_BASELINE: f32 = 1.5;
 
 /// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
 /// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
@@ -265,6 +269,10 @@ pub struct Lanes {
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
+    /// Lyrics, below the staff (its standard notation when shown, else its tab): the baseline
+    /// of the first line, and how many lines the staff has, one below the other.
+    pub lyrics: Option<f32>,
+    pub lyric_lines: u8,
 }
 
 impl Lanes {
@@ -277,11 +285,21 @@ impl Lanes {
             &mut self.bend,
             &mut self.marks,
             &mut self.whammy,
+            &mut self.lyrics,
         ]
         .into_iter()
         .flatten()
         {
             *value += dy;
+        }
+    }
+
+    /// The lanes above the staff, without the lyrics below it.
+    pub(crate) fn techniques(self) -> Lanes {
+        Lanes {
+            lyrics: None,
+            lyric_lines: 0,
+            ..self
         }
     }
 }
@@ -422,6 +440,8 @@ struct Uses {
     bend: bool,
     marks: bool,
     whammy: bool,
+    /// How many lyric lines the beats use (the highest line with a syllable, plus one).
+    lyric_lines: u8,
 }
 
 impl Uses {
@@ -434,6 +454,7 @@ impl Uses {
         for beat in bars.flat_map(Bar::beats) {
             uses.marks |= beat.marks.fade.is_some() || beat.marks.slap.is_some();
             uses.whammy |= beat.marks.whammy.is_some();
+            uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
             for note in &beat.notes {
                 uses.note(note);
             }
@@ -450,6 +471,11 @@ impl Uses {
             || (self.bend && lanes.bend.is_none())
             || (self.marks && lanes.marks.is_none())
             || (self.whammy && lanes.whammy.is_none())
+    }
+
+    /// Whether the lyrics used here need more lines than `lanes` has.
+    fn lacks_lyrics_in(&self, lanes: &Lanes) -> bool {
+        self.lyric_lines > lanes.lyric_lines
     }
 
     fn note(&mut self, note: &model::Note) {
@@ -557,6 +583,13 @@ impl Layout {
                     let top = y + above + height;
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.shift(top - above);
+                    // Lyrics go below the standard notation when it is shown (below the
+                    // tab it would be too far from the notes), else below the tab.
+                    let lyrics_room = f32::from(uses.lyric_lines) * LYRIC_LINE;
+                    if uses.lyric_lines > 0 {
+                        staff_lanes.lyrics = Some(top + 4.0 + below + LYRIC_BASELINE);
+                        staff_lanes.lyric_lines = uses.lyric_lines;
+                    }
                     entry.standard = Some(staves.len());
                     staves.push(StaffLayout {
                         kind: if kind == InstrumentKind::Drums {
@@ -571,7 +604,7 @@ impl Layout {
                     });
                     lanes.push(staff_lanes);
                     reach_up.push(y);
-                    y = top + 4.0 + below;
+                    y = top + 4.0 + below + lyrics_room;
                 }
                 if fretted {
                     let lines = staff.tuning.len().min(12) as u8;
@@ -587,6 +620,12 @@ impl Layout {
                     };
                     reach_up.push(y);
                     y = tab.bottom() + BELOW_TAB;
+                    let mut staff_lanes = staff_lanes;
+                    if !(!fretted || options.standard_with_tab) && uses.lyric_lines > 0 {
+                        staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
+                        staff_lanes.lyric_lines = uses.lyric_lines;
+                        y += f32::from(uses.lyric_lines) * LYRIC_LINE;
+                    }
                     staves.push(tab);
                     lanes.push(staff_lanes);
                 }
@@ -601,7 +640,7 @@ impl Layout {
         let first_top = staves.first().map_or(0.0, |s| s.top);
         let first_lanes = lanes.first().copied().unwrap_or_default();
         // The bar number sits just above the staff, or above its lanes.
-        let mut edge = if first_lanes == Lanes::default() {
+        let mut edge = if first_lanes.techniques() == Lanes::default() {
             first_top - first_reach.max(0.0) - 0.5
         } else {
             reach_up.first().copied().unwrap_or(0.0)
@@ -729,7 +768,8 @@ impl Layout {
 
     /// Whether bar `bar` (a master or local bar ID) of staff `staff` now uses a technique its
     /// staff has no lane for (the staff's first palm mute, say). The layout must then be built
-    /// again ([`Layout::new`]); relaying out the bar doesn't move the staves. A lane that is no
+    /// again ([`Layout::new`]); relaying out the bar doesn't move the staves (also when a lyric
+    /// line is used that the staff has no room for). A lane that is no
     /// longer used only leaves room until then.
     pub fn bar_needs_new_lanes(&self, score: &Score, staff: Id, bar: Id) -> bool {
         let Some(entry) = self.model_staves.iter().find(|s| s.id == staff) else {
@@ -759,7 +799,10 @@ impl Layout {
         let Some(lanes) = entry.tab.or(entry.standard).and_then(|i| self.lanes.get(i)) else {
             return false;
         };
-        Uses::of_bars(std::iter::once(content)).lacks_lane_in(lanes)
+        let uses = Uses::of_bars(std::iter::once(content));
+        // The lyrics are below the standard notation when it is shown, else below the tab.
+        let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
+        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_lyrics_in(lanes))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

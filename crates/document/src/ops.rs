@@ -452,6 +452,7 @@ impl Document {
                 self.check_voice(voice)?;
                 for beat in &beats {
                     check_note_count(beat.notes.len())?;
+                    crate::check_lyrics(&beat.lyrics)?;
                 }
                 let previous =
                     schema::read_voice(&self.store, voice.staff, voice.bar, voice.voice)?;
@@ -697,6 +698,7 @@ impl Document {
                     stroke: None,
                     marks: Default::default(),
                     chord: None,
+                    lyrics: Vec::new(),
                     notes: Vec::new(),
                 };
                 self.mark_voice(voice)?;
@@ -837,6 +839,7 @@ impl Document {
                 beat: target,
                 properties,
             } => {
+                crate::check_lyrics(&properties.lyrics)?;
                 let (list, index, mut beat) = self.find_beat(target)?;
                 let old = beat.properties();
                 beat.set_properties(properties);
@@ -857,6 +860,7 @@ impl Document {
                 self.check_voice(voice)?;
                 for beat in &beats {
                     check_note_count(beat.notes.len())?;
+                    crate::check_lyrics(&beat.lyrics)?;
                 }
                 let list = self.voice_list(voice);
                 let index = match before {
