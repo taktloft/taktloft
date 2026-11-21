@@ -360,23 +360,17 @@ impl Timeline {
         }
     }
 
-    /// The sequence of one part: its notes on the timeline, on `channel`. Notes before the
-    /// start are left out, but those still sounding there start at it ([`chased`]); the
-    /// clicks of the count-in lie before the start and stay (`clicks`).
-    ///
-    /// With `curves` (a SoundFont part's [`playback::Part::curves`]), notes that bend or fade
-    /// get pitch-bend and expression events sampled from their curve. Those controls act on a
-    /// whole MIDI channel, so such a note goes on a free effect channel of the track's
-    /// instrument (one of [`EFFECT_CHANNELS`], with the same program, as Guitar Pro does)
-    /// and only falls back to `channel` when all of them are busy.
-    fn sequence(
+    /// The notes of a timeline on `channel` as they sound: those from the start position to
+    /// the end of the loop, and the section after the loop's end if playback starts inside
+    /// the loop. Also the loop (start, end) and where the section's repeat is (clock
+    /// second, performance seconds it lasts).
+    #[allow(clippy::type_complexity)]
+    fn place_notes(
         &self,
         notes: &[playback::PlayedNote],
-        curves: &[playback::NoteCurve],
         channel: u8,
         clicks: bool,
-        sample_rate: f64,
-    ) -> Sequence {
+    ) -> (Vec<Placed>, Option<(f64, f64)>, Option<(f64, f64)>) {
         let lower = self.from
             - if clicks {
                 self.count_in * self.speed
@@ -428,6 +422,27 @@ impl Timeline {
             );
             section_end = Some((base_b, end - start));
         }
+        (mapped, section, section_end)
+    }
+
+    /// The sequence of one part: its notes on the timeline, on `channel`. Notes before the
+    /// start are left out, but those still sounding there start at it ([`chased`]); the
+    /// clicks of the count-in lie before the start and stay (`clicks`).
+    ///
+    /// With `curves` (a SoundFont part's [`playback::Part::curves`]), notes that bend or fade
+    /// get pitch-bend and expression events sampled from their curve. Those controls act on a
+    /// whole MIDI channel, so such a note goes on a free effect channel of the track's
+    /// instrument (one of [`EFFECT_CHANNELS`], with the same program, as Guitar Pro does)
+    /// and only falls back to `channel` when all of them are busy.
+    fn sequence(
+        &self,
+        notes: &[playback::PlayedNote],
+        curves: &[playback::NoteCurve],
+        channel: u8,
+        clicks: bool,
+        sample_rate: f64,
+    ) -> Sequence {
+        let (mut mapped, section, section_end) = self.place_notes(notes, channel, clicks);
         let mut controls = Vec::new();
         if !curves.is_empty() {
             self.control_curves(&mut mapped, curves, &mut controls);
@@ -510,6 +525,54 @@ impl Timeline {
         }
     }
 
+    /// The loudness of a guitar or bass track's fades (in, out, swell) as (frame, factor)
+    /// changes on the timeline: each fading note's volume curve sampled every
+    /// [`CONTROL_STEP`] seconds, and back to 1 where the note ends. The notes of a chord
+    /// share their beat's fade, so equal neighbours are dropped.
+    fn fade_levels(
+        &self,
+        notes: &[playback::PlayedNote],
+        curves: &[playback::NoteCurve],
+        sample_rate: f64,
+    ) -> Vec<(u64, f32)> {
+        if !curves.iter().any(playback::NoteCurve::fades) {
+            return Vec::new();
+        }
+        let (mapped, _, _) = self.place_notes(notes, 0, false);
+        let mut levels: Vec<(f64, f32)> = Vec::new();
+        for placed in &mapped {
+            let Some(curve) = placed
+                .source
+                .curve
+                .and_then(|c| curves.get(c as usize))
+                .filter(|c| c.fades())
+            else {
+                continue;
+            };
+            let start = placed.note.start;
+            let (from, to) = placed.window;
+            let step = CONTROL_STEP * self.speed;
+            let mut t = from;
+            loop {
+                let at = start + (t - from) / self.speed;
+                levels.push((at, (curve.volume_at(t) * 127.0).round() as f32 / 127.0));
+                if t >= to {
+                    break;
+                }
+                t = (t + step).min(to);
+            }
+            levels.push((start + placed.note.length, 1.0));
+        }
+        levels.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut out: Vec<(u64, f32)> = Vec::with_capacity(levels.len());
+        for (time, value) in levels {
+            if out.last().is_none_or(|l| l.1 != value) {
+                out.push(((time.max(0.0) * sample_rate).round() as u64, value));
+            }
+        }
+        out
+    }
+
     /// The events of a guitar or bass track for occurrences `occurrences`, played from
     /// performance second `at` (inside the first of them): the track compiled a few bars
     /// earlier, so that strings struck before `at` and still ringing are picked up there
@@ -551,6 +614,8 @@ impl Timeline {
         &self,
         score: &Score,
         track: usize,
+        part_notes: &[playback::PlayedNote],
+        part_curves: &[playback::NoteCurve],
         sample_rate: f64,
         lead: usize,
     ) -> Sequence {
@@ -573,11 +638,14 @@ impl Timeline {
             return Sequence::default();
         };
         let base = frame(self.at(self.from));
+        let levels = self.fade_levels(part_notes, part_curves, sample_rate);
         let mut events: guitar::StringEvents =
             part.iter().map(|&(f, s, a)| (f + base, s, a)).collect();
         let lead = lead as u64;
         match self.looping {
-            None => guitar::sequence_events(strings, &events, base + part_frames, None, lead),
+            None => {
+                guitar::sequence_events(strings, &events, &levels, base + part_frames, None, lead)
+            }
             Some((start, end)) if self.starts_inside_loop() => {
                 let end_frame = frame(self.at(end));
                 let Some(loop_bars) = self.loop_occurrences.clone() else {
@@ -591,11 +659,19 @@ impl Timeline {
                     events.extend(section.iter().map(|&(f, s, a)| (f + end_frame, s, a)));
                 }
                 events.retain(|e| e.0 < length);
-                guitar::sequence_events(strings, &events, length, Some((length, end_frame)), lead)
+                guitar::sequence_events(
+                    strings,
+                    &events,
+                    &levels,
+                    length,
+                    Some((length, end_frame)),
+                    lead,
+                )
             }
             Some((start, end)) => guitar::sequence_events(
                 strings,
                 &events,
+                &levels,
                 base + part_frames,
                 Some((frame(self.at(end)), frame(self.at(start)))),
                 lead,
@@ -1484,7 +1560,7 @@ impl Plan {
             .map(|(i, (p, sound))| match sound {
                 Sound::Guitar(..) => {
                     let lead = latencies.get(i).copied().unwrap_or(0);
-                    t.guitar_sequence(score, p.track, sample_rate, lead)
+                    t.guitar_sequence(score, p.track, &p.notes, &p.curves, sample_rate, lead)
                 }
                 // General MIDI keys: the SoundFont and plugins know no chokes.
                 Sound::SoundFont { .. } | Sound::Plugin { .. } => {

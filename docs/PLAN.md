@@ -1496,8 +1496,8 @@ couldn't run (no Actions minutes):
    pitch bend and expression: CLAP instruments that take MIDI (bend range set to ±12 by RPN 0),
    VST3 instruments only if they map pitch bend or CC 11 to a parameter (`IMidiMapping`), at
    their own bend range. The guitar engine takes bends, slides, vibrato and the whammy bar as
-   glide and vibrato actions, and an expression event as a gain; the score's fade marks are not
-   compiled for it yet.
+   glide and vibrato actions, and its fades (in, out, swell) as expression events, a gain before
+   the amp.
 3. ✔ Chord diagrams: model, import (GP5, GPIF), names and fretboards above the score, editor,
    "chord from the notes" (C) (PR #78).
 4. ✔ Lyrics: import, layout, entry mode (Shift+L), pasting a text (PR #79).

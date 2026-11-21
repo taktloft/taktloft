@@ -232,6 +232,7 @@ pub fn sequence(
     sequence_events(
         performance.setup.tuning.len() as u8,
         &performance.events,
+        &[],
         frames,
         looping,
         lead,
@@ -301,6 +302,7 @@ pub fn resume(events: &[(u64, u8, Action)], start: u64, sample_rate: u32) -> Str
 pub fn sequence_events(
     strings: u8,
     events_in: &[(u64, u8, Action)],
+    levels_in: &[(u64, f32)],
     frames: u64,
     looping: Option<(u64, u64)>,
     lead: u64,
@@ -308,6 +310,13 @@ pub fn sequence_events(
     let mut table = Vec::with_capacity(events_in.len() + 2 * usize::from(strings));
     let mut events = Vec::with_capacity(table.capacity());
     let end = looping.map_or(u64::MAX, |(end, _)| end);
+    // Expression changes (a fade), early by `lead` like the actions: the gain comes before
+    // the amp, too.
+    let mut levels: Vec<(u64, f32)> = levels_in
+        .iter()
+        .filter(|l| l.0 < end)
+        .map(|&(frame, value)| (frame.saturating_sub(lead), value))
+        .collect();
     for &(frame, string, action) in events_in {
         if frame >= end {
             break;
@@ -330,7 +339,22 @@ pub fn sequence_events(
                     table.push((string, action));
                 }
             }
+            if !levels.is_empty() {
+                // A fade doesn't carry over the loop.
+                levels.push((at, 1.0));
+            }
             if lead > 0 {
+                // The loop's first levels, early enough for the next pass.
+                let first = levels_in.partition_point(|l| l.0 < wrap);
+                for &(frame, value) in &levels_in[first..] {
+                    if frame >= wrap + lead || frame >= end {
+                        break;
+                    }
+                    if frame.saturating_sub(lead) >= wrap {
+                        continue;
+                    }
+                    levels.push(((end + frame - wrap).saturating_sub(lead).max(at + 1), value));
+                }
                 // The loop's first events, early enough for the next pass.
                 let first = events_in.partition_point(|e| e.0 < wrap);
                 for &(frame, string, action) in &events_in[first..] {
@@ -357,6 +381,7 @@ pub fn sequence_events(
         length,
         looping.map(|(_, wrap)| wrap),
     )
+    .with_expression(levels)
 }
 
 #[cfg(test)]

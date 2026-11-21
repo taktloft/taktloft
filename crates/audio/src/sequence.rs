@@ -200,6 +200,21 @@ impl Sequence {
         }
     }
 
+    /// Adds [`EventKind::Expression`] events on channel 0 at `levels` (frame, value), for an
+    /// instrument whose sequence is made of actions. Levels at or after the length are dropped.
+    pub fn with_expression(mut self, levels: impl IntoIterator<Item = (u64, f32)>) -> Sequence {
+        let length = self.length;
+        self.events.extend(
+            levels
+                .into_iter()
+                .filter(|&(frame, _)| frame < length)
+                .map(|(frame, value)| (frame, EventKind::Expression { channel: 0, value })),
+        );
+        // Stable: at equal frames the actions stay ahead of the level.
+        self.events.sort_by_key(|e| e.0);
+        self
+    }
+
     /// The table [`EventKind::Action`] events refer to.
     pub fn actions(&self) -> Option<&Actions> {
         self.actions.as_deref()
