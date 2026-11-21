@@ -15,6 +15,7 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Liedtext](/de/how-to/lyrics/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
 - [Swing und Grooves](/de/how-to/swing-and-grooves/)
+- [Verschiedene Taktarten pro Spur (Polymeter)](/de/how-to/polymeter/)
 - [Wiederholungen, Klammern und Sprünge](/de/how-to/repeats-and-jumps/)
 - [Speichern und Wiederherstellen](/de/how-to/save-and-restore/)
 - [An mehreren Songs arbeiten](/de/how-to/several-songs/)

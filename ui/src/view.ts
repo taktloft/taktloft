@@ -767,9 +767,22 @@ export class ScoreView {
       .sort((a, b) => a.x - b.x);
   }
 
-  /** The bar a model staff has in a column. */
-  barOf(column: ColumnData, staff: number): Bar | null {
-    return column.bars.find((b) => b.staff === staff) ?? null;
+  /** The bar a model staff has in a column: the first one, or with `last` the last one (a
+   * staff with its own meter can have several local bars in one column, and a bar can run on
+   * into the next column). */
+  barOf(column: ColumnData, staff: number, last = false): Bar | null {
+    const bars = column.bars.filter((b) => b.staff === staff);
+    return (last ? bars[bars.length - 1] : bars[0]) ?? null;
+  }
+
+  /** The beats of a voice of a staff in a column, in the order of its bars and then left to
+   * right, each with the position of its bar among the staff's bars of the column. */
+  private voiceBeats(column: ColumnData, staff: number, voice: number): { beat: Beat; bar: Id }[] {
+    const out: { beat: Beat; bar: Id }[] = [];
+    for (const bar of column.bars.filter((b) => b.staff === staff)) {
+      for (const beat of this.beatsOf(column, staff, bar.id, voice)) out.push({ beat, bar: bar.id });
+    }
+    return out;
   }
 
   /** The x ranges of the selection: per system in view (the horizontal view has one), from
@@ -1055,8 +1068,8 @@ export class ScoreView {
   }
 
   /** A cursor at the end slot of a voice of a staff in a column, or null if the staff has no bar there. */
-  endSlot(column: ColumnData, staff: number, voice: number, string = 255): Cursor | null {
-    const bar = this.barOf(column, staff);
+  endSlot(column: ColumnData, staff: number, voice: number, string = 255, last = false): Cursor | null {
+    const bar = this.barOf(column, staff, last);
     return bar ? { staff, column: column.index, bar: bar.id, voice, beat: null, string } : null;
   }
 
@@ -1099,13 +1112,14 @@ export class ScoreView {
     const column = this.columns.get(columnIndex);
     if (!column) return null;
     const local = x - this.offsets[columnIndex];
-    const bar = this.barOf(column, staff.model);
-    if (!bar) return null;
+    if (!this.barOf(column, staff.model)) return null;
     const halfSpace = Math.round((y - staff.top) / (staff.lineSpacing / 2));
     const preferred = this.cursor?.voice ?? 0;
+    // The nearest beat of the staff in the column, whichever of its bars it is in: a staff
+    // with its own meter can have several bars in one column.
     let best: Beat | null = null;
     for (const beat of column.beats) {
-      if (beat.staff !== staff.model || !sameId(column.bars[beat.bar].id, bar.id)) continue;
+      if (beat.staff !== staff.model) continue;
       const nearer = !best || Math.abs(beat.x - local) < Math.abs(best.x - local) - 0.01;
       const tie = best && Math.abs(Math.abs(beat.x - local) - Math.abs(best.x - local)) <= 0.01;
       if (nearer || (tie && beat.voice === preferred && best!.voice !== preferred)) best = beat;
@@ -1114,10 +1128,13 @@ export class ScoreView {
       const cursor = this.endSlot(column, staff.model, preferred);
       return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
     }
+    const bar = column.bars[best.bar];
     const voiceBeats = this.beatsOf(column, staff.model, bar.id, best.voice);
     const last = voiceBeats[voiceBeats.length - 1];
-    if (local > last.x1 + 0.5 && !(bar.full & (1 << best.voice))) {
-      const cursor = this.endSlot(column, staff.model, best.voice);
+    // Right of the last beat of the last bar: its end slot (unless the bar is full).
+    const lastBar = this.barOf(column, staff.model, true);
+    if (lastBar && sameId(lastBar.id, bar.id) && local > last.x1 + 0.5 && !(bar.full & (1 << best.voice))) {
+      const cursor = this.endSlot(column, staff.model, best.voice, 255, true);
       return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
     }
     let string = 0;
@@ -1215,21 +1232,30 @@ export class ScoreView {
       }
       if (!moved) this.moveToStaff(cursor.staff + dy, this.cursorX(column, cursor), column, dy);
     } else if (bar) {
-      this.moveToColumn(cursor.column + dx, "first");
+      this.moveByBar(dx);
     } else {
-      const beats = this.beatsOf(column, cursor.staff, cursor.bar, cursor.voice);
-      let at = beats.length;
-      if (cursor.beat) at = Math.max(0, beats.findIndex((b) => sameId(b.id, cursor.beat!)));
+      // The beats of the voice in this column, across its bars: a staff with its own meter
+      // can have several bars here.
+      const beats = this.voiceBeats(column, cursor.staff, cursor.voice);
+      const rows = column.bars.filter((b) => b.staff === cursor.staff);
+      let at: number;
+      if (cursor.beat) {
+        at = Math.max(0, beats.findIndex((b) => sameId(b.beat.id, cursor.beat!)));
+      } else {
+        // The end slot comes after the beats of its bar and the bars before it.
+        const upTo = cursor.bar ? rows.findIndex((b) => sameId(b.id, cursor.bar)) : -1;
+        const before = new Set(rows.slice(0, upTo < 0 ? rows.length : upTo + 1).map((b) => b.id.join(",")));
+        at = beats.filter((b) => before.has(b.bar.join(","))).length;
+      }
       const target = at + dx;
-      if (target >= 0 && target < beats.length) {
-        this.cursor = this.cursorOn(column, beats[target], cursor.string);
+      const row = (cursor.bar && rows.find((b) => sameId(b.id, cursor.bar))) || null;
+      const leavesBar = dx > 0 && cursor.beat !== null && (target >= beats.length || !cursor.bar || !sameId(beats[target].bar, cursor.bar));
+      if (leavesBar && row && !(row.full & (1 << cursor.voice))) {
+        this.cursor = { ...cursor, beat: null };
+      } else if (target >= 0 && target < beats.length) {
+        this.cursor = this.cursorOn(column, beats[target].beat, cursor.string);
       } else if (target === beats.length && dx > 0 && cursor.beat) {
-        const row = this.barOf(column, cursor.staff);
-        if (row && !(row.full & (1 << cursor.voice))) {
-          this.cursor = { ...cursor, beat: null };
-        } else {
-          this.moveToColumn(cursor.column + 1, "first");
-        }
+        this.moveToColumn(cursor.column + 1, "first");
       } else {
         this.moveToColumn(cursor.column + dx, dx > 0 ? "first" : "last");
       }
@@ -1246,13 +1272,51 @@ export class ScoreView {
     const cursor = this.cursor;
     const column = this.columns.get(index);
     if (!cursor || !column) return;
-    const beats = this.beatsOf(column, cursor.staff, this.barOf(column, cursor.staff)?.id ?? cursor.bar, cursor.voice);
-    const beat = which === "first" ? beats[0] : beats[beats.length - 1];
-    if (beat) this.cursor = this.cursorOn(column, beat, cursor.string);
+    const beats = this.voiceBeats(column, cursor.staff, cursor.voice);
+    const found = which === "first" ? beats[0] : beats[beats.length - 1];
+    if (found) this.cursor = this.cursorOn(column, found.beat, cursor.string);
     else {
-      const slot = this.endSlot(column, cursor.staff, cursor.voice, cursor.string);
+      const slot = this.endSlot(column, cursor.staff, cursor.voice, cursor.string, which === "last");
       if (slot) this.cursor = slot;
     }
+  }
+
+  /** Ctrl+Left and Ctrl+Right: to the first beat (or the end slot) of the next or previous
+   * bar of the cursor's staff. With meter regions a column can hold several bars, and a bar
+   * can run through several columns. */
+  private moveByBar(dx: number): void {
+    const cursor = this.cursor;
+    if (!cursor) return;
+    const bars = (i: number): Bar[] => this.columns.get(i)?.bars.filter((b) => b.staff === cursor.staff) ?? [];
+    let found: { column: number; bar: Bar } | null = null;
+    let i = cursor.column;
+    // Where the cursor's bar is among the bars of its column; the search starts beside it.
+    let k = cursor.bar ? bars(i).findIndex((b) => sameId(b.id, cursor.bar)) : -1;
+    // A cursor that names no bar of its column: go by columns.
+    if (k < 0) return this.moveToColumn(cursor.column + dx, "first");
+    for (let n = 0; n < 1000 && !found; n++) {
+      const list = bars(i);
+      for (let j = k + dx; j >= 0 && j < list.length; j += dx) {
+        if (!sameId(list[j].id, cursor.bar)) {
+          found = { column: i, bar: list[j] };
+          break;
+        }
+      }
+      if (found) break;
+      i += dx;
+      if (!this.columns.has(i)) return;
+      k = dx > 0 ? -1 : bars(i).length;
+    }
+    if (!found) return;
+    // The bar's first column: it may have started before.
+    let column = found.column;
+    while (dx < 0 && bars(column - 1).some((b) => sameId(b.id, found!.bar.id))) column--;
+    const data = this.columns.get(column);
+    if (!data) return;
+    const first = this.beatsOf(data, cursor.staff, found.bar.id, cursor.voice)[0];
+    this.cursor = first
+      ? this.cursorOn(data, first, cursor.string)
+      : { staff: cursor.staff, column, bar: found.bar.id, voice: cursor.voice, beat: null, string: cursor.string };
   }
 
   /** Home and End: the first beat or the end slot of the bar; with `song`, of the whole song. */

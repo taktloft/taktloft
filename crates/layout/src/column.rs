@@ -18,7 +18,9 @@
 
 use std::ops::Range;
 
-use model::{Bar, Beat, Id, InstrumentKind, KeySignature, NotePitch, Score, TimelineBar};
+use model::{
+    Bar, Beat, Id, InstrumentKind, KeySignature, NotePitch, RegionProblem, Score, TimelineBar,
+};
 use timing::{Rational, TimeSignature};
 
 use crate::display::{BarTarget, BeatTarget, DisplayList, NoteTarget, color};
@@ -87,6 +89,9 @@ pub(crate) struct Context<'a> {
     layout: &'a Layout,
     /// Per model staff, its bars if it has meter regions.
     timelines: Vec<Option<Vec<TimelineBar<'a>>>>,
+    /// Meter regions that don't fit (their local bars don't add up to their master bars, or
+    /// they cross a section): drawn like an overfull bar (plan §9, rule 4).
+    flagged_regions: std::collections::HashSet<Id>,
 }
 
 impl<'a> Context<'a> {
@@ -96,10 +101,24 @@ impl<'a> Context<'a> {
             .iter()
             .map(|staff| timeline(score, staff))
             .collect();
+        let flagged_regions = score
+            .tracks
+            .iter()
+            .flat_map(|track| &track.staves)
+            .flat_map(|staff| score.region_problems(staff))
+            .filter(|(_, problem)| {
+                matches!(
+                    problem,
+                    RegionProblem::LengthMismatch { .. } | RegionProblem::CrossesSection
+                )
+            })
+            .map(|(id, _)| id)
+            .collect();
         Context {
             score,
             layout,
             timelines,
+            flagged_regions,
         }
     }
 }
@@ -425,6 +444,13 @@ impl<'a> Builder<'a, '_> {
                             show,
                             entry.bar,
                         );
+                        if entry
+                            .region
+                            .is_some_and(|region| self.cx.flagged_regions.contains(&region))
+                            && let Some(pushed) = self.bars.last_mut()
+                        {
+                            pushed.overfull = true;
+                        }
                     }
                 }
             }

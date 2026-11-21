@@ -62,6 +62,26 @@
   font-weight: 600;
 }
 
+.edit-meter {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--border);
+}
+
+.edit-meter p {
+  margin: 0;
+}
+
+.edit-wide {
+  align-self: stretch;
+}
+
+.edit-problem {
+  color: var(--danger);
+}
+
 .palette-select {
   height: 32px;
   max-width: 6.5em;

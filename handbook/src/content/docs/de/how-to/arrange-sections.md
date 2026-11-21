@@ -6,7 +6,7 @@ description: Takte und Abschnitte verdoppeln, verschieben und löschen.
 ---
 
 Ein **Abschnitt** ist ein benannter Block des Songs (Strophe, Refrain, …), der an einem Takt
-beginnt. Die Engine kann ganze Abschnitte samt Noten, Tempowechseln und Polymeter verdoppeln,
+beginnt. Die Engine kann ganze Abschnitte samt Noten, Tempowechseln und [Polymeter](/de/how-to/polymeter/) verdoppeln,
 verschieben und löschen; ein Bereich dafür folgt. Vorerst arbeitest du mit einer Auswahl von
 Takten:
 

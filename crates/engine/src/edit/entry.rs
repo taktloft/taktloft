@@ -11,7 +11,9 @@ use model::{
     Stroke, StrokeDirection, StrokeKind, TripletFeel, Tuplet,
 };
 
-use super::cursor::{beat_ref, entry_duration, locate, previous_note_on_string, voice_ref};
+use super::cursor::{
+    beat_ref, entry_duration, locate, previous_note_on_string, staff_of, voice_ref,
+};
 use super::selection::{self, Hit};
 use super::{
     CursorRef, EditCode, EditCommand, EntryState, FLAG_AFTER, FLAG_KEEP_FRET, MAX_FRET, Outcome,
@@ -53,12 +55,34 @@ const NONE_ID: Id = Id {
 
 /// Undo or redo; the cursor stays where it was, unless its beat is gone.
 pub(super) fn undo_redo(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
+    // The master bar the cursor is at, to find the bar again if a meter region appears or
+    // goes away under it.
+    let place = {
+        let score = doc.score();
+        selection::master_of(score, command.cursor.bar).map(|i| score.master_bar_starts()[i])
+    };
     if command.code == EditCode::Undo {
         doc.undo()?;
     } else {
         doc.redo()?;
     }
     let mut cursor = command.cursor;
+    if locate(doc.score(), cursor.staff, cursor.bar).is_none()
+        && let Some(place) = place
+    {
+        let score = doc.score();
+        let found = staff_of(score, cursor.staff).and_then(|(_, staff)| {
+            let timeline = score.staff_timeline(staff);
+            timeline
+                .iter()
+                .find(|b| b.start <= place && place < b.start + b.time_signature.bar_length())
+                .map(|b| b.id)
+        });
+        if let Some(bar) = found {
+            cursor.bar = bar;
+            cursor.beat = None;
+        }
+    }
     if let Some(here) = locate(doc.score(), cursor.staff, cursor.bar)
         && let Some(beat) = cursor.beat
         && here.index_of(cursor.voice, beat).is_none()
@@ -953,11 +977,33 @@ fn insert_bars(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Err
         free_time: false,
     };
     let count = usize::from(command.a.max(1));
+    // After a local bar means after its whole region.
+    let after = selection::master_end_of(score, cursor.bar).unwrap_or(index) + 1;
     let before = if command.flags & FLAG_AFTER != 0 {
-        score.master_bars.get(index + 1).map(|b| b.id)
+        score.master_bars.get(after).map(|b| b.id)
     } else {
         Some(reference.id)
     };
+    // A bar inside a track's own meter would cut it in two.
+    let at = if command.flags & FLAG_AFTER != 0 {
+        after
+    } else {
+        index
+    };
+    let cuts = score
+        .tracks
+        .iter()
+        .flat_map(|t| &t.staves)
+        .flat_map(|s| &s.regions)
+        .any(|r| {
+            matches!(
+                (score.master_bar_index(r.first_bar), score.master_bar_index(r.last_bar)),
+                (Some(a), Some(b)) if a < at && at <= b
+            )
+        });
+    if cuts {
+        return Ok(Outcome::stopped(Problem::RegionInside, "", cursor));
+    }
     doc.apply(Op::InsertMasterBars {
         before,
         bars: vec![properties; count],
@@ -994,6 +1040,14 @@ fn delete_bars(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Err
         .or_else(|| score.master_bars.get(range.start.saturating_sub(1)))
         .map(|b| b.id)
         .unwrap_or(cursor.bar);
+    // Regions wholly inside the range go with their bars; one that reaches over the edge
+    // would be cut in two.
+    let Ok(regions) = selection::regions_in(score, &range) else {
+        return Ok(Outcome::stopped(Problem::RegionInside, "", cursor));
+    };
+    for (staff, region) in regions {
+        doc.apply(Op::RemoveMeterRegion { staff, region })?;
+    }
     for bar in ids {
         doc.apply(Op::DeleteMasterBar { bar })?;
     }
