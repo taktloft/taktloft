@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-21
 area: formats
 ---
 
@@ -210,8 +210,8 @@ in the benchmark file are **verified**.
   **reported**: alphaTab `Gp3To5Importer.ts` (the reading our `gp5.rs` follows), and checked
   by importing `effects.gp5`, `trills.gp5` and `tremolo.gp5`, 2026-11-17
 - Not imported yet (2026-11-20): fermatas, wide vibrato, wah-wah, fingering, rasgueado,
-  free text, lyrics; in GP5 only the fade-in flag is read (alphaTab reads no other fade
-  there). Chord diagrams are imported since 2026-11-20 (next section)
+  free text; in GP5 only the fade-in flag is read (alphaTab reads no other fade there).
+  Chord diagrams and lyrics are imported since 2026-11-20/21 (next sections)
 - Stroke marks on a beat: `<Property name="PickStroke"><Direction>Down|Up</Direction>` (pick
   direction), `<Property name="Brush"><Direction>Down|Up</Direction>` (a strum) with
   `XProperty id="687935489"` `<Int>` = the brush's length in MIDI ticks of 960 per quarter,
@@ -283,6 +283,26 @@ GP7, which give the same 8 chords on the same beats (**verified**, 2026-11-20, M
   bytes, 1 byte, 7 finger bytes (−2/−1 none, 0 thumb, 1–4 index–pinky), 1 show-fingering
   byte. No per-chord "show diagram" flag; we show a diagram when some fret is set.
 - A track-level chord collection (GPIF) applies to every staff without its own (our reading).
+
+### Lyrics
+
+Sources: alphaTab at commit `5f50046a0e` (`model/Lyrics.ts`, `model/Track.ts` `applyLyrics`,
+`Gp3To5Importer.ts` `readLyrics`, `GpifParser.ts`), read 2026-11-20/21 (**reported**); checked
+with alphaTab's `beat-lyrics.gp`, `lyrics-null.gp`, `lyrics-template.gp`/`.gpx` (**verified**,
+2026-11-21, M3).
+
+- **GP5:** in the header, int32 track (1-based), then 5 × (int32 start bar, 1-based; int-sized
+  string). The text is spread over the track's beats from the start bar: first voice, first
+  staff, skipping rests and empty beats (alphaTab; we also skip grace and tied beats).
+- **GPIF:** track `<Lyrics><Line><Text>…</Text><Offset>n</Offset></Line>…` (5 lines with
+  their offsets, `lyrics-null.gp`) and per-beat `<Lyrics><Line>syllable</Line>…`
+  (`beat-lyrics.gp`: "This", "is", "a", "test file"). alphaTab applies the track text only when
+  no beat carries `<Lyrics>`.
+- **Splitting** (alphaTab `Lyrics.ts`): whitespace separates syllables, a dash ends a syllable
+  and stays on it, `+` becomes a space inside a syllable, `[…]` is a comment, a trailing `_` is
+  cut; two spaces in a row give an empty syllable (a skipped beat).
+- Dead end: `beat-text-lyrics.gp5` is alphaTab's "beat text as lyrics" option, not a GP5
+  lyrics block; no GP5 lyrics fixture exists in the test data (our test splices one in).
 
 ### Tempo
 
@@ -452,3 +472,4 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   bullet corrected (Tremolo is now seen, not only reported)
 - 2026-11-20: chord diagrams in GPIF and GP5 (M3); the importer reads them. Reviewed the note:
   "not imported yet" list brought up to date; the rest is still current
+- 2026-11-21: lyrics in GP5 and GPIF and alphaTab's splitting rules (M3); importer reads them
