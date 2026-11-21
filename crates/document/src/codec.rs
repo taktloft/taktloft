@@ -24,12 +24,13 @@
 //! format:** never reorder or remove entries; add new variants at the end, in the same order
 //! as in `model` (the tests check that the two agree).
 
+use model::CurveShape;
 use model::{
-    Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump, DirectionTarget,
-    DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove, GrooveTemplate, Harmonic,
-    Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar, MeterRegion, Note,
-    NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke, StrokeDirection, StrokeKind,
-    SwingGrid, TempoChange, TripletFeel, Tuplet,
+    AutomationTarget, Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump,
+    DirectionTarget, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove,
+    GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar,
+    MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke, StrokeDirection,
+    StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
@@ -82,6 +83,13 @@ const NOTE_VALUES: [NoteValue; 11] = [
     NoteValue::SixtyFourth,
     NoteValue::OneHundredTwentyEighth,
     NoteValue::TwoHundredFiftySixth,
+];
+
+const CURVE_SHAPES: [CurveShape; 4] = [
+    CurveShape::Step,
+    CurveShape::Linear,
+    CurveShape::Exponential,
+    CurveShape::SCurve,
 ];
 
 const GRACES: [Grace; 2] = [Grace::BeforeBeat, Grace::OnBeat];
@@ -943,6 +951,91 @@ pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
     })
 }
 
+// ---- Automation lanes -----------------------------------------------------------------------
+
+/// One breakpoint as stored: its master bar by ID, so inserting or deleting bars moves it with
+/// the bar (a point whose bar is gone is hidden, and back with the bar on undo).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct StoredPoint {
+    pub id: Id,
+    pub bar: Id,
+    pub offset: Rational,
+    pub value: f32,
+    pub shape: CurveShape,
+}
+
+/// An automation lane as stored: one value per lane (ADR 0008).
+#[derive(Clone, Debug, PartialEq)]
+pub struct StoredLane {
+    pub id: Id,
+    pub target: AutomationTarget,
+    pub points: Vec<StoredPoint>,
+}
+
+/// The target is a tag byte (0 master volume, 1 track volume, 2 track pan; new targets are
+/// added at the end) followed by the track's ID for the track targets.
+pub fn encode_automation(lane: &StoredLane) -> Vec<u8> {
+    let mut w = Writer::new(32 + lane.points.len() * 45);
+    w.id(lane.id);
+    match lane.target {
+        AutomationTarget::MasterVolume => w.u8(0),
+        AutomationTarget::TrackVolume(track) => {
+            w.u8(1);
+            w.id(track);
+        }
+        AutomationTarget::TrackPan(track) => {
+            w.u8(2);
+            w.id(track);
+        }
+    }
+    w.u32(lane.points.len() as u32);
+    for point in &lane.points {
+        w.id(point.id);
+        w.id(point.bar);
+        w.rational(point.offset);
+        w.f32(point.value);
+        w.u8(point.shape as u8);
+    }
+    w.bytes
+}
+
+pub fn decode_automation(bytes: &[u8]) -> Result<StoredLane> {
+    let mut r = Reader::new(bytes, "automation lane")?;
+    let id = r.id()?;
+    let target = match r.u8()? {
+        0 => AutomationTarget::MasterVolume,
+        1 => AutomationTarget::TrackVolume(r.id()?),
+        2 => AutomationTarget::TrackPan(r.id()?),
+        _ => return Err(r.damaged()),
+    };
+    let count = r.u32()? as usize;
+    // Every point takes at least 45 bytes: a count that can't be true is damage, not a reason
+    // to reserve gigabytes.
+    if count > bytes.len() / 45 {
+        return Err(r.damaged());
+    }
+    let mut points = Vec::with_capacity(count);
+    for _ in 0..count {
+        let point_id = r.id()?;
+        let bar = r.id()?;
+        let offset = r.rational()?;
+        let value = r.f32()?;
+        let shape = r.lookup(&CURVE_SHAPES)?;
+        if !value.is_finite() {
+            return Err(r.damaged());
+        }
+        points.push(StoredPoint {
+            id: point_id,
+            bar,
+            offset,
+            value,
+            shape,
+        });
+    }
+    r.finish()?;
+    Ok(StoredLane { id, target, points })
+}
+
 // ---- Tracks and staves ----------------------------------------------------------------------
 
 pub fn encode_instrument(instrument: &Instrument) -> Vec<u8> {
@@ -1271,6 +1364,78 @@ mod tests {
         for (code, value) in FINGERS.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
+        for (code, value) in CURVE_SHAPES.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
+        for ((_, shape), stored) in CurveShape::ALL.iter().zip(&CURVE_SHAPES) {
+            assert_eq!(shape, stored);
+        }
+    }
+
+    #[test]
+    fn automation_lanes_round_trip() {
+        let lane = StoredLane {
+            id: id(1),
+            target: AutomationTarget::TrackPan(id(9)),
+            points: vec![
+                StoredPoint {
+                    id: id(2),
+                    bar: id(3),
+                    offset: Rational::new(1, 8),
+                    value: -0.25,
+                    shape: CurveShape::SCurve,
+                },
+                StoredPoint {
+                    id: id(4),
+                    bar: id(5),
+                    offset: Rational::ZERO,
+                    value: 1.0,
+                    shape: CurveShape::Step,
+                },
+            ],
+        };
+        assert_eq!(decode_automation(&encode_automation(&lane)), Ok(lane));
+        for target in [
+            AutomationTarget::MasterVolume,
+            AutomationTarget::TrackVolume(id(7)),
+        ] {
+            let lane = StoredLane {
+                id: id(8),
+                target,
+                points: Vec::new(),
+            };
+            assert_eq!(decode_automation(&encode_automation(&lane)), Ok(lane));
+        }
+    }
+
+    #[test]
+    fn damaged_automation_is_refused() {
+        let lane = StoredLane {
+            id: id(1),
+            target: AutomationTarget::MasterVolume,
+            points: vec![StoredPoint {
+                id: id(2),
+                bar: id(3),
+                offset: Rational::ZERO,
+                value: 0.0,
+                shape: CurveShape::Linear,
+            }],
+        };
+        let bytes = encode_automation(&lane);
+        assert!(decode_automation(&bytes[..bytes.len() - 1]).is_err());
+        let mut more = bytes.clone();
+        more.push(0);
+        assert!(decode_automation(&more).is_err());
+        let mut newer = bytes.clone();
+        newer[0] = 2;
+        assert!(matches!(
+            decode_automation(&newer),
+            Err(DecodeError::NewerVersion { .. })
+        ));
+        // A point count larger than the value could hold.
+        let mut huge = bytes;
+        huge[1 + 12 + 1..1 + 12 + 1 + 4].copy_from_slice(&u32::MAX.to_le_bytes());
+        assert!(decode_automation(&huge).is_err());
     }
 
     fn full_beat() -> Beat {

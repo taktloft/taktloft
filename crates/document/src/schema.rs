@@ -7,6 +7,7 @@
 //! "meta"                       map    title, artist, … (text)
 //! "master_bars"                list   one value per master bar, with its section mark
 //! "tempo"                      map    tempo change ID → value (anchored to a master bar ID)
+//! "automation"                 map    lane ID → value (target, points anchored to master bar IDs)
 //! "tracks"                     list   track IDs, in display order
 //! "format"                     map    level:<n> → true; the format level (see `crate::FORMAT_LEVEL`)
 //! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs)
@@ -37,8 +38,8 @@ use std::collections::{HashMap, HashSet};
 
 use loro::{LoroDoc, LoroMap, LoroMovableList, LoroValue, ValueOrContainer};
 use model::{
-    Bar, Beat, Clef, Id, Instrument, InstrumentKind, MasterBar, Meta, MeterRegion, Score, Section,
-    Staff, TempoChange, Track, Voice,
+    AutomationLane, AutomationPoint, Bar, Beat, Clef, Id, Instrument, InstrumentKind, MasterBar,
+    Meta, MeterRegion, Score, Section, Staff, TempoChange, Track, Voice,
 };
 
 use crate::Error;
@@ -47,6 +48,7 @@ use crate::codec::{self, SectionMark};
 pub(crate) const META: &str = "meta";
 pub(crate) const MASTER_BARS: &str = "master_bars";
 pub(crate) const TEMPO: &str = "tempo";
+pub(crate) const AUTOMATION: &str = "automation";
 pub(crate) const TRACKS: &str = "tracks";
 pub(crate) const FORMAT: &str = "format";
 
@@ -119,6 +121,7 @@ pub(crate) enum Container {
     Meta,
     MasterBars,
     Tempo,
+    Automation,
     Tracks,
     Format,
     /// The mixer, chains or sounds map (see `mixer.rs`).
@@ -137,6 +140,7 @@ pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
         META => return Some(Container::Meta),
         MASTER_BARS => return Some(Container::MasterBars),
         TEMPO => return Some(Container::Tempo),
+        AUTOMATION => return Some(Container::Automation),
         TRACKS => return Some(Container::Tracks),
         FORMAT => return Some(Container::Format),
         crate::mixer::MIXER | crate::mixer::CHAINS | crate::mixer::SOUNDS => {
@@ -411,6 +415,67 @@ pub(crate) fn read_tempo(
     result?;
     changes.sort_by_key(|change| (change.bar, change.offset, change.id));
     Ok(changes)
+}
+
+/// The stored value of an automation lane, if it exists.
+pub(crate) fn stored_automation(doc: &LoroDoc, lane: Id) -> Result<Option<Vec<u8>>, Error> {
+    match doc.get_map(AUTOMATION).get(&lane.to_string()) {
+        Some(value) => Ok(Some(binary(&value, "automation lane")?.to_vec())),
+        None => Ok(None),
+    }
+}
+
+/// The lanes of tracks that exist (`tracks`; the master's lane always), with the points whose
+/// master bar exists, ordered by position. Lanes are ordered by ID. If two lanes have the same
+/// target (two people added one at the same time), the one with the smaller ID is shown, on
+/// every replica, like any object that exists twice (ADR 0003, decision 12).
+pub(crate) fn read_automation(
+    doc: &LoroDoc,
+    bar_index: &HashMap<Id, usize>,
+    tracks: &[Id],
+) -> Result<Vec<AutomationLane>, Error> {
+    let map = doc.get_map(AUTOMATION);
+    let mut lanes: Vec<AutomationLane> = Vec::with_capacity(map.len());
+    let mut result = Ok(());
+    map.for_each(|_, value| {
+        if result.is_err() {
+            return;
+        }
+        let decoded = binary(&value, "automation lane")
+            .and_then(|bytes| Ok(codec::decode_automation(bytes)?));
+        match decoded {
+            Ok(stored) => {
+                if stored.target.track().is_some_and(|t| !tracks.contains(&t)) {
+                    return;
+                }
+                let mut lane = AutomationLane {
+                    id: stored.id,
+                    target: stored.target,
+                    points: stored
+                        .points
+                        .iter()
+                        .filter_map(|point| {
+                            Some(AutomationPoint {
+                                id: point.id,
+                                bar: *bar_index.get(&point.bar)?,
+                                offset: point.offset,
+                                value: point.value,
+                                shape: point.shape,
+                            })
+                        })
+                        .collect(),
+                };
+                lane.sort();
+                lanes.push(lane);
+            }
+            Err(error) => result = Err(error),
+        }
+    });
+    result?;
+    lanes.sort_by_key(|lane| lane.id);
+    let mut seen = HashSet::new();
+    lanes.retain(|lane| seen.insert(lane.target));
+    Ok(lanes)
 }
 
 // ---- Tracks and staves ----------------------------------------------------------------------
@@ -758,11 +823,14 @@ pub(crate) fn read_score(doc: &LoroDoc) -> Result<Score, Error> {
     let (master_bars, sections) = read_master_bars(doc)?;
     let bar_index = index_master_bars(&master_bars);
     let tempo_changes = read_tempo(doc, &bar_index)?;
+    let track_ids = read_track_ids(doc)?;
+    let automation = read_automation(doc, &bar_index, &track_ids)?;
     let mut tracks = Vec::new();
-    for id in read_track_ids(doc)? {
+    for id in track_ids {
         tracks.push(read_track(doc, id, &master_bars, &bar_index)?);
     }
     Ok(Score {
+        automation,
         mixer: crate::mixer::read_mixer(doc),
         meta,
         master_bars,
@@ -800,6 +868,27 @@ pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
     for change in &score.tempo_changes {
         let bar = score.master_bars[change.bar].id;
         tempo.insert(&change.id.to_string(), codec::encode_tempo(change, bar))?;
+    }
+
+    let automation = doc.get_map(AUTOMATION);
+    for lane in &score.automation {
+        let points = lane
+            .points
+            .iter()
+            .map(|point| codec::StoredPoint {
+                id: point.id,
+                bar: score.master_bars[point.bar].id,
+                offset: point.offset,
+                value: point.value,
+                shape: point.shape,
+            })
+            .collect();
+        let stored = codec::StoredLane {
+            id: lane.id,
+            target: lane.target,
+            points,
+        };
+        automation.insert(&lane.id.to_string(), codec::encode_automation(&stored))?;
     }
 
     let tracks = doc.get_movable_list(TRACKS);

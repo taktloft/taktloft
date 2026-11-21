@@ -16,9 +16,6 @@ use model::Score;
 /// The loudest a fader goes (a little headroom for quiet tracks).
 pub const MAX_DB: f32 = 6.0;
 
-/// Where Guitar Pro's fader is at unity gain: 13 of 16 (the value a new track starts at).
-const GP_UNITY: f32 = 0.8;
-
 /// One track's mixer settings.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrackMix {
@@ -65,10 +62,7 @@ pub struct MixUpdate {
 /// MIDI volume controller, 0 dB at 0.8. Unverified: Guitar Pro doesn't document its taper;
 /// files seem to start between 0.58 and 0.8 (`knowledge/gp-file-format.md`).
 pub fn volume_db_from_fader(fader: f32) -> f32 {
-    if fader.is_nan() || fader <= 0.0 {
-        return MIN_DB;
-    }
-    (40.0 * (fader / GP_UNITY).log10()).clamp(MIN_DB, MAX_DB)
+    model::db_from_gp_fader(fader)
 }
 
 /// The mixer a song starts with: the volume and pan its file stores per track (0 dB and

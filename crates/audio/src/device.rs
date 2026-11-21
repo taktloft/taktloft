@@ -10,6 +10,7 @@ use std::time::{Duration, Instant};
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
+use crate::automation::Automation;
 use crate::graph::{Command, Cue, Discard, Graph, Insert, InsertChange};
 use crate::sequence::Sequence;
 use crate::stats::Stats;
@@ -346,13 +347,14 @@ impl Engine {
         let _ = self.commands.push(Command::Pause);
     }
 
-    /// Gives every track a new sequence (in track order) and moves to `position` frames,
+    /// Gives every track a new sequence (in track order), with the automation that goes with them, and moves to `position` frames,
     /// between two blocks. Returns false if the command queue is full.
-    pub fn cue(&mut self, sequences: Vec<Sequence>, position: u64) -> bool {
+    pub fn cue(&mut self, sequences: Vec<Sequence>, automation: Automation, position: u64) -> bool {
         self.empty_trash();
         self.commands
             .push(Command::Cue(Box::new(Cue {
                 sequences,
+                automation,
                 position,
                 at: None,
             })))
@@ -361,11 +363,12 @@ impl Engine {
 
     /// Swaps in new sequences while the music plays, when the position reaches frame `at`
     /// (see [`Cue::at`]), without gaps in the position. Returns false if the queue is full.
-    pub fn cue_at(&mut self, sequences: Vec<Sequence>, at: u64) -> bool {
+    pub fn cue_at(&mut self, sequences: Vec<Sequence>, automation: Automation, at: u64) -> bool {
         self.empty_trash();
         self.commands
             .push(Command::Cue(Box::new(Cue {
                 sequences,
+                automation,
                 position: 0,
                 at: Some(at),
             })))

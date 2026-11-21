@@ -148,6 +148,7 @@ pub fn score() -> Score {
     };
     Score {
         mixer: Default::default(),
+        automation: Vec::new(),
         meta: Meta {
             title: "Demo".into(),
             artist: "Taktloft".into(),
@@ -201,6 +202,7 @@ pub fn blank(track: &str) -> Score {
     };
     Score {
         mixer: Default::default(),
+        automation: Vec::new(),
         meta: Meta::default(),
         master_bars,
         sections: Vec::new(),

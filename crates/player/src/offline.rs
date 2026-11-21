@@ -119,6 +119,7 @@ pub fn render(
     };
     let mut cue = Cue {
         sequences: plan.sequences(score, f64::from(sample_rate), &latencies),
+        automation: plan.automation(f64::from(sample_rate)),
         position: 0,
         at: None,
     };

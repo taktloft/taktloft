@@ -16,8 +16,8 @@
 //! every step and with the size of the document (ADR 0003).
 //!
 //! The set covers what the editor needs: notes (pitch, effects, ties, moving), beats and
-//! their properties (also the chord a beat shows; the chords themselves are staff entries), bars and their properties, sections, tempo, song information, tracks
-//! and tunings. How each one merges with the same operation on another replica is listed
+//! their properties (also the chord a beat shows; the chords themselves are staff entries), bars and their properties, sections, tempo, automation lanes, song
+//! information, tracks and tunings. How each one merges with the same operation on another replica is listed
 //! in ADR 0003: operations in voice lists are last-writer-wins per beat, map operations
 //! last-writer-wins per key, and inserts are always both kept.
 //!
@@ -30,6 +30,7 @@
 //! never refuses them, because a merge could produce them anyway.
 
 use loro::{LoroMap, LoroMovableList};
+use model::{AutomationTarget, CurveShape};
 use model::{
     Bar, Beat, BeatProperties, Chord, Clef, Duration, Dynamic, Groove, Id, Instrument, LocalBar,
     MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch, Tempo,
@@ -40,6 +41,18 @@ use timing::TimeSignature;
 use crate::codec::{self, SectionMark};
 use crate::{Document, Error};
 use crate::{mixer, schema};
+
+/// A point of an automation lane in an operation: where (a master bar by ID), what value and
+/// which curve to the next point. `id` is the identity of a point that already exists.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct PointAt {
+    pub id: Option<Id>,
+    pub bar: Id,
+    /// Whole notes from the start of the bar, not negative.
+    pub offset: timing::Rational,
+    pub value: f32,
+    pub shape: CurveShape,
+}
 
 /// One voice of one bar of one staff. `bar` is a master bar ID, or a local bar ID inside a
 /// meter region. The voice doesn't have to hold beats yet.
@@ -247,6 +260,26 @@ pub enum Op {
     RemoveTempoChange {
         change: Id,
     },
+    /// Adds the automation lane of `target` with these points (ADR 0008). Creates the lane,
+    /// and the points that come without an ID. The target's track must exist
+    /// ([`Error::NotFound`]), the target must not have a lane yet ([`Error::AlreadyExists`]),
+    /// and the points must be valid (bar exists, value in range, offset not negative:
+    /// [`Error::InvalidScore`]).
+    AddAutomationLane {
+        target: AutomationTarget,
+        points: Vec<PointAt>,
+    },
+    /// Removes a lane with its points; undo puts it back as it was.
+    RemoveAutomationLane {
+        lane: Id,
+    },
+    /// Replaces the points of a lane. Points that keep their ID keep their identity; those
+    /// without get a fresh one. Points of bars that are deleted at the moment stay with the
+    /// lane, hidden, and come back with their bar. Last writer wins per lane.
+    SetAutomationPoints {
+        lane: Id,
+        points: Vec<PointAt>,
+    },
     /// Sets a field of the song information; an empty text removes it.
     SetMeta {
         field: MetaField,
@@ -390,6 +423,12 @@ pub(crate) enum Action {
     PutTempo {
         change: Id,
         stored: Vec<u8>,
+    },
+    /// Sets a lane's stored value exactly (`None`: removes the lane). The inverse is the same
+    /// action with the value it replaced.
+    PutAutomation {
+        lane: Id,
+        stored: Option<Vec<u8>>,
     },
     /// Puts a removed track back into the list of tracks in front of the track `before`, or
     /// at the end if that track is gone. The track's own maps were never removed.
@@ -584,6 +623,19 @@ impl Document {
                     .get_map(schema::TEMPO)
                     .insert(&change.to_string(), stored)?;
                 Ok((None, Action::Op(Op::RemoveTempoChange { change })))
+            }
+            Action::PutAutomation { lane, stored } => {
+                let old = schema::stored_automation(&self.store, lane)?;
+                let map = self.store.get_map(schema::AUTOMATION);
+                match stored {
+                    Some(bytes) => map.insert(&lane.to_string(), bytes)?,
+                    None => {
+                        if old.is_some() {
+                            map.delete(&lane.to_string())?;
+                        }
+                    }
+                }
+                Ok((None, Action::PutAutomation { lane, stored: old }))
             }
             Action::PutTrack { track, before } => {
                 let list = self.store.get_movable_list(schema::TRACKS);
@@ -1013,6 +1065,68 @@ impl Document {
                     .delete(&change.to_string())?;
                 Ok((None, Action::PutTempo { change, stored }))
             }
+            Op::AddAutomationLane { target, points } => {
+                if let Some(track) = target.track()
+                    && !self.score.tracks.iter().any(|t| t.id == track)
+                {
+                    return Err(Error::NotFound("track", track));
+                }
+                if let Some(lane) = self.score.automation.iter().find(|l| l.target == target) {
+                    return Err(Error::AlreadyExists("automation lane", lane.id));
+                }
+                let id = self.new_id();
+                let points = self.stored_points(target, &points)?;
+                let stored = codec::StoredLane { id, target, points };
+                self.store
+                    .get_map(schema::AUTOMATION)
+                    .insert(&id.to_string(), codec::encode_automation(&stored))?;
+                Ok((
+                    Some(id),
+                    Action::PutAutomation {
+                        lane: id,
+                        stored: None,
+                    },
+                ))
+            }
+            Op::RemoveAutomationLane { lane } => {
+                let stored = schema::stored_automation(&self.store, lane)?
+                    .ok_or(Error::NotFound("automation lane", lane))?;
+                self.store
+                    .get_map(schema::AUTOMATION)
+                    .delete(&lane.to_string())?;
+                Ok((
+                    None,
+                    Action::PutAutomation {
+                        lane,
+                        stored: Some(stored),
+                    },
+                ))
+            }
+            Op::SetAutomationPoints { lane, points } => {
+                let old = schema::stored_automation(&self.store, lane)?
+                    .ok_or(Error::NotFound("automation lane", lane))?;
+                let mut stored = codec::decode_automation(&old)?;
+                let mut points = self.stored_points(stored.target, &points)?;
+                // What sits in a deleted bar stays, hidden.
+                for hidden in &stored.points {
+                    if !self.bar_index.contains_key(&hidden.bar)
+                        && !points.iter().any(|p| p.id == hidden.id)
+                    {
+                        points.push(*hidden);
+                    }
+                }
+                stored.points = points;
+                self.store
+                    .get_map(schema::AUTOMATION)
+                    .insert(&lane.to_string(), codec::encode_automation(&stored))?;
+                Ok((
+                    None,
+                    Action::PutAutomation {
+                        lane,
+                        stored: Some(old),
+                    },
+                ))
+            }
             Op::SetChannel { track, mix } => {
                 mixer::write_channel(&self.store, track, &mix)?;
                 Ok((None, Action::Op(Op::SetChannel { track, mix })))
@@ -1417,6 +1531,52 @@ impl Document {
         let id = self.ids.next_id();
         self.last_created.push(id);
         id
+    }
+
+    /// Checks the points of an automation operation and turns them into stored ones: IDs for
+    /// the new ones, ordered by position.
+    fn stored_points(
+        &mut self,
+        target: AutomationTarget,
+        points: &[PointAt],
+    ) -> Result<Vec<codec::StoredPoint>, Error> {
+        let mut out: Vec<codec::StoredPoint> = Vec::with_capacity(points.len());
+        for point in points {
+            if !self.bar_index.contains_key(&point.bar) {
+                return Err(Error::NotFound("master bar", point.bar));
+            }
+            if !target.accepts(point.value) {
+                return Err(Error::InvalidScore(format!(
+                    "{} is not a value of this automation lane",
+                    point.value
+                )));
+            }
+            if point.offset < timing::Rational::ZERO {
+                return Err(Error::InvalidScore(
+                    "an automation point can't be before its bar".to_string(),
+                ));
+            }
+            if let Some(id) = point.id
+                && out.iter().any(|p| p.id == id)
+            {
+                return Err(Error::InvalidScore(
+                    "two automation points have the same ID".to_string(),
+                ));
+            }
+            let id = match point.id {
+                Some(id) => id,
+                None => self.new_id(),
+            };
+            out.push(codec::StoredPoint {
+                id,
+                bar: point.bar,
+                offset: point.offset,
+                value: point.value,
+                shape: point.shape,
+            });
+        }
+        out.sort_by_key(|p| (self.bar_index[&p.bar], p.offset, p.id));
+        Ok(out)
     }
 
     /// The staff and the bar must exist; the voice number must be valid.

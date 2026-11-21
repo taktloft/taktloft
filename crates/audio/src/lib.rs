@@ -17,10 +17,14 @@
 //! - The mixer (`mixer.rs`): volume, pan, mute and solo per track and a master volume, shared
 //!   with the main thread as atomics and smoothed on the audio thread.
 //!
+//! - Automation (`automation.rs`): volume and pan curves per track and for the master, evaluated
+//!   once per block and fed into the same smoothing (ADR 0008).
+//!
 //! Not yet: plugin delay compensation, swapping the graph while playing. The playback
 //! compiler (score → notes, plan §12.2) is `crates/playback`.
 
 mod alloc;
+mod automation;
 mod device;
 mod graph;
 mod mixer;
@@ -30,6 +34,7 @@ mod sequence;
 mod stats;
 
 pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, set_audio_thread};
+pub use automation::{Automation, Knot, Lane, Levels, Param};
 pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
 pub use graph::{
     Command, Cue, Discard, Graph, Insert, InsertChange, MASTER, MAX_INSERTS, Silence, Track,

@@ -48,11 +48,13 @@ mod schema;
 
 pub use merge::Override;
 use ops::Action;
-pub use ops::{BeatRef, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty, VoiceRef};
+pub use ops::{
+    BeatRef, NewStaff, NewTrack, NoteRef, Op, PointAt, SectionText, TrackProperty, VoiceRef,
+};
 
 /// The format level this version of the app writes and the newest it can read (see the
 /// module documentation and `codec.rs`).
-pub const FORMAT_LEVEL: u32 = 2;
+pub const FORMAT_LEVEL: u32 = 3;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {
@@ -110,6 +112,9 @@ pub enum Change {
         bar: Id,
     },
     Tempo,
+    /// An automation lane was added, removed or changed, or a track or master bar change
+    /// moved or hid some of its points. Nothing in the layout.
+    Automation,
     Meta,
     /// The mixer, the plugin inserts or the sound choices changed. Nothing in the layout.
     Mixer,
@@ -133,6 +138,7 @@ enum Dirty {
     Track(Id),
     MasterBars,
     Tempo,
+    Automation,
     Meta,
     Mixer,
     StaffProperties(Id),
@@ -527,6 +533,7 @@ impl Document {
                 Dirty::Track(track) => self.reload_track(track)?,
                 Dirty::MasterBars => self.reload_master_bars()?,
                 Dirty::Tempo => self.reload_tempo()?,
+                Dirty::Automation => self.reload_automation()?,
                 Dirty::Meta => {
                     self.score.meta = schema::read_meta(&self.store)?;
                     self.changes.push(Change::Meta);
@@ -602,7 +609,8 @@ impl Document {
             self.score.tracks.push(track);
         }
         self.changes.push(Change::Tracks);
-        Ok(())
+        // Lanes of removed tracks are hidden, and back with the track (undo).
+        self.reload_automation()
     }
 
     /// A track's properties or its list of staves changed.
@@ -669,8 +677,10 @@ impl Document {
         }
         self.score.master_bars = master_bars;
         self.score.sections = sections;
-        // Tempo changes are anchored to master bars by ID; their bar indices follow.
-        self.reload_tempo()
+        // Tempo changes and automation points are anchored to master bars by ID; their bar
+        // indices follow.
+        self.reload_tempo()?;
+        self.reload_automation()
     }
 
     /// The master bars are the same ones as before: a changed time or key signature moves
@@ -716,6 +726,16 @@ impl Document {
         Ok(())
     }
 
+    fn reload_automation(&mut self) -> Result<(), Error> {
+        let tracks: Vec<Id> = self.score.tracks.iter().map(|track| track.id).collect();
+        let lanes = schema::read_automation(&self.store, &self.bar_index, &tracks)?;
+        if lanes != self.score.automation {
+            self.score.automation = lanes;
+            self.changes.push(Change::Automation);
+        }
+        Ok(())
+    }
+
     fn staff(&self, id: Id) -> Option<&Staff> {
         self.score
             .tracks
@@ -758,6 +778,7 @@ fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
         schema::Container::Meta => dirty.push(Dirty::Meta),
         schema::Container::MasterBars => dirty.push(Dirty::MasterBars),
         schema::Container::Tempo => dirty.push(Dirty::Tempo),
+        schema::Container::Automation => dirty.push(Dirty::Automation),
         schema::Container::Tracks => dirty.push(Dirty::Tracks),
         // The format level is read when a document is opened and written by `perform`.
         schema::Container::Format => {}
@@ -820,6 +841,31 @@ pub fn check_score(score: &Score) -> Result<(), Error> {
     for (index, change) in score.tempo_changes.iter().enumerate() {
         if change.bar >= bar_count {
             return invalid(format!("tempo change {index} is after the last bar"));
+        }
+    }
+    for lane in &score.automation {
+        if let Some(track) = lane.target.track()
+            && !score.tracks.iter().any(|t| t.id == track)
+        {
+            return invalid(format!("the automation lane {} is of no track", lane.id));
+        }
+        if score
+            .automation
+            .iter()
+            .any(|other| other.id != lane.id && other.target == lane.target)
+        {
+            return invalid(format!(
+                "two automation lanes have the target of {}",
+                lane.id
+            ));
+        }
+        for point in &lane.points {
+            if point.bar >= bar_count {
+                return invalid(format!("a point of lane {} is after the last bar", lane.id));
+            }
+            if !lane.target.accepts(point.value) {
+                return invalid(format!("a point of lane {} is out of range", lane.id));
+            }
         }
     }
     for (track_index, track) in score.tracks.iter().enumerate() {
@@ -908,6 +954,8 @@ fn normalize(score: &mut Score) {
     score
         .tempo_changes
         .sort_by_key(|change| (change.bar, change.offset, change.id));
+    score.automation.sort_by_key(|lane| lane.id);
+    score.automation.iter_mut().for_each(|lane| lane.sort());
     for staff in score.tracks.iter_mut().flat_map(|t| t.staves.iter_mut()) {
         staff.regions.sort_by_key(|region| region.id);
         staff.chords.sort_by_key(|chord| chord.id);

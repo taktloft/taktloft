@@ -26,6 +26,7 @@ use layout::{Layout, Options};
 use model::{NotePitch, Score};
 
 pub mod api;
+mod automation;
 mod chords;
 pub mod demo;
 mod drums;
@@ -806,7 +807,7 @@ impl Engine {
                     changed_natural.extend(changed.iter().copied());
                     columns.extend(changed);
                 }
-                Change::Tempo | Change::Meta | Change::Mixer => {}
+                Change::Tempo | Change::Automation | Change::Meta | Change::Mixer => {}
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
                     reset = true;
                     break;

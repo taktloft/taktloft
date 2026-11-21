@@ -182,6 +182,8 @@ Facts about Loro used here, with sources and our measurements:
     `HAS_GROOVE`); a reader of version 1 refuses such a bar as too new. It is part of the
     section mark, so it moves, duplicates and merges with the section (`SetSectionGroove`, last
     writer wins per master bar; renaming a section keeps it, removing the section takes it).
+    **Level 3** (2026-11-21, M3-7): automation lanes, in a new root container `automation` (ADR 0008).
+    Older readers would ignore it silently, so the level was bumped.
     The operations added for the editor, each with its exact inverse, merge as follows:
     note effects, ties, beat properties, clearing and inserting beats: last-writer-wins per
     beat (inserts are always both kept); moving a note keeps its ID and fails with

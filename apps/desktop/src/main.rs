@@ -704,6 +704,26 @@ fn drum_grid_set(
     Ok(Response::new(message))
 }
 
+/// The automation lanes (JSON).
+#[tauri::command]
+fn automation(state: State<'_, AppState>) -> Result<String, String> {
+    with_engine(&state, |engine| engine.automation())
+}
+
+/// Adds, changes or removes an automation lane; the answer is the update, and music that
+/// plays is cued again so the change is heard.
+#[tauri::command]
+fn automation_set(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: String,
+) -> Result<Response, String> {
+    let message =
+        with_engine(&state, |engine| engine.automation_set(&request))?.map_err(api_error)?;
+    after_write(&app, &state);
+    Ok(Response::new(message))
+}
+
 /// The sections of the song (JSON).
 /// The track overview: which bars each track plays in, and the sections (JSON).
 #[tauri::command]
@@ -1629,6 +1649,8 @@ fn main() -> ExitCode {
             inspect_set,
             drum_grid,
             drum_grid_set,
+            automation,
+            automation_set,
             sections,
             overview,
             play,

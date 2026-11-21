@@ -7,6 +7,7 @@ use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use crate::MAX_BLOCK;
+use crate::automation::{Automation, Levels};
 use crate::mixer::{Mixer, Ramp};
 use crate::pool::{self, Block, Job, Pool};
 use crate::processor::{Event, EventKind, Processor};
@@ -106,6 +107,9 @@ pub enum Command {
 #[derive(Debug, Default)]
 pub struct Cue {
     pub sequences: Vec<Sequence>,
+    /// The volume and pan curves that go with the sequences (on the same clock); swapped in
+    /// with them, and the old ones travel back in the cue to be freed on the main thread.
+    pub automation: Automation,
     pub position: u64,
     /// Swap the sequences in while the music plays, without moving the position: when the
     /// graph's position reaches `at` frames (at once if it is past), at that exact frame.
@@ -190,6 +194,11 @@ pub struct Graph {
     /// for the owner to take ([`Graph::take_applied`]).
     pending: Option<Box<Cue>>,
     applied: Option<Box<Cue>>,
+    /// Volume and pan curves of the music that plays, and what they gave for the block.
+    automation: Automation,
+    levels: Levels,
+    /// A cue was applied: the next block starts from the automated gains without a ramp.
+    snap_gains: bool,
 }
 
 impl Graph {
@@ -222,6 +231,7 @@ impl Graph {
         mixer: Arc<Mixer>,
     ) -> Graph {
         let any_solo = mixer.any_solo();
+        let slots_len = tracks.len();
         let slots = tracks
             .into_iter()
             .enumerate()
@@ -253,6 +263,9 @@ impl Graph {
             started: false,
             pending: None,
             applied: None,
+            automation: Automation::default(),
+            levels: Levels::new(slots_len),
+            snap_gains: false,
         }
     }
 
@@ -329,6 +342,8 @@ impl Graph {
         for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
             std::mem::swap(&mut slot.track.sequence, sequence);
         }
+        std::mem::swap(&mut self.automation, &mut cue.automation);
+        self.snap_gains = true;
         self.position = cue.position;
         for slot in &mut self.slots {
             slot.track.sequence.seek(self.position);
@@ -358,6 +373,8 @@ impl Graph {
         for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
             std::mem::swap(&mut slot.track.sequence, sequence);
         }
+        std::mem::swap(&mut self.automation, &mut cue.automation);
+        self.snap_gains = true;
         for slot in &mut self.slots {
             slot.track.sequence.seek(self.position);
         }
@@ -427,12 +444,25 @@ impl Graph {
         right.fill(0.0);
         let mut dropped = 0;
         let any_solo = self.mixer.any_solo();
+        // Automation: after a cue the gains start at the value where the music starts; the
+        // block's target is the value at its end (see `automation.rs`).
+        if self.snap_gains {
+            self.snap_gains = false;
+            self.levels.reset();
+            self.automation.evaluate(self.position, &mut self.levels);
+            for (i, slot) in self.slots.iter_mut().enumerate() {
+                let (l, r) = Self::automated_targets(&self.mixer, &self.levels, i, any_solo);
+                slot.ramp_left = Ramp::at(l * slot.track.gain);
+                slot.ramp_right = Ramp::at(r * slot.track.gain);
+            }
+            self.master_ramp = Ramp::at(self.mixer.master() * self.levels.master);
+        }
+        self.levels.reset();
+        let end = self.position + if self.playing { frames as u64 } else { 0 };
+        self.automation.evaluate(end, &mut self.levels);
         for (i, slot) in self.slots.iter_mut().enumerate() {
-            let (target_left, target_right) = if i < self.mixer.len() {
-                self.mixer.targets(i, any_solo)
-            } else {
-                (1.0, 1.0)
-            };
+            let (target_left, target_right) =
+                Self::automated_targets(&self.mixer, &self.levels, i, any_solo);
             let gain = slot.track.gain;
             let peak_left = slot
                 .ramp_left
@@ -451,7 +481,7 @@ impl Graph {
             }
         }
         self.master_ramp
-            .scale_stereo(left, right, self.mixer.master());
+            .scale_stereo(left, right, self.mixer.master() * self.levels.master);
         let peak = |buffer: &[f32]| buffer.iter().fold(0.0f32, |m, x| m.max(x.abs()));
         self.mixer.note_master_peak(peak(left), peak(right));
         self.release_notes = false;
@@ -459,6 +489,21 @@ impl Graph {
             self.position += frames as u64;
         }
         dropped
+    }
+
+    /// A track's target gains: the mixer's, with the automation of the block on top (tracks
+    /// beyond the mixer's channels play at unity).
+    fn automated_targets(
+        mixer: &Mixer,
+        levels: &Levels,
+        track: usize,
+        any_solo: bool,
+    ) -> (f32, f32) {
+        if track < mixer.len() {
+            mixer.targets_automated(track, any_solo, levels.gain[track], levels.pan[track])
+        } else {
+            (1.0, 1.0)
+        }
     }
 
     fn processors_mut(&mut self) -> impl Iterator<Item = &mut Box<dyn Processor>> {
@@ -882,6 +927,95 @@ mod tests {
         assert_eq!(l, vec![0.5 * 2.0; 8]);
     }
 
+    fn volume_lane(track: usize, db: f32) -> crate::Lane {
+        crate::Lane {
+            track,
+            param: crate::Param::Volume,
+            knots: vec![crate::Knot {
+                seconds: 0.0,
+                value: db,
+            }],
+        }
+    }
+
+    #[test]
+    fn a_cues_automation_applies_from_its_first_frame_without_a_ramp() {
+        let mut g = mixed(Arc::new(Mixer::new(3)));
+        let half = -6.0206; // 20 log10(0.5)
+        let pan = crate::Lane {
+            track: 1,
+            param: crate::Param::Pan,
+            knots: vec![crate::Knot {
+                seconds: 0.0,
+                value: -1.0,
+            }],
+        };
+        let mut cue = Cue {
+            sequences: Vec::new(),
+            automation: crate::Automation::once(
+                vec![volume_lane(0, half), pan, volume_lane(MASTER, half)],
+                1000.0,
+            ),
+            position: 0,
+            at: None,
+        };
+        g.cue(&mut cue);
+        g.set_playing(true);
+        let (mut l, mut r) = (vec![0.0; 8], vec![0.0; 8]);
+        g.render(&mut l, &mut r);
+        // Track 0 at half, track 1 hard left (+3 dB there, silent right), track 2 untouched,
+        // everything at half through the master.
+        let want_l = (0.5 + std::f32::consts::SQRT_2 + 1.0) * 0.5;
+        let want_r = (0.5 + 0.0 + 1.0) * 0.5;
+        assert!((l[0] - want_l).abs() < 1e-3, "{} {want_l}", l[0]);
+        assert!((r[0] - want_r).abs() < 1e-3, "{} {want_r}", r[0]);
+        // The cue's old (empty) automation came back in it, for the main thread to free.
+        assert!(cue.automation.is_empty());
+    }
+
+    #[test]
+    fn a_scheduled_cue_swaps_automation_at_its_frame() {
+        /// Outputs 1.0 whatever happens (a cue releases notes, which would silence a gate).
+        struct One;
+        impl Processor for One {
+            fn name(&self) -> &str {
+                "one"
+            }
+            fn process(&mut self, _: &[Event], left: &mut [f32], right: &mut [f32]) {
+                left.fill(1.0);
+                right.fill(1.0);
+            }
+            fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+                self
+            }
+        }
+        let tracks = (0..3)
+            .map(|k| Track {
+                name: format!("t{k}"),
+                instrument: Box::new(One),
+                inserts: Vec::new(),
+                sequence: Sequence::default(),
+                gain: 1.0,
+            })
+            .collect();
+        let mut g = Graph::with_mixer(tracks, Vec::new(), 0, Arc::new(Mixer::new(3)));
+        g.set_playing(true);
+        let cue = Box::new(Cue {
+            sequences: Vec::new(),
+            automation: crate::Automation::once(vec![volume_lane(0, -60.0)], 1000.0),
+            position: 0,
+            at: Some(500),
+        });
+        assert!(g.schedule(cue).is_none());
+        let (mut l, mut r) = (vec![0.0; 1000], vec![0.0; 1000]);
+        g.render(&mut l, &mut r);
+        // Three tracks at unity, then track 0 silent from frame 500: exactly there.
+        assert_eq!(l[499], 3.0);
+        assert_eq!(l[500], 2.0);
+        assert_eq!(l[999], 2.0);
+        assert!(g.take_applied().is_some());
+    }
+
     #[test]
     fn cue_swaps_sequences_and_moves() {
         let mut g = graph();
@@ -894,6 +1028,7 @@ mod tests {
         };
         let mut cue = Cue {
             sequences: vec![Sequence::once(&[note], 1000.0)],
+            automation: Default::default(),
             position: 50,
             at: None,
         };

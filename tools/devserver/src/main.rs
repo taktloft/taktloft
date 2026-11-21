@@ -50,6 +50,9 @@
 //!                                  is 422 with {"problem": code, "detail": text}
 //! POST /api/drums                  the drum grid of a track: JSON
 //! POST /api/drums/set              one hit set or cleared → update (422 as above)
+//! GET  /api/automation             the volume and pan lanes: JSON (`engine::Engine::automation`)
+//! POST /api/automation/set         {"op": "add"|"set"|"put"|"remove", …} → update (one undo
+//!                                  step; 422 as above); music that plays is cued again
 //! GET  /api/sections               the song's sections: JSON
 //! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
 //! POST /api/pause
@@ -476,6 +479,18 @@ fn serve(
                     .lock()
                     .unwrap()
                     .drum_grid_set(&String::from_utf8_lossy(&body));
+                write_answer(result, engine, session, cueing)
+            }
+            ("GET", "/api/automation") => (
+                200,
+                "application/json",
+                engine.lock().unwrap().automation().into_bytes(),
+            ),
+            ("POST", "/api/automation/set") => {
+                let result = engine
+                    .lock()
+                    .unwrap()
+                    .automation_set(&String::from_utf8_lossy(&body));
                 write_answer(result, engine, session, cueing)
             }
             ("GET", "/api/overview") => (

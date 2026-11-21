@@ -129,6 +129,7 @@ mod tests {
         };
         Score {
             mixer: Default::default(),
+            automation: Vec::new(),
             meta: Meta::default(),
             master_bars,
             sections: Vec::new(),

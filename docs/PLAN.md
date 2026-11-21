@@ -790,6 +790,12 @@ pre-bend, pre-bend and release, release at ¼–3 tones; dive, dip, hold, releas
 names a stored curve by the shape of its values, or "custom". Not yet: compiling per bar,
 articulation maps.
 
+**Automation (2026-11-21, M3-7 part A, [ADR 0008](adr/0008-automation-lanes.md)):** volume and pan lanes
+(track and master) with step, linear, exponential and S-curve shapes live in the document and are
+imported from Guitar Pro's channel-strip automations and GP5 mix table changes; the compiler unrolls
+them with the repeats into straight-line curves, the audio thread applies them once per block through
+the gain ramps. The tempo stays in the tempo map. Not yet: the lane panel and editing (part B).
+
 **Swing and grooves (2026-11-21, M3-4):** a section can carry a groove (`model::Groove`, stored
 with the section, ADR 0003 decision 15): swing as a drum machine defines it (the second note of a
 pair of eighths or sixteenths at 50 % straight, 66.7 % triplet, 75 % dotted; an exact fraction)
