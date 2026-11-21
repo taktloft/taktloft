@@ -1512,11 +1512,16 @@ couldn't run (no Actions minutes):
    with copy/paste and the arranger ([ADR 0008](adr/0008-automation-lanes.md); PRs #83, #84).
 
 The native format is at level 3 (chords, lyrics, grooves, automation; ADR 0003, decision 15).
-**Owner check, M3:** listen to the techniques and grooves (the template values were chosen by
-ear) and to imported volume/pan changes in the band's songs; chord diagrams, lyrics and the
+**Owner check, M3:** listen to the techniques and grooves (swing, shuffle and laid-back/pushed
+values fit published measurements; funk, hip-hop, bossa and reggae shapes are by ear) and to imported volume/pan changes in the band's songs; chord diagrams, lyrics and the
 polymeter editing on a real song; the German texts. The mixer's faders and pan knobs follow
-the automation (ADR 0008, decision 14) and the tempo lane edits several points at once. Known
-gaps: plugin instruments without bends; MusicXML clipboard and plugin-parameter lanes (M4/M5).
+the automation (ADR 0008, decision 14) and the tempo lane edits several points at once. The
+gaps found after M3 are closed (2026-11-21: plugin bends and guitar fades, chords per track and
+fingering, mixer follows automation, tempo multi-select, split notes join again; groove values
+compared with published measurements in [groove-timing](../knowledge/groove-timing.md)). Open:
+the GP5 mix-table duration unit (no reader defines it; a GP file with a ramp in 6/8 would
+settle it), VST3 plugins bend over their own range, and the MusicXML clipboard and
+plugin-parameter lanes (M4/M5).
 
 ### Recommended order after Phase 0
 1. **M1 Player:** import GP5–8 (GP3–4 later, owner 2026-11-16); tab + standard + drum notation; horizontal + page view;

@@ -65,7 +65,8 @@ oder dieser und die folgenden bis zur nächsten Änderung geändert werden.
 Drücke bei einem Cursor in einem lokalen Takt **Zurück zur gemeinsamen Taktart**. Die Noten
 kommen wieder auf die Haupttakte, mit Haltebögen geteilt, wo sie Haupttaktstriche überqueren.
 Noten, die eine frühere Änderung der Taktart geteilt hat, werden wieder zusammengefügt, wo das
-Ergebnis in einen Takt passt, ebenso aufeinanderfolgende einfache Pausen: Eine Halbe, die ein
+Ergebnis in einen Takt passt, ebenso aufeinanderfolgende einfache Pausen (wenn die
+zusammengefügte Pause auf einem Vielfachen ihrer Länge beginnt): Eine Halbe, die ein
 3/4-Taktstrich zerschnitten hat, ist im 4/4 wieder eine Halbe. Zwei gebundene Noten in einem Takt
 werden ebenfalls zu einer längeren Note; eine gebundene Note mit Text, Akkord oder eigener Technik
 bleibt unberührt, ebenso Triolen und andere Tuplets. Dasselbe passiert, wenn du eine Taktart
