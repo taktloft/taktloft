@@ -66,10 +66,12 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use audio::{
-    Control, ControlKind, Engine, Graph, MASTER, Mixer, Note, Output, OutputRequest, Processor,
-    Sequence, Track,
+    Automation, Control, ControlKind, Engine, Graph, Knot as AutomationKnot,
+    Lane as AutomationLane, MASTER, Mixer, Note, Output, OutputRequest, Param, Processor, Sequence,
+    Track,
 };
 use model::Score;
+use playback::automation::{Target as AutomationTarget, window};
 use playback::{Click, Cursor, Performance};
 use synth::{ChannelProgram, SoundFont, SoundFontInstrument};
 use timing::Rational;
@@ -302,6 +304,60 @@ impl Timeline {
     fn starts_inside_loop(&self) -> bool {
         self.looping
             .is_some_and(|(start, _)| self.from > start + 1e-9)
+    }
+
+    /// The volume and pan curves of the song on the sequences' clock, cut and looped like the
+    /// sequences are: from where the music starts (a curve holds its value there during the
+    /// count-in), to the loop's end, and the loop's section once more when playing starts
+    /// inside it. Cutting a straight-line curve keeps it exact (ADR 0008).
+    fn automation(&self, sample_rate: f64) -> Automation {
+        let mut lanes = Vec::new();
+        for curve in &self.performance.automation {
+            let (track, param) = match curve.target {
+                AutomationTarget::MasterVolume => (audio::MASTER, Param::Volume),
+                AutomationTarget::TrackVolume(track) => (track, Param::Volume),
+                AutomationTarget::TrackPan(track) => (track, Param::Pan),
+            };
+            let end = self.looping.map(|(_, end)| end);
+            let place = |knots: Vec<playback::automation::Knot>, base: f64, lo: f64| {
+                knots
+                    .into_iter()
+                    .map(move |k| AutomationKnot {
+                        seconds: base + (k.seconds - lo) / self.speed,
+                        value: k.value,
+                    })
+                    .collect::<Vec<_>>()
+            };
+            let base = self.at(self.from);
+            let mut knots = place(window(&curve.knots, self.from, end), base, self.from);
+            if let Some((start, end)) = self.looping
+                && self.starts_inside_loop()
+            {
+                // The section as a copy of its own, which the loop repeats.
+                let base_b = self.at(end);
+                knots.extend(place(window(&curve.knots, start, Some(end)), base_b, start));
+            }
+            lanes.push(AutomationLane {
+                track,
+                param,
+                knots,
+            });
+        }
+        match (self.looping, self.starts_inside_loop()) {
+            (Some((start, end)), true) => {
+                let base_b = self.at(end);
+                Automation::looped(
+                    lanes,
+                    base_b + (end - start) / self.speed,
+                    base_b,
+                    sample_rate,
+                )
+            }
+            (Some((start, end)), false) => {
+                Automation::looped(lanes, self.at(end), self.at(start), sample_rate)
+            }
+            (None, _) => Automation::once(lanes, sample_rate),
+        }
     }
 
     /// The sequence of one part: its notes on the timeline, on `channel`. Notes before the
@@ -964,6 +1020,7 @@ impl Player {
         }
         let started = Instant::now();
         let sequences = plan.sequences(score, self.sample_rate, &self.latencies);
+        let automation = plan.automation(self.sample_rate);
         self.times.sequences = started.elapsed();
         // A running graph takes the mixer as it is now (a play may come with a new one).
         if let Some(mixer) = &self.mixer {
@@ -971,7 +1028,7 @@ impl Player {
         }
         let engine = self.engine.as_mut().expect("engine started above");
         engine.pause();
-        engine.cue(sequences, 0);
+        engine.cue(sequences, automation, 0);
         engine.play();
         self.timeline = Some(plan.timeline);
         self.next = None;
@@ -1043,10 +1100,11 @@ impl Player {
                 return Ok(false);
             }
             let sequences = plan.sequences(score, rate, &self.latencies);
+            let automation = plan.automation(rate);
             let cost = started.elapsed().as_secs_f64();
             self.recue_cost = cost.max(0.5 * self.recue_cost + 0.5 * cost);
             if engine.position() < at || attempt == 2 {
-                if !engine.cue_at(sequences, at) {
+                if !engine.cue_at(sequences, automation, at) {
                     return Err(Error::Plugin("the audio engine is busy, try again".into()));
                 }
                 self.next = Some((plan.timeline, at));
@@ -1407,6 +1465,11 @@ impl Plan {
             instruments,
             clicks,
         })
+    }
+
+    /// The volume and pan curves that go with [`Plan::sequences`].
+    fn automation(&self, sample_rate: f64) -> Automation {
+        self.timeline.automation(sample_rate)
     }
 
     /// One sequence per track, then the clicks.

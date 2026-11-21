@@ -79,9 +79,25 @@ pub fn value_at(knots: &[Knot], seconds: f64) -> f32 {
     }
 }
 
+/// The value as the curve approaches `seconds` from before: at a jump, the value it had just
+/// before it (the earlier one), otherwise the same as [`value_at`].
+pub fn value_before(knots: &[Knot], seconds: f64) -> f32 {
+    let after = knots.partition_point(|k| k.seconds < seconds);
+    match (after.checked_sub(1).map(|i| knots[i]), knots.get(after)) {
+        (None, Some(first)) => first.value,
+        (Some(last), None) => last.value,
+        (Some(a), Some(b)) => {
+            // b.seconds >= seconds > a.seconds, so the span is positive.
+            let u = (seconds - a.seconds) / (b.seconds - a.seconds);
+            (f64::from(a.value) + (f64::from(b.value) - f64::from(a.value)) * u) as f32
+        }
+        (None, None) => 0.0,
+    }
+}
+
 /// The knots of `knots` from `from` seconds on, as a curve that starts at `from` with the
-/// value it has there (`to`: and ends at that time with the value it has there, if given).
-/// Straight lines stay straight, so cutting is exact.
+/// value it has there (`to`: and ends at that time with the value it approaches there, if
+/// given: the one before a jump). Straight lines stay straight, so cutting is exact.
 pub fn window(knots: &[Knot], from: f64, to: Option<f64>) -> Vec<Knot> {
     let mut out = vec![Knot {
         seconds: from,
@@ -95,7 +111,7 @@ pub fn window(knots: &[Knot], from: f64, to: Option<f64>) -> Vec<Knot> {
     if let Some(to) = to {
         out.push(Knot {
             seconds: to,
-            value: value_at(knots, to),
+            value: value_before(knots, to),
         });
     }
     out
@@ -226,6 +242,21 @@ mod tests {
         assert_eq!(cut, [knot(1.0, -5.0), knot(2.0, -10.0), knot(3.0, -5.0)]);
         let tail = window(&knots, 3.0, None);
         assert_eq!(tail, [knot(3.0, -5.0), knot(4.0, 0.0)]);
+        // Ending at a jump keeps the value before it, starting at one the value after it.
+        let jump = [
+            knot(0.0, -20.0),
+            knot(2.0, -20.0),
+            knot(2.0, 0.0),
+            knot(4.0, -8.0),
+        ];
+        assert_eq!(
+            window(&jump, 0.0, Some(2.0)).last(),
+            Some(&knot(2.0, -20.0))
+        );
+        assert_eq!(window(&jump, 2.0, None)[0], knot(2.0, 0.0));
+        assert_eq!(value_before(&jump, 2.0), -20.0);
+        assert_eq!(value_before(&jump, 3.0), -4.0);
+        assert_eq!(value_before(&jump, 9.0), -8.0);
         // Cutting changes no value inside the window.
         for t in [1.0, 1.5, 2.0, 2.5, 2.999] {
             assert!((value_at(&cut, t) - value_at(&knots, t)).abs() < 1e-5);

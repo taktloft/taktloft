@@ -247,11 +247,24 @@ impl Mixer {
 
     /// The gains a track's left and right channel should have now (0 if it isn't heard).
     pub(crate) fn targets(&self, track: usize, any_solo: bool) -> (f32, f32) {
+        self.targets_automated(track, any_solo, 1.0, f32::NAN)
+    }
+
+    /// [`Mixer::targets`] with automation (ADR 0008): `gain` multiplies the fader's volume
+    /// and `pan`, unless it is NaN, replaces the fader's pan.
+    pub(crate) fn targets_automated(
+        &self,
+        track: usize,
+        any_solo: bool,
+        gain: f32,
+        pan: f32,
+    ) -> (f32, f32) {
         if !self.audible(track, any_solo) {
             return (0.0, 0.0);
         }
-        let volume = self.volume(track);
-        let (left, right) = pan_gains(self.pan(track));
+        let volume = self.volume(track) * gain;
+        let pan = if pan.is_nan() { self.pan(track) } else { pan };
+        let (left, right) = pan_gains(pan);
         (volume * left, volume * right)
     }
 }
@@ -456,6 +469,22 @@ mod tests {
         mixer.set_volume(0, f32::NAN);
         mixer.set_volume(0, -1.0);
         assert_eq!(mixer.volume(0), 0.5);
+    }
+
+    #[test]
+    fn automation_scales_the_fader_and_replaces_its_pan() {
+        let mixer = Mixer::new(1);
+        mixer.set_volume(0, 0.5);
+        mixer.set_pan(0, -1.0);
+        // Gain on top of the fader, the fader's pan kept (NaN).
+        let (l, r) = mixer.targets_automated(0, false, 0.5, f32::NAN);
+        assert!((l - 0.25 * std::f32::consts::SQRT_2).abs() < 1e-6 && r.abs() < 1e-6);
+        // A pan from the lane wins over the fader's.
+        let (l, r) = mixer.targets_automated(0, false, 1.0, 0.0);
+        assert_eq!((l, r), (0.5, 0.5));
+        // Mute still silences.
+        mixer.set_mute(0, true);
+        assert_eq!(mixer.targets_automated(0, false, 1.0, 0.0), (0.0, 0.0));
     }
 
     #[test]
