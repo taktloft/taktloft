@@ -59,7 +59,12 @@ and the ones after it, up to the next change.
 ## Back to the shared meter
 
 With the cursor in a local bar, press **Back to the shared meter**. The notes are put back on
-the master bars, split with ties where they cross the master bar lines. It is one undo step.
+the master bars, split with ties where they cross the master bar lines. Notes that an earlier
+change of the meter had split come together again where the result fits in one bar, and so do
+plain rests that follow each other (where the joined rest still starts on a multiple of its length): a half note cut by a 3/4 bar line is a half note again in 4/4.
+Two tied notes inside one bar also become one longer note, and a tied note with a lyric, a chord
+or its own technique is left alone, as are tuplets. The same happens when you change a signature
+back. It is one undo step.
 
 ## When the bars don't add up
 
