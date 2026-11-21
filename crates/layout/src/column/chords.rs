@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Chords above the first staff: the name at the beat, and, when the chord shows one, a small
+//! Chords above a staff: the name at the beat, and, when the chord shows one, a small
 //! fretboard diagram (grid, dots, x and o over the strings, the number of its first fret, a
-//! bar across the strings of a barre). Which staff's chords are written is decided by the
-//! layout (`Layout::chord_staff`); the lanes they sit in are `SystemLanes::chord_name` and
-//! `chord_diagram`.
+//! bar across the strings of a barre, the fingers under the strings). Every staff with chords
+//! writes them above its own top staff; which staves those are is decided by the layout
+//! (`Layout::chords`). The lanes they sit in are `SystemLanes::chord_name` and
+//! `chord_diagram` for the first staff, `Lanes::chord_name` and `chord_diagram` for the
+//! others.
 
-use model::{Beat, Chord};
+use model::{Beat, Chord, Finger};
 
 use super::Builder;
 use super::marks::spread;
@@ -29,6 +31,9 @@ const SYMBOL: f32 = 0.65;
 const FRET_NUMBER_SIZE: f32 = 1.2;
 /// Room left of the grid for the number of its first fret.
 const NUMBER_ROOM: f32 = 0.9;
+const FINGER_SIZE: f32 = 1.1;
+/// From the last fret line of the grid to the baseline of the fingers.
+const FINGER_BASELINE: f32 = 1.2;
 
 /// How wide a chord's name and diagram are, centred on the beat.
 fn chord_width(chord: &Chord) -> f32 {
@@ -64,28 +69,51 @@ impl Builder<'_, '_> {
             .find(|chord| chord.id == id)
     }
 
+    /// The lanes of the chords of the shown staff `model`: the baseline of the names, and the
+    /// top of the diagrams' room.
+    fn chord_lanes(&self, model: usize) -> (Option<f32>, Option<f32>) {
+        let layout = self.cx.layout;
+        if model == 0 {
+            let lanes = layout.system_lanes();
+            return (lanes.chord_name, lanes.chord_diagram);
+        }
+        let staff = &layout.model_staves[model];
+        match staff.standard.or(staff.tab) {
+            Some(drawn) => (
+                layout.lanes[drawn].chord_name,
+                layout.lanes[drawn].chord_diagram,
+            ),
+            None => (None, None),
+        }
+    }
+
     /// How far each event of the column has to keep clear to its left and right for the
-    /// chord written at it: (event, half the width). Empty for scores without chords.
-    pub(super) fn chord_reaches(&self) -> Vec<(usize, f32)> {
-        let Some(model) = self.cx.layout.chord_staff else {
-            return Vec::new();
-        };
-        self.slots
-            .iter()
-            .filter(|slot| slot.model == model)
-            .filter_map(|slot| {
-                let chord = self.chord_of(model, slot.beat)?;
-                Some((slot.event, chord_width(chord) / 2.0))
-            })
-            .collect()
+    /// chord written at it: (drawn staff, event, half the width). Empty for scores without
+    /// chords.
+    pub(super) fn chord_reaches(&self) -> Vec<(usize, usize, f32)> {
+        let mut reaches = Vec::new();
+        for &(model, _) in &self.cx.layout.chords {
+            let Some(drawn) = self.drawn_staves(model).next() else {
+                continue;
+            };
+            for slot in self.slots.iter().filter(|slot| slot.model == model) {
+                if let Some(chord) = self.chord_of(model, slot.beat) {
+                    reaches.push((drawn, slot.event, chord_width(chord) / 2.0));
+                }
+            }
+        }
+        reaches
     }
 
     pub(super) fn draw_chords(&mut self, x: &[f32]) {
         let layout = self.cx.layout;
-        let Some(model) = layout.chord_staff else {
-            return;
-        };
-        let lanes = layout.system_lanes();
+        for &(model, _) in &layout.chords {
+            self.draw_staff_chords(model, x);
+        }
+    }
+
+    fn draw_staff_chords(&mut self, model: usize, x: &[f32]) {
+        let (name_lane, diagram_lane) = self.chord_lanes(model);
         // One chord per point in time, however many voices have one there.
         let mut found: Vec<(f32, Chord)> = Vec::new();
         let mut last_event = usize::MAX;
@@ -108,7 +136,7 @@ impl Builder<'_, '_> {
         for (((_, chord), left), width) in found.iter().zip(spread(&centres, &widths)).zip(&widths)
         {
             let centre = left + width / 2.0;
-            match (shows_diagram(chord), lanes.chord_diagram, lanes.chord_name) {
+            match (shows_diagram(chord), diagram_lane, name_lane) {
                 (true, Some(top), _) => {
                     self.draw_name(&chord.name, centre, top - 0.5);
                     self.draw_diagram(chord, centre, top);
@@ -186,6 +214,23 @@ impl Builder<'_, '_> {
                 }
                 Some(_) => {}
             }
+        }
+        // The fingers, under the strings they press (Guitar Pro prints them there).
+        for (string, finger) in d.fingers.iter().enumerate().take(strings) {
+            let Some(finger) = finger else { continue };
+            let label = match finger {
+                Finger::Thumb => "T".to_string(),
+                other => other.digit().to_string(),
+            };
+            let width = text_width(&label) * FINGER_SIZE;
+            let x = left + string as f32 * STRING_GAP;
+            self.display.text(
+                &label,
+                x - width / 2.0,
+                y1 + FINGER_BASELINE,
+                FINGER_SIZE,
+                color::INK,
+            );
         }
     }
 

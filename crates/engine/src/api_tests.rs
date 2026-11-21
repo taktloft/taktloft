@@ -806,6 +806,75 @@ fn the_inspector_lists_the_chords_of_the_staff_and_the_chord_of_the_beat() {
 }
 
 #[test]
+fn a_chord_gets_its_fingers_through_set_chord() {
+    let mut engine = Engine::demo();
+    let target = cursor_at(&engine, 1, 0);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addChord": {"chord": {"name": "Am", "showDiagram": true,
+                                      "frets": [null, 0, 2, 2, 1, 0]},
+                            "setOnBeat": true}}),
+    )
+    .unwrap();
+    let id = engine.document().score().tracks[0].staves[0]
+        .chords
+        .iter()
+        .find(|c| c.name == "Am")
+        .unwrap()
+        .id;
+    let fingers = |engine: &Engine| {
+        score(engine).tracks[0].staves[0]
+            .chords
+            .iter()
+            .find(|c| c.id == id)
+            .unwrap()
+            .diagram
+            .fingers
+            .clone()
+    };
+    assert!(fingers(&engine).is_empty());
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"setChord": {"id": id.to_string(), "name": "Am", "showDiagram": true,
+                            "frets": [null, 0, 2, 2, 1, 0],
+                            "fingers": [null, null, 2, 3, 1, 0]}}),
+    )
+    .unwrap();
+    use model::Finger::{Index, Middle, Ring, Thumb};
+    assert_eq!(
+        fingers(&engine),
+        [
+            None,
+            None,
+            Some(Middle),
+            Some(Ring),
+            Some(Index),
+            Some(Thumb)
+        ]
+    );
+    // Without `fingers` they stay while the frets do.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"setChord": {"id": id.to_string(), "name": "Am7", "showDiagram": true,
+                            "frets": [null, 0, 2, 2, 1, 0]}}),
+    )
+    .unwrap();
+    assert_eq!(fingers(&engine).len(), 6);
+    // A finger that doesn't exist is refused.
+    assert!(
+        set(
+            &mut engine,
+            target,
+            json!({"setChord": {"id": id.to_string(), "frets": [], "fingers": [5]}}),
+        )
+        .is_err()
+    );
+}
+
+#[test]
 fn a_chord_is_added_changed_set_and_removed_in_one_undo_step_each() {
     let mut engine = Engine::demo();
     let target = cursor_at(&engine, 1, 0);

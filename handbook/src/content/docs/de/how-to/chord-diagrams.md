@@ -12,9 +12,11 @@ Akkorde gehören zum System einer Spur: Jedes System hat eine eigene Liste, und 
 dieses Systems kann auf einen davon verweisen. Ändert man einen Akkord in der Liste, ändert er
 sich überall, wo er gezeigt wird.
 
-Die Akkorde stehen über dem ersten System des Songs, an ihrem Schlag. Sind mehrere Spuren
-sichtbar, stehen die Akkorde der ersten Spur, die welche benutzt. Der erste Akkord eines Songs
-schafft Platz über den Systemen, die ganze Partitur rückt also ein Stück nach unten.
+Die Akkorde stehen über dem System ihrer Spur, an ihrem Schlag. Sind mehrere Spuren sichtbar,
+schreibt jede Spur, die Akkorde benutzt, ihre eigenen über ihr oberstes System; eine Spur ohne
+Akkorde bekommt keinen zusätzlichen Platz. Der erste Akkord einer Spur schafft Platz über ihrem
+System (ein Name braucht weniger als ein Diagramm), die Systeme darunter rücken also ein Stück
+nach unten.
 
 ## Einen Akkord auf einen Schlag setzen
 
@@ -52,6 +54,10 @@ Mit einem Akkord auf dem Schlag zeigt der Inspektor unter der **Akkord**-Auswahl
 - **Bünde:** ein Feld pro Saite, die tiefste zuerst (die Nummern sind die Saiten, wie Guitar Pro
   sie zählt, 1 ist die höchste). Tippe eine Bundnummer, 0 für eine leere Saite oder *x* für eine
   Saite, die nicht gespielt wird.
+- **Finger:** eine Auswahl pro Saite, die tiefste zuerst: keiner, *T* (Daumen) oder 1 bis 4
+  (Zeigefinger bis kleiner Finger). Ein Akkord mit Fingern zeigt sie als kleine Ziffern unter
+  seinem Diagramm, unter den Saiten, die sie greifen, wie in Guitar Pro; nur ein Akkord mit
+  Fingern braucht den zusätzlichen Platz unter seinem Diagramm.
 - **Diagramm anzeigen:** ohne das steht nur der Name.
 - **Diesen Akkord löschen** entfernt ihn aus der Liste und von jedem Schlag, der ihn zeigte;
   Rückgängig holt beides zurück.
@@ -71,8 +77,9 @@ Rückgängig nimmt auch die Akkorde wieder weg.
 Akkordnamen und -diagramme von Guitar-Pro-5-Dateien und von Dateien von Guitar Pro 6, 7 und 8
 werden importiert. Ein Akkord, der in der Datei einen Namen, aber kein Diagramm hat, zeigt nur
 seinen Namen. Guitar Pro 5 wiederholt das Diagramm an jedem Schlag, der es zeigt; Taktloft behält
-einen Akkord pro verschiedenem Diagramm. Der Fingersatz wird übernommen, aber noch nicht
-gezeichnet, und Guitar Pros Schalter, alle Diagramme auszublenden, wird nicht benutzt.
+einen Akkord pro verschiedenem Diagramm. Der Fingersatz wird
+übernommen und unter dem Diagramm gezeichnet; Guitar Pros Schalter, alle Diagramme oder alle
+Finger auszublenden, werden nicht benutzt.
 
 Songs mit Akkorden werden in einer neueren Dateistufe gespeichert: ältere Versionen von Taktloft
 öffnen sie nicht, statt die Akkorde zu verlieren.

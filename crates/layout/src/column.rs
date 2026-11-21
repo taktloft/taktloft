@@ -1502,14 +1502,10 @@ impl<'a> Builder<'a, '_> {
             rights[cell] = max_or(rights[cell], shape.right);
         }
         // A chord written above a beat keeps its neighbours at a distance.
-        if let Some(staff) = self.cx.layout.chord_staff
-            && let Some(drawn) = self.drawn_staves(staff).next()
-        {
-            for (event, half) in self.chord_reaches() {
-                let cell = drawn * events + event;
-                lefts[cell] = max_or(lefts[cell], half);
-                rights[cell] = max_or(rights[cell], half);
-            }
+        for (drawn, event, half) in self.chord_reaches() {
+            let cell = drawn * events + event;
+            lefts[cell] = max_or(lefts[cell], half);
+            rights[cell] = max_or(rights[cell], half);
         }
         // The syllables under the beats of a staff keep their neighbours at a distance.
         for (drawn, event, half) in self.lyric_reaches() {

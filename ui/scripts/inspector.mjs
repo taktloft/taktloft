@@ -110,7 +110,7 @@ await key("Control+z");
   check("the staff lists its chords", before?.length === 3 && before[0].name === "E5", before);
   check("a chord has a diagram", before[0].showDiagram && before[0].frets.join() === "0,2,2,,,", before[0]);
   check("the first beat shows the first chord", info.beats.chord === before[0].id, info.beats.chord);
-  const choose = beatsSection.locator(".chord-fields select");
+  const choose = beatsSection.locator(".chord-fields > .edit-row select");
   await choose.waitFor({ timeout: 5000 });
   check("the inspector's choice shows it", (await choose.inputValue()) === before[0].id);
   check("and its editor is open", (await beatsSection.locator(".chord-editor").count()) === 1);
@@ -162,13 +162,26 @@ await key("Control+z");
   await beatsSection.locator(".chord-editor .edit-check input").check();
   await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).showDiagram), null, { timeout: 5000 });
   check("the diagram is shown", (await chordsOf()).at(-1).showDiagram === true);
+  // Fingers per string: index on the fourth string, thumb on the highest.
+  const fingers = beatsSection.locator(".chord-finger");
+  check("a finger selector per string", (await fingers.count()) === 6, await fingers.count());
+  await fingers.nth(4).selectOption("1");
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[4] === 1), null, { timeout: 5000 });
+  await fingers.nth(5).selectOption("0");
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[5] === 0), null, { timeout: 5000 });
+  chords = await chordsOf();
+  check("a finger per string, T for the thumb", chords.at(-1).fingers.join() === ",,,,1,0", chords.at(-1).fingers);
+  check("the fingers keep the frets", chords.at(-1).frets.join() === ",0,2,0,1,0");
+  await fingers.nth(4).selectOption("");
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[4] == null), null, { timeout: 5000 });
+  check("none takes a finger off", (await chordsOf()).at(-1).fingers.join() === ",,,,,0");
   await page.evaluate(() => window.taktloft.view.settled());
   await beatsSection.locator(".chord-delete").click();
   await settle();
   check("deleting removes the chord and takes it off the beat", (await chordsOf()).length === 3 && (await inspect()).beats.chord === null);
   await page.evaluate(() => document.getElementById("score").focus());
-  // add, name, 5 frets, show, delete: nine steps.
-  for (let k = 0; k < 9; k++) await key("Control+z");
+  // add, name, 5 frets, show, 3 fingers, delete: twelve steps.
+  for (let k = 0; k < 12; k++) await key("Control+z");
   chords = await chordsOf();
   check("undo takes everything back", chords.length === 3 && (await inspect()).beats.chord === before[0].id, chords.length);
 }

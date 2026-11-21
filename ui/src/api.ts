@@ -205,6 +205,8 @@ export interface ChordEdit {
   showDiagram: boolean;
   firstFret?: number;
   frets: Array<number | null>;
+  /** Per string: null, or 0 (thumb) to 4 (pinky). Absent: kept while the frets stay. */
+  fingers?: Array<number | null>;
 }
 
 /** A bend or whammy-bar curve: one of the presets with its size in hundredths of a whole tone

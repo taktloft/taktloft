@@ -1242,7 +1242,7 @@ GP3 and GP4 come later. Claude may merge its own pull requests once the checks u
     each staff gets room for the ledger lines of its song's notes, the bar numbers move above
     them, labels in one lane move apart, section names are cut short before the next, and
     directions get a second row when a bar needs it. Next: fermatas, wide vibrato, wah-wah,
-    fingering (not imported yet), and skylines per system (staff distances are still the same
+    fingering of notes (not imported yet), and skylines per system (staff distances are still the same
     in every system), voices and curves against each other.
 11. ✔ Page view (2026-11-16, [ADR 0004](adr/0004-layout-and-rendering.md), research in
     [system-breaking](../knowledge/system-breaking.md)): the columns of the horizontal view cut
@@ -1499,7 +1499,9 @@ couldn't run (no Actions minutes):
    glide and vibrato actions, and its fades (in, out, swell) as expression events, a gain before
    the amp.
 3. ✔ Chord diagrams: model, import (GP5, GPIF), names and fretboards above the score, editor,
-   "chord from the notes" (C) (PR #78).
+   "chord from the notes" (C) (PR #78); every track with chords writes them above its own top
+   staff, and the fingering is drawn under the diagram and set per string in the editor
+   (2026-11-21).
 4. ✔ Lyrics: import, layout, entry mode (Shift+L), pasting a text (PR #79).
 5. ✔ Swing amount and groove templates per section, in playback and the inspector (PR #80).
 6. ✔ Polymeter editing: create, change and remove meter regions, with re-barring (PR #81).
@@ -1513,7 +1515,7 @@ The native format is at level 3 (chords, lyrics, grooves, automation; ADR 0003, 
 **Owner check, M3:** listen to the techniques and grooves (the template values were chosen by
 ear) and to imported volume/pan changes in the band's songs; chord diagrams, lyrics and the
 polymeter editing on a real song; the German texts. Known gaps: plugin instruments without
-bends; fingering not drawn; chords only above the first track that has them; the mixer fader
+bends; the mixer fader
 doesn't move with automation; MusicXML clipboard and plugin-parameter lanes (M4/M5).
 
 ### Recommended order after Phase 0

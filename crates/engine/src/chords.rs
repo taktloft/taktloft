@@ -52,7 +52,7 @@ pub(crate) fn chords_json(staff: &Staff) -> Value {
 
 /// The chord a request describes, for a staff with `strings` strings (0: not a fretted
 /// staff, the frets are taken as they are). `old` is the chord it replaces: its fingers are
-/// kept while the strings stay the same.
+/// kept while the strings stay the same, unless the request has fingers.
 fn chord_from_json(json: &ChordJson, strings: usize, old: Option<&Chord>) -> Result<Chord, Error> {
     let name: String = json.name.trim().chars().take(MAX_NAME).collect();
     let mut frets = json.frets.clone();
@@ -74,8 +74,23 @@ fn chord_from_json(json: &ChordJson, strings: usize, old: Option<&Chord>) -> Res
             model::diagram_from_notes(frets.len(), &notes).barres
         }
     };
-    let fingers = match old {
-        Some(old) if old.diagram.frets == frets => old.diagram.fingers.clone(),
+    let fingers = match (&json.fingers, old) {
+        (Some(fingers), _) => {
+            let mut parsed = Vec::new();
+            for finger in fingers.iter().take(frets.len()) {
+                parsed.push(match finger {
+                    None => None,
+                    Some(0) => Some(Finger::Thumb),
+                    Some(1) => Some(Finger::Index),
+                    Some(2) => Some(Finger::Middle),
+                    Some(3) => Some(Finger::Ring),
+                    Some(4) => Some(Finger::Pinky),
+                    Some(_) => return Err(Error::Request("not a finger".into())),
+                });
+            }
+            parsed
+        }
+        (None, Some(old)) if old.diagram.frets == frets => old.diagram.fingers.clone(),
         _ => Vec::new(),
     };
     Ok(Chord {

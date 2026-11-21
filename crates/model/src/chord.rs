@@ -68,6 +68,11 @@ impl ChordDiagram {
         self.frets.iter().any(Option::is_some)
     }
 
+    /// Whether any string has a finger.
+    pub fn has_fingering(&self) -> bool {
+        self.fingers.iter().any(Option::is_some)
+    }
+
     /// The highest fret any string is pressed at (0 if none).
     pub fn highest_fret(&self) -> u8 {
         self.frets.iter().flatten().copied().max().unwrap_or(0)

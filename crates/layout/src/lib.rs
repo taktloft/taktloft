@@ -158,9 +158,10 @@ pub struct Layout {
     /// Per drawn staff: its technique lanes.
     lanes: Vec<Lanes>,
     system: SystemLanes,
-    /// The shown staff (index into `model_staves`) whose chords are written above the first
-    /// staff.
-    chord_staff: Option<usize>,
+    /// The shown staves (index into `model_staves`) that have chords, with the kinds of chord
+    /// each shows (see [`chord_shape`]); each writes them above its own top staff. Empty for
+    /// scores without chords.
+    chords: Vec<(usize, u8)>,
     /// Where each staff's band starts: at the top of the space it needs above it (room for
     /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
     /// to the staff.
@@ -242,10 +243,17 @@ const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
 pub(crate) const DIRECTION_ROW: f32 = 1.4;
 const SECTION_LANE: f32 = 2.2;
-/// The chord names above the first staff, and the room of a fretboard diagram (with the
-/// x and o row over its strings); a diagram's name sits in a second name row above it.
+/// The chord names above a staff, and the room of a fretboard diagram (with the x and o row
+/// over its strings); a diagram's name sits in a second name row above it. Fingering, when a
+/// chord has it, takes a row below the grid.
 const CHORD_NAME_LANE: f32 = 2.2;
 pub(crate) const CHORD_DIAGRAM_LANE: f32 = 6.2;
+pub(crate) const CHORD_FINGER_LANE: f32 = 1.5;
+/// The kinds of chord a staff shows ([`chord_shape`]): a name only, a diagram, and fingering
+/// under the diagram.
+pub(crate) const CHORD_NAME: u8 = 1;
+pub(crate) const CHORD_DIAGRAM: u8 = 2;
+pub(crate) const CHORD_FINGERING: u8 = 4;
 /// From a lane's top edge to the baseline of its text.
 const TEXT_BASELINE: f32 = 1.05;
 /// Lyrics: the height of one line below a staff, and from the top of the room to the
@@ -273,6 +281,10 @@ pub struct Lanes {
     /// of the first line, and how many lines the staff has, one below the other.
     pub lyrics: Option<f32>,
     pub lyric_lines: u8,
+    /// Chords of a staff other than the first (those of the first are in [`SystemLanes`]),
+    /// above the staff: like `SystemLanes::chord_name` and `chord_diagram`.
+    pub chord_name: Option<f32>,
+    pub chord_diagram: Option<f32>,
 }
 
 impl Lanes {
@@ -286,6 +298,8 @@ impl Lanes {
             &mut self.marks,
             &mut self.whammy,
             &mut self.lyrics,
+            &mut self.chord_name,
+            &mut self.chord_diagram,
         ]
         .into_iter()
         .flatten()
@@ -299,6 +313,8 @@ impl Lanes {
         Lanes {
             lyrics: None,
             lyric_lines: 0,
+            chord_name: None,
+            chord_diagram: None,
             ..self
         }
     }
@@ -315,7 +331,7 @@ pub struct SystemLanes {
     /// meet. `direction` is the baseline of the lower row.
     pub direction_rows: u8,
     pub section: Option<f32>,
-    /// Chords shown as a name only: the baseline of the name.
+    /// Chords of the first staff shown as a name only: the baseline of the name.
     pub chord_name: Option<f32>,
     /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
     /// in the row above.
@@ -324,25 +340,19 @@ pub struct SystemLanes {
 
 /// Which lanes above the first staff a score needs: they depend on the master bars and the
 /// sections only, so this is cheap enough to ask after every edit.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, PartialEq, Eq)]
 struct SystemShape {
     volta: bool,
     /// 0 without directions; 2 when a bar has a sign (Segno, Coda) at its start and text
     /// (Fine, D.S., ×N) at its end, which could meet.
     direction_rows: u8,
     section: bool,
-    /// Which chords are shown above the first staff: bit 0 names only, bit 1 with a diagram.
-    chords: u8,
-    /// The shown staff whose chords they are.
-    chord_staff: Option<usize>,
+    /// The shown staves with chords and the kinds they show: see [`chord_shape`].
+    chords: Vec<(usize, u8)>,
 }
 
 impl SystemShape {
     fn of(score: &Score, options: &Options) -> SystemShape {
-        let (chord_staff, chords) = match chord_shape(score, options) {
-            Some((staff, kinds)) => (Some(staff), kinds),
-            None => (None, 0),
-        };
         let bars = &score.master_bars;
         let directions = bars.iter().any(|b| {
             !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
@@ -365,28 +375,60 @@ impl SystemShape {
                 (true, true) => 2,
             },
             section: !score.sections.is_empty(),
-            chords,
-            chord_staff,
+            chords: chord_shape(score, options),
         }
     }
 
-    fn of_lanes(lanes: &SystemLanes, chord_staff: Option<usize>) -> SystemShape {
+    /// The kinds of chord the shown staff `model` shows (0 for none).
+    fn chord_kinds(&self, model: usize) -> u8 {
+        chord_kinds(&self.chords, model)
+    }
+
+    fn of_lanes(lanes: &SystemLanes, chords: &[(usize, u8)]) -> SystemShape {
         SystemShape {
             volta: lanes.volta.is_some(),
             direction_rows: lanes.direction_rows,
             section: lanes.section.is_some(),
-            chords: u8::from(lanes.chord_name.is_some())
-                | u8::from(lanes.chord_diagram.is_some()) << 1,
-            chord_staff,
+            chords: chords.to_vec(),
         }
     }
 }
 
-/// The first shown staff whose beats use chords, as its index among the shown staves, and
-/// which kinds of chord those beats show (bit 0: a name only, bit 1: a diagram). The chords
-/// of this staff are written above the first staff. Cheap for scores without chords: a
-/// staff without a chord list isn't looked into.
-fn chord_shape(score: &Score, options: &Options) -> Option<(usize, u8)> {
+fn chord_kinds(chords: &[(usize, u8)], model: usize) -> u8 {
+    chords
+        .iter()
+        .find(|(m, _)| *m == model)
+        .map_or(0, |&(_, kinds)| kinds)
+}
+
+/// Where the chords of a staff go, stacked upwards from `edge`: the baseline of the names
+/// (if any are written without a diagram), the top of the diagrams' room (their names are in
+/// the row above), and the new top edge.
+fn stack_chords(kinds: u8, mut edge: f32) -> (Option<f32>, Option<f32>, f32) {
+    let (mut name, mut diagram) = (None, None);
+    if kinds & CHORD_NAME != 0 {
+        edge -= CHORD_NAME_LANE;
+        name = Some(edge + CHORD_NAME_LANE - 0.5);
+    }
+    if kinds & CHORD_DIAGRAM != 0 {
+        let fingering = if kinds & CHORD_FINGERING != 0 {
+            CHORD_FINGER_LANE
+        } else {
+            0.0
+        };
+        edge -= CHORD_DIAGRAM_LANE + fingering + CHORD_NAME_LANE;
+        diagram = Some(edge + CHORD_NAME_LANE);
+    }
+    (name, diagram, edge)
+}
+
+/// The shown staves whose beats use chords, as their indices among the shown staves, with
+/// which kinds of chord those beats show ([`CHORD_NAME`]: a name only, [`CHORD_DIAGRAM`]: a
+/// diagram, [`CHORD_FINGERING`]: a diagram with fingering). Each staff writes its chords above
+/// its own top staff. Cheap for scores without chords: a staff without a chord list isn't
+/// looked into, and none is allocated for.
+fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> {
+    let mut found = Vec::new();
     let mut model = 0;
     for (track_index, track) in score.tracks.iter().enumerate() {
         if !options.shows_track(track_index, score.tracks.len()) {
@@ -396,6 +438,16 @@ fn chord_shape(score: &Score, options: &Options) -> Option<(usize, u8)> {
             if !staff.chords.is_empty() {
                 let shows = |chord: &model::Chord| chord.show_diagram && chord.diagram.has_shape();
                 let any_diagram = staff.chords.iter().any(shows);
+                let any_fingering = staff
+                    .chords
+                    .iter()
+                    .any(|c| shows(c) && c.diagram.has_fingering());
+                // What a staff with these chords can show at most.
+                let most = match (any_diagram, any_fingering) {
+                    (false, _) => CHORD_NAME,
+                    (true, false) => CHORD_NAME | CHORD_DIAGRAM,
+                    (true, true) => CHORD_NAME | CHORD_DIAGRAM | CHORD_FINGERING,
+                };
                 let mut kinds = 0u8;
                 for beat in all_bars(staff).flat_map(Bar::beats) {
                     let Some(chord) = beat
@@ -404,20 +456,26 @@ fn chord_shape(score: &Score, options: &Options) -> Option<(usize, u8)> {
                     else {
                         continue;
                     };
-                    kinds |= if shows(chord) { 2 } else { 1 };
+                    kinds |= if !shows(chord) {
+                        CHORD_NAME
+                    } else if chord.diagram.has_fingering() {
+                        CHORD_DIAGRAM | CHORD_FINGERING
+                    } else {
+                        CHORD_DIAGRAM
+                    };
                     // Without any diagram in the list the first use settles it.
-                    if kinds == 3 || !any_diagram {
+                    if kinds == most || !any_diagram {
                         break;
                     }
                 }
                 if kinds != 0 {
-                    return Some((model, kinds));
+                    found.push((model, kinds));
                 }
             }
             model += 1;
         }
     }
-    None
+    found
 }
 
 /// The bars of a staff as they are drawn: its own, and those of its polymeter regions.
@@ -534,6 +592,7 @@ impl Layout {
         let mut y = 0.0;
         // How far the notes of the first staff reach above it.
         let mut first_reach = 0.0f32;
+        let shape = SystemShape::of(score, &options);
         for (track_index, track) in score.tracks.iter().enumerate() {
             if !options.shows_track(track_index, score.tracks.len()) {
                 continue;
@@ -552,6 +611,19 @@ impl Layout {
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
                 let uses = Uses::of(staff);
+                // The chords of the first staff go above the system's lanes; those of the
+                // others get room above their own top staff, inside its band.
+                let mut chord_band = None;
+                let mut chord_lanes = Lanes::default();
+                let chord_kinds = shape.chord_kinds(model.into());
+                if chord_kinds != 0 && model != 0 {
+                    let (_, _, top) = stack_chords(chord_kinds, 0.0);
+                    let (name, diagram, _) = stack_chords(chord_kinds, y - top);
+                    chord_lanes.chord_name = name;
+                    chord_lanes.chord_diagram = diagram;
+                    chord_band = Some(y);
+                    y -= top;
+                }
                 if !fretted || options.standard_with_tab {
                     // The skyline: how far the song's notes reach beyond the lines.
                     let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
@@ -583,6 +655,8 @@ impl Layout {
                     let top = y + above + height;
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.shift(top - above);
+                    staff_lanes.chord_name = chord_lanes.chord_name.take();
+                    staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
                     // tab it would be too far from the notes), else below the tab.
                     let lyrics_room = f32::from(uses.lyric_lines) * LYRIC_LINE;
@@ -603,7 +677,7 @@ impl Layout {
                         line_spacing: 1.0,
                     });
                     lanes.push(staff_lanes);
-                    reach_up.push(y);
+                    reach_up.push(chord_band.take().unwrap_or(y));
                     y = top + 4.0 + below + lyrics_room;
                 }
                 if fretted {
@@ -618,9 +692,11 @@ impl Layout {
                         lines,
                         line_spacing: TAB_LINE_SPACING,
                     };
-                    reach_up.push(y);
+                    reach_up.push(chord_band.take().unwrap_or(y));
                     y = tab.bottom() + BELOW_TAB;
                     let mut staff_lanes = staff_lanes;
+                    staff_lanes.chord_name = chord_lanes.chord_name.take();
+                    staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     if !(!fretted || options.standard_with_tab) && uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
                         staff_lanes.lyric_lines = uses.lyric_lines;
@@ -647,15 +723,10 @@ impl Layout {
         };
         system.bar_number = edge - 1.1;
         edge -= 2.0;
-        let shape = SystemShape::of(score, &options);
-        if shape.chords & 1 != 0 {
-            edge -= CHORD_NAME_LANE;
-            system.chord_name = Some(edge + CHORD_NAME_LANE - 0.5);
-        }
-        if shape.chords & 2 != 0 {
-            edge -= CHORD_DIAGRAM_LANE + CHORD_NAME_LANE;
-            system.chord_diagram = Some(edge + CHORD_NAME_LANE);
-        }
+        let (chord_name, chord_diagram, chords_edge) = stack_chords(shape.chord_kinds(0), edge);
+        system.chord_name = chord_name;
+        system.chord_diagram = chord_diagram;
+        edge = chords_edge;
         if shape.volta {
             edge -= VOLTA_LANE;
             system.volta = Some(edge + 0.5);
@@ -727,7 +798,7 @@ impl Layout {
             staves,
             lanes,
             system,
-            chord_staff: shape.chord_staff,
+            chords: shape.chords,
             band_tops,
             height: y + shift,
             starts,
@@ -762,8 +833,7 @@ impl Layout {
     /// layout must then be built again ([`Layout::new`]); relaying out bars doesn't move the
     /// staves.
     pub fn system_lanes_outdated(&self, score: &Score) -> bool {
-        SystemShape::of(score, &self.options)
-            != SystemShape::of_lanes(&self.system, self.chord_staff)
+        SystemShape::of(score, &self.options) != SystemShape::of_lanes(&self.system, &self.chords)
     }
 
     /// Whether bar `bar` (a master or local bar ID) of staff `staff` now uses a technique its
