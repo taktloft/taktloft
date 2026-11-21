@@ -47,7 +47,9 @@ With the cursor in the score, a third group shows the details of the cursor or t
   shows as *mixed*; choosing one sets it for all selected beats. At the end of the section,
   **Chord** chooses the chord written above the beat from the track's chords, names a new one
   from the beat's notes, and edits it: name, first fret, a fret per string and whether the
-  diagram is shown ([Chord diagrams](/how-to/chord-diagrams/)).
+  diagram is shown ([Chord diagrams](/how-to/chord-diagrams/)). **Lyrics** has the line (1 to 5),
+  the beat's syllable on it, and a box to paste a text and spread it over the notes from here
+  ([Lyrics](/how-to/lyrics/)).
 - **Notes:** the effects (palm mute, let ring, dead, ghost, vibrato, hammer-on or pull-off,
   tapped, tied, staccato, tenuto, bend, accent, slide, harmonic), each as a checkbox that can be
   *mixed*.

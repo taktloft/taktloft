@@ -1346,7 +1346,7 @@ fn lyrics_get_lines_below_the_standard_staff_and_a_hyphen_between_syllables() {
         before.bar_needs_new_lanes(&score, staff, bar_id),
         "the first syllable needs its lane"
     );
-    let mut layout = all_columns(&score);
+    let layout = all_columns(&score);
     assert!(!layout.bar_needs_new_lanes(&score, staff, bar_id));
     // Standard notation above the tab: the lyrics go below the standard staff.
     let lanes = layout.lanes();

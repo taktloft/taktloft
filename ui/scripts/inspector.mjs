@@ -173,6 +173,35 @@ await key("Control+z");
   check("undo takes everything back", chords.length === 3 && (await inspect()).beats.chord === before[0].id, chords.length);
 }
 
+// Lyrics: the syllable of the beat on the chosen line, and a text spread over the beats from here.
+{
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await page.evaluate(() => document.getElementById("score").focus());
+  const beatsSection = page.locator('.inspector-section[data-section="selection.beats"]');
+  const syllable = beatsSection.locator(".lyric-syllable");
+  await syllable.waitFor({ timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector(".lyric-syllable").disabled, null, { timeout: 5000 });
+  const lyricsOf = async () => (await inspect()).beats.lyrics;
+  check("a beat with a note has no syllable yet", (await lyricsOf()).join("") === "", await lyricsOf());
+  await syllable.fill("Hi-");
+  await syllable.press("Enter");
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "Hi-"), null, { timeout: 5000 });
+  check("typing in the inspector sets the syllable", (await lyricsOf())[0] === "Hi-");
+  await beatsSection.locator(".lyric-text").fill("lo there");
+  await beatsSection.locator(".lyrics-spread").click();
+  await settle();
+  // The cursor ends on the last beat that got a syllable.
+  await page.waitForFunction(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "there"), null, { timeout: 5000 });
+  check("a pasted text starts on this beat and the cursor ends on its last syllable", (await lyricsOf())[0] === "there");
+  await page.evaluate(() => document.getElementById("score").focus());
+  await key("ArrowLeft");
+  check("the one before it has the first word", (await lyricsOf())[0] === "lo", await lyricsOf());
+  await key("Control+z");
+  await key("Control+z");
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  check("undo takes both steps back", (await lyricsOf()).join("") === "", await lyricsOf());
+}
+
 // A selection of two bars: values that differ are "mixed".
 await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
 info = await inspect();

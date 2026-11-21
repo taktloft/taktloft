@@ -71,6 +71,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>B</kbd> | Ganzton-Bending ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>L</kbd> | Liedtext eingeben: Silben eintippen, eine pro Note ([Mehr](/de/how-to/lyrics/)) |
 | <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Diagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
 | <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>D</kbd> | Abschlag ([Mehr](/de/how-to/enter-tab/)) |

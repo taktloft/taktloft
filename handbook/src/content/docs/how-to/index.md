@@ -12,6 +12,7 @@ Each guide here explains one task from start to finish.
 - [Copy and paste](/how-to/copy-and-paste/)
 - [Enter drums](/how-to/enter-drums/)
 - [Chord diagrams](/how-to/chord-diagrams/)
+- [Lyrics](/how-to/lyrics/)
 - [Arrange sections](/how-to/arrange-sections/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)

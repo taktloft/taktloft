@@ -32,6 +32,8 @@ export interface EditorHooks {
   drumGrid(): void;
   /** Names a chord from the notes at the cursor and puts it on the beat. */
   chordFromNotes(): void;
+  /** Opens the lyrics entry at the cursor. */
+  enterLyrics(): void;
 }
 
 /** What the palette and the inspector can do with the editor. */
@@ -123,6 +125,12 @@ export function problemText(code: number, detail: string): string {
       return m.problemNotesRemoved({ detail });
     case 15:
       return m.problemNoNotes();
+    case 16:
+      return m.problemNotSung();
+    case 17:
+      return m.problemNoLyrics();
+    case 18:
+      return m.problemLyricsCut({ detail });
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -329,6 +337,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "command":
         if (action.id === "drumGrid") hooks.drumGrid();
         else if (action.id === "chordFromNotes") hooks.chordFromNotes();
+        else if (action.id === "enterLyrics") hooks.enterLyrics();
         break;
     }
   }

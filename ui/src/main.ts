@@ -17,6 +17,7 @@ import { m, setLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
 import { ProblemError } from "./api";
 import { installEditor, problemText as editProblemText } from "./editor";
+import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
 import { registerBarPalette } from "./palette/bar-sections";
@@ -782,6 +783,7 @@ void refreshInserts();
 const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 
 /** The keys and the mouse of the score are in editor.ts (keymap.json lists the shortcuts). */
+const lyricsEntry = installLyricsEntry(canvas, (text) => showMessage(text));
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
   toggleLoop: () => void toggleLoop(),
@@ -794,6 +796,7 @@ const editor = installEditor(view, transport, {
   zoom: (factor) => view.setZoom(factor === null ? defaultZoom : view.zoom * factor),
   showMessage: (text) => showMessage(text),
   drumGrid: () => drumGridHooks.show(),
+  enterLyrics: () => lyricsEntry.open(),
   chordFromNotes: () => {
     editorApi()
       .set({ chordFromNotes: true }, true)

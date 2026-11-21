@@ -164,6 +164,10 @@ export interface BeatsJson {
   whammy: Tri<CurvePreset | null>;
   /** The ID of the beat's chord (one of `Inspection.chords`). */
   chord: Tri<string | null>;
+  /** The syllable of each of the five lyric lines. */
+  lyrics: Tri<string[]>;
+  /** Whether the beat can carry a syllable (it has a struck note). */
+  sung: Tri<boolean>;
 }
 
 /** A chord of the staff under the cursor. Strings are lowest first. */

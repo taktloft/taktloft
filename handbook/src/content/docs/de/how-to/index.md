@@ -12,6 +12,7 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Kopieren und Einfügen](/de/how-to/copy-and-paste/)
 - [Schlagzeug eingeben](/de/how-to/enter-drums/)
 - [Akkorddiagramme](/de/how-to/chord-diagrams/)
+- [Liedtext](/de/how-to/lyrics/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
 - [Wiederholungen, Klammern und Sprünge](/de/how-to/repeats-and-jumps/)
 - [Speichern und Wiederherstellen](/de/how-to/save-and-restore/)
