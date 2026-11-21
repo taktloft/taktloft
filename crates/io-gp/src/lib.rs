@@ -19,6 +19,7 @@ use std::collections::BTreeMap;
 
 use model::Score;
 
+mod automation;
 mod container;
 mod gp5;
 mod gpif;

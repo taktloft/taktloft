@@ -596,3 +596,46 @@ fn beat_lyrics_win_over_the_track_text() {
     assert_eq!(bars[1][1], ["la-", "", "third"]);
     assert_eq!(bars[1][0], Vec::<String>::new());
 }
+
+#[test]
+fn later_volume_and_pan_automations_become_lanes_relative_to_the_start() {
+    use model::{AutomationTarget, CurveShape};
+    let strip = r#"<RSE><ChannelStrip><Parameters>0 0 0 0 0 0 0 0 0 0 0 0.5 0.8 0 0 0</Parameters><Automations>
+<Automation><Type>DSPParam_12</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Visible>false</Visible><Value>0.4</Value></Automation>
+<Automation><Type>DSPParam_12</Type><Linear>true</Linear><Bar>1</Bar><Position>0.5</Position><Visible>true</Visible><Value>0.4</Value></Automation>
+<Automation><Type>DSPParam_12</Type><Linear>false</Linear><Bar>2</Bar><Position>0</Position><Visible>true</Visible><Value>0.8</Value></Automation>
+<Automation><Type>DSPParam_12</Type><Linear>false</Linear><Bar>99</Bar><Position>0</Position><Visible>true</Visible><Value>0.8</Value></Automation>
+<Automation><Type>DSPParam_11</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Visible>false</Visible><Value>0.5</Value></Automation>
+<Automation><Type>DSPParam_11</Type><Linear>false</Linear><Bar>2</Bar><Position>0</Position><Visible>true</Visible><Value>1</Value></Automation>
+</Automations></ChannelStrip></RSE>"#;
+    let anchor = "<Sounds><Sound><MIDI><LSB>0</LSB><MSB>0</MSB><Program>29</Program></MIDI></Sound></Sounds>";
+    assert!(FIXTURE.contains(anchor));
+    let xml = FIXTURE.replace(anchor, &format!("{anchor}{strip}"));
+    let score = import_gpif(&xml).unwrap().score;
+    let guitar = score.tracks[0].id;
+    assert_eq!(score.automation.len(), 2);
+    let volume = &score.automation[0];
+    assert_eq!(volume.target, AutomationTarget::TrackVolume(guitar));
+    // The start (0.4 = -12 dB) is the fader; the lane starts at 0 dB, stays there half way
+    // into bar 1 (a 3/4 bar: 3/8) and, linear, on to 0.8 (+12 dB) in bar 2.
+    let points: Vec<_> = volume
+        .points
+        .iter()
+        .map(|p| (p.bar, p.offset, p.value.round() as i32, p.shape))
+        .collect();
+    assert_eq!(
+        points,
+        [
+            (0, Rational::ZERO, 0, CurveShape::Step),
+            (1, Rational::new(3, 8), 0, CurveShape::Linear),
+            (2, Rational::ZERO, 6, CurveShape::Step),
+        ],
+        "a +12 dB step is held to the 6 dB top; the point in bar 99 is dropped"
+    );
+    let pan = &score.automation[1];
+    assert_eq!(pan.target, AutomationTarget::TrackPan(guitar));
+    let pan_points: Vec<_> = pan.points.iter().map(|p| (p.bar, p.value)).collect();
+    assert_eq!(pan_points, [(0, 0.0), (2, 1.0)]);
+    // Tracks without later automations have no lanes.
+    assert!(fixture().automation.is_empty());
+}

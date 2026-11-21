@@ -44,7 +44,7 @@ mod meter;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
-    VOLUME_MAX_DB, VOLUME_MIN_DB,
+    VOLUME_MAX_DB, VOLUME_MIN_DB, db_from_gp_fader,
 };
 pub use chord::{
     Chord, ChordDiagram, Finger, chord_from_notes, chord_qualities, diagram_from_notes,

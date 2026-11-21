@@ -478,3 +478,12 @@ fn gp5_lyrics_are_spread_over_the_beats_of_the_track() {
     assert!(lyrics_of(&import.score).is_empty());
     assert_eq!(import.info.warnings.len(), 1);
 }
+
+#[test]
+fn a_mix_table_change_that_changes_nothing_makes_no_lane() {
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alphatab/gp5/wah-wah.gp5");
+    let score = io_gp::import(&std::fs::read(path).unwrap()).unwrap().score;
+    // The file sets the volume again, to the value the channel has.
+    assert!(score.automation.is_empty());
+}
