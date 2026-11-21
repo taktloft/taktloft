@@ -81,6 +81,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste over what is there (overwrite) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste and push what is there to the right (insert) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>M</kbd> | Paste and combine with what is there (merge) ([More](/how-to/copy-and-paste/#paste-modes)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> | Paste special: choose what to paste (rhythm, pitches, effects, dynamics), repeat it or fill bars, paste into several tracks, filter and remap drum pieces, keep pitch or frets ([More](/how-to/copy-and-paste/#paste-special)) |
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Duplicate the selected bars after the last of them, in all tracks ([More](/how-to/arrange-sections/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it ([More](/how-to/enter-drums/)) |
 

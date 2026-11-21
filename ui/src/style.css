@@ -832,6 +832,90 @@ input:focus-visible,
   margin-top: 12px;
 }
 
+/* Paste special. */
+.paste-special {
+  width: min(34em, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.paste-special::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.paste-special h2 {
+  margin: 0 0 8px;
+  font-size: 15px;
+}
+
+.paste-special-form {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.paste-special fieldset {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin: 0;
+  padding: 6px 10px 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+}
+
+.paste-special fieldset[hidden],
+.paste-special [hidden] {
+  display: none;
+}
+
+.paste-special-modes {
+  flex-direction: row;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+}
+
+.paste-special label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.paste-special-row {
+  justify-content: space-between;
+}
+
+.paste-special-row input[type="number"] {
+  width: 5em;
+}
+
+.paste-special-note {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.paste-special-piece {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.paste-special-piece label {
+  flex: 1 1 10em;
+}
+
+.paste-special-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 4px;
+}
+
 /* The tabs of the open songs, in the title bar: the song in front is a raised tab joined to
    the transport row below it. */
 #song-tabs {

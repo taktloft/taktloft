@@ -8,9 +8,10 @@
 
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
-import { EDIT_KEEP_FRET, EditCode, encodeSelection, type Id, sameId } from "./protocol";
+import { installPasteSpecial } from "./pastespecial";
+import { EDIT_KEEP_FRET, EditCode, encodeSelection, type Id, type PasteOptions, sameId } from "./protocol";
 import { popoutKeyHandlers } from "./shell/popout";
-import type { Transport } from "./transport";
+import type { CopyResult, Transport } from "./transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView } from "./view";
 
 export interface EditorHooks {
@@ -141,6 +142,10 @@ export function problemText(code: number, detail: string): string {
       return m.problemRegionRemainder();
     case 23:
       return m.problemRegionInside();
+    case 24:
+      return m.problemNotesDropped({ detail });
+    case 25:
+      return m.problemNotesShifted({ detail });
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -162,6 +167,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
 
   /** The copy in progress: a paste typed right after it waits for it. */
   let copying: Promise<unknown> = Promise.resolve();
+  /** What the last copy in this window said about its clip (the paste dialog's lists). */
+  let lastCopy: CopyResult | null = null;
 
   function copy(): Promise<boolean> {
     const done = copyNow();
@@ -177,6 +184,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     }
     try {
       const result = await transport.copy(encodeSelection(ref));
+      lastCopy = result;
       try {
         await navigator.clipboard.writeText(result.text);
       } catch {
@@ -191,12 +199,19 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     }
   }
 
-  async function paste(mode: number, time: number): Promise<void> {
+  async function paste(mode: number, time: number, options?: PasteOptions): Promise<void> {
     await copying;
     // Without access to the system clipboard, the engine pastes its own clip.
     const text = await transport.readClipboard();
-    await view.edit(EditCode.Paste, time, { a: mode, text });
+    await view.edit(EditCode.Paste, time, { a: mode, text, paste: options });
   }
+
+  const pasteSpecial = installPasteSpecial({
+    view,
+    transport,
+    clip: () => lastCopy,
+    paste: (mode, options) => paste(mode, performance.now(), options),
+  });
 
   // ---- Drums: the first digit waits for a second one -----------------------------------------
 
@@ -348,6 +363,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         if (action.id === "drumGrid") hooks.drumGrid();
         else if (action.id === "chordFromNotes") hooks.chordFromNotes();
         else if (action.id === "enterLyrics") hooks.enterLyrics();
+        else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
         break;
     }
   }
@@ -357,6 +373,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     // `tagName`, not instanceof: the target may belong to a pop-out window (another realm).
     const tag = (event.target as Element | null)?.tagName;
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
+    // A dialog (paste special) has its own keys.
+    if ((event.target as Element | null)?.closest?.("dialog")) return;
     // Space and Enter on a focused button press that button, nothing else.
     if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
     const action = resolve(event);

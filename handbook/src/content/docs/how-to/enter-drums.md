@@ -15,7 +15,10 @@ not in the song's drum kit is refused with a message.
 down. <kbd>Delete</kbd> removes the note the cursor is on.
 
 All other keys work as on strings: [enter tab](/how-to/enter-tab/). To build a groove from
-parts, copy a pattern and [merge](/how-to/copy-and-paste/#paste-modes) it.
+parts, copy a pattern and [merge](/how-to/copy-and-paste/#paste-modes) it. With
+[paste special](/how-to/copy-and-paste/#paste-special) you can paste only some pieces (say the
+kick and snare), fill bars with a pattern, and remap a piece, the closed hi-hat to the ride for
+instance.
 
 ## The drum grid
 

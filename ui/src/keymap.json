@@ -68,6 +68,7 @@
   {"id": "paste", "context": "score", "keys": ["Ctrl+V"], "action": {"kind": "paste", "mode": 0}, "docs": "/how-to/copy-and-paste/#paste-modes"},
   {"id": "pasteInsert", "context": "score", "keys": ["Ctrl+Shift+V"], "action": {"kind": "paste", "mode": 1}, "docs": "/how-to/copy-and-paste/#paste-modes"},
   {"id": "pasteMerge", "context": "score", "keys": ["Ctrl+M"], "action": {"kind": "paste", "mode": 2}, "docs": "/how-to/copy-and-paste/#paste-modes"},
+  {"id": "pasteSpecial", "context": "score", "keys": ["Ctrl+Shift+M"], "action": {"kind": "command", "id": "pasteSpecial"}, "docs": "/how-to/copy-and-paste/#paste-special"},
   {"id": "duplicate", "context": "score", "keys": ["Ctrl+D"], "action": {"kind": "duplicate"}, "docs": "/how-to/arrange-sections/"},
   {"id": "drumGrid", "context": "score", "keys": ["Ctrl+Shift+D"], "action": {"kind": "command", "id": "drumGrid"}, "docs": "/how-to/enter-drums/"},
   {"id": "trackMove", "context": "trackList", "keys": ["ArrowUp", "ArrowDown", "Home", "End"], "handledBy": "tracks.tsx", "docs": "/getting-started/inspector/#track"},

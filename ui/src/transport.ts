@@ -338,6 +338,10 @@ export interface CopyResult {
   text: string;
   bars: number;
   staves: number;
+  /** The instrument of each clip staff: 0 fretted, 1 drums, 2 pitched. */
+  kinds: number[];
+  /** The drum pieces the clip uses, by kit index. */
+  pieces: { piece: number; name: string }[];
 }
 
 export interface EditorInfo {

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Copy and paste
-description: Select, copy, cut, paste over, insert or merge, and duplicate bars.
+description: Select, copy, cut, paste over, insert or merge, paste special (rhythm, pitches, effects, dynamics, drum pieces, several tracks, other tunings), fill bars, and duplicate bars.
 ---
 
 ## Select
@@ -21,8 +21,11 @@ The selection is shown on the staves it covers. Looping uses its bars
 <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selection, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts it (the
 content becomes rests), <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes at the cursor. The first copied
 staff goes to the cursor's staff, the next ones to the staves below it. Drums can't go onto
-strings, and the other way round; those staves are skipped with a message. Frets are kept as
-they are when the tuning differs.
+strings or notes, and the other way round; those staves are skipped with a message. Between
+two fretted staves the frets are kept as they are (string and fret stay), even when the tuning
+differs; notes on a string the target doesn't have, say string 5 pasted onto a four-string
+bass, are left out, and Taktloft says how many. A fretted staff and a keyboard staff convert
+by pitch. [Paste special](#paste-special) can keep the pitch instead.
 
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
 a text. Pasting back into Taktloft uses the exact copy. If you have copied something else
@@ -44,6 +47,55 @@ yet.
   Taktloft says so.
 
 A paste is one undo step.
+
+## Paste special
+
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> (also the clipboard button with the list in the
+edit palette) opens a dialog with everything a plain paste can't say. <kbd>Tab</kbd> moves
+through the fields, <kbd>Enter</kbd> pastes, <kbd>Esc</kbd> cancels. Taktloft remembers what you
+chose until you close the window.
+
+- **Mode:** overwrite, insert or merge, as above.
+- **What to paste.** *Everything* is the plain paste. The others write over the notes that are
+  there, in place, and ignore the mode and the bars' properties:
+  - **Rhythm only:** the clip's durations and rests, with your notes. The notes that sound in
+    the target, in order, go one after the other onto the clip's sounding beats, and start
+    again from the first when the clip has more; a note tied to the one before it in the clip
+    stays tied to it. A rest in the clip is a rest. A target without notes ends up with rests.
+  - **Pitches and frets only:** the clip's notes on the target's own rhythm, in order. The
+    target keeps its durations, rests, effects and dynamics; the clip's notes start again from
+    the first when the target has more beats.
+  - **Effects and articulations only:** the note effects (palm mute, bends, slides, accents and
+    so on) and the beat marks (strokes, tremolo picking, slap) of the clip's beats, put on the
+    target's notes that start at the same moment. A note takes the effects of the clip's note
+    on the same string (or pitch); on strings and pitches it falls back to the note at the same
+    place in the chord. Frets, rhythm and dynamics stay.
+  - **Dynamics only:** the beat's dynamic and the per-note dynamics, in the same way.
+- **Paste it this many times** puts the clip after itself that often, in one undo step.
+  **Fill this many bars** repeats the clip until that many bars are filled, starting at the
+  cursor's bar, and cuts it at the end: a two-bar clip filling five bars ends after its first
+  bar. With insert, a clip of whole bars inserts exactly that many bars. A clip that is only
+  part of a bar is repeated until the end of the last bar.
+- **Paste into these tracks:** the checked tracks, in order. By default these are the cursor's
+  track and as many after it as the clip has staves, as with a plain paste. A clip with one
+  staff goes into every checked track at once (fan-out); a clip with several gives its first
+  staff to the first checked track, its second to the second, and so on.
+- **Drum pieces** (for a drum clip). The clip's pieces are listed: uncheck one to leave it out.
+  Merge keeps each piece apart, so a hi-hat pattern merged onto a kick and snare groove adds to
+  it. With overwrite and some pieces left out, only the pasted pieces are cleared where they
+  land: paste a kick pattern with only the kick checked, and the target's hi-hat and snare
+  stay. The arrow to the right of each piece **remaps** it to another piece of the kit, for
+  example the closed hi-hat to the ride.
+- **Between different tunings and instruments** (for strings and keys). *Keep the frets* is the
+  default. *Keep the pitch* finds a string and fret for every note on the target's tuning: the
+  lowest fret that is within reach of where the hand was on the notes before, chords on
+  different strings. A note the target's strings can't reach, too low or too high, moves by
+  whole octaves into range, and Taktloft says how many it moved. **Move by octaves** shifts
+  all pitches first, for example one octave down for a guitar riff on a bass. A tied note stays
+  on its string.
+
+Drums and melodic instruments never exchange notes. Section copies across all tracks are
+described under [Duplicate](#duplicate).
 
 ## Duplicate
 

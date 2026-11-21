@@ -81,6 +81,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>V</kbd> | Einfügen und überschreiben, was dort ist ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>V</kbd> | Einfügen und das Vorhandene nach rechts schieben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>M</kbd> | Einfügen und mit dem Vorhandenen verschmelzen ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> | Inhalte einfügen: wählen, was eingefügt wird (Rhythmus, Tonhöhen, Effekte, Dynamik), wiederholen oder Takte füllen, in mehrere Spuren einfügen, Schlagzeug-Instrumente filtern und umbelegen, Tonhöhe oder Bünde beibehalten ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die ausgewählten Takte hinter dem letzten verdoppeln, in allen Spuren ([Mehr](/de/how-to/arrange-sections/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Schlagzeug-Raster zeigen und fokussieren ([Mehr](/de/how-to/enter-drums/)) |
 
