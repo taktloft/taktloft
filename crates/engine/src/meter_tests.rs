@@ -4,7 +4,11 @@
 //! Polymeter editing through the inspector's API (plan §9): own meter for a track, changing
 //! the local time signatures, taking it back, the problem a region can run into and its fix.
 
-use model::{Id, NotePitch, RegionProblem, Score};
+use document::{Op, VoiceRef};
+use model::{
+    Beat, BeatMarks, BeatProperties, Duration, Dynamic, Id, Note, NoteEffects, NotePitch,
+    NoteValue, RegionProblem, Score,
+};
 use serde_json::{Value, json};
 use timing::Rational;
 
@@ -539,4 +543,261 @@ fn notes_are_typed_into_a_local_bar_and_the_cursor_stays_in_it() {
         region.bars[0].bar.voices[0].beats[0].notes[0].pitch,
         NotePitch::Fretted { fret: 5, .. }
     ));
+}
+
+/// What a beat of a test song is: a rest or a note on fret `.0` (tied or not), with a lyric.
+#[derive(Clone, Copy)]
+struct Spec {
+    value: NoteValue,
+    dots: u8,
+    note: Option<(u8, bool)>,
+    lyric: &'static str,
+}
+
+fn plain(value: NoteValue, dots: u8, note: Option<(u8, bool)>) -> Spec {
+    Spec {
+        value,
+        dots,
+        note,
+        lyric: "",
+    }
+}
+
+/// Writes the beats of voice 0 of a bar of the first track.
+fn put(engine: &mut Engine, bar: usize, specs: &[Spec]) {
+    let staff = staff_id(engine, 0);
+    let bar = score(engine).master_bars[bar].id;
+    let none = Id {
+        origin: 0,
+        counter: 0,
+    };
+    let beats = specs
+        .iter()
+        .map(|s| {
+            let mut beat = Beat::rest(
+                none,
+                BeatProperties {
+                    duration: Duration {
+                        value: s.value,
+                        dots: s.dots,
+                        tuplet: None,
+                    },
+                    grace: None,
+                    dynamic: Dynamic::MF,
+                    stroke: None,
+                    marks: BeatMarks::default(),
+                    chord: None,
+                    lyrics: if s.lyric.is_empty() {
+                        Vec::new()
+                    } else {
+                        vec![s.lyric.to_string()]
+                    },
+                },
+            );
+            if let Some((fret, tied)) = s.note {
+                beat.notes.push(Note {
+                    id: none,
+                    pitch: NotePitch::Fretted { string: 2, fret },
+                    tied,
+                    effects: NoteEffects::default(),
+                });
+            }
+            beat
+        })
+        .collect();
+    let voice = VoiceRef {
+        staff,
+        bar,
+        voice: 0,
+    };
+    engine
+        .document
+        .apply(Op::SetVoice { voice, beats })
+        .unwrap();
+}
+
+/// The beats of voice 0 of all bars of the first track, in order, as (length, fret or rest,
+/// tied, lyric).
+type Shape = Vec<(Rational, Option<u8>, bool, String)>;
+
+fn shape(engine: &Engine) -> Shape {
+    let score = score(engine);
+    let mut out = Vec::new();
+    for bar in score.staff_timeline(&score.tracks[0].staves[0]) {
+        for voice in bar.bar.voices.iter().filter(|v| v.slot == 0) {
+            for beat in &voice.beats {
+                let (fret, tied) = match beat.notes.first() {
+                    Some(n) => match n.pitch {
+                        NotePitch::Fretted { fret, .. } => (Some(fret), n.tied),
+                        _ => unreachable!(),
+                    },
+                    None => (None, false),
+                };
+                let lyric = beat.lyrics.first().cloned().unwrap_or_default();
+                out.push((beat.duration.length(), fret, tied, lyric));
+            }
+        }
+    }
+    out
+}
+
+fn song_in_4_4(engine: &mut Engine) {
+    use NoteValue::{Half, Quarter};
+    put(
+        engine,
+        0,
+        &[
+            plain(Quarter, 0, Some((1, false))),
+            plain(Half, 0, Some((3, false))),
+            plain(Quarter, 0, None),
+        ],
+    );
+    put(
+        engine,
+        1,
+        &[plain(Half, 1, Some((5, false))), plain(Quarter, 0, None)],
+    );
+}
+
+#[test]
+fn a_region_taken_away_again_joins_the_notes_it_split() {
+    let mut engine = Engine::blank("Guitar");
+    song_in_4_4(&mut engine);
+    let original = shape(&engine);
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [3, 4]}),
+    )
+    .unwrap();
+    // The half note over the first new bar line and the dotted half over the second are cut.
+    let split = shape(&engine);
+    assert!(split.len() > original.len());
+    assert!(split.iter().any(|b| b.2));
+    let local = first_local_bar(&engine, 0);
+    meter_at(&mut engine, local, json!({"op": "remove"})).unwrap();
+    assert_eq!(shape(&engine), original);
+    // Taking it away is one undo step.
+    let master = score(&engine).master_bars[0].id;
+    undo(&mut engine, 0, master);
+    assert_eq!(shape(&engine), split);
+}
+
+#[test]
+fn changing_the_signature_back_joins_the_notes_too() {
+    let mut engine = Engine::blank("Guitar");
+    song_in_4_4(&mut engine);
+    let original = shape(&engine);
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [3, 4]}),
+    )
+    .unwrap();
+    let local = first_local_bar(&engine, 0);
+    meter_at(
+        &mut engine,
+        local,
+        json!({"op": "setSignature", "timeSignature": [4, 4], "scope": "untilNextChange"}),
+    )
+    .unwrap();
+    assert_eq!(region_signatures(&engine, 0), [(4, 4), (4, 4)]);
+    assert_eq!(shape(&engine), original);
+}
+
+#[test]
+fn a_whole_note_cut_by_7_8_is_whole_again() {
+    use NoteValue::Whole;
+    let mut engine = Engine::blank("Guitar");
+    put(&mut engine, 0, &[plain(Whole, 0, Some((7, false)))]);
+    let original = shape(&engine);
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [7, 8]}),
+    )
+    .unwrap();
+    assert!(shape(&engine).len() > 2);
+    let local = first_local_bar(&engine, 0);
+    meter_at(&mut engine, local, json!({"op": "remove"})).unwrap();
+    assert_eq!(shape(&engine), original);
+}
+
+#[test]
+fn a_lyric_or_a_note_of_its_own_on_the_continuation_stops_the_join() {
+    use NoteValue::{Half, Quarter};
+    let mut engine = Engine::blank("Guitar");
+    // Two tied quarters with a syllable on the second, and a half after a struck quarter
+    // that is not tied.
+    put(
+        &mut engine,
+        0,
+        &[
+            plain(Quarter, 0, Some((2, false))),
+            Spec {
+                lyric: "la",
+                ..plain(Quarter, 0, Some((2, true)))
+            },
+            plain(Quarter, 0, Some((4, false))),
+            plain(Quarter, 0, Some((4, false))),
+        ],
+    );
+    put(
+        &mut engine,
+        1,
+        &[
+            plain(Half, 0, Some((6, false))),
+            plain(Half, 0, Some((6, false))),
+        ],
+    );
+    let original = shape(&engine);
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [3, 4]}),
+    )
+    .unwrap();
+    let local = first_local_bar(&engine, 0);
+    meter_at(&mut engine, local, json!({"op": "remove"})).unwrap();
+    assert_eq!(shape(&engine), original);
+}
+
+#[test]
+fn consecutive_rests_are_joined_and_tuplets_stay() {
+    use NoteValue::{Eighth, Quarter};
+    let mut engine = Engine::blank("Guitar");
+    put(
+        &mut engine,
+        0,
+        &[
+            plain(Quarter, 0, None),
+            plain(Quarter, 0, None),
+            plain(Quarter, 0, Some((3, false))),
+            plain(Eighth, 0, None),
+            plain(Eighth, 0, None),
+        ],
+    );
+    let target = selection(&engine, 0, 0, 1);
+    meter(
+        &mut engine,
+        target,
+        json!({"op": "create", "timeSignature": [5, 8]}),
+    )
+    .unwrap();
+    let local = first_local_bar(&engine, 0);
+    meter_at(&mut engine, local, json!({"op": "remove"})).unwrap();
+    let lengths: Vec<_> = shape(&engine).into_iter().map(|b| (b.0, b.1)).collect();
+    // The two quarter rests are a half rest; the eighth rests a quarter rest.
+    assert_eq!(
+        &lengths[..3],
+        [
+            (Rational::new(1, 2), None),
+            (Rational::new(1, 4), Some(3)),
+            (Rational::new(1, 4), None)
+        ]
+    );
 }

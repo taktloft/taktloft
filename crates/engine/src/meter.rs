@@ -241,11 +241,86 @@ fn rest(duration: Duration) -> Beat {
     }
 }
 
-/// Cuts a stream at the bar lines of bars with these lengths. A beat over a bar line becomes
-/// tied parts (rests just parts); gaps in front of a beat are filled with rests, so that
-/// nothing moves. What is left over after the last bar stays in the last bar.
+/// Whether `next` only carries on `beat` and can be written as part of it without losing
+/// anything: two plain rests of the same kind, or notes that are all tied to the same notes
+/// of `beat` with the same techniques, and nothing on `next` that is its own (grace, lyrics,
+/// chord, a different dynamic or mark). Tuplets stay as they are.
+fn continues(beat: &Beat, next: &Beat) -> bool {
+    if beat.grace.is_some()
+        || next.grace.is_some()
+        || beat.duration.tuplet.is_some()
+        || next.duration.tuplet.is_some()
+        || next.chord.is_some()
+        || next.lyrics.iter().any(|l| !l.is_empty())
+        || beat.dynamic != next.dynamic
+        || beat.stroke != next.stroke
+        || beat.marks != next.marks
+        || beat.notes.len() != next.notes.len()
+    {
+        return false;
+    }
+    let mut used = vec![false; beat.notes.len()];
+    next.notes.iter().all(|n| {
+        n.tied
+            && beat.notes.iter().enumerate().any(|(i, o)| {
+                let hit = !used[i] && o.pitch == n.pitch && o.effects == n.effects;
+                used[i] |= hit;
+                hit
+            })
+    })
+}
+
+/// Joins beats that only continue each other (see [`continues`]) into one longer beat where
+/// the length can be written as one duration, and where the result stays inside one of the
+/// new bars. This undoes what [`cut`] did to a beat over a bar line that is gone, so a
+/// meter region added and taken away again leaves the notes as they were. The first beat
+/// keeps its ID.
+fn join_ties(items: Vec<(Rational, Beat)>, lengths: &[Rational]) -> Vec<(Rational, Beat)> {
+    let mut starts = Vec::with_capacity(lengths.len());
+    let mut at = Rational::ZERO;
+    for length in lengths {
+        starts.push(at);
+        at += *length;
+    }
+    let mut out = Vec::with_capacity(items.len());
+    let mut i = 0;
+    while i < items.len() {
+        let (onset, first) = &items[i];
+        let k = starts.partition_point(|&s| s <= *onset).saturating_sub(1);
+        let limit = starts.get(k + 1).copied();
+        // The longest run from here that is one duration, inside the bar.
+        let mut total = first.bar_fill();
+        let mut best = None;
+        for (j, (at, next)) in items.iter().enumerate().skip(i + 1) {
+            let end = *onset + total;
+            total += next.bar_fill();
+            if *at != end || limit.is_some_and(|l| *onset + total > l) || !continues(first, next) {
+                break;
+            }
+            if let Some([duration]) = Duration::decompose(total, None).as_deref() {
+                best = Some((j, *duration));
+            }
+        }
+        let mut beat = first.clone();
+        match best {
+            Some((j, duration)) => {
+                beat.duration = duration;
+                i = j + 1;
+            }
+            None => i += 1,
+        }
+        out.push((*onset, beat));
+    }
+    out
+}
+
+/// Cuts a stream at the bar lines of bars with these lengths. Beats that only continue each
+/// other are joined first. A beat over a bar line becomes tied parts (rests just parts);
+/// gaps in front of a beat are filled with rests, so that nothing moves. What is left over
+/// after the last bar stays in the last bar.
 fn cut(items: Vec<(Rational, Beat)>, lengths: &[Rational]) -> Result<Vec<Vec<Beat>>, Error> {
     let cannot = || rejected(Problem::CannotSplit);
+    let items = join_ties(items, lengths);
     let mut starts = Vec::with_capacity(lengths.len());
     let mut at = Rational::ZERO;
     for length in lengths {

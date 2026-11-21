@@ -1504,7 +1504,7 @@ couldn't run (no Actions minutes):
    (2026-11-21).
 4. ✔ Lyrics: import, layout, entry mode (Shift+L), pasting a text (PR #79).
 5. ✔ Swing amount and groove templates per section, in playback and the inspector (PR #80).
-6. ✔ Polymeter editing: create, change and remove meter regions, with re-barring (PR #81).
+6. ✔ Polymeter editing: create, change and remove meter regions, with re-barring; notes split by a former bar line join again (PR #81, 2026-11-21).
 7. ✔ Copy/paste v2: paste special, drum filter and remap, fill, fan-out, keep pitch or frets
    across instruments (Ctrl+Shift+M) (PR #82).
 8. ✔ Automation lanes: master and track volume and pan with four curve shapes, imported from GP,
