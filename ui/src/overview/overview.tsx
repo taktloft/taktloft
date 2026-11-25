@@ -4,7 +4,9 @@
 // The track overview, like the track panel at the bottom of Guitar Pro: every track in a row,
 // with a grid of the song's bars coloured where the track plays, the sections above it, the
 // cursor's bar and the bar that plays marked. Each row has a little mixer: mute, solo and a
-// volume slider. A click on a bar puts the cursor there.
+// volume slider and an eye that shows or hides the track in the score. A click on a bar puts
+// the cursor there, on that track (the score scrolls to it); dragging, or a Shift+click, selects
+// bars across tracks: the same selection the score uses.
 //
 // Drawn as in the Studio mockup (docs/design/ui-redesign): the grid fills the panel's width
 // (bars never narrower than CELL), each bar a rounded tile in the track's own colour, empty
@@ -17,6 +19,7 @@ import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { whenIdle } from "../inspector/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
+import { Icon as Glyph } from "../icon";
 import { dbText, Icon, instrumentType } from "../tracks";
 import type { Overview } from "../transport";
 
@@ -29,12 +32,36 @@ function rgb(color: [number, number, number], alpha = 1): string {
   return `rgb(${color[0]} ${color[1]} ${color[2]} / ${alpha})`;
 }
 
+/** Puts the cursor on a track in a bar and scrolls the score there. A track that is hidden
+ * in the score is shown first (the others stay as they are). */
+async function goToTrack(app: AppStore, track: number, bar: number): Promise<boolean> {
+  const tracks = app.state.song.tracks;
+  if (tracks[track] && !tracks[track].shown) {
+    const shown = tracks.flatMap((t, i) => (t.shown || i === track ? [i] : []));
+    await app.actions.showTracks(shown.length === tracks.length ? null : shown);
+  }
+  app.actions.selectTrack(track);
+  return editorApi().goTo(track, bar);
+}
+
+/** Shows or hides a track in the score, like the track list in the inspector; one stays. */
+function toggleShown(app: AppStore, track: number): void {
+  const tracks = app.state.song.tracks;
+  const shown = new Set(tracks.flatMap((t, i) => (t.shown ? [i] : [])));
+  if (shown.has(track)) shown.delete(track);
+  else shown.add(track);
+  if (shown.size === 0) return;
+  void app.actions.showTracks(shown.size === tracks.length ? null : [...shown].sort((a, b) => a - b));
+}
+
 function TrackHead(props: { app: AppStore; track: number; color: [number, number, number] }) {
   const app = props.app;
   const info = () => app.state.song.tracks[props.track];
   const mix = () => app.state.mixer.tracks[props.track];
   const name = () => info()?.name || m.trackUnnamed({ number: props.track + 1 });
   const volume = () => mix()?.volume ?? 0;
+  const shown = () => info()?.shown ?? true;
+  const onlyShown = () => app.state.song.tracks.filter((t) => t.shown).length <= 1;
   /** The level meter: the peak since the last poll, as a fraction of the meter's −60…+6 dB. */
   const level = () => {
     const peak = app.state.meters?.tracks[props.track] ?? 0;
@@ -51,7 +78,25 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
       role="group"
       aria-label={name()}
     >
-      <button type="button" class="ov-name" title={m.overviewSelectTrack()} onClick={() => app.actions.selectTrack(props.track)}>
+      <button
+        type="button"
+        class="ov-eye"
+        aria-pressed={shown()}
+        aria-label={m.overviewVisible()}
+        title={shown() ? m.overviewHideTrack() : m.overviewShowTrack()}
+        disabled={shown() && onlyShown()}
+        onClick={() => toggleShown(app, props.track)}
+      >
+        <Glyph name={shown() ? "eye" : "eye-off"} />
+      </button>
+      <button
+        type="button"
+        class="ov-name"
+        title={m.overviewSelectTrack()}
+        onClick={() => {
+          void goToTrack(app, props.track, editorApi().cursorAt()?.bar ?? 0).then(() => app.actions.focusScore());
+        }}
+      >
         <Show when={info()}>{(track) => <Icon type={instrumentType(track())} />}</Show>
         <span>{name()}</span>
       </button>
@@ -105,6 +150,8 @@ function OverviewPanel(props: PanelProps) {
   const app = props.app;
   const [data, setData] = createSignal<Overview | null>(null);
   const [cursor, setCursor] = createSignal<{ track: number; bar: number } | null>(null);
+  const [range, setRange] = createSignal<{ bars: [number, number]; tracks: [number, number] } | null>(null);
+  let table: HTMLDivElement | undefined;
   let cancel: (() => void) | undefined;
   let generation = 0;
 
@@ -126,8 +173,12 @@ function OverviewPanel(props: PanelProps) {
     void reload();
     const api = editorApi();
     setCursor(api.cursorAt());
+    setRange(api.selectedTrackBars());
     const offChange = api.onChange(later);
-    const offTarget = api.onTargetChange(() => setCursor(api.cursorAt()));
+    const offTarget = api.onTargetChange(() => {
+      setCursor(api.cursorAt());
+      setRange(api.selectedTrackBars());
+    });
     onCleanup(() => {
       cancel?.();
       offChange();
@@ -142,16 +193,56 @@ function OverviewPanel(props: PanelProps) {
     return status.state === "playing" ? status.bar : null;
   };
 
-  function click(event: MouseEvent, track: number): void {
-    const cells = event.currentTarget as HTMLElement;
-    // The bars share the grid's width (both in screen pixels, so the interface zoom cancels).
-    const box = cells.getBoundingClientRect();
+  /** The track row and the bar under a point of the screen, clamped to the grid. */
+  function cellAt(x: number, y: number): { track: number; bar: number } | null {
+    const rows = [...(table?.querySelectorAll<HTMLElement>(".ov-track") ?? [])];
     const bars = data()?.bars ?? 0;
-    const bar = Math.floor(((event.clientX - box.left) / box.width) * bars);
-    if (bar < 0 || bar >= (data()?.bars ?? 0)) return;
-    app.actions.selectTrack(track);
-    if (editorApi().goTo(track, bar)) app.actions.focusScore();
-    else app.actions.showMessage(m.overviewHiddenTrack({ track: app.state.song.tracks[track]?.name ?? "" }));
+    const cells = rows[0]?.querySelectorAll(".ov-cell");
+    if (!cells || cells.length === 0 || bars === 0) return null;
+    const found = rows.findIndex((row) => y < row.getBoundingClientRect().bottom);
+    const track = found < 0 ? rows.length - 1 : found;
+    // The bars share the grid's width (both in screen pixels, so the interface zoom cancels).
+    const left = cells[0].getBoundingClientRect().left;
+    const right = cells[cells.length - 1].getBoundingClientRect().right;
+    const bar = Math.max(0, Math.min(bars - 1, Math.floor(((x - left) / (right - left)) * bars)));
+    return { track, bar };
+  }
+
+  let stopDrag: (() => void) | undefined;
+  onCleanup(() => stopDrag?.());
+
+  /** A press on a bar: the cursor goes there; dragging selects the bars and tracks between
+   * there and the pointer; with Shift, from the cursor to the bar. */
+  function press(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    const from = cellAt(event.clientX, event.clientY);
+    if (!from) return;
+    event.preventDefault();
+    const api = editorApi();
+    const cursorAt = api.cursorAt();
+    if (event.shiftKey && cursorAt) {
+      if (api.selectTrackBars(cursorAt.bar, from.bar, cursorAt.track, from.track)) app.actions.focusScore();
+      else void goToTrack(app, from.track, from.bar).then(() => app.actions.focusScore());
+      return;
+    }
+    void goToTrack(app, from.track, from.bar);
+    const move = (e: PointerEvent) => {
+      const at = cellAt(e.clientX, e.clientY);
+      if (at && (at.track !== from.track || at.bar !== from.bar)) api.selectTrackBars(from.bar, at.bar, from.track, at.track);
+    };
+    const end = () => {
+      stopDrag?.();
+      app.actions.focusScore();
+    };
+    stopDrag = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      stopDrag = undefined;
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   }
 
   return (
@@ -166,7 +257,7 @@ function OverviewPanel(props: PanelProps) {
     >
       <Show when={data()} fallback={<p class="ov-empty">{m.overviewLoading()}</p>}>
         {(overview) => (
-          <div class="ov-table" style={{ "--cell": `${CELL}px`, "--bars": overview().bars }}>
+          <div ref={table} class="ov-table" style={{ "--cell": `${CELL}px`, "--bars": overview().bars }}>
             <div class="ov-row ov-sections">
               <div class="ov-head ov-corner" />
               <div class="ov-cells" aria-label={m.overviewSections()}>
@@ -196,7 +287,7 @@ function OverviewPanel(props: PanelProps) {
             </div>
             <Index each={overview().tracks}>
               {(track, index) => (
-                <div class="ov-row ov-track" data-track={index}>
+                <div class="ov-row ov-track" classList={{ "ov-hidden": !app.state.song.tracks[index]?.shown }} data-track={index}>
                   <TrackHead app={app} track={index} color={track().color} />
                   <div
                     class="ov-cells"
@@ -207,7 +298,7 @@ function OverviewPanel(props: PanelProps) {
                       bars: overview().bars,
                     })}
                     style={{ "--track-color": rgb(track().color) }}
-                    onClick={(event) => click(event, index)}
+                    onPointerDown={press}
                   >
                     <Index each={[...track().filled]}>
                       {(on, bar) => (
@@ -224,6 +315,19 @@ function OverviewPanel(props: PanelProps) {
                 </div>
               )}
             </Index>
+            <Show when={range()}>
+              {(at) => (
+                <div
+                  class="ov-marker ov-selection"
+                  style={{
+                    "--at": at().bars[0],
+                    "--span": at().bars[1] - at().bars[0] + 1,
+                    "--first": at().tracks[0],
+                    "--rows": at().tracks[1] - at().tracks[0] + 1,
+                  }}
+                />
+              )}
+            </Show>
             <Show when={cursor()}>
               {(at) => <div class="ov-marker ov-cursor" style={{ "--at": at().bar }} />}
             </Show>

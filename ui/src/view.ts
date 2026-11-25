@@ -895,6 +895,46 @@ export class ScoreView {
     this.requestDraw();
   }
 
+  /**
+   * Selects whole master bars `firstBar` to `lastBar` (0-based, inclusive) on the shown staves
+   * of tracks `firstTrack` to `lastTrack` (what a drag in the track overview covers). False if
+   * none of those tracks is shown.
+   */
+  selectTrackBars(firstBar: number, lastBar: number, firstTrack: number, lastTrack: number): boolean {
+    const system = this.system;
+    if (!system || system.masterBars.length === 0) return false;
+    const [t0, t1] = [Math.min(firstTrack, lastTrack), Math.max(firstTrack, lastTrack)];
+    const staves: number[] = [];
+    for (const [index, staff] of system.modelStaves.entries()) {
+      if (staff.track >= t0 && staff.track <= t1) staves.push(index);
+    }
+    if (staves.length === 0) return false;
+    const clamp = (k: number) => Math.max(0, Math.min(system.masterBars.length - 1, k));
+    const [a, b] = [clamp(Math.min(firstBar, lastBar)), clamp(Math.max(firstBar, lastBar))];
+    this.selection = {
+      anchor: { column: a, bar: system.masterBars[a], beat: null },
+      focus: { column: b, bar: system.masterBars[b], beat: null },
+      anchorStaff: staves[0],
+      staves: [staves[0], staves[staves.length - 1]],
+      voices: 15,
+      pieces: null,
+      wholeBars: true,
+    };
+    this.notifyTarget();
+    this.requestDraw();
+    return true;
+  }
+
+  /** What the selection covers as bars and tracks (all 0-based, inclusive), or null. */
+  selectedTrackBars(): { bars: [number, number]; tracks: [number, number] } | null {
+    const s = this.selection;
+    const bars = this.selectedBars();
+    const staves = this.system?.modelStaves;
+    const first = s && staves?.[s.staves[0]];
+    const last = s && staves?.[s.staves[1]];
+    return bars && first && last ? { bars, tracks: [first.track, last.track] } : null;
+  }
+
   /** Selects the whole song on every staff shown. */
   selectAll(): void {
     this.selectBars(0, (this.system?.masterBars.length ?? 1) - 1);
@@ -1402,6 +1442,34 @@ export class ScoreView {
     const width = this.widthInStaffSpaces;
     if (x < this.x + 3) this.x = x - width / 3;
     else if (x > this.x + width - 4) this.x = x - (2 * width) / 3;
+  }
+
+  /**
+   * Scrolls up or down until model staff `staff` is in view, in the system of the cursor's
+   * bar (page view). Leaves the scroll alone if it is.
+   */
+  scrollToStaff(staff: number): void {
+    const system = this.system;
+    const model = system?.modelStaves[staff];
+    if (!system || !model) return;
+    let top = Infinity;
+    let bottom = -Infinity;
+    for (const index of [model.standard, model.tab]) {
+      const drawn = index >= 0 ? system.staves[index] : undefined;
+      if (!drawn) continue;
+      top = Math.min(top, drawn.top);
+      bottom = Math.max(bottom, drawn.top + (drawn.lines - 1) * drawn.lineSpacing);
+    }
+    if (!Number.isFinite(top)) return;
+    const base = this.columnY(this.cursor?.column ?? 0);
+    top += base - 2;
+    bottom += base + 2;
+    const visible = this.canvas.clientHeight / this.scale;
+    if (top >= this.y && bottom <= this.y + visible) return;
+    // In the middle of the view, or at its top if the staff is taller than the view.
+    this.y = top - Math.max(0, (visible - (bottom - top)) / 2);
+    this.clampScroll();
+    this.requestDraw();
   }
 
   scrollBy(dx: number, dy: number): void {

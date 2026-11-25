@@ -25,6 +25,11 @@ export interface EditorApi {
   /** Puts the cursor on track `track`'s first beat in bar `bar` (both 0-based) and scrolls
    * there. False if the track isn't shown. */
   goTo(track: number, bar: number): boolean;
+  /** Selects whole bars `firstBar`..`lastBar` of tracks `firstTrack`..`lastTrack` (all 0-based,
+   * inclusive), the same selection a drag in the score makes. False if no such track is shown. */
+  selectTrackBars(firstBar: number, lastBar: number, firstTrack: number, lastTrack: number): boolean;
+  /** The bars and tracks the selection covers (0-based, inclusive), or null. */
+  selectedTrackBars(): { bars: [number, number]; tracks: [number, number] } | null;
   /** The track and the bar (0-based) of the cursor, or null. */
   cursorAt(): { track: number; bar: number } | null;
   /** After every applied update (edit, undo, inspector or grid write). Returns the stop function. */
@@ -112,10 +117,13 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       view.clearSelection();
       view.setCursor(cursor);
       view.scrollToCursor();
+      view.scrollToStaff(staff);
       view.fetchMissing();
       view.requestDraw();
       return true;
     },
+    selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) => view.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack),
+    selectedTrackBars: () => view.selectedTrackBars(),
     cursorAt() {
       const cursor = view.cursor;
       const staff = cursor && view.system?.modelStaves[cursor.staff];
@@ -175,6 +183,9 @@ export function editorApi(): EditorApi {
     run: (id) => current?.run(id),
     selectBars: (first, last) => current?.selectBars(first, last),
     goTo: (track, bar) => current?.goTo(track, bar) ?? false,
+    selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) =>
+      current?.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack) ?? false,
+    selectedTrackBars: () => current?.selectedTrackBars() ?? null,
     cursorAt: () => current?.cursorAt() ?? null,
     onChange(listener) {
       changeListeners.add(listener);

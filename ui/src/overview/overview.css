@@ -313,3 +313,60 @@ SPDX-License-Identifier: GPL-3.0-or-later
   border: 5px solid transparent;
   border-top-color: var(--playhead);
 }
+
+/* ---- Eye, hidden tracks and the selection --------------------------------------------------- */
+
+/* The eye shows or hides the track in the score. */
+.ov-head .ov-eye {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 24px;
+  height: 24px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--muted);
+}
+
+.ov-head .ov-eye:hover:not(:disabled) {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.ov-head .ov-eye:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.ov-head .ov-eye .icon {
+  width: 15px;
+  height: 15px;
+}
+
+.ov-head .ov-eye[aria-pressed="false"] {
+  color: var(--faint);
+}
+
+/* A track the score doesn't show: quieter. */
+.ov-hidden .ov-name,
+.ov-hidden .ov-cells {
+  opacity: 0.55;
+}
+
+.ov-track .ov-cells {
+  user-select: none;
+  touch-action: none;
+}
+
+/* The selected bars of the selected tracks: the same selection the score shows. */
+.ov-selection {
+  top: calc(40px + var(--first) * var(--row));
+  bottom: auto;
+  height: calc(var(--rows) * var(--row));
+  width: calc((100% - var(--head) - 12px) * var(--span) / var(--bars));
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--primary) 22%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--primary-line);
+}
