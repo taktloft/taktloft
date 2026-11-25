@@ -1,6 +1,9 @@
 # Taktloft — Product & Architecture Plan
 
-Status: **v0.3 draft**, 2026-11-08. Phase 0 has started: spike S0 (Guitar Pro import) is done
+Status: **v0.3 draft**, 2026-11-08. **2026-11-25 (issue #97): the order changes. M4 (Interop &
+output) and M5 (Sound v2) now come before Phase 2a, because the desktop app has to be able to
+replace Guitar Pro first; the gap to Guitar Pro 8 is listed in §17.1, the sounds for every
+instrument in §12.7.** Phase 0 has started: spike S0 (Guitar Pro import) is done
 (2026-11-09, §17). Spike S3 (audio + plugins) is built, and test set A passed on Linux with
 real plugins; the Windows session and set B remain (2026-11-10, §17). Spike S1 (document
 store) is done: the CRDT fits the budgets with one value per beat, and undo is our own
@@ -52,9 +55,14 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
   **Windows first, Linux second, macOS later** (no Mac available). The repository stays private.
 - **From day one:** the document is stored in a CRDT (collaboration-ready). The audio clock
   drives the transport, while notes are stored in musical time.
-- **Order:** Phase 0 spikes → M1 Player → M2 Editor →
-  M3 Notation depth → **2a Cloud songs (first paid release)** → M4 Interop → M5 Sound v2 →
-  M6 Audio tracks → 2b Live co-editing → Phase 3 Recording & mixing.
+- **Replace Guitar Pro first** (owner, 2026-11-25): the desktop app must be able to replace
+  Guitar Pro 8 completely, with sound for every instrument it supports (shipped virtual
+  instruments where licences allow, otherwise simulation), before anything is sold. The list of
+  what is still missing is §17.1; the sounds are §12.7.
+- **Order:** Phase 0 spikes → M1 Player → M2 Editor → M3 Notation depth →
+  **M4 Interop & output → M4.5 Parity (notation and tools) → M5 Sound v2 (every instrument) →
+  M6a Audio track (Guitar Pro level) → parity gate → 2a Cloud songs (first paid release)** →
+  M6b Audio tracks v2 → 2b Live co-editing → Phase 3 Recording & mixing.
 
 ---
 
@@ -81,6 +89,7 @@ licences decided (GPL-3.0 app, AGPL-3.0 server, DCO; §4.2).
 | 11-11 | NAM amp engine | **NAM's own C++ core**, vendored and built with the `cc` crate; `nam-rs` (Rust) only for the web | 3–5× cheaper with the same output (ADR 0005); a C++20 compiler becomes part of every desktop build |
 | 11-08 (v0.3) | Polymeter | **Support it**, although the band doesn't need it now | A track can run in its own meter for a range of bars ("meter regions"); layout aligns tracks by time, not by bar (§9, §11) |
 | 11-14 | Guitar sound | **Explore a learned DI model** (notes → DI for electric guitar and bass, notes → mic signal for acoustic) next to the waveguide engine, trained on the band's own album recordings; data preparation first, no training yet | All of it on the long-lived branch `neural-sound` (pipeline in `ml/`, private data outside the repository), merged into main only if it proves useful; research in [neural-guitar-synthesis](../knowledge/neural-guitar-synthesis.md); §12.3 |
+| 11-25 | Release order | **M4 (Interop & output) and M5 (Sound v2) come before Phase 2a** (owner, issue #97): the desktop app must be fully capable of replacing Guitar Pro before the move to a paid release, with proper sound and support for all instruments Guitar Pro supports, via virtual instruments where they can be shipped, otherwise simulation | New order in §0 and §17; the gap to Guitar Pro 8 in §17.1 (with a parity gate before 2a; the milestones M4.5 and M6a are proposals, §21 question 9); sounds for every instrument in §12.7; first paid release moves behind them (§14.1, §20) |
 | 11-15 | Guitar sound | **Learned DI model paused; the waveguide engine is the product's guitar sound.** The first round's design (flow matching + 122 M BigVGAN vocoder, trained on album takes) is not continued | If the learned sound is picked up again, then only as (a) a **hybrid** that turns the waveguide engine's DI into a real-sounding DI, or (b) with a **small frame-rate iSTFT vocoder** (Vocos/HiFTNet type) that runs on a laptop CPU; no new recording campaign before such a model wins a blind test. Results and measurements on branch `neural-sound` (PR #13); §12.3 |
 
 ---
@@ -148,7 +157,8 @@ GP8 is the result of roughly two decades of work by a dedicated company. As a si
 milestone it never ships, least of all for a solo developer.
 **Resolution:** ship a **read-only Player** first (import GP files, render fast, play great
 with plugins). It is already useful, validates the two hardest promises (speed and sound), and
-grows into the editor in milestones (§17).
+grows into the editor in milestones (§17). Since 2026-11-25 the paid release waits until the
+editor can replace Guitar Pro (§17.1), so the milestones before it are not cut short.
 
 ### 3.2 "Collaboration is Phase 2"
 Phasing the *feature* is right; phasing the *architecture* is not. A model that edits objects
@@ -820,6 +830,7 @@ their triplet feel.
 | 1 | VSTi/CLAP instruments + articulation maps | Pro sound for users who own libraries (drum VSTis matter most for bands) | Medium |
 | 2 | **Built-in guitar/bass DI engine** + built-in NAM amp + cab IR | Good guitar tone with zero third-party plugins | High: **the core sound bet** |
 | 3 | Own SFZ sampler + free drum kits (§12.6) | Many free sampled guitars and drum kits | Medium |
+| 4 | Shipped sound packs and simulated instruments for every General MIDI family (§12.7, M5) | Pianos, strings, brass, winds, keys, synths and the rest, without a third-party plugin | High: M5 |
 
 **Guitar DI engine: physical modelling first** (extended Karplus-Strong / digital waveguide,
 sampled pick excitation, pickup model). A tab already contains the physical parameters the model
@@ -865,7 +876,10 @@ Plugins exist per machine. When a collaborator lacks one: show it as missing, by
 the owner's **frozen stem** (bounced audio shared with the song).
 
 ### 12.5 Audio tracks (M6)
-Import WAV/FLAC/MP3/OGG; any number of audio tracks; clips on absolute time (§10.4);
+**M6a (before the first paid release, 2026-11-25): Guitar Pro's level**: one audio file per
+song (MP3, M4A, WAV, FLAC, AIFF, OGG), manual sync points between entry and exit brackets,
+sync points to and from tempo automation, the file embedded in the song, "extract audio".
+**M6b (after 2a):** the rest of this section. Import WAV/FLAC/MP3/OGG; any number of audio tracks; clips on absolute time (§10.4);
 sample-accurate playback; offset and sync points; per-track mixer and plugins. Recording builds
 on this in Phase 3.
 
@@ -938,6 +952,51 @@ not, see above).
   plugins with copy protection, big editor windows and multi-output routing that break hosts
   most often. [DECIDE: list from the drummer]
 
+### 12.7 Sound for every instrument (M5; owner, 2026-11-25)
+
+**Goal.** Every instrument Guitar Pro 8 plays gets a sound that fits it, without a third-party
+plugin: **shipped virtual instruments where a licence allows, our own simulation where it
+doesn't or where a simulation is smaller and more playable**. Guitar Pro itself offers
+guitars, basses and drums on its sampled engine (RSE) and everything else on General MIDI
+([guitar-pro-feature-gap](../knowledge/guitar-pro-feature-gap.md)), so "better than General
+MIDI" is already GP's level for the orchestral and keyboard families; for guitars, bass and
+drums the bar is our own engine and kit (§12.3).
+
+**Rules.** What ships must be redistributable under GPL-3.0 (§12.6): CC0, MIT, CC-BY (with
+credit) or public domain; never CC-BY-SA, NC, "free for personal use" or "commercial".
+Samples go into **sound packs** that are downloaded on demand (one release asset each, pinned
+by SHA-256, credits in the installer's `NOTICES.md` and the handbook's credits page, as for the
+Rock Kit); **MuseScore General stays in the installer** as the fallback for every program, so
+a song always plays. Our sampler (`crates/sampler`) is extended for the libraries (sustain
+loops, release samples, keyswitches; gap S14). Libraries are reduced and compressed by a build
+tool (like `tools/kitbuild`), never edited by hand.
+
+| General MIDI family (programs) | First choice | Licence | Kind |
+|---|---|---|---|
+| Piano (1–3), harpsichord | Salamander Grand (CC-BY-3.0, 394 MB) or Splendid Grand (public domain, 77 MB), decided by listening; VCSL upright and harpsichord | CC-BY-3.0, public domain, CC0 | sample pack |
+| E-piano, clavinet (5–8) | Greg Sullivan E-Pianos (CC-BY-3.0, 21.5 MB), or our own FM electric piano | CC-BY-3.0 or own | pack or simulation |
+| Chromatic percussion (9–16) | VCSL glockenspiel, vibraphone, marimba, xylophone, tubular bells; MSLP Vibes | CC0, CC-BY-3.0 | sample pack |
+| Organ (17–24), accordion | our own drawbar organ with rotary speaker; VCSL pipe organ and harmonicas | own, CC0 | simulation + pack |
+| Guitars (25–32), banjo, sitar | our waveguide engine (nylon, steel, 12-string, jazz, electric sitar as variants of body and excitation); banjo from Kay 5-String Banjo | own, GPL-3.0-or-later | simulation |
+| Bass (33–40) | our bass engine (owner, 2026-11-20); variants fingered, picked, slap, fretless; upright from Meatbass and Sneakybass | own, CC0 | simulation (+ pack) |
+| Strings and harp (41–48) | VS Chamber Orchestra CE, Bigcat Cello, D. Smolken Double Bass, VCSL harp | CC0 | sample pack |
+| Ensembles, choir, voices (49–56) | string ensembles from the same libraries; choir and voice: no free licence found, so formant synthesis with the General MIDI sound as fallback | CC0 / own | pack + simulation |
+| Brass (57–64) | VS Chamber Orchestra CE brass, War Tuba | CC0 | sample pack |
+| Reeds (65–72) | Bear Sax, Weresax (CC0), MTG Solo Sax (CC-BY-4.0); clarinet, oboe and bassoon from VS Chamber Orchestra CE | CC0, CC-BY-4.0 | sample pack |
+| Pipes (73–80) | flute from VS Chamber Orchestra CE or Ixox Flute (CC-BY-4.0); VCSL recorders and ocarina | CC0, CC-BY-4.0 | sample pack |
+| Synth leads, pads, effects (81–104) | our own subtractive synth with presets | own | simulation |
+| Ethnic (105–112) | plucked: waveguide engine (shamisen, koto, sitar); kalimba from VCSL; bagpipes from Party Pipes (MIT) | own, CC0, MIT | simulation + pack |
+| Percussive (113–120), drums, percussion | VCSL (timpani, congas, bongos, cowbell, shakers and about 50 more, CC0); more drum kits (§12.6) | CC0, CC-BY | sample pack |
+| Sound effects (121–128) | MuseScore General | MIT | fallback |
+
+**Open points, all unverified:** how these sets sound in our player (nobody has listened); the
+instrument list inside VS Chamber Orchestra CE (the vendor page names none); their sizes after
+reduction; whether each library's own licence file matches its catalogue entry (checked only
+as listed on sfzinstruments.github.io); Zynthian's remark that Salamander is public domain
+(not confirmed). First step of M5: the pack tool, and a listening session with the owner for
+piano, strings and brass, which decides how much simulation is needed. The owner's decision on
+bass stays: Taktloft's own simulated bass is the default (§21, question 8).
+
 ---
 
 ## 13. File formats
@@ -946,16 +1005,17 @@ not, see above).
 |---|---|---|---|---|
 | GP7/8 `.gp` (ZIP + GPIF XML) | ✔ | later | P1 | Most current files; expand deduplicated objects (§6) |
 | GP6 `.gpx` (compressed container + GPIF) | ✔ | – | P1 | |
-| GP3/4/5 (binary) | ✔ | – | P1 | Huge legacy corpus |
-| MusicXML 4 | ✔ | ✔ | P1 | Interchange with MuseScore/Dorico/Sibelius/Finale; meter regions exported on the shared grid with ties |
-| MIDI (SMF) | ✔ | ✔ | P1 | GP's MIDI export is a known complaint (§5.5); round-trip tested |
+| GP3/4/5 (binary) | ✔ | – | P1 | Huge legacy corpus. GP5 is read; GP3 and GP4 move from "later" into M4 (GP8 opens them, §17.1 F8) |
+| MusicXML 4 | ✔ | ✔ | P1 (M4) | Interchange with MuseScore/Dorico/Sibelius/Finale; meter regions exported on the shared grid with ties |
+| MIDI (SMF) | ✔ | ✔ | P1 (M4) | GP's MIDI export is a known complaint (§5.5); round-trip tested |
 | Native `.tlft` | ✔ | ✔ | P1 | ZIP: manifest + CRDT snapshot + content-addressed blobs; a container version and a minimum format level per document; autosave journal beside it ([ADR 0007](adr/0007-native-file-format.md), M2) |
 | MuseScore `.mscz` | ✔ | – | P2 | Requested by GP users (§5.5); changes between 3.x and 4.x |
-| PDF / print / SVG / PNG | – | ✔ | P2 | |
-| Audio (WAV/FLAC/MP3/OGG) | ✔ | ✔ | P2 | Import for M6; export mixdown/stems |
-| ASCII tab | maybe | ✔ | P3 | Also used by the clipboard (§5.2) |
-| TuxGuitar `.tg`, PowerTab `.ptb` | ✔ | – | P3 | |
-| GP7/8 export | – | ✔ | P3 | Undocumented, moving target; opt-in |
+| PDF / print / SVG / PNG | – | ✔ | **P1 (M4)** for print and PDF, P2 for SVG and PNG | Moved before 2a (2026-11-25, §17.1): GP8 prints and exports all four |
+| Audio (WAV/FLAC/MP3/OGG) | ✔ | ✔ | P1 export (M4), import M6a | Export mixdown, selection and per-track files (GP8 does); import for M6 |
+| ASCII tab | ✔ | ✔ | P2 (M4) | GP8 imports and exports it; also used by the clipboard (§5.2) |
+| PowerTab `.ptb`, TablEdit | ✔ | – | P2 (M4) | GP8 imports both (§17.1 F9) |
+| TuxGuitar `.tg` | ✔ | – | P3 | |
+| GP7/8 export | – | ✔ | P2 (M4), opt-in | Undocumented, moving target; lets band members who keep Guitar Pro open our songs (§17.1 F11) |
 | DAWproject | – | ✔ | Phase 3 | Hand-off to Studio One / Bitwig |
 
 **Testing:** a private corpus of real files (git-ignored), fuzzing for every binary importer,
@@ -966,6 +1026,9 @@ import → export → import round trips, golden-image rendering tests.
 ## 14. Collaboration (Phase 2)
 
 ### 14.1 Phase 2a: Cloud songs (first paid release)
+*Placement changed 2026-11-25 (owner, issue #97): 2a starts after the Guitar Pro parity gate
+(§17.1), that is after M4, M4.5, M5 and M6a. The paid release is not the first thing that
+ships, the desktop app that can replace Guitar Pro is.*
 - Accounts; songs stored in the cloud; offline editing merges on reconnect.
 - Share with bandmates: owner, editor, commenter, viewer; read-only share links.
 - **Track ownership:** each track can have an owner; changes by others are highlighted.
@@ -1539,24 +1602,207 @@ plugin-parameter lanes (M4/M5).
    diagrams; lyrics; **automation lanes** (§5.3); swing and groove templates; **polymeter
    editing** (meter regions, §9); **copy/paste v2**
    (paste special, drum-piece filters and remapping, cross-instrument, fan-out).
-4. **Phase 2a Cloud songs: first paid release** (§14.1), including the free viewer. Placed here
-   because it only needs a capable editor, and it turns the project into something bands pay
-   for as early as possible.
-5. **M4 Interop & output:** MusicXML in/out, MIDI in/out, MSCZ import, PDF/print, parts,
-   stylesheets, layout controls (breaks, bars per line, page defaults), audio export.
-6. **M5 Sound v2:** guitar engine v2 (the rest of S4's tuning: the clean sound's "snarl", the
-   amped gap, sampled pick excitation; ADR 0005), SFZ, VSTi articulation maps, more built-in amps and cabinets
-   (a basic one ships in M1), freeze.
-7. **M6 Audio tracks:** multi-track import, alignment, sync points, automatic tempo detection
-   (§12.5).
-8. **Phase 2b Live:** presence, live co-editing, follow-me playback.
-9. **Phase 3 Recording & mixing** (§15).
+4. **M4 Interop & output** (moved before 2a, owner 2026-11-25): paper pages, print, PDF, PNG,
+   SVG, parts, stylesheet and design mode (breaks, bars per line, page defaults); MIDI in/out,
+   MusicXML in/out, ASCII tab, audio export, GP3/GP4, MSCZ, PowerTab and TablEdit import;
+   per-track notation choice; and the notation print needs (dynamics, tempo marks, text,
+   hairpins). Items N1–N8, V1–V6, F1–F14 in §17.1.
+5. **M4.5 Parity: notation and tools** (new, proposed): the rest of GP8's notation symbols and
+   effects, transposition, scale tool, assistants, chord library, instrument views and MIDI
+   input, speed trainer and the other practice tools, command palette, tuner (§17.1).
+6. **M5 Sound v2: sound for every instrument** (moved before 2a, owner 2026-11-25): guitar
+   engine v2 (the rest of S4's tuning: the clean sound's "snarl", the amped gap, sampled pick
+   excitation; ADR 0005), the instrument catalogue, shipped sound packs and simulated
+   instruments for every General MIDI family (§12.7), the sampler features they need, sound
+   automation, own effects and more amps and cabinets (a basic one ships in M1), plugin delay
+   compensation, VSTi articulation maps, freeze.
+7. **M6a Audio track, Guitar Pro level** (§12.5): one audio file with sync points. Then the
+   **parity gate** (§17.1).
+8. **Phase 2a Cloud songs: first paid release** (§14.1), including the free viewer. Until
+   2026-11-25 this stood after M3 "because it only needs a capable editor"; the owner moved it
+   behind the parity gate because the desktop app has to replace Guitar Pro first.
+9. **M6b Audio tracks v2:** many audio tracks, alignment, automatic tempo detection (§12.5).
+10. **Phase 2b Live:** presence, live co-editing, follow-me playback.
+11. **Phase 3 Recording & mixing** (§15).
 
 macOS is not on this list on purpose: it follows when a Mac is available or demand justifies it
 (§18).
 
 **Present from day one:** stable IDs + domain ops + CRDT store, the time model, the engine/UI
 command protocol, performance CI, licence check.
+
+### 17.1 Guitar Pro parity gap (2026-11-25, issue #97)
+
+**Why.** The owner wants the desktop app to be able to replace Guitar Pro completely *before*
+the first paid release: "proper sound and support for all instruments that Guitar Pro supports,
+via virtual instruments where possible to ship, or simulation" (owner, 2026-11-25). So M4
+(Interop & output) and M5 (Sound v2) move in front of Phase 2a (§1, "Recommended order"), and
+two milestones are added around them. This section lists what is missing, compared with Guitar
+Pro 8's manual and with what Taktloft has after M3. **Facts and sources:**
+[`knowledge/guitar-pro-feature-gap.md`](../knowledge/guitar-pro-feature-gap.md) (GP8 by manual
+chapter, and the check of our code and handbook); free instrument libraries:
+[`sound-content-licences`](../knowledge/sound-content-licences.md); simulation options:
+[`virtual-instruments`](../knowledge/virtual-instruments.md).
+
+**Milestones of the parity phase** (the *milestone names* M4.5 and M6a are proposals; see §21,
+question 9):
+
+| Milestone | Contents | Gap IDs |
+|---|---|---|
+| **M4 Interop & output** | Everything that gets a score out of or into Taktloft, and the notation that print needs: dynamics, tempo marks, text; paper pages, print, PDF/PNG/SVG, parts; stylesheet v1, design mode, breaks; MIDI, MusicXML, ASCII, audio export; GP3/4, MSCZ, PowerTab/TablEdit import; per-track notation choice | N1–N4, N6–N8, N22, V1–V6, F1–F14 |
+| **M4.5 Parity: notation and tools** (new) | The rest of GP8's notation symbols and effects; tools (transposition, scales, assistants, chord library); instrument views, MIDI input; practice tools (speed trainer, visual metronome); command palette; tuner | N5, N9–N21, N23, E1–E10, P1–P5, A3 |
+| **M5 Sound v2: sound for every instrument** | Guitar engine v2 (as before), plus the instrument catalogue, shipped sound packs and simulated instruments for every General MIDI family (§12.7), sound automation, effects, mixer parity | S1–S17, N13, N22 |
+| **M6a Audio track, Guitar Pro level** (split from M6) | One audio file with sync points, as GP8 | A1 |
+| **Parity gate** | Exit test below | all P1 |
+| **Phase 2a Cloud songs** | First paid release (§14.1) | |
+| **M6b Audio tracks v2** | Many audio tracks, automatic tempo detection (§12.5) | A2 |
+
+**Priorities.** **P1** = needed for the parity gate (a Guitar Pro user would stop using
+Taktloft without it). **P2** = should be built in that milestone, but may slip past Phase 2a
+without blocking it. **P3** = nice to have, or only if cheap. **No** = deliberately not built.
+
+**Parity gate (exit test, owner's check).** (1) `gpstat` over the whole private corpus lists
+nothing under "not imported" that has a P1 item; every file opens and *looks* like GP's page
+view (dynamics, tempo, text and the rest drawn). (2) Print, PDF, MIDI, MusicXML and audio
+export of the corpus songs open correctly in other programs. (3) Every track of every corpus
+song plays with a sound that belongs to its instrument family (no piano played by a guitar
+sound, no unrecognizable "strings"), listened to by the owner. (4) The owner writes one song
+from scratch in Taktloft without opening Guitar Pro.
+
+Status columns: ✔ done, ◐ partly, ✘ missing (checked in code and handbook, 2026-11-25).
+
+#### Notation and effects (N)
+
+| ID | Gap (Guitar Pro 8 has it) | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| N1 | Dynamics drawn (ppp to fff) and the stylesheet switch "hide dynamics" | ◐ played, not drawn | M4 | P1 |
+| N2 | Crescendo and decrescendo hairpins with a target dynamic, played | ✘ (fades only) | M4 | P1 |
+| N3 | Tempo marks drawn (♩ = 120), tempo text; fixed tempo | ✘ tempo only in the display and the lane | M4 | P1 |
+| N4 | Free text on a bar or beat | ✘ | M4 | P1 |
+| N5 | Fermata (short, medium, long) across all tracks, played as a pause; imported from GP | ✘ (importer skips it) | M4.5 | P1 |
+| N6 | Triplet-feel and free-time marks drawn, free time editable | ◐ in the model and played, not drawn | M4 | P2 |
+| N7 | Stroke arrows (brush, arpeggio, pick direction) drawn | ◐ stored and played, not drawn | M4 | P1 |
+| N8 | Per-track notation choice: standard, tab, slash, numbered, any combination; single or grand staff, split and merge staves | ◐ one global "standard above tab" switch | M4 | P1 |
+| N9 | Slash (rhythmic) notation, also in standard and drum staves | ✘ | M4.5 | P2 |
+| N10 | Numbered notation (Jianpu) | ✘ | later | P3 |
+| N11 | Clef changes (treble, bass, C3, C4, octave clefs) | ◐ clef per bar in the model, no UI | M4.5 | P2 |
+| N12 | Octave signs 8va, 8vb, 15ma, 15mb (drawn and played) | ✘ | M4.5 | P2 |
+| N13 | Transposing instruments (written and sounding pitch, per-track tonality) | ✘ | M5 | P1 |
+| N14 | Simile bars (single and double repeat sign) | ✘ | M4.5 | P2 |
+| N15 | Ornaments: upper and lower mordent, turn, inverted turn | ◐ trill only | M4.5 | P2 |
+| N16 | Nested and custom N-tuplets | ◐ one-level tuplets (3, 5, 7 in the palette) | M4.5 | P2 |
+| N17 | Accidentals: enharmonic change, forced and courtesy accidentals | ✘ | M4.5 | P2 |
+| N18 | Beaming and stems: stem direction, force, break and secondary break of beams, force groups | ✘ automatic only | M4.5 | P2 |
+| N19 | Fingering marks (left hand T1234/P1234, right hand pimac and others) and string numbers | ◐ chord fingering only | M4.5 | P2 |
+| N20 | Guitar effects: wide vibrato (hand and bridge), quarter-tone whammy, wah open/closed, rasgueado, golpe (finger, thumb), pick scrape, dead slap, legato slur mark | ✘ skipped on import | M4.5 | P2 (wah, dead slap: P3) |
+| N21 | Extended barre mark, timer (elapsed time) | ✘ | M4.5 | P3 |
+| N22 | Piano: grand staff with brace, sustain-pedal marks (played), piano fingering 1–5 | ◐ two separate staves, no pedal | M4 (brace), M5 (pedal) | P1 (brace), P2 |
+| N23 | Chord library: search, all chord types, alternative diagrams, name styles (classical, jazz, rock), transposed with the song | ◐ diagrams and names from notes | M4.5 | P2 |
+
+Already at parity (✔, not listed again): tab, standard and drum notation; four voices; durations
+to the 256th; ties, dots, rests, grace notes, one-level tuplets; palm mute, let ring, dead and
+ghost notes, hammer-on and pull-off, tapping, slides (all kinds), harmonics, bends, whammy bar,
+trills, tremolo picking, slap, pop, fades, accents, staccato; repeats, endings, jumps, sections;
+lyrics; chord diagrams; drum grid; swing and grooves (beyond GP); polymeter (beyond GP).
+
+#### Instruments and sound (S)
+
+| ID | Gap | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| S1 | Instrument catalogue: every instrument family GP offers (stringed, orchestra, drums, MIDI) with tunings, clefs, ranges, transposition; the Add Track window | ◐ five presets (electric, acoustic, bass, drums, piano) | M5 | P1 |
+| S2 | A fitting sound for every General MIDI family: pianos, e-pianos, organs, mallets, strings, ensembles, brass, reeds, pipes, synths, ethnic, percussive, effects (§12.7) | ◐ GM SoundFont only (MuseScore General) | M5 | P1 |
+| S3 | Guitar family: nylon, steel, 12-string, jazz, electric sitar; banjo, ukulele, mandolin | ◐ guitar engine plays acoustic and nylon without amp; no other string instruments | M5 | P1 |
+| S4 | Bass variants: fingered, picked, slap and pop, fretless, upright, 5 and 6 strings | ◐ one bass model, 5 strings fine | M5 | P2 |
+| S5 | Playing style per track (pick, fingers, picking, slap), palm-mute amount, accentuation, automatic let ring, automatic brush | ✘ ("later" in the inspector) | M5 | P2 |
+| S6 | Effect chain per track (GP: 6 slots, 11 guitar and 3 bass amps, 39 pedals) | ◐ three amp presets plus 8 plugin inserts | M5 | P2: own overdrive, delay, chorus, wah, compressor, EQ |
+| S7 | Sound library: browse by category, presets (GP: 265 signature sounds), save and copy user sounds | ✘ | M5 | P2 |
+| S8 | Sound-change automation (clean to distorted at the chorus); imported from GP | ✘ (importer skips "sound changes") | M5 | P1 |
+| S9 | Song mastering chain (GP: 3 of 14 studio effects: EQ, compressor, reverb) | ◐ plugins on the master only | M5 | P2 (built-in reverb, EQ, compressor) |
+| S10 | Drum mix: volume and pan per drum; stick or brush stroke; more kits | ◐ one kit, no per-drum mix | M5 | P2 |
+| S11 | Percussion sounds (congas, bongos, cowbell, shakers) | ◐ General MIDI stand-ins | M5 | P2 |
+| S12 | Per-track program (bank and program) choice for the GM sound; MIDI out to external synths (GP: 4 ports) | ✘ | M5 | P2 (program), P3 (MIDI out) |
+| S13 | Plugin delay compensation; articulation maps for third-party instruments | ✘ | M5 | P1 (PDC), P2 |
+| S14 | Sampler features the libraries need: sustain loops, release samples, round robins, keyswitches, controllers | ◐ drum-oriented SFZ subset | M5 | P1 |
+| S15 | Sample-pack management: download on demand, pinned, credits | ◐ kit ships in the installer | M5 | P1 |
+| S16 | Guitar engine v2 (the clean sound's "snarl", amped gap, sampled pick excitation) | ◐ ADR 0005 | M5 | P1 |
+| S17 | Mono/stereo and microphone positions of a sound bank; sound preview while playing | ✘ | later | P3 |
+
+#### Editing tools (E)
+
+| ID | Gap | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| E1 | Transposition: semitones, chromatic interval, diatonic; selection or all tracks; with chords and key | ✘ (tuning change only) | M4.5 | P1 |
+| E2 | Scale tool (over 1,000 scales, play, "find scales in selection") and scale diagrams | ✘ | M4.5 | P2 |
+| E3 | Assistants: Bar Arranger, Check Bar Duration, Automatic Finger Positioning, Move/Copy/Swap Voices, Let Ring and Palm Mute over a range | ◐ overfull bars are marked | M4.5 | P2 |
+| E4 | Instrument views: fretboard (also left-handed), keyboard, drum staff and MIDI views, enter by mouse | ◐ drum grid only | M4.5 | P2 |
+| E5 | MIDI input and beat-by-beat MIDI capture (keyboard, MIDI guitar) | ✘ | M4.5 | P2 |
+| E6 | Command palette (Ctrl+E) | ✘ | M4.5 | P2 |
+| E7 | Audio note settings: offset, duration, velocity per note | ◐ per-hit velocity (drums) | M4.5 | P3 |
+| E8 | Mouse selection like GP: drag the edges of a selection, triple-click a track | ◐ | M4.5 | P3 |
+| E9 | File protection (finalize, password for opening or editing) | ✘ | later | P3 |
+| E10 | Tuning presets and alternate-tuning dialog | ◐ per-string buttons | M4.5 | P3 |
+
+#### Views, layout and print (V)
+
+| ID | Gap | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| V1 | Paper pages: size, margins, page breaks, header and footer | ✘ page view is one continuous scroll | M4 | P1 |
+| V2 | Page modes (vertical, horizontal, grid, scroll) and screen modes | ◐ one horizontal line and one continuous page view | M4 | P2 |
+| V3 | Stylesheet: page and score format, systems and staves, header and footer, texts and fonts, about 40 notation switches; saved as default | ✘ | M4 | P1 (page, header and footer, the most used switches); rest P2 |
+| V4 | Design mode and breaks: bars per system, system and page breaks, bar widths, beat positions | ✘ | M4 | P1 (breaks, bars per line), P2 (dragging) |
+| V5 | Parts: print or export one track or a selection | ✘ | M4 | P1 |
+| V6 | Chord diagram size, position and style | ✘ | M4 | P2 |
+| V7 | Focus and unfocus a track; full-screen key | ◐ (own Focus layout) | later | P3 |
+
+#### Import, export, print (F)
+
+| ID | Gap | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| F1 | Print | ✘ | M4 | P1 |
+| F2 | PDF export | ✘ | M4 | P1 |
+| F3 | PNG and SVG export (resolution, selection, transparent background) | ✘ | M4 | P2 |
+| F4 | MIDI export and import (round-trip tested, §5.5) | ✘ | M4 | P1 |
+| F5 | MusicXML import and export | ✘ | M4 | P1 |
+| F6 | ASCII tab import and export | ◐ ASCII tab on the clipboard | M4 | P2 |
+| F7 | Audio export: WAV, FLAC, MP3, OGG, selection, per-track files, with or without metronome and count-in | ✘ (offline render exists for tests) | M4 | P1 |
+| F8 | GP3 and GP4 import (GP8 opens them) | ✘ ("later") | M4 | P1 |
+| F9 | PowerTab and TablEdit import | ✘ | M4 | P2 |
+| F10 | MuseScore import | ✘ | M4 | P2 |
+| F11 | Write GP7/8 files (so a band member with Guitar Pro can open our songs) | ✘ | M4 | P2, opt-in (§13) |
+| F12 | Batch converter | ✘ | M4 | P3 |
+| F13 | GP6 `.gpx` drum parts (the importer leaves them empty) | ✘ | M4 | P1 |
+| F14 | Everything else GP files hold that the importer skips (`gpstat` "not imported": sound changes, fermatas, hairpins, text, wah, fingering and so on) | ◐ | with N, S | P1 |
+
+#### Playback and practice (P)
+
+| ID | Gap | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| P1 | Speed trainer: start and end percent, repetitions, increment | ✘ | M4.5 | P1 |
+| P2 | Speed from 10 to 300 %, fixed BPM mode, + and - keys during playback | ◐ 25 to 150 % presets | M4.5 | P2 |
+| P3 | Fixed tempo that overrides tempo automation; decimal tempos and tempos below 30 bpm | ? tempo range unverified | M4.5 | P3 |
+| P4 | Visual metronome and countdown; count-in options (several bars, silent) | ◐ one-bar audible count-in | M4.5 | P2 |
+| P5 | Audio latency calibration between sound engines | ✘ (see S13) | M5 | P2 |
+
+#### Audio (A)
+
+| ID | Gap | Taktloft now | Milestone | Prio |
+|---|---|---|---|---|
+| A1 | Audio track, GP8 level: one file (MP3, M4A, WAV, FLAC, AIFF, OGG), manual sync points between entry and exit brackets, sync points to and from tempo automation, embedded in the song file, extract | ✘ | M6a | P1 |
+| A2 | Many audio tracks and automatic tempo detection (beyond GP, §5.4) | ✘ | M6b | P2 |
+| A3 | Polyphonic tuner (reads the instrument's strings from the track's tuning) | ✘ (needs audio input) | M4.5 | P2 |
+| A4 | Line-in: play a real guitar through a track's sound, with gain, gate, limiter | ✘ (shares the audio input of Phase 3) | Phase 3 | P3 |
+
+#### Other (O)
+
+| ID | Gap | Decision |
+|---|---|---|
+| O1 | Preferences: audio/MIDI devices and calibration, notation error checks, user info | with the features they configure (P2) |
+| O2 | Pinned recent files, welcome page | M4.5, P3 |
+| O3 | Fretlight guitar support | **No** (hardware niche) |
+| O4 | mySongBook (GP's paid song shop) | **No** (the opposite of our business model, §4.1) |
+| O5 | GP's proprietary RSE sound banks | **No**: replaced by §12.7 |
+| O6 | Activation and licence management | **No** (open source, §4.2) |
+
 
 ---
 
@@ -1728,7 +1974,9 @@ the file extension, so the code doesn't care what the product is called.
 
 | Risk | Impact | Mitigation |
 |---|---|---|
-| Scope: a GP8-level feature list is many person-years, and this is one developer | Never ships | Player first; strict milestones; paid release after M3 |
+| Scope: a GP8-level feature list is many person-years, and this is one developer | Never ships | Player first; strict milestones; since 2026-11-25 the paid release waits for the parity gate (§17.1), so the P1/P2/P3 split of the gap list is the scope control: P1 only before 2a, P2 may slip past it |
+| Parity first delays the first income (2026-11-25) | Months of work before anyone pays; motivation and cash | Every milestone ships a usable desktop app (a free release is possible after M4); the gate is four checks, not "everything"; the owner can move any item between P1 and P2 (§21 question 9) |
+| Sample libraries: licences, size, sound (M5) | A pack can't be shipped or sounds poor | Only CC0, MIT, CC-BY, public domain (§12.7); MuseScore General stays as the fallback; packs are downloads, each pinned and credited; listening test with the owner before each family is committed |
 | Code written faster than it can be reviewed | Hidden bugs, design drift | Tests, benchmarks and clippy as CI gates; an architecture decision record per spike; plain code style (§8) |
 | Guitar sound not convincing | Core promise fails | Spike S4 built the model; five blind tests closed the gap to GP8 to −1 to −13 points, and the owner accepted it (2026-11-16, ADR 0005); tuning continues in M5; fallback: sampled DI through our SFZ player and the same NAM chain; VSTi path; own NAM captures |
 | NAM amp models are expensive (~20 % of a 128-frame block each with `nam-rs`) | Few amped guitar tracks play live | NAM's C++ core, built in since S4: 3–5× cheaper, same output (ADR 0005); parallel track processing (§12.1); freeze; lighter models |
@@ -1781,6 +2029,20 @@ the file extension, so the code doesn't care what the product is called.
    sound good enough for bass, and the default bass stays Taktloft's own simulated bass
    (guitar engine). Users can still install any instrument plugin themselves (handbook
    how-to). The file extension is decided too: `.tlft` (question 1).
+
+9. **Parity phase, to confirm (issue #97, 2026-11-25).** The owner asked for M4 and M5 before
+   2a and for "full Guitar Pro capability". Claude's reading, which the owner may cut or widen:
+   (a) a new milestone **M4.5** for the notation and tools that are neither interop nor sound;
+   (b) **M6a**, GP8's single audio track with sync points, also before 2a (GP8 has one; the
+   plan listed audio tracks as GP parity, §5.4), with many tracks and tempo detection staying
+   after 2a as M6b; (c) the priorities P1/P2/P3 and the "No" list of §17.1 (Fretlight,
+   mySongBook, RSE banks, activation); (d) the four-point parity gate; (e) whether a **free
+   release** after M4 (before M5) is wanted.
+10. **Where do sound packs live?** M5 needs a download host for several hundred MB to some GB of
+    packs (§12.7), as for the Rock Kit's release asset (§12.6): GitHub release assets while the
+    repository is private, or the website later.
+11. **Listening session for piano, strings and brass** (first step of M5): which free sets are
+    good enough, and for which families a simulation is wanted instead (§12.7).
 
 Resolved 2026-11-20: UI redesign direction: mockup A, **Studio**, built, plus a **Focus**
 layout (mockup B's idea) for practising and basic editing; colours from one user-picked accent
