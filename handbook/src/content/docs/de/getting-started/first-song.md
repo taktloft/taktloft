@@ -44,10 +44,10 @@ Taktloft merkt sich, wo der Inspektor ist und ob er offen ist. In der Liste gehe
 
 Der Song erscheint in einer langen waagrechten Zeile. Jede Spur mit Tabulatur zeigt die Tabs,
 Notenschrift und Schlagzeug werden ebenfalls gezeichnet. Dazu kommen Wiederholungszeichen mit
-„×3“, Klammern („1.“, „2.“), Sprünge (Segno, Coda, D.C., D.S., Fine), Haltebögen und Bindebögen,
+„×3“, Volten („1.“, „2.“), Sprünge (Segno, Coda, D.C., D.S., Fine), Haltebögen und Bindebögen,
 Hammer-ons und Pull-offs („H“, „P“ über der Tab), Slides, Triolen- und andere
-Tuplet-Klammern, Vorschlagnoten, Bendings („full“, „½“), Vibrato, Palm Mute (P.M.), Let Ring,
-Flageoletts, tote Noten (x), Geisternoten in Klammern und Akzente. Außerdem gezeichnet:
+N-tolen-Klammern, Vorschlagnoten, Bendings („full“, „½“), Vibrato, Palm Mute (P.M.), Let Ring,
+Flageoletts, Dead Notes (x), Ghost Notes in Klammern und Akzente. Außerdem gezeichnet:
 Tremolopicking (Balken am Notenhals, auch an den Rhythmushälsen der Tab), Triller („tr“), Slap,
 Pop und Tap („S“, „P“, „T“), Einblenden, Ausblenden und Lautstärke-Swells (als Gabel) und die
 Ausschläge des Tremolohebels mit ihrer Größe („-full“) und Akkordnamen mit ihren
@@ -80,7 +80,7 @@ Vertippt? <kbd>Strg</kbd>+<kbd>Z</kbd> macht es rückgängig, <kbd>Strg</kbd>+<k
 :::note
 Speichern mit <kbd>Strg</kbd>+<kbd>S</kbd>: Ein Guitar-Pro-Song wird als Taktloft-Datei gespeichert,
 das Original bleibt unverändert ([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
-Mehr zu Noten, Notenwerten, Pausen, Bindungen und Effekten: [Tabulatur eingeben](/de/how-to/enter-tab/).
+Mehr zu Noten, Notenwerten, Pausen, Haltebögen und Effekten: [Tabulatur eingeben](/de/how-to/enter-tab/).
 Alle Tastenkürzel stehen in der [Tastenkürzel-Referenz](/de/reference/keyboard-shortcuts/).
 :::
 

@@ -2,13 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Die Bereiche anordnen
-description: Die Bereiche um die Noten ein- und ausblenden, verschieben und abreißen.
+description: Die Bereiche um die Partitur ein- und ausblenden, verschieben und abreißen.
 sidebar:
   order: 4
 ---
 
-Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen rund um die Noten,
-und **Fokus**, nur mit den Noten (siehe [die Fokus-Ansicht](#die-fokus-ansicht) unten). Im
+Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen rund um die Partitur,
+und **Fokus**, nur mit der Partitur (siehe [die Fokus-Ansicht](#die-fokus-ansicht) unten). Im
 Studio:
 
 - Die **Titelleiste** oben enthält die Tabs deiner offenen Songs, den Namen des Songs, den
@@ -21,9 +21,9 @@ Studio:
 - Die **Leiste** am linken Rand hat einen Knopf für jeden Bereich: Er leuchtet, solange der
   Bereich zu sehen ist. Ein Klick zeigt den Bereich (oder holt seinen Reiter nach vorne), ein
   Klick auf einen leuchtenden Knopf blendet ihn aus. In einem schmalen Fenster macht die
-  Leiste den Noten Platz; das Menü Ansicht und die Tasten unten erreichen weiterhin jeden
+  Leiste der Partitur Platz; das Menü Ansicht und die Tasten unten erreichen weiterhin jeden
   Bereich.
-- Die Noten in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
+- Die Partitur in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
 
 - Das **Schlagzeug-Raster** liegt als Reiter beim Mischpult unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
 - Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
@@ -36,7 +36,7 @@ Studio:
   oder über das Menü Ansicht, dann liegt er ebenfalls als Reiter beim Mischpult:
   [Automation](/de/how-to/automation/).
 
-Die Noten bleiben immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
+Die Partitur bleibt immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
 Wunsch anordnen; Taktloft merkt sich die Anordnung.
 
 ## Die Spurübersicht
@@ -72,15 +72,15 @@ Tastaturbelegung funktionieren):
 
 Eine Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im
-Bereich ist, verschwindet er wieder, und der Fokus geht zurück zu den Noten. In einem Bereich
-führt auch <kbd>Esc</kbd> zurück zu den Noten. <kbd>Strg</kbd>+<kbd>F6</kbd> setzt den Fokus von
+Bereich ist, verschwindet er wieder, und der Fokus geht zurück zur Partitur. In einem Bereich
+führt auch <kbd>Esc</kbd> zurück zur Partitur. <kbd>Strg</kbd>+<kbd>F6</kbd> setzt den Fokus von
 den Noten weiter zu jedem sichtbaren Bereich, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd>
 geht zurück.
 
 ## Einen Bereich verschieben
 
 Mit der Maus ziehst du den Reiter eines Bereichs und lässt ihn am linken, rechten, oberen oder
-unteren Rand der Noten oder eines anderen Bereichs los: Eine farbige Fläche zeigt, wohin er
+unteren Rand der Partitur oder eines anderen Bereichs los: Eine farbige Fläche zeigt, wohin er
 kommt. Lässt du ihn in der Mitte eines anderen Bereichs los, teilen sich beide den Platz als
 Reiter (zum Beispiel Palette und Inspektor an einer Stelle). Zieh die Linie zwischen zwei Flächen, um ihre Größe zu ändern. Die Noten selbst lassen
 sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
@@ -88,8 +88,8 @@ sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
 Mit der Tastatur nutzt du das Menü **Ansicht**. Unter der Liste der Bereiche gilt **Verschieben
 nach** für den Bereich, den du zuletzt benutzt hast:
 
-- **Links**, **Rechts**, **Unten**, **Oben** dockt ihn an diesem Rand der Noten an.
-- **Schwebend im Fenster** hebt ihn als kleines Fenster über die Noten, das du ziehen und in der
+- **Links**, **Rechts**, **Unten**, **Oben** dockt ihn an diesem Rand der Partitur an.
+- **Schwebend im Fenster** hebt ihn als kleines Fenster über die Partitur, das du ziehen und in der
   Größe ändern kannst.
 - **Eigenes Fenster** öffnet ihn in einem eigenen Fenster (siehe unten).
 
@@ -118,12 +118,12 @@ beschrieben.
 
 Zum Üben und für schnelle Änderungen wechselst du zu **Fokus**: mit dem Schalter
 **Studio | Fokus** in der Titelleiste, **Ansicht** → **Fokus-Ansicht** oder <kbd>F7</kbd>. Die
-Noten füllen das Fenster, und die Transportleiste behält, was du zum Üben brauchst: Abspielen,
+Die Partitur füllt das Fenster, und die Transportleiste behält, was du zum Üben brauchst: Abspielen,
 die Anzeige, **Schleife**, **Metronom**, **Einzähler**, das Tempo, Rückgängig, die Ansicht und
-den Zoom. Zwei kleine Leisten schweben über den Noten:
+den Zoom. Zwei kleine Leisten schweben über der Partitur:
 
 - **Spuren**, oben rechts: Klicke eine Spur an, um nur sie zu sehen, oder **Alle Spuren**.
-- Unten die üblichen Notenwerte (Halbe bis Sechzehntel), Punkt, Triole, Pause und
+- Unten die üblichen Notenwerte (Halbe bis Sechzehntel), Punktierung, Triole, Pause und
   Haltebogen, dazu Palm Mute, Let Ring, Hammer-on/Pull-off, Slide, Bend und Vibrato. Sie
   funktionieren wie die [Bearbeitungspalette](/de/how-to/enter-tab/), und die Tasten wirken
   weiter in den Noten.

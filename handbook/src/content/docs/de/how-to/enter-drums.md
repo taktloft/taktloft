@@ -23,7 +23,7 @@ Instrument umbelegen, zum Beispiel die geschlossene Hi-Hat auf das Ride.
 ## Das Schlagzeug-Raster
 
 Der Bereich **Schlagzeug-Raster** (Menü **Ansicht** oder <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd>)
-zeigt eine Schlagzeugspur als Raster: eine Zeile pro Schlagzeugklang, eine Spalte pro Schritt
+zeigt eine Schlagzeugspur als Raster: eine Reihe pro Schlagzeugklang, eine Spalte pro Schritt
 des Takts. Er liegt unten als Reiter beim Mixer und erscheint von selbst, wenn der Cursor zum
 ersten Mal auf eine Schlagzeugzeile kommt. Er folgt dem Takt des Cursors.
 

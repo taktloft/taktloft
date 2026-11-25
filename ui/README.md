@@ -42,6 +42,17 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `messages/en.json`, `messages/de.json` | The message catalog: English is the source, German follows. No user-visible text outside it (plan §18.1). Paraglide compiles it into `src/paraglide/` (generated, git-ignored) on every build; `npm run i18n` does it alone |
 | `src/i18n.ts` | `m.<message>(…)` for the UI code, and choosing the language from the browser's |
 
+### German glossary for translators
+
+Use the music terms German guitarists use; the full table with sources is in
+[`knowledge/german-music-terminology.md`](../knowledge/german-music-terminology.md). Short form:
+Dead Note (gedämpfte Note, never "Tote Note"), Ghost Note, Palm Mute, Ausklingen lassen,
+Bending, Slide, Tapping, Flageolett (natürlich, künstlich), Pinch Harmonic, Haltebogen (tie),
+Punktierung (dot), Triole and N-tole (tuplet), Pause (rest), Takt, Schlag (beat), Taktart,
+Tonart, Notensystem (staff), Partitur (score), Volta (alternate ending), Zur Coda, Akkorddiagramm,
+Einzähler, Spur, Stimme, Stimmung, Kapodaster. The handbook must name buttons exactly as the
+catalog does.
+
 ## Scripts (Chromium via Playwright)
 
 Run `tools/devserver` first (the demo song unless a file is given). They use the Chromium at

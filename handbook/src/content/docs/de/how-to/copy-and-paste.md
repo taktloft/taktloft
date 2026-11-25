@@ -9,23 +9,23 @@ description: Auswählen, kopieren, ausschneiden, überschreibend einfügen, eins
 
 - <kbd>Umschalt</kbd>+<kbd>←</kbd> <kbd>→</kbd> erweitern die Auswahl um einen Schlag,
   <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> <kbd>→</kbd> um einen Takt,
-  <kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> auf die Zeile darüber oder darunter.
+  <kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> auf das Notensystem darüber oder darunter.
 - Ein Rechteck aufziehen oder Umschalt+Klick ([Maus](/de/how-to/edit-with-the-mouse/)).
 - <kbd>Strg</kbd>+<kbd>A</kbd> wählt den ganzen Song, <kbd>Esc</kbd> hebt die Auswahl auf.
 
-Die Auswahl wird auf den Zeilen gezeigt, die sie umfasst. Die Schleife nutzt ihre Takte
+Die Auswahl wird auf den Notensystemen gezeigt, die sie umfasst. Die Schleife nutzt ihre Takte
 ([Schleife](/de/getting-started/play/)).
 
 ## Kopieren, Ausschneiden und Einfügen
 
 <kbd>Strg</kbd>+<kbd>C</kbd> kopiert die Auswahl, <kbd>Strg</kbd>+<kbd>X</kbd> schneidet sie
-aus (der Inhalt wird zu Pausen), <kbd>Strg</kbd>+<kbd>V</kbd> fügt am Cursor ein. Die erste
-kopierte Zeile geht auf die Zeile des Cursors, die weiteren auf die Zeilen darunter.
-Schlagzeug lässt sich nicht auf Saiten oder Noten einfügen und umgekehrt; diese Zeilen werden
+aus (der Inhalt wird zu Pausen), <kbd>Strg</kbd>+<kbd>V</kbd> fügt am Cursor ein. Das erste
+kopierte Notensystem geht auf das Notensystem des Cursors, die weiteren auf die Notensysteme darunter.
+Schlagzeug lässt sich nicht auf Saiten oder Noten einfügen und umgekehrt; diese Notensysteme werden
 mit einer Meldung übersprungen. Zwischen zwei Saiteninstrumenten bleiben die Bünde unverändert
 (Saite und Bund bleiben), auch wenn die Stimmung abweicht; Noten auf einer Saite, die das Ziel
 nicht hat, etwa Saite 5 auf einem Bass mit vier Saiten, entfallen, und Taktloft sagt, wie
-viele. Eine Zeile mit Saiten und eine mit Tasten werden nach der Tonhöhe umgewandelt.
+viele. Ein Notensystem mit Saiten und eines mit Tasten werden nach der Tonhöhe umgewandelt.
 [Inhalte einfügen](#inhalte-einfügen) kann stattdessen die Tonhöhe beibehalten.
 
 Taktloft legt die Noten auch als ASCII-Tabulatur in die Zwischenablage des Systems, sodass du
@@ -69,7 +69,7 @@ Taktloft merkt sich deine Wahl, bis du das Fenster schließt.
   vorhandenen Noten, an Ort und Stelle, und ignorieren den Modus und die Eigenschaften der Takte:
   - **Nur den Rhythmus:** die Notenwerte und Pausen der Kopie, mit deinen Noten. Die Noten, die
     im Ziel klingen, gehen der Reihe nach auf die klingenden Schläge der Kopie und beginnen von
-    vorn, wenn die Kopie mehr hat; eine Note, die in der Kopie an die davor gebunden ist, bleibt
+    vorn, wenn die Kopie mehr hat; eine Note, die in der Kopie mit einem Haltebogen an die davor gebunden ist,
     daran gebunden. Eine Pause der Kopie ist eine Pause. Ein Ziel ohne Noten wird zu Pausen.
   - **Nur Tonhöhen und Bünde:** die Noten der Kopie auf dem eigenen Rhythmus des Ziels, der
     Reihe nach. Das Ziel behält Notenwerte, Pausen, Effekte und Dynamik; die Noten der Kopie
@@ -87,9 +87,9 @@ Taktloft merkt sich deine Wahl, bis du das Fenster schließt.
   ein. Eine Kopie, die nur ein Teil eines Takts ist, wird bis zum Ende des letzten Takts
   wiederholt.
 - **In diese Spuren einfügen:** die angekreuzten Spuren, der Reihe nach. Vorgabe sind die Spur
-  des Cursors und so viele danach, wie die Kopie Zeilen hat, wie beim einfachen Einfügen. Eine
-  Kopie mit einer Zeile geht in jede angekreuzte Spur zugleich (auffächern); eine mit mehreren
-  gibt ihre erste Zeile an die erste angekreuzte Spur, die zweite an die zweite und so weiter.
+  des Cursors und so viele danach, wie die Kopie Notensysteme hat, wie beim einfachen Einfügen. Eine
+  Kopie mit einem Notensystem geht in jede angekreuzte Spur zugleich (auffächern); eine mit mehreren
+  gibt ihr erstes Notensystem an die erste angekreuzte Spur, die zweite an die zweite und so weiter.
 - **Schlagzeug-Instrumente** (bei einer Schlagzeug-Kopie). Die Instrumente der Kopie stehen in
   einer Liste: Nimm das Häkchen weg, um eines auszulassen. Verschmelzen hält jedes Instrument
   getrennt, ein Hi-Hat-Muster auf einem Groove aus Bassdrum und Snare kommt also hinzu. Beim
@@ -103,7 +103,7 @@ Taktloft merkt sich deine Wahl, bis du das Fenster schließt.
   auf verschiedenen Saiten. Eine Note, die die Saiten des Ziels nicht erreichen, zu tief oder zu
   hoch, rückt um ganze Oktaven in den Bereich, und Taktloft sagt, wie viele es verschoben hat.
   **Um Oktaven verschieben** verschiebt vorher alle Tonhöhen, zum Beispiel eine Oktave tiefer
-  für ein Gitarrenriff auf dem Bass. Eine gebundene Note bleibt auf ihrer Saite.
+  für ein Gitarrenriff auf dem Bass. Eine Note mit Haltebogen bleibt auf ihrer Saite.
 
 Schlagzeug und Melodieinstrumente tauschen nie Noten aus. Abschnitte über alle Spuren
 beschreibt [Verdoppeln](#verdoppeln).

@@ -13,12 +13,12 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>Leertaste</kbd> | Ab dem Takt des Cursors abspielen oder anhalten ([Mehr](/de/getting-started/play/)) |
-| <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund. Auf einer Schlagzeugzeile sind die Ziffern die General-MIDI-Schlagzeugnummer ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund. Auf einem Schlagzeug-Notensystem sind die Ziffern die General-MIDI-Schlagzeugnummer ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Note unter dem Cursor löschen, oder die Noten der Auswahl ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>←</kbd> | Voriger Schlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>→</kbd> | Nächster Schlag; nach dem letzten Schlag eines nicht vollen Takts der Endplatz, an dem Tippen einen Schlag anfügt ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>↑</kbd> | Saite darüber, dann die Zeile darüber ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>↓</kbd> | Saite darunter, dann die Zeile darunter ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>↑</kbd> | Saite darüber, dann das Notensystem darüber ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>↓</kbd> | Saite darunter, dann das Notensystem darunter ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>←</kbd> | Voriger Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>→</kbd> | Nächster Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Pos1</kbd> | Erster Schlag des Takts ([Mehr](/de/how-to/enter-tab/)) |
@@ -27,11 +27,11 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>Ende</kbd> | Ende des Songs ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>←</kbd> | Auswahl um einen Schlag nach links erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl um einen Schlag nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Umschalt</kbd>+<kbd>↑</kbd> | Auswahl auf die Zeile darüber erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Auswahl auf die Zeile darunter erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Umschalt</kbd>+<kbd>↑</kbd> | Auswahl auf das Notensystem darüber erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Auswahl auf das Notensystem darunter erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> | Auswahl um einen Takt nach links erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl um einen Takt nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Zeilen ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
 | <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Mehr](/de/getting-started/views/)) |
@@ -49,9 +49,9 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>0</kbd> | Zurück zur Standard-Notengröße ([Mehr](/de/getting-started/settings/)) |
 | <kbd>+</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>-</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>.</kbd> | Notenwert punktieren (nochmal: Punkt entfernen) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>.</kbd> | Notenwert punktieren (nochmal: Punktierung entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>T</kbd> | Triole machen (nochmal: entfernen) ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>T</kbd> | Note an die vorige binden, oder diese Note kopieren und binden ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>T</kbd> | Haltebogen zur vorigen Note setzen, oder diese Note kopieren und mit Haltebogen verbinden ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>R</kbd> | Den Schlag zur Pause machen, oder am Endplatz eine Pause anfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Einfg</kbd> | Eine Pause vor dem Cursor einfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>Entf</kbd> | Den Schlag oder die ausgewählten Schläge löschen und die Lücke schließen ([Mehr](/de/how-to/enter-tab/)) |
@@ -63,8 +63,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>4</kbd> | Stimme 4 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>X</kbd> | Tote (gedämpfte) Note ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>G</kbd> | Geisternote ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>H</kbd> | Hammer-on oder Pull-off zur nächsten Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>S</kbd> | Slide: Shift-Slide, dann Legato-Slide, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
@@ -72,7 +72,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>L</kbd> | Liedtext eingeben: Silben eintippen, eine pro Note ([Mehr](/de/how-to/lyrics/)) |
-| <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Diagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
+| <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Akkorddiagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
 | <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>D</kbd> | Abschlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>U</kbd> | Aufschlag ([Mehr](/de/how-to/enter-tab/)) |
