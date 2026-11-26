@@ -883,7 +883,10 @@ fn a_selection_of_single_notes_changes_only_those_notes() {
         .unwrap();
     let chosen = notes_on_string(&engine, string);
     assert!(!chosen.is_empty());
-    let all = beats(&engine, 0, 0, 0).iter().map(|b| b.notes.len()).sum::<usize>();
+    let all = beats(&engine, 0, 0, 0)
+        .iter()
+        .map(|b| b.notes.len())
+        .sum::<usize>();
     assert!(all > chosen.len(), "the bar has other notes too");
     let on = cursor(&engine, 0, 0, 0, Some(0), 0);
     let mut palm = EditCommand {
@@ -938,7 +941,10 @@ fn beat_commands_on_single_notes_change_the_beats_that_hold_them() {
             continue;
         };
         if id == held {
-            assert_ne!(now.duration.dots, duration.dots, "the beat of the note changed");
+            assert_ne!(
+                now.duration.dots, duration.dots,
+                "the beat of the note changed"
+            );
         } else {
             assert_eq!(now.duration, duration, "the other beats stay");
         }
@@ -955,7 +961,11 @@ fn copying_single_notes_keeps_the_rhythm_and_only_those_notes() {
     copy(&mut engine, &wanted);
     let clip = engine.clipboard.as_ref().unwrap();
     let voice = &clip.staves[0].voices[0];
-    assert_eq!(voice.len(), count, "every beat of the window, for the rhythm");
+    assert_eq!(
+        voice.len(),
+        count,
+        "every beat of the window, for the rhythm"
+    );
     assert_eq!(voice.iter().map(|(_, b)| b.notes.len()).sum::<usize>(), 1);
 }
 

@@ -1373,7 +1373,12 @@ fn the_inspector_sets_note_properties_only_on_the_selected_notes() {
     let chosen = notes[0].id;
     let mut target = bars_selection(&engine, 0, 0);
     target["selection"]["notes"] = json!([chosen.to_string()]);
-    set(&mut engine, target.clone(), json!({"noteEffects": {"palmMute": true}})).unwrap();
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"noteEffects": {"palmMute": true}}),
+    )
+    .unwrap();
     let after = score(&engine);
     for note in after.tracks[0].staves[0].bars[0].voices[0]
         .beats
