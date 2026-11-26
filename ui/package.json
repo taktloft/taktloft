@@ -19,6 +19,7 @@
     "test:sound": "node scripts/sound.mjs",
     "test:playback": "node scripts/playback.mjs",
     "test:automation": "node scripts/automation.mjs",
+    "test:scroll": "node scripts/scroll.mjs",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --no-emit-readme --no-emit-prettier-ignore --silent"
   },
   "devDependencies": {

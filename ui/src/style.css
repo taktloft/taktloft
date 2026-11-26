@@ -735,6 +735,129 @@ input:focus-visible,
   display: none;
 }
 
+/* The score's scrollbars (src/scrollbars.ts): thin, over the canvas, wider under the pointer.
+   The thumb's size and place come from --size and --position (fractions of the track). */
+.score-scrollbar {
+  --thick: 12px;
+  --min-thumb: 28px;
+  position: absolute;
+  z-index: 2;
+  touch-action: none;
+  outline: none;
+}
+
+#score-scroll-x {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: var(--thick);
+}
+
+#score-scroll-x.beside-vertical {
+  right: var(--thick);
+}
+
+#score-scroll-y {
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--thick);
+}
+
+.score-scrollbar[hidden] {
+  display: none;
+}
+
+.score-scrollbar .thumb {
+  --length: max(var(--min-thumb), calc(var(--size, 1) * 100%));
+  position: absolute;
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--text) 32%, transparent);
+  transition:
+    background-color 0.12s,
+    height 0.12s,
+    width 0.12s;
+}
+
+#score-scroll-x .thumb {
+  bottom: 3px;
+  height: 5px;
+  width: var(--length);
+  left: calc((100% - var(--length)) * var(--position, 0));
+}
+
+#score-scroll-y .thumb {
+  right: 3px;
+  width: 5px;
+  height: var(--length);
+  top: calc((100% - var(--length)) * var(--position, 0));
+}
+
+.score-scrollbar:hover,
+.score-scrollbar.dragging {
+  background: color-mix(in srgb, var(--page) 70%, transparent);
+}
+
+#score-scroll-x:hover .thumb,
+#score-scroll-x.dragging .thumb,
+#score-scroll-x:focus-visible .thumb {
+  height: 8px;
+  bottom: 2px;
+}
+
+#score-scroll-y:hover .thumb,
+#score-scroll-y.dragging .thumb,
+#score-scroll-y:focus-visible .thumb {
+  width: 8px;
+  right: 2px;
+}
+
+.score-scrollbar:hover .thumb {
+  background: color-mix(in srgb, var(--text) 50%, transparent);
+}
+
+.score-scrollbar.dragging .thumb,
+.score-scrollbar:focus-visible .thumb {
+  background: var(--primary);
+}
+
+.score-scrollbar:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--primary-text);
+}
+
+/* During playback, after the user scrolled away: back to the play cursor. */
+#follow-playback {
+  position: absolute;
+  z-index: 3;
+  right: 24px;
+  bottom: 24px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 14px 0 10px;
+  height: 34px;
+  border: 1px solid var(--primary-hover);
+  border-radius: 999px;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-weight: 600;
+  box-shadow: 0 4px 14px color-mix(in srgb, var(--text) 25%, transparent);
+  cursor: pointer;
+}
+
+#follow-playback:hover {
+  background: var(--primary-hover);
+}
+
+#follow-playback:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 2px;
+}
+
+#follow-playback[hidden] {
+  display: none;
+}
+
 #settings-panel {
   position: fixed;
   z-index: 10;

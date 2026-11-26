@@ -89,6 +89,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const canvas = document.getElementById("score") as HTMLCanvasElement;
   const dropOverlay = document.getElementById("drop-overlay") as HTMLElement;
   const holder = document.getElementById("score-holder");
+  const scoreExtras = ["score-scroll-x", "score-scroll-y", "follow-playback"]
+    .map((id) => document.getElementById(id))
+    .filter((element) => element !== null);
   const elements = new Map<string, HTMLElement>();
   const places = new Map<string, Place>();
   const unavailable = new Set<string>();
@@ -138,7 +141,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   function createContent(id: string, name: string): IContentRenderer {
     if (name === SCORE_ID) {
       const element = panelElement(id, m.panelScore());
-      element.append(canvas, dropOverlay);
+      // The canvas and what is drawn over it (drop overlay, scrollbars, follow button).
+      element.append(canvas, dropOverlay, ...scoreExtras);
       return { element, init: () => undefined };
     }
     const def = panelDefinition(name);
