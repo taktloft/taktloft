@@ -70,7 +70,8 @@ Geisternote, <kbd>W</kbd> Vibrato, <kbd>H</kbd> Hammer-on oder Pull-off, <kbd>S<
 <kbd>K</kbd> Tremolo Picking, <kbd>D</kbd> Abschlag, <kbd>U</kbd> Aufschlag. Dynamik steht in
 der Palette. Haben alle gewählten Noten den Effekt schon, entfernt die Taste ihn bei allen.
 <kbd>B</kbd> setzt ein Bending von einem Ganzton; andere Bendings (Pre-Bend, Release, ¼ bis 3
-Töne) und der Whammy-Bar stehen im [Inspektor](/de/getting-started/inspector/#bendings-und-whammy-bar).
+Töne) und der Whammy-Bar stehen im [Inspektor](/de/getting-started/inspector/#bendings-und-whammy-bar);
+<kbd>Umschalt</kbd>+<kbd>B</kbd> öffnet den [Bending-Editor](/de/how-to/edit-bends/), der ein Bending Punkt für Punkt formt.
 
 ## Takte
 

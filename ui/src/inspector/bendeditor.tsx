@@ -351,11 +351,14 @@ function CurveEditor(props: {
     const view = dialog?.ownerDocument.defaultView ?? window;
     const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
     const width = 400 * zoom;
-    if (!props.anchor) return { left: "50%", top: "15%", transform: "translateX(-50%)" };
+    const height = dialog.offsetHeight * zoom;
+    if (!props.anchor) {
+      return { left: "50%", top: `${Math.max(4, (view.innerHeight - height) / 2) / zoom}px`, transform: "translateX(-50%)" };
+    }
     const rect = props.anchor.getBoundingClientRect();
-    // Beside the inspector, on the score's side; below the button when there is no room.
+    // Beside the inspector, on the score's side, and inside the window.
     const left = rect.left - width - 8 >= 4 ? rect.left - width - 8 : Math.max(4, Math.min(rect.left, view.innerWidth - width - 4));
-    const top = Math.max(4, Math.min(rect.top - 120, view.innerHeight - 520 * zoom));
+    const top = Math.max(4, Math.min(rect.top - height / 2, view.innerHeight - height - 4));
     return { left: `${left / zoom}px`, top: `${top / zoom}px` };
   };
   const [style, setStyle] = createSignal<Record<string, string>>({});

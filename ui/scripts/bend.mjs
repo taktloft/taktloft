@@ -28,7 +28,8 @@ function check(name, ok, detail) {
 }
 const settle = () => page.evaluate(() => window.taktloft.view.settled());
 const inspect = () => page.evaluate(() => window.taktloft.editorApi.inspect());
-const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const sorted = (x) => (x && typeof x === "object" ? Object.fromEntries(Object.keys(x).sort().map((k) => [k, x[k]])) : x);
+const same = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
 const near = (points, want) =>
   Array.isArray(points) &&
   points.length === want.length &&

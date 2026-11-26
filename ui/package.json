@@ -14,6 +14,7 @@
     "test:editing": "node scripts/editing.mjs",
     "test:session": "node scripts/session.mjs",
     "test:inspector": "node scripts/inspector.mjs",
+    "test:bend": "node scripts/bend.mjs",
     "test:panels": "node scripts/panels.mjs",
     "test:layout": "node scripts/layout.mjs",
     "test:sound": "node scripts/sound.mjs",

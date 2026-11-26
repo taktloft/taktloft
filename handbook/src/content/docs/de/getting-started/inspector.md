@@ -83,12 +83,15 @@ zeigt die Vorgabe, die die Note hat; eine Kurve, die zu keiner passt, etwa aus e
 Guitar-Pro-Datei, heißt *Eigene Kurve* und behält ihre Form, bis du eine andere Vorgabe wählst.
 *Keine* entfernt das Bending. Das Kontrollkästchen **Ganzton-Bending** (und die Taste
 <kbd>B</kbd> in der [Palette](/de/how-to/enter-tab/#die-bearbeitungspalette)) setzt weiterhin
-ein Bending von einem Ganzton und lässt ein vorhandenes unverändert.
+ein Bending von einem Ganzton und lässt ein vorhandenes unverändert. **Bending bearbeiten…**
+(oder <kbd>Umschalt</kbd>+<kbd>B</kbd>) öffnet den [Bending-Editor](/de/how-to/edit-bends/), in
+dem du die Kurve Punkt für Punkt formst.
 
 Der Bereich **Schläge** hat dasselbe für den Whammy-Bar, der zum ganzen Schlag gehört und alle
 seine Noten bewegt: *Dive* (nach unten, am Ende gehalten), *Dip* (nach unten und wieder hoch),
 *Halten* (unten gehalten) und *Release* (von unten zurück zur Ruhe), mit einer Weite von ½ bis
-2½ Tönen. Dives und Dips gehen nach unten. Beides wird in den Noten gezeichnet und gespielt
+2½ Tönen. Dives und Dips gehen nach unten. **Whammy-Bar bearbeiten…** öffnet denselben Editor
+für den Whammy-Bar des Schlags. Beides wird in den Noten gezeichnet und gespielt
 ([Techniken, die du hörst](/de/getting-started/play/#techniken-die-du-hörst)).
 
 <kbd>Esc</kbd> führt zurück zu den Noten. Wie jeden Bereich kannst du den Inspektor
