@@ -8,6 +8,8 @@
 // layout. Needs `tools/devserver` with the demo song.
 //
 //   node scripts/docking.mjs [URL] [--shots DIR]
+//
+// With --shots, screenshots go to DIR/98/ and DIR/105/ (DIR: docs/design/issues).
 
 import { chromium } from "playwright-core";
 
@@ -113,9 +115,9 @@ const overlay = () =>
     });
     return el ? el.getBoundingClientRect().toJSON() : null;
   });
-async function shot(name, clip) {
+async function shot(name, clip, on = page) {
   if (!shots) return;
-  await page.screenshot({ path: `${shots}/${name}.png`, ...(clip ? { clip } : {}) });
+  await on.screenshot({ path: `${shots}/${name}.png`, ...(clip ? { clip } : {}) });
 }
 
 // ---- #98: corner handles --------------------------------------------------------------------
@@ -138,10 +140,11 @@ async function shot(name, clip) {
   if (corner) {
     await page.mouse.move(corner.x, corner.y);
     await settle(500);
-    await shot("corner-handle", { x: corner.x - 160, y: corner.y - 110, width: 320, height: 220 });
+    await shot("98/corner-handle", { x: corner.x - 160, y: corner.y - 110, width: 320, height: 220 });
     await page.mouse.down();
     await page.mouse.move(corner.x + 20, corner.y - 20, { steps: 4 });
     await page.mouse.move(corner.x + 50, corner.y - 40, { steps: 6 });
+    await shot("98/corner-drag", { x: corner.x - 110, y: corner.y - 150, width: 320, height: 220 });
     check((await page.evaluate(() => getComputedStyle(document.body).cursor)) === "move", "the cursor stays the four-way one while dragging");
     await page.mouse.up();
     await settle();
@@ -168,7 +171,11 @@ await settle(500);
   const paletteWidth = (await groupOf("palette")).w;
   // The inspector to the score's top edge: no area there yet, so a new one.
   const s = await pointIn("score", 0.5, 0.04);
-  const shown = await dragTab("inspector", s, overlay);
+  const shown = await dragTab("inspector", s, async () => {
+    const box = await overlay();
+    await shot("105/drop-score-top");
+    return box;
+  });
   check(shown !== null, "dragging onto the score's top edge shows a drop overlay");
   check((await placeOf("inspector")) === "top", "and docks the panel at the top");
   // To the bottom: the area with the mixer is there, so a tab of it.
@@ -194,7 +201,7 @@ await settle(500);
     const r = g.getBoundingClientRect();
     return { x: r.x + r.width - 30, y: r.y + r.height / 2 };
   });
-  await dragTab("inspector", strip);
+  await dragTab("inspector", strip, () => shot("105/drop-as-tab", { x: 500, y: 380, width: 780, height: 420 }));
   const g = await groupOf("inspector");
   check(g.panels.includes("mixer") && g.panels.length >= 3, "dropped next to the mixer's tabs it opens as a tab there");
   check((await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.activePanel.id)) === "inspector", "the dropped panel is the tab in front");
@@ -207,14 +214,18 @@ await settle(500);
 {
   // The inspector below the palette.
   const target = await pointIn("palette", 0.5, 0.95);
-  const shown = await dragTab("inspector", target, overlay);
+  const shown = await dragTab("inspector", target, async () => {
+    const box = await overlay();
+    await shot("105/drop-split-below", { x: 0, y: 60, width: 700, height: 740 });
+    return box;
+  });
   check(shown !== null, "the bottom edge of the palette shows an overlay");
-  await shot("drop-overlay-side-split", null);
+
   const p = await groupOf("palette");
   const i = await groupOf("inspector");
   check(p.id !== i.id && Math.abs(p.x - i.x) < 3 && i.y >= p.y + p.h - 3, "dropped there, the inspector sits below the palette (a split at the left)");
   check((await areaCount("left")) === 2, "the left area has two panels");
-  await shot("side-split", { x: 0, y: 0, width: 640, height: 800 });
+  await shot("105/side-split", { x: 0, y: 0, width: 640, height: 800 });
   // The palette's left or right edge: no columns at the side.
   for (const [fx, fy, what] of [[0.04, 0.5, "left"], [0.96, 0.5, "right"]]) {
     const before = (await groups()).length;
@@ -354,6 +365,8 @@ if (popup) {
   await settle();
   await dropInPopup("drumgrid", "mixer", 0.5, 0.95);
   const four = await windowGroups();
+  await settle(300);
+  await shot("105/window-two-by-two", null, popup);
   check(four.length === 4, `the window splits up to two by two (${four.length} panels)`);
   const fifth = await page.evaluate(() => window.taktloft.dock.show("automation"));
   await settle();
