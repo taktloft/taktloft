@@ -48,12 +48,24 @@ Bereichs. Darüber stehen die Abschnitte (Intro, Strophe, …) und die Taktnumme
 dem Cursor ist umrandet, und während der Song spielt, markiert eine bernsteinfarbene Linie den
 Takt, der gerade klingt.
 
-Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur. Jede Zeile hat auch ein
-kleines Mischpult: **M** (stumm), **S** (solo), einen Lautstärkeregler (ein Doppelklick setzt
-ihn auf 0 dB) und, während der Song spielt, eine Pegelanzeige (grün, bernsteinfarben bei hohem
-Pegel, rot kurz vor dem Übersteuern). Es sind dieselben Einstellungen wie im
-[Mischpult](/de/getting-started/play/#spuren-mischen); ein Klick auf den Namen einer Spur zeigt
-ihre Einstellungen im Inspektor.
+Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur: Die Noten scrollen zu
+diesem Takt und zum Notensystem der Spur. Ein Klick auf den Namen einer Spur springt zu dieser
+Spur in dem Takt, in dem der Cursor steht, und zeigt ihre Einstellungen im Inspektor. Ist die
+Spur in den Noten ausgeblendet, wird sie wieder eingeblendet.
+
+Um Takte auszuwählen, ziehe über sie, auch über mehrere Spuren, oder klicke einen Takt an und
+dann mit <kbd>Umschalt</kbd> einen anderen. Das ist dieselbe Auswahl wie in den Noten (dort wird
+sie ebenfalls gezeigt): <kbd>L</kbd> spielt sie in der Schleife, <kbd>Strg</kbd>+<kbd>C</kbd>
+kopiert sie und so weiter. Ein Klick ohne <kbd>Umschalt</kbd> hebt sie auf.
+
+Das Auge links in jeder Zeile blendet die Spur in den Noten ein oder aus, wie die Spurliste im
+Inspektor. Mindestens eine Spur bleibt sichtbar. Ausgeblendete Spuren sind in der Übersicht
+abgedunkelt.
+
+Jede Zeile hat auch ein kleines Mischpult: **M** (stumm), **S** (solo), einen Lautstärkeregler
+(ein Doppelklick setzt ihn auf 0 dB) und, während der Song spielt, eine Pegelanzeige (grün,
+bernsteinfarben bei hohem Pegel, rot kurz vor dem Übersteuern). Es sind dieselben Einstellungen
+wie im [Mischpult](/de/getting-started/play/#spuren-mischen).
 
 ## Ein- und ausblenden
 

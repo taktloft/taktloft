@@ -42,11 +42,21 @@ plain grey tile where it rests. The grid stretches to the width of the panel. Th
 (Intro, Verse, …) are named above it, with the bar numbers. The bar with the cursor is
 outlined, and while the song plays an amber line marks the bar that sounds.
 
-Click a bar to put the cursor there, on that track. Each row also has a small mixer: **M**
-(mute), **S** (solo), a volume slider (a double-click sets it to 0 dB) and, while the song
-plays, a level meter (green, amber at loud levels, red near clipping). They are the same
-settings as in the [mixer](/getting-started/play/#mix-the-tracks); click a track's name to
-show its settings in the inspector.
+Click a bar to put the cursor there, on that track: the score scrolls to that bar and that
+track's staff. Click a track's name to go to that track in the bar the cursor is in, and to show
+its settings in the inspector. If the track is hidden in the score, it is shown again.
+
+To select bars, drag over them, across tracks too, or click a bar and then <kbd>Shift</kbd>+click
+another. The selection is the one the score uses (it is drawn there as well), so
+<kbd>L</kbd> loops it, <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it and so on. A click without
+<kbd>Shift</kbd> clears it.
+
+The eye at the left of each row shows or hides the track in the score, like the track list in
+the inspector. At least one track stays visible. Hidden tracks are dimmed in the overview.
+
+Each row also has a small mixer: **M** (mute), **S** (solo), a volume slider (a double-click
+sets it to 0 dB) and, while the song plays, a level meter (green, amber at loud levels, red near
+clipping). They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
 
 ## Show and hide
 

@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Track overview: a click on a bar or a track's name now also scrolls the score to that track,
+  dragging or <kbd>Shift</kbd>+click selects bars across tracks (loop, copy and so on work on it),
+  and an eye on each track shows or hides it in the score
+  ([The track overview](/getting-started/panels/#the-track-overview)).
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
