@@ -172,3 +172,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
     box-shadow: 0 0 0 2px transparent;
   }
 }
+
+/* The start page has no song to search: the field steps aside (its place stays). */
+body[data-landing="true"] #search-open {
+  visibility: hidden;
+}
