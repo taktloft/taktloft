@@ -25,7 +25,7 @@ function check(ok, what) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const api = async (path) => await (await page.request.get(new URL(path, url).href)).json();
 const post = (path) => page.request.post(new URL(path, url).href);
@@ -245,3 +245,10 @@ if (failures > 0) {
   process.exit(1);
 }
 console.log("transport checks passed");
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}
