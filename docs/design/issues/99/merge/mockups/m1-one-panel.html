@@ -1,0 +1,273 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issues #99 and #106, merge M1 "One panel": the edit palette becomes the inspector's Note
+     tab; the palette column on the left is gone. Also the global search (Ctrl+K) over it.
+     States: ?state=note | more | mixed | bar | search | prefix | empty -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Merge M1: one panel</title>
+    <link rel="stylesheet" href="../../mockups/base.css" />
+    <link rel="stylesheet" href="merge.css" />
+  </head>
+  <body data-states="note more mixed bar search prefix empty" data-bg="nopalette">
+    <script>
+      window.BG = { mixed: "select" };
+    </script>
+
+    <div class="titlesearch" data-hide="search prefix empty">
+      <i data-i="search"></i><b>Demo</b><span>Search commands, settings, bars, tracks…</span><kbd>Ctrl K</kbd>
+    </div>
+
+    <div class="panel">
+      <div class="scopes">
+        <div data-hide="bar" class="on"><i data-i="note"></i>Note</div>
+        <div data-show="bar"><i data-i="note"></i>Note</div>
+        <div data-show="bar" class="on"><i data-i="bar"></i>Bar 1</div>
+        <div data-hide="bar"><i data-i="bar"></i>Bar 1</div>
+        <div><i data-i="guitar"></i>Track</div>
+        <div><i data-i="song"></i>Song</div>
+      </div>
+      <div class="where" data-hide="mixed">
+        <b>Guitar 1</b><i data-i="right"></i>Bar 1<i data-i="right"></i>Beat 3<i data-i="right"></i>String 6
+        <span style="margin-left: auto" class="faint">Alt+1–4</span>
+      </div>
+      <div class="where" data-show="mixed">
+        <b>Guitar 1</b><i data-i="right"></i>Bar 1<i data-i="right"></i>Beats 3–8
+        <span class="count">6 beats · 18 notes</span>
+      </div>
+
+      <!-- Actions that are not properties of the note: one row. -->
+      <div class="actions" data-hide="bar">
+        <span class="act ghost" title="Insert beat (Insert)"><i data-i="plus"></i>Beat</span>
+        <span class="act ghost" title="Delete beat (Shift+Delete)"><i data-i="minus"></i>Beat</span>
+        <span class="sep"></span>
+        <span class="act" title="Copy"><i data-i="copy"></i></span>
+        <span class="act" title="Cut"><i data-i="scissors"></i></span>
+        <span class="act" title="Paste"><i data-i="paste"></i></span>
+        <span class="act" style="min-width: 14px; padding: 0; margin-left: -4px" title="Paste: insert, merge, special…"><i data-i="down"></i></span>
+      </div>
+      <div class="actions" data-show="bar">
+        <span class="act ghost"><i data-i="insert"></i>Insert</span>
+        <span class="act ghost"><i data-i="trash"></i>Delete</span>
+        <span class="act ghost"><i data-i="dup"></i>Duplicate</span>
+        <span class="sep"></span>
+        <span class="act" title="Copy"><i data-i="copy"></i></span>
+        <span class="act" title="Paste"><i data-i="paste"></i></span>
+      </div>
+
+      <!-- NOTE TAB -->
+      <div class="scroll" data-hide="bar">
+        <div class="h">Note value<span class="rule"></span><kbd>−</kbd><kbd>+</kbd></div>
+        <div class="tiles" style="--cols: 7">
+          <span class="tile"><span class="glyph">&#xE1D2;</span></span>
+          <span class="tile"><span class="glyph">&#xE1D3;</span></span>
+          <span class="tile"><span class="glyph">&#xE1D5;</span></span>
+          <span class="tile on"><span class="glyph">&#xE1D7;</span></span>
+          <span class="tile"><span class="glyph">&#xE1D9;</span></span>
+          <span class="tile"><span class="glyph">&#xE1DB;</span></span>
+          <span class="tile"><span class="glyph">&#xE1DD;</span></span>
+          <span class="tile">•</span><span class="tile">••</span><span class="tile">3</span><span class="tile">5</span><span class="tile">7</span>
+          <span class="tile"><span class="glyph" style="top: 2px">&#xE4E5;</span></span><span class="tile">⌒</span>
+        </div>
+
+        <div style="display: grid; grid-template-columns: 1fr 2fr; gap: 10px">
+          <div>
+            <div class="h">Voice<span class="rule"></span></div>
+            <div class="tiles" style="--cols: 4">
+              <span class="tile on">1</span><span class="tile">2</span><span class="tile">3</span><span class="tile">4</span>
+            </div>
+          </div>
+          <div>
+            <div class="h">Strum<span class="rule"></span></div>
+            <div class="tiles" style="--cols: 2">
+              <span class="tile">↓ Down</span><span class="tile">↑ Up</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="h">Dynamic<span class="rule"></span><span class="lnk" data-show="mixed">mixed</span></div>
+        <div class="tiles" style="--cols: 8" data-hide="mixed">
+          <span class="tile"><span class="dyn">&#xE52A;</span></span><span class="tile"><span class="dyn">&#xE52B;</span></span>
+          <span class="tile"><span class="dyn">&#xE520;</span></span><span class="tile"><span class="dyn">&#xE52C;</span></span>
+          <span class="tile on"><span class="dyn">&#xE52D;</span></span><span class="tile"><span class="dyn">&#xE522;</span></span>
+          <span class="tile"><span class="dyn">&#xE52F;</span></span><span class="tile"><span class="dyn">&#xE530;</span></span>
+        </div>
+        <div class="tiles" style="--cols: 8" data-show="mixed">
+          <span class="tile"><span class="dyn">&#xE52A;</span></span><span class="tile"><span class="dyn">&#xE52B;</span></span>
+          <span class="tile"><span class="dyn">&#xE520;</span></span><span class="tile"><span class="dyn">&#xE52C;</span></span>
+          <span class="tile mixed"><span class="dyn">&#xE52D;</span><sup>4</sup></span><span class="tile mixed"><span class="dyn">&#xE522;</span><sup>2</sup></span>
+          <span class="tile"><span class="dyn">&#xE52F;</span></span><span class="tile"><span class="dyn">&#xE530;</span></span>
+        </div>
+
+        <div class="h">Technique<span class="rule"></span></div>
+        <div class="tiles" style="--cols: 4">
+          <span class="tile on" data-hide="mixed">P.M.</span>
+          <span class="tile mixed" data-show="mixed">P.M.<sup>3/6</sup></span>
+          <span class="tile" data-hide="mixed">Let ring</span>
+          <span class="tile on" data-show="mixed">Let ring</span>
+          <span class="tile">Dead</span><span class="tile">Ghost</span>
+          <span class="tile">H / P</span>
+          <span class="tile on" data-hide="mixed">Slide</span>
+          <span class="tile" data-show="mixed">Slide</span>
+          <span class="tile">Bend</span><span class="tile">Vibrato</span>
+          <span class="tile">Accent</span><span class="tile">Harm.</span><span class="tile">Trem.</span>
+          <span class="tile more" data-hide="more">More<i data-i="down"></i></span>
+          <!-- More… opened in place (#106): the rest of the techniques, then Less. -->
+          <span class="tile" data-show="more">Tapped</span>
+          <span class="tile" data-show="more">Tied</span>
+          <span class="tile" data-show="more">Staccato</span>
+          <span class="tile" data-show="more">Tenuto</span>
+          <span class="tile" data-show="more">Heavy acc.</span>
+          <span class="tile" data-show="more">Art. harm.</span>
+          <span class="tile" data-show="more">Pinch harm.</span>
+          <span class="tile" data-show="more">Pre-bend</span>
+          <span class="tile" data-show="more">Release</span>
+          <span class="tile" data-show="more">Whammy</span>
+          <span class="tile" data-show="more">Dip</span>
+          <span class="tile more" data-show="more">Less<i data-i="up"></i></span>
+        </div>
+
+        <!-- Details: rows for what is on, plus the always-useful ones. -->
+        <div class="h">Details<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow hl" data-hide="mixed">
+            <span class="label"><span class="dot"></span>Slide</span>
+            <div class="seg"><span class="on">Shift</span><span>Legato</span></div>
+          </div>
+          <div class="prow">
+            <span class="label">Bend</span>
+            <div class="ctl"><span class="select" data-hide="mixed">None</span><span class="select" data-show="mixed">mixed</span><span class="act ghost">Edit… <kbd>⇧B</kbd></span></div>
+          </div>
+        </div>
+        <div style="margin-top: 6px">
+          <div class="more2"><i data-i="right"></i>Harmonic, whammy, grace<span class="value">none</span></div>
+          <div class="more2"><i data-i="right"></i>Chord<span class="value">E5</span></div>
+          <div class="more2"><i data-i="right"></i>Lyrics<span class="value">line 1: “Up”</span></div>
+        </div>
+        <p class="hint" style="margin-top: 8px" data-show="mixed">
+          A click on a dashed tile gives it to all 6 beats; a second click takes it from all.
+          The count says how many have it.
+        </p>
+      </div>
+
+      <!-- BAR TAB -->
+      <div class="scroll" data-show="bar">
+        <div class="h">Signatures<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow"><span class="label">Time</span><div class="pair"><span class="field num">4</span>/<span class="field num">4</span><span class="select" style="flex: 1; margin-left: 6px">Presets</span></div></div>
+          <div class="prow"><span class="label">Key</span><span class="select">E minor (1♯)</span></div>
+          <div class="prow"><span class="label">Applies to</span><div class="seg"><span class="on">From here</span><span>This bar</span></div></div>
+        </div>
+        <div class="h">Tempo and section<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow"><span class="label">Tempo</span><div class="pair"><span class="field num" style="width: 64px">112</span><span class="muted">bpm</span></div></div>
+          <div class="prow hl"><span class="label"><span class="dot"></span>Section</span><div style="display: grid; grid-template-columns: 40px 1fr 30px; gap: 4px"><span class="field">A</span><span class="field">Intro</span><span class="act ghost" title="Remove the section"><i data-i="x"></i></span></div></div>
+          <div class="prow"><span class="label">Triplet feel</span><span class="select">None</span></div>
+        </div>
+        <div class="h">Repeats and jumps<span class="rule"></span></div>
+        <div class="stack">
+          <div class="tiles" style="--cols: 3"><span class="tile">‖: Start</span><span class="tile">End :‖</span><span class="tile">Double bar</span></div>
+          <div class="prow"><span class="label">Ending</span><span class="select">–</span></div>
+          <div class="prow"><span class="label">Mark</span><span class="select">None</span></div>
+          <div class="prow"><span class="label">Jump</span><span class="select">None</span></div>
+        </div>
+        <div style="margin-top: 8px">
+          <div class="more2"><i data-i="right"></i>Groove of section A<span class="value">off</span></div>
+          <div class="more2"><i data-i="right"></i>Meter of this track<span class="value">song's 4/4</span></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Callouts -->
+    <div class="callout" data-show="note" style="left: 870px; top: 112px"><span class="n">1</span><b>One panel.</b> The edit palette is now the inspector's <b>Note</b> tab (F2 and F6 both open it). The palette's column on the left goes to the score.</div>
+    <div class="callout" data-show="note" style="left: 870px; top: 196px"><span class="n">2</span><b>Actions</b> that change no property (insert or delete a beat, copy, cut, paste) sit in one row above the properties. Undo and redo stay in the toolbar.</div>
+    <div class="callout" data-show="note" style="left: 870px; top: 330px"><span class="n">3</span><b>What the note has is in the primary colour</b> (#106): eighth, voice 1, <i>mf</i>, palm mute, slide.</div>
+    <div class="callout" data-show="note" style="left: 870px; top: 560px"><span class="n">4</span><b>Details only when they matter:</b> the slide's kind shows because Slide is on; Bend opens the bend editor. Rare ones fold to one line with their value.</div>
+
+    <div class="callout" data-show="more" style="left: 870px; top: 420px"><span class="n">1</span><b>More ▾ opens in place</b> (#106): the technique group slides down and shows every remaining technique, then <b>Less ▴</b>. No jump to another panel. Taktloft remembers open or closed.</div>
+    <div class="callout" data-show="more" style="left: 870px; top: 600px"><span class="n">2</span>The details move down with it; nothing else changes place.</div>
+
+    <div class="callout" data-show="mixed" style="left: 870px; top: 112px"><span class="n">1</span><b>A selection</b> says what it holds: 6 beats, 18 notes.</div>
+    <div class="callout" data-show="mixed" style="left: 870px; top: 300px"><span class="n">2</span><b>Same for all:</b> solid primary (eighth, voice 1, let ring). <b>Mixed:</b> dashed, half filled, with how many have it (<i>mf</i> 4, <i>f</i> 2, palm mute 3 of 6).</div>
+    <div class="callout" data-show="mixed" style="left: 870px; top: 560px"><span class="n">3</span><b>Alt+drag</b> (single notes): note settings reach only those notes; beat settings (value, dynamic, strum) their beats, and the heading says so: “Note value · 4 beats”.</div>
+
+    <div class="callout" data-show="bar" style="left: 870px; top: 112px"><span class="n">1</span><b>Bar tab</b> takes the palette's bar tools: insert, delete, duplicate as actions; time and key signature, section as properties.</div>
+    <div class="callout" data-show="bar" style="left: 870px; top: 330px"><span class="n">2</span>The section is a property: on (primary dot) with its letter and name, × removes it.</div>
+
+    <!-- GLOBAL SEARCH -->
+    <div class="scrim" data-show="search prefix empty"></div>
+
+    <div class="gs" data-show="search">
+      <div class="gs-input"><i data-i="search"></i><span>bar 17<span class="caret"></span></span><kbd>Esc</kbd></div>
+      <div class="gs-filters">
+        <span class="on">All</span><span>Commands<code>&gt;</code></span><span>Settings<code>@</code></span><span>Bars, sections<code>:</code></span><span>Tracks<code>#</code></span><span>Handbook<code>?</code></span>
+      </div>
+      <div class="gs-list">
+        <div class="gs-group">Go to</div>
+        <div class="gs-item sel"><i data-i="goto"></i><span class="t"><mark>Bar 17</mark></span><span class="crumb">C Odd part · Guitar 2 in 7/8</span><span class="r"><span class="enter">Scroll to it <i data-i="enter" class="ic"></i></span></span></div>
+        <div class="gs-item"><i data-i="flag"></i><span class="t">Section C Odd part</span><span class="crumb">bars <mark>17</mark>–24</span></div>
+        <div class="gs-group">Commands</div>
+        <div class="gs-item"><i data-i="cmd"></i><span class="t">Insert <mark>bar</mark></span><span class="crumb">before the cursor's bar, in all tracks</span><span class="r"><kbd>Ctrl</kbd><kbd>Insert</kbd></span></div>
+        <div class="gs-item"><i data-i="cmd"></i><span class="t">Delete <mark>bar</mark></span><span class="crumb">in all tracks</span><span class="r"><kbd>Ctrl</kbd><kbd>Delete</kbd></span></div>
+        <div class="gs-item"><i data-i="cmd"></i><span class="t">Duplicate <mark>bar</mark>s</span><span class="crumb">after the last selected</span><span class="r"><kbd>Ctrl</kbd><kbd>D</kbd></span></div>
+        <div class="gs-group">Settings</div>
+        <div class="gs-item"><i data-i="sliders"></i><span class="t">Time signature</span><span class="crumb">Inspector<span class="sepc">›</span><mark>Bar</mark><span class="sepc">›</span>Signatures</span><span class="r"><span class="val">4/4</span></span></div>
+        <div class="gs-item"><i data-i="sliders"></i><span class="t">Section</span><span class="crumb">Inspector<span class="sepc">›</span><mark>Bar</mark><span class="sepc">›</span>Tempo and section</span><span class="r"><span class="val">A Intro</span></span></div>
+        <div class="gs-group">Panels</div>
+        <div class="gs-item"><i data-i="panel"></i><span class="t">Track overview</span><span class="crumb">Panel · shows every track's <mark>bar</mark>s</span><span class="r"><kbd>F9</kbd></span></div>
+        <div class="gs-group">Handbook</div>
+        <div class="gs-item"><i data-i="book"></i><span class="t">Arrange sections</span><span class="crumb">How-to · duplicate, move and delete <mark>bar</mark>s and sections</span><span class="r"><i data-i="out" class="ic"></i></span></div>
+        <div class="gs-item"><i data-i="book"></i><span class="t">Repeats, endings and jumps</span><span class="crumb">How-to</span><span class="r"><i data-i="out" class="ic"></i></span></div>
+      </div>
+      <div class="gs-foot"><span><kbd>↑</kbd><kbd>↓</kbd>choose</span><span><kbd>Enter</kbd>run, go or open</span><span><kbd>Tab</kbd>next group</span><span><kbd>Esc</kbd>close</span><span style="margin-left: auto">Type <b>&gt; @ : # ?</b> to search one kind</span></div>
+    </div>
+
+    <div class="gs" data-show="prefix">
+      <div class="gs-input"><i data-i="search"></i><span class="prefix">@ Settings</span><span>acc<span class="caret"></span></span><kbd>Esc</kbd></div>
+      <div class="gs-filters">
+        <span>All</span><span>Commands<code>&gt;</code></span><span class="on">Settings<code>@</code></span><span>Bars, sections<code>:</code></span><span>Tracks<code>#</code></span><span>Handbook<code>?</code></span>
+      </div>
+      <div class="gs-list">
+        <div class="gs-group">Inspector</div>
+        <div class="gs-item sel"><i data-i="sliders"></i><span class="t"><mark>Acc</mark>ent</span><span class="crumb">Inspector<span class="sepc">›</span>Note<span class="sepc">›</span>Technique</span><span class="r"><span class="val">off</span><span class="enter">Show <i data-i="enter" class="ic"></i></span></span></div>
+        <div class="gs-item"><i data-i="sliders"></i><span class="t">Heavy <mark>acc</mark>ent</span><span class="crumb">Inspector<span class="sepc">›</span>Note<span class="sepc">›</span>Technique (More)</span><span class="r"><span class="val">off</span></span></div>
+        <div class="gs-group">Preferences</div>
+        <div class="gs-item"><i data-i="gear"></i><span class="t"><mark>Acc</mark>ent colour</span><span class="crumb">Settings (gear in the title bar)</span><span class="r"><span class="swatch" style="background: var(--primary)"></span><span class="val">Blue</span></span></div>
+      </div>
+      <div class="gs-foot"><span><kbd>↑</kbd><kbd>↓</kbd>choose</span><span><kbd>Enter</kbd>open the Note tab, focus Accent</span><span><kbd>Backspace</kbd>remove @</span><span><kbd>Esc</kbd>close</span></div>
+    </div>
+
+    <div class="gs" data-show="empty" lang="de">
+      <div class="gs-input"><i data-i="search"></i><span class="caret"></span><span class="ph">Befehle, Einstellungen, Takte, Spuren und Handbuch durchsuchen</span><kbd>Esc</kbd></div>
+      <div class="gs-filters">
+        <span class="on">Alle</span><span>Befehle<code>&gt;</code></span><span>Einstellungen<code>@</code></span><span>Takte, Abschnitte<code>:</code></span><span>Spuren<code>#</code></span><span>Handbuch<code>?</code></span>
+      </div>
+      <div class="gs-list">
+        <div class="gs-group">Zuletzt verwendet</div>
+        <div class="gs-item sel"><i data-i="sliders"></i><span class="t">Taktart</span><span class="crumb">Inspektor<span class="sepc">›</span>Takt<span class="sepc">›</span>Vorzeichen</span><span class="r"><span class="val">4/4</span><span class="enter">Zeigen <i data-i="enter" class="ic"></i></span></span></div>
+        <div class="gs-item"><i data-i="goto"></i><span class="t">Takt 17</span><span class="crumb">C Odd part</span></div>
+        <div class="gs-item"><i data-i="cmd"></i><span class="t">Ganzton-Bending</span><span class="crumb">Befehl</span><span class="r"><kbd>B</kbd></span></div>
+        <div class="gs-item"><i data-i="guitar"></i><span class="t">Spur Bass</span><span class="crumb">Bass, 4 Saiten</span></div>
+        <div class="gs-item"><i data-i="gear"></i><span class="t">Größe der Oberfläche</span><span class="crumb">Einstellungen</span><span class="r"><span class="val">100 %</span></span></div>
+        <div class="gs-group">Bedienfelder</div>
+        <div class="gs-item"><i data-i="panel"></i><span class="t">Mischpult</span><span class="crumb">Bedienfeld</span><span class="r"><kbd>F8</kbd></span></div>
+        <div class="gs-item"><i data-i="panel"></i><span class="t">Spurübersicht</span><span class="crumb">Bedienfeld</span><span class="r"><kbd>F9</kbd></span></div>
+        <div class="gs-group">Tipp</div>
+        <div class="gs-item" style="color: var(--muted)"><i data-i="search"></i><span class="t"><b>&gt;</b> Befehle · <b>@</b> Einstellungen · <b>:17</b> Takt 17 · <b>:B</b> Abschnitt B · <b>#bass</b> Spur · <b>?</b> Handbuch</span></div>
+      </div>
+      <div class="gs-foot"><span><kbd>↑</kbd><kbd>↓</kbd>auswählen</span><span><kbd>Enter</kbd>ausführen, hingehen, öffnen</span><span><kbd>Esc</kbd>schließen</span></div>
+    </div>
+
+    <div class="callout up" data-show="search" style="left: 390px; top: 592px; max-width: 320px"><span class="n">1</span><b>Ctrl+K</b> or a click on the title bar. One list, grouped: go to, commands with their keys, settings with their place, panels, handbook.</div>
+    <div class="callout up" data-show="search" style="left: 730px; top: 592px; max-width: 330px"><span class="n">2</span><b>Enter</b> on a bar or section scrolls there and puts the cursor on its first beat; on a command runs it; on a setting opens its tab and focuses it; on a handbook page opens it.</div>
+    <div class="callout up" data-show="prefix" style="left: 390px; top: 300px; max-width: 320px"><span class="n">1</span><b>Prefixes</b> narrow to one kind: <b>&gt;</b> commands, <b>@</b> settings, <b>:</b> bars and sections (<b>:17</b>, <b>:verse</b>), <b>#</b> tracks, <b>?</b> handbook.</div>
+    <div class="callout up" data-show="prefix" style="left: 730px; top: 300px; max-width: 330px"><span class="n">2</span>“Accent” is a technique and a colour: the place in grey tells them apart. Values show beside each setting.</div>
+    <div class="callout up" data-show="empty" style="left: 390px; top: 498px; max-width: 360px"><span class="n">1</span><b>Empty:</b> recently used results and a reminder of the prefixes. Everything is in the message catalog, so German works as English (here German).</div>
+
+    <script src="frame.js"></script>
+  </body>
+</html>
