@@ -25,7 +25,7 @@ function check(ok, what) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const frame = () => page.evaluate(() => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve))));
@@ -260,3 +260,10 @@ if (failures > 0) {
   process.exit(1);
 }
 console.log("scroll checks passed");
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

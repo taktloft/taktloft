@@ -37,7 +37,7 @@ await context.addInitScript(() => {
 const page = await context.newPage();
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const settle = (ms = 400) => page.waitForTimeout(ms);
 await settle(500);
@@ -401,3 +401,10 @@ check(errors.length === 0, `no page errors${errors.length ? `: ${errors[0]}` : "
 await browser.close();
 console.log(failed === 0 ? "all checks passed" : `${failed} checks failed`);
 process.exit(failed === 0 ? 0 : 1);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}
