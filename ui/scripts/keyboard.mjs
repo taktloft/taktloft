@@ -18,7 +18,7 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const cdp = await page.context().newCDPSession(page);
 
@@ -144,3 +144,10 @@ for (const r of results) {
 console.log(`${results.length - failed} of ${results.length} passed`);
 await browser.close();
 process.exit(failed ? 1 : 0);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

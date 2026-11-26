@@ -1,18 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The toolbar's Open button and the menu of recent songs (desktop app only: a browser has
-// no paths to remember).
+// The toolbar's New and Open buttons and the menu of recent songs (the menu in the desktop
+// app only; the start page lists the recent songs everywhere).
 
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Icon } from "./icon";
 import { m } from "./i18n";
+import type { RecentFile } from "./transport";
 
 export interface OpenButtonsProps {
+  /** A new, empty song in a new tab. */
+  onNew: () => void;
   /** Shows the open dialog. */
   onOpen: () => void;
-  /** Recent songs' paths, the last first; null where there are none (browser). */
-  recent: (() => Promise<string[]>) | null;
+  /** Recent songs, the last first; null where the menu isn't shown (browser). */
+  recent: (() => Promise<RecentFile[]>) | null;
   onOpenRecent: (path: string) => void;
 }
 
@@ -31,7 +34,8 @@ export function OpenButtons(props: OpenButtonsProps) {
 
   async function show(): Promise<void> {
     if (!props.recent) return;
-    setItems(await props.recent());
+    // Files that are gone are left out here; the start page shows them.
+    setItems((await props.recent()).filter((f) => f.exists).map((f) => f.path));
     // Fixed position: the toolbar clips what overflows it.
     const rect = button.getBoundingClientRect();
     // The toolbar is zoomed (the interface size setting); fixed coordinates are in its units.
@@ -92,7 +96,11 @@ export function OpenButtons(props: OpenButtonsProps) {
 
   return (
     <>
-      <button type="button" id="open" class="icon-button" title={m.openTooltip()} aria-label={m.open()} onClick={() => props.onOpen()}>
+      <button type="button" id="new" title={m.newSongTooltip()} aria-label={m.newSong()} onClick={() => props.onNew()}>
+        <Icon name="file-plus" />
+        <span class="button-label">{m.newShort()}</span>
+      </button>
+      <button type="button" id="open"class="icon-button" title={m.openTooltip()} aria-label={m.open()} onClick={() => props.onOpen()}>
         <Icon name="folder-open" />
       </button>
       <Show when={props.recent}>

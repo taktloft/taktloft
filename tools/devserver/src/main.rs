@@ -16,9 +16,17 @@
 //!                                  parameter), then a new view as /api/view
 //! GET  /api/start                  the song opened at start: {"name": …, "error": null,
 //!                                  "restored": bool, "restored_songs": n,
-//!                                  "missing": [names]}; with
-//!                                  `--session-dir`, the song and view of the last session
-//!                                  (unsaved changes from its journal) come back first
+//!                                  "missing": [names]}. Without a file (and `--demo`) the
+//!                                  window starts with no songs: the UI shows the start page
+//! GET  /api/last-session           the songs of the last session (`--session-dir`) that can
+//!                                  be restored: {"songs": [{"name","kind","unsaved"}]}
+//! POST /api/songs/restore          restores them in tabs: the tabs, plus "missing": [names]
+//! POST /api/songs/demo             the demo song in a new tab: the tabs
+//! GET  /api/recent                 the songs opened or saved last (`--session-dir`):
+//!                                  [{"path","name","folder","opened","exists"}]
+//! POST /api/recent/forget?path=P   takes P out of the list; answers with the list
+//! POST /api/open-recent?path=P     opens P, if it is in the list (404 otherwise; 422 as
+//!                                  /api/open)
 //! POST /api/open[?name=N&discard=1] a Taktloft or Guitar Pro file's bytes: opens it in place
 //!                                  of the song and stops playback; 204, 409 with {"kind":
 //!                                  "unsaved"} if the song has unsaved changes and `discard`
@@ -107,13 +115,18 @@ use std::time::Instant;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use workspace::{Error as SaveError, SessionDir, Tabs, Workspace};
+use workspace::{Error as SaveError, LastSession, RecentFiles, SessionDir, Tabs, Workspace};
 
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
 struct Args {
-    /// A Guitar Pro 5–8 file (.gp5, .gpx, .gp); without one, the demo song.
+    /// A Taktloft or Guitar Pro 5–8 file (.tlft, .gp5, .gpx, .gp); without one, the start page
+    /// (or the demo song with `--demo`).
     file: Option<PathBuf>,
+    /// Without a file: start with the demo song open instead of the start page (tests,
+    /// screenshots). The UI does the same for `?demo` in the page's address.
+    #[arg(long)]
+    demo: bool,
     #[arg(long, default_value_t = 8317)]
     port: u16,
     /// The built UI.
@@ -153,6 +166,10 @@ struct Shared {
     /// The songs of the window apart from the one in front (`engine`). Taken before the song
     /// for anything that changes which song is in front.
     tabs: Mutex<Tabs>,
+    /// The songs of the last session the start page offers, until they are restored.
+    last: Mutex<LastSession>,
+    /// The songs opened or saved last (in the session folder; none without one).
+    recent: Option<RecentFiles>,
 }
 
 #[derive(Default)]
@@ -179,62 +196,33 @@ fn main() -> Result<()> {
     let started = Instant::now();
     let session_dir = args.session_dir.clone().map(SessionDir::new);
     let mut start_info = StartInfo::default();
-    // Every song of the last session comes back in its tab; a file given on the command line
-    // opens in one more (or brings its tab to the front).
-    let mut front = None;
-    if let Some(dir) = &session_dir {
-        let (list, missing) = Workspace::restore(dir);
-        start_info.missing = missing;
-        // The names of the songs that came back with unsaved changes.
-        let names: Vec<String> = list
-            .iter()
-            .filter(|r| r.from_journal)
-            .map(|r| r.workspace.name())
-            .collect();
-        if let Some((active, tabs, _)) = Tabs::from_restored(list) {
-            start_info.restored = !names.is_empty();
-            start_info.restored_songs = names.len();
-            start_info.name = (!names.is_empty()).then(|| names.join(", "));
-            front = Some((active, tabs));
-        }
-    }
+    // Nothing comes back on its own: the start page offers the last session's songs.
+    let last = session_dir
+        .as_ref()
+        .map(SessionDir::last_session)
+        .unwrap_or_default();
+    let recent = session_dir
+        .as_ref()
+        .map(|dir| RecentFiles::new(dir.path().join("recent.json")));
     let (mut workspace, tabs) = match &args.file {
         Some(path) => {
             let path = path.canonicalize().unwrap_or_else(|_| path.clone());
-            if !start_info.restored {
-                start_info.name = Some(file_name(&path));
+            start_info.name = Some(file_name(&path));
+            let bytes =
+                std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
+            let opened = Workspace::open(&bytes, &path, session_dir.as_ref())?;
+            if let Some(recent) = &recent {
+                let _ = recent.remember(&path);
             }
-            match front {
-                Some((mut active, mut tabs)) => {
-                    match tabs.find_file(&active, &path) {
-                        Some(id) => {
-                            tabs.switch(&mut active, &id);
-                        }
-                        None => {
-                            let bytes = std::fs::read(&path)
-                                .with_context(|| format!("reading {}", path.display()))?;
-                            let opened = Workspace::open(&bytes, &path, session_dir.as_ref())?;
-                            if let Some(old) = tabs.add(&mut active, opened) {
-                                old.discard();
-                            }
-                        }
-                    }
-                    (active, tabs)
-                }
-                None => {
-                    let bytes = std::fs::read(&path)
-                        .with_context(|| format!("reading {}", path.display()))?;
-                    let opened = Workspace::open(&bytes, &path, session_dir.as_ref())?;
-                    let tabs = Tabs::new(&opened);
-                    (opened, tabs)
-                }
-            }
+            let tabs = Tabs::new(&opened);
+            (opened, tabs)
         }
-        None => front.unwrap_or_else(|| {
+        None if args.demo => {
             let demo = Workspace::demo(session_dir.as_ref());
             let tabs = Tabs::new(&demo);
             (demo, tabs)
-        }),
+        }
+        None => (placeholder(), Tabs::empty()),
     };
     let timings = workspace.open_timings();
     println!(
@@ -265,6 +253,8 @@ fn main() -> Result<()> {
         save_dir,
         start: Mutex::new(start_info),
         tabs: Mutex::new(tabs),
+        last: Mutex::new(last),
+        recent,
     });
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
@@ -360,6 +350,26 @@ fn serve(
             ("POST", "/api/open") => {
                 let name = text_param("name").map(percent_decode).unwrap_or_default();
                 open_song(engine, session, cueing, shared, &name, &body)
+            }
+            ("GET", "/api/last-session") => {
+                let songs = match &shared.session {
+                    Some(dir) => shared.last.lock().unwrap().json(dir),
+                    None => serde_json::Value::Array(Vec::new()),
+                };
+                let json = serde_json::json!({ "songs": songs }).to_string();
+                (200, "application/json", json.into_bytes())
+            }
+            ("GET", "/api/recent") => (200, "application/json", recent_json(shared)),
+            ("POST", "/api/recent/forget") => {
+                let path = text_param("path").map(percent_decode).unwrap_or_default();
+                if let Some(recent) = &shared.recent {
+                    let _ = recent.forget(Path::new(&path));
+                }
+                (200, "application/json", recent_json(shared))
+            }
+            ("POST", "/api/open-recent") => {
+                let path = text_param("path").map(percent_decode).unwrap_or_default();
+                open_recent(engine, session, cueing, shared, Path::new(&path))
             }
             // Tabs: the songs of the window
             ("GET", "/api/songs") => {
@@ -761,11 +771,36 @@ fn open_song(
         }
         None => path,
     };
-    match Workspace::open(body, &path, shared.session.as_ref()) {
+    let key = format!("upload:{name}");
+    let answer = open_bytes(engine, session, cueing, shared, &mut tabs, body, &path, key);
+    // Only an upload kept in the session folder can be opened again from the list.
+    if answer.0 < 300
+        && uploads.is_some()
+        && let Some(recent) = &shared.recent
+    {
+        let _ = recent.remember(&path);
+    }
+    answer
+}
+
+/// Opens a song from its bytes in a new tab (`path`: where they came from; `key`: what the old
+/// per-song settings of a Guitar Pro file are found under).
+#[allow(clippy::too_many_arguments)]
+fn open_bytes(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+    shared: &Shared,
+    tabs: &mut Tabs,
+    body: &[u8],
+    path: &Path,
+    key: String,
+) -> Answer {
+    match Workspace::open(body, path, shared.session.as_ref()) {
         Ok(mut opened) => {
             leave_song(engine, session, cueing);
             let key = player::SongKey {
-                path: format!("upload:{name}"),
+                path: key,
                 hash: player::hash_bytes(body),
             };
             // Old settings of a Guitar Pro file go into the song before it is in front.
@@ -792,6 +827,69 @@ fn open_song(
             (422, "application/json", json.into_bytes())
         }
     }
+}
+
+/// Opens a song of the recent list (only those: the browser can't name any other file), or
+/// brings its tab to the front.
+fn open_recent(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+    shared: &Shared,
+    path: &Path,
+) -> Answer {
+    let Some(recent) = shared.recent.as_ref().filter(|r| r.contains(path)) else {
+        return (404, "text/plain", b"not a recent song".to_vec());
+    };
+    let mut tabs = shared.tabs.lock().unwrap();
+    let open_id = tabs.find_file(&engine.lock().unwrap(), path);
+    if let Some(id) = open_id {
+        if engine.lock().unwrap().id() != id {
+            leave_song(engine, session, cueing);
+            tabs.switch(&mut engine.lock().unwrap(), &id);
+            enter_song(engine, session);
+        }
+        let _ = recent.remember(path);
+        return (204, "text/plain", Vec::new());
+    }
+    let body = match std::fs::read(path) {
+        Ok(body) => body,
+        Err(error) => {
+            let json = format!(
+                r#"{{"kind":"unreadable","detail":{}}}"#,
+                json_string(&error.to_string())
+            );
+            return (422, "application/json", json.into_bytes());
+        }
+    };
+    let answer = open_bytes(
+        engine,
+        session,
+        cueing,
+        shared,
+        &mut tabs,
+        &body,
+        path,
+        path.display().to_string(),
+    );
+    if answer.0 < 300 {
+        let _ = recent.remember(path);
+    }
+    answer
+}
+
+/// What the host holds while there are no songs (the start page): a new song that is no tab
+/// and not in the session.
+fn placeholder() -> Workspace {
+    Workspace::blank("Guitar", None)
+}
+
+fn recent_json(shared: &Shared) -> Vec<u8> {
+    shared
+        .recent
+        .as_ref()
+        .map_or_else(|| "[]".to_string(), RecentFiles::json)
+        .into_bytes()
 }
 
 /// Before another song comes to the front: playback stops, and what the player holds of the
@@ -840,6 +938,31 @@ fn song_tab(
             }
             enter_song(engine, session);
         }
+        "demo" => {
+            leave_song(engine, session, cueing);
+            let song = Workspace::demo(shared.session.as_ref());
+            if let Some(old) = tabs.add(&mut engine.lock().unwrap(), song) {
+                old.discard();
+            }
+            enter_song(engine, session);
+        }
+        "restore" => {
+            let Some(dir) = &shared.session else {
+                return (404, "text/plain", b"no session".to_vec());
+            };
+            let (restored, missing) = shared.last.lock().unwrap().restore(dir);
+            if !restored.is_empty() {
+                leave_song(engine, session, cueing);
+                if let Some(old) = tabs.add_restored(&mut engine.lock().unwrap(), restored) {
+                    old.discard();
+                }
+                enter_song(engine, session);
+            }
+            let mut json: serde_json::Value =
+                serde_json::from_str(&tabs.json(&engine.lock().unwrap())).unwrap_or_default();
+            json["missing"] = missing.into();
+            return (200, "application/json", json.to_string().into_bytes());
+        }
         "switch" => {
             if tabs.song(&engine.lock().unwrap(), id).is_none() {
                 return (404, "text/plain", b"no such song".to_vec());
@@ -870,9 +993,7 @@ fn song_tab(
             if id == in_front {
                 leave_song(engine, session, cueing);
             }
-            let closed = tabs.close(&mut engine.lock().unwrap(), id, || {
-                Workspace::blank(track, shared.session.as_ref())
-            });
+            let closed = tabs.close(&mut engine.lock().unwrap(), id, placeholder);
             if let Some(closed) = closed {
                 closed.song.discard();
                 if closed.switched {
@@ -962,6 +1083,9 @@ fn save_song(
         Err(error) => return save_error(&error),
     };
     engine.lock().unwrap().finish_save(&info, revision);
+    if let Some(recent) = &shared.recent {
+        let _ = recent.remember(&info.path);
+    }
     match std::fs::read(&info.path) {
         Ok(bytes) => {
             // The name travels in the body's first line? No: in a header; see `serve`.

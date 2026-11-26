@@ -19,7 +19,7 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
 await page.addInitScript(() => localStorage.setItem("view", "page"));
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
 let failed = 0;
@@ -164,3 +164,10 @@ if (play) {
 
 await browser.close();
 process.exit(failed ? 1 : 0);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

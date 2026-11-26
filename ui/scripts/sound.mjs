@@ -30,7 +30,7 @@ async function open(theme = "light") {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, colorScheme: theme });
   const page = await context.newPage();
   page.on("pageerror", (e) => errors.push(e.message));
-  await page.goto(url);
+  await page.goto(demoUrl(url));
   await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
   await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
   await page.waitForTimeout(300);
@@ -131,3 +131,10 @@ if (shots) {
 check(errors.length === 0, `no page errors ${errors.join("; ")}`);
 await browser.close();
 process.exit(failed ? 1 : 0);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

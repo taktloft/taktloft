@@ -18,7 +18,7 @@ const browser = await chromium.launch({
 
 async function shot(name, { theme, column, zoom, width, height, panel }) {
   const page = await browser.newPage({ viewport: { width, height }, deviceScaleFactor: 2, colorScheme: theme });
-  await page.goto(url);
+  await page.goto(demoUrl(url));
   await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, {
     timeout: 30000,
   });
@@ -55,3 +55,10 @@ await shot("layout-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, heig
 await shot("mixer-light", { theme: "light", column: 0, zoom: 1, width: 1280, height: 800, panel: "mixer" });
 await shot("mixer-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, height: 800, panel: "mixer" });
 await browser.close();
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

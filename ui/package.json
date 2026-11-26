@@ -13,6 +13,7 @@
     "test:keyboard": "node scripts/keyboard.mjs",
     "test:editing": "node scripts/editing.mjs",
     "test:session": "node scripts/session.mjs",
+    "test:landing": "node scripts/landing.mjs",
     "test:inspector": "node scripts/inspector.mjs",
     "test:panels": "node scripts/panels.mjs",
     "test:layout": "node scripts/layout.mjs",

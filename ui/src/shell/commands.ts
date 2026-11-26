@@ -28,6 +28,8 @@ export function focusCycle(dock: Dock, app: AppStore, direction: 1 | -1): void {
 /** Installs the panel shortcuts on the main window and every pop-out; returns the handler. */
 export function installShortcuts(dock: Dock, app: AppStore): (event: KeyboardEvent) => void {
   const handle = (event: KeyboardEvent): void => {
+    // The start page has no panels.
+    if (document.body.dataset.landing === "true") return;
     if (event.altKey || event.metaKey || event.getModifierState("AltGraph")) return;
     if (event.key === "F6" && event.ctrlKey) {
       event.preventDefault();

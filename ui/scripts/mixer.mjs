@@ -55,7 +55,7 @@ const browser = await chromium.launch({
 const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
 await page.waitForTimeout(500);
 const json = (path) => page.evaluate((p) => fetch(p).then((r) => r.json()), path);
@@ -160,3 +160,10 @@ server.kill();
 const failed = results.filter((r) => !r.ok);
 console.log(`${results.length - failed.length} of ${results.length} passed`);
 process.exit(failed.length === 0 ? 0 : 1);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}
