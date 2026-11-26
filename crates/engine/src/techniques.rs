@@ -198,6 +198,75 @@ pub fn preset_json(curve: Option<&Bend>, kind: fn(&Bend) -> Option<(&'static str
     }
 }
 
+/// The most points a curve holds: Guitar Pro's origin, two middle points and destination.
+pub const MAX_CURVE_POINTS: usize = 4;
+/// The highest bend, in hundredths of a whole tone (3 tones, as in Guitar Pro).
+pub const MAX_BEND: f32 = 300.0;
+/// How far the whammy bar goes either way, in hundredths of a whole tone.
+pub const MAX_WHAMMY: f32 = 400.0;
+
+/// A curve's points as the bend editor shows them: (percent of the note, hundredths of a
+/// whole tone), rising, without repeats ([`Bend::points`]).
+pub fn curve_points(curve: &Bend) -> Vec<(f32, f32)> {
+    let mut out: Vec<(f32, f32)> = Vec::with_capacity(MAX_CURVE_POINTS);
+    for p in curve.points() {
+        if out.last().is_none_or(|last| p.0 > last.0) {
+            out.push(p);
+        }
+    }
+    out
+}
+
+/// The points as JSON: `[[offset, value], …]`, rounded to hundredths.
+pub fn points_json(curve: Option<&Bend>) -> Value {
+    let round = |x: f32| (f64::from(x) * 100.0).round() / 100.0;
+    match curve {
+        None => Value::Null,
+        Some(c) => json!(
+            curve_points(c)
+                .into_iter()
+                .map(|(o, v)| [round(o), round(v)])
+                .collect::<Vec<_>>()
+        ),
+    }
+}
+
+/// The curve through `points` (percent of the note, hundredths of a whole tone): two to
+/// [`MAX_CURVE_POINTS`] points with rising offsets from 0 to 100 and values from `low` to
+/// `high`. A curve of two or three points keeps its middle points on the others, so
+/// [`curve_points`] gives the same points back.
+pub fn curve_from_points(points: &[[f32; 2]], low: f32, high: f32) -> Result<Bend, String> {
+    if !(2..=MAX_CURVE_POINTS).contains(&points.len()) {
+        return Err(format!(
+            "a curve has 2 to {MAX_CURVE_POINTS} points, not {}",
+            points.len()
+        ));
+    }
+    for (i, &[offset, value]) in points.iter().enumerate() {
+        if !(0.0..=100.0).contains(&offset) || !(low..=high).contains(&value) {
+            return Err(format!("point {i} out of range: {offset} {value}"));
+        }
+        if i > 0 && offset < points[i - 1][0] + 1.0 {
+            return Err(format!(
+                "point {i} must come at least 1 % after the one before"
+            ));
+        }
+    }
+    let p = |i: usize| (points[i][0], points[i][1]);
+    let last = points.len() - 1;
+    let (middle1, middle2) = if points.len() == MAX_CURVE_POINTS {
+        (p(1), p(2))
+    } else {
+        (p(1), p(1))
+    };
+    Ok(Bend {
+        origin: p(0),
+        middle1,
+        middle2,
+        destination: p(last),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -259,5 +328,61 @@ mod tests {
         assert_eq!(shape("preBendRelease").start, 100);
         assert_eq!(shape("preBendRelease").steps, vec![0]);
         assert_eq!(shape("release").start, 100);
+    }
+
+    #[test]
+    fn curves_round_trip_through_their_points() {
+        for points in [
+            vec![[0.0, 0.0], [50.0, 100.0]],
+            vec![[0.0, 100.0], [100.0, 0.0]],
+            vec![[0.0, 0.0], [25.0, 150.0], [75.0, 150.0]],
+            // Bend, release and bend again: the middle points differ.
+            vec![[0.0, 0.0], [25.0, 100.0], [50.0, 0.0], [75.0, 100.0]],
+        ] {
+            let curve = curve_from_points(&points, 0.0, MAX_BEND).unwrap();
+            let back: Vec<[f32; 2]> = curve_points(&curve)
+                .into_iter()
+                .map(|(o, v)| [o, v])
+                .collect();
+            assert_eq!(back, points);
+        }
+        // Every preset reads back as the points it is made of.
+        let bend = bend_preset("bend", 100).unwrap();
+        assert_eq!(
+            curve_points(&bend),
+            vec![(0.0, 0.0), (30.0, 100.0), (60.0, 100.0)]
+        );
+        // Bend, release, bend draws three arrows.
+        let brb = curve_from_points(
+            &[[0.0, 0.0], [25.0, 100.0], [50.0, 0.0], [75.0, 100.0]],
+            0.0,
+            MAX_BEND,
+        )
+        .unwrap();
+        assert_eq!(
+            layout::notation::bend_shape(&brb).unwrap().steps,
+            vec![100, 0, 100]
+        );
+    }
+
+    #[test]
+    fn bad_curves_are_refused() {
+        let refused = |points: &[[f32; 2]]| curve_from_points(points, 0.0, MAX_BEND).is_err();
+        assert!(refused(&[[0.0, 0.0]]));
+        assert!(refused(&[
+            [0.0, 0.0],
+            [10.0, 0.0],
+            [20.0, 0.0],
+            [30.0, 0.0],
+            [40.0, 0.0]
+        ]));
+        assert!(refused(&[[0.0, 0.0], [0.0, 100.0]]), "offsets must rise");
+        assert!(refused(&[[0.0, 0.0], [50.0, 325.0]]), "more than 3 tones");
+        assert!(
+            refused(&[[0.0, 0.0], [50.0, -25.0]]),
+            "a bend doesn't go down"
+        );
+        assert!(refused(&[[0.0, 0.0], [120.0, 100.0]]));
+        assert!(curve_from_points(&[[0.0, 0.0], [50.0, -200.0]], -MAX_WHAMMY, MAX_WHAMMY).is_ok());
     }
 }
