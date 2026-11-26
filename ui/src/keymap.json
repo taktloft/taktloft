@@ -56,6 +56,7 @@
   {"id": "hammerPull", "context": "score", "keys": ["H"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 6}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "slide", "context": "score", "keys": ["S"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 11}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "bend", "context": "score", "keys": ["B"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 17}, "docs": "/how-to/enter-tab/#effects"},
+  {"id": "editBend", "context": "score", "keys": ["Shift+B"], "action": {"kind": "command", "id": "editBend"}, "docs": "/how-to/edit-bends/"},
   {"id": "accent", "context": "score", "keys": ["A"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 9}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "harmonic", "context": "score", "keys": ["O"], "action": {"kind": "edit", "code": "ToggleNoteEffect", "a": 14}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "enterLyrics", "context": "score", "keys": ["Shift+L"], "action": {"kind": "command", "id": "enterLyrics"}, "docs": "/how-to/lyrics/#type-the-syllables"},

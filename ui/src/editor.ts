@@ -35,6 +35,8 @@ export interface EditorHooks {
   chordFromNotes(): void;
   /** Opens the lyrics entry at the cursor. */
   enterLyrics(): void;
+  /** Opens the bend editor for the note at the cursor (or the selected notes). */
+  editBend(): void;
 }
 
 /** What the palette and the inspector can do with the editor. */
@@ -363,6 +365,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         if (action.id === "drumGrid") hooks.drumGrid();
         else if (action.id === "chordFromNotes") hooks.chordFromNotes();
         else if (action.id === "enterLyrics") hooks.enterLyrics();
+        else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
         break;
     }
