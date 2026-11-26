@@ -1382,7 +1382,10 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
   `dockview-core` (MIT), pinned, with Solid components mounted into its panels; pop-outs
   through its pop-out groups, in the desktop app via Tauri's `on_new_window`
   ([docking-layout-and-windows](../knowledge/docking-layout-and-windows.md)). The layout is
-  saved per user and can be reset.
+  saved per user and can be reset. Drag and drop keeps a fixed shape (2026-11-26, #105): the
+  score's edges dock, at most two panels per side (stacked at the left and right, side by side
+  at the top and bottom), up to two by two in a separate window, a tab dragged out of the
+  window opens one; where two splitters meet, a corner handle resizes both (#98).
 - **Virtual instruments for drums and synths, moved from M5 into M2.** Technical defaults
   (2026-11-19, [virtual-instruments](../knowledge/virtual-instruments.md),
   [sound-content-licences](../knowledge/sound-content-licences.md)):

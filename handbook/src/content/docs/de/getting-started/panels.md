@@ -79,11 +79,30 @@ geht zurück.
 
 ## Einen Bereich verschieben
 
-Mit der Maus ziehst du den Reiter eines Bereichs und lässt ihn am linken, rechten, oberen oder
-unteren Rand der Noten oder eines anderen Bereichs los: Eine farbige Fläche zeigt, wohin er
-kommt. Lässt du ihn in der Mitte eines anderen Bereichs los, teilen sich beide den Platz als
-Reiter (zum Beispiel Palette und Inspektor an einer Stelle). Zieh die Linie zwischen zwei Flächen, um ihre Größe zu ändern. Die Noten selbst lassen
-sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
+Mit der Maus ziehst du den Reiter eines Bereichs. Eine farbige Fläche zeigt, wohin er kommt; wo
+keine erscheint, kann er nicht hin, und beim Loslassen passiert nichts.
+
+- **An den Noten:** Lässt du ihn nahe am linken, rechten, oberen oder unteren Rand der Noten
+  los, dockt er an dieser Seite an. Sind dort schon Bereiche, kommt er als Reiter dazu.
+- **Als Reiter:** Lässt du ihn auf der Reiterleiste eines anderen Bereichs los, neben dessen
+  Titel, oder in seiner Mitte, teilen sich beide den Platz als Reiter (zum Beispiel Palette und
+  Inspektor an einer Stelle).
+- **Einen Bereich teilen:** Lässt du ihn nahe am Rand eines anderen Bereichs los, bekommt jeder
+  die Hälfte des Platzes. Links und rechts der Noten stehen höchstens zwei Bereiche
+  **übereinander**, oben und unten höchstens zwei **nebeneinander**. Ein dritter kommt als
+  Reiter dazu.
+- **In ein eigenes Fenster:** Zieh den Reiter aus dem Fenster von Taktloft hinaus und lass ihn
+  dort los: Der Bereich öffnet sich allein in einem eigenen Fenster an dieser Stelle (die
+  Bereiche, mit denen er Reiter teilte, bleiben). Ziehst du den leeren Teil einer Reiterleiste,
+  kommen alle ihre Reiter mit.
+
+Die Noten selbst lassen sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
+
+**Größe ändern:** Zieh die Linie zwischen zwei Flächen. Wo sich zwei Linien treffen (ein T oder
+ein Kreuz), leuchtet unter dem Zeiger ein kleines Quadrat auf und der Zeiger wird zum
+Vierfachpfeil: Ziehst du es, änderst du die Größen in beiden Richtungen zugleich. Wird ein
+Bereich verschoben, behalten die anderen ihre Größe, und die Noten bekommen den Platz, der übrig
+bleibt.
 
 Mit der Tastatur nutzt du das Menü **Ansicht**. Unter der Liste der Bereiche gilt **Verschieben
 nach** für den Bereich, den du zuletzt benutzt hast:
@@ -92,11 +111,20 @@ nach** für den Bereich, den du zuletzt benutzt hast:
 - **Schwebend im Fenster** hebt ihn als kleines Fenster über die Noten, das du ziehen und in der
   Größe ändern kannst.
 - **Eigenes Fenster** öffnet ihn in einem eigenen Fenster (siehe unten).
+- **Fenster mit *Bereichen***, eins für jedes offene eigene Fenster, verschiebt ihn als Reiter
+  in dieses Fenster.
 
 Mit einem Rechtsklick auf den Reiter eines Bereichs bekommst du dieselben Möglichkeiten und
 **Ausblenden**.
 
 ## Eigene Fenster
+
+Ein eigenes Fenster kann mehrere Bereiche aufnehmen: Zieh den Reiter eines anderen Bereichs aus
+dem Hauptfenster hinein und lass ihn auf dem Titel oder in der Mitte eines Bereichs los (ein
+Reiter) oder nahe an einem seiner Ränder (eine Teilung), bis zu zwei mal zwei Bereiche. Zurück
+holst du einen Bereich mit **Verschieben nach** (**Links**, **Rechts**, ...) oder indem du das
+Fenster schließt. Mit der Tastatur geht das über
+**Ansicht** → **Verschieben nach** → **Fenster mit *Bereichen***.
 
 Ein Bereich in einem eigenen Fenster bleibt Teil von Taktloft: Er funktioniert wie vorher, folgt
 dem hellen oder dunklen Design und der Größe der Oberfläche, und die Funktionstasten gehen auch

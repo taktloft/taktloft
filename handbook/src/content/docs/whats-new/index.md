@@ -7,6 +7,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Panels move by drag and drop with fixed places: drop a tab at an edge of the score to dock it
+  there, on a panel's title to make a tab, or near a panel's edge to split (two panels at most
+  at each side of the score, up to two by two in a separate window). Drag a tab out of the
+  window to open it in a window of its own, and drag other panels into that window. Where a
+  vertical and a horizontal splitter meet, drag the corner to resize in both directions at once
+  ([Move a panel](/getting-started/panels/#move-a-panel)).
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).

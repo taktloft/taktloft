@@ -69,10 +69,26 @@ panel that is shown, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> goes back.
 
 ## Move a panel
 
-With the mouse, drag a panel's tab and drop it on the left, right, top or bottom edge of the
-score, or of another panel: a coloured area shows where it will go. Drop it on another panel's
-middle to share its space as tabs (for example the palette and the inspector in one place). Drag the line between two areas to change their sizes. The
-score itself can't be moved, and nothing can be dropped onto its middle.
+With the mouse, drag a panel's tab. A coloured area shows where it will go; where nothing is
+shown, the panel can't go and nothing happens when you let go.
+
+- **At the score:** drop it near the left, right, top or bottom edge of the score to dock it on
+  that side. If panels are there already, it joins them as a tab.
+- **As a tab:** drop it on another panel's tab strip, next to its title, or on its middle: the
+  two share the space as tabs (for example the palette and the inspector in one place).
+- **Split a panel:** drop it near an edge of another panel to give each half of the space. The
+  sides of the score hold at most two panels, one **above** the other; the top and bottom hold
+  at most two, **side by side**. A third panel goes in as a tab.
+- **Into a window of its own:** drag the tab out of Taktloft's window and let go there: the panel
+  opens in a separate window at that place, on its own (the panels it was tabbed with stay).
+  Dragging the empty part of a tab strip takes all its tabs along.
+
+The score itself can't be moved, and nothing can be dropped onto its middle.
+
+**Resize:** drag the line between two areas. Where two lines meet (a T or a cross), a small
+square lights up under the pointer and the pointer becomes a four-way arrow: drag it to change
+the sizes in both directions at once. When a panel moves, the others keep their size and the
+score takes the room that is left.
 
 With the keyboard, use the **View** menu. Below the panel list, **Move *panel* to** applies to
 the panel you used last:
@@ -80,10 +96,17 @@ the panel you used last:
 - **Left**, **Right**, **Bottom**, **Top** dock it at that edge of the score.
 - **Floating in the window** lifts it above the score as a small window you can drag and resize.
 - **Separate window** opens it in a window of its own (see below).
+- **Window with *panels***, one for each separate window that is open, moves it into that
+  window as a tab.
 
 Right-click a panel's tab for the same choices and **Hide**.
 
 ## Separate windows
+
+A separate window can hold several panels: drag another panel's tab from the main window into
+it and drop it on a panel's title or middle (a tab) or near one of its edges (a split), up to
+two by two panels. To bring a panel back, use **Move *panel* to** (**Left**, **Right**, ...) or close the window. With the
+keyboard, **View** → **Move *panel* to** → **Window with *panels*** does the same.
 
 A panel in a separate window stays part of Taktloft: it works as before, follows the light or
 dark theme and the interface size, and the function keys work in it. Close the window and the
