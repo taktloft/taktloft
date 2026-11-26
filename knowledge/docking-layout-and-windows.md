@@ -121,6 +121,19 @@ is unchecked.
     junction makes each splitview follow the pointer (they listen on the document), so one drag
     resizes both. Sashes: `.dv-split-view-container.dv-horizontal > .dv-sash-container >
     .dv-sash` move left/right.
+  - **But nested splits fight (verified 2026-11-26, #98 reopened):** `Splitview.layout()`
+    re-applies the proportions saved at the last `saveProportions()` (end of the splitview's
+    own sash drag), so every time the outer splitview lays out the inner one, the inner split
+    goes back to its drag-start sizes. The sashes' `pointermove`/`pointerup` listeners run in
+    the order the drags started: with the inner one first, the inner drag is undone on every
+    move; on release the outer drag ends first and fires layout events while the inner one still
+    holds the old proportions, so any layout then (`api.layout(w, h, true)` reproduces it)
+    makes the inner split jump back. Fix in `ui/src/shell/corners.ts`: start the outer sash
+    first and call `saveProportions()` on each splitview at the junction after every move and
+    in the capture phase of `pointerup`. The splitviews are internals:
+    `api.component.gridview.root` (and `api.component._popoutWindowService.entries[].gridview`
+    for pop-outs) are trees of nodes with `splitview` (`.sashes[].container` is the sash
+    element) and `children`.
   - `addPopoutGroup` takes a panel (only it goes) or a group, and `{ position: {left, top,
     width, height} }` for the window's screen box.
   - Panel drag data is a JS singleton (`LocalSelectionTransfer`); a dockview pop-out shares the
@@ -150,6 +163,8 @@ is unchecked.
 
 ## Changelog
 
+- 2026-11-26: corner resizing: nested splitviews restore their saved proportions; the fix and
+  where dockview keeps its splitviews (#98 reopened)
 - 2026-11-26: drag-and-drop rules, corner resizing, tear-off and cross-window drops (#98, #105)
 
 - 2026-11-20: pop-outs verified in the Linux app; dockview's hidden reference group and how

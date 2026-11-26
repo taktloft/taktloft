@@ -10,6 +10,13 @@
 // layout changes, so they follow every split, move, hide and pop-out. A drag hands the
 // pointer-down to each sash at the junction; dockview's own code then follows the pointer for
 // each of them (it listens on the document), so sizes, minimums and saving stay its own.
+//
+// One catch: a splitview lays out its views by the proportions it saved when its own drag
+// started, whenever its parent lays it out. With two sashes dragged at once, the outer one lays
+// out the inner one on every move and at its release, before the inner drag has saved its new
+// proportions, so the inner split jumped back (#98, comment of 2026-11-26). So the outer sash
+// moves first, and every splitview at the junction saves its proportions after each move and
+// before the release is handled.
 
 import type { DockviewApi } from "dockview-core";
 
@@ -32,6 +39,53 @@ interface Junction {
 }
 
 const attached = new WeakSet<HTMLElement>();
+
+/**
+ * dockview's splitview, as far as the handles use it. Not public API: reached through the
+ * grid's nodes (dockview-core 8.9.1, pinned in package.json); if it changes, the handles still
+ * work, only the inner split may jump back on release, and `npm run test:docking` says so.
+ */
+interface Splitview {
+  sashes?: { container: HTMLElement }[];
+  saveProportions?: () => void;
+}
+interface GridNode {
+  splitview?: Splitview;
+  children?: GridNode[];
+}
+interface Grid {
+  root?: GridNode;
+}
+interface DockInternals {
+  gridview?: Grid;
+  _popoutWindowService?: { entries?: { gridview?: Grid }[] };
+}
+
+/** The splitviews (main window and pop-outs) that `sashes` belong to. */
+function splitviewsOf(api: DockviewApi, sashes: HTMLElement[]): Splitview[] {
+  const found = new Set<Splitview>();
+  const walk = (node: GridNode | undefined): void => {
+    if (!node) return;
+    const view = node.splitview;
+    if (view?.sashes?.some((s) => sashes.includes(s.container))) found.add(view);
+    node.children?.forEach(walk);
+  };
+  try {
+    const dock = (api as unknown as { component?: DockInternals }).component;
+    walk(dock?.gridview?.root);
+    for (const popout of dock?._popoutWindowService?.entries ?? []) walk(popout.gridview?.root);
+  } catch {
+    // dockview changed inside: see Splitview above.
+  }
+  return [...found];
+}
+
+/** How many splitviews contain `sash` (1: a sash of the outermost split). */
+function depth(sash: HTMLElement): number {
+  let n = 0;
+  for (let e = sash.parentElement; e; e = e.parentElement) if (e.classList.contains("dv-split-view-container")) n++;
+  return n;
+}
 
 function linesIn(root: HTMLElement): Line[] {
   const lines: Line[] = [];
@@ -114,8 +168,13 @@ export function attachCorners(api: DockviewApi, root: HTMLElement): void {
 
   function grab(event: PointerEvent, handle: HTMLElement): void {
     if (event.button !== 0) return;
-    const sashes = sashesOf.get(handle) ?? [];
+    // Outer sashes first: their moves lay out the inner splits, then the inner sashes move.
+    const sashes = [...(sashesOf.get(handle) ?? [])].filter((s) => s.isConnected).sort((a, b) => depth(a) - depth(b));
     if (sashes.length === 0) return;
+    const views = splitviewsOf(api, sashes);
+    const save = () => {
+      for (const view of views) view.saveProportions?.();
+    };
     event.preventDefault();
     event.stopPropagation();
     dragging = true;
@@ -144,7 +203,15 @@ export function attachCorners(api: DockviewApi, root: HTMLElement): void {
         }),
       );
     }
+    // After the sashes' own moves (registered above, so this one runs after them), and before
+    // their releases (capture phase): keep the proportions current.
+    doc.addEventListener("pointermove", save);
+    doc.addEventListener("pointerup", save, true);
+    doc.addEventListener("pointercancel", save, true);
     const end = () => {
+      doc.removeEventListener("pointermove", save);
+      doc.removeEventListener("pointerup", save, true);
+      doc.removeEventListener("pointercancel", save, true);
       doc.removeEventListener("pointerup", end);
       doc.removeEventListener("pointercancel", end);
       dragging = false;
