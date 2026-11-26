@@ -903,7 +903,9 @@ Check each licence file before shipping.
   credit and list of changes in the installer, `licenses/NOTICES.md` and the handbook's
   credits page), **in the installer** (2026-11-19; 15.6 MB zip, 69 MB decoded in memory), played
   by our sampler (ADR 0006). Built from the pinned original zip, byte-identical on every
-  build; fetched by `fetch-sounds.sh` from a release asset (hosting is the owner's decision).
+  build; fetched by `fetch-sounds.sh` from the pre-release `kit-rock-1` of this repository
+  (published 2026-11-26 on the owner's request, built from main at 3a3d961 on Linux; same
+  SHA-256 as pinned).
 - Amp: a NAM model player. S4 compared three implementations (ADR 0005): they produce the
   same output, but NAM's own C++ core, with the fast tanh the NAM plugin uses, costs 7 % of a
   128-frame block for a standard capture (3.7 % with AVX2) against ~20 % for the Rust port
@@ -1547,8 +1549,8 @@ everything on Windows; on Linux, listening (checks 4 and 7), plugins and their w
 (check 6's last point, check 7), a real desktop with a clipboard manager, and the German texts
 (check 5).
 
-Known gaps, not blocking: the kit's
-release asset (`kit-rock-1`) and the Release workflow wait for Actions minutes; Surge XT is
+Known gaps, not blocking: the Release workflow waits for Actions minutes (the kit's release
+asset `kit-rock-1` is published since 2026-11-26); Surge XT is
 not bundled (§21 question 8); palette buttons use text and Unicode, not music-font glyphs.
 
 ### M3 status (2026-11-21)

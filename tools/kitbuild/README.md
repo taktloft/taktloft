@@ -38,7 +38,8 @@ publish the new zip as a release asset (`gh release upload`), and change the tag
 the script. The floating-point maths of the mix could differ in the last bit on other
 platforms, so build the published kit on Linux.
 
-Hosting is the owner's decision (a pre-release `kit-rock-1` of this repository, the script's
-default, or a separate public sounds repository: the kit is CC BY 4.0).
+The kit is published as the pre-release `kit-rock-1` of this repository (2026-11-26), the
+release `fetch-sounds.sh` downloads it from. A new recipe gets a new tag (`kit-rock-2`, ...);
+never replace the asset of a published tag, older installers pin its hash.
 
 The mix values are a starting point, tuned by numbers and not yet by ear.

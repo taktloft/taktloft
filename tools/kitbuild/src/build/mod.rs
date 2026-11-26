@@ -83,7 +83,7 @@ pub fn mix_down(wav: &Wav, table: &MixTable) -> Vec<f32> {
     for (frame, pair) in wav
         .data
         .chunks_exact(wav.channels)
-        .zip(out.as_chunks_mut::<2>().0.iter_mut())
+        .zip(out.as_chunks_mut::<2>().0)
     {
         for &(index, gl, gr) in table {
             let v = frame[index];
