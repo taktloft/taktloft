@@ -12,7 +12,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>Space</kbd> | Play from the cursor's bar, or stop ([More](/getting-started/play/)) |
+| <kbd>Space</kbd> | Play from the cursor's beat; while playing: pause, the cursor stays where the music was ([More](/getting-started/play/)) |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Play from the start of the song; while playing: stop, back to where playback started ([More](/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret. On a drum staff the digits are the General MIDI drum number ([More](/how-to/enter-tab/#type-frets)) |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#type-frets)) |
 | <kbd>←</kbd> | Previous beat ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -90,9 +91,9 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | Keys | What it does |
 |---|---|
 | <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks ([More](/getting-started/inspector/#track)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#track)) |
-| <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#track)) |
-| <kbd>Shift</kbd>+<kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#track)) |
+| <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#track)) |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#track)) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#track)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#track)) |
 
 ## In the mixer
@@ -105,7 +106,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Home</kbd>, <kbd>End</kbd> | On a fader: +6 dB, or minus infinity ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>Enter</kbd> | On the level number: type a level in decibels; Enter applies it, Esc cancels ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | On the pan knob: 5 % left or right (Shift: 1 %); Delete centres it ([More](/getting-started/play/#mix-the-tracks)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | On the M and S buttons: mute, solo ([More](/getting-started/play/#mix-the-tracks)) |
+| <kbd>Enter</kbd> | On the M and S buttons: mute, solo ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/getting-started/play/#mix-the-tracks)) |
 
 ## Panels
@@ -128,7 +129,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 |---|---|
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next or previous group of buttons ([More](/how-to/enter-tab/#the-edit-palette)) |
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/how-to/enter-tab/#the-edit-palette)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | Press the button ([More](/how-to/enter-tab/#the-edit-palette)) |
+| <kbd>Enter</kbd> | Press the button ([More](/how-to/enter-tab/#the-edit-palette)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-tab/#the-edit-palette)) |
 
 ## In the drum grid
@@ -136,6 +137,6 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | Keys | What it does |
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |

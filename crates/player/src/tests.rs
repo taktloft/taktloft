@@ -2395,9 +2395,14 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
     let first = performance.first_occurrence(bar).unwrap();
     let length = performance.bars[first].length.to_f64();
     let start = |from: PlayFrom| {
-        Plan::build(&score, Origin::Start(from), &settings, &Available::default())
-            .unwrap()
-            .timeline
+        Plan::build(
+            &score,
+            Origin::Start(from),
+            &settings,
+            &Available::default(),
+        )
+        .unwrap()
+        .timeline
     };
     let seconds = |occurrence: usize, offset: f64| {
         let o = &performance.bars[occurrence];
@@ -2419,11 +2424,7 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
     assert!((half.from - seconds(first, length / 2.0)).abs() < 1e-9);
     assert!(half.from > t.from);
     // A later pass when asked for; a pass of another bar is not taken.
-    let later = performance
-        .bars
-        .iter()
-        .rposition(|o| o.bar == bar)
-        .unwrap();
+    let later = performance.bars.iter().rposition(|o| o.bar == bar).unwrap();
     let again = start(PlayFrom {
         bar,
         offset: 0.0,
@@ -2471,10 +2472,14 @@ fn the_amp_switch_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
         drums: false,
     };
     let plugin = Sound::Plugin { track: 0 };
-    assert!(swappable(&[amp.clone(), font.clone()], &[di.clone(), font.clone()]));
-    assert!(swappable(&[di.clone()], &[font.clone()]));
-    assert!(!swappable(&[amp.clone()], &[plugin.clone()]));
-    assert!(!swappable(&[plugin.clone()], &[di.clone()]));
-    assert!(swappable(&[plugin.clone(), amp.clone()], &[plugin, di.clone()]));
-    assert!(!swappable(&[amp], &[di, font]));
+    let can = |old: &[&Sound], new: &[&Sound]| {
+        let own = |list: &[&Sound]| list.iter().map(|&s| s.clone()).collect::<Vec<_>>();
+        swappable(&own(old), &own(new))
+    };
+    assert!(can(&[&amp, &font], &[&di, &font]));
+    assert!(can(&[&di], &[&font]));
+    assert!(!can(&[&amp], &[&plugin]));
+    assert!(!can(&[&plugin], &[&di]));
+    assert!(can(&[&plugin, &amp], &[&plugin, &di]));
+    assert!(!can(&[&amp], &[&di, &font]));
 }

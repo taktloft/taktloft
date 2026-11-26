@@ -12,7 +12,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>Leertaste</kbd> | Ab dem Takt des Cursors abspielen oder anhalten ([Mehr](/de/getting-started/play/)) |
+| <kbd>Leertaste</kbd> | Ab dem Schlag des Cursors abspielen; beim Abspielen: Pause, der Cursor bleibt, wo die Musik war ([Mehr](/de/getting-started/play/)) |
+| <kbd>Strg</kbd>+<kbd>Leertaste</kbd> | Ab dem Anfang des Songs abspielen; beim Abspielen: Stopp, zurück zur Stelle, an der das Abspielen begann ([Mehr](/de/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund. Auf einer Schlagzeugzeile sind die Ziffern die General-MIDI-Schlagzeugnummer ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Note unter dem Cursor löschen, oder die Noten der Auswahl ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>←</kbd> | Voriger Schlag ([Mehr](/de/how-to/enter-tab/)) |
@@ -90,9 +91,9 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Durch die Spuren gehen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Nur diese Spur zeigen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Strg</kbd>+<kbd>Leertaste</kbd>, <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur dazunehmen oder wegnehmen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Umschalt</kbd>+<kbd>Leertaste</kbd>, <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten dazunehmen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Eingabe</kbd> | Nur diese Spur zeigen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur dazunehmen oder wegnehmen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten dazunehmen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/getting-started/inspector/)) |
 
 ## Im Mixer
@@ -105,7 +106,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Am Fader: +6 dB, oder minus unendlich ([Mehr](/de/getting-started/play/)) |
 | <kbd>Eingabe</kbd> | Auf der Pegelzahl: einen Pegel in Dezibel tippen; Eingabe übernimmt, Esc bricht ab ([Mehr](/de/getting-started/play/)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | Am Pan-Regler: 5 % nach links oder rechts (Umschalt: 1 %); Entf zentriert ihn ([Mehr](/de/getting-started/play/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Auf den Tasten M und S: stumm, Solo ([Mehr](/de/getting-started/play/)) |
+| <kbd>Eingabe</kbd> | Auf den Tasten M und S: stumm, Solo ([Mehr](/de/getting-started/play/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/getting-started/play/)) |
 
 ## Bereiche
@@ -128,7 +129,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 |---|---|
 | <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Nächste oder vorige Gruppe von Tasten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Tasten einer Gruppe wechseln ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Die Taste drücken ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Eingabe</kbd> | Die Taste drücken ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-tab/)) |
 
 ## Im Schlagzeug-Raster
@@ -136,6 +137,6 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Lauterer oder leiserer Schlag ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-drums/)) |
