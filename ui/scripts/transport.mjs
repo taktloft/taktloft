@@ -49,6 +49,16 @@ const waitFor = async (wanted, what) => {
   return false;
 };
 const position = (s) => s.bar + s.offset;
+/** Waits until the playhead really moves: an audio device can take a moment to start (a cold
+ * PulseAudio sink takes about 2 s), and the checks below time how far the music got. */
+const moving = async () => {
+  const from = await api("api/playback");
+  for (let i = 0; i < 50; i++) {
+    await sleep(100);
+    const now = await api("api/playback");
+    if (now.state === "playing" && position(now) > position(from) + 1e-3) return;
+  }
+};
 /** The cursor: column and the index of its beat among the beats of its staff and voice. */
 const cursor = () =>
   page.evaluate(() => {
@@ -75,6 +85,13 @@ const target = await page.evaluate(() => {
     y: (tab.top + tab.lineSpacing - v.y) * v.scale,
   };
 });
+// Warm up the audio device once (a cold sink starts late), so the timed checks below measure
+// Taktloft, not the device.
+await post("api/play?bar=0");
+await moving();
+await post("api/pause");
+await waitFor("stopped", "the warm-up play stops");
+
 const box = await page.locator("#score").boundingBox();
 await page.mouse.click(box.x + target.x, box.y + target.y);
 const start = await cursor();
@@ -222,6 +239,7 @@ if (guitar < 0) {
   await page.evaluate(() => window.taktloft.view.setCursor(window.taktloft.view.cursor));
   await space(true);
   await waitFor("playing", "play for the Amp/DI switch");
+  await moving();
   await sleep(1500);
   const before = await api("api/playback");
   await post(`api/sounds/set?track=${guitar}&kind=${was === "guitar" ? "guitar-clean" : "guitar"}`);
