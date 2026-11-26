@@ -15,9 +15,33 @@ beat. In an empty bar a click goes to the end slot too.
 
 ## Select
 
-**Drag** on an empty place to draw a rectangle: it selects every beat in it, on every staff it
-touches. **Shift+click** selects from the cursor, or from where the selection started, to the
-beat you click. Both work across staves. See [Copy, cut and paste](/how-to/copy-and-paste/).
+**Drag** to draw a rectangle, wherever you start, on a note too: it selects every beat in it,
+on every staff it touches. While you drag, the rectangle already covers the whole height of
+those staves (notation and tab of a track), because that is what gets selected: all notes of
+the beats, however high you draw it. **Shift+click** selects from the cursor, or from where the
+selection started, to the beat you click. Both work across staves. See
+[Copy, cut and paste](/how-to/copy-and-paste/).
+
+### Select single notes
+
+Hold <kbd>Alt</kbd> and **drag** to select only the notes inside the rectangle, for example
+the notes of one string in a riff. A note counts when its fret number on the tab, or its note
+head on the standard staff, is inside. The selected notes are highlighted one by one.
+
+- <kbd>Alt</kbd>+click on a note selects just that note.
+- <kbd>Shift</kbd>+<kbd>Alt</kbd>+drag adds the notes in the rectangle to those already
+  selected; <kbd>Shift</kbd>+<kbd>Alt</kbd>+click adds a note or takes it out again.
+- <kbd>Esc</kbd> clears the selection.
+
+Note effects (palm mute <kbd>P</kbd>, let ring, accents and the others), the note settings in
+the inspector and <kbd>Delete</kbd> then change only those notes. Commands that work on beats
+(note values, dots, tuplets, rests, beat effects, dynamics) change the beats that hold a
+selected note. Copying takes the beats of the selection with their rhythm, but only the
+selected notes in them.
+
+On Linux some desktops move the window when you drag with <kbd>Alt</kbd>. If yours does, turn
+that off in its settings (or change the window-move key to <kbd>Super</kbd>). <kbd>AltGr</kbd>
+does not select single notes.
 
 ## Add a note
 
@@ -28,7 +52,8 @@ fret among the free ones.
 
 ## Move a note
 
-**Drag a note** to another string of its beat to move it with the same pitch (the fret changes
-to fit the new string). Hold <kbd>Shift</kbd> when you let go to keep the fret instead. Drag it
-to another beat to move it there. A note that would land on a string that already has a note is
+Hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac) and **drag a note** to another string of its beat
+to move it with the same pitch (the fret changes to fit the new string). Hold <kbd>Shift</kbd>
+as well when you let go to keep the fret instead. Drag it to another beat to move it there.
+A drag without <kbd>Ctrl</kbd> selects, also when it starts on a note. A note that would land on a string that already has a note is
 refused.

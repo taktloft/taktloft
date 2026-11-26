@@ -1359,3 +1359,27 @@ fn bad_automation_requests_are_refused_and_change_nothing() {
     assert!(engine.automation_set(&add).is_err());
     assert_eq!(lanes(&engine)["lanes"].as_array().unwrap().len(), 1);
 }
+
+#[test]
+fn the_inspector_sets_note_properties_only_on_the_selected_notes() {
+    let mut engine = Engine::demo();
+    let before = score(&engine);
+    let notes: Vec<_> = before.tracks[0].staves[0].bars[0].voices[0]
+        .beats
+        .iter()
+        .flat_map(|b| &b.notes)
+        .collect();
+    assert!(notes.len() > 1);
+    let chosen = notes[0].id;
+    let mut target = bars_selection(&engine, 0, 0);
+    target["selection"]["notes"] = json!([chosen.to_string()]);
+    set(&mut engine, target.clone(), json!({"noteEffects": {"palmMute": true}})).unwrap();
+    let after = score(&engine);
+    for note in after.tracks[0].staves[0].bars[0].voices[0]
+        .beats
+        .iter()
+        .flat_map(|b| &b.notes)
+    {
+        assert_eq!(note.effects.palm_mute, note.id == chosen);
+    }
+}

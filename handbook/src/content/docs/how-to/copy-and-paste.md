@@ -11,6 +11,9 @@ description: Select, copy, cut, paste over, insert or merge, paste special (rhyt
   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> by a bar,
   <kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> to the staff above or below.
 - Drag a rectangle, or Shift+click ([mouse](/how-to/edit-with-the-mouse/)).
+- <kbd>Alt</kbd>+drag selects only the notes inside the rectangle
+  ([single notes](/how-to/edit-with-the-mouse/#select-single-notes)); copying them keeps the
+  rhythm of their beats and leaves the other notes out.
 - <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole song; <kbd>Esc</kbd> clears the selection.
 
 The selection is shown on the staves it covers. Looping uses its bars

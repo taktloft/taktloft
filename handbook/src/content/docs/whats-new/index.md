@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Selecting with the mouse: a drag that starts on a note now selects instead of moving the
+  note (<kbd>Ctrl</kbd>+drag moves it), and the rectangle covers the whole height of the
+  staves it selects. <kbd>Alt</kbd>+drag selects only the notes inside the rectangle, and
+  note effects, the inspector and <kbd>Delete</kbd> then change only those notes
+  ([Edit with the mouse](/how-to/edit-with-the-mouse/#select-single-notes)).
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
