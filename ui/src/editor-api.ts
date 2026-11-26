@@ -16,6 +16,9 @@ export interface EditorApi {
   /** `cursorOnly`: the cursor even when something is selected (the track's settings follow the cursor). */
   target(cursorOnly?: boolean): Target | null;
   inspect(cursorOnly?: boolean): Promise<Inspection | null>;
+  /** The inspector data of track `track` in bar `bar` (both 0-based), wherever the cursor is.
+   * Null if the track isn't shown. */
+  inspectTrackBar(track: number, bar: number): Promise<Inspection | null>;
   /** Applies changes to the target as one undo step. Throws `ProblemError` if refused. */
   set(changes: Changes, cursorOnly?: boolean): Promise<void>;
   /** Runs a keymap command by id (what the palette's buttons do). */
@@ -83,6 +86,13 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     async inspect(cursorOnly) {
       const t = target(cursorOnly);
       return t ? transport.inspect(t) : null;
+    },
+    async inspectTrackBar(track, bar) {
+      const system = view.system;
+      const staff = system?.modelStaves.find((s) => s.track === track);
+      const barId = system?.masterBars[Math.min(Math.max(bar, 0), (system?.masterBars.length ?? 1) - 1)];
+      if (!staff || barId === undefined) return null;
+      return transport.inspect({ cursor: { staff: idText(staff.id), bar: idText(barId), voice: 0, beat: null, string: 255 } });
     },
     async set(changes, cursorOnly) {
       // Song and track changes need no cursor: any bar and staff will do.
@@ -169,6 +179,7 @@ export function editorApi(): EditorApi {
   return {
     target: (cursorOnly) => current?.target(cursorOnly) ?? null,
     inspect: async (cursorOnly) => (current ? current.inspect(cursorOnly) : null),
+    inspectTrackBar: async (track, bar) => (current ? current.inspectTrackBar(track, bar) : null),
     set: async (changes, cursorOnly) => {
       await current?.set(changes, cursorOnly);
     },

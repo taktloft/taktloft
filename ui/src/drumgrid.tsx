@@ -6,7 +6,9 @@
 // the score follows through the update that comes back. Being buttons, the cells have keyboard
 // focus, screen reader names and hover for free. Not visible by default: it comes up when the
 // cursor goes onto a drum staff for the first time (main.ts), from the View menu and with
-// Ctrl+Shift+D.
+// Ctrl+Shift+D. Which drum track it shows: the only one, or with several the one chosen in the
+// drop-down; the drop-down follows the cursor onto another drum track, and choosing moves the
+// cursor (and the score) to that track in the current bar.
 
 import "./drumgrid.css";
 import { createEffect, createSignal, For, onCleanup, Show } from "solid-js";
@@ -48,6 +50,24 @@ function DrumGridPanel(props: PanelProps) {
   const [grid, setGrid] = createSignal<Grid | null>(null);
   let root!: HTMLDivElement;
 
+  /** The song's drum tracks, with their index as the cursor and the mixer count them. */
+  const drumTracks = () => props.app.state.song.tracks.flatMap((t, index) => (t.instrument === 1 ? [{ index, name: t.name }] : []));
+  const [chosen, setChosen] = createSignal<number | null>(null);
+  /** The track shown: the chosen one while it is still a drum track, else the first. */
+  const shown = (): number | null => {
+    const list = drumTracks();
+    return list.find((t) => t.index === chosen())?.index ?? list[0]?.index ?? null;
+  };
+  const followCursor = () => {
+    const at = api?.cursorAt();
+    if (at && drumTracks().some((t) => t.index === at.track)) setChosen(at.track);
+  };
+  followCursor();
+  function choose(track: number): void {
+    setChosen(track);
+    // The cursor goes along, in the bar it is in (or the first).
+    api?.goTo(track, api.cursorAt()?.bar ?? 0);
+  }
   const isDrums = () => inspection()?.track?.instrument.kind === "drums";
   const step = () => STEPS.find((s) => s.id === stepId())!.step;
 
@@ -61,15 +81,16 @@ function DrumGridPanel(props: PanelProps) {
   async function reload(): Promise<void> {
     if (!api) return;
     try {
-      const found = await api.inspect(true);
+      const track = shown();
+      const found = track === null ? null : await api.inspectTrackBar(track, api.cursorAt()?.bar ?? 0);
       setInspection(found);
-      const track = found?.track;
-      if (!found || track?.instrument.kind !== "drums" || !found.bar) {
+      const track2 = found?.track;
+      if (!found || track2?.instrument.kind !== "drums" || !found.bar) {
         setGrid(null);
         return;
       }
       const first = Math.floor(found.bar.index / barCount()) * barCount();
-      setGrid(await api.drumGrid({ track: track.id, voice: 0, firstBar: first, bars: barCount(), step: step() }));
+      setGrid(await api.drumGrid({ track: track2.id, voice: 0, firstBar: first, bars: barCount(), step: step() }));
     } catch {
       setGrid(null);
     }
@@ -78,10 +99,14 @@ function DrumGridPanel(props: PanelProps) {
   createEffect(() => {
     stepId();
     barCount();
+    shown();
     void reload();
   });
   if (api) {
-    const offTarget = api.onTargetChange(later);
+    const offTarget = api.onTargetChange(() => {
+      followCursor();
+      later();
+    });
     const offChange = api.onChange(later);
     onCleanup(() => {
       offTarget();
@@ -197,9 +222,20 @@ function DrumGridPanel(props: PanelProps) {
             <For each={[1, 2, 4]}>{(n) => <option value={String(n)}>{n}</option>}</For>
           </select>
         </label>
+        <Show when={drumTracks().length > 1}>
+          <label>
+            {m.drumGridTrack()}
+            <select class="drumgrid-track" value={String(shown())} onChange={(event) => choose(Number(event.currentTarget.value))}>
+              <For each={drumTracks()}>{(t) => <option value={String(t.index)}>{t.name}</option>}</For>
+            </select>
+          </label>
+        </Show>
+        <Show when={drumTracks().length === 1}>
+          <span class="drumgrid-track-name">{drumTracks()[0].name}</span>
+        </Show>
         <span class="drumgrid-empty">{m.drumGridVelocity()}</span>
       </div>
-      <Show when={isDrums() && grid()} fallback={<p class="drumgrid-empty">{m.drumGridEmpty()}</p>}>
+      <Show when={isDrums() && grid()} fallback={<Show when={drumTracks().length === 0}><p class="drumgrid-empty">{m.drumGridEmpty()}</p></Show>}>
         {(g) => (
           <>
             <Show when={g().offGrid > 0}>
