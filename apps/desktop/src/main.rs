@@ -820,13 +820,16 @@ fn prepare_playback(app: AppHandle, score: model::Score, number: u64) {
     });
 }
 
-/// Starts playback at master bar `bar` (0-based). `loop_from..=loop_to` loops those bars.
+/// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
+/// given, else `offset` whole notes into it. `loop_from..=loop_to` loops those bars.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 fn play(
     app: AppHandle,
     state: State<'_, AppState>,
     bar: usize,
+    beat: Option<String>,
+    offset: Option<f64>,
     speed: f64,
     metronome: bool,
     count_in: bool,
@@ -835,7 +838,18 @@ fn play(
 ) -> Result<(), String> {
     let pressed = Instant::now();
     // A copy, so the document stays free for edits while the SoundFont may still be loading.
-    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let (score, onset) = with_engine(&state, |engine| {
+        let onset = beat
+            .as_deref()
+            .and_then(model::Id::parse)
+            .and_then(|beat| engine.beat_onset(bar, beat));
+        (engine.document().score().clone(), onset)
+    })?;
+    let from = player::PlayFrom {
+        bar,
+        offset: onset.or(offset).unwrap_or(0.0),
+        occurrence: None,
+    };
     let copied = pressed.elapsed();
     let settings = player::Settings {
         speed,
@@ -854,7 +868,7 @@ fn play(
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     let locked = locking.elapsed();
     let font_loading = session.font_loading();
-    session.play(&score, bar, &settings)?;
+    session.play(&score, from, &settings)?;
     let times = PlayTimes {
         pressed,
         copied,
@@ -1149,6 +1163,26 @@ fn sound_editor(state: State<'_, AppState>, track: usize, open: bool) -> Result<
     drop(session);
     sync_song(&state);
     Ok(json)
+}
+
+/// The beat of voice `voice` of staff `staff` (text ID) that plays `offset` whole notes into
+/// master bar `bar`, as its text ID (`Engine::beat_at`).
+#[tauri::command]
+fn beat_at(
+    state: State<'_, AppState>,
+    bar: usize,
+    offset: f64,
+    staff: String,
+    voice: u8,
+) -> Result<Option<String>, String> {
+    let Some(staff) = model::Id::parse(&staff) else {
+        return Ok(None);
+    };
+    with_engine(&state, |engine| {
+        engine
+            .beat_at(bar, offset, staff, voice)
+            .map(|id| id.to_string())
+    })
 }
 
 #[tauri::command]
@@ -1665,6 +1699,7 @@ fn main() -> ExitCode {
             set_sound,
             sound_editor,
             pause,
+            beat_at,
             playback,
             report,
             start_file,

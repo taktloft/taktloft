@@ -395,6 +395,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let seconds = 3;
@@ -500,6 +501,7 @@ fn amped_graph(
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     (graph, latency)
@@ -670,6 +672,7 @@ fn mixer_changes_are_heard_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
@@ -785,6 +788,7 @@ fn inserts_change_while_playing_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     graph.start();
@@ -1115,6 +1119,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
 
@@ -1139,6 +1144,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: Some(at),
+        instruments: Vec::new(),
     }));
     let total = 2 * rate as usize;
     let mut left = vec![0.0; total];
@@ -2145,6 +2151,7 @@ fn render_dc(plan: &Plan, score: &Score, seconds: f64) -> (Vec<f32>, Vec<f32>) {
         automation: plan.automation(rate),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let total = (seconds * rate) as usize;
@@ -2322,6 +2329,7 @@ fn render_guitar(score: &Score, plan: &Plan, seconds: f64) -> Vec<f32> {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let mut left = vec![0.0; (seconds * f64::from(rate)) as usize];

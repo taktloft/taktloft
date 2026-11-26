@@ -9,6 +9,7 @@ import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, 
 import { ProblemError } from "./api";
 import { m } from "./i18n";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
+import { type Id, idText, parseIdText } from "./protocol";
 
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
@@ -299,9 +300,13 @@ export interface Transport {
   /** The window's title. */
   setTitle(title: string): void;
   edit(command: Uint8Array): Promise<ArrayBuffer>;
-  /** Starts playback at master bar `bar` (0-based). */
-  play(bar: number, settings: PlaySettings): Promise<void>;
+  /** Starts playback at master bar `bar` (0-based), at beat `beat` of it if given (the first
+   * time that beat is played), else at the bar's start. */
+  play(bar: number, settings: PlaySettings, beat?: Id | null): Promise<void>;
   pause(): Promise<void>;
+  /** The beat of voice `voice` of staff `staff` that plays `offset` whole notes into master
+   * bar `bar` (where a pause stopped), or null. */
+  beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null>;
   playback(): Promise<PlaybackStatus>;
   /** The mixer of the open song (starts from the file). */
   mixer(): Promise<MixState>;
@@ -477,9 +482,11 @@ class TauriTransport implements Transport {
   edit(command: Uint8Array) {
     return this.bytes("edit", command);
   }
-  async play(bar: number, settings: PlaySettings) {
+  async play(bar: number, settings: PlaySettings, beat?: Id | null) {
     await this.tauri.core.invoke("play", {
       bar,
+      beat: beat ? idText(beat) : null,
+      offset: null,
       speed: settings.speed,
       metronome: settings.metronome,
       countIn: settings.countIn,
@@ -489,6 +496,10 @@ class TauriTransport implements Transport {
   }
   async pause() {
     await this.tauri.core.invoke("pause");
+  }
+  async beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null> {
+    const beat = (await this.tauri.core.invoke("beat_at", { bar, offset, staff: idText(staff), voice })) as string | null;
+    return beat ? parseIdText(beat) : null;
   }
   async playback(): Promise<PlaybackStatus> {
     return JSON.parse((await this.tauri.core.invoke("playback")) as string) as PlaybackStatus;
@@ -769,9 +780,10 @@ class HttpTransport implements Transport {
   edit(command: Uint8Array) {
     return this.bytes("api/edit", command);
   }
-  async play(bar: number, settings: PlaySettings) {
+  async play(bar: number, settings: PlaySettings, beat?: Id | null) {
     const params = new URLSearchParams({
       bar: String(bar),
+      ...(beat ? { beat: idText(beat) } : {}),
       speed: String(settings.speed),
       metronome: settings.metronome ? "1" : "0",
       countIn: settings.countIn ? "1" : "0",
@@ -785,6 +797,13 @@ class HttpTransport implements Transport {
   }
   async pause() {
     await fetch("api/pause", { method: "POST" });
+  }
+  async beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null> {
+    const params = new URLSearchParams({ bar: String(bar), offset: String(offset), staff: idText(staff), voice: String(voice) });
+    const response = await fetch(`api/beat-at?${params}`);
+    if (!response.ok) return null;
+    const { beat } = (await response.json()) as { beat: string | null };
+    return beat ? parseIdText(beat) : null;
   }
   async playback(): Promise<PlaybackStatus> {
     const response = await fetch("api/playback");

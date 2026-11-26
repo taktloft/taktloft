@@ -10,12 +10,15 @@ import { type Action, commandById, digitOf, type Resolved, resolve } from "./inp
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
 import { EDIT_KEEP_FRET, EditCode, encodeSelection, type Id, type PasteOptions, sameId } from "./protocol";
-import { popoutKeyHandlers } from "./shell/popout";
+import { popoutCaptureHandlers, popoutKeyHandlers } from "./shell/popout";
 import type { CopyResult, Transport } from "./transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView } from "./view";
 
 export interface EditorHooks {
+  /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
   togglePlay(): void;
+  /** Ctrl+Space: plays from the start of the song, or stops (back to where the play started). */
+  playOrStop(): void;
   toggleLoop(): void;
   toggleView(): void;
   chooseSong(): void;
@@ -341,6 +344,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "play":
         hooks.togglePlay();
         break;
+      case "playOrStop":
+        hooks.playOrStop();
+        break;
       case "open":
         hooks.chooseSong();
         break;
@@ -375,8 +381,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     // A dialog (paste special) has its own keys.
     if ((event.target as Element | null)?.closest?.("dialog")) return;
-    // Space and Enter on a focused button press that button, nothing else.
-    if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
+    // Enter on a focused button presses that button, nothing else (Space plays: playbackKey).
+    if (tag === "BUTTON" && event.key === "Enter") return;
     const action = resolve(event);
     if (!action) return;
     event.preventDefault();
@@ -385,6 +391,35 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   }
   window.addEventListener("keydown", handleKey);
   popoutKeyHandlers.push(handleKey);
+
+  /** Space and Ctrl+Space always play, pause and stop (#112), whatever has the focus: they
+   * are taken before a focused button, checkbox, slider or panel sees them (in the capture
+   * phase), so a button clicked with the mouse doesn't press again on the next Space. Enter
+   * still presses the focused button. Not while typing text, in an open menu or a dialog. */
+  let spaceTaken = false;
+  function playbackKey(event: KeyboardEvent): void {
+    if (event.key !== " ") return;
+    const target = event.target as HTMLElement | null;
+    if (typesText(target) || target?.closest?.('[role="menu"], dialog')) return;
+    if (event.type === "keyup") {
+      // The keyup of a Space taken on keydown must not press a focused button either.
+      if (spaceTaken) {
+        spaceTaken = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    const action = resolve(event);
+    if (action?.kind !== "play" && action?.kind !== "playOrStop") return;
+    event.preventDefault();
+    event.stopPropagation();
+    spaceTaken = true;
+    if (!event.repeat) perform(action, event.timeStamp);
+  }
+  window.addEventListener("keydown", playbackKey, true);
+  window.addEventListener("keyup", playbackKey, true);
+  popoutCaptureHandlers.push(playbackKey);
 
   // ---- Mouse ---------------------------------------------------------------------------------
 
@@ -568,3 +603,13 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   };
 }
 
+/** Whether keys typed at `target` are text: a text field (not a button, checkbox, radio or
+ * slider), a text area or editable content. `tagName`, not instanceof: the target may belong
+ * to a pop-out window (another realm). */
+function typesText(target: HTMLElement | null): boolean {
+  if (!target?.tagName) return false;
+  if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
+  if (target.tagName !== "INPUT") return false;
+  const type = (target as HTMLInputElement).type;
+  return !["button", "checkbox", "radio", "range", "color", "submit", "reset", "image", "file"].includes(type);
+}

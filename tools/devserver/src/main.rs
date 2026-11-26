@@ -54,8 +54,12 @@
 //! POST /api/automation/set         {"op": "add"|"set"|"put"|"remove", …} → update (one undo
 //!                                  step; 422 as above); music that plays is cued again
 //! GET  /api/sections               the song's sections: JSON
-//! POST /api/play?bar=B&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
+//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
+//!                                  plays from master bar B (0-based): from beat ID of it
+//!                                  (its first pass), or O whole notes into it
 //! POST /api/pause
+//! GET  /api/beat-at?bar=B&offset=O&staff=ID&voice=V   the beat of that voice that plays O
+//!                                  whole notes into bar B: {"beat":"ID"} or {"beat":null}
 //! GET  /api/mixer                  the mixer of the open song as JSON: {"master":dB,
 //!                                  "metronome":dB,
 //!                                  "tracks":[{"volume":dB,"pan":-1..1,"mute":false,"solo":false}]};
@@ -506,8 +510,19 @@ fn serve(
             ("POST", "/api/play") => {
                 let bar = param("bar").unwrap_or(0.0) as usize;
                 let settings = player::settings_from(param);
-                let score = engine.lock().unwrap().document().score().clone();
-                match session.lock().unwrap().play(&score, bar, &settings) {
+                let (score, onset) = {
+                    let engine = engine.lock().unwrap();
+                    let onset = text_param("beat")
+                        .and_then(model::Id::parse)
+                        .and_then(|beat| engine.engine.beat_onset(bar, beat));
+                    (engine.document().score().clone(), onset)
+                };
+                let from = player::PlayFrom {
+                    bar,
+                    offset: onset.or_else(|| param("offset")).unwrap_or(0.0),
+                    occurrence: None,
+                };
+                match session.lock().unwrap().play(&score, from, &settings) {
                     Ok(()) => {
                         cueing.playing.store(true, Ordering::Relaxed);
                         (204, "text/plain", Vec::new())
@@ -625,6 +640,23 @@ fn serve(
                     }
                     Err(message) => (400, "text/plain", message.into_bytes()),
                 }
+            }
+            ("GET", "/api/beat-at") => {
+                let beat = text_param("staff")
+                    .and_then(model::Id::parse)
+                    .and_then(|staff| {
+                        engine.lock().unwrap().engine.beat_at(
+                            param("bar").unwrap_or(0.0) as usize,
+                            param("offset").unwrap_or(0.0),
+                            staff,
+                            param("voice").unwrap_or(0.0) as u8,
+                        )
+                    });
+                let json = match beat {
+                    Some(id) => format!("{{\"beat\":\"{id}\"}}"),
+                    None => "{\"beat\":null}".to_string(),
+                };
+                (200, "application/json", json.into_bytes())
             }
             ("POST", "/api/pause") => {
                 cueing.playing.store(false, Ordering::Relaxed);

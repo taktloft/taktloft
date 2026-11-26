@@ -20,8 +20,8 @@ use audio::MASTER;
 use crate::saved::{SavedInsert, SavedSong, SavedSound};
 use crate::sounds::{Available, resolve};
 use crate::{
-    AudioStats, InsertView, MixState, MixUpdate, PlayTimes, Player, Settings, Sound, SoundChoice,
-    Status, initial_mix,
+    AudioStats, InsertView, MixState, MixUpdate, PlayFrom, PlayTimes, Player, Settings, Sound,
+    SoundChoice, Status, initial_mix,
 };
 use crate::{Catalog, Meters};
 
@@ -766,10 +766,11 @@ impl Session {
             .map_err(|e| e.to_string())
     }
 
+    /// Plays `score` from `from` (see [`Player::play_from`]) with the song's mixer and sounds.
     pub fn play(
         &mut self,
         score: &Score,
-        from_bar: usize,
+        from: PlayFrom,
         settings: &Settings,
     ) -> Result<(), String> {
         let settings = Settings {
@@ -785,7 +786,7 @@ impl Session {
         let kit_wait = started.elapsed();
         let player = self.player()?;
         let played = player
-            .play(score, from_bar, &settings)
+            .play_from(score, from, &settings)
             .map_err(|e| e.to_string());
         player.times.font_wait = font_wait;
         player.times.kit_wait = kit_wait;
@@ -802,8 +803,10 @@ impl Session {
 
     /// Makes track `track` of `score` play `choice`, and saves it with the song. A plugin is
     /// looked up in the catalog (waiting for a running scan) and loaded, which takes as long as
-    /// the plugin needs. If the music plays, it starts again from the bar it was at (the
-    /// instruments change, so the graph is built anew); else the next play uses it.
+    /// the plugin needs. If the music plays, it goes on where it is: the new instrument takes
+    /// over in the running graph ([`Player::swap_sounds`]), or, where the graph has to be
+    /// built anew (an instrument plugin comes or goes), it starts again at the beat it was
+    /// at. Else the next play uses it.
     pub fn set_track_sound(
         &mut self,
         score: &Score,
@@ -836,8 +839,15 @@ impl Session {
         }
         // Where the music plays now, to go on from there.
         let restart = self.player.as_mut().and_then(|p| match p.status() {
-            Status::Playing(cursor) => p.active().map(|(_, s)| (cursor.bar, s.clone())),
-            Status::CountIn { .. } => p.active().cloned(),
+            Status::Playing(cursor) => p.active().map(|(_, s)| {
+                let at = PlayFrom {
+                    bar: cursor.bar,
+                    offset: cursor.offset,
+                    occurrence: Some(cursor.occurrence),
+                };
+                (at, s.clone(), true)
+            }),
+            Status::CountIn { .. } => p.active().map(|(at, s)| (*at, s.clone(), false)),
             Status::Stopped => None,
         });
         let loaded = self.load_instrument(score, track, info.as_ref());
@@ -852,12 +862,21 @@ impl Session {
         self.kept_sounds.retain(|s| s.track != track);
         self.save_settings();
         match restart {
-            Some((bar, settings)) => {
-                let settings = Settings {
-                    count_in: false,
-                    ..settings
-                };
-                self.play(score, bar, &settings)?;
+            Some((at, settings, playing)) => {
+                // The new instrument takes over where the music is, without a break.
+                let sounds = self.sounds.clone();
+                let swapped = playing
+                    && self
+                        .player
+                        .as_mut()
+                        .is_some_and(|p| p.swap_sounds(score, &sounds).unwrap_or(false));
+                if !swapped {
+                    let settings = Settings {
+                        count_in: false,
+                        ..settings
+                    };
+                    self.play(score, at, &settings)?;
+                }
             }
             // The graph is rebuilt, so have it ready for the next play.
             None if self.player.is_some() => {
