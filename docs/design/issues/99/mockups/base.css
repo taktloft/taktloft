@@ -1,0 +1,421 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* Issue #99 mockups: the app's theme tokens (ui/src/theme.ts output for the default blue
+   accent, read from the running app on 2026-11-25) and the inspector's look (style.css,
+   inspector.css, edit-sections.css). frame.js puts the panel over the inspector of a real
+   screenshot of the app. */
+
+@font-face {
+  font-family: Bravura;
+  src: url("../../../../../crates/layout/fonts/Bravura.otf");
+}
+
+:root,
+:root[data-theme="light"] {
+  --bg0: #e7ebf2;
+  --bg1: #f4f7fc;
+  --bg2: #ffffff;
+  --bg3: #e3e8f0;
+  --line: #d9dee6;
+  --border: #c6cbd2;
+  --border-strong: #7c8188;
+  --text: #171b20;
+  --muted: #575b62;
+  --faint: #70757c;
+  --primary: #2460b7;
+  --primary-text: #1654a9;
+  --primary-soft: #dbe9fe;
+  --primary-line: #81a6dd;
+  --on-primary: #ffffff;
+  --warning: #d38f00;
+  --panel: #f4f7fc;
+  --pressed: #dbe9fe;
+  --pressed-border: #1654a9;
+  --mark: #ffe9a8;
+  --control-height: 30px;
+  --radius: 7px;
+}
+
+:root[data-theme="dark"] {
+  --bg0: #0b0f14;
+  --bg1: #12151a;
+  --bg2: #1b1e24;
+  --bg3: #24282e;
+  --line: #23272c;
+  --border: #32363c;
+  --border-strong: #686c73;
+  --text: #e9ebee;
+  --muted: #a6abb3;
+  --faint: #7c8188;
+  --primary: #306dc4;
+  --primary-text: #95c0ff;
+  --primary-soft: #1c2c43;
+  --primary-line: #3b639e;
+  --on-primary: #ffffff;
+  --warning: #f7b83d;
+  --panel: #12151a;
+  --pressed: #1c2c43;
+  --pressed-border: #95c0ff;
+  --mark: #5a4710;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  width: 1440px;
+  height: 900px;
+  overflow: hidden;
+  color: var(--text);
+  font: 13px/1.4 Inter, system-ui, sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  background: var(--bg0) no-repeat 0 0 / 1440px 900px;
+}
+
+/* The inspector's content box in the 1440 × 900 window (below its "Inspector" tab). */
+.panel {
+  position: absolute;
+  left: 1140px;
+  top: 107px;
+  width: 300px;
+  height: 767px;
+  overflow: hidden;
+  background: var(--panel);
+  display: flex;
+  flex-direction: column;
+}
+
+.scroll {
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  padding: 0 10px 12px;
+}
+
+.ic {
+  display: inline-flex;
+  width: 15px;
+  height: 15px;
+  flex: none;
+}
+
+.ic svg {
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.75;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.glyph {
+  font-family: Bravura;
+  font-size: 20px;
+  line-height: 1;
+  position: relative;
+  top: 5px;
+}
+
+.dyn {
+  font-family: Bravura;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.muted {
+  color: var(--muted);
+}
+
+.faint {
+  color: var(--faint);
+}
+
+.num {
+  font-variant-numeric: tabular-nums;
+}
+
+kbd {
+  display: inline-block;
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 500 10.5px/15px Inter, system-ui, sans-serif;
+  color: var(--muted);
+  text-align: center;
+}
+
+/* Controls, as in style.css. */
+button,
+.btn {
+  height: var(--control-height);
+  min-width: var(--control-height);
+  padding: 0 10px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+}
+
+button[aria-pressed="true"],
+.on {
+  background: var(--pressed);
+  border-color: var(--pressed-border);
+  color: var(--primary-text);
+}
+
+.select,
+.field {
+  height: var(--control-height);
+  min-width: 0;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg2);
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.select::after {
+  content: "";
+  flex: none;
+  width: 6px;
+  height: 6px;
+  margin: -3px 2px 0 6px;
+  border-right: 1.5px solid var(--muted);
+  border-bottom: 1.5px solid var(--muted);
+  transform: rotate(45deg);
+}
+
+.field.focus {
+  border-color: var(--pressed-border);
+  box-shadow: 0 0 0 1px var(--pressed-border);
+}
+
+.check {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.check::before {
+  content: "";
+  width: 14px;
+  height: 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: 3px;
+  background: var(--bg2);
+}
+
+.check.on::before {
+  background: var(--primary) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / 11px no-repeat;
+  border-color: var(--primary);
+}
+
+.check.on {
+  background: none;
+  border: 0;
+  color: var(--text);
+}
+
+/* Rows: label left (muted), control right, as .edit-row. */
+.row {
+  display: grid;
+  grid-template-columns: minmax(6em, 38%) 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: var(--control-height);
+}
+
+.row > .label {
+  color: var(--muted);
+}
+
+.stack {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pair .field {
+  width: 44px;
+  justify-content: center;
+}
+
+/* Segmented buttons: one control, several choices. */
+.seg {
+  display: flex;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg2);
+  overflow: hidden;
+}
+
+.seg > * {
+  flex: 1;
+  height: calc(var(--control-height) - 2px);
+  min-width: 0;
+  padding: 0 4px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-left: 1px solid var(--line);
+  color: var(--text);
+  white-space: nowrap;
+}
+
+.seg > *:first-child {
+  border-left: 0;
+}
+
+.seg > .on {
+  background: var(--pressed);
+  color: var(--primary-text);
+  box-shadow: inset 0 0 0 1px var(--pressed-border);
+  border-color: transparent;
+}
+
+/* Toggle chips: techniques, as the palette's buttons. */
+.chips {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+}
+
+.chip {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--bg2);
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+/* Group headings, as .inspector-group h2. */
+.group-title {
+  margin: 12px 0 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.group-title .rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+
+/* A folded row that opens in place. */
+.more {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+  border-top: 1px solid var(--line);
+  color: var(--text);
+}
+
+.more .value {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.link {
+  color: var(--primary-text);
+}
+
+.swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  background: #c8503c;
+  vertical-align: -1px;
+}
+
+mark {
+  background: var(--mark);
+  color: inherit;
+  border-radius: 2px;
+  padding: 0 1px;
+}
+
+/* A callout in the margin of the score, explaining the concept (not part of the app). */
+.callout {
+  position: absolute;
+  max-width: 250px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg2);
+  font-size: 12px;
+  line-height: 1.4;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.25);
+}
+
+.callout b {
+  color: inherit;
+}
+
+.callout::after {
+  content: "";
+  position: absolute;
+  right: -6px;
+  top: 14px;
+  border: 6px solid transparent;
+  border-right: 0;
+  border-left-color: var(--text);
+}
+
+.callout .n {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin-right: 4px;
+  border-radius: 50%;
+  background: var(--primary);
+  color: var(--on-primary);
+  font-size: 10.5px;
+  font-weight: 700;
+}

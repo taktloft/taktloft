@@ -1,0 +1,230 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issue #99, concept B: "Summaries and find". Every section is one line with its values;
+     a row opens in place (one at a time); a search field finds any setting by name.
+     States: ?state=summary | open | search -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inspector concept B: summaries and find</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      .find {
+        margin: 8px 10px 0;
+        height: 32px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        padding: 0 8px;
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        background: var(--bg2);
+        color: var(--faint);
+      }
+      .find.focus {
+        border-color: var(--pressed-border);
+        box-shadow: 0 0 0 1px var(--pressed-border);
+        color: var(--text);
+      }
+      .find kbd {
+        margin-left: auto;
+      }
+      .caret {
+        display: inline-block;
+        width: 1px;
+        height: 15px;
+        background: var(--text);
+        margin-left: -5px;
+      }
+      .recent {
+        margin: 6px 10px 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        font-size: 12px;
+        color: var(--faint);
+      }
+      .recent .ic {
+        width: 13px;
+        height: 13px;
+      }
+      .recent span.r {
+        padding: 1px 7px;
+        border-radius: 10px;
+        background: var(--bg3);
+        color: var(--text);
+      }
+      .g {
+        margin: 10px 0 0;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+        height: 20px;
+      }
+      .g .sub {
+        text-transform: none;
+        letter-spacing: 0;
+        font-weight: 400;
+        color: var(--faint);
+      }
+      .s {
+        height: 30px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        border-top: 1px solid var(--line);
+      }
+      .s > .ic {
+        width: 13px;
+        height: 13px;
+        color: var(--faint);
+      }
+      .s .name {
+        white-space: nowrap;
+      }
+      .s .vals {
+        margin-left: auto;
+        display: flex;
+        gap: 4px;
+        min-width: 0;
+        overflow: hidden;
+      }
+      .v {
+        padding: 0 6px;
+        height: 22px;
+        display: inline-flex;
+        align-items: center;
+        border-radius: 5px;
+        background: var(--bg3);
+        color: var(--text);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+      .v.none {
+        background: none;
+        color: var(--faint);
+      }
+      .v .glyph {
+        font-size: 17px;
+        top: 4px;
+        margin-right: 3px;
+      }
+      .s.open {
+        border-top-color: var(--line);
+        font-weight: 600;
+        color: var(--primary-text);
+      }
+      .s.open > .ic {
+        color: var(--primary-text);
+      }
+      .body {
+        padding: 2px 0 10px 19px;
+      }
+      .res {
+        padding: 6px 0 8px;
+        border-top: 1px solid var(--line);
+      }
+      .res .head {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        margin-bottom: 4px;
+      }
+      .scope {
+        margin-left: auto;
+        font-size: 11px;
+        color: var(--faint);
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        font-weight: 600;
+      }
+      .hint {
+        font-size: 12px;
+        color: var(--muted);
+      }
+    </style>
+  </head>
+  <body data-states="summary open search">
+    <div class="panel">
+      <div class="find" data-show="summary open"><i data-i="search"></i>Find a setting…<kbd>/</kbd></div>
+      <div class="find focus" data-show="search"><i data-i="search"></i>bend<span class="caret"></span><kbd style="margin-left: auto">Esc</kbd></div>
+
+      <div class="recent" data-show="summary open"><i data-i="history"></i>Recent <span class="r">Tempo</span><span class="r">Bend</span><span class="r">Capo</span></div>
+
+      <div class="scroll" data-show="summary open">
+        <div class="g"><i data-i="note"></i>Note <span class="sub">beat 3, string 6</span></div>
+        <div class="s" data-target="tuplet"><i data-i="right"></i><span class="name">Duration</span><span class="vals"><span class="v"><span class="glyph">&#xE1D7;</span>eighth</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Dynamic</span><span class="vals"><span class="v"><i>mf</i></span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Techniques</span><span class="vals"><span class="v none">none</span></span></div>
+        <div class="s" data-target="bend"><i data-i="right"></i><span class="name">Bend, slide, whammy</span><span class="vals"><span class="v none">none</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Chord, lyrics</span><span class="vals"><span class="v">“Up”</span></span></div>
+
+        <div class="g"><i data-i="bar"></i>Bar 1 <span class="sub">section A</span></div>
+        <div class="s" data-show="summary" data-target="timeSignature"><i data-i="right"></i><span class="name">Time and key</span><span class="vals"><span class="v">4/4</span><span class="v">E minor</span></span></div>
+        <div data-show="open">
+          <div class="s open" data-target="timeSignature"><i data-i="down"></i><span class="name">Time and key</span></div>
+          <div class="body stack">
+            <div class="row"><span class="label">Time signature</span><div class="pair"><span class="field num focus">4</span>/<span class="field num">4</span></div></div>
+            <div class="row"><span class="label">Key</span><span class="select">E minor (1♯)</span></div>
+            <div class="row"><span class="label">Applies to</span><div class="seg"><span class="on">From here</span><span>This bar</span></div></div>
+            <div class="hint">This track only? <span class="link">Own meter for Guitar 1…</span></div>
+          </div>
+        </div>
+        <div class="s"><i data-i="right"></i><span class="name">Tempo</span><span class="vals"><span class="v">♩ = 112</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Section</span><span class="vals"><span class="v">A</span><span class="v">Intro</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Repeats and jumps</span><span class="vals"><span class="v none">none</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Groove</span><span class="vals"><span class="v none">off</span></span></div>
+
+        <div class="g"><i data-i="guitar"></i>Track <span class="sub">Guitar 1</span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Name and colour</span><span class="vals"><span class="v"><span class="swatch" style="margin-right: 5px"></span>Guitar 1</span></span></div>
+        <div class="s" data-target="tuning"><i data-i="right"></i><span class="name">Tuning, capo</span><span class="vals"><span class="v">E A D G B E</span><span class="v">capo 0</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Sound</span><span class="vals"><span class="v">Guitar + amp</span></span></div>
+        <div class="s"><i data-i="right"></i><span class="name">Level, effects</span><span class="vals"><span class="v">0.0 dB</span><span class="v">C</span></span></div>
+
+        <div class="g" data-show="summary"><i data-i="song"></i>Song</div>
+        <div class="s" data-show="summary"><i data-i="right"></i><span class="name">Information</span><span class="vals"><span class="v">Demo</span><span class="v">Taktloft</span></span></div>
+        <div class="s" data-show="summary"><i data-i="right"></i><span class="name">Tracks</span><span class="vals"><span class="v">4 tracks</span></span></div>
+        <div class="s" data-show="summary"><i data-i="right"></i><span class="name">Master effects</span><span class="vals"><span class="v none">none</span></span></div>
+      </div>
+
+      <div class="scroll" data-show="search">
+        <div class="hint" style="margin: 8px 0 4px">4 matches for “bend”</div>
+        <div class="res">
+          <div class="head"><b><mark>Bend</mark></b><span class="scope">Note</span></div>
+          <div class="row" data-target="bend"><span class="label">Type</span><span class="select">None</span></div>
+          <div class="row"><span class="label">Size (tones)</span><span class="select" style="color: var(--faint)">1</span></div>
+        </div>
+        <div class="res">
+          <div class="head"><b>Whammy bar</b><span class="scope">Beat</span></div>
+          <div class="hint" style="margin-bottom: 4px">Dives and dips: <mark>bend</mark>s all notes of the beat</div>
+          <div class="row"><span class="label">Type</span><span class="select">None</span></div>
+        </div>
+        <div class="res">
+          <div class="head"><b>Full <mark>bend</mark></b><span class="scope">Command</span></div>
+          <div class="row"><span class="label">Toggle on the note</span><div class="pair"><span class="chip" style="padding: 0 10px">Full bend</span><kbd>B</kbd></div></div>
+        </div>
+        <div class="res">
+          <div class="head"><b><mark>Bend</mark>s and the whammy bar</b><span class="scope">Handbook</span></div>
+          <div class="hint"><span class="link">Open the page</span> <i data-i="out" style="width: 11px; height: 11px; vertical-align: -1px"></i></div>
+        </div>
+        <div class="hint" style="margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px">↑ ↓ choose · Enter opens · Esc back to the score</div>
+      </div>
+    </div>
+
+    <div class="callout" data-show="summary open" style="left: 875px; top: 108px"><span class="n">1</span><b>Find any setting by name:</b> press / in the inspector (or Ctrl+K anywhere) and type “capo”, “swing”, “bend”.</div>
+    <div class="callout" data-show="summary" style="left: 875px; top: 250px"><span class="n">2</span><b>Every section is one line</b> with its current values. All four levels, 17 rows, fit one screen with nothing open.</div>
+    <div class="callout" data-show="summary" style="left: 875px; top: 420px"><span class="n">3</span><b>Click a row or a value</b> to open it in place. Opening one closes the last (accordion), so the list never grows long.</div>
+    <div class="callout" data-show="open" style="left: 875px; top: 390px"><span class="n">3</span><b>Opened in place:</b> “Time and key” after one click on “4/4”. The Song group folds while a section is open.</div>
+    <div class="callout" data-show="search" style="left: 875px; top: 108px"><span class="n">1</span><b>Results are the live controls</b> with their level (note, beat, bar, track, song), plus the matching command with its shortcut and the handbook page.</div>
+    <div class="callout" data-show="search" style="left: 875px; top: 300px"><span class="n">2</span><b>Synonyms count:</b> “bend” also finds the whammy bar; “swing” finds Groove; “key” finds key signature.</div>
+    <script src="frame.js"></script>
+  </body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issue #99: today's inspector (cursor on a note of the demo song, every section open) cut
+     into panel-high pieces, side by side, with the four example settings marked. Positions
+     come from measure-current.mjs (2026-11-25). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inspector today: scroll map</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      html,
+      body {
+        width: 1440px;
+        height: 800px;
+      }
+      body {
+        background: var(--bg0) none !important;
+      }
+      h1 {
+        margin: 22px 30px 4px;
+        font-size: 18px;
+      }
+      p.sub {
+        margin: 0 30px 16px;
+        color: var(--muted);
+      }
+      .cols {
+        display: flex;
+        gap: 34px;
+        margin: 0 30px;
+      }
+      .col {
+        width: 240px;
+      }
+      .cap {
+        font-size: 12px;
+        font-weight: 600;
+        margin-bottom: 4px;
+      }
+      .cap span {
+        font-weight: 400;
+        color: var(--faint);
+      }
+      .win {
+        position: relative;
+        width: 240px;
+        height: 614px;
+        overflow: hidden;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--panel) no-repeat;
+        background-image: url("../current-inspector-full.png");
+        background-size: 240px auto;
+      }
+      .col:first-child .win {
+        box-shadow: 0 0 0 3px var(--primary);
+      }
+      .m {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 0;
+        border-top: 2px solid var(--primary);
+      }
+      .m span {
+        position: absolute;
+        right: 4px;
+        top: -11px;
+        padding: 1px 7px;
+        border-radius: 10px;
+        background: var(--primary);
+        color: var(--on-primary);
+        font-size: 11.5px;
+        font-weight: 600;
+        white-space: nowrap;
+      }
+      .m.group {
+        border-top: 2px dashed var(--warning);
+      }
+      .m.group span {
+        left: 4px;
+        right: auto;
+        background: var(--warning);
+        color: #141418;
+      }
+    </style>
+  </head>
+  <body data-states="map">
+    <h1>Today: 3,575 px of inspector in a 767 px panel</h1>
+    <p class="sub">Cursor on a note of the demo song, every section open (the default), window 1440 × 900. 13 sections, 102 controls. Settings for the note start on screen 3; the time signature is on screen 4.</p>
+    <div class="cols" id="cols"></div>
+    <script>
+      const SCALE = 240 / 300;
+      const SCREEN = 767;
+      const TOTAL = 3575;
+      const marks = [
+        { y: 0, label: "Song", group: true },
+        { y: 760, label: "Track", group: true },
+        { y: 1822, label: "Selection", group: true },
+        { y: 1476, label: "Tuning" },
+        { y: 1941, label: "Tuplet" },
+        { y: 2710, label: "Bend" },
+        { y: 2940, label: "Time signature" },
+      ];
+      const cols = document.getElementById("cols");
+      for (let i = 0; i * SCREEN < TOTAL; i++) {
+        const top = i * SCREEN;
+        const col = document.createElement("div");
+        col.className = "col";
+        const end = Math.min(TOTAL, top + SCREEN);
+        col.innerHTML = `<div class="cap">Screen ${i + 1} <span>${i === 0 ? "what you see" : `scroll ${top.toLocaleString("en")} px`}</span></div><div class="win"></div>`;
+        const win = col.querySelector(".win");
+        win.style.backgroundPosition = `0 ${-top * SCALE}px`;
+        if (end - top < SCREEN) win.style.height = `${(end - top) * SCALE}px`;
+        for (const m of marks.filter((m) => m.y >= top && m.y < top + SCREEN)) {
+          const el = document.createElement("div");
+          el.className = m.group ? "m group" : "m";
+          el.style.top = `${(m.y - top) * SCALE}px`;
+          el.innerHTML = `<span>${m.label}${m.group ? "" : ` · ${m.y.toLocaleString("en")} px`}</span>`;
+          win.append(el);
+        }
+        cols.append(col);
+      }
+    </script>
+    <script src="frame.js"></script>
+  </body>
+</html>

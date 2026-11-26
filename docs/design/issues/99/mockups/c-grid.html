@@ -1,0 +1,248 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issue #99, concept C: "Slim property grid". What the mixer, the track overview and a
+     song dialog already offer leaves the inspector; the rest is a dense two-column grid,
+     selection first. States: ?state=grid | tuning (scrolled to the track, tuning open) -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inspector concept C: property grid</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      :root[data-theme] {
+        --control-height: 26px;
+      }
+      .ctx {
+        padding: 7px 10px 6px;
+        border-bottom: 1px solid var(--line);
+        font-size: 12px;
+        color: var(--muted);
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .ctx b {
+        color: var(--text);
+      }
+      .ctx .ic {
+        width: 11px;
+        height: 11px;
+        color: var(--faint);
+      }
+      .h {
+        margin: 9px 0 5px;
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .h .ic {
+        width: 12px;
+        height: 12px;
+      }
+      .h .rule {
+        flex: 1;
+        height: 1px;
+        background: var(--line);
+      }
+      .grid {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 5px 8px;
+      }
+      .cell {
+        display: flex;
+        flex-direction: column;
+        gap: 1px;
+        min-width: 0;
+      }
+      .cell > .l {
+        font-size: 11px;
+        color: var(--muted);
+        line-height: 14px;
+      }
+      .cell.wide {
+        grid-column: span 2;
+      }
+      .select,
+      .field {
+        padding: 0 6px;
+        font-size: 12.5px;
+      }
+      .seg > * {
+        font-size: 12.5px;
+      }
+      .seg .glyph {
+        font-size: 18px;
+        top: 4px;
+      }
+      .seg .dyn {
+        font-size: 16px;
+      }
+      .tech {
+        display: grid;
+        grid-template-columns: repeat(5, 1fr);
+        gap: 3px;
+      }
+      .tech .chip {
+        height: 24px;
+        font-size: 11.5px;
+      }
+      .chip.on {
+        background: var(--pressed);
+        border-color: var(--pressed-border);
+        color: var(--primary-text);
+      }
+      .fold {
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        height: 24px;
+        font-size: 12.5px;
+      }
+      .fold .ic {
+        width: 12px;
+        height: 12px;
+        color: var(--faint);
+      }
+      .fold .value {
+        margin-left: auto;
+        color: var(--muted);
+      }
+      .moved {
+        margin-top: 10px;
+        padding: 7px 8px;
+        border-radius: var(--radius);
+        background: var(--bg3);
+        font-size: 11.5px;
+        color: var(--muted);
+        line-height: 1.5;
+      }
+      .moved b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .strings {
+        display: grid;
+        grid-template-columns: repeat(6, 1fr);
+        gap: 3px;
+      }
+      .strings > div {
+        display: flex;
+        flex-direction: column;
+        align-items: stretch;
+        gap: 2px;
+        text-align: center;
+      }
+      .strings button {
+        height: 20px;
+        min-width: 0;
+        padding: 0;
+        border-color: var(--line);
+      }
+      .strings button .ic {
+        width: 12px;
+        height: 12px;
+      }
+      .strings .field {
+        justify-content: center;
+        padding: 0;
+      }
+      .strings .n {
+        font-size: 10.5px;
+        color: var(--faint);
+      }
+    </style>
+  </head>
+  <body data-states="grid tuning">
+    <div class="panel">
+      <div class="ctx"><b>Guitar 1</b><i data-i="right"></i>Bar 1<i data-i="right"></i>Beat 3<i data-i="right"></i>String 6, fret 0</div>
+      <div class="scroll">
+        <div data-show="tuning" style="margin-top: -360px"></div>
+
+        <div class="h"><i data-i="down"></i>Note and beat<span class="rule"></span></div>
+        <div class="grid">
+          <div class="cell wide">
+            <div class="seg" data-target="value">
+              <span><span class="glyph">&#xE1D2;</span></span><span><span class="glyph">&#xE1D3;</span></span><span><span class="glyph">&#xE1D5;</span></span><span class="on"><span class="glyph">&#xE1D7;</span></span><span><span class="glyph">&#xE1D9;</span></span><span><span class="glyph">&#xE1DB;</span></span><span><span class="glyph">&#xE1DD;</span></span>
+            </div>
+          </div>
+          <div class="cell"><span class="l">Dots</span><div class="seg"><span class="on">–</span><span>·</span><span>··</span></div></div>
+          <div class="cell" data-target="tuplet"><span class="l">Tuplet</span><div class="seg"><span class="on">–</span><span>3</span><span>5</span><span>7</span></div></div>
+          <div class="cell"><span class="l">Dynamic</span><span class="select"><i style="font-family: serif">mf</i></span></div>
+          <div class="cell"><span class="l">Rest</span><div class="seg"><span class="on">Note</span><span>Rest</span></div></div>
+          <div class="cell wide">
+            <span class="l">Technique</span>
+            <div class="tech">
+              <span class="chip">P.M.</span><span class="chip">Let ring</span><span class="chip">Dead</span><span class="chip">Ghost</span><span class="chip">Vibrato</span>
+              <span class="chip">H / P</span><span class="chip">Tapped</span><span class="chip">Tied</span><span class="chip">Stacc.</span><span class="chip">Tenuto</span>
+            </div>
+          </div>
+          <div class="cell" data-target="bend"><span class="l">Bend</span><span class="select">None</span></div>
+          <div class="cell"><span class="l">Slide</span><span class="select">None</span></div>
+          <div class="cell"><span class="l">Accent</span><span class="select">None</span></div>
+          <div class="cell"><span class="l">Harmonic</span><span class="select">None</span></div>
+          <div class="cell"><span class="l">Whammy bar</span><span class="select">None</span></div>
+          <div class="cell"><span class="l">Chord</span><span class="select">None</span></div>
+        </div>
+        <div class="fold" style="margin-top: 4px"><i data-i="right"></i>Lyrics<span class="value">line 1: “Up”</span></div>
+
+        <div class="h"><i data-i="down"></i>Bar 1<span class="rule"></span></div>
+        <div class="grid">
+          <div class="cell" data-target="timeSignature"><span class="l">Time signature</span><div class="pair"><span class="field num">4</span>/<span class="field num">4</span></div></div>
+          <div class="cell"><span class="l">Key</span><span class="select">E minor</span></div>
+          <div class="cell" data-target="tempo"><span class="l">Tempo (bpm)</span><span class="field num">112</span></div>
+          <div class="cell"><span class="l">Section</span><div style="display: grid; grid-template-columns: 30px 1fr; gap: 3px"><span class="field">A</span><span class="field">Intro</span></div></div>
+          <div class="cell"><span class="l">Repeat</span><div class="seg"><span>‖:</span><span>:‖</span><span>×2</span></div></div>
+          <div class="cell"><span class="l">Ending on pass</span><span class="select">–</span></div>
+          <div class="cell"><span class="l">Mark / jump</span><span class="select">None</span></div>
+          <div class="cell"><span class="l">Triplet feel</span><span class="select">None</span></div>
+        </div>
+        <div class="fold" style="margin-top: 4px"><i data-i="right"></i>Groove of section A<span class="value">off</span></div>
+        <div class="fold"><i data-i="right"></i>Meter of this track, double bar<span class="value">song's</span></div>
+
+        <div class="h"><i data-i="down"></i>Track Guitar 1<span class="rule"></span></div>
+        <div class="grid">
+          <div class="cell"><span class="l">Name</span><span class="field">Guitar 1</span></div>
+          <div class="cell"><span class="l">Short name, colour</span><div style="display: grid; grid-template-columns: 1fr 28px; gap: 3px"><span class="field">Guitar 1</span><span class="field" style="justify-content: center"><span class="swatch"></span></span></div></div>
+          <div class="cell wide" data-target="tuning" data-show="grid"><span class="l">Tuning, capo</span><div style="display: grid; grid-template-columns: 1fr 56px; gap: 3px"><span class="select">E A D G B E · standard</span><span class="field">capo 0</span></div></div>
+          <div class="cell wide" data-target="tuning" data-show="tuning">
+            <span class="l">Tuning, capo</span>
+            <div style="display: grid; grid-template-columns: 1fr 56px; gap: 3px"><span class="select" style="border-color: var(--pressed-border)">Standard E</span><span class="field">capo 0</span></div>
+            <div class="strings" style="margin-top: 5px">
+              <div><span class="n">6</span><button><i data-i="plus"></i></button><span class="field">E2</span><button><i data-i="minus"></i></button></div>
+              <div><span class="n">5</span><button><i data-i="plus"></i></button><span class="field">A2</span><button><i data-i="minus"></i></button></div>
+              <div><span class="n">4</span><button><i data-i="plus"></i></button><span class="field">D3</span><button><i data-i="minus"></i></button></div>
+              <div><span class="n">3</span><button><i data-i="plus"></i></button><span class="field">G3</span><button><i data-i="minus"></i></button></div>
+              <div><span class="n">2</span><button><i data-i="plus"></i></button><span class="field">B3</span><button><i data-i="minus"></i></button></div>
+              <div><span class="n">1</span><button><i data-i="plus"></i></button><span class="field">E4</span><button><i data-i="minus"></i></button></div>
+            </div>
+            <div class="pair" style="margin-top: 5px; font-size: 12px"><span class="muted">Notes keep their</span><div class="seg" style="flex: 1"><span class="on">pitches</span><span>frets</span></div></div>
+            <div class="muted" style="font-size: 12px; margin-top: 4px">+ String · − Highest string</div>
+          </div>
+          <div class="cell wide"><span class="l">Sound</span><div style="display: grid; grid-template-columns: 1fr 76px; gap: 3px"><span class="select">Taktloft guitar + amp</span><div class="seg"><span>DI</span><span class="on">Amp</span></div></div></div>
+        </div>
+        <div class="moved">
+          <b>Moved out of the inspector</b> (they were duplicates):<br />
+          Level, pan, effects → <span class="link">Mixer</span> (F8)<br />
+          Tracks, add track → <span class="link">Track overview</span><br />
+          Song title, artist… → <span class="link">File › Song properties</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" data-show="grid" style="left: 875px; top: 108px"><span class="n">1</span><b>Selection first.</b> What the cursor is on comes at the top; the song moves out, the track comes last.</div>
+    <div class="callout" data-show="grid" style="left: 875px; top: 245px"><span class="n">2</span><b>Two columns, label above value,</b> 26 px controls: twice the settings per screen. Techniques are toggle chips as in the edit palette.</div>
+    <div class="callout" data-show="grid" style="left: 875px; top: 470px"><span class="n">3</span><b>Bar settings without scrolling:</b> time signature, key and tempo are visible as soon as a note is selected.</div>
+    <div class="callout" data-show="grid tuning" style="left: 875px; top: 640px"><span class="n">4</span><b>No duplicates:</b> level, pan, effects, the track list and song info already have a home (mixer, track overview, a song dialog). That alone removes 1,060 px, a third of today's length.</div>
+    <div class="callout" data-show="tuning" style="left: 875px; top: 500px"><span class="n">3</span><b>Tuning opens in place</b> from its one-line summary; strings side by side as on the neck.</div>
+    <script src="frame.js"></script>
+  </body>
+</html>
