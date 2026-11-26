@@ -69,6 +69,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>H</kbd> | Hammer-on or pull-off to the next note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>S</kbd> | Slide: shift slide, then legato slide, then none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>B</kbd> | Full bend ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Shift</kbd>+<kbd>B</kbd> | Edit the bend of the note in the bend editor ([More](/how-to/edit-bends/)) |
 | <kbd>A</kbd> | Accent: accent, then heavy accent, then none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>O</kbd> | Natural harmonic ([More](/how-to/enter-tab/#effects)) |
 | <kbd>Shift</kbd>+<kbd>L</kbd> | Enter lyrics: type the syllables, one per note ([More](/how-to/lyrics/#type-the-syllables)) |

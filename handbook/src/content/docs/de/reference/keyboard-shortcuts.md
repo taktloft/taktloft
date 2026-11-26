@@ -69,6 +69,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>H</kbd> | Hammer-on oder Pull-off zur nächsten Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>S</kbd> | Slide: Shift-Slide, dann Legato-Slide, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>B</kbd> | Ganzton-Bending ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>B</kbd> | Bending der Note im Bending-Editor bearbeiten ([Mehr](/de/how-to/edit-bends/)) |
 | <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>L</kbd> | Liedtext eingeben: Silben eintippen, eine pro Note ([Mehr](/de/how-to/lyrics/)) |
