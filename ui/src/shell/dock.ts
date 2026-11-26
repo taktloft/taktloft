@@ -91,6 +91,9 @@ const FOCUSABLE =
 
 const DIRECTION = { left: "left", right: "right", top: "above", bottom: "below" } as const;
 
+/** In the default layout the score keeps at least this share of the dock's width and height. */
+const SCORE_SHARE = 0.4;
+
 function uiZoom(): number {
   return Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
 }
@@ -316,8 +319,40 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     // The first panel of each edge is the one to see.
     for (const group of byEdge.values()) group.panels[0]?.api.setActive();
     configureScore();
+    makeRoomForScore();
     scorePanel()?.api.setActive();
     rememberPlaces();
+  }
+
+  /**
+   * The default sizes grow with the interface size: at 200 % in a small window they would leave
+   * the score a sliver. Then the areas beside it shrink, in proportion and not below their
+   * panels' minimum, until the score has `SCORE_SHARE` of the dock across and down.
+   */
+  function makeRoomForScore(): void {
+    const score = scoreGroup();
+    if (!score || host.clientWidth === 0) return;
+    const axes = [
+      { edges: ["left", "right"], room: host.clientWidth, length: (g: DockviewGroupPanel) => g.width },
+      { edges: ["top", "bottom"], room: host.clientHeight, length: (g: DockviewGroupPanel) => g.height },
+    ] as const;
+    for (const axis of axes) {
+      const sides = axis.edges.map((edge) => {
+        const groups = api.groups.filter((g) => edgeOf(g) === edge);
+        // Two groups in one area share its length across (stacked at the sides, side by
+        // side at the top and bottom).
+        return { groups, length: Math.max(0, ...groups.map(axis.length)) };
+      });
+      const taken = sides.reduce((sum, side) => sum + side.length, 0);
+      const wanted = axis.room * (1 - SCORE_SHARE);
+      if (taken <= wanted || taken === 0) continue;
+      for (const side of sides) {
+        const length = side.length * (wanted / taken);
+        for (const group of side.groups) {
+          group.api.setSize(axis.edges[0] === "left" ? { width: length } : { height: length });
+        }
+      }
+    }
   }
 
   // ---- Separate windows ----------------------------------------------------------------------
