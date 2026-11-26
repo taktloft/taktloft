@@ -1668,6 +1668,46 @@ export class ScoreView {
     this.requestDraw();
   }
 
+  /** The earlier end of the selection, or null (where a play starts). */
+  selectionStart(): Pos | null {
+    return this.selection ? this.selectionOrder(this.selection)[0] : null;
+  }
+
+  /** Loads column `index` if it isn't here yet (to put the cursor there). */
+  async ensureColumn(index: number): Promise<void> {
+    if (index < 0 || index >= this.offsets.length - 1 || this.columns.has(index)) return;
+    await this.fetch(index, index + 1, true);
+  }
+
+  /** Puts the cursor on beat `beat` of its staff and voice in column `index`: else on the
+   * first beat of that voice there, or its end slot. Without a cursor: the first staff. */
+  placeCursor(index: number, beat: Id | null): void {
+    const column = this.columns.get(index);
+    if (!column) return;
+    const staff = this.cursor?.staff ?? 0;
+    const voice = this.cursor?.voice ?? 0;
+    const string = this.cursor?.string ?? 0;
+    const found = beat ? column.beats.find((b) => b.staff === staff && sameId(b.id, beat)) : undefined;
+    const target = found ?? this.voiceBeats(column, staff, voice)[0]?.beat;
+    const next = target ? this.cursorOn(column, target, string) : this.endSlot(column, staff, voice, string);
+    if (!next) return;
+    this.cursor = next;
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Puts back a cursor and a selection taken earlier (where a play started). */
+  restorePlace(cursor: Cursor | null, selection: SelectionState | null): void {
+    this.cursor = cursor ? this.refind(cursor) : null;
+    this.selection = selection;
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
   /** Edits another voice: the cursor goes to that voice's beat nearest in x, else its end slot. */
   setVoice(voice: number): void {
     const cursor = this.cursor;

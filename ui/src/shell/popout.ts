@@ -21,6 +21,10 @@ import { SCORE_ID } from "./registry";
 /** Key handlers every pop-out window gets (global shortcuts, panel keys). */
 export const popoutKeyHandlers: Array<(event: KeyboardEvent) => void> = [];
 
+/** Handlers of keydown and keyup that come before the focused element, in the capture phase
+ * (Space and Ctrl+Space for playback). */
+export const popoutCaptureHandlers: Array<(event: KeyboardEvent) => void> = [];
+
 /** Whether this app can open panels in separate windows. */
 export function canPopout(_transport: Transport): boolean {
   // The browser opens a window with `window.open`; the desktop app answers that with a new
@@ -45,6 +49,10 @@ export function prepareWindow(popup: Window, panelTitle: string): void {
   syncWindow(popup);
   popup.document.title = m.popoutTitle({ panel: panelTitle });
   for (const handler of popoutKeyHandlers) popup.addEventListener("keydown", handler);
+  for (const handler of popoutCaptureHandlers) {
+    popup.addEventListener("keydown", handler, true);
+    popup.addEventListener("keyup", handler, true);
+  }
 }
 
 /** Copies the theme (its colour tokens), the layout and the interface size from the main

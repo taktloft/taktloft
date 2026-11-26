@@ -9,7 +9,7 @@ sidebar:
 
 Der **Inspektor** (Menü **Ansicht** oder <kbd>F6</kbd>) ist ein Bereich rechts, aufgebaut aus
 **Abschnitten**, die du auf- und zuklappen kannst (klick auf den Namen eines Abschnitts oder
-drück <kbd>Eingabe</kbd> oder <kbd>Leertaste</kbd> darauf). Taktloft merkt sich, welche offen
+drück <kbd>Eingabe</kbd> darauf). Taktloft merkt sich, welche offen
 sind. Die Abschnitte stehen in Gruppen:
 
 ## Song

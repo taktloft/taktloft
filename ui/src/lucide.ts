@@ -9,6 +9,7 @@
 
 export const LUCIDE = {
   play: `<polygon points="6 3 20 12 6 21 6 3" />`,
+  square: `<rect width="18" height="18" x="3" y="3" rx="2" />`,
   pause: `<rect x="14" y="4" width="4" height="16" rx="1" /> <rect x="6" y="4" width="4" height="16" rx="1" />`,
   repeat: `<path d="m17 2 4 4-4 4" /> <path d="M3 11v-1a4 4 0 0 1 4-4h14" /> <path d="m7 22-4-4 4-4" /> <path d="M21 13v1a4 4 0 0 1-4 4H3" />`,
   "undo-2": `<path d="M9 14 4 9l5-5" /> <path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5 5.5H11" />`,

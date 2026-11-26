@@ -11,7 +11,7 @@ use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 use cpal::{FromSample, SampleFormat, SizedSample, StreamConfig};
 
 use crate::automation::Automation;
-use crate::graph::{Command, Cue, Discard, Graph, Insert, InsertChange};
+use crate::graph::{Command, Cue, Discard, Graph, Insert, InsertChange, NewInstrument};
 use crate::sequence::Sequence;
 use crate::stats::Stats;
 use crate::{Error, MAX_BLOCK, alloc};
@@ -357,6 +357,7 @@ impl Engine {
                 automation,
                 position,
                 at: None,
+                instruments: Vec::new(),
             })))
             .is_ok()
     }
@@ -364,6 +365,18 @@ impl Engine {
     /// Swaps in new sequences while the music plays, when the position reaches frame `at`
     /// (see [`Cue::at`]), without gaps in the position. Returns false if the queue is full.
     pub fn cue_at(&mut self, sequences: Vec<Sequence>, automation: Automation, at: u64) -> bool {
+        self.cue_with(sequences, automation, at, Vec::new()).is_ok()
+    }
+
+    /// Like [`Engine::cue_at`], and the tracks' new `instruments` take over at frame `at` too
+    /// (see [`Cue::instruments`]). The instruments are given back if the queue is full.
+    pub fn cue_with(
+        &mut self,
+        sequences: Vec<Sequence>,
+        automation: Automation,
+        at: u64,
+        instruments: Vec<NewInstrument>,
+    ) -> Result<(), Vec<NewInstrument>> {
         self.empty_trash();
         self.commands
             .push(Command::Cue(Box::new(Cue {
@@ -371,8 +384,12 @@ impl Engine {
                 automation,
                 position: 0,
                 at: Some(at),
+                instruments,
             })))
-            .is_ok()
+            .map_err(|rtrb::PushError::Full(command)| match command {
+                Command::Cue(cue) => cue.instruments,
+                _ => Vec::new(),
+            })
     }
 
     /// Changes a chain of inserts of track `track` ([`crate::MASTER`] for the master chain),

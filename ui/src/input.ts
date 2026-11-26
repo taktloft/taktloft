@@ -32,6 +32,7 @@ export type Action =
   | { kind: "zoom"; factor: number }
   | { kind: "zoomReset" }
   | { kind: "play" }
+  | { kind: "playOrStop" }
   | { kind: "loop" }
   | { kind: "toggleView" }
   | { kind: "clearSelection" }

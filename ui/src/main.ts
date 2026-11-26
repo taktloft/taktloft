@@ -29,7 +29,7 @@ import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
 import { installSession } from "./session";
 import { SongTabStrip } from "./songtabs";
-import { decodeAtlas, EditCode } from "./protocol";
+import { decodeAtlas, EditCode, type Id } from "./protocol";
 import { Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
 import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
@@ -72,7 +72,7 @@ import {
   sourceName,
 } from "./transport";
 import { installScoreScrolling } from "./scrollbars";
-import { ScoreView } from "./view";
+import { type Cursor, ScoreView, type SelectionState } from "./view";
 
 setLanguage(navigator.language);
 
@@ -86,7 +86,9 @@ const redoButton = document.getElementById("redo") as HTMLButtonElement;
 const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const titleElement = document.getElementById("title")!;
+const backButton = document.getElementById("back") as HTMLButtonElement;
 const playButton = document.getElementById("play") as HTMLButtonElement;
+const stopButton = document.getElementById("stop") as HTMLButtonElement;
 const speedSelect = document.getElementById("speed") as HTMLSelectElement;
 const metronomeBox = document.getElementById("metronome") as HTMLInputElement;
 const metronomeVolume = document.getElementById("metronome-volume") as HTMLInputElement;
@@ -112,8 +114,12 @@ setIconButton(zoomIn, "zoom-in", m.zoomIn());
 setIconButton(zoomOut, "zoom-out", m.zoomOut());
 themeButton.title = m.themeTooltip();
 document.getElementById("hint")!.textContent = m.hint();
+backButton.title = m.backTooltip();
+setIconButton(backButton, "skip-back", m.back());
 playButton.title = m.playTooltip();
 setIconButton(playButton, "play", m.play());
+stopButton.title = m.stopTooltip();
+setIconButton(stopButton, "square", m.stop());
 speedSelect.title = m.speed();
 for (const percent of [25, 50, 75, 90, 100, 110, 125, 150]) {
   speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === 100));
@@ -332,9 +338,15 @@ view.onStatus = () => {
 // ---- Playback ----------------------------------------------------------------------------
 
 let playing = false;
+/** Where the play that runs (or ran last) started, for Stop: the cursor and the selection
+ * then, or the start of the song. */
+let startPlace: { cursor: Cursor | null; selection: SelectionState | null } | "song" | null = null;
+/** Where the music was at the last poll, for Pause. */
+let lastPosition: { bar: number; offset: number } | null = null;
 
 function showPlayback(state: PlaybackStatus | null): void {
   setIconButton(playButton, playing ? "pause" : "play", playing ? m.pause() : m.play());
+  playButton.title = playing ? m.pauseTooltip() : m.playTooltip();
   if (!state || state.state === "stopped") {
     playbackStatus.hidden = true;
     return;
@@ -376,6 +388,7 @@ async function follow(): Promise<void> {
       stopped();
       break;
     }
+    if (state.state === "playing") lastPosition = { bar: state.bar, offset: state.offset };
     if (state.state === "playing" && state.x !== null) {
       view.setPlayhead(state.x, state.bar);
       view.followPlayhead();
@@ -394,37 +407,116 @@ async function follow(): Promise<void> {
   }
 }
 
-async function togglePlay(): Promise<void> {
-  if (playing) {
-    stopped();
-    await transport.pause();
-    return;
-  }
-  // Looping: from the loop's first bar. Else from the cursor's bar, the selection's first
-  // bar, or the first bar in view.
+/** Where Space plays from: the selection's first beat, else the cursor's beat (looping: the
+ * cursor's beat if it is in the loop, else the loop's first bar), else the first bar in view. */
+function playStart(): { bar: number; beat: Id | null } {
   const loop = view.looping ? view.loopRange() : null;
-  const bar = loop?.[0] ?? view.selectedBars()?.[0] ?? view.cursor?.column ?? view.visibleColumns()[0];
-  try {
-    await transport.play(bar, {
-      speed: Number(speedSelect.value),
-      metronome: metronomeBox.checked,
-      countIn: countInBox.checked,
-      loop: loop ?? undefined,
-    });
-  } catch (error) {
-    status.textContent = m.playError({ message: String(error) });
-    return;
+  const cursor = view.cursor ? { bar: view.cursor.column, beat: view.cursor.beat } : null;
+  if (loop) {
+    if (cursor && cursor.bar >= loop[0] && cursor.bar <= loop[1]) return cursor;
+    return { bar: loop[0], beat: null };
   }
-  playing = true;
-  // Starting playback follows it again, also after the user scrolled away.
-  view.following = true;
-  app.set("playback", { playing: true, speed: Number(speedSelect.value) });
-  showPlayback(null);
-  void follow();
+  const selected = view.selectionStart();
+  if (selected) return { bar: selected.column, beat: selected.beat };
+  return cursor ?? { bar: view.visibleColumns()[0], beat: null };
 }
 
+/** Starts playing at beat `beat` of master bar `bar` (null: the bar's start). */
+async function play(bar: number, beat: Id | null): Promise<boolean> {
+  const loop = view.looping ? view.loopRange() : null;
+  try {
+    await transport.play(
+      bar,
+      {
+        speed: Number(speedSelect.value),
+        metronome: metronomeBox.checked,
+        countIn: countInBox.checked,
+        loop: loop ?? undefined,
+      },
+      beat,
+    );
+  } catch (error) {
+    status.textContent = m.playError({ message: String(error) });
+    return false;
+  }
+  lastPosition = null;
+  // Starting playback follows it again, also after the user scrolled away.
+  view.following = true;
+  if (!playing) {
+    playing = true;
+    app.set("playback", { playing: true, speed: Number(speedSelect.value) });
+    showPlayback(null);
+    void follow();
+  }
+  return true;
+}
+
+/** Space and the play button: plays from the cursor (see `playStart`); while playing,
+ * pauses with the cursor on the beat that was playing. */
+async function togglePlay(): Promise<void> {
+  if (playing) return pausePlay();
+  const start = playStart();
+  const place = { cursor: view.cursor, selection: view.selection };
+  if (await play(start.bar, start.beat)) startPlace = place;
+}
+
+/** Ctrl+Space: plays from the start of the song; while playing, stops. */
+async function playOrStop(): Promise<void> {
+  if (playing) return stopPlay();
+  if (await play(0, null)) startPlace = "song";
+}
+
+/** Pause: the music stops, and the cursor goes to the beat that was playing (in its staff and
+ * voice), so the next Space goes on from there. The selection goes (but not a loop's). */
+async function pausePlay(): Promise<void> {
+  const at = lastPosition;
+  stopped();
+  await transport.pause();
+  if (!at) return;
+  const model = view.system?.modelStaves[view.cursor?.staff ?? 0];
+  const beat = model ? await transport.beatAt(at.bar, at.offset, model.id, view.cursor?.voice ?? 0).catch(() => null) : null;
+  await view.ensureColumn(at.bar);
+  if (!view.looping) view.clearSelection();
+  view.placeCursor(at.bar, beat);
+}
+
+/** Stop: the music stops, and the cursor (and selection) go back to where the play started. */
+async function stopPlay(): Promise<void> {
+  const place = startPlace;
+  stopped();
+  await transport.pause();
+  if (place === "song") await toSongStart();
+  else if (place) view.restorePlace(place.cursor, place.selection);
+}
+
+/** The cursor to the first beat of the song (in its staff and voice); the selection goes,
+ * unless it is the loop. */
+async function toSongStart(): Promise<void> {
+  await view.ensureColumn(0);
+  if (!view.looping) view.clearSelection();
+  view.placeCursor(0, null);
+}
+
+/** Back: while playing, the music goes on from the start of the song (of the loop, when
+ * looping); else the cursor goes there. */
+async function back(): Promise<void> {
+  if (playing) {
+    if (await play(0, null)) startPlace = "song";
+    return;
+  }
+  await toSongStart();
+}
+
+backButton.addEventListener("click", () => {
+  void back();
+  canvas.focus();
+});
 playButton.addEventListener("click", () => {
   void togglePlay();
+  canvas.focus();
+});
+stopButton.addEventListener("click", () => {
+  if (playing) void stopPlay();
   canvas.focus();
 });
 
@@ -439,9 +531,10 @@ async function toggleLoop(): Promise<void> {
   loopButton.setAttribute("aria-pressed", String(view.looping));
   view.requestDraw();
   if (playing) {
-    stopped();
-    await transport.pause();
-    await togglePlay();
+    // Starts again with the new setting, from where Space would; Stop still goes back to
+    // where the play started.
+    const start = playStart();
+    await play(start.bar, start.beat);
   }
 }
 
@@ -888,6 +981,7 @@ const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 const lyricsEntry = installLyricsEntry(canvas, (text) => showMessage(text));
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
+  playOrStop: () => void playOrStop(),
   toggleLoop: () => void toggleLoop(),
   toggleView: () => void toggleView(),
   chooseSong: () => void chooseSong(),

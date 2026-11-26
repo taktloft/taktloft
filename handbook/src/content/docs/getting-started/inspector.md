@@ -8,8 +8,8 @@ sidebar:
 ---
 
 The **Inspector** (**View** menu, or <kbd>F6</kbd>) is a panel on the right, made of
-**sections** you can fold open or closed (click a section's name, or press <kbd>Enter</kbd> or
-<kbd>Space</kbd> on it). Taktloft remembers which ones are open. The sections are in groups:
+**sections** you can fold open or closed (click a section's name, or press <kbd>Enter</kbd> on
+it). Taktloft remembers which ones are open. The sections are in groups:
 
 ## Song
 

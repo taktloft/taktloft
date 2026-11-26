@@ -101,5 +101,5 @@ buttons, in groups:
 - **Edit:** copy, cut, paste, paste inserting, paste merging, undo, redo.
 
 Each group is one stop for <kbd>Tab</kbd>; the arrow keys move between
-its buttons and <kbd>Space</kbd> or <kbd>Enter</kbd> presses one. <kbd>Esc</kbd> goes back
+its buttons and <kbd>Enter</kbd> presses one (<kbd>Space</kbd> plays). <kbd>Esc</kbd> goes back
 to the score. Hover a button to see its name and shortcut.

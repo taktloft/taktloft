@@ -187,7 +187,6 @@ export function TrackList(props: TrackListProps) {
         move(count - 1);
         break;
       case "Enter":
-      case " ":
         choose(active(), choiceOf(event));
         break;
       case "Escape":
@@ -196,7 +195,7 @@ export function TrackList(props: TrackListProps) {
       default:
         return; // Everything else (Ctrl+Z, Ctrl+O, …) works as anywhere else.
     }
-    // Arrows and Space here must not also move the score's cursor or start playback.
+    // Arrows and Enter here must not also move the score's cursor (Space plays, as anywhere).
     event.preventDefault();
     event.stopPropagation();
   }
