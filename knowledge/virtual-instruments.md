@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-25
 area: sounds, plugins
 ---
 
@@ -17,7 +17,7 @@ bass (2026-11-20); bass stays on our guitar engine.
 
 **Used by:** `docs/PLAN.md` §12.3, §12.6, §17 ("Starting M2": virtual instruments)
 
-**Related:** [sound-content-licences](sound-content-licences.md) (licences of the drum kits
+**Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [sound-content-licences](sound-content-licences.md) (licences of the drum kits
 and sample libraries), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md)
 (Surge XT releases and Linux builds), [plugin-hosting](plugin-hosting.md) (how we host
 CLAP/VST3)
@@ -61,6 +61,31 @@ CLAP/VST3)
 | Vital / Vitalium | GPL-3 source, but free presets may not be redistributed, the "Vital" name is reserved, and the public source is older than the product | — | not recommended | reported |
 | Helm | GPL-3 | archived 2025-02-08 | dead | verified |
 | Cardinal | GPLv3+, some artwork under other licences | 26.02, 2026-02-28 | ~1 GB per tarball | verified |
+
+## Instruments without a good free sample set: simulation (2026-11-25)
+
+For issue #97 (sound for every instrument GP8 plays). Which families have a shippable sample
+library is in [sound-content-licences](sound-content-licences.md); where there is none, or
+where a simulation is smaller and more playable, the options are our own DSP. All of this is
+**unverified** design judgement (no prototype yet), except where marked:
+
+- **Plucked and struck strings** (nylon, steel, harp, banjo, mandolin, sitar, koto, ukulele):
+  the existing waveguide string engine ([guitar-physical-model](guitar-physical-model.md))
+  with other bodies, excitations and tunings. Closest to what exists.
+- **Electric and electronic keys:** FM (DX7-style) electric piano, additive drawbar organ with
+  a rotary-speaker effect, subtractive synth for pads and leads: small, no samples, standard
+  textbook DSP.
+- **Bowed strings, winds, brass, voices:** physical modelling (bowed-string and bore/reed/lip
+  models) is research-grade and sounds worse than good samples; use the CC0 samples
+  (VS Chamber Orchestra CE, VCSL) and keep MuseScore General as fallback.
+- **Percussion and mallets:** VCSL (CC0) covers most; modal synthesis for bells and chimes if a
+  sample is missing.
+- **Surge XT** (GPL-3.0, VST3 and CLAP) stays an optional user install: the owner found it
+  unfit for bass (2026-11-20), and its factory content licence is unchecked.
+
+Sample size is the real cost: the CC0 libraries are 3 to 5 GB as a whole; we would ship
+reduced, SF3/FLAC-compressed subsets as downloads on demand, as the drum kit was reduced from
+the original (15.6 MB zip).
 
 ## Dead ends
 
@@ -183,3 +208,4 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
   stand-ins and mix still open
 - 2026-11-20: the owner's verdict on Surge XT for bass (not good; not bundled); summary and
   open question updated
+- 2026-11-25: simulation options for instruments without a free sample set (issue #97)
