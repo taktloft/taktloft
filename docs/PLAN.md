@@ -582,7 +582,9 @@ on Linux disappoints).
   custom macros. No `async` in the engine (threads and channels instead); `async` only in the
   server.
 - `unsafe` only inside the plugin and audio-device crates and the NAM bridge of `crates/amp`
-  (`src/nam_core.rs`, ADR 0005), each block with a comment explaining why it is sound.
+  (`src/nam_core.rs`, ADR 0005), and the desktop app's WebView2 settings call on Windows
+  (`app_not_browser` in `apps/desktop/src/main.rs`, Tauri has no option for it), each block
+  with a comment explaining why it is sound.
 - `cargo fmt` and `cargo clippy -- -D warnings` on every change; tests next to the code.
 - Errors: `thiserror` in libraries, `anyhow` in binaries.
 

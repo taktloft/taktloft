@@ -1339,6 +1339,7 @@ fn popout_window(
 /// devtools. WebKitGTK (Linux) has no browser keys of its own; the page context menu is
 /// blocked by the UI everywhere but in text fields, on both platforms.
 #[cfg(windows)]
+#[allow(unsafe_code)] // the WebView2 COM calls below; plan §8
 fn app_not_browser(window: &tauri::WebviewWindow) {
     use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
     use windows_core::Interface as _;
