@@ -13,10 +13,14 @@
 //  - dockview's own drop zones at the outer edges of the whole workspace: none (they would make
 //    rows and columns past the areas).
 // A drop that isn't allowed shows no overlay and does nothing. A panel dragged out of its
-// window (and dropped nowhere) opens in a separate window of its own, where it was dropped.
+// window, and not dropped into another of Taktloft's windows, opens in a separate window of its
+// own, where it was dropped.
 
 import type { DockviewApi, DockviewGroupPanel, Position } from "dockview-core";
 import type { DockEdge } from "./registry";
+
+/** The data type of a dragged panel. */
+const PANEL_TYPE = "application/x-taktloft-panel";
 
 /** Panels at most in one area beside the score, and per row or column of a window. */
 export const AREA_LIMIT = 2;
@@ -112,9 +116,12 @@ export interface TearOff {
   (source: { panelId: string | null; groupId: string }, screen: { x: number; y: number }): void;
 }
 
+/** Stops watching the drag before (see `watchDragOut`). */
+let stopWatching: (() => void) | null = null;
+
 /**
  * Watches a drag that started in `doc` (a tab or a group's tab strip): if it ends outside the
- * window without a drop, `tearOff` is called with the place on the screen.
+ * window and no Taktloft window takes the drop, `tearOff` is called with the place on the screen.
  */
 export function watchDragOut(
   nativeEvent: DragEvent | PointerEvent,
@@ -123,9 +130,15 @@ export function watchDragOut(
   tearOff: TearOff,
 ): void {
   if (!("dataTransfer" in nativeEvent)) return;
-  const doc = (nativeEvent.target as Node | null)?.ownerDocument;
+  const from = nativeEvent.target as Node | null;
+  const doc = from?.ownerDocument;
   const win = doc?.defaultView;
-  if (!doc || !win) return;
+  if (!from || !doc || !win) return;
+  // A type of our own: without one, dockview adds empty text, which other apps (an editor
+  // under the pointer, on Windows) take as a drop of text.
+  nativeEvent.dataTransfer?.setData(PANEL_TYPE, "");
+  // One drag at a time: a drag whose end was never seen is over once the next one starts.
+  stopWatching?.();
   // Where the pointer left the window (dragend's coordinates are not set everywhere).
   let left: { x: number; y: number } | null = null;
   const leave = (event: DragEvent) => {
@@ -134,18 +147,32 @@ export function watchDragOut(
   const enter = () => {
     left = null;
   };
-  const end = (event: DragEvent) => {
+  const stop = () => {
     doc.removeEventListener("dragleave", leave, true);
     doc.removeEventListener("dragenter", enter, true);
     doc.removeEventListener("dragend", end, true);
-    if (dropped() || (event.dataTransfer && event.dataTransfer.dropEffect !== "none")) return;
-    const outside =
-      event.clientX < 0 || event.clientY < 0 || event.clientX > win.innerWidth || event.clientY > win.innerHeight;
-    const unknown = event.screenX === 0 && event.screenY === 0;
-    if (!outside && !(left && unknown)) return;
-    tearOff(source, unknown && left ? left : { x: event.screenX, y: event.screenY });
+    from.removeEventListener("dragend", end);
+    if (stopWatching === stop) stopWatching = null;
   };
+  const end = (event: Event) => {
+    if (stopWatching !== stop) return;
+    stop();
+    const drag = event as DragEvent;
+    // Dropped in a window of Taktloft's (any of them: dockview's drop).
+    if (dropped()) return;
+    // Only where the pointer ended counts, not the drop effect: on Windows, another app under
+    // the pointer may accept the drag, and dockview's drops inside the window are `dropped`.
+    const outside =
+      drag.clientX < 0 || drag.clientY < 0 || drag.clientX > win.innerWidth || drag.clientY > win.innerHeight;
+    const unknown = drag.screenX === 0 && drag.screenY === 0;
+    if (!outside && !(left && unknown)) return;
+    tearOff(source, unknown && left ? left : { x: drag.screenX, y: drag.screenY });
+  };
+  stopWatching = stop;
   doc.addEventListener("dragleave", leave, true);
   doc.addEventListener("dragenter", enter, true);
   doc.addEventListener("dragend", end, true);
+  // dragend goes to the dragged tab; when a drop rebuilt the tab strip, the tab is no longer
+  // in the document and the event doesn't reach it.
+  from.addEventListener("dragend", end);
 }

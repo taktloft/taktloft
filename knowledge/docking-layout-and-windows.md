@@ -10,8 +10,9 @@ is the maintained library for VS Code-style docking: tabs, splits, drag-to-dock,
 layouts, floating groups and pop-out groups. Its pop-outs use `window.open` on a same-origin
 page and keep the panels in the main window's JS context. Inside Tauri 2 that needs an
 `on_new_window` handler. Real Tauri windows (`WebviewWindow`) don't share a JS heap and talk
-through Rust events. Pop-outs work in the Linux app (WebKitGTK, checked 2026-11-20); WebView2
-is unchecked.
+through Rust events. Pop-outs work in the Linux app (WebKitGTK, checked 2026-11-20) and the
+Windows app (WebView2, 2026-11-26). On Windows, Tauri's file-drop handler must be off for any
+HTML5 drag to land (see "Windows" below).
 
 **Used by:** `docs/PLAN.md` §17 ("Starting M2": panel layout)
 
@@ -87,9 +88,8 @@ is unchecked.
   (demo song, Chromium with SwiftShader on a shared 4-core VM, median of 6): 353 ms before,
   386 ms after (+33 ms; noisy, spread about 30 ms).
 
-- **Our Tauri side (step 5 of the UI shell, 2026-11-19; code written against tauri 2.12.5
-  docs and source, the app builds and passes clippy, but could not be run here: no display):**
-  the main window is built in `setup` from the config (`"create": false`, label `main`) so
+- **Our Tauri side (step 5 of the UI shell, 2026-11-19, tauri 2.12.5; run on Linux and Windows
+  since):** the main window is built in `setup` from the config (`"create": false`, label `main`) so
   `on_new_window` can be attached; the handler allows only same-origin `.../popout.html`,
   builds `popout-N` with `window_features(features)` and `about:blank` (the opener's page
   loads the URL into it) and answers `Create`; any failure answers `Deny`, and dockview's
@@ -101,7 +101,43 @@ is unchecked.
   see [tauri-webview](tauri-webview.md)): the window opens at the panel's place and size, the
   opener's handle is scriptable (a fader dragged in the pop-out reaches the engine and the
   main window), Alt+F4 on the pop-out docks the panel back, Alt+F4 on the main window closes
-  the pop-out and the app exits within 0.5 s. **Windows (WebView2): unverified.**
+  the pop-out and the app exits within 0.5 s.
+  **Windows (WebView2, Edge 158, Windows 11), verified 2026-11-26** (own test: the release app
+  with `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS=--remote-debugging-port`, layout read over CDP,
+  real OS mouse drags with `SetCursorPos`/`mouse_event`): pop-outs open, keep `window.opener`
+  (same JS heap: the main window's script reads the pop-out's dockview groups).
+
+- **Windows: Tauri's drop handler blocks every HTML5 drag (#105).** wry 0.57.2
+  (`src/webview2/drag_drop.rs`, read 2026-11-26) revokes WebView2's own drop target on the
+  webview's child windows and registers one that answers `DROPEFFECT_NONE` to anything without
+  file paths and never forwards to the page; it also sets `AllowExternalDrop(false)`. So with
+  the default `dragDropEnabled: true` no dockview drop lands: no docking, splits or tear-off
+  (reported by the owner on Windows, 2026-11-26). Tauri's config schema says the same:
+  "Disabling it is required to use HTML5 drag and drop on the frontend on Windows".
+  **verified** (source, and the drags work once it's off). Fix in `apps/desktop`:
+  `disable_drag_drop_handler()` on Windows only (main window and pop-outs); Linux keeps the
+  handler, its drags were not affected.
+  - Without the handler the page loses file paths of dropped files. WebView2's
+    `chrome.webview.postMessageWithAdditionalObjects(msg, files)` hands disk-backed `File`s to
+    the host, where `ICoreWebView2WebMessageReceivedEventArgs2::AdditionalObjects` gives
+    `ICoreWebView2File::Path`. A `File` not on disk is refused ("additional File object is not
+    a file on the disk"); Playwright's `setInputFiles` over CDP sends bytes, raw CDP
+    `DOM.setFileInputFiles` gives a disk file. Tauri's IPC also uses `WebMessageReceived`
+    (`window.ipc.postMessage`); a second handler there works, and Tauri answers our plain
+    string only with a `console.error`. **verified** 2026-11-26 (webview2-com 0.39.1 bindings;
+    a file posted this way opened in the app).
+  - WebView2 sets `dropEffect` at `dragend` to `move` when another app under the pointer took
+    the drop: dockview adds empty `text/plain` to every drag, and VS Code accepted it. A tear-off
+    can't rely on `dropEffect === "none"`; we decide by "not dropped by dockview and released
+    outside the window", and add our own type first (`onWillDragPanel` fires before dockview's
+    `setData`) so dockview adds no text. **verified** 2026-11-26.
+  - `dragend` fires on the dragged tab; when the drop moved the panel, dockview rebuilt the tab
+    and the event no longer reaches the document. A watcher on the document then stays and fires
+    at the next drag's end (three windows from one tear-off). Listen on the tab too and keep one
+    watcher. **verified** 2026-11-26 in WebView2; Chromium likely the same (unchecked).
+  - HTML5 drags between the main window and a pop-out work in WebView2 once the handler is off:
+    a tab dropped into a pop-out joins as a tab, near its edge it splits. **verified**
+    2026-11-26.
 
 - **Drag and drop and resizing in 8.9.1 (#98, #105), read in the installed package's source and
   checked in Chromium with real mouse drags (`ui/scripts/docking.mjs`), verified 2026-11-26:**
@@ -131,9 +167,9 @@ is unchecked.
     coordinates outside the window (or after a `dragleave` with `relatedTarget === null`, where
     `dragend` reports 0,0) is our signal.
   - **unverified:** whether `window.open` from `dragend` is still allowed by pop-up blockers
-    after a long drag (Chromium's user activation lasts a few seconds) and whether WebKitGTK and
-    WebView2 deliver HTML5 drag events between two windows of the app; if the window is refused,
-    the panel floats in the main window.
+    after a long drag in a browser (Chromium's user activation lasts a few seconds), and whether
+    WebKitGTK delivers HTML5 drag events between two windows of the app (WebView2 does, see
+    above); if the window is refused, the panel floats in the main window.
   - Playwright with Chromium: the first mouse moves of an HTML5 drag only start it; a short
     extra move over the target is needed before the overlay appears.
 
@@ -143,18 +179,19 @@ is unchecked.
 
 ## Open questions
 
-- Does a dockview pop-out through `on_new_window` keep `window.opener` (same JS heap) in
-  WebView2? (WebKitGTK: yes, 2026-11-20.)
-- Do HTML5 drags between the main window and a pop-out reach the other window in WebKitGTK and
-  WebView2 (tear-off and drop into a window in the desktop app)?
+- Do HTML5 drags between the main window and a pop-out reach the other window in WebKitGTK
+  (tear-off and drop into a window in the Linux app)? WebView2: yes (2026-11-26).
 
 ## Changelog
 
+- 2026-11-26: Windows (#105): Tauri's drop handler blocks HTML5 drags, file paths through
+  WebView2 messages, `dropEffect` and detached-tab pitfalls; pop-outs and cross-window drags
+  verified in WebView2 (open questions on WebView2 answered)
 - 2026-11-26: drag-and-drop rules, corner resizing, tear-off and cross-window drops (#98, #105)
 
 - 2026-11-20: pop-outs verified in the Linux app; dockview's hidden reference group and how
   we restore pop-outs into it (replaces "reload as floating groups")
-- 2026-11-19: step 5: the Tauri pop-out design, unverified in the app
+- 2026-11-19: step 5: the Tauri pop-out design (verified in the apps since)
 - 2026-11-19: step 1 of the UI shell: CSS lives in `dockview`, enterprise option list, the
   behaviour we rely on, Solid delegation in pop-outs, measured bundle size
 - 2026-11-19: created for M2's modular panels (research by a subagent)

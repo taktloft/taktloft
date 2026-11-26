@@ -170,6 +170,61 @@ export function sourceName(source: SongSource): string {
 }
 
 /** The file opened at start: its name (none for the demo song), or why it couldn't be. */
+/**
+ * Calls `drop` with the files dropped on `win` and `hover` while files are dragged over it.
+ * Other drags (a panel by its tab, #105) are left alone.
+ */
+export function listenForFileDrops(win: Window, drop: (files: FileList) => void, hover: (over: boolean) => void): void {
+  const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
+  // dragenter and dragleave fire for every element crossed: count them.
+  let depth = 0;
+  win.addEventListener("dragenter", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    if (depth++ === 0) hover(true);
+  });
+  win.addEventListener("dragleave", (event) => {
+    if (!hasFiles(event)) return;
+    if (--depth <= 0) {
+      depth = 0;
+      hover(false);
+    }
+  });
+  win.addEventListener("dragover", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+  });
+  win.addEventListener("drop", (event) => {
+    if (!hasFiles(event)) return;
+    event.preventDefault();
+    depth = 0;
+    hover(false);
+    if (event.dataTransfer && event.dataTransfer.files.length > 0) drop(event.dataTransfer.files);
+  });
+}
+
+/** Keeps files dropped on `win` from replacing the page (a pop-out window opens no songs). */
+export function refuseFileDrops(win: Window): void {
+  const refuse = (event: DragEvent) => {
+    if (!event.dataTransfer?.types.includes("Files")) return;
+    event.preventDefault();
+    event.dataTransfer.dropEffect = "none";
+  };
+  win.addEventListener("dragover", refuse);
+  win.addEventListener("drop", refuse);
+}
+
+/** WebView2's way to pass dropped files to the app, which reads their paths (Windows). */
+interface WebView2 {
+  postMessageWithAdditionalObjects(message: string, objects: ArrayLike<unknown>): void;
+}
+
+function webview2(): WebView2 | undefined {
+  const chrome = (window as unknown as { chrome?: { webview?: Partial<WebView2> } }).chrome;
+  return chrome?.webview?.postMessageWithAdditionalObjects ? (chrome.webview as WebView2) : undefined;
+}
+
 export interface StartFile {
   /** The file's name, or the names of the songs that came back with unsaved changes. */
   name: string | null;
@@ -520,12 +575,16 @@ class TauriTransport implements Transport {
     return JSON.parse((await this.tauri.core.invoke("forget_recent", { path })) as string) as RecentFile[];
   }
   onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
-    // The window's own drag and drop (the webview gets no file contents): the app sends
-    // the dropped paths as events.
+    // The page gets no file paths; the app sends them as events. On Linux and macOS its own
+    // handler of dropped files does it; on Windows that handler would take every drop away
+    // from the page, panels by their tabs too (#105), so the page takes the drop and passes
+    // the files to WebView2, which hands the app their paths (apps/desktop `dropped_paths`).
     void this.tauri.event.listen<string[]>("drop-files", (event) => {
       if (event.payload.length > 0) drop({ path: event.payload[0] });
     });
     void this.tauri.event.listen<boolean>("drag-files", (event) => hover(event.payload));
+    const host = webview2();
+    if (host) listenForFileDrops(window, (files) => host.postMessageWithAdditionalObjects("taktloft:drop-files", files), hover);
   }
   setTitle(title: string): void {
     document.title = title;
@@ -820,34 +879,7 @@ class HttpTransport implements Transport {
     return (await (await fetch(`api/recent/forget?path=${encodeURIComponent(path)}`, { method: "POST" })).json()) as RecentFile[];
   }
   onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
-    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
-    // dragenter and dragleave fire for every element crossed: count them.
-    let depth = 0;
-    window.addEventListener("dragenter", (event) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      if (depth++ === 0) hover(true);
-    });
-    window.addEventListener("dragleave", (event) => {
-      if (!hasFiles(event)) return;
-      if (--depth <= 0) {
-        depth = 0;
-        hover(false);
-      }
-    });
-    window.addEventListener("dragover", (event) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-    });
-    window.addEventListener("drop", (event) => {
-      if (!hasFiles(event)) return;
-      event.preventDefault();
-      depth = 0;
-      hover(false);
-      const file = event.dataTransfer?.files[0];
-      if (file) drop({ file });
-    });
+    listenForFileDrops(window, (files) => drop({ file: files[0] }), hover);
   }
   setTitle(title: string): void {
     document.title = title;
