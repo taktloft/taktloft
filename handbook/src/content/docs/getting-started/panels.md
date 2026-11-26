@@ -10,7 +10,8 @@ sidebar:
 Taktloft's window has two layouts: **Studio**, with every panel around the score, and
 **Focus**, with only the score (see [the focus layout](#the-focus-layout) below). In Studio:
 
-- The **title bar** at the top holds the tabs of your open songs, the song's name, the
+- The **title bar** at the top holds the tabs of your open songs, the song's name (also the
+  [search field](/getting-started/search/), <kbd>Ctrl</kbd>+<kbd>K</kbd>), the
   **Studio | Focus** switch, the theme button (sun or moon) and the settings (gear).
 - The **transport** below it: open and save, undo and redo, the round **Play** button, a
   display with the bar, tempo, time signature and key at the cursor, **Loop**, **Metronome**,

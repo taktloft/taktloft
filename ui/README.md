@@ -35,6 +35,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/icon.tsx`, `src/lucide.ts` | Icons: Lucide's (ISC, `LICENSES/ISC.txt`; only the icons used, copied from `lucide-static` 0.460.0) and our own |
 | `src/inspector/` | The Edit panel (#99): its tabs Note, Bar, Track and Song (`inspector.tsx`), the Note tab (`note-tab.tsx`) and the fields (`edit-sections.tsx`) |
 | `src/palette/` | The edit tiles the Note and Bar tabs and the focus layout's edit bar are made of, with what the selection has (pressed, mixed) |
+| `src/search.tsx` | The search in the title bar (Ctrl+K, #99): one index of bars, sections, lyrics, commands, settings, preferences, panels and tracks |
 | `src/trackheaders.tsx` | The track names in a column left of the score, sticky while scrolling, and a line per track boundary (#95) |
 | `src/view.ts` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns |
 | `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; its colours come from `theme.ts` |
@@ -68,6 +69,7 @@ Run `tools/devserver` first (the demo song unless a file is given). They use the
 | `npm run measure -- --keys 1000` | First page, time until all columns are in, and the keystroke benchmark |
 | `npm run frames` | Frame times while scrolling |
 | `npm run test:edit` | The Edit panel: tabs, F2 and Shift+F1…F4, the Note tab's state and mixed tiles, More/Less, the tab following the cursor, the focus layout's More… popover |
+| `npm run test:search` | The search (Ctrl+K): bars, sections and lyrics, commands with keys, settings and preferences, tracks, prefixes, Tab between groups, Esc, the recent list |
 | `npm run test:layout` | The Studio and focus layouts (switch, F7, panel keys, View menu, remembered), the focus layout's bars, the rail, the accent colours with a contrast sweep over the whole colour space, the theme button, the display |
 | `node scripts/screenshots.mjs DIR` | Screenshots of the demo song for documentation (refuses other songs: corpus songs are private) |
 | `node scripts/tabs.mjs` | Several songs in tabs: New, switching, copy between songs, moving and closing tabs, restore after a restart (starts its own devserver) |

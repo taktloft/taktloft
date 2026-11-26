@@ -102,6 +102,7 @@
   {"id": "editTabBar", "context": "panels", "keys": ["Shift+F2"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/#the-four-tabs"},
   {"id": "editTabTrack", "context": "panels", "keys": ["Shift+F3"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/#the-four-tabs"},
   {"id": "editTabSong", "context": "panels", "keys": ["Shift+F4"], "handledBy": "inspector/inspector.tsx", "docs": "/getting-started/inspector/#the-four-tabs"},
+  {"id": "search", "context": "panels", "keys": ["Ctrl+K"], "handledBy": "search.tsx", "docs": "/getting-started/search/"},
   {"id": "focusLayout", "context": "panels", "keys": ["F7"], "handledBy": "shell/focus.tsx", "docs": "/getting-started/panels/#the-focus-layout"},
   {"id": "panelNext", "context": "panels", "keys": ["Ctrl+F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelPrevious", "context": "panels", "keys": ["Ctrl+Shift+F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},

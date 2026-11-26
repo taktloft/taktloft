@@ -15,6 +15,9 @@ description: Changes in each version of Taktloft.
   technique, the bend, the whammy bar, the chord and the lyrics follow below; the bar tools are on
   the Bar tab. The score gets the palette's room. In the focus layout, **More…** opens the Note
   tab over the score ([The Edit panel](/getting-started/inspector/)).
+- **Search** (<kbd>Ctrl</kbd>+<kbd>K</kbd>, or a click on the song's title): go to a bar, a
+  section or the bar of a lyric, run a command, open a setting of the Edit panel or a preference,
+  show a panel or a track. `>`, `@`, `:` and `#` narrow it ([Search](/getting-started/search/)).
 - **Track names beside the score**: a column at the left of the score names the track of
   every staff, with a stripe and a line in the track's colour. The names stay in view while
   you scroll down or sideways; the View menu or the settings hide them

@@ -5,7 +5,7 @@
 // where it matters. In a browser (tools/devserver): HTTP to the same engine. The UI above
 // this file doesn't know which.
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, SectionList, Target } from "./api";
+import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "./i18n";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
@@ -379,6 +379,8 @@ export interface Transport {
   editorInfo(): Promise<EditorInfo>;
   /** What the inspector shows for the cursor or the selection. */
   inspect(target: Target): Promise<Inspection>;
+  /** The song's lyrics per track, bar and line (the search finds bars by them). */
+  lyrics(): Promise<LyricText[]>;
   /** Applies the inspector's changes as one undo step; the answer is an update. Throws `ProblemError`. */
   inspectSet(change: InspectorSet): Promise<ArrayBuffer>;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
@@ -625,6 +627,9 @@ class TauriTransport implements Transport {
       }
       throw error;
     }
+  }
+  async lyrics(): Promise<LyricText[]> {
+    return JSON.parse((await this.call("lyrics_text", {})) as string) as LyricText[];
   }
   async inspect(target: Target): Promise<Inspection> {
     return JSON.parse((await this.call("inspect", { request: JSON.stringify(target) })) as string) as Inspection;
@@ -982,6 +987,9 @@ class HttpTransport implements Transport {
     }
     if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
     return response;
+  }
+  async lyrics(): Promise<LyricText[]> {
+    return (await (await fetch("api/lyrics")).json()) as LyricText[];
   }
   async inspect(target: Target): Promise<Inspection> {
     return (await (await this.post("api/inspect", target)).json()) as Inspection;

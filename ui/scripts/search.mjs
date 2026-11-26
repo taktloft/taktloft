@@ -1,0 +1,133 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The search (issue #99): Ctrl+K and the title bar open it; bars, sections and lyrics to go to,
+// commands with their keys, settings of the Edit panel and the preferences, panels and tracks;
+// the prefixes; Enter does it; Esc gives the focus back; the recent list. Needs
+// `tools/devserver` with the demo song.
+//
+//   node scripts/search.mjs [URL]
+
+import { chromium } from "playwright-core";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.addInitScript(() => {
+  if (!sessionStorage.getItem("search-test")) {
+    localStorage.clear();
+    sessionStorage.setItem("search-test", "1");
+  }
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const address = new URL(url);
+address.searchParams.set("demo", "");
+await page.goto(address.href);
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+
+let failed = 0;
+function check(ok, what, detail) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
+  if (!ok) failed++;
+}
+const results = () => page.evaluate(() => [...document.querySelectorAll(".search-result")].map((e) => e.dataset.key));
+const groups = () => page.evaluate(() => [...document.querySelectorAll(".search-group")].map((e) => e.textContent));
+const open = async (query) => {
+  await page.locator("#score").focus();
+  await page.keyboard.press("Control+k");
+  await page.locator("#search-input").waitFor({ timeout: 3000 });
+  if (query) await page.keyboard.type(query);
+  await page.waitForTimeout(250);
+};
+const cursor = () => page.evaluate(() => window.taktloft.editorApi.cursorAt());
+
+check((await page.locator("#search-open #title").textContent()) !== "", "the title bar shows the song's title in the search field");
+check((await page.locator("#search-key").textContent()) === "Ctrl+K", "with its key", await page.locator("#search-key").textContent());
+
+// Go to a bar.
+await open("4");
+check((await results())[0] === "bar:4", "a number finds that bar", await results());
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+check((await page.locator(".search-dialog").count()) === 0, "Enter closes the search");
+check((await cursor())?.bar === 3, "and puts the cursor in bar 4", await cursor());
+check(await page.evaluate(() => document.activeElement?.id === "score"), "the score has the focus");
+
+// Lyrics.
+await open("stairs");
+const lyrics = (await results()).find((k) => k.startsWith("lyrics:"));
+check(lyrics === "lyrics:0:2:0", "words of the lyrics find their bar", await results());
+check((await groups()).includes("Lyrics"), "in a Lyrics group");
+await page.click(`.search-result[data-key="${lyrics}"]`);
+await page.waitForTimeout(300);
+check((await cursor())?.bar === 2 && (await cursor())?.track === 0, "a click goes there", await cursor());
+
+// Commands, with their keys.
+await open(">loop");
+const keys = await page.locator('.search-result[data-key="command:loop"] .search-result-keys').textContent().catch(() => null);
+check(keys === "L", "> lists commands, with their keys", keys);
+check((await results()).every((k) => k.startsWith("command:")), "and only commands", await results());
+await page.keyboard.press("Escape");
+check((await page.locator(".search-dialog").count()) === 0, "Esc closes it");
+check(await page.evaluate(() => document.activeElement?.id === "score"), "and the focus goes back where it was");
+
+// A setting of the Edit panel: its tab opens and the control gets the focus.
+await open("@time sig");
+check((await results())[0] === "setting:timeSignature", "@ finds a setting", await results());
+await page.keyboard.press("Enter");
+await page.waitForTimeout(500);
+check(await page.evaluate(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab === "bar"), "Enter shows the Edit panel's Bar tab");
+check(await page.evaluate(() => document.activeElement?.closest(".edit-row")?.textContent?.includes("Time signature") === true), "and focuses the time signature");
+
+// Synonyms: swing finds the groove, which is folded.
+await open("swing");
+check((await results()).includes("setting:groove"), "a synonym finds a setting (swing: Groove)", await results());
+await page.click('.search-result[data-key="setting:groove"]');
+await page.waitForTimeout(500);
+check(await page.evaluate(() => document.querySelector('details[data-section="bar.groove"]')?.open === true), "and opens its folded group");
+
+// A preference.
+await open("@theme");
+check((await results()).includes("preference:theme"), "preferences are found too", await results());
+await page.click('.search-result[data-key="preference:theme"]');
+await page.waitForFunction(() => document.activeElement?.id === "setting-theme", null, { timeout: 3000 }).catch(() => undefined);
+check(await page.evaluate(() => document.activeElement?.id === "setting-theme"), "Enter opens the settings at it");
+await page.evaluate(() => window.taktloft.dock.hide("settings"));
+
+// Tracks and panels; Tab jumps to the next group.
+await open("#bass");
+check((await results())[0] === "track:2", "# finds a track", await results());
+await page.keyboard.press("Enter");
+await page.waitForTimeout(300);
+check((await cursor())?.track === 2, "Enter puts the cursor on it", await cursor());
+await open("mix");
+const before = await page.evaluate(() => document.querySelector('.search-result[aria-selected="true"]')?.dataset.key);
+await page.keyboard.press("Tab");
+const after = await page.evaluate(() => document.querySelector('.search-result[aria-selected="true"]')?.dataset.key);
+check(before !== after && after?.split(":")[0] !== before?.split(":")[0], `Tab jumps to the next group (${before} -> ${after})`);
+await page.keyboard.press("Escape");
+
+// The recent list.
+await open("");
+const recent = await results();
+check((await groups())[0] === "Recent" && recent[0] === "track:2", "without a query: what was chosen lately, newest first", recent);
+check((await groups()).includes("Panels"), "and the panels");
+await page.keyboard.press("Escape");
+
+// The chips set the prefix.
+await page.click("#search-open");
+await page.locator("#search-input").waitFor();
+await page.click('.search-chips button:has-text("Tracks")');
+check((await page.inputValue("#search-input")) === "#", "a chip puts its prefix into the field");
+await page.keyboard.press("Escape");
+
+check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
+await browser.close();
+console.log(failed === 0 ? "all passed" : `${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

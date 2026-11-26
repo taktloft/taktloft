@@ -1460,8 +1460,10 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
   in place, and the kinds, bend, whammy bar, chord and lyrics follow as details; the bar tools
   are on the Bar tab. Named "Edit"; F2 shows the Note tab, F6 the panel, Shift+F1…F4 the tabs
   (Alt+1…4 as proposed would break the rule that Alt never goes with a character, §5.5).
-  The focus layout's More… opens the Note tab as a popover. Next: a Ctrl+K search over
-  commands, settings, bars, sections, tracks, panels, handbook pages and lyrics (not frets).
+  The focus layout's More… opens the Note tab as a popover. A **search** in the title bar
+  (Ctrl+K) finds bars, sections, lyrics (not frets), commands with their keys, Edit-panel
+  settings and preferences (with synonyms in English and German), panels and tracks; prefixes
+  `>` `@` `:` `#`. Handbook pages join it once the handbook has an address.
   Mockups and the decisions: `docs/design/issues/99/merge/`.
 - **Track names beside the score** (owner, 2026-11-26, #95 option 1): a column at the left of
   the score with each track's icon, name and kind in its colour, sticky against both scroll
@@ -1756,7 +1758,7 @@ lyrics; chord diagrams; drum grid; swing and grooves (beyond GP); polymeter (bey
 | E3 | Assistants: Bar Arranger, Check Bar Duration, Automatic Finger Positioning, Move/Copy/Swap Voices, Let Ring and Palm Mute over a range | ◐ overfull bars are marked | M4.5 | P2 |
 | E4 | Instrument views: fretboard (also left-handed), keyboard, drum staff and MIDI views, enter by mouse | ◐ drum grid only | M4.5 | P2 |
 | E5 | MIDI input and beat-by-beat MIDI capture (keyboard, MIDI guitar) | ✘ | M4.5 | P2 |
-| E6 | Command palette (Ctrl+E) | ✘ | M4.5 | P2 |
+| E6 | Command palette (Ctrl+E) | ◐ the search (Ctrl+K) runs commands, 2026-11-26 | M4.5 | P2 |
 | E7 | Audio note settings: offset, duration, velocity per note | ◐ per-hit velocity (drums) | M4.5 | P3 |
 | E8 | Mouse selection like GP: drag the edges of a selection, triple-click a track | ◐ | M4.5 | P3 |
 | E9 | File protection (finalize, password for opening or editing) | ✘ | later | P3 |

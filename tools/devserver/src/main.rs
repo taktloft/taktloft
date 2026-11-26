@@ -469,6 +469,11 @@ fn serve(
             ("GET", "/api/editor-info") => {
                 (200, "application/json", engine::editor_info().into_bytes())
             }
+            ("GET", "/api/lyrics") => (
+                200,
+                "application/json",
+                engine.lock().unwrap().lyrics_text().into_bytes(),
+            ),
             ("POST", "/api/inspect") => json_answer(
                 engine
                     .lock()

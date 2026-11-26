@@ -19,7 +19,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
       <div id="titlebar">
         <span id="app-mark" aria-hidden="true">T</span>
         <nav id="song-tabs-holder"></nav>
-        <strong id="title"></strong>
+        <!-- The song's title is also the search field (src/search.tsx, Ctrl+K). -->
+        <button id="search-open" type="button">
+          <span id="search-icon" aria-hidden="true"></span>
+          <strong id="title"></strong>
+          <span id="search-hint"></span>
+          <kbd id="search-key"></kbd>
+        </button>
         <span id="layout-switch" class="group"></span>
         <button id="theme"></button>
         <span id="settings-controls" class="group"></span>

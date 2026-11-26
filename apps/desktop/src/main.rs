@@ -710,6 +710,12 @@ fn api_error(error: engine::Error) -> String {
     }
 }
 
+/// The song's lyrics per track, bar and line, for the search (JSON; see `Engine::lyrics_text`).
+#[tauri::command]
+fn lyrics_text(state: State<'_, AppState>) -> Result<String, String> {
+    with_engine(&state, |engine| engine.lyrics_text())
+}
+
 /// What the inspector shows for the cursor or the selection (JSON; see `engine::api`).
 #[tauri::command]
 fn inspect(state: State<'_, AppState>, request: String) -> Result<String, String> {
@@ -1741,6 +1747,7 @@ fn main() -> ExitCode {
             editor_info,
             inspect,
             inspect_set,
+            lyrics_text,
             drum_grid,
             drum_grid_set,
             automation,

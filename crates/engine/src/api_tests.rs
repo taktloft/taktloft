@@ -1171,6 +1171,30 @@ fn a_rest_has_no_notes_to_name_a_chord_from() {
 // ---- Lyrics ---------------------------------------------------------------------------------
 
 #[test]
+fn the_lyrics_text_joins_the_syllables_of_each_bar_into_words() {
+    let engine = Engine::demo();
+    let lyrics: Value = serde_json::from_str(&engine.lyrics_text()).unwrap();
+    let list = lyrics.as_array().unwrap();
+    assert!(!list.is_empty());
+    let first = &list[0];
+    assert_eq!(first["track"], 0);
+    assert_eq!(first["line"], 0);
+    let text = first["text"].as_str().unwrap();
+    assert!(text.starts_with("Up "), "{text}");
+    // No hyphen is left between the syllables of a word, and no line is empty.
+    assert!(list.iter().all(|e| {
+        let t = e["text"].as_str().unwrap();
+        !t.is_empty() && !t.contains("- ") && !t.ends_with('-')
+    }));
+    // A word split over beats is joined: "ev-" "ery" reads "every".
+    assert!(
+        list.iter()
+            .any(|e| e["text"].as_str().unwrap().contains("every")),
+        "{lyrics}"
+    );
+}
+
+#[test]
 fn the_inspector_shows_the_lyrics_of_the_beat_and_the_first_syllable_gives_the_staff_a_lane() {
     use crate::edit::{CursorRef, EditCode, EditCommand};
     let mut engine = Engine::demo();

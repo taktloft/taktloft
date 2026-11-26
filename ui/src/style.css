@@ -156,13 +156,68 @@ body {
   display: flex;
 }
 
-#titlebar > #title {
-  flex: 1 1 0;
+/* The song's title, which is also the search field (src/search.tsx): centred, as wide as fits. */
+#search-open {
+  flex: 0 1 520px;
   min-width: 3em;
+  height: 26px;
+  margin: 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg2);
+  color: var(--muted);
+  overflow: hidden;
+  cursor: text;
+}
+
+#search-open:hover {
+  border-color: var(--border-strong);
+}
+
+#search-open:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+#search-icon {
+  display: flex;
+  flex: none;
+}
+
+#search-icon .icon {
+  width: 14px;
+  height: 14px;
+}
+
+#search-open #title {
+  flex: none;
+  max-width: 45%;
   overflow: hidden;
   text-overflow: ellipsis;
-  text-align: center;
-  font-weight: 500;
+  font-weight: 600;
+  color: var(--text);
+}
+
+#search-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-align: left;
+  text-overflow: ellipsis;
+  font-weight: 400;
+}
+
+#search-key {
+  flex: none;
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 500 10.5px/16px Inter, system-ui, sans-serif;
   color: var(--muted);
 }
 
@@ -1159,7 +1214,7 @@ body[data-layout="focus"] #transport .spacer {
    still reach every panel), and the transport's less used parts step aside. */
 @media (max-width: 900px) {
   #rail,
-  #titlebar > #title,
+  #search-hint,
   #metronome-volume,
   #transport .separator {
     display: none;

@@ -11,7 +11,8 @@ Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen run
 und **Fokus**, nur mit der Partitur (siehe [die Fokus-Ansicht](#die-fokus-ansicht) unten). Im
 Studio:
 
-- Die **Titelleiste** oben enthält die Tabs deiner offenen Songs, den Namen des Songs, den
+- Die **Titelleiste** oben enthält die Tabs deiner offenen Songs, den Namen des Songs (zugleich das
+  [Suchfeld](/de/getting-started/search/), <kbd>Strg</kbd>+<kbd>K</kbd>), den
   Schalter **Studio | Fokus**, den Knopf für das Farbschema (Sonne oder Mond) und die
   Einstellungen (Zahnrad).
 - Darunter die **Transportleiste**: Öffnen und Speichern, Rückgängig und Wiederholen, der
