@@ -108,4 +108,8 @@ one moves them. Deleting bars hides the points in them; undo brings them back.
   lanes (marked **A**). A bar that plays twice (a repeat) shows the lane's value at its place,
   which differs from what you hear only in the stretch where a fade runs from one pass into the
   next.
+- You can move such a fader or knob at any time, also while the song plays. While you hold the
+  fader it shows your trim; when you let go, it shows the lane added to the new trim again. The
+  pan knob sets the track's own pan, which counts again once the pan lane is removed. The lane
+  itself stays as it is.
 - Plugin parameters can't be automated yet.

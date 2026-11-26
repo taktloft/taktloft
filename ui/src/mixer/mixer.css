@@ -246,10 +246,10 @@
   border-radius: 2px;
 }
 
+/* Its width is set by meter.tsx from the bars (never the canvas's own 300 px, issue #90). */
 .meter-canvas {
   flex: 1;
   min-height: 0;
-  width: auto;
   image-rendering: pixelated;
 }
 

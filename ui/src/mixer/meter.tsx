@@ -5,8 +5,13 @@
 // -18 dBFS, yellow to -3, red above (the thresholds of the DL806 console in the vault). The
 // shown level falls at 24 dB per second, the peak is held for 1.5 s, and the clip light stays
 // on until it is clicked. Drawing runs only while something is above the floor.
+//
+// The canvas gets its CSS width from the bars, and is drawn once when it appears (and when its
+// height changes): a canvas that has not been drawn yet is 300 x 150 pixels, and with
+// `width: auto` that made a silent track's meter about 160 px wide, so its fader row spilled
+// over the neighbouring strips and covered their faders while the song played (issue #90).
 
-import { createEffect, createSignal, onCleanup } from "solid-js";
+import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { m } from "../i18n";
 import { dbToPos, posToDb } from "./fader";
 
@@ -28,6 +33,7 @@ export function Meter(props: MeterProps) {
   let canvas!: HTMLCanvasElement;
   const [clipped, setClipped] = createSignal(false);
   const channels = () => (Array.isArray(props.level()) ? 2 : 1);
+  const cssWidth = () => channels() * BAR_WIDTH + (channels() - 1) * GAP;
   const shown = [FLOOR, FLOOR];
   const held = [FLOOR, FLOOR];
   const heldAt = [0, 0];
@@ -37,7 +43,7 @@ export function Meter(props: MeterProps) {
   function draw(): void {
     const dpr = canvas.ownerDocument.defaultView?.devicePixelRatio ?? 1;
     const count = channels();
-    const width = count * BAR_WIDTH + (count - 1) * GAP;
+    const width = cssWidth();
     const height = canvas.clientHeight;
     if (canvas.width !== Math.round(width * dpr) || canvas.height !== Math.round(height * dpr)) {
       canvas.width = Math.round(width * dpr);
@@ -101,6 +107,15 @@ export function Meter(props: MeterProps) {
       frame = canvas.ownerDocument.defaultView?.requestAnimationFrame(tick) ?? 0;
     }
   });
+  onMount(() => {
+    draw();
+    // A taller or shorter panel: the segments are drawn again (silent meters too).
+    const observer = new ResizeObserver(() => {
+      if (!frame) draw();
+    });
+    observer.observe(canvas);
+    onCleanup(() => observer.disconnect());
+  });
   onCleanup(() => {
     if (frame) canvas.ownerDocument.defaultView?.cancelAnimationFrame(frame);
   });
@@ -116,7 +131,7 @@ export function Meter(props: MeterProps) {
         disabled={!clipped()}
         onClick={() => setClipped(false)}
       />
-      <canvas ref={canvas} class="meter-canvas" />
+      <canvas ref={canvas} class="meter-canvas" style={{ width: `${cssWidth()}px` }} />
     </div>
   );
 }
