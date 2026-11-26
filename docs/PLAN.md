@@ -1421,7 +1421,14 @@ M1 was to be done once the owner's Windows check passed, on the Studio 24c machi
 
 **M1 is done (owner, 2026-11-19).** Open points carried over from it, none blocking:
 
-- **Check 5** (interface size and page view in WebView2): the owner tests it later.
+- **Check 5** (interface size and page view in WebView2): the owner tests it later. In
+  Chromium, `npm run test:uisize` covers every size from 90 to 200 % at 1200 × 800 (2026-11-26,
+  replaces the popover test of the closed PR #58). It found two faults, both fixed: the
+  default layout left the score 348 × 147 px at 150 % and 100 × 100 px at 200 % (the side
+  areas now shrink until the score has 40 % of the dock, `SCORE_SHARE` in `dock.ts`, but
+  never below the panels' minimum), and the View menu ran off the bottom of the window from
+  150 % (toolbar menus now scroll). Still to check on Windows: `CHROMIUM=…msedge.exe npm run
+  test:uisize`, then a look at the app.
 - **"Stream invalidated" seen once on WASAPI** (check 3): the driver reported the error and a
   1,056-frame buffer while playback went on, with no audible fault. Observed once, cause
   unknown; look into it when it shows up again or before 1.0.

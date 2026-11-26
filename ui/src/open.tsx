@@ -7,6 +7,7 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Icon } from "./icon";
 import { m } from "./i18n";
+import { menuPosition } from "./menuposition";
 import { shortcutLabel } from "./shortcuts";
 import type { RecentFile } from "./transport";
 
@@ -27,7 +28,7 @@ function fileName(path: string): string {
 export function OpenButtons(props: OpenButtonsProps) {
   const [items, setItems] = createSignal<string[]>([]);
   const [open, setOpen] = createSignal(false);
-  const [position, setPosition] = createSignal({ left: 0, top: 0 });
+  const [position, setPosition] = createSignal({ left: 0, top: 0, maxHeight: 0 });
   let button!: HTMLButtonElement;
   let menu: HTMLUListElement | undefined;
 
@@ -41,7 +42,7 @@ export function OpenButtons(props: OpenButtonsProps) {
     const rect = button.getBoundingClientRect();
     // The toolbar is zoomed (the interface size setting); fixed coordinates are in its units.
     const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
-    setPosition({ left: rect.left / zoom, top: (rect.bottom + 2) / zoom });
+    setPosition(menuPosition(rect, zoom));
     setOpen(true);
     (entries()[0] ?? menu)?.focus();
   }
@@ -124,7 +125,7 @@ export function OpenButtons(props: OpenButtonsProps) {
           role="menu"
           aria-label={m.recentTooltip()}
           tabindex="-1"
-          style={{ left: `${position().left}px`, top: `${position().top}px` }}
+          style={{ left: `${position().left}px`, top: `${position().top}px`, "max-height": `${position().maxHeight}px` }}
           onKeyDown={keydown}
         >
           <For each={items()} fallback={<li class="menu-empty">{m.recentNone()}</li>}>
