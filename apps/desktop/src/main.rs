@@ -1240,7 +1240,10 @@ fn popout_window(
     })
     .build();
     match built {
-        Ok(window) => NewWindowResponse::Create { window },
+        Ok(window) => {
+            app_not_browser(&window);
+            NewWindowResponse::Create { window }
+        }
         // The UI then floats the panel in the main window instead.
         Err(error) => {
             state.print(&format!("popout: couldn't create the window: {error}"));
@@ -1248,6 +1251,40 @@ fn popout_window(
         }
     }
 }
+
+/// Switches off the webview's browser keys (#101): reload (F5, Ctrl+R), find (Ctrl+F, F3),
+/// print (Ctrl+P), page zoom, back and forward, and the devtools keys. WebView2 still hands the
+/// keys to the page, so Taktloft's own shortcuts keep working. Tauri has no option for it
+/// (wry's `with_browser_accelerator_keys` isn't passed on), so it is set on the WebView2
+/// settings directly; WebView2 applies it from the next navigation, and until then the UI's
+/// own guard (`ui/src/browserkeys.ts`) blocks the same keys. Debug builds keep them for the
+/// devtools. WebKitGTK (Linux) has no browser keys of its own; the page context menu is
+/// blocked by the UI everywhere but in text fields, on both platforms.
+#[cfg(windows)]
+fn app_not_browser(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface as _;
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let _ = window.with_webview(|webview| {
+        // SAFETY: COM calls on the webview's own thread, which `with_webview` runs us on.
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.Settings())
+                .and_then(|settings| settings.cast::<ICoreWebView2Settings3>())
+                .and_then(|settings| settings.SetAreBrowserAcceleratorKeysEnabled(false))
+        };
+        if let Err(error) = result {
+            eprintln!("couldn't switch off the browser keys: {error}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn app_not_browser(_window: &tauri::WebviewWindow) {}
 
 /// Closes the panel window with this title. The UI calls it when dockview lets go of a window:
 /// in a desktop webview the page's own `window.close()` may not close it.
@@ -1537,9 +1574,10 @@ fn main() -> ExitCode {
                 .cloned()
                 .expect("tauri.conf.json has a window");
             let opener = app.handle().clone();
-            WebviewWindowBuilder::from_config(app.handle(), &config)?
+            let main = WebviewWindowBuilder::from_config(app.handle(), &config)?
                 .on_new_window(move |url, features| popout_window(&opener, url, features))
                 .build()?;
+            app_not_browser(&main);
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
                 let _ = state.recent.set(dir.join("recent.txt"));

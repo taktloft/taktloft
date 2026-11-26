@@ -30,5 +30,11 @@ arboard = { version = "3.6", default-features = false }
 tauri-plugin-dialog = "2.7"
 workspace.workspace = true
 
+# Switches off WebView2's browser keys (reload, find, print, …; #101), which Tauri has no
+# option for. Both are already in the tree through Tauri (wry).
+[target.'cfg(windows)'.dependencies]
+webview2-com = "0.39"
+windows-core = "0.62"
+
 [lints]
 workspace = true
