@@ -11,6 +11,7 @@ import { setIconButton } from "./icon";
 import type { ScoreView } from "./view";
 
 type Axis = "x" | "y";
+type Extent = NonNullable<ReturnType<ScoreView["scrollExtent"]>>;
 
 /** Wires one scrollbar element (with a `.thumb` child) to an axis of the view. */
 function scrollbar(view: ScoreView, element: HTMLElement, axis: Axis, label: string): () => boolean {
@@ -47,8 +48,7 @@ function scrollbar(view: ScoreView, element: HTMLElement, axis: Axis, label: str
   }
 
   // Dragging the thumb: the extent stays as it was when the drag started.
-  let drag: { pointer: number; from: number; fraction: number; extent: NonNullable<ReturnType<ScoreView["scrollExtent"]>>; free: number } | null =
-    null;
+  let drag: { pointer: number; from: number; fraction: number; extent: Extent; free: number } | null = null;
   const coordinate = (event: PointerEvent) => (axis === "x" ? event.clientX : event.clientY);
 
   element.addEventListener("pointerdown", (event) => {

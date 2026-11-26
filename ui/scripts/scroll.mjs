@@ -6,7 +6,7 @@
 // a focused bar scroll; while the song plays, scrolling stops the view following the play
 // cursor, the "Follow playback" button appears and brings it back. Needs `tools/devserver` with
 // the demo song; the playback part needs an audio device (a PulseAudio null sink will do) and a
-// SoundFont (TAKTLOFT_SOUNDFONT).
+// SoundFont (TAKTLOFT_SOUNDFONT); without them it checks the view's side with a faked play cursor.
 //
 //   node scripts/scroll.mjs [URL]
 
@@ -171,8 +171,33 @@ const playing = await page
   .waitForFunction(() => window.taktloft.view.playhead !== null && window.taktloft.view.playhead > 1, null, { timeout: 15000 })
   .then(() => true)
   .catch(() => false);
-check(playing, "playback starts (audio device present)");
-if (playing) {
+if (!playing) {
+  // No audio device: the view's side of it, with a playhead set the way the playback poll
+  // in main.ts sets it.
+  console.log("skip playback doesn't start here (no audio device?); faking the play cursor");
+  await page.evaluate(() => {
+    const v = window.taktloft.view;
+    v.setPlayhead(10, 1);
+    v.followPlayhead();
+    v.requestDraw();
+  });
+  await frame();
+  check(await follow.isHidden(), "fake playback: while following, no button");
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 3000);
+  await frame();
+  check(await page.evaluate(() => !window.taktloft.view.following), "fake playback: the wheel stops the following");
+  check(await follow.isVisible(), "fake playback: the follow button appears");
+  await follow.click();
+  await frame();
+  check(await page.evaluate(() => window.taktloft.view.playheadInView()), "fake playback: the button jumps to the play cursor");
+  check(await follow.isHidden(), "fake playback: the button goes away");
+  await page.evaluate(() => {
+    window.taktloft.view.playhead = null;
+    window.taktloft.view.requestDraw();
+  });
+} else {
+  check(true, "playback starts (audio device present)");
   check(await follow.isHidden(), "while following, no button");
   // Scroll away with the wheel.
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
