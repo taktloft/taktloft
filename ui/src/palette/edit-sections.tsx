@@ -133,10 +133,20 @@ const effects: Item[] = [
 ];
 
 const beats: Item[] = [
-  { label: () => m.cmdDurationShorter(), text: () => m.paletteShortShorter(), shortcut: "-", run: "durationShorter" },
-  { label: () => m.cmdDurationLonger(), text: () => m.paletteShortLonger(), shortcut: "+", run: "durationLonger" },
+  { label: () => m.cmdDurationShorter(), text: () => m.paletteShortShorter(), shortcut: "+", run: "durationShorter" },
+  { label: () => m.cmdDurationLonger(), text: () => m.paletteShortLonger(), shortcut: "-", run: "durationLonger" },
   { label: () => m.cmdInsertBeat(), text: () => m.paletteShortInsert(), shortcut: "Insert", run: "insertBeat" },
   { label: () => m.cmdDeleteBeat(), text: () => m.paletteShortDelete(), shortcut: "Shift+Delete", run: "deleteBeat" },
+];
+
+/** Moving notes between strings and transposing them (#115), in up/down pairs. */
+const pitch: Item[] = [
+  { label: () => m.cmdStringUp(), text: () => m.paletteShortStringUp(), shortcut: "Alt+↑", run: "stringUp" },
+  { label: () => m.cmdStringDown(), text: () => m.paletteShortStringDown(), shortcut: "Alt+↓", run: "stringDown" },
+  { label: () => m.cmdTransposeUp(), text: () => m.paletteShortSemitoneUp(), shortcut: "Alt+Shift+↑", run: "transposeUp" },
+  { label: () => m.cmdTransposeDown(), text: () => m.paletteShortSemitoneDown(), shortcut: "Alt+Shift+↓", run: "transposeDown" },
+  { label: () => m.cmdOctaveUp(), text: () => m.paletteShortOctaveUp(), shortcut: "Alt+Shift+PageUp", run: "octaveUp" },
+  { label: () => m.cmdOctaveDown(), text: () => m.paletteShortOctaveDown(), shortcut: "Alt+Shift+PageDown", run: "octaveDown" },
 ];
 
 const bars: Item[] = [
@@ -193,6 +203,7 @@ export function registerEditPalette(handle: EditorHandle, shell?: { more: () => 
   add("edit.dynamics", "dynamics", 10, dynamics);
   add("edit.effects", "effects", 10, effects);
   add("edit.beats", "beat", 10, beats);
+  add("edit.pitch", "pitch", 10, pitch);
   add("edit.bars", "bar", 10, bars);
   add("edit.other", "other", 10, other);
 }

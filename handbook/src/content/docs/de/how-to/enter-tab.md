@@ -36,7 +36,8 @@ einmal. Auf einer Schlagzeugzeile sind die Ziffern die General-MIDI-Schlagzeugnu
 
 ## Notenwerte und Punkte
 
-<kbd>+</kbd> und <kbd>-</kbd> machen den Notenwert um eine Stufe länger oder kürzer. Die
+<kbd>+</kbd> macht den Notenwert um eine Stufe kürzer, <kbd>-</kbd> um eine Stufe länger, wie
+in Guitar Pro; <kbd>+</kbd> und <kbd>-</kbd> des Ziffernblocks gehen auch. Die
 Palette hat eine Taste für jeden Wert von ganz bis vierundsechzigstel. <kbd>.</kbd> fügt einen
 Punkt hinzu, nochmal drücken nimmt ihn weg; die Palette hat auch einen Doppelpunkt. Am Endplatz
 vor dem Tippen gewählt, gilt der Wert für den nächsten Schlag. Mit einer Auswahl ändert sich der
@@ -60,6 +61,23 @@ Lücke.
 Ein Takt hat bis zu vier Stimmen. <kbd>Strg</kbd>+<kbd>1</kbd> bis <kbd>Strg</kbd>+<kbd>4</kbd>
 schalten den Cursor auf eine Stimme: auf den nächstgelegenen Schlag dieser Stimme oder auf ihren
 Endplatz. Dort beginnt Tippen die Stimme.
+
+## Noten verschieben und transponieren
+
+<kbd>Alt</kbd>+<kbd>↑</kbd> und <kbd>Alt</kbd>+<kbd>↓</kbd> legen die Note auf der Saite des
+Cursors auf die Saite darüber oder darunter und behalten ihre Tonhöhe: Der Bund ergibt sich aus
+der Stimmung (Bund 5 auf der A-Saite wird zur leeren D-Saite), und der Cursor geht mit.
+<kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> und <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↓</kbd>
+transponieren sie einen Halbton höher oder tiefer, <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↑</kbd>
+und <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↓</kbd> eine Oktave. Eine transponierte Note
+bleibt auf ihrer Saite, solange der Bund passt (0 bis 30); sonst kommt sie auf die nächste freie
+Saite, die sie spielen kann. Die Tasten sind dieselben wie in Guitar Pro.
+
+Auf einer Saite ohne Note wirken die Tasten auf alle Noten des Schlags, mit einer Auswahl auf
+alle gewählten Noten, als ein Rückgängig-Schritt. Kann eine Note nicht dorthin (es gibt die Saite
+nicht, der Bund wäre unter 0 oder über 30, oder die Saite ist belegt), ändert sich nichts, und
+eine Meldung sagt warum. Schlagzeugnoten haben keine Tonhöhe und bleiben, wie sie sind. Die
+Gruppe **Tonhöhe** der Palette hat dieselben Befehle als Tasten.
 
 ## Effekte
 
@@ -97,6 +115,8 @@ als Tasten, in Gruppen:
   Anschlagsrichtung. **Mehr…** öffnet den [Inspektor](/de/getting-started/inspector/), der jeden
   Effekt der gewählten Noten mit seinen Arten hat (welcher Slide, welches Flageolett).
 - **Schlag:** kürzer, länger, einen Schlag einfügen, ihn löschen.
+- **Tonhöhe:** auf die Saite darüber oder darunter, einen Halbton höher oder tiefer, eine
+  Oktave höher oder tiefer.
 - **Takt:** einfügen, löschen, doppeln, einen Abschnitt beginnen oder entfernen, und Taktart
   und Tonart.
 - **Bearbeiten:** kopieren, ausschneiden, einfügen, einfügen mit Verschieben, einfügen mit

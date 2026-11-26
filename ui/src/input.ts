@@ -12,6 +12,8 @@
 //   key, as US QWERTY would label it, so Ctrl+Z still works there.
 // - **AltGr is never part of a shortcut.** On Windows, AltGr arrives as Ctrl+Alt; on German
 //   QWERTZ it types @ € { [ ] } \ ~ |. Any key pressed with Ctrl+Alt is text.
+// - Alt (without Ctrl) only goes with named keys (Alt+↑, Alt+Shift+Page Up; #115), never with
+//   a character: Alt+letter types characters on a Mac and on some layouts.
 // - Symbols are matched as characters too: "+" is its own key on QWERTZ and Shift+"=" on
 //   QWERTY; both give "+". Shift is therefore ignored for digits and symbols, and checked for
 //   letters and named keys (Shift+T is not T; Shift+Arrow is not Arrow).
@@ -56,6 +58,7 @@ export type Resolved = Action & { id: string };
 
 interface Binding {
   ctrl: boolean;
+  alt: boolean;
   shift: boolean;
   /** Letters and named keys care about Shift; digits and symbols already carry it. */
   shiftMatters: boolean;
@@ -72,13 +75,16 @@ interface KeymapEntry {
 const bindings = new Map<string, Binding[]>();
 const commands = new Map<string, Resolved>();
 
-function parseKey(spec: string): { ctrl: boolean; shift: boolean; token: string } {
-  if (spec.includes("Alt+")) throw new Error(`keymap: Alt is never part of a shortcut (${spec})`);
+function parseKey(spec: string): { ctrl: boolean; alt: boolean; shift: boolean; token: string } {
   let ctrl = false;
+  let alt = false;
   let shift = false;
   let rest = spec;
   for (;;) {
-    if (rest.startsWith("Ctrl+") && rest.length > 5) {
+    if (rest.startsWith("Alt+") && rest.length > 4) {
+      alt = true;
+      rest = rest.slice(4);
+    } else if (rest.startsWith("Ctrl+") && rest.length > 5) {
       ctrl = true;
       rest = rest.slice(5);
     } else if (rest.startsWith("Shift+") && rest.length > 6) {
@@ -88,7 +94,11 @@ function parseKey(spec: string): { ctrl: boolean; shift: boolean; token: string 
       break;
     }
   }
-  return { ctrl, shift, token: rest.length === 1 ? rest.toLowerCase() : rest };
+  // Ctrl+Alt is AltGr on Windows, and Alt+character types text: neither is a shortcut.
+  if (alt && (ctrl || rest.length === 1 || rest.startsWith("Digit"))) {
+    throw new Error(`keymap: Alt only goes with named keys, without Ctrl (${spec})`);
+  }
+  return { ctrl, alt, shift, token: rest.length === 1 ? rest.toLowerCase() : rest };
 }
 
 for (const entry of (keymap as { commands: KeymapEntry[] }).commands) {
@@ -96,10 +106,10 @@ for (const entry of (keymap as { commands: KeymapEntry[] }).commands) {
   const command = { ...entry.action, id: entry.id } as Resolved;
   commands.set(entry.id, command);
   for (const spec of entry.keys) {
-    const { ctrl, shift, token } = parseKey(spec);
+    const { ctrl, alt, shift, token } = parseKey(spec);
     const shiftMatters = token.length > 1 ? !token.startsWith("Digit") : token >= "a" && token <= "z";
     const list = bindings.get(token) ?? [];
-    list.push({ ctrl, shift, shiftMatters, command });
+    list.push({ ctrl, alt, shift, shiftMatters, command });
     bindings.set(token, list);
   }
 }
@@ -129,13 +139,15 @@ export function digitOf(event: KeyboardEvent): number {
 }
 
 export function resolve(event: KeyboardEvent): Resolved | null {
-  if (event.getModifierState("AltGraph") || event.altKey) return null;
-  const key = shortcutKey(event);
+  if (event.getModifierState("AltGraph")) return null;
   const command = event.ctrlKey || event.metaKey;
+  // Ctrl+Alt is AltGr on Windows: always text.
+  if (event.altKey && command) return null;
+  const key = shortcutKey(event);
   const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
   const candidates = [...(bindings.get(key) ?? []), ...(digit ? (bindings.get(`Digit${digit[1]}`) ?? []) : [])];
   for (const binding of candidates) {
-    if (binding.ctrl !== command) continue;
+    if (binding.ctrl !== command || binding.alt !== event.altKey) continue;
     if (binding.shiftMatters && binding.shift !== event.shiftKey) continue;
     return binding.command;
   }

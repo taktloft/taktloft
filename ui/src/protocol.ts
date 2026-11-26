@@ -466,6 +466,10 @@ export const enum EditCode {
   SetLyric,
   /** a: the lyric line; text: the text spread over the sung beats from the cursor on. */
   PasteLyrics,
+  /** b: 0 to the next higher string, 1 to the next lower one; the pitch stays (#115). */
+  ShiftString,
+  /** a: semitones; b: 0 up, 1 down (#115). */
+  Transpose,
 }
 
 export const EDIT_SELECTION = 1;

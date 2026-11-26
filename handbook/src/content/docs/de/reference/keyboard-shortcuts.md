@@ -47,8 +47,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>0</kbd> | Zurück zur Standard-Notengröße ([Mehr](/de/getting-started/settings/)) |
-| <kbd>+</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>-</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>+</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>-</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>.</kbd> | Notenwert punktieren (nochmal: Punkt entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>T</kbd> | Triole machen (nochmal: entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>T</kbd> | Note an die vorige binden, oder diese Note kopieren und binden ([Mehr](/de/how-to/enter-tab/)) |
@@ -57,6 +57,12 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Umschalt</kbd>+<kbd>Entf</kbd> | Den Schlag oder die ausgewählten Schläge löschen und die Lücke schließen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Einfg</kbd> | Einen leeren Takt vor dem Takt des Cursors einfügen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Entf</kbd> | Den Takt des Cursors oder die ausgewählten Takte löschen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> | Note auf die Saite darüber legen, gleiche Tonhöhe ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> | Note auf die Saite darunter legen, gleiche Tonhöhe ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> | Noten einen Halbton höher transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↓</kbd> | Noten einen Halbton tiefer transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↑</kbd> | Noten eine Oktave höher transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↓</kbd> | Noten eine Oktave tiefer transponieren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>1</kbd> | Stimme 1 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>2</kbd> | Stimme 2 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>3</kbd> | Stimme 3 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |

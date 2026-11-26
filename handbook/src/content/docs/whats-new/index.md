@@ -7,6 +7,18 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Moving and transposing notes as in Guitar Pro: <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> move
+  a note to the string above or below at the same pitch, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>
+  transpose by a semitone and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd>/<kbd>Page down</kbd>
+  by an octave, for the cursor's note or the selection; also in the palette's new **Pitch**
+  group ([enter tab](/how-to/enter-tab/#move-and-transpose-notes)).
+- <kbd>+</kbd> and <kbd>-</kbd> are swapped to match Guitar Pro: <kbd>+</kbd> makes the note
+  value shorter, <kbd>-</kbd> longer ([note values](/how-to/enter-tab/#note-values-and-dots)).
+- The desktop app is no longer a browser: right-clicking the score no longer opens the
+  webview's menu (Back, Reload, Print, …), and browser keys such as <kbd>F5</kbd>,
+  <kbd>Ctrl</kbd>+<kbd>R</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd> and <kbd>Ctrl</kbd>+<kbd>F</kbd> no
+  longer reload, print or search the page. Text fields keep their menu for cut, copy and paste.
+
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
