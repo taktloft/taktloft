@@ -1,0 +1,382 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Moving panels with the mouse (#105) and resizing two splits at once (#98), in a real browser
+// with real mouse drags: docking at each edge of the score, tabs, the split limits (two
+// stacked at the sides, two side by side at the top and bottom, two by two in a window),
+// dragging a tab out of the window, dropping into a window, the corner handles, and the saved
+// layout. Needs `tools/devserver` with the demo song.
+//
+//   node scripts/docking.mjs [URL] [--shots DIR]
+
+import { chromium } from "playwright-core";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const shotsAt = process.argv.indexOf("--shots");
+const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+
+let failed = 0;
+function check(ok, what) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}`);
+  if (!ok) failed++;
+}
+
+const context = await browser.newContext({ viewport: { width: 1280, height: 800 }, deviceScaleFactor: shots ? 2 : 1 });
+await context.addInitScript(() => {
+  if (!sessionStorage.getItem("docking-test")) {
+    localStorage.clear();
+    sessionStorage.setItem("docking-test", "1");
+  }
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+await page.goto(url);
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+const settle = (ms = 400) => page.waitForTimeout(ms);
+await settle(500);
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+
+const TITLES = {
+  palette: "Edit palette",
+  inspector: "Inspector",
+  mixer: "Mixer",
+  overview: "Track overview",
+  drumgrid: "Drum grid",
+  automation: "Automation",
+};
+
+/** Group facts from the dock: per group its panels, where it is and its box. */
+const groups = () =>
+  page.evaluate(() => {
+    const api = window.taktloft.dock.api;
+    return api.groups
+      .filter((g) => g.api.isVisible || g.api.location.type !== "grid")
+      .map((g) => {
+        const r = g.element.getBoundingClientRect();
+        return { id: g.id, type: g.api.location.type, panels: g.panels.map((p) => p.id), x: r.x, y: r.y, w: r.width, h: r.height };
+      });
+  });
+const groupOf = async (id) => (await groups()).find((g) => g.panels.includes(id));
+const placeOf = (id) => page.evaluate((id) => window.taktloft.dock.placeOf(id), id);
+const areaCount = async (edge) => {
+  const all = await groups();
+  const ids = await page.evaluate(() => window.taktloft.dock.api.groups.map((g) => g.id));
+  const places = await page.evaluate(
+    (ids) => ids.map((id) => window.taktloft.dock.placeOf(window.taktloft.dock.api.getGroup(id).activePanel?.id ?? "")),
+    ids,
+  );
+  return all.filter((g) => g.type === "grid" && places[ids.indexOf(g.id)] === edge).length;
+};
+
+/** A point in a group's content: fx, fy from 0 to 1 of its box below the tab strip. */
+async function pointIn(id, fx, fy) {
+  return page.evaluate(
+    ({ id, fx, fy }) => {
+      const group = window.taktloft.dock.api.getPanel(id).group;
+      const content = group.element.querySelector(".dv-content-container") ?? group.element;
+      const r = content.getBoundingClientRect();
+      return { x: r.x + r.width * fx, y: r.y + r.height * fy };
+    },
+    { id, fx, fy },
+  );
+}
+const tabBox = (id) => page.locator(`.dv-tab:has-text("${TITLES[id]}")`).first().boundingBox();
+
+/** Drags a panel's tab to a point. `during` runs while the mouse is held over the target. */
+async function dragTab(id, to, during) {
+  const tab = await tabBox(id);
+  await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tab.x + tab.width / 2 + 15, tab.y + 25, { steps: 4 });
+  await page.mouse.move(to.x, to.y, { steps: 14 });
+  await page.waitForTimeout(250);
+  const result = during ? await during() : undefined;
+  await page.mouse.up();
+  await settle();
+  return result;
+}
+/** Whether a drop overlay is shown (and how big). */
+const overlay = () =>
+  page.evaluate(() => {
+    const el = [...document.querySelectorAll(".dv-drop-target-selection")].find((e) => {
+      const r = e.getBoundingClientRect();
+      return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden";
+    });
+    return el ? el.getBoundingClientRect().toJSON() : null;
+  });
+async function shot(name, clip) {
+  if (!shots) return;
+  await page.screenshot({ path: `${shots}/${name}.png`, ...(clip ? { clip } : {}) });
+}
+
+// ---- #98: corner handles --------------------------------------------------------------------
+
+{
+  const corners = await page.locator(".tl-corner").all();
+  check(corners.length >= 2, `the default layout has corner handles where splitters meet (${corners.length})`);
+  check((await page.locator(".tl-corner").first().evaluate((e) => getComputedStyle(e).cursor)) === "move", "a corner handle shows the four-way cursor");
+  // The corner at the palette's right edge and the mixer's top edge.
+  const palette = await groupOf("palette");
+  const mixer = await groupOf("mixer");
+  let corner = null;
+  for (const c of corners) {
+    const b = await c.boundingBox();
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    if (Math.abs(cx - (palette.x + palette.w)) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy, b };
+  }
+  check(corner !== null, "there is a handle where the palette's splitter meets the mixer's");
+  if (corner) {
+    await page.mouse.move(corner.x, corner.y);
+    await settle(500);
+    await shot("corner-handle", { x: corner.x - 160, y: corner.y - 110, width: 320, height: 220 });
+    await page.mouse.down();
+    await page.mouse.move(corner.x + 20, corner.y - 20, { steps: 4 });
+    await page.mouse.move(corner.x + 50, corner.y - 40, { steps: 6 });
+    check((await page.evaluate(() => getComputedStyle(document.body).cursor)) === "move", "the cursor stays the four-way one while dragging");
+    await page.mouse.up();
+    await settle();
+    const palette2 = await groupOf("palette");
+    const mixer2 = await groupOf("mixer");
+    check(Math.abs(palette2.w - palette.w - 50) <= 4, `the corner drag widens the palette by 50 px (${palette.w.toFixed(0)} -> ${palette2.w.toFixed(0)})`);
+    check(Math.abs(mixer2.h - mixer.h - 40) <= 4, `and makes the mixer 40 px taller (${mixer.h.toFixed(0)} -> ${mixer2.h.toFixed(0)}) in one drag`);
+    const moved = (await page.locator(".tl-corner").all()).length;
+    check(moved === corners.length, "the handles are rebuilt after the drag");
+    let follows = false;
+    for (const c of await page.locator(".tl-corner").all()) {
+      const b = await c.boundingBox();
+      if (Math.abs(b.x + b.width / 2 - (palette2.x + palette2.w)) < 8 && Math.abs(b.y + b.height / 2 - mixer2.y) < 8) follows = true;
+    }
+    check(follows, "and the handle sits on the junction's new place");
+  }
+}
+
+// ---- #105: dock at each edge of the score -------------------------------------------------------
+
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+{
+  // The inspector to the score's top edge: no area there yet, so a new one.
+  const s = await pointIn("score", 0.5, 0.04);
+  const shown = await dragTab("inspector", s, overlay);
+  check(shown !== null, "dragging onto the score's top edge shows a drop overlay");
+  check((await placeOf("inspector")) === "top", "and docks the panel at the top");
+  // To the bottom: the area with the mixer is there, so a tab of it.
+  await dragTab("inspector", await pointIn("score", 0.5, 0.96));
+  let g = await groupOf("inspector");
+  check((await placeOf("inspector")) === "bottom" && g.panels.includes("mixer"), "dropped on the score's bottom edge it joins the bottom area as a tab");
+  await dragTab("inspector", await pointIn("score", 0.04, 0.5));
+  g = await groupOf("inspector");
+  check((await placeOf("inspector")) === "left" && g.panels.includes("palette"), "on the left edge it joins the palette as a tab");
+  await dragTab("inspector", await pointIn("score", 0.96, 0.5));
+  check((await placeOf("inspector")) === "right", "on the right edge it docks at the right");
+  // The centre of the score: nothing.
+  const none = await dragTab("palette", await pointIn("score", 0.5, 0.5), overlay);
+  check(none === null && (await placeOf("palette")) === "left", "the score's centre shows no overlay and takes nothing");
+}
+
+// ---- Tabs: on another panel's tab strip or centre ----------------------------------------------
+
+{
+  const strip = await page.evaluate(() => {
+    const g = window.taktloft.dock.api.getPanel("mixer").group.element.querySelector(".dv-void-container, .dv-tabs-and-actions-container");
+    const r = g.getBoundingClientRect();
+    return { x: r.x + r.width - 30, y: r.y + r.height / 2 };
+  });
+  await dragTab("inspector", strip);
+  const g = await groupOf("inspector");
+  check(g.panels.includes("mixer") && g.panels.length >= 3, "dropped next to the mixer's tabs it opens as a tab there");
+  check((await page.evaluate(() => window.taktloft.dock.api.getPanel("inspector").group.activePanel.id)) === "inspector", "the dropped panel is the tab in front");
+  await page.evaluate(() => window.taktloft.dock.moveTo("inspector", "right"));
+  await settle();
+}
+
+// ---- Splits at the side: two stacked at most ---------------------------------------------------
+
+{
+  // The inspector below the palette.
+  const target = await pointIn("palette", 0.5, 0.95);
+  const shown = await dragTab("inspector", target, overlay);
+  check(shown !== null, "the bottom edge of the palette shows an overlay");
+  await shot("drop-overlay-side-split", null);
+  const p = await groupOf("palette");
+  const i = await groupOf("inspector");
+  check(p.id !== i.id && Math.abs(p.x - i.x) < 3 && i.y >= p.y + p.h - 3, "dropped there, the inspector sits below the palette (a split at the left)");
+  check((await areaCount("left")) === 2, "the left area has two panels");
+  await shot("side-split", { x: 0, y: 0, width: 640, height: 800 });
+  // The palette's left or right edge: no columns at the side.
+  for (const [fx, fy, what] of [[0.04, 0.5, "left"], [0.96, 0.5, "right"]]) {
+    const before = (await groups()).length;
+    const shownSide = await dragTab("overview", await pointIn("palette", fx, fy), overlay);
+    check(shownSide === null, `the palette's ${what} edge shows no overlay (a side area only stacks)`);
+    check((await groups()).length === before && (await placeOf("overview")) === "bottom", `and dropping there changes nothing`);
+  }
+  // A third panel below: refused.
+  const before = (await groups()).length;
+  const third = await dragTab("overview", await pointIn("inspector", 0.5, 0.95), overlay);
+  check(third === null && (await groups()).length === before, "a third panel can't be stacked in the side area");
+  // But a tab in it is fine.
+  await dragTab("overview", await pointIn("inspector", 0.5, 0.5));
+  check((await groupOf("overview")).panels.includes("inspector"), "a tab in a full side area is fine");
+  await page.evaluate(() => window.taktloft.dock.moveTo("overview", "bottom"));
+  await settle();
+}
+
+// ---- The layout is remembered, with the split -------------------------------------------------
+
+await settle(600);
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+await settle(800);
+{
+  const p = await groupOf("palette");
+  const i = await groupOf("inspector");
+  check(p.id !== i.id && Math.abs(p.x - i.x) < 3 && i.y > p.y, "after a reload the two panels are still stacked at the left");
+}
+
+// ---- Splits at the bottom: two side by side at most --------------------------------------------
+
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+{
+  await dragTab("overview", await pointIn("mixer", 0.97, 0.5));
+  const m = await groupOf("mixer");
+  const o = await groupOf("overview");
+  check(m.id !== o.id && Math.abs(m.y - o.y) < 3 && o.x >= m.x + m.w - 3, "the overview dropped on the mixer's right edge sits beside it");
+  for (const [fx, fy, what] of [[0.5, 0.05, "top"], [0.5, 0.95, "bottom"]]) {
+    const shown = await dragTab("palette", await pointIn("mixer", fx, fy), overlay);
+    check(shown === null && (await placeOf("palette")) === "left", `the mixer's ${what} edge takes nothing (the bottom area only sits side by side)`);
+  }
+  const third = await dragTab("palette", await pointIn("overview", 0.97, 0.5), overlay);
+  check(third === null && (await placeOf("palette")) === "left", "a third panel can't go beside them");
+  // The top area works the same way.
+  await page.evaluate(() => window.taktloft.dock.moveTo("inspector", "top"));
+  await settle();
+  await dragTab("palette", await pointIn("inspector", 0.97, 0.5));
+  const t1 = await groupOf("inspector");
+  const t2 = await groupOf("palette");
+  check(t1.id !== t2.id && Math.abs(t1.y - t2.y) < 3 && (await placeOf("palette")) === "top", "two panels side by side at the top");
+}
+
+// ---- An old saved layout with columns at the side is mended -------------------------------------
+
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+{
+  // Built with dockview directly, past the rules: the inspector right of the palette.
+  await page.evaluate(() => {
+    const api = window.taktloft.dock.api;
+    api.getPanel("inspector").api.moveTo({ group: api.getPanel("palette").group, position: "right" });
+  });
+  await settle(800);
+  await page.reload();
+  await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+  await settle(800);
+  const p = await groupOf("palette");
+  check(p.panels.includes("inspector"), "a saved layout with two columns at the left comes back as tabs in one");
+}
+
+// ---- Out of the window: a window of its own -----------------------------------------------------
+
+await page.evaluate(() => window.taktloft.dock.reset());
+await settle(500);
+let popup = null;
+{
+  const wait = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
+  await dragTab("overview", { x: 640, y: 795 }, async () => {
+    await page.mouse.move(640, 900, { steps: 6 });
+  });
+  popup = await wait;
+  check(popup !== null, "a tab dragged out of the window opens a window");
+  await settle(500);
+  check((await placeOf("overview")) === "window", "with the panel in it");
+  check((await groupOf("mixer")).type === "grid", "only that panel: the mixer it was tabbed with stays");
+}
+
+// ---- Into a window: tabs and splits up to two by two -------------------------------------------
+
+/** Starts a real drag of a tab in the main window and drops it in the pop-out (the drop half
+ *  is dispatched in the pop-out: a test browser can't move the mouse between windows). */
+async function dropInPopup(id, target, fx, fy) {
+  const tab = await tabBox(id);
+  await page.mouse.move(tab.x + tab.width / 2, tab.y + tab.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(tab.x + tab.width / 2 + 15, tab.y + 25, { steps: 4 });
+  await page.mouse.move(640, 300, { steps: 6 });
+  const shown = await popup.evaluate(
+    ({ target, fx, fy }) => {
+      const panel = document.querySelector(`.tl-panel[data-panel="${target}"]`);
+      const content = panel.closest(".dv-content-container");
+      const r = content.getBoundingClientRect();
+      const x = r.left + r.width * fx;
+      const y = r.top + r.height * fy;
+      const dt = new DataTransfer();
+      const fire = (type) => {
+        const el = document.elementFromPoint(x, y);
+        el.dispatchEvent(new DragEvent(type, { bubbles: true, cancelable: true, clientX: x, clientY: y, dataTransfer: dt }));
+      };
+      fire("dragenter");
+      fire("dragover");
+      fire("dragover");
+      const visible = [...document.querySelectorAll(".dv-drop-target-selection")].some((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden");
+      fire("drop");
+      return visible;
+    },
+    { target, fx, fy },
+  );
+  // Let go in the main window over the score's centre, which takes nothing.
+  const s = await pointIn("score", 0.5, 0.5);
+  await page.mouse.move(s.x, s.y, { steps: 4 });
+  await page.mouse.up();
+  await settle(500);
+  return shown;
+}
+const windowGroups = async () => (await groups()).filter((g) => g.type === "popout");
+
+if (popup) {
+  await dropInPopup("mixer", "overview", 0.5, 0.5);
+  check((await groupOf("mixer")).panels.includes("overview") && (await placeOf("mixer")) === "window", "a panel dropped on a window's panel joins it as a tab");
+  await dropInPopup("inspector", "mixer", 0.97, 0.5);
+  check((await windowGroups()).length === 2 && (await placeOf("inspector")) === "window", "dropped on a right edge in the window, it splits the window");
+  await dropInPopup("palette", "inspector", 0.5, 0.95);
+  await dropInPopup("drumgrid", "mixer", 0.5, 0.95);
+  const four = await windowGroups();
+  check(four.length === 4, `the window splits up to two by two (${four.length} panels)`);
+  const fifth = await page.evaluate(() => window.taktloft.dock.show("automation"));
+  await settle();
+  const refused = await dropInPopup("automation", "inspector", 0.97, 0.5);
+  check(!refused && (await windowGroups()).length === 4 && (await placeOf("automation")) !== "window", "a fifth split in the window is refused (no overlay)");
+  const refusedRow = await dropInPopup("automation", "palette", 0.5, 0.95);
+  check(!refusedRow && (await windowGroups()).length === 4, "and so is a third row");
+  void fifth;
+  // The View menu moves the panel used last into the window too.
+  await page.evaluate(() => window.taktloft.dock.focusPanel("automation"));
+  await page.locator("#view-menu-button").click();
+  const item = page.locator("[data-move-window]").first();
+  check((await item.count()) === 1, "the View menu offers the window as a place");
+  await item.click();
+  await settle();
+  check((await placeOf("automation")) === "window", "choosing it moves the panel into the window");
+  // A reload: every panel comes back into the main window.
+  await settle(600);
+  await page.reload();
+  await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+  await settle(800);
+  const all = (await groups()).flatMap((g) => g.panels);
+  check(
+    ["palette", "inspector", "mixer", "overview", "drumgrid", "automation"].every((id) => all.includes(id)) &&
+      (await windowGroups()).length === 0,
+    "after a reload the window's four panels are back in the main window",
+  );
+}
+
+await page.evaluate(() => window.taktloft.dock.reset());
+check(errors.length === 0, `no page errors${errors.length ? `: ${errors[0]}` : ""}`);
+await browser.close();
+console.log(failed === 0 ? "all checks passed" : `${failed} checks failed`);
+process.exit(failed === 0 ? 0 : 1);

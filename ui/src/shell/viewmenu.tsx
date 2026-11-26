@@ -5,6 +5,7 @@
 // float it or open it in its own window, and bring the default layout back. This is the
 // keyboard (and screen reader) way to do what dragging a tab does.
 
+import type { DockviewGroupPanel } from "dockview-core";
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { Icon } from "../icon";
@@ -121,6 +122,20 @@ export function ViewMenu(props: ViewMenuProps) {
     else props.dock.moveTo(id, place);
   }
 
+  /** The separate windows the panel used last could move into (not its own). */
+  const windows = () => {
+    tick();
+    const id = target();
+    const own = id ? props.dock.api.getPanel(id)?.group.element.ownerDocument : undefined;
+    return props.dock.windows().filter((win) => (props.dock.api.getGroup(win.id) as DockviewGroupPanel | undefined)?.element.ownerDocument !== own);
+  };
+
+  function moveToWindow(win: string): void {
+    const id = target();
+    close(false);
+    if (id) props.dock.moveToWindow(id, win);
+  }
+
   function toggleLayout(): void {
     close(false);
     props.layout.toggle();
@@ -211,6 +226,14 @@ export function ViewMenu(props: ViewMenuProps) {
                 <li role="menuitem" tabindex="-1" data-move={move.place} onClick={() => moveTo(move.place)}>
                   <span class="menu-check" aria-hidden="true" />
                   <span class="menu-label">{move.label()}</span>
+                </li>
+              )}
+            </For>
+            <For each={windows()}>
+              {(win) => (
+                <li role="menuitem" tabindex="-1" data-move-window={win.id} onClick={() => moveToWindow(win.id)}>
+                  <span class="menu-check" aria-hidden="true" />
+                  <span class="menu-label">{m.panelMoveToWindow({ panels: win.title })}</span>
                 </li>
               )}
             </For>

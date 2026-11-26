@@ -346,6 +346,7 @@
   "panelMoveBottom": "Bottom",
   "panelFloat": "Floating in the window",
   "panelPopout": "Separate window",
+  "panelMoveToWindow": "Window with {panels}",
   "popoutTitle": "{panel} – Taktloft",
   "popoutFailed": "The panel couldn't open in its own window, so it floats in the main window.",
   "panelUnavailable": "This panel is not available in this version.",

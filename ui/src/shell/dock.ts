@@ -9,7 +9,10 @@
 // Keyboard access to everything dragging can do is ours, because dockview's own keyboard
 // navigation is part of its paid modules: the View menu (viewmenu.tsx), the function keys
 // (commands.ts) and "Move to" in the View menu, which docks, floats or pops out the panel
-// last used.
+// last used, or moves it into a separate window that is open.
+//
+// Where a dragged panel may be dropped, and tearing a panel off into a window of its own, is in
+// dockdrop.ts; resizing two splits at once where they meet is in corners.ts.
 
 import "dockview/dist/styles/dockview.css";
 import "./dock.css";
@@ -26,6 +29,8 @@ import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { attachCorners } from "./corners";
+import { areaGroups, type DropRules, type DropSource, dropAllowed, watchDragOut } from "./dockdrop";
 import { clearSavedLayout, restoreLayout, savedLayoutOutdated, saveLayoutOnChange } from "./layout";
 import { canPopout, popoutPanel, watchPopouts } from "./popout";
 import {
@@ -48,7 +53,12 @@ export interface Dock {
   show(id: string, focus?: boolean): void;
   hide(id: string): void;
   moveTo(id: string, edge: Place): void;
-  popout(id: string): Promise<void>;
+  /** Opens the panel in a window of its own; `at` is a point on the screen for the window. */
+  popout(id: string, at?: { x: number; y: number }): Promise<void>;
+  /** The separate windows that are open, each named by the panels in it. */
+  windows(): Array<{ id: string; title: string }>;
+  /** Moves a panel into a separate window that is open (`id` from `windows()`), as a tab. */
+  moveToWindow(id: string, window: string): void;
   reset(): void;
   /** Called when panels were shown, hidden or moved. Returns the function that stops it. */
   onChange(fn: () => void): () => void;
@@ -188,6 +198,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     if (panel.id === SCORE_ID) return [];
     const items: ContextMenuItem[] = [{ label: m.panelFloat(), action: () => dock.moveTo(panel.id, "float") }];
     if (canPopout(app.transport)) items.push({ label: m.panelPopout(), action: () => void dock.popout(panel.id) });
+    for (const win of dock.windows()) {
+      if (panel.group.api.location.type === "popout" && windowOf(panel.group) === win.id) continue;
+      items.push({ label: m.panelMoveToWindow({ panels: win.title }), action: () => dock.moveToWindow(panel.id, win.id) });
+    }
     items.push("separator", { label: m.panelHide({ panel: panel.title ?? panel.id }), action: () => dock.hide(panel.id) });
     return items;
   }
@@ -209,7 +223,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   /** Which edge of the score a group in the grid is at, from where it is on screen. */
   function edgeOf(group: DockviewGroupPanel): DockEdge | null {
     const score = scoreGroup();
-    if (!score || group === score || group.api.location.type !== "grid") return null;
+    // Hidden groups (the place a panel in a window keeps, the focus layout) have no edge.
+    if (!score || group === score || group.api.location.type !== "grid" || !group.api.isVisible) return null;
     const a = group.element.getBoundingClientRect();
     const s = score.element.getBoundingClientRect();
     const tolerance = 2;
@@ -291,6 +306,41 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     rememberPlaces();
   }
 
+  // ---- Separate windows ----------------------------------------------------------------------
+
+  /** A separate window is named by the id of its first group. */
+  function windowOf(group: DockviewGroupPanel): string | undefined {
+    const doc = group.element.ownerDocument;
+    return api.groups.find((g) => g.api.location.type === "popout" && g.element.ownerDocument === doc)?.id;
+  }
+
+  // ---- The areas keep their shape ------------------------------------------------------------
+
+  /**
+   * An area beside the score holds at most two panels (groups of tabs), stacked at the left and
+   * right, side by side at the top and bottom. A layout saved before these rules can break
+   * them: the extra panels become tabs of the area's first panel.
+   */
+  function enforceAreas(): void {
+    const score = scoreGroup();
+    if (!score || score.element.getBoundingClientRect().width === 0) return;
+    for (const edge of ["left", "right", "top", "bottom"] as const) {
+      const [first, ...others] = areaGroups(rules, edge);
+      if (!first || others.length === 0) continue;
+      const a = first.element.getBoundingClientRect();
+      const keep = others.find((g) => {
+        const b = g.element.getBoundingClientRect();
+        const sameColumn = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4;
+        const sameRow = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+        return edge === "left" || edge === "right" ? sameColumn && !sameRow : sameRow && !sameColumn;
+      });
+      // Two at most: the first and one that sits the right way; the rest join the first.
+      for (const group of others) {
+        if (group !== keep) group.api.moveTo({ group: first, position: "center", skipSetActive: true });
+      }
+    }
+  }
+
   // ---- The dock ----------------------------------------------------------------------------
 
   function focusFirst(id: string): void {
@@ -358,7 +408,25 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       panel.api.setActive();
       dock.focusPanel(id);
     },
-    popout: (id) => popoutPanel(dock, app, id),
+    popout: (id, at) => popoutPanel(dock, app, id, at),
+    windows() {
+      const named = new Map<string, string[]>();
+      for (const group of api.groups) {
+        const id = group.api.location.type === "popout" ? windowOf(group) : undefined;
+        if (!id) continue;
+        named.set(id, [...(named.get(id) ?? []), ...group.panels.map((p) => p.title ?? p.id)]);
+      }
+      return [...named].map(([id, titles]) => ({ id, title: titles.join(", ") }));
+    },
+    moveToWindow(id, win) {
+      endFocusLayout();
+      const panel = api.getPanel(id);
+      const target = api.getGroup(win) as DockviewGroupPanel | undefined;
+      if (!panel || !target || id === SCORE_ID || target.api.location.type !== "popout") return;
+      if (panel.group !== target) panel.api.moveTo({ group: target, position: "center" });
+      panel.api.setActive();
+      dock.focusPanel(id);
+    },
     reset() {
       endFocusLayout();
       clearSavedLayout();
@@ -397,9 +465,50 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     },
   };
 
-  // Nothing is dropped onto the score's centre.
+  // ---- Drag and drop (dockdrop.ts) -----------------------------------------------------------
+
+  const rules: DropRules = { api, scoreGroup, edgeOf };
+  // Drops that break the rules show no overlay, and are refused should one get through.
   api.onWillShowOverlay((event) => {
-    if (event.group && event.group === scoreGroup() && event.position === "center") event.preventDefault();
+    if (!dropAllowed(rules, event.kind, event.position, event.group, event.getData())) event.preventDefault();
+  });
+  let dropped = false;
+  api.onWillDrop((event) => {
+    dropped = true;
+    const source: DropSource | undefined = event.getData();
+    if (!dropAllowed(rules, event.kind, event.position, event.group, source)) {
+      event.preventDefault();
+      return;
+    }
+    // An edge of the score: into the area that is there already, as a tab (as "Move to").
+    if (!source || source.viewId !== api.id || event.group !== scoreGroup() || event.position === "center") return;
+    const edge = event.position as DockEdge;
+    const from = api.getGroup(source.groupId) as DockviewGroupPanel | undefined;
+    const leaves = from && (source.panelId === null || from.panels.length <= 1) ? from : undefined;
+    const existing = areaGroups(rules, edge, leaves)[0];
+    if (!existing || !from) return;
+    event.preventDefault();
+    if (source.panelId === null) {
+      from.api.moveTo({ group: existing, position: "center" });
+    } else {
+      api.getPanel(source.panelId)?.api.moveTo({ group: existing, position: "center" });
+      places.set(source.panelId, edge);
+    }
+  });
+  // A tab (or a tab strip) dragged out of its window and dropped nowhere: a window of its own.
+  const tearOff = (source: { panelId: string | null; groupId: string }, at: { x: number; y: number }) => {
+    const group = api.getGroup(source.groupId) as DockviewGroupPanel | undefined;
+    const id = source.panelId ?? group?.activePanel?.id;
+    if (!id || id === SCORE_ID || !canPopout(app.transport)) return;
+    void popoutPanel(dock, app, id, at, source.panelId === null);
+  };
+  api.onWillDragPanel((event) => {
+    dropped = false;
+    watchDragOut(event.nativeEvent, { panelId: event.panel.id, groupId: event.panel.group.id }, () => dropped, tearOff);
+  });
+  api.onWillDragGroup((event) => {
+    dropped = false;
+    watchDragOut(event.nativeEvent, { panelId: null, groupId: event.group.id }, () => dropped, tearOff);
   });
   api.onDidLayoutChange(() => {
     notify();
@@ -420,8 +529,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);
   }
   configureScore();
+  // Once dockview has measured the restored layout.
+  requestAnimationFrame(() => requestAnimationFrame(enforceAreas));
   // The score had been in a hidden holder; the dock owns it now.
   holder?.remove();
+  attachCorners(api, host);
+  api.onDidAddPopoutGroup(({ window: popup }) => attachCorners(api, popup.document.body));
   saveLayoutOnChange(api, rememberPlaces);
   watchPopouts(dock);
   notify();
