@@ -92,7 +92,7 @@ const left = Math.min(...row.map((n) => n.x)) - line * 0.6;
 const right = Math.max(...row.map((n) => n.x)) + line * 0.6;
 const y = row[0].y;
 const before = JSON.stringify(all.map((n) => [n.id, n.string, n.fret]));
-const region = { x: Math.max(0, left - 60), y: Math.max(0, y - 14 * line), width: right - left + 120, height: 20 * line };
+const region = { x: Math.max(0, left - 60), y: Math.max(0, y - 22 * line), width: right - left + 120, height: 28 * line };
 
 // ---- A drag that starts on a note selects; the band has the staves' height --------------------
 const start = row[0];
@@ -174,6 +174,12 @@ await settle();
 
 // ---- Alt+click and Shift+Alt+click ------------------------------------------------------------
 await page.keyboard.press("Escape");
+// Undo may give the notes new IDs: find the same places again.
+({ notes: all } = await notes());
+const again = (n) => all.find((k) => k.column === n.column && k.string === n.string && Math.abs(k.x - n.x) < 1) ?? n;
+row[0] = again(row[0]);
+row[1] = again(row[1]);
+console.log("row", row[0].id, row[1].id);
 await page.keyboard.down("Alt");
 await page.mouse.click(...(await at(row[0].x, row[0].y)));
 await page.keyboard.up("Alt");

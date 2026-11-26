@@ -883,7 +883,12 @@ export class ScoreView {
         for (const note of column.notes.slice(beat.firstNote, beat.firstNote + beat.noteCount)) {
           if (!wanted.has(noteKey(note.id))) continue;
           for (const [x, y] of this.notePlaces(column, beat, note)) {
-            this.overlay.push(x - 0.85, y - 0.8, x + 0.85, y + 0.8, 0, role, 2);
+            const [x0, y0, x1, y1] = [x - 0.85, y - 0.8, x + 0.85, y + 0.8];
+            this.overlay.push(x0, y0, x1, y1, 0, role, 2);
+            this.overlay.push(x0, y0, x1, y0, 0.1, ROLE_CURSOR_EDGE);
+            this.overlay.push(x0, y1, x1, y1, 0.1, ROLE_CURSOR_EDGE);
+            this.overlay.push(x0, y0, x0, y1, 0.1, ROLE_CURSOR_EDGE);
+            this.overlay.push(x1, y0, x1, y1, 0.1, ROLE_CURSOR_EDGE);
           }
         }
       }
