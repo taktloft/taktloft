@@ -3,7 +3,7 @@
 
 //! A selection as a window in time: the beats in it, on which staves and voices.
 
-use model::{Beat, Id, Score};
+use model::{Beat, Id, Note, NotePitch, Score};
 use timing::Rational;
 
 use super::Selection;
@@ -19,6 +19,32 @@ pub(crate) struct Resolved {
     pub staves: Vec<Id>,
     pub voices: u8,
     pub pieces: Option<Vec<u16>>,
+    /// Only these notes; `None`: all (see [`Selection::notes`]).
+    pub notes: Option<Vec<Id>>,
+}
+
+impl Resolved {
+    /// Whether a note of a selected beat is selected: it is one of the selected notes (if the
+    /// selection names notes) and one of the selected drum pieces (if it names pieces).
+    pub fn takes(&self, note: &Note) -> bool {
+        if let Some(notes) = &self.notes
+            && !notes.contains(&note.id)
+        {
+            return false;
+        }
+        match (&self.pieces, note.pitch) {
+            (Some(pieces), NotePitch::Drum { piece }) => pieces.contains(&piece),
+            _ => true,
+        }
+    }
+
+    /// The same window with every note of its beats (beat commands that need the rhythm).
+    pub fn all_notes(&self) -> Resolved {
+        Resolved {
+            notes: None,
+            ..self.clone()
+        }
+    }
 }
 
 /// One beat in a selection.
@@ -97,11 +123,13 @@ pub(crate) fn resolve(score: &Score, selection: &Selection) -> Option<Resolved> 
         staves: selection.staves.clone(),
         voices: selection.voices,
         pieces: selection.pieces.clone(),
+        notes: selection.notes.clone(),
     })
 }
 
 /// The beats whose onset is in the window, on the selected staves and voices, in the order
-/// of staves, time and voices.
+/// of staves, time and voices. A selection of single notes takes only the beats that hold one
+/// of them.
 pub(crate) fn beats_in<'a>(score: &'a Score, selection: &Resolved) -> Vec<Hit<'a>> {
     let mut hits = Vec::new();
     for &staff_id in &selection.staves {
@@ -119,7 +147,11 @@ pub(crate) fn beats_in<'a>(score: &'a Score, selection: &Resolved) -> Vec<Hit<'a
                 }
                 let mut at = entry.start;
                 for beat in &voice.beats {
-                    if at >= selection.start && at < selection.end {
+                    let held = selection
+                        .notes
+                        .as_ref()
+                        .is_none_or(|notes| beat.notes.iter().any(|n| notes.contains(&n.id)));
+                    if at >= selection.start && at < selection.end && held {
                         hits.push(Hit {
                             staff: staff_id,
                             bar: entry.id,

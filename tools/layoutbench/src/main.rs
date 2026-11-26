@@ -232,6 +232,7 @@ fn editor_commands(engine: &mut Engine) -> Result<()> {
         staves,
         voices: 15,
         pieces: None,
+        notes: None,
         whole_bars: true,
     };
     let mut bytes = Vec::new();

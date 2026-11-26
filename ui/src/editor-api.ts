@@ -57,6 +57,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
           staves: selection.staves.map(idText),
           voices: selection.voices,
           pieces: selection.pieces,
+          notes: selection.notes?.map(idText) ?? null,
           wholeBars: selection.wholeBars,
         },
       };

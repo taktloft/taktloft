@@ -126,6 +126,7 @@ fn selection(
         staves: tracks.iter().map(|&t| staff(engine, t)).collect(),
         voices,
         pieces: None,
+        notes: None,
         whole_bars: true,
     }
 }
@@ -148,6 +149,7 @@ fn sample_selection() -> Selection {
         staves: vec![sample_id(4), sample_id(5), sample_id(6)],
         voices: 0b0101,
         pieces: Some(vec![1, 3, 7]),
+        notes: Some(vec![sample_id(8), sample_id(9)]),
         whole_bars: true,
     }
 }

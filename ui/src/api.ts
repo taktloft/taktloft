@@ -24,6 +24,8 @@ export interface SelectionJson {
   staves: string[];
   voices: number;
   pieces: number[] | null;
+  /** Only these notes (IDs); absent: every note of the beats. */
+  notes?: string[] | null;
   wholeBars: boolean;
 }
 
