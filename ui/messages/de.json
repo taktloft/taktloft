@@ -351,6 +351,7 @@
   "panelMoveBottom": "Unten",
   "panelFloat": "Schwebend im Fenster",
   "panelPopout": "Eigenes Fenster",
+  "panelMoveToWindow": "Fenster mit {panels}",
   "popoutTitle": "{panel} – Taktloft",
   "popoutFailed": "Der Bereich konnte nicht in einem eigenen Fenster geöffnet werden und schwebt deshalb im Hauptfenster.",
   "panelUnavailable": "Dieser Bereich ist in dieser Version nicht verfügbar.",

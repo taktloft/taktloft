@@ -442,6 +442,9 @@ input:focus-visible,
   min-height: 0;
   display: flex;
   position: relative;
+  /* dockview's splitters (z-index 99) and the corner handles stay inside: the menus of the
+     title bar (the View menu) open over them. */
+  isolation: isolate;
 }
 
 #rail {

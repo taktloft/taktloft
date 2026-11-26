@@ -9,7 +9,7 @@
 //  - The theme, the interface size and the global shortcuts are copied into the window.
 // If the window can't open (blocked, or this platform can't), the panel floats instead.
 
-import type { DockviewApi } from "dockview-core";
+import type { DockviewApi, DockviewGroupPanel } from "dockview-core";
 import { DelegatedEvents, delegateEvents } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
@@ -82,7 +82,28 @@ export function watchPopouts(dock: Dock): void {
   api.onWillClosePopoutWindow(({ window: popup }) => closeNative(popup));
 }
 
-export async function popoutPanel(dock: Dock, app: AppStore, id: string): Promise<void> {
+/** The size of a new window for a panel torn off with the mouse: the size it had, within
+ *  reason. */
+function tornOffBox(group: DockviewGroupPanel, at: { x: number; y: number }) {
+  const rect = group.element.getBoundingClientRect();
+  const width = Math.round(Math.min(Math.max(rect.width, 320), 900));
+  const height = Math.round(Math.min(Math.max(rect.height, 240), 700));
+  // The pointer near the window's top left corner, on its tab strip.
+  return { left: Math.round(at.x - 40), top: Math.round(at.y - 12), width, height };
+}
+
+/**
+ * Opens a panel in a window of its own: only this panel, its tabbed neighbours stay. With
+ * `at` (a point on the screen, from dragging the tab out of the window) the window opens
+ * there; with `wholeGroup`, the panel's tabbed neighbours go along (a dragged tab strip).
+ */
+export async function popoutPanel(
+  dock: Dock,
+  app: AppStore,
+  id: string,
+  at?: { x: number; y: number },
+  wholeGroup = false,
+): Promise<void> {
   const panel = dock.api.getPanel(id);
   if (!panel || id === SCORE_ID) return;
   if (!canPopout(app.transport)) {
@@ -90,14 +111,18 @@ export async function popoutPanel(dock: Dock, app: AppStore, id: string): Promis
     return;
   }
   const group = panel.group;
-  if (group.api.location.type === "popout") return;
+  const doc = group.element.ownerDocument;
+  const alone = dock.api.groups.filter((g) => g.api.location.type === "popout" && g.element.ownerDocument === doc);
+  // Already alone in a window of its own.
+  if (group.api.location.type === "popout" && alone.length === 1 && (wholeGroup || group.panels.length === 1)) return;
+  const item = wholeGroup ? group : panel;
   let opened = false;
   try {
-    opened = await dock.api.addPopoutGroup(group);
+    opened = await dock.api.addPopoutGroup(item, at ? { position: tornOffBox(group, at) } : undefined);
   } catch {
     opened = false;
   }
-  if (!opened && panel.group.api.location.type === "grid") {
+  if (!opened && panel.api.location.type !== "popout") {
     app.actions.showMessage(m.popoutFailed());
     dock.moveTo(id, "float");
   }
