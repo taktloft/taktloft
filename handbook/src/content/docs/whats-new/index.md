@@ -7,6 +7,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Settings** are a panel now: the gear or <kbd>Ctrl</kbd>+<kbd>,</kbd> opens them floating
+  over the window, and they dock like any panel. New in them: the **language** (English or
+  German, whatever the computer is set to), the theme (light, dark or like the system), and
+  playback defaults (metronome volume, count-in, speed) ([Settings](/getting-started/settings/)).
+- **Your own keyboard shortcuts**: every command's keys can be changed, more keys added, and
+  reset; a key that is taken already is shown with its command, and keys that would clash with
+  <kbd>AltGr</kbd> are refused. Tooltips, the palette and the start page show your keys
+  ([Keyboard shortcuts](/getting-started/settings/#keyboard-shortcuts)).
 - Track overview: a click on a bar or a track's name now also scrolls the score to that track,
   dragging or <kbd>Shift</kbd>+click selects bars across tracks (loop, copy and so on work on it),
   and an eye on each track shows or hides it in the score

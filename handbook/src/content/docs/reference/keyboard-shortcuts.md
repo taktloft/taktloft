@@ -6,7 +6,7 @@ title: Keyboard shortcuts
 description: Every keyboard shortcut in Taktloft.
 ---
 
-Shortcuts are matched on the character a key types, so they work on every keyboard layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown.
+Shortcuts are matched on the character a key types, so they work on every keyboard layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown. These are the default keys: you can change them in the [settings](/getting-started/settings/#keyboard-shortcuts).
 
 ## In the score
 
@@ -124,6 +124,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F6</kbd> | The same for the inspector ([More](/getting-started/panels/)) |
 | <kbd>F8</kbd> | The same for the mixer ([More](/getting-started/panels/)) |
 | <kbd>F9</kbd> | The same for the track overview ([More](/getting-started/panels/)) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them; hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F4</kbd> | The same for the automation lanes ([More](/how-to/automation/)) |
 | <kbd>F7</kbd> | Switch between the Studio layout and the focus layout ([More](/getting-started/panels/#the-focus-layout)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |

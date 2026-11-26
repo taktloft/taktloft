@@ -259,17 +259,27 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     }
   }
 
+  /** Where a panel floats: offset from the others that float; a panel with a size of its own
+   *  (`float`, the settings) in the middle of the dock, as large as fits. */
+  function floatRect(def: PanelDefinition | undefined): { x: number; y: number; width: number; height: number } {
+    const zoom = uiZoom();
+    const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
+    if (!def?.float) return { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom };
+    const width = Math.min(def.float.width * zoom, host.clientWidth - 32);
+    const height = Math.min(def.float.height * zoom, host.clientHeight - 32);
+    return {
+      x: Math.max(16, (host.clientWidth - width) / 2) + slot * 24,
+      y: Math.max(16, (host.clientHeight - height) / 2) + slot * 24,
+      width,
+      height,
+    };
+  }
+
   function addAt(def: PanelDefinition, place: Place, known?: Map<DockEdge, DockviewGroupPanel>): IDockviewPanel {
     const zoom = uiZoom();
     const size = def.defaultSize * zoom;
     const base = { id: def.id, component: def.id, title: def.title() };
-    if (place === "float") {
-      const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
-      return api.addPanel({
-        ...base,
-        floating: { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom },
-      });
-    }
+    if (place === "float") return api.addPanel({ ...base, floating: floatRect(def) });
     const horizontal = place === "left" || place === "right";
     const minimum = (def.minimumSize ?? 120) * zoom;
     const existing = known?.get(place) ?? (known ? undefined : groupAtEdge(place));
@@ -433,7 +443,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       } else {
         const def = panelDefinition(id);
         if (!def) return;
-        addAt(def, places.get(id) ?? def.defaultEdge);
+        addAt(def, places.get(id) ?? (def.float ? "float" : def.defaultEdge));
       }
       if (focus) dock.focusPanel(id);
     },
@@ -449,16 +459,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const score = scoreGroup();
       if (!panel || !score || id === SCORE_ID) return;
       if (place === "float") {
-        if (panel.group.api.location.type !== "floating") {
-          const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
-          const zoom = uiZoom();
-          api.addFloatingGroup(panel, {
-            x: 80 + slot * 24,
-            y: 80 + slot * 24,
-            width: 360 * zoom,
-            height: 420 * zoom,
-          });
-        }
+        if (panel.group.api.location.type !== "floating") api.addFloatingGroup(panel, floatRect(panelDefinition(id)));
       } else if (edgeOf(panel.group) !== place) {
         const existing = groupAtEdge(place, panel.group);
         keepingSizes(() => {

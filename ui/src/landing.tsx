@@ -10,6 +10,7 @@
 import { createEffect, For, type JSX, Show } from "solid-js";
 import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
+import { shortcutLabel } from "./shortcuts";
 import { getLocale } from "./paraglide/runtime.js";
 import type { LastSessionSong, RecentFile } from "./transport";
 
@@ -143,8 +144,8 @@ export function Landing(props: LandingProps) {
           <section class="landing-start" aria-labelledby="landing-start-title" data-nav>
             <h2 id="landing-start-title">{m.landingStart()}</h2>
             <div class="landing-actions">
-              <Action id="landing-new" icon="file-plus" title={m.newSong()} hint={m.landingNewHint()} shortcut={m.landingShortcutNew()} onClick={props.onNew} />
-              <Action id="landing-open" icon="folder-open" title={m.landingOpen()} hint={m.landingOpenHint()} shortcut={m.landingShortcutOpen()} onClick={props.onOpen} />
+              <Action id="landing-new" icon="file-plus" title={m.newSong()} hint={m.landingNewHint()} shortcut={shortcutLabel("newSong")} onClick={props.onNew} />
+              <Action id="landing-open" icon="folder-open" title={m.landingOpen()} hint={m.landingOpenHint()} shortcut={shortcutLabel("open")} onClick={props.onOpen} />
               <Action id="landing-demo" icon="music" title={m.landingDemo()} hint={m.landingDemoHint()} onClick={props.onDemo} />
               <Show when={props.lastSession().length > 0}>
                 <Action

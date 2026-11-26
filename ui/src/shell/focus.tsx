@@ -13,12 +13,11 @@ import type { AppStore } from "../app/store";
 import { Icon } from "../icon";
 import { m } from "../i18n";
 import { focusItems, PaletteButtons } from "../palette/edit-sections";
+import { matchesCommand, shortcutLabel } from "../shortcuts";
 import type { Dock } from "./dock";
 
 export type LayoutMode = "studio" | "focus";
 
-/** The function key that switches the layout (layout-independent, like the panel keys). */
-export const FOCUS_KEY = "F7";
 
 function load(): LayoutMode {
   try {
@@ -62,7 +61,7 @@ export function installLayoutMode(dock: Dock, resize: () => void): LayoutControl
   apply();
   window.addEventListener("keydown", (event) => {
     if (document.body.dataset.landing === "true") return;
-    if (event.key !== FOCUS_KEY || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
+    if (!matchesCommand(event, "focusLayout")) return;
     event.preventDefault();
     control.toggle();
   });
@@ -78,7 +77,7 @@ export function LayoutSwitch(props: { layout: LayoutControl; onChange?: () => vo
       data-layout={value}
       aria-checked={props.layout.mode() === value}
       tabindex={props.layout.mode() === value ? 0 : -1}
-      title={`${tooltip} (${FOCUS_KEY})`}
+      title={shortcutLabel("focusLayout") ? `${tooltip} (${shortcutLabel("focusLayout")})` : tooltip}
       onClick={() => {
         props.layout.set(value);
         props.onChange?.();

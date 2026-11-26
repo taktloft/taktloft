@@ -350,6 +350,6 @@ export const overviewPanel: PanelDefinition = {
   defaultSize: 300,
   minimumSize: 120,
   defaultVisible: true,
-  shortcut: "F9",
+  shortcut: "panelOverview",
   component: OverviewPanel,
 };

@@ -16,7 +16,7 @@ import { Landing } from "./landing";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
-import { m, setLanguage } from "./i18n";
+import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
 import { ProblemError } from "./api";
 import { installEditor, problemText as editProblemText } from "./editor";
@@ -34,7 +34,24 @@ import { SongTabStrip } from "./songtabs";
 import { decodeAtlas, EditCode, type Id } from "./protocol";
 import { Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
-import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
+import {
+  applyUiSize,
+  loadScoreSize,
+  loadUiSize,
+  onSetting,
+  SettingsButton,
+  settingsDialogOpen,
+  SETTINGS,
+  focusSetting,
+  settingsPanel,
+  setSetting,
+  setSettingsOpener,
+  settingValue,
+  SPEEDS,
+  type ThemeSetting,
+  toggleSettingsDialog,
+} from "./settings";
+import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts";
 import { inspectorPanel } from "./inspector/inspector";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
@@ -53,9 +70,7 @@ import {
   type Accent,
   applyTheme as applyColours,
   contrastChecks,
-  loadAccent,
   oklchHex,
-  saveAccent,
   scoreTheme,
   type ThemeName,
   tokens as themeTokens,
@@ -76,7 +91,8 @@ import {
 import { installScoreScrolling } from "./scrollbars";
 import { type Cursor, ScoreView, type SelectionState } from "./view";
 
-setLanguage(navigator.language);
+// The language chosen in the settings, else the system's (#93).
+startLanguage();
 
 const canvas = document.getElementById("score") as HTMLCanvasElement;
 const status = document.getElementById("status")!;
@@ -115,32 +131,49 @@ zoomOut.title = m.zoomOut();
 setIconButton(zoomIn, "zoom-in", m.zoomIn());
 setIconButton(zoomOut, "zoom-out", m.zoomOut());
 themeButton.title = m.themeTooltip();
-document.getElementById("hint")!.textContent = m.hint();
 backButton.title = m.backTooltip();
 setIconButton(backButton, "skip-back", m.back());
-playButton.title = m.playTooltip();
 setIconButton(playButton, "play", m.play());
-stopButton.title = m.stopTooltip();
 setIconButton(stopButton, "square", m.stop());
 speedSelect.title = m.speed();
-for (const percent of [25, 50, 75, 90, 100, 110, 125, 150]) {
-  speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === 100));
+for (const percent of SPEEDS) {
+  speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === settingValue<number>("speed")));
 }
 document.getElementById("metronome-label")!.textContent = m.metronome();
 document.getElementById("metronome-icon")!.innerHTML = iconSvg("metronome");
 document.getElementById("count-in-label")!.textContent = m.countIn();
-loopButton.title = m.loopTooltip();
+countInBox.checked = settingValue<boolean>("countIn");
 setIconButton(loopButton, "repeat", m.loop(), m.loop());
-pageViewButton.title = m.pageViewTooltip();
 setIconButton(pageViewButton, "file-text", m.pageView(), m.pageView());
 messageClose.textContent = "×";
 messageClose.title = m.dismiss();
 messageClose.setAttribute("aria-label", m.dismiss());
 dropOverlay.textContent = m.dropHint();
-saveButton.title = m.saveTooltip();
 setIconButton(saveButton, "save", m.save());
-saveAsButton.title = m.saveAsTooltip();
 setIconButton(saveAsButton, "save-all", m.saveAs());
+
+/** A command's first key as shown in a tooltip ("no key" if the user took them all). */
+const keyOf = (id: string) => shortcutLabel(id) || m.shortcutNone();
+
+/** The texts that name keys: the user can change the keys (shortcuts.ts), so they follow. */
+function showShortcutTexts(): void {
+  document.getElementById("hint")!.textContent = m.hint({
+    rest: keyOf("rest"),
+    tie: keyOf("tie"),
+    dot: keyOf("dot"),
+    copy: keyOf("copy"),
+    paste: keyOf("paste"),
+    undo: keyOf("undo"),
+    play: keyOf("play"),
+    panels: ["panelPalette", "panelInspector", "panelMixer"].map(keyOf).join(", "),
+  });
+  playButton.title = playing ? m.pauseTooltip({ key: keyOf("play") }) : m.playTooltip({ key: keyOf("play"), stopKey: keyOf("playOrStop") });
+  stopButton.title = m.stopTooltip({ key: keyOf("playOrStop") });
+  loopButton.title = m.loopTooltip({ key: keyOf("loop") });
+  pageViewButton.title = m.pageViewTooltip({ key: keyOf("toggleView") });
+  saveButton.title = m.saveTooltip({ key: keyOf("save") });
+  saveAsButton.title = m.saveAsTooltip({ key: keyOf("saveAs") });
+}
 
 const transport = connect();
 saveButton.addEventListener("click", () => {
@@ -179,9 +212,10 @@ function changeMix(track: number | null, change: MixChange): void {
   void transport.setMixer(track, change).catch(() => undefined);
 }
 
+/** The theme the settings ask for: light, dark, or the system's. */
 function loadTheme(): "light" | "dark" {
-  const stored = localStorage.getItem("theme");
-  if (stored === "dark" || stored === "light") return stored;
+  const chosen = settingValue<ThemeSetting>("theme");
+  if (chosen === "dark" || chosen === "light") return chosen;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
@@ -210,6 +244,8 @@ registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
 registerPanel(automationPanel);
+// The settings (#96): closed, and floating over the window when opened.
+registerPanel(settingsPanel);
 // Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
 registerPanel(drumGridPanel);
 setDrumGridApi(editorApi());
@@ -225,7 +261,10 @@ try {
 applyUiSize(loadUiSize());
 // The dock takes the score canvas out of its holder: before the renderer is made.
 const dock = createDock(document.getElementById("dock")!, app);
-installShortcuts(dock, app);
+installShortcuts(dock, app, {
+  // On the start page the dock is out of sight: the settings open as a dialog there.
+  toggle: (id) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id)),
+});
 
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
@@ -260,37 +299,55 @@ const session = installSession(view, transport, {
   tabName: () => songTabs().songs.find((s) => s.id === songTabs().active)?.name ?? "",
   anyDirty: () => songTabs().songs.some((s) => s.dirty),
 });
-// ---- Settings: interface size and the zoom a song opens with ------------------------------
+// ---- Settings (settings.tsx): a panel, or a dialog over the start page ----------------------
+
+/** Whether the settings are shown (the panel, or the dialog); follows the dock. */
+const [settingsShown, setSettingsShown] = createSignal(false);
+const showSettingsState = () => setSettingsShown(settingsDialogOpen() || dock.isVisible("settings"));
+dock.onChange(showSettingsState);
+
+/** The gear and Ctrl+, (also on the start page): show the settings, or hide them. */
+function toggleSettings(): void {
+  if (document.body.dataset.landing === "true" || settingsDialogOpen()) {
+    toggleSettingsDialog(showSettingsState);
+  } else if (dock.isVisible("settings")) {
+    dock.hide("settings");
+    app.actions.focusScore();
+  } else {
+    dock.show("settings", true);
+  }
+}
+setSettingsOpener(() => {
+  if (document.body.dataset.landing === "true") {
+    if (!settingsDialogOpen()) toggleSettingsDialog(showSettingsState);
+  } else {
+    dock.show("settings", false);
+  }
+});
+render(() => createComponent(SettingsButton, { open: settingsShown, onToggle: toggleSettings }), document.getElementById("settings-controls")!);
 
 let defaultZoom = loadScoreSize() / 100;
 view.zoom = defaultZoom;
-render(
-  () =>
-    createComponent(SettingsButton, {
-      onAccent: (value: Accent) => {
-        accent = value;
-        saveAccent(value);
-        applyTheme(app.state.ui.theme);
-      },
-      onUiSize: (percent: number) => {
-        applyUiSize(percent);
-        app.set("ui", "uiSize", percent);
-        syncWindows(dock);
-        view.resize();
-      },
-      onScoreSize: (percent: number) => {
-        defaultZoom = percent / 100;
-        app.set("ui", "scoreSize", percent);
-        view.setZoom(defaultZoom);
-      },
-    }),
-  document.getElementById("settings-controls")!,
-);
+onSetting<number>("uiSize", (percent) => {
+  applyUiSize(percent);
+  app.set("ui", "uiSize", percent);
+  syncWindows(dock);
+  view.resize();
+});
+onSetting<number>("scoreSize", (percent) => {
+  defaultZoom = percent / 100;
+  app.set("ui", "scoreSize", percent);
+  view.setZoom(defaultZoom);
+});
+onSetting<boolean>("countIn", (on) => (countInBox.checked = on));
+onSetting<number>("speed", (percent) => {
+  speedSelect.value = String(percent / 100);
+});
 const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
 
 // ---- Theme: follows the system until chosen, then remembered; colours from the accent -------
 
-let accent: Accent = loadAccent();
+let accent: Accent = settingValue<Accent>("accent");
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 function applyTheme(name: ThemeName): void {
   const tokens = applyColours(document.documentElement, accent, name);
@@ -302,14 +359,15 @@ function applyTheme(name: ThemeName): void {
   view.requestDraw();
 }
 applyTheme(loadTheme());
-media.addEventListener("change", (e) => {
-  if (!localStorage.getItem("theme")) applyTheme(e.matches ? "dark" : "light");
+media.addEventListener("change", () => {
+  if (settingValue<ThemeSetting>("theme") === "system") applyTheme(loadTheme());
 });
-themeButton.addEventListener("click", () => {
-  const next = renderer.theme.name === "dark" ? "light" : "dark";
-  localStorage.setItem("theme", next);
-  applyTheme(next);
+onSetting<ThemeSetting>("theme", () => applyTheme(loadTheme()));
+onSetting<Accent>("accent", (value) => {
+  accent = value;
+  applyTheme(app.state.ui.theme);
 });
+themeButton.addEventListener("click", () => setSetting("theme", renderer.theme.name === "dark" ? "light" : "dark"));
 
 // ---- Status ------------------------------------------------------------------------------
 
@@ -340,6 +398,8 @@ view.onStatus = () => {
 // ---- Playback ----------------------------------------------------------------------------
 
 let playing = false;
+showShortcutTexts();
+onShortcutsChanged(showShortcutTexts);
 /** Where the play that runs (or ran last) started, for Stop: the cursor and the selection
  * then, or the start of the song. */
 let startPlace: { cursor: Cursor | null; selection: SelectionState | null } | "song" | null = null;
@@ -348,7 +408,7 @@ let lastPosition: { bar: number; offset: number } | null = null;
 
 function showPlayback(state: PlaybackStatus | null): void {
   setIconButton(playButton, playing ? "pause" : "play", playing ? m.pause() : m.play());
-  playButton.title = playing ? m.pauseTooltip() : m.playTooltip();
+  showShortcutTexts();
   if (!state || state.state === "stopped") {
     playbackStatus.hidden = true;
     return;
@@ -934,31 +994,19 @@ async function refreshMixer(): Promise<void> {
 
 // ---- Metronome volume: a preference, remembered ------------------------------------------
 
-function loadMetronomeDb(): number {
-  try {
-    const value = Number(localStorage.getItem("metronomeVolume"));
-    return Number.isFinite(value) && value >= -60 && value <= 6 ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-
-let metronomeDb = loadMetronomeDb();
+// The same setting as in the settings (settings.tsx): the slider here and there go together.
+let metronomeDb = settingValue<number>("metronomeVolume");
 function showMetronomeVolume(): void {
   metronomeVolume.value = String(metronomeDb);
   metronomeVolume.setAttribute("aria-valuetext", dbText(metronomeDb));
   metronomeVolume.title = `${m.metronomeVolume()}: ${dbText(metronomeDb)}`;
 }
-function setMetronomeDb(db: number): void {
+onSetting<number>("metronomeVolume", (db) => {
   metronomeDb = db;
-  try {
-    localStorage.setItem("metronomeVolume", String(db));
-  } catch {
-    // Only a preference.
-  }
   showMetronomeVolume();
   void transport.setMixer(null, { metronome: db }).catch(() => undefined);
-}
+});
+const setMetronomeDb = (db: number) => setSetting("metronomeVolume", db);
 metronomeVolume.setAttribute("aria-label", m.metronomeVolume());
 showMetronomeVolume();
 metronomeVolume.addEventListener("input", () => setMetronomeDb(Number(metronomeVolume.value)));
@@ -1167,6 +1215,8 @@ const harness = {
   registerSection,
   /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
+  /** The settings and the shortcuts (scripts/settings.mjs). */
+  settings: { SETTINGS, focusSetting, shortcutCommands },
   benchKeys,
   benchIpc,
   firstPage: 0,

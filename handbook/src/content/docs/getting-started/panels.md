@@ -70,12 +70,14 @@ the panel. Panels also have a key (function keys, so they work on every keyboard
 | Mixer | <kbd>F8</kbd> |
 | Track overview | <kbd>F9</kbd> |
 | Automation | <kbd>F4</kbd> |
+| Settings | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
 
 Press a key to show the panel and move the focus into it. If the panel is shown but the
 focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in
 the panel, to hide it again; the focus returns to the score. In a panel, <kbd>Esc</kbd> also
 returns to the score. <kbd>Ctrl</kbd>+<kbd>F6</kbd> moves the focus on from the score to each
-panel that is shown, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> goes back.
+panel that is shown, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> goes back. You can give the
+panels other keys in the [settings](/getting-started/settings/#keyboard-shortcuts).
 
 ## Move a panel
 

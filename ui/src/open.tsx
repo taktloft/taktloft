@@ -7,6 +7,7 @@
 import { createSignal, For, onCleanup, Show } from "solid-js";
 import { Icon } from "./icon";
 import { m } from "./i18n";
+import { shortcutLabel } from "./shortcuts";
 import type { RecentFile } from "./transport";
 
 export interface OpenButtonsProps {
@@ -96,11 +97,11 @@ export function OpenButtons(props: OpenButtonsProps) {
 
   return (
     <>
-      <button type="button" id="new" title={m.newSongTooltip()} aria-label={m.newSong()} onClick={() => props.onNew()}>
+      <button type="button" id="new" title={m.newSongTooltip({ key: shortcutLabel("newSong") || m.shortcutNone() })} aria-label={m.newSong()} onClick={() => props.onNew()}>
         <Icon name="file-plus" />
         <span class="button-label">{m.newShort()}</span>
       </button>
-      <button type="button" id="open"class="icon-button" title={m.openTooltip()} aria-label={m.open()} onClick={() => props.onOpen()}>
+      <button type="button" id="open"class="icon-button" title={m.openTooltip({ key: shortcutLabel("open") || m.shortcutNone() })} aria-label={m.open()} onClick={() => props.onOpen()}>
         <Icon name="folder-open" />
       </button>
       <Show when={props.recent}>

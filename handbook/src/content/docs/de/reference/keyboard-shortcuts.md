@@ -6,7 +6,7 @@ title: Tastenkürzel
 description: Alle Tastenkürzel in Taktloft.
 ---
 
-Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
+Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.
 
 ## In der Partitur
 
@@ -124,6 +124,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F6</kbd> | Dasselbe für den Inspektor ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F8</kbd> | Dasselbe für das Mischpult ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F9</kbd> | Dasselbe für die Spurübersicht ([Mehr](/de/getting-started/panels/)) |
+| <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren; ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F4</kbd> | Dasselbe für die Automationsspuren ([Mehr](/de/how-to/automation/)) |
 | <kbd>F7</kbd> | Zwischen der Studio-Ansicht und der Fokus-Ansicht wechseln ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich verschieben, die Partitur eingeschlossen ([Mehr](/de/getting-started/panels/)) |
