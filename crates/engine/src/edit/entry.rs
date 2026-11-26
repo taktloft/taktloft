@@ -126,7 +126,9 @@ pub(super) fn perform(
         | EditCode::Duplicate
         | EditCode::SectionMove
         | EditCode::SectionDelete
-        | EditCode::SectionDuplicate => Ok(Outcome::at(command.cursor)),
+        | EditCode::SectionDuplicate
+        | EditCode::ShiftString
+        | EditCode::Transpose => Ok(Outcome::at(command.cursor)),
     })
 }
 

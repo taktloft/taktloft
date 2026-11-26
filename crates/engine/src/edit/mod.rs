@@ -58,6 +58,7 @@ mod selection;
 mod targets;
 #[cfg(test)]
 mod tests;
+mod transpose;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
@@ -115,12 +116,18 @@ pub enum EditCode {
     SetLyric = 28,
     /// Spreads the text over the sung beats from the cursor on, on lyric line `a`.
     PasteLyrics = 29,
+    /// Moves the notes to the next higher (`b` = 0) or lower (`b` = 1) string, keeping their
+    /// pitch (`transpose.rs`).
+    ShiftString = 30,
+    /// Transposes the notes by `a` semitones, up (`b` = 0) or down (`b` = 1)
+    /// (`transpose.rs`).
+    Transpose = 31,
 }
 
 impl EditCode {
     pub fn from_u8(code: u8) -> Option<EditCode> {
         use EditCode::*;
-        const ALL: [EditCode; 29] = [
+        const ALL: [EditCode; 31] = [
             SetFret,
             RemoveNote,
             Undo,
@@ -150,6 +157,8 @@ impl EditCode {
             SectionDuplicate,
             SetLyric,
             PasteLyrics,
+            ShiftString,
+            Transpose,
         ];
         usize::from(code)
             .checked_sub(1)
@@ -294,6 +303,11 @@ pub enum Problem {
     /// A paste into another instrument moved notes by octaves to bring them into the
     /// instrument's range (the detail is how many).
     NotesShifted = 25,
+    /// A note can't move to the next string: there is none, or the fret would be out of
+    /// range.
+    NoStringThere = 26,
+    /// Drum notes have no pitch to transpose or to move to another string.
+    NoPitch = 27,
 }
 
 /// What a command did.
@@ -355,6 +369,7 @@ pub(crate) fn perform(
         Duplicate | SectionMove | SectionDelete | SectionDuplicate => {
             arranger::perform(doc, command)
         }
+        ShiftString | Transpose => doc.group(|doc| transpose::perform(doc, command)),
     }
 }
 
