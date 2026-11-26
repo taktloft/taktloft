@@ -404,7 +404,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 .scrim {
   position: absolute;
   z-index: 5;
-  inset: 0;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
   background: rgb(10 14 20 / 0.28);
 }
 .gs {
