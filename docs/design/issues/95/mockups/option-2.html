@@ -1,0 +1,81 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>option 2</title>
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      /* Option 2: tinted bands, a coloured separator line and a name tab pinned to the band. */
+      .band {
+        position: absolute;
+        left: 0;
+        right: 0;
+      }
+      .band.tint {
+        background: color-mix(in srgb, var(--c) 8%, transparent);
+      }
+      .stripe {
+        position: absolute;
+        left: 0;
+        width: 4px;
+        background: var(--c);
+      }
+      .line {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 2px;
+        background: color-mix(in srgb, var(--c) 70%, transparent);
+      }
+      .tab {
+        position: absolute;
+        left: 8px;
+        height: 22px;
+        padding: 0 10px 0 7px;
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        background: var(--c);
+        color: #fff;
+        border-radius: 0 0 7px 7px;
+        font-size: 12px;
+      }
+      :root[data-theme="dark"] .tab {
+        color: #0f1217;
+      }
+      .tab.pinned {
+        box-shadow: var(--shadow);
+      }
+    </style>
+  </head>
+  <body data-opt="2">
+    <div id="stage"></div>
+    <script type="module">
+      import { stage, bands, sticky, el, icon } from "./common.js";
+      const st = stage({ width: 1280 });
+      // Blend the tints under the notation: put them in front with a low alpha (black ink and
+      // white ink hardly change).
+      for (const b of bands()) {
+        const top = Math.max(b.top, 0);
+        const bottom = Math.min(b.bottom, 721);
+        const h = Math.max(0, bottom - top);
+        const odd = b.k % 2 === 1;
+        st.append(el("div", `band c${b.k}${odd ? " tint" : ""}`, "", { top: top + "px", height: h + "px" }));
+        st.append(el("div", `stripe c${b.k}`, "", { top: top + "px", height: h + "px" }));
+        if (b.top >= 0) st.append(el("div", `line c${b.k}`, "", { top: b.top - 1 + "px" }));
+        const ty = sticky(b, 22, 0);
+        const pinned = b.top < 0;
+        st.append(
+          el("div", `tab c${b.k}${pinned ? " pinned" : ""}`, `${icon(b.t.icon, 14)}<span class="name">${b.t.name}</span>`, {
+            top: ty + (b.top >= 0 ? 1 : 0) + "px",
+          }),
+        );
+      }
+    </script>
+  </body>
+</html>
