@@ -7,6 +7,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Start page**: Taktloft now starts on a page with **New song**, **Open file…**, **Demo song**,
+  **Restore last session** (when there is one, naming its songs) and your recent songs, instead
+  of the demo song or the last session. Closing the last song brings it back. The last session's
+  songs, with their unsaved changes, stay on offer until you restore them
+  ([the start page](/getting-started/first-song/#the-start-page)).
+- A **New** button next to the open button starts a new song, like <kbd>Ctrl</kbd>+<kbd>N</kbd>
+  and the **+** after the tabs ([several songs](/how-to/several-songs/#start-a-new-song)).
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).

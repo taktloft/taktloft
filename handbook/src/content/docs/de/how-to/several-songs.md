@@ -11,7 +11,9 @@ verlassen hast.
 
 ## Einen neuen Song beginnen
 
-Drücke <kbd>Strg</kbd>+<kbd>N</kbd> oder klicke auf **+** am Ende der Tabs. Der neue Song hat
+Drücke <kbd>Strg</kbd>+<kbd>N</kbd> oder klicke auf **Neu** (den Knopf mit dem Blatt und dem Plus
+links in der Transportleiste, neben dem Ordner-Knopf), auf der Startseite auf **Neuer Song** oder
+auf **+** am Ende der Tabs: Alle vier tun dasselbe. Der neue Song hat
 eine Gitarrenspur in Standardstimmung, 16 leere Takte im 4/4-Takt mit 120 Schlägen pro Minute
 und keinen Titel; sein Tab heißt **Unbenannt**, bis du ihm im [Inspektor](/de/getting-started/inspector/)
 einen Titel gibst oder ihn speicherst. Der Cursor wartet auf der obersten Saite des ersten
@@ -49,8 +51,8 @@ Schließe einen Song mit dem **×** auf seinem Tab, einem Klick mit der mittlere
 Tab oder mit <kbd>Strg</kbd>+<kbd>W</kbd> (oder <kbd>Strg</kbd>+<kbd>F4</kbd>) für den vorderen
 Song. Hat der Song ungespeicherte Änderungen, kommt er nach vorne und Taktloft fragt:
 **Speichern**, **Änderungen verwerfen** oder **Abbrechen**. Schließt der vordere Song, kommt der
-Tab rechts von ihm nach vorne, sonst der links. Schließt du den letzten Song, bleibt ein neuer,
-leerer.
+Tab rechts von ihm nach vorne, sonst der links. Schließt du den letzten Song, kommt die
+[Startseite](/de/getting-started/first-song/#die-startseite) zurück.
 
 Der Punkt hinter dem Namen eines Songs auf seinem Tab zeigt ungespeicherte Änderungen, wie in der
 Titelleiste.
@@ -58,8 +60,9 @@ Titelleiste.
 ## Wenn du Taktloft schließt
 
 Taktloft fragt nacheinander bei jedem Song mit ungespeicherten Änderungen. Der nächste Start
-öffnet alle Tabs wieder, in derselben Reihenfolge und mit demselben Song vorne; nach einem
-Absturz kommen auch die ungespeicherten Änderungen jedes Songs zurück
+zeigt die Startseite; **Letzte Sitzung wiederherstellen** öffnet dort alle Tabs wieder, in
+derselben Reihenfolge und mit demselben Song vorne; nach einem Absturz kommen auch die
+ungespeicherten Änderungen jedes Songs zurück
 ([Speichern und Wiederherstellen](/de/how-to/save-and-restore/)).
 
 Siehe auch: [Tastenkürzel](/de/reference/keyboard-shortcuts/).

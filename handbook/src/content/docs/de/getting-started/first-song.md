@@ -7,12 +7,34 @@ sidebar:
   order: 2
 ---
 
+## Die Startseite
+
+Beim Start und immer dann, wenn du den letzten Song geschlossen hast, zeigt Taktloft seine
+Startseite:
+
+- **Neuer Song** (<kbd>Strg</kbd>+<kbd>N</kbd>) beginnt einen leeren Song mit einer
+  Gitarrenspur ([An mehreren Songs arbeiten](/de/how-to/several-songs/#einen-neuen-song-beginnen)).
+- **Datei öffnen …** (<kbd>Strg</kbd>+<kbd>O</kbd>) zeigt den Öffnen-Dialog (siehe unten).
+- **Demo-Song** öffnet einen kurzen Beispielsong zum Umsehen.
+- **Letzte Sitzung wiederherstellen** holt die Songs zurück, die offen waren, als du Taktloft
+  zuletzt geschlossen hast, jeden in seinem Tab und mit seinen ungespeicherten Änderungen. Den
+  Knopf gibt es nur, wenn es etwas zurückzuholen gibt; er nennt die Songs ([Speichern und
+  wiederherstellen](/de/how-to/save-and-restore/#nach-einem-absturz-oder-neustart)).
+- **Zuletzt geöffnete Songs** listet die Songs, die du zuletzt geöffnet oder gespeichert hast,
+  mit Ordner und Zeitpunkt. Ein Klick öffnet einen. Ein Song, dessen Datei fehlt, ist
+  durchgestrichen und lässt sich nicht öffnen; **×** nimmt einen Song aus der Liste.
+
+Alles geht auch mit der Tastatur: <kbd>Tab</kbd> und die Pfeiltasten wechseln zwischen den
+Knöpfen, <kbd>Enter</kbd> wählt, und <kbd>Entf</kbd> nimmt den zuletzt geöffneten Song mit dem
+Fokus aus der Liste.
+
 ## Einen Song öffnen
 
-Drücke <kbd>Strg</kbd>+<kbd>O</kbd> oder klicke links in der Transportleiste auf den Ordner-Knopf und
-wähle einen Taktloft-Song (`.tlft`) oder eine Guitar-Pro-Datei (`.gp5`, `.gpx` oder `.gp`). Du kannst eine Datei auch auf das
-Taktloft-Fenster ziehen. Der Knopf **Zuletzt** daneben listet die zuletzt geöffneten Songs (die
-letzten acht, die es noch gibt; nur in der Desktop-App). Der Song öffnet sich in einem eigenen
+Drücke <kbd>Strg</kbd>+<kbd>O</kbd>, klicke auf der Startseite auf **Datei öffnen …** oder links in der
+Transportleiste auf den Ordner-Knopf und wähle einen Taktloft-Song (`.tlft`) oder eine Guitar-Pro-Datei
+(`.gp5`, `.gpx` oder `.gp`). Du kannst eine Datei auch auf das Taktloft-Fenster ziehen. Der Knopf **Zuletzt**
+neben dem Ordner-Knopf listet die zuletzt geöffneten Songs (nur in der Desktop-App; die Startseite listet
+sie überall). Der Song öffnet sich in einem eigenen
 Tab neben den Songs, die du offen hast, und die Wiedergabe stoppt. Lässt sich eine Datei nicht
 öffnen, sagt eine Meldung warum, und dein bisheriger Song bleibt vorne. Tabs, neue Songs und das
 Wechseln zwischen Songs erklärt [An mehreren Songs arbeiten](/de/how-to/several-songs/).
@@ -23,7 +45,7 @@ Du kannst Taktloft auch gleich mit der Song-Datei starten:
 taktloft-desktop "Mein Song.gp"
 ```
 
-Ohne Datei zeigt Taktloft einen kurzen Demo-Song. Welche Dateien Taktloft öffnen kann, steht
+Dann öffnet es den Song sofort statt der Startseite. Welche Dateien Taktloft öffnen kann, steht
 unter [Dateiformate](/de/reference/file-formats/).
 
 ## Spuren auswählen
