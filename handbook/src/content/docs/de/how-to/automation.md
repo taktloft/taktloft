@@ -118,4 +118,9 @@ Punkte darin verborgen; Rückgängig holt sie zurück.
   Spuren (mit **A** markiert). Ein Takt, der zweimal gespielt wird (Wiederholung), zeigt den Wert
   der Spur an seiner Stelle; das weicht von dem Gehörten nur dort ab, wo eine Blende vom einen
   Durchgang in den nächsten läuft.
+- Solch einen Regler oder Pan-Regler kannst du jederzeit bewegen, auch während der Song spielt.
+  Solange du den Regler hältst, zeigt er deine Grundeinstellung; lässt du los, zeigt er wieder
+  die Spur zur neuen Grundeinstellung addiert. Der Pan-Regler setzt das Panorama des Kanals,
+  das wieder gilt, sobald die Panoramaspur entfernt ist. Die Automationsspur selbst bleibt
+  unverändert.
 - Plugin-Parameter lassen sich noch nicht automatisieren.
