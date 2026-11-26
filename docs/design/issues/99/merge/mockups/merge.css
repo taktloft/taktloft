@@ -1,0 +1,572 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* Issues #99 and #106, merge mockups: on top of ../../mockups/base.css (the app's theme
+   tokens and controls). The merged Note panel, the palette tiles with their active and mixed
+   states, the context toolbar (M3) and the global search. */
+
+/* Title bar: the closed search replaces the song title (x 515…875, the title was centred at
+   695). */
+.titlesearch {
+  position: absolute;
+  left: 500px;
+  top: 4px;
+  width: 390px;
+  height: 26px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 7px;
+  background: var(--bg2);
+  color: var(--muted);
+  font-size: 12.5px;
+  box-shadow: 0 0 0 6px var(--bg0);
+}
+.titlesearch b {
+  color: var(--text);
+  font-weight: 600;
+}
+.titlesearch .ic {
+  width: 14px;
+  height: 14px;
+}
+.titlesearch kbd {
+  margin-left: auto;
+}
+
+/* Panel tab headers drawn over the screenshot (x, width per panel). */
+.tabhead {
+  position: absolute;
+  top: 79px;
+  height: 28px;
+  background: var(--panel);
+  display: flex;
+  align-items: flex-end;
+  padding: 0 10px;
+  border-bottom: 1px solid var(--line);
+}
+.tabhead span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 27px;
+  padding: 0 4px;
+  border-bottom: 2px solid var(--primary);
+  font-weight: 600;
+  font-size: 13px;
+}
+.tabhead .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+
+/* The palette's place on the left (M2). */
+.lpanel {
+  position: absolute;
+  left: 47px;
+  top: 107px;
+  width: 221px;
+  height: 767px;
+  overflow: hidden;
+  background: var(--panel);
+  padding: 0 9px;
+  border-right: 1px solid var(--line);
+}
+
+/* Compact scope tabs (Note · Bar · Track · Song): one line each. */
+.scopes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 2px;
+  margin: 8px 10px 0;
+  padding: 2px;
+  border-radius: 9px;
+  background: var(--bg3);
+}
+.scopes.three {
+  grid-template-columns: repeat(3, 1fr);
+}
+.scopes > div {
+  height: 28px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  border-radius: 7px;
+  color: var(--muted);
+  font-size: 12.5px;
+}
+.scopes > div .ic {
+  width: 13px;
+  height: 13px;
+}
+.scopes > div.on {
+  background: var(--bg2);
+  color: var(--primary-text);
+  box-shadow: 0 0 0 1px var(--pressed-border);
+  font-weight: 600;
+}
+.where {
+  margin: 5px 10px 0;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.where .ic {
+  width: 11px;
+  height: 11px;
+  color: var(--faint);
+}
+.where b {
+  color: var(--text);
+  font-weight: 600;
+}
+.where .count {
+  margin-left: auto;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+
+/* A row of actions that are not properties (insert, delete, clipboard). */
+.actions {
+  margin: 8px 10px 0;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.actions .sep {
+  width: 1px;
+  height: 18px;
+  margin: 0 4px;
+  background: var(--line);
+}
+.act {
+  flex: none;
+  height: 28px;
+  min-width: 26px;
+  padding: 0 5px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  border-radius: 6px;
+  color: var(--text);
+  font-size: 12px;
+  white-space: nowrap;
+}
+.act .ic {
+  width: 14px;
+  height: 14px;
+}
+.act.ghost {
+  border: 1px solid var(--line);
+  background: var(--bg2);
+}
+
+/* Section headings inside the panel, with an optional key hint or link at the right. */
+.h {
+  margin: 10px 0 5px;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.h .rule {
+  flex: 1;
+  height: 1px;
+  background: var(--line);
+}
+.h kbd,
+.h .lnk {
+  text-transform: none;
+  letter-spacing: 0;
+}
+.h .lnk {
+  color: var(--primary-text);
+  font-weight: 500;
+  font-size: 12px;
+}
+
+/* Palette tiles, as .palette-button: a grid of --cols columns. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(var(--cols, 4), 1fr);
+  gap: 3px;
+}
+.tile {
+  height: 29px;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  font-size: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+  position: relative;
+}
+.tile.span2 {
+  grid-column: span 2;
+}
+.tile.wide {
+  grid-column: 1 / -1;
+}
+.tile .glyph {
+  font-size: 19px;
+  top: 4px;
+}
+.tile .dyn {
+  font-size: 17px;
+}
+/* Active: the note(s) have it. Primary colour, as the pressed buttons (#106). */
+.tile.on {
+  background: var(--pressed);
+  border-color: var(--pressed-border);
+  color: var(--primary-text);
+  font-weight: 600;
+  box-shadow: inset 0 0 0 1px var(--pressed-border);
+}
+/* Mixed: some of the selected notes have it. Dashed, half filled, with a count. */
+.tile.mixed {
+  border: 1.5px dashed var(--pressed-border);
+  background: linear-gradient(135deg, var(--pressed) 0 50%, var(--bg2) 50% 100%);
+  color: var(--primary-text);
+}
+.tile sup {
+  position: absolute;
+  right: 3px;
+  top: 1px;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--primary-text);
+}
+.tile.more {
+  color: var(--primary-text);
+  border-style: solid;
+  gap: 4px;
+}
+.tile.more .ic {
+  width: 13px;
+  height: 13px;
+}
+.tile.new {
+  animation: none;
+  outline: 2px solid color-mix(in srgb, var(--primary) 30%, transparent);
+  outline-offset: -1px;
+}
+
+/* Parameter rows below the tiles: label left, control right (as .edit-row). */
+.prow {
+  display: grid;
+  grid-template-columns: 76px 1fr;
+  align-items: center;
+  gap: 6px;
+  min-height: 30px;
+}
+.prow > .label {
+  color: var(--muted);
+}
+.prow .ctl {
+  display: flex;
+  gap: 4px;
+  min-width: 0;
+}
+.prow .ctl > .select {
+  flex: 1;
+}
+.prow .seg > * {
+  font-size: 12px;
+}
+.prow.hl > .label {
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.dot {
+  display: inline-block;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+  margin-right: 5px;
+  vertical-align: 1px;
+}
+
+.more2 {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 29px;
+  border-top: 1px solid var(--line);
+}
+.more2 .value {
+  margin-left: auto;
+  color: var(--muted);
+  white-space: nowrap;
+}
+.more2 .ic {
+  width: 13px;
+  height: 13px;
+  color: var(--muted);
+}
+
+.hint {
+  font-size: 11.5px;
+  color: var(--muted);
+  line-height: 1.35;
+}
+
+/* Callouts with the arrow on the left, or none. */
+.callout.l::after {
+  right: auto;
+  left: -6px;
+  border: 6px solid transparent;
+  border-left: 0;
+  border-right-color: var(--text);
+}
+.callout.up::after {
+  right: auto;
+  left: 24px;
+  top: -6px;
+  border: 6px solid transparent;
+  border-top: 0;
+  border-bottom-color: var(--text);
+}
+.callout.none::after {
+  display: none;
+}
+
+/* M3: the context toolbar above the score. */
+.ctxbar {
+  position: absolute;
+  left: 47px;
+  top: 107px;
+  width: 1090px;
+  height: 42px;
+  padding: 0 8px;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.ctxbar .tile {
+  height: 30px;
+  min-width: 30px;
+  padding: 0 6px;
+}
+.ctxbar .sep {
+  width: 1px;
+  height: 22px;
+  margin: 0 5px;
+  background: var(--border);
+}
+.scoreshift {
+  position: absolute;
+  left: 47px;
+  top: 149px;
+  width: 1090px;
+  height: 645px;
+  background-repeat: no-repeat;
+  background-size: 1440px 900px;
+  background-position: -47px -107px;
+}
+.popover {
+  position: absolute;
+  padding: 10px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg2);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.22);
+}
+
+/* The global search (Ctrl+K). */
+.scrim {
+  position: absolute;
+  z-index: 5;
+  left: 0;
+  top: 0;
+  width: 1440px;
+  height: 900px;
+  background: rgb(10 14 20 / 0.28);
+}
+.gs {
+  position: absolute;
+  z-index: 6;
+  left: 380px;
+  top: 4px;
+  width: 680px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg2);
+  box-shadow: 0 18px 48px rgb(0 0 0 / 0.3);
+  overflow: hidden;
+}
+.gs-input {
+  height: 46px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 15px;
+}
+.gs-input .ic {
+  width: 17px;
+  height: 17px;
+  color: var(--muted);
+}
+.gs-input .caret {
+  display: inline-block;
+  width: 1.5px;
+  height: 18px;
+  background: var(--primary);
+  vertical-align: -3px;
+  margin-left: 1px;
+}
+.gs-input .ph {
+  color: var(--faint);
+}
+.gs-input .prefix {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+  font-size: 13px;
+}
+.gs-input kbd {
+  margin-left: auto;
+}
+.gs-filters {
+  display: flex;
+  gap: 4px;
+  padding: 7px 12px;
+  border-bottom: 1px solid var(--line);
+  font-size: 12px;
+}
+.gs-filters span {
+  padding: 2px 8px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  white-space: nowrap;
+}
+.gs-filters span.on {
+  background: var(--pressed);
+  border-color: var(--pressed-border);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+.gs-filters code {
+  font: 600 11.5px ui-monospace, monospace;
+  margin-left: 3px;
+  color: var(--text);
+}
+.gs-list {
+  padding: 4px 6px 6px;
+}
+.gs-group {
+  margin: 8px 8px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.gs-item {
+  height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 8px;
+  border-radius: 7px;
+  white-space: nowrap;
+}
+.gs-item > .ic {
+  width: 16px;
+  height: 16px;
+  color: var(--muted);
+}
+.gs-item .t {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-item .crumb {
+  color: var(--muted);
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.gs-item .crumb .sepc {
+  margin: 0 3px;
+  color: var(--faint);
+}
+.gs-item .r {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.gs-item .val {
+  padding: 1px 7px;
+  border-radius: 5px;
+  background: var(--bg3);
+  color: var(--text);
+  font-size: 12px;
+}
+.gs-item.sel {
+  background: var(--pressed);
+  box-shadow: inset 0 0 0 1px var(--pressed-border);
+}
+.gs-item.sel > .ic {
+  color: var(--primary-text);
+}
+.gs-item .enter {
+  display: none;
+}
+.gs-item.sel .enter {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--primary-text);
+  font-size: 12px;
+}
+.gs-foot {
+  display: flex;
+  gap: 14px;
+  padding: 7px 12px;
+  border-top: 1px solid var(--line);
+  background: var(--bg1);
+  color: var(--muted);
+  font-size: 11.5px;
+}
+.gs-foot kbd {
+  margin-right: 3px;
+}
+
+.callout {
+  z-index: 7;
+}

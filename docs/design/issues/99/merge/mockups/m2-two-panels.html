@@ -1,0 +1,138 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issues #99 and #106, merge M2 "Two panels, one source": the edit palette on the left IS
+     the note level (with the state highlighted and a few detail rows); the inspector on the
+     right keeps Bar · Track · Song only. State: ?state=note -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Merge M2: two panels</title>
+    <link rel="stylesheet" href="../../mockups/base.css" />
+    <link rel="stylesheet" href="merge.css" />
+    <style>
+      .lpanel .tile {
+        height: 27px;
+        font-size: 11.5px;
+      }
+      .lpanel .h {
+        margin: 9px 0 4px;
+      }
+      .lpanel .prow {
+        grid-template-columns: 52px 1fr;
+        min-height: 28px;
+        font-size: 12px;
+      }
+      .lpanel .seg > * {
+        height: 26px;
+      }
+      .lpanel .select {
+        height: 28px;
+        font-size: 12px;
+      }
+      .lpanel .more2 {
+        font-size: 12px;
+        min-height: 26px;
+      }
+    </style>
+  </head>
+  <body data-states="note" data-bg="studio">
+    <div class="titlesearch"><i data-i="search"></i><b>Demo</b><span>Search commands, settings, bars, tracks…</span><kbd>Ctrl K</kbd></div>
+
+    <div class="tabhead" style="left: 47px; width: 221px"><span><i data-i="note"></i>Note <span class="faint" style="font-weight: 400; border: 0; height: auto; padding: 0">F2</span></span></div>
+    <div class="lpanel">
+      <div class="where" style="margin: 7px 0 0">
+        <b>Guitar 1</b><i data-i="right"></i>Bar 1<i data-i="right"></i>Beat 3<i data-i="right"></i>Str. 6
+      </div>
+      <div class="h">Note value<span class="rule"></span><kbd>−</kbd><kbd>+</kbd></div>
+      <div class="tiles" style="--cols: 7">
+        <span class="tile"><span class="glyph">&#xE1D2;</span></span>
+        <span class="tile"><span class="glyph">&#xE1D3;</span></span>
+        <span class="tile"><span class="glyph">&#xE1D5;</span></span>
+        <span class="tile on"><span class="glyph">&#xE1D7;</span></span>
+        <span class="tile"><span class="glyph">&#xE1D9;</span></span>
+        <span class="tile"><span class="glyph">&#xE1DB;</span></span>
+        <span class="tile"><span class="glyph">&#xE1DD;</span></span>
+        <span class="tile">•</span><span class="tile">••</span><span class="tile">3</span><span class="tile">5</span><span class="tile">7</span>
+        <span class="tile"><span class="glyph" style="top: 2px">&#xE4E5;</span></span><span class="tile">⌒</span>
+      </div>
+      <div class="h">Voice<span class="rule"></span><kbd>Ctrl 1–4</kbd></div>
+      <div class="tiles" style="--cols: 4"><span class="tile on">1</span><span class="tile">2</span><span class="tile">3</span><span class="tile">4</span></div>
+      <div class="h">Dynamic<span class="rule"></span></div>
+      <div class="tiles" style="--cols: 4">
+        <span class="tile"><span class="dyn">&#xE52A;</span></span><span class="tile"><span class="dyn">&#xE52B;</span></span>
+        <span class="tile"><span class="dyn">&#xE520;</span></span><span class="tile"><span class="dyn">&#xE52C;</span></span>
+        <span class="tile on"><span class="dyn">&#xE52D;</span></span><span class="tile"><span class="dyn">&#xE522;</span></span>
+        <span class="tile"><span class="dyn">&#xE52F;</span></span><span class="tile"><span class="dyn">&#xE530;</span></span>
+      </div>
+      <div class="h">Technique<span class="rule"></span></div>
+      <div class="tiles" style="--cols: 4">
+        <span class="tile on">P.M.</span><span class="tile">Let ring</span><span class="tile">Dead</span><span class="tile">Ghost</span>
+        <span class="tile">H / P</span><span class="tile on">Slide</span><span class="tile">Bend</span><span class="tile">Vibrato</span>
+        <span class="tile">Accent</span><span class="tile">Harm.</span><span class="tile">Trem.</span><span class="tile more">More<i data-i="down"></i></span>
+        <span class="tile span2">↓ Strum</span><span class="tile span2">↑ Strum</span>
+      </div>
+      <div class="h">Details<span class="rule"></span></div>
+      <div class="stack" style="gap: 3px">
+        <div class="prow hl"><span class="label"><span class="dot"></span>Slide</span><div class="seg"><span class="on">Shift</span><span>Legato</span></div></div>
+        <div class="prow"><span class="label">Bend</span><div class="ctl"><span class="select">None</span><span class="act ghost">Edit…</span></div></div>
+      </div>
+      <div style="margin-top: 4px">
+        <div class="more2"><i data-i="right"></i>Chord<span class="value">E5</span></div>
+        <div class="more2"><i data-i="right"></i>Lyrics<span class="value">“Up”</span></div>
+      </div>
+      <div class="h">Beat and clipboard<span class="rule"></span></div>
+      <div class="tiles" style="--cols: 6">
+        <span class="tile" title="Insert beat"><i data-i="plus" class="ic"></i></span><span class="tile" title="Delete beat"><i data-i="minus" class="ic"></i></span>
+        <span class="tile"><i data-i="copy" class="ic"></i></span><span class="tile"><i data-i="scissors" class="ic"></i></span><span class="tile"><i data-i="paste" class="ic"></i></span><span class="tile"><i data-i="down" class="ic"></i></span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="scopes three">
+        <div class="on"><i data-i="bar"></i>Bar 1</div>
+        <div><i data-i="guitar"></i>Track</div>
+        <div><i data-i="song"></i>Song</div>
+      </div>
+      <div class="where"><b>Guitar 1</b><i data-i="right"></i>Bar 1 <span class="faint">· A Intro</span><span style="margin-left: auto" class="faint">Alt+1–3</span></div>
+      <div class="actions">
+        <span class="act ghost"><i data-i="plus"></i>Bar</span>
+        <span class="act ghost"><i data-i="minus"></i>Bar</span>
+        <span class="act ghost"><i data-i="dup"></i>Duplicate</span>
+      </div>
+      <div class="scroll">
+        <div class="h">Signatures<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow"><span class="label">Time</span><div class="pair"><span class="field num">4</span>/<span class="field num">4</span><span class="select" style="flex: 1; margin-left: 6px">Presets</span></div></div>
+          <div class="prow"><span class="label">Key</span><span class="select">E minor (1♯)</span></div>
+          <div class="prow"><span class="label">Applies to</span><div class="seg"><span class="on">From here</span><span>This bar</span></div></div>
+        </div>
+        <div class="h">Tempo and section<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow"><span class="label">Tempo</span><div class="pair"><span class="field num" style="width: 64px">112</span><span class="muted">bpm</span></div></div>
+          <div class="prow hl"><span class="label"><span class="dot"></span>Section</span><div style="display: grid; grid-template-columns: 40px 1fr 30px; gap: 4px"><span class="field">A</span><span class="field">Intro</span><span class="act ghost"><i data-i="x"></i></span></div></div>
+          <div class="prow"><span class="label">Triplet feel</span><span class="select">None</span></div>
+        </div>
+        <div class="h">Repeats and jumps<span class="rule"></span></div>
+        <div class="stack">
+          <div class="tiles" style="--cols: 3"><span class="tile">‖: Start</span><span class="tile">End :‖</span><span class="tile">Double bar</span></div>
+          <div class="prow"><span class="label">Ending</span><span class="select">–</span></div>
+          <div class="prow"><span class="label">Mark</span><span class="select">None</span></div>
+          <div class="prow"><span class="label">Jump</span><span class="select">None</span></div>
+        </div>
+        <div style="margin-top: 8px">
+          <div class="more2"><i data-i="right"></i>Groove of section A<span class="value">off</span></div>
+          <div class="more2"><i data-i="right"></i>Meter of this track<span class="value">song's 4/4</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout l" style="left: 285px; top: 112px"><span class="n">1</span><b>Left: the note.</b> The palette stays where it is and becomes the only place for note settings, with the active ones in the primary colour (#106).</div>
+    <div class="callout l" style="left: 285px; top: 470px"><span class="n">2</span><b>A few detail rows</b> join it (slide kind, bend editor, chord, lyrics); More ▾ opens in place as in M1.</div>
+    <div class="callout" style="left: 870px; top: 112px"><span class="n">3</span><b>Right: bar, track, song.</b> The inspector loses its Note level; three tabs, Alt+1…3.</div>
+    <div class="callout" style="left: 870px; top: 470px"><span class="n">4</span>Two panels stay open in the default layout: the score is 221 px narrower than with M1.</div>
+    <script src="frame.js"></script>
+  </body>
+</html>
