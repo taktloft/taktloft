@@ -22,6 +22,7 @@
     "test:automation": "node scripts/automation.mjs",
     "test:overview": "node scripts/overview.mjs",
     "test:mixerplay": "node scripts/mixerplay.mjs",
+    "test:scroll": "node scripts/scroll.mjs",
     "i18n": "paraglide-js compile --project ./project.inlang --outdir ./src/paraglide --strategy globalVariable baseLocale --no-emit-readme --no-emit-prettier-ignore --silent"
   },
   "devDependencies": {

@@ -11,6 +11,17 @@ Taktloft shows a song in one of two views. Switch with the **Page view** button 
 <kbd>V</kbd>; Taktloft remembers your choice for the next time. The bar you are working on
 stays in view when you switch.
 
+## Scrolling
+
+Scroll with the mouse wheel: sideways in the horizontal view, up and down in the page view
+(<kbd>Shift</kbd>+wheel scrolls up and down in the horizontal view, <kbd>Ctrl</kbd>+wheel zooms).
+Scrollbars at the right and bottom edge of the score show where you are in the song; they
+appear only when the song doesn't fit the window. Drag a bar's handle, or click beside it to
+move by almost a screen. A scrollbar you have tabbed to also takes the arrow keys,
+<kbd>Page Up</kbd>/<kbd>Page Down</kbd>, <kbd>Home</kbd> and <kbd>End</kbd>.
+
+While the song plays you can scroll freely; see [Scroll while it plays](/getting-started/play/#scroll-while-it-plays).
+
 ## Horizontal view
 
 The whole song is one long line, scrolled sideways with the mouse wheel. Every bar has the

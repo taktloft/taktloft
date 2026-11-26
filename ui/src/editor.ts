@@ -544,8 +544,10 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
       } else if (event.shiftKey || view.isPage) {
         view.scrollBy(0, (event.deltaY * pixels) / view.scale);
+        view.userScrolled();
       } else {
         view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
+        view.userScrolled();
       }
     },
     { passive: false },

@@ -67,6 +67,7 @@ import {
   type SongTabs,
   sourceName,
 } from "./transport";
+import { installScoreScrolling } from "./scrollbars";
 import { ScoreView } from "./view";
 
 setLanguage(navigator.language);
@@ -216,6 +217,8 @@ installShortcuts(dock, app);
 
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
+// Scrollbars over the score and the "Follow playback" button.
+installScoreScrolling(view);
 
 // Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
@@ -409,6 +412,8 @@ async function togglePlay(): Promise<void> {
     return;
   }
   playing = true;
+  // Starting playback follows it again, also after the user scrolled away.
+  view.following = true;
   app.set("playback", { playing: true, speed: Number(speedSelect.value) });
   showPlayback(null);
   void follow();

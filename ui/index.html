@@ -72,6 +72,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
     <div id="score-holder" hidden>
       <canvas id="score" tabindex="0"></canvas>
       <div id="drop-overlay" hidden></div>
+      <!-- Overlay scrollbars and the follow button (src/scrollbars.ts). -->
+      <div id="score-scroll-x" class="score-scrollbar" role="scrollbar" aria-controls="score" aria-orientation="horizontal" tabindex="0" hidden><div class="thumb"></div></div>
+      <div id="score-scroll-y" class="score-scrollbar" role="scrollbar" aria-controls="score" aria-orientation="vertical" tabindex="0" hidden><div class="thumb"></div></div>
+      <button id="follow-playback" hidden></button>
     </div>
     <footer id="statusbar">
       <span id="status"></span>

@@ -138,6 +138,11 @@ export class ScoreView {
   playhead: number | null = null;
   /** The master bar playback is in (the page view finds the system from it). */
   playheadBar = 0;
+  /** Whether the view scrolls with the playhead. Any scroll by the user during playback turns
+   * it off (the "Follow playback" button and starting playback turn it on again). */
+  following = true;
+  /** Called after each frame drawn (the scrollbars and the follow button show the camera). */
+  private readonly cameraListeners = new Set<() => void>();
   /** The system width (staff spaces) the page view was last cut for. */
   private pageWidth = 0;
   private relayoutTimer: ReturnType<typeof setTimeout> | undefined;
@@ -688,7 +693,14 @@ export class ScoreView {
     this.drawCursor();
     this.drawPlayhead();
     this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay);
+    for (const listener of this.cameraListeners) listener();
     if (missing) this.fetchMissing();
+  }
+
+  /** Calls `listener` after every frame drawn: the camera may have moved. */
+  onCamera(listener: () => void): () => void {
+    this.cameraListeners.add(listener);
+    return () => this.cameraListeners.delete(listener);
   }
 
   /** The rubber band and the ghost of a note being dragged. */
@@ -1028,14 +1040,48 @@ export class ScoreView {
 
   /** Playback is at `x` staff spaces from the start of the system of master bar `bar`. */
   setPlayhead(x: number, bar: number): void {
+    // Playback (re)started: the view follows it again.
+    if (this.playhead === null) this.following = true;
     this.playhead = x;
     this.playheadBar = bar;
   }
 
-  /** Scrolls so the playhead stays in view: when it nears the right edge (or is out of
-   * view), it moves to a fifth of the width from the left. */
-  followPlayhead(): void {
+  /** The user scrolled: during playback the view stops following the playhead. */
+  userScrolled(): void {
+    if (this.playhead === null || !this.following) return;
+    this.following = false;
+    this.requestDraw();
+  }
+
+  /** Follows the playhead again and scrolls to it at once (the "Follow playback" button). */
+  followAgain(): void {
+    this.following = true;
     if (this.playhead === null) return;
+    if (this.isPage) {
+      this.y = Math.max(0, this.systemTop(this.systemOf(this.playheadBar)) - 3);
+      this.clampScroll();
+    } else {
+      this.x = this.playhead - this.widthInStaffSpaces * 0.2;
+    }
+    this.requestDraw();
+  }
+
+  /** Whether the playhead is on screen (false when stopped). */
+  playheadInView(): boolean {
+    if (this.playhead === null) return false;
+    const visible = this.canvas.clientHeight / this.scale;
+    if (this.isPage) {
+      const top = this.systemTop(this.systemOf(this.playheadBar));
+      return top + (this.system?.height ?? 0) > this.y && top < this.y + visible;
+    }
+    return this.playhead >= this.x && this.playhead <= this.x + this.widthInStaffSpaces;
+  }
+
+  /** Scrolls so the playhead stays in view: when it nears the right edge (or is out of
+   * view), it moves to a fifth of the width from the left. Not while the user has scrolled
+   * away (`following` is off). */
+  followPlayhead(): void {
+    if (this.playhead === null || !this.following) return;
     if (this.isPage) {
       // The playing system stays in view: when it leaves, it moves to near the top.
       const top = this.systemTop(this.systemOf(this.playheadBar));
@@ -1423,7 +1469,15 @@ export class ScoreView {
     }
   }
 
+  /** Scrolls the cursor into view. A scroll this makes during playback (the cursor keys, an
+   * edit) is the user's: the view stops following the playhead. */
   scrollToCursor(): void {
+    const [x, y] = [this.x, this.y];
+    this.scrollCursorIntoView();
+    if (this.x !== x || this.y !== y) this.userScrolled();
+  }
+
+  private scrollCursorIntoView(): void {
     const cursor = this.cursor;
     const column = cursor && this.columns.get(cursor.column);
     if (!cursor || !column) return;
@@ -1482,6 +1536,39 @@ export class ScoreView {
     }
     this.clampScroll();
     this.requestDraw();
+  }
+
+  /** Scrolls to world position (x, y), within the same limits as `scrollBy`. */
+  scrollTo(x: number, y: number): void {
+    this.scrollBy(x - this.x, y - this.y);
+  }
+
+  /**
+   * What a scrollbar shows on one axis, in staff spaces: the extent scrolled through (the
+   * content, widened to include the view where it is beyond it), the visible size and where the
+   * view starts. Null when everything fits (no scrollbar), and always for the page view's
+   * horizontal axis (its systems fill the width).
+   */
+  scrollExtent(axis: "x" | "y"): { start: number; end: number; size: number; position: number } | null {
+    if (!this.system) return null;
+    let start: number;
+    let end: number;
+    let size: number;
+    let position: number;
+    if (axis === "x") {
+      if (this.isPage) return null;
+      size = this.widthInStaffSpaces;
+      position = this.x;
+      start = Math.min(-2, position);
+      end = Math.max((this.offsets[this.offsets.length - 1] ?? 0) + 2, position + size);
+    } else {
+      size = this.canvas.clientHeight / this.scale;
+      position = this.y;
+      start = Math.min(0, position);
+      end = Math.max(this.contentHeight(), position + size);
+    }
+    if (end - start <= size + 0.01 || size <= 0) return null;
+    return { start, end, size, position };
   }
 
   /** Keeps the vertical scroll inside the content. */
