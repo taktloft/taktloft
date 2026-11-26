@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The score has scrollbars: drag them, click beside the handle, or use the keys once one has the
+  focus. They show only when the song doesn't fit ([Scrolling](/getting-started/views/#scrolling)).
+- You can scroll freely while the song plays; a **Follow playback** button brings the view back
+  to the play cursor ([Scroll while it plays](/getting-started/play/#scroll-while-it-plays)).
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).

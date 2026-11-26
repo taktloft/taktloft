@@ -11,6 +11,18 @@ Taktloft zeigt einen Song in einer von zwei Ansichten. Wechsle mit dem Knopf
 **Seitenansicht** in der Transportleiste oder mit <kbd>V</kbd>; Taktloft merkt sich deine Wahl für das nächste Mal.
 Der Takt, an dem du arbeitest, bleibt beim Wechseln im Bild.
 
+## Scrollen
+
+Du scrollst mit dem Mausrad: in der horizontalen Ansicht seitwärts, in der Seitenansicht nach
+oben und unten (<kbd>Umschalt</kbd>+Mausrad scrollt in der horizontalen Ansicht nach oben und
+unten, <kbd>Strg</kbd>+Mausrad zoomt). Bildlaufleisten am rechten und unteren Rand der Noten
+zeigen, wo im Song du bist; sie erscheinen nur, wenn der Song nicht ins Fenster passt. Zieh den
+Griff einer Leiste, oder klicke daneben, um fast einen Bildschirm weiterzuspringen. Eine
+Leiste, zu der du mit <kbd>Tab</kbd> gegangen bist, nimmt auch die Pfeiltasten,
+<kbd>Bild auf</kbd>/<kbd>Bild ab</kbd>, <kbd>Pos1</kbd> und <kbd>Ende</kbd>.
+
+Während der Song spielt, kannst du frei scrollen; siehe [Scrollen beim Abspielen](/de/getting-started/play/#scrollen-beim-abspielen).
+
 ## Horizontale Ansicht
 
 Der ganze Song ist eine lange Zeile, die du mit dem Mausrad seitwärts bewegst. Jeder Takt hat

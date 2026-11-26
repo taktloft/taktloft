@@ -20,6 +20,14 @@ sind zu hören. Die Anzeige neben dem Abspielknopf zeigt, welcher Takt gerade sp
 Schläge); hält der Song an, zeigt sie wieder den Takt des Cursors, mit Tempo, Taktart und Tonart
 dort.
 
+### Scrollen beim Abspielen
+
+Während der Song spielt, kannst du überallhin scrollen: mit dem Mausrad, den Bildlaufleisten
+oder den Pfeiltasten. Die Ansicht bleibt dann, wo du sie hingestellt hast, und unten rechts
+über den Noten erscheint der Knopf **Wiedergabe folgen**. Ein Klick darauf springt zurück zur
+bernsteinfarbenen Linie, und die Ansicht scrollt wieder mit der Musik mit. Startest du das
+Abspielen neu, folgt die Ansicht ebenfalls wieder.
+
 ## Üben
 
 Neben dem Knopf **Abspielen**:

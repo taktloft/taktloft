@@ -19,6 +19,13 @@ The display next to the Play button shows which bar is playing (and the beats of
 count-in); when the song stops it shows the cursor's bar again, with the tempo, time signature
 and key there.
 
+### Scroll while it plays
+
+While the song plays you can scroll anywhere: with the mouse wheel, the scrollbars or the
+cursor keys. The view then stays where you put it, and a **Follow playback** button appears at
+the bottom right of the score. Click it to jump back to the amber line and scroll along with
+the music again. Starting playback again also follows it again.
+
 ## Practise
 
 Next to the **Play** button:
