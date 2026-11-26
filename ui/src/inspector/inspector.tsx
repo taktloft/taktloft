@@ -19,6 +19,7 @@ import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { type PanelDefinition, type PanelProps, type SectionDefinition, sections } from "../shell/registry";
 import { matchesCommand } from "../shortcuts";
+import { whenIdle } from "./edit-sections";
 import { registerBuiltinSections } from "./sections";
 
 export type EditTab = "note" | "bar" | "track" | "song";
@@ -98,11 +99,16 @@ function Section(props: { app: AppStore; def: SectionDefinition }): JSX.Element 
   );
 }
 
-/** The cursor's level: whole bars selected, or a note (or beats). Null without a cursor. */
+/** The cursor's level: whole bars selected, or a note (or beats). Null without a cursor, or
+ *  while the cursor's bar isn't loaded yet. */
 function cursorLevel(): EditTab | null {
-  const target = editorApi().target();
-  if (!target) return null;
-  return "selection" in target && target.selection.wholeBars ? "bar" : "note";
+  try {
+    const target = editorApi().target();
+    if (!target) return null;
+    return "selection" in target && target.selection.wholeBars ? "bar" : "note";
+  } catch {
+    return null;
+  }
 }
 
 let following = false;
@@ -115,10 +121,15 @@ function followCursorLevel(): void {
   let level: EditTab | null = null;
   try {
     level = cursorLevel();
+    // Once typing pauses, as the inspection does: never in a keystroke's way (plan §5.1).
+    let cancel: (() => void) | undefined;
     editorApi().onTargetChange(() => {
-      const now = cursorLevel();
-      if (now !== null && level !== null && now !== level) showEditTab(now);
-      if (now !== null) level = now;
+      cancel?.();
+      cancel = whenIdle(() => {
+        const now = cursorLevel();
+        if (now !== null && level !== null && now !== level) showEditTab(now);
+        if (now !== null) level = now;
+      });
     });
   } catch {
     // No editor yet (a test page): the tab stays where it is.
