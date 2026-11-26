@@ -1435,8 +1435,7 @@ fn load(state: &AppState) -> (Workspace, Tabs, Option<player::SongKey>) {
         *last = dir.last_session();
     }
     let options = &state.options;
-    let demo =
-        options.demo || options.bench_keys > 0 || options.bench_ipc || options.keyboard_test;
+    let demo = options.demo || options.bench_keys > 0 || options.bench_ipc || options.keyboard_test;
     let Some(path) = &options.file else {
         if demo {
             let demo = Workspace::demo(session);
