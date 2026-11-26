@@ -69,11 +69,29 @@ function findLeaf(node: GridNode, id: string): GridNode | undefined {
   return undefined;
 }
 
+type SerializedPopout = NonNullable<SerializedDockview["popoutGroups"]>[number];
+type GroupData = { id: string; views: string[]; activeView?: string };
+
+/** The leaves of a grid, in order. */
+function leaves(node: GridNode): GroupData[] {
+  if (node.type === "leaf") return [node.data as GroupData];
+  return (node.data as GridNode[]).flatMap(leaves);
+}
+
+/** All panels of a window as one group of tabs: a window can hold up to four groups (#105). */
+function popoutPanels(popout: SerializedPopout): GroupData | undefined {
+  if (popout.data) return { ...popout.data, views: [...popout.data.views] };
+  const groups = popout.grid ? leaves(popout.grid.root as GridNode) : [];
+  if (groups.length === 0) return undefined;
+  return { id: groups[0].id, views: groups.flatMap((g) => g.views), activeView: groups[0].activeView };
+}
+
 /**
  * Pop-out groups go back into the main window. While a panel is in a window, dockview keeps
- * its old place in the grid as a hidden, empty group (`gridReferenceGroup`); the panels return
- * there, as when the window closes. Without that place (an older layout), they float.
- * Without this, the hidden group would come back as an empty area next to the score.
+ * its old place in the grid (`gridReferenceGroup`; a hidden, empty group if the whole group
+ * went); the panels return there, as when the window closes, as tabs. Without that place (an
+ * older layout), they float. Without this, the hidden group would come back as an empty area
+ * next to the score.
  */
 function returnPopouts(data: SerializedDockview): SerializedDockview {
   const { popoutGroups, ...rest } = data;
@@ -82,19 +100,22 @@ function returnPopouts(data: SerializedDockview): SerializedDockview {
   const grid = structuredClone(rest.grid);
   const floatingGroups = [...(rest.floatingGroups ?? [])];
   const unplaced = popoutGroups.filter((popout) => {
+    const panels = popoutPanels(popout);
+    if (!panels) return false;
     const leaf = popout.gridReferenceGroup ? findLeaf(grid.root as GridNode, popout.gridReferenceGroup) : undefined;
     const group = leaf?.data as { views: string[]; activeView?: string } | undefined;
-    if (!leaf || !group || group.views.length > 0 || !popout.data) return true;
-    group.views = [...popout.data.views];
-    group.activeView = popout.data.activeView;
+    if (!leaf || !group) return true;
+    // Its old place may hold other panels (only the one panel went into the window): a tab there.
+    group.views = [...group.views, ...panels.views.filter((id) => !group.views.includes(id))];
+    group.activeView = panels.activeView ?? group.activeView;
     leaf.visible = true;
     return false;
   });
   unplaced.forEach((popout, n) => {
     const box = popout.position;
+    const panels = popoutPanels(popout)!;
     floatingGroups.push({
-      ...(popout.data ? { data: popout.data } : {}),
-      ...(popout.grid ? { grid: popout.grid } : {}),
+      data: panels,
       // The window's place on the screen means nothing inside the window: keep its size only.
       position: {
         left: FLOATING_FALLBACK.left + n * 24,

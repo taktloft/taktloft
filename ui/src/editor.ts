@@ -9,13 +9,16 @@
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
-import { EDIT_KEEP_FRET, EditCode, encodeSelection, type Id, type PasteOptions, sameId } from "./protocol";
-import { popoutKeyHandlers } from "./shell/popout";
+import { EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./protocol";
+import { popoutCaptureHandlers, popoutKeyHandlers } from "./shell/popout";
 import type { CopyResult, Transport } from "./transport";
-import { DIGIT_WINDOW_MS, type Pos, type ScoreView } from "./view";
+import { DIGIT_WINDOW_MS, type ScoreView, type SelectedNote } from "./view";
 
 export interface EditorHooks {
+  /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
   togglePlay(): void;
+  /** Ctrl+Space: plays from the start of the song, or stops (back to where the play started). */
+  playOrStop(): void;
   toggleLoop(): void;
   toggleView(): void;
   chooseSong(): void;
@@ -35,6 +38,11 @@ export interface EditorHooks {
   chordFromNotes(): void;
   /** Opens the lyrics entry at the cursor. */
   enterLyrics(): void;
+  /** Opens the bend editor for the note at the cursor (or the selected notes). */
+  editBend(): void;
+  /** Whether no song is open (the start page): only the keys for a new song and the open
+   * dialog do something then. */
+  noSong?(): boolean;
 }
 
 /** What the palette and the inspector can do with the editor. */
@@ -72,6 +80,8 @@ const CODES: Record<string, EditCode> = {
   Paste: EditCode.Paste,
   ClearSelection: EditCode.ClearSelection,
   Duplicate: EditCode.Duplicate,
+  ShiftString: EditCode.ShiftString,
+  Transpose: EditCode.Transpose,
 };
 
 /** The commands that work on the selected beats when there is a selection. */
@@ -91,6 +101,8 @@ const ON_SELECTION = new Set<EditCode>([
   EditCode.SetDynamic,
   EditCode.DeleteBars,
   EditCode.ClearSelection,
+  EditCode.ShiftString,
+  EditCode.Transpose,
 ]);
 
 /** What the user is told when a command did nothing (code of the engine's `Problem`). */
@@ -146,6 +158,10 @@ export function problemText(code: number, detail: string): string {
       return m.problemNotesDropped({ detail });
     case 25:
       return m.problemNotesShifted({ detail });
+    case 26:
+      return m.problemNoStringThere();
+    case 27:
+      return m.problemNoPitch();
     default:
       return m.problemUnknown({ code: String(code) });
   }
@@ -153,6 +169,17 @@ export function problemText(code: number, detail: string): string {
 
 /** A drag of less than this many pixels is a click. */
 const DRAG_PIXELS = 4;
+
+/** Alt held, and not as part of AltGr (which Windows sends as Ctrl+Alt): Alt+drag selects
+ * single notes (issue #104). */
+function altHeld(event: MouseEvent): boolean {
+  return event.altKey && !event.ctrlKey && !event.getModifierState("AltGraph");
+}
+
+/** Ctrl (Cmd on a Mac) held without Alt: Ctrl+drag on a note moves it. */
+function moveHeld(event: MouseEvent): boolean {
+  return (event.ctrlKey || event.metaKey) && !event.altKey;
+}
 
 export function installEditor(view: ScoreView, transport: Transport, hooks: EditorHooks): EditorHandle {
   const canvas = view.canvas;
@@ -341,6 +368,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "play":
         hooks.togglePlay();
         break;
+      case "playOrStop":
+        hooks.playOrStop();
+        break;
       case "open":
         hooks.chooseSong();
         break;
@@ -363,6 +393,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         if (action.id === "drumGrid") hooks.drumGrid();
         else if (action.id === "chordFromNotes") hooks.chordFromNotes();
         else if (action.id === "enterLyrics") hooks.enterLyrics();
+        else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
         break;
     }
@@ -375,10 +406,11 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (tag === "INPUT" || tag === "SELECT" || tag === "TEXTAREA") return;
     // A dialog (paste special) has its own keys.
     if ((event.target as Element | null)?.closest?.("dialog")) return;
-    // Space and Enter on a focused button press that button, nothing else.
-    if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
+    // Enter on a focused button presses that button, nothing else (Space plays: playbackKey).
+    if (tag === "BUTTON" && event.key === "Enter") return;
     const action = resolve(event);
     if (!action) return;
+    if (hooks.noSong?.() && action.kind !== "newSong" && action.kind !== "open") return;
     event.preventDefault();
     if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
     else perform(action, event.timeStamp);
@@ -386,11 +418,42 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   window.addEventListener("keydown", handleKey);
   popoutKeyHandlers.push(handleKey);
 
+  /** Space and Ctrl+Space always play, pause and stop (#112), whatever has the focus: they
+   * are taken before a focused button, checkbox, slider or panel sees them (in the capture
+   * phase), so a button clicked with the mouse doesn't press again on the next Space. Enter
+   * still presses the focused button. Not while typing text, in an open menu or a dialog. */
+  let spaceTaken = false;
+  function playbackKey(event: KeyboardEvent): void {
+    if (event.key !== " ") return;
+    const target = event.target as HTMLElement | null;
+    if (typesText(target) || target?.closest?.('[role="menu"], dialog')) return;
+    if (event.type === "keyup") {
+      // The keyup of a Space taken on keydown must not press a focused button either.
+      if (spaceTaken) {
+        spaceTaken = false;
+        event.preventDefault();
+        event.stopPropagation();
+      }
+      return;
+    }
+    const action = resolve(event);
+    if (action?.kind !== "play" && action?.kind !== "playOrStop") return;
+    event.preventDefault();
+    event.stopPropagation();
+    spaceTaken = true;
+    if (!event.repeat) perform(action, event.timeStamp);
+  }
+  window.addEventListener("keydown", playbackKey, true);
+  window.addEventListener("keyup", playbackKey, true);
+  popoutCaptureHandlers.push(playbackKey);
+
   // ---- Mouse ---------------------------------------------------------------------------------
 
+  type HitResult = NonNullable<ReturnType<ScoreView["hit"]>>;
   type Gesture =
-    | { kind: "note"; x: number; y: number; hit: NonNullable<ReturnType<ScoreView["hit"]>>; shift: boolean; dragging: boolean }
-    | { kind: "band"; x: number; y: number; dragging: boolean };
+    | { kind: "note"; x: number; y: number; hit: HitResult; dragging: boolean }
+    /** `free`: Alt, only the notes in the rectangle; `add`: Shift+Alt, to the notes selected. */
+    | { kind: "band"; x: number; y: number; dragging: boolean; free: boolean; add: boolean; hit: HitResult | null };
   let gesture: Gesture | null = null;
 
   const point = (event: MouseEvent): [number, number] => {
@@ -398,25 +461,36 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     return [event.clientX - rect.left, event.clientY - rect.top];
   };
 
+  /** The note of a hit as a note of a selection. */
+  const selectedNote = (hit: HitResult): SelectedNote | null =>
+    hit.note
+      ? { id: hit.note.id, pos: { column: hit.cursor.column, bar: hit.cursor.bar, beat: hit.cursor.beat }, staff: hit.cursor.staff }
+      : null;
+
   canvas.addEventListener("mousedown", (event) => {
     if (event.button !== 0) return;
     flushDrumDigit();
     const [x, y] = point(event);
     canvas.focus();
     const hit = view.hit(x, y);
-    if (event.shiftKey) {
+    const free = altHeld(event);
+    if (free) event.preventDefault();
+    if (event.shiftKey && !free) {
       // Shift+click: the selection grows from where the cursor (or the selection) started.
       const anchor = view.anchorInfo();
       if (hit) view.setCursor(hit.cursor);
       if (anchor) view.extendSelection(anchor);
       return;
     }
+    const add = free && event.shiftKey;
     if (hit) view.setCursor(hit.cursor);
-    if (!view.looping) view.clearSelection();
+    if (!view.looping && !add) view.clearSelection();
     view.requestDraw();
-    gesture = hit?.note
-      ? { kind: "note", x, y, hit, shift: false, dragging: false }
-      : { kind: "band", x, y, dragging: false };
+    // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
+    gesture =
+      hit?.note && moveHeld(event)
+        ? { kind: "note", x, y, hit, dragging: false }
+        : { kind: "band", x, y, dragging: false, free, add, hit };
   });
 
   window.addEventListener("mousemove", (event) => {
@@ -427,7 +501,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (gesture.kind === "note") {
       view.ghost = { x, y };
     } else {
-      view.band = { x0: gesture.x, y0: gesture.y, x1: x, y1: y };
+      view.band = { x0: gesture.x, y0: gesture.y, x1: x, y1: y, free: gesture.free };
     }
     view.requestDraw();
   });
@@ -438,17 +512,20 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     view.ghost = null;
     view.band = null;
     if (!current?.dragging) {
+      // Alt+click on a note selects it; Shift+Alt+click adds it or takes it out.
+      const note = current?.kind === "band" && current.free && current.hit ? selectedNote(current.hit) : null;
+      if (note && current?.kind === "band") view.selectNotes([note], current.add, current.add);
       view.requestDraw();
       return;
     }
     const [x, y] = point(event);
     if (current.kind === "note") moveNote(current.hit, x, y, event.shiftKey);
-    else rubberBand(current.x, current.y, x, y);
+    else rubberBand({ x0: current.x, y0: current.y, x1: x, y1: y, free: current.free }, current.add);
     view.requestDraw();
   });
 
   /** Drops a dragged note on a place: another string of its beat, or another beat. */
-  function moveNote(from: NonNullable<ReturnType<ScoreView["hit"]>>, x: number, y: number, keepFret: boolean): void {
+  function moveNote(from: HitResult, x: number, y: number, keepFret: boolean): void {
     const target = view.hit(x, y);
     const note = from.note;
     if (!target || !note || target.cursor.staff !== from.cursor.staff) return;
@@ -475,46 +552,19 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     );
   }
 
-  /** Selects the staves a dragged rectangle touches, from the first beat in it to the last. */
-  function rubberBand(x0: number, y0: number, x1: number, y1: number): void {
-    const system = view.system;
-    if (!system) return;
-    const [left, right] = [Math.min(x0, x1), Math.max(x0, x1)];
-    const [top, bottom] = [Math.min(y0, y1), Math.max(y0, y1)];
-    const scale = view.scale;
-    const worldTop = view.y + top / scale;
-    const worldBottom = view.y + bottom / scale;
-    // The staves whose band the rectangle touches (the horizontal view has one system).
-    const touched = new Set<number>();
-    const systemTop = view.isPage ? view.systemTop(Math.max(0, Math.floor((worldTop - 2) / view.pitch))) : 0;
-    for (const staff of system.staves) {
-      const staffTop = systemTop + staff.top - 1;
-      const staffBottom = systemTop + staff.top + (staff.lines - 1) * staff.lineSpacing + 1;
-      if (staffBottom >= worldTop && staffTop <= worldBottom) touched.add(staff.model);
+  /** Selects what a dragged rectangle covers: the beats from the first in it to the last, on
+   * every staff it touches, or (free, Alt) only the notes inside it. */
+  function rubberBand(band: { x0: number; y0: number; x1: number; y1: number; free: boolean }, add: boolean): void {
+    const area = view.bandArea(band);
+    if (!area) return;
+    if (band.free) {
+      view.selectNotes(view.bandNotes(area), add);
+      return;
     }
-    if (touched.size === 0) return;
-    const worldLeft = view.x + left / scale;
-    const worldRight = view.x + right / scale;
-    let first: Pos | null = null;
-    let last: Pos | null = null;
-    const [from, to] = view.visibleColumns();
-    for (let c = from; c <= to; c++) {
-      const column = view.columns.get(c);
-      if (!column) continue;
-      const base = view.columnX(c);
-      for (const beat of [...column.beats].sort((a, b) => a.x - b.x)) {
-        if (!touched.has(beat.staff)) continue;
-        const bx = base + beat.x;
-        if (bx < worldLeft || bx > worldRight) continue;
-        const pos = { column: c, bar: column.bars[beat.bar].id as Id, beat: beat.id };
-        first ??= pos;
-        last = pos;
-      }
-    }
-    if (!first || !last) return;
-    view.selectRange(first, last, [Math.min(...touched), Math.max(...touched)]);
+    const beats = view.bandBeats(area);
+    if (!beats || !area.staves) return;
+    view.selectRange(beats[0], beats[1], area.staves);
   }
-
 
   canvas.addEventListener("dblclick", (event) => {
     const [x, y] = point(event);
@@ -544,8 +594,10 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
       } else if (event.shiftKey || view.isPage) {
         view.scrollBy(0, (event.deltaY * pixels) / view.scale);
+        view.userScrolled();
       } else {
         view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
+        view.userScrolled();
       }
     },
     { passive: false },
@@ -568,3 +620,13 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   };
 }
 
+/** Whether keys typed at `target` are text: a text field (not a button, checkbox, radio or
+ * slider), a text area or editable content. `tagName`, not instanceof: the target may belong
+ * to a pop-out window (another realm). */
+function typesText(target: HTMLElement | null): boolean {
+  if (!target?.tagName) return false;
+  if (target.isContentEditable || target.tagName === "TEXTAREA") return true;
+  if (target.tagName !== "INPUT") return false;
+  const type = (target as HTMLInputElement).type;
+  return !["button", "checkbox", "radio", "range", "color", "submit", "reset", "image", "file"].includes(type);
+}

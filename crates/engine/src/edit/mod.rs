@@ -30,8 +30,10 @@
 //!
 //! Selection (also in updates and in `copy`): `id start bar, id start beat (FF = bar start),
 //! id end bar, id end beat (FF = bar end; inclusive), u8 voices mask, u8 flags (1 = whole
-//! bars), u16 staff count, u16 piece count (0 = all), u16 0, staff count × id, piece count ×
-//! u16, zero padding to a multiple of four`.
+//! bars), u16 staff count, u16 piece count (0 = all), u16 note count (0 = all), staff count ×
+//! id, piece count × u16, note count × id, zero padding to a multiple of four`. With notes, only
+//! those notes are selected (a selection of single notes, issue #104): note commands change only
+//! them, beat commands the beats that hold them.
 //!
 //! MoveTarget: `id bar, id beat (FF = end slot), u8 voice, u8 string, u8 fret, u8 0`.
 //!
@@ -58,6 +60,7 @@ mod selection;
 mod targets;
 #[cfg(test)]
 mod tests;
+mod transpose;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
@@ -115,12 +118,18 @@ pub enum EditCode {
     SetLyric = 28,
     /// Spreads the text over the sung beats from the cursor on, on lyric line `a`.
     PasteLyrics = 29,
+    /// Moves the notes to the next higher (`b` = 0) or lower (`b` = 1) string, keeping their
+    /// pitch (`transpose.rs`).
+    ShiftString = 30,
+    /// Transposes the notes by `a` semitones, up (`b` = 0) or down (`b` = 1)
+    /// (`transpose.rs`).
+    Transpose = 31,
 }
 
 impl EditCode {
     pub fn from_u8(code: u8) -> Option<EditCode> {
         use EditCode::*;
-        const ALL: [EditCode; 29] = [
+        const ALL: [EditCode; 31] = [
             SetFret,
             RemoveNote,
             Undo,
@@ -150,6 +159,8 @@ impl EditCode {
             SectionDuplicate,
             SetLyric,
             PasteLyrics,
+            ShiftString,
+            Transpose,
         ];
         usize::from(code)
             .checked_sub(1)
@@ -191,6 +202,9 @@ pub struct Selection {
     pub voices: u8,
     /// Drum pieces (indices of the kit); `None`: all.
     pub pieces: Option<Vec<u16>>,
+    /// Only these notes (by ID); `None`: every note of the selected beats. Beat commands work
+    /// on the beats that hold one of them.
+    pub notes: Option<Vec<Id>>,
     pub whole_bars: bool,
 }
 
@@ -294,6 +308,11 @@ pub enum Problem {
     /// A paste into another instrument moved notes by octaves to bring them into the
     /// instrument's range (the detail is how many).
     NotesShifted = 25,
+    /// A note can't move to the next string: there is none, or the fret would be out of
+    /// range.
+    NoStringThere = 26,
+    /// Drum notes have no pitch to transpose or to move to another string.
+    NoPitch = 27,
 }
 
 /// What a command did.
@@ -355,6 +374,7 @@ pub(crate) fn perform(
         Duplicate | SectionMove | SectionDelete | SectionDuplicate => {
             arranger::perform(doc, command)
         }
+        ShiftString | Transpose => doc.group(|doc| transpose::perform(doc, command)),
     }
 }
 
@@ -426,12 +446,16 @@ pub fn encode_selection(selection: &Selection, out: &mut Vec<u8>) {
     out.extend_from_slice(&(selection.staves.len() as u16).to_le_bytes());
     let pieces = selection.pieces.as_deref().unwrap_or(&[]);
     out.extend_from_slice(&(pieces.len() as u16).to_le_bytes());
-    out.extend_from_slice(&[0, 0]);
+    let notes = selection.notes.as_deref().unwrap_or(&[]);
+    out.extend_from_slice(&(notes.len() as u16).to_le_bytes());
     for &staff in &selection.staves {
         put_id(out, Some(staff));
     }
     for &piece in pieces {
         out.extend_from_slice(&piece.to_le_bytes());
+    }
+    for &note in notes {
+        put_id(out, Some(note));
     }
     while !(out.len() - start).is_multiple_of(4) {
         out.push(0);
@@ -448,7 +472,7 @@ fn read_selection(r: &mut Reader) -> Option<Selection> {
     let flags = r.u8()?;
     let staff_count = usize::from(r.u16()?);
     let piece_count = usize::from(r.u16()?);
-    r.u16()?;
+    let note_count = usize::from(r.u16()?);
     let mut staves = Vec::with_capacity(staff_count);
     for _ in 0..staff_count {
         staves.push(r.some_id()?);
@@ -456,6 +480,10 @@ fn read_selection(r: &mut Reader) -> Option<Selection> {
     let mut pieces = Vec::with_capacity(piece_count);
     for _ in 0..piece_count {
         pieces.push(r.u16()?);
+    }
+    let mut notes = Vec::with_capacity(note_count);
+    for _ in 0..note_count {
+        notes.push(r.some_id()?);
     }
     while !(r.at - start).is_multiple_of(4) {
         r.u8()?;
@@ -468,6 +496,7 @@ fn read_selection(r: &mut Reader) -> Option<Selection> {
         staves,
         voices,
         pieces: (piece_count > 0).then_some(pieces),
+        notes: (note_count > 0).then_some(notes),
         whole_bars: flags & 1 != 0,
     })
 }

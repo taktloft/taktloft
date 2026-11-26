@@ -956,6 +956,62 @@ impl Engine {
         Some(left + x0 + (x1 - x0) * fraction)
     }
 
+    /// Where beat `beat` starts in master bar `bar`: whole notes from the bar's start (for a
+    /// play from that beat). None if no staff that follows the master bars has the beat there
+    /// (a staff with its own bar lines, a beat that is gone).
+    pub fn beat_onset(&self, bar: usize, beat: model::Id) -> Option<f64> {
+        let score = self.document.score();
+        for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+            if !staff.regions.is_empty() {
+                continue;
+            }
+            for voice in &staff.bars.get(bar)?.voices {
+                let mut at = timing::Rational::ZERO;
+                for b in &voice.beats {
+                    if b.id == beat {
+                        return Some(at.to_f64());
+                    }
+                    at += b.bar_fill();
+                }
+            }
+        }
+        None
+    }
+
+    /// The beat of voice `voice` of staff `staff` that plays at `offset` whole notes into
+    /// master bar `bar`: the last one that starts at or before it (or the first, if none
+    /// does). None if the staff has no beats there or its own bar lines.
+    pub fn beat_at(
+        &self,
+        bar: usize,
+        offset: f64,
+        staff: model::Id,
+        voice: u8,
+    ) -> Option<model::Id> {
+        let score = self.document.score();
+        let staff = score
+            .tracks
+            .iter()
+            .flat_map(|t| &t.staves)
+            .find(|s| s.id == staff && s.regions.is_empty())?;
+        let voice = staff
+            .bars
+            .get(bar)?
+            .voices
+            .iter()
+            .find(|v| v.slot == voice)?;
+        let mut at = timing::Rational::ZERO;
+        let mut found = voice.beats.first()?.id;
+        for b in &voice.beats {
+            if at.to_f64() > offset + 1e-9 {
+                break;
+            }
+            found = b.id;
+            at += b.bar_fill();
+        }
+        Some(found)
+    }
+
     fn encode(
         &self,
         flags: u32,

@@ -27,12 +27,20 @@ a drum track as a grid: one row per drum piece, one column per step of the bar. 
 with the mixer along the bottom and comes up by itself the first time the cursor goes onto a
 drum staff. It follows the cursor's bar.
 
+Which drum track it shows picks itself. A song with one drum track needs no choice: the grid
+shows that track, whatever track the cursor is on, and names it. With several drum tracks, a
+**Track** drop-down lists them by name. It starts on the cursor's track if that is a drum
+track, else on the first one. Choosing a track moves the score's cursor to it, in the bar the
+cursor is in, and scrolls the score there. When the cursor moves onto another drum track in the
+score, the drop-down follows it. A song without a drum track shows a hint instead: add one with
+**Add track** in the [inspector](/getting-started/inspector/).
+
 - **Click** a cell to set a hit (at mf), click a set cell to clear it. The score changes at
   once, and each click is one undo step.
 - **Shift+click** sets a loud hit (f) with an accent.
 - The **mouse wheel** over a set cell, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the colour of the cell shows it.
-- The arrow keys move between the cells, <kbd>Space</kbd> or <kbd>Enter</kbd> press one,
+- The arrow keys move between the cells, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.
 - **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
   1/24. **Bars** shows one, two or four bars. Hits that are not on the chosen grid (a triplet

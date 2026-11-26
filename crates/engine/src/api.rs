@@ -64,6 +64,9 @@ pub struct SelectionJson {
     pub voices: u8,
     #[serde(default)]
     pub pieces: Option<Vec<u16>>,
+    /// Only these notes (a selection of single notes); absent: every note of the beats.
+    #[serde(default)]
+    pub notes: Option<Vec<IdText>>,
     #[serde(default)]
     pub whole_bars: bool,
 }
@@ -112,6 +115,11 @@ impl Target {
                     staves,
                     voices: s.voices,
                     pieces: s.pieces.clone(),
+                    notes: s
+                        .notes
+                        .as_ref()
+                        .map(|notes| notes.iter().map(IdText::id).collect::<Result<Vec<_>, _>>())
+                        .transpose()?,
                     whole_bars: s.whole_bars,
                 };
                 let cursor = CursorRef {
@@ -238,6 +246,10 @@ pub struct PartialNoteFx {
     /// A bend preset ([`crate::techniques`]: kind and amount), `null` for none.
     #[serde(default, deserialize_with = "double_option")]
     pub bend_preset: Option<Option<crate::techniques::PresetJson>>,
+    /// A bend curve as points `[offset %, hundredths of a whole tone]`, 2 to 4 of them
+    /// ([`crate::techniques::curve_from_points`]), `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    pub bend_points: Option<Option<Vec<[f32; 2]>>>,
     #[serde(default, deserialize_with = "double_option")]
     pub trill: Option<Option<u8>>,
     #[serde(default, deserialize_with = "double_option")]
@@ -259,6 +271,10 @@ pub struct PartialBeatFx {
     /// A whammy-bar preset ([`crate::techniques`]: kind and amount), `null` for none.
     #[serde(default, deserialize_with = "double_option")]
     pub whammy: Option<Option<crate::techniques::PresetJson>>,
+    /// A whammy-bar curve as points, like [`PartialNoteFx::bend_points`] (values negative
+    /// below the pitch), `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    pub whammy_points: Option<Option<Vec<[f32; 2]>>>,
 }
 
 /// A chord to add or to replace (`id` set). Strings are lowest first, `null` is a string that

@@ -6,19 +6,20 @@ title: Tastenkürzel
 description: Alle Tastenkürzel in Taktloft.
 ---
 
-Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.
+Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.
 
 ## In der Partitur
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>Leertaste</kbd> | Ab dem Takt des Cursors abspielen oder anhalten ([Mehr](/de/getting-started/play/)) |
-| <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund. Auf einer Schlagzeugzeile sind die Ziffern die General-MIDI-Schlagzeugnummer ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Leertaste</kbd> | Ab dem Schlag des Cursors abspielen; beim Abspielen: Pause, der Cursor bleibt, wo die Musik war ([Mehr](/de/getting-started/play/)) |
+| <kbd>Strg</kbd>+<kbd>Leertaste</kbd> | Ab dem Anfang des Songs abspielen; beim Abspielen: Stopp, zurück zur Stelle, an der das Abspielen begann ([Mehr](/de/getting-started/play/)) |
+| <kbd>0</kbd> … <kbd>9</kbd> | Bund der Note unter dem Cursor setzen oder dort eine Note einfügen. Zwei rasch getippte Ziffern ergeben einen zweistelligen Bund. Auf einem Schlagzeug-Notensystem sind die Ziffern die General-MIDI-Schlagzeugnummer ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Note unter dem Cursor löschen, oder die Noten der Auswahl ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>←</kbd> | Voriger Schlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>→</kbd> | Nächster Schlag; nach dem letzten Schlag eines nicht vollen Takts der Endplatz, an dem Tippen einen Schlag anfügt ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>↑</kbd> | Saite darüber, dann die Zeile darüber ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>↓</kbd> | Saite darunter, dann die Zeile darunter ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>↑</kbd> | Saite darüber, dann das Notensystem darüber ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>↓</kbd> | Saite darunter, dann das Notensystem darunter ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>←</kbd> | Voriger Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>→</kbd> | Nächster Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Pos1</kbd> | Erster Schlag des Takts ([Mehr](/de/how-to/enter-tab/)) |
@@ -27,11 +28,11 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>Ende</kbd> | Ende des Songs ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>←</kbd> | Auswahl um einen Schlag nach links erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl um einen Schlag nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Umschalt</kbd>+<kbd>↑</kbd> | Auswahl auf die Zeile darüber erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Auswahl auf die Zeile darunter erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Umschalt</kbd>+<kbd>↑</kbd> | Auswahl auf das Notensystem darüber erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Auswahl auf das Notensystem darunter erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> | Auswahl um einen Takt nach links erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl um einen Takt nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Zeilen ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
 | <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Mehr](/de/getting-started/views/)) |
@@ -47,32 +48,39 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>+</kbd> | Vergrößern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>-</kbd> | Verkleinern ([Mehr](/de/getting-started/settings/)) |
 | <kbd>Strg</kbd>+<kbd>0</kbd> | Zurück zur Standard-Notengröße ([Mehr](/de/getting-started/settings/)) |
-| <kbd>+</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>-</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>.</kbd> | Notenwert punktieren (nochmal: Punkt entfernen) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>+</kbd> | Notenwert um eine Stufe verkürzen ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>-</kbd> | Notenwert um eine Stufe verlängern ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>.</kbd> | Notenwert punktieren (nochmal: Punktierung entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>T</kbd> | Triole machen (nochmal: entfernen) ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>T</kbd> | Note an die vorige binden, oder diese Note kopieren und binden ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>T</kbd> | Haltebogen zur vorigen Note setzen, oder diese Note kopieren und mit Haltebogen verbinden ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>R</kbd> | Den Schlag zur Pause machen, oder am Endplatz eine Pause anfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Einfg</kbd> | Eine Pause vor dem Cursor einfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>Entf</kbd> | Den Schlag oder die ausgewählten Schläge löschen und die Lücke schließen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Einfg</kbd> | Einen leeren Takt vor dem Takt des Cursors einfügen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Entf</kbd> | Den Takt des Cursors oder die ausgewählten Takte löschen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> | Note auf die Saite darüber legen, gleiche Tonhöhe ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> | Note auf die Saite darunter legen, gleiche Tonhöhe ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> | Noten einen Halbton höher transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↓</kbd> | Noten einen Halbton tiefer transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↑</kbd> | Noten eine Oktave höher transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↓</kbd> | Noten eine Oktave tiefer transponieren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>1</kbd> | Stimme 1 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>2</kbd> | Stimme 2 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>3</kbd> | Stimme 3 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>4</kbd> | Stimme 4 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>P</kbd> | Palm Mute ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>I</kbd> | Ausklingen lassen ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>X</kbd> | Tote (gedämpfte) Note ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>G</kbd> | Geisternote ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>X</kbd> | Dead Note (gedämpfte Note) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>G</kbd> | Ghost Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>W</kbd> | Vibrato ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>H</kbd> | Hammer-on oder Pull-off zur nächsten Note ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>S</kbd> | Slide: Shift-Slide, dann Legato-Slide, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>B</kbd> | Ganzton-Bending ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Umschalt</kbd>+<kbd>B</kbd> | Bending der Note im Bending-Editor bearbeiten ([Mehr](/de/how-to/edit-bends/)) |
 | <kbd>A</kbd> | Akzent: Akzent, dann starker Akzent, dann keiner ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>O</kbd> | Natürliches Flageolett ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>L</kbd> | Liedtext eingeben: Silben eintippen, eine pro Note ([Mehr](/de/how-to/lyrics/)) |
-| <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Diagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
+| <kbd>C</kbd> | Akkord aus den Noten am Cursor (Name und Akkorddiagramm) ([Mehr](/de/how-to/chord-diagrams/)) |
 | <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>D</kbd> | Abschlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>U</kbd> | Aufschlag ([Mehr](/de/how-to/enter-tab/)) |
@@ -90,9 +98,9 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Durch die Spuren gehen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Nur diese Spur zeigen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Strg</kbd>+<kbd>Leertaste</kbd>, <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur dazunehmen oder wegnehmen ([Mehr](/de/getting-started/inspector/)) |
-| <kbd>Umschalt</kbd>+<kbd>Leertaste</kbd>, <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten dazunehmen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Eingabe</kbd> | Nur diese Spur zeigen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Strg</kbd>+<kbd>Eingabe</kbd> | Diese Spur dazunehmen oder wegnehmen ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Umschalt</kbd>+<kbd>Eingabe</kbd> | Die Spuren ab der zuletzt gewählten dazunehmen ([Mehr](/de/getting-started/inspector/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/getting-started/inspector/)) |
 
 ## Im Mixer
@@ -105,7 +113,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Am Fader: +6 dB, oder minus unendlich ([Mehr](/de/getting-started/play/)) |
 | <kbd>Eingabe</kbd> | Auf der Pegelzahl: einen Pegel in Dezibel tippen; Eingabe übernimmt, Esc bricht ab ([Mehr](/de/getting-started/play/)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | Am Pan-Regler: 5 % nach links oder rechts (Umschalt: 1 %); Entf zentriert ihn ([Mehr](/de/getting-started/play/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Auf den Tasten M und S: stumm, Solo ([Mehr](/de/getting-started/play/)) |
+| <kbd>Eingabe</kbd> | Auf den Tasten M und S: stumm, Solo ([Mehr](/de/getting-started/play/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/getting-started/play/)) |
 
 ## Bereiche
@@ -116,6 +124,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>F6</kbd> | Dasselbe für den Inspektor ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F8</kbd> | Dasselbe für das Mischpult ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F9</kbd> | Dasselbe für die Spurübersicht ([Mehr](/de/getting-started/panels/)) |
+| <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren; ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F4</kbd> | Dasselbe für die Automationsspuren ([Mehr](/de/how-to/automation/)) |
 | <kbd>F7</kbd> | Zwischen der Studio-Ansicht und der Fokus-Ansicht wechseln ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich verschieben, die Partitur eingeschlossen ([Mehr](/de/getting-started/panels/)) |
@@ -128,7 +137,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 |---|---|
 | <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Nächste oder vorige Gruppe von Tasten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Tasten einer Gruppe wechseln ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Die Taste drücken ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Eingabe</kbd> | Die Taste drücken ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-tab/)) |
 
 ## Im Schlagzeug-Raster
@@ -136,6 +145,6 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | Tasten | Was sie tun |
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Leertaste</kbd>, <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Lauterer oder leiserer Schlag ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-drums/)) |

@@ -3,7 +3,9 @@
 
 // Keyboard layouts (plan §5.5, complaint 7; ADR 0004): sends the key events that German
 // QWERTZ, French AZERTY and Russian layouts produce, through Chromium's input pipeline, and
-// checks what the score does. Needs `tools/devserver` with the demo song.
+// checks what the score does. Needs `tools/devserver` with the demo song. Also: + and - for
+// the note value (#114), the Alt keys that move and transpose notes, never from AltGr (#115),
+// and the browser keys and context menu the app blocks (#101).
 //
 //   node scripts/keyboard.mjs [URL]
 //
@@ -18,7 +20,7 @@ const browser = await chromium.launch({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const cdp = await page.context().newCDPSession(page);
 
@@ -46,8 +48,14 @@ const state = () =>
         if (note.string === v.cursor.string) fret = note.fret;
       }
     }
-    return { fret, zoom: v.zoom, canUndo: v.canUndo, voice: v.cursor?.voice ?? null, dirty: v.dirty };
-  });
+    return { fret, zoom: v.zoom, canUndo: v.canUndo, voice: v.cursor?.voice ?? null, dirty: v.dirty, string: v.cursor?.string ?? null };
+  }).then(async (now) => ({
+    ...now,
+    value: (await page.evaluate(() => window.taktloft.editorApi.inspect(true)))?.beats?.duration?.value ?? null,
+  }));
+
+const VALUES = ["long", "doubleWhole", "whole", "half", "quarter", "eighth", "sixteenth", "thirtySecond", "sixtyFourth"];
+const rank = (value) => VALUES.indexOf(value);
 
 // Click the first note of the first guitar's tab staff.
 const target = await page.evaluate(() => {
@@ -114,11 +122,86 @@ await check("Numpad 5 enters 5", async () => {
 // Editing keys (editor core): voices on Ctrl+1..4 by the physical key, rests, dots, ties.
 await check("Ctrl+2 edits voice 2", () => press("2", "Digit2", CTRL, 50), { voice: 1 });
 await check("AZERTY Ctrl+& (physical Digit1) edits voice 1", () => press("&", "Digit1", CTRL, 49), { voice: 0 });
-await check("QWERTZ + (its own key) lengthens without touching the fret", () => press("+", "BracketRight", 0, 187), { fret: 5 });
+// #114: + makes the note value shorter and - longer, as in Guitar Pro, on every + and - key.
+const value = (await state()).value;
+await check("QWERTZ + (its own key) shortens without touching the fret", () => press("+", "BracketRight", 0, 187), {
+  fret: 5,
+  value: (v) => rank(v) === rank(value) + 1,
+});
+await check("QWERTZ - (physical Slash) lengthens again", () => press("-", "Slash", 0, 189), { fret: 5, value });
+await check("Numpad + shortens", () => press("+", "NumpadAdd", 0, 107), { value: (v) => rank(v) === rank(value) + 1 });
+await check("Numpad - lengthens", () => press("-", "NumpadSubtract", 0, 109), { value });
+await check("US Shift+= (+) shortens", () => press("+", "Equal", SHIFT, 187), { value: (v) => rank(v) === rank(value) + 1 });
+await check("US - lengthens", () => press("-", "Minus", 0, 189), { fret: 5, value });
 await check(". dots the beat", () => press(".", "Period", 0, 190), { fret: 5 });
 await check("T ties (a note on this string already: toggles the tie)", () => press("t", "KeyT", 0, 84), { fret: 5 });
 await check("R makes the beat a rest", () => press("r", "KeyR", 0, 82), { fret: null });
 await check("Ctrl+Z brings the note back", () => press("z", "KeyZ", CTRL, 90), { fret: 5 });
+
+// #115: Alt+↑/↓ move the note to the next string at the same pitch, Alt+Shift+↑/↓ transpose by
+// a semitone, Alt+Shift+Page Up/Down by an octave. The cursor's note is fret 5 on the low E,
+// with notes on the A and D strings above it in the same beat.
+const ARROW_UP = ["ArrowUp", "ArrowUp", 38];
+const ARROW_DOWN = ["ArrowDown", "ArrowDown", 40];
+const PAGE_UP = ["PageUp", "PageUp", 33];
+const PAGE_DOWN = ["PageDown", "PageDown", 34];
+const withKeys = (key, modifiers) => () => press(key[0], key[1], modifiers, key[2]);
+await check("Alt+Shift+↑ transposes a semitone up", withKeys(ARROW_UP, ALT | SHIFT), { fret: 6, string: 0 });
+await check("Alt+Shift+Page Up transposes an octave up", withKeys(PAGE_UP, ALT | SHIFT), { fret: 18, string: 0 });
+await check("Alt+Shift+Page Down transposes an octave down", withKeys(PAGE_DOWN, ALT | SHIFT), { fret: 6, string: 0 });
+await check("Alt+Shift+↓ transposes a semitone down", withKeys(ARROW_DOWN, ALT | SHIFT), { fret: 5, string: 0 });
+await check("Alt+↑ onto the taken A string is refused", withKeys(ARROW_UP, ALT), { fret: 5, string: 0 });
+await check("Alt+↓ below the lowest string is refused", withKeys(ARROW_DOWN, ALT), { fret: 5, string: 0 });
+await check("AltGr+↑ (Ctrl+Alt on Windows) does nothing", withKeys(ARROW_UP, CTRL | ALT), { fret: 5, string: 0 });
+await check("AltGr+Shift+Page Up does nothing", withKeys(PAGE_UP, CTRL | ALT | SHIFT), { fret: 5, string: 0 });
+await check("↑ goes to the A string's note", withKeys(ARROW_UP, 0), { fret: 2, string: 1 });
+await check("Delete frees the A string", () => press("Delete", "Delete", 0, 46), { fret: null, string: 1 });
+await check("↓ back to the low E", withKeys(ARROW_DOWN, 0), { fret: 5, string: 0 });
+await check("Alt+↑ moves it to the open A string, the cursor along", withKeys(ARROW_UP, ALT), { fret: 0, string: 1 });
+await check("Alt+↓ moves it back to fret 5", withKeys(ARROW_DOWN, ALT), { fret: 5, string: 0 });
+await check("Ctrl+Z undoes the move", () => press("z", "KeyZ", CTRL, 90), { fret: null, string: 0 });
+await check("Ctrl+Z undoes the other move", () => press("z", "KeyZ", CTRL, 90), { fret: 5, string: 0 });
+
+// #101: the browser keys and the page's context menu are blocked (preventDefault in a capture
+// listener), the app's own shortcuts are not, and text fields keep their menu.
+const blocked = await page.evaluate(() => {
+  const key = (init) => {
+    const event = new KeyboardEvent("keydown", { bubbles: true, cancelable: true, ...init });
+    document.body.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const menu = (target) => {
+    const event = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 });
+    target.dispatchEvent(event);
+    return event.defaultPrevented;
+  };
+  const input = document.createElement("input");
+  document.body.append(input);
+  const inField = menu(input);
+  input.remove();
+  return {
+    f5: key({ key: "F5", code: "F5" }),
+    ctrlR: key({ key: "r", code: "KeyR", ctrlKey: true }),
+    ctrlShiftR: key({ key: "R", code: "KeyR", ctrlKey: true, shiftKey: true }),
+    ctrlP: key({ key: "p", code: "KeyP", ctrlKey: true }),
+    ctrlF: key({ key: "f", code: "KeyF", ctrlKey: true }),
+    ctrlU: key({ key: "u", code: "KeyU", ctrlKey: true }),
+    altLeft: key({ key: "ArrowLeft", code: "ArrowLeft", altKey: true }),
+    altGrF: key({ key: "f", code: "KeyF", ctrlKey: true, altKey: true }),
+    plainR: key({ key: "r", code: "KeyR" }),
+    altUp: key({ key: "ArrowUp", code: "ArrowUp", altKey: true }),
+    score: menu(document.getElementById("score")),
+    inField,
+  };
+});
+results.push({
+  name: "browser keys blocked (F5, Ctrl+R, Ctrl+Shift+R, Ctrl+P, Ctrl+F, Ctrl+U, Alt+←)",
+  ok: blocked.f5 && blocked.ctrlR && blocked.ctrlShiftR && blocked.ctrlP && blocked.ctrlF && blocked.ctrlU && blocked.altLeft,
+  now: blocked,
+});
+results.push({ name: "AltGr+F (types a character) is not blocked", ok: !blocked.altGrF, now: blocked });
+results.push({ name: "the score has no browser context menu", ok: blocked.score, now: blocked });
+results.push({ name: "a text field keeps its context menu", ok: !blocked.inField, now: blocked });
 
 // Ctrl+O: the browser's file chooser stands in for the open dialog.
 let choosers = 0;
@@ -144,3 +227,10 @@ for (const r of results) {
 console.log(`${results.length - failed} of ${results.length} passed`);
 await browser.close();
 process.exit(failed ? 1 : 0);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

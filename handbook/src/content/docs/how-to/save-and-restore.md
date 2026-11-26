@@ -32,19 +32,29 @@ songs](/how-to/several-songs/)).
 ## After a crash or a restart
 
 While you work, Taktloft writes your changes to a journal in its own folder, a moment after
-you make them. If Taktloft or the computer stops unexpectedly, the next start brings back every
-song that was open, each in its tab and with its unsaved changes, and the view as you left it:
-page or horizontal view, zoom, scroll position, cursor and shown tracks. A message names the
-songs whose changes came back. Save to keep the changes; the files on disk stay as they were
-until you do.
+you make them. The next start, after you closed Taktloft or after it or the computer stopped
+unexpectedly, shows the [start page](/getting-started/first-song/#the-start-page). Its
+**Restore last session** button names the songs that were open (and which of them have unsaved
+changes) and brings every one of them back, each in its tab and with its unsaved changes, and
+the view as you left it: page or horizontal view, zoom, scroll position, cursor and shown
+tracks. A message names the songs whose changes came back. Save to keep the changes; the files
+on disk stay as they were until you do.
 
-When you close Taktloft yourself, the next start opens the same songs again from their files,
-in the same tabs; a new song that you never changed comes back empty. The
+Songs without unsaved changes come back from their files; a new song that you never changed
+comes back empty. If you start with something else (a new song, a file, the demo), the last
+session stays on offer, at this start and the next ones, until you restore it: unsaved changes
+are never thrown away because you didn't restore them. The
 journal and the session are kept in the folder for the app's data: on Windows
 `%APPDATA%\de.strassan.taktloft\session`, on Linux `~/.local/share/de.strassan.taktloft/session`,
 on macOS `~/Library/Application Support/de.strassan.taktloft/session`. If a song's file has
-gone and there are no changes to bring back, a message names it. A song given on the command
-line opens in one more tab.
+gone and there are no changes to bring back, a message names it when you restore. A song given
+on the command line (or opened from the file manager) opens straight away, without the start
+page; the last session waits on the start page for later.
+
+The start page's list of recent songs is kept in the app's settings folder (`recent.json`):
+on Windows `%APPDATA%\de.strassan.taktloft`, on Linux `~/.config/de.strassan.taktloft`, on macOS
+`~/Library/Application Support/de.strassan.taktloft`. It holds the last twelve songs you opened
+or saved.
 
 ## Files from newer versions
 

@@ -158,6 +158,37 @@ fn the_playhead_moves_right_and_lands_on_beats() {
 }
 
 #[test]
+fn beats_are_found_by_onset_and_onsets_by_beat() {
+    let engine = Engine::demo();
+    let score = engine.document().score();
+    let staff = score
+        .tracks
+        .iter()
+        .flat_map(|t| &t.staves)
+        .find(|s| s.regions.is_empty() && s.bars[1].voices[0].beats.len() > 1)
+        .expect("a staff with several beats in bar 2");
+    let voice = &staff.bars[1].voices[0];
+    let mut at = 0.0;
+    for beat in &voice.beats {
+        assert_eq!(engine.beat_onset(1, beat.id), Some(at));
+        // At its onset and just after it, the beat plays.
+        assert_eq!(engine.beat_at(1, at, staff.id, voice.slot), Some(beat.id));
+        assert_eq!(
+            engine.beat_at(1, at + 1e-3, staff.id, voice.slot),
+            Some(beat.id)
+        );
+        at += beat.bar_fill().to_f64();
+    }
+    // A beat of another bar isn't in this one; an offset past the end is the last beat.
+    assert_eq!(engine.beat_onset(0, voice.beats[0].id), None);
+    assert_eq!(
+        engine.beat_at(1, 100.0, staff.id, voice.slot),
+        voice.beats.last().map(|b| b.id)
+    );
+    assert_eq!(engine.beat_at(10_000, 0.0, staff.id, voice.slot), None);
+}
+
+#[test]
 fn hidden_tracks_leave_the_layout_but_not_the_document() {
     let mut engine = Engine::demo();
     let tracks = engine.document().score().tracks.len();

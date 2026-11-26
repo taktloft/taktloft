@@ -7,6 +7,7 @@
 
 import { createSignal, For } from "solid-js";
 import { m } from "./i18n";
+import { shortcutLabel } from "./shortcuts";
 import type { SongInfo, SongTabs } from "./transport";
 
 export interface SongTabsProps {
@@ -102,8 +103,8 @@ export function SongTabStrip(props: SongTabsProps) {
                 <button
                   class="song-tab-close"
                   tabindex={-1}
-                  aria-label={m.closeSongTab({ song: songLabel(song) })}
-                  title={m.closeSongTab({ song: songLabel(song) })}
+                  aria-label={m.closeSongTab({ song: songLabel(song), key: shortcutLabel("closeSong") || m.shortcutNone() })}
+                  title={m.closeSongTab({ song: songLabel(song), key: shortcutLabel("closeSong") || m.shortcutNone() })}
                   onClick={(event) => {
                     event.stopPropagation();
                     props.onClose(song.id);
@@ -116,7 +117,7 @@ export function SongTabStrip(props: SongTabsProps) {
           }}
         </For>
       </div>
-      <button id="new-song" class="song-tab-new" title={m.newSongTooltip()} aria-label={m.newSong()} onClick={() => props.onNew()}>
+      <button id="new-song" class="song-tab-new" title={m.newSongTooltip({ key: shortcutLabel("newSong") || m.shortcutNone() })} aria-label={m.newSong()} onClick={() => props.onNew()}>
         +
       </button>
     </div>

@@ -954,6 +954,6 @@ export const automationPanel: PanelDefinition = {
   defaultSize: 300,
   minimumSize: 120,
   defaultVisible: false,
-  shortcut: "F4",
+  shortcut: "panelAutomation",
   component: AutomationPanel,
 };

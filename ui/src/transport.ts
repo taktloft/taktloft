@@ -9,6 +9,7 @@ import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, 
 import { ProblemError } from "./api";
 import { m } from "./i18n";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
+import { type Id, idText, parseIdText } from "./protocol";
 
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
@@ -217,9 +218,37 @@ export interface Overview {
 
 /** The songs of the window, one per tab, in tab order (`workspace::Tabs::json`). */
 export interface SongTabs {
-  /** The song in front: every other request is about it. */
+  /** The song in front: every other request is about it. Empty when there are no songs (the
+   * start page; the host sends null). */
   active: string;
   songs: SongInfo[];
+  /** After restoring the last session: the songs that couldn't come back. */
+  missing?: string[];
+}
+
+/** A song of the last session the start page offers (`workspace::LastSession::json`). */
+export interface LastSessionSong {
+  /** The file name, else the title (empty for a new song without one). */
+  name: string;
+  kind: "file" | "imported" | "demo" | "new";
+  /** Whether it has unsaved changes (they come back from the autosave journal). */
+  unsaved: boolean;
+}
+
+/** A song opened or saved recently (`workspace::RecentFiles::json`). */
+export interface RecentFile {
+  path: string;
+  name: string;
+  folder: string;
+  /** When it was opened or saved last, seconds since 1970 (0: not known). */
+  opened: number;
+  /** False when the file is gone. */
+  exists: boolean;
+}
+
+/** The host sends null for `active` when there are no songs. */
+function fixTabs(tabs: SongTabs): SongTabs {
+  return { ...tabs, active: tabs.active ?? "" };
 }
 
 /** What the UI keeps of the view between sessions (opaque to the engine). */
@@ -271,10 +300,16 @@ export interface Transport {
   songs(): Promise<SongTabs>;
   /** A new, empty song in a new tab, in front; `track` names its guitar track. */
   newSong(track: string): Promise<SongTabs>;
+  /** The demo song in a new tab, in front. */
+  demoSong(): Promise<SongTabs>;
+  /** The songs of the last session that can be restored (none once they are). */
+  lastSession(): Promise<LastSessionSong[]>;
+  /** Restores the songs of the last session in tabs; `missing` names those that couldn't. */
+  restoreSession(): Promise<SongTabs>;
   /** Brings a song to the front; stops playback. */
   switchSong(id: string): Promise<SongTabs>;
   /** Closes a song's tab. Throws `Error("unsaved")` if it has unsaved changes and `discard`
-   * isn't set (ask first). The last tab is replaced by a new song (`track`). */
+   * isn't set (ask first). After the last tab there are no songs: the start page. */
   closeSong(id: string, discard: boolean, track: string): Promise<SongTabs>;
   /** Moves a tab to position `to`. */
   moveSong(id: string, to: number): Promise<SongTabs>;
@@ -292,16 +327,23 @@ export interface Transport {
   onCloseRequested(handler: () => void): void;
   /** Closes the app after the user decided about unsaved changes (desktop). */
   quit(): Promise<void>;
-  /** Paths of recently opened songs, the last first (empty where there are none: browser). */
-  recentFiles(): Promise<string[]>;
+  /** The songs opened or saved last, the last first (empty in a browser without a session
+   * folder). Each opens with `open({ path })`. */
+  recentFiles(): Promise<RecentFile[]>;
+  /** Takes a song out of the recent list; answers with the list. */
+  forgetRecent(path: string): Promise<RecentFile[]>;
   /** Calls `drop` for a song dropped on the window, `hover` while files are dragged over it. */
   onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void;
   /** The window's title. */
   setTitle(title: string): void;
   edit(command: Uint8Array): Promise<ArrayBuffer>;
-  /** Starts playback at master bar `bar` (0-based). */
-  play(bar: number, settings: PlaySettings): Promise<void>;
+  /** Starts playback at master bar `bar` (0-based), at beat `beat` of it if given (the first
+   * time that beat is played), else at the bar's start. */
+  play(bar: number, settings: PlaySettings, beat?: Id | null): Promise<void>;
   pause(): Promise<void>;
+  /** The beat of voice `voice` of staff `staff` that plays `offset` whole notes into master
+   * bar `bar` (where a pause stopped), or null. */
+  beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null>;
   playback(): Promise<PlaybackStatus>;
   /** The mixer of the open song (starts from the file). */
   mixer(): Promise<MixState>;
@@ -411,24 +453,36 @@ class TauriTransport implements Transport {
     const path = (await this.tauri.core.invoke("open_dialog")) as string | null;
     return path === null ? null : { path };
   }
-  async songs(): Promise<SongTabs> {
-    return JSON.parse((await this.tauri.core.invoke("songs")) as string) as SongTabs;
+  private async tabs(command: string, args?: Record<string, unknown>): Promise<SongTabs> {
+    return fixTabs(JSON.parse((await this.tauri.core.invoke(command, args)) as string) as SongTabs);
   }
-  async newSong(track: string): Promise<SongTabs> {
-    return JSON.parse((await this.tauri.core.invoke("new_song", { track })) as string) as SongTabs;
+  songs(): Promise<SongTabs> {
+    return this.tabs("songs");
   }
-  async switchSong(id: string): Promise<SongTabs> {
-    return JSON.parse((await this.tauri.core.invoke("switch_song", { id })) as string) as SongTabs;
+  newSong(track: string): Promise<SongTabs> {
+    return this.tabs("new_song", { track });
+  }
+  demoSong(): Promise<SongTabs> {
+    return this.tabs("demo_song");
+  }
+  async lastSession(): Promise<LastSessionSong[]> {
+    return (JSON.parse((await this.tauri.core.invoke("last_session")) as string) as { songs: LastSessionSong[] }).songs;
+  }
+  restoreSession(): Promise<SongTabs> {
+    return this.tabs("restore_session");
+  }
+  switchSong(id: string): Promise<SongTabs> {
+    return this.tabs("switch_song", { id });
   }
   async closeSong(id: string, discard: boolean, track: string): Promise<SongTabs> {
     try {
-      return JSON.parse((await this.tauri.core.invoke("close_song", { id, discard, track })) as string) as SongTabs;
+      return await this.tabs("close_song", { id, discard, track });
     } catch (error) {
       throw new Error(String(error));
     }
   }
-  async moveSong(id: string, to: number): Promise<SongTabs> {
-    return JSON.parse((await this.tauri.core.invoke("move_song", { id, to })) as string) as SongTabs;
+  moveSong(id: string, to: number): Promise<SongTabs> {
+    return this.tabs("move_song", { id, to });
   }
   async open(source: SongSource): Promise<void> {
     if (!("path" in source)) throw new Error("the desktop app opens songs by path");
@@ -459,8 +513,11 @@ class TauriTransport implements Transport {
   async quit(): Promise<void> {
     await this.tauri.core.invoke("quit");
   }
-  async recentFiles(): Promise<string[]> {
-    return (await this.tauri.core.invoke("recent_files")) as string[];
+  async recentFiles(): Promise<RecentFile[]> {
+    return JSON.parse((await this.tauri.core.invoke("recent_files")) as string) as RecentFile[];
+  }
+  async forgetRecent(path: string): Promise<RecentFile[]> {
+    return JSON.parse((await this.tauri.core.invoke("forget_recent", { path })) as string) as RecentFile[];
   }
   onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
     // The window's own drag and drop (the webview gets no file contents): the app sends
@@ -477,9 +534,11 @@ class TauriTransport implements Transport {
   edit(command: Uint8Array) {
     return this.bytes("edit", command);
   }
-  async play(bar: number, settings: PlaySettings) {
+  async play(bar: number, settings: PlaySettings, beat?: Id | null) {
     await this.tauri.core.invoke("play", {
       bar,
+      beat: beat ? idText(beat) : null,
+      offset: null,
       speed: settings.speed,
       metronome: settings.metronome,
       countIn: settings.countIn,
@@ -489,6 +548,10 @@ class TauriTransport implements Transport {
   }
   async pause() {
     await this.tauri.core.invoke("pause");
+  }
+  async beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null> {
+    const beat = (await this.tauri.core.invoke("beat_at", { bar, offset, staff: idText(staff), voice })) as string | null;
+    return beat ? parseIdText(beat) : null;
   }
   async playback(): Promise<PlaybackStatus> {
     return JSON.parse((await this.tauri.core.invoke("playback")) as string) as PlaybackStatus;
@@ -647,13 +710,22 @@ class HttpTransport implements Transport {
     const response = await fetch(path, path.startsWith("api/songs/") ? { method: "POST" } : undefined);
     if (response.status === 409) throw new Error("unsaved");
     if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
-    return (await response.json()) as SongTabs;
+    return fixTabs((await response.json()) as SongTabs);
   }
   songs(): Promise<SongTabs> {
     return this.tabs("api/songs");
   }
   newSong(track: string): Promise<SongTabs> {
     return this.tabs(`api/songs/new?track=${encodeURIComponent(track)}`);
+  }
+  demoSong(): Promise<SongTabs> {
+    return this.tabs("api/songs/demo");
+  }
+  async lastSession(): Promise<LastSessionSong[]> {
+    return ((await (await fetch("api/last-session")).json()) as { songs: LastSessionSong[] }).songs;
+  }
+  restoreSession(): Promise<SongTabs> {
+    return this.tabs("api/songs/restore");
   }
   switchSong(id: string): Promise<SongTabs> {
     return this.tabs(`api/songs/switch?id=${encodeURIComponent(id)}`);
@@ -665,7 +737,7 @@ class HttpTransport implements Transport {
     return this.tabs(`api/songs/move?id=${encodeURIComponent(id)}&to=${to}`);
   }
   async open(source: SongSource): Promise<void> {
-    if (!("file" in source)) throw new Error("the browser opens songs from their contents");
+    if (!("file" in source)) return this.openRecent(source.path);
     const name = source.file.name;
     let bytes: ArrayBuffer;
     try {
@@ -730,8 +802,22 @@ class HttpTransport implements Transport {
     // A browser asks by itself (`beforeunload`, see session.ts).
   }
   async quit(): Promise<void> {}
-  async recentFiles(): Promise<string[]> {
-    return [];
+  /** A song of the recent list: the devserver reads it by its path (only those). */
+  private async openRecent(path: string): Promise<void> {
+    const response = await fetch(`api/open-recent?path=${encodeURIComponent(path)}`, { method: "POST" });
+    if (response.ok) return;
+    const problem = (await response.json().catch(() => null)) as Partial<OpenProblem> | null;
+    throw new OpenFailure({
+      kind: problem?.kind ?? "unreadable",
+      name: path.split(/[\\/]/).pop() ?? path,
+      detail: problem?.detail ?? `${response.status}`,
+    });
+  }
+  async recentFiles(): Promise<RecentFile[]> {
+    return (await (await fetch("api/recent")).json()) as RecentFile[];
+  }
+  async forgetRecent(path: string): Promise<RecentFile[]> {
+    return (await (await fetch(`api/recent/forget?path=${encodeURIComponent(path)}`, { method: "POST" })).json()) as RecentFile[];
   }
   onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
     const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
@@ -769,9 +855,10 @@ class HttpTransport implements Transport {
   edit(command: Uint8Array) {
     return this.bytes("api/edit", command);
   }
-  async play(bar: number, settings: PlaySettings) {
+  async play(bar: number, settings: PlaySettings, beat?: Id | null) {
     const params = new URLSearchParams({
       bar: String(bar),
+      ...(beat ? { beat: idText(beat) } : {}),
       speed: String(settings.speed),
       metronome: settings.metronome ? "1" : "0",
       countIn: settings.countIn ? "1" : "0",
@@ -785,6 +872,13 @@ class HttpTransport implements Transport {
   }
   async pause() {
     await fetch("api/pause", { method: "POST" });
+  }
+  async beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null> {
+    const params = new URLSearchParams({ bar: String(bar), offset: String(offset), staff: idText(staff), voice: String(voice) });
+    const response = await fetch(`api/beat-at?${params}`);
+    if (!response.ok) return null;
+    const { beat } = (await response.json()) as { beat: string | null };
+    return beat ? parseIdText(beat) : null;
   }
   async playback(): Promise<PlaybackStatus> {
     const response = await fetch("api/playback");

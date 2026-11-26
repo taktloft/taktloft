@@ -9,7 +9,7 @@ sidebar:
 
 Der **Inspektor** (Menü **Ansicht** oder <kbd>F6</kbd>) ist ein Bereich rechts, aufgebaut aus
 **Abschnitten**, die du auf- und zuklappen kannst (klick auf den Namen eines Abschnitts oder
-drück <kbd>Eingabe</kbd> oder <kbd>Leertaste</kbd> darauf). Taktloft merkt sich, welche offen
+drück <kbd>Eingabe</kbd> darauf). Taktloft merkt sich, welche offen
 sind. Die Abschnitte stehen in Gruppen:
 
 ## Song
@@ -47,20 +47,20 @@ sie die erste Spur.
 
 Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor oder Auswahl:
 
-- **Schläge:** Notenwert, Punkte, Tuplet, Dynamik und Pause. Bei einer Auswahl zeigt ein Wert,
+- **Schläge:** Notenwert, Punktierung, N-tole, Dynamik und Pause. Bei einer Auswahl zeigt ein Wert,
   der abweicht, *gemischt*; ein gewählter Wert gilt für alle gewählten Schläge. Am Ende des
   Abschnitts wählt **Akkord** den Akkord über dem Schlag aus den Akkorden der Spur, benennt einen
   neuen aus den Noten des Schlags und bearbeitet ihn: Name, erster Bund, ein Bund pro Saite und
   ob das Diagramm gezeigt wird ([Akkorddiagramme](/de/how-to/chord-diagrams/)). **Liedtext** hat
   die Zeile (1 bis 5), die Silbe des Schlags darin und ein Feld, um einen Text einzufügen und ab
   hier auf die Noten zu verteilen ([Liedtext](/de/how-to/lyrics/)).
-- **Noten:** die Effekte (Palm Mute, Ausklingen, tote Note, Geisternote, Vibrato, Hammer-on oder
-  Pull-off, Tapping, gebunden, Staccato, Tenuto, Bending, Akzent, Slide, Flageolett), jeder als
+- **Noten:** die Effekte (Palm Mute, Ausklingen, Dead Note, Ghost Note, Vibrato, Hammer-on oder
+  Pull-off, Tapping, Haltebogen, Staccato, Tenuto, Bending, Akzent, Slide, Flageolett), jeder als
   Kontrollkästchen, das *gemischt* sein kann.
 - **Takt:** ganz oben **Taktart dieser Spur** (eine eigene Taktart der Spur über einige Takte,
   [Verschiedene Taktarten pro Spur](/de/how-to/polymeter/)), dann Taktart, Tonart, Tempo, Abschnittsname und -buchstabe, Wiederholungen und
-  Klammern, Sprungmarken und Sprünge ([Wiederholungen, Klammern und
-  Sprünge](/de/how-to/repeats-and-jumps/)), doppelter Taktstrich und Triolen-Feeling des
+  Volten, Sprungmarken und Sprünge ([Wiederholungen, Volten und
+  Sprünge](/de/how-to/repeats-and-jumps/)), Doppelstrich und Triolen-Feeling des
   Takts am Cursor. Eine neue Takt- oder Tonart gilt für die
   Takte bis zur nächsten Änderung davon, oder nur für diesen Takt, wenn du es so wählst. Die
   Bearbeitungspalette hat Takt- und Tonart und eine Abschnittstaste für denselben Takt.
@@ -72,7 +72,7 @@ Mit dem Cursor in den Noten zeigt eine dritte Gruppe die Einzelheiten von Cursor
 
 Die Spielweise einer Spur erscheint später in der Gruppe Spur.
 
-### Bendings und Whammy-Bar
+### Bendings und Whammy Bar
 
 Die Liste **Bending** im Bereich **Noten** setzt ein Bending mit einer Auswahl: *Bending* (hoch
 und gehalten), *Bending und Release* (hoch, gehalten, wieder herunter), *Pre-Bend* (schon
@@ -83,12 +83,15 @@ zeigt die Vorgabe, die die Note hat; eine Kurve, die zu keiner passt, etwa aus e
 Guitar-Pro-Datei, heißt *Eigene Kurve* und behält ihre Form, bis du eine andere Vorgabe wählst.
 *Keine* entfernt das Bending. Das Kontrollkästchen **Ganzton-Bending** (und die Taste
 <kbd>B</kbd> in der [Palette](/de/how-to/enter-tab/#die-bearbeitungspalette)) setzt weiterhin
-ein Bending von einem Ganzton und lässt ein vorhandenes unverändert.
+ein Bending von einem Ganzton und lässt ein vorhandenes unverändert. **Bending bearbeiten…**
+(oder <kbd>Umschalt</kbd>+<kbd>B</kbd>) öffnet den [Bending-Editor](/de/how-to/edit-bends/), in
+dem du die Kurve Punkt für Punkt formst.
 
-Der Bereich **Schläge** hat dasselbe für den Whammy-Bar, der zum ganzen Schlag gehört und alle
+Der Bereich **Schläge** hat dasselbe für den Whammy Bar, der zum ganzen Schlag gehört und alle
 seine Noten bewegt: *Dive* (nach unten, am Ende gehalten), *Dip* (nach unten und wieder hoch),
 *Halten* (unten gehalten) und *Release* (von unten zurück zur Ruhe), mit einer Weite von ½ bis
-2½ Tönen. Dives und Dips gehen nach unten. Beides wird in den Noten gezeichnet und gespielt
+2½ Tönen. Dives und Dips gehen nach unten. **Whammy-Bar bearbeiten…** öffnet denselben Editor
+für den Whammy-Bar des Schlags. Beides wird in den Noten gezeichnet und gespielt
 ([Techniken, die du hörst](/de/getting-started/play/#techniken-die-du-hörst)).
 
 <kbd>Esc</kbd> führt zurück zu den Noten. Wie jeden Bereich kannst du den Inspektor

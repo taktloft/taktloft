@@ -7,6 +7,55 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Settings** are a panel now: the gear or <kbd>Ctrl</kbd>+<kbd>,</kbd> opens them floating
+  over the window, and they dock like any panel. New in them: the **language** (English or
+  German, whatever the computer is set to), the theme (light, dark or like the system), and
+  playback defaults (metronome volume, count-in, speed) ([Settings](/getting-started/settings/)).
+- **Your own keyboard shortcuts**: every command's keys can be changed, more keys added, and
+  reset; a key that is taken already is shown with its command, and keys that would clash with
+  <kbd>AltGr</kbd> are refused. Tooltips, the palette and the start page show your keys
+  ([Keyboard shortcuts](/getting-started/settings/#keyboard-shortcuts)).
+- Track overview: a click on a bar or a track's name now also scrolls the score to that track,
+  dragging or <kbd>Shift</kbd>+click selects bars across tracks (loop, copy and so on work on it),
+  and an eye on each track shows or hides it in the score
+  ([The track overview](/getting-started/panels/#the-track-overview)).
+- The score has scrollbars: drag them, click beside the handle, or use the keys once one has the
+  focus. They show only when the song doesn't fit ([Scrolling](/getting-started/views/#scrolling)).
+- You can scroll freely while the song plays; a **Follow playback** button brings the view back
+  to the play cursor ([Scroll while it plays](/getting-started/play/#scroll-while-it-plays)).
+- Panels move by drag and drop with fixed places: drop a tab at an edge of the score to dock it
+  there, on a panel's title to make a tab, or near a panel's edge to split (two panels at most
+  at each side of the score, up to two by two in a separate window). Drag a tab out of the
+  window to open it in a window of its own, and drag other panels into that window. Where a
+  vertical and a horizontal splitter meet, drag the corner to resize in both directions at once
+  ([Move a panel](/getting-started/panels/#move-a-panel)).
+- Selecting with the mouse: a drag that starts on a note now selects instead of moving the
+  note (<kbd>Ctrl</kbd>+drag moves it), and the rectangle covers the whole height of the
+  staves it selects. <kbd>Alt</kbd>+drag selects only the notes inside the rectangle, and
+  note effects, the inspector and <kbd>Delete</kbd> then change only those notes
+  ([Edit with the mouse](/how-to/edit-with-the-mouse/#select-single-notes)).
+- A bend editor: shape a bend point by point on a graph of time and pitch (quarter tones up
+  to 3 tones), with presets such as bend, release, bend; also for the whammy bar
+  ([Edit bends](/how-to/edit-bends/), <kbd>Shift</kbd>+<kbd>B</kbd>).
+- **Start page**: Taktloft now starts on a page with **New song**, **Open file…**, **Demo song**,
+  **Restore last session** (when there is one, naming its songs) and your recent songs, instead
+  of the demo song or the last session. Closing the last song brings it back. The last session's
+  songs, with their unsaved changes, stay on offer until you restore them
+  ([the start page](/getting-started/first-song/#the-start-page)).
+- A **New** button next to the open button starts a new song, like <kbd>Ctrl</kbd>+<kbd>N</kbd>
+  and the **+** after the tabs ([several songs](/how-to/several-songs/#start-a-new-song)).
+- Moving and transposing notes as in Guitar Pro: <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> move
+  a note to the string above or below at the same pitch, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>
+  transpose by a semitone and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd>/<kbd>Page down</kbd>
+  by an octave, for the cursor's note or the selection; also in the palette's new **Pitch**
+  group ([enter tab](/how-to/enter-tab/#move-and-transpose-notes)).
+- <kbd>+</kbd> and <kbd>-</kbd> are swapped to match Guitar Pro: <kbd>+</kbd> makes the note
+  value shorter, <kbd>-</kbd> longer ([note values](/how-to/enter-tab/#note-values-and-dots)).
+- The desktop app is no longer a browser: right-clicking the score no longer opens the
+  webview's menu (Back, Reload, Print, …), and browser keys such as <kbd>F5</kbd>,
+  <kbd>Ctrl</kbd>+<kbd>R</kbd>, <kbd>Ctrl</kbd>+<kbd>P</kbd> and <kbd>Ctrl</kbd>+<kbd>F</kbd> no
+  longer reload, print or search the page. Text fields keep their menu for cut, copy and paste.
+
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).

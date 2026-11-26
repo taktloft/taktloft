@@ -91,6 +91,6 @@ export const inspectorPanel: PanelDefinition = {
   defaultSize: 300,
   minimumSize: 220,
   defaultVisible: true,
-  shortcut: "F6",
+  shortcut: "panelInspector",
   component: InspectorPanel,
 };

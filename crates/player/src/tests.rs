@@ -395,6 +395,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let seconds = 3;
@@ -500,6 +501,7 @@ fn amped_graph(
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     (graph, latency)
@@ -670,6 +672,7 @@ fn mixer_changes_are_heard_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let rms = |s: &[f32]| (s.iter().map(|x| x * x).sum::<f32>() / s.len() as f32).sqrt();
@@ -785,6 +788,7 @@ fn inserts_change_while_playing_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     graph.start();
@@ -1115,6 +1119,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
 
@@ -1139,6 +1144,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
         automation: Default::default(),
         position: 0,
         at: Some(at),
+        instruments: Vec::new(),
     }));
     let total = 2 * rate as usize;
     let mut left = vec![0.0; total];
@@ -2145,6 +2151,7 @@ fn render_dc(plan: &Plan, score: &Score, seconds: f64) -> (Vec<f32>, Vec<f32>) {
         automation: plan.automation(rate),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let total = (seconds * rate) as usize;
@@ -2322,6 +2329,7 @@ fn render_guitar(score: &Score, plan: &Plan, seconds: f64) -> Vec<f32> {
         automation: Default::default(),
         position: 0,
         at: None,
+        instruments: Vec::new(),
     });
     graph.set_playing(true);
     let mut left = vec![0.0; (seconds * f64::from(rate)) as usize];
@@ -2373,4 +2381,105 @@ fn a_fade_in_on_a_guitar_track_ramps_the_level_up() {
         (before - 1.0).abs() < 0.01 || rms(&plain, 0.0, a) < 1e-6,
         "{before}"
     );
+}
+
+#[test]
+fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
+    let score = score("gp5/repeat-close.gp5");
+    let settings = soundfont();
+    let performance = Performance::compile(&score);
+    // A bar that is played more than once (a repeat).
+    let bar = (0..score.master_bars.len())
+        .find(|&b| performance.bars.iter().filter(|o| o.bar == b).count() > 1)
+        .expect("a repeated bar");
+    let first = performance.first_occurrence(bar).unwrap();
+    let length = performance.bars[first].length.to_f64();
+    let start = |from: PlayFrom| {
+        Plan::build(
+            &score,
+            Origin::Start(from),
+            &settings,
+            &Available::default(),
+        )
+        .unwrap()
+        .timeline
+    };
+    let seconds = |occurrence: usize, offset: f64| {
+        let o = &performance.bars[occurrence];
+        performance
+            .tempo
+            .seconds(o.start + Rational::new((offset * 7680.0).round() as i64, 7680))
+    };
+    // At the bar's start, as a play from the bar always did.
+    let t = start(PlayFrom::bar(bar));
+    assert!((t.from - performance.bar_seconds[first]).abs() < 1e-9);
+    assert_eq!(t.occurrences.start, first);
+    // Half a bar in: the first pass of the bar, half-way through.
+    let half = start(PlayFrom {
+        bar,
+        offset: length / 2.0,
+        occurrence: None,
+    });
+    assert_eq!(half.occurrences.start, first);
+    assert!((half.from - seconds(first, length / 2.0)).abs() < 1e-9);
+    assert!(half.from > t.from);
+    // A later pass when asked for; a pass of another bar is not taken.
+    let later = performance.bars.iter().rposition(|o| o.bar == bar).unwrap();
+    let again = start(PlayFrom {
+        bar,
+        offset: 0.0,
+        occurrence: Some(later),
+    });
+    assert_eq!(again.occurrences.start, later);
+    let wrong = (0..performance.bars.len())
+        .find(|&o| performance.bars[o].bar != bar)
+        .unwrap();
+    let fallback = start(PlayFrom {
+        bar,
+        offset: 0.0,
+        occurrence: Some(wrong),
+    });
+    assert_eq!(fallback.occurrences.start, first);
+    // Looping elsewhere: a start outside the loop goes to the loop's start.
+    let elsewhere = if bar == 0 { 1 } else { 0 };
+    let looping = Settings {
+        looping: Some(elsewhere..elsewhere + 1),
+        ..soundfont()
+    };
+    let t = Plan::build(
+        &score,
+        Origin::Start(PlayFrom {
+            bar,
+            offset: length / 2.0,
+            occurrence: None,
+        }),
+        &looping,
+        &Available::default(),
+    )
+    .unwrap()
+    .timeline;
+    let loop_start = performance.first_occurrence(elsewhere).unwrap();
+    assert!((t.from - performance.bar_seconds[loop_start]).abs() < 1e-9);
+}
+
+#[test]
+fn the_amp_switch_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
+    let setup = ::guitar::Setup::new(::guitar::Kind::Guitar, vec![64, 59, 55, 50, 45, 40]);
+    let amp = Sound::Guitar(setup.clone(), Some(amp::Preset::Crunch));
+    let di = Sound::Guitar(setup, None);
+    let font = Sound::SoundFont {
+        program: 0,
+        drums: false,
+    };
+    let plugin = Sound::Plugin { track: 0 };
+    let can = |old: &[&Sound], new: &[&Sound]| {
+        let own = |list: &[&Sound]| list.iter().map(|&s| s.clone()).collect::<Vec<_>>();
+        swappable(&own(old), &own(new))
+    };
+    assert!(can(&[&amp, &font], &[&di, &font]));
+    assert!(can(&[&di], &[&font]));
+    assert!(!can(&[&amp], &[&plugin]));
+    assert!(!can(&[&plugin], &[&di]));
+    assert!(can(&[&plugin, &amp], &[&plugin, &di]));
+    assert!(!can(&[&amp], &[&di, &font]));
 }

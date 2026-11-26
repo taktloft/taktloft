@@ -116,6 +116,28 @@ pub struct Cue {
     /// The sequences are in the position's own frames (frame `at` is where they start), so
     /// `position` is not used. Notes are released at the swap.
     pub at: Option<u64>,
+    /// New instruments for some tracks, swapped in with the sequences (the sound of a track
+    /// changes while the music plays). The old ones travel back in the cue, to be freed on
+    /// the main thread.
+    pub instruments: Vec<NewInstrument>,
+}
+
+/// An instrument that takes over a track at a cue ([`Cue::instruments`]).
+pub struct NewInstrument {
+    pub track: usize,
+    pub instrument: Box<dyn Processor>,
+    /// The track's new gain ([`Track::gain`]).
+    pub gain: f32,
+}
+
+impl std::fmt::Debug for NewInstrument {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("NewInstrument")
+            .field("track", &self.track)
+            .field("instrument", &self.instrument.name())
+            .field("gain", &self.gain)
+            .finish()
+    }
 }
 
 /// One track: an instrument played by a sequence, followed by insert effects.
@@ -342,6 +364,7 @@ impl Graph {
         for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
             std::mem::swap(&mut slot.track.sequence, sequence);
         }
+        self.swap_instruments(&mut cue.instruments);
         std::mem::swap(&mut self.automation, &mut cue.automation);
         self.snap_gains = true;
         self.position = cue.position;
@@ -354,7 +377,14 @@ impl Graph {
     /// Audio thread: a cue to apply when the position reaches `cue.at` (see [`Cue::at`]).
     /// Returns a box for the main thread to free: the cue it replaces, or this one if it
     /// was applied at once (with the old sequences swapped into it).
+    /// A cue that replaces one still waiting takes over its new instruments, so they aren't
+    /// lost (its sequences were made for them).
     pub fn schedule(&mut self, mut cue: Box<Cue>) -> Option<Box<Cue>> {
+        if let Some(waiting) = &mut self.pending
+            && cue.instruments.is_empty()
+        {
+            std::mem::swap(&mut cue.instruments, &mut waiting.instruments);
+        }
         match cue.at {
             Some(at) if at > self.position => self.pending.replace(cue),
             _ => {
@@ -373,12 +403,31 @@ impl Graph {
         for (slot, sequence) in self.slots.iter_mut().zip(cue.sequences.iter_mut()) {
             std::mem::swap(&mut slot.track.sequence, sequence);
         }
+        self.swap_instruments(&mut cue.instruments);
         std::mem::swap(&mut self.automation, &mut cue.automation);
         self.snap_gains = true;
         for slot in &mut self.slots {
             slot.track.sequence.seek(self.position);
         }
         self.release_notes = true;
+    }
+
+    /// Audio thread: puts each new instrument on its track and the track's old one in its
+    /// place in the list (to be freed on the main thread), with the track's gain.
+    fn swap_instruments(&mut self, instruments: &mut [NewInstrument]) {
+        for new in instruments {
+            let Some(slot) = self.slots.get_mut(new.track) else {
+                continue;
+            };
+            if self.started {
+                new.instrument.start();
+            }
+            std::mem::swap(&mut slot.track.instrument, &mut new.instrument);
+            std::mem::swap(&mut slot.track.gain, &mut new.gain);
+            if self.started {
+                new.instrument.stop();
+            }
+        }
     }
 
     pub fn is_playing(&self) -> bool {
@@ -958,6 +1007,7 @@ mod tests {
             ),
             position: 0,
             at: None,
+            instruments: Vec::new(),
         };
         g.cue(&mut cue);
         g.set_playing(true);
@@ -1005,6 +1055,7 @@ mod tests {
             automation: crate::Automation::once(vec![volume_lane(0, -60.0)], 1000.0),
             position: 0,
             at: Some(500),
+            instruments: Vec::new(),
         });
         assert!(g.schedule(cue).is_none());
         let (mut l, mut r) = (vec![0.0; 1000], vec![0.0; 1000]);
@@ -1014,6 +1065,62 @@ mod tests {
         assert_eq!(l[500], 2.0);
         assert_eq!(l[999], 2.0);
         assert!(g.take_applied().is_some());
+    }
+
+    #[test]
+    fn a_scheduled_cue_swaps_instruments_at_its_frame_and_a_later_cue_keeps_them() {
+        /// Outputs a constant level.
+        struct Level(f32);
+        impl Processor for Level {
+            fn name(&self) -> &str {
+                "level"
+            }
+            fn process(&mut self, _: &[Event], left: &mut [f32], right: &mut [f32]) {
+                left.fill(self.0);
+                right.fill(self.0);
+            }
+            fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
+                self
+            }
+        }
+        let tracks = (0..2)
+            .map(|k| Track {
+                name: format!("t{k}"),
+                instrument: Box::new(Level(1.0)),
+                inserts: Vec::new(),
+                sequence: Sequence::default(),
+                gain: 1.0,
+            })
+            .collect();
+        let mut g = Graph::with_mixer(tracks, Vec::new(), 0, Arc::new(Mixer::new(2)));
+        g.set_playing(true);
+        let swap = Box::new(Cue {
+            at: Some(500),
+            instruments: vec![NewInstrument {
+                track: 1,
+                instrument: Box::new(Level(0.25)),
+                gain: 2.0,
+            }],
+            ..Cue::default()
+        });
+        assert!(g.schedule(swap).is_none());
+        // An edit cues the music again before the swap is due: the swap goes with it.
+        let edit = Box::new(Cue {
+            at: Some(600),
+            ..Cue::default()
+        });
+        let replaced = g.schedule(edit).expect("the waiting cue comes back");
+        assert!(replaced.instruments.is_empty());
+        let (mut l, mut r) = (vec![0.0; 1000], vec![0.0; 1000]);
+        g.render(&mut l, &mut r);
+        // Two tracks at unity, then track 1 plays the new instrument at its new gain.
+        assert_eq!(l[599], 2.0);
+        assert_eq!(l[600], 1.5);
+        assert_eq!(r[999], 1.5);
+        // The old instrument came back in the cue, for the main thread to free.
+        let applied = g.take_applied().expect("applied");
+        assert_eq!(applied.instruments.len(), 1);
+        assert_eq!(applied.instruments[0].gain, 1.0);
     }
 
     #[test]
@@ -1031,6 +1138,7 @@ mod tests {
             automation: Default::default(),
             position: 50,
             at: None,
+            instruments: Vec::new(),
         };
         g.cue(&mut cue);
         assert_eq!(g.position(), 50);

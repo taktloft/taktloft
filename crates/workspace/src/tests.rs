@@ -551,15 +551,28 @@ fn tabs_open_switch_move_and_close_songs() {
         (vec![first_id.clone()], first_id.clone())
     );
 
-    // The last tab is replaced by a new song.
+    // After the last tab there are none: the host holds the placeholder, which is no tab and
+    // not in the session.
     let closed = tabs
-        .close(&mut active, &first_id, || {
-            Workspace::blank("Guitar", Some(&session))
-        })
+        .close(&mut active, &first_id, || Workspace::blank("Guitar", None))
         .unwrap();
+    assert!(closed.switched);
     closed.song.discard();
     assert_eq!(active.source(), &Source::New);
-    assert_eq!(tabs.len(), 1);
+    assert!(tabs.is_empty());
+    assert!(session.read().songs.is_empty());
+    let json: serde_json::Value = serde_json::from_str(&tabs.json(&active)).unwrap();
+    assert_eq!(json["active"], serde_json::Value::Null);
+    assert_eq!(json["songs"].as_array().unwrap().len(), 0);
+    assert!(tabs.song(&active, active.id()).is_none());
+
+    // The next song takes the placeholder's place, whatever it is.
+    let next = Workspace::blank("Guitar", Some(&session));
+    let next_id = next.id().to_string();
+    let placeholder = tabs.add(&mut active, next).expect("the placeholder");
+    assert!(placeholder.session().is_none());
+    placeholder.discard();
+    assert_eq!(ids(&tabs, &active), (vec![next_id.clone()], next_id));
     assert_eq!(session.read().songs.len(), 1);
     drop(active);
     let _ = std::fs::remove_dir_all(&dir);
@@ -627,5 +640,104 @@ fn all_tabs_come_back_in_order_with_the_active_one() {
         ids(&tabs, &active).0,
         vec![saved_id.clone(), empty_id.clone()]
     );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// The start page: nothing is restored on its own; the last session's songs stay in the index
+/// (with their journals) while other songs are opened, and come back when asked for.
+#[test]
+fn the_last_session_waits_for_the_start_page() {
+    let dir = temp("last-session");
+    let session = SessionDir::new(dir.join("session"));
+    let song = dir.join("kept.tlft");
+
+    // The first run: a saved song and a new one with unsaved changes; then a crash.
+    let mut active = Workspace::demo(Some(&session));
+    active.save_blocking(Some(&song)).unwrap();
+    let saved_id = active.id().to_string();
+    let mut tabs = Tabs::new(&active);
+    let mut edited = Workspace::blank("Guitar", Some(&session));
+    type_into_blank(&mut edited.engine, 7);
+    let edited_score = edited.engine.document().score().clone();
+    let edited_id = edited.id().to_string();
+    assert!(tabs.add(&mut active, edited).is_none());
+    active.flush();
+    drop(active);
+    drop(tabs);
+
+    // The second run starts on the start page and offers both songs.
+    let session = SessionDir::new(dir.join("session"));
+    let mut last = session.last_session();
+    assert_eq!(last.len(), 2);
+    let offered = last.json(&session);
+    assert_eq!(offered[0]["name"], "kept.tlft");
+    assert_eq!(offered[0]["kind"], "file");
+    assert_eq!(offered[0]["unsaved"], false);
+    assert_eq!(offered[1]["kind"], "new");
+    assert_eq!(offered[1]["unsaved"], true);
+    let mut active = Workspace::blank("Guitar", None);
+    let mut tabs = Tabs::empty();
+    assert!(tabs.is_empty());
+
+    // The user starts with the demo instead: the old songs stay in the session.
+    let demo = Workspace::demo(Some(&session));
+    let demo_id = demo.id().to_string();
+    tabs.add(&mut active, demo).unwrap().discard();
+    let listed: Vec<String> = session.read().songs.into_iter().map(|s| s.id).collect();
+    assert_eq!(
+        listed,
+        [demo_id.clone(), saved_id.clone(), edited_id.clone()]
+    );
+
+    // Restoring later opens them after the demo, the one that was in front in front.
+    let (restored, missing) = last.restore(&session);
+    assert!(missing.is_empty());
+    assert!(last.is_empty());
+    assert!(tabs.add_restored(&mut active, restored).is_none());
+    assert_eq!(
+        ids(&tabs, &active),
+        (
+            vec![demo_id.clone(), saved_id.clone(), edited_id.clone()],
+            edited_id.clone()
+        )
+    );
+    assert!(active.engine.is_dirty());
+    assert_eq!(active.engine.document().score(), &edited_score);
+    let index = session.read();
+    assert_eq!(index.songs.len(), 3);
+    assert_eq!(index.active.as_deref(), Some(edited_id.as_str()));
+    active.flush();
+    for parked in tabs.parked_mut() {
+        parked.flush();
+    }
+    drop(active);
+    drop(tabs);
+
+    // A third run restores straight from the start page: the placeholder is given back.
+    let session = SessionDir::new(dir.join("session"));
+    let mut last = session.last_session();
+    assert_eq!(last.len(), 3);
+    let mut active = Workspace::blank("Guitar", None);
+    let mut tabs = Tabs::empty();
+    let (restored, _) = last.restore(&session);
+    let placeholder = tabs
+        .add_restored(&mut active, restored)
+        .expect("placeholder");
+    assert!(placeholder.session().is_none());
+    placeholder.discard();
+    assert_eq!(tabs.len(), 3);
+    assert_eq!(active.id(), edited_id);
+    drop(active);
+    drop(tabs);
+
+    // A song whose file is gone is reported and leaves the session.
+    std::fs::remove_file(&song).unwrap();
+    let session = SessionDir::new(dir.join("session"));
+    let mut last = session.last_session();
+    let (restored, missing) = last.restore(&session);
+    assert_eq!(missing, ["kept.tlft"]);
+    assert_eq!(restored.len(), 2);
+    assert!(!session.read().songs.iter().any(|s| s.id == saved_id));
+    drop(restored);
     let _ = std::fs::remove_dir_all(&dir);
 }

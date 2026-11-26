@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-26
 area: tooling, platforms
 ---
 
@@ -103,6 +103,40 @@ is unchecked.
   main window), Alt+F4 on the pop-out docks the panel back, Alt+F4 on the main window closes
   the pop-out and the app exits within 0.5 s. **Windows (WebView2): unverified.**
 
+- **Drag and drop and resizing in 8.9.1 (#98, #105), read in the installed package's source and
+  checked in Chromium with real mouse drags (`ui/scripts/docking.mjs`), verified 2026-11-26:**
+  - `onWillShowOverlay` and `onWillDrop` carry `kind` (`tab`, `header_space`, `content`,
+    `edge` = the whole dock's outer edge), `position` (`center`/`left`/...), the target `group`
+    and `getData()` (`viewId`, `groupId`, `panelId`; `panelId` null when a whole group is
+    dragged by its empty tab strip). `preventDefault()` on the first hides the overlay, on the
+    second cancels the drop; dockview moves the panel synchronously right after `onWillDrop`.
+  - Some overlays are drawn as an "anchored" element (`.dv-drop-target-anchor`), not inside the
+    target as `.dv-drop-target-selection`; tests must look for both.
+  - When a column or row goes away, the splitview shares its room **equally** among the views
+    left (the left area grew from 220 to 616 px); `group.api.setSize({width|height})` after the
+    move restores the areas (two passes, the score absorbs the rest).
+  - The sashes have `z-index: 99` with no stacking context around the dock: menus of the title
+    bar (z-index 10) opened under them. `isolation: isolate` on the dock's container fixes it.
+  - There is no handle where two sashes meet; dispatching a `pointerdown` on each sash at the
+    junction makes each splitview follow the pointer (they listen on the document), so one drag
+    resizes both. Sashes: `.dv-split-view-container.dv-horizontal > .dv-sash-container >
+    .dv-sash` move left/right.
+  - `addPopoutGroup` takes a panel (only it goes) or a group, and `{ position: {left, top,
+    width, height} }` for the window's screen box.
+  - Panel drag data is a JS singleton (`LocalSelectionTransfer`); a dockview pop-out shares the
+    main window's JS heap, so a drop in the pop-out reads the drag that started in the main
+    window. Checked by starting a real drag in the main window and dispatching the drop half
+    in the pop-out's document (Playwright can't move one mouse across two windows).
+  - Tear-off: dockview has no "dropped outside the window" event; a `dragend` with no drop and
+    coordinates outside the window (or after a `dragleave` with `relatedTarget === null`, where
+    `dragend` reports 0,0) is our signal.
+  - **unverified:** whether `window.open` from `dragend` is still allowed by pop-up blockers
+    after a long drag (Chromium's user activation lasts a few seconds) and whether WebKitGTK and
+    WebView2 deliver HTML5 drag events between two windows of the app; if the window is refused,
+    the panel floats in the main window.
+  - Playwright with Chromium: the first mouse moves of an HTML5 drag only start it; a short
+    extra move over the target is needed before the overlay appears.
+
 ## Dead ends
 
 - `dockview.dev/docs/licensing`: 404 (2026-11-19)
@@ -111,8 +145,12 @@ is unchecked.
 
 - Does a dockview pop-out through `on_new_window` keep `window.opener` (same JS heap) in
   WebView2? (WebKitGTK: yes, 2026-11-20.)
+- Do HTML5 drags between the main window and a pop-out reach the other window in WebKitGTK and
+  WebView2 (tear-off and drop into a window in the desktop app)?
 
 ## Changelog
+
+- 2026-11-26: drag-and-drop rules, corner resizing, tear-off and cross-window drops (#98, #105)
 
 - 2026-11-20: pop-outs verified in the Linux app; dockview's hidden reference group and how
   we restore pop-outs into it (replaces "reload as floating groups")

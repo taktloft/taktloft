@@ -6,13 +6,14 @@ title: Keyboard shortcuts
 description: Every keyboard shortcut in Taktloft.
 ---
 
-Shortcuts are matched on the character a key types, so they work on every keyboard layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown.
+Shortcuts are matched on the character a key types, so they work on every keyboard layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown. These are the default keys: you can change them in the [settings](/getting-started/settings/#keyboard-shortcuts).
 
 ## In the score
 
 | Keys | What it does |
 |---|---|
-| <kbd>Space</kbd> | Play from the cursor's bar, or stop ([More](/getting-started/play/)) |
+| <kbd>Space</kbd> | Play from the cursor's beat; while playing: pause, the cursor stays where the music was ([More](/getting-started/play/)) |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Play from the start of the song; while playing: stop, back to where playback started ([More](/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret. On a drum staff the digits are the General MIDI drum number ([More](/how-to/enter-tab/#type-frets)) |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#type-frets)) |
 | <kbd>←</kbd> | Previous beat ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -47,8 +48,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Back to the default score size ([More](/getting-started/settings/)) |
-| <kbd>+</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-and-dots)) |
-| <kbd>-</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-and-dots)) |
+| <kbd>+</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-and-dots)) |
+| <kbd>-</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-and-dots)) |
 | <kbd>.</kbd> | Dot the note value (again: remove the dot) ([More](/how-to/enter-tab/#note-values-and-dots)) |
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Make a triplet (again: remove it) ([More](/how-to/enter-tab/#tuplets)) |
 | <kbd>T</kbd> | Tie the note to the one before it, or copy that note and tie it ([More](/how-to/enter-tab/#rests-and-ties)) |
@@ -57,6 +58,12 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Delete the beat, or the selected beats, and close the gap ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Ctrl</kbd>+<kbd>Insert</kbd> | Insert an empty bar before the cursor's bar, in all tracks ([More](/how-to/enter-tab/#bars)) |
 | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Delete the cursor's bar, or the selected bars, in all tracks ([More](/how-to/enter-tab/#bars)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> | Move the note to the string above, keeping its pitch ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the note to the string below, keeping its pitch ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> | Transpose the notes up a semitone ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Transpose the notes down a semitone ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd> | Transpose the notes up an octave ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page down</kbd> | Transpose the notes down an octave ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd> | Edit voice 1 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>2</kbd> | Edit voice 2 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>3</kbd> | Edit voice 3 ([More](/how-to/enter-tab/#voices)) |
@@ -69,6 +76,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>H</kbd> | Hammer-on or pull-off to the next note ([More](/how-to/enter-tab/#effects)) |
 | <kbd>S</kbd> | Slide: shift slide, then legato slide, then none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>B</kbd> | Full bend ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Shift</kbd>+<kbd>B</kbd> | Edit the bend of the note in the bend editor ([More](/how-to/edit-bends/)) |
 | <kbd>A</kbd> | Accent: accent, then heavy accent, then none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>O</kbd> | Natural harmonic ([More](/how-to/enter-tab/#effects)) |
 | <kbd>Shift</kbd>+<kbd>L</kbd> | Enter lyrics: type the syllables, one per note ([More](/how-to/lyrics/#type-the-syllables)) |
@@ -90,9 +98,9 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | Keys | What it does |
 |---|---|
 | <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks ([More](/getting-started/inspector/#track)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#track)) |
-| <kbd>Ctrl</kbd>+<kbd>Space</kbd>, <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#track)) |
-| <kbd>Shift</kbd>+<kbd>Space</kbd>, <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#track)) |
+| <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#track)) |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#track)) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#track)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#track)) |
 
 ## In the mixer
@@ -105,7 +113,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Home</kbd>, <kbd>End</kbd> | On a fader: +6 dB, or minus infinity ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>Enter</kbd> | On the level number: type a level in decibels; Enter applies it, Esc cancels ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | On the pan knob: 5 % left or right (Shift: 1 %); Delete centres it ([More](/getting-started/play/#mix-the-tracks)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | On the M and S buttons: mute, solo ([More](/getting-started/play/#mix-the-tracks)) |
+| <kbd>Enter</kbd> | On the M and S buttons: mute, solo ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/getting-started/play/#mix-the-tracks)) |
 
 ## Panels
@@ -116,6 +124,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>F6</kbd> | The same for the inspector ([More](/getting-started/panels/)) |
 | <kbd>F8</kbd> | The same for the mixer ([More](/getting-started/panels/)) |
 | <kbd>F9</kbd> | The same for the track overview ([More](/getting-started/panels/)) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them; hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F4</kbd> | The same for the automation lanes ([More](/how-to/automation/)) |
 | <kbd>F7</kbd> | Switch between the Studio layout and the focus layout ([More](/getting-started/panels/#the-focus-layout)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |
@@ -128,7 +137,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 |---|---|
 | <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next or previous group of buttons ([More](/how-to/enter-tab/#the-edit-palette)) |
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/how-to/enter-tab/#the-edit-palette)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | Press the button ([More](/how-to/enter-tab/#the-edit-palette)) |
+| <kbd>Enter</kbd> | Press the button ([More](/how-to/enter-tab/#the-edit-palette)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-tab/#the-edit-palette)) |
 
 ## In the drum grid
@@ -136,6 +145,6 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | Keys | What it does |
 |---|---|
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Space</kbd>, <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |

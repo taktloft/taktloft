@@ -13,7 +13,7 @@ proven.
 
 **Used by:** `docs/PLAN.md` §0 (TL;DR), §6 (benchmark), §16 (performance budgets)
 
-**Related:** [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (reviewers rarely
+**Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (reviewers rarely
 mention speed, because their files are small), [guitar-pro-8-interface](guitar-pro-8-interface.md) (GP8's screen layout)
 
 ## Findings
@@ -43,3 +43,4 @@ mention speed, because their files are small), [guitar-pro-8-interface](guitar-p
 - 2026-11-08: measured by the owner (recorded in `docs/PLAN.md` §6 v0.3)
 - 2026-11-09: moved into the vault
 - 2026-11-19: linked to guitar-pro-8-interface
+- 2026-11-25: linked to guitar-pro-feature-gap; reviewed, nothing outdated

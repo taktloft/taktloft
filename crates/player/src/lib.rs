@@ -67,8 +67,8 @@ use std::time::Instant;
 
 use audio::{
     Automation, Control, ControlKind, Engine, Graph, Knot as AutomationKnot,
-    Lane as AutomationLane, MASTER, Mixer, Note, Output, OutputRequest, Param, Processor, Sequence,
-    Track,
+    Lane as AutomationLane, MASTER, Mixer, NewInstrument, Note, Output, OutputRequest, Param,
+    Processor, Sequence, Track,
 };
 use model::Score;
 use playback::automation::{Target as AutomationTarget, window};
@@ -206,6 +206,25 @@ enum Sound {
     Plugin {
         track: usize,
     },
+}
+
+/// Where a play starts: `offset` whole notes into master bar `bar`, in pass `occurrence`
+/// of it (an index into the performance's bars; `None`: the first time the bar is played).
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct PlayFrom {
+    pub bar: usize,
+    pub offset: f64,
+    pub occurrence: Option<usize>,
+}
+
+impl PlayFrom {
+    /// The start of the first pass of master bar `bar`.
+    pub fn bar(bar: usize) -> PlayFrom {
+        PlayFrom {
+            bar,
+            ..PlayFrom::default()
+        }
+    }
 }
 
 /// What the player is doing, for the UI.
@@ -401,9 +420,14 @@ impl Timeline {
             }
         };
         let base = self.at(self.from);
+        // Before the start only the count-in sounds: not the metronome's clicks of the beats
+        // before a start inside a bar (or inside a loop).
+        let early = |n: &playback::PlayedNote| {
+            n.start >= self.from - 1e-9 || (n.id == COUNT_IN_ID && n.start >= lower)
+        };
         let mut mapped: Vec<Placed> = notes
             .iter()
-            .filter(|n| n.start < upto && (n.start >= lower || (!clicks && chased(n, self.from))))
+            .filter(|n| n.start < upto && (early(n) || (!clicks && chased(n, self.from))))
             .map(|n| place(n, self.from, upto, base))
             .collect();
         let mut section_end = None;
@@ -697,12 +721,21 @@ impl Timeline {
         // The count-in comes before `from` in performance seconds.
         let mut notes: Vec<_> = count_in
             .iter()
-            .map(|c| note(self.from + (c.start - self.count_in) * self.speed, c.accent))
+            .map(|c| playback::PlayedNote {
+                id: COUNT_IN_ID,
+                ..note(self.from + (c.start - self.count_in) * self.speed, c.accent)
+            })
             .collect();
         notes.extend(metronome.iter().map(|c| note(c.start, c.accent)));
         notes
     }
 }
+
+/// The id the count-in's clicks carry, to tell them from the metronome's.
+const COUNT_IN_ID: model::Id = model::Id {
+    origin: 0,
+    counter: 1,
+};
 
 /// Whether `note` started before performance second `at` and still sounds there.
 fn chased(note: &playback::PlayedNote, at: f64) -> bool {
@@ -737,7 +770,7 @@ pub struct Player {
     /// The plugin inserts of the song; kept across plays and graph rebuilds.
     inserts: Inserts,
     /// How the music playing now was started, to cue it again after an edit.
-    active: Option<(usize, Settings)>,
+    active: Option<(PlayFrom, Settings)>,
     /// A timeline cued ([`Player::recue`]) that takes over when the engine's position reaches
     /// its frame.
     next: Option<(Timeline, u64)>,
@@ -846,8 +879,9 @@ impl Player {
         }
     }
 
-    /// How the music playing now was started: its first bar and settings (without the mixer).
-    pub fn active(&self) -> Option<&(usize, Settings)> {
+    /// How the music playing now was started: where and with which settings (without the
+    /// mixer).
+    pub fn active(&self) -> Option<&(PlayFrom, Settings)> {
         self.active.as_ref()
     }
 
@@ -1082,9 +1116,20 @@ impl Player {
         from_bar: usize,
         settings: &Settings,
     ) -> Result<(), Error> {
+        self.play_from(score, PlayFrom::bar(from_bar), settings)
+    }
+
+    /// Starts playing `score` at `from`: a beat inside a bar plays from that beat on (notes
+    /// that still sound there are picked up), after the count-in if there is one.
+    pub fn play_from(
+        &mut self,
+        score: &Score,
+        from: PlayFrom,
+        settings: &Settings,
+    ) -> Result<(), Error> {
         self.times = PlayTimes::default();
         let started = Instant::now();
-        let plan = Plan::with(score, from_bar, settings, &self.available())?;
+        let plan = Plan::build(score, Origin::Start(from), settings, &self.available())?;
         self.times.compile = started.elapsed();
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
@@ -1109,7 +1154,7 @@ impl Player {
         self.timeline = Some(plan.timeline);
         self.next = None;
         self.active = Some((
-            from_bar,
+            from,
             Settings {
                 mix: None,
                 ..settings.clone()
@@ -1126,13 +1171,52 @@ impl Player {
     /// again). The compile runs on the calling thread, the swap on the audio thread between
     /// two blocks, at a frame chosen far enough ahead for the compile to be done.
     pub fn recue(&mut self, score: &Score) -> Result<bool, Error> {
-        self.reclaim();
-        let available = self.available();
-        let Some((from_bar, settings)) = self.active.clone() else {
+        let Some((from, settings)) = self.active.clone() else {
             return Ok(false);
         };
-        let Some(engine) = &mut self.engine else {
+        match self.cue_again(score, &settings, false)? {
+            Recued::Yes => Ok(true),
+            Recued::No => Ok(false),
+            // Still in the count-in: nothing is lost by starting from the top.
+            Recued::CountingIn => self.play_from(score, from, &settings).map(|()| true),
+        }
+    }
+
+    /// The sounds of the tracks changed while the music plays (`sounds`, by track: the amp
+    /// switched on or off, the SoundFont chosen instead of the guitar engine, ...): the new
+    /// instruments take over in the running graph at the play position, together with the
+    /// music cued for them, so playback goes on where it is, without a break. False when that
+    /// can't be done: nothing plays, the count-in is still on, or an instrument plugin comes
+    /// or goes (the graph has to be built anew; the caller starts again where the music is).
+    pub fn swap_sounds(&mut self, score: &Score, sounds: &[SoundChoice]) -> Result<bool, Error> {
+        let Some((from, settings)) = self.active.clone() else {
             return Ok(false);
+        };
+        let settings = Settings {
+            sounds: sounds.to_vec(),
+            ..settings
+        };
+        let swapped = self.cue_again(score, &settings, true)? == Recued::Yes;
+        if swapped {
+            self.active = Some((from, settings));
+        }
+        Ok(swapped)
+    }
+
+    /// Cues `score` with `settings` again at the play position (see [`Player::recue`]).
+    /// With `swap`, tracks whose instrument changes get the new one at the same frame.
+    fn cue_again(
+        &mut self,
+        score: &Score,
+        settings: &Settings,
+        swap: bool,
+    ) -> Result<Recued, Error> {
+        self.reclaim();
+        let available = self.available();
+        let font = self.font.clone();
+        let kit = self.kit.clone();
+        let Some(engine) = &mut self.engine else {
+            return Ok(Recued::No);
         };
         let rate = self.sample_rate;
         let started = std::time::Instant::now();
@@ -1141,13 +1225,14 @@ impl Player {
             Some((next, at)) if engine.position() >= *at => next,
             _ => match &self.timeline {
                 Some(timeline) => timeline,
-                None => return Ok(false),
+                None => return Ok(Recued::No),
             },
         };
         if now - current.origin < current.count_in {
-            // Still in the count-in: nothing is lost by starting from the top.
-            return self.play(score, from_bar, &settings).map(|()| true);
+            return Ok(Recued::CountingIn);
         }
+        // The new instruments and the latencies with them, made once.
+        let mut swapped: Option<(Vec<NewInstrument>, Vec<usize>)> = None;
         let mut margin = self.recue_cost * 1.5 + 0.03;
         for attempt in 0..3 {
             let at = engine.position() + (margin * rate) as u64;
@@ -1159,7 +1244,7 @@ impl Player {
             };
             let seconds = timeline.performance_seconds(clock);
             let Some(cursor) = timeline.performance.locate(seconds) else {
-                return Ok(false);
+                return Ok(Recued::No);
             };
             let plan = Plan::build(
                 score,
@@ -1169,27 +1254,59 @@ impl Player {
                     offset: cursor.offset,
                     clock,
                 },
-                &settings,
+                settings,
                 &available,
             )?;
-            if plan.instruments != self.instruments {
-                return Ok(false);
+            if plan.instruments != self.instruments && swapped.is_none() {
+                if !swap || !swappable(&self.instruments, &plan.instruments) {
+                    return Ok(Recued::No);
+                }
+                let mut instruments = Vec::new();
+                let mut latencies = self.latencies.clone();
+                let changed = plan.instruments.iter().zip(&self.instruments).enumerate();
+                for (track, (new, _)) in changed.filter(|(_, (new, old))| new != old) {
+                    let name = format!("track {}", track + 1);
+                    let (made, latency) =
+                        build_track(&font, kit.as_ref(), name, new, rate as u32, |_| None)?;
+                    if let Some(l) = latencies.get_mut(track) {
+                        *l = latency;
+                    }
+                    instruments.push(NewInstrument {
+                        track,
+                        instrument: made.instrument,
+                        gain: made.gain,
+                    });
+                }
+                swapped = Some((instruments, latencies));
             }
-            let sequences = plan.sequences(score, rate, &self.latencies);
+            let latencies = swapped.as_ref().map_or(&self.latencies, |(_, l)| l);
+            let sequences = plan.sequences(score, rate, latencies);
             let automation = plan.automation(rate);
             let cost = started.elapsed().as_secs_f64();
             self.recue_cost = cost.max(0.5 * self.recue_cost + 0.5 * cost);
             if engine.position() < at || attempt == 2 {
-                if !engine.cue_at(sequences, automation, at) {
-                    return Err(Error::Plugin("the audio engine is busy, try again".into()));
+                let busy = || Error::Plugin("the audio engine is busy, try again".into());
+                match swapped.take() {
+                    Some((instruments, latencies)) => {
+                        engine
+                            .cue_with(sequences, automation, at, instruments)
+                            .map_err(|_| busy())?;
+                        self.instruments = plan.instruments.clone();
+                        self.latencies = latencies;
+                    }
+                    None => {
+                        if !engine.cue_at(sequences, automation, at) {
+                            return Err(busy());
+                        }
+                    }
                 }
                 self.next = Some((plan.timeline, at));
-                return Ok(true);
+                return Ok(Recued::Yes);
             }
             // The compile took longer than the time allowed for it: look further ahead.
             margin = cost * 2.0 + 0.05;
         }
-        Ok(false)
+        Ok(Recued::No)
     }
 
     pub fn pause(&mut self) {
@@ -1315,7 +1432,32 @@ fn tracks(
 ) -> Result<(Vec<Track>, Vec<usize>), Error> {
     let mut latencies = Vec::with_capacity(instruments.len());
     let mut tracks = Vec::with_capacity(instruments.len() + 1);
-    let mut track = |name: String, sound: &Sound| -> Result<(Track, usize), Error> {
+    for (i, sound) in instruments.iter().enumerate() {
+        let name = format!("track {}", i + 1);
+        let (t, latency) = build_track(font, kit, name, sound, sample_rate, &mut plugin)?;
+        tracks.push(t);
+        latencies.push(latency);
+    }
+    let metronome = Sound::SoundFont {
+        program: 0,
+        drums: true,
+    };
+    let none = |_| None;
+    tracks.push(build_track(font, kit, "metronome".into(), &metronome, sample_rate, none)?.0);
+    Ok((tracks, latencies))
+}
+
+/// The graph track that plays `sound` (with no sequence yet), and its latency in frames.
+/// `plugin` hands over the processor of a track's instrument plugin.
+fn build_track(
+    font: &Arc<SoundFont>,
+    kit: Option<&Arc<sampler::Kit>>,
+    name: String,
+    sound: &Sound,
+    sample_rate: u32,
+    mut plugin: impl FnMut(usize) -> Option<Box<dyn Processor>>,
+) -> Result<(Track, usize), Error> {
+    {
         let mut latency = 0;
         let (instrument, gain): (Box<dyn Processor>, f32) = match sound {
             Sound::Guitar(setup, preset) => {
@@ -1369,23 +1511,7 @@ fn tracks(
             gain,
         };
         Ok((track, latency))
-    };
-    for (i, sound) in instruments.iter().enumerate() {
-        let (t, latency) = track(format!("track {}", i + 1), sound)?;
-        tracks.push(t);
-        latencies.push(latency);
     }
-    tracks.push(
-        track(
-            "metronome".into(),
-            &Sound::SoundFont {
-                program: 0,
-                drums: true,
-            },
-        )?
-        .0,
-    );
-    Ok((tracks, latencies))
 }
 
 /// What one play needs: the timeline, the instruments and the clicks.
@@ -1397,11 +1523,33 @@ struct Plan {
     clicks: Vec<playback::PlayedNote>,
 }
 
+/// Whether a running graph can go from instruments `old` to `new` by swapping instruments:
+/// the same tracks, and no instrument plugin among those that change (a plugin's processor
+/// belongs to its host, which a graph is built with).
+fn swappable(old: &[Sound], new: &[Sound]) -> bool {
+    let plugin = |s: &Sound| matches!(s, Sound::Plugin { .. });
+    old.len() == new.len()
+        && old
+            .iter()
+            .zip(new)
+            .all(|(o, n)| o == n || !plugin(o) && !plugin(n))
+}
+
+/// What [`Player::cue_again`] did.
+#[derive(Clone, Copy, Debug, PartialEq)]
+enum Recued {
+    Yes,
+    /// Nothing plays, or the music can't be cued again without building the graph anew.
+    No,
+    /// The count-in is still on: the caller starts again.
+    CountingIn,
+}
+
 /// Where a plan starts playing.
 #[derive(Clone, Copy, Debug)]
 enum Origin {
-    /// At the start of the first occurrence of master bar `.0`.
-    Bar(usize),
+    /// A play: from a beat (or the start) of a bar, after the count-in if there is one.
+    Start(PlayFrom),
     /// Where the playhead was: occurrence `occurrence` of master bar `bar`, `offset` whole
     /// notes into it. The music goes on at once (no count-in), on the engine's clock from
     /// `clock` seconds.
@@ -1426,7 +1574,12 @@ impl Plan {
         settings: &Settings,
         available: &Available,
     ) -> Result<Plan, Error> {
-        Plan::build(score, Origin::Bar(from_bar), settings, available)
+        Plan::build(
+            score,
+            Origin::Start(PlayFrom::bar(from_bar)),
+            settings,
+            available,
+        )
     }
 
     fn build(
@@ -1436,11 +1589,19 @@ impl Plan {
         available: &Available,
     ) -> Result<Plan, Error> {
         let performance = Performance::compile(score);
-        let (mut from_occurrence, mut resumed) = match origin {
-            Origin::Bar(bar) => (
-                performance.first_occurrence(bar).ok_or(Error::NoBar(bar))?,
-                None,
-            ),
+        let (mut from_occurrence, mut start_offset, resumed) = match origin {
+            Origin::Start(PlayFrom {
+                bar,
+                offset,
+                occurrence,
+            }) => {
+                // The pass asked for, if it is one of that bar; else the first.
+                let occurrence = occurrence
+                    .filter(|&o| performance.bars.get(o).is_some_and(|b| b.bar == bar))
+                    .or_else(|| performance.first_occurrence(bar))
+                    .ok_or(Error::NoBar(bar))?;
+                (occurrence, offset, None)
+            }
             Origin::Resume {
                 occurrence,
                 bar,
@@ -1457,7 +1618,7 @@ impl Plan {
                 } else {
                     performance.first_occurrence(bar).ok_or(Error::NoBar(bar))?
                 };
-                (occurrence, Some((offset, clock)))
+                (occurrence, offset, Some(clock))
             }
         };
         let speed = settings.speed.clamp(0.1, 4.0);
@@ -1473,13 +1634,13 @@ impl Plan {
             && !range.contains(&from_occurrence)
         {
             from_occurrence = range.start;
-            resumed = resumed.map(|(_, clock)| (0.0, clock));
+            start_offset = 0.0;
         }
         let mut from = performance.bar_seconds[from_occurrence];
-        if let Some((offset, _)) = resumed {
+        if start_offset > 0.0 {
             let occurrence = &performance.bars[from_occurrence];
             let offset = Rational::new(
-                (offset.clamp(0.0, occurrence.length.to_f64()) * 7680.0).round() as i64,
+                (start_offset.clamp(0.0, occurrence.length.to_f64()) * 7680.0).round() as i64,
                 7680,
             );
             from = performance.tempo.seconds(occurrence.start + offset);
@@ -1516,7 +1677,7 @@ impl Plan {
             ..looping
                 .as_ref()
                 .map_or(performance.bars.len(), |range| range.end);
-        let origin = resumed.map_or(0.0, |(_, clock)| clock);
+        let origin = resumed.unwrap_or(0.0);
         let loop_occurrences = looping.clone();
         let timeline = Timeline {
             occurrences,

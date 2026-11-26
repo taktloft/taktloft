@@ -7,14 +7,17 @@
 //! bytes (`tauri::ipc::Response`), never as JSON.
 //!
 //! ```text
-//! taktloft-desktop [FILE] [--soundfont FILE] [--kit FILE] [--bench-keys N] [--bench-ipc] [--keyboard-test]
-//!                  [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
+//! taktloft-desktop [FILE] [--demo] [--soundfont FILE] [--kit FILE] [--bench-keys N] [--bench-ipc]
+//!                  [--keyboard-test] [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
 //! ```
 //!
-//! Without a file it shows the demo song; so it does when the file can't be opened, and the UI
-//! says why. Songs are also opened with the open dialog (`open_dialog`, then `open_path`),
-//! from the recent files (stored in the app's config directory) or by dropping a file on the
-//! window (the window's drag-and-drop events become `drop-files` events for the UI). Playback
+//! Without a file it shows the start page (the UI's), which offers a new song, the open dialog,
+//! the demo song, the songs of the last session (`last_session`, `restore_session`) and the
+//! recent files; so it does when the file can't be opened, and the UI says why. `--demo` (and
+//! the benchmarks, which need notes to type into) start with the demo song instead. Songs are
+//! also opened with the open dialog (`open_dialog`, then `open_path`), from the recent files
+//! (`recent.json` in the app's config directory, `workspace::RecentFiles`) or by dropping a
+//! file on the window (the window's drag-and-drop events become `drop-files` events for the UI). Playback
 //! uses the SoundFont given with `--soundfont`, in `TAKTLOFT_SOUNDFONT`, or
 //! `sounds/MuseScore_General.sf3` next to the program or in the installer's resource folder
 //! (`player::find_soundfont`); it loads in the background while the song opens.
@@ -45,10 +48,8 @@ use tauri::{
     WindowEvent, Wry,
 };
 use tauri_plugin_dialog::DialogExt as _;
-use workspace::{SessionDir, Tabs, Workspace};
+use workspace::{LastSession, RecentFiles, SessionDir, Tabs, Workspace};
 
-/// How many recent files are remembered.
-const RECENT: usize = 8;
 /// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
 /// 5–8).
 const IMPORT_EXTENSIONS: [&str; 3] = ["gp", "gpx", "gp5"];
@@ -64,10 +65,10 @@ struct AppState {
     loaded: Condvar,
     options: Options,
     player: Mutex<player::Session>,
-    /// Why the file given at start couldn't be opened (the demo song is shown instead).
+    /// Why the file given at start couldn't be opened (the start page is shown instead).
     start_error: Mutex<Option<OpenError>>,
     /// The recent files list, in the app's config directory.
-    recent: OnceLock<PathBuf>,
+    recent: OnceLock<RecentFiles>,
     /// Whether music plays, so an edit has to be cued into it.
     playing: AtomicBool,
     /// The number of the latest edit; only the latest is cued into the music.
@@ -80,19 +81,10 @@ struct AppState {
     popouts: AtomicU32,
     /// The session folder (autosave journal, open song and view), in the app's data folder.
     session: OnceLock<SessionDir>,
-    /// What came back from the last session, for the UI at start.
-    restored: Mutex<RestoreInfo>,
+    /// The songs of the last session the start page offers, until they are restored.
+    last: Mutex<LastSession>,
     /// Where the old per-song settings files are (read once for Guitar Pro songs).
     settings: OnceLock<PathBuf>,
-}
-
-/// What the start did about the last session, for `session_state`.
-#[derive(Clone, Default, serde::Serialize)]
-struct RestoreInfo {
-    /// Songs that came back from the session with unsaved changes (their names).
-    restored: Vec<String>,
-    /// Songs of the session that could not be brought back (file names).
-    missing: Vec<String>,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -113,6 +105,8 @@ struct Opened {
 #[derive(Clone, Default)]
 struct Options {
     file: Option<PathBuf>,
+    /// Start with the demo song instead of the start page.
+    demo: bool,
     bench_keys: u32,
     bench_ipc: bool,
     keyboard_test: bool,
@@ -135,16 +129,14 @@ struct Config {
 /// What was opened at start.
 #[derive(serde::Serialize)]
 struct StartFile {
-    /// The file name (none for the demo song), or the names of the songs that came back with
-    /// unsaved changes.
+    /// The file name (none for the demo song or the start page).
     name: Option<String>,
-    /// Why it couldn't be opened; the demo song is shown instead.
+    /// Why it couldn't be opened; the start page is shown instead.
     error: Option<OpenError>,
-    /// Songs and their unsaved changes came back from the last session.
+    /// Nothing is restored at start any more (the start page offers it): always false, 0 and
+    /// empty; kept so the devserver and the app answer alike.
     restored: bool,
-    /// How many songs came back with unsaved changes.
     restored_songs: usize,
-    /// Songs of the last session that could not be brought back.
     missing: Vec<String>,
 }
 
@@ -262,18 +254,16 @@ fn tracks(
 fn start_file(state: State<'_, AppState>) -> Result<StartFile, String> {
     drop(state.engine()?);
     let error = state.start_error.lock().map_err(|e| e.to_string())?.clone();
-    let restored = state.restored.lock().map_err(|e| e.to_string())?.clone();
     let name = match (&state.options.file, &error) {
-        _ if !restored.restored.is_empty() => Some(restored.restored.join(", ")),
         (Some(path), None) => Some(file_name(path)),
         _ => None,
     };
     Ok(StartFile {
         name,
         error,
-        restored: !restored.restored.is_empty(),
-        restored_songs: restored.restored.len(),
-        missing: restored.missing,
+        restored: false,
+        restored_songs: 0,
+        missing: Vec::new(),
     })
 }
 
@@ -389,6 +379,53 @@ fn new_song(app: AppHandle, state: State<'_, AppState>, track: String) -> Result
     with_workspace(&state, |ws| tabs.json(ws))
 }
 
+/// The demo song in a new tab. Answers with the tabs.
+#[tauri::command(async)]
+fn demo_song(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_mut().ok_or("no song yet")?;
+    leave_song(&state);
+    let song = Workspace::demo(state.session.get());
+    if let Some(old) = with_workspace(&state, |ws| tabs.add(ws, song))? {
+        old.discard();
+    }
+    enter_song(&app, &state);
+    with_workspace(&state, |ws| tabs.json(ws))
+}
+
+/// The songs of the last session that the start page can restore:
+/// `{"songs": [{"name","kind","unsaved"}]}`.
+#[tauri::command]
+fn last_session(state: State<'_, AppState>) -> Result<String, String> {
+    let last = state.last.lock().map_err(|e| e.to_string())?;
+    let songs = match state.session.get() {
+        Some(dir) => last.json(dir),
+        None => serde_json::Value::Array(Vec::new()),
+    };
+    Ok(serde_json::json!({ "songs": songs }).to_string())
+}
+
+/// Restores the songs of the last session in tabs (unsaved changes from their journals).
+/// Answers with the tabs and `"missing"`: the songs that couldn't come back.
+#[tauri::command(async)]
+fn restore_session(app: AppHandle, state: State<'_, AppState>) -> Result<String, String> {
+    let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
+    let tabs = tabs.as_mut().ok_or("no song yet")?;
+    let dir = state.session.get().ok_or("no session")?;
+    let (restored, missing) = state.last.lock().map_err(|e| e.to_string())?.restore(dir);
+    if !restored.is_empty() {
+        leave_song(&state);
+        if let Some(old) = with_workspace(&state, |ws| tabs.add_restored(ws, restored))? {
+            old.discard();
+        }
+        enter_song(&app, &state);
+    }
+    let json = with_workspace(&state, |ws| tabs.json(ws))?;
+    let mut json: serde_json::Value = serde_json::from_str(&json).map_err(|e| e.to_string())?;
+    json["missing"] = missing.into();
+    Ok(json.to_string())
+}
+
 /// Brings the tab `id` to the front. Answers with the tabs.
 #[tauri::command(async)]
 fn switch_song(app: AppHandle, state: State<'_, AppState>, id: String) -> Result<String, String> {
@@ -407,8 +444,8 @@ fn switch_song(app: AppHandle, state: State<'_, AppState>, id: String) -> Result
 }
 
 /// Closes the tab `id`; refuses with `unsaved` if the song has unsaved changes, unless
-/// `discard` (the UI asks first). The last tab is replaced by a new song (`track`: its guitar
-/// track's name). Answers with the tabs.
+/// `discard` (the UI asks first). After the last tab the window shows the start page.
+/// (`track` is no longer used; the UI still sends it.) Answers with the tabs.
 #[tauri::command(async)]
 fn close_song(
     app: AppHandle,
@@ -435,10 +472,8 @@ fn close_song(
     if in_front {
         leave_song(&state);
     }
-    let session = state.session.get();
-    let closed = with_workspace(&state, |ws| {
-        tabs.close(ws, &id, || Workspace::blank(&track, session))
-    })?;
+    let _ = track;
+    let closed = with_workspace(&state, |ws| tabs.close(ws, &id, placeholder))?;
     if let Some(closed) = closed {
         closed.song.discard();
         if closed.switched {
@@ -597,13 +632,22 @@ fn quit(app: AppHandle, state: State<'_, AppState>) {
     app.exit(0);
 }
 
-/// The recent files that still exist, the last opened first.
+/// The recent files, the last opened first: `[{"path","name","folder","opened","exists"}]`.
 #[tauri::command(async)]
-fn recent_files(state: State<'_, AppState>) -> Vec<PathBuf> {
-    read_recent(&state)
-        .into_iter()
-        .filter(|path| path.is_file())
-        .collect()
+fn recent_files(state: State<'_, AppState>) -> String {
+    state
+        .recent
+        .get()
+        .map_or_else(|| "[]".to_string(), RecentFiles::json)
+}
+
+/// Takes `path` out of the recent files. Answers with the list.
+#[tauri::command(async)]
+fn forget_recent(state: State<'_, AppState>, path: PathBuf) -> String {
+    if let Some(recent) = state.recent.get() {
+        let _ = recent.forget(&path);
+    }
+    recent_files(state)
 }
 
 /// Runs on the main thread (no `async`): an edit is short, and this saves a hop to a worker
@@ -820,13 +864,16 @@ fn prepare_playback(app: AppHandle, score: model::Score, number: u64) {
     });
 }
 
-/// Starts playback at master bar `bar` (0-based). `loop_from..=loop_to` loops those bars.
+/// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
+/// given, else `offset` whole notes into it. `loop_from..=loop_to` loops those bars.
 #[tauri::command(async)]
 #[allow(clippy::too_many_arguments)]
 fn play(
     app: AppHandle,
     state: State<'_, AppState>,
     bar: usize,
+    beat: Option<String>,
+    offset: Option<f64>,
     speed: f64,
     metronome: bool,
     count_in: bool,
@@ -835,7 +882,18 @@ fn play(
 ) -> Result<(), String> {
     let pressed = Instant::now();
     // A copy, so the document stays free for edits while the SoundFont may still be loading.
-    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let (score, onset) = with_engine(&state, |engine| {
+        let onset = beat
+            .as_deref()
+            .and_then(model::Id::parse)
+            .and_then(|beat| engine.beat_onset(bar, beat));
+        (engine.document().score().clone(), onset)
+    })?;
+    let from = player::PlayFrom {
+        bar,
+        offset: onset.or(offset).unwrap_or(0.0),
+        occurrence: None,
+    };
     let copied = pressed.elapsed();
     let settings = player::Settings {
         speed,
@@ -854,7 +912,7 @@ fn play(
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     let locked = locking.elapsed();
     let font_loading = session.font_loading();
-    session.play(&score, bar, &settings)?;
+    session.play(&score, from, &settings)?;
     let times = PlayTimes {
         pressed,
         copied,
@@ -1151,6 +1209,26 @@ fn sound_editor(state: State<'_, AppState>, track: usize, open: bool) -> Result<
     Ok(json)
 }
 
+/// The beat of voice `voice` of staff `staff` (text ID) that plays `offset` whole notes into
+/// master bar `bar`, as its text ID (`Engine::beat_at`).
+#[tauri::command]
+fn beat_at(
+    state: State<'_, AppState>,
+    bar: usize,
+    offset: f64,
+    staff: String,
+    voice: u8,
+) -> Result<Option<String>, String> {
+    let Some(staff) = model::Id::parse(&staff) else {
+        return Ok(None);
+    };
+    with_engine(&state, |engine| {
+        engine
+            .beat_at(bar, offset, staff, voice)
+            .map(|id| id.to_string())
+    })
+}
+
 #[tauri::command]
 fn pause(state: State<'_, AppState>) -> Result<(), String> {
     state.playing.store(false, Ordering::Relaxed);
@@ -1240,7 +1318,10 @@ fn popout_window(
     })
     .build();
     match built {
-        Ok(window) => NewWindowResponse::Create { window },
+        Ok(window) => {
+            app_not_browser(&window);
+            NewWindowResponse::Create { window }
+        }
         // The UI then floats the panel in the main window instead.
         Err(error) => {
             state.print(&format!("popout: couldn't create the window: {error}"));
@@ -1248,6 +1329,40 @@ fn popout_window(
         }
     }
 }
+
+/// Switches off the webview's browser keys (#101): reload (F5, Ctrl+R), find (Ctrl+F, F3),
+/// print (Ctrl+P), page zoom, back and forward, and the devtools keys. WebView2 still hands the
+/// keys to the page, so Taktloft's own shortcuts keep working. Tauri has no option for it
+/// (wry's `with_browser_accelerator_keys` isn't passed on), so it is set on the WebView2
+/// settings directly; WebView2 applies it from the next navigation, and until then the UI's
+/// own guard (`ui/src/browserkeys.ts`) blocks the same keys. Debug builds keep them for the
+/// devtools. WebKitGTK (Linux) has no browser keys of its own; the page context menu is
+/// blocked by the UI everywhere but in text fields, on both platforms.
+#[cfg(windows)]
+fn app_not_browser(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::ICoreWebView2Settings3;
+    use windows_core::Interface as _;
+    if cfg!(debug_assertions) {
+        return;
+    }
+    let _ = window.with_webview(|webview| {
+        // SAFETY: COM calls on the webview's own thread, which `with_webview` runs us on.
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.Settings())
+                .and_then(|settings| settings.cast::<ICoreWebView2Settings3>())
+                .and_then(|settings| settings.SetAreBrowserAcceleratorKeysEnabled(false))
+        };
+        if let Err(error) = result {
+            eprintln!("couldn't switch off the browser keys: {error}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn app_not_browser(_window: &tauri::WebviewWindow) {}
 
 /// Closes the panel window with this title. The UI calls it when dockview lets go of a window:
 /// in a desktop webview the page's own `window.close()` may not close it.
@@ -1306,6 +1421,7 @@ fn parse_options() -> Options {
             }
             "--bench-ipc" => options.bench_ipc = true,
             "--keyboard-test" => options.keyboard_test = true,
+            "--demo" => options.demo = true,
             "--report" => options.report = args.next().map(PathBuf::from),
             "--soundfont" => options.soundfont = args.next().map(PathBuf::from),
             "--kit" => options.kit = args.next().map(PathBuf::from),
@@ -1364,83 +1480,53 @@ fn read_song(
     Ok((workspace, Some(key)))
 }
 
-fn read_recent(state: &AppState) -> Vec<PathBuf> {
-    let Some(file) = state.recent.get() else {
-        return Vec::new();
-    };
-    std::fs::read_to_string(file)
-        .unwrap_or_default()
-        .lines()
-        .filter(|line| !line.is_empty())
-        .map(PathBuf::from)
-        .collect()
-}
-
 /// Puts `path` at the top of the recent files. Failing to save the list is not worth an
 /// error message.
 fn remember(state: &AppState, path: &Path) {
-    let Some(file) = state.recent.get() else {
-        return;
-    };
-    let path = std::fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf());
-    let mut list = read_recent(state);
-    list.retain(|p| p != &path);
-    list.insert(0, path);
-    list.truncate(RECENT);
-    let text: String = list.iter().map(|p| format!("{}\n", p.display())).collect();
-    if let Some(dir) = file.parent() {
-        let _ = std::fs::create_dir_all(dir);
+    if let Some(recent) = state.recent.get() {
+        let _ = recent.remember(path);
     }
-    let _ = std::fs::write(file, text);
 }
 
-/// The songs of the last session (with their unsaved changes), each in its tab, and the song
-/// given on the command line in one more (or its tab, if it is open already); else the demo
-/// song. A file that can't be opened leaves the reason. Returns the song in front and the
-/// tabs.
+/// What the app holds while there are no songs (the start page): a new song that is no tab and
+/// not in the session.
+fn placeholder() -> Workspace {
+    Workspace::blank("Guitar", None)
+}
+
+/// The song given on the command line, else the demo song with `--demo` (and for the
+/// benchmarks), else nothing: the start page, which offers the last session's songs (they stay
+/// in the session until then). A file that can't be opened leaves the reason. Returns the song
+/// in front (the placeholder on the start page) and the tabs.
 fn load(state: &AppState) -> (Workspace, Tabs, Option<player::SongKey>) {
     let session = state.session.get();
-    let mut front = None;
-    if let Some(dir) = session {
-        let (list, missing) = Workspace::restore(dir);
-        let names: Vec<String> = list
-            .iter()
-            .filter(|r| r.from_journal)
-            .map(|r| r.workspace.name())
-            .collect();
-        if let Ok(mut info) = state.restored.lock() {
-            info.missing = missing;
-            info.restored = names;
+    if let Some(dir) = session
+        && let Ok(mut last) = state.last.lock()
+    {
+        *last = dir.last_session();
+    }
+    let options = &state.options;
+    let demo = options.demo || options.bench_keys > 0 || options.bench_ipc || options.keyboard_test;
+    let Some(path) = &options.file else {
+        if demo {
+            let demo = Workspace::demo(session);
+            let tabs = Tabs::new(&demo);
+            return (demo, tabs, None);
         }
-        front = Tabs::from_restored(list).map(|(active, tabs, _)| (active, tabs));
-    }
-    let (mut active, mut tabs) = front.unwrap_or_else(|| {
-        let demo = Workspace::demo(session);
-        let tabs = Tabs::new(&demo);
-        (demo, tabs)
-    });
-    let Some(path) = &state.options.file else {
-        return (active, tabs, None);
+        return (placeholder(), Tabs::empty(), None);
     };
-    if let Some(id) = tabs.find_file(&active, path) {
-        tabs.switch(&mut active, &id);
-        remember(state, path);
-        return (active, tabs, None);
-    }
     match read_song(path, session) {
         Ok((workspace, key)) => {
             remember(state, path);
-            if let Some(old) = tabs.add(&mut active, workspace) {
-                old.discard();
-            }
-            (active, tabs, key)
+            let tabs = Tabs::new(&workspace);
+            (workspace, tabs, key)
         }
         Err(error) => {
             state.print(&format!("can't open {}: {}", path.display(), error.detail));
             if let Ok(mut start_error) = state.start_error.lock() {
                 *start_error = Some(error);
             }
-            (active, tabs, None)
+            (placeholder(), Tabs::empty(), None)
         }
     }
 }
@@ -1517,7 +1603,7 @@ fn main() -> ExitCode {
         play_stats: Mutex::new(None),
         popouts: AtomicU32::new(0),
         session: OnceLock::new(),
-        restored: Mutex::new(RestoreInfo::default()),
+        last: Mutex::new(LastSession::default()),
         settings: OnceLock::new(),
     };
     if state.options.check_sounds {
@@ -1537,12 +1623,16 @@ fn main() -> ExitCode {
                 .cloned()
                 .expect("tauri.conf.json has a window");
             let opener = app.handle().clone();
-            WebviewWindowBuilder::from_config(app.handle(), &config)?
+            let main = WebviewWindowBuilder::from_config(app.handle(), &config)?
                 .on_new_window(move |url, features| popout_window(&opener, url, features))
                 .build()?;
+            app_not_browser(&main);
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
-                let _ = state.recent.set(dir.join("recent.txt"));
+                // `recent.txt` was the list before it remembered when a song was opened.
+                let recent = RecentFiles::new(dir.join("recent.json"))
+                    .with_legacy(dir.join("recent.txt"));
+                let _ = state.recent.set(recent);
                 if let Ok(mut session) = state.player.lock() {
                     session.set_plugin_cache(dir.join("plugins.tsv"));
                 }
@@ -1635,6 +1725,9 @@ fn main() -> ExitCode {
             config,
             songs,
             new_song,
+            demo_song,
+            last_session,
+            restore_session,
             switch_song,
             close_song,
             move_song,
@@ -1665,6 +1758,7 @@ fn main() -> ExitCode {
             set_sound,
             sound_editor,
             pause,
+            beat_at,
             playback,
             report,
             start_file,
@@ -1676,6 +1770,7 @@ fn main() -> ExitCode {
             view_state,
             quit,
             recent_files,
+            forget_recent,
             close_popout,
             read_clipboard
         ])

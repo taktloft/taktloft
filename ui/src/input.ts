@@ -12,16 +12,23 @@
 //   key, as US QWERTY would label it, so Ctrl+Z still works there.
 // - **AltGr is never part of a shortcut.** On Windows, AltGr arrives as Ctrl+Alt; on German
 //   QWERTZ it types @ € { [ ] } \ ~ |. Any key pressed with Ctrl+Alt is text.
+// - Alt (without Ctrl) only goes with named keys (Alt+↑, Alt+Shift+Page Up; #115), never with
+//   a character: Alt+letter types characters on a Mac and on some layouts.
 // - Symbols are matched as characters too: "+" is its own key on QWERTZ and Shift+"=" on
 //   QWERTY; both give "+". Shift is therefore ignored for digits and symbols, and checked for
 //   letters and named keys (Shift+T is not T; Shift+Arrow is not Arrow).
 // - `Digit<N>` matches the physical digit key (`event.code`), so Ctrl+1 works on AZERTY, where
 //   the unshifted key types "&".
 //
-// The shortcuts themselves are in keymap.json, the one source the handbook's shortcut
-// reference is generated from (tools/docgen).
+// The default shortcuts are in keymap.json, the one source the handbook's shortcut reference is
+// generated from (tools/docgen). The user can change them in the settings (shortcuts.ts, #96);
+// the bindings here are rebuilt whenever they change. Reading and matching key specs: keys.ts.
 
 import keymap from "./keymap.json";
+import { keyProblem, parseKey, shiftMatters, shortcutKey } from "./keys";
+import { isRecording, keysOf, onShortcutsChanged } from "./shortcuts";
+
+export { shortcutKey };
 
 export type Action =
   | { kind: "digit" }
@@ -32,6 +39,7 @@ export type Action =
   | { kind: "zoom"; factor: number }
   | { kind: "zoomReset" }
   | { kind: "play" }
+  | { kind: "playOrStop" }
   | { kind: "loop" }
   | { kind: "toggleView" }
   | { kind: "clearSelection" }
@@ -51,11 +59,13 @@ export type Action =
   | { kind: "duplicate" }
   | { kind: "command"; id: string };
 
+
 /** An action with the id of the keymap command it belongs to. */
 export type Resolved = Action & { id: string };
 
 interface Binding {
   ctrl: boolean;
+  alt: boolean;
   shift: boolean;
   /** Letters and named keys care about Shift; digits and symbols already carry it. */
   shiftMatters: boolean;
@@ -71,55 +81,34 @@ interface KeymapEntry {
 
 const bindings = new Map<string, Binding[]>();
 const commands = new Map<string, Resolved>();
+const entries = (keymap as { commands: KeymapEntry[] }).commands;
 
-function parseKey(spec: string): { ctrl: boolean; shift: boolean; token: string } {
-  if (spec.includes("Alt+")) throw new Error(`keymap: Alt is never part of a shortcut (${spec})`);
-  let ctrl = false;
-  let shift = false;
-  let rest = spec;
-  for (;;) {
-    if (rest.startsWith("Ctrl+") && rest.length > 5) {
-      ctrl = true;
-      rest = rest.slice(5);
-    } else if (rest.startsWith("Shift+") && rest.length > 6) {
-      shift = true;
-      rest = rest.slice(6);
-    } else {
-      break;
+// The defaults obey the rules (the user's keys are checked when they are set).
+for (const entry of entries) {
+  for (const spec of entry.keys) {
+    if (keyProblem(spec)) throw new Error(`keymap: Alt only goes with named keys, without Ctrl (${spec})`);
+  }
+  if (entry.context === "score" && entry.action) commands.set(entry.id, { ...entry.action, id: entry.id } as Resolved);
+}
+
+/** The score's bindings, from the keys each command has now (shortcuts.ts). */
+function buildBindings(): void {
+  bindings.clear();
+  for (const [id, command] of commands) {
+    for (const spec of keysOf(id)) {
+      const { ctrl, alt, shift, token } = parseKey(spec);
+      const list = bindings.get(token) ?? [];
+      list.push({ ctrl, alt, shift, shiftMatters: shiftMatters(token), command });
+      bindings.set(token, list);
     }
   }
-  return { ctrl, shift, token: rest.length === 1 ? rest.toLowerCase() : rest };
 }
-
-for (const entry of (keymap as { commands: KeymapEntry[] }).commands) {
-  if (entry.context !== "score" || !entry.action) continue;
-  const command = { ...entry.action, id: entry.id } as Resolved;
-  commands.set(entry.id, command);
-  for (const spec of entry.keys) {
-    const { ctrl, shift, token } = parseKey(spec);
-    const shiftMatters = token.length > 1 ? !token.startsWith("Digit") : token >= "a" && token <= "z";
-    const list = bindings.get(token) ?? [];
-    list.push({ ctrl, shift, shiftMatters, command });
-    bindings.set(token, list);
-  }
-}
+buildBindings();
+onShortcutsChanged(buildBindings);
 
 /** The score command with this keymap id (what the palette's buttons run), or undefined. */
 export function commandById(id: string): Resolved | undefined {
   return commands.get(id);
-}
-
-/** The character (lower case) or key name a shortcut is matched against. */
-export function shortcutKey(event: KeyboardEvent): string {
-  const key = event.key;
-  if (key.length !== 1) return key; // "ArrowLeft", "Delete", "Enter", …
-  const lower = key.toLowerCase();
-  if (lower >= " " && lower <= "~") return lower === " " ? "Space" : lower;
-  const letter = /^Key([A-Z])$/.exec(event.code);
-  if (letter) return letter[1].toLowerCase();
-  const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
-  if (digit) return digit[1];
-  return lower;
 }
 
 /** The digit a "digit" action typed, from the physical or the produced character. */
@@ -129,13 +118,16 @@ export function digitOf(event: KeyboardEvent): number {
 }
 
 export function resolve(event: KeyboardEvent): Resolved | null {
-  if (event.getModifierState("AltGraph") || event.altKey) return null;
-  const key = shortcutKey(event);
+  // While the settings record a key, it runs nothing.
+  if (isRecording() || event.getModifierState("AltGraph")) return null;
   const command = event.ctrlKey || event.metaKey;
+  // Ctrl+Alt is AltGr on Windows: always text.
+  if (event.altKey && command) return null;
+  const key = shortcutKey(event);
   const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
   const candidates = [...(bindings.get(key) ?? []), ...(digit ? (bindings.get(`Digit${digit[1]}`) ?? []) : [])];
   for (const binding of candidates) {
-    if (binding.ctrl !== command) continue;
+    if (binding.ctrl !== command || binding.alt !== event.altKey) continue;
     if (binding.shiftMatters && binding.shift !== event.shiftKey) continue;
     return binding.command;
   }

@@ -2,14 +2,40 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Settings
-description: Choose the accent colour, and make the interface and the score bigger or smaller.
+description: Choose the language, the theme and the accent colour, the sizes, playback defaults and your own keyboard shortcuts.
 sidebar:
   order: 5
 ---
 
-Click the gear button at the right end of the title bar to open the settings. Use <kbd>Tab</kbd>
-and the arrow keys to choose, and <kbd>Esc</kbd> to close them. Taktloft remembers the settings
-for the next time.
+Click the gear button at the right end of the title bar, or press <kbd>Ctrl</kbd>+<kbd>,</kbd>,
+to open the settings. They open as a window floating over Taktloft. The gear closes them again,
+as does the **×** on their tab; <kbd>Ctrl</kbd>+<kbd>,</kbd> moves the focus into them if they
+are open, and closes them if the focus is already there (as the panel keys do).
+The settings are a panel like the mixer or the inspector: drag their tab to an edge of the
+score to dock them there, or use **View** → **Move to** ([Move a panel](/getting-started/panels/#move-a-panel)).
+On the start page, where no panels are shown, they open as a dialog instead.
+
+Use <kbd>Tab</kbd> and the arrow keys to move between the settings. Every change applies at
+once, and Taktloft remembers it for the next time.
+
+The settings come in four groups: **General**, **Appearance**, **Playback** and **Keyboard
+shortcuts**.
+
+## Language
+
+Taktloft speaks English and German. **System default** follows the language your computer is
+set to (English if it is neither); choose **English** or **Deutsch** to use that language
+whatever the computer says.
+
+Switching the language reloads the interface: choose the language, then click **Switch now**.
+Your open songs, their unsaved changes and their undo history stay as they are; only the window
+is drawn again.
+
+## Theme
+
+**Like the system** (the default) follows your system's light or dark setting; **Light** and
+**Dark** keep that theme. The sun or moon button in the title bar switches between light and
+dark too, and the settings show what it chose.
 
 ## Accent colour
 
@@ -23,11 +49,6 @@ text on it and next to it stays readable (it checks the contrast the accessibili
 WCAG 2.2 AA, ask for). A very light pick such as yellow comes out darker, with dark text on it;
 grey gives a graphite look. Red for errors and mute, amber for solo and the playhead, and green
 for OK keep their meaning whatever you choose.
-
-## Light and dark
-
-Taktloft follows your system's light or dark setting until you click the sun or moon button in
-the title bar; then it remembers your choice.
 
 ## Interface size
 
@@ -44,3 +65,57 @@ horizontal view and the page view use it. Changing the setting zooms the open so
 
 Taktloft draws the score sharply on screens with a high pixel density, and follows the scale
 factor of your operating system on its own.
+
+## Playback
+
+- **Metronome volume**: the same slider as the small one next to the metronome in the
+  transport; both move together. Double-click it for 0 dB.
+- **Count-in when playback starts**: whether the **Count-in** box in the transport is ticked
+  when Taktloft starts.
+- **Speed when Taktloft starts**: the speed the transport starts with, from 25 % to 150 %.
+
+Count-in and speed in the transport are for the moment: change them there while you practise,
+and Taktloft starts with the values from the settings again next time.
+
+## Keyboard shortcuts
+
+Every keyboard shortcut of Taktloft is listed here, grouped by where it works (in the score,
+for the panels, in the track list, the mixer, the edit palette and the drum grid), each with
+its keys. Type in the search field to find a command by its name or by its key, such as
+`loop` or `ctrl+s`.
+
+- **Change a key**: click it, then press the new keys, for example <kbd>Shift</kbd>+<kbd>J</kbd>.
+  <kbd>Esc</kbd> cancels; <kbd>Backspace</kbd> or <kbd>Delete</kbd> removes the key.
+- **Add a key**: click the **+** after a command's keys and press the keys. A command can have
+  several keys; every one of them works.
+- **Reset**: a command whose keys you changed is marked *changed* and has a **Reset** button
+  that gives it its default keys back. **Reset all shortcuts** does that for every command.
+
+If the keys you press already belong to another command (in the score and for the panels, which
+work at the same time), Taktloft says which one. Choose **Use it here instead** to take the
+keys from the other command, or **Cancel** to leave both as they are.
+
+Shortcuts follow the same rules as Taktloft's own (see
+[Keyboard shortcuts](/reference/keyboard-shortcuts/)): they are matched on the character a key
+types, so a shortcut on <kbd>Z</kbd> is the key labelled Z on any keyboard layout. Some keys
+can't be shortcuts, and Taktloft tells you why when you press them:
+
+- <kbd>Ctrl</kbd>+<kbd>Alt</kbd> with anything: on many keyboards that is <kbd>AltGr</kbd>,
+  which types characters such as @ and €.
+- <kbd>Alt</kbd> with a letter, digit or sign (it types characters on a Mac and on some
+  layouts). <kbd>Alt</kbd> with the arrows, <kbd>Page up</kbd> and similar keys works.
+- <kbd>Tab</kbd> without <kbd>Ctrl</kbd>, which moves between controls.
+- The digits <kbd>0</kbd> … <kbd>9</kbd>, which type fret numbers.
+
+The keys that move inside a list, the mixer, the edit palette or the drum grid (the arrows,
+<kbd>Enter</kbd>, <kbd>Esc</kbd>, <kbd>Tab</kbd>) are shown for reference and can't be
+changed: they work as in every other app, and screen readers rely on them.
+
+Everything that names a key shows yours: the tooltips, the edit palette, the **View** menu, the
+hint in the status bar and the start page. The
+[keyboard shortcut reference](/reference/keyboard-shortcuts/) in this handbook lists the
+default keys.
+
+**Export …** saves your keys to a file, and **Import …** reads such a file, for example to take
+your shortcuts to another computer. Importing replaces the keys you changed with those of the
+file; keys in it that break the rules above are left out.

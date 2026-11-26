@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-11-25
 area: sounds, legal
 ---
 
@@ -23,7 +23,7 @@ verified free licence and known cabinet yet.
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (MuseScore General in S3), M1 built-in amp,
 the installers (`apps/desktop/tauri.bundle.json`, `apps/desktop/licenses/`)
 
-**Related:** [dsp-amp-modelling](dsp-amp-modelling.md) (the built-in amp's sources, Guitarix cabinets, CC0 BG412S), [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
+**Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [dsp-amp-modelling](dsp-amp-modelling.md) (the built-in amp's sources, Guitarix cabinets, CC0 BG412S), [soundfont-sf3](soundfont-sf3.md) (MuseScore General's format, size and load
 time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
 2026-11-09: content must allow redistribution and commercial use, no NC/ND),
@@ -78,6 +78,35 @@ No kit states a General MIDI mapping; we map pieces to GM notes ourselves.
   banks of uncertain origin. **reported**: scancode licence DB, Debian-legal 2023
 - VSCO 2 CE (CC0) and Sonatina (CC Sampling Plus 1.0, which restricts promotional use).
   **reported**: zynthian listing
+
+### Instrument libraries for the General MIDI families (checked 2026-11-25)
+
+Licences as listed on [sfzinstruments.github.io](https://sfzinstruments.github.io/) (category
+pages pianos, strings, orchestra, brass, woodwinds, guitars, basses, keyboards, vocals, folk,
+melodic percussion, percussion), read 2026-11-25. **reported**: a catalogue, not the licence
+files; check each library's own licence file before shipping. Shippable under a GPL-3.0 app =
+CC0, MIT, CC-BY (credit) or public domain; **not** CC-BY-SA (the kits' problem, above),
+CC-BY-NC(-SA), "Commercial", "Custom", "Free", "Sampling Plus", or unlisted.
+
+| Family | Shippable candidates (licence, size where listed) | Not usable |
+|---|---|---|
+| Grand/upright piano | Salamander Grand Piano (CC-BY-3.0, 394+ MB; Accurate-Salamander CC-BY, 1.6 GB), Splendid Grand Piano (public domain, 77 MB), Headroom Piano (CC-BY-4.0, 156 MB), VCSL Keys (CC0, 680 MB: Kawai, Steinway B, uprights, harpsichords) | LivingRoom Upright (CC-BY-SA-4.0), Maestro (custom), CFX/Estate/etc. (commercial) |
+| E-piano | Greg Sullivan E-Pianos (CC-BY-3.0, 21.5 MB) | jRhodes (NC) |
+| Strings, orchestra | VS Chamber Orchestra Community Edition (CC0, ~3 GB, ~3,000 samples; strings, brass, woodwinds, percussion: the instrument list was not on the page), Bigcat Cello, D. Smolken Double Bass, Meatbass, Sneakybass (CC0), String Cyborgs (CC0, effects) | Sonatina (Sampling Plus), Virtual Playing Orchestra (no licence listed), Vengeful series (commercial) |
+| Brass | VS Chamber Orchestra CE, War Tuba (CC0) | VG series (commercial) |
+| Woodwinds | VCSL (recorders, ocarina, saxello, tenor sax, harmonicas), Bear Sax, Weresax, Squidpipes (CC0), Ixox Flute, MTG Solo Sax (CC-BY-4.0), Party Pipes (MIT) | VG series (commercial) |
+| Guitars (acoustic, nylon, electric) | Black_And_Green_Guitars, Emilyguitar, Shinyguitar (CC0), Blue Jeans And Moonbeams (MIT), Kay 5-String Banjo (GPL-3.0-or-later), ganjo (CC0) | Standard Guitar, Metal GTX, The Slapper (custom) |
+| Bass | Growlybass, Fashionbass, Swagbass, Pastabass, Black And Blue Basses (CC0), Kalimbass (MIT) | Rickenbacker 4001 (NC-SA) |
+| Organ, harp | VCSL pipe organ, concert and folk harp (CC0), Etherealwinds Harp II CE (CC0) | Garritan organs (commercial) |
+| Mallets, percussion | VCSL (vibraphone, marimba, xylophone, glockenspiel, tubular bells, timpani and about 50 more; CC0, ~5 GB, >4,000 samples), MSLP Vibes (CC-BY-3.0), Gogodze Phu Vol I (CC0), Dim Cabasa (CC-BY-4.0) | Tubular Bells II (commercial) |
+| Voices, choir | none found with a shippable licence: 272 Merry Orks (CC0, a novelty) only | Hadzi series (commercial) |
+| Synth, pad, effects | none needed: our own synthesis (see virtual-instruments) | |
+
+Not retrieved: licence files, per-instrument sizes for most entries, VSCO 2 CE's instrument
+list (the Versilian page gives none), the Zynthian claim that the original Salamander is public
+domain (not confirmed; the official page says CC-BY-3.0). MuseScore General (MIT, shipped)
+stays the fallback for every program. **unverified** for all sampling quality: nobody has
+listened to these in our player.
 
 ### NAM amp captures (checked 2026-11-16)
 
@@ -259,3 +288,4 @@ Own inspection of the download, 2026-11-19, **verified**. SHA-256
 - 2026-11-19: linked to virtual-instruments
 - 2026-11-19: MuldjordKit3 zip inspected (licence only in README.TXT, hits, missing
   articulations) and shipped as the Taktloft Rock Kit with its credit; SnareRest is no side stick
+- 2026-11-25: free instrument libraries per General MIDI family (sfzinstruments catalogue, VCSL, VSCO 2 CE), with what is shippable; linked to guitar-pro-feature-gap (issue #97)

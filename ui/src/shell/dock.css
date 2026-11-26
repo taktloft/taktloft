@@ -102,3 +102,40 @@
 body[data-layout="focus"] .dockview-theme-taktloft .dv-resize-container {
   display: none;
 }
+
+/* Corner handles (corners.ts): where a vertical and a horizontal splitter meet, a small square
+   with the four-way cursor drags both. It lights up like a splitter. */
+.tl-corner-layer {
+  inset: 0;
+  pointer-events: none;
+  z-index: 100;
+}
+
+.tl-corner {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-radius: 3px;
+  pointer-events: auto;
+  cursor: move;
+  transition: background-color 0.1s 0.3s;
+}
+
+.tl-corner:hover,
+.tl-corner.active {
+  background-color: var(--pressed-border);
+}
+
+.tl-corner.active {
+  transition: none;
+}
+
+body.tl-corner-dragging,
+body.tl-corner-dragging * {
+  cursor: move !important;
+  user-select: none;
+}
+
+body[data-layout="focus"] .tl-corner-layer {
+  display: none;
+}

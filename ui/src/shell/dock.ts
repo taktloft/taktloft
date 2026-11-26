@@ -9,7 +9,10 @@
 // Keyboard access to everything dragging can do is ours, because dockview's own keyboard
 // navigation is part of its paid modules: the View menu (viewmenu.tsx), the function keys
 // (commands.ts) and "Move to" in the View menu, which docks, floats or pops out the panel
-// last used.
+// last used, or moves it into a separate window that is open.
+//
+// Where a dragged panel may be dropped, and tearing a panel off into a window of its own, is in
+// dockdrop.ts; resizing two splits at once where they meet is in corners.ts.
 
 import "dockview/dist/styles/dockview.css";
 import "./dock.css";
@@ -26,6 +29,8 @@ import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { attachCorners } from "./corners";
+import { areaGroups, type DropRules, type DropSource, dropAllowed, watchDragOut } from "./dockdrop";
 import { clearSavedLayout, restoreLayout, savedLayoutOutdated, saveLayoutOnChange } from "./layout";
 import { canPopout, popoutPanel, watchPopouts } from "./popout";
 import {
@@ -48,7 +53,12 @@ export interface Dock {
   show(id: string, focus?: boolean): void;
   hide(id: string): void;
   moveTo(id: string, edge: Place): void;
-  popout(id: string): Promise<void>;
+  /** Opens the panel in a window of its own; `at` is a point on the screen for the window. */
+  popout(id: string, at?: { x: number; y: number }): Promise<void>;
+  /** The separate windows that are open, each named by the panels in it. */
+  windows(): Array<{ id: string; title: string }>;
+  /** Moves a panel into a separate window that is open (`id` from `windows()`), as a tab. */
+  moveToWindow(id: string, window: string): void;
   reset(): void;
   /** Called when panels were shown, hidden or moved. Returns the function that stops it. */
   onChange(fn: () => void): () => void;
@@ -89,6 +99,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   const canvas = document.getElementById("score") as HTMLCanvasElement;
   const dropOverlay = document.getElementById("drop-overlay") as HTMLElement;
   const holder = document.getElementById("score-holder");
+  const scoreExtras = ["score-scroll-x", "score-scroll-y", "follow-playback"]
+    .map((id) => document.getElementById(id))
+    .filter((element) => element !== null);
   const elements = new Map<string, HTMLElement>();
   const places = new Map<string, Place>();
   const unavailable = new Set<string>();
@@ -138,7 +151,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   function createContent(id: string, name: string): IContentRenderer {
     if (name === SCORE_ID) {
       const element = panelElement(id, m.panelScore());
-      element.append(canvas, dropOverlay);
+      // The canvas and what is drawn over it (drop overlay, scrollbars, follow button).
+      element.append(canvas, dropOverlay, ...scoreExtras);
       return { element, init: () => undefined };
     }
     const def = panelDefinition(name);
@@ -188,6 +202,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     if (panel.id === SCORE_ID) return [];
     const items: ContextMenuItem[] = [{ label: m.panelFloat(), action: () => dock.moveTo(panel.id, "float") }];
     if (canPopout(app.transport)) items.push({ label: m.panelPopout(), action: () => void dock.popout(panel.id) });
+    for (const win of dock.windows()) {
+      if (panel.group.api.location.type === "popout" && windowOf(panel.group) === win.id) continue;
+      items.push({ label: m.panelMoveToWindow({ panels: win.title }), action: () => dock.moveToWindow(panel.id, win.id) });
+    }
     items.push("separator", { label: m.panelHide({ panel: panel.title ?? panel.id }), action: () => dock.hide(panel.id) });
     return items;
   }
@@ -209,7 +227,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   /** Which edge of the score a group in the grid is at, from where it is on screen. */
   function edgeOf(group: DockviewGroupPanel): DockEdge | null {
     const score = scoreGroup();
-    if (!score || group === score || group.api.location.type !== "grid") return null;
+    // Hidden groups (the place a panel in a window keeps, the focus layout) have no edge.
+    if (!score || group === score || group.api.location.type !== "grid" || !group.api.isVisible) return null;
     const a = group.element.getBoundingClientRect();
     const s = score.element.getBoundingClientRect();
     const tolerance = 2;
@@ -240,17 +259,27 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     }
   }
 
+  /** Where a panel floats: offset from the others that float; a panel with a size of its own
+   *  (`float`, the settings) in the middle of the dock, as large as fits. */
+  function floatRect(def: PanelDefinition | undefined): { x: number; y: number; width: number; height: number } {
+    const zoom = uiZoom();
+    const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
+    if (!def?.float) return { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom };
+    const width = Math.min(def.float.width * zoom, host.clientWidth - 32);
+    const height = Math.min(def.float.height * zoom, host.clientHeight - 32);
+    return {
+      x: Math.max(16, (host.clientWidth - width) / 2) + slot * 24,
+      y: Math.max(16, (host.clientHeight - height) / 2) + slot * 24,
+      width,
+      height,
+    };
+  }
+
   function addAt(def: PanelDefinition, place: Place, known?: Map<DockEdge, DockviewGroupPanel>): IDockviewPanel {
     const zoom = uiZoom();
     const size = def.defaultSize * zoom;
     const base = { id: def.id, component: def.id, title: def.title() };
-    if (place === "float") {
-      const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
-      return api.addPanel({
-        ...base,
-        floating: { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom },
-      });
-    }
+    if (place === "float") return api.addPanel({ ...base, floating: floatRect(def) });
     const horizontal = place === "left" || place === "right";
     const minimum = (def.minimumSize ?? 120) * zoom;
     const existing = known?.get(place) ?? (known ? undefined : groupAtEdge(place));
@@ -291,6 +320,97 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     rememberPlaces();
   }
 
+  // ---- Separate windows ----------------------------------------------------------------------
+
+  /** A separate window is named by the id of its first group. */
+  function windowOf(group: DockviewGroupPanel): string | undefined {
+    const doc = group.element.ownerDocument;
+    return api.groups.find((g) => g.api.location.type === "popout" && g.element.ownerDocument === doc)?.id;
+  }
+
+  // ---- The areas keep their shape ------------------------------------------------------------
+
+  /**
+   * An area beside the score holds at most two panels (groups of tabs), stacked at the left and
+   * right, side by side at the top and bottom. A layout saved before these rules can break
+   * them: the extra panels become tabs of the area's first panel.
+   */
+  function enforceAreas(): void {
+    const score = scoreGroup();
+    if (!score || score.element.getBoundingClientRect().width === 0) return;
+    for (const edge of ["left", "right", "top", "bottom"] as const) {
+      const [first, ...others] = areaGroups(rules, edge);
+      if (!first || others.length === 0) continue;
+      const a = first.element.getBoundingClientRect();
+      const keep = others.find((g) => {
+        const b = g.element.getBoundingClientRect();
+        const sameColumn = Math.min(a.right, b.right) - Math.max(a.left, b.left) > 4;
+        const sameRow = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 4;
+        return edge === "left" || edge === "right" ? sameColumn && !sameRow : sameRow && !sameColumn;
+      });
+      // Two at most: the first and one that sits the right way; the rest join the first.
+      for (const group of others) {
+        if (group !== keep) group.api.moveTo({ group: first, position: "center", skipSetActive: true });
+      }
+    }
+  }
+
+  // ---- The areas keep their size -------------------------------------------------------------
+
+  type AreaSizes = Map<string, { edge: DockEdge; width: number; height: number }>;
+
+  /** The size of every area beside the score, before a panel moves. */
+  function areaSizes(): AreaSizes {
+    const sizes: AreaSizes = new Map();
+    for (const group of api.groups) {
+      const edge = edgeOf(group);
+      if (edge) sizes.set(group.id, { edge, width: group.width, height: group.height });
+    }
+    return sizes;
+  }
+
+  /**
+   * After a panel moved: the areas that were there keep their width (left, right) or height
+   * (top, bottom), and the score takes what is left or missing. Without this, dockview shares
+   * the room of an area that went away equally between the score and the other areas. A new
+   * area gets the size of the area that was at that edge, or its panel's default size.
+   */
+  function keepAreaSizes(before: AreaSizes): void {
+    const zoom = uiZoom();
+    for (let pass = 0; pass < 2; pass++) {
+      for (const group of api.groups) {
+        const edge = edgeOf(group);
+        if (!edge) continue;
+        let size: { width: number; height: number } | undefined;
+        const was = before.get(group.id);
+        if (was?.edge === edge) size = was;
+        else size = [...before].find(([id, s]) => s.edge === edge && id !== group.id)?.[1];
+        if (!size) {
+          const def = panelDefinition(group.activePanel?.id ?? "");
+          if (!def) continue;
+          // The default size is a width for a panel made for the sides, a height for one made
+          // for the top or bottom; across, a quarter of the dock at most.
+          const sides = (e: DockEdge) => e === "left" || e === "right";
+          let length = def.defaultSize * zoom;
+          if (sides(def.defaultEdge) !== sides(edge)) {
+            const room = sides(edge) ? host.clientWidth : host.clientHeight;
+            length = Math.min(length, Math.max((def.minimumSize ?? 120) * zoom, room / 4));
+          }
+          size = { width: length, height: length };
+        }
+        if (edge === "left" || edge === "right") group.api.setSize({ width: size.width });
+        else group.api.setSize({ height: size.height });
+      }
+    }
+  }
+
+  /** Runs a change of the layout and keeps the areas' sizes (`keepAreaSizes`). */
+  function keepingSizes(change: () => void): void {
+    const before = areaSizes();
+    change();
+    keepAreaSizes(before);
+  }
+
   // ---- The dock ----------------------------------------------------------------------------
 
   function focusFirst(id: string): void {
@@ -323,7 +443,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       } else {
         const def = panelDefinition(id);
         if (!def) return;
-        addAt(def, places.get(id) ?? def.defaultEdge);
+        addAt(def, places.get(id) ?? (def.float ? "float" : def.defaultEdge));
       }
       if (focus) dock.focusPanel(id);
     },
@@ -331,7 +451,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const panel = api.getPanel(id);
       if (!panel || id === SCORE_ID) return;
       rememberPlaces();
-      panel.api.close();
+      keepingSizes(() => panel.api.close());
     },
     moveTo(id, place) {
       endFocusLayout();
@@ -339,26 +459,41 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const score = scoreGroup();
       if (!panel || !score || id === SCORE_ID) return;
       if (place === "float") {
-        if (panel.group.api.location.type !== "floating") {
-          const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
-          const zoom = uiZoom();
-          api.addFloatingGroup(panel, {
-            x: 80 + slot * 24,
-            y: 80 + slot * 24,
-            width: 360 * zoom,
-            height: 420 * zoom,
-          });
-        }
+        if (panel.group.api.location.type !== "floating") api.addFloatingGroup(panel, floatRect(panelDefinition(id)));
       } else if (edgeOf(panel.group) !== place) {
         const existing = groupAtEdge(place, panel.group);
-        if (existing) panel.api.moveTo({ group: existing, position: "center" });
-        else panel.api.moveTo({ group: score, position: place });
+        keepingSizes(() => {
+          if (existing) panel.api.moveTo({ group: existing, position: "center" });
+          else panel.api.moveTo({ group: score, position: place });
+        });
       }
       places.set(id, place);
       panel.api.setActive();
       dock.focusPanel(id);
     },
-    popout: (id) => popoutPanel(dock, app, id),
+    async popout(id, at) {
+      const before = areaSizes();
+      await popoutPanel(dock, app, id, at);
+      keepAreaSizes(before);
+    },
+    windows() {
+      const named = new Map<string, string[]>();
+      for (const group of api.groups) {
+        const id = group.api.location.type === "popout" ? windowOf(group) : undefined;
+        if (!id) continue;
+        named.set(id, [...(named.get(id) ?? []), ...group.panels.map((p) => p.title ?? p.id)]);
+      }
+      return [...named].map(([id, titles]) => ({ id, title: titles.join(", ") }));
+    },
+    moveToWindow(id, win) {
+      endFocusLayout();
+      const panel = api.getPanel(id);
+      const target = api.getGroup(win) as DockviewGroupPanel | undefined;
+      if (!panel || !target || id === SCORE_ID || target.api.location.type !== "popout") return;
+      if (panel.group !== target) panel.api.moveTo({ group: target, position: "center" });
+      panel.api.setActive();
+      dock.focusPanel(id);
+    },
     reset() {
       endFocusLayout();
       clearSavedLayout();
@@ -397,9 +532,54 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     },
   };
 
-  // Nothing is dropped onto the score's centre.
+  // ---- Drag and drop (dockdrop.ts) -----------------------------------------------------------
+
+  const rules: DropRules = { api, scoreGroup, edgeOf };
+  // Drops that break the rules show no overlay, and are refused should one get through.
   api.onWillShowOverlay((event) => {
-    if (event.group && event.group === scoreGroup() && event.position === "center") event.preventDefault();
+    if (!dropAllowed(rules, event.kind, event.position, event.group, event.getData())) event.preventDefault();
+  });
+  let dropped = false;
+  api.onWillDrop((event) => {
+    dropped = true;
+    const source: DropSource | undefined = event.getData();
+    if (!dropAllowed(rules, event.kind, event.position, event.group, source)) {
+      event.preventDefault();
+      return;
+    }
+    // dockview moves the panel right after this, in the same event.
+    const before = areaSizes();
+    queueMicrotask(() => keepAreaSizes(before));
+    // An edge of the score: into the area that is there already, as a tab (as "Move to").
+    if (!source || source.viewId !== api.id || event.group !== scoreGroup() || event.position === "center") return;
+    const edge = event.position as DockEdge;
+    const from = api.getGroup(source.groupId) as DockviewGroupPanel | undefined;
+    const leaves = from && (source.panelId === null || from.panels.length <= 1) ? from : undefined;
+    const existing = areaGroups(rules, edge, leaves)[0];
+    if (!existing || !from) return;
+    event.preventDefault();
+    if (source.panelId === null) {
+      from.api.moveTo({ group: existing, position: "center" });
+    } else {
+      api.getPanel(source.panelId)?.api.moveTo({ group: existing, position: "center" });
+      places.set(source.panelId, edge);
+    }
+  });
+  // A tab (or a tab strip) dragged out of its window and dropped nowhere: a window of its own.
+  const tearOff = (source: { panelId: string | null; groupId: string }, at: { x: number; y: number }) => {
+    const group = api.getGroup(source.groupId) as DockviewGroupPanel | undefined;
+    const id = source.panelId ?? group?.activePanel?.id;
+    if (!id || id === SCORE_ID || !canPopout(app.transport)) return;
+    const before = areaSizes();
+    void popoutPanel(dock, app, id, at, source.panelId === null).then(() => keepAreaSizes(before));
+  };
+  api.onWillDragPanel((event) => {
+    dropped = false;
+    watchDragOut(event.nativeEvent, { panelId: event.panel.id, groupId: event.panel.group.id }, () => dropped, tearOff);
+  });
+  api.onWillDragGroup((event) => {
+    dropped = false;
+    watchDragOut(event.nativeEvent, { panelId: null, groupId: event.group.id }, () => dropped, tearOff);
   });
   api.onDidLayoutChange(() => {
     notify();
@@ -420,8 +600,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);
   }
   configureScore();
+  // Once dockview has measured the restored layout.
+  requestAnimationFrame(() => requestAnimationFrame(enforceAreas));
   // The score had been in a hidden holder; the dock owns it now.
   holder?.remove();
+  attachCorners(api, host);
+  api.onDidAddPopoutGroup(({ window: popup }) => attachCorners(api, popup.document.body));
   saveLayoutOnChange(api, rememberPlaces);
   watchPopouts(dock);
   notify();

@@ -10,7 +10,9 @@ is in front is the one you see, edit, play and mix; the others wait as you left 
 
 ## Start a new song
 
-Press <kbd>Ctrl</kbd>+<kbd>N</kbd> or click **+** at the end of the tabs. The new song has one
+Press <kbd>Ctrl</kbd>+<kbd>N</kbd>, click **New** (the button with the page and the plus at the
+left of the transport, next to the folder button), **New song** on the start page or **+** at
+the end of the tabs: all four do the same. The new song has one
 guitar track in standard tuning, 16 empty bars of 4/4 at 120 beats per minute and no title; its
 tab says **Untitled** until you give it a title in the [inspector](/getting-started/inspector/)
 or save it. The cursor waits on the top string of the first bar: type a fret to start.
@@ -44,14 +46,16 @@ Close a song with the **×** on its tab, a middle click on the tab, or
 <kbd>Ctrl</kbd>+<kbd>W</kbd> (or <kbd>Ctrl</kbd>+<kbd>F4</kbd>) for the song in front. If the song
 has unsaved changes, it comes to the front and Taktloft asks: **Save**, **Discard changes** or
 **Cancel**. When the song in front closes, the tab to its right comes to the front, else the one
-to its left. Closing the last song leaves a new, empty one.
+to its left. When you close the last song, the [start page](/getting-started/first-song/#the-start-page)
+comes back.
 
 The dot after a song's name on its tab shows unsaved changes, as in the title bar.
 
 ## When you close Taktloft
 
-Taktloft asks about every song with unsaved changes, one after the other. The next start opens
-all tabs again, in the same order and with the same song in front; after a crash, the unsaved
-changes of every song come back too ([save and restore](/how-to/save-and-restore/)).
+Taktloft asks about every song with unsaved changes, one after the other. The next start shows
+the start page; **Restore last session** there opens all tabs again, in the same order and with
+the same song in front; after a crash, the unsaved changes of every song come back too ([save
+and restore](/how-to/save-and-restore/)).
 
 Related: [shortcuts](/reference/keyboard-shortcuts/).

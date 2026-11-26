@@ -10,6 +10,7 @@ import { createSignal, For, onCleanup } from "solid-js";
 import type { AppStore } from "../app/store";
 import { Icon, type IconName } from "../icon";
 import type { Dock } from "./dock";
+import { shortcutLabel } from "../shortcuts";
 import { panelDefinitions } from "./registry";
 
 const ICONS: Record<string, IconName> = {
@@ -41,14 +42,14 @@ export function Rail(props: { dock: Dock; app: AppStore }) {
   };
 
   return (
-    <For each={[...panelDefinitions()].sort((a, b) => rank(a.id) - rank(b.id))}>
+    <For each={panelDefinitions().filter((d) => d.rail !== false).sort((a, b) => rank(a.id) - rank(b.id))}>
       {(def) => (
         <button
           type="button"
           data-panel={def.id}
           aria-pressed={shown(def.id)}
           aria-label={def.title()}
-          title={def.shortcut ? `${def.title()} (${def.shortcut})` : def.title()}
+          title={def.shortcut && shortcutLabel(def.shortcut) ? `${def.title()} (${shortcutLabel(def.shortcut)})` : def.title()}
           onClick={() => {
             if (shown(def.id)) {
               props.dock.hide(def.id);

@@ -16,6 +16,9 @@ export interface EditorApi {
   /** `cursorOnly`: the cursor even when something is selected (the track's settings follow the cursor). */
   target(cursorOnly?: boolean): Target | null;
   inspect(cursorOnly?: boolean): Promise<Inspection | null>;
+  /** The inspector data of track `track` in bar `bar` (both 0-based), wherever the cursor is.
+   * Null if the track isn't shown. */
+  inspectTrackBar(track: number, bar: number): Promise<Inspection | null>;
   /** Applies changes to the target as one undo step. Throws `ProblemError` if refused. */
   set(changes: Changes, cursorOnly?: boolean): Promise<void>;
   /** Runs a keymap command by id (what the palette's buttons do). */
@@ -25,6 +28,11 @@ export interface EditorApi {
   /** Puts the cursor on track `track`'s first beat in bar `bar` (both 0-based) and scrolls
    * there. False if the track isn't shown. */
   goTo(track: number, bar: number): boolean;
+  /** Selects whole bars `firstBar`..`lastBar` of tracks `firstTrack`..`lastTrack` (all 0-based,
+   * inclusive), the same selection a drag in the score makes. False if no such track is shown. */
+  selectTrackBars(firstBar: number, lastBar: number, firstTrack: number, lastTrack: number): boolean;
+  /** The bars and tracks the selection covers (0-based, inclusive), or null. */
+  selectedTrackBars(): { bars: [number, number]; tracks: [number, number] } | null;
   /** The track and the bar (0-based) of the cursor, or null. */
   cursorAt(): { track: number; bar: number } | null;
   /** After every applied update (edit, undo, inspector or grid write). Returns the stop function. */
@@ -57,6 +65,7 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
           staves: selection.staves.map(idText),
           voices: selection.voices,
           pieces: selection.pieces,
+          notes: selection.notes?.map(idText) ?? null,
           wholeBars: selection.wholeBars,
         },
       };
@@ -83,6 +92,13 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
     async inspect(cursorOnly) {
       const t = target(cursorOnly);
       return t ? transport.inspect(t) : null;
+    },
+    async inspectTrackBar(track, bar) {
+      const system = view.system;
+      const staff = system?.modelStaves.find((s) => s.track === track);
+      const barId = system?.masterBars[Math.min(Math.max(bar, 0), (system?.masterBars.length ?? 1) - 1)];
+      if (!staff || barId === undefined) return null;
+      return transport.inspect({ cursor: { staff: idText(staff.id), bar: idText(barId), voice: 0, beat: null, string: 255 } });
     },
     async set(changes, cursorOnly) {
       // Song and track changes need no cursor: any bar and staff will do.
@@ -112,10 +128,13 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       view.clearSelection();
       view.setCursor(cursor);
       view.scrollToCursor();
+      view.scrollToStaff(staff);
       view.fetchMissing();
       view.requestDraw();
       return true;
     },
+    selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) => view.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack),
+    selectedTrackBars: () => view.selectedTrackBars(),
     cursorAt() {
       const cursor = view.cursor;
       const staff = cursor && view.system?.modelStaves[cursor.staff];
@@ -169,12 +188,16 @@ export function editorApi(): EditorApi {
   return {
     target: (cursorOnly) => current?.target(cursorOnly) ?? null,
     inspect: async (cursorOnly) => (current ? current.inspect(cursorOnly) : null),
+    inspectTrackBar: async (track, bar) => (current ? current.inspectTrackBar(track, bar) : null),
     set: async (changes, cursorOnly) => {
       await current?.set(changes, cursorOnly);
     },
     run: (id) => current?.run(id),
     selectBars: (first, last) => current?.selectBars(first, last),
     goTo: (track, bar) => current?.goTo(track, bar) ?? false,
+    selectTrackBars: (firstBar, lastBar, firstTrack, lastTrack) =>
+      current?.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack) ?? false,
+    selectedTrackBars: () => current?.selectedTrackBars() ?? null,
     cursorAt: () => current?.cursorAt() ?? null,
     onChange(listener) {
       changeListeners.add(listener);

@@ -1,0 +1,260 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issue #99, concept A: "Follow the cursor". Scope tabs Note / Bar / Track / Song; the
+     inspector opens on the level the cursor is on; pinned settings stay on top.
+     States: ?state=note | bar | track -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inspector concept A: scopes</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      .scopes {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        gap: 2px;
+        margin: 8px 10px 0;
+        padding: 2px;
+        border-radius: 9px;
+        background: var(--bg3);
+      }
+      .scopes > div {
+        height: 44px;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        border-radius: 7px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .scopes > div.on {
+        background: var(--bg2);
+        color: var(--primary-text);
+        box-shadow: 0 0 0 1px var(--pressed-border);
+        font-weight: 600;
+      }
+      .scopes kbd {
+        display: none;
+      }
+      .where {
+        margin: 6px 10px 0;
+        display: flex;
+        align-items: center;
+        gap: 4px;
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .where .ic {
+        width: 12px;
+        height: 12px;
+        color: var(--faint);
+      }
+      .where b {
+        color: var(--text);
+        font-weight: 600;
+      }
+      .pinned {
+        margin: 8px 10px 0;
+        padding: 6px 0 8px;
+        border-bottom: 1px solid var(--line);
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 4px;
+      }
+      .pinned > .ic {
+        width: 13px;
+        height: 13px;
+        color: var(--faint);
+        margin-right: 2px;
+      }
+      .pin {
+        height: 24px;
+        padding: 0 8px;
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        background: var(--bg2);
+        font-size: 12px;
+      }
+      .pin .muted {
+        font-size: 11.5px;
+      }
+      .tune {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 4px 10px;
+      }
+      .tune > div {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .tune .s {
+        width: 18px;
+        color: var(--faint);
+        font-size: 11.5px;
+      }
+      .tune .field {
+        flex: 1;
+        justify-content: center;
+        height: 28px;
+      }
+      .tune button {
+        height: 28px;
+        min-width: 26px;
+        padding: 0;
+        border-color: var(--line);
+      }
+    </style>
+  </head>
+  <body data-states="note bar track">
+    <div class="panel">
+      <div class="scopes">
+        <div data-show="note" class="on"><i data-i="note"></i>Note</div>
+        <div data-show="bar track"><i data-i="note"></i>Note</div>
+        <div data-show="bar" class="on"><i data-i="bar"></i>Bar 1</div>
+        <div data-show="note track"><i data-i="bar"></i>Bar 1</div>
+        <div data-show="track" class="on"><i data-i="guitar"></i>Track</div>
+        <div data-show="note bar"><i data-i="guitar"></i>Track</div>
+        <div><i data-i="song"></i>Song</div>
+      </div>
+      <div class="where">
+        <b>Guitar 1</b><i data-i="right"></i>Bar 1<i data-i="right"></i>Beat 3<i data-i="right"></i>String 6
+        <span style="margin-left: auto" class="faint">Alt+1–4</span>
+      </div>
+      <div class="pinned">
+        <i data-i="pin"></i>
+        <span class="pin"><span class="muted">Tempo</span> 112</span>
+        <span class="pin"><span class="muted">Capo</span> 0</span>
+        <span class="pin"><span class="muted">Palm mute</span> off</span>
+      </div>
+
+      <!-- Note: the beat and its notes on one page, duration first. -->
+      <div class="scroll" data-show="note">
+        <div class="group-title">Duration<span class="rule"></span></div>
+        <div class="stack">
+          <div class="seg" data-target="value">
+            <span><span class="glyph">&#xE1D2;</span></span>
+            <span><span class="glyph">&#xE1D3;</span></span>
+            <span><span class="glyph">&#xE1D5;</span></span>
+            <span class="on"><span class="glyph">&#xE1D7;</span></span>
+            <span><span class="glyph">&#xE1D9;</span></span>
+            <span><span class="glyph">&#xE1DB;</span></span>
+            <span><span class="glyph">&#xE1DD;</span></span>
+          </div>
+          <div style="display: grid; grid-template-columns: 0.75fr 1fr; gap: 6px">
+            <div class="seg"><span class="on">–</span><span>·</span><span>··</span></div>
+            <div class="seg" data-target="tuplet"><span class="on">–</span><span>3</span><span>5</span><span>7</span></div>
+          </div>
+        </div>
+        <div class="group-title">Dynamic<span class="rule"></span><span class="check" style="text-transform: none; letter-spacing: 0; font-weight: 400">Rest</span></div>
+        <div class="seg">
+          <span><span class="dyn">&#xE52A;</span></span>
+          <span><span class="dyn">&#xE52B;</span></span>
+          <span><span class="dyn">&#xE520;</span></span>
+          <span><span class="dyn">&#xE52C;</span></span>
+          <span class="on"><span class="dyn">&#xE52D;</span></span>
+          <span><span class="dyn">&#xE522;</span></span>
+          <span><span class="dyn">&#xE52F;</span></span>
+          <span><span class="dyn">&#xE530;</span></span>
+        </div>
+        <div class="group-title">Technique<span class="rule"></span></div>
+        <div class="chips">
+          <span class="chip">Palm mute</span><span class="chip">Let ring</span><span class="chip">Dead</span>
+          <span class="chip">Ghost</span><span class="chip">Vibrato</span><span class="chip">Hammer/pull</span>
+          <span class="chip">Tapped</span><span class="chip">Tied</span><span class="chip">Staccato</span>
+        </div>
+        <div class="stack" style="margin-top: 8px">
+          <div class="row"><span class="label">Bend</span><div class="pair" data-target="bend"><span class="select" style="flex: 1">None</span></div></div>
+          <div class="row"><span class="label">Slide</span><span class="select">None</span></div>
+          <div class="row"><span class="label">Accent</span><span class="select">None</span></div>
+          <div class="row"><span class="label">Harmonic</span><span class="select">None</span></div>
+          <div class="row"><span class="label">Whammy bar</span><span class="select">None</span></div>
+        </div>
+        <div style="margin-top: 8px">
+          <div class="more"><i data-i="right"></i>Tenuto, trill, tremolo…<span class="value">none</span></div>
+          <div class="more"><i data-i="right"></i>Chord<span class="value">none</span></div>
+          <div class="more"><i data-i="right"></i>Lyrics<span class="value">line 1: “Up”</span></div>
+        </div>
+      </div>
+
+      <!-- Bar -->
+      <div class="scroll" data-show="bar">
+        <div class="group-title">Signatures<span class="rule"></span></div>
+        <div class="stack">
+          <div class="row" data-target="timeSignature">
+            <span class="label">Time signature</span>
+            <div class="pair"><span class="field num">4</span>/<span class="field num">4</span></div>
+          </div>
+          <div class="row"><span class="label">Key</span><span class="select">E minor (1♯)</span></div>
+          <div class="row"><span class="label">Applies to</span><div class="seg"><span class="on">From here</span><span>This bar</span></div></div>
+        </div>
+        <div class="group-title">Tempo and section<span class="rule"></span></div>
+        <div class="stack">
+          <div class="row" data-target="tempo"><span class="label">Tempo</span><div class="pair"><span class="field num" style="width: 64px">112</span><span class="muted">bpm</span></div></div>
+          <div class="row"><span class="label">Section</span><div style="display: grid; grid-template-columns: 40px 1fr; gap: 4px"><span class="field">A</span><span class="field">Intro</span></div></div>
+          <div class="row"><span class="label">Triplet feel</span><span class="select">None</span></div>
+        </div>
+        <div class="group-title">Repeats and jumps<span class="rule"></span></div>
+        <div class="stack">
+          <div class="chips"><span class="chip">‖: Start</span><span class="chip">End :‖</span><span class="chip">Double bar</span></div>
+          <div class="row"><span class="label">Ending on pass</span><span class="select">–</span></div>
+          <div class="row"><span class="label">Mark</span><span class="select">None</span></div>
+          <div class="row"><span class="label">Jump at the end</span><span class="select">None</span></div>
+        </div>
+        <div style="margin-top: 10px">
+          <div class="more"><i data-i="right"></i>Groove of section A<span class="value">off</span></div>
+          <div class="more"><i data-i="right"></i>Meter of this track<span class="value">song's 4/4</span></div>
+        </div>
+      </div>
+
+      <!-- Track -->
+      <div class="scroll" data-show="track">
+        <div class="stack" style="margin-top: 10px">
+          <div class="row"><span class="label">Name</span><span class="field">Guitar 1</span></div>
+          <div class="row"><span class="label">Colour, short</span><div style="display: grid; grid-template-columns: 34px 1fr; gap: 4px"><span class="field"><span class="swatch"></span></span><span class="field">Guitar 1</span></div></div>
+        </div>
+        <div class="group-title">Tuning<span class="rule"></span></div>
+        <div class="stack" data-target="tuning">
+          <div class="row"><span class="label">Preset</span><span class="select">Standard E</span></div>
+          <div class="tune">
+            <div><span class="s">6</span><button><i data-i="minus"></i></button><span class="field">E2</span><button><i data-i="plus"></i></button></div>
+            <div><span class="s">3</span><button><i data-i="minus"></i></button><span class="field">G3</span><button><i data-i="plus"></i></button></div>
+            <div><span class="s">5</span><button><i data-i="minus"></i></button><span class="field">A2</span><button><i data-i="plus"></i></button></div>
+            <div><span class="s">2</span><button><i data-i="minus"></i></button><span class="field">B3</span><button><i data-i="plus"></i></button></div>
+            <div><span class="s">4</span><button><i data-i="minus"></i></button><span class="field">D3</span><button><i data-i="plus"></i></button></div>
+            <div><span class="s">1</span><button><i data-i="minus"></i></button><span class="field">E4</span><button><i data-i="plus"></i></button></div>
+          </div>
+          <div class="row"><span class="label">Capo</span><div class="pair"><span class="field num">0</span><span class="muted" style="margin-left: 6px">Keep</span><span class="select" style="flex: 1">Pitches</span></div></div>
+          <div class="muted" style="font-size: 12px">+ String · − Highest string</div>
+        </div>
+        <div class="group-title">Sound<span class="rule"></span></div>
+        <div class="stack">
+          <div class="row"><span class="label">Plays on</span><span class="select">Taktloft guitar + amp</span></div>
+          <div class="row"><span class="label">Amp</span><div class="seg"><span>DI</span><span class="on">Amp</span></div></div>
+        </div>
+        <div style="margin-top: 10px">
+          <div class="more"><i data-i="sliders"></i>Level, pan, effects<span class="value">0.0 dB · C · none</span></div>
+          <div class="more"><i data-i="out"></i><span class="link">Open in the mixer</span><span class="value">F8</span></div>
+          <div class="more" style="color: var(--muted)">Remove track…</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout" data-show="note" style="left: 875px; top: 108px"><span class="n">1</span><b>Opens on what the cursor is on:</b> a note → Note tab. Bar, Track, Song: one click or Alt+2…4.</div>
+    <div class="callout" data-show="note" style="left: 875px; top: 192px"><span class="n">2</span><b>Pinned settings</b> stay on top in every tab. Right-click any setting → Pin.</div>
+    <div class="callout" data-show="bar track" style="left: 875px; top: 192px"><span class="n">1</span><b>Same pinned settings</b> on every tab; the breadcrumb still shows where the cursor is.</div>
+    <div class="callout" data-show="note" style="left: 875px; top: 560px"><span class="n">3</span><b>No more scrolling for a note:</b> the beat's and the note's settings fit one screen. Rare ones (chord, lyrics, trill …) fold into one-line rows that show their value.</div>
+    <div class="callout" data-show="bar" style="left: 875px; top: 300px"><span class="n">2</span><b>Bar tab:</b> time signature, key and tempo at the top, then section, repeats and jumps. Groove and the track's own meter fold away.</div>
+    <div class="callout" data-show="track" style="left: 875px; top: 300px"><span class="n">2</span><b>Track tab:</b> name, tuning, capo, sound. Level, pan and effects show as a summary and open the mixer, instead of repeating it.</div>
+    <script src="frame.js"></script>
+  </body>
+</html>

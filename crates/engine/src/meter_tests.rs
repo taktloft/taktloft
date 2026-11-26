@@ -467,6 +467,7 @@ fn copy_and_paste_work_in_time_across_regions() {
         staves: vec![staff_id(&engine, 0)],
         voices: 15,
         pieces: None,
+        notes: None,
         whole_bars: true,
     };
     let mut bytes = Vec::new();

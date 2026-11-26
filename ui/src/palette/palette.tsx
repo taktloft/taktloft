@@ -21,23 +21,29 @@ import "./palette.css";
 import { createComponent, For, type JSX, Show } from "solid-js";
 import { Icon, type IconName } from "../icon";
 import { m } from "../i18n";
+import { keyLabel } from "../keys";
 import { type PanelDefinition, type PanelProps, sections } from "../shell/registry";
+import { isCustomized } from "../shortcuts";
 
 interface Group {
   id: string;
   title: () => string;
   /** Columns of the group's grid. */
   columns: number;
-  /** The keys, shown beside the title, e.g. "Ctrl 1–4". */
-  hint?: string;
+  /** The keys, shown beside the title, e.g. "Ctrl 1–4": only while they are the default ones. */
+  hint?: () => string | undefined;
 }
+
+/** The hint, if none of the commands has keys of the user's. */
+const defaults = (ids: string[], hint: string) => (ids.some(isCustomized) ? undefined : hint);
 
 const GROUPS: Group[] = [
   { id: "durations", title: () => m.paletteDurations(), columns: 7 },
-  { id: "voice", title: () => m.paletteVoice(), columns: 4, hint: "Ctrl 1–4" },
+  { id: "voice", title: () => m.paletteVoice(), columns: 4, hint: () => defaults(["voice1", "voice2", "voice3", "voice4"], `${keyLabel("Ctrl+1").replace("+", " ")}–4`) },
   { id: "dynamics", title: () => m.paletteDynamics(), columns: 4 },
   { id: "effects", title: () => m.paletteTechnique(), columns: 4 },
-  { id: "beat", title: () => m.paletteBeat(), columns: 4, hint: "+ − Ins" },
+  { id: "beat", title: () => m.paletteBeat(), columns: 4, hint: () => defaults(["durationShorter", "durationLonger", "insertBeat"], "+ − Ins") },
+  { id: "pitch", title: () => m.palettePitch(), columns: 2 },
   { id: "bar", title: () => m.paletteBar(), columns: 4 },
   // "note" is where sections of other packages went before the redesign: still shown.
   { id: "note", title: () => m.paletteNote(), columns: 4 },
@@ -171,8 +177,8 @@ function PalettePanel(props: PanelProps) {
               <section class="palette-group" data-group={group.id} style={{ "--columns": String(group.columns) }}>
                 <h2>
                   <span>{group.title()}</span>
-                  <Show when={group.hint}>
-                    <kbd class="palette-hint">{group.hint}</kbd>
+                  <Show when={group.hint?.()}>
+                    <kbd class="palette-hint">{group.hint?.()}</kbd>
                   </Show>
                 </h2>
                 <Toolbar label={group.title()}>
@@ -195,6 +201,6 @@ export const palettePanel: PanelDefinition = {
   defaultSize: 220,
   minimumSize: 160,
   defaultVisible: true,
-  shortcut: "F2",
+  shortcut: "panelPalette",
   component: PalettePanel,
 };

@@ -11,6 +11,7 @@ Each guide here explains one task from start to finish.
 - [Edit with the mouse](/how-to/edit-with-the-mouse/)
 - [Copy and paste](/how-to/copy-and-paste/)
 - [Enter drums](/how-to/enter-drums/)
+- [Edit bends](/how-to/edit-bends/)
 - [Chord diagrams](/how-to/chord-diagrams/)
 - [Lyrics](/how-to/lyrics/)
 - [Arrange sections](/how-to/arrange-sections/)

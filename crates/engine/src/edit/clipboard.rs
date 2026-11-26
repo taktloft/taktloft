@@ -93,18 +93,19 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
             continue;
         };
         staff_tracks.push(track.id);
+        // Every beat of the window, so the clip keeps its rhythm; a selection of single notes
+        // or drum pieces keeps only those notes (the other beats become empty).
         let one = selection::Resolved {
             staves: vec![staff_id],
-            ..resolved.clone()
+            ..resolved.all_notes()
         };
         let mut voices: [Vec<(Rational, Beat)>; 4] = Default::default();
         for hit in selection::beats_in(score, &one) {
             let mut beat = hit.beat.clone();
-            if let (InstrumentKind::Drums, Some(pieces)) = (track.instrument.kind, &resolved.pieces)
+            if resolved.notes.is_some()
+                || (track.instrument.kind == InstrumentKind::Drums && resolved.pieces.is_some())
             {
-                beat.notes.retain(
-                    |n| matches!(n.pitch, NotePitch::Drum { piece } if pieces.contains(&piece)),
-                );
+                beat.notes.retain(|n| resolved.takes(n));
             }
             voices[usize::from(hit.voice).min(3)].push((hit.onset - resolved.start, beat));
         }
@@ -866,6 +867,7 @@ fn selection_for(
         staves: staves.to_vec(),
         voices,
         pieces: None,
+        notes: None,
         whole_bars,
     })
 }

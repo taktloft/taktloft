@@ -12,6 +12,7 @@ import type { EditorHandle } from "../editor";
 import type { IconName } from "../icon";
 import { m } from "../i18n";
 import { registerSection } from "../shell/registry";
+import { shortcutLabel } from "../shortcuts";
 import { PaletteButton } from "./palette";
 
 let editor: EditorHandle | null = null;
@@ -27,6 +28,7 @@ interface Item {
   icon?: IconName;
   /** Columns the tile takes (default 1). */
   span?: number;
+  /** The keymap command whose key the tooltip shows, when it is not `run`. */
   shortcut?: string;
   /** A keymap command id, an engine edit with arguments, or something of the shell's. */
   run: string | { code: string; a?: number; b?: number; c?: number } | (() => void);
@@ -49,7 +51,7 @@ function Buttons(props: { items: Item[] }): JSX.Element {
           text={item.text}
           icon={item.icon}
           span={item.span}
-          shortcut={item.shortcut}
+          shortcut={shortcutLabel(item.shortcut ?? (typeof item.run === "string" ? item.run : ""))}
           onPress={press(item)}
         />
       )}
@@ -72,21 +74,20 @@ const durations: Item[] = [
   value(() => m.paletteValueSixteenth(), "\uE1D9", 6),
   value(() => m.paletteValueThirtySecond(), "\uE1DB", 7),
   value(() => m.paletteValueSixtyFourth(), "\uE1DD", 8),
-  { label: () => m.cmdDot(), text: () => "•", shortcut: ".", run: "dot" },
+  { label: () => m.cmdDot(), text: () => "•", run: "dot" },
   { label: () => m.paletteDoubleDot(), text: () => "••", run: { code: "ToggleDoubleDot" } },
-  { label: () => m.cmdTriplet(), text: () => "3", shortcut: "Shift+T", run: "triplet" },
+  { label: () => m.cmdTriplet(), text: () => "3", run: "triplet" },
   { label: () => m.paletteQuintuplet(), text: () => "5", run: { code: "ToggleTuplet", a: 5, b: 4 } },
   { label: () => m.paletteSeptuplet(), text: () => "7", run: { code: "ToggleTuplet", a: 7, b: 4 } },
-  { label: () => m.cmdRest(), glyph: "\uE4E5", shortcut: "R", run: "rest" },
+  { label: () => m.cmdRest(), glyph: "\uE4E5", run: "rest" },
   // The tie as a sign: no word for it fits a seventh of the palette in every language.
-  { label: () => m.cmdTie(), text: () => "⌒", shortcut: "T", run: "tie" },
+  { label: () => m.cmdTie(), text: () => "⌒", run: "tie" },
 ];
 
 const voices: Item[] = [1, 2, 3, 4].map(
   (n): Item => ({
     label: () => ({ 1: m.cmdVoice1(), 2: m.cmdVoice2(), 3: m.cmdVoice3(), 4: m.cmdVoice4() })[n as 1 | 2 | 3 | 4],
     text: () => String(n),
-    shortcut: `Ctrl+${n}`,
     run: `voice${n}`,
   }),
 );
@@ -104,56 +105,65 @@ const dynamics: Item[] = DYNAMICS.map(
   }),
 );
 
-const fx = (id: string, label: () => string, text: () => string, shortcut: string): Item => ({
+const fx = (id: string, label: () => string, text: () => string): Item => ({
   label,
   text,
-  shortcut,
   run: id,
 });
 
 /** Techniques, by how often a guitarist reaches for them; short words, the full name in the
  *  tooltip. */
 const effects: Item[] = [
-  fx("palmMute", () => m.cmdPalmMute(), () => m.paletteShortPalmMute(), "P"),
-  fx("letRing", () => m.cmdLetRing(), () => m.paletteShortLetRing(), "I"),
-  fx("deadNote", () => m.cmdDeadNote(), () => m.paletteShortDead(), "X"),
-  fx("ghostNote", () => m.cmdGhostNote(), () => m.paletteShortGhost(), "G"),
-  fx("hammerPull", () => m.cmdHammerPull(), () => "H / P", "H"),
-  fx("slide", () => m.cmdSlide(), () => m.paletteShortSlide(), "S"),
-  fx("bend", () => m.cmdBend(), () => m.paletteShortBend(), "B"),
-  fx("vibrato", () => m.cmdVibrato(), () => m.paletteShortVibrato(), "W"),
-  fx("accent", () => m.cmdAccent(), () => m.paletteShortAccent(), "A"),
-  fx("harmonic", () => m.cmdHarmonic(), () => m.paletteShortHarmonic(), "O"),
-  fx("tremoloPicking", () => m.cmdTremoloPicking(), () => m.paletteShortTremolo(), "K"),
+  fx("palmMute", () => m.cmdPalmMute(), () => m.paletteShortPalmMute()),
+  fx("letRing", () => m.cmdLetRing(), () => m.paletteShortLetRing()),
+  fx("deadNote", () => m.cmdDeadNote(), () => m.paletteShortDead()),
+  fx("ghostNote", () => m.cmdGhostNote(), () => m.paletteShortGhost()),
+  fx("hammerPull", () => m.cmdHammerPull(), () => "H / P"),
+  fx("slide", () => m.cmdSlide(), () => m.paletteShortSlide()),
+  fx("bend", () => m.cmdBend(), () => m.paletteShortBend()),
+  fx("vibrato", () => m.cmdVibrato(), () => m.paletteShortVibrato()),
+  fx("accent", () => m.cmdAccent(), () => m.paletteShortAccent()),
+  fx("harmonic", () => m.cmdHarmonic(), () => m.paletteShortHarmonic()),
+  fx("tremoloPicking", () => m.cmdTremoloPicking(), () => m.paletteShortTremolo()),
   // Every note effect, with its kinds (slide in or out, harmonic types, ...), is in the
   // inspector's selection group.
-  { label: () => m.paletteMoreEffects(), text: () => m.paletteShortMore(), shortcut: "F6", run: () => hooks.more() },
-  { ...fx("strokeDown", () => m.cmdStrokeDown(), () => m.paletteShortStrokeDown(), "D"), span: 2 },
-  { ...fx("strokeUp", () => m.cmdStrokeUp(), () => m.paletteShortStrokeUp(), "U"), span: 2 },
+  { label: () => m.paletteMoreEffects(), text: () => m.paletteShortMore(), shortcut: "panelInspector", run: () => hooks.more() },
+  { ...fx("strokeDown", () => m.cmdStrokeDown(), () => m.paletteShortStrokeDown()), span: 2 },
+  { ...fx("strokeUp", () => m.cmdStrokeUp(), () => m.paletteShortStrokeUp()), span: 2 },
 ];
 
 const beats: Item[] = [
-  { label: () => m.cmdDurationShorter(), text: () => m.paletteShortShorter(), shortcut: "-", run: "durationShorter" },
-  { label: () => m.cmdDurationLonger(), text: () => m.paletteShortLonger(), shortcut: "+", run: "durationLonger" },
-  { label: () => m.cmdInsertBeat(), text: () => m.paletteShortInsert(), shortcut: "Insert", run: "insertBeat" },
-  { label: () => m.cmdDeleteBeat(), text: () => m.paletteShortDelete(), shortcut: "Shift+Delete", run: "deleteBeat" },
+  { label: () => m.cmdDurationShorter(), text: () => m.paletteShortShorter(), run: "durationShorter" },
+  { label: () => m.cmdDurationLonger(), text: () => m.paletteShortLonger(), run: "durationLonger" },
+  { label: () => m.cmdInsertBeat(), text: () => m.paletteShortInsert(), run: "insertBeat" },
+  { label: () => m.cmdDeleteBeat(), text: () => m.paletteShortDelete(), run: "deleteBeat" },
+];
+
+/** Moving notes between strings and transposing them (#115), in up/down pairs. */
+const pitch: Item[] = [
+  { label: () => m.cmdStringUp(), text: () => m.paletteShortStringUp(), run: "stringUp" },
+  { label: () => m.cmdStringDown(), text: () => m.paletteShortStringDown(), run: "stringDown" },
+  { label: () => m.cmdTransposeUp(), text: () => m.paletteShortSemitoneUp(), run: "transposeUp" },
+  { label: () => m.cmdTransposeDown(), text: () => m.paletteShortSemitoneDown(), run: "transposeDown" },
+  { label: () => m.cmdOctaveUp(), text: () => m.paletteShortOctaveUp(), run: "octaveUp" },
+  { label: () => m.cmdOctaveDown(), text: () => m.paletteShortOctaveDown(), run: "octaveDown" },
 ];
 
 const bars: Item[] = [
-  { label: () => m.cmdInsertBar(), text: () => m.paletteShortInsert(), shortcut: "Ctrl+Insert", run: "insertBar" },
-  { label: () => m.cmdDeleteBar(), text: () => m.paletteShortDelete(), shortcut: "Ctrl+Delete", run: "deleteBar" },
-  { label: () => m.cmdDuplicate(), text: () => m.paletteShortDuplicate(), shortcut: "Ctrl+D", run: "duplicate" },
+  { label: () => m.cmdInsertBar(), text: () => m.paletteShortInsert(), run: "insertBar" },
+  { label: () => m.cmdDeleteBar(), text: () => m.paletteShortDelete(), run: "deleteBar" },
+  { label: () => m.cmdDuplicate(), text: () => m.paletteShortDuplicate(), run: "duplicate" },
 ];
 
 const other: Item[] = [
-  { label: () => m.cmdCopy(), icon: "copy", shortcut: "Ctrl+C", run: "copy" },
-  { label: () => m.cmdCut(), icon: "scissors", shortcut: "Ctrl+X", run: "cut" },
-  { label: () => m.cmdPaste(), icon: "clipboard-paste", shortcut: "Ctrl+V", run: "paste" },
-  { label: () => m.cmdPasteInsert(), icon: "clipboard-plus", shortcut: "Ctrl+Shift+V", run: "pasteInsert" },
-  { label: () => m.cmdPasteMerge(), icon: "merge", shortcut: "Ctrl+M", run: "pasteMerge" },
-  { label: () => m.cmdPasteSpecial(), icon: "clipboard-list", shortcut: "Ctrl+Shift+M", run: "pasteSpecial" },
-  { label: () => m.cmdUndo(), icon: "undo-2", shortcut: "Ctrl+Z", run: "undo" },
-  { label: () => m.cmdRedo(), icon: "redo-2", shortcut: "Ctrl+Y", run: "redo" },
+  { label: () => m.cmdCopy(), icon: "copy", run: "copy" },
+  { label: () => m.cmdCut(), icon: "scissors", run: "cut" },
+  { label: () => m.cmdPaste(), icon: "clipboard-paste", run: "paste" },
+  { label: () => m.cmdPasteInsert(), icon: "clipboard-plus", run: "pasteInsert" },
+  { label: () => m.cmdPasteMerge(), icon: "merge", run: "pasteMerge" },
+  { label: () => m.cmdPasteSpecial(), icon: "clipboard-list", run: "pasteSpecial" },
+  { label: () => m.cmdUndo(), icon: "undo-2", run: "undo" },
+  { label: () => m.cmdRedo(), icon: "redo-2", run: "redo" },
 ];
 
 /** The few tools the focus layout's edit bar offers (shell/focus.tsx): the common note
@@ -193,6 +203,7 @@ export function registerEditPalette(handle: EditorHandle, shell?: { more: () => 
   add("edit.dynamics", "dynamics", 10, dynamics);
   add("edit.effects", "effects", 10, effects);
   add("edit.beats", "beat", 10, beats);
+  add("edit.pitch", "pitch", 10, pitch);
   add("edit.bars", "bar", 10, bars);
   add("edit.other", "other", 10, other);
 }

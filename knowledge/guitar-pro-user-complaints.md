@@ -11,7 +11,7 @@ interface (no dark mode, poor 4K scaling), having only one audio track, and subs
 Input lag and slow opening hardly ever come up, probably because most reviewers work on small
 files. Counts are approximate: they show a tendency, not statistics.
 
-**Related:** [system-breaking](system-breaking.md) (line breaking in our page view), [competitor-subscription-prices](competitor-subscription-prices.md) (what mySongBook and others charge),
+**Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [system-breaking](system-breaking.md) (line breaking in our page view), [competitor-subscription-prices](competitor-subscription-prices.md) (what mySongBook and others charge),
 [keyboard-layouts](keyboard-layouts.md) (how shortcuts are made layout-proof)
 
 **Used by:** `docs/PLAN.md` §5.5 (requirements), §4.1 (business principle), §2 (positioning),
@@ -79,3 +79,4 @@ All checked 2026-11-08:
 - 2026-11-09: moved into the vault; the plan keeps the requirements and links here
 - 2026-11-09: linked to competitor-subscription-prices
 - 2026-11-11: links to the notes of spike S2
+- 2026-11-25: linked to guitar-pro-feature-gap; reviewed, nothing outdated

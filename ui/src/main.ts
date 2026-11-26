@@ -8,17 +8,21 @@
 
 // First: repairs key events before any other listener sees them.
 import "./keyfix";
+// The webview's own context menu and browser keys (reload, print, find, …) are blocked (#101).
+import "./browserkeys";
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
+import { Landing } from "./landing";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
-import { m, setLanguage } from "./i18n";
+import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
 import { ProblemError } from "./api";
 import { installEditor, problemText as editProblemText } from "./editor";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
+import { openCurveEditor } from "./inspector/bendeditor";
 import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
 import { registerBarPalette } from "./palette/bar-sections";
 import { registerEditPalette } from "./palette/edit-sections";
@@ -27,10 +31,27 @@ import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
 import { installSession } from "./session";
 import { SongTabStrip } from "./songtabs";
-import { decodeAtlas, EditCode } from "./protocol";
+import { decodeAtlas, EditCode, type Id } from "./protocol";
 import { Renderer } from "./renderer";
 import { createInsertsController } from "./inserts";
-import { applyUiSize, loadScoreSize, loadUiSize, SettingsButton } from "./settings";
+import {
+  applyUiSize,
+  loadScoreSize,
+  loadUiSize,
+  onSetting,
+  SettingsButton,
+  settingsDialogOpen,
+  SETTINGS,
+  focusSetting,
+  settingsPanel,
+  setSetting,
+  setSettingsOpener,
+  settingValue,
+  SPEEDS,
+  type ThemeSetting,
+  toggleSettingsDialog,
+} from "./settings";
+import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts";
 import { inspectorPanel } from "./inspector/inspector";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
@@ -49,9 +70,7 @@ import {
   type Accent,
   applyTheme as applyColours,
   contrastChecks,
-  loadAccent,
   oklchHex,
-  saveAccent,
   scoreTheme,
   type ThemeName,
   tokens as themeTokens,
@@ -59,17 +78,21 @@ import {
 import { dbText } from "./tracks";
 import {
   connect,
+  type LastSessionSong,
   type MixChange,
   OpenFailure,
   type OpenProblem,
   type PlaybackStatus,
+  type RecentFile,
   type SongSource,
   type SongTabs,
   sourceName,
 } from "./transport";
-import { ScoreView } from "./view";
+import { installScoreScrolling } from "./scrollbars";
+import { type Cursor, ScoreView, type SelectionState } from "./view";
 
-setLanguage(navigator.language);
+// The language chosen in the settings, else the system's (#93).
+startLanguage();
 
 const canvas = document.getElementById("score") as HTMLCanvasElement;
 const status = document.getElementById("status")!;
@@ -81,7 +104,9 @@ const redoButton = document.getElementById("redo") as HTMLButtonElement;
 const zoomIn = document.getElementById("zoom-in") as HTMLButtonElement;
 const zoomOut = document.getElementById("zoom-out") as HTMLButtonElement;
 const titleElement = document.getElementById("title")!;
+const backButton = document.getElementById("back") as HTMLButtonElement;
 const playButton = document.getElementById("play") as HTMLButtonElement;
+const stopButton = document.getElementById("stop") as HTMLButtonElement;
 const speedSelect = document.getElementById("speed") as HTMLSelectElement;
 const metronomeBox = document.getElementById("metronome") as HTMLInputElement;
 const metronomeVolume = document.getElementById("metronome-volume") as HTMLInputElement;
@@ -106,28 +131,49 @@ zoomOut.title = m.zoomOut();
 setIconButton(zoomIn, "zoom-in", m.zoomIn());
 setIconButton(zoomOut, "zoom-out", m.zoomOut());
 themeButton.title = m.themeTooltip();
-document.getElementById("hint")!.textContent = m.hint();
-playButton.title = m.playTooltip();
+backButton.title = m.backTooltip();
+setIconButton(backButton, "skip-back", m.back());
 setIconButton(playButton, "play", m.play());
+setIconButton(stopButton, "square", m.stop());
 speedSelect.title = m.speed();
-for (const percent of [25, 50, 75, 90, 100, 110, 125, 150]) {
-  speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === 100));
+for (const percent of SPEEDS) {
+  speedSelect.add(new Option(`${percent} %`, String(percent / 100), false, percent === settingValue<number>("speed")));
 }
 document.getElementById("metronome-label")!.textContent = m.metronome();
 document.getElementById("metronome-icon")!.innerHTML = iconSvg("metronome");
 document.getElementById("count-in-label")!.textContent = m.countIn();
-loopButton.title = m.loopTooltip();
+countInBox.checked = settingValue<boolean>("countIn");
 setIconButton(loopButton, "repeat", m.loop(), m.loop());
-pageViewButton.title = m.pageViewTooltip();
 setIconButton(pageViewButton, "file-text", m.pageView(), m.pageView());
 messageClose.textContent = "×";
 messageClose.title = m.dismiss();
 messageClose.setAttribute("aria-label", m.dismiss());
 dropOverlay.textContent = m.dropHint();
-saveButton.title = m.saveTooltip();
 setIconButton(saveButton, "save", m.save());
-saveAsButton.title = m.saveAsTooltip();
 setIconButton(saveAsButton, "save-all", m.saveAs());
+
+/** A command's first key as shown in a tooltip ("no key" if the user took them all). */
+const keyOf = (id: string) => shortcutLabel(id) || m.shortcutNone();
+
+/** The texts that name keys: the user can change the keys (shortcuts.ts), so they follow. */
+function showShortcutTexts(): void {
+  document.getElementById("hint")!.textContent = m.hint({
+    rest: keyOf("rest"),
+    tie: keyOf("tie"),
+    dot: keyOf("dot"),
+    copy: keyOf("copy"),
+    paste: keyOf("paste"),
+    undo: keyOf("undo"),
+    play: keyOf("play"),
+    panels: ["panelPalette", "panelInspector", "panelMixer"].map(keyOf).join(", "),
+  });
+  playButton.title = playing ? m.pauseTooltip({ key: keyOf("play") }) : m.playTooltip({ key: keyOf("play"), stopKey: keyOf("playOrStop") });
+  stopButton.title = m.stopTooltip({ key: keyOf("playOrStop") });
+  loopButton.title = m.loopTooltip({ key: keyOf("loop") });
+  pageViewButton.title = m.pageViewTooltip({ key: keyOf("toggleView") });
+  saveButton.title = m.saveTooltip({ key: keyOf("save") });
+  saveAsButton.title = m.saveAsTooltip({ key: keyOf("saveAs") });
+}
 
 const transport = connect();
 saveButton.addEventListener("click", () => {
@@ -166,9 +212,10 @@ function changeMix(track: number | null, change: MixChange): void {
   void transport.setMixer(track, change).catch(() => undefined);
 }
 
+/** The theme the settings ask for: light, dark, or the system's. */
 function loadTheme(): "light" | "dark" {
-  const stored = localStorage.getItem("theme");
-  if (stored === "dark" || stored === "light") return stored;
+  const chosen = settingValue<ThemeSetting>("theme");
+  if (chosen === "dark" || chosen === "light") return chosen;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
@@ -197,6 +244,8 @@ registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
 registerPanel(automationPanel);
+// The settings (#96): closed, and floating over the window when opened.
+registerPanel(settingsPanel);
 // Editing (M2): the drum grid is tabbed with the mixer and hidden until a drum staff is chosen.
 registerPanel(drumGridPanel);
 setDrumGridApi(editorApi());
@@ -212,10 +261,15 @@ try {
 applyUiSize(loadUiSize());
 // The dock takes the score canvas out of its holder: before the renderer is made.
 const dock = createDock(document.getElementById("dock")!, app);
-installShortcuts(dock, app);
+installShortcuts(dock, app, {
+  // On the start page the dock is out of sight: the settings open as a dialog there.
+  toggle: (id) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id)),
+});
 
 const renderer = new Renderer(canvas);
 const view = new ScoreView(canvas, renderer, transport);
+// Scrollbars over the score and the "Follow playback" button.
+installScoreScrolling(view);
 
 // Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
@@ -245,37 +299,55 @@ const session = installSession(view, transport, {
   tabName: () => songTabs().songs.find((s) => s.id === songTabs().active)?.name ?? "",
   anyDirty: () => songTabs().songs.some((s) => s.dirty),
 });
-// ---- Settings: interface size and the zoom a song opens with ------------------------------
+// ---- Settings (settings.tsx): a panel, or a dialog over the start page ----------------------
+
+/** Whether the settings are shown (the panel, or the dialog); follows the dock. */
+const [settingsShown, setSettingsShown] = createSignal(false);
+const showSettingsState = () => setSettingsShown(settingsDialogOpen() || dock.isVisible("settings"));
+dock.onChange(showSettingsState);
+
+/** The gear and Ctrl+, (also on the start page): show the settings, or hide them. */
+function toggleSettings(): void {
+  if (document.body.dataset.landing === "true" || settingsDialogOpen()) {
+    toggleSettingsDialog(showSettingsState);
+  } else if (dock.isVisible("settings")) {
+    dock.hide("settings");
+    app.actions.focusScore();
+  } else {
+    dock.show("settings", true);
+  }
+}
+setSettingsOpener(() => {
+  if (document.body.dataset.landing === "true") {
+    if (!settingsDialogOpen()) toggleSettingsDialog(showSettingsState);
+  } else {
+    dock.show("settings", false);
+  }
+});
+render(() => createComponent(SettingsButton, { open: settingsShown, onToggle: toggleSettings }), document.getElementById("settings-controls")!);
 
 let defaultZoom = loadScoreSize() / 100;
 view.zoom = defaultZoom;
-render(
-  () =>
-    createComponent(SettingsButton, {
-      onAccent: (value: Accent) => {
-        accent = value;
-        saveAccent(value);
-        applyTheme(app.state.ui.theme);
-      },
-      onUiSize: (percent: number) => {
-        applyUiSize(percent);
-        app.set("ui", "uiSize", percent);
-        syncWindows(dock);
-        view.resize();
-      },
-      onScoreSize: (percent: number) => {
-        defaultZoom = percent / 100;
-        app.set("ui", "scoreSize", percent);
-        view.setZoom(defaultZoom);
-      },
-    }),
-  document.getElementById("settings-controls")!,
-);
+onSetting<number>("uiSize", (percent) => {
+  applyUiSize(percent);
+  app.set("ui", "uiSize", percent);
+  syncWindows(dock);
+  view.resize();
+});
+onSetting<number>("scoreSize", (percent) => {
+  defaultZoom = percent / 100;
+  app.set("ui", "scoreSize", percent);
+  view.setZoom(defaultZoom);
+});
+onSetting<boolean>("countIn", (on) => (countInBox.checked = on));
+onSetting<number>("speed", (percent) => {
+  speedSelect.value = String(percent / 100);
+});
 const format = (value: number) => (Number.isFinite(value) ? value.toFixed(1) : "–");
 
 // ---- Theme: follows the system until chosen, then remembered; colours from the accent -------
 
-let accent: Accent = loadAccent();
+let accent: Accent = settingValue<Accent>("accent");
 const media = window.matchMedia("(prefers-color-scheme: dark)");
 function applyTheme(name: ThemeName): void {
   const tokens = applyColours(document.documentElement, accent, name);
@@ -287,14 +359,15 @@ function applyTheme(name: ThemeName): void {
   view.requestDraw();
 }
 applyTheme(loadTheme());
-media.addEventListener("change", (e) => {
-  if (!localStorage.getItem("theme")) applyTheme(e.matches ? "dark" : "light");
+media.addEventListener("change", () => {
+  if (settingValue<ThemeSetting>("theme") === "system") applyTheme(loadTheme());
 });
-themeButton.addEventListener("click", () => {
-  const next = renderer.theme.name === "dark" ? "light" : "dark";
-  localStorage.setItem("theme", next);
-  applyTheme(next);
+onSetting<ThemeSetting>("theme", () => applyTheme(loadTheme()));
+onSetting<Accent>("accent", (value) => {
+  accent = value;
+  applyTheme(app.state.ui.theme);
 });
+themeButton.addEventListener("click", () => setSetting("theme", renderer.theme.name === "dark" ? "light" : "dark"));
 
 // ---- Status ------------------------------------------------------------------------------
 
@@ -325,9 +398,17 @@ view.onStatus = () => {
 // ---- Playback ----------------------------------------------------------------------------
 
 let playing = false;
+showShortcutTexts();
+onShortcutsChanged(showShortcutTexts);
+/** Where the play that runs (or ran last) started, for Stop: the cursor and the selection
+ * then, or the start of the song. */
+let startPlace: { cursor: Cursor | null; selection: SelectionState | null } | "song" | null = null;
+/** Where the music was at the last poll, for Pause. */
+let lastPosition: { bar: number; offset: number } | null = null;
 
 function showPlayback(state: PlaybackStatus | null): void {
   setIconButton(playButton, playing ? "pause" : "play", playing ? m.pause() : m.play());
+  showShortcutTexts();
   if (!state || state.state === "stopped") {
     playbackStatus.hidden = true;
     return;
@@ -369,6 +450,7 @@ async function follow(): Promise<void> {
       stopped();
       break;
     }
+    if (state.state === "playing") lastPosition = { bar: state.bar, offset: state.offset };
     if (state.state === "playing" && state.x !== null) {
       view.setPlayhead(state.x, state.bar);
       view.followPlayhead();
@@ -387,35 +469,116 @@ async function follow(): Promise<void> {
   }
 }
 
-async function togglePlay(): Promise<void> {
-  if (playing) {
-    stopped();
-    await transport.pause();
-    return;
-  }
-  // Looping: from the loop's first bar. Else from the cursor's bar, the selection's first
-  // bar, or the first bar in view.
+/** Where Space plays from: the selection's first beat, else the cursor's beat (looping: the
+ * cursor's beat if it is in the loop, else the loop's first bar), else the first bar in view. */
+function playStart(): { bar: number; beat: Id | null } {
   const loop = view.looping ? view.loopRange() : null;
-  const bar = loop?.[0] ?? view.selectedBars()?.[0] ?? view.cursor?.column ?? view.visibleColumns()[0];
-  try {
-    await transport.play(bar, {
-      speed: Number(speedSelect.value),
-      metronome: metronomeBox.checked,
-      countIn: countInBox.checked,
-      loop: loop ?? undefined,
-    });
-  } catch (error) {
-    status.textContent = m.playError({ message: String(error) });
-    return;
+  const cursor = view.cursor ? { bar: view.cursor.column, beat: view.cursor.beat } : null;
+  if (loop) {
+    if (cursor && cursor.bar >= loop[0] && cursor.bar <= loop[1]) return cursor;
+    return { bar: loop[0], beat: null };
   }
-  playing = true;
-  app.set("playback", { playing: true, speed: Number(speedSelect.value) });
-  showPlayback(null);
-  void follow();
+  const selected = view.selectionStart();
+  if (selected) return { bar: selected.column, beat: selected.beat };
+  return cursor ?? { bar: view.visibleColumns()[0], beat: null };
 }
 
+/** Starts playing at beat `beat` of master bar `bar` (null: the bar's start). */
+async function play(bar: number, beat: Id | null): Promise<boolean> {
+  const loop = view.looping ? view.loopRange() : null;
+  try {
+    await transport.play(
+      bar,
+      {
+        speed: Number(speedSelect.value),
+        metronome: metronomeBox.checked,
+        countIn: countInBox.checked,
+        loop: loop ?? undefined,
+      },
+      beat,
+    );
+  } catch (error) {
+    status.textContent = m.playError({ message: String(error) });
+    return false;
+  }
+  lastPosition = null;
+  // Starting playback follows it again, also after the user scrolled away.
+  view.following = true;
+  if (!playing) {
+    playing = true;
+    app.set("playback", { playing: true, speed: Number(speedSelect.value) });
+    showPlayback(null);
+    void follow();
+  }
+  return true;
+}
+
+/** Space and the play button: plays from the cursor (see `playStart`); while playing,
+ * pauses with the cursor on the beat that was playing. */
+async function togglePlay(): Promise<void> {
+  if (playing) return pausePlay();
+  const start = playStart();
+  const place = { cursor: view.cursor, selection: view.selection };
+  if (await play(start.bar, start.beat)) startPlace = place;
+}
+
+/** Ctrl+Space: plays from the start of the song; while playing, stops. */
+async function playOrStop(): Promise<void> {
+  if (playing) return stopPlay();
+  if (await play(0, null)) startPlace = "song";
+}
+
+/** Pause: the music stops, and the cursor goes to the beat that was playing (in its staff and
+ * voice), so the next Space goes on from there. The selection goes (but not a loop's). */
+async function pausePlay(): Promise<void> {
+  const at = lastPosition;
+  stopped();
+  await transport.pause();
+  if (!at) return;
+  const model = view.system?.modelStaves[view.cursor?.staff ?? 0];
+  const beat = model ? await transport.beatAt(at.bar, at.offset, model.id, view.cursor?.voice ?? 0).catch(() => null) : null;
+  await view.ensureColumn(at.bar);
+  if (!view.looping) view.clearSelection();
+  view.placeCursor(at.bar, beat);
+}
+
+/** Stop: the music stops, and the cursor (and selection) go back to where the play started. */
+async function stopPlay(): Promise<void> {
+  const place = startPlace;
+  stopped();
+  await transport.pause();
+  if (place === "song") await toSongStart();
+  else if (place) view.restorePlace(place.cursor, place.selection);
+}
+
+/** The cursor to the first beat of the song (in its staff and voice); the selection goes,
+ * unless it is the loop. */
+async function toSongStart(): Promise<void> {
+  await view.ensureColumn(0);
+  if (!view.looping) view.clearSelection();
+  view.placeCursor(0, null);
+}
+
+/** Back: while playing, the music goes on from the start of the song (of the loop, when
+ * looping); else the cursor goes there. */
+async function back(): Promise<void> {
+  if (playing) {
+    if (await play(0, null)) startPlace = "song";
+    return;
+  }
+  await toSongStart();
+}
+
+backButton.addEventListener("click", () => {
+  void back();
+  canvas.focus();
+});
 playButton.addEventListener("click", () => {
   void togglePlay();
+  canvas.focus();
+});
+stopButton.addEventListener("click", () => {
+  if (playing) void stopPlay();
   canvas.focus();
 });
 
@@ -430,9 +593,10 @@ async function toggleLoop(): Promise<void> {
   loopButton.setAttribute("aria-pressed", String(view.looping));
   view.requestDraw();
   if (playing) {
-    stopped();
-    await transport.pause();
-    await togglePlay();
+    // Starts again with the new setting, from where Space would; Stop still goes back to
+    // where the play started.
+    const start = playStart();
+    await play(start.bar, start.beat);
   }
 }
 
@@ -496,6 +660,38 @@ let currentFileName: string | null = null;
 
 /** The songs of the window, one per tab (from the host). */
 const [songTabs, setSongTabs] = createSignal<SongTabs>({ active: "", songs: [] });
+/** Whether the start has asked the host for the tabs (until then the start page isn't shown). */
+const [tabsKnown, setTabsKnown] = createSignal(false);
+/** No song is open: the window shows the start page (landing.tsx). */
+const noSong = () => tabsKnown() && songTabs().songs.length === 0;
+/** What the start page lists: the last session's songs and the recent files. */
+const [lastSession, setLastSession] = createSignal<LastSessionSong[]>([]);
+const [recentFiles, setRecentFiles] = createSignal<RecentFile[]>([]);
+
+async function refreshLanding(): Promise<void> {
+  const [last, recent] = await Promise.all([
+    transport.lastSession().catch(() => []),
+    transport.recentFiles().catch(() => []),
+  ]);
+  setLastSession(last);
+  setRecentFiles(recent);
+}
+
+/** The start page comes and goes: what is behind it can't be reached meanwhile. */
+function landingShown(shown: boolean): void {
+  document.body.dataset.landing = String(shown);
+  for (const id of ["workspace", "transport", "statusbar", "layout-switch"]) {
+    const element = document.getElementById(id);
+    if (element) element.inert = shown;
+  }
+  if (shown) void refreshLanding();
+}
+
+/** The focus goes to the score, or to the start page while it is shown. */
+function focusMain(): void {
+  if (noSong()) document.querySelector<HTMLElement>("#landing .landing-action")?.focus();
+  else canvas.focus();
+}
 
 function applyTabs(tabs: SongTabs): void {
   setSongTabs(tabs);
@@ -515,7 +711,8 @@ async function refreshTabs(): Promise<void> {
  * song with unsaved changes is marked. Its tab shows the same mark. */
 function showTitle(fileName: string | null = currentFileName): void {
   currentFileName = fileName;
-  const song = view.system?.title || fileName || "";
+  // On the start page the placeholder song behind it has no name.
+  const song = noSong() ? "" : view.system?.title || fileName || "";
   const shown = song && view.dirty ? m.unsavedTitle({ song }) : song;
   titleElement.textContent = shown;
   titleElement.dataset.dirty = String(view.dirty);
@@ -552,7 +749,7 @@ async function frontChange(change: () => Promise<SongTabs | void>): Promise<bool
   } finally {
     session.hold(false);
     switching = false;
-    canvas.focus();
+    focusMain();
   }
 }
 
@@ -596,7 +793,7 @@ async function openSong(source: SongSource): Promise<void> {
     showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
   } finally {
     opening = false;
-    canvas.focus();
+    focusMain();
   }
 }
 
@@ -609,6 +806,46 @@ async function newSong(): Promise<void> {
     const strings = view.system?.modelStaves[0]?.strings ?? 1;
     const cursor = first ? view.endSlot(first, 0, 0, Math.max(strings - 1, 0)) : null;
     if (cursor) view.setCursor(cursor);
+  } catch (error) {
+    showMessage(m.error({ message: String(error) }));
+  }
+}
+
+/** The demo song in a new tab. */
+async function demoSong(): Promise<void> {
+  try {
+    await frontChange(() => transport.demoSong());
+  } catch (error) {
+    showMessage(m.error({ message: String(error) }));
+  }
+}
+
+/** The songs of the last session come back in their tabs, with their unsaved changes. */
+async function restoreSession(): Promise<void> {
+  const unsaved = lastSession()
+    .filter((s) => s.unsaved)
+    .map((s) => s.name || m.untitledSong());
+  let missing: string[] = [];
+  try {
+    const done = await frontChange(async () => {
+      const tabs = await transport.restoreSession();
+      missing = tabs.missing ?? [];
+      return tabs;
+    });
+    if (!done) return;
+    if (missing.length > 0) showMessage(m.restoreMissing({ name: missing.join(", ") }));
+    else if (unsaved.length > 1) showMessage(m.restoredSeveral({ names: unsaved.join(", ") }));
+    else if (unsaved.length === 1) showMessage(m.restored({ name: unsaved[0] }));
+    else status.textContent = m.sessionRestored();
+  } catch (error) {
+    showMessage(m.error({ message: String(error) }));
+  }
+  void refreshLanding();
+}
+
+async function forgetRecent(path: string): Promise<void> {
+  try {
+    setRecentFiles(await transport.forgetRecent(path));
   } catch (error) {
     showMessage(m.error({ message: String(error) }));
   }
@@ -659,7 +896,7 @@ async function closeSong(id: string = songTabs().active): Promise<void> {
     showMessage(m.error({ message: String(error) }));
   } finally {
     closing = false;
-    canvas.focus();
+    focusMain();
   }
 }
 
@@ -702,10 +939,28 @@ async function chooseSong(): Promise<void> {
   if (source) await openSong(source);
 }
 
+render(
+  () =>
+    createComponent(Landing, {
+      visible: noSong,
+      lastSession,
+      recent: recentFiles,
+      onShown: landingShown,
+      onNew: () => void newSong(),
+      onOpen: () => void chooseSong(),
+      onDemo: () => void demoSong(),
+      onRestore: () => void restoreSession(),
+      onOpenRecent: (path: string) => void openSong({ path }),
+      onForget: (path: string) => void forgetRecent(path),
+    }),
+  document.getElementById("landing-holder")!,
+);
+
 const hasRecent = transport.name === "tauri";
 render(
   () =>
     createComponent(OpenButtons, {
+      onNew: () => void newSong(),
       onOpen: () => void chooseSong(),
       recent: hasRecent ? () => transport.recentFiles() : null,
       onOpenRecent: (path: string) => void openSong({ path }),
@@ -739,31 +994,19 @@ async function refreshMixer(): Promise<void> {
 
 // ---- Metronome volume: a preference, remembered ------------------------------------------
 
-function loadMetronomeDb(): number {
-  try {
-    const value = Number(localStorage.getItem("metronomeVolume"));
-    return Number.isFinite(value) && value >= -60 && value <= 6 ? value : 0;
-  } catch {
-    return 0;
-  }
-}
-
-let metronomeDb = loadMetronomeDb();
+// The same setting as in the settings (settings.tsx): the slider here and there go together.
+let metronomeDb = settingValue<number>("metronomeVolume");
 function showMetronomeVolume(): void {
   metronomeVolume.value = String(metronomeDb);
   metronomeVolume.setAttribute("aria-valuetext", dbText(metronomeDb));
   metronomeVolume.title = `${m.metronomeVolume()}: ${dbText(metronomeDb)}`;
 }
-function setMetronomeDb(db: number): void {
+onSetting<number>("metronomeVolume", (db) => {
   metronomeDb = db;
-  try {
-    localStorage.setItem("metronomeVolume", String(db));
-  } catch {
-    // Only a preference.
-  }
   showMetronomeVolume();
   void transport.setMixer(null, { metronome: db }).catch(() => undefined);
-}
+});
+const setMetronomeDb = (db: number) => setSetting("metronomeVolume", db);
 metronomeVolume.setAttribute("aria-label", m.metronomeVolume());
 showMetronomeVolume();
 metronomeVolume.addEventListener("input", () => setMetronomeDb(Number(metronomeVolume.value)));
@@ -788,6 +1031,7 @@ const drumGridHooks = { show: (): void => dock.show("drumgrid", true) };
 const lyricsEntry = installLyricsEntry(canvas, (text) => showMessage(text));
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
+  playOrStop: () => void playOrStop(),
   toggleLoop: () => void toggleLoop(),
   toggleView: () => void toggleView(),
   chooseSong: () => void chooseSong(),
@@ -799,6 +1043,8 @@ const editor = installEditor(view, transport, {
   showMessage: (text) => showMessage(text),
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
+  editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
+  noSong,
   chordFromNotes: () => {
     editorApi()
       .set({ chordFromNotes: true }, true)
@@ -969,6 +1215,8 @@ const harness = {
   registerSection,
   /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
+  /** The settings and the shortcuts (scripts/settings.mjs). */
+  settings: { SETTINGS, focusSetting, shortcutCommands },
   benchKeys,
   benchIpc,
   firstPage: 0,
@@ -990,6 +1238,12 @@ async function start(): Promise<void> {
     marks.atlasReceived = performance.now();
     return decodeAtlas(buffer);
   });
+  // No song open: the start page, unless the address asks for the demo song (`?demo`, for
+  // tests and screenshots).
+  const first = await transport.songs().catch(() => null);
+  if (first && first.songs.length === 0 && new URLSearchParams(location.search).has("demo")) {
+    await transport.demoSong();
+  }
   // The view the last session kept (or that a reload of the page left): its mode and zoom
   // decide what the first page is.
   const state = await transport.sessionState().catch(() => null);
@@ -1013,11 +1267,10 @@ async function start(): Promise<void> {
   status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
   const startFile = await transport.startFile();
   await refreshTabs();
+  setTabsKnown(true);
   showTitle();
-  if (startFile.error) showMessage(`${problemText(startFile.error)} ${m.demoInstead()}`);
-  else if (startFile.missing.length > 0) showMessage(m.restoreMissing({ name: startFile.missing.join(", ") }));
-  else if (startFile.restored && startFile.name)
-    showMessage((startFile.restored_songs ?? 1) > 1 ? m.restoredSeveral({ names: startFile.name }) : m.restored({ name: startFile.name }));
+  // A file given at start that can't be opened: the start page, and why.
+  if (startFile.error) showMessage(problemText(startFile.error));
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,

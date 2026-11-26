@@ -1,0 +1,109 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issues #99 and #106, merge M3 "Context bar": the quick note tools become one bar above
+     the score (the same bar the Focus layout floats), with More ▾ dropping down; the
+     inspector's Note tab keeps only the detail rows. State: ?state=note -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Merge M3: context bar</title>
+    <link rel="stylesheet" href="../../mockups/base.css" />
+    <link rel="stylesheet" href="merge.css" />
+    <style>
+      .panel .prow {
+        grid-template-columns: 92px 1fr;
+      }
+      .ctxbar .tile {
+        font-size: 12px;
+      }
+      .ctxbar .lab {
+        font-size: 10.5px;
+        font-weight: 600;
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        color: var(--faint);
+        margin: 0 3px 0 2px;
+      }
+      .ctxbar .dd {
+        gap: 4px;
+        padding: 0 8px;
+      }
+      .ctxbar .dd .ic {
+        width: 12px;
+        height: 12px;
+      }
+    </style>
+  </head>
+  <body data-states="note" data-bg="nopalette">
+    <div class="titlesearch"><i data-i="search"></i><b>Demo</b><span>Search commands, settings, bars, tracks…</span><kbd>Ctrl K</kbd></div>
+
+    <div class="scoreshift" style="top: 122px; height: 454px; background-position: -47px -80px; background-image: url('../bg/bg-nopalette-light.png')"></div>
+    <div class="ctxbar" style="top: 80px">
+      <span class="tile"><span class="glyph">&#xE1D2;</span></span>
+      <span class="tile"><span class="glyph">&#xE1D3;</span></span>
+      <span class="tile"><span class="glyph">&#xE1D5;</span></span>
+      <span class="tile on"><span class="glyph">&#xE1D7;</span></span>
+      <span class="tile"><span class="glyph">&#xE1D9;</span></span>
+      <span class="tile"><span class="glyph">&#xE1DB;</span></span>
+      <span class="tile">•</span><span class="tile">3</span><span class="tile"><span class="glyph" style="top: 2px">&#xE4E5;</span></span><span class="tile">⌒</span>
+      <span class="sep"></span>
+      <span class="tile dd">V1<i data-i="down"></i></span>
+      <span class="tile dd on"><span class="dyn">&#xE52D;</span><i data-i="down"></i></span>
+      <span class="sep"></span>
+      <span class="tile on">P.M.</span><span class="tile">Let ring</span><span class="tile">Dead</span><span class="tile">Ghost</span><span class="tile">H / P</span><span class="tile on">Slide</span><span class="tile">Bend</span><span class="tile">Vibrato</span>
+      <span class="tile more dd on" style="background: var(--pressed)">More<i data-i="up"></i></span>
+      <span class="sep"></span>
+      <span class="tile" title="Insert beat"><i data-i="plus" class="ic"></i></span><span class="tile" title="Delete beat"><i data-i="minus" class="ic"></i></span>
+      <span class="tile dd" style="margin-left: auto" title="Details in the inspector (F6)"><i data-i="sliders"></i>Details</span>
+    </div>
+
+    <!-- More ▾ dropped down: the rest of the techniques, as a grid. -->
+    <div class="popover" style="left: 610px; top: 125px; width: 300px">
+      <div class="h" style="margin-top: 0">More techniques<span class="rule"></span></div>
+      <div class="tiles" style="--cols: 4">
+        <span class="tile">Accent</span><span class="tile">Harm.</span><span class="tile">Trem.</span><span class="tile">Tapped</span>
+        <span class="tile">Tied</span><span class="tile">Staccato</span><span class="tile">Tenuto</span><span class="tile">Heavy acc.</span>
+        <span class="tile">Art. harm.</span><span class="tile">Pinch</span><span class="tile">Pre-bend</span><span class="tile">Whammy</span>
+        <span class="tile span2">↓ Strum</span><span class="tile span2">↑ Strum</span>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="scopes">
+        <div class="on"><i data-i="note"></i>Note</div>
+        <div><i data-i="bar"></i>Bar 1</div>
+        <div><i data-i="guitar"></i>Track</div>
+        <div><i data-i="song"></i>Song</div>
+      </div>
+      <div class="where"><b>Guitar 1</b><i data-i="right"></i>Bar 1<i data-i="right"></i>Beat 3<i data-i="right"></i>String 6</div>
+      <div class="scroll">
+        <div class="h">Active on this note<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow hl"><span class="label"><span class="dot"></span>Palm mute</span><span class="muted">on · <span class="link">remove</span></span></div>
+          <div class="prow hl"><span class="label"><span class="dot"></span>Slide</span><div class="seg"><span class="on">Shift</span><span>Legato</span></div></div>
+        </div>
+        <div class="h">Details<span class="rule"></span></div>
+        <div class="stack">
+          <div class="prow"><span class="label">Bend</span><div class="ctl"><span class="select">None</span><span class="act ghost">Edit… <kbd>⇧B</kbd></span></div></div>
+          <div class="prow"><span class="label">Harmonic</span><span class="select">None</span></div>
+          <div class="prow"><span class="label">Accent</span><span class="select">None</span></div>
+          <div class="prow"><span class="label">Tuplet</span><span class="select">None</span></div>
+          <div class="prow"><span class="label">Whammy</span><span class="select">None</span></div>
+        </div>
+        <div style="margin-top: 6px">
+          <div class="more2"><i data-i="right"></i>Tenuto, trill, grace<span class="value">none</span></div>
+          <div class="more2"><i data-i="right"></i>Chord<span class="value">E5</span></div>
+          <div class="more2"><i data-i="right"></i>Lyrics<span class="value">line 1: “Up”</span></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="callout none" style="left: 160px; top: 615px; max-width: 300px"><span class="n">1</span><b>↑ One context bar</b> above the score: the common note tools, state in the primary colour. The same bar floats in the Focus layout.</div>
+    <div class="callout none" style="left: 480px; top: 615px; max-width: 300px"><span class="n">2</span>Dynamic and voice are drop-downs to save width; <b>More ▴</b> drops the rest of the techniques down.</div>
+    <div class="callout" style="left: 870px; top: 330px"><span class="n">3</span><b>The Note tab keeps the details:</b> what is active with its kind, then the rows with values (bend, harmonic, chord, lyrics…).</div>
+    <script src="frame.js"></script>
+  </body>
+</html>

@@ -1,0 +1,94 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>option 3</title>
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      /* Option 3: a full-width lane bar between the tracks (like a DAW lane header) and an
+         engraved bracket round notation and tab of the same track. */
+      .bar {
+        position: absolute;
+        left: 0;
+        right: 0;
+        height: 24px;
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        padding: 0 12px 0 14px;
+        background: color-mix(in srgb, var(--c) 13%, var(--panel));
+        border-top: 1px solid color-mix(in srgb, var(--c) 55%, transparent);
+        border-bottom: 1px solid color-mix(in srgb, var(--c) 30%, transparent);
+        box-shadow: inset 4px 0 0 var(--c);
+        color: var(--text);
+      }
+      .bar .ic {
+        color: var(--c);
+      }
+      .bar .name {
+        font-size: 12.5px;
+      }
+      .bar .sub {
+        margin-left: 4px;
+      }
+      .bar.pinned {
+        box-shadow: inset 4px 0 0 var(--c), 0 3px 8px rgba(0, 0, 0, 0.28);
+        border-bottom-color: var(--c);
+        z-index: 5;
+      }
+      svg.bracket {
+        position: absolute;
+        left: 2px;
+        overflow: visible;
+        stroke: var(--c);
+        fill: none;
+        stroke-width: 3;
+      }
+    </style>
+  </head>
+  <body data-opt="3">
+    <div id="stage"></div>
+    <script type="module">
+      import { stage, bands, el, icon } from "./common.js";
+      const DY = 24; // room the first bar adds above the first system
+      const st = stage({ width: 1280, dy: DY });
+      const H = 24;
+      const all = bands(DY);
+      const byKey = (s, k) => all.find((b) => b.system === s && b.k === k);
+      const scrolledX = new URLSearchParams(location.search).get("mode") !== "page" && new URLSearchParams(location.search).get("state") === "scrolled";
+      for (const b of all) {
+        // The bar sits in the blank space above the track (the first one at the top of the
+        // system), so the score hardly moves; the next bar pushes this one off the top.
+        const natural = b.k === 0 ? (b.system === 0 ? 0 : b.top - 26) : b.top - H / 2;
+        const next = byKey(b.system, b.k + 1) ?? byKey(b.system + 1, 0);
+        const nextTop = next ? (next.k === 0 ? next.top - 26 : next.top - H / 2) : 9999;
+        const top = Math.min(Math.max(natural, 0), nextTop - H);
+        if (b.bottom < H + 6 || top > 721) continue;
+        const pinned = natural < 0;
+        const bar = el(
+          "div",
+          `bar c${b.k}${pinned ? " pinned" : ""}`,
+          `${icon(b.t.icon, 16)}<span class="name">${b.t.name}</span><span class="sub">${b.k === 3 ? "Percussion" : "Notation + Tab"}</span>`,
+          { top: top + "px" },
+        );
+        st.append(bar);
+        if (!scrolledX && b.k !== 3) {
+          const y0 = b.staffTop - 2;
+          const y1 = b.staffBottom + 2;
+          const svg = el(
+            "div",
+            "",
+            `<svg class="bracket c${b.k}" width="10" height="${y1 - y0}" style="top:0"><path d="M7 1 H3.5 V${y1 - y0 - 1} H7"/></svg>`,
+            { position: "absolute", left: "0", top: y0 + "px" },
+          );
+          st.append(svg);
+        }
+      }
+    </script>
+  </body>
+</html>

@@ -67,9 +67,9 @@ kommen wieder auf die Haupttakte, mit Haltebögen geteilt, wo sie Haupttaktstric
 Noten, die eine frühere Änderung der Taktart geteilt hat, werden wieder zusammengefügt, wo das
 Ergebnis in einen Takt passt, ebenso aufeinanderfolgende einfache Pausen (wenn die
 zusammengefügte Pause auf einem Vielfachen ihrer Länge beginnt): Eine Halbe, die ein
-3/4-Taktstrich zerschnitten hat, ist im 4/4 wieder eine Halbe. Zwei gebundene Noten in einem Takt
-werden ebenfalls zu einer längeren Note; eine gebundene Note mit Text, Akkord oder eigener Technik
-bleibt unberührt, ebenso Triolen und andere Tuplets. Dasselbe passiert, wenn du eine Taktart
+3/4-Taktstrich zerschnitten hat, ist im 4/4 wieder eine Halbe. Zwei durch Haltebogen verbundene Noten in einem Takt
+werden ebenfalls zu einer längeren Note; eine Note mit Haltebogen und Text, Akkord oder eigener Technik
+bleibt unberührt, ebenso Triolen und andere N-tolen. Dasselbe passiert, wenn du eine Taktart
 zurückänderst. Das ist ein Rückgängig-Schritt.
 
 ## Wenn die Takte nicht mehr aufgehen

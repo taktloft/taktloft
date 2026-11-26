@@ -43,6 +43,6 @@ export const mixerPanel: PanelDefinition = {
   defaultSize: 300,
   minimumSize: 180,
   defaultVisible: true,
-  shortcut: "F8",
+  shortcut: "panelMixer",
   component: MixerPanel,
 };

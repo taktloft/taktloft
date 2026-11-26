@@ -35,7 +35,8 @@ installs the libraries it needs:
 sudo apt install ./Taktloft_…_amd64.deb
 ```
 
-Start Taktloft from your applications menu, or with `taktloft-desktop` in a terminal.
+Start Taktloft from your applications menu, or with `taktloft-desktop` in a terminal. It
+opens on its [start page](/getting-started/first-song/#the-start-page).
 The package also makes Taktloft the app for `.tlft` files, so double-clicking a song in your
 file manager opens it. `sudo apt remove taktloft` removes it again.
 

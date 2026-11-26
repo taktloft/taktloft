@@ -2,13 +2,13 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Die Bereiche anordnen
-description: Die Bereiche um die Noten ein- und ausblenden, verschieben und abreißen.
+description: Die Bereiche um die Partitur ein- und ausblenden, verschieben und abreißen.
 sidebar:
   order: 4
 ---
 
-Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen rund um die Noten,
-und **Fokus**, nur mit den Noten (siehe [die Fokus-Ansicht](#die-fokus-ansicht) unten). Im
+Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen rund um die Partitur,
+und **Fokus**, nur mit der Partitur (siehe [die Fokus-Ansicht](#die-fokus-ansicht) unten). Im
 Studio:
 
 - Die **Titelleiste** oben enthält die Tabs deiner offenen Songs, den Namen des Songs, den
@@ -21,9 +21,9 @@ Studio:
 - Die **Leiste** am linken Rand hat einen Knopf für jeden Bereich: Er leuchtet, solange der
   Bereich zu sehen ist. Ein Klick zeigt den Bereich (oder holt seinen Reiter nach vorne), ein
   Klick auf einen leuchtenden Knopf blendet ihn aus. In einem schmalen Fenster macht die
-  Leiste den Noten Platz; das Menü Ansicht und die Tasten unten erreichen weiterhin jeden
+  Leiste der Partitur Platz; das Menü Ansicht und die Tasten unten erreichen weiterhin jeden
   Bereich.
-- Die Noten in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
+- Die Partitur in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
 
 - Das **Schlagzeug-Raster** liegt als Reiter beim Mischpult unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
 - Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
@@ -36,7 +36,7 @@ Studio:
   oder über das Menü Ansicht, dann liegt er ebenfalls als Reiter beim Mischpult:
   [Automation](/de/how-to/automation/).
 
-Die Noten bleiben immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
+Die Partitur bleibt immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
 Wunsch anordnen; Taktloft merkt sich die Anordnung.
 
 ## Die Spurübersicht
@@ -48,12 +48,24 @@ Bereichs. Darüber stehen die Abschnitte (Intro, Strophe, …) und die Taktnumme
 dem Cursor ist umrandet, und während der Song spielt, markiert eine bernsteinfarbene Linie den
 Takt, der gerade klingt.
 
-Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur. Jede Zeile hat auch ein
-kleines Mischpult: **M** (stumm), **S** (solo), einen Lautstärkeregler (ein Doppelklick setzt
-ihn auf 0 dB) und, während der Song spielt, eine Pegelanzeige (grün, bernsteinfarben bei hohem
-Pegel, rot kurz vor dem Übersteuern). Es sind dieselben Einstellungen wie im
-[Mischpult](/de/getting-started/play/#spuren-mischen); ein Klick auf den Namen einer Spur zeigt
-ihre Einstellungen im Inspektor.
+Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur: Die Noten scrollen zu
+diesem Takt und zum Notensystem der Spur. Ein Klick auf den Namen einer Spur springt zu dieser
+Spur in dem Takt, in dem der Cursor steht, und zeigt ihre Einstellungen im Inspektor. Ist die
+Spur in den Noten ausgeblendet, wird sie wieder eingeblendet.
+
+Um Takte auszuwählen, ziehe über sie, auch über mehrere Spuren, oder klicke einen Takt an und
+dann mit <kbd>Umschalt</kbd> einen anderen. Das ist dieselbe Auswahl wie in den Noten (dort wird
+sie ebenfalls gezeigt): <kbd>L</kbd> spielt sie in der Schleife, <kbd>Strg</kbd>+<kbd>C</kbd>
+kopiert sie und so weiter. Ein Klick ohne <kbd>Umschalt</kbd> hebt sie auf.
+
+Das Auge links in jeder Zeile blendet die Spur in den Noten ein oder aus, wie die Spurliste im
+Inspektor. Mindestens eine Spur bleibt sichtbar. Ausgeblendete Spuren sind in der Übersicht
+abgedunkelt.
+
+Jede Zeile hat auch ein kleines Mischpult: **M** (stumm), **S** (solo), einen Lautstärkeregler
+(ein Doppelklick setzt ihn auf 0 dB) und, während der Song spielt, eine Pegelanzeige (grün,
+bernsteinfarben bei hohem Pegel, rot kurz vor dem Übersteuern). Es sind dieselben Einstellungen
+wie im [Mischpult](/de/getting-started/play/#spuren-mischen).
 
 ## Ein- und ausblenden
 
@@ -69,34 +81,64 @@ Tastaturbelegung funktionieren):
 | Mischpult | <kbd>F8</kbd> |
 | Spurübersicht | <kbd>F9</kbd> |
 | Automation | <kbd>F4</kbd> |
+| Einstellungen | <kbd>Strg</kbd>+<kbd>,</kbd> |
 
 Eine Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im
-Bereich ist, verschwindet er wieder, und der Fokus geht zurück zu den Noten. In einem Bereich
-führt auch <kbd>Esc</kbd> zurück zu den Noten. <kbd>Strg</kbd>+<kbd>F6</kbd> setzt den Fokus von
+Bereich ist, verschwindet er wieder, und der Fokus geht zurück zur Partitur. In einem Bereich
+führt auch <kbd>Esc</kbd> zurück zur Partitur. <kbd>Strg</kbd>+<kbd>F6</kbd> setzt den Fokus von
 den Noten weiter zu jedem sichtbaren Bereich, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd>
-geht zurück.
+geht zurück. In den [Einstellungen](/de/getting-started/settings/#tastenkürzel) kannst du den
+Bereichen andere Tasten geben.
 
 ## Einen Bereich verschieben
 
-Mit der Maus ziehst du den Reiter eines Bereichs und lässt ihn am linken, rechten, oberen oder
-unteren Rand der Noten oder eines anderen Bereichs los: Eine farbige Fläche zeigt, wohin er
-kommt. Lässt du ihn in der Mitte eines anderen Bereichs los, teilen sich beide den Platz als
-Reiter (zum Beispiel Palette und Inspektor an einer Stelle). Zieh die Linie zwischen zwei Flächen, um ihre Größe zu ändern. Die Noten selbst lassen
-sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
+Mit der Maus ziehst du den Reiter eines Bereichs. Eine farbige Fläche zeigt, wohin er kommt; wo
+keine erscheint, kann er nicht hin, und beim Loslassen passiert nichts.
+
+- **An der Partitur:** Lässt du ihn nahe am linken, rechten, oberen oder unteren Rand der Partitur
+  los, dockt er an dieser Seite an. Sind dort schon Bereiche, kommt er als Reiter dazu.
+- **Als Reiter:** Lässt du ihn auf der Reiterleiste eines anderen Bereichs los, neben dessen
+  Titel, oder in seiner Mitte, teilen sich beide den Platz als Reiter (zum Beispiel Palette und
+  Inspektor an einer Stelle).
+- **Einen Bereich teilen:** Lässt du ihn nahe am Rand eines anderen Bereichs los, bekommt jeder
+  die Hälfte des Platzes. Links und rechts der Partitur stehen höchstens zwei Bereiche
+  **übereinander**, oben und unten höchstens zwei **nebeneinander**. Ein dritter kommt als
+  Reiter dazu.
+- **In ein eigenes Fenster:** Zieh den Reiter aus dem Fenster von Taktloft hinaus und lass ihn
+  dort los: Der Bereich öffnet sich allein in einem eigenen Fenster an dieser Stelle (die
+  Bereiche, mit denen er Reiter teilte, bleiben). Ziehst du den leeren Teil einer Reiterleiste,
+  kommen alle ihre Reiter mit.
+
+Die Partitur selbst lässt sich nicht verschieben, und auf ihre Mitte kann nichts abgelegt werden.
+
+**Größe ändern:** Zieh die Linie zwischen zwei Flächen. Wo sich zwei Linien treffen (ein T oder
+ein Kreuz), leuchtet unter dem Zeiger ein kleines Quadrat auf und der Zeiger wird zum
+Vierfachpfeil: Ziehst du es, änderst du die Größen in beiden Richtungen zugleich. Wird ein
+Bereich verschoben, behalten die anderen ihre Größe, und die Partitur bekommt den Platz, der übrig
+bleibt.
 
 Mit der Tastatur nutzt du das Menü **Ansicht**. Unter der Liste der Bereiche gilt **Verschieben
 nach** für den Bereich, den du zuletzt benutzt hast:
 
-- **Links**, **Rechts**, **Unten**, **Oben** dockt ihn an diesem Rand der Noten an.
-- **Schwebend im Fenster** hebt ihn als kleines Fenster über die Noten, das du ziehen und in der
+- **Links**, **Rechts**, **Unten**, **Oben** dockt ihn an diesem Rand der Partitur an.
+- **Schwebend im Fenster** hebt ihn als kleines Fenster über die Partitur, das du ziehen und in der
   Größe ändern kannst.
 - **Eigenes Fenster** öffnet ihn in einem eigenen Fenster (siehe unten).
+- **Fenster mit *Bereichen***, eins für jedes offene eigene Fenster, verschiebt ihn als Reiter
+  in dieses Fenster.
 
 Mit einem Rechtsklick auf den Reiter eines Bereichs bekommst du dieselben Möglichkeiten und
 **Ausblenden**.
 
 ## Eigene Fenster
+
+Ein eigenes Fenster kann mehrere Bereiche aufnehmen: Zieh den Reiter eines anderen Bereichs aus
+dem Hauptfenster hinein und lass ihn auf dem Titel oder in der Mitte eines Bereichs los (ein
+Reiter) oder nahe an einem seiner Ränder (eine Teilung), bis zu zwei mal zwei Bereiche. Zurück
+holst du einen Bereich mit **Verschieben nach** (**Links**, **Rechts**, ...) oder indem du das
+Fenster schließt. Mit der Tastatur geht das über
+**Ansicht** → **Verschieben nach** → **Fenster mit *Bereichen***.
 
 Ein Bereich in einem eigenen Fenster bleibt Teil von Taktloft: Er funktioniert wie vorher, folgt
 dem hellen oder dunklen Design und der Größe der Oberfläche, und die Funktionstasten gehen auch
@@ -118,12 +160,12 @@ beschrieben.
 
 Zum Üben und für schnelle Änderungen wechselst du zu **Fokus**: mit dem Schalter
 **Studio | Fokus** in der Titelleiste, **Ansicht** → **Fokus-Ansicht** oder <kbd>F7</kbd>. Die
-Noten füllen das Fenster, und die Transportleiste behält, was du zum Üben brauchst: Abspielen,
+Die Partitur füllt das Fenster, und die Transportleiste behält, was du zum Üben brauchst: Abspielen,
 die Anzeige, **Schleife**, **Metronom**, **Einzähler**, das Tempo, Rückgängig, die Ansicht und
-den Zoom. Zwei kleine Leisten schweben über den Noten:
+den Zoom. Zwei kleine Leisten schweben über der Partitur:
 
 - **Spuren**, oben rechts: Klicke eine Spur an, um nur sie zu sehen, oder **Alle Spuren**.
-- Unten die üblichen Notenwerte (Halbe bis Sechzehntel), Punkt, Triole, Pause und
+- Unten die üblichen Notenwerte (Halbe bis Sechzehntel), Punktierung, Triole, Pause und
   Haltebogen, dazu Palm Mute, Let Ring, Hammer-on/Pull-off, Slide, Bend und Vibrato. Sie
   funktionieren wie die [Bearbeitungspalette](/de/how-to/enter-tab/), und die Tasten wirken
   weiter in den Noten.

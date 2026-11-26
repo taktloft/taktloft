@@ -7,12 +7,31 @@ sidebar:
   order: 2
 ---
 
+## The start page
+
+When Taktloft starts, and whenever you have closed the last song, it shows its start page:
+
+- **New song** (<kbd>Ctrl</kbd>+<kbd>N</kbd>) starts an empty song with one guitar track
+  ([work on several songs](/how-to/several-songs/#start-a-new-song)).
+- **Open file…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>) shows the open dialog (see below).
+- **Demo song** opens a short example song to look around in.
+- **Restore last session** brings back the songs that were open when you last closed Taktloft,
+  each in its tab and with any unsaved changes. It is only there when there is something to
+  restore, and names the songs ([save and restore](/how-to/save-and-restore/#after-a-crash-or-a-restart)).
+- **Recent songs** lists the songs you opened or saved last, with their folder and when. Click
+  one to open it. A song whose file has gone is crossed out and can't be opened; **×** takes a
+  song out of the list.
+
+Everything works with the keyboard: <kbd>Tab</kbd> and the arrow keys move between the buttons,
+<kbd>Enter</kbd> chooses, and <kbd>Delete</kbd> takes the recent song that has the focus out of
+the list.
+
 ## Open a song
 
-Press <kbd>Ctrl</kbd>+<kbd>O</kbd> or click the folder button at the left of the transport and choose a Taktloft
-song (`.tlft`) or a Guitar Pro file (`.gp5`, `.gpx` or `.gp`). You can also drop a file on the Taktloft window. The
-**Recent** button next to it lists the songs you opened recently (the last eight that still
-exist; desktop app only). The song opens in a tab of its own, next to the songs you have open,
+Press <kbd>Ctrl</kbd>+<kbd>O</kbd>, click **Open file…** on the start page or the folder button at the left of
+the transport, and choose a Taktloft song (`.tlft`) or a Guitar Pro file (`.gp5`, `.gpx` or `.gp`). You can
+also drop a file on the Taktloft window. The **Recent** button next to the folder button lists the songs you
+opened recently (desktop app only; the start page lists them everywhere). The song opens in a tab of its own, next to the songs you have open,
 and playback stops. If a file can't be opened, a message says why and the song you had stays in
 front. Tabs, new songs and switching between songs are explained in [work on several
 songs](/how-to/several-songs/).
@@ -23,7 +42,7 @@ You can also start Taktloft with the song file:
 taktloft-desktop "My song.gp"
 ```
 
-Without a file, Taktloft shows a short demo song. Which files it can open is listed under
+Then it opens the song straight away instead of the start page. Which files it can open is listed under
 [file formats](/reference/file-formats/).
 
 ## Choose which tracks to show
@@ -39,8 +58,8 @@ The **Tracks** list is in the **Inspector** on the right, under **Song** (**View
 Only the chosen tracks are drawn. Playback plays every track unless you mute or solo some in
 the [mixer](/getting-started/play/#mix-the-tracks). Taktloft remembers where the inspector is
 and whether it is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
-<kbd>Space</kbd> or <kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd>
-choices); <kbd>Esc</kbd> returns to the score.
+<kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd> choices;
+<kbd>Space</kbd> plays, as everywhere); <kbd>Esc</kbd> returns to the score.
 
 The song appears in one long horizontal line. Every track with tablature shows the tab, and
 standard notation and drum parts are drawn too. Besides the notes, you see repeat signs with

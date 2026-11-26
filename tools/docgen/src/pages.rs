@@ -133,12 +133,15 @@ fn file_formats(lang: Lang) -> Page {
 
 // ---- Keyboard shortcuts, from ui/src/keymap.json -----------------------------------------------
 
-/// The key as a person reads it: `Ctrl+Shift+Z` becomes `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>`.
+/// The key as a person reads it (`Alt+`, `Ctrl+` and `Shift+` in any order): `Ctrl+Shift+Z` becomes `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>`.
 fn key_html(spec: &str, lang: Lang) -> String {
     let mut modifiers = Vec::new();
     let mut rest = spec;
     loop {
-        if let Some(tail) = rest.strip_prefix("Ctrl+").filter(|t| !t.is_empty()) {
+        if let Some(tail) = rest.strip_prefix("Alt+").filter(|t| !t.is_empty()) {
+            modifiers.push("Alt");
+            rest = tail;
+        } else if let Some(tail) = rest.strip_prefix("Ctrl+").filter(|t| !t.is_empty()) {
             modifiers.push(if lang == Lang::En { "Ctrl" } else { "Strg" });
             rest = tail;
         } else if let Some(tail) = rest.strip_prefix("Shift+").filter(|t| !t.is_empty()) {
@@ -210,7 +213,8 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             "Every keyboard shortcut in Taktloft.",
             "Shortcuts are matched on the character a key types, so they work on every keyboard \
              layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, \
-             <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown.",
+             <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown. These are the default keys: you \
+             can change them in the [settings](/getting-started/settings/#keyboard-shortcuts).",
             "| Keys | What it does |\n|---|---|\n",
             "More",
             [
@@ -227,7 +231,8 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             "Alle Tastenkürzel in Taktloft.",
             "Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren \
              daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). \
-             Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.",
+             Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die \
+             Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.",
             "| Tasten | Was sie tun |\n|---|---|\n",
             "Mehr",
             [

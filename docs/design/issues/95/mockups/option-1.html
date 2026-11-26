@@ -1,0 +1,101 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>option 1</title>
+    <link rel="stylesheet" href="common.css" />
+    <style>
+      /* Option 1: a track header column left of the score. */
+      .cell {
+        position: absolute;
+        left: 0;
+        width: 132px;
+        background: color-mix(in srgb, var(--c) 9%, var(--panel));
+        border-top: 1px solid color-mix(in srgb, var(--c) 45%, var(--border));
+        box-shadow: inset 4px 0 0 var(--c);
+        overflow: hidden;
+      }
+      .gap {
+        position: absolute;
+        left: 0;
+        width: 132px;
+        background: var(--panel);
+      }
+      .head {
+        position: absolute;
+        left: 14px;
+        right: 8px;
+        height: 44px;
+        display: grid;
+        grid-template-columns: 22px 1fr;
+        column-gap: 8px;
+        align-items: center;
+        color: var(--text);
+      }
+      .head .ic {
+        color: var(--c);
+      }
+      .head .name {
+        font-size: 13.5px;
+      }
+      .edge {
+        position: absolute;
+        left: 132px;
+        top: 0;
+        width: 1px;
+        height: 100%;
+        background: var(--border);
+      }
+      .rule {
+        position: absolute;
+        left: 132px;
+        right: 0;
+        height: 1px;
+        background: color-mix(in srgb, var(--c) 40%, transparent);
+      }
+      .pinned {
+        box-shadow: 0 6px 6px -6px rgba(0, 0, 0, 0.25);
+      }
+    </style>
+  </head>
+  <body data-opt="1">
+    <div id="stage"></div>
+    <script type="module">
+      import { stage, bands, sticky, el, icon } from "./common.js";
+      const COL = 132;
+      const st = stage({ width: 1148, left: COL });
+      const all = bands();
+      const H = 44;
+      for (const b of all) {
+        const top = Math.max(b.top, 0);
+        const bottom = Math.min(b.bottom, 721);
+        const last = b.k === 3;
+        // The drums cell ends with the system; the blank space to the next one is the page gap.
+        const end = last ? Math.min(b.bottom - 6 * 8, 721) : bottom;
+        const cell = el("div", `cell c${b.k}`, "", { top: top + "px", height: Math.max(0, end - top) + "px" });
+        if (b.top < 0) cell.style.borderTop = "none";
+        st.append(cell);
+        const ty = sticky(b, H, 10) - top;
+        const head = el(
+          "div",
+          "head",
+          `${icon(b.t.icon, 22)}<div><div class="name">${b.t.name}</div><div class="sub">${b.t.sub}</div></div>`,
+          { top: ty + "px" },
+        );
+        cell.append(head);
+        if (b.top < 0 && b.bottom > H + 20) cell.classList.add("pinned");
+        if (last) {
+          const gap = el("div", "gap", "", { top: end + "px", height: Math.max(0, bottom - end) + "px" });
+          st.append(gap);
+        }
+        if (b.k > 0 && b.top > 0 && b.top < 721) st.append(el("div", `rule c${b.k}`, "", { top: b.top + "px" }));
+      }
+      st.append(el("div", "edge"));
+    </script>
+  </body>
+</html>

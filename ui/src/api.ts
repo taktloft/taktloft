@@ -24,6 +24,8 @@ export interface SelectionJson {
   staves: string[];
   voices: number;
   pieces: number[] | null;
+  /** Only these notes (IDs); absent: every note of the beats. */
+  notes?: string[] | null;
   wholeBars: boolean;
 }
 
@@ -177,6 +179,8 @@ export interface BeatsJson {
   slap: Tri<string | null>;
   grace: Tri<string | null>;
   whammy: Tri<CurvePreset | null>;
+  /** The whammy-bar curve's points (see `CurvePoint`), null for none. */
+  whammyPoints: Tri<CurvePoint[] | null>;
   /** The ID of the beat's chord (one of `Inspection.chords`). */
   chord: Tri<string | null>;
   /** The syllable of each of the five lyric lines. */
@@ -213,6 +217,12 @@ export interface ChordEdit {
  *  (100 = a whole tone), or `custom` for any other (e.g. imported) curve. */
 export type CurvePreset = { kind: string; amount: number } | { kind: "custom" };
 
+/** A point of a bend or whammy-bar curve: [percent of the note's duration (0–100), hundredths of
+ *  a whole tone (100 = a whole tone; negative below the pitch, whammy bar only)]. A curve has 2
+ *  to 4 points (Guitar Pro's origin, middle points and destination), rising in time; after the
+ *  last point it holds its value. */
+export type CurvePoint = [number, number];
+
 /** The bend presets, and the sizes (hundredths of a whole tone) of bends and whammy-bar presets. */
 export const BEND_KINDS = ["bend", "bendRelease", "preBend", "preBendRelease", "release"] as const;
 export const BEND_AMOUNTS = [25, 50, 100, 150, 200, 300] as const;
@@ -236,6 +246,8 @@ export interface NotesJson {
   harmonic: Tri<string | null>;
   bend: Tri<boolean>;
   bendPreset: Tri<CurvePreset | null>;
+  /** The bend curve's points (see `CurvePoint`), null for none. */
+  bendPoints: Tri<CurvePoint[] | null>;
   trill: Tri<number | null>;
   dynamic: Tri<DynamicName | null>;
 }
@@ -315,6 +327,7 @@ export interface Changes {
     harmonic: string | null;
     bend: boolean;
     bendPreset: { kind: string; amount: number } | null;
+    bendPoints: CurvePoint[] | null;
     trill: number | null;
     dynamic: DynamicName | null;
   }>;
@@ -325,6 +338,7 @@ export interface Changes {
     slap: string | null;
     grace: string | null;
     whammy: { kind: string; amount: number } | null;
+    whammyPoints: CurvePoint[] | null;
   }>;
   timeSignature?: { value: [number, number]; scope: Scope };
   keySignature?: { value: KeyJson; scope: Scope };

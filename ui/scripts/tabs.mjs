@@ -64,10 +64,17 @@ await context.grantPermissions(["clipboard-read", "clipboard-write"], { origin: 
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("page error:", e.message));
 
-async function load() {
-  await page.goto(url);
+/** Loads the page with the demo song (`?demo`), or with `restore` from the start page's
+ * "Restore last session". */
+async function load(restore = false) {
+  await page.goto(restore ? url : `${url}?demo`);
   await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+  if (restore) {
+    await page.waitForSelector("#landing-restore", { timeout: 10000 });
+    await page.locator("#landing-restore").click();
+  }
   await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length > 0);
+  await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
 }
 const settle = () => page.evaluate(() => window.taktloft.view.enqueue(() => null, 0));
 /** The tabs as the strip shows them. */
@@ -260,7 +267,7 @@ const before = await tabs();
 await kill();
 start();
 await waitForServer();
-await load();
+await load(true);
 const after = await tabs();
 check(
   "after a restart the tabs are back in order, with the same one in front",
@@ -273,7 +280,7 @@ await page.locator(`#song-tabs [data-song="${third}"]`).click();
 await inFront(third);
 check("and its edit is back", (await frets(0))[0] === 7, await frets(0));
 
-// ---- The last tab closed: a new song takes its place ----------------------------------------------------
+// ---- The last tab closed: the start page ----------------------------------------------------------------
 // The demo's mixer was changed: it asks too.
 await page.locator(`#song-tabs [data-song="${demo}"] .song-tab-close`).click();
 await page.waitForSelector("#unsaved");
@@ -283,10 +290,9 @@ await inFront(third);
 await page.locator(`#song-tabs [data-song="${third}"] .song-tab-close`).click();
 await page.waitForSelector("#unsaved");
 await page.locator("#unsaved button[data-choice=discard]").click();
-await page.waitForFunction((id) => document.querySelector("#song-tabs [role=tab]")?.dataset.song !== id, third);
-list = await tabs();
-await inFront(list[0].id);
-check("closing the last song leaves a new one", list.length === 1 && list[0].name === "Untitled" && !list[0].dirty, list);
+await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 0);
+await page.waitForSelector("#landing:not([hidden])", { timeout: 5000 });
+check("closing the last song shows the start page", (await tabs()).length === 0);
 
 await browser.close();
 await kill();

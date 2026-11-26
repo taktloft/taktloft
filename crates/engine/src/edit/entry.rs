@@ -126,7 +126,9 @@ pub(super) fn perform(
         | EditCode::Duplicate
         | EditCode::SectionMove
         | EditCode::SectionDelete
-        | EditCode::SectionDuplicate => Ok(Outcome::at(command.cursor)),
+        | EditCode::SectionDuplicate
+        | EditCode::ShiftString
+        | EditCode::Transpose => Ok(Outcome::at(command.cursor)),
     })
 }
 
@@ -368,25 +370,19 @@ fn remove(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
                 },
                 beat: hit.beat.id,
             };
-            match &resolved.pieces {
-                Some(pieces) if drums(hit.staff) => {
-                    for note in &hit.beat.notes {
-                        if matches!(note.pitch, NotePitch::Drum { piece } if pieces.contains(&piece))
-                        {
-                            ops.push(Op::RemoveNote {
-                                note: NoteRef {
-                                    beat: target,
-                                    note: note.id,
-                                },
-                            });
-                        }
-                    }
+            // Some drum pieces or some notes: only those go; otherwise the beat is cleared.
+            let some = resolved.notes.is_some() || (resolved.pieces.is_some() && drums(hit.staff));
+            if some {
+                for note in hit.beat.notes.iter().filter(|n| resolved.takes(n)) {
+                    ops.push(Op::RemoveNote {
+                        note: NoteRef {
+                            beat: target,
+                            note: note.id,
+                        },
+                    });
                 }
-                _ => {
-                    if !hit.beat.notes.is_empty() {
-                        ops.push(Op::ClearNotes { beat: target });
-                    }
-                }
+            } else if !hit.beat.notes.is_empty() {
+                ops.push(Op::ClearNotes { beat: target });
             }
         }
         for op in ops {
@@ -810,9 +806,7 @@ fn toggle_note_effect(doc: &mut Document, command: &EditCommand) -> Result<Outco
                 beat: hit.beat.id,
             };
             for note in &hit.beat.notes {
-                if let (Some(pieces), NotePitch::Drum { piece }) = (&resolved.pieces, note.pitch)
-                    && !pieces.contains(&piece)
-                {
+                if !resolved.takes(note) {
                     continue;
                 }
                 notes.push((
