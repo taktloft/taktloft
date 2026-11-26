@@ -1009,6 +1009,7 @@ export class ScoreView {
       anchor: { column: a, bar: system.masterBars[a], beat: null },
       focus: { column: b, bar: system.masterBars[b], beat: null },
       anchorStaff: staves[0],
+      notes: null,
       staves: [staves[0], staves[staves.length - 1]],
       voices: 15,
       pieces: null,
