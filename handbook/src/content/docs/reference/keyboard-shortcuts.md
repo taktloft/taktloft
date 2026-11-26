@@ -48,8 +48,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>0</kbd> | Back to the default score size ([More](/getting-started/settings/)) |
-| <kbd>+</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-and-dots)) |
-| <kbd>-</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-and-dots)) |
+| <kbd>+</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-and-dots)) |
+| <kbd>-</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-and-dots)) |
 | <kbd>.</kbd> | Dot the note value (again: remove the dot) ([More](/how-to/enter-tab/#note-values-and-dots)) |
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Make a triplet (again: remove it) ([More](/how-to/enter-tab/#tuplets)) |
 | <kbd>T</kbd> | Tie the note to the one before it, or copy that note and tie it ([More](/how-to/enter-tab/#rests-and-ties)) |
@@ -58,6 +58,12 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Delete the beat, or the selected beats, and close the gap ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Ctrl</kbd>+<kbd>Insert</kbd> | Insert an empty bar before the cursor's bar, in all tracks ([More](/how-to/enter-tab/#bars)) |
 | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Delete the cursor's bar, or the selected bars, in all tracks ([More](/how-to/enter-tab/#bars)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd> | Move the note to the string above, keeping its pitch ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the note to the string below, keeping its pitch ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> | Transpose the notes up a semitone ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Transpose the notes down a semitone ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd> | Transpose the notes up an octave ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page down</kbd> | Transpose the notes down an octave ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd> | Edit voice 1 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>2</kbd> | Edit voice 2 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>3</kbd> | Edit voice 3 ([More](/how-to/enter-tab/#voices)) |

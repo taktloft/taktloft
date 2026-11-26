@@ -80,6 +80,8 @@ const CODES: Record<string, EditCode> = {
   Paste: EditCode.Paste,
   ClearSelection: EditCode.ClearSelection,
   Duplicate: EditCode.Duplicate,
+  ShiftString: EditCode.ShiftString,
+  Transpose: EditCode.Transpose,
 };
 
 /** The commands that work on the selected beats when there is a selection. */
@@ -99,6 +101,8 @@ const ON_SELECTION = new Set<EditCode>([
   EditCode.SetDynamic,
   EditCode.DeleteBars,
   EditCode.ClearSelection,
+  EditCode.ShiftString,
+  EditCode.Transpose,
 ]);
 
 /** What the user is told when a command did nothing (code of the engine's `Problem`). */
@@ -154,6 +158,10 @@ export function problemText(code: number, detail: string): string {
       return m.problemNotesDropped({ detail });
     case 25:
       return m.problemNotesShifted({ detail });
+    case 26:
+      return m.problemNoStringThere();
+    case 27:
+      return m.problemNoPitch();
     default:
       return m.problemUnknown({ code: String(code) });
   }

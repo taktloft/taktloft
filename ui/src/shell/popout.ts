@@ -13,6 +13,7 @@ import type { DockviewApi, DockviewGroupPanel } from "dockview-core";
 import { DelegatedEvents, delegateEvents } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { installBrowserGuard } from "../browserkeys";
 import { installKeyFix } from "../keyfix";
 import type { Transport } from "../transport";
 import type { Dock } from "./dock";
@@ -45,6 +46,7 @@ function closeNative(popup: Window): void {
 /** Gives a pop-out window the theme, size and listeners of the main window. */
 export function prepareWindow(popup: Window, panelTitle: string): void {
   installKeyFix(popup);
+  installBrowserGuard(popup);
   delegateEvents([...DelegatedEvents], popup.document);
   syncWindow(popup);
   popup.document.title = m.popoutTitle({ panel: panelTitle });

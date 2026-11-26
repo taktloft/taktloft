@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-26
 area: platforms, rust, tooling
 ---
 
@@ -17,7 +17,10 @@ Windows, `.deb` and AppImage on Linux; resources such as the SoundFont land next
 on Windows and in `/usr/lib/<productName>` from the `.deb`. The `.deb`'s file association
 needs our own `.desktop` template (`%f`) and a shared-mime-info file; WebKitGTK refuses
 `navigator.clipboard.readText()`, so paste reads the clipboard natively (2026-11-20). The
-Linux app can be driven for real under Xvfb (xdotool, tauri-driver).
+Linux app can be driven for real under Xvfb (xdotool, tauri-driver). Tauri 2.12 exposes no
+option for WebView2's browser keys or its default context menu; both are on by default, so the
+desktop app switches the keys off through `with_webview` and the UI blocks the page menu
+(2026-11-26).
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
 §18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
@@ -186,7 +189,45 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
   monster (renderer 36 / 61 MB, GPU process 33 / 59 MB, the rest ≈ 35 MB). Other programs'
   `msedgewebview2.exe` processes must be excluded by parent process when adding them up.
 
+### Browser keys and the page context menu (#101, 2026-11-26)
+
+- wry 0.57.2 has `WebViewBuilderExtWindows::with_browser_accelerator_keys` and
+  `with_default_context_menus`, both default `true` ("WebView2's default behavior"), and sets
+  them as `ICoreWebView2Settings3::SetAreBrowserAcceleratorKeysEnabled` and
+  `SetAreDefaultContextMenusEnabled`. tauri-runtime-wry 2.12.3 never calls them, and
+  `tauri::WebviewWindowBuilder` 2.12.5 has no such option. It does have
+  `zoom_hotkeys_enabled` (default `false`), which wry maps to `SetIsZoomControlEnabled` and
+  `SetIsPinchZoomEnabled`: Ctrl+wheel and Ctrl+± page zoom are already off in WebView2.
+  **verified**: wry `src/lib.rs`, `src/webview2/mod.rs`; tauri `src/webview/*.rs`,
+  2026-11-26
+- Workaround: `WebviewWindow::with_webview(|w| w.controller().CoreWebView2()?.Settings()?
+  .cast::<ICoreWebView2Settings3>()?.SetAreBrowserAcceleratorKeysEnabled(false))` (crates
+  `webview2-com` 0.39 and `windows-core` 0.62, already in the tree through wry). Compiles for
+  `x86_64-pc-windows-msvc` (checked in a scratch crate; the desktop app itself can't be
+  checked for Windows on Linux, its `amp` C++ build needs MSVC). Not run on Windows yet.
+  **verified** (compiles), 2026-11-26
+- Microsoft: with `AreBrowserAcceleratorKeysEnabled` = FALSE, WebView2 disables "all
+  accelerator keys that access features specific to a web browser": Ctrl+F/F3, Ctrl+P,
+  Ctrl+R/F5, Ctrl+Plus/Minus, Ctrl+Shift+C/F12 (devtools), Back/Forward/Search keys. Not
+  disabled: Home/End/Page Up/Down, Ctrl+X/C/V, Ctrl+A, Ctrl+Z. `AcceleratorKeyPressed` still
+  fires for all; the change applies "after the next navigation". Default TRUE.
+  **verified**: [ICoreWebView2Settings3](https://learn.microsoft.com/en-us/microsoft-edge/webview2/reference/win32/icorewebview2settings3),
+  page dated 2026-10-19, read 2026-11-26
+- Whether the page still gets keydown for a disabled accelerator is not stated there; we
+  assume it does (the setting only stops the browser action). **unverified**
+- Because it would also switch off the devtools keys, Taktloft sets it in release builds only
+  (release builds have no devtools anyway); the UI's capture listener
+  (`ui/src/browserkeys.ts`) calls `preventDefault` on the same keys and on `contextmenu`
+  outside text fields, which also covers debug builds, the first navigation and WebKitGTK
+  (whose page menu has Back, Forward, Stop, Reload, Inspect). Chromium honours
+  `preventDefault` for F5, Ctrl+R/P/F in a page. **reported** (common knowledge, not
+  re-checked on WebView2 or WebKitGTK), 2026-11-26
+
 ## Open questions
+
+- Check on Windows that a release build with the accelerator keys off still passes F5, Ctrl+R
+  etc. to the page and that the context menu is gone (#101).
+
 
 - Code signing: the installers are unsigned, so Windows SmartScreen warns. Options and costs
   (certificate, Azure Trusted Signing, Tauri's `signCommand`) not researched yet.
@@ -203,3 +244,5 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
 - 2026-11-19: linked to docking-layout-and-windows
 - 2026-11-20: `.deb` file associations (template and MIME file); WebKitGTK clipboard,
   pop-out close, test harness (Xvfb, xdotool, tauri-driver, PulseAudio)
+- 2026-11-26: browser keys and the page context menu (#101): what Tauri, wry and WebView2
+  offer, and the workaround

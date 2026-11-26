@@ -35,7 +35,8 @@ value only once. On a drum staff, the digits are the General MIDI drum number; s
 
 ## Note values and dots
 
-<kbd>+</kbd> and <kbd>-</kbd> make the note value one step longer or shorter. The palette has a
+<kbd>+</kbd> makes the note value one step shorter and <kbd>-</kbd> one step longer, as in
+Guitar Pro; the <kbd>+</kbd> and <kbd>-</kbd> of the number pad work too. The palette has a
 button for every value from whole to sixty-fourth. <kbd>.</kbd> adds a dot, and pressing it
 again takes it away; the palette also has a double dot. Chosen at the end slot before you type, the value
 is used for the next beat. With a selection, the value changes for every selected beat.
@@ -58,6 +59,23 @@ gap.
 A bar has up to four voices. <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd>
 switch the cursor to a voice, to the beat of that voice nearest to where you were, or to its
 end slot. Typing there starts the voice.
+
+## Move and transpose notes
+
+<kbd>Alt</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>↓</kbd> move the note on the cursor's
+string to the string above or below and keep its pitch: the fret follows from the tuning
+(fret 5 on the A string becomes the open D string), and the cursor goes along.
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd>
+transpose it a semitone up or down, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd> and
+<kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page down</kbd> an octave. A transposed note stays on its
+string while the fret fits (0 to 30); otherwise it moves to the nearest free string that can
+play it. The keys are the same as in Guitar Pro.
+
+On a string without a note, the keys work on every note of the beat; with a selection, on every
+selected note, as one undo step. If a note can't go where it should (there is no string, the
+fret would be below 0 or above 30, or the string is taken), nothing changes and a message says
+why. Drum notes have no pitch and stay as they are. The palette's **Pitch** group has the same
+commands as buttons.
 
 ## Effects
 
@@ -96,6 +114,7 @@ buttons, in groups:
   **More…** opens the [inspector](/getting-started/inspector/), which has every effect of
   the selected notes with its kinds (which slide, which harmonic).
 - **Beat:** shorter, longer, insert a beat, delete it.
+- **Pitch:** to the string above or below, a semitone up or down, an octave up or down.
 - **Bar:** insert, delete, duplicate, start or remove a section, and the time and key
   signature.
 - **Edit:** copy, cut, paste, paste inserting, paste merging, undo, redo.

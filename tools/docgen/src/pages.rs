@@ -133,12 +133,15 @@ fn file_formats(lang: Lang) -> Page {
 
 // ---- Keyboard shortcuts, from ui/src/keymap.json -----------------------------------------------
 
-/// The key as a person reads it: `Ctrl+Shift+Z` becomes `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>`.
+/// The key as a person reads it (`Alt+`, `Ctrl+` and `Shift+` in any order): `Ctrl+Shift+Z` becomes `<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd>`.
 fn key_html(spec: &str, lang: Lang) -> String {
     let mut modifiers = Vec::new();
     let mut rest = spec;
     loop {
-        if let Some(tail) = rest.strip_prefix("Ctrl+").filter(|t| !t.is_empty()) {
+        if let Some(tail) = rest.strip_prefix("Alt+").filter(|t| !t.is_empty()) {
+            modifiers.push("Alt");
+            rest = tail;
+        } else if let Some(tail) = rest.strip_prefix("Ctrl+").filter(|t| !t.is_empty()) {
             modifiers.push(if lang == Lang::En { "Ctrl" } else { "Strg" });
             rest = tail;
         } else if let Some(tail) = rest.strip_prefix("Shift+").filter(|t| !t.is_empty()) {

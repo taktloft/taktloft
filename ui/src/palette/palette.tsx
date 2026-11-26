@@ -38,6 +38,7 @@ const GROUPS: Group[] = [
   { id: "dynamics", title: () => m.paletteDynamics(), columns: 4 },
   { id: "effects", title: () => m.paletteTechnique(), columns: 4 },
   { id: "beat", title: () => m.paletteBeat(), columns: 4, hint: "+ − Ins" },
+  { id: "pitch", title: () => m.palettePitch(), columns: 2 },
   { id: "bar", title: () => m.paletteBar(), columns: 4 },
   // "note" is where sections of other packages went before the redesign: still shown.
   { id: "note", title: () => m.paletteNote(), columns: 4 },

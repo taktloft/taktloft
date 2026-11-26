@@ -8,6 +8,8 @@
 
 // First: repairs key events before any other listener sees them.
 import "./keyfix";
+// The webview's own context menu and browser keys (reload, print, find, …) are blocked (#101).
+import "./browserkeys";
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
 import { Landing } from "./landing";
