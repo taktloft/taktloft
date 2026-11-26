@@ -32,7 +32,7 @@ Songs speichert Taktloft im Format `.tlft`.
   <kbd>F5</kbd> lädt in einem Browser die Seite neu, deshalb nutzt Taktloft sie nicht) und das
   Mischpult unten (<kbd>F8</kbd>, Guitar Pros globale Ansicht). Zieh jeden Bereich woandershin,
   oder drück eine Taste zweimal, um ihn auszublenden ([Bereiche](/de/getting-started/panels/)).
-- **Einige Bearbeitungstasten sind anders.** Eine Bindung ist <kbd>T</kbd>, die Schleife
+- **Einige Bearbeitungstasten sind anders.** Ein Haltebogen ist <kbd>T</kbd>, die Schleife
   <kbd>L</kbd>, Stimmen sind <kbd>Strg</kbd>+<kbd>1</kbd> bis <kbd>Strg</kbd>+<kbd>4</kbd>, und
   Einfügen hat drei Modi: überschreiben, einschieben und verschmelzen
   ([Kopieren und Einfügen](/de/how-to/copy-and-paste/)). Tippen am **Endplatz** nach dem letzten

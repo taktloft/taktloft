@@ -14,7 +14,7 @@ Takt, in dem der Cursor steht; ohne Cursor ab dem ersten Takt auf dem Bildschirm
 bernsteinfarbene Linie folgt der Musik, und die Ansicht scrollt mit. Noch einmal die
 <kbd>Leertaste</kbd> oder **Pause** (derselbe Knopf) hält an.
 
-Taktloft spielt den Song so, wie er notiert ist: Wiederholungen, erste und zweite Klammer,
+Taktloft spielt den Song so, wie er notiert ist: Wiederholungen, erste und zweite Volta,
 *D.C.*, *D.S.*, *al Coda* und *al Fine* werden befolgt, und Tempowechsel, auch allmähliche,
 sind zu hören. Die Anzeige neben dem Abspielknopf zeigt, welcher Takt gerade spielt (und beim Einzähler die
 Schläge); hält der Song an, zeigt sie wieder den Takt des Cursors, mit Tempo, Taktart und Tonart
@@ -24,7 +24,7 @@ dort.
 
 Neben dem Knopf **Abspielen**:
 
-- **Tempo:** 25 % bis 150 % des notierten Tempos. Die Tonhöhe bleibt gleich.
+- **Geschwindigkeit:** 25 % bis 150 % des notierten Tempos. Die Tonhöhe bleibt gleich.
 - **Metronom:** ein Klick auf jeden Schlag, lauter auf dem ersten Schlag jedes Takts.
 - **Einzähler:** ein Takt Klicks, bevor die Musik beginnt.
 - Der Regler neben **Metronom** stellt die Lautstärke der Klicks ein, von stumm bis +6 dB;
@@ -60,7 +60,7 @@ eigenen Gitarrenklang und auf jedem Instrument, das aus dem SoundFont spielt:
 
 - **Bendings** folgen der Kurve im Song: Ein Bending steigt über die Note, ein Pre-Bend beginnt
   schon gezogen, ein Release kommt wieder herunter ([Bending-Vorgaben](/de/getting-started/inspector/#bendings-und-whammy-bar)).
-- **Der Whammy-Bar** senkt oder hebt alle Noten seines Schlags, ein Akkord bewegt sich also
+- **Der Whammy Bar** senkt oder hebt alle Noten seines Schlags, ein Akkord bewegt sich also
   zusammen.
 - **Slides** gleiten zur nächsten Note: Ein *Shift*-Slide schlägt die nächste Note neu an, ein
   *Legato*-Slide nicht. Ein Slide hinein beginnt etwas unter oder über der Note, ein Slide
@@ -73,8 +73,8 @@ eigenen Gitarrenklang und auf jedem Instrument, das aus dem SoundFont spielt:
   Notenhals.
 - **Flageoletts** klingen mit ihrem Oberton: Ein natürliches Flageolett am 12. Bund liegt eine
   Oktave über der leeren Saite, am 7. oder 19. Bund eine Oktave und eine Quinte, am 5. oder 24.
-  zwei Oktaven, am 4. oder 9. zwei Oktaven und eine große Terz. Ein künstliches oder getapptes
-  Flageolett liegt eine Oktave über der gegriffenen Note, ein Pinch-Flageolett eine Oktave und
+  zwei Oktaven, am 4. oder 9. zwei Oktaven und eine große Terz. Ein künstliches oder Tapping-
+  Flageolett liegt eine Oktave über der gegriffenen Note, ein Pinch Harmonic eine Oktave und
   eine Quinte.
 - **Ein- und Ausblenden** (Einblenden, Ausblenden, Lautstärke-Schwellung) ändern die Lautstärke
   über den Schlag.
@@ -87,7 +87,7 @@ Instrument-Plugins spielen all das ebenfalls, als MIDI-Pitch-Bend und Expression
 CLAP-Instrument, das MIDI annimmt, bekommt sie mit einem Bend-Bereich von 12 Halbtönen in beide
 Richtungen (RPN 0). Ein VST3-Instrument bekommt sie nur, wenn es Pitch Bend oder Expression einem
 Parameter zuordnet (seine MIDI-Zuordnung); eines ohne Zuordnung spielt die Noten ohne Bendings,
-Slides, Vibrato, Whammy-Bar und Ein- und Ausblenden. Ein VST3-Instrument bendet in seinem eigenen
+Slides, Vibrato, Whammy Bar und Ein- und Ausblenden. Ein VST3-Instrument bendet in seinem eigenen
 Bend-Bereich, meist 2 Halbtöne; große Bendings klingen deshalb kleiner als notiert, solange du den
 Bereich nicht auf 12 Halbtöne stellst.
 

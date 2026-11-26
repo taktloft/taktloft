@@ -16,9 +16,9 @@ am Endplatz.
 
 ## Auswählen
 
-**Ziehe** auf einer leeren Stelle ein Rechteck auf: Es wählt jeden Schlag darin auf jeder Zeile,
+**Ziehe** auf einer leeren Stelle ein Rechteck auf: Es wählt jeden Schlag darin auf jedem Notensystem,
 die es berührt. **Umschalt+Klick** wählt vom Cursor, oder von wo die Auswahl begann, bis zum
-angeklickten Schlag. Beides geht über mehrere Zeilen. Siehe
+angeklickten Schlag. Beides geht über mehrere Notensysteme. Siehe
 [Kopieren, Ausschneiden und Einfügen](/de/how-to/copy-and-paste/).
 
 ## Eine Note hinzufügen
