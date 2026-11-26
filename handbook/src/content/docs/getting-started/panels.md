@@ -22,10 +22,10 @@ Taktloft's window has two layouts: **Studio**, with every panel around the score
 - The score is in the middle, with the **panels** around it. By default:
 
 - The **Drum grid** is tabbed with the mixer along the bottom ([enter drums](/how-to/enter-drums/#the-drum-grid)).
-- The **Edit palette** is on the left (<kbd>F2</kbd>): note values, effects and bar symbols for
-  editing, in groups ([enter tab](/how-to/enter-tab/#the-edit-palette)).
-- The **Inspector** is on the right (<kbd>F6</kbd>): the [song and the chosen
-  track](/getting-started/inspector/), including the track list.
+- The **Edit** panel is on the right (<kbd>F6</kbd>, or <kbd>F2</kbd> for its Note tab): what the
+  selected notes have, the bar, the chosen track and the song, in four tabs
+  ([the Edit panel](/getting-started/inspector/)), including the track list. The track names are
+  at the left of the score ([Track names](/getting-started/views/#track-names)).
 - The [**Mixer**](/getting-started/play/#mix-the-tracks) is along the bottom (<kbd>F8</kbd>).
 - The **Track overview** is tabbed with the mixer (<kbd>F9</kbd>), see below.
 - The **Automation** panel (<kbd>F4</kbd>) is not shown at first; open it with its key or the
@@ -44,7 +44,7 @@ outlined, and while the song plays an amber line marks the bar that sounds.
 
 Click a bar to put the cursor there, on that track: the score scrolls to that bar and that
 track's staff. Click a track's name to go to that track in the bar the cursor is in, and to show
-its settings in the inspector. If the track is hidden in the score, it is shown again.
+its settings in the Edit panel. If the track is hidden in the score, it is shown again.
 
 To select bars, drag over them, across tracks too, or click a bar and then <kbd>Shift</kbd>+click
 another. The selection is the one the score uses (it is drawn there as well), so
@@ -52,7 +52,7 @@ another. The selection is the one the score uses (it is drawn there as well), so
 <kbd>Shift</kbd> clears it.
 
 The eye at the left of each row shows or hides the track in the score, like the track list in
-the inspector. At least one track stays visible. Hidden tracks are dimmed in the overview.
+the Edit panel. At least one track stays visible. Hidden tracks are dimmed in the overview.
 
 Each row also has a small mixer: **M** (mute), **S** (solo), a volume slider (a double-click
 sets it to 0 dB) and, while the song plays, a level meter (green, amber at loud levels, red near
@@ -65,8 +65,7 @@ the panel. Panels also have a key (function keys, so they work on every keyboard
 
 | Panel | Key |
 |---|---|
-| Edit palette | <kbd>F2</kbd> |
-| Inspector | <kbd>F6</kbd> |
+| Edit | <kbd>F6</kbd>; <kbd>F2</kbd> shows its Note tab |
 | Mixer | <kbd>F8</kbd> |
 | Track overview | <kbd>F9</kbd> |
 | Automation | <kbd>F4</kbd> |
@@ -87,7 +86,7 @@ shown, the panel can't go and nothing happens when you let go.
 - **At the score:** drop it near the left, right, top or bottom edge of the score to dock it on
   that side. If panels are there already, it joins them as a tab.
 - **As a tab:** drop it on another panel's tab strip, next to its title, or on its middle: the
-  two share the space as tabs (for example the palette and the inspector in one place).
+  two share the space as tabs (for example the Edit panel and the track overview in one place).
 - **Split a panel:** drop it near an edge of another panel to give each half of the space. The
   sides of the score hold at most two panels, one **above** the other; the top and bottom hold
   at most two, **side by side**. A third panel goes in as a tab.
@@ -143,7 +142,9 @@ transport keeps what practising needs: play, the display, **Loop**, **Metronome*
 - **Tracks**, at the top right: click a track to see only it, or **All tracks**.
 - At the bottom, the common note values (half to sixteenth), dot, triplet, rest and tie, and
   palm mute, let ring, hammer-on/pull-off, slide, bend and vibrato. They work like the
-  [edit palette](/how-to/enter-tab/#the-edit-palette), and the keys keep working in the score.
+  [Edit panel's Note tab](/getting-started/inspector/#the-note-tab), highlight what the note has,
+  and the keys keep working in the score. **More…** opens the whole Note tab over the score;
+  <kbd>Esc</kbd> closes it.
 
 The panels keep their places. Press <kbd>F7</kbd> or choose **Studio** to bring them back.
 Showing a panel (its key, such as <kbd>F8</kbd> for the mixer, or the View menu) goes back to

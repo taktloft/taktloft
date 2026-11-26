@@ -45,7 +45,7 @@ await settle();
 check("the note has no bend to start with", (await inspect()).notes.bendPoints === null);
 
 const dialog = page.locator('.curve-editor[data-kind="bend"]');
-const notes = page.locator('.inspector-section[data-section="selection.notes"]');
+const notes = page.locator(".note-tab .edit-details");
 const button = notes.locator('button[data-action="edit-bend"]');
 await button.waitFor({ timeout: 5000 });
 await button.click();
@@ -167,7 +167,12 @@ await settle();
 check("No bend removes it", (await inspect()).notes.bendPoints === null);
 
 // The whammy bar of the beat.
-const whammyButton = page.locator('.inspector-section[data-section="selection.beats"] button[data-action="edit-whammy"]');
+// The whammy bar is a folded group of the Note tab's details.
+await page.evaluate(() => {
+  const fold = document.querySelector('details[data-section="note.whammy"]');
+  if (fold) fold.open = true;
+});
+const whammyButton = page.locator('[data-section="note.whammy"] button[data-action="edit-whammy"]');
 await whammyButton.click();
 const whammy = page.locator('.curve-editor[data-kind="whammy"]');
 await whammy.waitFor({ timeout: 3000 });

@@ -20,8 +20,8 @@ nach unten.
 
 ## Einen Akkord auf einen Schlag setzen
 
-1. Setze den Cursor auf den Schlag und öffne den [Inspektor](/de/getting-started/inspector/) (<kbd>F6</kbd>).
-2. Im Abschnitt **Schläge** listet **Akkord** die Akkorde der Spur. Wähle einen, oder *Kein
+1. Setze den Cursor auf den Schlag und öffne den [Bereich Bearbeiten](/de/getting-started/inspector/#akkord-und-liedtext) (<kbd>F2</kbd>).
+2. Öffne im Reiter Note die zugeklappte Zeile **Akkord**: **Akkord** listet die Akkorde der Spur. Wähle einen, oder *Kein
    Akkord*, um ihn wegzunehmen.
 
 Bei einer Auswahl gilt die Wahl für jeden gewählten Schlag.
@@ -29,7 +29,7 @@ Bei einer Auswahl gilt die Wahl für jeden gewählten Schlag.
 ## Aus den Noten
 
 Drücke <kbd>C</kbd>, wenn der Cursor auf einem Schlag mit Noten steht (oder **Neu aus den Noten**
-im Inspektor). Taktloft
+im Bereich Bearbeiten). Taktloft
 
 - benennt den Akkord aus den Noten, die zusammen erklingen (Grundton und Art: Dur, m, 7, maj7,
   m7, sus2, sus4, dim, aug, 5, add9, 6, m6, 9; ein Sept- oder Nonenakkord darf die Quinte
@@ -46,7 +46,7 @@ sagt es. Das Ganze ist ein Rückgängig-Schritt.
 
 ## Einen Akkord bearbeiten
 
-Mit einem Akkord auf dem Schlag zeigt der Inspektor unter der **Akkord**-Auswahl seinen Editor:
+Mit einem Akkord auf dem Schlag zeigt die Zeile **Akkord** unter der **Akkord**-Auswahl seinen Editor:
 
 - **Name:** was über dem System steht.
 - **Erster Bund:** der Bund oben im Diagramm. Bei 1 ist die obere Linie der Sattel; höhere Zahlen

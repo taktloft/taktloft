@@ -24,7 +24,6 @@ import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./inspector/bendeditor";
 import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
-import { registerBarPalette } from "./palette/bar-sections";
 import { registerEditPalette } from "./palette/edit-sections";
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
@@ -52,11 +51,11 @@ import {
   toggleSettingsDialog,
 } from "./settings";
 import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts";
-import { inspectorPanel } from "./inspector/inspector";
+import { inspectorPanel, installEditKeys, showEditTab } from "./inspector/inspector";
+import { registerNoteTab } from "./inspector/note-tab";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
-import { palettePanel } from "./palette/palette";
 import { installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
 import { syncWindows } from "./shell/popout";
@@ -240,7 +239,6 @@ const app = createAppStore(transport, actions, inserts, {
   scoreSize: loadScoreSize(),
 });
 
-registerPanel(palettePanel);
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
@@ -278,6 +276,7 @@ const layout = installLayoutMode(dock, () => view.resize());
 installTrackHeaders(canvas.parentElement!, view, {
   onSelect: (track) => {
     app.actions.selectTrack(track);
+    showEditTab("track");
     canvas.focus();
   },
   narrow: () => layout.mode() === "focus",
@@ -1064,9 +1063,15 @@ const editor = installEditor(view, transport, {
       });
   },
 });
-// "More…" in the palette's techniques: the inspector, whose selection group has every effect.
-registerEditPalette(editor, { more: () => dock.show("inspector", true) });
-registerBarPalette();
+// The Edit panel's tiles run the editor's commands; a refused change shows why.
+registerEditPalette(editor, {
+  message: (error) => {
+    if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail));
+    else showMessage(m.error({ message: String(error) }));
+  },
+});
+registerNoteTab();
+installEditKeys(dock);
 setEditorApi(createEditorApi(view, transport, editor));
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
 render(() => createComponent(FocusTools, { app, layout }), document.getElementById("focus-holder")!);

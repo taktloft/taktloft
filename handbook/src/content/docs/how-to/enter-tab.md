@@ -7,7 +7,7 @@ description: Type notes, note values, rests, ties, voices and effects, and add b
 
 Taktloft works like Guitar Pro: you put the cursor where you want a note and type. Every
 shortcut on this page is in the [shortcut reference](/reference/keyboard-shortcuts/); the
-buttons of the edit palette do the same.
+tiles of the [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) do the same.
 
 ## Move the cursor
 
@@ -36,15 +36,15 @@ value only once. On a drum staff, the digits are the General MIDI drum number; s
 ## Note values and dots
 
 <kbd>+</kbd> makes the note value one step shorter and <kbd>-</kbd> one step longer, as in
-Guitar Pro; the <kbd>+</kbd> and <kbd>-</kbd> of the number pad work too. The palette has a
-button for every value from whole to sixty-fourth. <kbd>.</kbd> adds a dot, and pressing it
-again takes it away; the palette also has a double dot. Chosen at the end slot before you type, the value
+Guitar Pro; the <kbd>+</kbd> and <kbd>-</kbd> of the number pad work too. The Note tab has a
+tile for every value from whole to sixty-fourth. <kbd>.</kbd> adds a dot, and pressing it
+again takes it away; the Note tab also has a double dot. Chosen at the end slot before you type, the value
 is used for the next beat. With a selection, the value changes for every selected beat.
 
 ## Tuplets
 
 <kbd>Shift</kbd>+<kbd>T</kbd> makes a triplet (three in the time of two); pressing it again
-removes it. Quintuplets and septuplets are in the palette.
+removes it. Quintuplets and septuplets are in the Note tab.
 
 ## Rests and ties
 
@@ -74,8 +74,8 @@ play it. The keys are the same as in Guitar Pro.
 On a string without a note, the keys work on every note of the beat; with a selection, on every
 selected note, as one undo step. If a note can't go where it should (there is no string, the
 fret would be below 0 or above 30, or the string is taken), nothing changes and a message says
-why. Drum notes have no pitch and stay as they are. The palette's **Pitch** group has the same
-commands as buttons.
+why. Drum notes have no pitch and stay as they are. The Note tab's **Pitch** group has the same
+commands as tiles.
 
 ## Effects
 
@@ -84,9 +84,9 @@ Each effect key toggles the effect on the note under the cursor, or on every sel
 <kbd>W</kbd> vibrato, <kbd>H</kbd> hammer-on or pull-off, <kbd>S</kbd> slide,
 <kbd>B</kbd> bend, <kbd>A</kbd> accent, <kbd>O</kbd> harmonic. For the whole beat:
 <kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd> up-stroke. Dynamics are
-in the palette. If every selected note already has the effect, the key removes it from all.
+in the Note tab. If every selected note already has the effect, the key removes it from all.
 <kbd>B</kbd> sets a bend of one whole tone; other bends (pre-bend, release, ¼ to 3 tones) and the
-whammy bar are in the [inspector](/getting-started/inspector/#bends-and-the-whammy-bar);
+whammy bar are in the [Note tab's details](/getting-started/inspector/#bends-and-the-whammy-bar);
 <kbd>Shift</kbd>+<kbd>B</kbd> opens the [bend editor](/how-to/edit-bends/) to shape a bend point by point.
 
 ## Bars
@@ -100,25 +100,10 @@ cursor's bar or the selected bars, in all tracks; the last bar can't be deleted.
 Every command is one undo step, however many notes it touches.
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> undoes and <kbd>Ctrl</kbd>+<kbd>Y</kbd> redoes.
 
-## The edit palette
+## The Edit panel
 
-The palette on the left ([<kbd>F2</kbd>](/getting-started/panels/)) has the same commands as
-buttons, in groups:
-
-- **Note values:** whole to sixty-fourth, then dot, double dot, triplet, quintuplet,
-  septuplet, rest and tie (⌒).
-- **Voice:** 1 to 4 (<kbd>Ctrl</kbd>+<kbd>1</kbd> … <kbd>4</kbd>).
-- **Dynamics:** *ppp* to *fff*.
-- **Technique:** palm mute (P.M.), let ring, dead and ghost notes, hammer-on/pull-off,
-  slide, bend, vibrato, accent, harmonic, tremolo picking and the strum direction.
-  **More…** opens the [inspector](/getting-started/inspector/), which has every effect of
-  the selected notes with its kinds (which slide, which harmonic).
-- **Beat:** shorter, longer, insert a beat, delete it.
-- **Pitch:** to the string above or below, a semitone up or down, an octave up or down.
-- **Bar:** insert, delete, duplicate, start or remove a section, and the time and key
-  signature.
-- **Edit:** copy, cut, paste, paste inserting, paste merging, undo, redo.
-
-Each group is one stop for <kbd>Tab</kbd>; the arrow keys move between
-its buttons and <kbd>Enter</kbd> presses one (<kbd>Space</kbd> plays). <kbd>Esc</kbd> goes back
-to the score. Hover a button to see its name and shortcut.
+The [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) ([<kbd>F2</kbd>](/getting-started/panels/))
+has the same commands as tiles, and shows what the selected notes have: their note value,
+voice, dynamic and techniques are highlighted. Its **More…** opens the rarer techniques in
+place. Inserting, deleting and duplicating bars and the time and key signature are in the
+[Bar tab](/getting-started/inspector/#the-bar-tab).

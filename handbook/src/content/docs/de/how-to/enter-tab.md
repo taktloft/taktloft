@@ -7,7 +7,7 @@ description: Noten, Notenwerte, Pausen, Haltebögen, Stimmen und Effekte tippen 
 
 Taktloft arbeitet wie Guitar Pro: Du setzt den Cursor an die Stelle für eine Note und tippst.
 Alle Tastenkürzel dieser Seite stehen in den [Tastenkürzeln](/de/reference/keyboard-shortcuts/);
-die Tasten der Bearbeitungspalette tun dasselbe.
+die Kacheln im [Reiter Note des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-note) tun dasselbe.
 
 ## Den Cursor bewegen
 
@@ -37,16 +37,16 @@ einmal. Auf einer Schlagzeugzeile sind die Ziffern die General-MIDI-Schlagzeugnu
 ## Notenwerte und Punktierung
 
 <kbd>+</kbd> macht den Notenwert um eine Stufe kürzer, <kbd>-</kbd> um eine Stufe länger, wie
-in Guitar Pro; <kbd>+</kbd> und <kbd>-</kbd> des Ziffernblocks gehen auch. Die
-Palette hat eine Taste für jeden Wert von ganz bis vierundsechzigstel. <kbd>.</kbd> fügt eine
-Punktierung hinzu, nochmal drücken nimmt sie weg; die Palette hat auch die doppelte Punktierung. Am Endplatz
+in Guitar Pro; <kbd>+</kbd> und <kbd>-</kbd> des Ziffernblocks gehen auch. Der
+Reiter Note hat eine Kachel für jeden Wert von ganz bis vierundsechzigstel. <kbd>.</kbd> fügt eine
+Punktierung hinzu, nochmal drücken nimmt sie weg; der Reiter Note hat auch die doppelte Punktierung. Am Endplatz
 vor dem Tippen gewählt, gilt der Wert für den nächsten Schlag. Mit einer Auswahl ändert sich der
 Wert aller gewählten Schläge.
 
 ## Triolen und andere N-tolen
 
 <kbd>Umschalt</kbd>+<kbd>T</kbd> macht eine Triole (drei in der Zeit von zwei); nochmal
-drücken entfernt sie. Quintolen und Septolen sind in der Palette.
+drücken entfernt sie. Quintolen und Septolen sind im Reiter Note.
 
 ## Pausen und Haltebögen
 
@@ -77,7 +77,7 @@ Auf einer Saite ohne Note wirken die Tasten auf alle Noten des Schlags, mit eine
 alle gewählten Noten, als ein Rückgängig-Schritt. Kann eine Note nicht dorthin (es gibt die Saite
 nicht, der Bund wäre unter 0 oder über 30, oder die Saite ist belegt), ändert sich nichts, und
 eine Meldung sagt warum. Schlagzeugnoten haben keine Tonhöhe und bleiben, wie sie sind. Die
-Gruppe **Tonhöhe** der Palette hat dieselben Befehle als Tasten.
+Gruppe **Tonhöhe** im Reiter Note hat dieselben Befehle als Kacheln.
 
 ## Effekte
 
@@ -85,10 +85,10 @@ Jede Effekttaste schaltet den Effekt an der Note unter dem Cursor oder an allen 
 um: <kbd>P</kbd> Palm Mute, <kbd>I</kbd> ausklingen lassen, <kbd>X</kbd> Dead Note, <kbd>G</kbd>
 Ghost Note, <kbd>W</kbd> Vibrato, <kbd>H</kbd> Hammer-on oder Pull-off, <kbd>S</kbd> Slide,
 <kbd>B</kbd> Bending, <kbd>A</kbd> Akzent, <kbd>O</kbd> Flageolett. Für den ganzen Schlag:
-<kbd>K</kbd> Tremolo Picking, <kbd>D</kbd> Abschlag, <kbd>U</kbd> Aufschlag. Dynamik steht in
-der Palette. Haben alle gewählten Noten den Effekt schon, entfernt die Taste ihn bei allen.
+<kbd>K</kbd> Tremolo Picking, <kbd>D</kbd> Abschlag, <kbd>U</kbd> Aufschlag. Dynamik steht im
+Reiter Note. Haben alle gewählten Noten den Effekt schon, entfernt die Taste ihn bei allen.
 <kbd>B</kbd> setzt ein Bending von einem Ganzton; andere Bendings (Pre-Bend, Release, ¼ bis 3
-Töne) und der Whammy Bar stehen im [Inspektor](/de/getting-started/inspector/#bendings-und-whammy-bar);
+Töne) und der Whammy Bar stehen in den [Details des Reiters Note](/de/getting-started/inspector/#bendings-und-whammy-bar);
 <kbd>Umschalt</kbd>+<kbd>B</kbd> öffnet den [Bending-Editor](/de/how-to/edit-bends/), der ein Bending Punkt für Punkt formt.
 
 ## Takte
@@ -102,28 +102,11 @@ Cursors oder die gewählten Takte in allen Spuren; der letzte Takt lässt sich n
 Jeder Befehl ist ein Rückgängig-Schritt, egal wie viele Noten er berührt.
 <kbd>Strg</kbd>+<kbd>Z</kbd> macht rückgängig, <kbd>Strg</kbd>+<kbd>Y</kbd> wiederholt.
 
-## Die Bearbeitungspalette
+## Der Bereich Bearbeiten
 
-Die Palette links (<kbd>F2</kbd>, [Bereiche](/de/getting-started/panels/)) hat dieselben Befehle
-als Tasten, in Gruppen:
-
-- **Notenwerte:** Ganze bis Vierundsechzigstel, dann Punktierung, doppelte Punktierung, Triole, Quintole,
-  Septole, Pause und Haltebogen (⌒).
-- **Stimme:** 1 bis 4 (<kbd>Strg</kbd>+<kbd>1</kbd> … <kbd>4</kbd>).
-- **Dynamik:** *ppp* bis *fff*.
-- **Spieltechnik:** Palm Mute (P.M.), Let Ring, Dead Notes und Ghost Notes,
-  Hammer-on/Pull-off, Slide, Bend, Vibrato, Akzent, Flageolett, Tremolo Picking und die
-  Anschlagsrichtung. **Mehr…** öffnet den [Inspektor](/de/getting-started/inspector/), der jeden
-  Effekt der gewählten Noten mit seinen Arten hat (welcher Slide, welches Flageolett).
-- **Schlag:** kürzer, länger, einen Schlag einfügen, ihn löschen.
-- **Tonhöhe:** auf die Saite darüber oder darunter, einen Halbton höher oder tiefer, eine
-  Oktave höher oder tiefer.
-- **Takt:** einfügen, löschen, doppeln, einen Abschnitt beginnen oder entfernen, und Taktart
-  und Tonart.
-- **Bearbeiten:** kopieren, ausschneiden, einfügen, einfügen mit Verschieben, einfügen mit
-  Verschmelzen, rückgängig, wiederholen.
-
-Jede Gruppe ist ein Halt für <kbd>Tab</kbd>; die
-Pfeiltasten wechseln zwischen ihren Tasten, <kbd>Eingabe</kbd> drückt eine (die
-<kbd>Leertaste</kbd> spielt ab). <kbd>Esc</kbd> geht zurück zur Partitur. Halte den Zeiger über eine Taste, um Name und
-Tastenkürzel zu sehen.
+Der [Reiter Note des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-note)
+(<kbd>F2</kbd>, [Bereiche](/de/getting-started/panels/)) hat dieselben Befehle als Kacheln und
+zeigt, was die gewählten Noten haben: Notenwert, Stimme, Dynamik und Spieltechniken sind
+hervorgehoben. Sein **Mehr…** öffnet die selteneren Spieltechniken an Ort und Stelle. Takte
+einfügen, löschen und verdoppeln sowie Takt- und Tonart stehen im
+[Reiter Takt](/de/getting-started/inspector/#der-reiter-takt).

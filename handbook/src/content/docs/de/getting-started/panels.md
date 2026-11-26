@@ -26,10 +26,10 @@ Studio:
 - Die Partitur in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
 
 - Das **Schlagzeug-Raster** liegt als Reiter beim Mischpult unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
-- Die **Bearbeitungspalette** links (<kbd>F2</kbd>): Notenwerte, Effekte und Taktsymbole zum
-  Bearbeiten, in Gruppen ([Tabulatur eingeben](/de/how-to/enter-tab/)).
-- Der **Inspektor** rechts (<kbd>F6</kbd>): der [Song und die gewählte
-  Spur](/de/getting-started/inspector/), samt Spurenliste.
+- Der Bereich **Bearbeiten** rechts (<kbd>F6</kbd>, oder <kbd>F2</kbd> für seinen Reiter Note):
+  was die gewählten Noten haben, der Takt, die gewählte Spur und der Song, in vier Reitern
+  ([der Bereich Bearbeiten](/de/getting-started/inspector/)), samt Spurenliste. Die Spurnamen
+  stehen links neben den Noten ([Spurnamen](/de/getting-started/views/#spurnamen)).
 - Das [**Mischpult**](/de/getting-started/play/#spuren-mischen) unten (<kbd>F8</kbd>).
 - Die **Spurübersicht** liegt als Reiter beim Mischpult (<kbd>F9</kbd>), siehe unten.
 - Der Bereich **Automation** (<kbd>F4</kbd>) ist zunächst nicht sichtbar; öffne ihn mit seiner Taste
@@ -50,7 +50,7 @@ Takt, der gerade klingt.
 
 Klick auf einen Takt, um den Cursor dorthin zu setzen, auf diese Spur: Die Noten scrollen zu
 diesem Takt und zum Notensystem der Spur. Ein Klick auf den Namen einer Spur springt zu dieser
-Spur in dem Takt, in dem der Cursor steht, und zeigt ihre Einstellungen im Inspektor. Ist die
+Spur in dem Takt, in dem der Cursor steht, und zeigt ihre Einstellungen im Bereich Bearbeiten. Ist die
 Spur in den Noten ausgeblendet, wird sie wieder eingeblendet.
 
 Um Takte auszuwählen, ziehe über sie, auch über mehrere Spuren, oder klicke einen Takt an und
@@ -59,7 +59,7 @@ sie ebenfalls gezeigt): <kbd>L</kbd> spielt sie in der Schleife, <kbd>Strg</kbd>
 kopiert sie und so weiter. Ein Klick ohne <kbd>Umschalt</kbd> hebt sie auf.
 
 Das Auge links in jeder Zeile blendet die Spur in den Noten ein oder aus, wie die Spurliste im
-Inspektor. Mindestens eine Spur bleibt sichtbar. Ausgeblendete Spuren sind in der Übersicht
+Bereich Bearbeiten. Mindestens eine Spur bleibt sichtbar. Ausgeblendete Spuren sind in der Übersicht
 abgedunkelt.
 
 Jede Zeile hat auch ein kleines Mischpult: **M** (stumm), **S** (solo), einen Lautstärkeregler
@@ -76,8 +76,7 @@ Tastaturbelegung funktionieren):
 
 | Bereich | Taste |
 |---|---|
-| Bearbeitungspalette | <kbd>F2</kbd> |
-| Inspektor | <kbd>F6</kbd> |
+| Bearbeiten | <kbd>F6</kbd>; <kbd>F2</kbd> zeigt seinen Reiter Note |
 | Mischpult | <kbd>F8</kbd> |
 | Spurübersicht | <kbd>F9</kbd> |
 | Automation | <kbd>F4</kbd> |
@@ -99,8 +98,8 @@ keine erscheint, kann er nicht hin, und beim Loslassen passiert nichts.
 - **An der Partitur:** Lässt du ihn nahe am linken, rechten, oberen oder unteren Rand der Partitur
   los, dockt er an dieser Seite an. Sind dort schon Bereiche, kommt er als Reiter dazu.
 - **Als Reiter:** Lässt du ihn auf der Reiterleiste eines anderen Bereichs los, neben dessen
-  Titel, oder in seiner Mitte, teilen sich beide den Platz als Reiter (zum Beispiel Palette und
-  Inspektor an einer Stelle).
+  Titel, oder in seiner Mitte, teilen sich beide den Platz als Reiter (zum Beispiel der Bereich
+  Bearbeiten und die Spurübersicht an einer Stelle).
 - **Einen Bereich teilen:** Lässt du ihn nahe am Rand eines anderen Bereichs los, bekommt jeder
   die Hälfte des Platzes. Links und rechts der Partitur stehen höchstens zwei Bereiche
   **übereinander**, oben und unten höchstens zwei **nebeneinander**. Ein dritter kommt als
@@ -167,8 +166,9 @@ den Zoom. Zwei kleine Leisten schweben über der Partitur:
 - **Spuren**, oben rechts: Klicke eine Spur an, um nur sie zu sehen, oder **Alle Spuren**.
 - Unten die üblichen Notenwerte (Halbe bis Sechzehntel), Punktierung, Triole, Pause und
   Haltebogen, dazu Palm Mute, Let Ring, Hammer-on/Pull-off, Slide, Bend und Vibrato. Sie
-  funktionieren wie die [Bearbeitungspalette](/de/how-to/enter-tab/), und die Tasten wirken
-  weiter in den Noten.
+  funktionieren wie der [Reiter Note](/de/getting-started/inspector/#der-reiter-note), heben
+  hervor, was die Note hat, und die Tasten wirken weiter in den Noten. **Mehr…** öffnet den
+  ganzen Reiter Note über den Noten; <kbd>Esc</kbd> schließt ihn.
 
 Die Bereiche behalten ihre Plätze. Drücke <kbd>F7</kbd> oder wähle **Studio**, um sie
 zurückzuholen. Zeigst du einen Bereich (mit seiner Taste, etwa <kbd>F8</kbd> für das

@@ -133,3 +133,13 @@
   box-sizing: border-box;
   resize: vertical;
 }
+
+/* The time signature's presets beside its fields: the fields get narrower. */
+.edit-pair:has(.edit-presets) input {
+  width: 3.2em;
+}
+
+.edit-pair .edit-presets {
+  width: 6.5em;
+  min-width: 0;
+}

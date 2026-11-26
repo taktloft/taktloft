@@ -1511,3 +1511,33 @@ body[data-landing="true"] #workspace {
   background: var(--bg3);
   color: var(--text);
 }
+
+/* The focus layout's More…: the Edit panel's Note tab over the score (issue #99). */
+.focus-note {
+  right: 16px;
+  bottom: 80px;
+  width: 310px;
+  max-height: calc(100% - 110px);
+  overflow-y: auto;
+  padding: 6px 12px 12px;
+}
+
+.focus-note-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.focus-note-head h2 {
+  margin: 4px 0;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.focus-note-close {
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}

@@ -5,7 +5,7 @@ title: Repeats, endings and jumps
 description: Repeat signs, first and second endings, Segno, Coda, Fine, D.C. and D.S.
 ---
 
-The form of a song is set per bar, in the **Bar** section of the [inspector](/getting-started/inspector/).
+The form of a song is set per bar, in the [Edit panel's **Bar** tab](/getting-started/inspector/#the-bar-tab).
 Put the cursor in the bar, then:
 
 - **Repeat start** and **Repeat end** draw the repeat signs. With **Repeat end** on,

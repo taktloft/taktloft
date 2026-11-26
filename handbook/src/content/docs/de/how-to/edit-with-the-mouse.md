@@ -37,7 +37,7 @@ hervorgehoben.
 - <kbd>Esc</kbd> hebt die Auswahl auf.
 
 Noteneffekte (Palm Mute <kbd>P</kbd>, Let Ring, Akzente und die anderen), die
-Noteneinstellungen im Inspektor und <kbd>Entf</kbd> ändern dann nur diese Noten. Befehle für
+Noteneinstellungen im Bereich Bearbeiten und <kbd>Entf</kbd> ändern dann nur diese Noten. Befehle für
 Schläge (Notenwerte, Punktierung, N-tolen, Pausen, Schlageffekte, Dynamik) ändern die Schläge,
 in denen eine ausgewählte Note liegt. Kopieren nimmt die Schläge der Auswahl mit ihrem Rhythmus,
 darin aber nur die ausgewählten Noten.

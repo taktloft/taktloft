@@ -1453,6 +1453,19 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
   score's edges dock, at most two panels per side (stacked at the left and right, side by side
   at the top and bottom), up to two by two in a separate window, a tab dragged out of the
   window opens one; where two splitters meet, a corner handle resizes both (#98).
+- **One Edit panel instead of the edit palette and the inspector** (owner, 2026-11-26, #99
+  M1, #106): a panel on the right with four tabs, Note · Bar · Track · Song, that follow the
+  cursor's level (a note or beats: Note; whole bars: Bar); the Note tab is the palette's tiles
+  showing what the selection has (pressed, dashed when mixed), More opens the rarer techniques
+  in place, and the kinds, bend, whammy bar, chord and lyrics follow as details; the bar tools
+  are on the Bar tab. Named "Edit"; F2 shows the Note tab, F6 the panel, Shift+F1…F4 the tabs
+  (Alt+1…4 as proposed would break the rule that Alt never goes with a character, §5.5).
+  The focus layout's More… opens the Note tab as a popover. Next: a Ctrl+K search over
+  commands, settings, bars, sections, tracks, panels, handbook pages and lyrics (not frets).
+  Mockups and the decisions: `docs/design/issues/99/merge/`.
+- **Track names beside the score** (owner, 2026-11-26, #95 option 1): a column at the left of
+  the score with each track's icon, name and kind in its colour, sticky against both scroll
+  directions, with a hairline per track boundary; off with the View menu or a setting.
 - **Virtual instruments for drums and synths, moved from M5 into M2.** Technical defaults
   (2026-11-19, [virtual-instruments](../knowledge/virtual-instruments.md),
   [sound-content-licences](../knowledge/sound-content-licences.md)):

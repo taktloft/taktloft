@@ -1,25 +1,20 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The inspector's editing sections (editor core): the song's information, the track's name,
-// colour, tuning and capo, and, for the cursor or the selection, the beats' note value and
-// dynamic, the notes' effects and the bar's time and key signature, tempo, section and
-// repeats. They read the engine's JSON (`Inspection`) and write through `EditorApi.set`, one
+// The Edit panel's editing fields (editor core): the song's information, the track's name,
+// colour, tuning and capo, the bar's time and key signature, tempo, section and repeats, and
+// the fields the Note tab (note-tab.tsx) shows under its tiles: the kinds of techniques, bend
+// and whammy bar, chord and lyrics. They read the engine's JSON (`Inspection`) and write through `EditorApi.set`, one
 // undo step per change. Mixed values of a selection show as "mixed".
 
 import "./edit-sections.css";
 import { createEffect, createRoot, createSignal, For, Index, type JSX, onCleanup, Show } from "solid-js";
 import {
-  BEND_AMOUNTS,
-  BEND_KINDS,
   type BarJson,
-  type BeatsJson,
   type Changes,
   type ChordEdit,
   type ChordInfo,
   type CurvePreset,
-  DYNAMIC_NAMES,
-  type DurationJson,
   GROOVE_TEMPLATES,
   type GrooveJson,
   type GrooveTemplateName,
@@ -29,15 +24,11 @@ import {
   JUMP_NAMES,
   type JumpName,
   MAX_REPEAT,
-  type NoteValueName,
-  type NotesJson,
   ProblemError,
   TARGET_NAMES,
   type TargetName,
   type TrackPreset,
   type TripletFeel,
-  WHAMMY_AMOUNTS,
-  WHAMMY_KINDS,
 } from "../api";
 import type { AppStore } from "../app/store";
 import { type CurveKind, openCurveEditor } from "./bendeditor";
@@ -143,19 +134,7 @@ export async function change(app: AppStore, changes: Changes, cursorOnly = false
   }
 }
 
-const VALUES: NoteValueName[] = ["whole", "half", "quarter", "eighth", "sixteenth", "thirtySecond", "sixtyFourth"];
-const valueLabel = (v: string): string =>
-  ({
-    whole: m.paletteValueWhole(),
-    half: m.paletteValueHalf(),
-    quarter: m.paletteValueQuarter(),
-    eighth: m.paletteValueEighth(),
-    sixteenth: m.paletteValueSixteenth(),
-    thirtySecond: m.paletteValueThirtySecond(),
-    sixtyFourth: m.paletteValueSixtyFourth(),
-  })[v] ?? v;
-
-function Row(props: { label: string; children: JSX.Element }) {
+export function Row(props: { label: string; children: JSX.Element }) {
   return (
     <label class="edit-row">
       <span>{props.label}</span>
@@ -180,7 +159,7 @@ function TextField(props: { label: string; value: string; onCommit: (value: stri
 }
 
 /** A checkbox that can show "mixed" (some of the selection have it). */
-function Check(props: { label: string; value: boolean | "mixed" | undefined; onCommit: (value: boolean) => void }) {
+export function Check(props: { label: string; value: boolean | "mixed" | undefined; onCommit: (value: boolean) => void }) {
   return (
     <label class="edit-check">
       <input
@@ -194,7 +173,7 @@ function Check(props: { label: string; value: boolean | "mixed" | undefined; onC
   );
 }
 
-function SelectField(props: {
+export function SelectField(props: {
   label: string;
   value: string;
   options: Array<[string, string]>;
@@ -220,7 +199,7 @@ function SelectField(props: {
 
 /** A row of toggle buttons under one label (a group, not a `<label>`: a click on the label
  *  text must not press the first button). */
-function Toggles(props: {
+export function Toggles(props: {
   label: string;
   items: Array<{ text: string; title: string; pressed: boolean; onToggle: () => void }>;
 }) {
@@ -380,90 +359,12 @@ function TuningFields(props: { app: AppStore }) {
 
 // ---- The selection -----------------------------------------------------------------------------------
 
-/** The tuplet select's value for a duration (read once, so it can't see two different states). */
-function tupletValue(d: DurationJson | null): string {
-  if (!d) return "mixed";
-  return d.tuplet ? String(d.tuplet[0]) : "none";
-}
-
-function BeatFields(props: { app: AppStore }) {
-  const data = useInspection();
-  const beats = (): BeatsJson | null => data()?.beats ?? null;
-  const duration = (): DurationJson | "mixed" | undefined => beats()?.duration;
-  const asDuration = (d: DurationJson | "mixed" | undefined): DurationJson | null => (d && d !== "mixed" ? d : null);
-  return (
-    <Show when={beats()} fallback={<p class="pending">{m.inspectorNoBeats()}</p>}>
-      <div class="edit-fields">
-        <SelectField
-          label={m.inspectorValue()}
-          value={asDuration(duration())?.value ?? "mixed"}
-          options={VALUES.map((v): [string, string] => [v, valueLabel(v)])}
-          onCommit={(value) => {
-            const d = asDuration(duration());
-            void change(props.app, { duration: { value: value as NoteValueName, dots: d?.dots ?? 0, tuplet: d?.tuplet ?? null } });
-          }}
-        />
-        <SelectField
-          label={m.inspectorDots()}
-          value={String(asDuration(duration())?.dots ?? "mixed")}
-          options={[0, 1, 2].map((n): [string, string] => [String(n), String(n)])}
-          onCommit={(dots) => {
-            const d = asDuration(duration());
-            if (d) void change(props.app, { duration: { ...d, dots: Number(dots) } });
-          }}
-        />
-        <SelectField
-          label={m.inspectorTuplet()}
-          value={tupletValue(asDuration(duration()))}
-          options={[
-            ["none", m.inspectorTupletNone()],
-            ["3", m.inspectorTriplet()],
-            ["5", m.paletteQuintuplet()],
-            ["7", m.paletteSeptuplet()],
-          ]}
-          onCommit={(value) => {
-            const d = asDuration(duration());
-            if (!d) return;
-            const normal = value === "3" ? 2 : 4;
-            void change(props.app, { duration: { ...d, tuplet: value === "none" ? null : [Number(value), normal] } });
-          }}
-        />
-        <SelectField
-          label={m.inspectorDynamic()}
-          value={beats()!.dynamic}
-          options={DYNAMIC_NAMES.map((d): [string, string] => [d, d])}
-          onCommit={(dynamic) => void change(props.app, { dynamic: dynamic as (typeof DYNAMIC_NAMES)[number] })}
-        />
-        <Check
-          label={m.inspectorRest()}
-          value={beats()!.rest}
-          onCommit={() => void editorApi().run("rest")}
-        />
-        <CurveFields
-          id="whammy"
-          label={m.inspectorWhammy()}
-          amountLabel={m.inspectorWhammyAmount()}
-          value={beats()!.whammy}
-          kinds={WHAMMY_KINDS}
-          kindLabel={whammyKindLabel}
-          amounts={WHAMMY_AMOUNTS}
-          defaultAmount={100}
-          onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
-        />
-        <EditCurveButton app={props.app} kind="whammy" />
-        <ChordFields app={props.app} />
-        <LyricsFields app={props.app} />
-      </div>
-    </Show>
-  );
-}
-
 /**
  * The beat's lyrics: the line to work on, the syllable of the beat on it, and a text to spread
  * over the sung beats from here on. Writes go through the engine's lyric commands (the same
  * as typing in the lyrics entry), so the beat must be one that can carry a syllable.
  */
-function LyricsFields(props: { app: AppStore }) {
+export function LyricsFields(props: { app: AppStore }) {
   const data = useInspection(true);
   const syllable = (): string => {
     const lyrics = data()?.beats?.lyrics;
@@ -534,7 +435,7 @@ const FINGER_CHOICES: Array<[string, string | null]> = [["", null], ["0", "T"], 
  * beat's notes, and a small editor (name, first fret, a fret per string, the diagram's
  * visibility) for the chord the beat shows.
  */
-function ChordFields(props: { app: AppStore }) {
+export function ChordFields(props: { app: AppStore }) {
   const data = useInspection();
   const chords = (): ChordInfo[] => data()?.chords ?? [];
   const shown = (): string => {
@@ -671,7 +572,7 @@ function ChordFields(props: { app: AppStore }) {
   );
 }
 
-function bendKindLabel(kind: string): string {
+export function bendKindLabel(kind: string): string {
   switch (kind) {
     case "bend":
       return m.inspectorBendBend();
@@ -686,7 +587,7 @@ function bendKindLabel(kind: string): string {
   }
 }
 
-function whammyKindLabel(kind: string): string {
+export function whammyKindLabel(kind: string): string {
   switch (kind) {
     case "dive":
       return m.inspectorWhammyDive();
@@ -708,7 +609,7 @@ function tonesLabel(amount: number): string {
 
 /** A curve's preset and size as two selects: the type, and the size in tones. `mixed` stands
  *  for a selection whose notes differ; a curve that matches no preset reads "custom". */
-function CurveFields(props: {
+export function CurveFields(props: {
   id: string;
   label: string;
   amountLabel: string;
@@ -764,7 +665,7 @@ function CurveFields(props: {
 }
 
 /** Opens the bend editor (or the whammy bar's) beside the inspector. */
-function EditCurveButton(props: { app: AppStore; kind: CurveKind }) {
+export function EditCurveButton(props: { app: AppStore; kind: CurveKind }) {
   const label = () => (props.kind === "bend" ? m.inspectorEditBend() : m.inspectorEditWhammy());
   return (
     <div class="edit-row">
@@ -787,85 +688,25 @@ function EditCurveButton(props: { app: AppStore; kind: CurveKind }) {
   );
 }
 
-function NoteFields(props: { app: AppStore }) {
-  const data = useInspection();
-  const notes = (): NotesJson | null => data()?.notes ?? null;
-  const flag = (key: keyof NotesJson, label: () => string) => (
-    <Check
-      label={label()}
-      value={notes()![key] as boolean | "mixed"}
-      onCommit={(value) => void change(props.app, { noteEffects: { [key]: value } })}
-    />
-  );
-  return (
-    <Show when={notes()} fallback={<p class="pending">{m.inspectorNoNotes()}</p>}>
-      <div class="edit-fields edit-checks">
-        {flag("palmMute", () => m.cmdPalmMute())}
-        {flag("letRing", () => m.cmdLetRing())}
-        {flag("dead", () => m.cmdDeadNote())}
-        {flag("ghost", () => m.cmdGhostNote())}
-        {flag("vibrato", () => m.cmdVibrato())}
-        {flag("hammerPull", () => m.cmdHammerPull())}
-        {flag("tapped", () => m.inspectorTapped())}
-        {flag("tied", () => m.inspectorTied())}
-        {flag("staccato", () => m.inspectorStaccato())}
-        {flag("tenuto", () => m.inspectorTenuto())}
-        {flag("bend", () => m.cmdBend())}
-      </div>
-      <div class="edit-fields">
-        <SelectField
-          label={m.cmdAccent()}
-          value={notes()!.accent}
-          options={[
-            ["none", m.inspectorNone()],
-            ["accent", m.inspectorAccent()],
-            ["heavy", m.inspectorHeavyAccent()],
-          ]}
-          onCommit={(accent) => void change(props.app, { noteEffects: { accent: accent as "none" | "accent" | "heavy" } })}
-        />
-        <SelectField
-          label={m.cmdSlide()}
-          value={notes()!.slide}
-          options={[
-            ["none", m.inspectorNone()],
-            ["shift", m.inspectorSlideShift()],
-            ["legato", m.inspectorSlideLegato()],
-          ]}
-          onCommit={(slide) => void change(props.app, { noteEffects: { slide: slide as "none" | "shift" | "legato" } })}
-        />
-        <SelectField
-          label={m.cmdHarmonic()}
-          value={notes()!.harmonic === null ? "none" : String(notes()!.harmonic)}
-          options={[
-            ["none", m.inspectorNone()],
-            ["natural", m.inspectorHarmonicNatural()],
-            ["artificial", m.inspectorHarmonicArtificial()],
-            ["pinch", m.inspectorHarmonicPinch()],
-          ]}
-          onCommit={(harmonic) => void change(props.app, { noteEffects: { harmonic: harmonic === "none" ? null : harmonic } })}
-        />
-        <CurveFields
-          id="bend"
-          label={m.inspectorBend()}
-          amountLabel={m.inspectorBendAmount()}
-          value={notes()!.bendPreset}
-          kinds={BEND_KINDS}
-          kindLabel={bendKindLabel}
-          amounts={BEND_AMOUNTS}
-          defaultAmount={100}
-          onCommit={(bendPreset) => void change(props.app, { noteEffects: { bendPreset } })}
-        />
-        <EditCurveButton app={props.app} kind="bend" />
-      </div>
-    </Show>
-  );
-}
-
 const KEYS: Array<[string, string]> = Array.from({ length: 15 }, (_, k): [string, string] => {
   const accidentals = k - 7;
   const names = ["C♭", "G♭", "D♭", "A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯"];
   return [String(accidentals), `${names[k]} (${accidentals > 0 ? `${accidentals}♯` : accidentals < 0 ? `${-accidentals}♭` : "0"})`];
 });
+
+/** The time signatures offered as presets beside the fields. */
+const SIGNATURES: Array<[number, number]> = [
+  [2, 4],
+  [3, 4],
+  [4, 4],
+  [5, 4],
+  [6, 4],
+  [3, 8],
+  [6, 8],
+  [7, 8],
+  [9, 8],
+  [12, 8],
+];
 
 const FEELS: TripletFeel[] = ["none", "triplet8th", "triplet16th", "dotted8th", "dotted16th", "scottish8th", "scottish16th"];
 
@@ -877,7 +718,7 @@ const lengthText = (length: [number, number] | undefined): string => (length ? `
  * one over the selected bars, changes its local time signatures, takes it back, and mends
  * totals that stopped matching.
  */
-function MeterFields(props: { app: AppStore; meter: MeterInfo; scope: "bar" | "untilNextChange" }) {
+export function MeterFields(props: { app: AppStore; meter: MeterInfo; scope: "bar" | "untilNextChange" }) {
   const [numerator, setNumerator] = createSignal(7);
   const [denominator, setDenominator] = createSignal(8);
   const region = () => props.meter.region;
@@ -1016,6 +857,16 @@ function MeterFields(props: { app: AppStore; meter: MeterInfo; scope: "bar" | "u
   );
 }
 
+/** The track's own meter (polymeter) as a section of its own (folded in the Bar tab). */
+export function MeterSection(props: { app: AppStore }) {
+  const data = useInspection();
+  return (
+    <Show when={data()?.meter} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
+      {(meter) => <MeterFields app={props.app} meter={meter()} scope="untilNextChange" />}
+    </Show>
+  );
+}
+
 export function BarFields(props: { app: AppStore }) {
   const data = useInspection();
   const bar = (): BarJson | null => data()?.bar ?? null;
@@ -1025,7 +876,6 @@ export function BarFields(props: { app: AppStore }) {
       {(b) => (
         <div class="edit-fields">
           <p class="edit-bar-title">{m.inspectorBarNumber({ n: b().index + 1 })}</p>
-          <Show when={data()?.meter}>{(meter) => <MeterFields app={props.app} meter={meter()} scope={scope()} />}</Show>
           <Row label={m.inspectorTimeSignature()}>
             <span class="edit-pair">
               <input
@@ -1047,6 +897,21 @@ export function BarFields(props: { app: AppStore }) {
                 }
               >
                 <For each={[1, 2, 4, 8, 16, 32]}>{(d) => <option value={String(d)}>{d}</option>}</For>
+              </select>
+              <select
+                class="edit-presets"
+                data-field="time-presets"
+                aria-label={m.inspectorTimePresets()}
+                title={m.inspectorTimePresets()}
+                value=""
+                onChange={(event) => {
+                  const [numerator, denominator] = event.currentTarget.value.split("/").map(Number);
+                  event.currentTarget.value = "";
+                  if (numerator) void change(props.app, { timeSignature: { value: [numerator, denominator], scope: scope() } });
+                }}
+              >
+                <option value="">{m.inspectorTimePresets()}</option>
+                <For each={SIGNATURES}>{([n, d]) => <option value={`${n}/${d}`}>{`${n}/${d}`}</option>}</For>
               </select>
             </span>
           </Row>
@@ -1404,36 +1269,33 @@ export function registerEditInspector(): void {
     component: (p) => <TuningFields app={p.app} />,
     override: true,
   });
+  // The Bar tab (issue #99): its actions, the bar's fields, then folded: the groove of its
+  // section and the track's own meter.
   registerSection({
-    id: "selection.beats",
+    id: "bar.fields",
     host: "inspector",
-    group: "selection",
-    order: 10,
-    title: () => m.inspectorBeats(),
-    component: (p) => <BeatFields app={p.app} />,
-  });
-  registerSection({
-    id: "selection.notes",
-    host: "inspector",
-    group: "selection",
+    group: "bar",
     order: 20,
-    title: () => m.inspectorNotes(),
-    component: (p) => <NoteFields app={p.app} />,
-  });
-  registerSection({
-    id: "selection.bar",
-    host: "inspector",
-    group: "selection",
-    order: 30,
     title: () => m.inspectorBar(),
+    plain: true,
     component: (p) => <BarFields app={p.app} />,
   });
   registerSection({
-    id: "selection.groove",
+    id: "bar.groove",
     host: "inspector",
-    group: "selection",
-    order: 35,
+    group: "bar",
+    order: 30,
     title: () => m.inspectorGroove(),
+    folded: true,
     component: (p) => <GrooveFields app={p.app} />,
+  });
+  registerSection({
+    id: "bar.meter",
+    host: "inspector",
+    group: "bar",
+    order: 40,
+    title: () => m.inspectorMeterTitle(),
+    folded: true,
+    component: (p) => <MeterSection app={p.app} />,
   });
 }

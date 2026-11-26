@@ -14,7 +14,7 @@ Press <kbd>Ctrl</kbd>+<kbd>N</kbd>, click **New** (the button with the page and 
 left of the transport, next to the folder button), **New song** on the start page or **+** at
 the end of the tabs: all four do the same. The new song has one
 guitar track in standard tuning, 16 empty bars of 4/4 at 120 beats per minute and no title; its
-tab says **Untitled** until you give it a title in the [inspector](/getting-started/inspector/)
+tab says **Untitled** until you give it a title in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab)
 or save it. The cursor waits on the top string of the first bar: type a fret to start.
 
 ## Open songs in tabs

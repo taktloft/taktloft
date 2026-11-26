@@ -181,8 +181,11 @@ await page.keyboard.press("KeyT");
 await page.click("#shortcut-reassign");
 check("reassign: the loop gets T", JSON.stringify(await keysOfRow("loop")) === '["Shift+J","T"]', await keysOfRow("loop"));
 check("and the tie loses it", JSON.stringify(await keysOfRow("tie")) === "[]", await keysOfRow("tie"));
+// The Edit panel's Note tab shows its tiles once there is a cursor.
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await page.waitForSelector('.note-tab .palette-button[aria-label^="Tie the note"]', { timeout: 5000 }).catch(() => undefined);
 const tieTitle = await page.evaluate(() => [...document.querySelectorAll(".palette-button")].find((b) => b.getAttribute("aria-label")?.startsWith("Tie the note"))?.title);
-check("the palette's tie button shows no key", tieTitle?.endsWith("tie it") === true, tieTitle);
+check("the Note tab's tie tile shows no key", tieTitle?.endsWith("tie it") === true, tieTitle);
 
 // AltGr (Ctrl+Alt) and Alt with a letter are refused.
 await row("loop").locator('.shortcut-key[data-key="T"]').click();
@@ -253,7 +256,7 @@ await page.evaluate(() => window.taktloft.dock.hide("settings"));
 await page.evaluate(() => window.taktloft.settings.focusSetting("scoreSize"));
 await page.waitForFunction(() => document.activeElement?.id === "setting-scoreSize", null, { timeout: 3000 }).catch(() => undefined);
 check("focusSetting opens the settings at a setting", (await page.evaluate(() => document.activeElement?.id)) === "setting-scoreSize");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,theme,accent,uiSize,scoreSize,metronomeVolume,countIn,speed");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,theme,accent,uiSize,scoreSize,trackHeaders,metronomeVolume,countIn,speed");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 

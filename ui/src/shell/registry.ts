@@ -75,9 +75,9 @@ export function panelDefinitions(): readonly PanelDefinition[] {
   );
 }
 
-export type SectionHost = "inspector" | "palette";
-/** Inspector groups: "song" | "track" | "selection". Palette groups (palette.tsx): "durations" |
- *  "voice" | "dynamics" | "effects" | "beat" | "bar" | "note" | "other". */
+export type SectionHost = "inspector";
+/** The Edit panel's groups, one per tab (inspector.tsx): "note" | "bar" | "track" | "song".
+ *  "selection" (the group before issue #99) shows in the Note tab. */
 export interface SectionDefinition {
   id: string;
   host: SectionHost;
@@ -87,6 +87,12 @@ export interface SectionDefinition {
   /** Hidden while false (e.g. no track chosen). */
   when?: (app: AppStore) => boolean;
   component: (props: { app: AppStore }) => JSX.Element;
+  /** Shown as it is, without a heading to fold it (the Note tab's tiles, the bar's fields). */
+  plain?: boolean;
+  /** Folded until opened (rare settings); the opened ones are remembered. */
+  folded?: boolean;
+  /** A short value beside the heading of a folded section ("off", "E5"). */
+  summary?: (app: AppStore) => string;
   /** Replaces the section with the same id (the virtual instruments do this for
    *  "track.sound"); without it a second registration of an id is an error. */
   override?: boolean;

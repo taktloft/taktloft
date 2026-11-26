@@ -34,7 +34,7 @@ bei der Spur des Cursors, wenn sie eine Schlagzeugspur ist, sonst bei der ersten
 eine Spur, springt der Cursor der Partitur auf sie, in dem Takt, in dem er steht, und die
 Partitur scrollt dorthin. Kommt der Cursor in der Partitur auf eine andere Schlagzeugspur,
 folgt das Auswahlmenü. Ein Song ohne Schlagzeugspur zeigt einen Hinweis: Füge im
-[Inspektor](/de/getting-started/inspector/) mit **Spur hinzufügen** eine hinzu.
+[Reiter Song des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-song) mit **Spur hinzufügen** eine hinzu.
 
 - **Klicke** ein Feld, um einen Schlag zu setzen (mf), klicke ein gesetztes Feld, um ihn zu
   löschen. Die Partitur ändert sich sofort, jeder Klick ist ein Rückgängig-Schritt.
@@ -51,5 +51,5 @@ folgt das Auswahlmenü. Ein Song ohne Schlagzeugspur zeigt einen Hinweis: Füge 
 Ein Schlag auf einem Schritt, den eine längere Pause oder Note überdeckt, teilt sie; ein
 gelöschter Schlag fügt die Pausen daneben wieder zusammen (bis zur Viertelpause). Nur der Schlag,
 den du berührst, ändert sich; Änderungen von Bandkollegen im selben Takt bleiben erhalten. Jeder
-Schlag hat seine eigene Lautstärke, im [Inspektor](/de/getting-started/inspector/) als Dynamik der
+Schlag hat seine eigene Lautstärke, im [Reiter Note](/de/getting-started/inspector/#der-reiter-note) als Dynamik der
 Note zu sehen.

@@ -7,6 +7,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **One Edit panel instead of the edit palette and the inspector**: four tabs, **Note**,
+  **Bar**, **Track** and **Song** (<kbd>Shift</kbd>+<kbd>F1</kbd> … <kbd>F4</kbd>), that follow
+  the cursor. The Note tab's tiles show what the selected notes have (note value, voice, dynamic,
+  techniques) in the primary colour, with a dashed outline when only some of them have it;
+  **More…** opens the rarer techniques in place and **Less…** closes them. The kinds of a
+  technique, the bend, the whammy bar, the chord and the lyrics follow below; the bar tools are on
+  the Bar tab. The score gets the palette's room. In the focus layout, **More…** opens the Note
+  tab over the score ([The Edit panel](/getting-started/inspector/)).
 - **Track names beside the score**: a column at the left of the score names the track of
   every staff, with a stripe and a line in the track's colour. The names stay in view while
   you scroll down or sideways; the View menu or the settings hide them
@@ -125,7 +133,7 @@ description: Changes in each version of Taktloft.
   and hides the panels ([Panels](/getting-started/panels/)).
 - The edit palette in clear groups (note values, voice, dynamics, technique, beat, bar,
   edit), with music symbols for note values and dynamics and words for the techniques
-  ([The edit palette](/how-to/enter-tab/#the-edit-palette)).
+  ([The Note tab](/getting-started/inspector/#the-note-tab)).
 - The track overview in the same style: the bars as tiles in each track's colour across the
   whole panel, a level meter per track while playing, and a playhead line
   ([The track overview](/getting-started/panels/#the-track-overview)).

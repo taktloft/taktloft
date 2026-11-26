@@ -11,7 +11,7 @@ Mit dem Zahnrad am rechten Ende der Titelleiste oder mit <kbd>Strg</kbd>+<kbd>,<
 du die Einstellungen. Sie erscheinen als Fenster, das über Taktloft schwebt. Das Zahnrad
 schließt sie wieder, ebenso das **×** auf ihrem Reiter; <kbd>Strg</kbd>+<kbd>,</kbd> setzt den
 Fokus in die offenen Einstellungen und schließt sie, wenn der Fokus schon dort ist (wie die
-Tasten der Bereiche). Die Einstellungen sind ein Bereich wie das Mischpult oder der Inspektor:
+Tasten der Bereiche). Die Einstellungen sind ein Bereich wie das Mischpult oder der Bereich Bearbeiten:
 Zieh ihren Reiter an einen Rand der Partitur, um sie dort anzudocken, oder nimm **Ansicht** →
 **Verschieben nach** ([Einen Bereich verschieben](/de/getting-started/panels/#einen-bereich-verschieben)).
 Auf der Startseite, wo keine Bereiche zu sehen sind, öffnen sie sich stattdessen als Dialog.
@@ -55,7 +55,7 @@ du auch wählst.
 
 ## Größe der Oberfläche
 
-Skaliert die Titelleiste, die Transportleiste, die Leiste links, die Bereiche (etwa Inspektor und
+Skaliert die Titelleiste, die Transportleiste, die Leiste links, die Bereiche (etwa Bearbeiten und
 Mischpult), die Meldungen und die Statusleiste, von 90 % bis 200 %. Wähle eine größere Stufe auf einem 4K-Bildschirm oder wenn
 du weit vom Bildschirm sitzt. Die Noten bleiben unverändert; sie haben eine eigene Größe
 (unten).
@@ -92,7 +92,7 @@ und Taktloft beginnt beim nächsten Mal wieder mit den Werten aus den Einstellun
 ## Tastenkürzel
 
 Hier steht jedes Tastenkürzel von Taktloft, geordnet danach, wo es gilt (in der Partitur, für
-die Bereiche, in der Spurliste, im Mischpult, in der Bearbeitungspalette und im
+die Bereiche, in der Spurliste, im Mischpult, in den Kacheln des Bereichs Bearbeiten und im
 Schlagzeug-Raster), jeweils mit seinen Tasten. Tippe ins Suchfeld, um einen Befehl über seinen
 Namen oder seine Taste zu finden, etwa `wiederholen` oder `strg+s`.
 
@@ -122,12 +122,12 @@ Manche Tasten können keine Kürzel sein, und Taktloft sagt dir beim Drücken, w
 - <kbd>Tab</kbd> ohne <kbd>Strg</kbd>, damit wechselt man zwischen Bedienelementen.
 - Die Ziffern <kbd>0</kbd> … <kbd>9</kbd>, mit denen man Bundnummern tippt.
 
-Die Tasten, mit denen man sich in einer Liste, im Mischpult, in der Bearbeitungspalette oder
+Die Tasten, mit denen man sich in einer Liste, im Mischpult, in den Kacheln des Bereichs Bearbeiten oder
 im Schlagzeug-Raster bewegt (die Pfeile, <kbd>Eingabe</kbd>, <kbd>Esc</kbd>, <kbd>Tab</kbd>),
 stehen zum Nachschlagen dabei und lassen sich nicht ändern: Sie funktionieren wie in jeder
 anderen App, und Bildschirmleser verlassen sich auf sie.
 
-Alles, was eine Taste nennt, zeigt deine: die Tooltips, die Bearbeitungspalette, das Menü
+Alles, was eine Taste nennt, zeigt deine: die Tooltips, der Bereich Bearbeiten, das Menü
 **Ansicht**, der Hinweis in der Statusleiste und die Startseite. Die
 [Übersicht der Tastenkürzel](/de/reference/keyboard-shortcuts/) in diesem Handbuch nennt die
 Standardtasten.

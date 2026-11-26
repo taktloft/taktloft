@@ -104,3 +104,140 @@
 .inspector .inserts {
   margin: 0;
 }
+
+/* The Edit panel's tabs (issue #99): Note · Bar · Track · Song, as a segmented control. */
+.edit-tabs {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  margin: 4px 10px 6px;
+  padding: 2px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--bg2);
+}
+
+.edit-tabs [role="tab"] {
+  min-width: 0;
+  height: 26px;
+  padding: 0 4px;
+  border: 1px solid transparent;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.edit-tabs [role="tab"]:hover {
+  color: var(--text);
+}
+
+.edit-tabs [role="tab"][aria-selected="true"] {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+.edit-tabs [role="tab"]:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+.inspector-plain {
+  padding: 0 10px 6px;
+}
+
+.edit-empty {
+  padding: 8px 10px;
+}
+
+.inspector-section > summary,
+.edit-fold > summary {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.inspector-section > summary > span:first-child,
+.edit-fold > summary > span:first-child {
+  flex: 1;
+}
+
+/* The value of a folded group, on its heading's right ("off", "E5"). */
+.edit-fold-value {
+  overflow: hidden;
+  max-width: 55%;
+  color: var(--muted);
+  font-weight: 400;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* Where the cursor is: Guitar 1 › Bar 3 › Voice 1. */
+.edit-crumbs {
+  margin: 2px 0 0;
+  color: var(--muted);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.edit-crumbs span:first-child {
+  color: var(--text);
+  font-weight: 600;
+}
+
+.edit-crumb-separator {
+  color: var(--faint);
+}
+
+/* The Note tab's rare groups, folded to one line. */
+.edit-fold {
+  border-top: 1px solid var(--line);
+}
+
+.edit-fold > summary {
+  padding: 6px 0;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.edit-fold > summary:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: -2px;
+}
+
+.edit-fold-body {
+  padding: 0 0 8px;
+}
+
+.edit-details .edit-fields {
+  margin-bottom: 6px;
+}
+
+/* A flex summary loses the browser's triangle: draw it. */
+.inspector-section > summary,
+.edit-fold > summary {
+  list-style: none;
+}
+
+.inspector-section > summary::-webkit-details-marker,
+.edit-fold > summary::-webkit-details-marker {
+  display: none;
+}
+
+.inspector-section > summary::before,
+.edit-fold > summary::before {
+  content: "▸";
+  flex: none;
+  width: 0.8em;
+  color: var(--muted);
+}
+
+.inspector-section[open] > summary::before,
+.edit-fold[open] > summary::before {
+  content: "▾";
+}

@@ -47,8 +47,8 @@ Then it opens the song straight away instead of the start page. Which files it c
 
 ## Choose which tracks to show
 
-The **Tracks** list is in the **Inspector** on the right, under **Song** (**View** menu, or
-<kbd>F6</kbd>; see [the inspector](/getting-started/inspector/)).
+The **Tracks** list is in the **Edit** panel on the right, on its **Song** tab (**View** menu, or
+<kbd>F6</kbd>; see [the Edit panel](/getting-started/inspector/#the-song-tab)).
 
 - **Click** a track to show only that track.
 - <kbd>Ctrl</kbd>+click adds a track to the view or removes it again. <kbd>Shift</kbd>+click
@@ -56,7 +56,7 @@ The **Tracks** list is in the **Inspector** on the right, under **Song** (**View
 - **Show all** brings every track back.
 
 Only the chosen tracks are drawn. Playback plays every track unless you mute or solo some in
-the [mixer](/getting-started/play/#mix-the-tracks). Taktloft remembers where the inspector is
+the [mixer](/getting-started/play/#mix-the-tracks). Taktloft remembers where the Edit panel is
 and whether it is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
 <kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd> choices;
 <kbd>Space</kbd> plays, as everywhere); <kbd>Esc</kbd> returns to the score.

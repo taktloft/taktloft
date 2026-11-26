@@ -36,7 +36,7 @@ dass Noten- und Tabulatursystem einer Spur leicht von der nächsten zu untersche
 - In der Seitenansicht hat jede Zeile ihre eigenen Namen.
 - In der [Fokus-Ansicht](/de/getting-started/panels/#die-fokus-ansicht) zeigt die Spalte nur die
   Symbole; zeig auf eines, um den Namen zu sehen.
-- Klicke einen Namen an, um diese Spur zu wählen (der Inspektor zeigt sie).
+- Klicke einen Namen an, um diese Spur zu wählen (der Reiter **Spur** des Bereichs Bearbeiten zeigt sie).
 
 Um die Spalte auszublenden, nimm im Menü **Ansicht** den Haken bei **Spurnamen** weg, oder
 schalte in den [Einstellungen](/de/getting-started/settings/#spurnamen-neben-der-partitur)

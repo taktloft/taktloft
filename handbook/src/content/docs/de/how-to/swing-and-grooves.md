@@ -18,9 +18,10 @@ Schlagzeug. Die Klicks des Metronoms bleiben gerade.
 ## Einem Abschnitt einen Groove geben
 
 1. Der Takt muss in einem Abschnitt liegen: Setze den Cursor auf den ersten Takt des Blocks und
-   tippe im Bereich **Takt** des Inspektors einen Namen bei **Abschnittsname** ein (oder nimm die
-   Abschnittstaste der Bearbeitungspalette). Takte vor dem ersten Abschnitt haben keinen.
-2. Setze den Cursor irgendwo in den Abschnitt. Öffne im Inspektor die Gruppe **Groove**.
+   tippe im Reiter **Takt** des Bereichs Bearbeiten einen Namen bei **Abschnittsname** ein. Takte
+   vor dem ersten Abschnitt haben keinen.
+2. Setze den Cursor irgendwo in den Abschnitt. Öffne im Reiter **Takt** die zugeklappte Zeile
+   **Groove**.
 3. Hake **Dem Abschnitt einen Groove geben** an. Die Regler darunter erscheinen.
 4. Wähle das **Raster** (*Swing auf*): **Achteln** verschiebt die zweite Achtel jeder Viertelnote,
    **Sechzehnteln** die zweite Sechzehntel jeder Achtelnote.
@@ -76,8 +77,8 @@ einen Takt beginnen an jedem Taktstrich neu; die Takt-Vorlagen sind für 4/4 gem
 
 Guitar Pro speichert an einem Takt ein festes *Triolen-Feeling* (Triolen-Achtel, punktierte
 Sechzehntel usw.), und Taktloft behält es, wenn es eine solche Datei öffnet. **Ein Groove ersetzt
-das Triolen-Feeling der Takte seines Abschnitts**, wenn der Song spielt. Der Inspektor sagt das:
-Der Bereich **Takt** zeigt dann einen Hinweis unter **Triolen-Feeling**. Ein Abschnitt ohne
+das Triolen-Feeling der Takte seines Abschnitts**, wenn der Song spielt. Der Bereich Bearbeiten sagt das:
+Der Reiter **Takt** zeigt dann einen Hinweis unter **Triolen-Feeling**. Ein Abschnitt ohne
 Groove spielt das Triolen-Feeling seiner Takte wie bisher.
 
 Guitar-Pro-Dateien haben keinen Swing-Anteil, importierte Songs kommen also ohne Grooves. Gib
@@ -94,5 +95,5 @@ lehnt ihn ab, statt ihn ohne den Groove zu spielen.
 
 ## Siehe auch
 
-- [Der Inspektor](/de/getting-started/inspector/)
+- [Der Bereich Bearbeiten](/de/getting-started/inspector/#der-reiter-takt)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)

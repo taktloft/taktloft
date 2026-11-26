@@ -52,7 +52,7 @@ Silbe für Silbe zu tippen dauert bei einer langen Strophe zu lange. Füge statt
 
 1. Setze den Cursor auf die Note, bei der der Text beginnt, und wähle die Zeile.
 2. Drücke im Textfeld **Text einfügen …**, füge die Worte ein und drücke **Auf die Noten
-   verteilen**. (Der [Inspektor](/de/getting-started/inspector/) hat dasselbe: **Text für die
+   verteilen**. (Der [Bereich Bearbeiten](/de/getting-started/inspector/#akkord-und-liedtext) hat dasselbe: **Text für die
    Zeile** und **Ab diesem Schlag verteilen**.)
 
 Der Text wird wie bei Guitar Pro in Silben geschnitten:
@@ -68,11 +68,11 @@ Die Silben kommen ab dem Cursor auf die gesungenen Noten, über die Takte hinweg
 dem Ende des Songs keinen Platz mehr finden, entfallen; Taktloft sagt, wie viele. Das ganze
 Einfügen ist ein Rückgängig-Schritt.
 
-## Im Inspektor
+## Im Bereich Bearbeiten
 
-Steht der Cursor auf einem gesungenen Schlag, hat der Bereich **Schläge** im Inspektor einen
-Abschnitt **Liedtext**: die Zeile, die Silbe dieses Schlags in der Zeile und das Textfeld zum
-Einfügen.
+Steht der Cursor auf einem gesungenen Schlag, hat der Reiter **Note** des Bereichs Bearbeiten
+unten eine zugeklappte Zeile **Liedtext** (sie zeigt die Silbe des Schlags): die Zeile, die Silbe
+dieses Schlags in der Zeile und das Textfeld zum Einfügen.
 
 ## Kopieren und Einfügen
 

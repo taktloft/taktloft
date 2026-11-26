@@ -5,8 +5,8 @@ title: Wiederholungen, Volten und Sprünge
 description: Wiederholungszeichen, erste und zweite Volta, Segno, Coda, Fine, D.C. und D.S.
 ---
 
-Die Form eines Songs legst du pro Takt fest, im Abschnitt **Takt** des
-[Inspektors](/de/getting-started/inspector/). Setz den Cursor in den Takt, dann:
+Die Form eines Songs legst du pro Takt fest, im
+[Reiter **Takt** des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-takt). Setz den Cursor in den Takt, dann:
 
 - **Wiederholungsanfang** und **Wiederholungsende** zeichnen die Wiederholungszeichen. Mit
   **Wiederholungsende** sagt **Gespielt (Mal)**, wie oft der Abschnitt insgesamt gespielt

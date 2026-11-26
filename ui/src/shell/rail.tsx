@@ -14,16 +14,15 @@ import { shortcutLabel } from "../shortcuts";
 import { panelDefinitions } from "./registry";
 
 const ICONS: Record<string, IconName> = {
-  palette: "pen-line",
   overview: "list-music",
   mixer: "sliders-vertical",
   drumgrid: "drum",
-  inspector: "panel-right",
+  inspector: "pen-line",
 };
 
 /** The rail's order, as in the Studio mockup: edit, tracks, mixer, then the rest. Panels
  *  without a place here follow in the registry's order. */
-const ORDER = ["palette", "overview", "mixer", "drumgrid", "inspector"];
+const ORDER = ["inspector", "overview", "mixer", "drumgrid"];
 const rank = (id: string) => {
   const at = ORDER.indexOf(id);
   return at < 0 ? ORDER.length : at;
