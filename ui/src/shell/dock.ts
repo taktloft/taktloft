@@ -341,6 +341,62 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     }
   }
 
+  // ---- The areas keep their size -------------------------------------------------------------
+
+  type AreaSizes = Map<string, { edge: DockEdge; width: number; height: number }>;
+
+  /** The size of every area beside the score, before a panel moves. */
+  function areaSizes(): AreaSizes {
+    const sizes: AreaSizes = new Map();
+    for (const group of api.groups) {
+      const edge = edgeOf(group);
+      if (edge) sizes.set(group.id, { edge, width: group.width, height: group.height });
+    }
+    return sizes;
+  }
+
+  /**
+   * After a panel moved: the areas that were there keep their width (left, right) or height
+   * (top, bottom), and the score takes what is left or missing. Without this, dockview shares
+   * the room of an area that went away equally between the score and the other areas. A new
+   * area gets the size of the area that was at that edge, or its panel's default size.
+   */
+  function keepAreaSizes(before: AreaSizes): void {
+    const zoom = uiZoom();
+    for (let pass = 0; pass < 2; pass++) {
+      for (const group of api.groups) {
+        const edge = edgeOf(group);
+        if (!edge) continue;
+        let size: { width: number; height: number } | undefined;
+        const was = before.get(group.id);
+        if (was?.edge === edge) size = was;
+        else size = [...before].find(([id, s]) => s.edge === edge && id !== group.id)?.[1];
+        if (!size) {
+          const def = panelDefinition(group.activePanel?.id ?? "");
+          if (!def) continue;
+          // The default size is a width for a panel made for the sides, a height for one made
+          // for the top or bottom; across, a quarter of the dock at most.
+          const sides = (e: DockEdge) => e === "left" || e === "right";
+          let length = def.defaultSize * zoom;
+          if (sides(def.defaultEdge) !== sides(edge)) {
+            const room = sides(edge) ? host.clientWidth : host.clientHeight;
+            length = Math.min(length, Math.max((def.minimumSize ?? 120) * zoom, room / 4));
+          }
+          size = { width: length, height: length };
+        }
+        if (edge === "left" || edge === "right") group.api.setSize({ width: size.width });
+        else group.api.setSize({ height: size.height });
+      }
+    }
+  }
+
+  /** Runs a change of the layout and keeps the areas' sizes (`keepAreaSizes`). */
+  function keepingSizes(change: () => void): void {
+    const before = areaSizes();
+    change();
+    keepAreaSizes(before);
+  }
+
   // ---- The dock ----------------------------------------------------------------------------
 
   function focusFirst(id: string): void {
@@ -381,7 +437,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       const panel = api.getPanel(id);
       if (!panel || id === SCORE_ID) return;
       rememberPlaces();
-      panel.api.close();
+      keepingSizes(() => panel.api.close());
     },
     moveTo(id, place) {
       endFocusLayout();
@@ -401,14 +457,20 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
         }
       } else if (edgeOf(panel.group) !== place) {
         const existing = groupAtEdge(place, panel.group);
-        if (existing) panel.api.moveTo({ group: existing, position: "center" });
-        else panel.api.moveTo({ group: score, position: place });
+        keepingSizes(() => {
+          if (existing) panel.api.moveTo({ group: existing, position: "center" });
+          else panel.api.moveTo({ group: score, position: place });
+        });
       }
       places.set(id, place);
       panel.api.setActive();
       dock.focusPanel(id);
     },
-    popout: (id, at) => popoutPanel(dock, app, id, at),
+    async popout(id, at) {
+      const before = areaSizes();
+      await popoutPanel(dock, app, id, at);
+      keepAreaSizes(before);
+    },
     windows() {
       const named = new Map<string, string[]>();
       for (const group of api.groups) {
@@ -480,6 +542,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       event.preventDefault();
       return;
     }
+    // dockview moves the panel right after this, in the same event.
+    const before = areaSizes();
+    queueMicrotask(() => keepAreaSizes(before));
     // An edge of the score: into the area that is there already, as a tab (as "Move to").
     if (!source || source.viewId !== api.id || event.group !== scoreGroup() || event.position === "center") return;
     const edge = event.position as DockEdge;
@@ -500,7 +565,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const group = api.getGroup(source.groupId) as DockviewGroupPanel | undefined;
     const id = source.panelId ?? group?.activePanel?.id;
     if (!id || id === SCORE_ID || !canPopout(app.transport)) return;
-    void popoutPanel(dock, app, id, at, source.panelId === null);
+    const before = areaSizes();
+    void popoutPanel(dock, app, id, at, source.panelId === null).then(() => keepAreaSizes(before));
   };
   api.onWillDragPanel((event) => {
     dropped = false;

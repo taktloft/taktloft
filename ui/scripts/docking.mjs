@@ -94,7 +94,11 @@ async function dragTab(id, to, during) {
   await page.mouse.down();
   await page.mouse.move(tab.x + tab.width / 2 + 15, tab.y + 25, { steps: 4 });
   await page.mouse.move(to.x, to.y, { steps: 14 });
-  await page.waitForTimeout(250);
+  await page.waitForTimeout(150);
+  // Once more: the first moves of a drag only start it.
+  await page.mouse.move(to.x + 1, to.y, { steps: 2 });
+  await page.mouse.move(to.x, to.y, { steps: 2 });
+  await page.waitForTimeout(150);
   const result = during ? await during() : undefined;
   await page.mouse.up();
   await settle();
@@ -103,7 +107,7 @@ async function dragTab(id, to, during) {
 /** Whether a drop overlay is shown (and how big). */
 const overlay = () =>
   page.evaluate(() => {
-    const el = [...document.querySelectorAll(".dv-drop-target-selection")].find((e) => {
+    const el = [...document.querySelectorAll(".dv-drop-target-selection, .dv-drop-target-anchor")].find((e) => {
       const r = e.getBoundingClientRect();
       return r.width > 0 && r.height > 0 && getComputedStyle(e).display !== "none" && getComputedStyle(e).visibility !== "hidden";
     });
@@ -161,6 +165,7 @@ async function shot(name, clip) {
 await page.evaluate(() => window.taktloft.dock.reset());
 await settle(500);
 {
+  const paletteWidth = (await groupOf("palette")).w;
   // The inspector to the score's top edge: no area there yet, so a new one.
   const s = await pointIn("score", 0.5, 0.04);
   const shown = await dragTab("inspector", s, overlay);
@@ -173,6 +178,7 @@ await settle(500);
   await dragTab("inspector", await pointIn("score", 0.04, 0.5));
   g = await groupOf("inspector");
   check((await placeOf("inspector")) === "left" && g.panels.includes("palette"), "on the left edge it joins the palette as a tab");
+  check(Math.abs(g.w - paletteWidth) <= 2, `and the left area keeps its width (${paletteWidth.toFixed(0)} -> ${g.w.toFixed(0)}): the score takes the room`);
   await dragTab("inspector", await pointIn("score", 0.96, 0.5));
   check((await placeOf("inspector")) === "right", "on the right edge it docks at the right");
   // The centre of the score: nothing.
@@ -323,7 +329,7 @@ async function dropInPopup(id, target, fx, fy) {
       fire("dragenter");
       fire("dragover");
       fire("dragover");
-      const visible = [...document.querySelectorAll(".dv-drop-target-selection")].some((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden");
+      const visible = [...document.querySelectorAll(".dv-drop-target-selection, .dv-drop-target-anchor")].some((e) => e.getBoundingClientRect().width > 0 && getComputedStyle(e).visibility !== "hidden");
       fire("drop");
       return visible;
     },
@@ -344,6 +350,8 @@ if (popup) {
   await dropInPopup("inspector", "mixer", 0.97, 0.5);
   check((await windowGroups()).length === 2 && (await placeOf("inspector")) === "window", "dropped on a right edge in the window, it splits the window");
   await dropInPopup("palette", "inspector", 0.5, 0.95);
+  await page.evaluate(() => window.taktloft.dock.show("drumgrid"));
+  await settle();
   await dropInPopup("drumgrid", "mixer", 0.5, 0.95);
   const four = await windowGroups();
   check(four.length === 4, `the window splits up to two by two (${four.length} panels)`);
