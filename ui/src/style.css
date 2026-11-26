@@ -1183,7 +1183,19 @@ body[data-landing="true"] #layout-switch {
 body[data-landing="true"] #workspace {
   position: absolute;
   inset: 0;
+  z-index: -1;
+  /* Not only hidden: parts of the dock make themselves visible again. */
   visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* The New button's label only where the transport row has room for it (it is "New song" in
+   its tooltip either way). */
+@media (max-width: 1399px) {
+  #new .button-label {
+    display: none;
+  }
 }
 
 #landing-holder {
