@@ -15,7 +15,7 @@ import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { installBrowserGuard } from "../browserkeys";
 import { installKeyFix } from "../keyfix";
-import type { Transport } from "../transport";
+import { refuseFileDrops, type Transport } from "../transport";
 import type { Dock } from "./dock";
 import { SCORE_ID } from "./registry";
 
@@ -47,6 +47,7 @@ function closeNative(popup: Window): void {
 export function prepareWindow(popup: Window, panelTitle: string): void {
   installKeyFix(popup);
   installBrowserGuard(popup);
+  refuseFileDrops(popup);
   delegateEvents([...DelegatedEvents], popup.document);
   syncWindow(popup);
   popup.document.title = m.popoutTitle({ panel: panelTitle });

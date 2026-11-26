@@ -565,7 +565,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       places.set(source.panelId, edge);
     }
   });
-  // A tab (or a tab strip) dragged out of its window and dropped nowhere: a window of its own.
+  // A tab (or a tab strip) dragged out of its window and not dropped in a Taktloft window: a window of its own.
   const tearOff = (source: { panelId: string | null; groupId: string }, at: { x: number; y: number }) => {
     const group = api.getGroup(source.groupId) as DockviewGroupPanel | undefined;
     const id = source.panelId ?? group?.activePanel?.id;
