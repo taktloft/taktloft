@@ -71,6 +71,12 @@ zoomt das geöffnete Stück sofort mit.
 Taktloft zeichnet die Noten auf Bildschirmen mit hoher Pixeldichte scharf und folgt dem
 Skalierungsfaktor deines Betriebssystems von selbst.
 
+## Spurnamen neben der Partitur
+
+Zeigt die Spalte mit den Spurnamen links der Noten
+([Spurnamen](/de/getting-started/views/#spurnamen)). Normalerweise an; das Menü **Ansicht**
+hat denselben Schalter.
+
 ## Wiedergabe
 
 - **Metronom-Lautstärke**: derselbe Regler wie der kleine neben dem Metronom in der

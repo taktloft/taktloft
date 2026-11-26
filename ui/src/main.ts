@@ -63,6 +63,7 @@ import { syncWindows } from "./shell/popout";
 import { registerPanel, registerSection } from "./shell/registry";
 import { ViewMenu } from "./shell/viewmenu";
 import { FocusTools, installLayoutMode, LayoutSwitch } from "./shell/focus";
+import { installTrackHeaders } from "./trackheaders";
 import { Rail } from "./shell/rail";
 import { iconSvg, setIconButton } from "./icon";
 import { Lcd } from "./lcd";
@@ -273,6 +274,15 @@ installScoreScrolling(view);
 
 // Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
+// The track names beside the score (issue #95).
+installTrackHeaders(canvas.parentElement!, view, {
+  onSelect: (track) => {
+    app.actions.selectTrack(track);
+    canvas.focus();
+  },
+  narrow: () => layout.mode() === "focus",
+  resize: () => view.resize(),
+});
 render(() => createComponent(ViewMenu, { dock, app, layout }), document.getElementById("view-controls")!);
 render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);
 render(() => createComponent(Rail, { dock, app }), document.getElementById("rail")!);

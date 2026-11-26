@@ -66,6 +66,12 @@ horizontal view and the page view use it. Changing the setting zooms the open so
 Taktloft draws the score sharply on screens with a high pixel density, and follows the scale
 factor of your operating system on its own.
 
+## Track names beside the score
+
+Shows the column with the track names at the left of the score
+([Track names](/getting-started/views/#track-names)). On by default; the **View** menu has the
+same switch.
+
 ## Playback
 
 - **Metronome volume**: the same slider as the small one next to the metronome in the

@@ -33,6 +33,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/shell/rail.tsx` | The icon rail: one button per panel |
 | `src/lcd.tsx` | The transport's display: bar, tempo, time signature, key |
 | `src/icon.tsx`, `src/lucide.ts` | Icons: Lucide's (ISC, `LICENSES/ISC.txt`; only the icons used, copied from `lucide-static` 0.460.0) and our own |
+| `src/trackheaders.tsx` | The track names in a column left of the score, sticky while scrolling, and a line per track boundary (#95) |
 | `src/view.ts` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns |
 | `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; its colours come from `theme.ts` |
 | `src/protocol.ts` | Decoding the engine's binary messages, encoding edit commands (format: `crates/engine/src/protocol.rs`) |

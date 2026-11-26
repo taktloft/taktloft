@@ -1,0 +1,149 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* The track headers (trackheaders.tsx, issue #95): a column at the left of the score and a
+   hairline per track boundary. The track colours take turns by track index; they are separate
+   from the accent colour (selection, cursor) and pass 3:1 against both themes' page and panel
+   (WCAG 2.2 AA for parts of controls). The name is always written: colour is never the only cue. */
+
+:root {
+  --track-0: #2f68c4;
+  --track-1: #0f7f7a;
+  --track-2: #a8650a;
+  --track-3: #7a4fc2;
+  --track-4: #b8406a;
+  --track-5: #4f7a1c;
+}
+
+:root[data-theme="dark"] {
+  --track-0: #6f9fea;
+  --track-1: #3fb8b0;
+  --track-2: #e0a040;
+  --track-3: #ad8cf0;
+  --track-4: #ee7fa6;
+  --track-5: #8fc35a;
+}
+
+.tl-panel[data-panel="score"] {
+  position: relative;
+  --track-header-width: 0px;
+}
+
+.tl-panel[data-panel="score"][data-track-headers="on"] {
+  --track-header-width: 132px;
+}
+
+.tl-panel[data-panel="score"][data-track-headers="narrow"] {
+  --track-header-width: 44px;
+}
+
+.tl-panel[data-panel="score"] #score {
+  margin-left: var(--track-header-width);
+  width: calc(100% - var(--track-header-width));
+}
+
+.track-headers-host[hidden] {
+  display: none;
+}
+
+.track-headers {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: 0;
+  bottom: 0;
+  width: var(--track-header-width);
+  overflow: hidden;
+  background: var(--bg1);
+  border-right: 1px solid var(--line);
+  user-select: none;
+}
+
+.track-header {
+  position: absolute;
+  left: 0;
+  right: 0;
+  border-left: 4px solid var(--track-color);
+  background: color-mix(in srgb, var(--track-color) 9%, transparent);
+  border-top: 1px solid color-mix(in srgb, var(--track-color) 45%, transparent);
+}
+
+.track-header-label {
+  position: absolute;
+  left: 4px;
+  right: 4px;
+  height: 44px;
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  padding: 4px 6px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+
+.track-header-label:hover {
+  background: color-mix(in srgb, var(--track-color) 16%, transparent);
+}
+
+.track-header-label .icon-box {
+  flex: none;
+  color: var(--track-color);
+}
+
+.tl-panel[data-track-headers="narrow"] .track-header-label {
+  justify-content: center;
+  padding: 4px 0;
+}
+
+.track-header-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  line-height: 1.25;
+}
+
+.track-header-name {
+  overflow: hidden;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.track-header-kind {
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 11px;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.track-lines {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  left: var(--track-header-width);
+  right: 0;
+  bottom: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.track-line {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 0;
+  border-top: 1px solid color-mix(in srgb, var(--track-color) 55%, transparent);
+}
+
+/* The horizontal scrollbar and the drop overlay start right of the column. */
+.tl-panel[data-panel="score"] #score-scroll-x {
+  left: var(--track-header-width);
+}

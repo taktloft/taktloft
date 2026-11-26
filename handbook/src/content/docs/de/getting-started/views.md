@@ -23,6 +23,25 @@ Leiste, zu der du mit <kbd>Tab</kbd> gegangen bist, nimmt auch die Pfeiltasten,
 
 Während der Song spielt, kannst du frei scrollen; siehe [Scrollen beim Abspielen](/de/getting-started/play/#scrollen-beim-abspielen).
 
+## Spurnamen
+
+Eine Spalte am linken Rand der Noten nennt die Spur jedes Notensystems: ihr Instrumentsymbol,
+ihren Namen und ihre Art (etwa „Gitarre, 6 Saiten“), mit einem Streifen in der Farbe der Spur.
+Eine dünne Linie in derselben Farbe läuft dort quer über die Noten, wo eine Spur beginnt, so
+dass Noten- und Tabulatursystem einer Spur leicht von der nächsten zu unterscheiden sind.
+
+- Die Spalte scrollt nicht seitwärts: Die Namen bleiben, wenn du nach rechts scrollst.
+- Scrollst du nach unten und der Anfang einer Spur verlässt das Fenster, bleibt ihr Name oben
+  im noch sichtbaren Teil der Spur stehen, bis die nächste Spur ihn wegschiebt.
+- In der Seitenansicht hat jede Zeile ihre eigenen Namen.
+- In der [Fokus-Ansicht](/de/getting-started/panels/#die-fokus-ansicht) zeigt die Spalte nur die
+  Symbole; zeig auf eines, um den Namen zu sehen.
+- Klicke einen Namen an, um diese Spur zu wählen (der Inspektor zeigt sie).
+
+Um die Spalte auszublenden, nimm im Menü **Ansicht** den Haken bei **Spurnamen** weg, oder
+schalte in den [Einstellungen](/de/getting-started/settings/#spurnamen-neben-der-partitur)
+**Spurnamen neben der Partitur** aus.
+
 ## Horizontale Ansicht
 
 Der ganze Song ist eine lange Zeile, die du mit dem Mausrad seitwärts bewegst. Jeder Takt hat

@@ -12,6 +12,7 @@ import { Icon } from "../icon";
 import { m } from "../i18n";
 import type { Dock, Place } from "./dock";
 import type { LayoutControl } from "./focus";
+import { setSetting, settingValue } from "../settings";
 import { shortcutLabel } from "../shortcuts";
 import { canPopout } from "./popout";
 import { panelDefinition, panelDefinitions } from "./registry";
@@ -143,6 +144,12 @@ export function ViewMenu(props: ViewMenuProps) {
     props.app.actions.focusScore();
   }
 
+  function toggleTrackHeaders(): void {
+    close(false);
+    setSetting("trackHeaders", !settingValue<boolean>("trackHeaders"));
+    props.app.actions.focusScore();
+  }
+
   function reset(): void {
     close(false);
     props.dock.reset();
@@ -196,6 +203,18 @@ export function ViewMenu(props: ViewMenuProps) {
             </span>
             <span class="menu-label">{m.layoutFocusMenu()}</span>
             <kbd>{shortcutLabel("focusLayout")}</kbd>
+          </li>
+          <li
+            role="menuitemcheckbox"
+            aria-checked={settingValue<boolean>("trackHeaders")}
+            tabindex="-1"
+            data-action="track-headers"
+            onClick={toggleTrackHeaders}
+          >
+            <span class="menu-check" aria-hidden="true">
+              {settingValue<boolean>("trackHeaders") ? "✓" : ""}
+            </span>
+            <span class="menu-label">{m.trackHeadersMenu()}</span>
           </li>
           <li role="separator" />
           <For each={panelDefinitions()}>

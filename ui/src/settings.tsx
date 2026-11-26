@@ -178,6 +178,16 @@ export const SETTINGS: readonly SettingDefinition[] = [
     save: (value) => store("scoreSize", String(value)),
   },
   {
+    id: "trackHeaders",
+    section: "appearance",
+    type: "toggle",
+    label: () => m.settingsTrackHeaders(),
+    description: () => m.settingsTrackHeadersHint(),
+    default: true,
+    load: () => stored("trackHeaders") !== "false",
+    save: (value) => store("trackHeaders", value ? null : "false"),
+  },
+  {
     id: "metronomeVolume",
     section: "playback",
     type: "range",
