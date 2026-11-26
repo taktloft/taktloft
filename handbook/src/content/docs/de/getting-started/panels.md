@@ -81,13 +81,15 @@ Tastaturbelegung funktionieren):
 | Mischpult | <kbd>F8</kbd> |
 | Spurübersicht | <kbd>F9</kbd> |
 | Automation | <kbd>F4</kbd> |
+| Einstellungen | <kbd>Strg</kbd>+<kbd>,</kbd> |
 
 Eine Taste zeigt den Bereich und setzt den Fokus hinein. Ist der Bereich sichtbar, der Fokus aber
 woanders, setzt die Taste den Fokus dorthin. Drückst du sie noch einmal, während der Fokus im
 Bereich ist, verschwindet er wieder, und der Fokus geht zurück zur Partitur. In einem Bereich
 führt auch <kbd>Esc</kbd> zurück zur Partitur. <kbd>Strg</kbd>+<kbd>F6</kbd> setzt den Fokus von
 den Noten weiter zu jedem sichtbaren Bereich, <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd>
-geht zurück.
+geht zurück. In den [Einstellungen](/de/getting-started/settings/#tastenkürzel) kannst du den
+Bereichen andere Tasten geben.
 
 ## Einen Bereich verschieben
 

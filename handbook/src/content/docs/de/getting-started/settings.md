@@ -2,14 +2,41 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Einstellungen
-description: Die Oberfläche und die Noten größer oder kleiner machen.
+description: Sprache, Farbschema und Akzentfarbe wählen, die Größen, Vorgaben für die Wiedergabe und eigene Tastenkürzel.
 sidebar:
   order: 5
 ---
 
-Mit dem Zahnrad am rechten Ende der Titelleiste öffnest du die Einstellungen. Mit
-<kbd>Tab</kbd> und den Pfeiltasten wählst du, mit <kbd>Esc</kbd> schließt du sie. Taktloft
-merkt sich die Einstellungen für das nächste Mal.
+Mit dem Zahnrad am rechten Ende der Titelleiste oder mit <kbd>Strg</kbd>+<kbd>,</kbd> öffnest
+du die Einstellungen. Sie erscheinen als Fenster, das über Taktloft schwebt. Das Zahnrad
+schließt sie wieder, ebenso das **×** auf ihrem Reiter; <kbd>Strg</kbd>+<kbd>,</kbd> setzt den
+Fokus in die offenen Einstellungen und schließt sie, wenn der Fokus schon dort ist (wie die
+Tasten der Bereiche). Die Einstellungen sind ein Bereich wie das Mischpult oder der Inspektor:
+Zieh ihren Reiter an einen Rand der Partitur, um sie dort anzudocken, oder nimm **Ansicht** →
+**Verschieben nach** ([Einen Bereich verschieben](/de/getting-started/panels/#einen-bereich-verschieben)).
+Auf der Startseite, wo keine Bereiche zu sehen sind, öffnen sie sich stattdessen als Dialog.
+
+Mit <kbd>Tab</kbd> und den Pfeiltasten bewegst du dich zwischen den Einstellungen. Jede
+Änderung gilt sofort, und Taktloft merkt sie sich für das nächste Mal.
+
+Die Einstellungen sind in vier Gruppen geteilt: **Allgemein**, **Darstellung**, **Wiedergabe**
+und **Tastenkürzel**.
+
+## Sprache
+
+Taktloft spricht Deutsch und Englisch. **Systemstandard** folgt der Sprache, auf die dein
+Computer eingestellt ist (Englisch, wenn es keine der beiden ist); wähle **Deutsch** oder
+**English**, um diese Sprache zu nutzen, egal was der Computer sagt.
+
+Zum Umschalten der Sprache lädt die Oberfläche neu: Wähle die Sprache und klicke dann **Jetzt
+umschalten**. Deine offenen Songs, ihre ungespeicherten Änderungen und ihr Rückgängig-Verlauf
+bleiben, wie sie sind; nur das Fenster wird neu gezeichnet.
+
+## Farbschema
+
+**Wie das System** (die Vorgabe) folgt der Hell- oder Dunkel-Einstellung deines Systems;
+**Hell** und **Dunkel** behalten dieses Farbschema. Auch der Knopf mit Sonne oder Mond in der
+Titelleiste wechselt zwischen hell und dunkel, und die Einstellungen zeigen, was er gewählt hat.
 
 ## Akzentfarbe
 
@@ -25,11 +52,6 @@ Barrierefreiheit, WCAG 2.2 AA, verlangen). Eine sehr helle Wahl wie Gelb wird du
 bekommt dunkle Schrift; Grau ergibt einen Graphit-Look. Rot für Fehler und Stummschalten,
 Bernstein für Solo und die Abspiellinie und Grün für „in Ordnung“ behalten ihre Bedeutung, was
 du auch wählst.
-
-## Hell und dunkel
-
-Taktloft folgt der Hell- oder Dunkel-Einstellung deines Systems, bis du den Knopf mit Sonne oder
-Mond in der Titelleiste anklickst; danach merkt es sich deine Wahl.
 
 ## Größe der Oberfläche
 
@@ -48,3 +70,63 @@ zoomt das geöffnete Stück sofort mit.
 
 Taktloft zeichnet die Noten auf Bildschirmen mit hoher Pixeldichte scharf und folgt dem
 Skalierungsfaktor deines Betriebssystems von selbst.
+
+## Wiedergabe
+
+- **Metronom-Lautstärke**: derselbe Regler wie der kleine neben dem Metronom in der
+  Transportleiste; beide bewegen sich zusammen. Ein Doppelklick setzt ihn auf 0 dB.
+- **Einzähler beim Start der Wiedergabe**: ob das Kästchen **Einzähler** in der Transportleiste
+  beim Start von Taktloft angehakt ist.
+- **Tempo beim Start von Taktloft**: das Tempo, mit dem die Transportleiste beginnt, von 25 %
+  bis 150 %.
+
+Einzähler und Tempo in der Transportleiste gelten für den Moment: Ändere sie dort beim Üben,
+und Taktloft beginnt beim nächsten Mal wieder mit den Werten aus den Einstellungen.
+
+## Tastenkürzel
+
+Hier steht jedes Tastenkürzel von Taktloft, geordnet danach, wo es gilt (in der Partitur, für
+die Bereiche, in der Spurliste, im Mischpult, in der Bearbeitungspalette und im
+Schlagzeug-Raster), jeweils mit seinen Tasten. Tippe ins Suchfeld, um einen Befehl über seinen
+Namen oder seine Taste zu finden, etwa `wiederholen` oder `strg+s`.
+
+- **Eine Taste ändern**: Klicke sie an und drücke dann die neuen Tasten, zum Beispiel
+  <kbd>Umschalt</kbd>+<kbd>J</kbd>. <kbd>Esc</kbd> bricht ab; <kbd>Rücktaste</kbd> oder
+  <kbd>Entf</kbd> entfernt die Taste.
+- **Eine Taste hinzufügen**: Klicke das **+** hinter den Tasten eines Befehls und drücke die
+  Tasten. Ein Befehl kann mehrere Tasten haben; jede davon funktioniert.
+- **Zurücksetzen**: Ein Befehl, dessen Tasten du geändert hast, ist als *geändert* markiert und
+  hat einen Knopf **Zurücksetzen**, der ihm seine Standardtasten zurückgibt. **Alle
+  Tastenkürzel zurücksetzen** tut das für jeden Befehl.
+
+Gehören die gedrückten Tasten schon einem anderen Befehl (in der Partitur und für die Bereiche,
+die gleichzeitig gelten), sagt Taktloft, welchem. Wähle **Stattdessen hier verwenden**, um sie
+dem anderen Befehl wegzunehmen, oder **Abbrechen**, um beide zu lassen, wie sie sind.
+
+Tastenkürzel folgen denselben Regeln wie die von Taktloft selbst (siehe
+[Tastenkürzel](/de/reference/keyboard-shortcuts/)): Sie richten sich nach dem Zeichen, das eine
+Taste tippt, ein Kürzel auf <kbd>Z</kbd> ist also bei jedem Tastaturlayout die Taste mit dem Z.
+Manche Tasten können keine Kürzel sein, und Taktloft sagt dir beim Drücken, warum:
+
+- <kbd>Strg</kbd>+<kbd>Alt</kbd> mit irgendetwas: Auf vielen Tastaturen ist das
+  <kbd>AltGr</kbd>, mit dem man Zeichen wie @ und € tippt.
+- <kbd>Alt</kbd> mit einem Buchstaben, einer Ziffer oder einem Zeichen (auf einem Mac und bei
+  manchen Layouts tippt das Zeichen). <kbd>Alt</kbd> mit den Pfeilen, <kbd>Bild ↑</kbd> und
+  ähnlichen Tasten geht.
+- <kbd>Tab</kbd> ohne <kbd>Strg</kbd>, damit wechselt man zwischen Bedienelementen.
+- Die Ziffern <kbd>0</kbd> … <kbd>9</kbd>, mit denen man Bundnummern tippt.
+
+Die Tasten, mit denen man sich in einer Liste, im Mischpult, in der Bearbeitungspalette oder
+im Schlagzeug-Raster bewegt (die Pfeile, <kbd>Eingabe</kbd>, <kbd>Esc</kbd>, <kbd>Tab</kbd>),
+stehen zum Nachschlagen dabei und lassen sich nicht ändern: Sie funktionieren wie in jeder
+anderen App, und Bildschirmleser verlassen sich auf sie.
+
+Alles, was eine Taste nennt, zeigt deine: die Tooltips, die Bearbeitungspalette, das Menü
+**Ansicht**, der Hinweis in der Statusleiste und die Startseite. Die
+[Übersicht der Tastenkürzel](/de/reference/keyboard-shortcuts/) in diesem Handbuch nennt die
+Standardtasten.
+
+**Exportieren …** speichert deine Tasten in einer Datei, und **Importieren …** liest eine
+solche Datei, etwa um deine Tastenkürzel auf einen anderen Computer mitzunehmen. Der Import
+ersetzt die Tasten, die du geändert hast, durch die der Datei; Tasten darin, die gegen die
+Regeln oben verstoßen, werden weggelassen.

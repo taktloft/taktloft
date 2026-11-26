@@ -41,6 +41,8 @@ import {
   onSetting,
   SettingsButton,
   settingsDialogOpen,
+  SETTINGS,
+  focusSetting,
   settingsPanel,
   setSetting,
   setSettingsOpener,
@@ -49,7 +51,7 @@ import {
   type ThemeSetting,
   toggleSettingsDialog,
 } from "./settings";
-import { onShortcutsChanged, shortcutLabel } from "./shortcuts";
+import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts";
 import { inspectorPanel } from "./inspector/inspector";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
@@ -1213,6 +1215,8 @@ const harness = {
   registerSection,
   /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
+  /** The settings and the shortcuts (scripts/settings.mjs). */
+  settings: { SETTINGS, focusSetting, shortcutCommands },
   benchKeys,
   benchIpc,
   firstPage: 0,

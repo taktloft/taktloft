@@ -213,7 +213,8 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             "Every keyboard shortcut in Taktloft.",
             "Shortcuts are matched on the character a key types, so they work on every keyboard \
              layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, \
-             <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown.",
+             <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown. These are the default keys: you \
+             can change them in the [settings](/getting-started/settings/#keyboard-shortcuts).",
             "| Keys | What it does |\n|---|---|\n",
             "More",
             [
@@ -230,7 +231,8 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             "Alle Tastenkürzel in Taktloft.",
             "Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktionieren \
              daher bei jedem Tastaturlayout ([warum](/de/coming-from-guitar-pro/#was-anders-funktioniert)). \
-             Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht.",
+             Auf einem Mac gilt <kbd>Cmd</kbd> überall, wo <kbd>Strg</kbd> steht. Das sind die \
+             Standardtasten: Du kannst sie in den [Einstellungen](/de/getting-started/settings/#tastenkürzel) ändern.",
             "| Tasten | Was sie tun |\n|---|---|\n",
             "Mehr",
             [
