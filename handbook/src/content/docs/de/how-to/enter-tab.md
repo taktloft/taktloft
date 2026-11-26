@@ -103,6 +103,6 @@ als Tasten, in Gruppen:
   Verschmelzen, rückgängig, wiederholen.
 
 Jede Gruppe ist ein Halt für <kbd>Tab</kbd>; die
-Pfeiltasten wechseln zwischen ihren Tasten, <kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> drückt
-eine. <kbd>Esc</kbd> geht zurück zur Partitur. Halte den Zeiger über eine Taste, um Name und
+Pfeiltasten wechseln zwischen ihren Tasten, <kbd>Eingabe</kbd> drückt eine (die
+<kbd>Leertaste</kbd> spielt ab). <kbd>Esc</kbd> geht zurück zur Partitur. Halte den Zeiger über eine Taste, um Name und
 Tastenkürzel zu sehen.

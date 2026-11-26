@@ -9,9 +9,23 @@ sidebar:
 
 ## Start and stop
 
-Press <kbd>Space</kbd> or the round **Play** button. Taktloft plays from the bar the cursor is in;
-without a cursor, from the first bar on screen. An amber line follows the music, and the
-view scrolls along. <kbd>Space</kbd> again, or **Pause** (the same button), stops.
+Press <kbd>Space</kbd> or the round **Play** button. Taktloft plays from the beat the cursor is
+on (with a selection, from its first beat); without a cursor, from the first bar on screen. A
+beat inside a repeat plays from the first time it comes. An amber line follows the music, and
+the view scrolls along.
+
+| Key or button | While stopped | While playing |
+| --- | --- | --- |
+| <kbd>Space</kbd>, **Play** / **Pause** | Plays from the cursor. | **Pause:** stops, and the cursor stays on the beat that was playing, so the next <kbd>Space</kbd> goes on from there. |
+| <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Plays from the start of the song. | **Stop:** stops, and the cursor goes back to where playback started. |
+| **Stop** (the square) | | Like <kbd>Ctrl</kbd>+<kbd>Space</kbd>. |
+| **Back** (left of Play) | Puts the cursor on the first beat of the song (and clears the selection). | The music goes on from the start of the song. |
+
+<kbd>Space</kbd> and <kbd>Ctrl</kbd>+<kbd>Space</kbd> always mean playback, whatever you
+clicked last: a button, a checkbox or a slider in a panel or in the transport row doesn't take
+them over. To press a focused button with the keyboard, use <kbd>Enter</kbd>. Only while you
+type text (a lyric, a name, a search) or in an open menu or dialog does <kbd>Space</kbd> type
+or choose as usual.
 
 Taktloft plays the song as written: repeats, first and second endings, *D.C.*, *D.S.*,
 *al Coda* and *al Fine* are followed, and tempo changes, including gradual ones, are heard.
@@ -50,8 +64,9 @@ To practise a few bars again and again:
    stop.
 
 Without a selection, **Loop** repeats the bar the cursor is in. Press **Loop** again to play on
-normally; <kbd>Esc</kbd> clears the selection. Turning the loop on or off while the song plays
-starts it again from the loop's first bar.
+normally; <kbd>Esc</kbd> clears the selection. While looping, <kbd>Space</kbd> plays from the
+cursor if it is in the loop, else from the loop's first bar, and Pause keeps the loop selected.
+Turning the loop on or off while the song plays starts it again from there.
 
 ## Techniques you hear
 
@@ -94,6 +109,7 @@ console of a DAW such as Studio One. From top to bottom, a strip has:
 - For a guitar or bass track, **DI | Amp**: **Amp** plays the track through Taktloft's amp
   simulation, **DI** plays the plain guitar or bass, as from a DI box, so that an amp plugin in
   the inserts can shape it ([Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam)).
+  Switching while the song plays changes the sound at once; the music goes on without a break.
 - The **Inserts** rack: the track's plugin effects in the order they run (see [Add
   plugins](#add-plugins-effects)). **+** adds one.
 - The **pan** knob, from far left to far right. Drag it up or down, or focus it and use the

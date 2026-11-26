@@ -39,8 +39,8 @@ The **Tracks** list is in the **Inspector** on the right, under **Song** (**View
 Only the chosen tracks are drawn. Playback plays every track unless you mute or solo some in
 the [mixer](/getting-started/play/#mix-the-tracks). Taktloft remembers where the inspector is
 and whether it is open. In the list, use <kbd>↑</kbd> <kbd>↓</kbd> and
-<kbd>Space</kbd> or <kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd>
-choices); <kbd>Esc</kbd> returns to the score.
+<kbd>Enter</kbd> (with the same <kbd>Ctrl</kbd> and <kbd>Shift</kbd> choices;
+<kbd>Space</kbd> plays, as everywhere); <kbd>Esc</kbd> returns to the score.
 
 The song appears in one long horizontal line. Every track with tablature shows the tab, and
 standard notation and drum parts are drawn too. Besides the notes, you see repeat signs with

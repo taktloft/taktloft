@@ -39,8 +39,8 @@ Die Liste der **Spuren** steht im **Inspektor** rechts, unter **Song** (Menü **
 Nur die gewählten Spuren werden gezeichnet. Die Wiedergabe spielt alle Spuren, außer du
 schaltest im [Mischpult](/de/getting-started/play/#spuren-mischen) welche stumm oder auf Solo.
 Taktloft merkt sich, wo der Inspektor ist und ob er offen ist. In der Liste gehen <kbd>↑</kbd> <kbd>↓</kbd> und
-<kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd> (mit denselben <kbd>Strg</kbd>- und
-<kbd>Umschalt</kbd>-Varianten); <kbd>Esc</kbd> führt zurück zur Partitur.
+<kbd>Eingabe</kbd> (mit denselben <kbd>Strg</kbd>- und <kbd>Umschalt</kbd>-Varianten;
+die <kbd>Leertaste</kbd> spielt ab, wie überall); <kbd>Esc</kbd> führt zurück zur Partitur.
 
 Der Song erscheint in einer langen waagrechten Zeile. Jede Spur mit Tabulatur zeigt die Tabs,
 Notenschrift und Schlagzeug werden ebenfalls gezeichnet. Dazu kommen Wiederholungszeichen mit

@@ -10,9 +10,22 @@ sidebar:
 ## Starten und anhalten
 
 Drücke die <kbd>Leertaste</kbd> oder den runden Knopf **Abspielen**. Taktloft spielt ab dem
-Takt, in dem der Cursor steht; ohne Cursor ab dem ersten Takt auf dem Bildschirm. Eine
-bernsteinfarbene Linie folgt der Musik, und die Ansicht scrollt mit. Noch einmal die
-<kbd>Leertaste</kbd> oder **Pause** (derselbe Knopf) hält an.
+Schlag, auf dem der Cursor steht (mit einer Auswahl ab ihrem ersten Schlag); ohne Cursor ab dem
+ersten Takt auf dem Bildschirm. Ein Schlag in einer Wiederholung spielt ab ihrem ersten
+Durchgang. Eine bernsteinfarbene Linie folgt der Musik, und die Ansicht scrollt mit.
+
+| Taste oder Knopf | Angehalten | Beim Abspielen |
+| --- | --- | --- |
+| <kbd>Leertaste</kbd>, **Abspielen** / **Pause** | Spielt ab dem Cursor. | **Pause:** hält an, und der Cursor bleibt auf dem Schlag, der gerade spielte; die nächste <kbd>Leertaste</kbd> spielt dort weiter. |
+| <kbd>Strg</kbd>+<kbd>Leertaste</kbd> | Spielt ab dem Anfang des Songs. | **Stopp:** hält an, und der Cursor geht zurück an die Stelle, an der das Abspielen begann. |
+| **Stopp** (das Quadrat) | | Wie <kbd>Strg</kbd>+<kbd>Leertaste</kbd>. |
+| **Zurück zum Anfang** (links von Abspielen) | Setzt den Cursor auf den ersten Schlag des Songs (und hebt die Auswahl auf). | Die Musik spielt ab dem Anfang des Songs weiter. |
+
+<kbd>Leertaste</kbd> und <kbd>Strg</kbd>+<kbd>Leertaste</kbd> gehören immer dem Abspielen, egal
+was du zuletzt angeklickt hast: Ein Knopf, ein Kästchen oder ein Regler in einem Bereich oder in
+der Transportleiste übernimmt sie nicht. Einen fokussierten Knopf drückst du mit der Tastatur mit
+<kbd>Eingabe</kbd>. Nur beim Tippen von Text (eine Silbe, ein Name, eine Suche) und in einem
+offenen Menü oder Dialog tippt oder wählt die <kbd>Leertaste</kbd> wie gewohnt.
 
 Taktloft spielt den Song so, wie er notiert ist: Wiederholungen, erste und zweite Klammer,
 *D.C.*, *D.S.*, *al Coda* und *al Fine* werden befolgt, und Tempowechsel, auch allmähliche,
@@ -50,8 +63,10 @@ So übst du ein paar Takte immer wieder:
    bis du anhältst.
 
 Ohne Auswahl wiederholt **Schleife** den Takt des Cursors. Ein zweiter Druck auf **Schleife**
-spielt wieder normal weiter; <kbd>Esc</kbd> hebt die Auswahl auf. Schaltest du die Schleife
-während des Abspielens ein oder aus, beginnt es neu beim ersten Takt der Schleife.
+spielt wieder normal weiter; <kbd>Esc</kbd> hebt die Auswahl auf. Während einer Schleife spielt die
+<kbd>Leertaste</kbd> ab dem Cursor, wenn er in der Schleife steht, sonst ab ihrem ersten Takt, und
+die Pause lässt die Schleife ausgewählt. Schaltest du die Schleife während des Abspielens ein
+oder aus, beginnt es dort neu.
 
 ## Techniken, die du hörst
 
@@ -100,7 +115,8 @@ DAW wie Studio One. Von oben nach unten hat ein Kanalzug:
 - Bei einer Gitarren- oder Bassspur **DI | Amp**: **Amp** spielt die Spur durch Taktlofts
   Amp-Simulation, **DI** spielt die reine Gitarre oder den reinen Bass wie aus einer DI-Box,
   damit ein Amp-Plugin in den Inserts ihn formen kann ([Ein eigenes Amp-Plugin
-  verwenden](/de/how-to/choose-a-sound/)).
+  verwenden](/de/how-to/choose-a-sound/)). Wechselst du beim Abspielen, ändert sich der Klang
+  sofort; die Musik spielt ohne Unterbrechung weiter.
 - Das **Inserts**-Rack: die Plugin-Effekte der Spur in der Reihenfolge, in der sie laufen
   (siehe [Plugins hinzufügen](#plugins-effekte-hinzufügen)). **+** fügt eines hinzu.
 - Den **Pan**-Drehregler, von ganz links bis ganz rechts. Zieh ihn nach oben oder unten, oder

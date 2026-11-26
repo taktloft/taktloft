@@ -2382,3 +2382,99 @@ fn a_fade_in_on_a_guitar_track_ramps_the_level_up() {
         "{before}"
     );
 }
+
+#[test]
+fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
+    let score = score("gp5/repeat-close.gp5");
+    let settings = soundfont();
+    let performance = Performance::compile(&score);
+    // A bar that is played more than once (a repeat).
+    let bar = (0..score.master_bars.len())
+        .find(|&b| performance.bars.iter().filter(|o| o.bar == b).count() > 1)
+        .expect("a repeated bar");
+    let first = performance.first_occurrence(bar).unwrap();
+    let length = performance.bars[first].length.to_f64();
+    let start = |from: PlayFrom| {
+        Plan::build(&score, Origin::Start(from), &settings, &Available::default())
+            .unwrap()
+            .timeline
+    };
+    let seconds = |occurrence: usize, offset: f64| {
+        let o = &performance.bars[occurrence];
+        performance
+            .tempo
+            .seconds(o.start + Rational::new((offset * 7680.0).round() as i64, 7680))
+    };
+    // At the bar's start, as a play from the bar always did.
+    let t = start(PlayFrom::bar(bar));
+    assert!((t.from - performance.bar_seconds[first]).abs() < 1e-9);
+    assert_eq!(t.occurrences.start, first);
+    // Half a bar in: the first pass of the bar, half-way through.
+    let half = start(PlayFrom {
+        bar,
+        offset: length / 2.0,
+        occurrence: None,
+    });
+    assert_eq!(half.occurrences.start, first);
+    assert!((half.from - seconds(first, length / 2.0)).abs() < 1e-9);
+    assert!(half.from > t.from);
+    // A later pass when asked for; a pass of another bar is not taken.
+    let later = performance
+        .bars
+        .iter()
+        .rposition(|o| o.bar == bar)
+        .unwrap();
+    let again = start(PlayFrom {
+        bar,
+        offset: 0.0,
+        occurrence: Some(later),
+    });
+    assert_eq!(again.occurrences.start, later);
+    let wrong = (0..performance.bars.len())
+        .find(|&o| performance.bars[o].bar != bar)
+        .unwrap();
+    let fallback = start(PlayFrom {
+        bar,
+        offset: 0.0,
+        occurrence: Some(wrong),
+    });
+    assert_eq!(fallback.occurrences.start, first);
+    // Looping elsewhere: a start outside the loop goes to the loop's start.
+    let elsewhere = if bar == 0 { 1 } else { 0 };
+    let looping = Settings {
+        looping: Some(elsewhere..elsewhere + 1),
+        ..soundfont()
+    };
+    let t = Plan::build(
+        &score,
+        Origin::Start(PlayFrom {
+            bar,
+            offset: length / 2.0,
+            occurrence: None,
+        }),
+        &looping,
+        &Available::default(),
+    )
+    .unwrap()
+    .timeline;
+    let loop_start = performance.first_occurrence(elsewhere).unwrap();
+    assert!((t.from - performance.bar_seconds[loop_start]).abs() < 1e-9);
+}
+
+#[test]
+fn the_amp_switch_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
+    let setup = ::guitar::Setup::new(::guitar::Kind::Guitar, vec![64, 59, 55, 50, 45, 40]);
+    let amp = Sound::Guitar(setup.clone(), Some(amp::Preset::Crunch));
+    let di = Sound::Guitar(setup, None);
+    let font = Sound::SoundFont {
+        program: 0,
+        drums: false,
+    };
+    let plugin = Sound::Plugin { track: 0 };
+    assert!(swappable(&[amp.clone(), font.clone()], &[di.clone(), font.clone()]));
+    assert!(swappable(&[di.clone()], &[font.clone()]));
+    assert!(!swappable(&[amp.clone()], &[plugin.clone()]));
+    assert!(!swappable(&[plugin.clone()], &[di.clone()]));
+    assert!(swappable(&[plugin.clone(), amp.clone()], &[plugin, di.clone()]));
+    assert!(!swappable(&[amp], &[di, font]));
+}

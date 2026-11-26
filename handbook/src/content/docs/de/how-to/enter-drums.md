@@ -32,8 +32,8 @@ ersten Mal auf eine Schlagzeugzeile kommt. Er folgt dem Takt des Cursors.
 - **Umschalt+Klick** setzt einen lauten Schlag (f) mit Akzent.
 - Das **Mausrad** über einem gesetzten Feld oder <kbd>Bild auf</kbd> und <kbd>Bild ab</kbd> auf
   einem fokussierten Feld ändern die Lautstärke von ppp bis fff; die Farbe des Felds zeigt sie.
-- Die Pfeiltasten wechseln zwischen den Feldern, <kbd>Leertaste</kbd> oder <kbd>Eingabe</kbd>
-  drücken eines, <kbd>Esc</kbd> geht zurück zur Partitur.
+- Die Pfeiltasten wechseln zwischen den Feldern, <kbd>Eingabe</kbd> drückt
+  eines, <kbd>Esc</kbd> geht zurück zur Partitur.
 - **Schritt** wählt das Raster: Sechzehntel, Achtel, Zweiunddreißigstel oder die Triolenraster
   1/12 und 1/24. **Takte** zeigt einen, zwei oder vier Takte. Schläge, die nicht auf dem
   gewählten Raster liegen (eine Triole auf dem Sechzehntelraster), werden nicht gezeigt; der

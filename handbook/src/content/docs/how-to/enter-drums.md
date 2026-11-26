@@ -32,7 +32,7 @@ drum staff. It follows the cursor's bar.
 - **Shift+click** sets a loud hit (f) with an accent.
 - The **mouse wheel** over a set cell, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the colour of the cell shows it.
-- The arrow keys move between the cells, <kbd>Space</kbd> or <kbd>Enter</kbd> press one,
+- The arrow keys move between the cells, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.
 - **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
   1/24. **Bars** shows one, two or four bars. Hits that are not on the chosen grid (a triplet
