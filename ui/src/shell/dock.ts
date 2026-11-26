@@ -265,6 +265,14 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     const base = { id: def.id, component: def.id, title: def.title() };
     if (place === "float") {
       const slot = api.panels.filter((p) => p.group.api.location.type === "floating").length;
+      if (def.float) {
+        // Its own size, in the middle of the dock (as large as fits).
+        const width = Math.min(def.float.width * zoom, host.clientWidth - 32);
+        const height = Math.min(def.float.height * zoom, host.clientHeight - 32);
+        const x = Math.max(16, (host.clientWidth - width) / 2) + slot * 24;
+        const y = Math.max(16, (host.clientHeight - height) / 2) + slot * 24;
+        return api.addPanel({ ...base, floating: { x, y, width, height } });
+      }
       return api.addPanel({
         ...base,
         floating: { x: 80 + slot * 24, y: 80 + slot * 24, width: 360 * zoom, height: 420 * zoom },
@@ -433,7 +441,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       } else {
         const def = panelDefinition(id);
         if (!def) return;
-        addAt(def, places.get(id) ?? def.defaultEdge);
+        addAt(def, places.get(id) ?? (def.float ? "float" : def.defaultEdge));
       }
       if (focus) dock.focusPanel(id);
     },

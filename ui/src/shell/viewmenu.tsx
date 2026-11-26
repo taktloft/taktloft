@@ -11,7 +11,8 @@ import type { AppStore } from "../app/store";
 import { Icon } from "../icon";
 import { m } from "../i18n";
 import type { Dock, Place } from "./dock";
-import { FOCUS_KEY, type LayoutControl } from "./focus";
+import type { LayoutControl } from "./focus";
+import { shortcutLabel } from "../shortcuts";
 import { canPopout } from "./popout";
 import { panelDefinition, panelDefinitions } from "./registry";
 
@@ -194,7 +195,7 @@ export function ViewMenu(props: ViewMenuProps) {
               {props.layout.mode() === "focus" ? "✓" : ""}
             </span>
             <span class="menu-label">{m.layoutFocusMenu()}</span>
-            <kbd>{FOCUS_KEY}</kbd>
+            <kbd>{shortcutLabel("focusLayout")}</kbd>
           </li>
           <li role="separator" />
           <For each={panelDefinitions()}>
@@ -210,8 +211,8 @@ export function ViewMenu(props: ViewMenuProps) {
                   {checked(def.id) && props.layout.mode() === "studio" ? "✓" : ""}
                 </span>
                 <span class="menu-label">{def.title()}</span>
-                <Show when={def.shortcut}>
-                  <kbd>{def.shortcut}</kbd>
+                <Show when={def.shortcut && shortcutLabel(def.shortcut)}>
+                  <kbd>{shortcutLabel(def.shortcut!)}</kbd>
                 </Show>
               </li>
             )}

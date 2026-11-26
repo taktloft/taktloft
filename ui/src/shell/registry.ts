@@ -43,8 +43,16 @@ export interface PanelDefinition {
   minimumSize?: number;
   /** Shown in the default layout (true), or only from the View menu (false). */
   defaultVisible: boolean;
-  /** "F8" etc. Matched on event.key, without modifiers. */
+  /** The keymap command that shows and hides the panel ("panelMixer": F8 unless the user
+   *  changed it; shortcuts.ts). */
   shortcut?: string;
+  /** Its key works on the start page too (the settings). */
+  global?: boolean;
+  /** A button in the icon rail (default true; the settings have the gear instead). */
+  rail?: boolean;
+  /** Shown for the first time as a floating window over the dock (this size, in CSS px at
+   *  --ui-zoom 1), not at `defaultEdge`; dragged or moved to an edge it docks there. */
+  float?: { width: number; height: number };
   component: (props: PanelProps) => JSX.Element;
 }
 

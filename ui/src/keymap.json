@@ -96,6 +96,7 @@
   {"id": "panelInspector", "context": "panels", "keys": ["F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelMixer", "context": "panels", "keys": ["F8"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
   {"id": "panelOverview", "context": "panels", "keys": ["F9"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
+  {"id": "panelSettings", "context": "panels", "keys": ["Ctrl+,"], "handledBy": "shell/commands.ts", "docs": "/getting-started/settings/"},
   {"id": "panelAutomation", "context": "panels", "keys": ["F4"], "handledBy": "shell/commands.ts", "docs": "/how-to/automation/"},
   {"id": "focusLayout", "context": "panels", "keys": ["F7"], "handledBy": "shell/focus.tsx", "docs": "/getting-started/panels/#the-focus-layout"},
   {"id": "panelNext", "context": "panels", "keys": ["Ctrl+F6"], "handledBy": "shell/commands.ts", "docs": "/getting-started/panels/"},
