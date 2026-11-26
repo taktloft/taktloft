@@ -19,6 +19,7 @@ import { ProblemError } from "./api";
 import { installEditor, problemText as editProblemText } from "./editor";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
+import { openCurveEditor } from "./inspector/bendeditor";
 import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
 import { registerBarPalette } from "./palette/bar-sections";
 import { registerEditPalette } from "./palette/edit-sections";
@@ -804,6 +805,7 @@ const editor = installEditor(view, transport, {
   showMessage: (text) => showMessage(text),
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
+  editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
   chordFromNotes: () => {
     editorApi()
       .set({ chordFromNotes: true }, true)

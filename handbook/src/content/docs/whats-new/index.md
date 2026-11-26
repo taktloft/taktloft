@@ -26,6 +26,9 @@ description: Changes in each version of Taktloft.
   staves it selects. <kbd>Alt</kbd>+drag selects only the notes inside the rectangle, and
   note effects, the inspector and <kbd>Delete</kbd> then change only those notes
   ([Edit with the mouse](/how-to/edit-with-the-mouse/#select-single-notes)).
+- A bend editor: shape a bend point by point on a graph of time and pitch (quarter tones up
+  to 3 tones), with presets such as bend, release, bend; also for the whammy bar
+  ([Edit bends](/how-to/edit-bends/), <kbd>Shift</kbd>+<kbd>B</kbd>).
 - Instrument plugins now play bends, slides, vibrato, the whammy bar and fades: CLAP
   instruments that take MIDI get pitch bend and expression, VST3 instruments get them if they
   map them to a parameter ([Techniques you hear](/getting-started/play/#techniques-you-hear)).

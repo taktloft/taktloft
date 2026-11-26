@@ -40,6 +40,7 @@ import {
   WHAMMY_KINDS,
 } from "../api";
 import type { AppStore } from "../app/store";
+import { type CurveKind, openCurveEditor } from "./bendeditor";
 import { problemText } from "../editor";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
@@ -449,6 +450,7 @@ function BeatFields(props: { app: AppStore }) {
           defaultAmount={100}
           onCommit={(whammy) => void change(props.app, { beatEffects: { whammy } })}
         />
+        <EditCurveButton app={props.app} kind="whammy" />
         <ChordFields app={props.app} />
         <LyricsFields app={props.app} />
       </div>
@@ -761,6 +763,30 @@ function CurveFields(props: {
   );
 }
 
+/** Opens the bend editor (or the whammy bar's) beside the inspector. */
+function EditCurveButton(props: { app: AppStore; kind: CurveKind }) {
+  const label = () => (props.kind === "bend" ? m.inspectorEditBend() : m.inspectorEditWhammy());
+  return (
+    <div class="edit-row">
+      <span />
+      <button
+        type="button"
+        data-action={props.kind === "bend" ? "edit-bend" : "edit-whammy"}
+        title={props.kind === "bend" ? `${label()} (Shift+B)` : label()}
+        onClick={(event) =>
+          void openCurveEditor({
+            kind: props.kind,
+            anchor: event.currentTarget,
+            showMessage: (text) => props.app.actions.showMessage(text),
+          })
+        }
+      >
+        {label()}
+      </button>
+    </div>
+  );
+}
+
 function NoteFields(props: { app: AppStore }) {
   const data = useInspection();
   const notes = (): NotesJson | null => data()?.notes ?? null;
@@ -829,6 +855,7 @@ function NoteFields(props: { app: AppStore }) {
           defaultAmount={100}
           onCommit={(bendPreset) => void change(props.app, { noteEffects: { bendPreset } })}
         />
+        <EditCurveButton app={props.app} kind="bend" />
       </div>
     </Show>
   );

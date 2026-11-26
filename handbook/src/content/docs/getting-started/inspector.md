@@ -75,12 +75,15 @@ A second list, **Bend size (tones)**, sets how far: ¼, ½, 1, 1½, 2 or 3 tones
 the preset the note has; a curve that matches none of them, for example one from a Guitar Pro
 file, reads *Custom*, and keeps its shape until you choose another preset. *None* removes the
 bend. The **Full bend** checkbox (and the <kbd>B</kbd> key in the [palette](/how-to/enter-tab/#the-edit-palette))
-still sets a bend of one whole tone, and leaves a bend that is there alone.
+still sets a bend of one whole tone, and leaves a bend that is there alone. **Edit bend…**
+(or <kbd>Shift</kbd>+<kbd>B</kbd>) opens the [bend editor](/how-to/edit-bends/), where you shape
+the curve point by point.
 
 The **Beats** section has the same for the whammy bar, which belongs to the whole beat and
 moves all its notes: *Dive* (down and held at the end), *Dip* (down and back up), *Hold* (held
 down) and *Release* (from down back to rest), with a size from ½ to 2½ tones. Dives and dips go
-down. Both are drawn in the score and played ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
+down. **Edit whammy bar…** opens the same editor for the beat's whammy bar. Both are drawn in
+the score and played ([Techniques you hear](/getting-started/play/#techniques-you-hear)).
 
 <kbd>Esc</kbd> returns to the score. Like any panel, the inspector can be
 [moved, tabbed, floated or opened in its own window](/getting-started/panels/).

@@ -1,0 +1,165 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The bend and whammy-bar editor (bendeditor.tsx): a dialog in the style of the settings
+   popover, with the curve as an SVG graph. Theme tokens only. */
+
+.curve-editor {
+  position: fixed;
+  z-index: 30;
+  zoom: var(--ui-zoom, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 400px;
+  box-sizing: border-box;
+  max-height: calc(100vh - 8px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--bg1);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  box-shadow: 0 16px 40px -12px rgb(0 0 0 / 0.45);
+}
+
+.curve-editor h2 {
+  margin: 0;
+  font-size: 1.05em;
+  font-weight: 600;
+}
+
+.curve-hint {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}
+
+.curve-presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.curve-row {
+  display: grid;
+  grid-template-columns: 11em 1fr;
+  align-items: center;
+  gap: 6px;
+}
+
+.curve-row > span:first-child {
+  color: var(--muted);
+}
+
+.curve-graph {
+  width: 100%;
+  height: auto;
+  border-radius: 6px;
+  background: var(--page);
+  border: 1px solid var(--line);
+  cursor: crosshair;
+  touch-action: none;
+  user-select: none;
+}
+
+.curve-graph:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: 1px;
+}
+
+.curve-plot {
+  fill: none;
+}
+
+.curve-grid {
+  stroke: var(--line);
+  stroke-width: 0.6;
+}
+
+.curve-grid.major {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+
+.curve-grid.zero {
+  stroke: var(--border-strong);
+}
+
+.curve-label {
+  fill: var(--muted);
+  font-size: 10px;
+  font-family: inherit;
+}
+
+.curve-line {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 2.5;
+  stroke-linejoin: round;
+}
+
+.curve-hold {
+  fill: none;
+  stroke: var(--primary);
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+  opacity: 0.7;
+}
+
+.curve-point {
+  cursor: grab;
+}
+
+.curve-graph.dragging,
+.curve-graph.dragging .curve-point {
+  cursor: grabbing;
+}
+
+.curve-hit {
+  fill: transparent;
+}
+
+.curve-dot {
+  fill: var(--page);
+  stroke: var(--primary);
+  stroke-width: 2.5;
+}
+
+.curve-point.selected .curve-dot {
+  fill: var(--primary);
+}
+
+.curve-point-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.curve-point-name {
+  font-weight: 600;
+}
+
+.curve-buttons {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.curve-actions {
+  margin-top: 4px;
+}
+
+.curve-spacer {
+  flex: 1;
+}
+
+.curve-editor button.primary {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: var(--on-primary);
+}
+
+.curve-editor button.primary:hover:not(:disabled) {
+  background: var(--primary-hover);
+}

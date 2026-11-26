@@ -788,6 +788,102 @@ fn bend_presets_are_set_read_and_drawn() {
 }
 
 #[test]
+fn bend_and_whammy_curves_are_set_and_read_as_points() {
+    let mut engine = Engine::demo();
+    let target = bars_selection(&engine, 0, 0);
+    assert_eq!(
+        inspect(&engine, target.clone())["notes"]["bendPoints"],
+        Value::Null
+    );
+    // Bend, release and bend again: no preset, four points.
+    let points = json!([[0.0, 0.0], [25.0, 150.0], [50.0, 0.0], [75.0, 150.0]]);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"noteEffects": {"bendPoints": points}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["notes"]["bendPoints"], points);
+    assert_eq!(info["notes"]["bendPreset"], json!({"kind": "custom"}));
+    assert_eq!(info["notes"]["bend"], true);
+    // The playback reads the same curve: up 3 semitones at a quarter of the note.
+    let score = engine.document().score();
+    let bent = score.tracks[0].staves[0].bars[0].voices[0]
+        .beats
+        .iter()
+        .flat_map(|b| &b.notes)
+        .find_map(|n| n.effects.bend)
+        .unwrap();
+    assert_eq!(
+        bent.semitone_points(),
+        vec![(0.0, 0.0), (0.25, 3.0), (0.5, 0.0), (0.75, 3.0)]
+    );
+    // Two points are a plain bend preset again.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"noteEffects": {"bendPoints": [[0, 0], [50, 100]]}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(
+        info["notes"]["bendPoints"],
+        json!([[0.0, 0.0], [50.0, 100.0]])
+    );
+    assert_eq!(
+        info["notes"]["bendPreset"],
+        json!({"kind": "bend", "amount": 100})
+    );
+    // Bad curves change nothing.
+    for bad in [
+        json!([[0, 0]]),
+        json!([[0, 0], [50, 400]]),
+        json!([[50, 0], [10, 100]]),
+    ] {
+        assert!(
+            set(
+                &mut engine,
+                target.clone(),
+                json!({"noteEffects": {"bendPoints": bad}}),
+            )
+            .is_err()
+        );
+    }
+    // One undo step per change.
+    undo(&mut engine);
+    assert_eq!(
+        inspect(&engine, target.clone())["notes"]["bendPoints"],
+        points
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"noteEffects": {"bendPoints": null}}),
+    )
+    .unwrap();
+    assert_eq!(inspect(&engine, target.clone())["notes"]["bend"], false);
+    // The whammy bar takes points on the beat, below the pitch too.
+    let dive = json!([[0.0, 0.0], [50.0, -250.0], [100.0, -100.0]]);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"whammyPoints": dive}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["beats"]["whammyPoints"], dive);
+    assert_eq!(info["beats"]["whammy"], json!({"kind": "custom"}));
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"whammyPoints": null}}),
+    )
+    .unwrap();
+    assert_eq!(inspect(&engine, target)["beats"]["whammy"], Value::Null);
+}
+
+#[test]
 fn whammy_presets_are_set_and_read_on_the_beat() {
     let mut engine = Engine::demo();
     let target = bars_selection(&engine, 0, 0);

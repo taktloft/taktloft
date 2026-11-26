@@ -16,6 +16,7 @@
     "test:session": "node scripts/session.mjs",
     "test:drumgrid": "node scripts/drumgrid.mjs",
     "test:inspector": "node scripts/inspector.mjs",
+    "test:bend": "node scripts/bend.mjs",
     "test:panels": "node scripts/panels.mjs",
     "test:layout": "node scripts/layout.mjs",
     "test:docking": "node scripts/docking.mjs",

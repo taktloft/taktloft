@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-11-26
 area: competitors, users
 ---
 
@@ -16,7 +16,8 @@ mixer is a table, not console strips.
 **Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [docking-layout-and-windows](docking-layout-and-windows.md) (how we build
 movable panels), [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (the UI
 complaints), [guitar-pro-8-baseline](guitar-pro-8-baseline.md),
-[ui-design-and-colour](ui-design-and-colour.md) (design principles and the redesign mockups)
+[ui-design-and-colour](ui-design-and-colour.md) (design principles and the redesign mockups),
+[guitar-pro-bend-editor](guitar-pro-bend-editor.md) (the Bend and Whammy Bar windows)
 
 ## Findings
 
@@ -71,6 +72,7 @@ read through a summarizing fetcher.
 
 ## Changelog
 
+- 2026-11-26: linked the bend editor note; reviewed, nothing outdated
 - 2026-11-20: linked the UI design note; reviewed, nothing outdated
 - 2026-11-19: created for M2's default layout (research by a subagent)
 - 2026-11-25: linked to guitar-pro-feature-gap; reviewed, nothing outdated

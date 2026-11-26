@@ -208,6 +208,7 @@ fn beats_json(beats: &[Beat]) -> Value {
         "whammy": tri(beats.iter().map(|b| {
             techniques::preset_json(b.marks.whammy.as_ref(), techniques::whammy_kind)
         })),
+        "whammyPoints": tri(beats.iter().map(|b| techniques::points_json(b.marks.whammy.as_ref()))),
         "chord": tri(beats.iter().map(|b| json!(b.chord.map(|c| c.to_string())))),
         // The syllable of each lyric line (always five entries), and whether the beat can
         // carry one (a struck note: no rest, grace beat or tied note).
@@ -253,6 +254,7 @@ fn notes_json(notes: &[Note]) -> Value {
         "bendPreset": tri(notes.iter().map(|n| {
             techniques::preset_json(n.effects.bend.as_ref(), techniques::bend_kind)
         })),
+        "bendPoints": tri(notes.iter().map(|n| techniques::points_json(n.effects.bend.as_ref()))),
         "trill": tri(notes.iter().map(|n| json!(n.effects.trill))),
         "dynamic": tri(notes.iter().map(|n| json!(n.effects.dynamic.map(dynamic_name)))),
     })
@@ -519,6 +521,19 @@ fn apply_beat_fx(p: &mut BeatProperties, fx: &PartialBeatFx) -> Result<(), Error
             })
             .transpose()?;
     }
+    if let Some(points) = &fx.whammy_points {
+        p.marks.whammy = points
+            .as_ref()
+            .map(|points| {
+                techniques::curve_from_points(
+                    points,
+                    -techniques::MAX_WHAMMY,
+                    techniques::MAX_WHAMMY,
+                )
+                .map_err(|e| Error::Request(format!("not a whammy bar curve: {e}")))
+            })
+            .transpose()?;
+    }
     if let Some(grace) = &fx.grace {
         p.grace = match grace.as_deref() {
             None => None,
@@ -602,6 +617,15 @@ fn apply_note_fx(note: &mut Note, fx: &PartialNoteFx) -> Result<(), Error> {
                 techniques::bend_preset(&p.kind, p.amount).ok_or_else(|| {
                     Error::Request(format!("not a bend preset: {} {}", p.kind, p.amount))
                 })
+            })
+            .transpose()?;
+    }
+    if let Some(points) = &fx.bend_points {
+        e.bend = points
+            .as_ref()
+            .map(|points| {
+                techniques::curve_from_points(points, 0.0, techniques::MAX_BEND)
+                    .map_err(|e| Error::Request(format!("not a bend curve: {e}")))
             })
             .transpose()?;
     }
