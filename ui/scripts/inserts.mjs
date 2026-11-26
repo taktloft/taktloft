@@ -29,7 +29,7 @@ function check(ok, what) {
 }
 
 const page = await browser.newPage({ viewport: { width: 1280, height: 800 }, colorScheme: "light" });
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
 const api = async (path) => (await (await page.request.get(new URL(path, url).href)).json());
@@ -113,3 +113,10 @@ for (const id of await engineIds()) await page.request.post(new URL(`api/inserts
 await browser.close();
 console.log(failures === 0 ? "all checks passed" : `${failures} checks failed`);
 process.exit(failures === 0 ? 0 : 1);
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

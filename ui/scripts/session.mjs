@@ -62,9 +62,18 @@ const context = await browser.newContext({ viewport: { width: 1500, height: 950 
 const page = await context.newPage();
 page.on("pageerror", (e) => console.log("page error:", e.message));
 
-async function load() {
-  await page.goto(url);
+/** Loads the page: with the demo song at first (`?demo`; a reload keeps the open songs), or
+ * after a restart with `restore`, from the start page's "Restore last session". */
+async function load(restore = false) {
+  await page.goto(restore ? url : `${url}?demo`);
   await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+  if (!restore) return;
+  await page.waitForSelector("#landing-restore", { timeout: 10000 });
+  check("after a restart the start page offers the last session", true);
+  await page.locator("#landing-restore").click();
+  await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length > 0, null, { timeout: 10000 });
+  await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0 && window.taktloft.view.system !== null, null, { timeout: 60000 });
+  await page.waitForTimeout(300);
 }
 const settle = () => page.evaluate(() => window.taktloft.view.enqueue(() => null, 0));
 const dirty = () => page.evaluate(() => document.getElementById("title").dataset.dirty === "true");
@@ -159,7 +168,7 @@ const journals = existsSync(join(sessionDir, "songs")) ? readdirSync(join(sessio
 check("the session folder holds the song's journal", journals.length === 1, journals);
 start();
 await waitForServer();
-await load();
+await load(true);
 check("after a restart the unsaved edit is back", (await firstFret()) === afterEdit, { got: await firstFret(), afterEdit });
 check("after a restart the song is marked unsaved", await dirty());
 const restored = await viewState();
@@ -207,7 +216,7 @@ await page.waitForTimeout(1500);
 await kill();
 start();
 await waitForServer();
-await load();
+await load(true);
 const info2 = await (await fetch(`${url}api/song`)).json();
 check("a saved song comes back from its file", info2.file?.endsWith("drum-tabs.tlft") === true && !info2.dirty, info2);
 

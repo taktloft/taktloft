@@ -61,6 +61,7 @@ export function installLayoutMode(dock: Dock, resize: () => void): LayoutControl
   dock.onLeaveFocus(() => control.set("studio"));
   apply();
   window.addEventListener("keydown", (event) => {
+    if (document.body.dataset.landing === "true") return;
     if (event.key !== FOCUS_KEY || event.ctrlKey || event.altKey || event.shiftKey || event.metaKey) return;
     event.preventDefault();
     control.toggle();

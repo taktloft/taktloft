@@ -30,7 +30,7 @@ const browser = await chromium.launch({
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 }, deviceScaleFactor: dpr });
 page.on("pageerror", (e) => console.error("page error:", e.message));
-await page.goto(url);
+await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 60000 });
 await page.waitForFunction(() => window.taktloft.view.allColumnsAt > 0, null, { timeout: 120000 });
 const start = await page.evaluate(() => ({
@@ -51,3 +51,10 @@ if (screenshots) {
 const bench = keys > 0 ? await page.evaluate((n) => window.taktloft.benchKeys(n), keys) : null;
 console.log(JSON.stringify({ url, dpr, start, bench }, null, 2));
 await browser.close();
+
+/** The demo song opens at start (`?demo`) instead of the start page. */
+function demoUrl(address) {
+  const withDemo = new URL(address);
+  withDemo.searchParams.set("demo", "");
+  return withDemo.href;
+}

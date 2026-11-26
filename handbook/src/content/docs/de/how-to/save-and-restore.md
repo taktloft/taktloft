@@ -36,20 +36,32 @@ arbeiten](/de/how-to/several-songs/)).
 ## Nach einem Absturz oder Neustart
 
 Während du arbeitest, schreibt Taktloft deine Änderungen kurz nach dem Tippen in ein Journal im
-eigenen Ordner. Hält Taktloft oder der Computer unerwartet an, bringt der nächste Start jeden
-Song zurück, der offen war, jeden in seinem Tab und mit seinen ungespeicherten Änderungen, dazu
-die Ansicht, wie du sie verlassen hast: Seiten- oder horizontale Ansicht, Zoom, Scrollposition,
-Cursor und gezeigte Spuren. Eine Meldung nennt die Songs, deren Änderungen zurückgekommen sind.
-Speichere, um die Änderungen zu behalten; die Dateien auf der Platte bleiben bis dahin, wie sie
-waren.
+eigenen Ordner. Der nächste Start, ob du Taktloft geschlossen hast oder ob es oder der Computer
+unerwartet angehalten hat, zeigt die [Startseite](/de/getting-started/first-song/#die-startseite).
+Ihr Knopf **Letzte Sitzung wiederherstellen** nennt die Songs, die offen waren (und welche davon
+ungespeicherte Änderungen haben), und bringt jeden zurück, jeden in seinem Tab und mit seinen
+ungespeicherten Änderungen, dazu die Ansicht, wie du sie verlassen hast: Seiten- oder horizontale
+Ansicht, Zoom, Scrollposition, Cursor und gezeigte Spuren. Eine Meldung nennt die Songs, deren
+Änderungen zurückgekommen sind. Speichere, um die Änderungen zu behalten; die Dateien auf der
+Platte bleiben bis dahin, wie sie waren.
 
-Schließt du Taktloft selbst, öffnet der nächste Start dieselben Songs wieder aus ihren Dateien,
-in denselben Tabs; ein neuer Song, den du nie verändert hast, kommt leer zurück.
+Songs ohne ungespeicherte Änderungen kommen aus ihren Dateien zurück; ein neuer Song, den du nie
+verändert hast, kommt leer zurück. Fängst du mit etwas anderem an (einem neuen Song, einer Datei,
+dem Demo-Song), bleibt die letzte Sitzung im Angebot, bei diesem Start und den nächsten, bis du
+sie wiederherstellst: Ungespeicherte Änderungen gehen nie verloren, nur weil du sie nicht
+zurückgeholt hast.
 Journal und Sitzung liegen im Ordner für die Daten der App: unter Windows
 `%APPDATA%\de.strassan.taktloft\session`, unter Linux `~/.local/share/de.strassan.taktloft/session`,
 unter macOS `~/Library/Application Support/de.strassan.taktloft/session`. Fehlt die Datei eines
-Songs und gibt es keine Änderungen zurückzuholen, nennt eine Meldung den Song. Ein Song, der auf
-der Kommandozeile angegeben ist, öffnet sich in einem weiteren Tab.
+Songs und gibt es keine Änderungen zurückzuholen, nennt eine Meldung den Song, wenn du
+wiederherstellst. Ein Song, der auf der Kommandozeile angegeben ist (oder aus dem Dateimanager
+geöffnet wird), öffnet sich sofort, ohne Startseite; die letzte Sitzung wartet für später auf der
+Startseite.
+
+Die Liste der zuletzt geöffneten Songs auf der Startseite liegt im Einstellungsordner der App
+(`recent.json`): unter Windows `%APPDATA%\de.strassan.taktloft`, unter Linux
+`~/.config/de.strassan.taktloft`, unter macOS `~/Library/Application Support/de.strassan.taktloft`.
+Sie enthält die letzten zwölf Songs, die du geöffnet oder gespeichert hast.
 
 ## Dateien aus neueren Versionen
 

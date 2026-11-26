@@ -37,6 +37,9 @@ export interface EditorHooks {
   enterLyrics(): void;
   /** Opens the bend editor for the note at the cursor (or the selected notes). */
   editBend(): void;
+  /** Whether no song is open (the start page): only the keys for a new song and the open
+   * dialog do something then. */
+  noSong?(): boolean;
 }
 
 /** What the palette and the inspector can do with the editor. */
@@ -393,6 +396,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (tag === "BUTTON" && (event.key === " " || event.key === "Enter")) return;
     const action = resolve(event);
     if (!action) return;
+    if (hooks.noSong?.() && action.kind !== "newSong" && action.kind !== "open") return;
     event.preventDefault();
     if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
     else perform(action, event.timeStamp);

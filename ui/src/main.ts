@@ -10,6 +10,7 @@
 import "./keyfix";
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
+import { Landing } from "./landing";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
@@ -60,10 +61,12 @@ import {
 import { dbText } from "./tracks";
 import {
   connect,
+  type LastSessionSong,
   type MixChange,
   OpenFailure,
   type OpenProblem,
   type PlaybackStatus,
+  type RecentFile,
   type SongSource,
   type SongTabs,
   sourceName,
@@ -502,6 +505,38 @@ let currentFileName: string | null = null;
 
 /** The songs of the window, one per tab (from the host). */
 const [songTabs, setSongTabs] = createSignal<SongTabs>({ active: "", songs: [] });
+/** Whether the start has asked the host for the tabs (until then the start page isn't shown). */
+const [tabsKnown, setTabsKnown] = createSignal(false);
+/** No song is open: the window shows the start page (landing.tsx). */
+const noSong = () => tabsKnown() && songTabs().songs.length === 0;
+/** What the start page lists: the last session's songs and the recent files. */
+const [lastSession, setLastSession] = createSignal<LastSessionSong[]>([]);
+const [recentFiles, setRecentFiles] = createSignal<RecentFile[]>([]);
+
+async function refreshLanding(): Promise<void> {
+  const [last, recent] = await Promise.all([
+    transport.lastSession().catch(() => []),
+    transport.recentFiles().catch(() => []),
+  ]);
+  setLastSession(last);
+  setRecentFiles(recent);
+}
+
+/** The start page comes and goes: what is behind it can't be reached meanwhile. */
+function landingShown(shown: boolean): void {
+  document.body.dataset.landing = String(shown);
+  for (const id of ["workspace", "transport", "statusbar", "layout-switch"]) {
+    const element = document.getElementById(id);
+    if (element) element.inert = shown;
+  }
+  if (shown) void refreshLanding();
+}
+
+/** The focus goes to the score, or to the start page while it is shown. */
+function focusMain(): void {
+  if (noSong()) document.querySelector<HTMLElement>("#landing .landing-action")?.focus();
+  else canvas.focus();
+}
 
 function applyTabs(tabs: SongTabs): void {
   setSongTabs(tabs);
@@ -521,7 +556,8 @@ async function refreshTabs(): Promise<void> {
  * song with unsaved changes is marked. Its tab shows the same mark. */
 function showTitle(fileName: string | null = currentFileName): void {
   currentFileName = fileName;
-  const song = view.system?.title || fileName || "";
+  // On the start page the placeholder song behind it has no name.
+  const song = noSong() ? "" : view.system?.title || fileName || "";
   const shown = song && view.dirty ? m.unsavedTitle({ song }) : song;
   titleElement.textContent = shown;
   titleElement.dataset.dirty = String(view.dirty);
@@ -558,7 +594,7 @@ async function frontChange(change: () => Promise<SongTabs | void>): Promise<bool
   } finally {
     session.hold(false);
     switching = false;
-    canvas.focus();
+    focusMain();
   }
 }
 
@@ -602,7 +638,7 @@ async function openSong(source: SongSource): Promise<void> {
     showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
   } finally {
     opening = false;
-    canvas.focus();
+    focusMain();
   }
 }
 
@@ -615,6 +651,46 @@ async function newSong(): Promise<void> {
     const strings = view.system?.modelStaves[0]?.strings ?? 1;
     const cursor = first ? view.endSlot(first, 0, 0, Math.max(strings - 1, 0)) : null;
     if (cursor) view.setCursor(cursor);
+  } catch (error) {
+    showMessage(m.error({ message: String(error) }));
+  }
+}
+
+/** The demo song in a new tab. */
+async function demoSong(): Promise<void> {
+  try {
+    await frontChange(() => transport.demoSong());
+  } catch (error) {
+    showMessage(m.error({ message: String(error) }));
+  }
+}
+
+/** The songs of the last session come back in their tabs, with their unsaved changes. */
+async function restoreSession(): Promise<void> {
+  const unsaved = lastSession()
+    .filter((s) => s.unsaved)
+    .map((s) => s.name || m.untitledSong());
+  let missing: string[] = [];
+  try {
+    const done = await frontChange(async () => {
+      const tabs = await transport.restoreSession();
+      missing = tabs.missing ?? [];
+      return tabs;
+    });
+    if (!done) return;
+    if (missing.length > 0) showMessage(m.restoreMissing({ name: missing.join(", ") }));
+    else if (unsaved.length > 1) showMessage(m.restoredSeveral({ names: unsaved.join(", ") }));
+    else if (unsaved.length === 1) showMessage(m.restored({ name: unsaved[0] }));
+    else status.textContent = m.sessionRestored();
+  } catch (error) {
+    showMessage(m.error({ message: String(error) }));
+  }
+  void refreshLanding();
+}
+
+async function forgetRecent(path: string): Promise<void> {
+  try {
+    setRecentFiles(await transport.forgetRecent(path));
   } catch (error) {
     showMessage(m.error({ message: String(error) }));
   }
@@ -665,7 +741,7 @@ async function closeSong(id: string = songTabs().active): Promise<void> {
     showMessage(m.error({ message: String(error) }));
   } finally {
     closing = false;
-    canvas.focus();
+    focusMain();
   }
 }
 
@@ -708,10 +784,28 @@ async function chooseSong(): Promise<void> {
   if (source) await openSong(source);
 }
 
+render(
+  () =>
+    createComponent(Landing, {
+      visible: noSong,
+      lastSession,
+      recent: recentFiles,
+      onShown: landingShown,
+      onNew: () => void newSong(),
+      onOpen: () => void chooseSong(),
+      onDemo: () => void demoSong(),
+      onRestore: () => void restoreSession(),
+      onOpenRecent: (path: string) => void openSong({ path }),
+      onForget: (path: string) => void forgetRecent(path),
+    }),
+  document.getElementById("landing-holder")!,
+);
+
 const hasRecent = transport.name === "tauri";
 render(
   () =>
     createComponent(OpenButtons, {
+      onNew: () => void newSong(),
       onOpen: () => void chooseSong(),
       recent: hasRecent ? () => transport.recentFiles() : null,
       onOpenRecent: (path: string) => void openSong({ path }),
@@ -806,6 +900,7 @@ const editor = installEditor(view, transport, {
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
+  noSong,
   chordFromNotes: () => {
     editorApi()
       .set({ chordFromNotes: true }, true)
@@ -997,6 +1092,12 @@ async function start(): Promise<void> {
     marks.atlasReceived = performance.now();
     return decodeAtlas(buffer);
   });
+  // No song open: the start page, unless the address asks for the demo song (`?demo`, for
+  // tests and screenshots).
+  const first = await transport.songs().catch(() => null);
+  if (first && first.songs.length === 0 && new URLSearchParams(location.search).has("demo")) {
+    await transport.demoSong();
+  }
   // The view the last session kept (or that a reload of the page left): its mode and zoom
   // decide what the first page is.
   const state = await transport.sessionState().catch(() => null);
@@ -1020,11 +1121,10 @@ async function start(): Promise<void> {
   status.textContent = m.firstPage({ ms: harness.firstPage.toFixed(0) });
   const startFile = await transport.startFile();
   await refreshTabs();
+  setTabsKnown(true);
   showTitle();
-  if (startFile.error) showMessage(`${problemText(startFile.error)} ${m.demoInstead()}`);
-  else if (startFile.missing.length > 0) showMessage(m.restoreMissing({ name: startFile.missing.join(", ") }));
-  else if (startFile.restored && startFile.name)
-    showMessage((startFile.restored_songs ?? 1) > 1 ? m.restoredSeveral({ names: startFile.name }) : m.restored({ name: startFile.name }));
+  // A file given at start that can't be opened: the start page, and why.
+  if (startFile.error) showMessage(problemText(startFile.error));
   await transport.report("first-page", {
     ms: harness.firstPage,
     marks,

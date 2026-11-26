@@ -17,7 +17,13 @@
 //! "New song" command ([`Source::New`]).
 //!
 //! A window has several songs, one per tab ([`Tabs`]): the index lists them in tab order and
-//! names the active one.
+//! names the active one. A window can also have no songs: then it shows the start page, and
+//! the host holds a placeholder song that is no tab.
+//!
+//! At start nothing is restored on its own: the start page offers the songs of the last
+//! session ([`LastSession`]). They stay in the index until they are restored, so a song with
+//! unsaved changes is never lost when the user starts with something else. The songs opened
+//! or saved last are kept by [`RecentFiles`].
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
@@ -29,9 +35,11 @@ use io_native::journal;
 use serde::{Deserialize, Serialize};
 
 mod player_glue;
+mod recent;
 mod tabs;
 mod worker;
 
+pub use recent::{RecentFile, RecentFiles};
 pub use tabs::Tabs;
 pub use worker::SaveInfo;
 use worker::{Msg, SaveJob, Start, Worker};
@@ -202,6 +210,71 @@ impl SessionDir {
         std::fs::create_dir_all(&self.dir)?;
         io_native::write_atomic(&self.index_path(), &serde_json::to_vec_pretty(index)?)?;
         Ok(())
+    }
+
+    /// The songs the last run left, for the start page to offer. The index keeps them: songs
+    /// opened now are added next to them, so a song that isn't restored (and its unsaved
+    /// changes) is offered again at the next start.
+    pub fn last_session(&self) -> LastSession {
+        let index = self.read();
+        *self.index.lock().unwrap_or_else(|e| e.into_inner()) = index.clone();
+        LastSession {
+            songs: index.songs,
+            active: index.active,
+        }
+    }
+
+    /// Whether the song `id` has unsaved changes in its journal.
+    fn has_unsaved(&self, id: &str) -> bool {
+        journal::recover(&self.journal_path(id)).is_ok_and(|r| !r.clean)
+    }
+}
+
+/// The songs of the last session that have not been restored yet ([`SessionDir::last_session`]).
+#[derive(Clone, Debug, Default)]
+pub struct LastSession {
+    songs: Vec<SessionSong>,
+    active: Option<String>,
+}
+
+impl LastSession {
+    pub fn is_empty(&self) -> bool {
+        self.songs.is_empty()
+    }
+
+    pub fn len(&self) -> usize {
+        self.songs.len()
+    }
+
+    /// The songs for the start page, in tab order: `[{"name","kind","unsaved"}]`. `kind` is
+    /// `file`, `imported`, `demo` or `new`; a new song without a title has an empty name.
+    pub fn json(&self, session: &SessionDir) -> serde_json::Value {
+        let songs: Vec<serde_json::Value> = self
+            .songs
+            .iter()
+            .map(|song| {
+                let (kind, name) = match (&song.file, &song.imported) {
+                    (Some(path), _) => ("file", file_name(path)),
+                    (None, Some(path)) => ("imported", file_name(path)),
+                    _ if song.demo => ("demo", song.title.clone()),
+                    _ => ("new", song.title.clone()),
+                };
+                serde_json::json!({
+                    "name": name,
+                    "kind": kind,
+                    "unsaved": session.has_unsaved(&song.id),
+                })
+            })
+            .collect();
+        serde_json::Value::Array(songs)
+    }
+
+    /// Brings the songs back, like [`Workspace::restore`]; afterwards there is nothing left to
+    /// restore. Songs that can't come back leave the session; their names are returned.
+    pub fn restore(&mut self, session: &SessionDir) -> (Vec<Restored>, Vec<String>) {
+        let songs = std::mem::take(&mut self.songs);
+        let active = self.active.take();
+        restore_entries(session, &songs, active.as_deref())
     }
 }
 
@@ -393,39 +466,7 @@ impl Workspace {
         let index = session.read();
         // The index is written again from what comes back.
         session.change(|kept| *kept = SessionIndex::default());
-        let mut restored = Vec::new();
-        let mut missing = Vec::new();
-        for song in &index.songs {
-            match restore_song(session, song) {
-                Some(r) => restored.push(r),
-                None => {
-                    // Nothing to restore: the journal (if any) is of no use.
-                    let _ = std::fs::remove_dir_all(session.path().join("songs").join(&song.id));
-                    let name = song
-                        .file
-                        .as_deref()
-                        .or(song.imported.as_deref())
-                        .map(file_name)
-                        .unwrap_or_else(|| song.title.clone());
-                    missing.push(name);
-                }
-            }
-        }
-        let at = index
-            .active
-            .as_ref()
-            .and_then(|active| {
-                restored
-                    .iter()
-                    .position(|r: &Restored| &r.workspace.id == active)
-            })
-            .unwrap_or(0);
-        if let Some(r) = restored.get_mut(at) {
-            r.active = true;
-            let order: Vec<String> = restored.iter().map(|r| r.workspace.id.clone()).collect();
-            session.arrange(&order, &order[at]);
-        }
-        (restored, missing)
+        restore_entries(session, &index.songs, index.active.as_deref())
     }
 
     pub fn id(&self) -> &str {
@@ -606,6 +647,46 @@ fn file_name(path: &str) -> String {
     Path::new(path)
         .file_name()
         .map_or_else(|| path.to_string(), |n| n.to_string_lossy().into_owned())
+}
+
+/// Brings back `songs` of the session (see [`Workspace::restore`]); `active` was in front.
+fn restore_entries(
+    session: &SessionDir,
+    songs: &[SessionSong],
+    active: Option<&str>,
+) -> (Vec<Restored>, Vec<String>) {
+    let mut restored = Vec::new();
+    let mut missing = Vec::new();
+    for song in songs {
+        match restore_song(session, song) {
+            Some(r) => restored.push(r),
+            None => {
+                // Nothing to restore: the journal (if any) is of no use.
+                session.remove(&song.id);
+                let _ = std::fs::remove_dir_all(session.path().join("songs").join(&song.id));
+                let name = song
+                    .file
+                    .as_deref()
+                    .or(song.imported.as_deref())
+                    .map(file_name)
+                    .unwrap_or_else(|| song.title.clone());
+                missing.push(name);
+            }
+        }
+    }
+    let at = active
+        .and_then(|active| {
+            restored
+                .iter()
+                .position(|r: &Restored| r.workspace.id == active)
+        })
+        .unwrap_or(0);
+    if let Some(r) = restored.get_mut(at) {
+        r.active = true;
+        let order: Vec<String> = restored.iter().map(|r| r.workspace.id.clone()).collect();
+        session.arrange(&order, &order[at]);
+    }
+    (restored, missing)
 }
 
 /// Rebuilds one song of the session: the journal if it holds unsaved changes, else the file.
