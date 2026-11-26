@@ -564,7 +564,7 @@ fn tabs_open_switch_move_and_close_songs() {
     let json: serde_json::Value = serde_json::from_str(&tabs.json(&active)).unwrap();
     assert_eq!(json["active"], serde_json::Value::Null);
     assert_eq!(json["songs"].as_array().unwrap().len(), 0);
-    assert!(tabs.song(&active, &active.id().to_string()).is_none());
+    assert!(tabs.song(&active, active.id()).is_none());
 
     // The next song takes the placeholder's place, whatever it is.
     let next = Workspace::blank("Guitar", Some(&session));

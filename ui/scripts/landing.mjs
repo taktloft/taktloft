@@ -130,7 +130,13 @@ await page.keyboard.press("Enter");
 await waitSong();
 check("Demo song opens the demo in a tab", (await tabNames()).join() === "Demo", await tabNames());
 check("the start page is gone", !(await landingShown()));
-check("the score has the focus", await page.evaluate(() => document.activeElement?.id === "score"));
+check(
+  "the score has the focus",
+  await page
+    .waitForFunction(() => document.activeElement?.id === "score", null, { timeout: 3000 })
+    .then(() => true)
+    .catch(() => false),
+);
 await closeFront();
 await waitLanding();
 check("closing the last tab shows the start page again", (await tabCount()) === 0);
@@ -176,6 +182,8 @@ check("an opened file is a recent song too, the last first", list.map((f) => f.n
 await page.locator("#landing .recent-open", { hasText: "landing song.tlft" }).click();
 await waitSong();
 check("clicking a recent song opens it", (await tabNames()).join() === "landing song.tlft", await tabNames());
+const hasNotes = () => page.waitForFunction(() => window.taktloft.view.beatsWithNotes().length > 0, null, { timeout: 10000 }).then(() => true).catch(() => false);
+await hasNotes();
 check("it is the saved song", await page.evaluate(() => window.taktloft.view.beatsWithNotes().some((b) => b.note.fret === 3)));
 await closeFront();
 await waitLanding();
@@ -206,7 +214,15 @@ check("the devserver only opens files of the recent list", refused.status === 40
 // ---- Restore last session -----------------------------------------------------------------------------
 await page.locator("#landing-demo").click();
 await waitSong();
-await typeFret(7);
+await hasNotes();
+// A fret on the demo's first note.
+await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const t = v.beatsWithNotes()[0];
+  v.setCursor(v.cursorOn(v.columns.get(t.column), t.beat, t.note.string));
+});
+await page.keyboard.press(String(((await page.evaluate(() => window.taktloft.view.beatsWithNotes()[0].note.fret)) + 3) % 10));
+await settle();
 await page.waitForFunction(() => document.getElementById("title").dataset.dirty === "true", null, { timeout: 5000 });
 await page.waitForTimeout(1500);
 await kill();
