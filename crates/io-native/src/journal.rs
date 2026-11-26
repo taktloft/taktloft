@@ -139,8 +139,12 @@ impl Journal {
     /// Continues the journal in `path` after recovery: what follows the last good record is
     /// cut off.
     pub fn resume(path: &Path, recovered: &Recovered) -> Result<Journal, Error> {
+        // Cut with a write handle: on Windows an append-only one may not change the length.
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(path)?
+            .set_len(recovered.valid_len)?;
         let file = std::fs::OpenOptions::new().append(true).open(path)?;
-        file.set_len(recovered.valid_len)?;
         Ok(Journal {
             path: path.to_path_buf(),
             file: Some(file),

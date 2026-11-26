@@ -83,7 +83,7 @@ pub fn mix_down(wav: &Wav, table: &MixTable) -> Vec<f32> {
     for (frame, pair) in wav
         .data
         .chunks_exact(wav.channels)
-        .zip(out.chunks_exact_mut(2))
+        .zip(out.as_chunks_mut::<2>().0.iter_mut())
     {
         for &(index, gl, gr) in table {
             let v = frame[index];
@@ -109,7 +109,9 @@ pub fn trim(stereo: &[f32], rate: u32, max_len: f32, fade: f32) -> Vec<f32> {
     }
     let onset_level = peak * 10f32.powf(-40.0 / 20.0);
     let onset = stereo
-        .chunks_exact(2)
+        .as_chunks::<2>()
+        .0
+        .iter()
         .position(|p| p[0].abs().max(p[1].abs()) > onset_level)
         .unwrap_or(0);
     let start = onset.saturating_sub((rate / 1000) as usize);
