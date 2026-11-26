@@ -12,6 +12,7 @@
     "frames": "node scripts/frames.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
     "test:editing": "node scripts/editing.mjs",
+    "test:selection": "node scripts/selection.mjs",
     "test:session": "node scripts/session.mjs",
     "test:drumgrid": "node scripts/drumgrid.mjs",
     "test:inspector": "node scripts/inspector.mjs",

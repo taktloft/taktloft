@@ -195,15 +195,18 @@ const other = note.string === 0 ? 1 : note.string - 1;
 const from = await where(0, 3, note.string);
 const to = await where(0, 3, other);
 await page.waitForTimeout(600);
+// A plain drag on a note selects (issue #104); Ctrl+drag moves the note.
 await page.mouse.move(...(await at(from.x, from.y)));
+await page.keyboard.down("Control");
 await page.mouse.down();
 await page.mouse.move(...(await at((from.x + to.x) / 2, (from.y + to.y) / 2)), { steps: 4 });
 await page.mouse.move(...(await at(to.x, to.y)), { steps: 4 });
 await page.mouse.up();
+await page.keyboard.up("Control");
 await settle();
 list = await beats(0);
 console.log("message:", await page.locator("#message-text").textContent());
-check("dragging a note to another string moves it", list?.[3]?.notes.some((n) => n.string === other) && !list[3].notes.some((n) => n.string === note.string && n.fret === note.fret), { note, other, now: list?.[3] });
+check("Ctrl+dragging a note to another string moves it", list?.[3]?.notes.some((n) => n.string === other) && !list[3].notes.some((n) => n.string === note.string && n.fret === note.fret), { note, other, now: list?.[3] });
 await key("Control+z");
 await key("Control+z");
 

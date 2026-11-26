@@ -11,6 +11,9 @@ description: Auswählen, kopieren, ausschneiden, überschreibend einfügen, eins
   <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> <kbd>→</kbd> um einen Takt,
   <kbd>Umschalt</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> auf das Notensystem darüber oder darunter.
 - Ein Rechteck aufziehen oder Umschalt+Klick ([Maus](/de/how-to/edit-with-the-mouse/)).
+- <kbd>Alt</kbd>+Ziehen wählt nur die Noten im Rechteck
+  ([einzelne Noten](/de/how-to/edit-with-the-mouse/#einzelne-noten-auswählen)); kopiert behalten
+  sie den Rhythmus ihrer Schläge, die anderen Noten bleiben weg.
 - <kbd>Strg</kbd>+<kbd>A</kbd> wählt den ganzen Song, <kbd>Esc</kbd> hebt die Auswahl auf.
 
 Die Auswahl wird auf den Notensystemen gezeigt, die sie umfasst. Die Schleife nutzt ihre Takte

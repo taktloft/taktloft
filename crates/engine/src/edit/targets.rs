@@ -5,7 +5,7 @@
 //! (the same ones the keyboard commands use), and the duration a new beat would get.
 
 use document::{BeatRef, NoteRef, VoiceRef};
-use model::{Beat, Duration, Id, Note, NotePitch, Score};
+use model::{Beat, Duration, Id, Note, Score};
 
 use super::cursor::{entry_duration as entry_duration_at, locate};
 use super::entry::{find_beat, note_at, targets};
@@ -23,7 +23,7 @@ pub(crate) fn beats(
     targets(score, &command)
 }
 
-/// The notes of the selection (drum pieces filtered), else the note on the cursor's string,
+/// The notes of the selection (drum pieces and single notes filtered), else the note on the cursor's string,
 /// else every note of the cursor's beat.
 pub(crate) fn notes(
     score: &Score,
@@ -45,9 +45,7 @@ pub(crate) fn notes(
                 beat: hit.beat.id,
             };
             for note in &hit.beat.notes {
-                if let (Some(pieces), NotePitch::Drum { piece }) = (&resolved.pieces, note.pitch)
-                    && !pieces.contains(&piece)
-                {
+                if !resolved.takes(note) {
                     continue;
                 }
                 found.push((

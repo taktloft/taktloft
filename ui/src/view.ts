@@ -103,8 +103,42 @@ export interface SelectionState {
   voices: number;
   /** Drum pieces; null: all. */
   pieces: number[] | null;
+  /** Only these notes (Alt+drag, issue #104); null: every note of the beats. */
+  notes: SelectedNote[] | null;
   wholeBars: boolean;
 }
+
+/** A note of a selection of single notes: its ID, and where its beat is. */
+export interface SelectedNote {
+  id: Id;
+  pos: Pos;
+  /** Its model staff. */
+  staff: number;
+}
+
+/** A rubber band in CSS pixels of the canvas. `free`: Alt+drag, it selects only the notes in
+ * the rectangle; otherwise it selects whole beats on every staff it touches. */
+export interface RubberBand {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
+  free: boolean;
+}
+
+/** What a rubber band covers in the world: the systems it spans (the horizontal view has
+ * one), its rectangle, and the model staves it touches. */
+export interface BandArea {
+  systems: [number, number];
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  /** First and last model staff it touches; null: none. */
+  staves: [number, number] | null;
+}
+
+const noteKey = (id: Id): string => id.join(",");
 
 /** What is under a point of the score. */
 export interface Hit {
@@ -177,7 +211,7 @@ export class ScoreView {
   /** The fret typed last: a double click on a string adds this one. */
   lastFret = 0;
   /** The rubber band being dragged, in CSS pixels of the canvas. */
-  band: { x0: number; y0: number; x1: number; y1: number } | null = null;
+  band: RubberBand | null = null;
   /** Where a note being dragged would land (CSS pixels of the canvas). */
   ghost: { x: number; y: number } | null = null;
   private drawScheduled = false;
@@ -418,8 +452,12 @@ export class ScoreView {
         this.selection = null;
       } else {
         const pos = (p: Pos): Pos => ({ ...p, column: barIndex(p.bar, p.column) });
+        const notes = selection.notes
+          ?.map((n) => ({ ...n, pos: pos(n.pos), staff: staffIndex(n.staff) }))
+          .filter((n) => n.staff >= 0);
         this.selection = {
           ...selection,
+          notes: notes ?? null,
           anchor: pos(selection.anchor),
           focus: pos(selection.focus),
           anchorStaff: anchor,
@@ -477,6 +515,7 @@ export class ScoreView {
       staves: [Math.min(...indices), Math.max(...indices)],
       voices: ref.voices,
       pieces: ref.pieces,
+      notes: null,
       wholeBars: ref.wholeBars,
     };
   }
@@ -710,14 +749,28 @@ export class ScoreView {
       this.y + cssY / this.scale,
     ];
     const edge = 0.12;
-    if (this.band) {
-      const [x0, y0] = world(Math.min(this.band.x0, this.band.x1), Math.min(this.band.y0, this.band.y1));
-      const [x1, y1] = world(Math.max(this.band.x0, this.band.x1), Math.max(this.band.y0, this.band.y1));
+    const rectangle = (x0: number, y0: number, x1: number, y1: number) => {
       this.overlay.push(x0, y0, x1, y1, 0, ROLE_SELECTION, 2);
       this.overlay.push(x0, y0, x1, y0, edge, ROLE_CURSOR_EDGE);
       this.overlay.push(x0, y1, x1, y1, edge, ROLE_CURSOR_EDGE);
       this.overlay.push(x0, y0, x0, y1, edge, ROLE_CURSOR_EDGE);
       this.overlay.push(x1, y0, x1, y1, edge, ROLE_CURSOR_EDGE);
+    };
+    const area = this.band && this.bandArea(this.band);
+    if (this.band && area) {
+      // A free band (Alt) is the rectangle itself; otherwise it covers the whole height of the
+      // staves it touches, like the beats it selects (issue #104).
+      const extent = this.band.free || !area.staves ? null : this.stavesExtent(area.staves);
+      if (!extent) {
+        const [x0, y0] = world(Math.min(this.band.x0, this.band.x1), Math.min(this.band.y0, this.band.y1));
+        const [x1, y1] = world(Math.max(this.band.x0, this.band.x1), Math.max(this.band.y0, this.band.y1));
+        rectangle(x0, y0, x1, y1);
+      } else {
+        for (let k = area.systems[0]; k <= area.systems[1]; k++) {
+          const y = this.systemTop(k);
+          rectangle(area.left, y + extent[0], area.right, y + extent[1]);
+        }
+      }
     }
     if (this.ghost) {
       const [x, y] = world(this.ghost.x, this.ghost.y);
@@ -830,10 +883,38 @@ export class ScoreView {
     return result;
   }
 
+  /** A selection of single notes: a box on each selected note (fret number and note head). */
+  private drawSelectedNotes(notes: SelectedNote[]): void {
+    const wanted = new Set(notes.map((n) => noteKey(n.id)));
+    const role = this.looping ? ROLE_LOOP : ROLE_SELECTION;
+    const [from, to] = this.visibleColumns();
+    for (let c = from; c <= to; c++) {
+      const column = this.columns.get(c);
+      if (!column) continue;
+      for (const beat of column.beats) {
+        for (const note of column.notes.slice(beat.firstNote, beat.firstNote + beat.noteCount)) {
+          if (!wanted.has(noteKey(note.id))) continue;
+          for (const [x, y] of this.notePlaces(column, beat, note)) {
+            const [x0, y0, x1, y1] = [x - 0.85, y - 0.8, x + 0.85, y + 0.8];
+            this.overlay.push(x0, y0, x1, y1, 0, role, 2);
+            this.overlay.push(x0, y0, x1, y0, 0.1, ROLE_CURSOR_EDGE);
+            this.overlay.push(x0, y1, x1, y1, 0.1, ROLE_CURSOR_EDGE);
+            this.overlay.push(x0, y0, x0, y1, 0.1, ROLE_CURSOR_EDGE);
+            this.overlay.push(x1, y0, x1, y1, 0.1, ROLE_CURSOR_EDGE);
+          }
+        }
+      }
+    }
+  }
+
   private drawSelection(): void {
     const system = this.system;
     const selection = this.selection;
     if (!selection || !system || system.staves.length === 0) return;
+    if (selection.notes) {
+      this.drawSelectedNotes(selection.notes);
+      return;
+    }
     if (this.offsets[Math.min(selection.anchor.column, selection.focus.column)] === undefined) return;
     // The drawn staves of the selected model staves, from the first to the last.
     let first = Infinity;
@@ -901,6 +982,7 @@ export class ScoreView {
       staves: [0, Math.max(0, system.modelStaves.length - 1)],
       voices: 15,
       pieces: null,
+      notes: null,
       wholeBars: true,
     };
     this.notifyTarget();
@@ -979,6 +1061,7 @@ export class ScoreView {
       staves: [Math.min(anchor.staff, c.staff), Math.max(anchor.staff, c.staff)],
       voices: 15,
       pieces: null,
+      notes: null,
       wholeBars: false,
     };
     this.notifyTarget();
@@ -987,9 +1070,161 @@ export class ScoreView {
 
   /** Sets the selection from two places and the staves between them (rubber band). */
   selectRange(anchor: Pos, focus: Pos, staves: [number, number]): void {
-    this.selection = { anchor, anchorStaff: staves[0], focus, staves, voices: 15, pieces: null, wholeBars: false };
+    this.selection = { anchor, anchorStaff: staves[0], focus, staves, voices: 15, pieces: null, notes: null, wholeBars: false };
     this.notifyTarget();
     this.requestDraw();
+  }
+
+  /** Selects single notes (Alt+drag), from the first one's beat to the last one's, on the
+   * staves between them. `add`: to the notes selected already (Shift+Alt); with `toggle`, a
+   * note selected already is taken out. None left: nothing is selected. */
+  selectNotes(found: SelectedNote[], add = false, toggle = false): void {
+    const notes = new Map<string, SelectedNote>();
+    if (add) for (const n of this.selection?.notes ?? []) notes.set(noteKey(n.id), n);
+    for (const n of found) {
+      const key = noteKey(n.id);
+      if (toggle && notes.has(key)) notes.delete(key);
+      else notes.set(key, n);
+    }
+    const list = [...notes.values()];
+    if (list.length === 0) {
+      this.selection = null;
+    } else {
+      let first = list[0];
+      let last = list[0];
+      for (const n of list) {
+        if (this.comparePos(n.pos, first.pos) < 0) first = n;
+        if (this.comparePos(n.pos, last.pos) > 0) last = n;
+      }
+      const staves = list.map((n) => n.staff);
+      const range: [number, number] = [Math.min(...staves), Math.max(...staves)];
+      this.selection = {
+        anchor: first.pos,
+        anchorStaff: range[0],
+        focus: last.pos,
+        staves: range,
+        voices: 15,
+        pieces: null,
+        notes: list,
+        wholeBars: false,
+      };
+    }
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** What a rubber band covers: the systems it spans, and the model staves it touches (in
+   * the page view like text: from its top in the first system to its bottom in the last). */
+  bandArea(band: RubberBand): BandArea | null {
+    const system = this.system;
+    if (!system) return null;
+    const scale = this.scale;
+    const left = this.x + Math.min(band.x0, band.x1) / scale;
+    const right = this.x + Math.max(band.x0, band.x1) / scale;
+    const top = this.y + Math.min(band.y0, band.y1) / scale;
+    const bottom = this.y + Math.max(band.y0, band.y1) / scale;
+    let systems: [number, number] = [0, 0];
+    if (this.isPage) {
+      const last = Math.max(0, this.systems.length - 1);
+      const at = (y: number) => Math.max(0, Math.min(last, Math.floor((y - PAGE_MARGIN) / this.pitch)));
+      systems = [at(top), at(bottom)];
+    }
+    const from = top - this.systemTop(systems[0]);
+    const to = bottom - this.systemTop(systems[1]);
+    const oneSystem = systems[0] === systems[1];
+    let first = Infinity;
+    let last = -1;
+    for (const staff of system.staves) {
+      const staffTop = staff.top - 1;
+      const staffBottom = staff.top + (staff.lines - 1) * staff.lineSpacing + 1;
+      const touched = oneSystem ? staffBottom >= from && staffTop <= to : staffBottom >= from || staffTop <= to;
+      if (!touched) continue;
+      first = Math.min(first, staff.model);
+      last = Math.max(last, staff.model);
+    }
+    return { systems, left, right, top, bottom, staves: last < 0 ? null : [first, last] };
+  }
+
+  /** The vertical extent (in the system) of the drawn staves of the model staves `range`. */
+  private stavesExtent(range: [number, number]): [number, number] | null {
+    const system = this.system;
+    if (!system) return null;
+    let first = Infinity;
+    let last = -1;
+    for (const [index, staff] of system.staves.entries()) {
+      if (staff.model >= range[0] && staff.model <= range[1]) {
+        first = Math.min(first, index);
+        last = Math.max(last, index);
+      }
+    }
+    if (last < 0) return null;
+    const bottomStaff = system.staves[last];
+    return [system.staves[first].top - 2, bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2];
+  }
+
+  /** The loaded columns in view, in the systems a band spans. */
+  private bandColumns(area: BandArea): number[] {
+    const out: number[] = [];
+    const [from, to] = this.visibleColumns();
+    for (let c = from; c <= to; c++) {
+      if (!this.columns.has(c)) continue;
+      if (this.isPage) {
+        const k = this.systemOf(c);
+        if (k < area.systems[0] || k > area.systems[1]) continue;
+      }
+      out.push(c);
+    }
+    return out;
+  }
+
+  /** What a rubber band (not a free one) selects: from the first beat in its x range to the
+   * last, on the staves it touches. */
+  bandBeats(area: BandArea): [Pos, Pos] | null {
+    if (!area.staves) return null;
+    let first: Pos | null = null;
+    let last: Pos | null = null;
+    for (const c of this.bandColumns(area)) {
+      const column = this.columns.get(c)!;
+      const base = this.columnX(c);
+      for (const beat of [...column.beats].sort((a, b) => a.x - b.x)) {
+        if (beat.staff < area.staves[0] || beat.staff > area.staves[1]) continue;
+        const bx = base + beat.x;
+        if (bx < area.left || bx > area.right) continue;
+        const pos = { column: c, bar: column.bars[beat.bar].id, beat: beat.id };
+        first ??= pos;
+        last = pos;
+      }
+    }
+    return first && last ? [first, last] : null;
+  }
+
+  /** Where a note is drawn (world): its fret number on the tab, its head on the standard staff. */
+  private notePlaces(column: ColumnData, beat: Beat, note: Note): [number, number][] {
+    const model = this.system?.modelStaves[beat.staff];
+    if (!model) return [];
+    const x = this.columnX(column.index) + beat.x;
+    const y = this.columnY(column.index);
+    const places: [number, number][] = [];
+    if (model.tab >= 0 && note.string !== 255) places.push([x, y + note.yTab]);
+    if (model.standard >= 0) places.push([x, y + note.yStandard]);
+    return places;
+  }
+
+  /** The notes inside a free rubber band (Alt+drag): their fret number or note head is in it. */
+  bandNotes(area: BandArea): SelectedNote[] {
+    const found: SelectedNote[] = [];
+    for (const c of this.bandColumns(area)) {
+      const column = this.columns.get(c)!;
+      for (const beat of column.beats) {
+        for (const note of column.notes.slice(beat.firstNote, beat.firstNote + beat.noteCount)) {
+          const inside = this.notePlaces(column, beat, note).some(
+            ([x, y]) => x >= area.left && x <= area.right && y >= area.top && y <= area.bottom,
+          );
+          if (inside) found.push({ id: note.id, pos: { column: c, bar: column.bars[beat.bar].id, beat: beat.id }, staff: beat.staff });
+        }
+      }
+    }
+    return found;
   }
 
   clearSelection(): void {
@@ -1018,6 +1253,7 @@ export class ScoreView {
       staves,
       voices: s.voices,
       pieces: s.pieces,
+      notes: s.notes?.map((n) => n.id) ?? null,
       wholeBars: s.wholeBars,
     };
   }

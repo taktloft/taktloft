@@ -64,6 +64,9 @@ pub struct SelectionJson {
     pub voices: u8,
     #[serde(default)]
     pub pieces: Option<Vec<u16>>,
+    /// Only these notes (a selection of single notes); absent: every note of the beats.
+    #[serde(default)]
+    pub notes: Option<Vec<IdText>>,
     #[serde(default)]
     pub whole_bars: bool,
 }
@@ -112,6 +115,11 @@ impl Target {
                     staves,
                     voices: s.voices,
                     pieces: s.pieces.clone(),
+                    notes: s
+                        .notes
+                        .as_ref()
+                        .map(|notes| notes.iter().map(IdText::id).collect::<Result<Vec<_>, _>>())
+                        .transpose()?,
                     whole_bars: s.whole_bars,
                 };
                 let cursor = CursorRef {

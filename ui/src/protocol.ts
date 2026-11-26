@@ -388,13 +388,25 @@ function decodeSelection(r: Reader): SelectionRef {
   const bits = r.u8();
   const staffCount = r.u16();
   const pieceCount = r.u16();
-  r.u16();
+  const noteCount = r.u16();
   const staves: Id[] = [];
   for (let n = 0; n < staffCount; n++) staves.push(r.id());
   const pieces: number[] = [];
   for (let n = 0; n < pieceCount; n++) pieces.push(r.u16());
+  const notes: Id[] = [];
+  for (let n = 0; n < noteCount; n++) notes.push(r.id());
   while ((r.offset - start) % 4 !== 0) r.u8();
-  return { startBar, startBeat, endBar, endBeat, staves, voices, pieces: pieceCount > 0 ? pieces : null, wholeBars: (bits & 1) !== 0 };
+  return {
+    startBar,
+    startBeat,
+    endBar,
+    endBeat,
+    staves,
+    voices,
+    pieces: pieceCount > 0 ? pieces : null,
+    notes: noteCount > 0 ? notes : null,
+    wholeBars: (bits & 1) !== 0,
+  };
 }
 
 export enum CommandKind {
@@ -494,6 +506,8 @@ export interface SelectionRef {
   voices: number;
   /** Drum pieces; null: all. */
   pieces: number[] | null;
+  /** Only these notes (Alt+drag selects single notes); null: every note of the beats. */
+  notes?: Id[] | null;
   wholeBars: boolean;
 }
 
@@ -571,9 +585,10 @@ export function encodeSelection(s: SelectionRef): Uint8Array {
   out.push(s.voices & 0xff, s.wholeBars ? 1 : 0);
   putU16(out, s.staves.length);
   putU16(out, s.pieces?.length ?? 0);
-  putU16(out, 0);
+  putU16(out, s.notes?.length ?? 0);
   for (const staff of s.staves) putId(out, staff);
   for (const piece of s.pieces ?? []) putU16(out, piece);
+  for (const note of s.notes ?? []) putId(out, note);
   while (out.length % 4 !== 0) out.push(0);
   return Uint8Array.from(out);
 }
