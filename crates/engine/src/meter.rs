@@ -506,10 +506,10 @@ fn plan(
             )?;
             // What the master bars under the region held is now in the local bars.
             let mut master = Vec::new();
-            for index in first..=last {
-                if let Some(bar) = staff.bars.get(index) {
+            for (index, master_bar) in score.master_bars[first..=last].iter().enumerate() {
+                if let Some(bar) = staff.bars.get(first + index) {
                     for voice in bar.voices.iter().filter(|v| !v.beats.is_empty()) {
-                        master.push((score.master_bars[index].id, voice.slot, Vec::new()));
+                        master.push((master_bar.id, voice.slot, Vec::new()));
                     }
                 }
             }
