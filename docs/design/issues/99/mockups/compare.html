@@ -1,0 +1,149 @@
+<!doctype html>
+<!--
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+-->
+<!-- Issue #99: today's inspector and the three concepts side by side (the inspector part of
+     the rendered window shots, so render the other shots first), with what it takes to reach
+     four typical settings, cursor on a note. Numbers: README.md, "Clicks and scrolling". -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Inspector: today and three concepts</title>
+    <link rel="stylesheet" href="base.css" />
+    <style>
+      html,
+      body {
+        width: 1440px;
+        height: 990px;
+      }
+      body {
+        background: var(--bg0) none !important;
+      }
+      h1 {
+        margin: 20px 30px 2px;
+        font-size: 18px;
+      }
+      p.sub {
+        margin: 0 30px 14px;
+        color: var(--muted);
+      }
+      .cols {
+        display: flex;
+        gap: 46px;
+        margin: 0 30px;
+      }
+      .col {
+        width: 300px;
+      }
+      .cap {
+        font-size: 14px;
+        font-weight: 650;
+        margin-bottom: 2px;
+      }
+      .cap span {
+        display: block;
+        font-size: 12px;
+        font-weight: 400;
+        color: var(--faint);
+        height: 34px;
+      }
+      .shot {
+        width: 300px;
+        height: 700px;
+        border: 1px solid var(--border);
+        border-radius: 4px;
+        background: var(--panel) no-repeat;
+        background-size: 1440px 900px;
+        background-position: -1140px -107px;
+      }
+      table {
+        width: 100%;
+        margin-top: 10px;
+        border-collapse: collapse;
+        font-size: 12.5px;
+      }
+      td {
+        padding: 3px 0;
+        border-bottom: 1px solid var(--line);
+      }
+      td:last-child {
+        text-align: right;
+        font-weight: 600;
+      }
+      td.bad {
+        color: #b3261e;
+      }
+      td.good {
+        color: #1f7a3a;
+      }
+    </style>
+  </head>
+  <body data-states="compare">
+    <h1>Reaching four typical settings, cursor on a note (demo song, window 1440 × 900)</h1>
+    <p class="sub">Today every section is open by default; the panel shows 767 px of 3,575. “Scroll” is how far the panel has to move before the control is in view.</p>
+    <div class="cols" id="cols"></div>
+    <script>
+      const cols = [
+        {
+          title: "Today",
+          sub: "13 sections, 102 controls, one long list",
+          shot: "current-window-light.png",
+          rows: [
+            ["Beat's tuplet", "scroll 1,200 px", "bad"],
+            ["Note's bend", "scroll 1,980 px", "bad"],
+            ["Bar's time signature", "scroll 2,200 px", "bad"],
+            ["Track's tuning", "scroll 1,050 px", "bad"],
+            ["Tab presses to time sig.", "85", "bad"],
+          ],
+        },
+        {
+          title: "A · Scope tabs",
+          sub: "Note · Bar · Track · Song; opens on the cursor's level; pinned settings",
+          shot: "a-note-light.png",
+          rows: [
+            ["Beat's tuplet", "visible", "good"],
+            ["Note's bend", "visible", "good"],
+            ["Bar's time signature", "1 click (Alt+2)", ""],
+            ["Track's tuning", "1 click (Alt+3)", ""],
+            ["Tab presses to time sig.", "Alt+2, then 4", "good"],
+          ],
+        },
+        {
+          title: "B · Summary rows + search",
+          sub: "every group one line with its value; opens in place; “/” finds a setting",
+          shot: "b-summary-light.png",
+          rows: [
+            ["Beat's tuplet", "1 click", ""],
+            ["Note's bend", "1 click", ""],
+            ["Bar's time signature", "1 click", ""],
+            ["Track's tuning", "1 click", ""],
+            ["Tab presses to time sig.", "/ “time” Enter", "good"],
+          ],
+        },
+        {
+          title: "C · Compact grid",
+          sub: "two columns, selection first, duplicates of mixer and song dialog removed",
+          shot: "c-grid-light.png",
+          rows: [
+            ["Beat's tuplet", "visible", "good"],
+            ["Note's bend", "visible", "good"],
+            ["Bar's time signature", "visible", "good"],
+            ["Track's tuning", "scroll 360 px", ""],
+            ["Tab presses to time sig.", "≈ 36", ""],
+          ],
+        },
+      ];
+      const root = document.getElementById("cols");
+      for (const c of cols) {
+        const el = document.createElement("div");
+        el.className = "col";
+        el.innerHTML = `<div class="cap">${c.title}<span>${c.sub}</span></div><div class="shot" style="background-image:url('../${c.shot}')"></div><table>${c.rows
+          .map(([a, b, cls]) => `<tr><td>${a}</td><td class="${cls}">${b}</td></tr>`)
+          .join("")}</table>`;
+        root.append(el);
+      }
+    </script>
+    <script src="frame.js"></script>
+  </body>
+</html>
