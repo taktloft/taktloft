@@ -78,7 +78,7 @@ bis zum nächsten Punkt). Klicke, um einen Tempowechsel zu setzen; das Feld BPM 
 Schlägen pro Minute. Der erste Tempowechsel am Anfang des Songs kann seinen Wert ändern, aber
 nicht seine Stelle. Tempopunkte lassen sich wie die der anderen Spuren gemeinsam auswählen und bearbeiten (siehe
 unten). Es ist dasselbe Tempo, das du im
-[Inspektor](/de/getting-started/inspector/) für einen Takt eintragen kannst, der aber nur den
+[Reiter Takt des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-takt) für einen Takt eintragen kannst, der aber nur den
 Taktanfang erreicht; die Spur reicht auch in einen Takt hinein.
 
 ## Mehrere Punkte auswählen

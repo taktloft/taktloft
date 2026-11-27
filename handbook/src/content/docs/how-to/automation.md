@@ -70,7 +70,7 @@ The tempo lane shows the song's tempo changes and uses only **Step** (the tempo 
 next point) and **Linear** (a gradual change, **accelerando** or **ritardando**, up to the next
 point). Click to add a tempo change; the BPM field is the tempo in beats per minute. The first
 tempo change, at the start of the song, can change its value but not its place. Tempo points can be
-selected and edited together like those of the other lanes (see below). It is the same tempo you can type in the [inspector](/getting-started/inspector/)
+selected and edited together like those of the other lanes (see below). It is the same tempo you can type in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab)
 for a bar, which only reaches the start of a bar; the lane also reaches into a bar.
 
 ## Select several points

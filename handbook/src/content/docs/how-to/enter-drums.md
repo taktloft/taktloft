@@ -33,7 +33,7 @@ shows that track, whatever track the cursor is on, and names it. With several dr
 track, else on the first one. Choosing a track moves the score's cursor to it, in the bar the
 cursor is in, and scrolls the score there. When the cursor moves onto another drum track in the
 score, the drop-down follows it. A song without a drum track shows a hint instead: add one with
-**Add track** in the [inspector](/getting-started/inspector/).
+**Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
 
 - **Click** a cell to set a hit (at mf), click a set cell to clear it. The score changes at
   once, and each click is one undo step.
@@ -49,4 +49,4 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
 next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
 elsewhere in the same bar survive. Every hit has its own velocity, shown in the
-[inspector](/getting-started/inspector/) as the note's dynamic.
+[Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.

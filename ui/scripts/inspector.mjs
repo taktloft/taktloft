@@ -27,6 +27,13 @@ function check(name, ok, detail) {
 const settle = () => page.evaluate(() => window.taktloft.view.settled());
 const inspect = () => page.evaluate(() => window.taktloft.editorApi.inspect());
 const set = (changes) => page.evaluate((c) => window.taktloft.editorApi.set(c), changes);
+/** Opens a folded group of the Edit panel (whammy, chord, lyrics, groove). */
+const openFold = (id) =>
+  page.waitForFunction((section) => {
+    const fold = document.querySelector(`details[data-section="${section}"]`);
+    if (fold && !fold.open) fold.open = true;
+    return fold?.open === true;
+  }, id, { timeout: 5000 });
 const key = async (combo) => {
   await page.keyboard.press(combo);
   await settle();
@@ -58,7 +65,7 @@ await key("Control+z");
 
 // Bend presets and the whammy bar through the inspector's selects.
 {
-  const notes = page.locator('.inspector-section[data-section="selection.notes"]');
+  const notes = page.locator(".note-tab .edit-details");
   const bendKind = notes.locator('select[data-field="bend"]');
   await bendKind.waitFor({ timeout: 3000 });
   check("a note without a bend shows 'None'", (await bendKind.inputValue()) === "none");
@@ -83,13 +90,14 @@ await key("Control+z");
   await key("Control+z");
   check("undo takes the bend steps back", (await inspect()).notes.bendPreset === null);
 
-  const whammyKind = page.locator('.inspector-section[data-section="selection.beats"] select[data-field="whammy"]');
+  await openFold("note.whammy");
+  const whammyKind = page.locator('[data-section="note.whammy"] select[data-field="whammy"]');
   await whammyKind.waitFor({ timeout: 3000 });
   await whammyKind.selectOption("dip");
   await settle();
   let whammy = (await inspect()).beats.whammy;
   check("a whammy-bar dip of a whole tone", whammy?.kind === "dip" && whammy.amount === 100, whammy);
-  await page.locator('.inspector-section[data-section="selection.beats"] select[data-field="whammy-amount"]').selectOption("200");
+  await page.locator('[data-section="note.whammy"] select[data-field="whammy-amount"]').selectOption("200");
   await settle();
   whammy = (await inspect()).beats.whammy;
   check("its size changed to 2 tones", whammy?.kind === "dip" && whammy.amount === 200, whammy);
@@ -103,7 +111,8 @@ await key("Control+z");
 
 // Chord diagrams: the demo's first guitar writes E5 over its first beat.
 {
-  const beatsSection = page.locator('.inspector-section[data-section="selection.beats"]');
+  await openFold("note.chord");
+  const beatsSection = page.locator('[data-section="note.chord"]');
   const chordsOf = async () => (await inspect()).chords;
   let before = await chordsOf();
   info = await inspect();
@@ -190,7 +199,8 @@ await key("Control+z");
 {
   await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
   await page.evaluate(() => document.getElementById("score").focus());
-  const beatsSection = page.locator('.inspector-section[data-section="selection.beats"]');
+  await openFold("note.lyrics");
+  const beatsSection = page.locator('[data-section="note.lyrics"]');
   const syllable = beatsSection.locator(".lyric-syllable");
   await syllable.waitFor({ timeout: 5000 });
   await page.waitForFunction(() => !document.querySelector(".lyric-syllable").disabled, null, { timeout: 5000 });
@@ -231,14 +241,15 @@ await key("Control+z");
 await key("Control+z");
 
 // The panels. The inspector follows the cursor once typing pauses (120 ms, then idle time).
-await page.locator('.inspector-section[data-section="selection.bar"]').waitFor({ timeout: 3000 }).catch(() => {});
-check("the inspector shows the selection group", (await page.locator('.inspector-group[data-group="selection"]').count()) === 1);
-check("with the bar section", (await page.locator('.inspector-section[data-section="selection.bar"]').count()) === 1);
-check("the palette has the time and key signature controls", (await page.locator(".palette-select").count()) === 2);
+await page.locator('[data-section="bar.fields"]').waitFor({ timeout: 3000 }).catch(() => {});
+check("selected bars show the Edit panel's Bar tab", (await page.locator('.inspector-group[data-group="bar"]').count()) === 1);
+check("with the bar's fields", (await page.locator('[data-section="bar.fields"]').count()) === 1);
+check("and the bar actions", (await page.locator('[data-section="bar.actions"] .palette-button').count()) === 3);
+check("the time signature has presets", (await page.locator('select[data-field="time-presets"]').count()) === 1);
 
 // Repeats, endings, navigation marks and jumps through the bar section's controls.
 {
-  const bar = page.locator('.inspector-section[data-section="selection.bar"]');
+  const bar = page.locator('[data-section="bar.fields"]');
   const barInfo = async () => (await inspect()).bar;
   await bar.getByRole("button", { name: "Segno", exact: true }).click();
   await settle();
@@ -275,7 +286,8 @@ check("the palette has the time and key signature controls", (await page.locator
 
 // The groove of the cursor's section: the Groove group, its controls and undo.
 {
-  const groove = page.locator('.inspector-section[data-section="selection.groove"]');
+  await openFold("bar.groove");
+  const groove = page.locator('.inspector-section[data-section="bar.groove"]');
   const barInfo = async () => (await inspect()).bar;
   await groove.waitFor({ timeout: 3000 });
   check("the inspector has a Groove group", (await groove.count()) === 1);
@@ -284,7 +296,7 @@ check("the palette has the time and key signature controls", (await page.locator
   // Controls follow the engine's data once typing pauses; wait for what a step shows.
   const shows = (selector, value) =>
     page
-      .waitForFunction(([s, v]) => document.querySelector(`.inspector-section[data-section="selection.groove"] ${s}`)?.value === v, [selector, value], { timeout: 4000 })
+      .waitForFunction(([s, v]) => document.querySelector(`.inspector-section[data-section="bar.groove"] ${s}`)?.value === v, [selector, value], { timeout: 4000 })
       .then(() => true, () => false);
   await groove.getByLabel("Give the section a groove").check();
   await settle();
@@ -321,7 +333,7 @@ check("the palette has the time and key signature controls", (await page.locator
   check("an amount of 60 %", (await barInfo()).groove?.amount === 60, (await barInfo()).groove);
   // The bar's own triplet feel is replaced: the bar section says so.
   await set({ bar: { tripletFeel: "triplet8th" } });
-  const hint = page.locator('.inspector-section[data-section="selection.bar"] [data-field="groove-overrides"]');
+  const hint = page.locator('[data-section="bar.fields"] [data-field="groove-overrides"]');
   await hint.waitFor({ timeout: 4000 }).catch(() => {});
   check("a hint says the groove replaces the triplet feel", (await hint.count()) === 1);
   // Undo: triplet feel, amount, template, swing (twice), grid, on.
@@ -391,6 +403,7 @@ check("clicking a set cell clears it", true);
   await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), trackIndex);
   await page.evaluate(() => window.taktloft.view.selectBars(0, 1));
   await settle();
+  await openFold("bar.meter");
   const own = page.locator('[data-field="meter"]');
   await own.locator('[data-field="meter-create"]').waitFor({ timeout: 5000 });
   check("a track without its own meter offers to make one over the selected bars", (await own.locator('[data-field="meter-create"]').innerText()).includes("1") && (await own.locator('[data-field="meter-create"]').isEnabled()));
@@ -398,6 +411,11 @@ check("clicking a set cell clears it", true);
   await own.locator('[data-field="meter-numerator"]').dispatchEvent("change");
   await own.locator('[data-field="meter-denominator"]').selectOption("8");
   await own.locator('[data-field="meter-create"]').click();
+  // The selection goes with the new bars: the panel follows the cursor to the Note tab.
+  await page.waitForFunction(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab === "note", null, { timeout: 5000 });
+  check("with the selection gone, the Edit panel follows the cursor to the Note tab", true);
+  await page.click('.edit-tabs [data-tab="bar"]');
+  await openFold("bar.meter");
   await own.locator('[data-field="meter-own"]').waitFor({ timeout: 5000 });
   await settle();
   let meter = (await inspect()).meter;

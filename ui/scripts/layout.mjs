@@ -218,6 +218,45 @@ await page.waitForFunction(() => /\d/.test(document.querySelector(".lcd-tempo b"
 check(/^\d+$/.test(await page.locator(".lcd-tempo b").textContent()), "the display shows the tempo");
 check(/minor|major/.test(await page.locator(".lcd-key b").textContent()), "and the key");
 
+// ---- The track names beside the score (#95) --------------------------------------------------
+
+await page.click('#layout-switch [data-layout="studio"]');
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+await page.waitForTimeout(500);
+await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(v.x, 0); v.requestDraw(); });
+await page.waitForTimeout(300);
+const headers = () => page.evaluate(() => [...document.querySelectorAll(".track-header")].map((cell) => ({
+  track: Number(cell.dataset.track),
+  top: cell.getBoundingClientRect().top,
+  bottom: cell.getBoundingClientRect().bottom,
+  label: cell.querySelector(".track-header-label").getBoundingClientRect().top,
+  name: cell.querySelector(".track-header-name")?.textContent ?? "",
+})).sort((a, b) => a.top - b.top));
+const scoreTop = await page.evaluate(() => document.getElementById("score").getBoundingClientRect().top);
+const names = await headers();
+check(names.length >= 2 && names[0].name === "Guitar 1" && names[1].name === "Guitar 2", `the column names the tracks (${names.map((h) => h.name).join(", ")})`);
+const canvasLeft = await page.evaluate(() => {
+  const canvas = document.getElementById("score").getBoundingClientRect();
+  const column = document.querySelector(".track-headers").getBoundingClientRect();
+  return Math.round(canvas.left - column.right);
+});
+check(Math.abs(canvasLeft) <= 1, "the score starts right of the column");
+await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(v.x + 150, 60); v.requestDraw(); });
+await page.waitForTimeout(300);
+const scrolled = await headers();
+const cut = scrolled.find((h) => h.top < scoreTop && h.bottom > scoreTop + 60);
+check(cut !== undefined && Math.abs(cut.label - scoreTop - 6) <= 1, `a track whose top is scrolled out keeps its name at the top (${cut?.name})`);
+check(scrolled.every((h) => h.label <= h.bottom - 44), "no name leaves its track");
+await page.click("#view-menu-button");
+await page.click('[data-action="track-headers"]');
+await page.waitForTimeout(200);
+check((await page.locator(".track-header").count()) === 0, "the View menu hides the names");
+check(await page.evaluate(() => localStorage.getItem("trackHeaders") === "false"), "and it is remembered");
+await page.click("#view-menu-button");
+await page.click('[data-action="track-headers"]');
+await page.waitForTimeout(200);
+check((await page.locator(".track-header").count()) > 0, "and shows them again");
+
 check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
 await browser.close();
 console.log(failed === 0 ? "all passed" : `${failed} failed`);

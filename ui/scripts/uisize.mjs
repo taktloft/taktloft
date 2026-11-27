@@ -76,14 +76,15 @@ const measure = (page) =>
       statusbar: rect("#statusbar").height,
       rail: rect("#rail").width,
       tab: rect(".dv-tab").height,
-      score: rect("#score").toJSON(),
+      // The score panel (the canvas and the track names beside it, #95).
+      score: rect('.tl-panel[data-panel="score"]').toJSON(),
       dock: { width: document.getElementById("dock").clientWidth, height: document.getElementById("dock").clientHeight },
       // The areas beside the score: are they down to their minimum, across and down?
       atMinimum: (() => {
         const groups = window.taktloft.dock.api.groups.filter(
           (g) => g.api.location.type === "grid" && g.api.isVisible && !g.panels.some((p) => p.id === "score"),
         );
-        const s = rect("#score");
+        const s = rect('.tl-panel[data-panel="score"]');
         const across = groups.filter((g) => { const r = g.element.getBoundingClientRect(); return r.right <= s.left + 2 || r.left >= s.right - 2; });
         const down = groups.filter((g) => { const r = g.element.getBoundingClientRect(); return r.bottom <= s.top + 2 || r.top >= s.bottom - 2; });
         return {

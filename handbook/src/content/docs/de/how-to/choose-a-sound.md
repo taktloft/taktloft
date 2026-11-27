@@ -10,9 +10,9 @@ für jede Spur ändern.
 
 ## Wo
 
-Wähle die Spur (klick sie in der Spurliste des [Inspektors](/de/getting-started/inspector/) an
+Wähle die Spur (klick sie in der Spurliste des [Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-song) an
 oder ihr Namensband im [Mischpult](/de/getting-started/play/#spuren-mischen)), öffne den
-Abschnitt **Klang** in der Spurgruppe des Inspektors und wähle eine der Optionen. Welche du
+Abschnitt **Klang** im Reiter **Spur** des Bereichs Bearbeiten und wähle eine der Optionen. Welche du
 siehst, hängt von der Spur ab:
 
 - **Automatisch** (die Voreinstellung) zeigt, was gerade spielt. Eine Gitarre oder ein Bass

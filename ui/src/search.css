@@ -1,0 +1,179 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* The search (search.tsx): a dialog at the top of the window, over everything. Theme tokens. */
+
+.search-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  justify-content: center;
+  align-items: flex-start;
+  padding-top: 48px;
+  background: rgb(0 0 0 / 0.18);
+}
+
+.search-dialog {
+  zoom: var(--ui-zoom);
+  width: min(640px, calc(100vw - 32px));
+  max-height: calc(100vh - 96px);
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg1);
+  box-shadow: 0 24px 60px -16px rgb(0 0 0 / 0.45);
+  overflow: hidden;
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+  color: var(--muted);
+}
+
+.search-field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--text);
+  font-size: 15px;
+}
+
+.search-field kbd,
+.search-chips kbd,
+.search-result-keys {
+  padding: 0 5px;
+  border: 1px solid var(--border);
+  border-bottom-width: 2px;
+  border-radius: 4px;
+  font: 500 10.5px/16px Inter, system-ui, sans-serif;
+  color: var(--muted);
+  white-space: nowrap;
+}
+
+.search-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.search-chips button {
+  height: 24px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  background: var(--bg2);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.search-chips button[aria-pressed="true"] {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.search-results {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 4px 6px 8px;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.search-group {
+  padding: 8px 8px 3px;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--faint);
+}
+
+.search-result {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.search-result[aria-selected="true"] {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.search-result-label {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-result-label mark {
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.search-result-detail {
+  flex: none;
+  max-width: 45%;
+  overflow: hidden;
+  color: var(--muted);
+  font-size: 12px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-none {
+  margin: 0;
+  padding: 12px 16px;
+  color: var(--muted);
+}
+
+.search-help {
+  margin: 0;
+  padding: 6px 12px;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
+  font-size: 11.5px;
+}
+
+/* A setting the search went to flashes once. */
+.search-flash {
+  animation: search-flash 1.4s ease-out;
+}
+
+@keyframes search-flash {
+  0%,
+  40% {
+    background: var(--primary-soft);
+    box-shadow: 0 0 0 2px var(--primary-line);
+  }
+  100% {
+    background: transparent;
+    box-shadow: 0 0 0 2px transparent;
+  }
+}
+
+/* The start page has no song to search: the field steps aside (its place stays). */
+body[data-landing="true"] #search-open {
+  visibility: hidden;
+}

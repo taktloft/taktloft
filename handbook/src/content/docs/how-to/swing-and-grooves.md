@@ -17,9 +17,10 @@ stay straight.
 ## Give a section a groove
 
 1. Make sure the bar is in a section: put the cursor on the first bar of the block and type a
-   name into **Section name** in the inspector's **Bar** group (or use the section button of the
-   edit palette). Bars before the first section have none.
-2. Put the cursor anywhere in the section. In the inspector, open the **Groove** group.
+   name into **Section name** in the Edit panel's **Bar** tab. Bars before the first section have
+   none.
+2. Put the cursor anywhere in the section. In the Edit panel's **Bar** tab, open the folded
+   **Groove** row.
 3. Tick **Give the section a groove**. The controls below appear.
 4. Choose the **grid** (*Swing on*): **Eighths** moves the second eighth of every quarter
    note, **Sixteenths** the second sixteenth of every eighth note.
@@ -74,8 +75,8 @@ bar line; the bar templates are made for 4/4.
 
 Guitar Pro stores a fixed *triplet feel* on a bar (triplet eighths, dotted sixteenths, and so
 on), and Taktloft keeps it when it opens such a file. **A groove replaces the triplet feel of
-the bars of its section** when the song plays. The inspector says so when it happens: the
-**Bar** group shows a note under **Triplet feel**. A section without a groove plays the triplet
+the bars of its section** when the song plays. The Edit panel says so when it happens: the
+**Bar** tab shows a note under **Triplet feel**. A section without a groove plays the triplet
 feel of its bars as before.
 
 Guitar Pro files have no swing amount, so imported songs come in without grooves; give a
@@ -92,5 +93,5 @@ one refuses it instead of playing it without the groove.
 
 ## See also
 
-- [The inspector](/getting-started/inspector/)
+- [The Edit panel](/getting-started/inspector/#the-bar-tab)
 - [Arrange sections](/how-to/arrange-sections/)

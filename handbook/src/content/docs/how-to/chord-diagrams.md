@@ -18,8 +18,8 @@ less than a diagram), so the staves below move down a little.
 
 ## Put a chord on a beat
 
-1. Put the cursor on the beat and open the [inspector](/getting-started/inspector/) (<kbd>F6</kbd>).
-2. In the **Beats** section, **Chord** lists the chords of the track. Choose one, or *No chord*
+1. Put the cursor on the beat and open the [Edit panel](/getting-started/inspector/#chord-and-lyrics) (<kbd>F2</kbd>).
+2. In the Note tab, open the folded **Chord** row: **Chord** lists the chords of the track. Choose one, or *No chord*
    to take it off.
 
 Over a selection, the choice goes onto every selected beat.
@@ -27,7 +27,7 @@ Over a selection, the choice goes onto every selected beat.
 ## From the notes
 
 Press <kbd>C</kbd> with the cursor on a beat that has notes (or press **New from the notes**
-in the inspector). Taktloft
+in the Edit panel). Taktloft
 
 - names the chord from the notes that sound together (root and quality: major, m, 7, maj7, m7,
   sus2, sus4, dim, aug, 5, add9, 6, m6, 9; a seventh or ninth chord may leave out its fifth, and
@@ -43,7 +43,7 @@ thing is one undo step.
 
 ## Edit a chord
 
-With a chord on the beat, the inspector shows its editor under the **Chord** choice:
+With a chord on the beat, the **Chord** row shows its editor under the **Chord** choice:
 
 - **Name:** what is written above the staff.
 - **First fret:** the fret at the top of the diagram. At 1 the top line is the nut; higher

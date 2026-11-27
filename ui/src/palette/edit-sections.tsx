@@ -1,25 +1,34 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The edit palette's buttons (editor core): note values, dots, tuplets, rests and ties; voices;
-// dynamics; techniques; beats; bars; the clipboard. Each button runs the command its keyboard shortcut runs
-// (keymap.json), or an engine edit code with arguments. The sections are registered into the
-// palette (registry.ts); the bar group's time signature, key signature and sections come with
-// the inspector API (bar-sections.tsx).
+// The edit tiles (editor core): note values, dots, tuplets, rests and ties; voices and strums;
+// dynamics; techniques (and more of them behind More); pitch; the beat, bar and clipboard
+// actions. Each tile runs the command its keyboard shortcut runs (keymap.json), or an engine
+// edit with arguments, or a change through the inspector API. Tiles that stand for something
+// a note or beat has read it from the engine's inspection, so they show what the selection
+// has (issue #106): pressed, or "mixed" when only some of it has it; a click on a mixed tile
+// gives it to all, a second click takes it from all. The Edit panel's Note and Bar tabs
+// (inspector/note-tab.tsx) and the focus layout's edit bar (shell/focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
+import type { Changes, Inspection, Tri } from "../api";
 import type { EditorHandle } from "../editor";
+import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
 import { m } from "../i18n";
-import { registerSection } from "../shell/registry";
+import { useInspection } from "../inspector/edit-sections";
 import { shortcutLabel } from "../shortcuts";
 import { PaletteButton } from "./palette";
 
 let editor: EditorHandle | null = null;
-/** What the shell does for the palette (main.ts). */
-let hooks: { more: () => void } = { more: () => undefined };
+/** What the shell does for the tiles (main.ts): shows a refusal. */
+let hooks: { message: (error: unknown) => void } = { message: () => undefined };
 
-interface Item {
+/** What a tile stands for in the inspection: true (all), false (none), "mixed", or undefined
+ *  (nothing to show: no notes, or not a property). */
+type State = (data: Inspection) => Tri<boolean> | undefined;
+
+export interface Item {
   label: () => string;
   /** A music character (Bravura) or a short sign. */
   glyph?: string;
@@ -32,16 +41,38 @@ interface Item {
   shortcut?: string;
   /** A keymap command id, an engine edit with arguments, or something of the shell's. */
   run: string | { code: string; a?: number; b?: number; c?: number } | (() => void);
+  /** Whether the selection has it (highlighted). */
+  state?: State;
+  /** The change that gives it to the selection (true) or takes it away (false); with it a
+   *  click on a mixed tile gives it to all. Without it the tile runs `run`. */
+  set?: (on: boolean) => Changes;
 }
 
-const press = (item: Item) => () => {
+const runCommand = (item: Item) => {
   if (typeof item.run === "function") return item.run();
   if (!editor) return;
   if (typeof item.run === "string") editor.run(item.run);
   else editor.edit(item.run.code, item.run);
 };
 
-function Buttons(props: { items: Item[] }): JSX.Element {
+function press(item: Item, data: Inspection | null): void {
+  const state = data && item.state ? item.state(data) : undefined;
+  if (item.set && state !== undefined) {
+    editorApi()
+      .set(item.set(state !== true))
+      .catch((error: unknown) => hooks.message(error));
+    return;
+  }
+  runCommand(item);
+}
+
+/** A row of tiles. They read the shared inspection, so they show the selection's state. */
+export function PaletteButtons(props: { items: Item[] }): JSX.Element {
+  const data = useInspection();
+  const state = (item: Item) => {
+    const d = data();
+    return d && item.state ? item.state(d) : undefined;
+  };
   return (
     <For each={props.items}>
       {(item) => (
@@ -52,91 +83,192 @@ function Buttons(props: { items: Item[] }): JSX.Element {
           icon={item.icon}
           span={item.span}
           shortcut={shortcutLabel(item.shortcut ?? (typeof item.run === "string" ? item.run : ""))}
-          onPress={press(item)}
+          pressed={item.state ? () => state(item) === true : undefined}
+          mixed={() => state(item) === "mixed"}
+          onPress={() => press(item, data())}
         />
       )}
     </For>
   );
 }
 
+// ---- What the selection has -------------------------------------------------------------
+
+/** All, none or mixed of a Tri value, by a test. */
+const tri = <T,>(value: Tri<T> | undefined, test: (v: T) => boolean): Tri<boolean> | undefined =>
+  value === undefined ? undefined : value === "mixed" ? "mixed" : test(value);
+
+const beats = (d: Inspection) => d.beats ?? undefined;
+const notes = (d: Inspection) => d.notes ?? undefined;
+const duration = (d: Inspection) => beats(d)?.duration;
+
+const NOTE_VALUES = ["whole", "half", "quarter", "eighth", "sixteenth", "thirtySecond", "sixtyFourth"] as const;
+
 const value = (label: () => string, glyph: string, c: number): Item => ({
   label,
   glyph,
   run: { code: "SetNoteValue", c },
+  state: (d) => tri(duration(d), (v) => v.value === NOTE_VALUES[c - 2]),
+});
+
+/** A note effect that is on or off. */
+const flag = (key: "palmMute" | "letRing" | "dead" | "ghost" | "vibrato" | "hammerPull" | "tapped" | "tied" | "staccato" | "tenuto" | "bend"): Pick<Item, "state" | "set"> => ({
+  state: (d) => tri(notes(d)?.[key], (v) => v === true),
+  set: (on) => ({ noteEffects: { [key]: on } }),
 });
 
 /** Note values (one row), then what changes them: dots, tuplets, rest, tie (one row). */
 const durations: Item[] = [
-  value(() => m.paletteValueWhole(), "\uE1D2", 2),
-  value(() => m.paletteValueHalf(), "\uE1D3", 3),
-  value(() => m.paletteValueQuarter(), "\uE1D5", 4),
-  value(() => m.paletteValueEighth(), "\uE1D7", 5),
-  value(() => m.paletteValueSixteenth(), "\uE1D9", 6),
-  value(() => m.paletteValueThirtySecond(), "\uE1DB", 7),
-  value(() => m.paletteValueSixtyFourth(), "\uE1DD", 8),
-  { label: () => m.cmdDot(), text: () => "•", run: "dot" },
-  { label: () => m.paletteDoubleDot(), text: () => "••", run: { code: "ToggleDoubleDot" } },
-  { label: () => m.cmdTriplet(), text: () => "3", run: "triplet" },
-  { label: () => m.paletteQuintuplet(), text: () => "5", run: { code: "ToggleTuplet", a: 5, b: 4 } },
-  { label: () => m.paletteSeptuplet(), text: () => "7", run: { code: "ToggleTuplet", a: 7, b: 4 } },
-  { label: () => m.cmdRest(), glyph: "\uE4E5", run: "rest" },
-  // The tie as a sign: no word for it fits a seventh of the palette in every language.
-  { label: () => m.cmdTie(), text: () => "⌒", run: "tie" },
+  value(() => m.paletteValueWhole(), "", 2),
+  value(() => m.paletteValueHalf(), "", 3),
+  value(() => m.paletteValueQuarter(), "", 4),
+  value(() => m.paletteValueEighth(), "", 5),
+  value(() => m.paletteValueSixteenth(), "", 6),
+  value(() => m.paletteValueThirtySecond(), "", 7),
+  value(() => m.paletteValueSixtyFourth(), "", 8),
+  { label: () => m.cmdDot(), text: () => "•", run: "dot", state: (d) => tri(duration(d), (v) => v.dots === 1) },
+  { label: () => m.paletteDoubleDot(), text: () => "••", run: { code: "ToggleDoubleDot" }, state: (d) => tri(duration(d), (v) => v.dots === 2) },
+  { label: () => m.cmdTriplet(), text: () => "3", run: "triplet", state: (d) => tri(duration(d), (v) => v.tuplet?.[0] === 3) },
+  { label: () => m.paletteQuintuplet(), text: () => "5", run: { code: "ToggleTuplet", a: 5, b: 4 }, state: (d) => tri(duration(d), (v) => v.tuplet?.[0] === 5) },
+  { label: () => m.paletteSeptuplet(), text: () => "7", run: { code: "ToggleTuplet", a: 7, b: 4 }, state: (d) => tri(duration(d), (v) => v.tuplet?.[0] === 7) },
+  { label: () => m.cmdRest(), glyph: "", run: "rest", state: (d) => tri(beats(d)?.rest, (v) => v) },
+  // The tie as a sign: no word for it fits a seventh of the panel in every language.
+  { label: () => m.cmdTie(), text: () => "⌒", run: "tie", state: (d) => tri(notes(d)?.tied, (v) => v) },
 ];
 
+/** Voices 1–4: the cursor's voice (from the editor, not the inspection). */
 const voices: Item[] = [1, 2, 3, 4].map(
   (n): Item => ({
     label: () => ({ 1: m.cmdVoice1(), 2: m.cmdVoice2(), 3: m.cmdVoice3(), 4: m.cmdVoice4() })[n as 1 | 2 | 3 | 4],
     text: () => String(n),
     run: `voice${n}`,
+    state: () => {
+      const target = editorApi().target(true);
+      return target && "cursor" in target ? target.cursor.voice === n - 1 : undefined;
+    },
   }),
 );
 
+const stroke = (direction: "down" | "up"): Pick<Item, "state" | "set"> => ({
+  state: (d) => tri(beats(d)?.stroke, (v) => v === direction || v === `arpeggio${direction === "down" ? "Down" : "Up"}`),
+  set: (on) => ({ beatEffects: { stroke: on ? direction : null } }),
+});
+
+const strums: Item[] = [
+  { label: () => m.cmdStrokeDown(), text: () => m.paletteShortStrokeDown(), run: "strokeDown", span: 2, ...stroke("down") },
+  { label: () => m.cmdStrokeUp(), text: () => m.paletteShortStrokeUp(), run: "strokeUp", span: 2, ...stroke("up") },
+];
+
 /** Soft to loud, in two rows of four. */
-const DYNAMICS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"];
+const DYNAMICS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
 /** The dynamics' SMuFL characters (Bravura), in the order above. */
-const DYNAMIC_GLYPHS = ["\uE52A", "\uE52B", "\uE520", "\uE52C", "\uE52D", "\uE522", "\uE52F", "\uE530"];
+const DYNAMIC_GLYPHS = ["", "", "", "", "", "", "", ""];
 
 const dynamics: Item[] = DYNAMICS.map(
   (name, a): Item => ({
     label: () => m.paletteDynamic({ name }),
     glyph: DYNAMIC_GLYPHS[a],
     run: { code: "SetDynamic", a },
+    state: (d) => tri(beats(d)?.dynamic, (v) => v === name),
   }),
 );
 
-const fx = (id: string, label: () => string, text: () => string): Item => ({
+const fx = (id: string, label: () => string, text: () => string, more?: Partial<Item>): Item => ({
   label,
   text,
   run: id,
+  ...more,
 });
 
 /** Techniques, by how often a guitarist reaches for them; short words, the full name in the
  *  tooltip. */
 const effects: Item[] = [
-  fx("palmMute", () => m.cmdPalmMute(), () => m.paletteShortPalmMute()),
-  fx("letRing", () => m.cmdLetRing(), () => m.paletteShortLetRing()),
-  fx("deadNote", () => m.cmdDeadNote(), () => m.paletteShortDead()),
-  fx("ghostNote", () => m.cmdGhostNote(), () => m.paletteShortGhost()),
-  fx("hammerPull", () => m.cmdHammerPull(), () => "H / P"),
-  fx("slide", () => m.cmdSlide(), () => m.paletteShortSlide()),
-  fx("bend", () => m.cmdBend(), () => m.paletteShortBend()),
-  fx("vibrato", () => m.cmdVibrato(), () => m.paletteShortVibrato()),
-  fx("accent", () => m.cmdAccent(), () => m.paletteShortAccent()),
-  fx("harmonic", () => m.cmdHarmonic(), () => m.paletteShortHarmonic()),
-  fx("tremoloPicking", () => m.cmdTremoloPicking(), () => m.paletteShortTremolo()),
-  // Every note effect, with its kinds (slide in or out, harmonic types, ...), is in the
-  // inspector's selection group.
-  { label: () => m.paletteMoreEffects(), text: () => m.paletteShortMore(), shortcut: "panelInspector", run: () => hooks.more() },
-  { ...fx("strokeDown", () => m.cmdStrokeDown(), () => m.paletteShortStrokeDown()), span: 2 },
-  { ...fx("strokeUp", () => m.cmdStrokeUp(), () => m.paletteShortStrokeUp()), span: 2 },
+  fx("palmMute", () => m.cmdPalmMute(), () => m.paletteShortPalmMute(), flag("palmMute")),
+  fx("letRing", () => m.cmdLetRing(), () => m.paletteShortLetRing(), flag("letRing")),
+  fx("deadNote", () => m.cmdDeadNote(), () => m.paletteShortDead(), flag("dead")),
+  fx("ghostNote", () => m.cmdGhostNote(), () => m.paletteShortGhost(), flag("ghost")),
+  fx("hammerPull", () => m.cmdHammerPull(), () => "H / P", flag("hammerPull")),
+  fx("slide", () => m.cmdSlide(), () => m.paletteShortSlide(), {
+    state: (d) => tri(notes(d)?.slide, (v) => v !== "none"),
+    set: (on) => ({ noteEffects: { slide: on ? "shift" : "none" } }),
+  }),
+  fx("bend", () => m.cmdBend(), () => m.paletteShortBend(), flag("bend")),
+  fx("vibrato", () => m.cmdVibrato(), () => m.paletteShortVibrato(), flag("vibrato")),
+  fx("accent", () => m.cmdAccent(), () => m.paletteShortAccent(), {
+    state: (d) => tri(notes(d)?.accent, (v) => v !== "none"),
+    set: (on) => ({ noteEffects: { accent: on ? "accent" : "none" } }),
+  }),
+  fx("harmonic", () => m.cmdHarmonic(), () => m.paletteShortHarmonic(), {
+    state: (d) => tri(notes(d)?.harmonic, (v) => v !== null),
+    set: (on) => ({ noteEffects: { harmonic: on ? "natural" : null } }),
+  }),
+  fx("tremoloPicking", () => m.cmdTremoloPicking(), () => m.paletteShortTremolo(), {
+    state: (d) => tri(beats(d)?.tremoloPicking, (v) => v > 0),
+    set: (on) => ({ beatEffects: { tremoloPicking: on ? 1 : 0 } }),
+  }),
 ];
 
-const beats: Item[] = [
-  { label: () => m.cmdDurationShorter(), text: () => m.paletteShortShorter(), run: "durationShorter" },
-  { label: () => m.cmdDurationLonger(), text: () => m.paletteShortLonger(), run: "durationLonger" },
-  { label: () => m.cmdInsertBeat(), text: () => m.paletteShortInsert(), run: "insertBeat" },
-  { label: () => m.cmdDeleteBeat(), text: () => m.paletteShortDelete(), run: "deleteBeat" },
+/** The techniques behind More (issue #106): the rarer ones, and kinds of the common ones. */
+const moreEffects: Item[] = [
+  { label: () => m.inspectorTapped(), text: () => m.paletteShortTapped(), run: () => undefined, ...flag("tapped") },
+  { label: () => m.inspectorStaccato(), text: () => m.paletteShortStaccato(), run: () => undefined, ...flag("staccato") },
+  { label: () => m.inspectorTenuto(), text: () => m.paletteShortTenuto(), run: () => undefined, ...flag("tenuto") },
+  {
+    label: () => m.inspectorHeavyAccent(),
+    text: () => m.paletteShortHeavyAccent(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.accent, (v) => v === "heavy"),
+    set: (on) => ({ noteEffects: { accent: on ? "heavy" : "none" } }),
+  },
+  {
+    label: () => m.inspectorHarmonicArtificial(),
+    text: () => m.paletteShortArtificial(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.harmonic, (v) => v === "artificial"),
+    set: (on) => ({ noteEffects: { harmonic: on ? "artificial" : null } }),
+  },
+  {
+    label: () => m.inspectorHarmonicPinch(),
+    text: () => m.paletteShortPinch(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.harmonic, (v) => v === "pinch"),
+    set: (on) => ({ noteEffects: { harmonic: on ? "pinch" : null } }),
+  },
+  {
+    label: () => m.inspectorSlideLegato(),
+    text: () => m.paletteShortLegatoSlide(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.slide, (v) => v === "legato"),
+    set: (on) => ({ noteEffects: { slide: on ? "legato" : "none" } }),
+  },
+  {
+    label: () => m.inspectorBendPreBend(),
+    text: () => m.paletteShortPreBend(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.bendPreset, (v) => v !== null && v.kind === "preBend"),
+    set: (on) => ({ noteEffects: { bendPreset: on ? { kind: "preBend", amount: 100 } : null } }),
+  },
+  {
+    label: () => m.inspectorBendRelease(),
+    text: () => m.paletteShortRelease(),
+    run: () => undefined,
+    state: (d) => tri(notes(d)?.bendPreset, (v) => v !== null && v.kind === "release"),
+    set: (on) => ({ noteEffects: { bendPreset: on ? { kind: "release", amount: 100 } : null } }),
+  },
+  {
+    label: () => m.inspectorWhammyDive(),
+    text: () => m.paletteShortWhammy(),
+    run: () => undefined,
+    state: (d) => tri(beats(d)?.whammy, (v) => v !== null && v.kind === "dive"),
+    set: (on) => ({ beatEffects: { whammy: on ? { kind: "dive", amount: 100 } : null } }),
+  },
+  {
+    label: () => m.inspectorWhammyDip(),
+    text: () => m.paletteShortDip(),
+    run: () => undefined,
+    state: (d) => tri(beats(d)?.whammy, (v) => v !== null && v.kind === "dip"),
+    set: (on) => ({ beatEffects: { whammy: on ? { kind: "dip", amount: 100 } : null } }),
+  },
 ];
 
 /** Moving notes between strings and transposing them (#115), in up/down pairs. */
@@ -149,22 +281,35 @@ const pitch: Item[] = [
   { label: () => m.cmdOctaveDown(), text: () => m.paletteShortOctaveDown(), run: "octaveDown" },
 ];
 
-const bars: Item[] = [
+/** The Note tab's actions: beats and the clipboard (undo and redo are in the toolbar). */
+const noteActions: Item[] = [
+  { label: () => m.cmdInsertBeat(), text: () => m.paletteShortBeatInsert(), run: "insertBeat" },
+  { label: () => m.cmdDeleteBeat(), text: () => m.paletteShortBeatDelete(), run: "deleteBeat" },
+  { label: () => m.cmdCopy(), icon: "copy", run: "copy" },
+  { label: () => m.cmdCut(), icon: "scissors", run: "cut" },
+  { label: () => m.cmdPaste(), icon: "clipboard-paste", run: "paste" },
+];
+
+/** Paste with options, behind the paste tile's ▾. */
+const pasteMore: Item[] = [
+  { label: () => m.cmdPasteInsert(), icon: "clipboard-plus", run: "pasteInsert" },
+  { label: () => m.cmdPasteMerge(), icon: "merge", run: "pasteMerge" },
+  { label: () => m.cmdPasteSpecial(), icon: "clipboard-list", run: "pasteSpecial" },
+];
+
+const shorterLonger: Item[] = [
+  { label: () => m.cmdDurationShorter(), text: () => "−", run: "durationShorter" },
+  { label: () => m.cmdDurationLonger(), text: () => "+", run: "durationLonger" },
+];
+
+const barActions: Item[] = [
   { label: () => m.cmdInsertBar(), text: () => m.paletteShortInsert(), run: "insertBar" },
   { label: () => m.cmdDeleteBar(), text: () => m.paletteShortDelete(), run: "deleteBar" },
   { label: () => m.cmdDuplicate(), text: () => m.paletteShortDuplicate(), run: "duplicate" },
 ];
 
-const other: Item[] = [
-  { label: () => m.cmdCopy(), icon: "copy", run: "copy" },
-  { label: () => m.cmdCut(), icon: "scissors", run: "cut" },
-  { label: () => m.cmdPaste(), icon: "clipboard-paste", run: "paste" },
-  { label: () => m.cmdPasteInsert(), icon: "clipboard-plus", run: "pasteInsert" },
-  { label: () => m.cmdPasteMerge(), icon: "merge", run: "pasteMerge" },
-  { label: () => m.cmdPasteSpecial(), icon: "clipboard-list", run: "pasteSpecial" },
-  { label: () => m.cmdUndo(), icon: "undo-2", run: "undo" },
-  { label: () => m.cmdRedo(), icon: "redo-2", run: "redo" },
-];
+/** The tile groups, by name, for the Note and Bar tabs. */
+export const TILES = { durations, voices, strums, dynamics, effects, moreEffects, pitch, noteActions, pasteMore, shorterLonger, barActions };
 
 /** The few tools the focus layout's edit bar offers (shell/focus.tsx): the common note
  *  values, dot, triplet, rest and tie, and the techniques a guitarist types most. */
@@ -178,32 +323,10 @@ export function focusItems(): Item[][] {
   ];
 }
 
-export { Buttons as PaletteButtons, type Item as PaletteItem };
+export type { Item as PaletteItem };
 
-let registered = false;
-
-/** Registers the palette's sections; `handle` runs what the buttons ask for, `shell.more`
- *  shows every note effect (the inspector). */
-export function registerEditPalette(handle: EditorHandle, shell?: { more: () => void }): void {
+/** Gives the tiles the editor (`handle` runs the commands) and a way to show a refusal. */
+export function registerEditPalette(handle: EditorHandle, shell?: { message: (error: unknown) => void }): void {
   editor = handle;
   if (shell) hooks = shell;
-  if (registered) return;
-  registered = true;
-  const add = (id: string, group: string, order: number, items: Item[]) =>
-    registerSection({
-      id,
-      host: "palette",
-      group,
-      order,
-      title: () => id,
-      component: () => <Buttons items={items} />,
-    });
-  add("edit.durations", "durations", 10, durations);
-  add("edit.voices", "voice", 10, voices);
-  add("edit.dynamics", "dynamics", 10, dynamics);
-  add("edit.effects", "effects", 10, effects);
-  add("edit.beats", "beat", 10, beats);
-  add("edit.pitch", "pitch", 10, pitch);
-  add("edit.bars", "bar", 10, bars);
-  add("edit.other", "other", 10, other);
 }

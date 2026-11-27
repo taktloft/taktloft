@@ -62,8 +62,8 @@ Ein Einfügen ist ein Rückgängig-Schritt.
 
 ## Inhalte einfügen
 
-<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> (auch die Schaltfläche mit der Liste in der
-Bearbeitungspalette) öffnet einen Dialog mit allem, was ein einfaches Einfügen nicht sagen kann.
+<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>M</kbd> (auch **▾** neben Einfügen im Reiter Note
+des Bereichs Bearbeiten) öffnet einen Dialog mit allem, was ein einfaches Einfügen nicht sagen kann.
 <kbd>Tab</kbd> springt durch die Felder, <kbd>Eingabe</kbd> fügt ein, <kbd>Esc</kbd> bricht ab.
 Taktloft merkt sich deine Wahl, bis du das Fenster schließt.
 

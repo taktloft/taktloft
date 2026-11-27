@@ -15,7 +15,7 @@ Drücke <kbd>Strg</kbd>+<kbd>N</kbd> oder klicke auf **Neu** (den Knopf mit dem 
 links in der Transportleiste, neben dem Ordner-Knopf), auf der Startseite auf **Neuer Song** oder
 auf **+** am Ende der Tabs: Alle vier tun dasselbe. Der neue Song hat
 eine Gitarrenspur in Standardstimmung, 16 leere Takte im 4/4-Takt mit 120 Schlägen pro Minute
-und keinen Titel; sein Tab heißt **Unbenannt**, bis du ihm im [Inspektor](/de/getting-started/inspector/)
+und keinen Titel; sein Tab heißt **Unbenannt**, bis du ihm im [Reiter Song des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-song)
 einen Titel gibst oder ihn speicherst. Der Cursor wartet auf der obersten Saite des ersten
 Takts: tippe einen Bund, um anzufangen.
 

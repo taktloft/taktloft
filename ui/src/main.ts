@@ -24,9 +24,8 @@ import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./inspector/bendeditor";
 import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
-import { registerBarPalette } from "./palette/bar-sections";
 import { registerEditPalette } from "./palette/edit-sections";
-import { resolve } from "./input";
+import { commandById, resolve } from "./input";
 import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
 import { installSession } from "./session";
@@ -52,17 +51,19 @@ import {
   toggleSettingsDialog,
 } from "./settings";
 import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts";
-import { inspectorPanel } from "./inspector/inspector";
+import { type EditTab, inspectorPanel, installEditKeys, showEditTab } from "./inspector/inspector";
+import { installSearch } from "./search";
+import { registerNoteTab } from "./inspector/note-tab";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
-import { palettePanel } from "./palette/palette";
-import { installShortcuts } from "./shell/commands";
+import { focusCycle, installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
 import { syncWindows } from "./shell/popout";
-import { registerPanel, registerSection } from "./shell/registry";
+import { panelDefinitions, registerPanel, registerSection } from "./shell/registry";
 import { ViewMenu } from "./shell/viewmenu";
 import { FocusTools, installLayoutMode, LayoutSwitch } from "./shell/focus";
+import { installTrackHeaders } from "./trackheaders";
 import { Rail } from "./shell/rail";
 import { iconSvg, setIconButton } from "./icon";
 import { Lcd } from "./lcd";
@@ -157,6 +158,12 @@ const keyOf = (id: string) => shortcutLabel(id) || m.shortcutNone();
 
 /** The texts that name keys: the user can change the keys (shortcuts.ts), so they follow. */
 function showShortcutTexts(): void {
+  const searchKey = shortcutLabel("search");
+  document.getElementById("search-key")!.textContent = searchKey;
+  document.getElementById("search-key")!.hidden = searchKey === "";
+  const searchOpen = document.getElementById("search-open")!;
+  searchOpen.title = searchKey ? `${m.cmdSearch()} (${searchKey})` : m.cmdSearch();
+  searchOpen.setAttribute("aria-label", m.cmdSearch());
   document.getElementById("hint")!.textContent = m.hint({
     rest: keyOf("rest"),
     tie: keyOf("tie"),
@@ -239,7 +246,6 @@ const app = createAppStore(transport, actions, inserts, {
   scoreSize: loadScoreSize(),
 });
 
-registerPanel(palettePanel);
 registerPanel(inspectorPanel);
 registerPanel(mixerPanel);
 registerPanel(overviewPanel);
@@ -273,6 +279,16 @@ installScoreScrolling(view);
 
 // Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
+// The track names beside the score (issue #95).
+installTrackHeaders(canvas.parentElement!, view, {
+  onSelect: (track) => {
+    app.actions.selectTrack(track);
+    showEditTab("track");
+    canvas.focus();
+  },
+  narrow: () => layout.mode() === "focus",
+  resize: () => view.resize(),
+});
 render(() => createComponent(ViewMenu, { dock, app, layout }), document.getElementById("view-controls")!);
 render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);
 render(() => createComponent(Rail, { dock, app }), document.getElementById("rail")!);
@@ -1054,9 +1070,54 @@ const editor = installEditor(view, transport, {
       });
   },
 });
-// "More…" in the palette's techniques: the inspector, whose selection group has every effect.
-registerEditPalette(editor, { more: () => dock.show("inspector", true) });
-registerBarPalette();
+// The Edit panel's tiles run the editor's commands; a refused change shows why.
+registerEditPalette(editor, {
+  message: (error) => {
+    if (error instanceof ProblemError) showMessage(editProblemText(error.problem, error.detail));
+    else showMessage(m.error({ message: String(error) }));
+  },
+});
+registerNoteTab();
+installEditKeys(dock);
+// The search in the title bar (Ctrl+K, issue #99).
+document.getElementById("search-icon")!.innerHTML = iconSvg("search");
+document.getElementById("search-hint")!.textContent = m.searchTitleHint();
+const PANEL_COMMANDS = new Map(panelDefinitions().filter((d) => d.shortcut).map((d) => [d.shortcut!, d.id]));
+const EDIT_TAB_COMMANDS: Record<string, EditTab> = { editTabNote: "note", editTabBar: "bar", editTabTrack: "track", editTabSong: "song", panelPalette: "note" };
+installSearch(document.getElementById("search-open")!, {
+  app,
+  canRun: (id) =>
+    PANEL_COMMANDS.has(id) || id in EDIT_TAB_COMMANDS || ["focusLayout", "panelNext", "panelPrevious"].includes(id) || (commandById(id)?.kind ?? "digit") !== "digit",
+  runCommand: (id) => {
+    const tab = EDIT_TAB_COMMANDS[id];
+    if (tab) {
+      showEditTab(tab);
+      dock.show("inspector", true);
+    } else if (PANEL_COMMANDS.has(id)) dock.show(PANEL_COMMANDS.get(id)!, true);
+    else if (id === "focusLayout") layout.toggle();
+    else if (id === "panelNext" || id === "panelPrevious") focusCycle(dock, app, id === "panelNext" ? 1 : -1);
+    else {
+      canvas.focus();
+      editor.run(id);
+    }
+  },
+  showPanel: (id) => dock.show(id, true),
+  showEditPanel: () => {
+    if (!dock.isVisible("inspector")) dock.show("inspector", false);
+  },
+  panelElement: (id) => dock.elementOf(id),
+  focusPreference: (id) => focusSetting(id),
+  goTo: (track, bar) => {
+    if (!editorApi().goTo(track, bar)) {
+      void app.actions.showTracks(null).then(() => editorApi().goTo(track, bar));
+    }
+    canvas.focus();
+  },
+  cursorAt: () => editorApi().cursorAt(),
+  barCount: () => view.system?.masterBars.length ?? 0,
+  sections: () => view.system?.sections ?? [],
+  lyrics: () => transport.lyrics(),
+});
 setEditorApi(createEditorApi(view, transport, editor));
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
 render(() => createComponent(FocusTools, { app, layout }), document.getElementById("focus-holder")!);

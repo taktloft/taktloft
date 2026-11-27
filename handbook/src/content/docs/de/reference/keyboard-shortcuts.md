@@ -93,7 +93,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>D</kbd> | Die ausgewählten Takte hinter dem letzten verdoppeln, in allen Spuren ([Mehr](/de/how-to/arrange-sections/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>D</kbd> | Das Schlagzeug-Raster zeigen und fokussieren ([Mehr](/de/how-to/enter-drums/)) |
 
-## In der Spurliste (Inspektor)
+## In der Spurliste (Bearbeiten, Reiter Song)
 
 | Tasten | Was sie tun |
 |---|---|
@@ -120,25 +120,30 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>F2</kbd> | Die Bearbeitungspalette zeigen und fokussieren; fokussieren, wenn sie sichtbar ist; ausblenden, wenn sie den Fokus hat ([Mehr](/de/getting-started/panels/)) |
-| <kbd>F6</kbd> | Dasselbe für den Inspektor ([Mehr](/de/getting-started/panels/)) |
+| <kbd>F2</kbd> | Den Bereich Bearbeiten mit dem Reiter Note zeigen und fokussieren; ausblenden, wenn er dort den Fokus hat ([Mehr](/de/getting-started/panels/)) |
+| <kbd>F6</kbd> | Den Bereich Bearbeiten zeigen und fokussieren; fokussieren, wenn er sichtbar ist; ausblenden, wenn er den Fokus hat ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F8</kbd> | Dasselbe für das Mischpult ([Mehr](/de/getting-started/panels/)) |
 | <kbd>F9</kbd> | Dasselbe für die Spurübersicht ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>,</kbd> | Die Einstellungen zeigen und fokussieren; ausblenden, wenn sie den Fokus haben ([Mehr](/de/getting-started/settings/)) |
 | <kbd>F4</kbd> | Dasselbe für die Automationsspuren ([Mehr](/de/how-to/automation/)) |
+| <kbd>Umschalt</kbd>+<kbd>F1</kbd> | Bearbeiten: Reiter Note ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Umschalt</kbd>+<kbd>F2</kbd> | Bearbeiten: Reiter Takt ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Umschalt</kbd>+<kbd>F3</kbd> | Bearbeiten: Reiter Spur ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Umschalt</kbd>+<kbd>F4</kbd> | Bearbeiten: Reiter Song ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Strg</kbd>+<kbd>K</kbd> | Befehle, Einstellungen, Takte, Abschnitte, Spuren und Liedtext durchsuchen ([Mehr](/de/getting-started/search/)) |
 | <kbd>F7</kbd> | Zwischen der Studio-Ansicht und der Fokus-Ansicht wechseln ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>F6</kbd> | Den Fokus zum nächsten Bereich verschieben, die Partitur eingeschlossen ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>F6</kbd> | Den Fokus zum vorigen Bereich verschieben ([Mehr](/de/getting-started/panels/)) |
 | <kbd>Esc</kbd> | In einem Bereich: zurück zur Partitur ([Mehr](/de/getting-started/panels/)) |
 
-## In der Bearbeitungspalette
+## In den Kacheln des Bereichs Bearbeiten
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Nächste oder vorige Gruppe von Tasten ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Tasten einer Gruppe wechseln ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Eingabe</kbd> | Die Taste drücken ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Tab</kbd>, <kbd>Umschalt</kbd>+<kbd>Tab</kbd> | Nächste oder vorige Gruppe von Tasten ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Pos1</kbd>, <kbd>Ende</kbd> | Zwischen den Tasten einer Gruppe wechseln ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Eingabe</kbd> | Die Taste drücken ([Mehr](/de/getting-started/inspector/)) |
+| <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/getting-started/inspector/)) |
 
 ## Im Schlagzeug-Raster
 

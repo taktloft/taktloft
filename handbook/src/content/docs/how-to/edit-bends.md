@@ -5,7 +5,7 @@ title: Edit bends
 description: Shape a bend or the whammy bar point by point in the bend editor.
 ---
 
-The <kbd>B</kbd> key and the inspector's **Bend** list give a note one of the common bends. For
+The <kbd>B</kbd> key and the **Bend** list in the Edit panel's Note tab give a note one of the common bends. For
 any other shape, a bend that goes up, comes back and goes up again, a slow quarter-tone bend at
 the end of a long note, use the **bend editor**. It works like Guitar Pro's Bend window.
 
@@ -14,7 +14,7 @@ the end of a long note, use the **bend editor**. It works like Guitar Pro's Bend
 Put the cursor on a note, or select several notes, then:
 
 - press <kbd>Shift</kbd>+<kbd>B</kbd>, or
-- click **Edit bend…** under the **Bend** list in the inspector's **Notes** section.
+- click **Edit bend…** beside the **Bend** list in the **Details** of the Edit panel's Note tab.
 
 The editor opens with the note's bend; a note without one starts with a plain bend of one
 whole tone. If the selected notes have different bends, the editor says so, and **Apply** gives
@@ -75,5 +75,5 @@ The graph has the focus when the editor opens.
 ## The whammy bar
 
 The whammy bar belongs to a beat and moves all its notes. **Edit whammy bar…** in the
-inspector's **Beats** section opens the same editor for it. Its graph goes from 3 tones down to
+folded **Whammy bar** row of the Note tab opens the same editor for it. Its graph goes from 3 tones down to
 one tone up, and its presets are *Dive*, *Dip*, *Hold* and *Release*.

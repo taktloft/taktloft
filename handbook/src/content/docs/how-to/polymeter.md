@@ -27,7 +27,7 @@ Pro can't write that. Taktloft can: a track gets its **own meter** for a range o
 
 1. Click a bar of the track, or select the bars it should cover (<kbd>Shift</kbd>+<kbd>click</kbd>).
    The selection is whole master bars even if you only picked some notes.
-2. In the inspector, open the **Bar** group. At the top is **Meter of this track**.
+2. In the Edit panel's **Bar** tab, open **Meter of this track** (folded, at the bottom).
 3. Choose the time signature of the new bars (for instance 7 / 8).
 4. Press **Own meter over bars … to …**.
 

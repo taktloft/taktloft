@@ -1,0 +1,160 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The Edit panel (issues #99 and #106): the tabs, the Note tab's tiles showing what the
+// selected notes have (pressed, mixed), More and Less in place, the tab following the cursor,
+// F2 and Shift+F1…F4, and the focus layout's More… popover. Needs `tools/devserver` with the
+// demo song (it edits the song: restart the devserver before other tests).
+//
+//   node scripts/editpanel.mjs [URL]
+
+import { chromium } from "playwright-core";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const browser = await chromium.launch({
+  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
+});
+const context = await browser.newContext({ viewport: { width: 1440, height: 900 } });
+await context.addInitScript(() => {
+  if (!sessionStorage.getItem("editpanel-test")) {
+    localStorage.clear();
+    sessionStorage.setItem("editpanel-test", "1");
+  }
+});
+const page = await context.newPage();
+const errors = [];
+page.on("pageerror", (e) => errors.push(e.message));
+const address = new URL(url);
+address.searchParams.set("demo", "");
+await page.goto(address.href);
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+
+let failed = 0;
+function check(ok, what, detail) {
+  console.log(`${ok ? "ok  " : "FAIL"} ${what}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
+  if (!ok) failed++;
+}
+const settle = () => page.evaluate(() => window.taktloft.view.settled());
+const inspect = () => page.evaluate(() => window.taktloft.editorApi.inspect());
+const tab = () => page.evaluate(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab);
+const tile = (label) => page.locator(`.note-tab .palette-button[aria-label="${label}"]`);
+/** Waits until a tile shows a state ("true", "false", "mixed"); the panel catches up when typing pauses. */
+const shows = (label, state) =>
+  page
+    .waitForFunction(
+      ([l, s]) => document.querySelector(`.note-tab .palette-button[aria-label="${l}"]`)?.getAttribute("aria-pressed") === s,
+      [label, state],
+      { timeout: 4000 },
+    )
+    .then(() => true, () => false);
+
+// ---- The panel and its tabs -----------------------------------------------------------------
+
+check((await page.locator(".dv-tab", { hasText: "Edit" }).count()) === 1, "the Edit panel is docked");
+check((await page.locator('.edit-tabs [role="tab"]').count()) === 4, "with four tabs");
+check(!(await page.evaluate(() => window.taktloft.dock.api.getPanel("palette"))), "and no edit palette beside it");
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 });
+check((await tab()) === "note", "a note under the cursor: the Note tab");
+check((await page.locator(".edit-crumbs").textContent()).startsWith("Guitar 1"), "the breadcrumb names the track", await page.locator(".edit-crumbs").textContent());
+
+// ---- What the note has ----------------------------------------------------------------------
+
+const info = await inspect();
+check(await shows("Dynamic mf", info.beats.dynamic === "mf" ? "true" : "false"), "the dynamic tile shows the beat's dynamic");
+check(await shows("Palm mute", "false"), "palm mute is off");
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("p");
+await settle();
+check(await shows("Palm mute", "true"), "P: the palm mute tile is pressed");
+await tile("Palm mute").click();
+await settle();
+check((await inspect()).notes.palmMute === false, "a click on the pressed tile takes it away");
+check(await shows("Palm mute", "false"), "and the tile is no longer pressed");
+
+// Two bars, palm mute on one note only: mixed; a click gives it to all.
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("p");
+await settle();
+await page.evaluate(() => window.taktloft.view.selectBars(0, 0));
+await page.waitForFunction(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab === "bar", null, { timeout: 4000 }).catch(() => undefined);
+check((await tab()) === "bar", "whole bars selected: the panel follows to the Bar tab");
+await page.click('.edit-tabs [data-tab="note"]');
+check(await shows("Palm mute", "mixed"), "some of the notes palm-muted: the tile is mixed");
+check((await page.locator(".edit-crumbs").textContent()).includes("beats"), "the breadcrumb counts the beats", await page.locator(".edit-crumbs").textContent());
+await tile("Palm mute").click();
+await settle();
+check((await inspect()).notes.palmMute === true, "a click on a mixed tile gives it to all");
+await page.keyboard.press("Control+z");
+await settle();
+await page.keyboard.press("Control+z");
+await settle();
+
+// ---- More and Less (#106) -------------------------------------------------------------------
+
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await settle();
+const more = page.locator('.note-tab .palette-group[data-group="effects"] .palette-button[aria-expanded]');
+check((await more.getAttribute("aria-expanded")) === "false", "More… is closed at first");
+const before = await page.locator('.note-tab .palette-group[data-group="effects"] .palette-button').count();
+await more.click();
+const after = await page.locator('.note-tab .palette-group[data-group="effects"] .palette-button').count();
+check(after > before + 8 && (await more.getAttribute("aria-expanded")) === "true", `More… opens the other techniques in place (${before} -> ${after} tiles)`);
+check((await more.getAttribute("aria-label")) === "Fewer techniques", "and becomes Less…");
+check(await page.evaluate(() => localStorage.getItem("editMoreTechniques") === "true"), "Taktloft remembers it is open");
+await tile("Staccato").click();
+await settle();
+check((await inspect()).notes.staccato === true, "a technique behind More works");
+await page.keyboard.press("Control+z");
+await settle();
+await more.click();
+check((await more.getAttribute("aria-expanded")) === "false", "Less… closes them");
+
+// ---- Details: only what matters --------------------------------------------------------------
+
+check((await page.locator('.edit-details [role="group"][aria-label="Slide"]').count()) === 0, "no slide row without a slide");
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("s");
+await settle();
+await page.locator('.edit-details [role="group"][aria-label="Slide"]').waitFor({ timeout: 4000 }).catch(() => undefined);
+check((await page.locator('.edit-details [role="group"][aria-label="Slide"]').count()) === 1, "a slide shows its kind (shift or legato)");
+await page.keyboard.press("Control+z");
+await settle();
+
+// ---- Keys -----------------------------------------------------------------------------------
+
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("Shift+F4");
+check((await tab()) === "song", "Shift+F4: the Song tab");
+check(await page.evaluate(() => document.activeElement?.id === "score"), "and the score keeps the focus");
+await page.keyboard.press("F2");
+await settle();
+check((await tab()) === "note", "F2: the Note tab");
+check(await page.evaluate(() => document.activeElement?.closest(".tl-panel")?.dataset.panel === "inspector"), "with the focus in the panel");
+await page.keyboard.press("F2");
+check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 0, "F2 again hides it");
+await page.keyboard.press("F2");
+check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 1, "and shows it again");
+
+// ---- The focus layout's More… ---------------------------------------------------------------
+
+await page.click('#layout-switch [data-layout="focus"]');
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await settle();
+const focusMore = page.locator(".focus-edit .palette-button[aria-expanded]");
+check((await focusMore.count()) === 1, "the focus layout's edit bar has More…");
+await focusMore.click();
+await page.locator(".focus-note").waitFor({ timeout: 3000 }).catch(() => undefined);
+check((await page.locator(".focus-note .note-tab .palette-group").count()) >= 4, "it opens the Note tab as a popover");
+check((await page.evaluate(() => document.body.dataset.layout)) === "focus", "without leaving the focus layout");
+await page.locator(".focus-note .palette-toolbar").first().focus();
+await page.keyboard.press("Escape");
+check((await page.locator(".focus-note").count()) === 0, "Esc closes it");
+await page.click('#layout-switch [data-layout="studio"]');
+
+check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
+await browser.close();
+console.log(failed === 0 ? "all passed" : `${failed} failed`);
+process.exit(failed === 0 ? 0 : 1);

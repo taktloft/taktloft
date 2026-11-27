@@ -12,7 +12,7 @@ import type { DockviewApi, SerializedDockview, SerializedGridObject } from "dock
 
 export const LAYOUT_KEY = "layout";
 /** Raised when the default layout changes in a way a saved one must not survive. */
-export const LAYOUT_VERSION = 3;
+export const LAYOUT_VERSION = 4;
 
 interface SavedLayout {
   version: number;

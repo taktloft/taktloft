@@ -134,7 +134,7 @@ console of a DAW such as Studio One. From top to bottom, a strip has:
 - The level as a number. **Click it and type** an exact value in decibels (for example
   <kbd>-3.5</kbd>), then press <kbd>Enter</kbd>; <kbd>Esc</kbd> cancels.
 - The **name tape** at the foot shows the track's icon and name. Click it to choose the track
-  for the [inspector](/getting-started/inspector/).
+  for the [Edit panel's Track tab](/getting-started/inspector/#the-track-tab).
 
 While the song plays, each strip also shows a **level meter** beside its fader, lined up with
 the fader's scale: green up to −18 dB (below full scale), yellow up to −3 dB and red above. The
@@ -186,7 +186,7 @@ rack near the top of each strip in the [mixer](#mix-the-tracks):
 - Plugin windows open separately from the Taktloft window. Close one with its own close
   button. <kbd>Esc</kbd> closes the search or the list; the focus goes back to the rack.
 
-The inspector's **Master effects** section has the same list for the master.
+The **Master effects** section of the Edit panel's **Song** tab has the same list for the master.
 
 You can add, remove, reorder and bypass plugins while the song plays; the change is heard
 at once. A reverb or delay keeps ringing for a moment after you press **Pause**.
@@ -228,8 +228,8 @@ the same sample. It knows half-open hi-hats, rim shots and cymbal chokes
 which the kit doesn't have, keep the General MIDI sounds. Every other instrument plays with
 General MIDI sounds from the free *MuseScore General* SoundFont, which comes with the
 installers. You can change the sound of any track, also to an *instrument plugin* (a
-synthesizer, or a drum plugin such as EZdrummer) with its own window, in the inspector's
-**Sound** section; the choice is saved with the song ([Choose a sound for a
+synthesizer, or a drum plugin such as EZdrummer) with its own window, in the **Sound** section
+of the Edit panel's **Track** tab; the choice is saved with the song ([Choose a sound for a
 track](/how-to/choose-a-sound/), [Install free instruments](/how-to/install-free-instruments/)).
 Effect plugins can be added
 ([Add plugins](#add-plugins-effects)). If you built Taktloft from source, put the

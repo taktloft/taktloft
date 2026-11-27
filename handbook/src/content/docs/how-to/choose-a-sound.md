@@ -10,9 +10,9 @@ any track.
 
 ## Where
 
-Choose the track (click it in the [inspector's](/getting-started/inspector/) track list or its
+Choose the track (click it in the [Edit panel's](/getting-started/inspector/#the-song-tab) track list or its
 name tape in the [mixer](/getting-started/play/#mix-the-tracks)), open the **Sound** section
-in the inspector's track group, and pick one of the options. Which options you see depends on
+in the Edit panel's **Track** tab, and pick one of the options. Which options you see depends on
 the track:
 
 - **Automatic** (the default) shows what it plays now. A guitar or bass plays with Taktloft's

@@ -11,7 +11,7 @@ Click the gear button at the right end of the title bar, or press <kbd>Ctrl</kbd
 to open the settings. They open as a window floating over Taktloft. The gear closes them again,
 as does the **×** on their tab; <kbd>Ctrl</kbd>+<kbd>,</kbd> moves the focus into them if they
 are open, and closes them if the focus is already there (as the panel keys do).
-The settings are a panel like the mixer or the inspector: drag their tab to an edge of the
+The settings are a panel like the mixer or the Edit panel: drag their tab to an edge of the
 score to dock them there, or use **View** → **Move to** ([Move a panel](/getting-started/panels/#move-a-panel)).
 On the start page, where no panels are shown, they open as a dialog instead.
 
@@ -52,7 +52,7 @@ for OK keep their meaning whatever you choose.
 
 ## Interface size
 
-Scales the title bar, the transport, the rail, the panels (such as the inspector and the mixer), the messages and the status bar, from
+Scales the title bar, the transport, the rail, the panels (such as the Edit panel and the mixer), the messages and the status bar, from
 90 % to 200 %. Choose a larger size on a 4K screen or if you sit far from the screen. The
 score is not affected; it has its own size (below).
 
@@ -71,6 +71,12 @@ horizontal view and the page view use it. Changing the setting zooms the open so
 Taktloft draws the score sharply on screens with a high pixel density, and follows the scale
 factor of your operating system on its own.
 
+## Track names beside the score
+
+Shows the column with the track names at the left of the score
+([Track names](/getting-started/views/#track-names)). On by default; the **View** menu has the
+same switch.
+
 ## Playback
 
 - **Metronome volume**: the same slider as the small one next to the metronome in the
@@ -85,7 +91,7 @@ and Taktloft starts with the values from the settings again next time.
 ## Keyboard shortcuts
 
 Every keyboard shortcut of Taktloft is listed here, grouped by where it works (in the score,
-for the panels, in the track list, the mixer, the edit palette and the drum grid), each with
+for the panels, in the track list, the mixer, the Edit panel's tiles and the drum grid), each with
 its keys. Type in the search field to find a command by its name or by its key, such as
 `loop` or `ctrl+s`.
 
@@ -112,11 +118,11 @@ can't be shortcuts, and Taktloft tells you why when you press them:
 - <kbd>Tab</kbd> without <kbd>Ctrl</kbd>, which moves between controls.
 - The digits <kbd>0</kbd> … <kbd>9</kbd>, which type fret numbers.
 
-The keys that move inside a list, the mixer, the edit palette or the drum grid (the arrows,
+The keys that move inside a list, the mixer, the Edit panel's tiles or the drum grid (the arrows,
 <kbd>Enter</kbd>, <kbd>Esc</kbd>, <kbd>Tab</kbd>) are shown for reference and can't be
 changed: they work as in every other app, and screen readers rely on them.
 
-Everything that names a key shows yours: the tooltips, the edit palette, the **View** menu, the
+Everything that names a key shows yours: the tooltips, the Edit panel, the **View** menu, the
 hint in the status bar and the start page. The
 [keyboard shortcut reference](/reference/keyboard-shortcuts/) in this handbook lists the
 default keys.

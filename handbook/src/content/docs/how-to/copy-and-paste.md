@@ -60,8 +60,8 @@ A paste is one undo step.
 
 ## Paste special
 
-<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> (also the clipboard button with the list in the
-edit palette) opens a dialog with everything a plain paste can't say. <kbd>Tab</kbd> moves
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>M</kbd> (also **▾** beside paste in the Edit panel's
+Note tab) opens a dialog with everything a plain paste can't say. <kbd>Tab</kbd> moves
 through the fields, <kbd>Enter</kbd> pastes, <kbd>Esc</kbd> cancels. Taktloft remembers what you
 chose until you close the window.
 

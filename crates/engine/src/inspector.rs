@@ -269,6 +269,46 @@ fn track_of(score: &Score, staff: Id) -> Option<(usize, &Track)> {
 }
 
 impl Engine {
+    /// The song's lyrics for the search (issue #99): per track, master bar and lyric line, the
+    /// text sung in that bar, its syllables joined into words (a syllable ending in `-` runs on
+    /// into the next one, `_` only extends the one before). JSON:
+    /// `[{"track": 0, "bar": 2, "line": 0, "text": "Up the stairs to the loft we go,"}, …]`,
+    /// in track, bar and line order. The local bars of a track's own meter are not included.
+    pub fn lyrics_text(&self) -> String {
+        let score = self.document.score();
+        let mut out = Vec::new();
+        for (index, track) in score.tracks.iter().enumerate() {
+            let Some(staff) = track.staves.first() else {
+                continue;
+            };
+            for (bar_index, bar) in staff.bars.iter().enumerate() {
+                for line in 0..model::MAX_LYRIC_LINES {
+                    let mut text = String::new();
+                    for beat in bar.voices.iter().flat_map(|v| v.beats.iter()) {
+                        let syllable = model::lyric_line(&beat.lyrics, line).trim();
+                        if syllable.is_empty() || syllable == "_" {
+                            continue;
+                        }
+                        match syllable.strip_suffix('-') {
+                            Some(stem) => text.push_str(stem),
+                            None => {
+                                text.push_str(syllable);
+                                text.push(' ');
+                            }
+                        }
+                    }
+                    let text = text.trim();
+                    if !text.is_empty() {
+                        out.push(
+                            json!({"track": index, "bar": bar_index, "line": line, "text": text}),
+                        );
+                    }
+                }
+            }
+        }
+        Value::Array(out).to_string()
+    }
+
     /// What the inspector shows for a target (`{"cursor": …}` or `{"selection": …}`): the
     /// song, the track, the bar, the beats and notes, and the duration the next typed beat
     /// gets. Values that differ across a selection are `"mixed"`.

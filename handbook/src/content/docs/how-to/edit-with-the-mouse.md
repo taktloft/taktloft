@@ -34,7 +34,7 @@ head on the standard staff, is inside. The selected notes are highlighted one by
 - <kbd>Esc</kbd> clears the selection.
 
 Note effects (palm mute <kbd>P</kbd>, let ring, accents and the others), the note settings in
-the inspector and <kbd>Delete</kbd> then change only those notes. Commands that work on beats
+the Edit panel and <kbd>Delete</kbd> then change only those notes. Commands that work on beats
 (note values, dots, tuplets, rests, beat effects, dynamics) change the beats that hold a
 selected note. Copying takes the beats of the selection with their rhythm, but only the
 selected notes in them.

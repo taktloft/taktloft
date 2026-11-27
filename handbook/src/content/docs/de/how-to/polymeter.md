@@ -30,7 +30,7 @@ Spur bekommt für einen Bereich von Takten ihre **eigene Taktart**.
 1. Klicke einen Takt der Spur an oder wähle die Takte, die sie umfassen soll
    (<kbd>Umschalt</kbd>+<kbd>Klick</kbd>). Die Auswahl besteht aus ganzen Haupttakten, auch wenn du
    nur einige Noten gewählt hast.
-2. Öffne im Inspektor die Gruppe **Takt**. Ganz oben steht **Taktart dieser Spur**.
+2. Öffne im Reiter **Takt** des Bereichs Bearbeiten **Taktart dieser Spur** (zugeklappt, ganz unten).
 3. Wähle die Taktart der neuen Takte (zum Beispiel 7 / 8).
 4. Drücke **Eigene Taktart über den Takten … bis …**.
 

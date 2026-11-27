@@ -4,7 +4,8 @@
 // Two layouts of the window (owner, 2026-11-20): Studio, the full workspace with the rail and
 // every panel, and Focus, for practising and basic editing: the score fills the window, the
 // transport keeps what practising needs (play, loop, click, count-in, speed), and two small
-// floating bars offer the rest: the tracks to show, and the common note values and techniques.
+// floating bars offer the rest: the tracks to show, and the common note values and techniques
+// (More… opens the Edit panel's Note tab over the score).
 // Switch with the title bar's switch, the View menu or F7; Taktloft remembers the choice.
 // Showing a panel (its key, the View menu) goes back to Studio, so nothing is ever out of reach.
 
@@ -12,7 +13,9 @@ import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { Icon } from "../icon";
 import { m } from "../i18n";
+import { NoteTab } from "../inspector/note-tab";
 import { focusItems, PaletteButtons } from "../palette/edit-sections";
+import { PaletteButton } from "../palette/palette";
 import { matchesCommand, shortcutLabel } from "../shortcuts";
 import type { Dock } from "./dock";
 
@@ -116,6 +119,8 @@ export function FocusTools(props: { app: AppStore; layout: LayoutControl }) {
   // Keep the score's keys working: a click on a bar's button must not keep the focus there.
   const backToScore = () => requestAnimationFrame(() => app.actions.focusScore());
   const [collapsed, setCollapsed] = createSignal(false);
+  // More… on the edit bar: the Edit panel's Note tab as a popover (issue #99).
+  const [popover, setPopover] = createSignal(false);
   const narrow = window.matchMedia("(max-width: 720px)");
   const follow = () => setCollapsed(narrow.matches);
   follow();
@@ -175,7 +180,40 @@ export function FocusTools(props: { app: AppStore; layout: LayoutControl }) {
               </>
             )}
           </For>
+          <span class="focus-separator" aria-hidden="true" />
+          <PaletteButton
+            label={() => m.focusMoreTooltip()}
+            text={() => m.paletteShortMore()}
+            expanded={popover}
+            onPress={() => setPopover(!popover())}
+          />
         </div>
+        <Show when={popover()}>
+          <div
+            class="focus-float focus-note"
+            role="dialog"
+            aria-label={m.editTabNote()}
+            ref={(element) => queueMicrotask(() => element.querySelector<HTMLElement>("[role=toolbar]")?.focus())}
+            onKeyDown={(event) => {
+              if (event.key !== "Escape" || (event.target as Element).matches("input, select, textarea")) return;
+              event.preventDefault();
+              event.stopPropagation();
+              setPopover(false);
+              app.actions.focusScore();
+            }}
+          >
+            <div class="focus-note-head">
+              <h2>{m.editTabNote()}</h2>
+              <button type="button" class="focus-note-close" aria-label={m.dismiss()} title={m.dismiss()} onClick={() => {
+                setPopover(false);
+                app.actions.focusScore();
+              }}>
+                <Icon name="x" />
+              </button>
+            </div>
+            <NoteTab app={app} />
+          </div>
+        </Show>
       </Show>
     </Show>
   );

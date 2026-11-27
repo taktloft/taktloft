@@ -283,6 +283,15 @@ export interface MeterInfo {
 }
 
 /** What the inspector shows for the cursor or the selection. */
+/** The text sung in one bar on one lyric line of a track (the search's index of lyrics). */
+export interface LyricText {
+  /** Indices: the track in the song, the master bar, the lyric line (0–4). */
+  track: number;
+  bar: number;
+  line: number;
+  text: string;
+}
+
 export interface Inspection {
   song: SongJson;
   track: TrackJson | null;

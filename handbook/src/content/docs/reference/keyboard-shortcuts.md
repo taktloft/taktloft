@@ -93,15 +93,15 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>D</kbd> | Duplicate the selected bars after the last of them, in all tracks ([More](/how-to/arrange-sections/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> | Show the drum grid and focus it ([More](/how-to/enter-drums/)) |
 
-## In the track list (Inspector)
+## In the track list (Edit panel, Song tab)
 
 | Keys | What it does |
 |---|---|
-| <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks ([More](/getting-started/inspector/#track)) |
-| <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#track)) |
-| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#track)) |
-| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#track)) |
-| <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#track)) |
+| <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move through the tracks ([More](/getting-started/inspector/#the-song-tab)) |
+| <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#the-song-tab)) |
+| <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#the-song-tab)) |
+| <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#the-song-tab)) |
+| <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#the-song-tab)) |
 
 ## In the mixer
 
@@ -120,25 +120,30 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>F2</kbd> | Show the edit palette and focus it; focus it if shown; hide it if it has the focus ([More](/getting-started/panels/)) |
-| <kbd>F6</kbd> | The same for the inspector ([More](/getting-started/panels/)) |
+| <kbd>F2</kbd> | Show the Edit panel on its Note tab and focus it; hide it if it has the focus there ([More](/getting-started/panels/)) |
+| <kbd>F6</kbd> | Show the Edit panel and focus it; focus it if shown; hide it if it has the focus ([More](/getting-started/panels/)) |
 | <kbd>F8</kbd> | The same for the mixer ([More](/getting-started/panels/)) |
 | <kbd>F9</kbd> | The same for the track overview ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them; hide them if they have the focus ([More](/getting-started/settings/)) |
 | <kbd>F4</kbd> | The same for the automation lanes ([More](/how-to/automation/)) |
+| <kbd>Shift</kbd>+<kbd>F1</kbd> | Edit panel: the Note tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Shift</kbd>+<kbd>F2</kbd> | Edit panel: the Bar tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Shift</kbd>+<kbd>F3</kbd> | Edit panel: the Track tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Shift</kbd>+<kbd>F4</kbd> | Edit panel: the Song tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search commands, settings, bars, sections, tracks and lyrics ([More](/getting-started/search/)) |
 | <kbd>F7</kbd> | Switch between the Studio layout and the focus layout ([More](/getting-started/panels/#the-focus-layout)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel ([More](/getting-started/panels/)) |
 | <kbd>Esc</kbd> | In a panel: back to the score ([More](/getting-started/panels/)) |
 
-## In the edit palette
+## In the tiles of the Edit panel
 
 | Keys | What it does |
 |---|---|
-| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next or previous group of buttons ([More](/how-to/enter-tab/#the-edit-palette)) |
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/how-to/enter-tab/#the-edit-palette)) |
-| <kbd>Enter</kbd> | Press the button ([More](/how-to/enter-tab/#the-edit-palette)) |
-| <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-tab/#the-edit-palette)) |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next or previous group of buttons ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>Enter</kbd> | Press the button ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#the-note-tab)) |
 
 ## In the drum grid
 

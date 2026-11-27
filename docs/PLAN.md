@@ -1460,6 +1460,21 @@ Owner's additions on 2026-11-19, on top of M2's list below (Editor core):
   score's edges dock, at most two panels per side (stacked at the left and right, side by side
   at the top and bottom), up to two by two in a separate window, a tab dragged out of the
   window opens one; where two splitters meet, a corner handle resizes both (#98).
+- **One Edit panel instead of the edit palette and the inspector** (owner, 2026-11-26, #99
+  M1, #106): a panel on the right with four tabs, Note · Bar · Track · Song, that follow the
+  cursor's level (a note or beats: Note; whole bars: Bar); the Note tab is the palette's tiles
+  showing what the selection has (pressed, dashed when mixed), More opens the rarer techniques
+  in place, and the kinds, bend, whammy bar, chord and lyrics follow as details; the bar tools
+  are on the Bar tab. Named "Edit"; F2 shows the Note tab, F6 the panel, Shift+F1…F4 the tabs
+  (Alt+1…4 as proposed would break the rule that Alt never goes with a character, §5.5).
+  The focus layout's More… opens the Note tab as a popover. A **search** in the title bar
+  (Ctrl+K) finds bars, sections, lyrics (not frets), commands with their keys, Edit-panel
+  settings and preferences (with synonyms in English and German), panels and tracks; prefixes
+  `>` `@` `:` `#`. Handbook pages join it once the handbook has an address.
+  Mockups and the decisions: `docs/design/issues/99/merge/`.
+- **Track names beside the score** (owner, 2026-11-26, #95 option 1): a column at the left of
+  the score with each track's icon, name and kind in its colour, sticky against both scroll
+  directions, with a hairline per track boundary; off with the View menu or a setting.
 - **Virtual instruments for drums and synths, moved from M5 into M2.** Technical defaults
   (2026-11-19, [virtual-instruments](../knowledge/virtual-instruments.md),
   [sound-content-licences](../knowledge/sound-content-licences.md)):
@@ -1750,7 +1765,7 @@ lyrics; chord diagrams; drum grid; swing and grooves (beyond GP); polymeter (bey
 | E3 | Assistants: Bar Arranger, Check Bar Duration, Automatic Finger Positioning, Move/Copy/Swap Voices, Let Ring and Palm Mute over a range | ◐ overfull bars are marked | M4.5 | P2 |
 | E4 | Instrument views: fretboard (also left-handed), keyboard, drum staff and MIDI views, enter by mouse | ◐ drum grid only | M4.5 | P2 |
 | E5 | MIDI input and beat-by-beat MIDI capture (keyboard, MIDI guitar) | ✘ | M4.5 | P2 |
-| E6 | Command palette (Ctrl+E) | ✘ | M4.5 | P2 |
+| E6 | Command palette (Ctrl+E) | ◐ the search (Ctrl+K) runs commands, 2026-11-26 | M4.5 | P2 |
 | E7 | Audio note settings: offset, duration, velocity per note | ◐ per-hit velocity (drums) | M4.5 | P3 |
 | E8 | Mouse selection like GP: drag the edges of a selection, triple-click a track | ◐ | M4.5 | P3 |
 | E9 | File protection (finalize, password for opening or editing) | ✘ | later | P3 |

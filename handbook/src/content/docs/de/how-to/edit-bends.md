@@ -5,7 +5,7 @@ title: Bendings bearbeiten
 description: Ein Bending oder den Whammy-Bar im Bending-Editor Punkt für Punkt formen.
 ---
 
-Die Taste <kbd>B</kbd> und die Liste **Bending** im Inspektor geben einer Note eines der
+Die Taste <kbd>B</kbd> und die Liste **Bending** im Reiter Note geben einer Note eines der
 üblichen Bendings. Für jede andere Form, ein Bending, das hochgeht, zurückkommt und wieder
 hochgeht, ein langsames Viertelton-Bending am Ende einer langen Note, gibt es den
 **Bending-Editor**. Er arbeitet wie das Bend-Fenster von Guitar Pro.
@@ -15,7 +15,7 @@ hochgeht, ein langsames Viertelton-Bending am Ende einer langen Note, gibt es de
 Setze den Cursor auf eine Note oder wähle mehrere Noten aus, dann:
 
 - drücke <kbd>Umschalt</kbd>+<kbd>B</kbd>, oder
-- klicke im Bereich **Noten** des Inspektors unter der Liste **Bending** auf **Bending
+- klicke in den **Details** des Reiters Note neben der Liste **Bending** auf **Bending
   bearbeiten…**.
 
 Der Editor öffnet sich mit dem Bending der Note; eine Note ohne Bending beginnt mit einem
@@ -80,6 +80,6 @@ Die Kurve hat den Fokus, wenn sich der Editor öffnet.
 ## Der Whammy-Bar
 
 Der Whammy-Bar gehört zu einem Schlag und bewegt alle seine Noten. **Whammy-Bar bearbeiten…**
-im Bereich **Schläge** des Inspektors öffnet denselben Editor für ihn. Seine Kurve reicht von 3
+in der zugeklappten Zeile **Whammy Bar** des Reiters Note öffnet denselben Editor für ihn. Seine Kurve reicht von 3
 Tönen nach unten bis einen Ton nach oben, und seine Vorgaben sind *Dive*, *Dip*, *Halten* und
 *Release*.

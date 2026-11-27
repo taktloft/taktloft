@@ -43,9 +43,20 @@ const settle = (ms = 400) => page.waitForTimeout(ms);
 await settle(500);
 await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
 
+/** Since issue #99 no panel is docked at the left by default: the drum grid stands in. */
+async function ensureLeft() {
+  await page.evaluate(() => {
+    window.taktloft.dock.show("drumgrid", false);
+    window.taktloft.dock.moveTo("drumgrid", "left");
+    // As wide as the old palette was.
+    window.taktloft.dock.api.getPanel("drumgrid").group.api.setSize({ width: 220 });
+  });
+  await settle(400);
+}
+
 const TITLES = {
-  palette: "Edit palette",
-  inspector: "Inspector",
+  settings: "Settings",
+  inspector: "Edit",
   mixer: "Mixer",
   overview: "Track overview",
   drumgrid: "Drum grid",
@@ -122,42 +133,43 @@ async function shot(name, clip, on = page) {
 
 // ---- #98: corner handles --------------------------------------------------------------------
 
+
 {
   const corners = await page.locator(".tl-corner").all();
-  check(corners.length >= 2, `the default layout has corner handles where splitters meet (${corners.length})`);
+  check(corners.length >= 1, `the default layout has corner handles where splitters meet (${corners.length})`);
   check((await page.locator(".tl-corner").first().evaluate((e) => getComputedStyle(e).cursor)) === "move", "a corner handle shows the four-way cursor");
-  // The corner at the palette's right edge and the mixer's top edge.
-  const palette = await groupOf("palette");
+  // The corner at the Edit panel's left edge and the mixer's top edge (the default layout).
+  const edit = await groupOf("inspector");
   const mixer = await groupOf("mixer");
   let corner = null;
   for (const c of corners) {
     const b = await c.boundingBox();
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
-    if (Math.abs(cx - (palette.x + palette.w)) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy, b };
+    if (Math.abs(cx - edit.x) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy, b };
   }
-  check(corner !== null, "there is a handle where the palette's splitter meets the mixer's");
+  check(corner !== null, "there is a handle where the Edit panel's splitter meets the mixer's");
   if (corner) {
     await page.mouse.move(corner.x, corner.y);
     await settle(500);
     await shot("98/corner-handle", { x: corner.x - 160, y: corner.y - 110, width: 320, height: 220 });
     await page.mouse.down();
-    await page.mouse.move(corner.x + 20, corner.y - 20, { steps: 4 });
-    await page.mouse.move(corner.x + 50, corner.y - 40, { steps: 6 });
+    await page.mouse.move(corner.x - 20, corner.y - 20, { steps: 4 });
+    await page.mouse.move(corner.x - 50, corner.y - 40, { steps: 6 });
     await shot("98/corner-drag", { x: corner.x - 110, y: corner.y - 150, width: 320, height: 220 });
     check((await page.evaluate(() => getComputedStyle(document.body).cursor)) === "move", "the cursor stays the four-way one while dragging");
     await page.mouse.up();
     await settle();
-    const palette2 = await groupOf("palette");
+    const edit2 = await groupOf("inspector");
     const mixer2 = await groupOf("mixer");
-    check(Math.abs(palette2.w - palette.w - 50) <= 4, `the corner drag widens the palette by 50 px (${palette.w.toFixed(0)} -> ${palette2.w.toFixed(0)})`);
+    check(Math.abs(edit2.w - edit.w - 50) <= 4, `the corner drag widens the Edit panel by 50 px (${edit.w.toFixed(0)} -> ${edit2.w.toFixed(0)})`);
     check(Math.abs(mixer2.h - mixer.h - 40) <= 4, `and makes the mixer 40 px taller (${mixer.h.toFixed(0)} -> ${mixer2.h.toFixed(0)}) in one drag`);
     const moved = (await page.locator(".tl-corner").all()).length;
     check(moved === corners.length, "the handles are rebuilt after the drag");
     let follows = false;
     for (const c of await page.locator(".tl-corner").all()) {
       const b = await c.boundingBox();
-      if (Math.abs(b.x + b.width / 2 - (palette2.x + palette2.w)) < 8 && Math.abs(b.y + b.height / 2 - mixer2.y) < 8) follows = true;
+      if (Math.abs(b.x + b.width / 2 - edit2.x) < 8 && Math.abs(b.y + b.height / 2 - mixer2.y) < 8) follows = true;
     }
     check(follows, "and the handle sits on the junction's new place");
   }
@@ -174,32 +186,32 @@ for (const across of [false, true]) {
     await settle(500);
   }
   const where = across ? "with the bottom across the whole width" : "in the default layout";
-  const palette = await groupOf("palette");
+  const edit = await groupOf("inspector");
   const mixer = await groupOf("mixer");
   let corner = null;
   for (const c of await page.locator(".tl-corner").all()) {
     const b = await c.boundingBox();
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
-    if (Math.abs(cx - (palette.x + palette.w)) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy };
+    if (Math.abs(cx - edit.x) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy };
   }
-  check(corner !== null, `there is a handle where the palette meets the mixer ${where}`);
+  check(corner !== null, `there is a handle where the Edit panel meets the mixer ${where}`);
   if (!corner) continue;
   await page.mouse.move(corner.x, corner.y);
   await page.mouse.down();
-  await page.mouse.move(corner.x + 20, corner.y - 20, { steps: 4 });
-  await page.mouse.move(corner.x + 40, corner.y - 40, { steps: 6 });
+  await page.mouse.move(corner.x - 20, corner.y - 20, { steps: 4 });
+  await page.mouse.move(corner.x - 40, corner.y - 40, { steps: 6 });
   await page.evaluate(() => {
     const api = window.taktloft.dock.api;
     api.layout(api.width, api.height, true);
   });
   await page.mouse.up();
   await settle();
-  const palette2 = await groupOf("palette");
+  const edit2 = await groupOf("inspector");
   const mixer2 = await groupOf("mixer");
   check(
-    Math.abs(palette2.w - palette.w - 40) <= 4 && Math.abs(mixer2.h - mixer.h - 40) <= 4,
-    `a corner drag keeps both sizes after release ${where} (palette ${palette.w.toFixed(0)} -> ${palette2.w.toFixed(0)}, mixer ${mixer.h.toFixed(0)} -> ${mixer2.h.toFixed(0)})`,
+    Math.abs(edit2.w - edit.w - 40) <= 4 && Math.abs(mixer2.h - mixer.h - 40) <= 4,
+    `a corner drag keeps both sizes after release ${where} (Edit panel ${edit.w.toFixed(0)} -> ${edit2.w.toFixed(0)}, mixer ${mixer.h.toFixed(0)} -> ${mixer2.h.toFixed(0)})`,
   );
 }
 
@@ -207,8 +219,9 @@ for (const across of [false, true]) {
 
 await page.evaluate(() => window.taktloft.dock.reset());
 await settle(500);
+await ensureLeft();
 {
-  const paletteWidth = (await groupOf("palette")).w;
+  const leftWidth = (await groupOf("drumgrid")).w;
   // The inspector to the score's top edge: no area there yet, so a new one.
   const s = await pointIn("score", 0.5, 0.04);
   const shown = await dragTab("inspector", s, async () => {
@@ -224,13 +237,13 @@ await settle(500);
   check((await placeOf("inspector")) === "bottom" && g.panels.includes("mixer"), "dropped on the score's bottom edge it joins the bottom area as a tab");
   await dragTab("inspector", await pointIn("score", 0.04, 0.5));
   g = await groupOf("inspector");
-  check((await placeOf("inspector")) === "left" && g.panels.includes("palette"), "on the left edge it joins the palette as a tab");
-  check(Math.abs(g.w - paletteWidth) <= 2, `and the left area keeps its width (${paletteWidth.toFixed(0)} -> ${g.w.toFixed(0)}): the score takes the room`);
+  check((await placeOf("inspector")) === "left" && g.panels.includes("drumgrid"), "on the left edge it joins the left panel as a tab");
+  check(Math.abs(g.w - leftWidth) <= 2, `and the left area keeps its width (${leftWidth.toFixed(0)} -> ${g.w.toFixed(0)}): the score takes the room`);
   await dragTab("inspector", await pointIn("score", 0.96, 0.5));
   check((await placeOf("inspector")) === "right", "on the right edge it docks at the right");
   // The centre of the score: nothing.
-  const none = await dragTab("palette", await pointIn("score", 0.5, 0.5), overlay);
-  check(none === null && (await placeOf("palette")) === "left", "the score's centre shows no overlay and takes nothing");
+  const none = await dragTab("drumgrid", await pointIn("score", 0.5, 0.5), overlay);
+  check(none === null && (await placeOf("drumgrid")) === "left", "the score's centre shows no overlay and takes nothing");
 }
 
 // ---- Tabs: on another panel's tab strip or centre ----------------------------------------------
@@ -252,25 +265,25 @@ await settle(500);
 // ---- Splits at the side: two stacked at most ---------------------------------------------------
 
 {
-  // The inspector below the palette.
-  const target = await pointIn("palette", 0.5, 0.95);
+  // The inspector below the left panel.
+  const target = await pointIn("drumgrid", 0.5, 0.95);
   const shown = await dragTab("inspector", target, async () => {
     const box = await overlay();
     await shot("105/drop-split-below", { x: 0, y: 60, width: 700, height: 740 });
     return box;
   });
-  check(shown !== null, "the bottom edge of the palette shows an overlay");
+  check(shown !== null, "the bottom edge of the left panel shows an overlay");
 
-  const p = await groupOf("palette");
+  const p = await groupOf("drumgrid");
   const i = await groupOf("inspector");
-  check(p.id !== i.id && Math.abs(p.x - i.x) < 3 && i.y >= p.y + p.h - 3, "dropped there, the inspector sits below the palette (a split at the left)");
+  check(p.id !== i.id && Math.abs(p.x - i.x) < 3 && i.y >= p.y + p.h - 3, "dropped there, the inspector sits below the left panel (a split at the left)");
   check((await areaCount("left")) === 2, "the left area has two panels");
   await shot("105/side-split", { x: 0, y: 0, width: 640, height: 800 });
-  // The palette's left or right edge: no columns at the side.
+  // The left panel's left or right edge: no columns at the side.
   for (const [fx, fy, what] of [[0.04, 0.5, "left"], [0.96, 0.5, "right"]]) {
     const before = (await groups()).length;
-    const shownSide = await dragTab("overview", await pointIn("palette", fx, fy), overlay);
-    check(shownSide === null, `the palette's ${what} edge shows no overlay (a side area only stacks)`);
+    const shownSide = await dragTab("overview", await pointIn("drumgrid", fx, fy), overlay);
+    check(shownSide === null, `the left panel's ${what} edge shows no overlay (a side area only stacks)`);
     check((await groups()).length === before && (await placeOf("overview")) === "bottom", `and dropping there changes nothing`);
   }
   // A third panel below: refused.
@@ -291,7 +304,7 @@ await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 await settle(800);
 {
-  const p = await groupOf("palette");
+  const p = await groupOf("drumgrid");
   const i = await groupOf("inspector");
   check(p.id !== i.id && Math.abs(p.x - i.x) < 3 && i.y > p.y, "after a reload the two panels are still stacked at the left");
 }
@@ -300,41 +313,43 @@ await settle(800);
 
 await page.evaluate(() => window.taktloft.dock.reset());
 await settle(500);
+await ensureLeft();
 {
   await dragTab("overview", await pointIn("mixer", 0.97, 0.5));
   const m = await groupOf("mixer");
   const o = await groupOf("overview");
   check(m.id !== o.id && Math.abs(m.y - o.y) < 3 && o.x >= m.x + m.w - 3, "the overview dropped on the mixer's right edge sits beside it");
   for (const [fx, fy, what] of [[0.5, 0.05, "top"], [0.5, 0.95, "bottom"]]) {
-    const shown = await dragTab("palette", await pointIn("mixer", fx, fy), overlay);
-    check(shown === null && (await placeOf("palette")) === "left", `the mixer's ${what} edge takes nothing (the bottom area only sits side by side)`);
+    const shown = await dragTab("drumgrid", await pointIn("mixer", fx, fy), overlay);
+    check(shown === null && (await placeOf("drumgrid")) === "left", `the mixer's ${what} edge takes nothing (the bottom area only sits side by side)`);
   }
-  const third = await dragTab("palette", await pointIn("overview", 0.97, 0.5), overlay);
-  check(third === null && (await placeOf("palette")) === "left", "a third panel can't go beside them");
+  const third = await dragTab("drumgrid", await pointIn("overview", 0.97, 0.5), overlay);
+  check(third === null && (await placeOf("drumgrid")) === "left", "a third panel can't go beside them");
   // The top area works the same way.
   await page.evaluate(() => window.taktloft.dock.moveTo("inspector", "top"));
   await settle();
-  await dragTab("palette", await pointIn("inspector", 0.97, 0.5));
+  await dragTab("drumgrid", await pointIn("inspector", 0.97, 0.5));
   const t1 = await groupOf("inspector");
-  const t2 = await groupOf("palette");
-  check(t1.id !== t2.id && Math.abs(t1.y - t2.y) < 3 && (await placeOf("palette")) === "top", "two panels side by side at the top");
+  const t2 = await groupOf("drumgrid");
+  check(t1.id !== t2.id && Math.abs(t1.y - t2.y) < 3 && (await placeOf("drumgrid")) === "top", "two panels side by side at the top");
 }
 
 // ---- An old saved layout with columns at the side is mended -------------------------------------
 
 await page.evaluate(() => window.taktloft.dock.reset());
 await settle(500);
+await ensureLeft();
 {
-  // Built with dockview directly, past the rules: the inspector right of the palette.
+  // Built with dockview directly, past the rules: the inspector right of the left panel.
   await page.evaluate(() => {
     const api = window.taktloft.dock.api;
-    api.getPanel("inspector").api.moveTo({ group: api.getPanel("palette").group, position: "right" });
+    api.getPanel("inspector").api.moveTo({ group: api.getPanel("drumgrid").group, position: "right" });
   });
   await settle(800);
   await page.reload();
   await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
   await settle(800);
-  const p = await groupOf("palette");
+  const p = await groupOf("drumgrid");
   check(p.panels.includes("inspector"), "a saved layout with two columns at the left comes back as tabs in one");
 }
 
@@ -342,6 +357,7 @@ await settle(500);
 
 await page.evaluate(() => window.taktloft.dock.reset());
 await settle(500);
+await ensureLeft();
 let popup = null;
 {
   const wait = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
@@ -400,29 +416,29 @@ if (popup) {
   check((await groupOf("mixer")).panels.includes("overview") && (await placeOf("mixer")) === "window", "a panel dropped on a window's panel joins it as a tab");
   await dropInPopup("inspector", "mixer", 0.97, 0.5);
   check((await windowGroups()).length === 2 && (await placeOf("inspector")) === "window", "dropped on a right edge in the window, it splits the window");
-  await dropInPopup("palette", "inspector", 0.5, 0.95);
-  await page.evaluate(() => window.taktloft.dock.show("drumgrid"));
+  await dropInPopup("drumgrid", "inspector", 0.5, 0.95);
+  await page.evaluate(() => window.taktloft.dock.show("automation"));
   await settle();
-  await dropInPopup("drumgrid", "mixer", 0.5, 0.95);
+  await dropInPopup("automation", "mixer", 0.5, 0.95);
   const four = await windowGroups();
   await settle(300);
   await shot("105/window-two-by-two", null, popup);
   check(four.length === 4, `the window splits up to two by two (${four.length} panels)`);
-  const fifth = await page.evaluate(() => window.taktloft.dock.show("automation"));
+  const fifth = await page.evaluate(() => window.taktloft.dock.show("settings"));
   await settle();
-  const refused = await dropInPopup("automation", "inspector", 0.97, 0.5);
-  check(!refused && (await windowGroups()).length === 4 && (await placeOf("automation")) !== "window", "a fifth split in the window is refused (no overlay)");
-  const refusedRow = await dropInPopup("automation", "palette", 0.5, 0.95);
+  const refused = await dropInPopup("settings", "inspector", 0.97, 0.5);
+  check(!refused && (await windowGroups()).length === 4 && (await placeOf("settings")) !== "window", "a fifth split in the window is refused (no overlay)");
+  const refusedRow = await dropInPopup("settings", "drumgrid", 0.5, 0.95);
   check(!refusedRow && (await windowGroups()).length === 4, "and so is a third row");
   void fifth;
   // The View menu moves the panel used last into the window too.
-  await page.evaluate(() => window.taktloft.dock.focusPanel("automation"));
+  await page.evaluate(() => window.taktloft.dock.focusPanel("settings"));
   await page.locator("#view-menu-button").click();
   const item = page.locator("[data-move-window]").first();
   check((await item.count()) === 1, "the View menu offers the window as a place");
   await item.click();
   await settle();
-  check((await placeOf("automation")) === "window", "choosing it moves the panel into the window");
+  check((await placeOf("settings")) === "window", "choosing it moves the panel into the window");
   // A reload: every panel comes back into the main window.
   await settle(600);
   await page.reload();
@@ -430,7 +446,7 @@ if (popup) {
   await settle(800);
   const all = (await groups()).flatMap((g) => g.panels);
   check(
-    ["palette", "inspector", "mixer", "overview", "drumgrid", "automation"].every((id) => all.includes(id)) &&
+    ["drumgrid", "inspector", "mixer", "overview", "automation", "settings"].every((id) => all.includes(id)) &&
       (await windowGroups()).length === 0,
     "after a reload the window's four panels are back in the main window",
   );

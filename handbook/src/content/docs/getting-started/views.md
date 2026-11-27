@@ -22,6 +22,24 @@ move by almost a screen. A scrollbar you have tabbed to also takes the arrow key
 
 While the song plays you can scroll freely; see [Scroll while it plays](/getting-started/play/#scroll-while-it-plays).
 
+## Track names
+
+A column at the left edge of the score names the track of every staff: its instrument icon,
+its name and its kind (for example "Guitar, 6 strings"), with a stripe in the track's colour.
+A thin line in the same colour runs across the score where a track begins, so the notation
+and tab staves of one track are easy to tell from the next.
+
+- The column doesn't scroll sideways: the names stay when you scroll right.
+- When you scroll down and a track's top leaves the window, its name stays at the top of the
+  part of the track still in view, until the next track pushes it away.
+- In the page view every line has its own names.
+- In the [focus layout](/getting-started/panels/#the-focus-layout) the column shows only the
+  icons; point at one to see the name.
+- Click a name to choose that track (the Edit panel's **Track** tab shows it).
+
+To hide the column, untick **Track names** in the **View** menu, or turn off **Track names
+beside the score** in the [settings](/getting-started/settings/#track-names-beside-the-score).
+
 ## Horizontal view
 
 The whole song is one long line, scrolled sideways with the mouse wheel. Every bar has the

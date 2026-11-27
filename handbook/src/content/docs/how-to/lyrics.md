@@ -49,7 +49,7 @@ Typing syllable by syllable is slow for a long verse. Instead, paste the text:
 
 1. Put the cursor on the note where the text starts and choose the line.
 2. In the lyrics panel, press **Paste text…**, paste the words and press **Spread over the
-   notes**. (The [inspector](/getting-started/inspector/) has the same: **Text for the line** and
+   notes**. (The [Edit panel](/getting-started/inspector/#chord-and-lyrics) has the same: **Text for the line** and
    **Spread from this beat**.)
 
 The text is cut into syllables like Guitar Pro does it:
@@ -65,10 +65,11 @@ The syllables go onto the sung notes from the cursor on, across the bars. Syllab
 fit before the end of the song are dropped; Taktloft tells you how many. The whole paste is one
 undo step.
 
-## In the inspector
+## In the Edit panel
 
-With the cursor on a sung beat, the **Beats** section of the inspector has **Lyrics**: the line,
-the syllable of this beat on that line, and the text box for pasting.
+With the cursor on a sung beat, the Edit panel's **Note** tab has a folded **Lyrics** row at the
+bottom (it shows the beat's syllable): the line, the syllable of this beat on that line, and the
+text box for pasting.
 
 ## Copy and paste
 

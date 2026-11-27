@@ -142,7 +142,7 @@ DAW wie Studio One. Von oben nach unten hat ein Kanalzug:
 - Den Pegel als Zahl. **Klick darauf und tipp** einen genauen Wert in Dezibel ein (zum Beispiel
   <kbd>-3,5</kbd>) und drücke <kbd>Eingabe</kbd>; <kbd>Esc</kbd> bricht ab.
 - Das **Namensband** am Fuß zeigt Symbol und Namen der Spur. Ein Klick wählt die Spur für den
-  [Inspektor](/de/getting-started/inspector/).
+  [Reiter Spur des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-spur).
 
 Während der Song spielt, zeigt jeder Kanalzug neben seinem Fader auch eine **Pegelanzeige**,
 passend zur Skala des Faders: grün bis −18 dB (unter Vollaussteuerung), gelb bis −3 dB und rot
@@ -198,7 +198,7 @@ sitzen im **Inserts**-Rack oben in jedem Kanalzug im [Mischpult](#spuren-mischen
   Schließen-Knopf. <kbd>Esc</kbd> schließt die Suche oder die Liste; der Fokus geht zurück zum
   Rack.
 
-Der Abschnitt **Master-Effekte** im Inspektor hat dieselbe Liste für den Master.
+Der Abschnitt **Master-Effekte** im Reiter **Song** des Bereichs Bearbeiten hat dieselbe Liste für den Master.
 
 Du kannst Plugins hinzufügen, entfernen, umsortieren und umgehen, während der Song spielt; die
 Änderung ist sofort zu hören. Ein Hall oder Echo klingt nach **Pause** noch kurz nach.
@@ -243,7 +243,7 @@ die das Kit nicht hat, behalten die General-MIDI-Klänge. Alle anderen Instrumen
 General-MIDI-Klängen aus der freien SoundFont *MuseScore General*, die mit den Installern
 kommt. Du kannst den Klang jeder Spur ändern, auch auf ein *Instrument-Plugin* (einen
 Synthesizer oder ein Schlagzeug-Plugin wie EZdrummer) mit eigenem Fenster, im Abschnitt
-**Klang** des Inspektors; die Wahl wird mit dem Song gespeichert ([Einen Klang für eine Spur
+**Klang** im Reiter **Spur** des Bereichs Bearbeiten; die Wahl wird mit dem Song gespeichert ([Einen Klang für eine Spur
 wählen](/de/how-to/choose-a-sound/), [Kostenlose Instrumente
 installieren](/de/how-to/install-free-instruments/)). Effekt-Plugins lassen sich
 hinzufügen ([Plugins hinzufügen](#plugins-effekte-hinzufügen)). Hast du Taktloft aus dem Quellcode gebaut, bring die SoundFont zuerst an ihren Platz;
