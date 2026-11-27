@@ -1097,14 +1097,20 @@ impl Player {
     /// stream. A play right after it only compiles and cues the music. Does nothing when
     /// the engine already has these instruments.
     pub fn prepare(&mut self, score: &Score, settings: &Settings) -> Result<(), Error> {
-        let plan = Plan::with(score, 0, settings, &self.available())?;
+        // Only the instruments are needed, and what plays a track depends on the track alone:
+        // no need to compile the whole song (it takes a while for a long one, with the
+        // player locked).
+        let available = self.available();
+        let instruments: Vec<Sound> = (0..score.tracks.len())
+            .map(|track| resolve(score, track, settings, &available))
+            .collect();
         if let Some(mix) = &settings.mix {
             self.mix = mix.clone();
-        } else if self.mix.tracks.len() != plan.instruments.len() {
+        } else if self.mix.tracks.len() != instruments.len() {
             self.mix = initial_mix(score);
         }
-        if self.engine.is_none() || plan.instruments != self.instruments {
-            self.start_engine(&plan.instruments)?;
+        if self.engine.is_none() || instruments != self.instruments {
+            self.start_engine(&instruments)?;
         }
         Ok(())
     }

@@ -713,6 +713,7 @@ function focusMain(): void {
 
 function applyTabs(tabs: SongTabs): void {
   setSongTabs(tabs);
+  view.forgetClosed(tabs.songs.map((s) => s.id));
   const front = tabs.songs.find((s) => s.id === tabs.active);
   currentFileName = front?.name || null;
 }
@@ -762,7 +763,7 @@ async function frontChange(change: () => Promise<SongTabs | void>): Promise<bool
     const before = songTabs().active;
     const answer = await change();
     applyTabs(answer ?? (await transport.songs()));
-    if (songTabs().active !== before) await showFront();
+    if (songTabs().active !== before) await showFront(before);
     return true;
   } finally {
     session.hold(false);
@@ -771,8 +772,8 @@ async function frontChange(change: () => Promise<SongTabs | void>): Promise<bool
   }
 }
 
-/** Shows the song that is now in front. */
-async function showFront(): Promise<void> {
+/** Shows the song that is now in front; `before` was in front until now. */
+async function showFront(before: string): Promise<void> {
   // The host has stopped playback.
   if (playing) stopped();
   hideMessage();
@@ -784,7 +785,8 @@ async function showFront(): Promise<void> {
   }
   showZoom();
   pageViewButton.setAttribute("aria-pressed", String(view.isPage));
-  await view.reopen();
+  const stillOpen = songTabs().songs.some((s) => s.id === before);
+  await view.reopen(stillOpen ? before : null, songTabs().active);
   if (state?.view) await view.restoreView(state.view);
   view.dirty = state?.song.dirty ?? false;
   shownDirty = view.dirty;

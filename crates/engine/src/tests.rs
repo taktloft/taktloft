@@ -61,6 +61,38 @@ fn a_view_starts_with_the_system_and_the_first_columns() {
 }
 
 #[test]
+fn a_view_the_ui_kept_goes_on_without_a_reset() {
+    let mut engine = Engine::demo();
+    let first = engine.view(200.0, crate::ViewMode::Horizontal);
+    let generation = u32_at(&first, 12);
+    let _ = engine.columns(0..engine.layout().column_count());
+
+    // The same view, also at another width: no reset, no columns, the same generation.
+    for width in [200.0, 350.0] {
+        let message = engine.resume(generation, width, crate::ViewMode::Horizontal);
+        assert_eq!(
+            u32_at(&message, 8) & (FLAG_RESET | FLAG_OFFSETS),
+            FLAG_OFFSETS
+        );
+        assert_eq!(u32_at(&message, 12), generation);
+    }
+
+    // Another generation, mode or page width: a new view.
+    let stale = engine.resume(generation + 1000, 200.0, crate::ViewMode::Horizontal);
+    assert!(u32_at(&stale, 8) & FLAG_RESET != 0);
+    let generation = u32_at(&stale, 12);
+    let page = engine.resume(generation, 80.0, crate::ViewMode::Page);
+    assert!(u32_at(&page, 8) & FLAG_RESET != 0);
+    let generation = u32_at(&page, 12);
+    let same = engine.resume(generation, 80.0, crate::ViewMode::Page);
+    assert_eq!(u32_at(&same, 8) & FLAG_RESET, 0);
+    let wider = engine.resume(generation, 90.0, crate::ViewMode::Page);
+    assert!(u32_at(&wider, 8) & FLAG_RESET != 0);
+    // Nothing kept (generation 0): a new view.
+    assert!(u32_at(&engine.resume(0, 90.0, crate::ViewMode::Page), 8) & FLAG_RESET != 0);
+}
+
+#[test]
 fn changing_a_fret_lays_out_its_bar_again_and_undo_takes_it_back() {
     let mut engine = Engine::demo();
     engine.view(100.0, crate::ViewMode::Horizontal);

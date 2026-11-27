@@ -36,6 +36,11 @@ Switching stops playback. Each song keeps its own view (page or horizontal view,
 position, cursor, shown tracks), its undo history, its mixer, plugins and sounds. Plugins of
 the song that comes to the front load again with their settings, which can take a moment.
 
+Taktloft keeps the drawn score of the songs you switched away from, so going back to one shows
+it at once, however long it is. With many long songs open, the one you left longest ago is drawn
+again when it comes back, as is a song whose view changed in the meantime (in the page view,
+after you made the window narrower, say).
+
 What you copy in one song can be pasted into another: copy, switch, paste.
 
 ## Move and close tabs

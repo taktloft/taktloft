@@ -541,6 +541,36 @@ impl Engine {
         )
     }
 
+    /// The view again, for a UI that kept what it had of view `generation` while the song
+    /// was in the back (another tab was in front): if that view is still current (same
+    /// generation and mode, and in the page view the same width), the answer has no
+    /// `FLAG_RESET`, only the offsets and whatever changed meanwhile (the player's settings
+    /// were written into the song when it went to the back), so the UI goes on with the
+    /// columns it holds. Otherwise it is a new [`Engine::view`].
+    pub fn resume(&mut self, generation: u32, width: f32, mode: ViewMode) -> Vec<u8> {
+        let current = generation != 0
+            && generation == self.generation
+            && mode == self.mode
+            && (mode == ViewMode::Horizontal || width == self.page_width);
+        if !current {
+            return self.view(width, mode);
+        }
+        let started = Instant::now();
+        let (flags, columns) = self.relayout();
+        if flags & FLAG_RESET != 0 {
+            return self.view(width, mode);
+        }
+        let layout_time = micros(started);
+        self.encode(
+            flags,
+            &columns,
+            0.0,
+            layout_time,
+            started,
+            Extras::default(),
+        )
+    }
+
     /// The columns in `range`, laid out now if they aren't yet, with the current offsets.
     pub fn columns(&mut self, range: Range<usize>) -> Vec<u8> {
         let started = Instant::now();

@@ -148,6 +148,7 @@ await page.evaluate(() => window.taktloft.view.setZoom(1.5));
 const demoZoom = await zoom();
 await fetch(`${url}api/mixer?track=0&volume=-12`, { method: "POST" });
 
+const demoView = await page.evaluate(() => window.taktloft.view.generation);
 await page.locator("#new-song").click();
 await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 2);
 const blank = (await active()).id;
@@ -170,6 +171,10 @@ const blankZoom = await zoom();
 await page.locator(`#song-tabs [data-song="${demo}"]`).click();
 await inFront(demo);
 check("clicking a tab brings its song to the front", (await trackCount()) === 4);
+check(
+  "its view comes back as it was kept, not laid out and sent again",
+  await page.evaluate((kept) => window.taktloft.view.generation === kept && window.taktloft.view.columns.size === window.taktloft.view.offsets.length - 1, demoView),
+);
 check("the inspector follows", await inspectorShowsDemo(true));
 check("the demo's zoom came back", Math.abs((await zoom()) - demoZoom) < 1e-6, [await zoom(), demoZoom]);
 check("the demo's mixer came back", (await mixerVolume()) === -12, await mixerVolume());

@@ -10,7 +10,9 @@
 //!
 //! ```text
 //! GET  /api/atlas                  glyph atlas
-//! GET  /api/view?width=W           first page: system, offsets, columns to fill W staff spaces
+//! GET  /api/view?width=W[&page=1][&keep=G]  first page: system, offsets, columns to fill W
+//!                                  staff spaces; with `keep`, the UI still holds view G of
+//!                                  this song: no reset if it is current (`Engine::resume`)
 //! GET  /api/columns?from=A&to=B    columns A..B
 //! POST /api/tracks?width=W[&tracks=0,2]   show only these tracks (all without the
 //!                                  parameter), then a new view as /api/view
@@ -443,7 +445,15 @@ fn serve(
                 } else {
                     engine::ViewMode::Horizontal
                 };
-                let message = engine.lock().unwrap().view(width, mode);
+                let message = match param("keep") {
+                    Some(generation) => {
+                        engine
+                            .lock()
+                            .unwrap()
+                            .resume(generation as u32, width, mode)
+                    }
+                    None => engine.lock().unwrap().view(width, mode),
+                };
                 (200, "application/octet-stream", message)
             }
             ("GET", "/api/columns") => {

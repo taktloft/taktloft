@@ -20,11 +20,13 @@ import {
   FLAG_CAN_UNDO,
   FLAG_DIRTY,
   FLAG_RESET,
+  GLYPH_BYTES,
   type Id,
   idText,
   type Note,
   parseIdText,
   type PasteOptions,
+  QUAD_BYTES,
   sameId,
   type SelectionRef,
   START,
@@ -43,6 +45,7 @@ import {
   ROLE_PLAYHEAD,
   ROLE_SELECTION,
   ROLE_STAFF_LINE,
+  type ParkedColumns,
   type Renderer,
 } from "./renderer";
 import type { Transport, ViewState } from "./transport";
@@ -56,6 +59,29 @@ const STAFF_LINE = 0.13;
  * WebKitGTK (ADR 0004).
  */
 const BATCH_BYTES = 128 * 1024;
+/**
+ * How much the songs in the back may keep on the GPU (bytes of glyphs and quads), so that
+ * switching back to one shows it at once instead of laying it out and sending it again.
+ * The song left longest ago goes first. The largest test song (the "monster", ADR 0004) has
+ * 36 MB.
+ */
+const PARKED_BYTES = 96 * 1024 * 1024;
+
+/** What the UI keeps of a song in the back (another tab is in front): its view as the
+ * engine sent it, with the columns still on the GPU. */
+interface Parked {
+  system: System;
+  generation: number;
+  mode: "horizontal" | "page";
+  systems: SystemInfo[];
+  offsets: Float32Array<ArrayBufferLike>;
+  columns: Map<number, ColumnData>;
+  buffers: ParkedColumns;
+  pageWidth: number;
+  shown: number[] | null;
+  allColumnsAt: number;
+  bytes: number;
+}
 /**
  * The page view: space around the systems and between them, in staff spaces. (A continuous
  * vertical scroll of systems; paper pages with margins and page breaks come with printing,
@@ -218,6 +244,10 @@ export class ScoreView {
   private readonly background = new QuadBatch();
   private readonly overlay = new QuadBatch();
   private backgroundFetch = false;
+  /** The songs in the back whose views are kept, by song ID; the one left last at the end. */
+  private readonly parked = new Map<string, Parked>();
+  /** Counts the songs brought to the front: an answer to a request made before is dropped. */
+  private epoch = 0;
 
   constructor(
     readonly canvas: HTMLCanvasElement,
@@ -536,10 +566,21 @@ export class ScoreView {
   }
 
   /**
-   * Another song was opened: forgets cursor, selection, loop and scroll position, then shows
-   * the new song's first page. The zoom stays.
+   * Another song came to the front (`to`; `from` went to the back, null if it is gone):
+   * forgets cursor, selection, loop and scroll position, then shows the new song's first
+   * page. The zoom stays. The view of `from` is kept (its columns stay on the GPU), and if
+   * the view of `to` was kept and is still current, it comes back without being laid out
+   * and sent again.
    */
-  async reopen(): Promise<void> {
+  async reopen(from: string | null, to: string): Promise<void> {
+    const kept = this.parked.get(to);
+    this.parked.delete(to);
+    // Until the answer is here, the song that leaves stays on the screen.
+    const answer = await this.transport.view(this.requestWidth(), this.isPage, kept?.generation);
+    if (from !== null && from !== to) this.park(from);
+    this.epoch++;
+    this.pending.clear();
+    this.backgroundFetch = false;
     this.cursor = null;
     this.selection = null;
     this.looping = false;
@@ -549,8 +590,71 @@ export class ScoreView {
     this.shown = null;
     this.x = -2;
     this.y = 0;
-    await this.open();
+    const update = decodeUpdate(answer);
+    this.pageWidth = this.requestWidth();
+    if (kept && !(update.flags & FLAG_RESET) && update.generation === kept.generation) this.unpark(kept);
+    else if (kept) this.renderer.freeColumns(kept.buffers);
+    this.apply(update);
+    if (this.isPage) this.x = 0;
+    this.drawNow();
     this.fetchMissing();
+  }
+
+  /** Keeps what is shown now as the view of song `id`, which goes to the back. */
+  private park(id: string): void {
+    const system = this.system;
+    if (!system) return;
+    let bytes = 0;
+    for (const column of this.columns.values()) bytes += column.glyphCount * GLYPH_BYTES + column.quadCount * QUAD_BYTES;
+    this.parked.set(id, {
+      system,
+      generation: this.generation,
+      mode: this.mode,
+      systems: this.systems,
+      offsets: this.offsets,
+      columns: new Map(this.columns),
+      buffers: this.renderer.takeColumns(),
+      pageWidth: this.pageWidth,
+      shown: this.shown,
+      allColumnsAt: this.allColumnsAt,
+      bytes,
+    });
+    this.columns.clear();
+    this.system = null;
+    // The songs left longest ago give their columns up first.
+    let total = 0;
+    for (const p of this.parked.values()) total += p.bytes;
+    for (const [other, p] of this.parked) {
+      if (total <= PARKED_BYTES) break;
+      this.renderer.freeColumns(p.buffers);
+      this.parked.delete(other);
+      total -= p.bytes;
+    }
+  }
+
+  /** Brings back the kept view of the song now in front (the engine said it is current). */
+  private unpark(kept: Parked): void {
+    this.system = kept.system;
+    this.generation = kept.generation;
+    this.systems = kept.systems;
+    this.offsets = kept.offsets;
+    this.columns.clear();
+    for (const [index, column] of kept.columns) this.columns.set(index, column);
+    this.renderer.restoreColumns(kept.buffers);
+    this.pageWidth = kept.pageWidth;
+    this.shown = kept.shown;
+    this.allColumnsAt = kept.allColumnsAt;
+    this.onSystem(kept.system);
+    this.notifyTarget();
+  }
+
+  /** Lets go of the kept views of songs that are no longer open. */
+  forgetClosed(open: readonly string[]): void {
+    for (const [id, p] of this.parked) {
+      if (open.includes(id)) continue;
+      this.renderer.freeColumns(p.buffers);
+      this.parked.delete(id);
+    }
   }
 
   /**
@@ -604,7 +708,11 @@ export class ScoreView {
    * the zoom are set before it: they decide what the first page is). */
   async restoreView(state: ViewState): Promise<void> {
     if (state.tracks && state.tracks.length > 0 && state.tracks.length !== this.system?.tracks.length) {
-      await this.showTracks(state.tracks);
+      // The engine keeps the tracks a song shows while it is in the back: a new view only if
+      // they differ.
+      const shown = (this.system?.tracks ?? []).flatMap((track, index) => (track.shown ? [index] : []));
+      if (shown.join() === [...state.tracks].sort((a, b) => a - b).join()) this.shown = state.tracks;
+      else await this.showTracks(state.tracks);
     }
     this.x = state.x;
     this.y = state.y;
@@ -647,9 +755,13 @@ export class ScoreView {
   private async fetch(from: number, to: number, draw: boolean): Promise<void> {
     for (let i = from; i < to; i++) this.pending.add(i);
     const generation = this.generation;
+    const epoch = this.epoch;
     const update = decodeUpdate(await this.transport.columns(from, to));
+    if (epoch !== this.epoch) return;
     for (let i = from; i < to; i++) this.pending.delete(i);
-    if (generation !== this.generation) return;
+    // The answer may be about another view: a new one started, or another song came to the
+    // front, while the request was under way.
+    if (generation !== this.generation || update.generation !== generation) return;
     this.apply(update);
     if (this.isPage && this.allColumnsAt === 0) this.allColumnsAt = performance.now();
     if (draw) this.requestDraw();
@@ -658,6 +770,7 @@ export class ScoreView {
   /** Everything else, in the background, one batch at a time, edits first. */
   private async fetchRest(): Promise<void> {
     const generation = this.generation;
+    const epoch = this.epoch;
     const count = this.offsets.length - 1;
     // Columns per batch, from the size of those already here.
     let bytes = 0;
@@ -671,9 +784,9 @@ export class ScoreView {
       if (!missing) continue;
       await this.edits;
       await new Promise((resolve) => setTimeout(resolve, 0));
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || epoch !== this.epoch) return;
       await this.fetch(start, end, false);
-      if (generation !== this.generation) return;
+      if (generation !== this.generation || epoch !== this.epoch) return;
     }
     this.backgroundFetch = false;
     if (this.columns.size === count && this.allColumnsAt === 0) this.allColumnsAt = performance.now();

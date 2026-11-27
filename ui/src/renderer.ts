@@ -252,6 +252,9 @@ export class QuadBatch {
   }
 }
 
+/** Columns kept on the GPU while their song is in the back (`Renderer.takeColumns`). */
+export type ParkedColumns = ReadonlyMap<number, ColumnBuffers>;
+
 export class Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly glyphProgram: Program;
@@ -414,14 +417,33 @@ export class Renderer {
   }
 
   clearColumns(): void {
+    this.freeColumns(this.columns);
+    this.columns.clear();
+  }
+
+  /** Hands over the columns uploaded so far (they stay on the GPU) and starts with none: a
+   * song going to the back keeps them for when it comes to the front again. */
+  takeColumns(): ParkedColumns {
+    const taken = new Map(this.columns);
+    this.columns.clear();
+    return taken;
+  }
+
+  /** Takes back columns handed over by `takeColumns`, in place of the current ones. */
+  restoreColumns(columns: ParkedColumns): void {
+    this.clearColumns();
+    for (const [index, buffers] of columns) this.columns.set(index, buffers);
+  }
+
+  /** Frees columns handed over by `takeColumns` that won't come back. */
+  freeColumns(columns: ParkedColumns): void {
     const gl = this.gl;
-    for (const buffers of this.columns.values()) {
+    for (const buffers of columns.values()) {
       gl.deleteBuffer(buffers.glyphBuffer);
       gl.deleteBuffer(buffers.quadBuffer);
       gl.deleteVertexArray(buffers.glyphVao);
       gl.deleteVertexArray(buffers.quadVao);
     }
-    this.columns.clear();
   }
 
   hasColumn(index: number): boolean {
