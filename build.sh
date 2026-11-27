@@ -125,7 +125,8 @@ find_chromium() {
 
 # Starts a fresh devserver (each test changes the song), runs one browser test against it.
 browser_test() { # script port
-    local script=$1 port=$2 server_args=(--port "$port" --ui ui/dist)
+    local script=$1 port=$2
+    local server_args=(--port "$port" --ui ui/dist)
     [ -f apps/desktop/sounds/MuseScore_General.sf3 ] &&
         server_args+=(--soundfont apps/desktop/sounds/MuseScore_General.sf3)
     ./target/debug/devserver "${server_args[@]}" &
