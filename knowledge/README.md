@@ -4,8 +4,9 @@ What we have learned from research, kept so it never has to be looked up twice: 
 Guitar Pro and other competitors, file formats, audio and plugin standards, libraries,
 licences, trademarks, prices, and our own measurements.
 
-**Facts here, decisions in [`docs/PLAN.md`](../docs/PLAN.md).** A note says what is true and
-where we learned it. The plan says what we do about it and links to the note.
+**Facts here, decisions in [`docs/PLAN.md`](../docs/PLAN.md), planned work in GitHub issues.** A
+note says what is true and where we learned it. The plan says what we decided and links to the
+note; the issues say what is still to do.
 
 ## How notes work
 
@@ -74,7 +75,7 @@ where we learned it. The plan says what we do about it and links to the note.
 | [system-breaking](system-breaking.md) | notation | Page view: fill a line until the next bar does not fit, stretch to width; MuseScore/alphaTab "last system fill threshold" (30 % default reported); our greedy breaking, caps 2× and 1.3× | 2026-11-16 |
 | [documentation-tooling](documentation-tooling.md) | tooling | GitHub Pages needs a public repo on the free plan and is always public; Starlight (MIT, i18n) vs mdBook (MPL-2.0); lychee, Vale; in use: Starlight 0.43.1, Astro 7.4.12, links validator 0.27 (rejects links to fallback pages), lychee-action 2.9.0 | 2026-11-16 |
 | [virtual-instruments](virtual-instruments.md) | sounds, plugins | Open drum samplers (sfizz archived 2026-06, DrumGizmo no VST3/CLAP, Drumlabooh GPL-3 single maintainer, LSP LGPL; Rust `nidhi`, `sofiza`) and synths (Surge XT GPL-3 VST3+CLAP, factory content licence unknown; Dexed, Odin 2, OB-Xf; Vital not usable); 2026-11-20: KIT_GAIN and kit cost measured, Surge XT played through the player (CLAP and VST3) but owner: not good for bass, not bundled; install facts for the how-to ; 2026-11-25: simulation options (waveguide strings, FM e-piano, additive organ) where no free samples exist | 2026-11-25 |
-| [guitar-pro-feature-gap](guitar-pro-feature-gap.md) | competitors, notation, sounds | GP8's feature set by manual chapter (notation, 56 effects, RSE/MIDI sounds, tools, views, stylesheet, import/export, audio track, speed trainer) and what Taktloft lacks after M3; basis of the plan's parity gap list | 2026-11-25 |
+| [guitar-pro-feature-gap](guitar-pro-feature-gap.md) | competitors, notation, sounds | GP8's feature set by manual chapter (notation, 56 effects, RSE/MIDI sounds, tools, views, stylesheet, import/export, audio track, speed trainer) and what Taktloft lacks after M3; basis of the `gp-parity` issues | 2026-11-27 |
 | [guitar-pro-8-interface](guitar-pro-8-interface.md) | competitors, users | GP8 layout: toolbar + file tabs, Editing Palette left, Inspector (Song/Track, sound chain) right, Global View (bars + mixer table) bottom; fixed panels; console-mixer conventions (fader marks, meter colours) | 2026-11-19 |
 | [guitar-pro-bend-editor](guitar-pro-bend-editor.md) | competitors, notation | GP8 Bend window (palette, Effects menu, B): pitch ¼–3 tones × note duration, blue points dragged, types Bend/Release/Bend-Release/Hold/Prebend/Prebend-Bend/Prebend-Release; whammy window alike; GPIF holds 4 points (middle value shared), GP5 a 0–60 grid; grid/snapping undocumented | 2026-11-26 |
 | [docking-layout-and-windows](docking-layout-and-windows.md) | tooling, platforms | dockview-core 8.9.1 (MIT, vanilla, pop-out groups via window.open; CSS only in `dockview`; enterprise options unused); in our shell: Solid needs `delegateEvents` per pop-out document; bundle +370 KB JS (+90 KB gzip), first page +33 ms; golden-layout stale, Lumino heavy; Tauri 2 windows: capability, async creation, `on_new_window`; pop-outs verified on Linux and Windows; restored into dockview's hidden reference group; drop/overlay hooks, equal-share resize after moves, sash z-index, corner resize via sash pointerdown (inner split needs `saveProportions` per move), cross-window drop through shared heap; Windows: Tauri's drop handler blocks HTML5 drags, file paths via WebView2 messages | 2026-11-26 |

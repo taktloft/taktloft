@@ -3,7 +3,12 @@
 Taktloft is the product name (decided 2026-11-09). The repository is `taktloft` (renamed from
 `gp-studio` on 2026-11-09). "GP Studio" was the working title; don't use it in new text.
 
-The plan, decisions and open questions are in `docs/PLAN.md`. Songs in `bench/corpus/` are
+Decisions and architecture are in `docs/PLAN.md`. **The roadmap is on GitHub** (plan §17):
+milestones, and issues labelled `roadmap` with a priority (`priority: high/medium/low`), an
+`area: …` label and, for Guitar Pro parity items, `gp-parity`; open decisions are labelled
+`decision`. Planned work goes into an issue, not into the plan; new issues follow the same
+labels and become sub-issues of their milestone's tracking issue (`epic`). When a pull request
+finishes an issue, close it from the pull request (`Closes #n`). Songs in `bench/corpus/` are
 private and git-ignored: never commit, quote or upload them. That includes their file names,
 track names and section names; `gpstat` hides track names unless given `--names`.
 
@@ -108,7 +113,8 @@ Whenever you do research, in any task and however small:
      results and step-by-step logs (git history keeps them). Shorten the index row too.
 4. **Subagents:** their findings go into the vault too. Ask them to return sources and dates,
    then write the notes yourself.
-5. **Facts in the vault, decisions in the plan.** If the research changes or supports a
-   decision, update `docs/PLAN.md` as well and link it to the note.
+5. **Facts in the vault, decisions in the plan, work in issues.** If the research changes or
+   supports a decision, update `docs/PLAN.md` as well and link it to the note; if it changes
+   planned work, update the issue.
 6. **Report it:** end your reply by listing the vault notes you created or changed, and say
    which ones you corrected or condensed.

@@ -14,7 +14,7 @@ through Rust events. Pop-outs work in the Linux app (WebKitGTK, checked 2026-11-
 Windows app (WebView2, 2026-11-26). On Windows, Tauri's file-drop handler must be off for any
 HTML5 drag to land (see "Windows" below).
 
-**Used by:** `docs/PLAN.md` §17 ("Starting M2": panel layout)
+**Used by:** `docs/PLAN.md` §1 (modular panels, 2026-11-19)
 
 **Related:** [tauri-webview](tauri-webview.md) (Tauri version, IPC, WebView2/WebKitGTK),
 [ui-tooling](ui-tooling.md) (Solid, Vite), [guitar-pro-8-interface](guitar-pro-8-interface.md)

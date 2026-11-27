@@ -8,7 +8,8 @@ description: Building Taktloft, its architecture, and how to contribute.
 Everything about how Taktloft is built lives next to its source code:
 
 - `README.md`: building and running the tests.
-- `docs/PLAN.md`: the plan, its decisions and open questions.
+- `docs/PLAN.md`: the plan's decisions and architecture. The roadmap and open questions are
+  GitHub milestones and issues.
 - `docs/adr/`: one architecture decision record per technical decision.
 
 ## The drum kit
