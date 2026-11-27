@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-25
+updated: 2026-11-27
 area: competitors, notation, sounds
 ---
 
@@ -13,10 +13,12 @@ and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, audio export
 part of the notation that GP8 draws (dynamics, tempo marks, fermatas, text, slash and numbered
 notation, octave signs, ornaments, fingering); layout control (stylesheet, design mode, page
 modes); GP8's tools (scales, transposition, tuner, MIDI capture, line-in, assistants,
-command palette, file protection); and the audio track. The plan's gap list (§17.1) is built
-from this note.
+command palette, file protection); and the audio track. The gap list of issue #97 is built
+from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity`, its ID
+(N1, S8, F4 …) at the start of the title.
 
-**Used by:** `docs/PLAN.md` §17.1 (Guitar Pro parity gap), §12.7 (sounds for every instrument)
+**Used by:** the `gp-parity` issues and the parity milestones (`docs/PLAN.md` §17); `docs/PLAN.md` §12.7
+(sounds for every instrument)
 
 **Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (GP8's screen layout),
 [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (what users dislike),
@@ -132,6 +134,8 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - Sound: tracks play GM (MuseScore General, 128 programs), the guitar/bass engine, the Rock
   Kit or any CLAP/VST3 instrument. GP's *Orchestra* and keyboard families therefore play, but
   with General MIDI quality.
+- Since this check (2026-11-26): semitone and octave transposition keys for the selection
+  (#115); the search (Ctrl+K) runs commands, a partial answer to GP's command palette.
 
 ## Dead ends
 
@@ -149,3 +153,5 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 ## Changelog
 
 - 2026-11-25: created for issue #97 (research by the agent working on the plan change)
+- 2026-11-27: the gap list moved from the plan (§17.1) to GitHub issues; "Used by" and summary
+  updated; two changes since the check added (#115, search runs commands). Rest still current.

@@ -12,7 +12,7 @@ checklist. Palettes generated from one colour work best in a perceptual space (O
 HCT): Linear and Material 3 both do it, and fixing lightness per role keeps contrast
 predictable. WCAG 2.2 AA requires 4.5:1 for text and 3:1 for UI parts and focus.
 
-**Used by:** `docs/PLAN.md` §21 question 9 (redesign direction, decided 2026-11-20); `ui/src/theme.ts`;
+**Used by:** `docs/PLAN.md` §1 (UI direction, decided 2026-11-20); `ui/src/theme.ts`;
 [`docs/design/ui-redesign/`](../docs/design/ui-redesign/README.md)
 
 **Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (the layout we compete with),

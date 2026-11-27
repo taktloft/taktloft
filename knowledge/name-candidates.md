@@ -14,7 +14,7 @@ Domain availability changes, so check again before registering.
 stay as runners-up in case the EU/German register search finds a conflict. The file extension
 is **`.tlft`** (owner, 2026-11-20); no program using it was found.
 
-**Used by:** `docs/PLAN.md` §4.5 (name decision), §21 (open questions)
+**Used by:** `docs/PLAN.md` §4.5 (name decision); issue #252 (name lock-in)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (why the codename "GP
 Studio" can't go public)

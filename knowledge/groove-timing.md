@@ -11,7 +11,7 @@ the tempo rises, so a fixed 66.7 % fits medium tempos best. We found no figures 
 hip-hop sixteenth swing, hi-hat accent patterns, a backbeat snare delay in ms, bossa or reggae.
 Those template values stay chosen by ear.
 
-**Used by:** `docs/PLAN.md` §17 (M3 status, groove templates); `crates/model/src/groove.rs`
+**Used by:** `docs/PLAN.md` §12.2 (grooves); `crates/model/src/groove.rs`
 
 **Related:** [playback-order](playback-order.md) (alphaTab plays swing only on exact eighth
 pairs)

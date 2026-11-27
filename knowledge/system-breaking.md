@@ -10,7 +10,7 @@ the line's spacing to the full width; the last line is stretched only if it is f
 threshold. MuseScore's "last system fill threshold" is the model; alphaTab has the same
 setting. We do the same with a cap on the stretch factor.
 
-**Used by:** `docs/PLAN.md` §11 (step 3, breaking), "Starting M1" step 11;
+**Used by:** `docs/PLAN.md` §11 (step 3, breaking); issues #147, #168;
 [ADR 0004](../docs/adr/0004-layout-and-rendering.md)
 
 **Related:** [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (complaint 5: layout

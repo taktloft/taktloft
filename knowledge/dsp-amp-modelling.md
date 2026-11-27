@@ -10,7 +10,7 @@ models (GPL-2.0-or-later, ported under GPL-3.0-or-later) for the 12AX7 stage and
 component values, and Yeh/Smith's tone stack paper. Cabinets are three Guitarix IRs; the CC0
 Freesound 4x12 IR is licence-checked but not downloadable without a login.
 
-**Used by:** `docs/PLAN.md` §12.6 and "Starting M1" step 8,
+**Used by:** `docs/PLAN.md` §12.6 (built-in amp),
 [ADR 0005](../docs/adr/0005-guitar-sound.md) "Built-in amp"
 
 **Related:** [sound-content-licences](sound-content-licences.md), [nam-inference](nam-inference.md),

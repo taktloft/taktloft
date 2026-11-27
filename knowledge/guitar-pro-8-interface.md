@@ -11,7 +11,7 @@ track's sound and effect chain) on the right, and the Global View at the bottom 
 plus a compact mixer table). The docs say nothing about floating or re-docking panels. Its
 mixer is a table, not console strips.
 
-**Used by:** `docs/PLAN.md` §17 ("Starting M2": panel layout)
+**Used by:** `docs/PLAN.md` §1 (modular panels, 2026-11-19)
 
 **Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [docking-layout-and-windows](docking-layout-and-windows.md) (how we build
 movable panels), [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (the UI

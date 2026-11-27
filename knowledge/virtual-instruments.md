@@ -15,7 +15,7 @@ use of its name in a bundle are not stated anywhere we read (as of 2026-11-19). 
 bundled: the owner listened to it playing the demo bass and found it doesn't sound good for
 bass (2026-11-20); bass stays on our guitar engine.
 
-**Used by:** `docs/PLAN.md` §12.3, §12.6, §17 ("Starting M2": virtual instruments)
+**Used by:** `docs/PLAN.md` §12.3, §12.6, §1 (virtual instruments in M2, 2026-11-19)
 
 **Related:** [guitar-pro-feature-gap](guitar-pro-feature-gap.md) (GP8's full feature set and what we lack), [sound-content-licences](sound-content-licences.md) (licences of the drum kits
 and sample libraries), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md)
@@ -192,7 +192,7 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 ## Open questions
 
 - How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
-- Surge XT's content licence no longer matters for us (not bundled, plan §21 question 8);
+- Surge XT's content licence no longer matters for us (not bundled, plan §1, owner 2026-11-20);
   keep only if bundling a synth comes up again.
 - Dexed and OB-Xf: which Windows x64 VST3/CLAP files exist?
 
