@@ -6,7 +6,8 @@ Taktloft is the product name (decided 2026-11-09). The repository is `taktloft` 
 Decisions and architecture are in `docs/PLAN.md`. **The roadmap is on GitHub** (plan §17):
 milestones, and issues labelled `roadmap` with a priority (`priority: high/medium/low`), an
 `area: …` label and, for Guitar Pro parity items, `gp-parity`; open decisions are labelled
-`decision`. Planned work goes into an issue, not into the plan; new issues follow the same
+`decision`. Milestones are named `Mnn` (two digits) in build order, so sorting by name gives
+the order; no "phases" (plan §17). Planned work goes into an issue, not into the plan; new issues follow the same
 labels and become sub-issues of their milestone's tracking issue (`epic`). When a pull request
 finishes an issue, close it from the pull request (`Closes #n`). Songs in `bench/corpus/` are
 private and git-ignored: never commit, quote or upload them. That includes their file names,
@@ -69,7 +70,7 @@ if it proves useful.
 ## Documentation: every user-facing change updates the handbook
 
 Taktloft is for people who don't know it yet, so the user handbook (`handbook/`, set up at the
-start of M1) is part of every feature. Details in `docs/PLAN.md` §18.1.
+start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
 
 - A change that users can see or feel (command, shortcut, setting, behaviour, file format,
   server API, self-hosting) is not done until the handbook describes it, in the same commit.
