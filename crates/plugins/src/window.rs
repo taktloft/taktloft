@@ -38,7 +38,7 @@ mod x11 {
     use x11rb::protocol::Event;
     use x11rb::protocol::xproto::{
         AtomEnum, ConfigureWindowAux, ConnectionExt, CreateWindowAux, EventMask, PropMode,
-        WindowClass,
+        StackMode, WindowClass,
     };
     use x11rb::rust_connection::RustConnection;
     use x11rb::wrapper::ConnectionExt as _;
@@ -173,6 +173,19 @@ mod x11 {
             }
         }
 
+        /// Puts the window on top of the others (an editor that is open already but covered).
+        /// New windows come up on top anyway; the window manager may still decide otherwise.
+        pub fn raise(&mut self, id: WindowId) {
+            let Some(x) = self.open.as_mut() else { return };
+            let c = &x.connection;
+            let _ = c.map_window(id.0 as u32);
+            let _ = c.configure_window(
+                id.0 as u32,
+                &ConfigureWindowAux::new().stack_mode(StackMode::ABOVE),
+            );
+            let _ = c.flush();
+        }
+
         pub fn destroy(&mut self, id: WindowId) {
             let Some(x) = self.open.as_mut() else { return };
             let window = id.0 as u32;
@@ -251,10 +264,11 @@ mod win32 {
     use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
     use windows_sys::Win32::UI::WindowsAndMessaging::{
         AdjustWindowRect, CW_USEDEFAULT, CreateWindowExW, DefWindowProcW, DestroyWindow,
-        DispatchMessageW, IDC_ARROW, LoadCursorW, MSG, MsgWaitForMultipleObjects, PM_REMOVE,
-        PeekMessageW, QS_ALLINPUT, RegisterClassW, SW_SHOW, SWP_NOMOVE, SWP_NOZORDER, SetWindowPos,
-        ShowWindow, TranslateMessage, WM_CLOSE, WM_SIZE, WNDCLASSW, WS_MAXIMIZEBOX,
-        WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
+        DispatchMessageW, HWND_NOTOPMOST, HWND_TOPMOST, IDC_ARROW, IsIconic, LoadCursorW, MSG,
+        MsgWaitForMultipleObjects, PM_REMOVE, PeekMessageW, QS_ALLINPUT, RegisterClassW,
+        SW_RESTORE, SW_SHOW, SWP_NOMOVE, SWP_NOSIZE, SWP_NOZORDER, SWP_SHOWWINDOW,
+        SetForegroundWindow, SetWindowPos, ShowWindow, TranslateMessage, WM_CLOSE, WM_SIZE,
+        WNDCLASSW, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
     };
 
     use super::{WindowEvent, WindowId};
@@ -393,6 +407,27 @@ mod win32 {
             }
         }
 
+        /// Brings the window to the front and gives it the keyboard (owner check of M02, issue
+        /// #248: editors opened behind the main window). The windows are made on the plugin
+        /// thread, not on the thread of the window the user clicked in, and Windows doesn't let
+        /// such a window come to the front by itself: `ShowWindow` leaves it behind the active
+        /// one. Making it topmost and at once not topmost again puts it on top of all normal
+        /// windows without keeping it there; `SetForegroundWindow` then activates it, which
+        /// Windows allows because this process owns the foreground window.
+        pub fn raise(&mut self, id: WindowId) {
+            let hwnd = id.0 as usize as HWND;
+            // SAFETY: as for `resize`.
+            unsafe {
+                if IsIconic(hwnd) != 0 {
+                    ShowWindow(hwnd, SW_RESTORE);
+                }
+                let flags = SWP_NOMOVE | SWP_NOSIZE | SWP_SHOWWINDOW;
+                SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, flags);
+                SetWindowPos(hwnd, HWND_NOTOPMOST, 0, 0, 0, 0, flags);
+                SetForegroundWindow(hwnd);
+            }
+        }
+
         pub fn destroy(&mut self, id: WindowId) {
             // SAFETY: as for `resize`.
             unsafe { DestroyWindow(id.0 as usize as HWND) };
@@ -440,6 +475,7 @@ mod unsupported {
             ))
         }
         pub fn resize(&mut self, _: WindowId, _: u32, _: u32) {}
+        pub fn raise(&mut self, _: WindowId) {}
         pub fn destroy(&mut self, _: WindowId) {}
         pub fn events(&mut self) -> Vec<WindowEvent> {
             Vec::new()

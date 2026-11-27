@@ -5,7 +5,8 @@
 // QWERTZ, French AZERTY and Russian layouts produce, through Chromium's input pipeline, and
 // checks what the score does. Needs `tools/devserver` with the demo song. Also: + and - for
 // the note value (#114), the Alt keys that move and transpose notes, never from AltGr (#115),
-// and the browser keys and context menu the app blocks (#101).
+// the browser keys and context menu the app blocks (#101), and typing on the clicked string
+// of an empty bar in a new song (#306).
 //
 //   node scripts/keyboard.mjs [URL]
 //
@@ -218,6 +219,43 @@ async function opens(name, key, code) {
 await page.waitForTimeout(1000);
 await opens("Ctrl+O shows the open dialog", "o", "KeyO");
 await opens("Russian Ctrl+Щ (physical KeyO) shows the open dialog", "щ", "KeyO");
+
+// A new song: a click on a string of an empty bar puts the cursor on that string, and a fret
+// typed there lands on it (#306; it used to be refused as outside the instrument's range).
+await page.locator("#new-song").click();
+await page.waitForFunction(() => window.taktloft.view.system?.modelStaves.length === 1 && window.taktloft.view.columns.get(0));
+async function clickString(column, string) {
+  const point = await page.evaluate(
+    ([column, string]) => {
+      const v = window.taktloft.view;
+      const tab = v.system.staves[v.system.modelStaves[0].tab];
+      const line = tab.lines - 1 - string;
+      return {
+        x: (v.offsets[column] + 30 - v.x) * v.scale,
+        y: (tab.top + line * tab.lineSpacing - v.y) * v.scale,
+      };
+    },
+    [column, string],
+  );
+  const score = await page.locator("#score").boundingBox();
+  await page.mouse.click(score.x + point.x, score.y + point.y);
+}
+const typedOn = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    const found = v.cursorBeat();
+    const notes = found ? Array.from({ length: found.beat.noteCount }, (_, k) => found.column.notes[found.beat.firstNote + k]) : [];
+    return { string: v.cursor?.string ?? null, notes: notes.map((n) => [n.string, n.fret]) };
+  });
+await clickString(0, 0);
+results.push({ name: "new song: a click on the lowest string of an empty bar is on that string", ok: (await typedOn()).string === 0, now: await typedOn() });
+await press("0", "Digit0", 0, 48);
+let typed = await typedOn();
+results.push({ name: "new song: 0 typed on the lowest string of an empty bar", ok: JSON.stringify(typed.notes) === "[[0,0]]", now: typed });
+await clickString(1, 3);
+await press("5", "Digit5", 0, 53);
+typed = await typedOn();
+results.push({ name: "new song: 5 typed on the fourth string of an empty bar", ok: typed.string === 3 && JSON.stringify(typed.notes) === "[[3,5]]", now: typed });
 
 let failed = 0;
 for (const r of results) {

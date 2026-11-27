@@ -59,7 +59,7 @@ import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
 import { focusCycle, installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
-import { syncWindows } from "./shell/popout";
+import { nextFrameOfAnyWindow, syncWindows } from "./shell/popout";
 import { panelDefinitions, registerPanel, registerSection } from "./shell/registry";
 import { ViewMenu } from "./shell/viewmenu";
 import { FocusTools, installLayoutMode, LayoutSwitch } from "./shell/focus";
@@ -481,7 +481,9 @@ async function follow(): Promise<void> {
       app.set("meters", meters);
     }
     showPlayback(state);
-    await nextFrame();
+    // Not the main window's frame: minimised or covered, it gets none, and the meters in a
+    // pop-out window would stand still (issue #248).
+    await nextFrameOfAnyWindow();
   }
 }
 

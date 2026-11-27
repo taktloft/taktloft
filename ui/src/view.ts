@@ -1552,6 +1552,19 @@ export class ScoreView {
     if (!this.barOf(column, staff.model)) return null;
     const halfSpace = Math.round((y - staff.top) / (staff.lineSpacing / 2));
     const preferred = this.cursor?.voice ?? 0;
+    const model = system.modelStaves[staff.model];
+    // The string an end slot gets: on a tab staff the clicked line (#306); on the standard
+    // staff of a fretted instrument the cursor's string, if the staff has it; else none.
+    const tabString = (): number => {
+      const line = Math.round((y - staff.top) / staff.lineSpacing);
+      return Math.max(0, Math.min(staff.lines - 1, staff.lines - 1 - line));
+    };
+    const slotString = (): number => {
+      if (staff.kind === StaffKind.Tab) return tabString();
+      if (model.instrument !== 0) return 255;
+      const current = this.cursor?.string ?? 255;
+      return current < model.strings ? current : 0;
+    };
     // The nearest beat of the staff in the column, whichever of its bars it is in: a staff
     // with its own meter can have several bars in one column.
     let best: Beat | null = null;
@@ -1562,7 +1575,7 @@ export class ScoreView {
       if (nearer || (tie && beat.voice === preferred && best!.voice !== preferred)) best = beat;
     }
     if (!best) {
-      const cursor = this.endSlot(column, staff.model, preferred);
+      const cursor = this.endSlot(column, staff.model, preferred, slotString());
       return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
     }
     const bar = column.bars[best.bar];
@@ -1571,16 +1584,14 @@ export class ScoreView {
     // Right of the last beat of the last bar: its end slot (unless the bar is full).
     const lastBar = this.barOf(column, staff.model, true);
     if (lastBar && sameId(lastBar.id, bar.id) && local > last.x1 + 0.5 && !(bar.full & (1 << best.voice))) {
-      const cursor = this.endSlot(column, staff.model, best.voice, 255, true);
+      const cursor = this.endSlot(column, staff.model, best.voice, slotString(), true);
       return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
     }
     let string = 0;
     let note: Note | null = null;
-    const model = system.modelStaves[staff.model];
     const notes = this.notesOfBeat(column, best);
     if (staff.kind === StaffKind.Tab) {
-      const line = Math.round((y - staff.top) / staff.lineSpacing);
-      string = Math.max(0, Math.min(staff.lines - 1, staff.lines - 1 - line));
+      string = tabString();
       note = notes.find((n) => n.string === string && Math.abs(n.yTab - y) < 0.9) ?? null;
     } else if (model.instrument === 1) {
       // Drums: the note nearest to the pointer, by its height on the staff.
