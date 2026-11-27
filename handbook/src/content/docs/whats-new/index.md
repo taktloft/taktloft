@@ -133,6 +133,9 @@ description: Changes in each version of Taktloft.
 - Fixed: the first ending, mark or jump in a song, and a staff's first palm mute, let ring,
   harmonic, vibrato, bend or whammy bar, weren't drawn until the song was opened again.
 - Fixed: a track's own bars in another time signature (the demo's 7/8 part) weren't played.
+- Fixed: the level meters of a mixer in its own window stood still while the Taktloft window
+  was minimised or covered.
+- Fixed: on Windows, plugin windows opened behind the Taktloft window.
 
 - A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
   play button and a display of bar, tempo, time signature and key, and an icon rail that shows

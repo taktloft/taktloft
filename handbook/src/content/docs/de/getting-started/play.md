@@ -194,7 +194,7 @@ sitzen im **Inserts**-Rack oben in jedem Kanalzug im [Mischpult](#spuren-mischen
   der Spur.
 - **⋯** öffnet die ganze Liste der Plugins des Kanals, mit **↑** und **↓**, um sie per Tastatur
   zu verschieben, und **Plugin hinzufügen …**.
-- Plugin-Fenster öffnen sich getrennt vom Taktloft-Fenster. Schließ eins mit seinem eigenen
+- Plugin-Fenster öffnen sich getrennt vom Taktloft-Fenster, vor ihm. Schließ eins mit seinem eigenen
   Schließen-Knopf. <kbd>Esc</kbd> schließt die Suche oder die Liste; der Fokus geht zurück zum
   Rack.
 
