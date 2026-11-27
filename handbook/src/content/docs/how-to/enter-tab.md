@@ -19,7 +19,7 @@ below. <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> move by a b
 
 At the **end slot**, the place after the last beat of a bar that is not full, the cursor
 is a thin box with no note in it. That is where typing adds a beat. An empty bar is all end
-slot. Moving right from the last beat of a full bar goes on to the next bar.
+slot. Clicking a string there puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
 
 ## Type frets
 
