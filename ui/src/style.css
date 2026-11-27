@@ -589,6 +589,7 @@ input:focus-visible,
   z-index: 10;
   min-width: 14em;
   max-width: 32em;
+  overflow-y: auto;
   margin: 0;
   padding: 4px 0;
   list-style: none;

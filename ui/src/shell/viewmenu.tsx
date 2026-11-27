@@ -13,6 +13,7 @@ import { m } from "../i18n";
 import type { Dock, Place } from "./dock";
 import type { LayoutControl } from "./focus";
 import { setSetting, settingValue } from "../settings";
+import { menuPosition } from "../menuposition";
 import { shortcutLabel } from "../shortcuts";
 import { canPopout } from "./popout";
 import { panelDefinition, panelDefinitions } from "./registry";
@@ -25,7 +26,7 @@ export interface ViewMenuProps {
 
 export function ViewMenu(props: ViewMenuProps) {
   const [open, setOpen] = createSignal(false);
-  const [position, setPosition] = createSignal({ left: 0, top: 0 });
+  const [position, setPosition] = createSignal({ left: 0, top: 0, maxHeight: 0 });
   // Bumped when panels are shown, hidden or moved, so the checkmarks follow.
   const [tick, setTick] = createSignal(0);
   let button!: HTMLButtonElement;
@@ -56,7 +57,7 @@ export function ViewMenu(props: ViewMenuProps) {
     // size setting): the coordinates of a fixed child are in its units.
     const rect = button.getBoundingClientRect();
     const zoom = Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
-    setPosition({ left: rect.left / zoom, top: (rect.bottom + 2) / zoom });
+    setPosition(menuPosition(rect, zoom));
     setOpen(true);
     queueMicrotask(() => (entries()[0] ?? menu)?.focus());
   }
@@ -188,7 +189,7 @@ export function ViewMenu(props: ViewMenuProps) {
           role="menu"
           aria-label={m.viewMenuTooltip()}
           tabindex="-1"
-          style={{ left: `${position().left}px`, top: `${position().top}px` }}
+          style={{ left: `${position().left}px`, top: `${position().top}px`, "max-height": `${position().maxHeight}px` }}
           onKeyDown={keydown}
         >
           <li

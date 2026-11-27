@@ -151,10 +151,9 @@ vorher angedockt waren, als hättest du ihre Fenster geschlossen; öffne sie wie
 Fenstern, wenn du sie dort haben willst. Schließt du das Hauptfenster, schließen sich auch die
 Bereichsfenster.
 
-Eigene Fenster funktionieren im Browser und in der Desktop-App. In der Desktop-App sind sie in
-dieser Version neu und unter Linux geprüft; unter Windows sind sie noch nicht bestätigt. Kann das
-System das Fenster nicht erstellen, schwebt der Bereich stattdessen im Hauptfenster, wie oben
-beschrieben.
+Eigene Fenster funktionieren im Browser und in der Desktop-App unter Windows und Linux, auch das
+Hinein- und Herausziehen von Bereichen. Kann das System das Fenster nicht erstellen, schwebt der
+Bereich stattdessen im Hauptfenster, wie oben beschrieben.
 
 ## Die Fokus-Ansicht
 

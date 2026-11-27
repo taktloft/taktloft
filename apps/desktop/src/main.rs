@@ -1321,8 +1321,9 @@ fn popout_window(
     .title("Taktloft")
     .on_document_title_changed(|window, title| {
         let _ = window.set_title(&title);
-    })
-    .build();
+    });
+    // Panels are dragged in and out of this window too (#105); see `page_drag_and_drop`.
+    let built = page_drag_and_drop(built).build();
     match built {
         Ok(window) => {
             app_not_browser(&window);
@@ -1370,6 +1371,91 @@ fn app_not_browser(window: &tauri::WebviewWindow) {
 
 #[cfg(not(windows))]
 fn app_not_browser(_window: &tauri::WebviewWindow) {}
+
+/// The message the UI sends with the files dropped on the window (`ui/src/transport.ts`).
+#[cfg(windows)]
+const DROP_FILES_MESSAGE: &str = "taktloft:drop-files";
+
+/// Lets the page see every drag and drop (#105). On Windows, Tauri's own handler of dropped
+/// files takes the webview's drop target and refuses everything that isn't a file, so a panel
+/// dragged by its tab could never be dropped: no docking, no splits, no tearing off. Without
+/// that handler the page gets the drops, files included, and sends the paths of dropped files
+/// with `DROP_FILES_MESSAGE` (see `dropped_paths`). Elsewhere Tauri's handler doesn't get in
+/// the way of the page's drags and still gives the paths (`WindowEvent::DragDrop`).
+fn page_drag_and_drop<'a, M: tauri::Manager<Wry>>(
+    builder: WebviewWindowBuilder<'a, Wry, M>,
+) -> WebviewWindowBuilder<'a, Wry, M> {
+    #[cfg(windows)]
+    let builder = builder.disable_drag_drop_handler();
+    builder
+}
+
+/// Hands the paths of files dropped on the page to the UI as `drop-files`, as Tauri's handler
+/// does elsewhere. The page can't read a dropped file's path; WebView2 can, when the page
+/// passes the files along with a message (`postMessageWithAdditionalObjects`).
+#[cfg(windows)]
+#[allow(unsafe_code)] // the WebView2 COM calls below; plan §8
+fn dropped_paths(window: &tauri::WebviewWindow) {
+    use webview2_com::Microsoft::Web::WebView2::Win32::{
+        ICoreWebView2File, ICoreWebView2WebMessageReceivedEventArgs2,
+    };
+    use webview2_com::{WebMessageReceivedEventHandler, take_pwstr};
+    use windows_core::{Interface as _, PWSTR};
+
+    let target = window.clone();
+    let _ = window.with_webview(move |webview| {
+        let handler = WebMessageReceivedEventHandler::create(Box::new(move |_, args| {
+            let Some(args) = args else { return Ok(()) };
+            // SAFETY: COM calls on the webview's thread, which WebView2 calls its handlers on; the
+            // strings it returns are ours to free (`take_pwstr`).
+            let paths = unsafe {
+                let mut text = PWSTR::null();
+                // Tauri's own messages (invoke) come this way too: not ours.
+                if args.TryGetWebMessageAsString(&mut text).is_err() {
+                    return Ok(());
+                }
+                if take_pwstr(text) != DROP_FILES_MESSAGE {
+                    return Ok(());
+                }
+                let objects = args
+                    .cast::<ICoreWebView2WebMessageReceivedEventArgs2>()?
+                    .AdditionalObjects()?;
+                let mut count = 0;
+                objects.Count(&mut count)?;
+                let mut paths = Vec::new();
+                for index in 0..count {
+                    let Ok(file) = objects
+                        .GetValueAtIndex(index)
+                        .and_then(|object| object.cast::<ICoreWebView2File>())
+                    else {
+                        continue;
+                    };
+                    let mut path = PWSTR::null();
+                    if file.Path(&mut path).is_ok() {
+                        paths.push(std::path::PathBuf::from(take_pwstr(path)));
+                    }
+                }
+                paths
+            };
+            let _ = target.emit("drop-files", paths);
+            Ok(())
+        }));
+        let mut token = 0;
+        // SAFETY: COM calls on the webview's own thread, which `with_webview` runs us on.
+        let result = unsafe {
+            webview
+                .controller()
+                .CoreWebView2()
+                .and_then(|core| core.add_WebMessageReceived(&handler, &mut token))
+        };
+        if let Err(error) = result {
+            eprintln!("couldn't listen for dropped files: {error}");
+        }
+    });
+}
+
+#[cfg(not(windows))]
+fn dropped_paths(_window: &tauri::WebviewWindow) {}
 
 /// Closes the panel window with this title. The UI calls it when dockview lets go of a window:
 /// in a desktop webview the page's own `window.close()` may not close it.
@@ -1631,9 +1717,10 @@ fn main() -> ExitCode {
                 .expect("tauri.conf.json has a window");
             let opener = app.handle().clone();
             let main = WebviewWindowBuilder::from_config(app.handle(), &config)?
-                .on_new_window(move |url, features| popout_window(&opener, url, features))
-                .build()?;
+                .on_new_window(move |url, features| popout_window(&opener, url, features));
+            let main = page_drag_and_drop(main).build()?;
             app_not_browser(&main);
+            dropped_paths(&main);
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
                 // `recent.txt` was the list before it remembered when a song was opened.

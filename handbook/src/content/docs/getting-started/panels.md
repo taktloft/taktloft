@@ -129,9 +129,9 @@ When you start Taktloft again, panels that were in separate windows come back to
 were docked before, as if you had closed their windows; open them in their windows again if you
 want them there. Closing the main window closes the panel windows too.
 
-Separate windows work in the browser and in the desktop app. In the desktop app they are new in
-this version and checked on Linux; on Windows they are not confirmed yet. If the system can't
-create the window, the panel floats in the main window instead, as described above.
+Separate windows work in the browser and in the desktop app on Windows and Linux, dragging
+panels in and out of them included. If the system can't create the window, the panel floats in
+the main window instead, as described above.
 
 ## The focus layout
 

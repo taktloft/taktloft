@@ -56,6 +56,11 @@ Scales the title bar, the transport, the rail, the panels (such as the Edit pane
 90 % to 200 %. Choose a larger size on a 4K screen or if you sit far from the screen. The
 score is not affected; it has its own size (below).
 
+At a large size in a small window, the panels beside the score start narrower than usual, so
+the score keeps at least two fifths of the room across and down. They don't get narrower than
+they need to stay usable: if the score is still cramped, close a panel or switch to the focus
+layout (<kbd>F7</kbd>). A menu too long for the window scrolls.
+
 ## Score size when a song opens
 
 The zoom the score has when you start Taktloft, from 50 % to 300 %. You can still zoom a song

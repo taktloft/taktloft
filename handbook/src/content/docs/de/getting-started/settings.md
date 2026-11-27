@@ -60,6 +60,12 @@ Mischpult), die Meldungen und die Statusleiste, von 90 % bis 200 %. Wähle eine 
 du weit vom Bildschirm sitzt. Die Noten bleiben unverändert; sie haben eine eigene Größe
 (unten).
 
+Bei einer großen Stufe in einem kleinen Fenster starten die Bereiche neben den Noten schmaler als
+sonst, damit die Noten quer und hoch mindestens zwei Fünftel des Platzes behalten. Schmaler, als
+sie zum Arbeiten brauchen, werden sie nicht: Sind die Noten dann noch eng, schließe einen Bereich
+oder wechsle in die Fokus-Ansicht (<kbd>F7</kbd>). Ein Menü, das zu lang für das Fenster ist,
+lässt sich scrollen.
+
 ## Notengröße beim Öffnen eines Stücks
 
 Der Zoom, den die Noten beim Start von Taktloft haben, von 50 % bis 300 %. Du kannst ein Stück

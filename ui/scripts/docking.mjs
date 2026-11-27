@@ -175,6 +175,46 @@ async function shot(name, clip, on = page) {
   }
 }
 
+// The sizes of a corner drag stay when the dock is laid out while the button is held (a
+// re-layout used to bring back the inner split's old proportions on release, #98), with the
+// bottom area inside the middle column (default) and across the whole width.
+for (const across of [false, true]) {
+  await page.evaluate(() => window.taktloft.dock.reset());
+  await settle(500);
+  if (across) {
+    await page.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.moveTo({ position: "bottom" }));
+    await settle(500);
+  }
+  const where = across ? "with the bottom across the whole width" : "in the default layout";
+  const edit = await groupOf("inspector");
+  const mixer = await groupOf("mixer");
+  let corner = null;
+  for (const c of await page.locator(".tl-corner").all()) {
+    const b = await c.boundingBox();
+    const cx = b.x + b.width / 2;
+    const cy = b.y + b.height / 2;
+    if (Math.abs(cx - edit.x) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy };
+  }
+  check(corner !== null, `there is a handle where the Edit panel meets the mixer ${where}`);
+  if (!corner) continue;
+  await page.mouse.move(corner.x, corner.y);
+  await page.mouse.down();
+  await page.mouse.move(corner.x - 20, corner.y - 20, { steps: 4 });
+  await page.mouse.move(corner.x - 40, corner.y - 40, { steps: 6 });
+  await page.evaluate(() => {
+    const api = window.taktloft.dock.api;
+    api.layout(api.width, api.height, true);
+  });
+  await page.mouse.up();
+  await settle();
+  const edit2 = await groupOf("inspector");
+  const mixer2 = await groupOf("mixer");
+  check(
+    Math.abs(edit2.w - edit.w - 40) <= 4 && Math.abs(mixer2.h - mixer.h - 40) <= 4,
+    `a corner drag keeps both sizes after release ${where} (Edit panel ${edit.w.toFixed(0)} -> ${edit2.w.toFixed(0)}, mixer ${mixer.h.toFixed(0)} -> ${mixer2.h.toFixed(0)})`,
+  );
+}
+
 // ---- #105: dock at each edge of the score -------------------------------------------------------
 
 await page.evaluate(() => window.taktloft.dock.reset());
