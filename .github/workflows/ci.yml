@@ -6,7 +6,7 @@
 # request, plus on pushes to main. Windows costs most, so it runs only when started by hand.
 #
 # The desktop app embeds the built UI (ui/dist), so the UI is built before anything that
-# compiles the workspace (ADR 0004).
+# compiles the workspace (ADR 0004). build.sh and build.ps1 know that order; the jobs call them.
 
 name: CI
 
@@ -49,42 +49,28 @@ jobs:
           cache-dependency-path: |
             ui/package-lock.json
             handbook/package-lock.json
-      - name: UI (type check and build)
-        working-directory: ui
-        run: npm ci && npm run build
       # The handbook (plan §18.1): it builds with every internal link and anchor valid
       # (check 1), and its artifact is the readable handbook while nothing is published.
       - name: Handbook
-        working-directory: handbook
-        run: npm ci && npm run build
+        run: ./build.sh --ci handbook
       - uses: actions/upload-artifact@v7
         with:
           name: handbook
           path: handbook/dist
-      - run: cargo fmt --all --check
-      - run: cargo clippy --workspace --all-targets -- -D warnings
-      - run: cargo test --workspace
-      # Generated reference pages are current (check 2), untranslated pages reported (check
-      # 6), and app changes come with handbook changes or a Docs: trailer (check 4).
-      - name: Handbook checks
+      # build.sh builds the UI first (the workspace embeds it), then: cargo fmt, clippy and
+      # test; the generated handbook pages are current (check 2), untranslated pages reported
+      # (check 6), app changes come with handbook changes or a Docs: trailer (check 4); and the
+      # browser tests against tools/devserver (keyboard layouts, page view; ui/scripts).
+      - name: Build and check
         run: |
-          cargo run -q -p docgen -- check
           if [ "${{ github.event_name }}" = pull_request ]; then
             base="origin/${{ github.base_ref }}"
           else
             base=origin/main
           fi
-          cargo run -q -p docgen -- trailers "$base" HEAD
+          ./build.sh --ci --base "$base" ui fmt clippy test docgen uitest
       # Licence policy and security advisories (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@v2
-      # Shortcuts on German, French and Russian keyboard layouts, in Chrome against the
-      # engine (ui/scripts/keyboard.mjs).
-      - name: Keyboard layouts
-        run: |
-          cargo build -p devserver
-          ./target/debug/devserver --port 8317 --ui ui/dist &
-          sleep 2
-          cd ui && CHROMIUM=$(command -v google-chrome) node scripts/keyboard.mjs
 
   windows:
     # Only when started by hand (Actions → CI → Run workflow, on main or a branch): before a
@@ -101,10 +87,8 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - name: UI (type check and build)
-        working-directory: ui
-        run: npm ci && npm run build
-      - run: cargo test --workspace
+      - name: UI, then the tests
+        run: ./build.ps1 --ci test
       # For the Windows test session (docs/windows-test-session.md): the desktop app (needs
       # the WebView2 runtime, part of Windows 10 and 11) and the measuring tools of S0–S4.
       - run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat -p tonecheck

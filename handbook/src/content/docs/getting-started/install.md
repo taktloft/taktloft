@@ -91,34 +91,35 @@ SoundFont; the kit is loaded and ready for the next version.
 
 ### Build
 
-In the folder with Taktloft's source code, first build the user interface, then the app:
+In the folder with Taktloft's source code, the build script does every step in the right
+order: it builds the user interface, downloads the SoundFont and the drum kit if they are
+missing, and then builds the app.
 
 ```sh
-cd ui && npm ci && npm run build && cd ..
-cargo build --release
+./build.sh desktop          # Linux
+.\build.ps1 desktop         # Windows (PowerShell)
 ```
 
 The app is now in `target/release/`: `taktloft-desktop` (`taktloft-desktop.exe` on
-Windows). Next: [open your first song](/getting-started/first-song/).
+Windows), with its sounds next to it in `target/release/sounds/`. Next:
+[open your first song](/getting-started/first-song/).
+
+`./build.sh --help` lists everything else it can build, for example `installer` (the
+installers, with the sounds inside) or `handbook` (this handbook). If Windows refuses to run
+the script, start it with `powershell -ExecutionPolicy Bypass -File build.ps1 desktop`.
 
 ### Sounds
 
-A build from source doesn't contain the SoundFont or the drum kit. This puts them where the
-app finds them, in `target/release/sounds/` (it downloads about 38 MB from MuseScore's server
-and the kit, about 16 MB, from the project's releases with the GitHub CLI `gh`, and checks both
-files):
-
-```sh
-bash apps/desktop/scripts/fetch-sounds.sh
-mkdir -p target/release/sounds
-cp apps/desktop/sounds/MuseScore_General.sf3 apps/desktop/sounds/Taktloft_Rock_Kit.zip target/release/sounds/
-```
+The script downloads the SoundFont, about 38 MB, from MuseScore's server and the drum kit,
+about 16 MB, from the project's releases with the GitHub CLI `gh`, and checks both files. It
+does this only once; after that it uses the copies in `apps/desktop/sounds/`. On Windows it
+needs Git Bash, which comes with Git for Windows.
 
 Without `gh` (or without access), build the kit yourself: download *MuldjordKit3* from
 [DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), then run
 `cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` and
-set `TAKTLOFT_KIT_SOURCE` to the result before running the script. `--no-kit` skips the kit;
-the app then runs without it.
+set `TAKTLOFT_KIT_SOURCE` to the result before running the build script. `--no-kit` skips
+the kit; the app then runs without it.
 
 You can also download `MuseScore_General.sf3` by hand from
 [MuseScore's download server](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/),
@@ -127,4 +128,6 @@ put it into a folder `sounds` next to the app, or name it with `--soundfont` or
 
 ### Installers
 
-To build the installers yourself, see `apps/desktop/README.md` in the source code.
+`./build.sh installer` (Linux: `.deb` and AppImage) or `.\build.ps1 installer` (Windows:
+setup program) builds installers that contain the app and its sounds. They end up in
+`target/release/bundle/`. More in `apps/desktop/README.md` in the source code.

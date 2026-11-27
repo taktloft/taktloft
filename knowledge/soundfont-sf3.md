@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-27
 area: sounds, formats
 ---
 
@@ -49,6 +49,11 @@ fetched at build time and checked against a pinned SHA-256.
   `5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3` (pinned in
   `apps/desktop/scripts/fetch-sounds.sh`); the copy used in S3 has the same hash.
   **verified**: own download, 2026-11-16
+- On Windows, Git for Windows' curl (7.78, OpenSSL with its own CA bundle) refused the mirror
+  with "unable to get local issuer certificate", while Windows' `curl.exe` and Git's curl with
+  `CURL_SSL_BACKEND=schannel` (Windows' certificate store) downloaded it. So `fetch-sounds.sh`
+  uses Schannel under Git Bash. Whether the cause is the old bundle or a CA added by local
+  software was not checked. **verified**: own test on the owner's Windows 11 machine, 2026-11-27
 - The licence file says MIT, version 0.2 (13 May 2020), derived from FluidR3Mono and FluidR3
   (Frank Wen), and requires that its acknowledgements and copyright notices be included in
   any derivative work. Details in [sound-content-licences](sound-content-licences.md).
@@ -92,3 +97,4 @@ fetched at build time and checked against a pinned SHA-256.
 - 2026-11-10: created during spike S3
 - 2026-11-16: mirror files and SHA-256 for the installers; load time in the installed app
 - 2026-11-20: pitch bend, RPN 0 and expression in rustysynth (M3-1, bends on SoundFonts)
+- 2026-11-27: the download fails with Git for Windows' curl; Schannel works (build scripts)

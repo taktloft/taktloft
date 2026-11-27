@@ -95,33 +95,34 @@ noch die SoundFont; das Kit wird geladen und liegt für die nächste Version ber
 
 ### Bauen
 
-Im Ordner mit dem Quellcode von Taktloft zuerst die Oberfläche bauen, dann die App:
+Im Ordner mit dem Quellcode von Taktloft erledigt das Build-Skript alle Schritte in der
+richtigen Reihenfolge: Es baut die Oberfläche, lädt die SoundFont und das Schlagzeug-Kit, falls
+sie fehlen, und baut dann die App.
 
 ```sh
-cd ui && npm ci && npm run build && cd ..
-cargo build --release
+./build.sh desktop          # Linux
+.\build.ps1 desktop         # Windows (PowerShell)
 ```
 
 Die App liegt dann in `target/release/`: `taktloft-desktop` (unter Windows
-`taktloft-desktop.exe`). Weiter geht es mit [deinem ersten Song](/de/getting-started/first-song/).
+`taktloft-desktop.exe`), mit ihren Klängen daneben in `target/release/sounds/`. Weiter geht es
+mit [deinem ersten Song](/de/getting-started/first-song/).
+
+`./build.sh --help` zeigt, was es sonst noch bauen kann, zum Beispiel `installer` (die
+Installer, mit den Klängen darin) oder `handbook` (dieses Handbuch). Wenn Windows das Skript
+nicht ausführen will, starte es mit `powershell -ExecutionPolicy Bypass -File build.ps1 desktop`.
 
 ### Klänge
 
-Ein selbst gebautes Taktloft enthält weder die SoundFont noch das Schlagzeug-Kit. So kommen
-sie dorthin, wo die App sie findet, nach `target/release/sounds/` (lädt etwa 38 MB vom Server
-von MuseScore und das Kit, etwa 16 MB, mit der GitHub-CLI `gh` aus den Releases des Projekts
-und prüft beide Dateien):
-
-```sh
-bash apps/desktop/scripts/fetch-sounds.sh
-mkdir -p target/release/sounds
-cp apps/desktop/sounds/MuseScore_General.sf3 apps/desktop/sounds/Taktloft_Rock_Kit.zip target/release/sounds/
-```
+Das Skript lädt die SoundFont, etwa 38 MB, vom Server von MuseScore und das Schlagzeug-Kit,
+etwa 16 MB, mit der GitHub-CLI `gh` aus den Releases des Projekts und prüft beide Dateien. Das
+passiert nur einmal; danach nimmt es die Kopien in `apps/desktop/sounds/`. Unter Windows
+braucht es Git Bash, das mit Git für Windows kommt.
 
 Ohne `gh` (oder ohne Zugriff) baust du das Kit selbst: Lade *MuldjordKit3* von
 [DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), führe dann
 `cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` aus und
-setze `TAKTLOFT_KIT_SOURCE` auf das Ergebnis, bevor du das Skript startest. `--no-kit`
+setze `TAKTLOFT_KIT_SOURCE` auf das Ergebnis, bevor du das Build-Skript startest. `--no-kit`
 überspringt das Kit; die App läuft dann ohne.
 
 Du kannst `MuseScore_General.sf3` auch von Hand vom
@@ -131,4 +132,6 @@ laden und in einen Ordner `sounds` neben der App legen oder sie mit `--soundfont
 
 ### Installer
 
-Wie du die Installer selbst baust, steht in `apps/desktop/README.md` im Quellcode.
+`./build.sh installer` (Linux: `.deb` und AppImage) oder `.\build.ps1 installer` (Windows:
+Setup-Programm) baut Installer, die die App und ihre Klänge enthalten. Sie landen in
+`target/release/bundle/`. Mehr dazu in `apps/desktop/README.md` im Quellcode.

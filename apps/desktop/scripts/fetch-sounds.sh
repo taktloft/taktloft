@@ -32,6 +32,12 @@ kit_tag=kit-rock-1
 kit_file=Taktloft_Rock_Kit.zip
 kit_sha256=668b5cfc0de1f2d0bbf2f2be6853e1412ccebfbb8513f24136f05c07e71134ef
 
+# Git for Windows' curl checks certificates against its own CA bundle, which can be out of
+# date (or lack a CA that antivirus or a company proxy adds); Windows' store has them.
+case "$(uname -s)" in
+MINGW* | MSYS* | CYGWIN*) export CURL_SSL_BACKEND="${CURL_SSL_BACKEND:-schannel}" ;;
+esac
+
 with_kit=1
 if [ "${1:-}" = "--no-kit" ]; then
     with_kit=0

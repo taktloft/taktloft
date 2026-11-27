@@ -68,7 +68,9 @@ fn main() -> Result<()> {
             let mut stale = Vec::new();
             for page in pages::generated() {
                 let path = docs.join(&page.path);
-                if std::fs::read_to_string(&path).ok().as_deref() != Some(page.text.as_str()) {
+                // Git on Windows may check the pages out with CRLF line endings.
+                let current = std::fs::read_to_string(&path).map(|t| t.replace("\r\n", "\n"));
+                if current.ok().as_deref() != Some(page.text.as_str()) {
                     stale.push(page.path);
                 }
             }
