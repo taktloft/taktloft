@@ -708,8 +708,8 @@ guard.
 
 The roadmap is kept in **GitHub milestones and issues**, not in this file (owner, 2026-11-27).
 
-**Milestones, in order** (each has a tracking issue, labelled `epic`, whose sub-issues are its
-work items and show its progress):
+**Milestones, in order** (GitHub milestones 1–11; each also has a tracking issue, labelled
+`epic`, whose sub-issues are its work items and show its progress):
 
 | Order | Milestone | Tracking issue | Goal |
 |---|---|---|---|
@@ -740,8 +740,14 @@ work items and show its progress):
 - Issue types: **Feature** (new capability), **Task** (work that isn't a feature: checks,
   decisions, infrastructure), **Bug**.
 
+**Project board:** [Taktloft roadmap](https://github.com/users/strassan/projects/1) holds every
+`roadmap` issue, with the views *Roadmap* (all open items), *Milestones* (the tracking issues
+with their progress), *Priority: high / medium / low* (for going through the items one by one
+and relabelling them), *Decisions & owner checks* and a *Board* by status. Grouping a view (for
+example by milestone) is set in the web UI; the API can't set it.
+
 **Working with it:** new planned work becomes an issue with `roadmap`, a priority, an area and
-a milestone (and a sub-issue of the milestone's tracking issue). An issue's body says what Guitar
+a milestone (and a sub-issue of the milestone's tracking issue); add it to the project board. An issue's body says what Guitar
 Pro or the plan expects, what exists now and when it is done; decisions it rests on stay in this
 plan. When an issue is closed, its pull request has updated the handbook (§18.1).
 
