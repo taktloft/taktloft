@@ -548,7 +548,11 @@ impl ClapPlugin {
     }
 
     pub(crate) fn open_editor(&mut self, windows: &mut Windows) -> Result<(), Error> {
-        if self.editor.is_some() {
+        if let Some(editor) = &self.editor {
+            // Open already, perhaps behind other windows: to the front.
+            if let Some(window) = editor.window {
+                windows.raise(window);
+            }
             return Ok(());
         }
         let gui = self.gui.ok_or_else(|| no_editor(&self.name))?;
@@ -589,6 +593,7 @@ impl ClapPlugin {
                 return Err(err(e));
             }
             let _ = gui.show(plugin);
+            windows.raise(window);
             self.editor = Some(Editor {
                 window: Some(window),
                 can_resize,

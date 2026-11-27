@@ -54,7 +54,7 @@ gespeichert, wie die Plugins.
 
 Ein gewähltes Plugin steht unter den Optionen mit **Fenster zeigen**; das öffnet das eigene
 Fenster des Plugins mit Reglern und Presets und schließt es wieder. Plugin-Fenster öffnen sich
-getrennt vom Taktloft-Fenster.
+getrennt vom Taktloft-Fenster, vor ihm.
 
 ## Was Taktloft sich merkt
 

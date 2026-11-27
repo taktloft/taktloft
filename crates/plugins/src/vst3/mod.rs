@@ -534,7 +534,9 @@ impl Vst3Plugin {
     }
 
     pub(crate) fn open_editor(&mut self, windows: &mut Windows) -> Result<(), Error> {
-        if self.editor.is_some() {
+        if let Some(editor) = &self.editor {
+            // Open already, perhaps behind other windows: to the front.
+            windows.raise(editor.window);
             return Ok(());
         }
         let controller = self
@@ -588,6 +590,7 @@ impl Vst3Plugin {
                     (after.bottom - after.top) as u32,
                 );
             }
+            windows.raise(window);
             self.editor = Some(Editor {
                 view,
                 frame,

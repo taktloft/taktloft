@@ -4,7 +4,8 @@
 // A level meter: one or two bars of segments, lined up with the fader's scale. Green up to
 // -18 dBFS, yellow to -3, red above (the thresholds of the DL806 console in the vault). The
 // shown level falls at 24 dB per second, the peak is held for 1.5 s, and the clip light stays
-// on until it is clicked. Drawing runs only while something is above the floor.
+// on until it is clicked. Drawing runs only while something is above the floor, on the frames
+// of the window the meter is in (a pop-out window has its own).
 //
 // The canvas gets its CSS width from the bars, and is drawn once when it appears (and when its
 // height changes): a canvas that has not been drawn yet is 300 x 150 pixels, and with
@@ -75,9 +76,14 @@ export function Meter(props: MeterProps) {
     }
   }
 
-  function tick(now: number): void {
+  // One clock for everything: this window's `performance.now()`, not the frame's timestamp. A
+  // meter in a pop-out window gets its frames from that window, whose clock started when it
+  // opened; mixed with this one, the time since the last frame came out tens of seconds
+  // negative, and the "fall" lifted every meter to the top and kept it there (issue #248).
+  function tick(): void {
+    const now = performance.now();
     frame = 0;
-    const seconds = Math.min(0.1, (now - last) / 1000);
+    const seconds = Math.min(0.1, Math.max(0, (now - last) / 1000));
     last = now;
     let active = false;
     for (let c = 0; c < channels(); c++) {

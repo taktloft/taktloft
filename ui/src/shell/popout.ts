@@ -82,15 +82,45 @@ export function syncWindows(dock: Dock): void {
 
 const watched = new WeakSet<DockviewApi>();
 
+/** The pop-out windows that are open. */
+const openWindows = new Set<Window>();
+
+/**
+ * Resolves at the next frame of any window of the app that draws, or after `fallbackMs` if
+ * none does. For work that must go on while the main window is minimised or covered (owner
+ * check of M02, issue #248): such a window gets no animation frames, so a loop paced by its
+ * `requestAnimationFrame` stops, even while a pop-out window (the mixer and its meters) is on
+ * screen.
+ */
+export function nextFrameOfAnyWindow(fallbackMs = 100): Promise<void> {
+  return new Promise((resolve) => {
+    const frames: Array<[Window, number]> = [];
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const done = () => {
+      clearTimeout(timer);
+      for (const [win, id] of frames) if (!win.closed) win.cancelAnimationFrame(id);
+      resolve();
+    };
+    for (const win of [window, ...openWindows]) {
+      if (!win.closed) frames.push([win, win.requestAnimationFrame(done)]);
+    }
+    timer = setTimeout(done, fallbackMs);
+  });
+}
+
 /** Prepares each window that opens (also one that opens from a saved layout). */
 export function watchPopouts(dock: Dock): void {
   const api = dock.api;
   if (watched.has(api)) return;
   watched.add(api);
   api.onDidAddPopoutGroup(({ window: popup, group }) => {
+    openWindows.add(popup);
     prepareWindow(popup, group.activePanel?.title ?? m.title());
   });
-  api.onWillClosePopoutWindow(({ window: popup }) => closeNative(popup));
+  api.onWillClosePopoutWindow(({ window: popup }) => {
+    openWindows.delete(popup);
+    closeNative(popup);
+  });
 }
 
 /** The size of a new window for a panel torn off with the mouse: the size it had, within
