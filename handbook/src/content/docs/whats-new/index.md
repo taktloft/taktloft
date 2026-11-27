@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Switching back to a long song is quick**: the songs in the other tabs keep their drawn
+  score, so a song you switch back to shows at once instead of being laid out and drawn again,
+  and a song showing only some of its tracks no longer starts its view over on every switch
+  ([Work on several songs](/how-to/several-songs/#switch-between-songs)).
 - **One Edit panel instead of the edit palette and the inspector**: four tabs, **Note**,
   **Bar**, **Track** and **Song** (<kbd>Shift</kbd>+<kbd>F1</kbd> … <kbd>F4</kbd>), that follow
   the cursor. The Note tab's tiles show what the selected notes have (note value, voice, dynamic,

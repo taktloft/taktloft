@@ -339,8 +339,9 @@ export interface Transport {
   config(): Promise<Config>;
   atlas(): Promise<ArrayBuffer>;
   /** Starts a view `width` staff spaces wide: the page view (systems of that width) or the
-   * horizontal one. */
-  view(width: number, page: boolean): Promise<ArrayBuffer>;
+   * horizontal one. With `keep`, the UI still holds view `keep` of this song (it was in the
+   * back): if that view is still current, the answer has no reset and the UI goes on with it. */
+  view(width: number, page: boolean, keep?: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
   showTracks(tracks: number[] | null, width: number, page: boolean): Promise<ArrayBuffer>;
@@ -494,8 +495,8 @@ class TauriTransport implements Transport {
   atlas() {
     return this.bytes("atlas");
   }
-  view(width: number, page: boolean) {
-    return this.bytes("view", { width, page });
+  view(width: number, page: boolean, keep?: number) {
+    return this.bytes("view", keep === undefined ? { width, page } : { width, page, keep });
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
@@ -741,8 +742,8 @@ class HttpTransport implements Transport {
   atlas() {
     return this.bytes("api/atlas");
   }
-  view(width: number, page: boolean) {
-    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}`);
+  view(width: number, page: boolean, keep?: number) {
+    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}${keep === undefined ? "" : `&keep=${keep}`}`);
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);

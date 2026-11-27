@@ -215,9 +215,20 @@ fn atlas() -> Response {
 }
 
 #[tauri::command(async)]
-fn view(state: State<'_, AppState>, width: f32, page: Option<bool>) -> Result<Response, String> {
+fn view(
+    state: State<'_, AppState>,
+    width: f32,
+    page: Option<bool>,
+    keep: Option<u32>,
+) -> Result<Response, String> {
     let mode = view_mode(page);
-    with_engine(&state, |engine| Response::new(engine.view(width, mode)))
+    with_engine(&state, |engine| {
+        Response::new(match keep {
+            // The UI kept view `keep` of this song while it was in the back.
+            Some(generation) => engine.resume(generation, width, mode),
+            None => engine.view(width, mode),
+        })
+    })
 }
 
 /// The view the UI asks for: the page view with `page`, else the horizontal one.

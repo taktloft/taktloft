@@ -273,6 +273,19 @@ out in 4.8 / 36 ms on 16 threads.
   benchmark for scrolling yet.
 - **Everything is laid out eagerly in the background,** 36 MB for the monster. Fine at this
   size; a window of columns around the viewport would cap memory if it matters.
+- **Song tabs (2026-11-27).** Switching tabs used to start the view over: the UI dropped every
+  column and the engine sent the whole song again in the background, although the parked
+  engine still had its layout. On a synthetic song of 1,600 bars × 12 tracks (the demo
+  repeated; Chromium against the devserver, release build) switching to it took ≈ 150 ms until
+  drawn and ≈ 810 ms until all columns were back. Now the UI keeps the columns (and their GPU
+  buffers) of songs in the back, up to 96 MB, the song left longest ago going first; on the way
+  back it asks with `view(…, keep = generation)` and `Engine::resume` answers without a reset
+  if that view is still current (same generation and mode, in the page view the same width).
+  All columns are there ≈ 190 ms after the click. A song showing some of its tracks no longer
+  gets a new view on every switch either. What is left on the way: the host's switch (≈ 45 ms
+  of it a deep copy of the score for the player, `Workspace::for_player`) and the panels
+  rebuilding for the song (≈ 45 ms). `Player::prepare` no longer compiles the whole song to
+  find the instruments (≈ 115 ms on that song, with the player locked).
 - **Text outside Latin-1** (section and track names, lyrics in other scripts) has no glyphs in
   the atlas yet and shows "?". M1 decides: glyphs generated on demand in the engine, or text
   drawn another way.
