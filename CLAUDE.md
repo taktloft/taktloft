@@ -11,7 +11,7 @@ track names and section names; `gpstat` hides track names unless given `--names`
 
 - Rust workspace: `crates/*`, `tools/*`. Conventions in `docs/PLAN.md` §8; spike results as
   ADRs in `docs/adr/`.
-- Before calling a change done: `./build.sh check` (Windows: `.uild.ps1 check`). It builds
+- Before calling a change done: `./build.sh check` (Windows: `.\build.ps1 check`). It builds
   and type-checks the UI first (the desktop app embeds it), then runs `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
   imports every file in `bench/corpus/`), the docgen checks, `cargo deny check` and the

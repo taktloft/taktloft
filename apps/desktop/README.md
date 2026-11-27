@@ -17,7 +17,7 @@ The app embeds the built UI, so that comes first; the build script at the top of
 repository does it, and puts the sounds (below) next to the app:
 
 ```sh
-./build.sh desktop        # Windows: .uild.ps1 desktop
+./build.sh desktop        # Windows: .\build.ps1 desktop
 ```
 
 By hand: `cd ui && npm ci && npm run build && cd ..`, then
@@ -39,7 +39,7 @@ script. They aren't signed yet. Locally:
 
 ```sh
 ./build.sh installer      # Linux: .deb and AppImage; --bundles deb for one
-.uild.ps1 installer     # Windows: the NSIS setup program
+.\build.ps1 installer     # Windows: the NSIS setup program
 ```
 
 The script builds the UI, runs `scripts/fetch-sounds.sh` (on Windows in Git Bash) and then the
