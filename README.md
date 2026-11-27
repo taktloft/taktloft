@@ -21,17 +21,23 @@ started.
 Needs a current stable Rust toolchain and Node ≥ 22.12 with npm. On Linux also the ALSA,
 WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali: `libasound2-dev
 libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`; Fedora: `alsa-lib-devel
-webkit2gtk4.1-devel` and friends). The desktop app embeds the built UI, so build the UI
-first:
+webkit2gtk4.1-devel` and friends). On Windows, Git for Windows (its Git Bash fetches the
+sounds).
+
+`build.sh` (Linux) and `build.ps1` (Windows, same targets and options) build what you name and
+everything it needs first, each step once, from any folder. CI calls them too.
 
 ```sh
-(cd ui && npm ci && npm run build)
-cargo build --release
-cargo test --workspace
-cargo clippy --workspace --all-targets -- -D warnings
-cargo deny check          # licence policy and security advisories (deny.toml)
+./build.sh desktop        # UI, sounds (downloaded once), then the app in target/release/
+./build.sh installer      # UI, sounds, then installers with the sounds inside (.deb, AppImage; NSIS on Windows)
+./build.sh handbook       # the user handbook, links checked
+./build.sh check          # fmt, clippy, test, docgen, deny and the browser tests: before every merge
+./build.sh --help         # all targets (ui, sounds, tools, test, ...) and options (--debug, --no-kit, ...)
 ./target/release/taktloft-desktop            # the demo song; or a .gp, .gpx or .gp5 file
 ```
+
+The steps by hand, if you need one alone: the desktop app embeds the built UI, so
+`cd ui && npm ci && npm run build` comes before any `cargo build` of the workspace.
 
 ### Claude Code cloud sessions
 
@@ -71,6 +77,7 @@ start the devserver with `--soundfont apps/desktop/sounds/MuseScore_General.sf3`
 | `tools/layoutbench` | Times layout and the engine's share of a keystroke ([README](tools/layoutbench/README.md)) |
 | `tools/devserver` | Serves the UI and the engine over HTTP for browser tests ([README](tools/devserver/README.md)) |
 | `tools/docgen` | Writes the handbook's generated reference pages and runs its checks (plan §18.1) |
+| `build.sh`, `build.ps1` | Build scripts: UI, sounds, app, installers, handbook, checks (`--help`) |
 | `scripts/cloud-setup.sh` | Sets up a Claude Code cloud session: packages, tools, SoundFont, first build |
 | `handbook` | The user handbook: Starlight site, English and German, content CC-BY-4.0 |
 | `bench/corpus` | Private test songs: git-ignored, never commit them |

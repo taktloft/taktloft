@@ -13,12 +13,15 @@ light and dark, play it with the bundled SoundFont. Not a product yet: no open d
 
 ## Building
 
-The app embeds the built UI, so build that first:
+The app embeds the built UI, so that comes first; the build script at the top of the
+repository does it, and puts the sounds (below) next to the app:
 
 ```sh
-cd ui && npm ci && npm run build && cd ..
-cargo build --release -p taktloft-desktop
+./build.sh desktop        # Windows: .uild.ps1 desktop
 ```
+
+By hand: `cd ui && npm ci && npm run build && cd ..`, then
+`cargo build --release -p taktloft-desktop`.
 
 Linux needs WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali:
 `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`, plus `libasound2-dev` for the
@@ -31,16 +34,19 @@ CI → Run workflow; artifact `windows-test-tools`, together with `layoutbench`,
 
 The Release workflow (`.github/workflows/release.yml`: Actions → Release → Run workflow, or a
 `v*` tag) builds the Windows setup program (NSIS) and the Linux `.deb` and AppImage, with the
-SoundFont, as the artifacts `taktloft-windows` and `taktloft-linux`. They aren't signed yet.
-Locally, after building the UI:
+SoundFont, as the artifacts `taktloft-windows` and `taktloft-linux`, with the same build
+script. They aren't signed yet. Locally:
 
 ```sh
-cd apps/desktop
-npm ci
-npm run installers -- --bundles deb,appimage   # or: --bundles nsis on Windows
+./build.sh installer      # Linux: .deb and AppImage; --bundles deb for one
+.uild.ps1 installer     # Windows: the NSIS setup program
 ```
 
-`npm run installers` first runs `scripts/fetch-sounds.sh`, which downloads MuseScore General
+The script builds the UI, runs `scripts/fetch-sounds.sh` (on Windows in Git Bash) and then the
+Tauri CLI; `--version 1.2.3` sets the installers' version, `--no-kit` leaves out the kit.
+(Without the script: build the UI, then `npm ci && npm run installers -- --bundles nsis` here.)
+
+`scripts/fetch-sounds.sh` which downloads MuseScore General
 (~38 MB) into `sounds/` (git-ignored, never committed) and checks its pinned SHA-256; pass a
 local copy as its argument to skip the download. It also fetches the drum kit
 `Taktloft_Rock_Kit.zip` (~16 MB, built by `tools/kitbuild`, ADR 0006) from the release asset

@@ -67,28 +67,28 @@ jobs:
           cache-dependency-path: |
             ui/package-lock.json
             apps/desktop/package-lock.json
-      # MuseScore General (~38 MB) and the Taktloft Rock Kit (see ADR 0006), checked against
-      # the SHA-256 pinned in the script; cached so they are downloaded once, not on every
-      # run. The kit is a release asset of this repository: gh needs the token.
+      # MuseScore General (~38 MB) and the Taktloft Rock Kit (see ADR 0006), cached so they
+      # are downloaded once, not on every run. The kit is a release asset of this repository:
+      # gh needs the token.
       - uses: actions/cache@v6
         with:
           path: apps/desktop/sounds
           key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
-      - run: apps/desktop/scripts/fetch-sounds.sh
+      # The build script downloads the sounds when they aren't in the cache (checked against
+      # the SHA-256 pinned in fetch-sounds.sh), builds the UI, then the installers with them.
+      - name: Installers
         env:
           GH_TOKEN: ${{ github.token }}
-      - name: UI (type check and build)
-        working-directory: ui
-        run: npm ci && npm run build
-      - name: Installers
-        working-directory: apps/desktop
         run: |
-          npm ci
           version=()
           if [ "${{ github.ref_type }}" = tag ]; then
-            version=(--config "{\"version\": \"${GITHUB_REF_NAME#v}\"}")
+            version=(--version "${GITHUB_REF_NAME#v}")
           fi
-          npx tauri build --config tauri.bundle.json "${version[@]}" --bundles ${{ matrix.bundles }}
+          if [ "${{ runner.os }}" = Windows ]; then
+            pwsh -File build.ps1 --ci "${version[@]}" --bundles ${{ matrix.bundles }} installer
+          else
+            ./build.sh --ci "${version[@]}" --bundles ${{ matrix.bundles }} installer
+          fi
       # The installed app finds and loads the bundled SoundFont and drum kit (no window needed).
       - name: Check the .deb
         if: runner.os == 'Linux'

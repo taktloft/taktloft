@@ -11,11 +11,12 @@ track names and section names; `gpstat` hides track names unless given `--names`
 
 - Rust workspace: `crates/*`, `tools/*`. Conventions in `docs/PLAN.md` §8; spike results as
   ADRs in `docs/adr/`.
-- Before calling a change done: `cargo fmt --all`, `cargo clippy --workspace --all-targets --
-  -D warnings`, `cargo test --workspace` (also imports every file in `bench/corpus/`) and
-  `cargo deny check`. CI runs the same. The desktop app embeds the built UI, so run
-  `npm ci && npm run build` in `ui/` first (it also type-checks the UI); after UI changes, also
-  `npm run test:keyboard` against a running `tools/devserver` (ADR 0004).
+- Before calling a change done: `./build.sh check` (Windows: `.uild.ps1 check`). It builds
+  and type-checks the UI first (the desktop app embeds it), then runs `cargo fmt --all`,
+  `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
+  imports every file in `bench/corpus/`), the docgen checks, `cargo deny check` and the
+  browser tests against `tools/devserver` (`keyboard.mjs`, `pageview.mjs`; ADR 0004). CI runs
+  the same through the same scripts; keep `build.sh` and `build.ps1` in step.
 - Screenshots and measurements of corpus songs stay on this machine: never commit or share
   them (`ui/scripts/screenshots.mjs` only takes the demo song).
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
@@ -35,8 +36,8 @@ so GitHub can't tell your pushes from the owner's.
   `neural-sound` follow the same rule.
   **Exception while CI can't run** (owner, 2026-11-17): the Actions budget for November is used
   up, so jobs fail in seconds without a runner. Until a self-hosted runner exists or CI runs
-  again, merge when every check under "Code" passes locally, including `npm run test:keyboard`
-  (and `node scripts/pageview.mjs` after UI changes), and say in the pull request that CI
+  again, merge when every check under "Code" passes locally (`build.sh check`
+  includes the browser tests), and say in the pull request that CI
   couldn't run.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
