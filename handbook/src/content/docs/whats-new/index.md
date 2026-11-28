@@ -181,6 +181,8 @@ description: Changes in each version of Taktloft.
 - Fixed: on Windows, plugin windows opened behind the Taktloft window.
 - Fixed: on Windows, plugin windows stayed behind the Taktloft window when you came back to
   Taktloft from another app.
+- Fixed: on Windows, opening a plugin window while the song played made Taktloft stop
+  responding, and Windows closed it.
 
 - A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
   play button and a display of bar, tempo, time signature and key, and an icon rail that shows
