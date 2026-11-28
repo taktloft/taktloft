@@ -30,6 +30,7 @@ mod graph;
 mod mixer;
 mod pool;
 mod processor;
+mod realtime;
 mod sequence;
 mod stats;
 

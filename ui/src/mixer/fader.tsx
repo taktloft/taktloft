@@ -3,10 +3,11 @@
 
 // A channel fader like a mixing desk's: a long vertical slider whose travel follows a fader
 // law (most of the length is spent between -20 and +6 dB, as on a console), with a printed
-// scale. It is a native `<input type="range">` underneath, so it keeps its role, its value
-// and the screen reader's behaviour; the keys are ours (decibel steps, not position steps).
+// scale. It is a `slider` for screen readers (value in decibels, as text "−6.0 dB"); the keys
+// and the mouse are ours. Not an `<input type="range">`: WebKitGTK (the Linux app) doesn't
+// handle a range made vertical with `writing-mode` (#319).
 
-import { createMemo, createSignal, For, onCleanup } from "solid-js";
+import { createSignal, For, onCleanup } from "solid-js";
 import { dbText } from "../tracks";
 
 /** The mixer's limits, as in `player::mix`: -60 dB is "-infinity". */
@@ -63,6 +64,7 @@ const MARKS: Array<[number, string]> = [
   [-60, "−∞"],
 ];
 
+/** The thumb's height in pixels; the scale's marks line up with its centre. */
 const THUMB = 14;
 
 export interface FaderProps {
@@ -80,7 +82,6 @@ export interface FaderProps {
 const round = (db: number) => (db <= MIN_DB ? MIN_DB : Math.round(db * 10) / 10);
 
 export function Fader(props: FaderProps) {
-  let input!: HTMLInputElement;
   const [held, setHeld] = createSignal(false);
   let release: ReturnType<typeof setTimeout> | undefined;
   onCleanup(() => clearTimeout(release));
@@ -91,7 +92,6 @@ export function Fader(props: FaderProps) {
     if (until) release = setTimeout(() => setHeld(false), until);
   }
   const shown = () => (props.display == null || held() ? props.value : props.display);
-  const position = createMemo(() => Math.round(dbToPos(shown()) * 1000));
   const set = (db: number) => props.onChange(Math.max(MIN_DB, Math.min(MAX_DB, round(db))));
 
   function keydown(event: KeyboardEvent): void {
@@ -128,33 +128,41 @@ export function Fader(props: FaderProps) {
     event.stopPropagation();
   }
 
-  /** Dragging with Shift or Ctrl moves the fader at a quarter of the speed. */
+  /** Pressing the thumb drags it; pressing the slot elsewhere moves the thumb there first.
+   *  With Shift or Ctrl, the fader moves at a quarter of the speed from where it is. */
   function pointerdown(event: PointerEvent): void {
-    hold();
-    const letGo = () => {
-      window.removeEventListener("pointerup", letGo);
-      window.removeEventListener("pointercancel", letGo);
-      hold(400);
-    };
-    window.addEventListener("pointerup", letGo);
-    window.addEventListener("pointercancel", letGo);
-    if (!event.shiftKey && !event.ctrlKey) return;
+    if (event.button !== 0) return;
     event.preventDefault();
-    input.focus();
-    const rect = input.getBoundingClientRect();
+    const element = event.currentTarget as HTMLElement;
+    element.focus();
+    element.setPointerCapture(event.pointerId);
+    hold();
+    const rect = element.getBoundingClientRect();
     const travel = Math.max(1, rect.height - THUMB);
+    /** The fader position whose thumb centre is at `y`. */
+    const at = (y: number) => (rect.bottom - THUMB / 2 - y) / travel;
+    const start = dbToPos(props.value);
+    const fine = event.shiftKey || event.ctrlKey;
+    let offset = 0;
+    if (!fine) {
+      offset = at(event.clientY) - start;
+      if (Math.abs(offset * travel) > THUMB / 2 + 1) {
+        offset = 0;
+        set(posToDb(at(event.clientY)));
+      }
+    }
     const startY = event.clientY;
-    const startPos = dbToPos(props.value);
-    input.setPointerCapture(event.pointerId);
-    const move = (e: PointerEvent) => set(posToDb(startPos - (e.clientY - startY) / travel / 4));
+    const move = (e: PointerEvent) =>
+      set(posToDb(fine ? start - (e.clientY - startY) / travel / 4 : at(e.clientY) - offset));
     const up = () => {
-      input.removeEventListener("pointermove", move);
-      input.removeEventListener("pointerup", up);
-      input.removeEventListener("pointercancel", up);
+      hold(400);
+      element.removeEventListener("pointermove", move);
+      element.removeEventListener("pointerup", up);
+      element.removeEventListener("pointercancel", up);
     };
-    input.addEventListener("pointermove", move);
-    input.addEventListener("pointerup", up);
-    input.addEventListener("pointercancel", up);
+    element.addEventListener("pointermove", move);
+    element.addEventListener("pointerup", up);
+    element.addEventListener("pointercancel", up);
   }
 
   return (
@@ -168,25 +176,25 @@ export function Fader(props: FaderProps) {
           )}
         </For>
       </div>
-      <input
-        ref={input}
-        type="range"
+      <div
         class="fader-input"
-        min="0"
-        max="1000"
-        step="1"
-        value={position()}
+        role="slider"
+        tabindex="0"
+        aria-orientation="vertical"
         aria-label={props.label}
+        aria-valuemin={MIN_DB}
+        aria-valuemax={MAX_DB}
+        aria-valuenow={round(shown())}
         aria-valuetext={dbText(shown())}
         title={`${props.label}: ${dbText(shown())}`}
-        onInput={(event) => {
-          const pos = Number(event.currentTarget.value) / 1000;
-          set(pos <= 0 ? MIN_DB : posToDb(pos));
-        }}
+        style={{ "--p": String(dbToPos(shown())) }}
         onKeyDown={keydown}
         onPointerDown={pointerdown}
         onDblClick={() => set(0)}
-      />
+      >
+        <div class="fader-slot" />
+        <div class="fader-thumb" />
+      </div>
     </div>
   );
 }

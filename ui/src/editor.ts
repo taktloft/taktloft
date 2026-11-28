@@ -13,6 +13,7 @@ import { EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } 
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./shell/popout";
 import type { CopyResult, Transport } from "./transport";
 import { DIGIT_WINDOW_MS, type ScoreView, type SelectedNote } from "./view";
+import { wheelDeltaY } from "./wheel";
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
@@ -659,7 +660,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         const rect = canvas.getBoundingClientRect();
         view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
       } else if (event.shiftKey || view.isPage) {
-        view.scrollBy(0, (event.deltaY * pixels) / view.scale);
+        view.scrollBy(0, (wheelDeltaY(event) * pixels) / view.scale);
         view.userScrolled();
       } else {
         view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);

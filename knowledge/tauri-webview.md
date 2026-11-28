@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-26
+updated: 2026-11-28
 area: platforms, rust, tooling
 ---
 
@@ -20,7 +20,8 @@ needs our own `.desktop` template (`%f`) and a shared-mime-info file; WebKitGTK 
 Linux app can be driven for real under Xvfb (xdotool, tauri-driver). Tauri 2.12 exposes no
 option for WebView2's browser keys or its default context menu; both are on by default, so the
 desktop app switches the keys off through `with_webview` and the UI blocks the page menu
-(2026-11-26).
+(2026-11-26). WebKitGTK 2.52 breaks vertical `<input type=range>` (`writing-mode`) and delivers
+Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (2026-11-28).
 
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
 §18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
@@ -131,6 +132,11 @@ desktop app switches the keys off through `with_webview` and the UI blocks the p
 - WebGL2 works; the renderer string is masked as "Apple GPU" (WebKit hides the real one);
   libEGL logs that DRI3/DRI2 are unavailable ("VMware: No 3D enabled"), so drawing is in
   software. **verified**: own test, 2026-11-11
+- Under Xvfb on the VM, WebKitGTK (the app or a bare `WebView`) has **no WebGL2** ("WebGL2 is
+  not available") until Mesa is told to use its software driver:
+  `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`. `LIBGL_ALWAYS_SOFTWARE=1`,
+  `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `+extension GLX` didn't help; it seems to pick the
+  VM's render node, which has no 3D. **verified**: own test, 2026-11-28
 - `performance.now()` has 1 ms resolution in WebKitGTK (all latencies come in whole
   milliseconds); Chromium gives 0.1 ms. **verified**: own measurement, 2026-11-11
 - Start-up of the desktop app: `setup` runs about 250–350 ms after process start; the page's
@@ -139,6 +145,11 @@ desktop app switches the keys off through `with_webview` and the UI blocks the p
   **verified**: own measurement, 2026-11-11
 - Memory (private, demo song): app process 50 MB, `WebKitWebProcess` 186 MB,
   `WebKitNetworkProcess` 22 MB. **verified**: `/proc/PID/smaps_rollup`, 2026-11-11
+- The software rendering is expensive: in the installed `.deb` with a song open (18 min, owner
+  check #248), the web process spent ~410 s CPU in six `llvmpipe` threads plus ~50 s in
+  `SkiaGPUWorker` and ~40 s in the threaded compositor, about 0.4 of the VM's 6 cores on
+  average and all of them in bursts. The owner saw a laggy UI. **verified**: per-thread CPU
+  times from `ps -L`, 2026-11-28
 
 ### WebKitGTK behaviour found by driving the app (2026-11-20)
 
@@ -162,6 +173,20 @@ openbox, real X events from xdotool), 2026-11-20.
   them. The page's offset on screen is easiest measured from a real `mousemove`.
 - Audio without hardware (a PulseAudio null sink, recorded with `parec`):
   [audio-devices-and-latency](audio-devices-and-latency.md).
+
+### WebKitGTK input differences from Chromium (2026-11-28)
+
+All **verified**: bare test page in a WebKitGTK 2.52.6 `WebView` (Python gi, WebKit2 4.1)
+under Xvfb, real X events from xdotool, 2026-11-28. Chromium-based tests don't see these.
+
+- **Vertical range inputs don't work.** `<input type=range>` made vertical with
+  `writing-mode: vertical-lr` (with or without `direction: rtl`): with `appearance: none` any
+  press sets the value to the minimum and dragging never changes it; with the native look no
+  `input` event fires at all. A horizontal range works, and so does one rotated with
+  `transform: rotate(-90deg)`. This broke the mixer faders (#319).
+- **Shift+wheel swaps the axes:** a vertical wheel step with Shift arrives as `deltaX = ±46`,
+  `deltaY = 0` (`deltaMode` 0, `shiftKey` true). Code that reads only `deltaY` under Shift
+  gets nothing (the score's Shift+wheel, #320). Without Shift: `deltaY = 46`.
 
 ### Chromium as a stand-in for WebView2
 
@@ -246,3 +271,6 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
   pop-out close, test harness (Xvfb, xdotool, tauri-driver, PulseAudio)
 - 2026-11-26: browser keys and the page context menu (#101): what Tauri, wry and WebView2
   offer, and the workaround
+- 2026-11-28: WebKitGTK input differences (vertical range inputs, Shift+wheel axes);
+  llvmpipe's CPU cost in the installed app (owner check #248; #319, #320); WebGL2 under Xvfb
+  needs `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`

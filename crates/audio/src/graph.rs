@@ -297,9 +297,15 @@ impl Graph {
     }
 
     /// How many of the helper threads got real-time priority (the rest run at normal
-    /// priority; on Linux that needs RLIMIT_RTPRIO, e.g. through the `audio` group).
+    /// priority). On Linux they get it only when the graph plays on a device
+    /// ([`crate::Engine::start`]), through SCHED_FIFO or rtkit.
     pub fn realtime_workers(&self) -> usize {
         self.pool.realtime_workers()
+    }
+
+    /// Linux: gives the helper threads real-time priority (see `realtime.rs`).
+    pub(crate) fn promote_workers(&mut self) {
+        self.pool.promote();
     }
 
     /// The controls of this graph's mixer.

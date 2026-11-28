@@ -115,6 +115,11 @@ unsafe impl<J: Job> Sync for Shared<J> {}
 pub(crate) struct Pool<J: Job + 'static> {
     shared: Arc<Shared<J>>,
     threads: Vec<Thread>,
+    /// Linux: the workers' kernel thread ids, for [`Pool::promote`].
+    #[cfg(target_os = "linux")]
+    thread_ids: Vec<i32>,
+    #[cfg(target_os = "linux")]
+    promoted: bool,
     handles: Vec<JoinHandle<()>>,
     block_number: u32,
 }
@@ -142,16 +147,17 @@ impl<J: Job + 'static> Pool<J> {
                 .name(format!("audio worker {k}"))
                 .spawn(move || {
                     // Real-time priority, as the device's own audio thread has: otherwise the
-                    // system may pause a worker in the middle of a block. Where it is refused
-                    // (Linux without RLIMIT_RTPRIO), the worker still helps at normal priority.
-                    // The sample rate only matters to rtkit, which we don't use.
-                    let _priority =
-                        audio_thread_priority::promote_current_thread_to_real_time(0, 48_000)
-                            .ok()
-                            .inspect(|_| {
-                                shared.realtime.fetch_add(1, Ordering::AcqRel);
-                            });
-                    let _ = ready.send(());
+                    // system may pause a worker in the middle of a block. Where it is refused,
+                    // the worker still helps at normal priority. Linux: given from outside
+                    // once the graph plays on a device (`Pool::promote`).
+                    #[cfg(not(target_os = "linux"))]
+                    let _priority = crate::realtime::promote_current_thread().inspect(|_| {
+                        shared.realtime.fetch_add(1, Ordering::AcqRel);
+                    });
+                    #[cfg(target_os = "linux")]
+                    let _ = ready.send(crate::realtime::current_thread_id());
+                    #[cfg(not(target_os = "linux"))]
+                    let _ = ready.send(0);
                     // Plugins may ask whether they are called on an audio thread.
                     crate::set_audio_thread(true);
                     while !shared.quit.load(Ordering::Acquire) {
@@ -162,12 +168,22 @@ impl<J: Job + 'static> Pool<J> {
                 .expect("can't start an audio worker thread");
             handles.push(handle);
         }
-        // Wait until every worker has tried to get its priority, so `realtime()` is final.
+        // Wait until every worker has started (and, except on Linux, tried to get its
+        // priority, so `realtime_workers()` is final).
         drop(ready_tx);
+        let mut thread_ids = Vec::with_capacity(workers);
         for _ in 0..workers {
-            let _ = ready_rx.recv();
+            if let Ok(id) = ready_rx.recv() {
+                thread_ids.push(id);
+            }
         }
+        #[cfg(not(target_os = "linux"))]
+        let _ = thread_ids;
         Pool {
+            #[cfg(target_os = "linux")]
+            thread_ids,
+            #[cfg(target_os = "linux")]
+            promoted: false,
             threads: handles.iter().map(|h| h.thread().clone()).collect(),
             shared,
             handles,
@@ -182,6 +198,19 @@ impl<J: Job + 'static> Pool<J> {
     /// How many workers run at real-time priority.
     pub fn realtime_workers(&self) -> usize {
         self.shared.realtime.load(Ordering::Acquire)
+    }
+
+    /// Linux: gives the workers real-time priority (once; blocks on D-Bus if rtkit is asked).
+    /// Elsewhere the workers asked for it themselves when they started.
+    pub fn promote(&mut self) {
+        #[cfg(target_os = "linux")]
+        if !std::mem::replace(&mut self.promoted, true) {
+            for &id in &self.thread_ids {
+                if crate::realtime::promote_thread(id) {
+                    self.shared.realtime.fetch_add(1, Ordering::AcqRel);
+                }
+            }
+        }
     }
 
     /// Audio thread: runs every job of `jobs` for `block`, with the workers' help, and
