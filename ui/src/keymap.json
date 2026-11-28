@@ -114,5 +114,6 @@
   {"id": "gridMove", "context": "drumGrid", "keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "show": ["←", "→", "↑", "↓"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
   {"id": "gridToggle", "context": "drumGrid", "keys": ["Enter"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
   {"id": "gridVelocity", "context": "drumGrid", "keys": ["PageUp", "PageDown"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridMoveLane", "context": "drumGrid", "keys": ["Alt+ArrowUp", "Alt+ArrowDown"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
   {"id": "gridLeave", "context": "drumGrid", "keys": ["Escape"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"}
 ] }

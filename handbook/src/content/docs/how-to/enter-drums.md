@@ -35,13 +35,22 @@ at the start of its bar, more faintly. The other way round, a click on a tile, o
 puts the score's cursor on that beat of the drum track and scrolls the score there. While the
 song plays, an orange line shows the playhead and the grid keeps it in view.
 
-**Lanes.** The grid starts with a standard kit, each sound in its plain form (no rim shot or
-side stick): kick, snare, high, mid and floor tom, crash 1 and 2, hi-hat (closed), ride and
-ride bell. Every other sound that has a hit in the song gets its lane too, so nothing is hidden.
-**Add lane…** shows more: the other sounds of the track's kit, and the sounds of the General
-MIDI kit the track's kit lacks. Such a sound is written in grey until it has a hit; the first
-hit adds it to the track's kit, in the same undo step. A lane you added and that has no hits
-can be hidden again with the **×** at its name. Added lanes are kept while Taktloft runs.
+**Lanes.** A song whose drum track has no lanes set up yet (a new song, or one imported from
+Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick):
+kick, snare, high, mid and floor tom, crash 1 and 2, hi-hat (closed), ride and ride bell, and
+after them every other sound that has a hit in the song, so nothing is hidden.
+
+Set the lanes up the way you like; the setup is saved with the drum track in the song, so it
+opens the same way next time, and bandmates see it too. Every change is one undo step.
+
+- **Drag** a lane's name up or down to move it; or focus the name and press
+  <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>.
+- **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
+  General MIDI kit the track's kit lacks. Such a sound is written in grey until it has a hit;
+  the first hit adds it to the track's kit, in the same undo step.
+- The **×** at a lane's name hides it; it is there for lanes without hits. A sound with hits is
+  always shown: if the saved setup doesn't have it, it comes after the others.
+- **Add lane… → Standard lanes** takes the saved setup away: back to the standard kit.
 
 Which drum track it shows picks itself. A song with one drum track needs no choice: the grid
 shows that track, whatever track the cursor is on, and names it. With several drum tracks, a
@@ -54,7 +63,9 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 - **Click** a tile to set a hit (at mf), click a set tile to clear it. The score changes at
   once, its cursor goes to that beat, and each click is one undo step.
 - **Shift+click** sets a loud hit (f) with an accent; an accent shows as a small mark.
-- The **mouse wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
+- The **mouse wheel** scrolls as in the score: sideways through the song, with
+  <kbd>Shift</kbd> up and down through the lanes.
+- <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the strength of the colour shows it.
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.

@@ -270,6 +270,7 @@ mod tests {
             chords: Vec::new(),
         };
         let track = Track {
+            drum_lanes: None,
             id: ids.next_id(),
             name: "Guitar".to_string(),
             short_name: "Gtr.".to_string(),

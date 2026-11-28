@@ -633,6 +633,56 @@ fn a_hit_on_a_sound_the_kit_lacks_adds_it_to_the_kit_in_one_undo_step() {
     assert_eq!(engine_kit(&engine, track_index), before);
 }
 
+#[test]
+fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], Value::Null);
+    let lanes = json!([{"piece": 2}, {"midi": 47}, {"piece": 0}]);
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": lanes}}),
+    )
+    .unwrap();
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], lanes);
+    // A piece the kit doesn't have, a sound it has, a lane twice: refused.
+    for bad in [
+        json!([{"piece": 99}]),
+        json!([{"midi": 38}]),
+        json!([{"piece": 1}, {"piece": 1}]),
+    ] {
+        assert!(
+            set_bar(
+                &mut engine,
+                0,
+                json!({"track": {"track": track, "drumLanes": bad}})
+            )
+            .is_err()
+        );
+    }
+    // The first hit on the mid tom adds it to the kit: its lane becomes the piece's.
+    let size = engine_kit(&engine, track_index).len();
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "bar": bar, "step": [1, 16], "index": 0,
+        "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47});
+    engine.drum_grid_set(&request.to_string()).unwrap();
+    assert_eq!(
+        grid(&engine, &track, [1, 16])["lanes"],
+        json!([{"piece": 2}, {"piece": size}, {"piece": 0}])
+    );
+    undo(&mut engine);
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], lanes);
+    // Back to the default.
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": null}}),
+    )
+    .unwrap();
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], Value::Null);
+}
+
 fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
     engine.document().score().tracks[track]
         .instrument

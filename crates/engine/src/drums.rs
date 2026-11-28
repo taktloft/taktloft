@@ -9,16 +9,49 @@ use std::time::Instant;
 
 use document::{BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
 use model::{
-    Beat, BeatProperties, Duration, Dynamic, Id, Note, NoteEffects, NotePitch, Score, Tuplet,
-    articulation,
+    Beat, BeatProperties, DrumLane, Duration, Dynamic, Id, Note, NoteEffects, NotePitch, Score,
+    Tuplet, articulation,
 };
 use serde_json::{Value, json};
 use timing::Rational;
 
-use crate::api::{DrumGridRequest, DrumGridSet, dynamic_name, parse, parse_dynamic};
+use crate::api::{DrumGridRequest, DrumGridSet, DrumLaneJson, dynamic_name, parse, parse_dynamic};
 use crate::edit::Problem;
 use crate::protocol::Extras;
 use crate::{Engine, Error, micros};
+
+/// Checks the drum grid's lanes of a track with kit `kit`: every piece in the kit, every sound
+/// in the General MIDI kit and not in `kit`, none twice.
+pub(crate) fn parse_lanes(
+    kit: &[model::DrumPiece],
+    lanes: &[DrumLaneJson],
+) -> Result<Vec<DrumLane>, Error> {
+    let mut out = Vec::with_capacity(lanes.len());
+    for lane in lanes {
+        let parsed = match (lane.piece, lane.midi) {
+            (Some(piece), None) if usize::from(piece) < kit.len() => DrumLane::Piece(piece),
+            (None, Some(midi))
+                if model::drums::gm_piece_for(midi).is_some()
+                    && !kit.iter().any(|p| p.midi_note == midi) =>
+            {
+                DrumLane::Sound(midi)
+            }
+            _ => return Err(Error::Request("no such drum sound for a lane".into())),
+        };
+        if out.contains(&parsed) {
+            return Err(Error::Request("a drum sound has one lane".into()));
+        }
+        out.push(parsed);
+    }
+    Ok(out)
+}
+
+fn lane_json(lane: DrumLane) -> Value {
+    match lane {
+        DrumLane::Piece(piece) => json!({ "piece": piece }),
+        DrumLane::Sound(midi) => json!({ "midi": midi }),
+    }
+}
 
 fn step_of(step: [u32; 2]) -> Result<Rational, Error> {
     if step[0] == 0 || step[1] == 0 {
@@ -127,12 +160,13 @@ fn hit_effects(dynamic: Dynamic, accent: bool) -> NoteEffects {
 
 impl Engine {
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
-    /// `{"pieces": […], "more": […], "bars": [{"id", "index", "steps", "timeSignature"}],
+    /// `{"pieces": […], "more": […], "lanes": […] | null, "bars": [{"id", "index", "steps", "timeSignature"}],
     /// "beats": [{"bar", "id", "start", "end"}], "hits": [{"bar", "step", "piece", "dynamic",
     /// "accent", "note"}], "offGrid": n}` (`bar` counts from the first bar of the request).
     /// `beats` are the voice's beats with where they start and end, in steps (the grid puts the
     /// score's cursor on them); `more` are the sounds of the General MIDI kit the track's kit
-    /// lacks (`{"name", "midi", "line"}`). Hits that aren't on a step are counted, not shown.
+    /// lacks (`{"name", "midi", "line"}`); `lanes` the lanes saved with the track, in order
+    /// (`{"piece"}` or `{"midi"}`), or null for the default. Hits that aren't on a step are counted, not shown.
     pub fn drum_grid(&self, request: &str) -> Result<String, Error> {
         let request: DrumGridRequest = parse(request)?;
         let step = step_of(request.step)?;
@@ -222,9 +256,14 @@ impl Engine {
             })
             .map(|p| json!({"name": p.name, "midi": p.midi_note, "line": p.staff_line}))
             .collect();
+        let lanes = track
+            .drum_lanes
+            .as_ref()
+            .map(|lanes| lanes.iter().copied().map(lane_json).collect::<Vec<_>>());
         Ok(json!({
             "pieces": pieces,
             "more": more,
+            "lanes": lanes,
             "bars": bars,
             "beats": beat_list,
             "hits": hits,
@@ -287,21 +326,42 @@ impl Engine {
                     .clone();
                 let index = instrument.drum_pieces.len();
                 instrument.drum_pieces.push(gm);
-                Some((instrument, index))
+                // A saved lane for the sound becomes the kit piece's lane.
+                let lanes = score
+                    .tracks
+                    .iter()
+                    .find(|t| t.id == track_id)
+                    .and_then(|t| t.drum_lanes.clone())
+                    .map(|lanes| {
+                        lanes
+                            .into_iter()
+                            .map(|lane| match lane {
+                                DrumLane::Sound(m) if m == midi => DrumLane::Piece(index as u16),
+                                other => other,
+                            })
+                            .collect::<Vec<_>>()
+                    });
+                Some((instrument, index, lanes))
             }
         };
-        let piece = added.as_ref().map_or(request.piece, |(_, k)| *k as u16);
+        let piece = added.as_ref().map_or(request.piece, |(_, k, _)| *k as u16);
         // A refusal comes before any write: the group stays empty.
         let mut refused = None;
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
             match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
                 Ok(()) => {
-                    if let Some((instrument, _)) = &added {
+                    if let Some((instrument, _, lanes)) = &added {
                         doc.apply(Op::SetTrackProperty {
                             track: track_id,
                             property: TrackProperty::Instrument(instrument.clone()),
                         })?;
+                        if lanes.is_some() {
+                            doc.apply(Op::SetTrackProperty {
+                                track: track_id,
+                                property: TrackProperty::DrumLanes(lanes.clone()),
+                            })?;
+                        }
                     }
                     Ok(())
                 }

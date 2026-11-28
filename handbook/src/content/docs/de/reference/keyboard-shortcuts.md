@@ -152,4 +152,5 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Lauterer oder leiserer Schlag ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile nach oben oder unten verschieben ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-drums/)) |

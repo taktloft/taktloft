@@ -1,12 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The drum grid (issue #311): a drum track's whole song as a timeline, one lane per sound, one
-// cell per step, with a ruler of bar and beat numbers on top. It reads the grid from the engine
-// and writes one hit at a time through the same API; the score follows through the update that
-// comes back. Lanes: the standard kit (kick, snare, three toms, two crashes, hi-hat, ride and
-// its bell, each in its plain sound), every sound that has a hit in the song, and the sounds
-// added with "Add lane"; a sound the track's kit lacks is added to the kit with its first hit.
+// The drum grid (issues #311, #317): a drum track's whole song as a timeline, one lane per
+// sound, one cell per step, with a ruler of bar and beat numbers on top. It reads the grid from
+// the engine and writes one hit at a time through the same API; the score follows through the
+// update that comes back. Lanes: the ones saved with the track in the song (reordered by
+// dragging their names, or Alt+Up/Down), else the standard kit (kick, snare, three toms, two
+// crashes, hi-hat, ride and its bell, each in its plain sound); then every sound with a hit
+// that isn't among them. A sound the track's kit lacks is added to the kit with its first hit.
+// The wheel scrolls as in the score: sideways, with Shift up and down; Alt+wheel: velocity.
 //
 // The grid and the score share the cursor: a line in the grid shows where the score's cursor
 // is (and the grid scrolls to it), a click on a cell or the ruler puts the score's cursor on
@@ -82,13 +84,12 @@ interface Lane {
   title: string;
   piece: number | null;
   add: number | null;
-  /** Added with "Add lane" and without hits: it can be hidden again. */
+  /** Without hits: it can be hidden. */
   removable: boolean;
 }
 
-/** Lanes added with "Add lane", per track ID ("p<index>": a kit piece, "m<midi>": a new sound).
- * Kept while the app runs; a lane with hits stays anyway. */
-const added = new Map<string, string[]>();
+/** The "Add lane" menu's entry that takes the lanes back to the standard kit. */
+const RESET = "reset";
 
 /** The plain sound among several pieces of one MIDI note: a "(hit)", else the first. */
 function plainPiece(pieces: Grid["pieces"], midi: number, taken: Set<number>): number | null {
@@ -101,7 +102,6 @@ function DrumGridPanel(props: PanelProps) {
   const [inspection, setInspection] = createSignal<Inspection | null>(null);
   const [stepId, setStepId] = createSignal("16");
   const [grid, setGrid] = createSignal<Grid | null>(null);
-  const [extra, setExtra] = createSignal<string[]>([]);
   const [scrollX, setScrollX] = createSignal(0);
   const [viewWidth, setViewWidth] = createSignal(800);
   const [cursor, setCursor] = createSignal<{ x: number; own: boolean } | null>(null);
@@ -156,7 +156,6 @@ function DrumGridPanel(props: PanelProps) {
       if (mine !== generation) return;
       setInspection(found);
       setGrid(next);
-      if (drums) setExtra(added.get(drums.id) ?? []);
     } catch {
       if (mine === generation) setGrid(null);
     }
@@ -219,42 +218,66 @@ function DrumGridPanel(props: PanelProps) {
 
   // ---- Lanes -------------------------------------------------------------------------------
 
-  const lanes = createMemo((): Lane[] => {
+  /** The standard kit's lanes for this kit: each slot's piece (or new sound) and its name. */
+  const standard = createMemo(() => {
     const g = grid();
-    if (!g) return [];
+    const out = new Map<string, string>();
+    if (!g) return { keys: [] as string[], labels: out };
     const taken = new Set<number>();
-    const out: Lane[] = [];
+    const keys: string[] = [];
     for (const s of STANDARD) {
       const midi = s.midi.find((n) => g.pieces.some((p) => p.midi === n && !taken.has(p.index)));
       const piece = midi === undefined ? null : plainPiece(g.pieces, midi, taken);
+      let key: string | null = null;
       if (piece !== null) {
         taken.add(piece);
-        out.push({ key: `p${piece}`, label: s.label(), title: g.pieces[piece].name, piece, add: null, removable: false });
-        continue;
+        key = `p${piece}`;
+      } else if (g.more.some((p) => p.midi === s.midi[0])) {
+        key = `m${s.midi[0]}`;
       }
-      const gm = g.more.find((p) => p.midi === s.midi[0]);
-      if (gm) out.push({ key: `m${gm.midi}`, label: s.label(), title: m.drumGridNewSound({ name: gm.name }), piece: null, add: gm.midi, removable: false });
-    }
-    const used = new Set(g.hits.map((h) => h.piece));
-    const extras = new Set(extra());
-    for (const p of g.pieces) {
-      if (taken.has(p.index)) continue;
-      const key = `p${p.index}`;
-      // A sound added from the General MIDI kit is a kit piece once it has a hit.
-      const asAdded = extras.has(key) || [...extras].some((e) => e === `m${p.midi}`);
-      if (used.has(p.index) || asAdded) {
-        taken.add(p.index);
-        out.push({ key, label: p.name, title: p.name, piece: p.index, add: null, removable: !used.has(p.index) });
+      if (key) {
+        keys.push(key);
+        out.set(key, s.label());
       }
     }
-    for (const e of extras) {
-      if (!e.startsWith("m")) continue;
-      const gm = g.more.find((p) => `m${p.midi}` === e);
-      if (gm && !out.some((l) => l.key === e)) {
-        out.push({ key: e, label: gm.name, title: m.drumGridNewSound({ name: gm.name }), piece: null, add: gm.midi, removable: true });
+    return { keys, labels: out };
+  });
+
+  /** A lane by its key ("p<index>": a kit piece, "m<midi>": a sound the kit lacks), or null. */
+  function laneOf(key: string, used: Set<number>): Lane | null {
+    const g = grid()!;
+    const label = standard().labels.get(key);
+    if (key.startsWith("p")) {
+      const piece = g.pieces[Number(key.slice(1))];
+      if (!piece) return null;
+      return { key, label: label ?? piece.name, title: piece.name, piece: piece.index, add: null, removable: !used.has(piece.index) };
+    }
+    const gm = g.more.find((p) => `m${p.midi}` === key);
+    if (!gm) return null;
+    return { key, label: label ?? gm.name, title: m.drumGridNewSound({ name: gm.name }), piece: null, add: gm.midi, removable: true };
+  }
+
+  /** The lane keys in order: the ones saved with the track, else the standard kit; then every
+   * sound with a hit that isn't among them, so nothing is hidden. */
+  const laneKeys = createMemo((): string[] => {
+    const g = grid();
+    if (!g) return [];
+    const saved = g.lanes?.map((l) => ("piece" in l ? `p${l.piece}` : `m${l.midi}`));
+    const keys = [...(saved ?? standard().keys)];
+    const seen = new Set(keys);
+    for (const h of g.hits) {
+      const key = `p${h.piece}`;
+      if (!seen.has(key)) {
+        seen.add(key);
+        keys.push(key);
       }
     }
-    return out;
+    return keys;
+  });
+  const lanes = createMemo((): Lane[] => {
+    if (!grid()) return [];
+    const used = new Set(grid()!.hits.map((h) => h.piece));
+    return laneKeys().flatMap((key) => laneOf(key, used) ?? []);
   });
   /** What "Add lane" offers: the kit's other pieces, and the General MIDI sounds it lacks. */
   const offers = createMemo(() => {
@@ -266,21 +289,70 @@ function DrumGridPanel(props: PanelProps) {
       more: g.more.filter((p) => !shownKeys.has(`m${p.midi}`)).map((p) => ({ key: `m${p.midi}`, name: p.name })),
     };
   });
-  function addLane(key: string): void {
+
+  /** Saves the lanes with the track, in the song (one undo step); null: back to the standard. */
+  async function saveLanes(keys: string[] | null): Promise<void> {
     const id = track()?.id;
-    if (!id || !key) return;
-    const next = [...extra().filter((k) => k !== key), key];
-    added.set(id, next);
-    setExtra(next);
+    if (!api || !id) return;
+    const drumLanes = keys?.map((k) => (k.startsWith("p") ? { piece: Number(k.slice(1)) } : { midi: Number(k.slice(1)) }));
+    try {
+      await api.set({ track: { track: id, drumLanes: drumLanes ?? null } });
+      cancel?.();
+      await reload();
+    } catch (error) {
+      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
+    }
+  }
+  const currentKeys = () => lanes().map((l) => l.key);
+  function addLane(key: string): void {
+    if (key === RESET) void saveLanes(null);
+    else if (key) void saveLanes([...currentKeys().filter((k) => k !== key), key]);
   }
   function removeLane(key: string): void {
-    const id = track()?.id;
-    if (!id) return;
-    // A kit piece that came from the General MIDI kit was added as "m<midi>".
-    const piece = key.startsWith("p") ? grid()?.pieces[Number(key.slice(1))] : undefined;
-    const next = extra().filter((k) => k !== key && k !== `m${piece?.midi}`);
-    added.set(id, next);
-    setExtra(next);
+    void saveLanes(currentKeys().filter((k) => k !== key));
+  }
+  /** Moves lane `key` to position `to` (in the order before the move). */
+  function moveLane(key: string, to: number): void {
+    const keys = currentKeys();
+    const from = keys.indexOf(key);
+    if (from < 0 || to < 0 || to > keys.length || to === from || to === from + 1) return;
+    keys.splice(from, 1);
+    keys.splice(to > from ? to - 1 : to, 0, key);
+    void saveLanes(keys);
+  }
+
+  // ---- Reordering lanes by dragging their names ----------------------------------------------
+
+  /** While a lane is dragged: its key and where it would go (an index between lanes). */
+  const [drag, setDrag] = createSignal<{ key: string; to: number } | null>(null);
+  function dropIndex(y: number): number {
+    const heads = [...root.querySelectorAll<HTMLElement>(".drumgrid-head")];
+    const found = heads.findIndex((h) => {
+      const r = h.getBoundingClientRect();
+      return y < r.top + r.height / 2;
+    });
+    return found < 0 ? heads.length : found;
+  }
+  function startDrag(event: PointerEvent, key: string): void {
+    if (event.button !== 0) return;
+    const startY = event.clientY;
+    let moved = false;
+    const move = (e: PointerEvent) => {
+      if (!moved && Math.abs(e.clientY - startY) < 4) return;
+      moved = true;
+      setDrag({ key, to: dropIndex(e.clientY) });
+    };
+    const end = () => {
+      window.removeEventListener("pointermove", move);
+      window.removeEventListener("pointerup", end);
+      window.removeEventListener("pointercancel", end);
+      const d = drag();
+      setDrag(null);
+      if (moved && d) moveLane(d.key, d.to);
+    };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", end);
+    window.addEventListener("pointercancel", end);
   }
 
   // ---- Cursor and playhead -----------------------------------------------------------------
@@ -467,6 +539,25 @@ function DrumGridPanel(props: PanelProps) {
 
   // ---- Scrolling ---------------------------------------------------------------------------
 
+  /** The wheel as in the score: sideways through the song, with Shift up and down. Alt+wheel
+   * over a hit makes it louder or softer; Ctrl+wheel is left to the app (zoom). */
+  function onWheel(event: WheelEvent): void {
+    if (event.ctrlKey) return;
+    event.preventDefault();
+    const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? scroller.clientWidth : 1;
+    // Some systems turn Shift+wheel into a sideways delta.
+    const delta = (event.deltaY || event.deltaX) * pixels;
+    if (event.altKey) {
+      const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
+      const lane = cell && lanes().find((l) => l.key === cell.dataset.lane);
+      if (cell && lane) louderBy(lane, Number(cell.dataset.bar), Number(cell.dataset.step), delta < 0 ? 1 : -1);
+    } else if (event.shiftKey) {
+      scroller.scrollTop += delta;
+    } else {
+      scroller.scrollLeft += (event.deltaX + event.deltaY) * pixels;
+    }
+  }
+
   onMount(() => {
     let frame = 0;
     const measure = () => {
@@ -478,11 +569,13 @@ function DrumGridPanel(props: PanelProps) {
       if (!frame) frame = requestAnimationFrame(measure);
     };
     scroller.addEventListener("scroll", onScroll, { passive: true });
+    scroller.addEventListener("wheel", onWheel, { passive: false });
     const resize = new ResizeObserver(onScroll);
     resize.observe(scroller);
     measure();
     onCleanup(() => {
       scroller.removeEventListener("scroll", onScroll);
+      scroller.removeEventListener("wheel", onWheel);
       resize.disconnect();
       if (frame) cancelAnimationFrame(frame);
     });
@@ -522,7 +615,7 @@ function DrumGridPanel(props: PanelProps) {
             <For each={STEPS}>{(s) => <option value={s.id}>{s.label()}</option>}</For>
           </select>
         </label>
-        <Show when={grid() && (offers().kit.length > 0 || offers().more.length > 0)}>
+        <Show when={grid() && (offers().kit.length > 0 || offers().more.length > 0 || grid()!.lanes)}>
           <select
             class="drumgrid-add"
             title={m.drumGridAddLaneTooltip()}
@@ -543,6 +636,9 @@ function DrumGridPanel(props: PanelProps) {
               <optgroup label={m.drumGridMoreSounds()}>
                 <For each={offers().more}>{(o) => <option value={o.key}>{o.name}</option>}</For>
               </optgroup>
+            </Show>
+            <Show when={grid()?.lanes}>
+              <option value={RESET}>{m.drumGridResetLanes()}</option>
             </Show>
           </select>
         </Show>
@@ -573,14 +669,43 @@ function DrumGridPanel(props: PanelProps) {
               <div class="drumgrid-heads">
                 <div class="drumgrid-corner" />
                 <For each={lanes()}>
-                  {(lane) => (
-                    <div class="drumgrid-head" classList={{ "drumgrid-new": lane.piece === null }} title={lane.title}>
-                      <span class="drumgrid-lane-name">{lane.label}</span>
+                  {(lane, row) => (
+                    <div
+                      class="drumgrid-head"
+                      data-lane={lane.key}
+                      classList={{
+                        "drumgrid-new": lane.piece === null,
+                        dragging: drag()?.key === lane.key,
+                        "drop-before": drag() !== null && drag()!.to === row(),
+                        "drop-after": drag() !== null && drag()!.to === lanes().length && row() === lanes().length - 1,
+                      }}
+                      title={`${lane.title}\n${m.drumGridMoveLane()}`}
+                      onPointerDown={(event) => {
+                        if (!(event.target as Element).closest(".drumgrid-hide")) startDrag(event, lane.key);
+                      }}
+                    >
+                      <button
+                        type="button"
+                        class="drumgrid-lane-name"
+                        aria-label={`${lane.label}. ${m.drumGridMoveLane()}`}
+                        onKeyDown={(event) => {
+                          if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
+                          event.preventDefault();
+                          event.stopPropagation();
+                          const up = event.key === "ArrowUp";
+                          if (up && row() === 0) return;
+                          moveLane(lane.key, up ? row() - 1 : row() + 2);
+                          // The name keeps the focus once the grid has the new order.
+                          const key = lane.key;
+                          setTimeout(() => root.querySelector<HTMLElement>(`.drumgrid-head[data-lane="${key}"] .drumgrid-lane-name`)?.focus(), 150);
+                        }}
+                      >
+                        {lane.label}
+                      </button>
                       <Show when={lane.removable}>
                         <button
                           type="button"
                           class="drumgrid-hide"
-                          tabIndex={-1}
                           aria-label={m.drumGridHideLane({ name: lane.label })}
                           title={m.drumGridHideLane({ name: lane.label })}
                           onClick={() => removeLane(lane.key)}
@@ -640,9 +765,6 @@ function DrumGridPanel(props: PanelProps) {
                                     title={hit() ? `${lane.label}: ${hit()!.dynamic}${hit()!.accent ? " >" : ""}` : undefined}
                                     onFocus={() => setActive({ lane: lane.key, bar: k, step: stepIndex })}
                                     onClick={(event) => press(event, lane, k, stepIndex)}
-                                    onWheel={(event) => {
-                                      if (louderBy(lane, k, stepIndex, event.deltaY < 0 ? 1 : -1)) event.preventDefault();
-                                    }}
                                   />
                                 );
                               }}

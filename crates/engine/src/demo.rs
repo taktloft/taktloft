@@ -213,6 +213,7 @@ pub fn blank(track: &str) -> Score {
 
 fn fretted_track<const N: usize>(ids: &mut IdGen, name: &str, tuning: [u8; N]) -> Track {
     Track {
+        drum_lanes: None,
         id: ids.next_id(),
         name: name.into(),
         short_name: name.into(),
@@ -247,6 +248,7 @@ fn drum_track(ids: &mut IdGen) -> Track {
         midi_note,
     };
     Track {
+        drum_lanes: None,
         id: ids.next_id(),
         name: "Drums".into(),
         short_name: "Drums".into(),

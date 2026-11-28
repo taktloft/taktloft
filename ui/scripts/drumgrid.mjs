@@ -109,6 +109,12 @@ await settle();
 await page.waitForTimeout(400);
 check("undo takes the hit and the new sound back", (await kitSize()) === before);
 
+const savedLanes = () => page.evaluate(async (t) => {
+  const track = (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track;
+  return (await window.taktloft.editorApi.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1, step: [1, 16] })).lanes;
+}, drum);
+check("no lanes saved with the demo's drums", (await savedLanes()) === null);
+
 // Add lane: a sound of the General MIDI kit; it can be hidden again while it has no hits.
 const add = page.locator(".drumgrid select.drumgrid-add");
 await add.selectOption({ label: "Cowbell low (hit)" });
@@ -119,6 +125,55 @@ await page.locator(".drumgrid-head", { hasText: "Cowbell low (hit)" }).hover();
 await page.locator(".drumgrid-head", { hasText: "Cowbell low (hit)" }).locator(".drumgrid-hide").click();
 await page.waitForTimeout(200);
 check("its x hides it again", !(await laneNames()).includes("Cowbell low (hit)"));
+
+// Reordering: drag Snare above Kick; it is saved in the song (one undo step).
+const head = (name) => page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: new RegExp(`^${name}$`) }) });
+const kick = await head("Kick").boundingBox();
+const snare = await head("Snare").boundingBox();
+await page.mouse.move(snare.x + 40, snare.y + snare.height / 2);
+await page.mouse.down();
+await page.mouse.move(snare.x + 40, kick.y + 6, { steps: 5 });
+check("while dragging, a line shows where it goes", (await page.locator(".drumgrid-head.drop-before").count()) === 1);
+await page.mouse.up();
+await page.waitForFunction(() => document.querySelector(".drumgrid-lane-name")?.textContent === "Snare", null, { timeout: 5000 });
+check("dragging Snare above Kick reorders the lanes", (await laneNames()).slice(0, 2).join() === "Snare,Kick", await laneNames());
+const saved = await savedLanes();
+check("the order is saved with the track", Array.isArray(saved) && saved.length === 10, saved);
+// Alt+Down moves the focused lane name down.
+await head("Snare").locator(".drumgrid-lane-name").focus();
+await page.keyboard.press("Alt+ArrowDown");
+await page.waitForFunction(() => document.querySelector(".drumgrid-lane-name")?.textContent === "Kick", null, { timeout: 5000 });
+check("Alt+Down moves it back down", (await laneNames()).slice(0, 2).join() === "Kick,Snare", await laneNames());
+// Any lane without hits can be hidden now; Undo brings it back.
+await head("Ride bell").hover();
+await head("Ride bell").locator(".drumgrid-hide").click();
+await page.waitForFunction(() => ![...document.querySelectorAll(".drumgrid-lane-name")].some((e) => e.textContent === "Ride bell"), null, { timeout: 5000 });
+check("a standard lane without hits can be hidden", true);
+check("a lane with hits has no x", (await head("Hi-hat").locator(".drumgrid-hide").count()) === 0);
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await page.keyboard.press("Control+z");
+await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-lane-name")].some((e) => e.textContent === "Ride bell"), null, { timeout: 5000 });
+check("undo shows it again", true);
+// Standard lanes: back to the default, nothing saved.
+await add.selectOption({ label: "Standard lanes" });
+await page.waitForTimeout(400);
+check("Standard lanes takes the saved order away", (await savedLanes()) === null && (await laneNames()).join() === standard.join(), await laneNames());
+
+// The wheel as in the score: sideways; with Shift up and down.
+await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
+const middle = await scroller.boundingBox();
+await page.mouse.move(middle.x + middle.width / 2, middle.y + middle.height / 2);
+await page.mouse.wheel(0, 300);
+await page.waitForTimeout(150);
+const sideways = await scroller.evaluate((e) => [e.scrollLeft, e.scrollTop]);
+check("the wheel scrolls through the song", sideways[0] > 100 && sideways[1] === 0, sideways);
+await page.evaluate(() => {
+  const e = document.querySelector(".drumgrid-scroll");
+  e.dispatchEvent(new WheelEvent("wheel", { deltaY: 300, shiftKey: true, bubbles: true, cancelable: true }));
+});
+await page.waitForTimeout(150);
+const down = await scroller.evaluate((e) => [e.scrollLeft, e.scrollTop, e.scrollHeight - e.clientHeight]);
+check("Shift+wheel scrolls up and down", down[0] === sideways[0] && (down[1] > 0 || down[2] <= 0), down);
 
 // The arrows move in the grid, across bar lines too.
 await page.locator('.drumgrid-cell[data-lane="p1"][data-bar="1"]').last().focus();

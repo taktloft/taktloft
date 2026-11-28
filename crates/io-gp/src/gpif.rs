@@ -689,6 +689,7 @@ impl Importer {
 
     fn read_track(&mut self, node: Node) -> Result<Track> {
         let mut track = Track {
+            drum_lanes: None,
             id: self.ids.next_id(),
             name: String::new(),
             short_name: String::new(),

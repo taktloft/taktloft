@@ -32,8 +32,9 @@
 use loro::{LoroMap, LoroMovableList};
 use model::{AutomationTarget, CurveShape};
 use model::{
-    Bar, Beat, BeatProperties, Chord, Clef, Duration, Dynamic, Groove, Id, Instrument, LocalBar,
-    MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch, Tempo,
+    Bar, Beat, BeatProperties, Chord, Clef, DrumLane, Duration, Dynamic, Groove, Id, Instrument,
+    LocalBar, MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch,
+    Tempo,
 };
 use model::{ChannelMix, InsertSpec, KeySignature, SoundSpec, TripletFeel};
 use timing::TimeSignature;
@@ -90,6 +91,8 @@ pub enum TrackProperty {
     ShortName(String),
     Color([u8; 3]),
     Instrument(Instrument),
+    /// The drum grid's lanes; `None` takes them back to the default.
+    DrumLanes(Option<Vec<DrumLane>>),
 }
 
 /// A track to add: its staves start empty.
@@ -1238,6 +1241,22 @@ impl Document {
                     TrackProperty::Instrument(instrument) => {
                         map.insert("instrument", codec::encode_instrument(&instrument))?;
                         TrackProperty::Instrument(old.instrument)
+                    }
+                    TrackProperty::DrumLanes(lanes) => {
+                        match &lanes {
+                            Some(lanes) => {
+                                map.insert(
+                                    schema::DRUM_LANES_KEY,
+                                    codec::encode_drum_lanes(lanes),
+                                )?;
+                            }
+                            None => {
+                                if map.get(schema::DRUM_LANES_KEY).is_some() {
+                                    map.delete(schema::DRUM_LANES_KEY)?;
+                                }
+                            }
+                        }
+                        TrackProperty::DrumLanes(old.drum_lanes)
                     }
                 };
                 Ok((

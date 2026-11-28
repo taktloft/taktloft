@@ -333,6 +333,17 @@ pub struct PartialTrackJson {
     pub short_name: Option<String>,
     /// `#rrggbb`.
     pub color: Option<String>,
+    /// The drum grid's lanes in order; `null` takes them back to the default.
+    #[serde(default, deserialize_with = "double_option")]
+    pub drum_lanes: Option<Option<Vec<DrumLaneJson>>>,
+}
+
+/// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a
+/// General MIDI sound the kit lacks.
+#[derive(Clone, Debug, Deserialize)]
+pub struct DrumLaneJson {
+    pub piece: Option<u16>,
+    pub midi: Option<u8>,
 }
 
 #[derive(Clone, Debug, Deserialize)]

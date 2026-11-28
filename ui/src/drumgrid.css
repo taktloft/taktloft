@@ -140,18 +140,57 @@
   gap: 4px;
   height: var(--row);
   padding: 0 4px 0 12px;
+  user-select: none;
+  touch-action: none;
   /* The drum track's colour as a slim bar at the left edge, as in the overview. */
   box-shadow: inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1));
 }
 
 .drumgrid-lane-name {
+  display: block;
   flex: 1;
+  justify-content: flex-start;
   min-width: 0;
+  height: 100%;
+  padding: 0;
   overflow: hidden;
+  border: none;
+  border-radius: 0;
+  background: transparent;
   color: var(--text);
+  font: inherit;
   font-weight: 500;
+  text-align: left;
   text-overflow: ellipsis;
   white-space: nowrap;
+  cursor: grab;
+}
+
+.drumgrid-lane-name:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.drumgrid-head:hover {
+  background: var(--bg3);
+}
+
+/* Dragging a lane: it fades, a line in the accent shows where it goes. */
+.drumgrid-head.dragging {
+  opacity: 0.45;
+}
+
+.drumgrid-head.drop-before {
+  box-shadow:
+    inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1)),
+    inset 0 2px 0 var(--primary-text);
+}
+
+.drumgrid-head.drop-after {
+  box-shadow:
+    inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1)),
+    inset 0 -2px 0 var(--primary-text);
 }
 
 /* A sound the kit doesn't have yet: quieter until its first hit. */
