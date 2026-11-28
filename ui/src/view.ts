@@ -160,6 +160,10 @@ export interface BandArea {
   right: number;
   top: number;
   bottom: number;
+  /** World x of its corner at the top and of its corner at the bottom: a band over several
+   * systems of the page view selects like text, from the one to the other. */
+  topX: number;
+  bottomX: number;
   /** First and last model staff it touches; null: none. */
   staves: [number, number] | null;
 }
@@ -1265,7 +1269,8 @@ export class ScoreView {
       first = Math.min(first, staff.model);
       last = Math.max(last, staff.model);
     }
-    return { systems, left, right, top, bottom, staves: last < 0 ? null : [first, last] };
+    const [topX, bottomX] = (band.y0 <= band.y1 ? [band.x0, band.x1] : [band.x1, band.x0]).map((x) => this.x + x / scale);
+    return { systems, left, right, top, bottom, topX, bottomX, staves: last < 0 ? null : [first, last] };
   }
 
   /** The vertical extent (in the system) of the drawn staves of the model staves `range`. */
@@ -1285,18 +1290,22 @@ export class ScoreView {
     return [system.staves[first].top - 2, bottomStaff.top + (bottomStaff.lines - 1) * bottomStaff.lineSpacing + 2];
   }
 
-  /** The loaded columns in view, in the systems a band spans. */
+  /** The loaded columns a band spans: also those scrolled out of view while it was dragged
+   * (#327), which were loaded when they were in view. */
   private bandColumns(area: BandArea): number[] {
     const out: number[] = [];
-    const [from, to] = this.visibleColumns();
-    for (let c = from; c <= to; c++) {
-      if (!this.columns.has(c)) continue;
-      if (this.isPage) {
-        const k = this.systemOf(c);
-        if (k < area.systems[0] || k > area.systems[1]) continue;
-      }
-      out.push(c);
+    let from: number;
+    let to: number;
+    if (this.isPage) {
+      const first = this.systems[area.systems[0]];
+      const last = this.systems[area.systems[1]];
+      if (!first || !last) return out;
+      [from, to] = [first.first, last.end - 1];
+    } else {
+      if (this.offsets.length < 2) return out;
+      [from, to] = [this.columnAt(area.left), Math.min(this.offsets.length - 2, this.columnAt(area.right))];
     }
+    for (let c = from; c <= to; c++) if (this.columns.has(c)) out.push(c);
     return out;
   }
 
@@ -1306,13 +1315,19 @@ export class ScoreView {
     if (!area.staves) return null;
     let first: Pos | null = null;
     let last: Pos | null = null;
+    const [firstSystem, lastSystem] = area.systems;
     for (const c of this.bandColumns(area)) {
       const column = this.columns.get(c)!;
       const base = this.columnX(c);
+      // Over several systems: from the top corner on in the first, everything in between,
+      // up to the bottom corner in the last.
+      const k = this.isPage ? this.systemOf(c) : 0;
+      const from = firstSystem === lastSystem ? area.left : k === firstSystem ? area.topX : -Infinity;
+      const to = firstSystem === lastSystem ? area.right : k === lastSystem ? area.bottomX : Infinity;
       for (const beat of [...column.beats].sort((a, b) => a.x - b.x)) {
         if (beat.staff < area.staves[0] || beat.staff > area.staves[1]) continue;
         const bx = base + beat.x;
-        if (bx < area.left || bx > area.right) continue;
+        if (bx < from || bx > to) continue;
         const pos = { column: c, bar: column.bars[beat.bar].id, beat: beat.id };
         first ??= pos;
         last = pos;

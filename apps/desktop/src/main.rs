@@ -765,6 +765,19 @@ fn drum_grid_set(
     Ok(Response::new(message))
 }
 
+/// Sets or clears several hits of the drum grid as one undo step; the answer is the update.
+#[tauri::command]
+fn drum_grid_write(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: String,
+) -> Result<Response, String> {
+    let message =
+        with_engine(&state, |engine| engine.drum_grid_write(&request))?.map_err(api_error)?;
+    after_write(&app, &state);
+    Ok(Response::new(message))
+}
+
 /// The automation lanes (JSON).
 #[tauri::command]
 fn automation(state: State<'_, AppState>) -> Result<String, String> {
@@ -1775,6 +1788,14 @@ fn main() -> ExitCode {
             let main = page_drag_and_drop(main).build()?;
             app_not_browser(&main);
             dropped_paths(&main);
+            // Plugin windows belong to the main window, so Windows keeps them in front of it
+            // and brings them back with it (#322). Closing the main window ends the app.
+            #[cfg(windows)]
+            if let Ok(hwnd) = main.hwnd() {
+                player::set_plugin_window_owner(Some(player::NativeWindowId(
+                    hwnd.0 as usize as u64,
+                )));
+            }
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
                 // `recent.txt` was the list before it remembered when a song was opened.
@@ -1891,6 +1912,7 @@ fn main() -> ExitCode {
             lyrics_text,
             drum_grid,
             drum_grid_set,
+            drum_grid_write,
             automation,
             automation_set,
             sections,

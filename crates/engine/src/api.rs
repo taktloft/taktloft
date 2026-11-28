@@ -333,6 +333,17 @@ pub struct PartialTrackJson {
     pub short_name: Option<String>,
     /// `#rrggbb`.
     pub color: Option<String>,
+    /// The drum grid's lanes in order; `null` takes them back to the default.
+    #[serde(default, deserialize_with = "double_option")]
+    pub drum_lanes: Option<Option<Vec<DrumLaneJson>>>,
+}
+
+/// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a
+/// General MIDI sound the kit lacks.
+#[derive(Clone, Debug, Deserialize)]
+pub struct DrumLaneJson {
+    pub piece: Option<u16>,
+    pub midi: Option<u8>,
 }
 
 #[derive(Clone, Debug, Deserialize)]
@@ -501,6 +512,34 @@ pub struct DrumGridSet {
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
+    /// A sound of the General MIDI kit (its MIDI note) that the track's kit lacks: its piece is
+    /// added to the kit with the hit, and `piece` is ignored.
+    #[serde(default)]
+    pub add_piece: Option<u8>,
+}
+
+/// Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DrumGridWrite {
+    pub track: IdText,
+    #[serde(default)]
+    pub voice: u8,
+    pub step: [u32; 2],
+    pub hits: Vec<HitWrite>,
+}
+
+/// One hit of a [`DrumGridWrite`]: as [`DrumGridSet`], without track, voice and step.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HitWrite {
+    pub bar: IdText,
+    pub index: u32,
+    pub piece: u16,
+    #[serde(default)]
+    pub hit: Option<HitSet>,
+    #[serde(default)]
+    pub add_piece: Option<u8>,
 }
 
 // ---- Names ---------------------------------------------------------------------------------------

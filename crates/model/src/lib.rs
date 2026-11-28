@@ -484,6 +484,18 @@ pub struct Track {
     pub color: [u8; 3],
     pub instrument: Instrument,
     pub staves: Vec<Staff>,
+    /// The drum grid's lanes, in the order the user set (issue #317); `None`: not set, the grid
+    /// shows the standard kit and every sound in use. Empty for tracks that aren't drums.
+    pub drum_lanes: Option<Vec<DrumLane>>,
+}
+
+/// A lane of the drum grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DrumLane {
+    /// A piece of the track's kit (an index into [`Instrument::drum_pieces`]).
+    Piece(u16),
+    /// A sound of the General MIDI kit (its note) that the track's kit doesn't have yet.
+    Sound(u8),
 }
 
 #[derive(Clone, Debug, PartialEq)]

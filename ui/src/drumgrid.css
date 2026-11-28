@@ -1,104 +1,531 @@
 /* SPDX-FileCopyrightText: 2026 Andreas Strasser */
 /* SPDX-License-Identifier: GPL-3.0-or-later */
 
-/* The drum grid panel: one row per drum piece, one cell per step. Theme tokens only. */
+/* The drum grid panel (issue #311), drawn like the track overview: a quiet toolbar, lane names
+   in a sticky column, a ruler with bar and beat numbers, the steps as rounded tiles (every
+   other beat a shade darker) and the hits in the drum track's own colour (--lane-color), as
+   strong as their velocity. The cursor is a line in the accent, the playhead an orange one.
+   Theme tokens only, so both themes and every accent colour work. Sizes (--head, --row,
+   --ruler, --step) come from drumgrid.tsx, which places the bars. */
 
 .drumgrid {
+  /* Hits in the track's colour, kept in a middle lightness and with some colour, so a dark
+     track colour still shows on the dark theme and a pale one on the light theme. */
+  --hit-color: var(--lane-color);
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
-  padding: 6px 8px;
-  gap: 6px;
+  background: var(--bg1);
+  font-size: 12px;
+}
+
+@supports (color: oklch(from red l c h)) {
+  .drumgrid {
+    --hit-color: oklch(from var(--lane-color) clamp(0.58, l, 0.72) max(c, 0.09) h);
+  }
+}
+
+/* ---- Toolbar -------------------------------------------------------------------------------- */
+
+.drumgrid-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 12px;
+  min-height: 32px;
+  padding: 2px 10px;
+  border-bottom: 1px solid var(--line);
   box-sizing: border-box;
 }
 
-.drumgrid-bar {
-  display: flex;
-  flex-wrap: wrap;
+.drumgrid-track-name {
+  display: inline-flex;
   align-items: center;
-  gap: 10px;
-  font-size: 12px;
+  gap: 6px;
+  color: var(--text);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
-.drumgrid-bar label {
+.drumgrid-track-name .icon {
+  width: 15px;
+  height: 15px;
+  color: var(--muted);
+}
+
+.drumgrid-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--muted);
+}
+
+.drumgrid-toolbar select {
+  height: 24px;
+  padding: 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+}
+
+.drumgrid-toolbar select:hover {
+  border-color: var(--border-strong);
+}
+
+.drumgrid-track {
+  font-weight: 600;
+}
+
+.drumgrid-add {
   display: inline-flex;
   align-items: center;
   gap: 4px;
+  height: 24px;
+  padding: 0 8px 0 6px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg2);
+  color: var(--primary-text);
+  font: inherit;
+  white-space: nowrap;
 }
 
-.drumgrid-empty,
-.drumgrid-warning {
-  margin: 4px 2px;
-  color: var(--muted);
+.drumgrid-add:hover,
+.drumgrid-add[aria-expanded="true"] {
+  border-color: var(--primary-line);
+  background: var(--primary-soft);
+}
+
+.drumgrid-add .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- "Add lane": a search field over the sounds, like the app's popup menus ---------------- */
+
+.drumgrid-picker {
+  position: fixed;
+  z-index: 20;
+  zoom: var(--ui-zoom, 1);
+  display: flex;
+  flex-direction: column;
+  width: 300px;
+  overflow: hidden;
+  background: var(--bg1);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
   font-size: 12px;
 }
 
-.drumgrid-warning {
-  color: var(--pressed-border);
+.drumgrid-search {
+  flex: none;
+  margin: 8px;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
 }
+
+.drumgrid-search:focus {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -1px;
+}
+
+.drumgrid-picks {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 0 4px 6px;
+}
+
+.drumgrid-picks ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.drumgrid-picks-title {
+  margin: 6px 8px 2px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.drumgrid-picks-reset {
+  margin-top: 4px !important;
+  padding-top: 4px !important;
+  border-top: 1px solid var(--line);
+}
+
+.drumgrid-pick {
+  display: block;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  overflow: hidden;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drumgrid-pick.chosen {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.drumgrid-picks-none {
+  margin: 6px 8px;
+  color: var(--muted);
+}
+
+.drumgrid-hint {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--faint);
+  font-size: 11px;
+  text-align: right;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.drumgrid-warning {
+  flex: none;
+  color: var(--warning);
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.drumgrid-empty {
+  margin: 0;
+  padding: 10px 12px;
+  color: var(--muted);
+}
+
+/* ---- The timeline --------------------------------------------------------------------------- */
 
 .drumgrid-scroll {
   flex: 1;
   min-height: 0;
   overflow: auto;
+  overscroll-behavior-x: contain;
 }
 
-.drumgrid-table {
-  display: grid;
-  gap: 2px;
-  width: max-content;
+.drumgrid-canvas {
+  position: relative;
 }
 
-.drumgrid-row {
-  display: contents;
-}
-
-.drumgrid-label {
+/* The lane names: a column that stays at the left while the bars scroll by. */
+.drumgrid-heads {
   position: sticky;
   left: 0;
-  z-index: 1;
-  padding: 0 8px 0 2px;
-  background: var(--panel);
-  color: var(--text);
-  font-size: 12px;
-  line-height: 22px;
-  white-space: nowrap;
+  z-index: 4;
+  width: var(--head);
+  height: 100%;
+  background: var(--bg1);
+  border-right: 1px solid var(--line);
+  box-sizing: border-box;
 }
 
-.drumgrid-cell {
-  width: 22px;
-  height: 22px;
+.drumgrid-corner {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  height: var(--ruler);
+  background: var(--bg1);
+  border-bottom: 1px solid var(--line);
+  box-sizing: border-box;
+}
+
+.drumgrid-head {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  height: var(--row);
+  padding: 0 4px 0 12px;
+  user-select: none;
+  touch-action: none;
+  /* The drum track's colour as a slim bar at the left edge, as in the overview. */
+  box-shadow: inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1));
+}
+
+.drumgrid-lane-name {
+  display: block;
+  flex: 1;
+  justify-content: flex-start;
+  min-width: 0;
+  height: 100%;
   padding: 0;
-  border: 1px solid var(--border);
-  border-radius: 3px;
-  background: var(--button);
+  overflow: hidden;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: grab;
+}
+
+.drumgrid-lane-name:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.drumgrid-head:hover {
+  background: var(--bg3);
+}
+
+/* Dragging a lane: it fades, a line in the accent shows where it goes. */
+.drumgrid-head.dragging {
+  opacity: 0.45;
+}
+
+.drumgrid-head.drop-before {
+  box-shadow:
+    inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1)),
+    inset 0 2px 0 var(--primary-text);
+}
+
+.drumgrid-head.drop-after {
+  box-shadow:
+    inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1)),
+    inset 0 -2px 0 var(--primary-text);
+}
+
+/* A sound the kit doesn't have yet: quieter until its first hit. */
+.drumgrid-new .drumgrid-lane-name {
+  color: var(--muted);
+  font-weight: 400;
+}
+
+.drumgrid-hide {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 20px;
+  min-width: 0;
+  height: 20px;
+  padding: 0;
+  border: none;
+  border-radius: 4px;
+  background: transparent;
+  color: var(--faint);
+  opacity: 0;
+}
+
+.drumgrid-head:hover .drumgrid-hide,
+.drumgrid-hide:focus-visible {
+  opacity: 1;
+}
+
+.drumgrid-hide:hover {
+  background: var(--bg3);
+  color: var(--text);
+}
+
+.drumgrid-hide .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* A bar: its part of the ruler on top, its cells below. Placed by drumgrid.tsx. */
+.drumgrid-bar {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+/* The bar line: before each bar, in the gap between bars. */
+.drumgrid-bar::before {
+  content: "";
+  position: absolute;
+  top: 4px;
+  bottom: 0;
+  left: -5px;
+  width: 1px;
+  background: var(--border);
+}
+
+.drumgrid-ruler {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  height: var(--ruler);
+  background: var(--bg1);
+  border-bottom: 1px solid var(--line);
+  box-sizing: border-box;
+  cursor: pointer;
+  user-select: none;
+}
+
+.drumgrid-ruler:hover {
+  background: color-mix(in oklab, var(--bg3) 60%, var(--bg1));
+}
+
+.drumgrid-bar-number {
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  color: var(--text);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.drumgrid-beat-number {
+  position: absolute;
+  bottom: 2px;
+  height: 13px;
+  padding-left: 3px;
+  border-left: 1px solid var(--line);
+  box-sizing: border-box;
+  color: var(--faint);
+  font-size: 10px;
+  line-height: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.drumgrid-cells {
+  display: grid;
+  grid-auto-rows: var(--row);
+}
+
+/* A step: a rounded tile inside its cell, so the tiles have gaps between them. */
+.drumgrid-cell {
+  position: relative;
+  width: var(--step);
+  min-width: 0;
+  height: var(--row);
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  box-shadow: none;
   cursor: pointer;
 }
 
-.drumgrid-cell[data-beat="true"] {
-  border-color: var(--muted);
+.drumgrid-cell::before {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 4px;
+  background: var(--bg2);
+  transition: background-color 60ms;
 }
 
-.drumgrid-cell[data-barstart="true"] {
-  margin-left: 6px;
+/* Every other beat a shade darker, so the beats read at a glance. */
+.drumgrid-cell[data-offbeat="true"]::before {
+  background: color-mix(in oklab, var(--bg3) 55%, var(--bg2));
 }
 
-.drumgrid-cell:focus-visible {
-  outline: 2px solid var(--pressed-border);
-  outline-offset: 1px;
+.drumgrid-cell:hover::before {
+  background: color-mix(in oklab, var(--lane-color) 18%, var(--bg3));
 }
 
-/* The velocity of a hit shows as the strength of the colour. */
-.drumgrid-cell[aria-pressed="true"] {
-  border-color: var(--pressed-border);
-  background: color-mix(in srgb, var(--pressed-border) calc(var(--velocity, 60) * 1%), var(--button));
+.drumgrid-cell:focus {
+  outline: none;
 }
 
-.drumgrid-cell[data-accent="true"] {
-  box-shadow: inset 0 0 0 2px var(--text);
+/* The focused tile: a ring in the accent, also after a click (a click on it sets the hit). */
+.drumgrid-cell:focus::before {
+  box-shadow: 0 0 0 2px var(--primary-text);
 }
 
-.drumgrid-track-name {
-  font-weight: 600;
+/* Not the app's pressed button: the tile shows the hit. */
+.drumgrid .drumgrid-cell[aria-pressed="true"] {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+}
+
+/* A hit: the track's colour, as strong as its velocity. */
+.drumgrid-cell[aria-pressed="true"]::before {
+  background: color-mix(in oklab, var(--hit-color) calc(var(--velocity, 70) * 1%), var(--bg2));
+}
+
+/* An accent: a small mark at the top of the tile. */
+.drumgrid-cell[data-accent="true"]::after {
+  content: "";
+  position: absolute;
+  top: 5px;
+  left: 50%;
+  width: 6px;
+  height: 2px;
+  margin-left: -3px;
+  border-radius: 1px;
+  background: var(--on-primary);
+}
+
+/* The selection: a tinted rectangle in the accent over the selected cells. */
+.drumgrid-selection {
+  position: absolute;
+  z-index: 2;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--primary-text);
+  pointer-events: none;
+}
+
+.drumgrid-canvas {
+  user-select: none;
+  touch-action: none;
+}
+
+/* ---- Cursor and playhead ------------------------------------------------------------------- */
+
+.drumgrid-cursor,
+.drumgrid-playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 3;
+  width: 2px;
+  margin-left: -1px;
+  pointer-events: none;
+}
+
+.drumgrid-cursor {
+  background: var(--primary-text);
+}
+
+/* Its head in the ruler. */
+.drumgrid-cursor::before,
+.drumgrid-playhead::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: -4px;
+  border: 5px solid transparent;
+  border-top-color: var(--primary-text);
+}
+
+/* The cursor is on another track: its bar, more quietly. */
+.drumgrid-cursor.elsewhere {
+  opacity: 0.4;
+}
+
+.drumgrid-playhead {
+  background: var(--playhead);
+}
+
+.drumgrid-playhead::before {
+  border-top-color: var(--playhead);
 }
