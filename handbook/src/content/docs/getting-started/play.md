@@ -33,6 +33,13 @@ The display next to the Play button shows which bar is playing (and the beats of
 count-in); when the song stops it shows the cursor's bar again, with the tempo, time signature
 and key there.
 
+### Jump while it plays
+
+While the song plays, click a note or a beat in the score, or a bar in the
+[track overview](/getting-started/panels/#the-track-overview): the music goes on from there, without stopping. That
+place is also where **Stop** (<kbd>Ctrl</kbd>+<kbd>Space</kbd>) now takes the cursor back to.
+Dragging to select doesn't jump.
+
 ### Scroll while it plays
 
 While the song plays you can scroll anywhere: with the mouse wheel, the scrollbars or the
@@ -183,8 +190,10 @@ rack near the top of each strip in the [mixer](#mix-the-tracks):
   track's volume and pan.
 - **⋯** opens the full list of the channel's plugins, with **↑** and **↓** to move them by
   keyboard, and **Add plugin…**.
-- Plugin windows open separately from the Taktloft window, in front of it. Close one with its own close
-  button. <kbd>Esc</kbd> closes the search or the list; the focus goes back to the rack.
+- Plugin windows open separately from the Taktloft window, in front of it. On Windows they stay
+  in front of it: when you come back to Taktloft from another app, its plugin windows come back
+  too, and minimising Taktloft takes them along. Close one with its own close button.
+  <kbd>Esc</kbd> closes the search or the list; the focus goes back to the rack.
 
 The **Master effects** section of the Edit panel's **Song** tab has the same list for the master.
 

@@ -58,4 +58,10 @@ ignore = [
     { id = "RUSTSEC-2024-0436", reason = "paste: unmaintained, used by simba/nalgebra (fdsm), build dependency only" },
     # Tauri on Linux uses the GTK 3 bindings (gtk-rs 0.18); check on every Tauri update.
     { id = "RUSTSEC-2024-0370", reason = "proc-macro-error: unmaintained, used by glib-macros 0.18 (GTK 3 bindings of Tauri on Linux)" },
+    # tauri-plugin-single-instance (one window for every song, #302) talks D-Bus on Linux
+    # through zbus 5. zbus 6 took these crates in (its `wire` module); check on every update
+    # of the plugin whether it moved to zbus 6, and remove the entries then.
+    { id = "RUSTSEC-2026-0370", reason = "zvariant: merged into zbus 6, used by zbus 5 (tauri-plugin-single-instance on Linux)" },
+    { id = "RUSTSEC-2026-0371", reason = "zbus_names: merged into zbus 6, used by zbus 5 (tauri-plugin-single-instance on Linux)" },
+    { id = "RUSTSEC-2026-0372", reason = "zvariant_derive: merged into zbus 6, used by zbus 5 (tauri-plugin-single-instance on Linux)" },
 ]

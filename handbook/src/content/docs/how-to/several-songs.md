@@ -21,7 +21,9 @@ or save it. The cursor waits on the top string of the first bar: type a fret to 
 
 [Opening a song](/getting-started/first-song/) (<kbd>Ctrl</kbd>+<kbd>O</kbd>, the folder button, a
 recent file or a file dropped on the window) puts it in a new tab next to the one in front, and
-brings it to the front. Nothing is closed, so nothing asks about unsaved changes. A song that is
+brings it to the front. So does a double click on a song in the file manager while Taktloft is
+open: the song opens in a new tab of the window that is open, which comes to the front, instead
+of in a second window. Nothing is closed, so nothing asks about unsaved changes. A song that is
 open already just comes to the front. A new song or the demo that you haven't changed gives its
 tab to the song you open.
 

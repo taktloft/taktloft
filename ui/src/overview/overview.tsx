@@ -225,14 +225,20 @@ function OverviewPanel(props: PanelProps) {
       else void goToTrack(app, from.track, from.bar).then(() => app.actions.focusScore());
       return;
     }
-    void goToTrack(app, from.track, from.bar);
+    const going = goToTrack(app, from.track, from.bar);
+    let dragged = false;
     const move = (e: PointerEvent) => {
       const at = cellAt(e.clientX, e.clientY);
-      if (at && (at.track !== from.track || at.bar !== from.bar)) api.selectTrackBars(from.bar, at.bar, from.track, at.track);
+      if (at && (at.track !== from.track || at.bar !== from.bar)) {
+        dragged = true;
+        api.selectTrackBars(from.bar, at.bar, from.track, at.track);
+      }
     };
     const end = () => {
       stopDrag?.();
       app.actions.focusScore();
+      // A click on a bar while playing: the music goes on from there (issue #304).
+      if (!dragged) void going.then((placed) => (placed ? app.actions.playFromCursor() : undefined));
     };
     stopDrag = () => {
       window.removeEventListener("pointermove", move);

@@ -7,15 +7,25 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Playback follows your clicks**: a click on a note in the score or on a bar in the track
+  overview while the song plays goes on playing from there, and Stop comes back there
+  ([Jump while it plays](/getting-started/play/#jump-while-it-plays)).
+- **Double-clicking a song while Taktloft is open** opens it in a new tab of that window instead
+  of a second window ([Open songs in tabs](/how-to/several-songs/#open-songs-in-tabs)).
+- Changing the song's title in the Edit panel shows the new title at once in the title bar (the
+  search field), not only after switching tabs.
 - **The drum grid shows the whole song**: a timeline you scroll through, with bar and beat
   numbers on top. It shares the cursor with the score: the grid follows where you click or move
   in the score, and a click in the grid puts the score's cursor on that beat. While the song
   plays, the grid shows the playhead. It starts with a standard kit, ordered like a drum set
   (crashes, ride and bell, hi-hat, three toms, snare, kick; plain sounds only); **Add lane…**
-  shows any other sound, and a sound the track's kit lacks joins the kit with its first hit. Drag the lanes into the order
-  you like and hide the ones you don't need: the setup is saved with the song. The wheel
-  scrolls as in the score (<kbd>Shift</kbd>: up and down; <kbd>Alt</kbd>: a hit's velocity).
-  Redrawn to match the track overview ([Enter drums](/how-to/enter-drums/#the-drum-grid)).
+  searches any other sound (type *tom*), and a sound the track's kit lacks joins the kit with
+  its first hit. Drag the lanes into the order you like and hide the ones you don't need: the
+  setup is saved with the song. A first click focuses a tile, a click on the focused tile sets
+  or clears its hit. Drag or <kbd>Shift</kbd>+click to select, then copy, cut, paste or delete
+  hits (one undo step each). The wheel scrolls as in the score (<kbd>Shift</kbd>: up and down;
+  <kbd>Alt</kbd>: a hit's velocity). Redrawn to match the track overview
+  ([Enter drums](/how-to/enter-drums/#the-drum-grid)).
 - **Switching back to a long song is quick**: the songs in the other tabs keep their drawn
   score, so a song you switch back to shows at once instead of being laid out and drawn again,
   and a song showing only some of its tracks no longer starts its view over on every switch
@@ -149,6 +159,8 @@ description: Changes in each version of Taktloft.
 - Fixed: the level meters of a mixer in its own window stayed lit to the top instead of showing
   the levels, and stood still while the Taktloft window was minimised or covered.
 - Fixed: on Windows, plugin windows opened behind the Taktloft window.
+- Fixed: on Windows, plugin windows stayed behind the Taktloft window when you came back to
+  Taktloft from another app.
 
 - A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
   play button and a display of bar, tempo, time signature and key, and an icon rail that shows
