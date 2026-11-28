@@ -360,6 +360,10 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "toggleView":
         hooks.toggleView();
         break;
+      case "followPlayback":
+        // Scrolls back to the playhead and follows it again (issue #331); stopped, it does nothing.
+        view.followAgain();
+        break;
       case "clearSelection":
         view.clearSelection();
         break;

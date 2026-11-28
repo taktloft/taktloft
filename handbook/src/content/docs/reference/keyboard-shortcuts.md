@@ -36,6 +36,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Esc</kbd> | Clear the selection ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |
 | <kbd>V</kbd> | Switch between the horizontal and the page view ([More](/getting-started/views/)) |
+| <kbd>F</kbd> | While the song plays: jump back to the play cursor and scroll along with it again ([More](/getting-started/play/#scroll-while-it-plays)) |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |
 | <kbd>Ctrl</kbd>+<kbd>S</kbd> | Save the song ([More](/how-to/save-and-restore/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>S</kbd> | Save the song under a new name ([More](/how-to/save-and-restore/)) |

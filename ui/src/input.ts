@@ -42,6 +42,7 @@ export type Action =
   | { kind: "playOrStop" }
   | { kind: "loop" }
   | { kind: "toggleView" }
+  | { kind: "followPlayback" }
   | { kind: "clearSelection" }
   | { kind: "open" }
   | { kind: "save" }

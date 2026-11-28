@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Scrolling while the song plays keeps following the music** as long as the amber line stays
+  in view: scroll up and down between instruments, or within a tall line of the page view, and
+  the view still moves on with the music. <kbd>F</kbd> follows playback again after you
+  scrolled away ([Scroll while it plays](/getting-started/play/#scroll-while-it-plays)).
 - **Linux: playback without dropouts.** Taktloft now plays in blocks of 1024 frames and gets
   real-time priority for its audio threads through rtkit, which most desktops run; before, it
   used a block size PipeWire couldn't keep up with and ran at normal priority, so playback

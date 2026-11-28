@@ -3,8 +3,9 @@
 
 // The score's scrollbars (issue #91) and scrolling during playback (issue #109): the bars show
 // the camera in both views and with zoom, dragging a thumb, clicking the track and the keys of
-// a focused bar scroll; while the song plays, scrolling stops the view following the play
-// cursor, the "Follow playback" button appears and brings it back. Needs `tools/devserver` with
+// a focused bar scroll; while the song plays, scrolling past the play cursor stops the view
+// following it (#331: scrolling to another instrument doesn't), the "Follow playback" button
+// appears and brings it back, and so does F. Needs `tools/devserver` with
 // the demo song; the playback part needs an audio device (a PulseAudio null sink will do) and a
 // SoundFont (TAKTLOFT_SOUNDFONT); without them it checks the view's side with a faked play cursor.
 //
@@ -266,6 +267,103 @@ if (!playing) {
   check(await page.evaluate(() => window.taktloft.view.playheadInView()), "page view: the button brings the playing system into view");
   await page.locator("#play").click();
 }
+
+// ---- Scrolling near the play cursor keeps following; F follows again (#331) ------------------
+// With a faked play cursor (the playback poll in main.ts sets it the same way and calls
+// followPlayhead once per frame), so this runs without an audio device too.
+
+await page.request.post(new URL("api/pause", url).href);
+await frame();
+await page.setViewportSize({ width: 1400, height: 420 }); // the staves don't fit the height
+await setUp("horizontal", 1);
+const fake = (x, bar) =>
+  page.evaluate(
+    ([x, bar]) => {
+      const v = window.taktloft.view;
+      v.playhead = null;
+      v.setPlayhead(x, bar);
+      v.followPlayhead();
+      v.requestDraw();
+    },
+    [x, bar],
+  );
+const following = () => page.evaluate(() => window.taktloft.view.following);
+await page.evaluate(() => {
+  window.taktloft.view.cursor = null;
+  window.taktloft.view.clearSelection();
+});
+const startX = (await camera()).x;
+const playWidth = await page.evaluate(() => window.taktloft.view.widthInStaffSpaces);
+await fake(startX + playWidth * 0.4, 1);
+await frame();
+const low = await page.locator("#score").boundingBox();
+await page.mouse.move(low.x + low.width / 2, low.y + low.height / 2);
+await page.keyboard.down("Shift");
+await page.mouse.wheel(0, 200);
+await page.keyboard.up("Shift");
+await frame();
+check((await camera()).y > 0, "#331: Shift+wheel scrolls down to the next instrument");
+check(await following(), "#331: scrolling up and down in the horizontal view keeps following");
+check(await follow.isHidden(), "#331: without the follow button");
+await page.mouse.wheel(0, 40);
+await frame();
+check(await following(), "#331: a short sideways scroll that keeps the play cursor in reach keeps following");
+await page.mouse.wheel(0, 3000);
+await frame();
+check(!(await following()), "#331: scrolling sideways past the play cursor stops the following");
+check(await follow.isVisible(), "#331: and shows the follow button");
+await page.locator("#score").focus();
+await page.keyboard.press("f");
+await frame();
+check(await following(), "#331: F follows playback again");
+check(await page.evaluate(() => window.taktloft.view.playheadInView()), "#331: and jumps to the play cursor");
+check(await follow.isHidden(), "#331: the button goes away");
+check(/\(F\)/.test((await follow.getAttribute("title")) ?? ""), "#331: the button's tooltip names the key");
+
+// The page view, with lines taller than the window: scrolling within the line that plays keeps
+// following, the next line keeps the same instruments in view, far away it stops.
+await setUp("page", 1.6);
+const layout = await page.evaluate(() => {
+  const v = window.taktloft.view;
+  return {
+    systems: v.systems.map((s) => s.first),
+    tops: v.systems.map((_, k) => v.systemTop(k)),
+    height: v.system?.height ?? 0,
+    visible: v.canvas.clientHeight / v.scale,
+  };
+});
+await fake(5, layout.systems[0]);
+await frame();
+await page.mouse.wheel(0, 120);
+await frame();
+const down = (await camera()).y;
+check(down > 0 && (await following()), "#331: page view: scrolling within the line that plays keeps following");
+if (layout.systems.length > 1 && layout.height > layout.visible) {
+  // The music goes on to the next line (fake() would start playback afresh).
+  await page.evaluate((bar) => {
+    const v = window.taktloft.view;
+    v.setPlayhead(5, bar);
+    v.followPlayhead();
+  }, layout.systems[1]);
+  const offset = (await camera()).y - layout.tops[1];
+  check(
+    Math.abs(offset - (down - layout.tops[0])) < 0.5,
+    `#331: page view: the next line keeps the instruments in view (offset ${offset.toFixed(1)}, was ${(down - layout.tops[0]).toFixed(1)})`,
+  );
+} else {
+  console.log("skip the page view's lines fit the window here");
+}
+await page.mouse.wheel(0, 8000);
+await frame();
+check(!(await following()), "#331: page view: scrolling the line that plays out of view stops the following");
+await page.keyboard.press("f");
+await frame();
+check((await following()) && (await page.evaluate(() => window.taktloft.view.playheadInView())), "#331: page view: F brings it back");
+await page.evaluate(() => {
+  window.taktloft.view.playhead = null;
+  window.taktloft.view.requestDraw();
+});
+await page.setViewportSize({ width: 1400, height: 900 });
 
 await page.request.post(new URL("api/pause", url).href);
 await setUp("horizontal", 1);
