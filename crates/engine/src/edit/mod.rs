@@ -64,7 +64,7 @@ mod transpose;
 
 pub use clipboard::Clip;
 pub(crate) use clipboard::copy;
-pub(crate) use entry::{DYNAMICS, NOTE_VALUES};
+pub(crate) use entry::{DYNAMICS, NOTE_VALUES, new_beat};
 pub use paste::{PasteOptions, PasteWhat};
 pub(crate) use selection::master_range;
 pub(crate) use targets::{

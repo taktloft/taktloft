@@ -208,6 +208,7 @@
   "cmdTriplet": "Make a triplet (again: remove it)",
   "cmdTie": "Tie the note to the one before it, or copy that note and tie it",
   "cmdRest": "Make the beat a rest, or add a rest at the end slot",
+  "cmdConfirmRest": "At the end slot, add the ghost rest shown there",
   "cmdInsertBeat": "Insert a rest before the cursor",
   "cmdDeleteBeat": "Delete the beat, or the selected beats, and close the gap",
   "cmdInsertBar": "Insert an empty bar before the cursor's bar, in all tracks",

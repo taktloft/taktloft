@@ -17,9 +17,11 @@ Saite hinaus, zum Notensystem darüber oder darunter. <kbd>Strg</kbd>+<kbd>←</
 <kbd>Strg</kbd>+<kbd>→</kbd> gehen um einen Takt, <kbd>Pos1</kbd> und <kbd>Ende</kbd> an den
 Anfang und das Ende des Takts, mit <kbd>Strg</kbd> an den Anfang und das Ende des Songs.
 
-Am **Endplatz**, dem Platz nach dem letzten Schlag eines nicht vollen Takts, ist der Cursor
-ein dünner Kasten ohne Note. Dort fügt Tippen einen Schlag an. Ein leerer Takt besteht nur aus
-dem Endplatz. Nach rechts vom letzten Schlag eines vollen Takts geht es im nächsten Takt weiter.
+Am **Endplatz**, dem Platz nach dem letzten Schlag eines nicht vollen Takts, steht wie in
+Guitar Pro eine blasse **Geisterpause** in den Noten und in der Tabulatur: der Schlag, den
+Tippen dort anfügt, mit dem Notenwert, den er bekommt. Tippe einen Bund, um daraus eine Note zu
+machen, oder drück <kbd>Enter</kbd>, um sie als Pause zu behalten. Ein leerer Takt besteht nur
+aus dem Endplatz. Nach rechts vom letzten Schlag eines vollen Takts geht es im nächsten Takt weiter.
 
 ## Bünde tippen
 
@@ -51,7 +53,9 @@ drücken entfernt sie. Quintolen und Septolen sind im Reiter Note.
 ## Pausen und Haltebögen
 
 <kbd>R</kbd> macht den Schlag zur Pause; am Endplatz fügt es eine Pause an, wiederholtes Drücken
-füllt also den Takt mit Pausen. <kbd>T</kbd> bindet die Note an die vorige auf derselben Saite;
+füllt also den Takt mit Pausen. <kbd>Enter</kbd> am Endplatz tut dasselbe: Es behält die
+Geisterpause, und der Cursor geht zum nächsten Endplatz; auf einem Schlag tut <kbd>Enter</kbd>
+nichts. <kbd>T</kbd> bindet die Note an die vorige auf derselben Saite;
 auf einer leeren Saite kopiert es diese Note und bindet sie. <kbd>Einfg</kbd> fügt vor dem
 Cursor eine Pause ein, <kbd>Umschalt</kbd>+<kbd>Entf</kbd> löscht den Schlag und schließt die
 Lücke.

@@ -208,6 +208,7 @@
   "cmdTriplet": "Triole machen (nochmal: entfernen)",
   "cmdTie": "Haltebogen zur vorigen Note setzen, oder diese Note kopieren und mit Haltebogen verbinden",
   "cmdRest": "Den Schlag zur Pause machen, oder am Endplatz eine Pause anfügen",
+  "cmdConfirmRest": "Am Endplatz die dort angezeigte Geisterpause einfügen",
   "cmdInsertBeat": "Eine Pause vor dem Cursor einfügen",
   "cmdDeleteBeat": "Den Schlag oder die ausgewählten Schläge löschen und die Lücke schließen",
   "cmdInsertBar": "Einen leeren Takt vor dem Takt des Cursors einfügen, in allen Spuren",

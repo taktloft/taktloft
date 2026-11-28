@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-26
+updated: 2026-11-28
 area: competitors, users
 ---
 
@@ -17,7 +17,8 @@ mixer is a table, not console strips.
 movable panels), [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (the UI
 complaints), [guitar-pro-8-baseline](guitar-pro-8-baseline.md),
 [ui-design-and-colour](ui-design-and-colour.md) (design principles and the redesign mockups),
-[guitar-pro-bend-editor](guitar-pro-bend-editor.md) (the Bend and Whammy Bar windows)
+[guitar-pro-bend-editor](guitar-pro-bend-editor.md) (the Bend and Whammy Bar windows),
+[guitar-pro-tab-entry](guitar-pro-tab-entry.md) (keyboard entry and the shortcut table)
 
 ## Findings
 
@@ -72,6 +73,7 @@ read through a summarizing fetcher.
 
 ## Changelog
 
+- 2026-11-28: linked the tab entry note; reviewed, nothing outdated
 - 2026-11-26: linked the bend editor note; reviewed, nothing outdated
 - 2026-11-20: linked the UI design note; reviewed, nothing outdated
 - 2026-11-19: created for M2's default layout (research by a subagent)

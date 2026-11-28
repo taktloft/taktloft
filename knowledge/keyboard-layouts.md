@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-28
 area: platforms, users
 ---
 
@@ -19,7 +19,7 @@ nor Ctrl+Alt must be a shortcut. WebKitGTK reports Shift+Tab with `key` "Unident
 
 **Related:** [tauri-webview](tauri-webview.md) (the webviews the events come from),
 [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (shortcuts breaking on
-non-English layouts)
+non-English layouts), [guitar-pro-tab-entry](guitar-pro-tab-entry.md) (GP8's own shortcuts)
 
 ## Findings
 
@@ -82,3 +82,4 @@ non-English layouts)
 - 2026-11-13: QWERTZ and AltGr on Windows (WebView2) verified; the Ctrl+Alt claim corrected
 - 2026-11-20: Shift+Tab is "Unidentified" in WebKitGTK; the open question on
   `getLayoutMap()` left as is (unchecked since 2026-11-11)
+- 2026-11-28: linked guitar-pro-tab-entry; reviewed, nothing outdated

@@ -216,6 +216,11 @@ pub fn beam_window(time_signature: TimeSignature) -> Rational {
     }
 }
 
+/// The size music symbols are drawn at, in staff spaces (Bravura's em is four staff spaces).
+pub const MUSIC_SIZE: f32 = 4.0;
+/// The size of a rest in a tab staff.
+pub const TAB_REST_SIZE: f32 = 3.6;
+
 pub fn rest_glyph(value: NoteValue) -> Smufl {
     match value {
         NoteValue::Long => Smufl::RestLonga,

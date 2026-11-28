@@ -36,6 +36,10 @@ Songs speichert Taktloft im Format `.tlft`.
   <kbd>L</kbd>, Stimmen sind <kbd>Strg</kbd>+<kbd>1</kbd> bis <kbd>Strg</kbd>+<kbd>4</kbd>, und
   Einfügen hat drei Modi: überschreiben, einschieben und verschmelzen
   ([Kopieren und Einfügen](/de/how-to/copy-and-paste/)). Tippen am **Endplatz** nach dem letzten
-  Schlag eines Takts fügt einen Schlag an ([Tabulatur eingeben](/de/how-to/enter-tab/)).
+  Schlag eines Takts fügt einen Schlag an; eine Geisterpause zeigt ihn, und <kbd>Enter</kbd>
+  behält ihn als Pause ([Tabulatur eingeben](/de/how-to/enter-tab/)). In Guitar Pro sind
+  <kbd>Einfg</kbd> und <kbd>Strg</kbd>+<kbd>Einfg</kbd> andersherum belegt (Takt und Schlag),
+  und seine <kbd>Strg</kbd>+Pfeiltasten spulen und wechseln die Spur; hier gehen sie um einen
+  Takt.
 - **Eine lange Zeile.** Vorerst wird der Song als eine waagrechte Zeile gezeigt; eine
   Seitenansicht folgt.

@@ -134,7 +134,7 @@ pub(super) fn perform(
 
 // ---- Helpers --------------------------------------------------------------------------------
 
-fn new_beat(duration: Duration, notes: Vec<Note>) -> Beat {
+pub(crate) fn new_beat(duration: Duration, notes: Vec<Note>) -> Beat {
     Beat {
         id: NONE_ID,
         duration,

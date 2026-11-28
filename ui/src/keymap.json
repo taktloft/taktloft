@@ -42,6 +42,7 @@
   {"id": "triplet", "context": "score", "keys": ["Shift+T"], "action": {"kind": "edit", "code": "ToggleTuplet", "a": 3, "b": 2}, "docs": "/how-to/enter-tab/#tuplets"},
   {"id": "tie", "context": "score", "keys": ["T"], "action": {"kind": "edit", "code": "ToggleTie"}, "docs": "/how-to/enter-tab/#rests-and-ties"},
   {"id": "rest", "context": "score", "keys": ["R"], "action": {"kind": "edit", "code": "ToggleRest"}, "docs": "/how-to/enter-tab/#rests-and-ties"},
+  {"id": "confirmRest", "context": "score", "keys": ["Enter"], "action": {"kind": "confirmRest"}, "docs": "/how-to/enter-tab/#rests-and-ties"},
   {"id": "insertBeat", "context": "score", "keys": ["Insert"], "action": {"kind": "edit", "code": "InsertBeat"}, "docs": "/how-to/enter-tab/#rests-and-ties"},
   {"id": "deleteBeat", "context": "score", "keys": ["Shift+Delete"], "action": {"kind": "edit", "code": "DeleteBeat"}, "docs": "/how-to/enter-tab/#rests-and-ties"},
   {"id": "insertBar", "context": "score", "keys": ["Ctrl+Insert"], "action": {"kind": "edit", "code": "InsertBars"}, "docs": "/how-to/enter-tab/#bars"},
