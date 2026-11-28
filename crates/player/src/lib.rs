@@ -53,6 +53,8 @@ pub use mix::{
     MAX_DB, MixState, MixUpdate, TrackMix, initial_mix, update_from, volume_db_from_fader,
 };
 pub use offline::{Rendered, Sounds, render};
+/// The window plugin editors belong to (the app's main window; issue #322).
+pub use plugins::{WindowId as NativeWindowId, set_editor_owner as set_plugin_window_owner};
 
 pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
 pub use session::{

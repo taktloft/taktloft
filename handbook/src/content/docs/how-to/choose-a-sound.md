@@ -48,7 +48,8 @@ like the plugins.
 
 A chosen plugin is listed under the options with **Show window**, which opens the plugin's own
 window with its knobs and presets, and closes it again. Plugin windows open separately from
-the Taktloft window, in front of it.
+the Taktloft window, in front of it (on Windows also when you come back to Taktloft from
+another app).
 
 ## What Taktloft remembers
 

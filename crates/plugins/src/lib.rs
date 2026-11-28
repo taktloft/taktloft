@@ -25,7 +25,7 @@ mod vst3;
 mod window;
 
 pub use scan::{default_paths, find_bundles, scan};
-pub use window::WindowId;
+pub use window::{WindowId, set_owner as set_editor_owner};
 
 use window::{WindowEvent, Windows};
 
