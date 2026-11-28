@@ -54,6 +54,9 @@ export interface AppActions {
   showTracks(shown: number[] | null): Promise<void>;
   selectTrack(track: number | null): void;
   togglePlay(): Promise<void>;
+  /** The user put the cursor somewhere with a click (a note in the score, a bar in the track
+   * overview): while playing, the music goes on from there, and Stop comes back there. */
+  playFromCursor(): Promise<void>;
   /** Moves the focus to the score (from a panel, also from a pop-out window). */
   focusScore(): void;
   showMessage(text: string): void;

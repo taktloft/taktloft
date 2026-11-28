@@ -1516,8 +1516,13 @@ fn report(app: AppHandle, state: State<'_, AppState>, kind: String, data: String
 }
 
 fn parse_options() -> Options {
+    parse_args(std::env::args().skip(1))
+}
+
+/// The options in `args` (the command line without the program).
+fn parse_args(args: impl IntoIterator<Item = String>) -> Options {
     let mut options = Options::default();
-    let mut args = std::env::args().skip(1);
+    let mut args = args.into_iter();
     while let Some(arg) = args.next() {
         match arg.as_str() {
             "--bench-keys" => {
@@ -1543,6 +1548,32 @@ fn parse_options() -> Options {
         }
     }
     options
+}
+
+/// Taktloft was started again while it runs (a double click on a song, issue #302): this
+/// instance's window comes to the front, and the song given on that command line opens in a
+/// new tab, as a dropped file does (the UI opens it with `open_path`). `cwd` is the working
+/// directory of the second start, which a relative path is relative to.
+fn started_again(app: &AppHandle, argv: Vec<String>, cwd: &str) {
+    let Some(window) = app.get_webview_window("main") else {
+        return;
+    };
+    let _ = window.unminimize();
+    let _ = window.show();
+    let _ = window.set_focus();
+    if let Some(path) = file_to_open(argv, Path::new(cwd)) {
+        let _ = window.emit("drop-files", vec![path]);
+    }
+}
+
+/// The song on a second start's command line (`argv` with the program first), made absolute.
+fn file_to_open(argv: Vec<String>, cwd: &Path) -> Option<PathBuf> {
+    let file = parse_args(argv.into_iter().skip(1)).file?;
+    Some(if file.is_absolute() {
+        file
+    } else {
+        cwd.join(file)
+    })
 }
 
 fn file_name(path: &Path) -> String {
@@ -1713,7 +1744,19 @@ fn main() -> ExitCode {
     if state.options.check_sounds {
         return check_sounds(&state, font, kit);
     }
-    tauri::Builder::default()
+    // One instance: starting Taktloft again (a double click on a song) opens the song in a tab
+    // of the window that is open (#302). The benchmarks and tests run on their own.
+    let alone =
+        state.options.bench_keys > 0 || state.options.bench_ipc || state.options.keyboard_test;
+    let builder = tauri::Builder::default();
+    let builder = if alone {
+        builder
+    } else {
+        builder.plugin(tauri_plugin_single_instance::init(|app, argv, cwd| {
+            started_again(app, argv, &cwd);
+        }))
+    };
+    builder
         .plugin(tauri_plugin_dialog::init())
         .manage(state)
         .setup(|app| {
@@ -1904,5 +1947,35 @@ mod tests {
             .collect();
         assert_eq!(extensions, [io_native::EXTENSION]);
         assert_eq!(associations[0]["mimeType"], io_native::MIME);
+    }
+
+    /// A second start (a double click on a song) hands its song to the running instance, made
+    /// absolute against the second start's working directory; options are not songs.
+    #[test]
+    fn a_second_start_hands_over_its_song() {
+        let args = |list: &[&str]| list.iter().map(|a| (*a).to_string()).collect::<Vec<_>>();
+        let cwd = std::env::temp_dir();
+        assert_eq!(
+            super::file_to_open(args(&["taktloft", "song.tlft"]), &cwd),
+            Some(cwd.join("song.tlft"))
+        );
+        let absolute = cwd.join("other.tlft");
+        assert_eq!(
+            super::file_to_open(
+                args(&[
+                    "taktloft",
+                    "--soundfont",
+                    "font.sf3",
+                    &absolute.to_string_lossy()
+                ]),
+                &cwd
+            ),
+            Some(absolute)
+        );
+        assert_eq!(super::file_to_open(args(&["taktloft"]), &cwd), None);
+        assert_eq!(
+            super::file_to_open(args(&["taktloft", "--kit", "kit.zip"]), &cwd),
+            None
+        );
     }
 }
