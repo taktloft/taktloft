@@ -83,6 +83,22 @@ fn inspecting_the_cursor_names_the_track_bar_and_beat() {
 }
 
 #[test]
+fn the_end_slot_shows_a_ghost_rest_of_the_entry_duration() {
+    let engine = Engine::demo();
+    let mut target = cursor_on(&engine, 0);
+    target["cursor"]["beat"] = Value::Null;
+    let info = inspect(&engine, target);
+    assert_eq!(info["beats"]["count"], 1);
+    assert_eq!(info["beats"]["ghost"], true);
+    assert_eq!(info["beats"]["rest"], true);
+    assert_eq!(info["beats"]["duration"], info["entry"]);
+    assert_eq!(info["notes"], Value::Null);
+    // On a real beat there is no ghost.
+    let on_beat = inspect(&engine, cursor_on(&engine, 0));
+    assert_eq!(on_beat["beats"]["ghost"], Value::Null);
+}
+
+#[test]
 fn a_mixed_selection_says_mixed_where_values_differ() {
     let engine = Engine::demo();
     let score = engine.document().score();

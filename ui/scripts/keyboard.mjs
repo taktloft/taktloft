@@ -5,8 +5,8 @@
 // QWERTZ, French AZERTY and Russian layouts produce, through Chromium's input pipeline, and
 // checks what the score does. Needs `tools/devserver` with the demo song. Also: + and - for
 // the note value (#114), the Alt keys that move and transpose notes, never from AltGr (#115),
-// the browser keys and context menu the app blocks (#101), and typing on the clicked string
-// of an empty bar in a new song (#306).
+// the browser keys and context menu the app blocks (#101), typing on the clicked string
+// of an empty bar in a new song (#306), and the ghost rest at the end slot that Enter adds (#333).
 //
 //   node scripts/keyboard.mjs [URL]
 //
@@ -24,6 +24,8 @@ const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 const cdp = await page.context().newCDPSession(page);
+// #333: a song in front always has a cursor, so the Note tab has a beat to show.
+const startCursor = await page.evaluate(() => window.taktloft.view.cursor !== null);
 
 const ALT = 1;
 const CTRL = 2;
@@ -77,6 +79,7 @@ const box = await page.locator("#score").boundingBox();
 await page.mouse.click(box.x + target.x, box.y + target.y);
 
 const results = [];
+results.push({ name: "the song in front has a cursor before any click", ok: startCursor, now: { startCursor } });
 async function check(name, action, expect) {
   await action();
   const now = await state();
@@ -256,6 +259,39 @@ await clickString(1, 3);
 await press("5", "Digit5", 0, 53);
 typed = await typedOn();
 results.push({ name: "new song: 5 typed on the fourth string of an empty bar", ok: typed.string === 3 && JSON.stringify(typed.notes) === "[[3,5]]", now: typed });
+
+// #333: at the end slot a ghost rest of the next beat's note value is drawn, the Note tab
+// shows it, Enter adds it as a rest and the cursor goes on to the next end slot.
+await clickString(2, 2);
+await page.waitForFunction(() => window.taktloft.view.ghostRest !== null);
+const ghostNow = () =>
+  page.evaluate(async () => {
+    const v = window.taktloft.view;
+    const info = await window.taktloft.editorApi.inspect(true);
+    const column = v.columns.get(v.cursor.column);
+    const beats = column.beats.filter((b) => b.staff === v.cursor.staff && b.voice === v.cursor.voice);
+    return {
+      ghost: v.ghostRest,
+      tab: info?.beats?.ghost === true && info.beats.rest === true,
+      beat: v.cursor.beat,
+      rests: beats.filter((b) => b.rest).length,
+      beats: beats.length,
+    };
+  });
+let ghost = await ghostNow();
+results.push({ name: "end slot: a ghost rest is drawn and the Note tab shows it", ok: ghost.ghost !== null && ghost.tab && ghost.beats === 0, now: ghost });
+await press("Enter", "Enter", 0, 13);
+await page.waitForFunction(() => window.taktloft.view.ghostRest !== null);
+ghost = await ghostNow();
+results.push({ name: "Enter adds the ghost rest; the cursor is at the next end slot", ok: ghost.rests === 1 && ghost.beats === 1 && ghost.beat === null && ghost.ghost !== null, now: ghost });
+await press("7", "Digit7", 0, 55);
+typed = await typedOn();
+results.push({ name: "a fret typed at the ghost rest becomes a note", ok: JSON.stringify(typed.notes) === "[[2,7]]", now: typed });
+ghost = await ghostNow();
+results.push({ name: "no ghost on a beat", ok: ghost.ghost === null && ghost.beat !== null, now: ghost });
+await press("Enter", "Enter", 0, 13);
+ghost = await ghostNow();
+results.push({ name: "Enter on a beat adds nothing", ok: ghost.beats === 2, now: ghost });
 
 let failed = 0;
 for (const r of results) {

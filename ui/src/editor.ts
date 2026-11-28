@@ -191,7 +191,10 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   view.onProblem = (code, detail) => hooks.showMessage(problemText(code, detail));
   void transport
     .editorInfo()
-    .then((info) => (view.maxFret = info.maxFret))
+    .then((info) => {
+      view.maxFret = info.maxFret;
+      view.ghostGlyphs = info.ghostRest;
+    })
     .catch(() => undefined);
 
   // ---- Clipboard -------------------------------------------------------------------------
@@ -351,6 +354,14 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "selectAll":
         view.selectAll();
         break;
+      case "confirmRest": {
+        // Enter at the end slot adds the ghost rest drawn there (issue #333): the same as R
+        // there, so the cursor goes on to the next end slot. Elsewhere Enter does nothing.
+        flushDrumDigit();
+        const cursor = view.cursor;
+        if (cursor && cursor.beat === null && !view.selection) void view.edit(EditCode.ToggleRest, time, {});
+        break;
+      }
       case "duplicate":
         duplicate(time);
         break;

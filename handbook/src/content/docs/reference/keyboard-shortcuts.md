@@ -55,6 +55,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>T</kbd> | Make a triplet (again: remove it) ([More](/how-to/enter-tab/#tuplets)) |
 | <kbd>T</kbd> | Tie the note to the one before it, or copy that note and tie it ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>R</kbd> | Make the beat a rest, or add a rest at the end slot ([More](/how-to/enter-tab/#rests-and-ties)) |
+| <kbd>Enter</kbd> | At the end slot, add the ghost rest shown there ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Insert</kbd> | Insert a rest before the cursor ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Delete the beat, or the selected beats, and close the gap ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Ctrl</kbd>+<kbd>Insert</kbd> | Insert an empty bar before the cursor's bar, in all tracks ([More](/how-to/enter-tab/#bars)) |

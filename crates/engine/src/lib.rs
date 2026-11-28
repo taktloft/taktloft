@@ -1096,9 +1096,24 @@ fn next_generation() -> u32 {
 }
 
 pub fn editor_info() -> String {
+    use layout::glyphs::{GlyphId, Smufl};
+    use layout::notation::{MUSIC_SIZE, TAB_REST_SIZE, rest_glyph};
+    // What the view needs to draw the ghost rest at the end slot (issue #333): the atlas glyph
+    // of each note value's rest (in the order of `NOTE_VALUES`), of the dot, and their sizes.
+    let rests: Vec<String> = edit::NOTE_VALUES
+        .iter()
+        .map(|&value| GlyphId::from(rest_glyph(value)).0.to_string())
+        .collect();
+    let widths: Vec<String> = edit::NOTE_VALUES
+        .iter()
+        .map(|&value| GlyphId::from(rest_glyph(value)).width().to_string())
+        .collect();
     format!(
-        "{{\"maxFret\":{MAX_FRET},\"nativeExtension\":\"{}\"}}",
-        io_native::EXTENSION
+        "{{\"maxFret\":{MAX_FRET},\"nativeExtension\":\"{}\",\"ghostRest\":{{\"rests\":[{}],\"widths\":[{}],\"dot\":{},\"music\":{MUSIC_SIZE},\"tab\":{TAB_REST_SIZE}}}}}",
+        io_native::EXTENSION,
+        rests.join(","),
+        widths.join(","),
+        GlyphId::from(Smufl::AugmentationDot).0,
     )
 }
 

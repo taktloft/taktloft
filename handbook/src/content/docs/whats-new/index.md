@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **A ghost rest at the end slot**, as in Guitar Pro: after the last beat of a bar that isn't
+  full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
+  and the tab. Type a fret to make it a note, or press <kbd>Enter</kbd> to keep it as a rest.
+  The Edit panel's Note tab shows it, and an open song always has a cursor, so the tab never
+  says to click a note first ([Enter tab](/how-to/enter-tab/#move-the-cursor)).
 - **Scrolling while the song plays keeps following the music** as long as the amber line stays
   in view: scroll up and down between instruments, or within a tall line of the page view, and
   the view still moves on with the music. <kbd>F</kbd> follows playback again after you

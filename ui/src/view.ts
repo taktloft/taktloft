@@ -23,6 +23,7 @@ import {
   GLYPH_BYTES,
   type Id,
   idText,
+  type ModelStaff,
   type Note,
   parseIdText,
   type PasteOptions,
@@ -38,9 +39,11 @@ import {
 } from "./protocol";
 import {
   type Camera,
+  GlyphBatch,
   QuadBatch,
   ROLE_CURSOR,
   ROLE_CURSOR_EDGE,
+  ROLE_GHOST,
   ROLE_LOOP,
   ROLE_PLAYHEAD,
   ROLE_SELECTION,
@@ -48,7 +51,7 @@ import {
   type ParkedColumns,
   type Renderer,
 } from "./renderer";
-import type { Transport, ViewState } from "./transport";
+import type { GhostRestGlyphs, Transport, ViewState } from "./transport";
 
 /** CSS pixels per staff space at zoom 1. */
 const BASE_SCALE = 8;
@@ -96,6 +99,12 @@ export const DIGIT_WINDOW_MS = 600;
 
 const EMPTY = new Uint8Array(0);
 const EMPTY_BANDS = new Uint32Array(0);
+
+/** The note value of the ghost rest: index into `NoteValueName` order, and dots. */
+export interface GhostDuration {
+  value: number;
+  dots: number;
+}
 
 export interface Cursor {
   /** Model staff. */
@@ -253,6 +262,11 @@ export class ScoreView {
   private drawScheduled = false;
   private readonly background = new QuadBatch();
   private readonly overlay = new QuadBatch();
+  private readonly overlayGlyphs = new GlyphBatch();
+  /** How the ghost rest is drawn (from the engine's editor info), and the note value it has
+   * at the cursor's end slot now (from the inspection; null: none drawn). Issue #333. */
+  ghostGlyphs: GhostRestGlyphs | null = null;
+  private ghostRest: GhostDuration | null = null;
   private backgroundFetch = false;
   /** The songs in the back whose views are kept, by song ID; the one left last at the end. */
   private readonly parked = new Map<string, Parked>();
@@ -857,11 +871,12 @@ export class ScoreView {
       else missing = true;
     }
     this.overlay.clear();
+    this.overlayGlyphs.clear();
     this.drawSelection();
     this.drawGestures();
     this.drawCursor();
     this.drawPlayhead();
-    this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay);
+    this.renderer.draw(this.camera(), this.background, columns, this.visibleStaves(), this.overlay, this.overlayGlyphs);
     for (const listener of this.cameraListeners) listener();
     if (missing) this.fetchMissing();
   }
@@ -926,7 +941,7 @@ export class ScoreView {
     } else {
       // The end slot: after the last beat of the voice, or at the start of an empty bar.
       x = this.columnX(column.index) + this.endSlotX(column, cursor);
-      half = 0.9;
+      half = Math.max(0.9, this.drawGhostRest(x, model) / 2 + 0.2);
     }
     const top = this.columnY(column.index);
     const box = (y0: number, y1: number) => {
@@ -946,6 +961,50 @@ export class ScoreView {
       const staff = this.system.staves[model.standard];
       box(top + staff.top - 1, top + staff.top + 5);
     }
+  }
+
+  /** The ghost rest at the end slot (issue #333): the beat Enter adds and a typed fret turns
+   * into a note, faint, in the standard notation and the tab, placed as the layout places a
+   * rest (crates/layout/src/column.rs). Answers its width (0: none drawn). */
+  private drawGhostRest(x: number, model: ModelStaff): number {
+    const glyphs = this.ghostGlyphs;
+    const ghost = this.ghostRest;
+    const cursor = this.cursor;
+    if (!glyphs || !ghost || !cursor || this.selection || !this.system) return 0;
+    const glyph = glyphs.rests[ghost.value];
+    const em = glyphs.widths[ghost.value];
+    if (glyph === undefined || em === undefined) return 0;
+    const top = this.columnY(cursor.column);
+    // Whole, double whole and longa (indices 0–2) hang from the second line.
+    const long = ghost.value <= 2;
+    let width = 0;
+    if (model.standard >= 0) {
+      const staff = this.system.staves[model.standard];
+      const w = em * glyphs.music;
+      const y = top + staff.top + (long ? 1 : 2);
+      this.overlayGlyphs.push(x - w / 2, y, glyphs.music, glyph, ROLE_GHOST);
+      for (let dot = 0; dot < ghost.dots; dot++) {
+        this.overlayGlyphs.push(x + w / 2 + 0.3 + dot * 0.5, top + staff.top + 1.5, glyphs.music, glyphs.dot, ROLE_GHOST);
+      }
+      width = w + ghost.dots * 0.9;
+    }
+    if (model.tab >= 0) {
+      const staff = this.system.staves[model.tab];
+      const w = em * glyphs.tab;
+      const middle = staff.top + ((staff.lines - 1) * staff.lineSpacing) / 2;
+      const y = top + middle + (ghost.value === 2 ? -0.4 : ghost.value === 3 ? 0.2 : 0);
+      this.overlayGlyphs.push(x - w / 2, y, glyphs.tab, glyph, ROLE_GHOST);
+      width = Math.max(width, w);
+    }
+    return width;
+  }
+
+  /** The note value of the ghost rest at the cursor's end slot (null: none). */
+  setGhostRest(ghost: GhostDuration | null): void {
+    const same =
+      ghost === this.ghostRest || (ghost !== null && this.ghostRest !== null && ghost.value === this.ghostRest.value && ghost.dots === this.ghostRest.dots);
+    this.ghostRest = ghost;
+    if (!same) this.requestDraw();
   }
 
   /** x (in the column) of the end slot of the cursor's voice: right of the last beat, or at
@@ -1865,7 +1924,9 @@ export class ScoreView {
     if (!column) return;
     const staff = this.cursor?.staff ?? 0;
     const voice = this.cursor?.voice ?? 0;
-    const string = this.cursor?.string ?? 0;
+    // Without a cursor: the top string, as after a click there.
+    const strings = this.system?.modelStaves[staff]?.strings ?? 1;
+    const string = this.cursor?.string ?? Math.max(strings - 1, 0);
     const found = beat ? column.beats.find((b) => b.staff === staff && sameId(b.id, beat)) : undefined;
     const target = found ?? this.voiceBeats(column, staff, voice)[0]?.beat;
     const next = target ? this.cursorOn(column, target, string) : this.endSlot(column, staff, voice, string);

@@ -42,7 +42,8 @@ Der Reiter Note besteht aus Gruppen von Kacheln. Eine Kachel zeigt **was die gew
 haben** in der Akzentfarbe (sie sieht gedrückt aus): den Notenwert des Schlags, seine Stimme,
 seine Dynamik, jede Spieltechnik, die er hat. Haben nur einige der gewählten Noten etwas, hat
 seine Kachel einen **gestrichelten Rand** (*gemischt*); ein Klick gibt es allen, ein zweiter
-nimmt es allen.
+nimmt es allen. Am Endplatz eines Takts zeigt der Reiter die Geisterpause dort: Ihr Notenwert
+ist der, den der nächste Schlag bekommt ([Tabulatur eingeben](/de/how-to/enter-tab/)).
 
 Von oben nach unten:
 

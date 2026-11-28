@@ -464,11 +464,24 @@ export interface CopyResult {
   pieces: { piece: number; name: string }[];
 }
 
+/** What the engine says about drawing the ghost rest (`editor_info`, issue #333): the atlas
+ * glyph and width (em) of the rest of each note value, by `NoteValueName` index, the dot, and
+ * the sizes rests are drawn at in standard notation and in tab. */
+export interface GhostRestGlyphs {
+  rests: number[];
+  widths: number[];
+  dot: number;
+  music: number;
+  tab: number;
+}
+
 export interface EditorInfo {
   /** The highest fret the keyboard accepts. */
   maxFret: number;
   /** The extension of Taktloft's own songs, without the dot. */
   nativeExtension: string;
+  /** How to draw the ghost rest at the end slot (issue #333). */
+  ghostRest: GhostRestGlyphs;
 }
 
 interface TauriGlobal {

@@ -17,9 +17,11 @@ below. <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> move by a b
 <kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
 <kbd>Ctrl</kbd> to the start and end of the song.
 
-At the **end slot**, the place after the last beat of a bar that is not full, the cursor
-is a thin box with no note in it. That is where typing adds a beat. An empty bar is all end
-slot. Clicking a string there puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
+At the **end slot**, the place after the last beat of a bar that is not full, a faint
+**ghost rest** is shown in the standard notation and the tab, as in Guitar Pro: the beat that
+typing adds there, with the note value it will get. Type a fret to make it a note, or press
+<kbd>Enter</kbd> to keep it as a rest. An empty bar is all end slot. Clicking a string there
+puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
 
 ## Type frets
 
@@ -39,7 +41,7 @@ value only once. On a drum staff, the digits are the General MIDI drum number; s
 Guitar Pro; the <kbd>+</kbd> and <kbd>-</kbd> of the number pad work too. The Note tab has a
 tile for every value from whole to sixty-fourth. <kbd>.</kbd> adds a dot, and pressing it
 again takes it away; the Note tab also has a double dot. Chosen at the end slot before you type, the value
-is used for the next beat. With a selection, the value changes for every selected beat.
+is used for the next beat, and the ghost rest shows it. With a selection, the value changes for every selected beat.
 
 ## Tuplets
 
@@ -49,7 +51,9 @@ removes it. Quintuplets and septuplets are in the Note tab.
 ## Rests and ties
 
 <kbd>R</kbd> turns the beat into a rest; at the end slot it adds a rest, so pressing it
-repeatedly fills the bar with rests. <kbd>T</kbd> ties the note to the one before it on the
+repeatedly fills the bar with rests. <kbd>Enter</kbd> at the end slot does the same: it keeps
+the ghost rest, and the cursor goes on to the next end slot; on a beat, <kbd>Enter</kbd> does
+nothing. <kbd>T</kbd> ties the note to the one before it on the
 same string; on an empty string it copies that note and ties it. <kbd>Insert</kbd> inserts a
 rest before the cursor and <kbd>Shift</kbd>+<kbd>Delete</kbd> deletes the beat and closes the
 gap.
@@ -103,7 +107,8 @@ Every command is one undo step, however many notes it touches.
 ## The Edit panel
 
 The [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) ([<kbd>F2</kbd>](/getting-started/panels/))
-has the same commands as tiles, and shows what the selected notes have: their note value,
+has the same commands as tiles, and shows what the selected notes have (at the end slot, the
+ghost rest; a song always has a cursor, so the tab always has a beat to show): their note value,
 voice, dynamic and techniques are highlighted. Its **More…** opens the rarer techniques in
 place. Inserting, deleting and duplicating bars and the time and key signature are in the
 [Bar tab](/getting-started/inspector/#the-bar-tab).

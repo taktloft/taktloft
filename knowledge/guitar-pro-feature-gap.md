@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-27
+updated: 2026-11-28
 area: competitors, notation, sounds
 ---
 
@@ -24,7 +24,8 @@ from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity
 [guitar-pro-user-complaints](guitar-pro-user-complaints.md) (what users dislike),
 [guitar-pro-8-baseline](guitar-pro-8-baseline.md) (speed), [gp-file-format](gp-file-format.md)
 (what GP files store, and what the importer skips), [virtual-instruments](virtual-instruments.md),
-[sound-content-licences](sound-content-licences.md) (free libraries per instrument family)
+[sound-content-licences](sound-content-licences.md) (free libraries per instrument family),
+[guitar-pro-tab-entry](guitar-pro-tab-entry.md) (GP8's keyboard entry and shortcut table)
 
 ## GP8's features, by manual chapter
 
@@ -142,7 +143,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - `guitar-pro.com/guitar-pro-8` and `/docs/gp8` return 404 (2026-11-25); the pages under
   `/docs/gp8/<chapter>/…` work.
 - Not retrieved: Fretlight page, preferences pages, voices/bars/sections/lyrics/directions
-  pages, the shortcuts appendix, the list of instruments per RSE bank ("other instruments"
+  pages, the list of instruments per RSE bank ("other instruments"
   has no list in the manual), mixer details (EQ per track is from the interface note).
 
 ## Open questions
@@ -155,3 +156,5 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-11-25: created for issue #97 (research by the agent working on the plan change)
 - 2026-11-27: the gap list moved from the plan (§17.1) to GitHub issues; "Used by" and summary
   updated; two changes since the check added (#115, search runs commands). Rest still current.
+- 2026-11-28: the shortcuts appendix was read for guitar-pro-tab-entry (removed from the
+  dead ends; linked); rest reviewed, nothing outdated

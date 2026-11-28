@@ -170,6 +170,8 @@ export const MAX_REPEAT = 32;
 
 export interface BeatsJson {
   count: number;
+  /** The ghost rest at the end slot (issue #333): not in the song yet; Enter adds it. */
+  ghost?: boolean;
   duration: Tri<DurationJson>;
   dynamic: Tri<DynamicName>;
   rest: Tri<boolean>;

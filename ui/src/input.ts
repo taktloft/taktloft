@@ -58,6 +58,7 @@ export type Action =
   | { kind: "selectAll" }
   | { kind: "home" | "end"; song: boolean }
   | { kind: "duplicate" }
+  | { kind: "confirmRest" }
   | { kind: "command"; id: string };
 
 

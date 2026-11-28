@@ -18,7 +18,7 @@ import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
-import { ProblemError } from "./api";
+import { type NoteValueName, ProblemError } from "./api";
 import { installEditor, problemText as editProblemText } from "./editor";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
@@ -783,6 +783,15 @@ async function frontChange(change: () => Promise<SongTabs | void>): Promise<bool
   }
 }
 
+/** The Note tab always has a beat to show (issue #333): a song without a cursor gets one on
+ * the first beat of the first staff in view. */
+async function ensureCursor(): Promise<void> {
+  if (view.cursor || !view.system || view.system.modelStaves.length === 0) return;
+  const [first] = view.visibleColumns();
+  await view.ensureColumn(first);
+  view.placeCursor(first, null);
+}
+
 /** Shows the song that is now in front; `before` was in front until now. */
 async function showFront(before: string): Promise<void> {
   // The host has stopped playback.
@@ -799,6 +808,7 @@ async function showFront(before: string): Promise<void> {
   const stillOpen = songTabs().songs.some((s) => s.id === before);
   await view.reopen(stillOpen ? before : null, songTabs().active);
   if (state?.view) await view.restoreView(state.view);
+  await ensureCursor();
   view.dirty = state?.song.dirty ?? false;
   shownDirty = view.dirty;
   void refreshMixer();
@@ -1136,6 +1146,44 @@ installSearch(document.getElementById("search-open")!, {
   lyrics: () => transport.lyrics(),
 });
 setEditorApi(createEditorApi(view, transport, editor));
+
+// The ghost rest at the end slot (issue #333): its note value is the one the next typed beat
+// gets, which only the engine knows (a value chosen at the end slot, else the beat before).
+// Asked whenever the cursor or the song changes; the ghost keeps its last value until the
+// answer is here, so moving between end slots doesn't flicker.
+const NOTE_VALUE_ORDER: NoteValueName[] = [
+  "long",
+  "doubleWhole",
+  "whole",
+  "half",
+  "quarter",
+  "eighth",
+  "sixteenth",
+  "thirtySecond",
+  "sixtyFourth",
+  "oneHundredTwentyEighth",
+  "twoHundredFiftySixth",
+];
+let ghostAsked = 0;
+function refreshGhostRest(): void {
+  const cursor = view.cursor;
+  if (!cursor || cursor.beat !== null || view.selection) {
+    view.setGhostRest(null);
+    return;
+  }
+  const mine = ++ghostAsked;
+  void editorApi()
+    .inspect(true)
+    .then((info) => {
+      if (mine !== ghostAsked) return;
+      const duration = info?.beats?.ghost ? info.beats.duration : null;
+      const value = duration && duration !== "mixed" ? NOTE_VALUE_ORDER.indexOf(duration.value) : -1;
+      view.setGhostRest(duration && duration !== "mixed" && value >= 0 ? { value, dots: duration.dots } : null);
+    })
+    .catch(() => mine === ghostAsked && view.setGhostRest(null));
+}
+editorApi().onTargetChange(refreshGhostRest);
+editorApi().onChange(refreshGhostRest);
 render(() => createComponent(Lcd, { app }), document.getElementById("lcd-holder")!);
 render(() => createComponent(FocusTools, { app, layout }), document.getElementById("focus-holder")!);
 
@@ -1334,6 +1382,7 @@ async function start(): Promise<void> {
   const opened = view
     .open()
     .then(() => (state?.view ? view.restoreView(state.view) : undefined))
+    .then(ensureCursor)
     .then(() => (marks.viewDrawn = performance.now()));
   const [atlas] = await Promise.all([atlasLoaded, opened]);
   renderer.setAtlas(atlas);

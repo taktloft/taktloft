@@ -41,7 +41,7 @@ mod techniques;
 
 // Sizes in staff spaces. Engraving defaults from Bravura's metadata (knowledge note
 // `music-fonts.md`).
-pub(super) const MUSIC: f32 = 4.0;
+pub(super) const MUSIC: f32 = crate::notation::MUSIC_SIZE;
 const STEM: f32 = 0.12;
 const STEM_LENGTH: f32 = 3.5;
 const LEDGER: f32 = 0.16;
@@ -61,7 +61,7 @@ const TAB_STEM_START: f32 = 1.0;
 const TAB_STEM_START_HALF: f32 = 2.2;
 const TAB_STEM_END: f32 = 3.6;
 const TAB_FLAG: f32 = 3.0;
-const TAB_REST: f32 = 3.6;
+const TAB_REST: f32 = crate::notation::TAB_REST_SIZE;
 /// Grace notes: the music size of their noteheads, and their fret numbers in tab.
 const GRACE: f32 = 2.6;
 const TAB_GRACE: f32 = 1.0;

@@ -34,5 +34,8 @@ imported as [automation lanes](/how-to/automation/): you can see, edit and play 
 - **Some editing keys differ.** A tie is <kbd>T</kbd>, looping is <kbd>L</kbd>, voices are
   <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd>, and pasting has three modes:
   overwrite, insert and merge ([copy and paste](/how-to/copy-and-paste/#paste-modes)). Typing
-  at the **end slot** after the last beat of a bar adds a beat ([enter tab](/how-to/enter-tab/)).
+  at the **end slot** after the last beat of a bar adds a beat; a ghost rest shows it, and
+  <kbd>Enter</kbd> keeps it as a rest ([enter tab](/how-to/enter-tab/)). Guitar Pro's
+  <kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Insert</kbd> are the other way round (bar and
+  beat), and its <kbd>Ctrl</kbd>+arrows rewind and change track; here they move by a bar.
 - **One long line.** For now the song is shown as one horizontal line; a page view follows.

@@ -349,9 +349,20 @@ impl Engine {
             .into_iter()
             .map(|(_, b)| b)
             .collect();
+        let entry = edit::entry_duration_at(score, &self.entry, &cursor);
+        // At the end slot (no selection), the ghost rest the view draws there: the beat that
+        // Enter adds and a typed fret turns into a note (issue #333). The Note tab shows it.
+        let ghost = beats.is_empty()
+            && selection.is_none()
+            && cursor.beat.is_none()
+            && edit::master_index(score, cursor.bar).is_some();
         out.insert(
             "beats".into(),
-            if beats.is_empty() {
+            if ghost {
+                let mut json = beats_json(&[edit::new_beat(entry, Vec::new())]);
+                json["ghost"] = json!(true);
+                json
+            } else if beats.is_empty() {
                 Value::Null
             } else {
                 beats_json(&beats)
@@ -369,10 +380,7 @@ impl Engine {
                 notes_json(&notes)
             },
         );
-        out.insert(
-            "entry".into(),
-            duration_json(edit::entry_duration_at(score, &self.entry, &cursor)),
-        );
+        out.insert("entry".into(), duration_json(entry));
         Ok(Value::Object(out).to_string())
     }
 

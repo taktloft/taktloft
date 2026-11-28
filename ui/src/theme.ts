@@ -323,6 +323,7 @@ export function scoreTheme(t: Tokens, theme: ThemeName): Theme {
       rgba(t.playhead), // 13 playhead
       rgba(t.primary, dark ? 0.16 : 0.09), // 14 selected bars
       rgba(t.playhead, 0.12), // 15 looped bars
+      rgba(t.text, dark ? 0.38 : 0.32), // 16 ghost rest at the end slot (#333)
     ],
   };
 }

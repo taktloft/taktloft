@@ -16,7 +16,9 @@ export const ROLE_CURSOR_EDGE = 12;
 export const ROLE_PLAYHEAD = 13;
 export const ROLE_SELECTION = 14;
 export const ROLE_LOOP = 15;
-const ROLE_COUNT = 16;
+/** The ghost rest at the end slot (issue #333): faint ink. */
+export const ROLE_GHOST = 16;
+const ROLE_COUNT = 17;
 
 type Rgba = [number, number, number, number];
 
@@ -57,6 +59,7 @@ export const LIGHT = theme(
     13: hex("#e0702a"), // playhead
     14: hex("#2f7cf6", 0.1), // selected bars
     15: hex("#e0702a", 0.12), // looped bars
+    16: hex("#1b1b1f", 0.3), // ghost rest
   },
   hex("#ffffff"),
 );
@@ -80,6 +83,7 @@ export const DARK = theme(
     13: hex("#ffa25c"),
     14: hex("#5b9bff", 0.14),
     15: hex("#ffa25c", 0.14),
+    16: hex("#e4e4e8", 0.32),
   },
   hex("#1c1d21"),
 );
@@ -249,6 +253,43 @@ export class QuadBatch {
 
   bytes(): Uint8Array {
     return new Uint8Array(this.data, 0, this.count * QUAD_BYTES);
+  }
+}
+
+/** Glyphs drawn on top, like the overlay's quads (the ghost rest at the end slot). */
+export class GlyphBatch {
+  private data = new ArrayBuffer(0);
+  private view = new DataView(this.data);
+  count = 0;
+  private capacity = 0;
+
+  clear(): void {
+    this.count = 0;
+  }
+
+  /** A glyph of the atlas with its origin at (x, y), `size` staff spaces per em. */
+  push(x: number, y: number, size: number, glyph: number, role: number): void {
+    if (this.count === this.capacity) {
+      const capacity = Math.max(8, this.capacity * 2);
+      const data = new ArrayBuffer(capacity * GLYPH_BYTES);
+      new Uint8Array(data).set(new Uint8Array(this.data));
+      this.data = data;
+      this.view = new DataView(data);
+      this.capacity = capacity;
+    }
+    const o = this.count * GLYPH_BYTES;
+    const v = this.view;
+    v.setFloat32(o, x, true);
+    v.setFloat32(o + 4, y, true);
+    v.setFloat32(o + 8, size, true);
+    v.setUint16(o + 12, glyph, true);
+    v.setUint8(o + 14, role);
+    v.setUint8(o + 15, 0);
+    this.count++;
+  }
+
+  bytes(): Uint8Array {
+    return new Uint8Array(this.data, 0, this.count * GLYPH_BYTES);
   }
 }
 
@@ -461,6 +502,7 @@ export class Renderer {
     columns: [number, number, number][],
     bands: [number, number],
     overlay: QuadBatch,
+    overlayGlyphs?: GlyphBatch,
   ): void {
     const range = (starts: Uint32Array, count: number): [number, number] => {
       if (starts.length === 0) return [0, count];
@@ -528,6 +570,16 @@ export class Renderer {
     // The overlay on top.
     gl.useProgram(q.program);
     this.drawBatch(overlay, origin(0), q);
+    if (this.atlas && overlayGlyphs && overlayGlyphs.count > 0) {
+      // The glyph program's uniforms and textures are still set from the columns.
+      const p = this.glyphProgram;
+      gl.useProgram(p.program);
+      gl.bindBuffer(gl.ARRAY_BUFFER, this.overlay.glyphBuffer);
+      gl.bufferData(gl.ARRAY_BUFFER, overlayGlyphs.bytes(), gl.DYNAMIC_DRAW);
+      gl.uniform2f(p.uniforms.u_origin, ...origin(0));
+      gl.bindVertexArray(this.overlay.glyphVao);
+      gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, overlayGlyphs.count);
+    }
     gl.bindVertexArray(null);
   }
 

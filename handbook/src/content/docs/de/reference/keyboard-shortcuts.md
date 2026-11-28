@@ -55,6 +55,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Umschalt</kbd>+<kbd>T</kbd> | Triole machen (nochmal: entfernen) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>T</kbd> | Haltebogen zur vorigen Note setzen, oder diese Note kopieren und mit Haltebogen verbinden ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>R</kbd> | Den Schlag zur Pause machen, oder am Endplatz eine Pause anfügen ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Eingabe</kbd> | Am Endplatz die dort angezeigte Geisterpause einfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Einfg</kbd> | Eine Pause vor dem Cursor einfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>Entf</kbd> | Den Schlag oder die ausgewählten Schläge löschen und die Lücke schließen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Einfg</kbd> | Einen leeren Takt vor dem Takt des Cursors einfügen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |

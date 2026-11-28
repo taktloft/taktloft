@@ -40,6 +40,8 @@ The Note tab is made of groups of tiles. A tile shows **what the selected notes 
 primary colour (its button looks pressed): the note value of the beat, its voice, its dynamic,
 every technique it has. When only some of the selected notes have something, its tile has a
 **dashed outline** (*mixed*); a click gives it to all of them, a second click takes it from all.
+At the end slot of a bar the tab shows the ghost rest there: its note value is the one the next
+beat gets ([enter tab](/how-to/enter-tab/#move-the-cursor)).
 
 From top to bottom:
 
