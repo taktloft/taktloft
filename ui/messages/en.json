@@ -25,6 +25,8 @@
   "drumGridHideLane": "Hide lane {name}",
   "drumGridMoveLane": "Drag to move the lane (Alt+Up or Alt+Down)",
   "drumGridResetLanes": "Standard lanes",
+  "drumGridSearchSounds": "Search sounds, e.g. tom",
+  "drumGridNoSounds": "No sound matches",
   "drumGridNewSound": "{name}: not in the track's kit yet, the first hit adds it",
   "drumGridRuler": "Bar {bar}: click to put the cursor there",
   "drumGridLaneKick": "Kick",

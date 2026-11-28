@@ -116,11 +116,37 @@ const savedLanes = () => page.evaluate(async (t) => {
 check("no lanes saved with the demo's drums", (await savedLanes()) === null);
 
 // Add lane: a sound of the General MIDI kit; it can be hidden again while it has no hits.
-const add = page.locator(".drumgrid select.drumgrid-add");
-await add.selectOption({ label: "Cowbell low (hit)" });
+const picker2 = page.locator(".drumgrid-picker");
+const picks = () => picker2.locator(".drumgrid-pick").allTextContents();
+async function openPicker(query) {
+  if (!(await picker2.isVisible())) await page.locator(".drumgrid button.drumgrid-add").click();
+  await picker2.locator(".drumgrid-search").fill(query);
+  await page.waitForTimeout(100);
+}
+// Search: "tom" lists only toms; Enter adds the first and the list stays open for more.
+await openPicker("tom");
+const toms = await picks();
+check("searching tom lists only toms", toms.length > 0 && toms.every((t) => /tom/i.test(t)), toms);
+const lanesBefore = (await laneNames()).length;
+await page.keyboard.press("ArrowDown");
+await page.keyboard.press("Enter");
+await page.waitForFunction((n) => document.querySelectorAll(".drumgrid-lane-name").length === n + 1, lanesBefore, { timeout: 5000 }).catch(() => {});
+check("Enter adds the chosen tom's lane", (await laneNames()).length === lanesBefore + 1, await laneNames());
+check("the picker stays open, without that tom", (await picker2.isVisible()) && (await picks()).length === toms.length - 1, await picks());
+await openPicker("zzz");
+check("no match says so", (await picker2.locator(".drumgrid-picks-none").count()) === 1);
+await page.keyboard.press("Escape");
+check("Escape closes it", !(await picker2.isVisible()));
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await page.keyboard.press("Control+z");
+await page.waitForFunction((n) => document.querySelectorAll(".drumgrid-lane-name").length === n, lanesBefore, { timeout: 5000 }).catch(() => {});
+check("undo takes the added lane away", (await laneNames()).length === lanesBefore);
+await openPicker("cowbell low");
+await picker2.locator(".drumgrid-pick", { hasText: /^Cowbell low$/ }).click();
 await page.waitForTimeout(200);
 check("Add lane shows the cowbell, without \"(hit)\"", (await laneNames()).includes("Cowbell low"), await laneNames());
-check("the menu no longer offers it", (await add.locator("option", { hasText: "Cowbell low (hit)" }).count()) === 0);
+check("the picker no longer offers it", !(await picks()).includes("Cowbell low"), await picks());
+await page.keyboard.press("Escape");
 await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).hover();
 await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).locator(".drumgrid-hide").click();
 await page.waitForTimeout(200);
@@ -156,7 +182,8 @@ await page.keyboard.press("Control+z");
 await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-lane-name")].some((e) => e.textContent === "Ride bell"), null, { timeout: 5000 });
 check("undo shows it again", true);
 // Standard lanes: back to the default, nothing saved.
-await add.selectOption({ label: "Standard lanes" });
+await openPicker("standard");
+await picker2.locator(".drumgrid-pick", { hasText: "Standard lanes" }).click();
 await page.waitForTimeout(400);
 check("Standard lanes takes the saved order away", (await savedLanes()) === null && (await laneNames()).join() === standard.join(), await laneNames());
 

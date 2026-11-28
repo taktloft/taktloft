@@ -55,11 +55,14 @@ opens the same way next time, and bandmates see it too. Every change is one undo
 - **Drag** a lane's name up or down to move it; or focus the name and press
   <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>.
 - **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
-  General MIDI kit the track's kit lacks. Such a sound is written in grey until it has a hit;
+  General MIDI kit the track's kit lacks. Type in its search field to narrow the list, for
+  example *tom* for every tom that has no lane yet; the arrow keys choose and <kbd>Enter</kbd>
+  adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
   the first hit adds it to the track's kit, in the same undo step.
 - The **×** at a lane's name hides it; it is there for lanes without hits. A sound with hits is
   always shown: if the saved setup doesn't have it, it comes after the others.
-- **Add lane… → Standard lanes** takes the saved setup away: back to the standard kit.
+- **Add lane… → Standard lanes** (or search *standard*) takes the saved setup away: back to
+  the standard kit.
 
 Which drum track it shows picks itself. A song with one drum track needs no choice: the grid
 shows that track, whatever track the cursor is on, and names it. With several drum tracks, a

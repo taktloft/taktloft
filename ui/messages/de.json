@@ -25,6 +25,8 @@
   "drumGridHideLane": "Zeile {name} ausblenden",
   "drumGridMoveLane": "Ziehen, um die Zeile zu verschieben (Alt+Auf oder Alt+Ab)",
   "drumGridResetLanes": "Standard-Zeilen",
+  "drumGridSearchSounds": "Klänge suchen, z. B. Tom",
+  "drumGridNoSounds": "Kein Klang passt",
   "drumGridNewSound": "{name}: noch nicht im Set der Spur, der erste Schlag fügt ihn hinzu",
   "drumGridRuler": "Takt {bar}: Klick setzt den Cursor dorthin",
   "drumGridLaneKick": "Bassdrum",
