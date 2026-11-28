@@ -111,6 +111,23 @@ pub fn list_devices() -> Vec<DeviceInfo> {
     list
 }
 
+/// ALSA's buffer when none is requested: PipeWire's default quantum. Behind PipeWire's ALSA
+/// bridge, cpal's default gave a 512-frame stream under a 1024-frame quantum, which xruns
+/// constantly (#321); 1024 frames is 21 ms at 48 kHz.
+const ALSA_DEFAULT_BUFFER: u32 = 1024;
+
+/// The buffer size to ask for when the caller doesn't say: ALSA's default, within what the
+/// device allows; elsewhere the driver's own.
+fn default_buffer(host: &cpal::Host, config: &cpal::SupportedStreamConfig) -> Option<u32> {
+    if !host.id().name().eq_ignore_ascii_case("ALSA") {
+        return None;
+    }
+    Some(match config.buffer_size() {
+        cpal::SupportedBufferSize::Range { min, max } => ALSA_DEFAULT_BUFFER.clamp(*min, *max),
+        cpal::SupportedBufferSize::Unknown => ALSA_DEFAULT_BUFFER,
+    })
+}
+
 impl Output {
     pub fn open(request: &OutputRequest) -> Result<Output, Error> {
         let host = find_host(request.host.as_deref())?;
@@ -142,6 +159,8 @@ impl Output {
             config.sample_rate = rate;
         }
         if let Some(frames) = request.buffer_frames {
+            config.buffer_size = cpal::BufferSize::Fixed(frames);
+        } else if let Some(frames) = default_buffer(&host, &default) {
             config.buffer_size = cpal::BufferSize::Fixed(frames);
         }
         Ok(Output {
@@ -193,7 +212,16 @@ pub struct Engine {
     stats: Arc<Stats>,
     error_kinds: Arc<std::sync::atomic::AtomicU32>,
     sample_rate: f64,
+    /// Whether the device's callback thread runs at real-time priority (see
+    /// [`Engine::realtime`]).
+    realtime: Arc<std::sync::atomic::AtomicU8>,
+    realtime_workers: usize,
 }
+
+/// [`Engine::realtime`]: not known yet, granted, refused.
+const REALTIME_PENDING: u8 = 0;
+const REALTIME_GRANTED: u8 = 1;
+const REALTIME_REFUSED: u8 = 2;
 
 /// Used cues the audio thread can hand back before the main thread frees them.
 const TRASH: usize = 16;
@@ -258,7 +286,9 @@ fn error_bit(kind: cpal::ErrorKind) -> u32 {
 
 impl Engine {
     /// Starts the stream. The graph is paused; call [`Engine::play`].
-    pub fn start(output: &Output, graph: Graph) -> Result<Engine, Error> {
+    pub fn start(output: &Output, mut graph: Graph) -> Result<Engine, Error> {
+        graph.promote_workers();
+        let realtime_workers = graph.realtime_workers();
         let (commands, command_rx) = rtrb::RingBuffer::new(64);
         let (return_tx, returned) = rtrb::RingBuffer::new(1);
         let (trash_tx, trash) = rtrb::RingBuffer::new(TRASH);
@@ -280,7 +310,10 @@ impl Engine {
             last_start: None,
             last_frames: 0,
             awaiting_sound: false,
+            thread_id: Arc::new(std::sync::atomic::AtomicI32::new(0)),
         };
+        let realtime = Arc::new(std::sync::atomic::AtomicU8::new(REALTIME_PENDING));
+        promote_callback_thread(&callback.thread_id, &realtime, &error_kinds);
         let error_stats = stats.clone();
         let error_bits = error_kinds.clone();
         let on_error = move |e: cpal::Error| {
@@ -316,7 +349,25 @@ impl Engine {
             stats,
             error_kinds,
             sample_rate: f64::from(output.config.sample_rate),
+            realtime,
+            realtime_workers,
         })
+    }
+
+    /// How many of the graph's helper threads run at real-time priority.
+    pub fn realtime_workers(&self) -> usize {
+        self.realtime_workers
+    }
+
+    /// Whether the device's callback thread runs at real-time priority: `None` until that is
+    /// known (shortly after the first callback) and on systems where the driver sets it
+    /// (Windows, macOS). A refusal is also reported as "real-time scheduling refused".
+    pub fn realtime(&self) -> Option<bool> {
+        match self.realtime.load(Ordering::Acquire) {
+            REALTIME_GRANTED => Some(true),
+            REALTIME_REFUSED => Some(false),
+            _ => None,
+        }
     }
 
     pub fn stats(&self) -> &Arc<Stats> {
@@ -543,6 +594,58 @@ struct Callback {
     last_frames: usize,
     /// A play command came; the next block the graph plays is the first one heard.
     awaiting_sound: bool,
+    /// The callback thread's kernel id, published by the first callback (0 until then) so
+    /// that another thread can give it real-time priority.
+    thread_id: Arc<std::sync::atomic::AtomicI32>,
+}
+
+/// Linux: cpal's callback thread runs at normal priority unless the user may use SCHED_FIFO
+/// (cpal's `realtime` feature only tries that). A helper thread waits for the first callback
+/// to publish its thread id and promotes it, through rtkit if need be (`realtime.rs`), so the
+/// callback never waits on D-Bus. Elsewhere the driver gives its thread a high priority.
+fn promote_callback_thread(
+    thread_id: &Arc<std::sync::atomic::AtomicI32>,
+    realtime: &Arc<std::sync::atomic::AtomicU8>,
+    error_kinds: &Arc<std::sync::atomic::AtomicU32>,
+) {
+    #[cfg(target_os = "linux")]
+    {
+        let (thread_id, state, error_kinds) =
+            (thread_id.clone(), realtime.clone(), error_kinds.clone());
+        let spawned = std::thread::Builder::new()
+            .name("audio priority".to_string())
+            .spawn(move || {
+                let started = Instant::now();
+                let tid = loop {
+                    let tid = thread_id.load(Ordering::Acquire);
+                    if tid != 0 {
+                        break tid;
+                    }
+                    if started.elapsed() > Duration::from_secs(5) {
+                        return;
+                    }
+                    std::thread::sleep(Duration::from_millis(2));
+                };
+                let granted = crate::realtime::promote_thread(tid);
+                if !granted {
+                    error_kinds.fetch_or(
+                        error_bit(cpal::ErrorKind::RealtimeDenied),
+                        Ordering::Relaxed,
+                    );
+                }
+                let granted = if granted {
+                    REALTIME_GRANTED
+                } else {
+                    REALTIME_REFUSED
+                };
+                state.store(granted, Ordering::Release);
+            });
+        if spawned.is_err() {
+            realtime.store(REALTIME_REFUSED, Ordering::Release);
+        }
+    }
+    #[cfg(not(target_os = "linux"))]
+    let _ = (thread_id, realtime, error_kinds);
 }
 
 impl Callback {
@@ -550,7 +653,15 @@ impl Callback {
     where
         T: SizedSample + FromSample<f32>,
     {
+        #[cfg(target_os = "linux")]
+        let mut thread_published = false;
         move |data: &mut [T], info: &cpal::OutputCallbackInfo| {
+            #[cfg(target_os = "linux")]
+            if !thread_published {
+                self.thread_id
+                    .store(crate::realtime::current_thread_id(), Ordering::Release);
+                thread_published = true;
+            }
             let stamp = info.timestamp();
             // Zero when the driver gives no playback time.
             let latency = stamp.playback.duration_since(stamp.callback);
@@ -721,6 +832,7 @@ mod tests {
             last_start: None,
             last_frames: 0,
             awaiting_sound: false,
+            thread_id: Arc::new(std::sync::atomic::AtomicI32::new(0)),
         };
         (callback, commands, transport)
     }

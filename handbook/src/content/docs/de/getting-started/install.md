@@ -52,6 +52,13 @@ chmod +x Taktloft_…_amd64.AppImage
 Startet es nicht, fehlt deinem System vielleicht FUSE 2 (unter Ubuntu 22.04 und neuer: `sudo
 apt install libfuse2`).
 
+**Ton unter Linux:** Taktloft spielt über ALSA, das auf den meisten Desktops in PipeWire oder
+PulseAudio mündet, in Blöcken von 1024 Frames (etwa 21 ms bei 48 kHz). Damit nichts aussetzt,
+bittet es über *rtkit* (Paket `rtkit`), das die meisten Desktops schon laufen haben, um
+Echtzeit-Priorität für seine Audio-Threads; du musst dafür keiner Gruppe beitreten und keine
+Grenzen ändern. Lehnt das System ab, spielt Taktloft trotzdem, mit normaler Priorität, und auf
+einem ausgelasteten Rechner kann der Ton dann aussetzen.
+
 ## Klänge prüfen
 
 Starte Taktloft mit `--check-sounds`, um zu sehen, welche SoundFont und welches Schlagzeug-Kit
@@ -86,11 +93,11 @@ noch die SoundFont; das Kit wird geladen und liegt für die nächste Version ber
 - [Node.js](https://nodejs.org/) 22.12 oder neuer, mit npm.
 - **Unter Windows:** die C++-Build-Tools von Visual Studio (der Rust-Installer bietet sie an).
   Die WebView2-Laufzeit ist in Windows 10 und 11 schon enthalten.
-- **Unter Linux:** die Entwicklungspakete für ALSA, WebKitGTK und GTK 3. Unter Debian und
+- **Unter Linux:** die Entwicklungspakete für ALSA, D-Bus, WebKitGTK und GTK 3. Unter Debian und
   Ubuntu:
 
   ```sh
-  sudo apt install libasound2-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev
+  sudo apt install libasound2-dev libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev
   ```
 
 ### Bauen

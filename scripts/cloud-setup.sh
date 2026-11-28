@@ -28,10 +28,10 @@ fi
 export DEBIAN_FRONTEND=noninteractive
 cargo_deny=0.21.0
 
-# ALSA for cpal (ADR 0002), WebKitGTK and GTK 3 for Tauri (ADR 0004), PulseAudio and its ALSA
-# plugin for the null sink.
+# ALSA for cpal (ADR 0002), D-Bus for rtkit (#321), WebKitGTK and GTK 3 for Tauri (ADR 0004),
+# PulseAudio and its ALSA plugin for the null sink.
 apt-get update -q
-apt-get install -y -q libasound2-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev \
+apt-get install -y -q libasound2-dev libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev \
     pulseaudio libasound2-plugins
 
 rustup component add rustfmt clippy

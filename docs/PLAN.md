@@ -785,7 +785,7 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
 
 - **Windows (first):** manual test sessions on the Windows test machine (WASAPI/ASIO, plugins,
   WebView2, keyboard layouts). Code signing before the first public release (#250).
-- **Linux (second):** the development machine. Needs `libasound2-dev` (cpal links ALSA),
+- **Linux (second):** the development machine. Needs `libasound2-dev` (cpal links ALSA), `libdbus-1-dev` (rtkit, #321),
   WebKitGTK 4.1 and GTK 3 development packages, and Node for the UI. WebKitGTK meets the
   keystroke budget even drawing in software; its webview takes about 0.8 s to start.
 - **macOS (later):** no Mac available; the code stays portable (#291).

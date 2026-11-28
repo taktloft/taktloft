@@ -58,9 +58,12 @@ ttf-parser = "0.25"
 # Audio and plugins (spike S3, ADR 0002). On Linux, cpal always links ALSA, so building
 # needs the ALSA development package (libasound2-dev / alsa-lib-devel).
 cpal = "0.18"
-# Real-time priority for the audio worker threads (MMCSS on Windows, SCHED_FIFO on Linux
-# without D-Bus; ADR 0002).
+# Real-time priority for the audio threads on Windows and macOS (MMCSS, Mach; ADR 0002).
+# Linux does it itself (crates/audio/src/realtime.rs): SCHED_FIFO, else rtkit over D-Bus
+# with `dbus`, the crate Tauri already links on Linux (libdbus; #321).
 audio_thread_priority = { version = "0.38", default-features = false }
+dbus = "0.9"
+libc = "0.2"
 rtrb = "0.4"
 rustysynth = "1.3"
 lewton = "0.10"

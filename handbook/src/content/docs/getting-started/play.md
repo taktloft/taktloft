@@ -145,8 +145,8 @@ console of a DAW such as Studio One. From top to bottom, a strip has:
   be soloed at once. A track that is both muted and soloed is heard. The metronome is not
   affected by solo.
 - The **fader**, the track's volume from −∞ to +6 dB, with a printed scale. Like on a real
-  desk, most of its travel is between −20 and +6 dB. Drag it; hold <kbd>Shift</kbd> or
-  <kbd>Ctrl</kbd> while dragging for fine steps. With the fader focused, <kbd>↑</kbd> and
+  desk, most of its travel is between −20 and +6 dB. Drag it; a click elsewhere on its slot
+  moves it there first. Hold <kbd>Shift</kbd> or <kbd>Ctrl</kbd> while dragging for fine steps. With the fader focused, <kbd>↑</kbd> and
   <kbd>↓</kbd> move it by half a decibel (<kbd>Shift</kbd>: a tenth), <kbd>Page&nbsp;up</kbd> and
   <kbd>Page&nbsp;down</kbd> by three, <kbd>Home</kbd> goes to +6 dB and <kbd>End</kbd> to −∞.
   A double-click returns it to 0 dB.

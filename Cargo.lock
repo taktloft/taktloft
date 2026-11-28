@@ -391,6 +391,8 @@ version = "0.0.0"
 dependencies = [
  "audio_thread_priority 0.38.0",
  "cpal",
+ "dbus",
+ "libc",
  "rtrb",
  "thiserror 2.0.21",
 ]

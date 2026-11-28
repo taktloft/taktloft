@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-20
+updated: 2026-11-28
 area: audio, platforms
 ---
 
@@ -12,7 +12,9 @@ PipeWire's quantum underrun. On our dev VM the quantum is 1024 frames; forced to
 playback at 128 frames ran without xruns. Our audio worker threads ask for real-time priority
 with `audio_thread_priority` (MMCSS on Windows, `SCHED_FIFO` on Linux, which needs
 RLIMIT_RTPRIO or `CAP_SYS_NICE`). Without a sound card, a PulseAudio null sink gives a
-real-time device for tests.
+real-time device for tests. On a stock Linux desktop that limit is 0; since #321 the
+engine asks rtkit instead and opens ALSA at 1024 frames, which cut xruns on the VM from 221 to
+5 a minute. `pw-top`'s ERR column doesn't count ALSA-bridge xruns (2026-11-28).
 
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §10.3, §17 (S3),
 `crates/player`
@@ -83,6 +85,39 @@ real-time device for tests.
   `pw-metadata -n settings 0 clock.force-quantum 128`, 128 frames ran 4 s without xruns
   (18 late callbacks; no real-time priority). **verified**: own measurement, `audiocheck play`,
   2026-11-10
+- The installed app (`.deb`, owner check #248, 2026-11-28) opened the device with cpal's
+  default buffer size, which PipeWire turned into a **512-frame** node. Neither `cpal_alsa_out`
+  nor the `audio worker` threads had real-time priority (`SCHED_OTHER`; `RLIMIT_RTPRIO` 0, the
+  user isn't in the `pipewire` group that `/etc/security/limits.d/25-pw-rlimits.conf` gives
+  rtprio 95), while PipeWire's own `data-loop.0` in the same process ran `SCHED_RR` 20 through
+  rtkit. `audio_thread_priority` was built without `with_dbus`, so it never asked rtkit, and cpal
+  without its `realtime` feature. **verified**: `ps -L -o cls,rtprio`, `/proc/PID/limits`,
+  2026-11-28
+- **Fix measured (#321):** the demo song looped for a minute while scrolling the score, app
+  under Xvfb on the VM, output a USB headset (quantum 2048), the app's own report on pause:
+  old build (512 frames, normal priority) **221 xruns**, 484 callbacks over their buffer; new
+  build (1024 frames, rtkit `SCHED_RR` 10 for the callback thread and 4 workers) **5 xruns**,
+  65 over. `audiocheck` with one track on the same output: 512 frames 8 xruns in 10 s, 1024 and
+  2048 none. **verified**: own measurement, 2026-11-28
+- **`pw-top`'s ERR column is not an xrun count for ALSA-bridge clients:** during an
+  `audiocheck` run with 1 ALSA xrun, ERR on its node rose by 20 in 6 s; it rose in both app
+  runs above (229 old, 311 new) although the ALSA xruns fell from 221 to 5. Use the app's or
+  `audiocheck`'s own count. (The "1016 errors" first reported in #321 were this counter.)
+  **verified**: own measurement, 2026-11-28
+- **rtkit on Kali:** `MaxRealtimePriority` 20, `RTTimeUSecMax` 200000, `MinNiceLevel` −15
+  (`busctl --system get-property org.freedesktop.RealtimeKit1 …`). `MakeThreadRealtime(u64
+  tid, u32 prio)` from inside the process works for a normal desktop user. When its canary
+  thread starves, rtkit demotes **every** real-time thread on the machine and refuses new ones
+  ("Recovering from system lockup") for a while: a test run whose workers promoted themselves
+  and spun did that, PipeWire included, which then needed `systemctl --user restart pipewire
+  pipewire-pulse wireplumber`. Refused at 15:42, granted again by 15:55; the refusal is
+  reportedly 5 minutes by default (`--canary-refuse-sec`, **unverified**). **verified**:
+  `journalctl -u rtkit-daemon`, 2026-11-28
+- The VM's emulated AC'97 card plays slow: 12 s of audio took 15.3 s through `pw-play`, and
+  callbacks came at about 32 per second where 47 would be real time. A USB headset passed
+  through to the VM shows up as a second ALSA card. **verified**: own measurement, 2026-11-28
+- The VM's built-in sound card is VirtualBox's emulated AC'97 (Intel 82801AA,
+  `snd_intel8x0`). **verified**: `lspci`, `/proc/asound/cards`, 2026-11-28
 
 ### The Windows test machine (2026-11-13)
 
@@ -103,6 +138,9 @@ real-time device for tests.
 
 ## Open questions
 
+- What causes the remaining callbacks over 21 ms in the VM with every audio thread real-time
+  (65 a minute), and does a real Linux desktop have any (#248, #321)?
+
 - Does cpal's native PipeWire backend avoid the bridge's limits? (Needs
   `libpipewire-0.3-dev` and libclang to build.)
 
@@ -114,3 +152,6 @@ real-time device for tests.
   period marked verified (measured 2026-11-13)
 - 2026-11-16: output latency from cpal timestamps; testing in the container (ALSA discard
   device too fast, PulseAudio null sink in real time)
+- 2026-11-28: the installed app on the VM: default 512-frame buffer, no real-time priority on
+  a stock desktop, rtkit unused (owner check #248); the fix measured, rtkit facts and its
+  watchdog, `pw-top` ERR is no xrun count, the AC'97 card plays slow (#321)
