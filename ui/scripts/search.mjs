@@ -50,6 +50,21 @@ const cursor = () => page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check((await page.locator("#search-open #title").textContent()) !== "", "the title bar shows the song's title in the search field");
 check((await page.locator("#search-key").textContent()) === "Ctrl+K", "with its key", await page.locator("#search-key").textContent());
 
+// A new title in the Edit panel's song info shows in the search field at once (#303), also
+// when the song has unsaved changes already (the mark doesn't change then).
+const shownTitle = () => page.locator("#search-open #title").textContent();
+for (const title of ["Renamed once", "Renamed twice"]) {
+  await page.evaluate((t) => window.taktloft.editorApi.set({ song: { title: t } }), title);
+  await page.waitForTimeout(200);
+  check((await shownTitle()).includes(title), `a new title (${title}) shows in the search field`, await shownTitle());
+}
+await page.locator("#score").focus();
+await page.keyboard.press("Control+z");
+await page.waitForTimeout(300);
+check((await shownTitle()).includes("Renamed once"), "undo shows the title before", await shownTitle());
+await page.keyboard.press("Control+z");
+await page.waitForTimeout(300);
+
 // Go to a bar.
 await open("4");
 check((await results())[0] === "bar:4", "a number finds that bar", await results());

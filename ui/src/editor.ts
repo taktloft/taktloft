@@ -19,6 +19,9 @@ export interface EditorHooks {
   togglePlay(): void;
   /** Ctrl+Space: plays from the start of the song, or stops (back to where the play started). */
   playOrStop(): void;
+  /** A click put the cursor on a place of the score: while playing, the music goes on from
+   * there. */
+  clickedPlace(): void;
   toggleLoop(): void;
   toggleView(): void;
   chooseSong(): void;
@@ -516,6 +519,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       const note = current?.kind === "band" && current.free && current.hit ? selectedNote(current.hit) : null;
       if (note && current?.kind === "band") view.selectNotes([note], current.add, current.add);
       view.requestDraw();
+      // A plain click (or Ctrl+click) that put the cursor on a place: playback follows it.
+      if (current?.hit && !(current.kind === "band" && current.free)) hooks.clickedPlace();
       return;
     }
     const [x, y] = point(event);

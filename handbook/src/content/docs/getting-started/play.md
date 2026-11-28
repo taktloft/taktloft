@@ -33,6 +33,13 @@ The display next to the Play button shows which bar is playing (and the beats of
 count-in); when the song stops it shows the cursor's bar again, with the tempo, time signature
 and key there.
 
+### Jump while it plays
+
+While the song plays, click a note or a beat in the score, or a bar in the
+[track overview](/getting-started/panels/#the-track-overview): the music goes on from there, without stopping. That
+place is also where **Stop** (<kbd>Ctrl</kbd>+<kbd>Space</kbd>) now takes the cursor back to.
+Dragging to select doesn't jump.
+
 ### Scroll while it plays
 
 While the song plays you can scroll anywhere: with the mouse wheel, the scrollbars or the

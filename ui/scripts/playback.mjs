@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Playback polish (plan §10.3, M1 step 15): an edit made while the song plays is cued into
-// the music without stopping it, and the metronome's volume slider is remembered. Needs
+// the music without stopping it, and the metronome's volume slider is remembered. A click on
+// a note while it plays goes on playing from there (#304). Needs
 // `tools/devserver` with a song (the demo song will do) and an audio device (a null sink is
 // fine).
 //
@@ -126,6 +127,52 @@ check(
 );
 const fret = await cursorFret();
 check(fret !== null && fret !== original, `the edit reached the score (fret ${original} became ${fret})`);
+
+// ---- A click while the song plays: the music goes on from there (#304) -------------------
+
+/** Screen point of the first note in master bar `bar` of the first guitar's tab staff. */
+const noteIn = (bar) =>
+  page.evaluate(async (bar) => {
+    const v = window.taktloft.view;
+    await v.ensureColumn(bar);
+    const system = v.system;
+    const tab = system.staves[system.modelStaves[0].tab];
+    const column = v.columns.get(bar);
+    const beat = column.beats.find((b) => b.staff === 0 && b.noteCount > 0);
+    if (!beat) return null;
+    const note = column.notes[beat.firstNote];
+    const line = tab.lines - 1 - note.string;
+    return {
+      x: (v.offsets[bar] + beat.x - v.x) * v.scale,
+      y: (tab.top + line * tab.lineSpacing - v.y) * v.scale,
+    };
+  }, bar);
+const playingBar = async () => {
+  const s = await api("api/playback");
+  return s.state === "playing" ? s.bar : null;
+};
+// Back to the first bar, still playing; then a click on a note further on.
+await page.locator("#back").click();
+await sleep(300);
+const jumpBar = await page.evaluate(() => Math.min(3, window.taktloft.view.system.masterBars.length - 1));
+const spot = await noteIn(jumpBar);
+check(spot !== null, `bar ${jumpBar + 1} has a note to click`);
+if (spot) {
+  await page.mouse.click(box.x + spot.x, box.y + spot.y);
+  await sleep(400);
+  const now = await playingBar();
+  check(now !== null && now >= jumpBar && now <= jumpBar + 1, `a click on a note while playing goes on from there (bar ${now})`);
+  await page.locator("#score").focus();
+  await page.keyboard.press("Control+Space");
+  await sleep(300);
+  const back = await page.evaluate(() => window.taktloft.view.cursor?.column);
+  check(back === jumpBar, `Stop takes the cursor back to the clicked note's bar (${back})`);
+  check((await api("api/playback")).state === "stopped", "and stops");
+  // Not playing, a click only moves the cursor.
+  await page.mouse.click(box.x + target.x, box.y + target.y);
+  await sleep(300);
+  check((await api("api/playback")).state === "stopped", "a click while stopped doesn't start playback");
+}
 
 await post("api/pause");
 await browser.close();

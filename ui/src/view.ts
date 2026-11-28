@@ -230,6 +230,8 @@ export class ScoreView {
   onProblem: (code: number, detail: string) => void = () => {};
   /** Called when a new view starts (another song, other tracks, a change of structure). */
   onSystem: (system: System) => void = () => {};
+  /** The song information changed (an update with `FLAG_TITLE`): `system.title` is new. */
+  onTitle: () => void = () => {};
   /** When the last column arrived (performance.now()), 0 until then. */
   allColumnsAt = 0;
   private edits: Promise<void> = Promise.resolve();
@@ -408,6 +410,7 @@ export class ScoreView {
   // ---- Updates from the engine ---------------------------------------------------------
 
   apply(update: Update): void {
+    const titleBefore = this.system?.title;
     if (update.flags & FLAG_RESET && update.system) {
       this.keepTargetAcross(update.system);
       this.system = update.system;
@@ -420,6 +423,12 @@ export class ScoreView {
       this.backgroundFetch = false;
       this.allColumnsAt = 0;
       this.onSystem(update.system);
+    }
+    // The song information changed (the Edit panel's song info, its undo; #303): the title
+    // bar and the tab show the new title. Without a new structure the system keeps the old one.
+    if (update.title !== null && this.system && update.title !== titleBefore) {
+      if (this.system.title !== update.title) this.system = { ...this.system, title: update.title };
+      this.onTitle();
     }
     if (update.offsets) this.offsets = update.offsets.slice();
     if (update.systems) this.systems = update.systems;

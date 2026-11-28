@@ -231,6 +231,7 @@ const actions: AppActions = {
   showTracks: (shown) => view.showTracks(shown),
   selectTrack: (track) => app.set("selection", "track", track),
   togglePlay: () => togglePlay(),
+  playFromCursor: () => playFromCursor(),
   focusScore: () => {
     // From a pop-out window the main window comes first.
     window.focus();
@@ -535,6 +536,15 @@ async function play(bar: number, beat: Id | null): Promise<boolean> {
  * pauses with the cursor on the beat that was playing. */
 async function togglePlay(): Promise<void> {
   if (playing) return pausePlay();
+  const start = playStart();
+  const place = { cursor: view.cursor, selection: view.selection };
+  if (await play(start.bar, start.beat)) startPlace = place;
+}
+
+/** A click put the cursor somewhere (issue #304): while playing, the music goes on from
+ * there (as Space would start it), and Stop comes back there. Not playing: nothing. */
+async function playFromCursor(): Promise<void> {
+  if (!playing) return;
   const start = playStart();
   const place = { cursor: view.cursor, selection: view.selection };
   if (await play(start.bar, start.beat)) startPlace = place;
@@ -995,6 +1005,7 @@ transport.onDrop(
 
 // ---- Track list and mixer state ----------------------------------------------------------
 
+view.onTitle = () => showTitle();
 view.onSystem = (system) => {
   app.set("song", "tracks", reconcile(system.tracks));
   // Tracks were added or removed: the mixer follows.
@@ -1052,6 +1063,7 @@ const lyricsEntry = installLyricsEntry(canvas, (text) => showMessage(text));
 const editor = installEditor(view, transport, {
   togglePlay: () => void togglePlay(),
   playOrStop: () => void playOrStop(),
+  clickedPlace: () => void playFromCursor(),
   toggleLoop: () => void toggleLoop(),
   toggleView: () => void toggleView(),
   chooseSong: () => void chooseSong(),
