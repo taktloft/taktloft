@@ -473,6 +473,21 @@
   background: var(--on-primary);
 }
 
+/* The selection: a tinted rectangle in the accent over the selected cells. */
+.drumgrid-selection {
+  position: absolute;
+  z-index: 2;
+  border-radius: 5px;
+  background: color-mix(in oklab, var(--primary) 16%, transparent);
+  box-shadow: inset 0 0 0 1.5px var(--primary-text);
+  pointer-events: none;
+}
+
+.drumgrid-canvas {
+  user-select: none;
+  touch-action: none;
+}
+
 /* ---- Cursor and playhead ------------------------------------------------------------------- */
 
 .drumgrid-cursor,

@@ -5,7 +5,7 @@
 // where it matters. In a browser (tools/devserver): HTTP to the same engine. The UI above
 // this file doesn't know which.
 
-import type { DrumGrid, DrumGridRequest, DrumGridSet, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
+import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
 import { ProblemError } from "./api";
 import { m } from "./i18n";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
@@ -442,6 +442,8 @@ export interface Transport {
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
   /** Sets or clears one hit; the answer is an update. Throws `ProblemError`. */
   drumGridSet(request: DrumGridSet): Promise<ArrayBuffer>;
+  /** Several hits set or cleared as one undo step; the answer is the update. */
+  drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer>;
   sections(): Promise<SectionList>;
   /** Which bars each track plays in, for the track overview. */
   overview(): Promise<Overview>;
@@ -702,6 +704,9 @@ class TauriTransport implements Transport {
   }
   async drumGridSet(request: DrumGridSet): Promise<ArrayBuffer> {
     return this.bytesFrom(await this.call("drum_grid_set", { request: JSON.stringify(request) }));
+  }
+  async drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer> {
+    return this.bytesFrom(await this.call("drum_grid_write", { request: JSON.stringify(request) }));
   }
   async sections(): Promise<SectionList> {
     return JSON.parse((await this.call("sections")) as string) as SectionList;
@@ -1035,6 +1040,9 @@ class HttpTransport implements Transport {
   }
   async drumGridSet(request: DrumGridSet): Promise<ArrayBuffer> {
     return (await this.post("api/drums/set", request)).arrayBuffer();
+  }
+  async drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer> {
+    return (await this.post("api/drums/write", request)).arrayBuffer();
   }
   async overview(): Promise<Overview> {
     const response = await fetch("api/overview");

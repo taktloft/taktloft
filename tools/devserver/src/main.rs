@@ -60,6 +60,7 @@
 //!                                  is 422 with {"problem": code, "detail": text}
 //! POST /api/drums                  the drum grid of a track: JSON
 //! POST /api/drums/set              one hit set or cleared → update (422 as above)
+//! POST /api/drums/write            several hits set or cleared, one undo step → update
 //! GET  /api/automation             the volume and pan lanes: JSON (`engine::Engine::automation`)
 //! POST /api/automation/set         {"op": "add"|"set"|"put"|"remove", …} → update (one undo
 //!                                  step; 422 as above); music that plays is cued again
@@ -508,6 +509,13 @@ fn serve(
                     .lock()
                     .unwrap()
                     .drum_grid_set(&String::from_utf8_lossy(&body));
+                write_answer(result, engine, session, cueing)
+            }
+            ("POST", "/api/drums/write") => {
+                let result = engine
+                    .lock()
+                    .unwrap()
+                    .drum_grid_write(&String::from_utf8_lossy(&body));
                 write_answer(result, engine, session, cueing)
             }
             ("GET", "/api/automation") => (

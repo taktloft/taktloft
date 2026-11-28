@@ -153,4 +153,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/enter-drums/#select-copy-and-paste)) |
+| <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/enter-drums/#select-copy-and-paste)) |
+| <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
+| <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
+| <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste hits at the focused cell ([More](/how-to/enter-drums/#select-copy-and-paste)) |
+| <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Clear the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |

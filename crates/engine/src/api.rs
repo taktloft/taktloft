@@ -518,6 +518,30 @@ pub struct DrumGridSet {
     pub add_piece: Option<u8>,
 }
 
+/// Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete).
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DrumGridWrite {
+    pub track: IdText,
+    #[serde(default)]
+    pub voice: u8,
+    pub step: [u32; 2],
+    pub hits: Vec<HitWrite>,
+}
+
+/// One hit of a [`DrumGridWrite`]: as [`DrumGridSet`], without track, voice and step.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct HitWrite {
+    pub bar: IdText,
+    pub index: u32,
+    pub piece: u16,
+    #[serde(default)]
+    pub hit: Option<HitSet>,
+    #[serde(default)]
+    pub add_piece: Option<u8>,
+}
+
 // ---- Names ---------------------------------------------------------------------------------------
 
 pub const VALUE_NAMES: [&str; 11] = [

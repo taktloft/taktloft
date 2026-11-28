@@ -91,3 +91,21 @@ A hit on a step that a longer rest or note covers splits it, and clearing a hit 
 next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
 elsewhere in the same bar survive. Every hit has its own velocity, shown in the
 [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.
+
+### Select, copy and paste
+
+- **Drag** across the tiles to select them: a rectangle of lanes and steps, also across bar
+  lines (past the grid's edge the view scrolls along). <kbd>Shift</kbd> with the arrow keys
+  selects from the focused tile, <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole grid.
+  <kbd>Esc</kbd> drops the selection (a second <kbd>Esc</kbd> goes back to the score). A click
+  without dragging still sets or clears one hit.
+- <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selected hits, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts them,
+  <kbd>Delete</kbd> or <kbd>Backspace</kbd> clears them. Without a selection they work on the
+  focused tile.
+- <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes at the selection's top left, or at the focused tile. What
+  you copied from several lanes goes onto the same sounds (in another drum track: the sounds
+  with the same name); what you copied from one lane goes onto the lane you paste on, so a
+  hi-hat pattern can become a ride pattern. The pasted area replaces what was there, and is
+  selected afterwards, ready to paste again further on.
+- A paste, a cut or a clear is one undo step. What you copied stays until you copy again, also
+  when you switch to another drum track or song.

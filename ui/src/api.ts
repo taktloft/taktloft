@@ -436,6 +436,15 @@ export interface DrumGridSet {
   addPiece?: number;
 }
 
+/** Several hits set or cleared as one undo step (a paste, a cut, Delete). Hits that can't be
+ * written are left out. */
+export interface DrumGridWrite {
+  track: string;
+  voice: number;
+  step: [number, number];
+  hits: Array<Omit<DrumGridSet, "track" | "voice" | "step">>;
+}
+
 export interface SectionList {
   sections: { id: string; letter: string; name: string; firstBar: number; bars: number }[];
 }

@@ -683,6 +683,54 @@ fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
     assert_eq!(grid(&engine, &track, [1, 16])["lanes"], Value::Null);
 }
 
+#[test]
+fn several_hits_are_written_as_one_undo_step_and_unwritable_ones_left_out() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let before = grid(&engine, &track, [1, 16]);
+    let kit = engine_kit(&engine, track_index).len();
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "step": [1, 16], "hits": [
+        {"bar": bar, "index": 1, "piece": 0, "hit": {"dynamic": "f", "accent": true}},
+        {"bar": bar, "index": 3, "piece": 0, "hit": {"dynamic": "mf"}},
+        // Two hits on a new sound: it joins the kit once.
+        {"bar": bar, "index": 5, "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47},
+        {"bar": bar, "index": 7, "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47},
+        // Outside the bar: left out.
+        {"bar": bar, "index": 99, "piece": 0, "hit": {"dynamic": "mf"}},
+    ]});
+    engine.drum_grid_write(&request.to_string()).unwrap();
+    assert_eq!(engine_kit(&engine, track_index).len(), kit + 1);
+    let g = grid(&engine, &track, [1, 16]);
+    let at = |step: u64, piece: usize| {
+        g["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["step"] == step && h["piece"] == piece)
+    };
+    assert!(at(1, 0) && at(3, 0) && at(5, kit) && at(7, kit));
+    // Clearing in the same way.
+    let clear = json!({"track": track, "voice": 0, "step": [1, 16], "hits": [
+        {"bar": bar, "index": 1, "piece": 0, "hit": null},
+        {"bar": bar, "index": 3, "piece": 0, "hit": null},
+    ]});
+    engine.drum_grid_write(&clear.to_string()).unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert!(
+        !g["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["piece"] == 0 && (h["step"] == 1 || h["step"] == 3))
+    );
+    // One undo per write.
+    undo(&mut engine);
+    undo(&mut engine);
+    assert_eq!(grid(&engine, &track, [1, 16])["hits"], before["hits"]);
+    assert_eq!(engine_kit(&engine, track_index).len(), kit);
+}
+
 fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
     engine.document().score().tracks[track]
         .instrument

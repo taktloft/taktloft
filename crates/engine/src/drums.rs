@@ -15,7 +15,9 @@ use model::{
 use serde_json::{Value, json};
 use timing::Rational;
 
-use crate::api::{DrumGridRequest, DrumGridSet, DrumLaneJson, dynamic_name, parse, parse_dynamic};
+use crate::api::{
+    DrumGridRequest, DrumGridSet, DrumGridWrite, DrumLaneJson, dynamic_name, parse, parse_dynamic,
+};
 use crate::edit::Problem;
 use crate::protocol::Extras;
 use crate::{Engine, Error, micros};
@@ -389,6 +391,139 @@ impl Engine {
             Extras::default(),
         ))
     }
+}
+
+impl Engine {
+    /// Sets or clears several hits of the grid as one undo step (a paste, a cut, Delete) and
+    /// answers with the update. A hit that can't be written (a step outside its bar, a beat
+    /// that can't be split there) is left out; the others are written. Sounds the kit lacks
+    /// (`addPiece`) join it once, with their first hit.
+    pub fn drum_grid_write(&mut self, request: &str) -> Result<Vec<u8>, Error> {
+        let started = Instant::now();
+        let request: DrumGridWrite = parse(request)?;
+        let step = step_of(request.step)?;
+        let track_id = request.track.id()?;
+        drum_staff(self.document.score(), track_id)?;
+        let mut writes = Vec::with_capacity(request.hits.len());
+        for item in &request.hits {
+            let hit = item
+                .hit
+                .as_ref()
+                .map(|h| parse_dynamic(&h.dynamic).map(|d| (d, h.accent)))
+                .transpose()?;
+            writes.push((item.bar.id()?, item.index, item.piece, hit, item.add_piece));
+        }
+        let voice_slot = request.voice;
+        let result = self.document.group(|doc| {
+            // The kit piece each new sound got in this write.
+            let mut added: Vec<(u8, u16)> = Vec::new();
+            for &(bar_id, index, piece, hit, add_piece) in &writes {
+                let score = doc.score();
+                let Ok(staff) = drum_staff(score, track_id) else {
+                    continue;
+                };
+                let staff_id = staff.id;
+                let Some(entry) = score
+                    .staff_timeline(staff)
+                    .into_iter()
+                    .find(|entry| entry.id == bar_id)
+                else {
+                    continue;
+                };
+                let beats = voice_beats(entry.bar, voice_slot);
+                let length = entry.time_signature.bar_length();
+                let at = Rational::new(i64::from(index), 1) * step;
+                if at >= length {
+                    continue;
+                }
+                let voice = VoiceRef {
+                    staff: staff_id,
+                    bar: bar_id,
+                    voice: voice_slot,
+                };
+                // A new sound: its piece if this write added it already, else the next index.
+                let mut new_sound = None;
+                let piece = match add_piece {
+                    None => piece,
+                    Some(midi) => match added.iter().find(|(m, _)| *m == midi) {
+                        Some(&(_, k)) => k,
+                        None => {
+                            if hit.is_none() || model::drums::gm_piece_for(midi).is_none() {
+                                continue;
+                            }
+                            let track = score.tracks.iter().find(|t| t.id == track_id);
+                            let Some(track) = track else { continue };
+                            let k = track.instrument.drum_pieces.len() as u16;
+                            new_sound = Some((midi, k));
+                            k
+                        }
+                    },
+                };
+                match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
+                    Ok(()) => {}
+                    Err(Error::Document(error)) => return Err(error),
+                    Err(_) => continue,
+                }
+                if let Some((midi, k)) = new_sound {
+                    add_sound(doc, track_id, midi, k)?;
+                    added.push((midi, k));
+                }
+            }
+            Ok(())
+        });
+        let operation = micros(started);
+        let layout_started = Instant::now();
+        let (flags, columns) = self.relayout();
+        let layout_time = micros(layout_started);
+        result?;
+        Ok(self.encode(
+            flags,
+            &columns,
+            operation,
+            layout_time,
+            started,
+            Extras::default(),
+        ))
+    }
+}
+
+/// Adds the General MIDI sound `midi` to a track's kit as piece `index` (its next one), and
+/// turns a saved lane for the sound into the piece's lane.
+fn add_sound(
+    doc: &mut document::Document,
+    track_id: model::Id,
+    midi: u8,
+    index: u16,
+) -> Result<(), document::Error> {
+    let Some(track) = doc.score().tracks.iter().find(|t| t.id == track_id) else {
+        return Ok(());
+    };
+    let Some(gm) = model::drums::gm_piece_for(midi).map(|k| model::drums::gm_kit().swap_remove(k))
+    else {
+        return Ok(());
+    };
+    let mut instrument = track.instrument.clone();
+    instrument.drum_pieces.push(gm);
+    let lanes = track.drum_lanes.clone().map(|lanes| {
+        lanes
+            .into_iter()
+            .map(|lane| match lane {
+                DrumLane::Sound(m) if m == midi => DrumLane::Piece(index),
+                other => other,
+            })
+            .collect::<Vec<_>>()
+    });
+    doc.apply(Op::SetTrackProperty {
+        track: track_id,
+        property: TrackProperty::Instrument(instrument),
+    })?;
+    if lanes.is_some() {
+        doc.apply(Op::SetTrackProperty {
+            track: track_id,
+            property: TrackProperty::DrumLanes(lanes),
+        })?;
+    }
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

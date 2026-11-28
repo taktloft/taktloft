@@ -5,7 +5,7 @@
 // current target (cursor or selection), the engine's inspector data, writes that come back as
 // updates, and a way to run keymap commands. The panels never touch the view directly.
 
-import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, Inspection, Target } from "./api";
+import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, Target } from "./api";
 import type { EditorHandle } from "./editor";
 import { EditCode, idText, parseIdText } from "./protocol";
 import type { AutomationSet, Transport } from "./transport";
@@ -48,6 +48,8 @@ export interface EditorApi {
   onTargetChange(listener: () => void): () => void;
   drumGrid(request: DrumGridRequest): Promise<DrumGrid>;
   setDrumHit(change: DrumGridSet): Promise<void>;
+  /** Several hits as one undo step. */
+  writeDrumHits(change: DrumGridWrite): Promise<void>;
   /** Writes one change to an automation lane as one undo step. Throws if the engine refuses. */
   setAutomation(request: AutomationSet): Promise<void>;
   /** Applies song-level changes (the tempo) at the bar with this ID, whatever the cursor is. */
@@ -188,6 +190,10 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       await view.settled();
       view.applyExternal(await transport.drumGridSet(change));
     },
+    async writeDrumHits(change) {
+      await view.settled();
+      view.applyExternal(await transport.drumGridWrite(change));
+    },
     async setAutomation(request) {
       await view.settled();
       view.applyExternal(await transport.automationSet(request));
@@ -250,6 +256,9 @@ export function editorApi(): EditorApi {
     },
     setDrumHit: async (change) => {
       await current?.setDrumHit(change);
+    },
+    writeDrumHits: async (change) => {
+      await current?.writeDrumHits(change);
     },
     setAutomation: async (request) => {
       await current?.setAutomation(request);

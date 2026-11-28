@@ -90,6 +90,24 @@ interface Lane {
   removable: boolean;
 }
 
+/** What Ctrl+C / Ctrl+X in the grid copied: the sounds of the selected lanes (top to bottom),
+ * the width in steps of size `step`, and the hits by row and step offset. Kept for the session,
+ * across tracks and songs. */
+interface Clip {
+  track: string;
+  step: [number, number];
+  rows: Array<{ key: string; name: string; midi: number }>;
+  width: number;
+  hits: Array<{ row: number; offset: number; dynamic: DynamicName; accent: boolean }>;
+}
+let clip: Clip | null = null;
+
+/** A cell of the grid by lane row and step counted through the whole song. */
+interface Spot {
+  row: number;
+  at: number;
+}
+
 /** The "Add lane" menu's entry that takes the lanes back to the standard kit. */
 const RESET = "reset";
 
@@ -302,8 +320,14 @@ function DrumGridPanel(props: PanelProps) {
         ? await api.drumGrid({ track: drums.id, voice: 0, firstBar: 0, bars: 1_000_000, step: step() })
         : null;
       if (mine !== generation) return;
+      // The cells are made anew: a cell that had the focus gives it to its successor.
+      const focused = root.ownerDocument.activeElement as HTMLElement | null;
+      const cell = focused?.classList.contains("drumgrid-cell") && root.contains(focused) ? { ...focused.dataset } : null;
       setInspection(found);
       setGrid(next);
+      if (cell && !root.contains(root.ownerDocument.activeElement)) {
+        root.querySelector<HTMLElement>(`.drumgrid-cell[data-lane="${cell.lane}"][data-bar="${cell.bar}"][data-step="${cell.step}"]`)?.focus({ preventScroll: true });
+      }
     } catch {
       if (mine === generation) setGrid(null);
     }
@@ -641,6 +665,12 @@ function DrumGridPanel(props: PanelProps) {
   }
 
   function press(event: MouseEvent, lane: Lane, bar: number, stepIndex: number): void {
+    // The click that ends a drag selects, it doesn't set a hit.
+    if (dragged) {
+      dragged = false;
+      return;
+    }
+    setSelection(null);
     setActive({ lane: lane.key, bar, step: stepIndex });
     const existing = hitAt(lane, bar, stepIndex);
     if (event.shiftKey) void write(lane, bar, stepIndex, { dynamic: "f", accent: true });
@@ -653,6 +683,244 @@ function DrumGridPanel(props: PanelProps) {
     if (!existing) return false;
     void write(lane, bar, stepIndex, { dynamic: louder(existing.dynamic, by), accent: existing.accent });
     return true;
+  }
+
+  // ---- Selection and clipboard ------------------------------------------------------------
+
+  /** Where each bar of the grid starts, in steps through the whole song, and the song's steps. */
+  const stepStarts = createMemo(() => {
+    const starts: number[] = [];
+    let n = 0;
+    for (const bar of grid()?.bars ?? []) {
+      starts.push(n);
+      n += bar.steps;
+    }
+    return { starts, total: n };
+  });
+  const toAt = (bar: number, stepIndex: number) => (stepStarts().starts[bar] ?? 0) + stepIndex;
+  /** The bar and step of a step through the song. */
+  function fromAt(at: number): { bar: number; step: number } {
+    const starts = stepStarts().starts;
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid] <= at) lo = mid;
+      else hi = mid - 1;
+    }
+    return { bar: lo, step: at - (starts[lo] ?? 0) };
+  }
+
+  /** The selection: from where it started (anchor) to where it ends (head), both included. */
+  const [selection, setSelection] = createSignal<{ anchor: Spot; head: Spot } | null>(null);
+  const selected = () => {
+    const sel = selection();
+    if (!sel) return null;
+    const rows = Math.max(0, lanes().length - 1);
+    return {
+      r0: Math.min(Math.min(sel.anchor.row, sel.head.row), rows),
+      r1: Math.min(Math.max(sel.anchor.row, sel.head.row), rows),
+      a0: Math.min(sel.anchor.at, sel.head.at),
+      a1: Math.max(sel.anchor.at, sel.head.at),
+    };
+  };
+  // Another track or step size: the selection doesn't carry over.
+  createEffect(on([shown, stepId], () => setSelection(null), { defer: true }));
+  /** The selection's rectangle over the grid, in px from the canvas. */
+  const selectionBox = () => {
+    const box = selected();
+    if (!box) return null;
+    const first = fromAt(box.a0);
+    const last = fromAt(box.a1);
+    const left = HEAD + xOf(first.bar, first.step);
+    return {
+      left,
+      width: HEAD + xOf(last.bar, last.step) + STEP_W - left,
+      top: RULER + box.r0 * ROW,
+      height: (box.r1 - box.r0 + 1) * ROW,
+    };
+  };
+  const spotOf = (cell: HTMLElement): Spot | null => {
+    const row = lanes().findIndex((l) => l.key === cell.dataset.lane);
+    return row < 0 ? null : { row, at: toAt(Number(cell.dataset.bar), Number(cell.dataset.step)) };
+  };
+
+  /** Set while a drag selected: the click at its end then does nothing. */
+  let dragged = false;
+  /** A press on a cell: a drag from there to another cell selects them (the view scrolls along
+   * at the edges); a press without a drag is a click (press()). */
+  function startSelect(event: PointerEvent): void {
+    const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
+    if (event.button !== 0 || !cell) return;
+    const from = spotOf(cell);
+    if (!from) return;
+    dragged = false;
+    const doc = root.ownerDocument;
+    let last = from;
+    const move = (e: PointerEvent) => {
+      const box = scroller.getBoundingClientRect();
+      const zoom = box.width / scroller.offsetWidth || 1;
+      // Past the grid's edges (or over the lane names or the ruler) the view scrolls along.
+      if (e.clientX > box.right) scroller.scrollLeft += 18;
+      else if (e.clientX < box.left + HEAD * zoom) scroller.scrollLeft -= 18;
+      if (e.clientY > box.bottom) scroller.scrollTop += 10;
+      else if (e.clientY < box.top + RULER * zoom) scroller.scrollTop -= 10;
+      const under = doc.elementFromPoint(e.clientX, e.clientY)?.closest?.<HTMLElement>(".drumgrid-cell");
+      const at = under ? spotOf(under) : null;
+      if (at) last = at;
+      if (last.row !== from.row || last.at !== from.at) {
+        dragged = true;
+        setSelection({ anchor: from, head: last });
+      }
+    };
+    const end = () => {
+      doc.removeEventListener("pointermove", move);
+      doc.removeEventListener("pointerup", end);
+      doc.removeEventListener("pointercancel", end);
+      // A click only comes when the press and the release are on one element.
+      if (dragged) setTimeout(() => (dragged = false), 0);
+    };
+    doc.addEventListener("pointermove", move);
+    doc.addEventListener("pointerup", end);
+    doc.addEventListener("pointercancel", end);
+  }
+
+  /** The hits in the selection (or the focused cell): their lane row and step. */
+  function hitsIn(box: { r0: number; r1: number; a0: number; a1: number }) {
+    const rowOf = new Map(lanes().map((l, row) => [l.piece, row] as const));
+    return (grid()?.hits ?? []).flatMap((h) => {
+      const row = rowOf.get(h.piece);
+      const at = toAt(h.bar, h.step);
+      return row !== undefined && row >= box.r0 && row <= box.r1 && at >= box.a0 && at <= box.a1 ? [{ ...h, row, at }] : [];
+    });
+  }
+  /** The selection, else the focused cell, as a box. */
+  function currentBox() {
+    const box = selected();
+    if (box) return box;
+    const a = tabStop();
+    if (!a) return null;
+    const row = lanes().findIndex((l) => l.key === a.lane);
+    const at = toAt(a.bar, a.step);
+    return row < 0 ? null : { r0: row, r1: row, a0: at, a1: at };
+  }
+
+  function copy(): number {
+    const box = currentBox();
+    const t = track();
+    const g = grid();
+    if (!box || !t || !g) return 0;
+    const list = lanes().slice(box.r0, box.r1 + 1);
+    const hits = hitsIn(box);
+    clip = {
+      track: t.id,
+      step: step(),
+      width: box.a1 - box.a0 + 1,
+      rows: list.map((l) => ({ key: l.key, name: l.title.replace(/^.*: /, ""), midi: midiOf(l.key) })),
+      hits: hits.map((h) => ({ row: h.row - box.r0, offset: h.at - box.a0, dynamic: h.dynamic, accent: h.accent })),
+    };
+    // The kit's own name for the sound (a new sound's title is a sentence).
+    clip.rows = clip.rows.map((r, k) => ({ ...r, name: list[k].piece !== null ? g.pieces[list[k].piece!].name : r.name }));
+    props.app.actions.showMessage(m.drumGridCopied({ n: hits.length }));
+    return hits.length;
+  }
+
+  /** Sends hits as one undo step, then shows the grid again. */
+  async function writeAll(hits: Array<{ at: number; lane: Lane; hit: { dynamic: DynamicName; accent: boolean } | null }>): Promise<void> {
+    const g = grid();
+    const t = track();
+    if (!api || !g || !t || hits.length === 0) return;
+    try {
+      await api.writeDrumHits({
+        track: t.id,
+        voice: 0,
+        step: step(),
+        hits: hits.map(({ at, lane, hit }) => {
+          const where = fromAt(at);
+          return {
+            bar: g.bars[where.bar].id,
+            index: where.step,
+            piece: lane.piece ?? 0,
+            hit,
+            ...(lane.add !== null ? { addPiece: lane.add } : {}),
+          };
+        }),
+      });
+      cancel?.();
+      await reload();
+    } catch (error) {
+      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
+    }
+  }
+
+  /** Clears the hits of the selection (or the focused cell). */
+  function clearSelected(): void {
+    const box = currentBox();
+    if (!box) return;
+    const list = lanes();
+    void writeAll(hitsIn(box).map((h) => ({ at: h.at, lane: list[h.row], hit: null })));
+  }
+
+  /** Pastes what was copied at the selection's top left (or the focused cell): over the same
+   * sounds, or, when one lane was copied, over the lane pasted on. The area pasted over is
+   * replaced. A step size other than the copy's turns the steps over (hits between them are
+   * left out). */
+  async function paste(): Promise<void> {
+    const box = currentBox();
+    const g = grid();
+    const t = track();
+    if (!box || !g || !t) return;
+    if (!clip) {
+      props.app.actions.showMessage(m.drumGridNothingCopied());
+      return;
+    }
+    const c = clip;
+    const list = lanes();
+    // The copy's steps in this grid's steps.
+    const ratio = (c.step[0] / c.step[1]) / stepLength();
+    const width = Math.round(c.width * ratio);
+    /** The lane each copied row goes to. */
+    const target = (row: number): Lane | null => {
+      if (c.rows.length === 1) return list[box.r0] ?? null;
+      const r = c.rows[row];
+      if (c.track === t.id) {
+        const same = list.find((l) => l.key === r.key);
+        if (same) return same;
+      }
+      const byName = list.find((l) => l.piece !== null && g.pieces[l.piece].name === r.name && g.pieces[l.piece].midi === r.midi);
+      if (byName) return byName;
+      const piece = g.pieces.find((p) => p.name === r.name && p.midi === r.midi) ?? g.pieces.find((p) => p.midi === r.midi && isPlain(p.name));
+      if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, add: null, removable: false };
+      return list.find((l) => l.add === r.midi) ?? (g.more.some((p) => p.midi === r.midi) ? { key: `m${r.midi}`, label: "", title: "", piece: null, add: r.midi, removable: false } : null);
+    };
+    const writes: Array<{ at: number; lane: Lane; hit: { dynamic: DynamicName; accent: boolean } | null }> = [];
+    const rowsHit: number[] = [];
+    for (let row = 0; row < c.rows.length; row++) {
+      const lane = target(row);
+      if (!lane) continue;
+      const laneRow = list.findIndex((l) => l.key === lane.key);
+      if (laneRow >= 0) rowsHit.push(laneRow);
+      const wanted = new Map<number, { dynamic: DynamicName; accent: boolean }>();
+      for (const h of c.hits.filter((h) => h.row === row)) {
+        const offset = h.offset * ratio;
+        if (Math.abs(offset - Math.round(offset)) < 1e-6) wanted.set(Math.round(offset), { dynamic: h.dynamic, accent: h.accent });
+      }
+      for (let offset = 0; offset < width; offset++) {
+        const at = box.a0 + offset;
+        if (at >= stepStarts().total) break;
+        const where = fromAt(at);
+        const want = wanted.get(offset) ?? null;
+        const has = hitAt(lane, where.bar, where.step);
+        if (want) writes.push({ at, lane, hit: want });
+        else if (has) writes.push({ at, lane, hit: null });
+      }
+    }
+    await writeAll(writes);
+    // The pasted area is selected.
+    if (rowsHit.length > 0) {
+      const at1 = Math.min(box.a0 + width - 1, stepStarts().total - 1);
+      setSelection({ anchor: { row: Math.min(...rowsHit), at: box.a0 }, head: { row: Math.max(...rowsHit), at: at1 } });
+    }
   }
 
   // ---- Keyboard ----------------------------------------------------------------------------
@@ -675,21 +943,41 @@ function DrumGridPanel(props: PanelProps) {
   function focusCell(lane: string, bar: number, stepIndex: number): void {
     setActive({ lane, bar, step: stepIndex });
     reveal(xOf(bar, stepIndex), STEP_W * 2);
-    requestAnimationFrame(() => {
-      root.querySelector<HTMLElement>(`.drumgrid-cell[data-lane="${lane}"][data-bar="${bar}"][data-step="${stepIndex}"]`)?.focus();
-    });
+    const find = () => root.querySelector<HTMLElement>(`.drumgrid-cell[data-lane="${lane}"][data-bar="${bar}"][data-step="${stepIndex}"]`);
+    // At once when the cell is made (fast keys then start from it), else once it is.
+    const cell = find();
+    if (cell) cell.focus();
+    else requestAnimationFrame(() => find()?.focus());
   }
 
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
-      props.app.actions.focusScore();
+      // The first Escape drops the selection, the next one goes back to the score.
+      if (selection()) setSelection(null);
+      else props.app.actions.focusScore();
       return;
     }
     const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
     const g = grid();
     if (!cell || !g) return;
+    const command = event.ctrlKey || event.metaKey;
+    const letter = event.key.toLowerCase();
+    if ((command && !event.altKey && ["c", "x", "v", "a"].includes(letter)) || (!command && (event.key === "Delete" || event.key === "Backspace"))) {
+      event.preventDefault();
+      event.stopPropagation();
+      if (letter === "c") copy();
+      else if (letter === "x") {
+        copy();
+        clearSelected();
+      } else if (letter === "v") void paste();
+      else if (letter === "a") {
+        const rows = lanes().length - 1;
+        if (rows >= 0) setSelection({ anchor: { row: 0, at: 0 }, head: { row: rows, at: stepStarts().total - 1 } });
+      } else clearSelected();
+      return;
+    }
     const laneKey = cell.dataset.lane!;
     const bar = Number(cell.dataset.bar);
     const stepIndex = Number(cell.dataset.step);
@@ -716,7 +1004,17 @@ function DrumGridPanel(props: PanelProps) {
     // The arrows move in the grid, not the score's cursor.
     event.preventDefault();
     event.stopPropagation();
-    if (next) focusCell(next.lane, next.bar, next.step);
+    if (!next) return;
+    // Shift+arrows select from where the selection started (or this cell) to the next cell.
+    if (event.shiftKey) {
+      const head = { row: list.findIndex((l) => l.key === next.lane), at: toAt(next.bar, next.step) };
+      // A selection goes on from its end; from anywhere else a new one starts here.
+      const sel = selection();
+      const here = { row, at: toAt(bar, stepIndex) };
+      const goesOn = sel && sel.head.row === here.row && sel.head.at === here.at;
+      setSelection({ anchor: goesOn ? sel.anchor : here, head });
+    } else setSelection(null);
+    focusCell(next.lane, next.bar, next.step);
   }
 
   // ---- Scrolling ---------------------------------------------------------------------------
@@ -837,6 +1135,7 @@ function DrumGridPanel(props: PanelProps) {
           {(_) => (
             <div
               class="drumgrid-canvas"
+              onPointerDown={startSelect}
               role="group"
               aria-label={m.drumGridTitle()}
               style={{
@@ -958,6 +1257,14 @@ function DrumGridPanel(props: PanelProps) {
                   );
                 }}
               </For>
+              <Show when={selectionBox()}>
+                {(box) => (
+                  <div
+                    class="drumgrid-selection"
+                    style={{ left: `${box().left}px`, top: `${box().top}px`, width: `${box().width}px`, height: `${box().height}px` }}
+                  />
+                )}
+              </Show>
               <Show when={cursor()}>
                 {(c) => <div class="drumgrid-cursor" classList={{ elsewhere: !c().own }} style={{ left: `${HEAD + c().x}px` }} />}
               </Show>
