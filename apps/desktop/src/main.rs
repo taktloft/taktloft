@@ -64,6 +64,10 @@ struct AppState {
     tabs: Mutex<Option<Tabs>>,
     loaded: Condvar,
     options: Options,
+    /// Never taken on the main thread (#336): whoever holds it may wait for the plugin host
+    /// thread, and that thread waits for the main thread while it opens or closes a plugin
+    /// window, which on Windows belongs to the main window. Commands that take it are
+    /// `async` (they run on a worker thread); window events hand the work to a thread.
     player: Mutex<player::Session>,
     /// Why the file given at start couldn't be opened (the start page is shown instead).
     start_error: Mutex<Option<OpenError>>,
@@ -633,7 +637,7 @@ fn view_state(state: State<'_, AppState>) -> Result<String, String> {
 
 /// Quits the app after the UI asked the user about unsaved changes: the songs are closed
 /// (their journals deleted, the session keeps them) and the app exits.
-#[tauri::command]
+#[tauri::command(async)]
 fn quit(app: AppHandle, state: State<'_, AppState>) {
     sync_song(&state);
     if let Ok(mut player) = state.player.lock() {
@@ -1119,7 +1123,7 @@ fn plugins(state: State<'_, AppState>) -> Result<String, String> {
 }
 
 /// Scans for plugins again, in the background.
-#[tauri::command]
+#[tauri::command(async)]
 fn rescan_plugins(state: State<'_, AppState>) -> Result<(), String> {
     state
         .player
@@ -1259,7 +1263,7 @@ fn beat_at(
     })
 }
 
-#[tauri::command]
+#[tauri::command(async)]
 fn pause(state: State<'_, AppState>) -> Result<(), String> {
     state.playing.store(false, Ordering::Relaxed);
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
@@ -1492,8 +1496,9 @@ fn close_popout(app: AppHandle, title: String) {
     }
 }
 
-/// Where playback is, as JSON (`player::status_json`).
-#[tauri::command]
+/// Where playback is, as JSON (`player::status_json`). Asked on every frame while playing;
+/// `async` like every command that takes the player (see `AppState::player`).
+#[tauri::command(async)]
 fn playback(state: State<'_, AppState>) -> Result<String, String> {
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     let status = session.status();
@@ -1856,28 +1861,28 @@ fn main() -> ExitCode {
             if let WindowEvent::CloseRequested { api, .. } = event
                 && window.label() == "main"
             {
-                let app = window.app_handle();
-                let state = app.state::<AppState>();
-                if let Ok(mut session) = state.player.lock() {
-                    // The state of plugins is saved when the app closes.
-                    session.save_settings();
-                }
-                sync_song(&state);
-                // Unsaved changes: the UI asks what to do (`close-requested`) and quits with
-                // the `quit` command. The journal keeps the changes in the meantime.
-                if any_dirty(&state) {
-                    api.prevent_close();
-                    let _ = window.emit("close-requested", ());
-                    return;
-                }
-                close_all(&state);
-                // The panels' windows go with the main window; without this the app would
-                // keep running with only a pop-out left.
-                for (label, popout) in window.app_handle().webview_windows() {
-                    if label.starts_with("popout-") {
-                        let _ = popout.close();
+                // The player isn't taken on the main thread (#336), so a thread does the work
+                // and then quits, or asks about unsaved changes.
+                api.prevent_close();
+                let app = window.app_handle().clone();
+                let window = window.clone();
+                std::thread::spawn(move || {
+                    let state = app.state::<AppState>();
+                    if let Ok(mut session) = state.player.lock() {
+                        // The state of plugins is saved when the app closes.
+                        session.save_settings();
                     }
-                }
+                    sync_song(&state);
+                    // Unsaved changes: the UI asks what to do (`close-requested`) and quits
+                    // with the `quit` command. The journal keeps the changes in the meantime.
+                    if any_dirty(&state) {
+                        let _ = window.emit("close-requested", ());
+                        return;
+                    }
+                    close_all(&state);
+                    // Ends the app with all its windows, the panels' pop-outs too.
+                    app.exit(0);
+                });
             }
             if let WindowEvent::DragDrop(drop) = event {
                 let _ = match drop {
