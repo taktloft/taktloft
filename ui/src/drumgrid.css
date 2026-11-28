@@ -9,12 +9,21 @@
    --ruler, --step) come from drumgrid.tsx, which places the bars. */
 
 .drumgrid {
+  /* Hits in the track's colour, kept in a middle lightness and with some colour, so a dark
+     track colour still shows on the dark theme and a pale one on the light theme. */
+  --hit-color: var(--lane-color);
   display: flex;
   flex-direction: column;
   height: 100%;
   min-height: 0;
   background: var(--bg1);
   font-size: 12px;
+}
+
+@supports (color: oklch(from red l c h)) {
+  .drumgrid {
+    --hit-color: oklch(from var(--lane-color) clamp(0.58, l, 0.72) max(c, 0.09) h);
+  }
 }
 
 /* ---- Toolbar -------------------------------------------------------------------------------- */
@@ -341,7 +350,7 @@
 
 /* A hit: the track's colour, as strong as its velocity. */
 .drumgrid-cell[aria-pressed="true"]::before {
-  background: color-mix(in oklab, var(--lane-color) calc(var(--velocity, 70) * 1%), var(--bg2));
+  background: color-mix(in oklab, var(--hit-color) calc(var(--velocity, 70) * 1%), var(--bg2));
 }
 
 /* An accent: a small mark at the top of the tile. */

@@ -119,12 +119,12 @@ check("no lanes saved with the demo's drums", (await savedLanes()) === null);
 const add = page.locator(".drumgrid select.drumgrid-add");
 await add.selectOption({ label: "Cowbell low (hit)" });
 await page.waitForTimeout(200);
-check("Add lane shows the cowbell", (await laneNames()).includes("Cowbell low (hit)"));
+check("Add lane shows the cowbell, without \"(hit)\"", (await laneNames()).includes("Cowbell low"), await laneNames());
 check("the menu no longer offers it", (await add.locator("option", { hasText: "Cowbell low (hit)" }).count()) === 0);
-await page.locator(".drumgrid-head", { hasText: "Cowbell low (hit)" }).hover();
-await page.locator(".drumgrid-head", { hasText: "Cowbell low (hit)" }).locator(".drumgrid-hide").click();
+await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).hover();
+await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).locator(".drumgrid-hide").click();
 await page.waitForTimeout(200);
-check("its x hides it again", !(await laneNames()).includes("Cowbell low (hit)"));
+check("its x hides it again", !(await laneNames()).includes("Cowbell low"));
 
 // Reordering: drag Snare above Kick; it is saved in the song (one undo step).
 const head = (name) => page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: new RegExp(`^${name}$`) }) });
@@ -204,6 +204,23 @@ at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("choosing a track moves the cursor to it in the current bar", at.track === both[1] && at.bar === 2, at);
 await page.waitForFunction(() => document.querySelectorAll(".drumgrid-cell").length > 0);
 check("the grid shows it", (await picker.inputValue()) === String(both[1]) && (await page.locator(".drumgrid-cell").count()) > 0);
+
+// A full kit has two kick pieces (notes 35 and 36): the Kick lane takes the one with hits.
+await page.evaluate(async (t) => {
+  const api = window.taktloft.editorApi;
+  const track = (await api.inspectTrackBar(t, 0)).track;
+  const kick35 = track.drumPieces.findIndex((p) => p.midi === 35);
+  const g = await api.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1, step: [1, 16] });
+  await api.setDrumHit({ track: track.id, voice: 0, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } });
+}, both[1]);
+await settle();
+await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pressed="true"]') !== null, null, { timeout: 5000 });
+const kickLanes = await page.locator(".drumgrid-head").evaluateAll((hs) => hs.filter((h) => /kick/i.test(h.textContent)).map((h) => [h.textContent, h.dataset.lane]));
+const kick35 = await page.evaluate(async (t) => (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track.drumPieces.findIndex((p) => p.midi === 35), both[1]);
+check("the Kick lane is the kick piece with hits, no second kick lane", kickLanes.length === 1 && kickLanes[0][1] === `p${kick35}`, kickLanes);
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await page.keyboard.press("Control+z");
+await settle();
 
 // The drop-down follows the cursor.
 await goTo(both[0], 1);

@@ -37,8 +37,16 @@ song plays, an orange line shows the playhead and the grid keeps it in view.
 
 **Lanes.** A song whose drum track has no lanes set up yet (a new song, or one imported from
 Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick):
-kick, snare, high, mid and floor tom, crash 1 and 2, hi-hat (closed), ride and ride bell, and
-after them every other sound that has a hit in the song, so nothing is hidden.
+kick, snare, high, mid and floor tom, crash 1 and 2, hi-hat (closed), ride and ride bell.
+Every other sound that has a hit in the song is shown too, so nothing is hidden, next to its
+family: a rim shot under the snare, extra toms between the toms (high to low), a china or a
+choked crash with the crashes, the open hi-hat under the hi-hat; other percussion comes last.
+
+Guitar Pro's kits name each sound with the way it is played, in brackets: *(hit)* is a normal
+stroke, *(choke)* a cymbal stopped by hand, *(rim shot)*, *(side stick)*, *(open)* and so on.
+The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one). A
+kit often has several pieces for the same sound (two kicks, say): a standard lane takes the one
+the song plays.
 
 Set the lanes up the way you like; the setup is saved with the drum track in the song, so it
 opens the same way next time, and bandmates see it too. Every change is one undo step.

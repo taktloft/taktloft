@@ -91,12 +91,22 @@ interface Lane {
 /** The "Add lane" menu's entry that takes the lanes back to the standard kit. */
 const RESET = "reset";
 
-/** The plain sound among several pieces of one MIDI note: a "(hit)", else the first. */
-function plainPiece(pieces: Grid["pieces"], midi: number, taken: Set<number>): number | null {
-  const candidates = pieces.filter((p) => p.midi === midi && !taken.has(p.index));
-  const plain = candidates.find((p) => /\(hit\)|^[^(]*$/.test(p.name)) ?? candidates[0];
-  return plain?.index ?? null;
-}
+/** Whether a piece is a sound in its plain form: a "(hit)", the ride's "(middle)", the closed
+ * hi-hat, or a name without a manner of playing. */
+const isPlain = (name: string) => /\((hit|middle|closed)\)|^[^(]*$/.test(name);
+
+/** A sound's name without "(hit)", the plain way to play it (the full name is the tooltip). */
+const shortName = (name: string) => name.replace(/\s*\(hit\)$/, "");
+
+/** The families of sounds, by General MIDI note: sounds of one family stand together. */
+const FAMILY: Record<number, string> = {
+  35: "kick", 36: "kick",
+  37: "snare", 38: "snare", 39: "snare", 40: "snare",
+  41: "tom", 43: "tom", 45: "tom", 47: "tom", 48: "tom", 50: "tom",
+  42: "hiHat", 44: "hiHat", 46: "hiHat",
+  49: "crash", 52: "crash", 55: "crash", 57: "crash",
+  51: "ride", 53: "ride", 59: "ride",
+};
 
 function DrumGridPanel(props: PanelProps) {
   const [inspection, setInspection] = createSignal<Inspection | null>(null);
@@ -219,19 +229,34 @@ function DrumGridPanel(props: PanelProps) {
   // ---- Lanes -------------------------------------------------------------------------------
 
   /** The standard kit's lanes for this kit: each slot's piece (or new sound) and its name. */
+  /** Hits per kit piece in the song. */
+  const hitCount = createMemo(() => {
+    const count = new Map<number, number>();
+    for (const h of grid()?.hits ?? []) count.set(h.piece, (count.get(h.piece) ?? 0) + 1);
+    return count;
+  });
+
+  /** The standard kit's lanes for this kit: each slot's piece (or new sound) and its name. A
+   * Guitar Pro kit has several pieces per note (two kicks, a ride's edge and middle …): a slot
+   * takes the plain one the song plays most, else the first plain one in its notes' order. */
   const standard = createMemo(() => {
     const g = grid();
     const out = new Map<string, string>();
     if (!g) return { keys: [] as string[], labels: out };
+    const count = hitCount();
     const taken = new Set<number>();
     const keys: string[] = [];
     for (const s of STANDARD) {
-      const midi = s.midi.find((n) => g.pieces.some((p) => p.midi === n && !taken.has(p.index)));
-      const piece = midi === undefined ? null : plainPiece(g.pieces, midi, taken);
+      const free = g.pieces.filter((p) => s.midi.includes(p.midi) && !taken.has(p.index));
+      const plain = free.filter((p) => isPlain(p.name));
+      const candidates = plain.length > 0 ? plain : free;
+      const played = candidates.filter((p) => count.has(p.index)).sort((a, b) => count.get(b.index)! - count.get(a.index)!);
+      const byOrder = [...candidates].sort((a, b) => s.midi.indexOf(a.midi) - s.midi.indexOf(b.midi));
+      const piece = played[0] ?? byOrder[0];
       let key: string | null = null;
-      if (piece !== null) {
-        taken.add(piece);
-        key = `p${piece}`;
+      if (piece) {
+        taken.add(piece.index);
+        key = `p${piece.index}`;
       } else if (g.more.some((p) => p.midi === s.midi[0])) {
         key = `m${s.midi[0]}`;
       }
@@ -243,6 +268,8 @@ function DrumGridPanel(props: PanelProps) {
     return { keys, labels: out };
   });
 
+  const midiOf = (key: string) => (key.startsWith("p") ? grid()?.pieces[Number(key.slice(1))]?.midi : Number(key.slice(1))) ?? -1;
+
   /** A lane by its key ("p<index>": a kit piece, "m<midi>": a sound the kit lacks), or null. */
   function laneOf(key: string, used: Set<number>): Lane | null {
     const g = grid()!;
@@ -250,11 +277,11 @@ function DrumGridPanel(props: PanelProps) {
     if (key.startsWith("p")) {
       const piece = g.pieces[Number(key.slice(1))];
       if (!piece) return null;
-      return { key, label: label ?? piece.name, title: piece.name, piece: piece.index, add: null, removable: !used.has(piece.index) };
+      return { key, label: label ?? shortName(piece.name), title: piece.name, piece: piece.index, add: null, removable: !used.has(piece.index) };
     }
     const gm = g.more.find((p) => `m${p.midi}` === key);
     if (!gm) return null;
-    return { key, label: label ?? gm.name, title: m.drumGridNewSound({ name: gm.name }), piece: null, add: gm.midi, removable: true };
+    return { key, label: label ?? shortName(gm.name), title: m.drumGridNewSound({ name: gm.name }), piece: null, add: gm.midi, removable: true };
   }
 
   /** The lane keys in order: the ones saved with the track, else the standard kit; then every
@@ -262,17 +289,34 @@ function DrumGridPanel(props: PanelProps) {
   const laneKeys = createMemo((): string[] => {
     const g = grid();
     if (!g) return [];
-    const saved = g.lanes?.map((l) => ("piece" in l ? `p${l.piece}` : `m${l.midi}`));
-    const keys = [...(saved ?? standard().keys)];
-    const seen = new Set(keys);
-    for (const h of g.hits) {
-      const key = `p${h.piece}`;
-      if (!seen.has(key)) {
-        seen.add(key);
-        keys.push(key);
-      }
+    // The sounds with hits, most played first.
+    const count = hitCount();
+    const playedKeys = [...count.keys()].sort((a, b) => count.get(b)! - count.get(a)!).map((i) => `p${i}`);
+    if (g.lanes) {
+      // The saved lanes, then the sounds with hits they lack.
+      const keys = g.lanes.map((l) => ("piece" in l ? `p${l.piece}` : `m${l.midi}`));
+      const seen = new Set(keys);
+      return [...keys, ...playedKeys.filter((k) => !seen.has(k))];
     }
-    return keys;
+    // The standard kit, each other sound with hits next to its family (the toms by pitch, high
+    // to low), the rest after them.
+    const std = standard().keys;
+    const extras = playedKeys.filter((k) => !std.includes(k));
+    const family = (k: string) => FAMILY[midiOf(k)];
+    const keys: string[] = [];
+    for (const [i, key] of std.entries()) {
+      const f = family(key);
+      if (f === "tom") {
+        if (keys.some((k) => family(k) === "tom")) continue;
+        const toms = [...std, ...extras].filter((k) => family(k) === "tom");
+        keys.push(...toms.sort((a, b) => midiOf(b) - midiOf(a)));
+        continue;
+      }
+      keys.push(key);
+      // After the family's last standard lane, its other sounds.
+      if (f && !std.slice(i + 1).some((k) => family(k) === f)) keys.push(...extras.filter((k) => family(k) === f));
+    }
+    return [...keys, ...extras.filter((k) => !keys.includes(k))];
   });
   const lanes = createMemo((): Lane[] => {
     if (!grid()) return [];
