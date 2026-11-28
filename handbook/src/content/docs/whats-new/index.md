@@ -7,6 +7,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The score scrolls along when a drag reaches its edge**: selecting with the mouse (also
+  with <kbd>Alt</kbd>) or dragging a note goes on into the bars scrolled into view
+  ([Select](/how-to/edit-with-the-mouse/#select)).
 - **Playback follows your clicks**: a click on a note in the score or on a bar in the track
   overview while the song plays goes on playing from there, and Stop comes back there
   ([Jump while it plays](/getting-started/play/#jump-while-it-plays)).

@@ -453,10 +453,22 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   // ---- Mouse ---------------------------------------------------------------------------------
 
   type HitResult = NonNullable<ReturnType<ScoreView["hit"]>>;
+  /** `x`, `y`: where the drag started, in CSS pixels of the canvas; `wx`, `wy`: the same place
+   * in the world (staff spaces), so the band stays anchored there while the view scrolls;
+   * `px`, `py`: where the pointer is now, in CSS pixels of the canvas. */
+  interface DragStart {
+    x: number;
+    y: number;
+    wx: number;
+    wy: number;
+    px: number;
+    py: number;
+    dragging: boolean;
+  }
   type Gesture =
-    | { kind: "note"; x: number; y: number; hit: HitResult; dragging: boolean }
+    | (DragStart & { kind: "note"; hit: HitResult })
     /** `free`: Alt, only the notes in the rectangle; `add`: Shift+Alt, to the notes selected. */
-    | { kind: "band"; x: number; y: number; dragging: boolean; free: boolean; add: boolean; hit: HitResult | null };
+    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null });
   let gesture: Gesture | null = null;
 
   const point = (event: MouseEvent): [number, number] => {
@@ -490,26 +502,72 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (!view.looping && !add) view.clearSelection();
     view.requestDraw();
     // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
-    gesture =
-      hit?.note && moveHeld(event)
-        ? { kind: "note", x, y, hit, dragging: false }
-        : { kind: "band", x, y, dragging: false, free, add, hit };
+    const start: DragStart = { x, y, wx: view.x + x / view.scale, wy: view.y + y / view.scale, px: x, py: y, dragging: false };
+    gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit };
   });
+
+  /** Where the drag started, in CSS pixels of the canvas as the view is scrolled now. */
+  const dragAnchor = (drag: DragStart): [number, number] => [(drag.wx - view.x) * view.scale, (drag.wy - view.y) * view.scale];
+
+  /** Shows the band or the ghost for where the pointer is now. */
+  function showDrag(drag: Gesture): void {
+    if (drag.kind === "note") {
+      view.ghost = { x: drag.px, y: drag.py };
+    } else {
+      const [x0, y0] = dragAnchor(drag);
+      view.band = { x0, y0, x1: drag.px, y1: drag.py, free: drag.free };
+    }
+    view.requestDraw();
+  }
 
   window.addEventListener("mousemove", (event) => {
     if (!gesture) return;
     const [x, y] = point(event);
+    gesture.px = x;
+    gesture.py = y;
     if (!gesture.dragging && Math.hypot(x - gesture.x, y - gesture.y) < DRAG_PIXELS) return;
     gesture.dragging = true;
-    if (gesture.kind === "note") {
-      view.ghost = { x, y };
-    } else {
-      view.band = { x0: gesture.x, y0: gesture.y, x1: x, y1: y, free: gesture.free };
-    }
-    view.requestDraw();
+    showDrag(gesture);
+    startEdgeScroll();
   });
 
+  // A drag near or beyond an edge of the view scrolls it that way (#327), faster the further
+  // out the pointer is, and goes on while the pointer is held still there.
+  let edgeScrollFrame = 0;
+  let edgeScrollTime = 0;
+  function startEdgeScroll(): void {
+    if (edgeScrollFrame) return;
+    edgeScrollTime = performance.now();
+    edgeScrollFrame = requestAnimationFrame(edgeScrollStep);
+  }
+  function stopEdgeScroll(): void {
+    if (edgeScrollFrame) cancelAnimationFrame(edgeScrollFrame);
+    edgeScrollFrame = 0;
+  }
+  function edgeScrollStep(now: number): void {
+    edgeScrollFrame = 0;
+    const drag = gesture;
+    if (!drag?.dragging) return;
+    const seconds = Math.min(0.1, Math.max(0, now - edgeScrollTime) / 1000);
+    edgeScrollTime = now;
+    // Only towards an edge the pointer moved to: a drag that starts near an edge doesn't
+    // scroll away from it.
+    const towards = (speed: number, from: number, to: number): number => (Math.sign(speed) === Math.sign(to - from) ? speed : 0);
+    const dx = towards(edgeSpeed(drag.px, canvas.clientWidth), drag.x, drag.px) * seconds;
+    const dy = towards(edgeSpeed(drag.py, canvas.clientHeight), drag.y, drag.py) * seconds;
+    if (dx !== 0 || dy !== 0) {
+      const [x, y] = [view.x, view.y];
+      view.scrollBy(dx / view.scale, dy / view.scale);
+      if (view.x !== x || view.y !== y) {
+        view.userScrolled();
+        showDrag(drag);
+      }
+    }
+    edgeScrollFrame = requestAnimationFrame(edgeScrollStep);
+  }
+
   window.addEventListener("mouseup", (event) => {
+    stopEdgeScroll();
     const current = gesture;
     gesture = null;
     view.ghost = null;
@@ -525,7 +583,10 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     }
     const [x, y] = point(event);
     if (current.kind === "note") moveNote(current.hit, x, y, event.shiftKey);
-    else rubberBand({ x0: current.x, y0: current.y, x1: x, y1: y, free: current.free }, current.add);
+    else {
+      const [x0, y0] = dragAnchor(current);
+      rubberBand({ x0, y0, x1: x, y1: y, free: current.free }, current.add);
+    }
     view.requestDraw();
   });
 
@@ -623,6 +684,21 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       view.selectBars(first, last);
     },
   };
+}
+
+/** Within this many CSS pixels of an edge of the view, a drag scrolls it. */
+const EDGE_PIXELS = 32;
+/** How fast a drag at an edge scrolls, in CSS pixels per second for each pixel the pointer is
+ * inside the edge zone or beyond the edge; never faster than `EDGE_MAX_SPEED`. */
+const EDGE_SPEED = 30;
+const EDGE_MAX_SPEED = 3000;
+
+/** The scroll speed (CSS pixels per second, negative towards the start) for a pointer at
+ * `at` on an axis of the view `size` pixels long: none away from the edges. */
+export function edgeSpeed(at: number, size: number): number {
+  const zone = Math.min(EDGE_PIXELS, size / 4);
+  const depth = at < zone ? at - zone : at > size - zone ? at - (size - zone) : 0;
+  return Math.max(-EDGE_MAX_SPEED, Math.min(EDGE_MAX_SPEED, depth * EDGE_SPEED));
 }
 
 /** Whether keys typed at `target` are text: a text field (not a button, checkbox, radio or

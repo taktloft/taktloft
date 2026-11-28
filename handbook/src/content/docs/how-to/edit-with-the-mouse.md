@@ -18,7 +18,10 @@ beat. In an empty bar a click goes to the end slot too.
 **Drag** to draw a rectangle, wherever you start, on a note too: it selects every beat in it,
 on every staff it touches. While you drag, the rectangle already covers the whole height of
 those staves (notation and tab of a track), because that is what gets selected: all notes of
-the beats, however high you draw it. **Shift+click** selects from the cursor, or from where the
+the beats, however high you draw it. Drag to an edge of the score, or past it, and the score
+scrolls along, faster the further out you go, so you can select more than fits in the view;
+in the page view a drag over several systems selects like text, from where you started to
+where you let go. **Shift+click** selects from the cursor, or from where the
 selection started, to the beat you click. Both work across staves. See
 [Copy, cut and paste](/how-to/copy-and-paste/).
 
@@ -54,6 +57,7 @@ fret among the free ones.
 
 Hold <kbd>Ctrl</kbd> (<kbd>Cmd</kbd> on a Mac) and **drag a note** to another string of its beat
 to move it with the same pitch (the fret changes to fit the new string). Hold <kbd>Shift</kbd>
-as well when you let go to keep the fret instead. Drag it to another beat to move it there.
+as well when you let go to keep the fret instead. Drag it to another beat to move it there;
+at the edge of the score, the view scrolls along.
 A drag without <kbd>Ctrl</kbd> selects, also when it starts on a note. A note that would land on a string that already has a note is
 refused.
