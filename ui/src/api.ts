@@ -405,7 +405,11 @@ export interface DrumGridRequest {
 
 export interface DrumGrid {
   pieces: PieceJson[];
+  /** Sounds of the General MIDI kit the track's kit lacks (a hit on one adds it to the kit). */
+  more: { name: string; midi: number; line: number }[];
   bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean }[];
+  /** The voice's beats, where they start and end in steps of their bar (`bar` as in `hits`). */
+  beats: { bar: number; id: string; start: number; end: number }[];
   hits: { bar: number; step: number; piece: number; dynamic: DynamicName; accent: boolean; note: string }[];
   offGrid: number;
 }
@@ -419,6 +423,8 @@ export interface DrumGridSet {
   piece: number;
   /** null clears the hit. */
   hit: { dynamic: DynamicName; accent: boolean } | null;
+  /** A sound of `DrumGrid.more` (its MIDI note): added to the kit with the hit; `piece` is ignored. */
+  addPiece?: number;
 }
 
 export interface SectionList {

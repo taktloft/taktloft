@@ -501,6 +501,10 @@ pub struct DrumGridSet {
     /// `null` clears the hit.
     #[serde(default)]
     pub hit: Option<HitSet>,
+    /// A sound of the General MIDI kit (its MIDI note) that the track's kit lacks: its piece is
+    /// added to the kit with the hit, and `piece` is ignored.
+    #[serde(default)]
+    pub add_piece: Option<u8>,
 }
 
 // ---- Names ---------------------------------------------------------------------------------------

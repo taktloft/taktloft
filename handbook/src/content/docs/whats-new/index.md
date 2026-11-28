@@ -7,6 +7,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The drum grid shows the whole song**: a timeline you scroll through, with bar and beat
+  numbers on top. It shares the cursor with the score: the grid follows where you click or move
+  in the score, and a click in the grid puts the score's cursor on that beat. While the song
+  plays, the grid shows the playhead. It starts with a standard kit (kick, snare, three toms, two
+  crashes, hi-hat, ride and bell, plain sounds only); **Add lane…** shows any other sound, and a
+  sound the track's kit lacks joins the kit with its first hit. Redrawn to match the track
+  overview ([Enter drums](/how-to/enter-drums/#the-drum-grid)).
 - **Switching back to a long song is quick**: the songs in the other tabs keep their drawn
   score, so a song you switch back to shows at once instead of being laid out and drawn again,
   and a song showing only some of its tracks no longer starts its view over on every switch

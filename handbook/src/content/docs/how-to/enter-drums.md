@@ -23,28 +23,46 @@ instance.
 ## The drum grid
 
 The **Drum grid** panel (**View** menu, or <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) shows
-a drum track as a grid: one row per drum piece, one column per step of the bar. It is tabbed
-with the mixer along the bottom and comes up by itself the first time the cursor goes onto a
-drum staff. It follows the cursor's bar.
+a drum track as a timeline of the whole song: one lane per drum sound, one tile per step, and a
+ruler on top with the bar numbers and the beats of each bar. Scroll sideways to move through the
+song. It is tabbed with the mixer along the bottom and comes up by itself the first time the
+cursor goes onto a drum staff.
+
+**The grid and the score share the cursor.** A blue line in the grid shows where the score's
+cursor is, and the grid scrolls to it when it leaves the view: click somewhere in the score, or
+move with the keys, and the grid follows. When the cursor is on another track, the line stands
+at the start of its bar, more faintly. The other way round, a click on a tile, or on the ruler,
+puts the score's cursor on that beat of the drum track and scrolls the score there. While the
+song plays, an orange line shows the playhead and the grid keeps it in view.
+
+**Lanes.** The grid starts with a standard kit, each sound in its plain form (no rim shot or
+side stick): kick, snare, high, mid and floor tom, crash 1 and 2, hi-hat (closed), ride and
+ride bell. Every other sound that has a hit in the song gets its lane too, so nothing is hidden.
+**Add lane…** shows more: the other sounds of the track's kit, and the sounds of the General
+MIDI kit the track's kit lacks. Such a sound is written in grey until it has a hit; the first
+hit adds it to the track's kit, in the same undo step. A lane you added and that has no hits
+can be hidden again with the **×** at its name. Added lanes are kept while Taktloft runs.
 
 Which drum track it shows picks itself. A song with one drum track needs no choice: the grid
 shows that track, whatever track the cursor is on, and names it. With several drum tracks, a
-**Track** drop-down lists them by name. It starts on the cursor's track if that is a drum
+drop-down lists them by name. It starts on the cursor's track if that is a drum
 track, else on the first one. Choosing a track moves the score's cursor to it, in the bar the
 cursor is in, and scrolls the score there. When the cursor moves onto another drum track in the
 score, the drop-down follows it. A song without a drum track shows a hint instead: add one with
 **Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
 
-- **Click** a cell to set a hit (at mf), click a set cell to clear it. The score changes at
-  once, and each click is one undo step.
-- **Shift+click** sets a loud hit (f) with an accent.
-- The **mouse wheel** over a set cell, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
-  focused one, change its velocity from ppp to fff; the colour of the cell shows it.
-- The arrow keys move between the cells, <kbd>Enter</kbd> presses one,
+- **Click** a tile to set a hit (at mf), click a set tile to clear it. The score changes at
+  once, its cursor goes to that beat, and each click is one undo step.
+- **Shift+click** sets a loud hit (f) with an accent; an accent shows as a small mark.
+- The **mouse wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
+  focused one, change its velocity from ppp to fff; the strength of the colour shows it.
+- The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.
 - **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
-  1/24. **Bars** shows one, two or four bars. Hits that are not on the chosen grid (a triplet
-  on a sixteenth grid) are not shown; the panel counts them.
+  1/24. Hits that are not on the chosen grid (a triplet on a sixteenth grid) are not shown; the
+  panel counts them.
+- The grid shows voice 1 of the drum staff. Hits in other voices (often the kick, written with
+  stems down) are not shown yet ([#312](https://github.com/strassan/taktloft/issues/312)).
 
 A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
 next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits

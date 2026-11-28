@@ -1,10 +1,12 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The drum grid's track choice: the only drum track is picked by itself, with several there is
-// a drop-down that follows the cursor and moves the cursor when used. Needs `tools/devserver`
-// with the demo song. The script adds a second drum track through the inspector API (and undoes
-// it again). With SHOT=<file> it saves a screenshot of the panel with the drop-down.
+// The drum grid (issue #311): the whole song as a timeline, the standard kit's lanes, lanes
+// added on demand, the cursor shared with the score both ways, and the track choice: the only
+// drum track is picked by itself, with several there is a drop-down that follows the cursor and
+// moves the cursor when used. Needs `tools/devserver` with the demo song. The script adds a
+// second drum track through the inspector API (and undoes it again). With SHOT=<file> it saves
+// a screenshot of the panel.
 //
 //   node scripts/drumgrid.mjs [URL]
 
@@ -43,6 +45,92 @@ check("with one drum track the grid shows it though the cursor is on a guitar", 
 check("no drop-down with one drum track", (await picker.count()) === 0);
 check("its name is shown", (await page.locator(".drumgrid-track-name").count()) === 1);
 
+// ---- The whole song, the lanes, the cursor (issue #311) ----
+const drum = drums[0];
+const bars = await page.evaluate(() => window.taktloft.view.system.masterBars.length);
+const laneNames = () => page.locator(".drumgrid-lane-name").allTextContents();
+const standard = ["Kick", "Snare", "High tom", "Mid tom", "Floor tom", "Crash 1", "Crash 2", "Hi-hat", "Ride", "Ride bell"];
+const names = await laneNames();
+check("the standard kit's lanes come first, in order", standard.every((n, k) => names[k] === n), names);
+check("no other lanes without hits", names.length === standard.length, names);
+const scroller = page.locator(".drumgrid-scroll");
+const barNumbers = () => page.locator(".drumgrid-bar-number").allTextContents();
+await scroller.evaluate((e) => (e.scrollLeft = e.scrollWidth));
+await page.waitForTimeout(200);
+const last = await barNumbers();
+check("scrolled to the end, the grid shows the song's last bar", last.includes(String(bars)), { bars, last });
+check("only the bars near the view are made", last.length < bars || bars < 12, last.length);
+
+// The score's cursor moves: the grid's cursor line follows and comes into view.
+await goTo(drum, bars - 1);
+await goTo(drum, 1);
+await page.waitForTimeout(300);
+const inView = () =>
+  page.evaluate(() => {
+    const line = document.querySelector(".drumgrid-cursor")?.getBoundingClientRect();
+    const box = document.querySelector(".drumgrid-scroll").getBoundingClientRect();
+    return line ? line.left >= box.left && line.right <= box.right : false;
+  });
+check("the grid's cursor follows the score's to bar 2 and is in view", await inView());
+const cursorLeft = () => page.evaluate(() => document.querySelector(".drumgrid-cursor").getBoundingClientRect().left);
+const barLeft = (n) =>
+  page.evaluate((n) => {
+    const number = [...document.querySelectorAll(".drumgrid-bar-number")].find((e) => e.textContent === String(n));
+    return number?.closest(".drumgrid-bar").getBoundingClientRect().left;
+  }, n);
+check("it stands at the start of bar 2", Math.abs((await cursorLeft()) - (await barLeft(2))) < 2);
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await page.keyboard.press("ArrowRight");
+await page.waitForTimeout(200);
+check("an arrow in the score moves it along the bar", (await cursorLeft()) > (await barLeft(2)) + 4);
+
+// A click in the ruler puts the score's cursor there.
+await page.locator(".drumgrid-bar", { has: page.locator(".drumgrid-bar-number", { hasText: /^3$/ }) }).locator(".drumgrid-ruler").click({ position: { x: 3, y: 20 } });
+await page.waitForTimeout(200);
+let at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
+check("a click in the ruler of bar 3 puts the score's cursor on the drums in bar 3", at.track === drum && at.bar === 2, at);
+
+// A click on a sound the demo's small kit lacks: the hit, the sound joins the kit, the cursor goes there.
+const kitSize = () => page.evaluate(async (t) => (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track.drumPieces.length, drum);
+const before = await kitSize();
+const midTom = page.locator('.drumgrid-cell[data-lane="m47"][data-bar="2"][data-step="4"]');
+await midTom.click();
+await settle();
+await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pressed="true"][data-bar="2"][data-step="4"]') !== null, null, { timeout: 5000 });
+const after = await kitSize();
+check("a hit on the mid tom adds it to the kit", after === before + 1, { before, after });
+const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][3].textContent);
+check("the mid tom keeps its lane", midLane === "Mid tom", midLane);
+at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
+check("the score's cursor goes to the hit's bar", at.track === drum && at.bar === 2, at);
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await page.keyboard.press("Control+z");
+await settle();
+await page.waitForTimeout(400);
+check("undo takes the hit and the new sound back", (await kitSize()) === before);
+
+// Add lane: a sound of the General MIDI kit; it can be hidden again while it has no hits.
+const add = page.locator(".drumgrid select.drumgrid-add");
+await add.selectOption({ label: "Cowbell low (hit)" });
+await page.waitForTimeout(200);
+check("Add lane shows the cowbell", (await laneNames()).includes("Cowbell low (hit)"));
+check("the menu no longer offers it", (await add.locator("option", { hasText: "Cowbell low (hit)" }).count()) === 0);
+await page.locator(".drumgrid-head", { hasText: "Cowbell low (hit)" }).hover();
+await page.locator(".drumgrid-head", { hasText: "Cowbell low (hit)" }).locator(".drumgrid-hide").click();
+await page.waitForTimeout(200);
+check("its x hides it again", !(await laneNames()).includes("Cowbell low (hit)"));
+
+// The arrows move in the grid, across bar lines too.
+await page.locator('.drumgrid-cell[data-lane="p1"][data-bar="1"]').last().focus();
+await page.keyboard.press("ArrowRight");
+await page.waitForTimeout(150);
+const focused = await page.evaluate(() => {
+  const e = document.activeElement;
+  return e?.classList.contains("drumgrid-cell") ? [e.dataset.bar, e.dataset.step] : null;
+});
+check("Right from a bar's last step goes to the next bar's first", focused?.[0] === "2" && focused?.[1] === "0", focused);
+await page.keyboard.press("Escape");
+
 // A second drum track.
 await page.evaluate(() => window.taktloft.editorApi.set({ addTrack: { preset: "drums", name: "Percussion" } }));
 await settle();
@@ -57,14 +145,10 @@ check("with the cursor on a guitar it shows the first drum track", (await picker
 await goTo(0, 2);
 await picker.selectOption(String(both[1]));
 await page.waitForFunction((t) => window.taktloft.editorApi.cursorAt()?.track === t, both[1], { timeout: 5000 });
-const at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
+at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("choosing a track moves the cursor to it in the current bar", at.track === both[1] && at.bar === 2, at);
 await page.waitForFunction(() => document.querySelectorAll(".drumgrid-cell").length > 0);
 check("the grid shows it", (await picker.inputValue()) === String(both[1]) && (await page.locator(".drumgrid-cell").count()) > 0);
-if (process.env.SHOT) {
-  await page.waitForTimeout(500);
-  await page.locator('.tl-panel[data-panel="drumgrid"]').screenshot({ path: process.env.SHOT });
-}
 
 // The drop-down follows the cursor.
 await goTo(both[0], 1);
@@ -81,6 +165,12 @@ await settle();
 await page.waitForFunction(() => window.taktloft.app.state.song.tracks.filter((t) => t.instrument === 1).length === 1, null, { timeout: 5000 }).catch(() => {});
 const left = await drumTracks();
 check("undo removes the extra track and the drop-down goes", left.length === 1 && (await picker.count()) === 0, left);
+
+if (process.env.SHOT) {
+  await goTo(drums[0], 1);
+  await page.waitForTimeout(500);
+  await page.locator('.tl-panel[data-panel="drumgrid"]').screenshot({ path: process.env.SHOT });
+}
 
 check("no page errors", errors.length === 0, errors);
 await browser.close();

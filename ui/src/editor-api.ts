@@ -7,7 +7,7 @@
 
 import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, Inspection, Target } from "./api";
 import type { EditorHandle } from "./editor";
-import { EditCode, idText } from "./protocol";
+import { EditCode, idText, parseIdText } from "./protocol";
 import type { AutomationSet, Transport } from "./transport";
 import type { ScoreView } from "./view";
 
@@ -35,6 +35,13 @@ export interface EditorApi {
   selectedTrackBars(): { bars: [number, number]; tracks: [number, number] } | null;
   /** The track and the bar (0-based) of the cursor, or null. */
   cursorAt(): { track: number; bar: number } | null;
+  /** Where the cursor is to the beat: its track, master bar (0-based), bar ID (a local bar's
+   * in a meter region), voice and beat ID (null: the end slot of the voice). Null without one. */
+  cursorBeat(): { track: number; column: number; bar: string; voice: number; beat: string | null } | null;
+  /** Puts the cursor on beat `beat` (null: the end slot) of voice 0 of bar `bar` (an ID, a local
+   * bar too) in master bar `column` of track `track`, and scrolls there. False if the track
+   * isn't shown. */
+  goToBeat(track: number, column: number, bar: string, beat: string | null): boolean;
   /** After every applied update (edit, undo, inspector or grid write). Returns the stop function. */
   onChange(listener: () => void): () => void;
   /** When the cursor or the selection moved. */
@@ -140,6 +147,34 @@ export function createEditorApi(view: ScoreView, transport: Transport, editor: E
       const staff = cursor && view.system?.modelStaves[cursor.staff];
       return cursor && staff ? { track: staff.track, bar: cursor.column } : null;
     },
+    cursorBeat() {
+      const cursor = view.cursor;
+      const staff = cursor && view.system?.modelStaves[cursor.staff];
+      if (!cursor || !staff) return null;
+      return {
+        track: staff.track,
+        column: cursor.column,
+        bar: idText(cursor.bar),
+        voice: cursor.voice,
+        beat: cursor.beat && idText(cursor.beat),
+      };
+    },
+    goToBeat(track, column, bar, beat) {
+      const system = view.system;
+      const barId = parseIdText(bar);
+      const beatId = beat === null ? null : parseIdText(beat);
+      if (!system || !barId || column < 0 || column >= system.masterBars.length) return false;
+      const staff = system.modelStaves.findIndex((s) => s.track === track);
+      if (staff < 0) return false;
+      const string = Math.max(system.modelStaves[staff].strings - 1, 0);
+      view.clearSelection();
+      view.setCursor({ staff, column, bar: barId, voice: 0, beat: beatId, string });
+      view.scrollToCursor();
+      view.scrollToStaff(staff);
+      view.fetchMissing();
+      view.requestDraw();
+      return true;
+    },
     onChange(listener) {
       return view.onUpdate(listener);
     },
@@ -199,6 +234,8 @@ export function editorApi(): EditorApi {
       current?.selectTrackBars(firstBar, lastBar, firstTrack, lastTrack) ?? false,
     selectedTrackBars: () => current?.selectedTrackBars() ?? null,
     cursorAt: () => current?.cursorAt() ?? null,
+    cursorBeat: () => current?.cursorBeat() ?? null,
+    goToBeat: (track, column, bar, beat) => current?.goToBeat(track, column, bar, beat) ?? false,
     onChange(listener) {
       changeListeners.add(listener);
       return () => changeListeners.delete(listener);

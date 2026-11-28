@@ -588,6 +588,61 @@ fn hits_off_the_grid_are_counted() {
 }
 
 #[test]
+fn the_grid_lists_the_beats_and_the_whole_song() {
+    let engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let bars = engine.document().score().master_bars.len();
+    let request = json!({"track": track, "voice": 0, "firstBar": 0, "bars": bars, "step": [1, 16]});
+    let g: Value = serde_json::from_str(&engine.drum_grid(&request.to_string()).unwrap()).unwrap();
+    assert_eq!(g["bars"].as_array().unwrap().len(), bars);
+    let beats = g["beats"].as_array().unwrap();
+    let first: Vec<_> = beats.iter().filter(|b| b["bar"] == 0).collect();
+    assert_eq!(first[0]["start"], 0.0);
+    // The beats of a bar follow each other without gaps.
+    for pair in first.windows(2) {
+        assert_eq!(pair[0]["end"], pair[1]["start"]);
+    }
+    // The demo's kit is small: the General MIDI kit offers the rest.
+    let more = g["more"].as_array().unwrap();
+    assert!(more.iter().any(|p| p["midi"] == 47));
+    assert!(!more.iter().any(|p| p["midi"] == 38));
+}
+
+#[test]
+fn a_hit_on_a_sound_the_kit_lacks_adds_it_to_the_kit_in_one_undo_step() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let before = engine_kit(&engine, track_index);
+    assert!(!before.contains(&47));
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "bar": bar, "step": [1, 16], "index": 0,
+        "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47});
+    engine.drum_grid_set(&request.to_string()).unwrap();
+    let after = engine_kit(&engine, track_index);
+    assert_eq!(after.len(), before.len() + 1);
+    assert_eq!(*after.last().unwrap(), 47);
+    let g = grid(&engine, &track, [1, 16]);
+    assert!(
+        g["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["step"] == 0 && h["piece"] == before.len())
+    );
+    undo(&mut engine);
+    assert_eq!(engine_kit(&engine, track_index), before);
+}
+
+fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
+    engine.document().score().tracks[track]
+        .instrument
+        .drum_pieces
+        .iter()
+        .map(|p| p.midi_note)
+        .collect()
+}
+
+#[test]
 fn sections_list_their_bars() {
     let engine = Engine::demo();
     let sections: Value = serde_json::from_str(&engine.sections()).unwrap();

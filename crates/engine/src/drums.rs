@@ -7,7 +7,7 @@
 
 use std::time::Instant;
 
-use document::{BeatRef, NoteRef, Op, VoiceRef};
+use document::{BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
 use model::{
     Beat, BeatProperties, Duration, Dynamic, Id, Note, NoteEffects, NotePitch, Score, Tuplet,
     articulation,
@@ -127,9 +127,12 @@ fn hit_effects(dynamic: Dynamic, accent: bool) -> NoteEffects {
 
 impl Engine {
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
-    /// `{"pieces": […], "bars": [{"id", "index", "steps", "timeSignature"}], "hits":
-    /// [{"bar", "step", "piece", "dynamic", "accent", "note"}], "offGrid": n}` (`bar` counts
-    /// from the first bar of the request). Hits that aren't on a step are counted, not shown.
+    /// `{"pieces": […], "more": […], "bars": [{"id", "index", "steps", "timeSignature"}],
+    /// "beats": [{"bar", "id", "start", "end"}], "hits": [{"bar", "step", "piece", "dynamic",
+    /// "accent", "note"}], "offGrid": n}` (`bar` counts from the first bar of the request).
+    /// `beats` are the voice's beats with where they start and end, in steps (the grid puts the
+    /// score's cursor on them); `more` are the sounds of the General MIDI kit the track's kit
+    /// lacks (`{"name", "midi", "line"}`). Hits that aren't on a step are counted, not shown.
     pub fn drum_grid(&self, request: &str) -> Result<String, Error> {
         let request: DrumGridRequest = parse(request)?;
         let step = step_of(request.step)?;
@@ -143,6 +146,7 @@ impl Engine {
             .ok_or(crate::not_found("track", track_id))?;
         let mut bars = Vec::new();
         let mut hits = Vec::new();
+        let mut beat_list = Vec::new();
         let mut off_grid = 0usize;
         let last = (request.first_bar + request.bars).min(score.master_bars.len());
         // The bars the staff has: master bars, and its own bars inside a meter region.
@@ -170,6 +174,15 @@ impl Engine {
                 if beat.grace.is_some() {
                     continue;
                 }
+                let steps = |at: Rational| {
+                    at.num() as f64 * step.den() as f64 / (at.den() as f64 * step.num() as f64)
+                };
+                beat_list.push(json!({
+                    "bar": k,
+                    "id": beat.id.to_string(),
+                    "start": steps(onset),
+                    "end": steps(onset + beat.bar_fill()),
+                }));
                 for note in &beat.notes {
                     let NotePitch::Drum { piece } = note.pitch else {
                         continue;
@@ -198,9 +211,22 @@ impl Engine {
                 json!({"index": k, "name": p.name, "midi": p.midi_note, "line": p.staff_line})
             })
             .collect();
+        let more: Vec<Value> = model::drums::gm_kit()
+            .into_iter()
+            .filter(|gm| {
+                !track
+                    .instrument
+                    .drum_pieces
+                    .iter()
+                    .any(|p| p.midi_note == gm.midi_note)
+            })
+            .map(|p| json!({"name": p.name, "midi": p.midi_note, "line": p.staff_line}))
+            .collect();
         Ok(json!({
             "pieces": pieces,
+            "more": more,
             "bars": bars,
+            "beats": beat_list,
             "hits": hits,
             "offGrid": off_grid,
         })
@@ -239,12 +265,46 @@ impl Engine {
             bar: bar_id,
             voice: request.voice,
         };
-        let piece = request.piece;
+        // A sound the kit lacks joins it, in the same undo step as the hit.
+        let added = match request.add_piece {
+            None => None,
+            Some(midi) => {
+                let gm = model::drums::gm_piece_for(midi)
+                    .map(|k| model::drums::gm_kit().swap_remove(k))
+                    .ok_or_else(|| {
+                        Error::Request("no such sound in the General MIDI kit".into())
+                    })?;
+                if hit.is_none() {
+                    // Nothing to clear on a sound the kit doesn't have.
+                    return Err(Error::Request("a new sound needs a hit".into()));
+                }
+                let mut instrument = score
+                    .tracks
+                    .iter()
+                    .find(|t| t.id == track_id)
+                    .ok_or(crate::not_found("track", track_id))?
+                    .instrument
+                    .clone();
+                let index = instrument.drum_pieces.len();
+                instrument.drum_pieces.push(gm);
+                Some((instrument, index))
+            }
+        };
+        let piece = added.as_ref().map_or(request.piece, |(_, k)| *k as u16);
         // A refusal comes before any write: the group stays empty.
         let mut refused = None;
         let result = self.document.group(|doc| {
+            // The hit first: a refusal comes before any write, so the kit stays as it was.
             match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
-                Ok(()) => Ok(()),
+                Ok(()) => {
+                    if let Some((instrument, _)) = &added {
+                        doc.apply(Op::SetTrackProperty {
+                            track: track_id,
+                            property: TrackProperty::Instrument(instrument.clone()),
+                        })?;
+                    }
+                    Ok(())
+                }
                 Err(Error::Document(error)) => Err(error),
                 Err(other) => {
                     refused = Some(other);
