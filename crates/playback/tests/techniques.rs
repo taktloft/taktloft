@@ -63,6 +63,7 @@ fn compile(beats: Vec<Beat>) -> Part {
             free_time: false,
         }],
         tracks: vec![Track {
+            drum_lanes: None,
             id: ids.next_id(),
             name: String::new(),
             short_name: String::new(),

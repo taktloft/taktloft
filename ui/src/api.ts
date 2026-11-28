@@ -373,7 +373,14 @@ export interface Changes {
     tripletFeel: TripletFeel;
     doubleBar: boolean;
   }>;
-  track?: Partial<{ track: string; name: string; shortName: string; color: string }>;
+  track?: Partial<{
+    track: string;
+    name: string;
+    shortName: string;
+    color: string;
+    /** The drum grid's lanes in order (a kit piece, or a General MIDI sound the kit lacks); null: the standard. */
+    drumLanes: Array<{ piece: number } | { midi: number }> | null;
+  }>;
   tuning?: { staff: string; strings: number[]; keep: "frets" | "pitches" };
   capo?: { staff: string; fret: number; keep: "frets" | "pitches" };
   song?: Partial<SongJson>;
@@ -405,7 +412,13 @@ export interface DrumGridRequest {
 
 export interface DrumGrid {
   pieces: PieceJson[];
+  /** Sounds of the General MIDI kit the track's kit lacks (a hit on one adds it to the kit). */
+  more: { name: string; midi: number; line: number }[];
+  /** The lanes saved with the track, in order; null: not set (the standard kit). */
+  lanes: Array<{ piece: number } | { midi: number }> | null;
   bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean }[];
+  /** The voice's beats, where they start and end in steps of their bar (`bar` as in `hits`). */
+  beats: { bar: number; id: string; start: number; end: number }[];
   hits: { bar: number; step: number; piece: number; dynamic: DynamicName; accent: boolean; note: string }[];
   offGrid: number;
 }
@@ -419,6 +432,17 @@ export interface DrumGridSet {
   piece: number;
   /** null clears the hit. */
   hit: { dynamic: DynamicName; accent: boolean } | null;
+  /** A sound of `DrumGrid.more` (its MIDI note): added to the kit with the hit; `piece` is ignored. */
+  addPiece?: number;
+}
+
+/** Several hits set or cleared as one undo step (a paste, a cut, Delete). Hits that can't be
+ * written are left out. */
+export interface DrumGridWrite {
+  track: string;
+  voice: number;
+  step: [number, number];
+  hits: Array<Omit<DrumGridSet, "track" | "voice" | "step">>;
 }
 
 export interface SectionList {

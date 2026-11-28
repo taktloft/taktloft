@@ -1081,6 +1081,23 @@ fn plan(
                 property: TrackProperty::Color(parse_color(color)?),
             });
         }
+        if let Some(lanes) = &track.drum_lanes {
+            let kit = &score
+                .tracks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))?
+                .instrument
+                .drum_pieces;
+            let lanes = lanes
+                .as_ref()
+                .map(|lanes| crate::drums::parse_lanes(kit, lanes))
+                .transpose()?;
+            ops.push(Op::SetTrackProperty {
+                track: id,
+                property: TrackProperty::DrumLanes(lanes),
+            });
+        }
     }
     if let Some(tuning) = &ch.tuning {
         let staff = tuning.staff.id()?;

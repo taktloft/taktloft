@@ -579,6 +579,7 @@ impl Gp5<'_> {
             InstrumentKind::Pitched
         };
         let track = Track {
+            drum_lanes: None,
             id: self.ids.next_id(),
             name: name.clone(),
             short_name: String::new(),

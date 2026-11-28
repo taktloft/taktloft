@@ -27,7 +27,7 @@
 use model::CurveShape;
 use model::{
     AutomationTarget, Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump,
-    DirectionTarget, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove,
+    DirectionTarget, DrumLane, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove,
     GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar,
     MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke, StrokeDirection,
     StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
@@ -1166,6 +1166,41 @@ pub fn decode_color(bytes: &[u8]) -> Result<[u8; 3]> {
     let color = r.array()?;
     r.finish()?;
     Ok(color)
+}
+
+/// The drum grid's lanes of a track, in order: a kind byte (0: a piece of the kit, 1: a General
+/// MIDI sound the kit lacks), then the piece index (u16) or the MIDI note (u8).
+pub fn encode_drum_lanes(lanes: &[DrumLane]) -> Vec<u8> {
+    let mut w = Writer::new(3 + lanes.len() * 3);
+    w.u16(lanes.len() as u16);
+    for lane in lanes {
+        match *lane {
+            DrumLane::Piece(index) => {
+                w.u8(0);
+                w.u16(index);
+            }
+            DrumLane::Sound(midi) => {
+                w.u8(1);
+                w.u8(midi);
+            }
+        }
+    }
+    w.bytes
+}
+
+pub fn decode_drum_lanes(bytes: &[u8]) -> Result<Vec<DrumLane>> {
+    let mut r = Reader::new(bytes, "drum lanes")?;
+    let count = r.u16()?;
+    let mut lanes = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        lanes.push(match r.u8()? {
+            0 => DrumLane::Piece(r.u16()?),
+            1 => DrumLane::Sound(r.u8()?),
+            _ => return Err(r.damaged()),
+        });
+    }
+    r.finish()?;
+    Ok(lanes)
 }
 
 /// The open strings of a staff as MIDI pitches, lowest string first.

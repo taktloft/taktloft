@@ -466,6 +466,12 @@ fn tracks_can_be_added_removed_moved_and_changed() {
             midi_program: 33,
             ..d_instrument()
         }),
+        TrackProperty::DrumLanes(Some(vec![
+            model::DrumLane::Piece(3),
+            model::DrumLane::Sound(47),
+            model::DrumLane::Piece(0),
+        ])),
+        TrackProperty::DrumLanes(None),
     ] {
         round_trip(
             &mut d,

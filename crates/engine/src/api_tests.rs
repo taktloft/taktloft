@@ -588,6 +588,159 @@ fn hits_off_the_grid_are_counted() {
 }
 
 #[test]
+fn the_grid_lists_the_beats_and_the_whole_song() {
+    let engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let bars = engine.document().score().master_bars.len();
+    let request = json!({"track": track, "voice": 0, "firstBar": 0, "bars": bars, "step": [1, 16]});
+    let g: Value = serde_json::from_str(&engine.drum_grid(&request.to_string()).unwrap()).unwrap();
+    assert_eq!(g["bars"].as_array().unwrap().len(), bars);
+    let beats = g["beats"].as_array().unwrap();
+    let first: Vec<_> = beats.iter().filter(|b| b["bar"] == 0).collect();
+    assert_eq!(first[0]["start"], 0.0);
+    // The beats of a bar follow each other without gaps.
+    for pair in first.windows(2) {
+        assert_eq!(pair[0]["end"], pair[1]["start"]);
+    }
+    // The demo's kit is small: the General MIDI kit offers the rest.
+    let more = g["more"].as_array().unwrap();
+    assert!(more.iter().any(|p| p["midi"] == 47));
+    assert!(!more.iter().any(|p| p["midi"] == 38));
+}
+
+#[test]
+fn a_hit_on_a_sound_the_kit_lacks_adds_it_to_the_kit_in_one_undo_step() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let before = engine_kit(&engine, track_index);
+    assert!(!before.contains(&47));
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "bar": bar, "step": [1, 16], "index": 0,
+        "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47});
+    engine.drum_grid_set(&request.to_string()).unwrap();
+    let after = engine_kit(&engine, track_index);
+    assert_eq!(after.len(), before.len() + 1);
+    assert_eq!(*after.last().unwrap(), 47);
+    let g = grid(&engine, &track, [1, 16]);
+    assert!(
+        g["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["step"] == 0 && h["piece"] == before.len())
+    );
+    undo(&mut engine);
+    assert_eq!(engine_kit(&engine, track_index), before);
+}
+
+#[test]
+fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], Value::Null);
+    let lanes = json!([{"piece": 2}, {"midi": 47}, {"piece": 0}]);
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": lanes}}),
+    )
+    .unwrap();
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], lanes);
+    // A piece the kit doesn't have, a sound it has, a lane twice: refused.
+    for bad in [
+        json!([{"piece": 99}]),
+        json!([{"midi": 38}]),
+        json!([{"piece": 1}, {"piece": 1}]),
+    ] {
+        assert!(
+            set_bar(
+                &mut engine,
+                0,
+                json!({"track": {"track": track, "drumLanes": bad}})
+            )
+            .is_err()
+        );
+    }
+    // The first hit on the mid tom adds it to the kit: its lane becomes the piece's.
+    let size = engine_kit(&engine, track_index).len();
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "bar": bar, "step": [1, 16], "index": 0,
+        "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47});
+    engine.drum_grid_set(&request.to_string()).unwrap();
+    assert_eq!(
+        grid(&engine, &track, [1, 16])["lanes"],
+        json!([{"piece": 2}, {"piece": size}, {"piece": 0}])
+    );
+    undo(&mut engine);
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], lanes);
+    // Back to the default.
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": null}}),
+    )
+    .unwrap();
+    assert_eq!(grid(&engine, &track, [1, 16])["lanes"], Value::Null);
+}
+
+#[test]
+fn several_hits_are_written_as_one_undo_step_and_unwritable_ones_left_out() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let before = grid(&engine, &track, [1, 16]);
+    let kit = engine_kit(&engine, track_index).len();
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let request = json!({"track": track, "voice": 0, "step": [1, 16], "hits": [
+        {"bar": bar, "index": 1, "piece": 0, "hit": {"dynamic": "f", "accent": true}},
+        {"bar": bar, "index": 3, "piece": 0, "hit": {"dynamic": "mf"}},
+        // Two hits on a new sound: it joins the kit once.
+        {"bar": bar, "index": 5, "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47},
+        {"bar": bar, "index": 7, "piece": 0, "hit": {"dynamic": "mf"}, "addPiece": 47},
+        // Outside the bar: left out.
+        {"bar": bar, "index": 99, "piece": 0, "hit": {"dynamic": "mf"}},
+    ]});
+    engine.drum_grid_write(&request.to_string()).unwrap();
+    assert_eq!(engine_kit(&engine, track_index).len(), kit + 1);
+    let g = grid(&engine, &track, [1, 16]);
+    let at = |step: u64, piece: usize| {
+        g["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["step"] == step && h["piece"] == piece)
+    };
+    assert!(at(1, 0) && at(3, 0) && at(5, kit) && at(7, kit));
+    // Clearing in the same way.
+    let clear = json!({"track": track, "voice": 0, "step": [1, 16], "hits": [
+        {"bar": bar, "index": 1, "piece": 0, "hit": null},
+        {"bar": bar, "index": 3, "piece": 0, "hit": null},
+    ]});
+    engine.drum_grid_write(&clear.to_string()).unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert!(
+        !g["hits"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|h| h["piece"] == 0 && (h["step"] == 1 || h["step"] == 3))
+    );
+    // One undo per write.
+    undo(&mut engine);
+    undo(&mut engine);
+    assert_eq!(grid(&engine, &track, [1, 16])["hits"], before["hits"]);
+    assert_eq!(engine_kit(&engine, track_index).len(), kit);
+}
+
+fn engine_kit(engine: &Engine, track: usize) -> Vec<u8> {
+    engine.document().score().tracks[track]
+        .instrument
+        .drum_pieces
+        .iter()
+        .map(|p| p.midi_note)
+        .collect()
+}
+
+#[test]
 fn sections_list_their_bars() {
     let engine = Engine::demo();
     let sections: Value = serde_json::from_str(&engine.sections()).unwrap();

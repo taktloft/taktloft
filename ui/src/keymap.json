@@ -114,5 +114,12 @@
   {"id": "gridMove", "context": "drumGrid", "keys": ["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown"], "show": ["←", "→", "↑", "↓"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
   {"id": "gridToggle", "context": "drumGrid", "keys": ["Enter"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
   {"id": "gridVelocity", "context": "drumGrid", "keys": ["PageUp", "PageDown"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridMoveLane", "context": "drumGrid", "keys": ["Alt+ArrowUp", "Alt+ArrowDown"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridSelect", "context": "drumGrid", "keys": ["Shift+ArrowLeft", "Shift+ArrowRight", "Shift+ArrowUp", "Shift+ArrowDown"], "show": ["Shift+←", "Shift+→", "Shift+↑", "Shift+↓"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
+  {"id": "gridSelectAll", "context": "drumGrid", "keys": ["Ctrl+A"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
+  {"id": "gridCopy", "context": "drumGrid", "keys": ["Ctrl+C"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
+  {"id": "gridCut", "context": "drumGrid", "keys": ["Ctrl+X"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
+  {"id": "gridPaste", "context": "drumGrid", "keys": ["Ctrl+V"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
+  {"id": "gridClear", "context": "drumGrid", "keys": ["Delete", "Backspace"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
   {"id": "gridLeave", "context": "drumGrid", "keys": ["Escape"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"}
 ] }

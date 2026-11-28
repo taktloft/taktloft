@@ -752,6 +752,7 @@ fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Per
             groove,
         }],
         tracks: vec![Track {
+            drum_lanes: None,
             id: ids.next_id(),
             name: String::new(),
             short_name: String::new(),

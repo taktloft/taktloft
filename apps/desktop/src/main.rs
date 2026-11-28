@@ -765,6 +765,19 @@ fn drum_grid_set(
     Ok(Response::new(message))
 }
 
+/// Sets or clears several hits of the drum grid as one undo step; the answer is the update.
+#[tauri::command]
+fn drum_grid_write(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    request: String,
+) -> Result<Response, String> {
+    let message =
+        with_engine(&state, |engine| engine.drum_grid_write(&request))?.map_err(api_error)?;
+    after_write(&app, &state);
+    Ok(Response::new(message))
+}
+
 /// The automation lanes (JSON).
 #[tauri::command]
 fn automation(state: State<'_, AppState>) -> Result<String, String> {
@@ -1899,6 +1912,7 @@ fn main() -> ExitCode {
             lyrics_text,
             drum_grid,
             drum_grid_set,
+            drum_grid_write,
             automation,
             automation_set,
             sections,

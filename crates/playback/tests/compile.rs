@@ -206,6 +206,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
             free_time: false,
         }],
         tracks: vec![Track {
+            drum_lanes: None,
             id: ids.next_id(),
             name: String::new(),
             short_name: String::new(),
