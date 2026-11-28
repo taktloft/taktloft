@@ -6,9 +6,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # Taktloft
 
 A tab-first notation editor for bands: fast to open, no input lag, real plugins, songs shared
-with the band. Not released yet: milestones M01–M03 (player, editor, notation depth) are built;
-the roadmap to Guitar Pro parity and the first release is on GitHub (milestones and issues
-labelled `roadmap`).
+with the band. Not released yet. Planning, status and open questions are GitHub issues and
+milestones (the ground truth; plan §17); the Markdown files don't repeat them.
 
 - Plan, decisions and architecture: [`docs/PLAN.md`](docs/PLAN.md); roadmap and open questions:
   GitHub milestones and issues (plan §17, §21)

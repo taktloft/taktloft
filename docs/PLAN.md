@@ -1,15 +1,17 @@
 # Taktloft — Product & Architecture Plan
 
-Status: **v0.4**, 2026-11-27. This file holds the product's lasting decisions, architecture,
-budgets and rules. **The roadmap lives on GitHub** (milestones, issues with the `roadmap`
-label, §17), not here. The history of the phases (spike reports, milestone status logs,
+Status: **v0.5**, 2026-11-28. This file holds the product's lasting decisions, architecture,
+budgets and rules. **GitHub issues and milestones are the ground truth for all planning**
+(work, status, order, priority, open decisions; §17): this file doesn't repeat them, it links
+to them, and where the two disagree the issue is right (owner, 2026-11-28, #309). The history of the phases (spike reports, milestone status logs,
 earlier versions of this plan) is in `git log -- docs/PLAN.md`, the ADRs in `docs/adr/`, and
 the closed issues and pull requests.
 
 - **Facts** (research with sources and dates): the knowledge vault, [`knowledge/`](../knowledge/README.md).
 - **Decisions and architecture:** this file and the ADRs.
-- **Work to do, its order and its priority:** GitHub issues and milestones (§17).
-- **Open decisions:** issues labelled `decision` (§21).
+- **Work to do, its status, order and priority:** GitHub issues and milestones (§17).
+- **Open decisions:** issues labelled `decision` (§21); once answered, the outcome is a row in
+  §1 that links the issue.
 
 Section numbers are stable: ADRs, vault notes and the handbook refer to them. Sections that
 moved to GitHub keep their number and say so.
@@ -34,11 +36,8 @@ moved to GitHub keep their number and say so.
 - **From day one:** the document is a CRDT (collaboration-ready); the audio clock drives the
   transport, notes are stored in musical time.
 - **Documentation is part of every feature** (§18.1).
-- **Order** (milestones are numbered in build order, §17): M01 Player ✔ → M02 Editor ✔ →
-  M03 Notation depth ✔ (owner checks open) → M04 Interop & output → M05 Notation & tools →
-  M06 Sound for every instrument → M07 Audio track & parity gate → M08 Release readiness →
-  M09 Cloud songs (first paid release) → M10 Audio tracks v2 → M11 Live co-editing →
-  M12 Recording & mixing; M99 Later.
+- **Order:** the GitHub milestones `M01`–`M12`, sorted by name (build order), and `M99` Later
+  (§17).
 
 ---
 
@@ -69,10 +68,11 @@ The decisions in force. Superseded ones are in git history.
 | 11-19 | UI | **Modular panels** (dockview), Guitar Pro-like default layout; virtual instruments for drums and synths in M02 | ADR 0006 |
 | 11-20 | UI direction | **Studio** layout plus a **Focus** layout; colours from one accent | `docs/design/ui-redesign/` |
 | 11-20 | Default bass | **Taktloft's simulated bass**; Surge XT not bundled | Users install instrument plugins themselves (handbook) |
-| 11-25 | Release order | **M04 and M06 before M09** (owner, #97): the desktop app must be able to replace Guitar Pro first, with sound for every instrument GP supports, via shippable virtual instruments or simulation | Parity milestones and gate (§17); M05 and M07 are proposals to confirm (#172) |
+| 11-25 | Release order | **M04 and M06 before M09** (owner, #97): the desktop app must be able to replace Guitar Pro first, with sound for every instrument GP supports, via shippable virtual instruments or simulation | Parity milestones and gate (§17); confirmation in #172 |
 | 11-25 | Not built | **Fretlight** support, **mySongBook** (the opposite of our model), **GP's RSE sound banks** (replaced by §12.7), **activation and licence management** (open source) | Not in the roadmap |
 | 11-26 | Edit panel | One **Edit** panel with Note · Bar · Track · Song tabs; a **search** (Ctrl+K) that also runs commands | `docs/design/issues/99/merge/` |
 | 11-27 | Roadmap | **The roadmap moves to GitHub** milestones and issues; this plan keeps decisions and architecture | §17 |
+| 11-28 | Planning | **GitHub issues are the ground truth** for planning and project docs; Markdown links to issues, never repeats them. Every bug fix or feature asked for in chat starts as an issue, and its pull request closes it (`Closes #n`) | CLAUDE.md; §17; #309 |
 
 ---
 
@@ -714,24 +714,12 @@ order they are built, so **sorting by name gives the build order** (on GitHub, i
 board and here). M01–M03 are done; there are no "phases" any more. Each milestone has a
 tracking issue, labelled `epic`, whose sub-issues are its work items and show its progress.
 
-| Milestone | Tracking issue | Goal |
-|---|---|---|
-| M01 Player ✔ | – | Import GP5–8, notation, playback, mixer with plugins, installers (done 2026-11-19) |
-| M02 Editor ✔ | – | Editing, drum grid, native format, session restore, panels (built 2026-11-20) |
-| M03 Notation depth ✔ / sign-off | #124 | Built 2026-11-21; the milestone now holds the owner checks left from M01–M03 |
-| M04 Interop & output | #125 | Print, PDF, parts, stylesheet; MIDI, MusicXML, audio export; GP3/4 and other imports; the notation print needs |
-| M05 Notation & tools | #126 | The rest of GP8's notation; transposition, assistants, instrument views, MIDI input; practice tools; tuner |
-| M06 Sound for every instrument | #127 | Sound for every instrument (§12.7); guitar engine v2; effects; delay compensation |
-| M07 Audio track & parity gate | #128 | One audio file with sync points; the four-point exit test (#246) |
-| M08 Release readiness | #129 | CI installers, signing, auto-update, name, going public, German for 1.0; can run alongside M04–M07, must be done before M09 |
-| M09 Cloud songs (first paid release) | #130 | Server, accounts, sharing, comments, versions, web viewer, billing (§14.1) |
-| M10 Audio tracks v2 | #131 | Many audio tracks, tempo detection |
-| M11 Live co-editing | #132 | Presence, live co-editing (§14.2) |
-| M12 Recording & mixing | #133 | Demos (§15) |
-| M99 Later | #134 | Backlog without a milestone yet (macOS, out-of-process plugins, …) |
+The milestones, their goals, tracking issues and progress are on GitHub
+([milestones](https://github.com/strassan/taktloft/milestones?sort=title&direction=asc)); this
+file doesn't list them.
 
 A new milestone between two others takes the next free number and the others move up, so the
-order stays visible; rename the GitHub milestone, its tracking issue and this table together.
+order stays visible; rename the GitHub milestone and its tracking issue together.
 
 **Earlier names** (2026-11-27), for ADRs, vault notes and closed issues that use them:
 
@@ -771,10 +759,18 @@ with their progress), *Priority: high / medium / low* (for going through the ite
 and relabelling them), *Decisions & owner checks* and a *Board* by status. Grouping a view (for
 example by milestone) is set in the web UI; the API can't set it.
 
-**Working with it:** new planned work becomes an issue with `roadmap`, a priority, an area and
-a milestone (and a sub-issue of the milestone's tracking issue); add it to the project board. An issue's body says what Guitar
-Pro or the plan expects, what exists now and when it is done; decisions it rests on stay in this
-plan. When an issue is closed, its pull request has updated the handbook (§18.1).
+**Working with it** (owner, 2026-11-28, #309):
+- **Issues are the ground truth.** Work, its status, order and priority, and open decisions
+  exist only in issues and milestones. Markdown files (this plan, ADRs, vault, READMEs) link to
+  them and don't copy them; where they disagree, the issue is right and the file is corrected.
+- **Every change starts as an issue**, also one asked for in chat: create it (or find the
+  existing one) before the work starts, implement it on a branch, and open a pull request with
+  `Closes #n`, so merging closes the issue.
+- New planned work becomes an issue with `roadmap`, a priority, an area and a milestone (and a
+  sub-issue of the milestone's tracking issue); add it to the project board. An issue's body
+  says what Guitar Pro or the plan expects, what exists now and when it is done; findings and
+  changes of scope go into the issue. A lasting decision it rests on is recorded in §1 with a
+  link to the issue. When an issue is closed, its pull request has updated the handbook (§18.1).
 
 **History** (details in git history and the ADRs): the spikes S0 (GP import), S3 (audio and
 plugins), S1 (document store), S2 (layout and rendering), S4 (guitar sound) ran 2026-11-09 to
@@ -905,16 +901,5 @@ crate. Crate names are generic: the product name lives in one constant.
 ## 21. Open questions [DECIDE]
 
 Open questions are GitHub issues labelled **`decision`**
-(`is:issue is:open label:decision`). At the time of the move (2026-11-27):
-
-| Issue | Question |
-|---|---|
-| #172 | Confirm the parity milestones: M05, M07, priorities, the "not built" list, the gate, a free release after M04 |
-| #207 | Listening session: which free piano, strings and brass sets are good enough |
-| #208 | Where sound packs are hosted |
-| #244 | The band's own amp captures; the drummer's plugin list (set B) |
-| #252 | Locking in the name: trademark search, domains, filing |
-| #253 | When the repository goes public, and what must be done first |
-| #271 | Free-tier limits and final prices |
-
-Answered questions are recorded in §1 and in the closed issues.
+(`is:issue is:open label:decision`); this file doesn't list them. Answered questions are
+recorded in §1, with a link to their issue.
