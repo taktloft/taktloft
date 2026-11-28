@@ -132,6 +132,44 @@ await settle();
 state = await info();
 check(state.page && state.systems > 1, "V switches back to the page view");
 
+// A drag that reaches the bottom edge scrolls the page view down (#327); the selection starts
+// where the drag started, in a system scrolled out of view.
+await view(() => window.taktloft.view.scrollTo(0, 0));
+await settle();
+const startAt = await view(() => {
+  const v = window.taktloft.view;
+  const system = v.systems[0];
+  for (let c = system.first; c < system.end; c++) {
+    const col = v.columns.get(c);
+    const beat = col?.beats.find((b) => b.voice === 0 && v.system.modelStaves[b.staff].instrument === 0);
+    if (!beat) continue;
+    const model = v.system.modelStaves[beat.staff];
+    const staff = v.system.staves[model.tab >= 0 ? model.tab : model.standard];
+    const worldY = v.systemTop(0) + staff.top + ((staff.lines - 1) * staff.lineSpacing) / 2;
+    return { column: c, x: (v.columnX(c) + beat.x - v.x) * v.scale, y: (worldY - v.y) * v.scale, height: v.canvas.clientHeight };
+  }
+  return null;
+});
+if (startAt) {
+  const box = await page.locator("#score").boundingBox();
+  await page.mouse.move(box.x + startAt.x, box.y + startAt.y);
+  await page.mouse.down();
+  await page.mouse.move(box.x + startAt.x + 40, box.y + startAt.height / 2, { steps: 4 });
+  await page.mouse.move(box.x + startAt.x + 40, box.y + startAt.height + 30, { steps: 4 });
+  await page.waitForTimeout(800);
+  const dragY = await view(() => window.taktloft.view.y);
+  await page.mouse.up();
+  await settle();
+  const selected = await view(() => {
+    const s = window.taktloft.view.selection;
+    return s ? [Math.min(s.anchor.column, s.focus.column), Math.max(s.anchor.column, s.focus.column)] : null;
+  });
+  check(dragY > 5, `a drag held below the bottom edge scrolls the page view down (y ${dragY.toFixed(1)})`);
+  check(selected && selected[0] === startAt.column && selected[1] >= state.first[1][0], `the selection starts where the drag started and goes on in a later system (${selected})`);
+} else {
+  check(false, "a beat to start a drag on in system 0");
+}
+
 // Playback across systems.
 const play = await view(async () => {
   const response = await fetch("api/play?bar=0&speed=2&metronome=0&countIn=0", { method: "POST" });

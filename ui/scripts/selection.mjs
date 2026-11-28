@@ -218,6 +218,40 @@ selection = await page.evaluate(() => {
 });
 check("Ctrl+Alt (AltGr) drag selects beats, not single notes", selection !== null && selection.notes === null, selection);
 
+// A drag that reaches the right edge of the view scrolls it along (#327); the band stays
+// anchored where the drag started, so the selection grows over the bars scrolled in.
+await page.keyboard.press("Escape");
+await page.evaluate(() => window.taktloft.view.scrollTo(-2, 0));
+await settle();
+const scroll = await page.evaluate(() => ({ x: window.taktloft.view.x, width: window.taktloft.view.canvas.clientWidth }));
+const firstRow = (await notes()).notes[0];
+await page.mouse.move(...(await at(firstRow.x, firstRow.y)));
+await page.mouse.down();
+await page.mouse.move(...(await at(scroll.width / 2, firstRow.y)), { steps: 4 });
+await page.mouse.move(...(await at(scroll.width + 20, firstRow.y)), { steps: 4 });
+await page.waitForTimeout(800);
+const scrolled = await page.evaluate(() => ({ x: window.taktloft.view.x, band: window.taktloft.view.band }));
+await page.mouse.up();
+await settle();
+check("a drag held beyond the right edge scrolls the view", scrolled.x > scroll.x + 10, { before: scroll.x, after: scrolled.x });
+check("the band stays anchored where the drag started", scrolled.band && scrolled.band.x0 < 0, scrolled.band);
+selection = await page.evaluate(() => {
+  const s = window.taktloft.view.selection;
+  return s ? { from: Math.min(s.anchor.column, s.focus.column), to: Math.max(s.anchor.column, s.focus.column) } : null;
+});
+const lastVisible = await page.evaluate(() => window.taktloft.view.visibleColumns()[1]);
+check("the selection starts where the drag started and reaches the bars scrolled in", selection?.from === firstRow.column && selection.to > firstRow.column + 1 && selection.to <= lastVisible, { selection, lastVisible, start: firstRow.column });
+// A drag that starts near the left edge doesn't scroll back to the start.
+await page.evaluate(() => window.taktloft.view.scrollTo(40, 0));
+await page.mouse.move(...(await at(10, firstRow.y)));
+await page.mouse.down();
+await page.mouse.move(...(await at(200, firstRow.y)), { steps: 6 });
+await page.mouse.move(...(await at(20, firstRow.y)), { steps: 2 });
+await page.waitForTimeout(300);
+const kept = await page.evaluate(() => window.taktloft.view.x);
+await page.mouse.up();
+check("a drag back towards the left edge, not beyond where it started, does not scroll", Math.abs(kept - 40) < 0.01, kept);
+
 const failed = results.filter((r) => !r.ok).length;
 console.log(`${results.length - failed}/${results.length} passed`);
 await browser.close();
