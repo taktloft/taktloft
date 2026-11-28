@@ -3,15 +3,36 @@
 Taktloft is the product name (decided 2026-11-09). The repository is `taktloft` (renamed from
 `gp-studio` on 2026-11-09). "GP Studio" was the working title; don't use it in new text.
 
-Decisions and architecture are in `docs/PLAN.md`. **The roadmap is on GitHub** (plan §17):
-milestones, and issues labelled `roadmap` with a priority (`priority: high/medium/low`), an
-`area: …` label and, for Guitar Pro parity items, `gp-parity`; open decisions are labelled
-`decision`. Milestones are named `Mnn` (two digits) in build order, so sorting by name gives
-the order; no "phases" (plan §17). Planned work goes into an issue, not into the plan; new issues follow the same
-labels and become sub-issues of their milestone's tracking issue (`epic`). When a pull request
-finishes an issue, close it from the pull request (`Closes #n`). Songs in `bench/corpus/` are
-private and git-ignored: never commit, quote or upload them. That includes their file names,
-track names and section names; `gpstat` hides track names unless given `--names`.
+Songs in `bench/corpus/` are private and git-ignored: never commit, quote or upload them.
+That includes their file names, track names and section names; `gpstat` hides track names
+unless given `--names`.
+
+## GitHub issues are the ground truth (owner, 2026-11-28)
+
+**Planning and project documentation live in GitHub issues and milestones**: what is to be
+done, why, its status, order and priority, and open decisions. Markdown files never repeat
+them (no task lists, status tables, milestone goals or lists of open questions in `.md` files);
+they link to the issue instead (`#n`). If a Markdown file and an issue disagree, the issue is
+right: correct or remove the Markdown, don't edit the issue to match it.
+
+What stays in Markdown, because it isn't planning: lasting decisions and architecture
+(`docs/PLAN.md`, `docs/adr/`), each with a link to the issue where it was decided; research
+facts (`knowledge/`); the user handbook (`handbook/`); build and contributor instructions.
+
+- **Labels and milestones** (plan §17): issues labelled `roadmap` with a priority
+  (`priority: high/medium/low`), an `area: …` label and, for Guitar Pro parity items,
+  `gp-parity`; open decisions are labelled `decision`. Milestones are named `Mnn` (two digits)
+  in build order, so sorting by name gives the order; no "phases". New planned issues become
+  sub-issues of their milestone's tracking issue (`epic`).
+- **Every request in chat to fix a bug or build a feature starts as an issue.** Before writing
+  code: search for an existing issue (`gh api -X GET search/issues -f q='repo:strassan/taktloft
+  <terms>'`); if there is none, create one (type Bug, Feature or Task; labels and milestone as
+  above) that says what is expected, what happens now and when it is done. Then implement it on
+  a branch and open a pull request whose description says `Closes #n`, so merging the pull
+  request closes the issue. One pull request may close several issues; name each.
+- **Keep the issue current while you work:** findings, changed scope and decisions go into the
+  issue (body or comment), not only into the chat or the pull request. Work found along the way
+  becomes its own issue.
 
 ## Code
 
