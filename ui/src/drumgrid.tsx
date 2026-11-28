@@ -5,8 +5,8 @@
 // sound, one cell per step, with a ruler of bar and beat numbers on top. It reads the grid from
 // the engine and writes one hit at a time through the same API; the score follows through the
 // update that comes back. Lanes: the ones saved with the track in the song (reordered by
-// dragging their names, or Alt+Up/Down), else the standard kit (kick, snare, three toms, two
-// crashes, hi-hat, ride and its bell, each in its plain sound); then every sound with a hit
+// dragging their names, or Alt+Up/Down), else the standard kit in the order of a drum set
+// (two crashes, ride and its bell, hi-hat, three toms, snare, kick; each in its plain sound); then every sound with a hit
 // that isn't among them. A sound the track's kit lacks is added to the kit with its first hit.
 // The wheel scrolls as in the score: sideways, with Shift up and down; Alt+wheel: velocity.
 //
@@ -47,19 +47,20 @@ const STEPS: Array<{ id: string; step: [number, number]; label: () => string }> 
   { id: "24", step: [1, 24], label: () => "1/24" },
 ];
 
-/** The standard kit, in this order: each lane plays the first of its General MIDI notes the
- * track's kit has, else the first one (added to the kit with the first hit). */
+/** The standard kit, top to bottom as a drummer sees the kit: cymbals, hi-hat, toms, snare,
+ * kick. Each lane plays the plain piece of its General MIDI notes the song plays most, else the
+ * first one the track's kit has, else the first note (added to the kit with the first hit). */
 const STANDARD: Array<{ id: string; midi: number[]; label: () => string }> = [
-  { id: "kick", midi: [36, 35], label: () => m.drumGridLaneKick() },
-  { id: "snare", midi: [38, 40], label: () => m.drumGridLaneSnare() },
+  { id: "crash1", midi: [49], label: () => m.drumGridLaneCrash1() },
+  { id: "crash2", midi: [57], label: () => m.drumGridLaneCrash2() },
+  { id: "ride", midi: [51], label: () => m.drumGridLaneRide() },
+  { id: "bell", midi: [53], label: () => m.drumGridLaneBell() },
+  { id: "hiHat", midi: [42], label: () => m.drumGridLaneHiHat() },
   { id: "highTom", midi: [48, 50], label: () => m.drumGridLaneHighTom() },
   { id: "midTom", midi: [47, 45], label: () => m.drumGridLaneMidTom() },
   { id: "floorTom", midi: [41, 43], label: () => m.drumGridLaneFloorTom() },
-  { id: "crash1", midi: [49], label: () => m.drumGridLaneCrash1() },
-  { id: "crash2", midi: [57], label: () => m.drumGridLaneCrash2() },
-  { id: "hiHat", midi: [42], label: () => m.drumGridLaneHiHat() },
-  { id: "ride", midi: [51], label: () => m.drumGridLaneRide() },
-  { id: "bell", midi: [53], label: () => m.drumGridLaneBell() },
+  { id: "snare", midi: [38, 40], label: () => m.drumGridLaneSnare() },
+  { id: "kick", midi: [36, 35], label: () => m.drumGridLaneKick() },
 ];
 
 /** Sizes in CSS px: a step, the gap before a bar, a lane, the ruler, the lane names. */

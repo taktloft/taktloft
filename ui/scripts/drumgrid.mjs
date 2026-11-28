@@ -49,9 +49,9 @@ check("its name is shown", (await page.locator(".drumgrid-track-name").count()) 
 const drum = drums[0];
 const bars = await page.evaluate(() => window.taktloft.view.system.masterBars.length);
 const laneNames = () => page.locator(".drumgrid-lane-name").allTextContents();
-const standard = ["Kick", "Snare", "High tom", "Mid tom", "Floor tom", "Crash 1", "Crash 2", "Hi-hat", "Ride", "Ride bell"];
+const standard = ["Crash 1", "Crash 2", "Ride", "Ride bell", "Hi-hat", "High tom", "Mid tom", "Floor tom", "Snare", "Kick"];
 const names = await laneNames();
-check("the standard kit's lanes come first, in order", standard.every((n, k) => names[k] === n), names);
+check("the standard kit's lanes come first, top to bottom as on a drum set", standard.every((n, k) => names[k] === n), names);
 check("no other lanes without hits", names.length === standard.length, names);
 const scroller = page.locator(".drumgrid-scroll");
 const barNumbers = () => page.locator(".drumgrid-bar-number").allTextContents();
@@ -99,7 +99,7 @@ await settle();
 await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pressed="true"][data-bar="2"][data-step="4"]') !== null, null, { timeout: 5000 });
 const after = await kitSize();
 check("a hit on the mid tom adds it to the kit", after === before + 1, { before, after });
-const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][3].textContent);
+const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][6].textContent);
 check("the mid tom keeps its lane", midLane === "Mid tom", midLane);
 at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("the score's cursor goes to the hit's bar", at.track === drum && at.bar === 2, at);
@@ -126,24 +126,25 @@ await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).locator(".drumg
 await page.waitForTimeout(200);
 check("its x hides it again", !(await laneNames()).includes("Cowbell low"));
 
-// Reordering: drag Snare above Kick; it is saved in the song (one undo step).
+// Reordering: drag Kick above Snare; it is saved in the song (one undo step).
 const head = (name) => page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: new RegExp(`^${name}$`) }) });
 const kick = await head("Kick").boundingBox();
 const snare = await head("Snare").boundingBox();
-await page.mouse.move(snare.x + 40, snare.y + snare.height / 2);
+const lastTwo = () => page.evaluate(() => [...document.querySelectorAll(".drumgrid-lane-name")].slice(-2).map((e) => e.textContent).join());
+await page.mouse.move(kick.x + 40, kick.y + kick.height / 2);
 await page.mouse.down();
-await page.mouse.move(snare.x + 40, kick.y + 6, { steps: 5 });
+await page.mouse.move(kick.x + 40, snare.y + 4, { steps: 5 });
 check("while dragging, a line shows where it goes", (await page.locator(".drumgrid-head.drop-before").count()) === 1);
 await page.mouse.up();
-await page.waitForFunction(() => document.querySelector(".drumgrid-lane-name")?.textContent === "Snare", null, { timeout: 5000 });
-check("dragging Snare above Kick reorders the lanes", (await laneNames()).slice(0, 2).join() === "Snare,Kick", await laneNames());
+await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-lane-name")].slice(-2).map((e) => e.textContent).join() === "Kick,Snare", null, { timeout: 5000 }).catch(() => {});
+check("dragging Kick above Snare reorders the lanes", (await lastTwo()) === "Kick,Snare", await laneNames());
 const saved = await savedLanes();
 check("the order is saved with the track", Array.isArray(saved) && saved.length === 10, saved);
 // Alt+Down moves the focused lane name down.
-await head("Snare").locator(".drumgrid-lane-name").focus();
+await head("Kick").locator(".drumgrid-lane-name").focus();
 await page.keyboard.press("Alt+ArrowDown");
-await page.waitForFunction(() => document.querySelector(".drumgrid-lane-name")?.textContent === "Kick", null, { timeout: 5000 });
-check("Alt+Down moves it back down", (await laneNames()).slice(0, 2).join() === "Kick,Snare", await laneNames());
+await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-lane-name")].slice(-2).map((e) => e.textContent).join() === "Snare,Kick", null, { timeout: 5000 }).catch(() => {});
+check("Alt+Down moves it back down", (await lastTwo()) === "Snare,Kick", await laneNames());
 // Any lane without hits can be hidden now; Undo brings it back.
 await head("Ride bell").hover();
 await head("Ride bell").locator(".drumgrid-hide").click();

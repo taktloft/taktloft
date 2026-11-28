@@ -36,8 +36,9 @@ puts the score's cursor on that beat of the drum track and scrolls the score the
 song plays, an orange line shows the playhead and the grid keeps it in view.
 
 **Lanes.** A song whose drum track has no lanes set up yet (a new song, or one imported from
-Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick):
-kick, snare, high, mid and floor tom, crash 1 and 2, hi-hat (closed), ride and ride bell.
+Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick), top
+to bottom as you see a drum set: crash 1 and 2, ride and ride bell, hi-hat (closed), high, mid
+and floor tom, snare, kick.
 Every other sound that has a hit in the song is shown too, so nothing is hidden, next to its
 family: a rim shot under the snare, extra toms between the toms (high to low), a china or a
 choked crash with the crashes, the open hi-hat under the hi-hat; other percussion comes last.
