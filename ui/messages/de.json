@@ -23,7 +23,7 @@
   "cmdGridSelectAll": "Das ganze Raster auswählen",
   "cmdGridLeave": "Zurück zur Partitur",
   "drumGridEmpty": "Dieser Song hat keine Schlagzeugspur. Füge im Inspektor mit „Spur hinzufügen“ eine hinzu.",
-  "drumGridVelocity": "Klick: Schlag, der Cursor springt dorthin. Ziehen: auswählen (Strg+C, Strg+V, Entf). Umschalt+Klick: Akzent. Alt+Rad oder Bild auf/ab: Lautstärke. Rad: scrollen (Umschalt: auf und ab).",
+  "drumGridVelocity": "Klick: Zelle fokussieren (der Cursor springt dorthin); noch ein Klick: Schlag (Umschalt: Akzent). Umschalt+Klick oder Ziehen: auswählen (Strg+C, Strg+V, Entf). Alt+Rad oder Bild auf/ab: Lautstärke. Rad: scrollen (Umschalt: auf und ab).",
   "drumGridAddLane": "Zeile hinzufügen…",
   "drumGridAddLaneTooltip": "Einen weiteren Klang des Sets als Zeile zeigen",
   "drumGridKitSounds": "Klänge des Schlagzeug-Sets der Spur",

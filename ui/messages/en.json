@@ -23,7 +23,7 @@
   "cmdGridSelectAll": "Select the whole grid",
   "cmdGridLeave": "Back to the score",
   "drumGridEmpty": "This song has no drum track. Add one with “Add track” in the inspector.",
-  "drumGridVelocity": "Click: hit, the cursor goes there. Drag: select (Ctrl+C, Ctrl+V, Delete). Shift+click: accent. Alt+wheel or Page up/down: velocity. Wheel: scroll (Shift: up and down).",
+  "drumGridVelocity": "Click: focus a tile (the cursor goes there); click it again: hit (Shift: accent). Shift+click or drag: select (Ctrl+C, Ctrl+V, Delete). Alt+wheel or Page up/down: velocity. Wheel: scroll (Shift: up and down).",
   "drumGridAddLane": "Add lane…",
   "drumGridAddLaneTooltip": "Show another sound of the kit as a lane",
   "drumGridKitSounds": "Sounds of the track's kit",

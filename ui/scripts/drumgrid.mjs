@@ -90,16 +90,25 @@ await page.waitForTimeout(200);
 let at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("a click in the ruler of bar 3 puts the score's cursor on the drums in bar 3", at.track === drum && at.bar === 2, at);
 
-// A click on a sound the demo's small kit lacks: the hit, the sound joins the kit, the cursor goes there.
+// The first click focuses a tile and moves the score's cursor; a click on the focused tile sets
+// the hit. On a sound the demo's small kit lacks, the sound joins the kit.
 const kitSize = () => page.evaluate(async (t) => (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track.drumPieces.length, drum);
 const before = await kitSize();
 const midTom = page.locator('.drumgrid-cell[data-lane="m47"][data-bar="2"][data-step="4"]');
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await midTom.click();
+await page.waitForTimeout(300);
+check("the first click focuses the tile and sets no hit", (await midTom.evaluate((e) => e === document.activeElement)) && (await midTom.getAttribute("aria-pressed")) === "false" && (await kitSize()) === before);
+at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
+check("it puts the score's cursor on the drums there", at.track === drum && at.bar === 2, at);
+check("the focused tile has a ring", (await midTom.evaluate((e) => getComputedStyle(e, "::before").boxShadow)) !== "none");
 await midTom.click();
 await settle();
 await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pressed="true"][data-bar="2"][data-step="4"]') !== null, null, { timeout: 5000 });
 const after = await kitSize();
 check("a hit on the mid tom adds it to the kit", after === before + 1, { before, after });
-const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][6].textContent);
+await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-head")][6]?.dataset.lane.startsWith("p"), null, { timeout: 5000 }).catch(() => {});
+const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][6].textContent.trim());
 check("the mid tom keeps its lane", midLane === "Mid tom", midLane);
 at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("the score's cursor goes to the hit's bar", at.track === drum && at.bar === 2, at);
@@ -222,12 +231,26 @@ async function dragCells(from, to) {
   await page.mouse.up();
   await page.waitForTimeout(100);
 }
+// Click, then Shift+click: everything between is selected; no hit changes.
+const beforeShift = await hitsOf();
+await cellLoc("p2", 0, 2).click();
+await cellLoc("p1", 0, 9).click({ modifiers: ["Shift"] });
+await page.waitForTimeout(150);
+const selBox = await page.locator(".drumgrid-selection").boundingBox();
+const c1 = await cellLoc("p2", 0, 2).boundingBox();
+const c2 = await cellLoc("p1", 0, 9).boundingBox();
+check("Shift+click selects from the focused tile to the clicked one", selBox && Math.abs(selBox.x - c1.x) < 4 && Math.abs(selBox.x + selBox.width - (c2.x + c2.width)) < 4 && Math.abs(selBox.y + selBox.height - (c2.y + c2.height)) < 4, { selBox, c1, c2 });
+check("and sets no hit", (await hitsOf()).join() === beforeShift.join());
+await page.keyboard.press("Escape");
+
 // Hi-hat (p2) and snare (p1) of bar 1 into bar 2 (both in view).
 const start = await hitsOf();
 await dragCells(cellLoc("p2", 0, 0), cellLoc("p1", 0, 15));
 check("dragging across cells shows a selection", (await page.locator(".drumgrid-selection").count()) === 1);
 check("a drag sets no hit", (await hitsOf()).join() === start.join());
 await page.keyboard.press("Control+c");
+// The "copied" message can move the panel a little: wait until it is shown.
+await page.waitForTimeout(400);
 // Clear bar 2 the same way, then paste there.
 await dragCells(cellLoc("p2", 1, 0), cellLoc("p1", 1, 15));
 await page.keyboard.press("Delete");
@@ -253,6 +276,7 @@ await page.keyboard.press("Control+c");
 const kitBefore = await kitSize();
 await page.keyboard.press("Escape");
 check("Escape drops the selection first", (await page.locator(".drumgrid-selection").count()) === 0);
+check("and the grid keeps the focus", await page.evaluate(() => document.activeElement?.classList.contains("drumgrid-cell")));
 await cellLoc("m51", 1, 0).focus();
 await page.keyboard.press("Control+v");
 await page.waitForTimeout(500);
@@ -263,6 +287,15 @@ await page.evaluate(() => window.taktloft.view.canvas.focus());
 await page.keyboard.press("Control+z");
 await page.waitForTimeout(400);
 check("undo takes the ride back", (await kitSize()) === kitBefore);
+
+// Shift+Enter on the focused tile: an accented hit (then undone).
+await cellLoc("p2", 0, 1).focus();
+await page.keyboard.press("Shift+Enter");
+await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p2"][data-bar="0"][data-step="1"]')?.dataset.accent === "true", null, { timeout: 5000 }).catch(() => {});
+check("Shift+Enter sets an accented hit", (await cellLoc("p2", 0, 1).getAttribute("data-accent")) === "true");
+await page.evaluate(() => window.taktloft.view.canvas.focus());
+await page.keyboard.press("Control+z");
+await page.waitForTimeout(300);
 
 // The arrows move in the grid, across bar lines too.
 await page.locator('.drumgrid-cell[data-lane="p1"][data-bar="1"]').last().focus();

@@ -72,9 +72,12 @@ cursor is in, and scrolls the score there. When the cursor moves onto another dr
 score, the drop-down follows it. A song without a drum track shows a hint instead: add one with
 **Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
 
-- **Click** a tile to set a hit (at mf), click a set tile to clear it. The score changes at
-  once, its cursor goes to that beat, and each click is one undo step.
-- **Shift+click** sets a loud hit (f) with an accent; an accent shows as a small mark.
+- **Click** a tile to focus it: it gets a ring, and the score's cursor goes to that beat.
+  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. So a hit is two
+  clicks on a tile that isn't focused yet (a double-click), one on the focused tile. The score
+  changes at once, and each hit set or cleared is one undo step.
+- **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
+  (f) with an accent; an accent shows as a small mark.
 - The **mouse wheel** scrolls as in the score: sideways through the song, with
   <kbd>Shift</kbd> up and down through the lanes.
 - <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
@@ -95,10 +98,11 @@ elsewhere in the same bar survive. Every hit has its own velocity, shown in the
 ### Select, copy and paste
 
 - **Drag** across the tiles to select them: a rectangle of lanes and steps, also across bar
-  lines (past the grid's edge the view scrolls along). <kbd>Shift</kbd> with the arrow keys
-  selects from the focused tile, <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole grid.
-  <kbd>Esc</kbd> drops the selection (a second <kbd>Esc</kbd> goes back to the score). A click
-  without dragging still sets or clears one hit.
+  lines (past the grid's edge the view scrolls along). Or click a tile and **Shift+click**
+  another: everything between them is selected; a further Shift+click changes where the
+  selection ends. <kbd>Shift</kbd> with the arrow keys selects from the focused tile,
+  <kbd>Ctrl</kbd>+<kbd>A</kbd> selects the whole grid. <kbd>Esc</kbd> drops the selection (a
+  second <kbd>Esc</kbd> goes back to the score); so does a click.
 - <kbd>Ctrl</kbd>+<kbd>C</kbd> copies the selected hits, <kbd>Ctrl</kbd>+<kbd>X</kbd> cuts them,
   <kbd>Delete</kbd> or <kbd>Backspace</kbd> clears them. Without a selection they work on the
   focused tile.

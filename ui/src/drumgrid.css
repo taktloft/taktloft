@@ -444,7 +444,8 @@
   outline: none;
 }
 
-.drumgrid-cell:focus-visible::before {
+/* The focused tile: a ring in the accent, also after a click (a click on it sets the hit). */
+.drumgrid-cell:focus::before {
   box-shadow: 0 0 0 2px var(--primary-text);
 }
 

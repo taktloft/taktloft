@@ -664,14 +664,44 @@ function DrumGridPanel(props: PanelProps) {
     }
   }
 
+  /** What the press that starts a click found: whether its tile had the focus already, and
+   * the tile focused before (where a Shift+click selects from). Set in startSelect(). */
+  let pressed: { cell: HTMLElement; focused: boolean; before: { lane: string; bar: number; step: number } | null } | null = null;
+
+  /** A click on a tile. The first click focuses it (and puts the score's cursor there); a click
+   * on the focused tile sets or clears its hit (with Shift: a loud hit with an accent). Shift+click
+   * on another tile selects from the focused tile (or where the selection started) to it.
+   * Enter on the focused tile is a click on it. */
   function press(event: MouseEvent, lane: Lane, bar: number, stepIndex: number): void {
     // The click that ends a drag selects, it doesn't set a hit.
     if (dragged) {
       dragged = false;
       return;
     }
+    const cell = event.currentTarget as HTMLElement;
+    // A click from the keyboard (Enter, Space) comes without a press: its tile has the focus.
+    const fromKeys = event.detail === 0;
+    const info = !fromKeys && pressed?.cell === cell ? pressed : null;
+    pressed = null;
+    const focused = fromKeys || (info?.focused ?? false);
+    if (!focused && event.shiftKey) {
+      const list = lanes();
+      const from = info?.before ?? active();
+      const row = list.findIndex((l) => l.key === from?.lane);
+      if (from && row >= 0) {
+        const sel = selection();
+        const anchor = sel?.anchor ?? { row, at: toAt(from.bar, from.step) };
+        setSelection({ anchor, head: { row: list.indexOf(lane), at: toAt(bar, stepIndex) } });
+        setActive({ lane: lane.key, bar, step: stepIndex });
+        return;
+      }
+    }
     setSelection(null);
     setActive({ lane: lane.key, bar, step: stepIndex });
+    if (!focused) {
+      cursorTo(bar, stepIndex);
+      return;
+    }
     const existing = hitAt(lane, bar, stepIndex);
     if (event.shiftKey) void write(lane, bar, stepIndex, { dynamic: "f", accent: true });
     else if (existing) void write(lane, bar, stepIndex, null);
@@ -754,6 +784,11 @@ function DrumGridPanel(props: PanelProps) {
     if (event.button !== 0 || !cell) return;
     const from = spotOf(cell);
     if (!from) return;
+    // Before the press moves the focus: had this tile the focus, and which tile had it.
+    const doc0 = root.ownerDocument;
+    pressed = { cell, focused: doc0.activeElement === cell, before: active() };
+    // Shift+press is a Shift+click (select from the focused tile), not the start of a drag.
+    if (event.shiftKey) return;
     dragged = false;
     const doc = root.ownerDocument;
     let last = from;
@@ -950,6 +985,8 @@ function DrumGridPanel(props: PanelProps) {
     else requestAnimationFrame(() => find()?.focus());
   }
 
+  /** Bound on the panel's root itself (not delegated), so it runs before the dock's Escape
+   * (which goes back to the score unless the event was used). */
   function onKeyDown(event: KeyboardEvent): void {
     if (event.key === "Escape") {
       event.preventDefault();
@@ -983,6 +1020,14 @@ function DrumGridPanel(props: PanelProps) {
     const stepIndex = Number(cell.dataset.step);
     const lane = lanes().find((l) => l.key === laneKey);
     if (!lane) return;
+    // Shift+Enter: a loud hit with an accent on the focused tile.
+    if (event.key === "Enter" && event.shiftKey && !event.ctrlKey && !event.altKey) {
+      event.preventDefault();
+      event.stopPropagation();
+      setSelection(null);
+      void write(lane, bar, stepIndex, { dynamic: "f", accent: true });
+      return;
+    }
     if (event.key === "PageUp" || event.key === "PageDown") {
       event.preventDefault();
       event.stopPropagation();
@@ -1071,7 +1116,7 @@ function DrumGridPanel(props: PanelProps) {
   const color = () => track()?.color ?? "var(--primary)";
 
   return (
-    <div class="drumgrid" ref={root} onKeyDown={onKeyDown} style={{ "--lane-color": color() }}>
+    <div class="drumgrid" ref={root} on:keydown={onKeyDown} style={{ "--lane-color": color() }}>
       <div class="drumgrid-toolbar">
         <Show when={drumTracks().length > 1}>
           <select
@@ -1122,7 +1167,7 @@ function DrumGridPanel(props: PanelProps) {
             />
           </Show>
         </Show>
-        <span class="drumgrid-hint">{m.drumGridVelocity()}</span>
+        <span class="drumgrid-hint" title={m.drumGridVelocity()}>{m.drumGridVelocity()}</span>
         <Show when={(grid()?.offGrid ?? 0) > 0}>
           <span class="drumgrid-warning">{m.drumGridOffGrid({ n: grid()!.offGrid })}</span>
         </Show>
