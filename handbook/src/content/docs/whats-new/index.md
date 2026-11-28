@@ -147,6 +147,8 @@ description: Changes in each version of Taktloft.
 - Fixed: the level meters of a mixer in its own window stayed lit to the top instead of showing
   the levels, and stood still while the Taktloft window was minimised or covered.
 - Fixed: on Windows, plugin windows opened behind the Taktloft window.
+- Fixed: on Windows, plugin windows stayed behind the Taktloft window when you came back to
+  Taktloft from another app.
 
 - A new look, the **Studio** layout: the song tabs in a title bar, a transport row with a round
   play button and a display of bar, tempo, time signature and key, and an icon rail that shows

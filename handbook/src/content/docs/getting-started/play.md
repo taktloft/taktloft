@@ -190,8 +190,10 @@ rack near the top of each strip in the [mixer](#mix-the-tracks):
   track's volume and pan.
 - **⋯** opens the full list of the channel's plugins, with **↑** and **↓** to move them by
   keyboard, and **Add plugin…**.
-- Plugin windows open separately from the Taktloft window, in front of it. Close one with its own close
-  button. <kbd>Esc</kbd> closes the search or the list; the focus goes back to the rack.
+- Plugin windows open separately from the Taktloft window, in front of it. On Windows they stay
+  in front of it: when you come back to Taktloft from another app, its plugin windows come back
+  too, and minimising Taktloft takes them along. Close one with its own close button.
+  <kbd>Esc</kbd> closes the search or the list; the focus goes back to the rack.
 
 The **Master effects** section of the Edit panel's **Song** tab has the same list for the master.
 

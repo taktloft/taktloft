@@ -1775,6 +1775,14 @@ fn main() -> ExitCode {
             let main = page_drag_and_drop(main).build()?;
             app_not_browser(&main);
             dropped_paths(&main);
+            // Plugin windows belong to the main window, so Windows keeps them in front of it
+            // and brings them back with it (#322). Closing the main window ends the app.
+            #[cfg(windows)]
+            if let Ok(hwnd) = main.hwnd() {
+                player::set_plugin_window_owner(Some(player::NativeWindowId(
+                    hwnd.0 as usize as u64,
+                )));
+            }
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
                 // `recent.txt` was the list before it remembered when a song was opened.

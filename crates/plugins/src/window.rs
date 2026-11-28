@@ -7,7 +7,31 @@
 //! the main window; plugin editors would still get their own native windows, created here.
 //! macOS (NSView) is not done: no Mac to test on (plan §18).
 
+use std::sync::atomic::{AtomicU64, Ordering};
+
 use crate::Error;
+
+/// The window that editor windows belong to, 0 for none (see [`set_owner`]).
+static OWNER: AtomicU64 = AtomicU64::new(0);
+
+/// Makes editor windows opened from now on belong to `owner`, the app's main window (issue
+/// #322). On Windows they become windows owned by it: Windows keeps them above the main
+/// window, brings them back when the main window comes to the front and minimises them with
+/// it. Elsewhere this does nothing yet.
+///
+/// The owner must outlive the editors or be the window whose closing ends the app: Windows
+/// destroys owned windows together with their owner.
+pub fn set_owner(owner: Option<WindowId>) {
+    OWNER.store(owner.map_or(0, |w| w.0), Ordering::Relaxed);
+}
+
+#[cfg_attr(not(windows), allow(dead_code))]
+fn owner() -> Option<WindowId> {
+    match OWNER.load(Ordering::Relaxed) {
+        0 => None,
+        w => Some(WindowId(w)),
+    }
+}
 
 /// Identifies a window across platforms (X11 window id or HWND).
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -271,7 +295,7 @@ mod win32 {
         WNDCLASSW, WS_MAXIMIZEBOX, WS_OVERLAPPEDWINDOW, WS_THICKFRAME,
     };
 
-    use super::{WindowEvent, WindowId};
+    use super::{WindowEvent, WindowId, owner};
     use crate::Error;
 
     thread_local! {
@@ -362,6 +386,9 @@ mod win32 {
                 }
                 let (w, h) = outer_size(width, height, resizable);
                 let title = wide(title);
+                // Owned by the main window, which may live on another thread: that is allowed
+                // for owners (not for parents) and doesn't join the threads' input.
+                let owner = owner().map_or(std::ptr::null_mut(), |w| w.0 as usize as HWND);
                 let hwnd = CreateWindowExW(
                     0,
                     class.as_ptr(),
@@ -371,7 +398,7 @@ mod win32 {
                     CW_USEDEFAULT,
                     w,
                     h,
-                    std::ptr::null_mut(),
+                    owner,
                     std::ptr::null_mut(),
                     instance,
                     std::ptr::null(),
