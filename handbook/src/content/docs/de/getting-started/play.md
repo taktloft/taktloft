@@ -36,10 +36,21 @@ dort.
 ### Scrollen beim Abspielen
 
 Während der Song spielt, kannst du überallhin scrollen: mit dem Mausrad, den Bildlaufleisten
-oder den Pfeiltasten. Die Ansicht bleibt dann, wo du sie hingestellt hast, und unten rechts
-über den Noten erscheint der Knopf **Wiedergabe folgen**. Ein Klick darauf springt zurück zur
-bernsteinfarbenen Linie, und die Ansicht scrollt wieder mit der Musik mit. Startest du das
-Abspielen neu, folgt die Ansicht ebenfalls wieder.
+oder den Pfeiltasten. Solange die bernsteinfarbene Linie in Reichweite bleibt, scrollt die
+Ansicht weiter mit der Musik mit:
+
+- In der horizontalen Ansicht hält Scrollen nach oben oder unten zu einem anderen Instrument
+  das Mitscrollen nie an. Nur seitliches Scrollen über die Linie hinaus tut das: vor sie, oder
+  so weit zurück, dass sie nahe am rechten Rand steht.
+- In der Seitenansicht kannst du innerhalb der Zeile scrollen, die gerade spielt, etwa nach
+  unten zu den Instrumenten am Ende einer hohen Zeile. Geht die Musik in die nächste Zeile,
+  geht die Ansicht mit und zeigt dort dieselben Instrumente. Erst wenn die spielende Zeile ganz
+  aus dem Bild gescrollt ist, hört das Mitscrollen auf.
+
+Hast du weggescrollt, bleibt die Ansicht, wo du sie hingestellt hast, und unten rechts über
+den Noten erscheint der Knopf **Wiedergabe folgen**. Ein Klick darauf oder <kbd>F</kbd> springt
+zurück zur bernsteinfarbenen Linie, und die Ansicht scrollt wieder mit der Musik mit. Startest
+du das Abspielen neu, folgt die Ansicht ebenfalls wieder.
 
 ## Üben
 

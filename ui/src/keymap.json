@@ -23,6 +23,7 @@
   {"id": "clearSelection", "context": "score", "keys": ["Escape"], "action": {"kind": "clearSelection"}, "docs": "/how-to/copy-and-paste/#select"},
   {"id": "loop", "context": "score", "keys": ["L"], "action": {"kind": "loop"}, "docs": "/getting-started/play/#loop-a-passage"},
   {"id": "toggleView", "context": "score", "keys": ["V"], "action": {"kind": "toggleView"}, "docs": "/getting-started/views/"},
+  {"id": "followPlayback", "context": "score", "keys": ["F"], "action": {"kind": "followPlayback"}, "docs": "/getting-started/play/#scroll-while-it-plays"},
   {"id": "open", "context": "score", "keys": ["Ctrl+O"], "action": {"kind": "open"}, "docs": "/getting-started/first-song/"},
   {"id": "save", "context": "score", "keys": ["Ctrl+S"], "action": {"kind": "save"}, "docs": "/how-to/save-and-restore/"},
   {"id": "saveAs", "context": "score", "keys": ["Ctrl+Shift+S"], "action": {"kind": "saveAs"}, "docs": "/how-to/save-and-restore/"},

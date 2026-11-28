@@ -202,9 +202,13 @@ export class ScoreView {
   playhead: number | null = null;
   /** The master bar playback is in (the page view finds the system from it). */
   playheadBar = 0;
-  /** Whether the view scrolls with the playhead. Any scroll by the user during playback turns
-   * it off (the "Follow playback" button and starting playback turn it on again). */
+  /** Whether the view scrolls with the playhead. A scroll by the user during playback that
+   * takes the view away from the playhead turns it off (the "Follow playback" button, its key
+   * and starting playback turn it on again). */
   following = true;
+  /** The system the page view followed last (issue #331): when the music reaches another,
+   * the camera moves on to it. */
+  private followedSystem: number | null = null;
   /** Called after each frame drawn (the scrollbars and the follow button show the camera). */
   private readonly cameraListeners = new Set<() => void>();
   /** The system width (staff spaces) the page view was last cut for. */
@@ -1415,14 +1419,21 @@ export class ScoreView {
   /** Playback is at `x` staff spaces from the start of the system of master bar `bar`. */
   setPlayhead(x: number, bar: number): void {
     // Playback (re)started: the view follows it again.
-    if (this.playhead === null) this.following = true;
+    if (this.playhead === null) {
+      this.following = true;
+      this.followedSystem = null;
+    }
     this.playhead = x;
     this.playheadBar = bar;
   }
 
-  /** The user scrolled: during playback the view stops following the playhead. */
+  /** The user scrolled (issue #331): during playback the view stops following the playhead
+   * only when the scroll took it away from the playhead, so that following would pull the
+   * camera back: in the horizontal view a sideways scroll past it (a scroll up or down to
+   * another instrument never does), in the page view a scroll that leaves the playing system
+   * out of view. */
   userScrolled(): void {
-    if (this.playhead === null || !this.following) return;
+    if (this.playhead === null || !this.following || !this.playheadAway()) return;
     this.following = false;
     this.requestDraw();
   }
@@ -1432,7 +1443,8 @@ export class ScoreView {
     this.following = true;
     if (this.playhead === null) return;
     if (this.isPage) {
-      this.y = Math.max(0, this.systemTop(this.systemOf(this.playheadBar)) - 3);
+      this.followedSystem = this.systemOf(this.playheadBar);
+      this.y = Math.max(0, this.systemTop(this.followedSystem) - 3);
       this.clampScroll();
     } else {
       this.x = this.playhead - this.widthInStaffSpaces * 0.2;
@@ -1451,20 +1463,39 @@ export class ScoreView {
     return this.playhead >= this.x && this.playhead <= this.x + this.widthInStaffSpaces;
   }
 
+  /** Whether following would move the camera to the playhead now: in the horizontal view
+   * when it is left of the view or past 85 % of its width, in the page view when the
+   * playing system is out of view. */
+  private playheadAway(): boolean {
+    if (this.playhead === null) return false;
+    if (this.isPage) return !this.playheadInView();
+    const width = this.widthInStaffSpaces;
+    return this.playhead > this.x + width * 0.85 || this.playhead < this.x;
+  }
+
   /** Scrolls so the playhead stays in view: when it nears the right edge (or is out of
    * view), it moves to a fifth of the width from the left. Not while the user has scrolled
    * away (`following` is off). */
   followPlayhead(): void {
     if (this.playhead === null || !this.following) return;
     if (this.isPage) {
-      // The playing system stays in view: when it leaves, it moves to near the top.
-      const top = this.systemTop(this.systemOf(this.playheadBar));
+      // When the music reaches another system and it isn't wholly in view, the camera moves
+      // on to it, as far into it as the user had scrolled into the last one (the same
+      // instruments stay in view in a system taller than the screen); a system that fits
+      // starts near the top. Inside a system the user's scrolling is left alone.
+      const system = this.systemOf(this.playheadBar);
+      const top = this.systemTop(system);
       const height = this.system?.height ?? 0;
-      if (top < this.y || top + height > this.y + this.canvas.clientHeight / this.scale) {
-        this.y = Math.max(0, top - 3);
-        this.clampScroll();
-        this.fetchMissing();
-      }
+      const visible = this.canvas.clientHeight / this.scale;
+      const previous = this.followedSystem;
+      const outside = top + height <= this.y || top >= this.y + visible;
+      if (system === previous && !outside) return;
+      this.followedSystem = system;
+      if (!outside && top >= this.y && top + height <= this.y + visible) return;
+      const into = previous === null || previous === system ? -3 : this.y - this.systemTop(previous);
+      this.y = Math.max(0, top + Math.min(Math.max(into, -3), Math.max(-3, height - visible + 3)));
+      this.clampScroll();
+      this.fetchMissing();
       return;
     }
     const width = this.widthInStaffSpaces;
@@ -2029,6 +2060,7 @@ export class ScoreView {
     if (mode === this.mode) return;
     const bar = this.anchorBar();
     this.mode = mode;
+    this.followedSystem = null;
     await this.restart(bar);
   }
 

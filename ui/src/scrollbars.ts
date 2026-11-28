@@ -4,7 +4,8 @@
 // The score's scrollbars (issue #91) and the "Follow playback" button (issue #109), drawn over
 // the canvas. They show the camera after every frame the view draws, so they cost nothing
 // extra per keystroke: no layout is read there, the thumb is placed with CSS from two numbers.
-// Any scroll the user makes with them during playback stops the view following the playhead.
+// A scroll the user makes with them during playback that takes the view away from the
+// playhead stops the view following it (issue #331).
 
 import { m } from "./i18n";
 import { setIconButton } from "./icon";
@@ -127,7 +128,8 @@ export function installScoreScrolling(view: ScoreView): void {
   const updateX = scrollbar(view, horizontal, "x", m.scrollSideways());
   const updateY = scrollbar(view, vertical, "y", m.scrollUpDown());
 
-  setIconButton(follow, "locate-fixed", m.followPlaybackTitle(), m.followPlayback());
+  // The tooltip names the key (main.ts sets it again when the user changes the keys).
+  setIconButton(follow, "locate-fixed", m.followPlayback(), m.followPlayback());
   follow.addEventListener("mousedown", (event) => event.preventDefault());
   follow.addEventListener("click", () => {
     view.followAgain();

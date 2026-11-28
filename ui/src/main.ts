@@ -178,6 +178,7 @@ function showShortcutTexts(): void {
   stopButton.title = m.stopTooltip({ key: keyOf("playOrStop") });
   loopButton.title = m.loopTooltip({ key: keyOf("loop") });
   pageViewButton.title = m.pageViewTooltip({ key: keyOf("toggleView") });
+  document.getElementById("follow-playback")!.title = m.followPlaybackTitle({ key: keyOf("followPlayback") });
   saveButton.title = m.saveTooltip({ key: keyOf("save") });
   saveAsButton.title = m.saveAsTooltip({ key: keyOf("saveAs") });
 }

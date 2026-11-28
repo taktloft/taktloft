@@ -43,9 +43,21 @@ Dragging to select doesn't jump.
 ### Scroll while it plays
 
 While the song plays you can scroll anywhere: with the mouse wheel, the scrollbars or the
-cursor keys. The view then stays where you put it, and a **Follow playback** button appears at
-the bottom right of the score. Click it to jump back to the amber line and scroll along with
-the music again. Starting playback again also follows it again.
+cursor keys. As long as the amber line stays in reach, the view keeps scrolling along with the
+music:
+
+- In the horizontal view, scrolling up or down to another instrument never stops it. Only
+  scrolling sideways past the amber line does: to before it, or so far back that it is near the
+  right edge.
+- In the page view, you can scroll within the line that plays, for example down to the
+  instruments at the bottom of a tall line. When the music goes on to the next line, the view
+  moves on with it and shows the same instruments there. Only scrolling so far that the line
+  that plays is out of view stops it.
+
+Once you scrolled away, the view stays where you put it, and a **Follow playback** button
+appears at the bottom right of the score. Click it or press <kbd>F</kbd> to jump back to the
+amber line and scroll along with the music again. Starting playback again also follows it
+again.
 
 ## Practise
 
