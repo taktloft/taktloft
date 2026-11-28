@@ -968,9 +968,8 @@ fn play(args: PlayArgs) -> Result<()> {
         None => Graph::new(tracks, Vec::new()),
     };
     println!(
-        "rendering on the audio thread + {} workers ({} at real-time priority)",
-        graph.workers(),
-        graph.realtime_workers()
+        "rendering on the audio thread + {} workers",
+        graph.workers()
     );
     let graph = match output {
         None => render_offline(graph, &args, sample_rate)?,
@@ -1132,6 +1131,8 @@ fn play_live(
     }
     let total = engine.stats().snapshot();
     let errors = engine.reported_errors();
+    let callback_realtime = engine.realtime();
+    let realtime_workers = engine.realtime_workers();
     let played = start.elapsed().as_secs_f64();
     let allocations = audio::audio_thread_allocations();
     let graph = engine.stop()?;
@@ -1140,6 +1141,14 @@ fn play_live(
     println!(
         "played {played:.1} s: {} callbacks of {}–{} frames",
         total.callbacks, total.min_frames, total.max_frames
+    );
+    println!(
+        "real-time priority: callback thread {}, {realtime_workers} workers",
+        match callback_realtime {
+            Some(true) => "yes",
+            Some(false) => "no (refused)",
+            None => "set by the driver",
+        }
     );
     println!(
         "DSP load: average {:.1} %, highest single callback {:.1} % of its buffer",

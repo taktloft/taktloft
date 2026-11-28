@@ -18,6 +18,7 @@ import { problemText } from "./editor";
 import { m } from "./i18n";
 import type { PanelDefinition, PanelProps } from "./shell/registry";
 import { whenIdle } from "./inspector/edit-sections";
+import { wheelDeltaY } from "./wheel";
 
 let api: EditorApi | null = null;
 
@@ -276,7 +277,8 @@ function DrumGridPanel(props: PanelProps) {
                                   title={hit() ? hit()!.dynamic : undefined}
                                   onClick={(event) => press(event, barIndex(), stepIndex, piece.index)}
                                   onWheel={(event) => {
-                                    if (louderBy(barIndex(), stepIndex, piece.index, event.deltaY < 0 ? 1 : -1)) event.preventDefault();
+                                    const step = wheelDeltaY(event);
+                                    if (step !== 0 && louderBy(barIndex(), stepIndex, piece.index, step < 0 ? 1 : -1)) event.preventDefault();
                                   }}
                                 />
                               );

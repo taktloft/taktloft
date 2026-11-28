@@ -68,6 +68,21 @@ await frame();
 check(await bar("y").isVisible(), `in a low window the horizontal view gets a vertical bar too (hidden before: ${fitsHeight})`);
 const [bx, by] = [await bar("x").boundingBox(), await bar("y").boundingBox()];
 check(bx.x + bx.width <= by.x + 0.5, "the two bars don't overlap in the corner");
+// Shift+wheel scrolls the staves up and down, however the webview reports it (#320): Chromium
+// and WebView2 keep the step in deltaY, WebKitGTK moves it to deltaX.
+for (const [how, deltaX, deltaY] of [["in deltaY (Chromium)", 0, 200], ["in deltaX (WebKitGTK)", 200, 0]]) {
+  await page.evaluate(() => window.taktloft.view.scrollTo(window.taktloft.view.x, 0));
+  await frame();
+  const before = await camera();
+  await page.evaluate(
+    ([deltaX, deltaY]) =>
+      document.getElementById("score").dispatchEvent(new WheelEvent("wheel", { deltaX, deltaY, shiftKey: true, bubbles: true, cancelable: true })),
+    [deltaX, deltaY],
+  );
+  await frame();
+  const after = await camera();
+  check(after.y > before.y && after.x === before.x, `Shift+wheel ${how} scrolls down, not sideways (${before.y.toFixed(1)} -> ${after.y.toFixed(1)})`);
+}
 await page.setViewportSize({ width: 1400, height: 900 });
 await sleep(300);
 await frame();

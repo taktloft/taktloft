@@ -174,6 +174,33 @@ had no late block, median 21 %). To check on Windows. Not measured yet:
 plugin chains (Surge XT → Dragonfly, whose spikes motivated this) and live output on Windows
 with ASIO.
 
+**Linux, 2026-11-28 (#321):** on a stock desktop a normal user has no RLIMIT_RTPRIO, so
+`SCHED_FIFO` was refused and nothing ran at real-time priority; the installed app also opened
+the device at cpal's default buffer, which PipeWire's ALSA bridge turned into 512 frames. In
+the VM, playing the demo song for a minute while scrolling the score gave 221 xruns and 484
+callbacks over their buffer (the app's own report on pause). Now:
+
+- On ALSA, with no buffer requested, the engine asks for **1024 frames** (PipeWire's default
+  quantum, 21 ms at 48 kHz), within the device's range. A buffer-size preference is #203.
+- Linux promotes threads itself (`crates/audio/src/realtime.rs`): `SCHED_FIFO` priority 10,
+  else **rtkit** over the system bus (`MakeThreadRealtime`, `SCHED_RR`), with `dbus` 0.9, the
+  crate Tauri already links on Linux. rtkit wants RLIMIT_RTTIME at most its `RTTimeUSecMax`
+  (200 ms), so we lower it to that, as PipeWire's client library does; a real-time thread that
+  runs that long without blocking gets SIGXCPU. `audio_thread_priority` is now used on Windows
+  and macOS only: its own rtkit path would lower the soft limit to one buffer (21–50 ms).
+- On Linux the promotion happens only when a graph plays on a device (`Engine::start`): the
+  main thread promotes the workers by thread id, and a short-lived helper promotes cpal's
+  callback thread once the first callback has published its id, so the callback never waits
+  on D-Bus. Workers that promoted themselves at start made a test run's busy threads real-time;
+  they starved rtkit's watchdog, which demoted every real-time thread on the machine
+  (PipeWire's too) and refused new ones for five minutes.
+- `Engine::realtime()` and `Engine::realtime_workers()` report the result; `audiocheck`
+  prints both, and a refusal shows up as "real-time scheduling refused" in the reported
+  errors.
+- Same VM, same minute: **5 xruns**, 65 callbacks over their buffer, every audio thread at
+  `SCHED_RR` 10. Not zero: some blocks still take longer than 21 ms there (a VM with software
+  rendering); a real desktop is still to be checked (owner check #248).
+
 ## Plugin inserts (M1, 2026-11-17)
 
 `crates/player/src/inserts.rs` and `catalog.rs`; UI in `ui/src/inserts.tsx`.
@@ -235,8 +262,8 @@ with ASIO.
 
 - **Parallel processing** is in (above), workers at real-time priority where the system allows
   it. Still to do: the Windows measurement with plugin chains and ASIO (does MMCSS take?),
-  staggered plugin start-up, reverbs on buses. Linux users need RLIMIT_RTPRIO (the handbook
-  says so once the app plays audio).
+  staggered plugin start-up, reverbs on buses. On Linux rtkit grants it on a stock desktop
+  (#321; handbook, install page).
 - **First process call**: plugins take about twice a 128-frame block on their first call. The
   engine should run that call (and anything else that warms them up) before the transport
   starts, so it never lands inside playback.
@@ -248,8 +275,8 @@ with ASIO.
   background; cache the decoded SF2 on disk after the first run; or ship the SF2 (~200 MB).
 - **Test plugins in the repository**: a small CLAP and VST3 plugin built from our own source
   would let CI test the host on every push without third-party binaries.
-- **Linux**: try cpal's `pipewire` backend (needs `libpipewire-0.3-dev` and libclang) and the
-  `realtime` feature (real-time priority via RLIMIT_RTPRIO).
+- **Linux**: try cpal's `pipewire` backend (needs `libpipewire-0.3-dev` and libclang). cpal's
+  `realtime` feature only tries `SCHED_FIFO`; our own promotion (above) covers its thread.
 - **Rough edges kept for now**: the CLAP log callback prints from whatever thread calls it;
   VST3 `resizeView` is applied on the next main-loop turn rather than inside the call; plugin
   libraries are never unloaded.

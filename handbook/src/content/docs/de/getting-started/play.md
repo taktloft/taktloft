@@ -134,8 +134,9 @@ DAW wie Studio One. Von oben nach unten hat ein Kanalzug:
   können gleichzeitig auf Solo stehen. Eine Spur, die stumm und auf Solo ist, ist zu hören. Das
   Metronom bleibt von Solo unberührt.
 - Den **Fader**, die Lautstärke der Spur von −∞ bis +6 dB, mit aufgedruckter Skala. Wie an einem
-  echten Pult liegt der größte Teil seines Wegs zwischen −20 und +6 dB. Zieh ihn; halte beim
-  Ziehen <kbd>Umschalt</kbd> oder <kbd>Strg</kbd> gedrückt für feine Schritte. Bei fokussiertem
+  echten Pult liegt der größte Teil seines Wegs zwischen −20 und +6 dB. Zieh ihn; ein Klick
+  woanders auf seine Bahn setzt ihn zuerst dorthin. Halte beim Ziehen <kbd>Umschalt</kbd> oder
+  <kbd>Strg</kbd> gedrückt für feine Schritte. Bei fokussiertem
   Fader bewegen <kbd>↑</kbd> und <kbd>↓</kbd> ihn um ein halbes Dezibel (<kbd>Umschalt</kbd>: ein
   Zehntel), <kbd>Bild&nbsp;↑</kbd> und <kbd>Bild&nbsp;↓</kbd> um drei, <kbd>Pos1</kbd> geht auf
   +6 dB und <kbd>Ende</kbd> auf −∞. Ein Doppelklick bringt ihn auf 0 dB zurück.

@@ -7,6 +7,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Linux: playback without dropouts.** Taktloft now plays in blocks of 1024 frames and gets
+  real-time priority for its audio threads through rtkit, which most desktops run; before, it
+  used a block size PipeWire couldn't keep up with and ran at normal priority, so playback
+  stuttered ([Sound on Linux](/getting-started/install/#linux)).
+- **Linux: the mixer's faders can be dragged again**; before, a click set them to −∞ and they
+  didn't follow the mouse ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
+- **Linux: <kbd>Shift</kbd>+wheel scrolls the score up and down** in the horizontal view, as on
+  Windows ([Scrolling](/getting-started/views/#scrolling)).
 - **Playback follows your clicks**: a click on a note in the score or on a bar in the track
   overview while the song plays goes on playing from there, and Stop comes back there
   ([Jump while it plays](/getting-started/play/#jump-while-it-plays)).

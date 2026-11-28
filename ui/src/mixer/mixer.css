@@ -191,49 +191,39 @@
   line-height: 1;
 }
 
+/* Not a range input (#319): a slot and a thumb, placed by --p (0 at the bottom, 1 at the top)
+   like the scale's marks. */
 .fader-input {
-  appearance: none;
-  writing-mode: vertical-lr;
-  direction: rtl;
+  position: relative;
   width: 22px;
   height: 100%;
-  margin: 0;
-  padding: 0;
-  background: transparent;
   cursor: pointer;
+  touch-action: none;
 }
 
-.fader-input::-webkit-slider-runnable-track {
+.fader-slot {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 8px;
   width: 6px;
   border-radius: 3px;
   background: var(--fader-slot);
 }
 
-.fader-input::-webkit-slider-thumb {
-  appearance: none;
+.fader-thumb {
+  position: absolute;
+  left: 0;
+  bottom: calc(var(--p) * (100% - 14px));
+  box-sizing: border-box;
   width: 22px;
   height: 14px;
-  margin-left: -8px;
   border: 1px solid var(--strip-edge);
   border-radius: 2px;
   background:
     linear-gradient(var(--fader-cap-line), var(--fader-cap-line)) center / 100% 2px no-repeat,
     var(--fader-cap);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-}
-
-.fader-input::-moz-range-track {
-  width: 6px;
-  border-radius: 3px;
-  background: var(--fader-slot);
-}
-
-.fader-input::-moz-range-thumb {
-  width: 22px;
-  height: 14px;
-  border: 1px solid var(--strip-edge);
-  border-radius: 2px;
-  background: var(--fader-cap);
 }
 
 .meter {
@@ -536,7 +526,6 @@
   cursor: help;
 }
 
-.knob.automated .knob-arc,
-.fader.automated .fader-input {
+.knob.automated .knob-arc {
   accent-color: var(--primary);
 }

@@ -1359,6 +1359,7 @@ impl Player {
         self.release_engine();
         let started = Instant::now();
         let output = Output::open(&self.request)?;
+        eprintln!("audio output: {}", output.description());
         self.times.device = started.elapsed();
         let started = Instant::now();
         let sample_rate = output.sample_rate();

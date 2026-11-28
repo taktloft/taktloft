@@ -24,8 +24,8 @@ By hand: `cd ui && npm ci && npm run build && cd ..`, then
 `cargo build --release -p taktloft-desktop`.
 
 Linux needs WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali:
-`libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`, plus `libasound2-dev` for the
-workspace). Windows needs the MSVC build tools and the WebView2 runtime, which comes with
+`libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`, plus `libasound2-dev
+libdbus-1-dev` for the workspace's audio engine). Windows needs the MSVC build tools and the WebView2 runtime, which comes with
 Windows 10 and 11. CI builds the Windows app when the CI workflow is started by hand (Actions →
 CI → Run workflow; artifact `windows-test-tools`, together with `layoutbench`, `docbench`,
 `gpstat` and `tonecheck`).

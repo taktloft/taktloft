@@ -19,8 +19,9 @@ cargo build --release -p audiocheck
 ./target/release/audiocheck play --soundfont MuseScore_General.sf3 --song song.gp --offline --wav out.wav
 ```
 
-On Linux, building needs the ALSA development package (`libasound2-dev` on Debian/Ubuntu/Kali,
-`alsa-lib-devel` on Fedora).
+On Linux, building needs the ALSA and D-Bus development packages (`libasound2-dev
+libdbus-1-dev` on Debian/Ubuntu/Kali, `alsa-lib-devel dbus-devel` on Fedora); D-Bus asks rtkit
+for real-time priority. A live run prints whether the callback thread and the workers got it.
 
 ## `devices`
 

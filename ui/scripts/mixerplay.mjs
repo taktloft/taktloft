@@ -101,7 +101,7 @@ const layout = () =>
       return {
         meter: canvas ? canvas.getBoundingClientRect().width : null,
         spill: row.scrollWidth - row.clientWidth,
-        reachable: hit?.classList.contains("fader-input") && strip.contains(hit),
+        reachable: !!hit?.closest(".fader-input") && strip.contains(hit),
       };
     }),
   );
@@ -130,7 +130,7 @@ async function progress(bars) {
   return false;
 }
 
-const faderValue = (track) => page.locator(`.track-strip[data-track="${track}"] .fader-input`).inputValue();
+const faderValue = (track) => page.locator(`.track-strip[data-track="${track}"] .fader-input`).getAttribute("aria-valuenow");
 {
   const a = await faderValue(0);
   const moved = await progress(0.5);
