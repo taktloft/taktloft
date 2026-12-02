@@ -317,7 +317,7 @@ function DrumGridPanel(props: PanelProps) {
       const found = index === null ? null : await api.inspectTrackBar(index, 0);
       const drums = found?.track?.instrument.kind === "drums" ? found.track : null;
       const next = drums
-        ? await api.drumGrid({ track: drums.id, voice: 0, firstBar: 0, bars: 1_000_000, step: step() })
+        ? await api.drumGrid({ track: drums.id, firstBar: 0, bars: 1_000_000, step: step() })
         : null;
       if (mine !== generation) return;
       // The cells are made anew: a cell that had the focus gives it to its successor.
@@ -582,8 +582,9 @@ function DrumGridPanel(props: PanelProps) {
       return;
     }
     let steps = 0;
-    if (own && at.voice === 0) {
-      const beats = g.beats.filter((b) => b.bar === k);
+    if (own) {
+      // The cursor's own voice (#312): a cursor in voice 2 stands on its beat too.
+      const beats = g.beats.filter((b) => b.bar === k && b.voice === at.voice);
       steps = at.beat === null ? (beats.at(-1)?.end ?? 0) : (beats.find((b) => b.id === at.beat)?.start ?? 0);
     }
     const x = xOf(k, steps);
@@ -632,7 +633,8 @@ function DrumGridPanel(props: PanelProps) {
     const g = grid();
     const index = shown();
     if (!api || !g || index === null || !g.bars[k]) return;
-    const beats = g.beats.filter((b) => b.bar === k);
+    // The score's cursor goes into voice 1 (goToBeat).
+    const beats = g.beats.filter((b) => b.bar === k && b.voice === 0);
     const beat = beats.find((b) => b.start <= steps + 1e-9 && steps < b.end - 1e-9) ?? null;
     api.goToBeat(index, g.bars[k].index, g.bars[k].id, beat?.id ?? null);
   }
@@ -647,7 +649,6 @@ function DrumGridPanel(props: PanelProps) {
     try {
       await api.setDrumHit({
         track: t.id,
-        voice: 0,
         bar: g.bars[bar].id,
         step: step(),
         index: stepIndex,
@@ -868,7 +869,6 @@ function DrumGridPanel(props: PanelProps) {
     try {
       await api.writeDrumHits({
         track: t.id,
-        voice: 0,
         step: step(),
         hits: hits.map(({ at, lane, hit }) => {
           const where = fromAt(at);

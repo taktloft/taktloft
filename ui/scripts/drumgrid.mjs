@@ -53,6 +53,12 @@ const standard = ["Crash 1", "Crash 2", "Ride", "Ride bell", "Hi-hat", "High tom
 const names = await laneNames();
 check("the standard kit's lanes come first, top to bottom as on a drum set", standard.every((n, k) => names[k] === n), names);
 check("no other lanes without hits", names.length === standard.length, names);
+// The demo's kicks are in voice 2 (#312): the Kick lane shows them.
+{
+  const kickLane = await page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: /^Kick$/ }) }).getAttribute("data-lane");
+  const kicks = await page.locator(`.drumgrid-cell[data-lane="${kickLane}"][data-bar="0"][aria-pressed="true"]`).count();
+  check("the Kick lane shows the demo's kicks from voice 2", kicks > 0, { kickLane, kicks });
+}
 const scroller = page.locator(".drumgrid-scroll");
 const barNumbers = () => page.locator(".drumgrid-bar-number").allTextContents();
 await scroller.evaluate((e) => (e.scrollLeft = e.scrollWidth));
@@ -120,7 +126,7 @@ check("undo takes the hit and the new sound back", (await kitSize()) === before)
 
 const savedLanes = () => page.evaluate(async (t) => {
   const track = (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track;
-  return (await window.taktloft.editorApi.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1, step: [1, 16] })).lanes;
+  return (await window.taktloft.editorApi.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] })).lanes;
 }, drum);
 check("no lanes saved with the demo's drums", (await savedLanes()) === null);
 
@@ -216,7 +222,7 @@ check("Shift+wheel scrolls up and down", down[0] === sideways[0] && (down[1] > 0
 const hitsOf = () => page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;
   const track = (await api.inspectTrackBar(t, 0)).track;
-  return (await api.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1e6, step: [1, 16] })).hits.map((h) => `${h.bar}:${h.step}:${h.piece}`);
+  return (await api.drumGrid({ track: track.id, firstBar: 0, bars: 1e6, step: [1, 16] })).hits.map((h) => `${h.bar}:${h.step}:${h.piece}`);
 }, drum);
 const inBar = (hits, bar, pieces) => hits.filter((h) => h.startsWith(`${bar}:`) && pieces.includes(Number(h.split(":")[2]))).map((h) => h.slice(h.indexOf(":") + 1)).sort().join();
 await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
@@ -332,8 +338,8 @@ await page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;
   const track = (await api.inspectTrackBar(t, 0)).track;
   const kick35 = track.drumPieces.findIndex((p) => p.midi === 35);
-  const g = await api.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1, step: [1, 16] });
-  await api.setDrumHit({ track: track.id, voice: 0, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } });
+  const g = await api.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] });
+  await api.setDrumHit({ track: track.id, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } });
 }, both[1]);
 await settle();
 await scroller.evaluate((e) => (e.scrollLeft = 0));

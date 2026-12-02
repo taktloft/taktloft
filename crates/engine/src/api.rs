@@ -484,8 +484,6 @@ where
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridRequest {
     pub track: IdText,
-    #[serde(default)]
-    pub voice: u8,
     pub first_bar: usize,
     pub bars: usize,
     /// The grid step in whole notes: `[1, 16]`.
@@ -503,8 +501,6 @@ pub struct HitSet {
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridSet {
     pub track: IdText,
-    #[serde(default)]
-    pub voice: u8,
     pub bar: IdText,
     pub step: [u32; 2],
     pub index: u32,
@@ -523,13 +519,11 @@ pub struct DrumGridSet {
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridWrite {
     pub track: IdText,
-    #[serde(default)]
-    pub voice: u8,
     pub step: [u32; 2],
     pub hits: Vec<HitWrite>,
 }
 
-/// One hit of a [`DrumGridWrite`]: as [`DrumGridSet`], without track, voice and step.
+/// One hit of a [`DrumGridWrite`]: as [`DrumGridSet`], without track and step.
 #[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct HitWrite {

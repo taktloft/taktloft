@@ -87,8 +87,12 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 - **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
   1/24. Hits that are not on the chosen grid (a triplet on a sixteenth grid) are not shown; the
   panel counts them.
-- The grid shows voice 1 of the drum staff. Hits in other voices (often the kick, written with
-  stems down) are not shown yet ([#312](https://github.com/strassan/taktloft/issues/312)).
+- The grid shows the hits of **every voice** of the drum staff: drums are usually written in
+  two voices, the hands with stems up (voice 1) and the feet with stems down (voice 2).
+  Clearing a hit takes it out of whichever voice has it. A new hit goes into the voice the song
+  already uses most for that sound; a sound the song doesn't use yet goes where the song puts
+  the sounds played the same way (feet: the kicks and the pedal hi-hat; hands: everything
+  else), and in an empty drum track the feet go into voice 2, the hands into voice 1.
 
 A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
 next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
