@@ -173,6 +173,8 @@ export interface BeatsJson {
   /** The ghost rest at the end slot (issue #333): not in the song yet; Enter adds it. */
   ghost?: boolean;
   duration: Tri<DurationJson>;
+  /** Each duration of the beats once (issue #315). */
+  durations?: DurationJson[];
   dynamic: Tri<DynamicName>;
   rest: Tri<boolean>;
   tremoloPicking: Tri<number>;

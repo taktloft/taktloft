@@ -11,7 +11,7 @@
 // (inspector/note-tab.tsx) and the focus layout's edit bar (shell/focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
-import type { Changes, Inspection, Tri } from "../api";
+import type { Changes, DurationJson, Inspection, Tri } from "../api";
 import type { EditorHandle } from "../editor";
 import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
@@ -100,7 +100,16 @@ const tri = <T,>(value: Tri<T> | undefined, test: (v: T) => boolean): Tri<boolea
 
 const beats = (d: Inspection) => d.beats ?? undefined;
 const notes = (d: Inspection) => d.notes ?? undefined;
-const duration = (d: Inspection) => beats(d)?.duration;
+/** All, none or some of the beats' durations pass a test (issue #315): a selection of quarters
+ *  and eighths shows those two values as mixed and leaves the dots and tuplets off. */
+const duration = (d: Inspection, test: (v: DurationJson) => boolean): Tri<boolean> | undefined => {
+  const b = beats(d);
+  if (!b) return undefined;
+  const all = b.durations ?? (b.duration === "mixed" ? undefined : [b.duration]);
+  if (!all) return "mixed";
+  const hits = all.filter(test).length;
+  return hits === 0 ? false : hits === all.length ? true : "mixed";
+};
 
 const NOTE_VALUES = ["whole", "half", "quarter", "eighth", "sixteenth", "thirtySecond", "sixtyFourth"] as const;
 
@@ -108,7 +117,7 @@ const value = (label: () => string, glyph: string, c: number): Item => ({
   label,
   glyph,
   run: { code: "SetNoteValue", c },
-  state: (d) => tri(duration(d), (v) => v.value === NOTE_VALUES[c - 2]),
+  state: (d) => duration(d, (v) => v.value === NOTE_VALUES[c - 2]),
 });
 
 /** A note effect that is on or off. */
@@ -126,11 +135,11 @@ const durations: Item[] = [
   value(() => m.paletteValueSixteenth(), "", 6),
   value(() => m.paletteValueThirtySecond(), "", 7),
   value(() => m.paletteValueSixtyFourth(), "", 8),
-  { label: () => m.cmdDot(), text: () => "•", run: "dot", state: (d) => tri(duration(d), (v) => v.dots === 1) },
-  { label: () => m.paletteDoubleDot(), text: () => "••", run: { code: "ToggleDoubleDot" }, state: (d) => tri(duration(d), (v) => v.dots === 2) },
-  { label: () => m.cmdTriplet(), text: () => "3", run: "triplet", state: (d) => tri(duration(d), (v) => v.tuplet?.[0] === 3) },
-  { label: () => m.paletteQuintuplet(), text: () => "5", run: { code: "ToggleTuplet", a: 5, b: 4 }, state: (d) => tri(duration(d), (v) => v.tuplet?.[0] === 5) },
-  { label: () => m.paletteSeptuplet(), text: () => "7", run: { code: "ToggleTuplet", a: 7, b: 4 }, state: (d) => tri(duration(d), (v) => v.tuplet?.[0] === 7) },
+  { label: () => m.cmdDot(), text: () => "•", run: "dot", state: (d) => duration(d, (v) => v.dots === 1) },
+  { label: () => m.paletteDoubleDot(), text: () => "••", run: { code: "ToggleDoubleDot" }, state: (d) => duration(d, (v) => v.dots === 2) },
+  { label: () => m.cmdTriplet(), text: () => "3", run: "triplet", state: (d) => duration(d, (v) => v.tuplet?.[0] === 3) },
+  { label: () => m.paletteQuintuplet(), text: () => "5", run: { code: "ToggleTuplet", a: 5, b: 4 }, state: (d) => duration(d, (v) => v.tuplet?.[0] === 5) },
+  { label: () => m.paletteSeptuplet(), text: () => "7", run: { code: "ToggleTuplet", a: 7, b: 4 }, state: (d) => duration(d, (v) => v.tuplet?.[0] === 7) },
   { label: () => m.cmdRest(), glyph: "", run: "rest", state: (d) => tri(beats(d)?.rest, (v) => v) },
   // The tie as a sign: no word for it fits a seventh of the panel in every language.
   { label: () => m.cmdTie(), text: () => "⌒", run: "tie", state: (d) => tri(notes(d)?.tied, (v) => v) },
