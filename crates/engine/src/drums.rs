@@ -99,6 +99,88 @@ fn voice_beats(bar: &model::Bar, voice: u8) -> Vec<(Rational, Beat)> {
         .unwrap_or_default()
 }
 
+/// The voice slots a bar has, in order.
+fn voice_slots(bar: &model::Bar) -> Vec<u8> {
+    let mut slots: Vec<u8> = bar.voices.iter().map(|v| v.slot).collect();
+    slots.sort_unstable();
+    slots.dedup();
+    slots
+}
+
+/// The voice that holds a hit of `piece` at `at` (issue #312: the grid shows every voice).
+fn voice_with_hit(bar: &model::Bar, piece: u16, at: Rational) -> Option<u8> {
+    voice_slots(bar).into_iter().find(|&slot| {
+        voice_beats(bar, slot).iter().any(|(onset, b)| {
+            *onset == at
+                && b.grace.is_none()
+                && b.notes
+                    .iter()
+                    .any(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece))
+        })
+    })
+}
+
+/// General MIDI sounds played with the feet: the kicks and the pedal hi-hat.
+fn is_foot(midi: u8) -> bool {
+    matches!(midi, 35 | 36 | 44)
+}
+
+/// Where new hits go (issue #312): a sound goes into the voice the track already uses most
+/// for it; a sound the track doesn't use yet goes where the track puts most of the sounds of
+/// its kind (feet: kicks and pedal hi-hat; hands: the rest), and in an empty track feet go
+/// into voice 2, hands into voice 1.
+struct VoiceChoice {
+    /// Notes per (piece, slot).
+    pieces: Vec<((u16, u8), usize)>,
+    /// Notes per (foot, slot).
+    kinds: Vec<((bool, u8), usize)>,
+}
+
+impl VoiceChoice {
+    fn of(score: &Score, staff: &model::Staff, kit: &[model::DrumPiece]) -> Self {
+        let mut pieces: Vec<((u16, u8), usize)> = Vec::new();
+        let mut kinds: Vec<((bool, u8), usize)> = Vec::new();
+        fn bump<K: PartialEq>(list: &mut Vec<(K, usize)>, key: K) {
+            match list.iter_mut().find(|(k, _)| *k == key) {
+                Some((_, n)) => *n += 1,
+                None => list.push((key, 1)),
+            }
+        }
+        for entry in score.staff_timeline(staff) {
+            for voice in &entry.bar.voices {
+                for beat in &voice.beats {
+                    for note in &beat.notes {
+                        if let NotePitch::Drum { piece } = note.pitch {
+                            bump(&mut pieces, (piece, voice.slot));
+                            let foot = kit
+                                .get(usize::from(piece))
+                                .is_some_and(|p| is_foot(p.midi_note));
+                            bump(&mut kinds, (foot, voice.slot));
+                        }
+                    }
+                }
+            }
+        }
+        VoiceChoice { pieces, kinds }
+    }
+
+    /// The voice for a new hit of `piece` (a General MIDI sound `midi`).
+    fn voice_for(&self, piece: Option<u16>, midi: u8) -> u8 {
+        fn most<K: PartialEq + Copy>(list: &[((K, u8), usize)], key: K) -> Option<u8> {
+            list.iter()
+                .filter(|((k, _), _)| *k == key)
+                // The most notes; on a tie the lower voice.
+                .max_by(|((_, a), n), ((_, b), m)| n.cmp(m).then(b.cmp(a)))
+                .map(|((_, slot), _)| *slot)
+        }
+        let foot = is_foot(midi);
+        piece
+            .and_then(|p| most(&self.pieces, p))
+            .or_else(|| most(&self.kinds, foot))
+            .unwrap_or(if foot { 1 } else { 0 })
+    }
+}
+
 fn velocity(beat: &Beat, note: &Note) -> Dynamic {
     note.effects.dynamic.unwrap_or(beat.dynamic)
 }
@@ -206,7 +288,11 @@ impl Engine {
                 "timeSignature": [entry.time_signature.numerator, entry.time_signature.denominator],
                 "local": entry.region.is_some(),
             }));
-            for (onset, beat) in voice_beats(entry.bar, request.voice) {
+            for (slot, (onset, beat)) in voice_slots(entry.bar).into_iter().flat_map(|slot| {
+                voice_beats(entry.bar, slot)
+                    .into_iter()
+                    .map(move |b| (slot, b))
+            }) {
                 if beat.grace.is_some() {
                     continue;
                 }
@@ -215,6 +301,7 @@ impl Engine {
                 };
                 beat_list.push(json!({
                     "bar": k,
+                    "voice": slot,
                     "id": beat.id.to_string(),
                     "start": steps(onset),
                     "end": steps(onset + beat.bar_fill()),
@@ -228,6 +315,7 @@ impl Engine {
                             "bar": k,
                             "step": at,
                             "piece": piece,
+                            "voice": slot,
                             "dynamic": dynamic_name(velocity(&beat, note)),
                             "accent": note.effects.accent_flags
                                 & (articulation::ACCENT | articulation::HEAVY_ACCENT) != 0,
@@ -295,16 +383,33 @@ impl Engine {
             .into_iter()
             .find(|entry| entry.id == bar_id)
             .ok_or(crate::not_found("bar", bar_id))?;
-        let beats = voice_beats(entry.bar, request.voice);
         let length = entry.time_signature.bar_length();
         let at = Rational::new(i64::from(request.index), 1) * step;
         if at >= length {
             return Err(Error::Request("that step is outside the bar".into()));
         }
+        let kit = &score
+            .tracks
+            .iter()
+            .find(|t| t.id == track_id)
+            .ok_or(crate::not_found("track", track_id))?
+            .instrument
+            .drum_pieces;
+        // The voice that has the hit, else the one new hits of the sound go into (#312).
+        let slot = match request.add_piece {
+            Some(midi) => VoiceChoice::of(score, staff, kit).voice_for(None, midi),
+            None => voice_with_hit(entry.bar, request.piece, at).unwrap_or_else(|| {
+                let midi = kit
+                    .get(usize::from(request.piece))
+                    .map_or(0, |p| p.midi_note);
+                VoiceChoice::of(score, staff, kit).voice_for(Some(request.piece), midi)
+            }),
+        };
+        let beats = voice_beats(entry.bar, slot);
         let voice = VoiceRef {
             staff: staff_id,
             bar: bar_id,
-            voice: request.voice,
+            voice: slot,
         };
         // A sound the kit lacks joins it, in the same undo step as the hit.
         let added = match request.add_piece {
@@ -413,7 +518,17 @@ impl Engine {
                 .transpose()?;
             writes.push((item.bar.id()?, item.index, item.piece, hit, item.add_piece));
         }
-        let voice_slot = request.voice;
+        // Where new hits go is decided on the song before this write (#312).
+        let choice = {
+            let score = self.document.score();
+            let staff = drum_staff(score, track_id)?;
+            let kit = score
+                .tracks
+                .iter()
+                .find(|t| t.id == track_id)
+                .map_or(&[][..], |t| &t.instrument.drum_pieces[..]);
+            VoiceChoice::of(score, staff, kit)
+        };
         let result = self.document.group(|doc| {
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
@@ -430,17 +545,15 @@ impl Engine {
                 else {
                     continue;
                 };
-                let beats = voice_beats(entry.bar, voice_slot);
                 let length = entry.time_signature.bar_length();
                 let at = Rational::new(i64::from(index), 1) * step;
                 if at >= length {
                     continue;
                 }
-                let voice = VoiceRef {
-                    staff: staff_id,
-                    bar: bar_id,
-                    voice: voice_slot,
+                let Some(track) = score.tracks.iter().find(|t| t.id == track_id) else {
+                    continue;
                 };
+                let kit = &track.instrument.drum_pieces;
                 // A new sound: its piece if this write added it already, else the next index.
                 let mut new_sound = None;
                 let piece = match add_piece {
@@ -451,13 +564,26 @@ impl Engine {
                             if hit.is_none() || model::drums::gm_piece_for(midi).is_none() {
                                 continue;
                             }
-                            let track = score.tracks.iter().find(|t| t.id == track_id);
-                            let Some(track) = track else { continue };
-                            let k = track.instrument.drum_pieces.len() as u16;
+                            let k = kit.len() as u16;
                             new_sound = Some((midi, k));
                             k
                         }
                     },
+                };
+                let slot = match (new_sound, add_piece) {
+                    (Some((midi, _)), _) => choice.voice_for(None, midi),
+                    (None, Some(midi)) => voice_with_hit(entry.bar, piece, at)
+                        .unwrap_or_else(|| choice.voice_for(None, midi)),
+                    (None, None) => voice_with_hit(entry.bar, piece, at).unwrap_or_else(|| {
+                        let midi = kit.get(usize::from(piece)).map_or(0, |p| p.midi_note);
+                        choice.voice_for(Some(piece), midi)
+                    }),
+                };
+                let beats = voice_beats(entry.bar, slot);
+                let voice = VoiceRef {
+                    staff: staff_id,
+                    bar: bar_id,
+                    voice: slot,
                 };
                 match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
                     Ok(()) => {}
