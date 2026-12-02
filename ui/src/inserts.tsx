@@ -14,6 +14,7 @@
 import "./inserts.css";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { m } from "./i18n";
+import { watchPluginWindows } from "./pluginwindows";
 import type { InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./transport";
 
 const NO_INSERTS: InsertState = { max: 8, missing: [], master: [], tracks: [] };
@@ -37,7 +38,14 @@ export interface InsertsController {
 }
 
 export function createInsertsController(transport: Transport): InsertsController {
-  const [state, setState] = createSignal<InsertState>(NO_INSERTS);
+  const [state, setLoaded] = createSignal<InsertState>(NO_INSERTS);
+  // A window closed by its own close button (#318) is noticed while one is open.
+  const windows = watchPluginWindows(() => void refresh());
+  onCleanup(() => windows.dispose());
+  const setState = (next: InsertState) => {
+    setLoaded(next);
+    windows.update([next.master, ...next.tracks].some((list) => list.some((insert) => insert.editorOpen)));
+  };
   const [plugins, setPlugins] = createSignal<PluginList>(NO_PLUGINS);
   const [problem, setProblem] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal<string | null>(null);

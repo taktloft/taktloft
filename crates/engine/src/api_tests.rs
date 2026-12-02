@@ -111,6 +111,16 @@ fn a_mixed_selection_says_mixed_where_values_differ() {
     } else {
         assert_eq!(info["beats"]["duration"], "mixed");
     }
+    // Each duration once (issue #315): the tiles judge value, dots and tuplets on their own.
+    let mut distinct = Vec::new();
+    for b in beats {
+        if !distinct.contains(&b.duration) {
+            distinct.push(b.duration);
+        }
+    }
+    let listed = info["beats"]["durations"].as_array().unwrap();
+    assert_eq!(listed.len(), distinct.len());
+    assert_eq!(all_same, listed.len() == 1);
     // Every beat is not a rest and not all are rests in the demo's first bar.
     assert_ne!(info["beats"]["rest"], Value::Null);
 }
