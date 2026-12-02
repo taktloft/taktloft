@@ -185,10 +185,24 @@ fn stroke_name(stroke: Option<Stroke>) -> Value {
     }
 }
 
+/// Each value once, in the order first seen.
+fn distinct<I: IntoIterator<Item = Value>>(items: I) -> Value {
+    let mut out: Vec<Value> = Vec::new();
+    for v in items {
+        if !out.contains(&v) {
+            out.push(v);
+        }
+    }
+    Value::Array(out)
+}
+
 fn beats_json(beats: &[Beat]) -> Value {
     json!({
         "count": beats.len(),
         "duration": tri(beats.iter().map(|b| duration_json(b.duration))),
+        // Each duration once, so every tile (value, dot, tuplet) can tell all, none or some
+        // apart on its own when the durations differ (issue #315).
+        "durations": distinct(beats.iter().map(|b| duration_json(b.duration))),
         "dynamic": tri(beats.iter().map(|b| json!(dynamic_name(b.dynamic)))),
         "rest": tri(beats.iter().map(|b| json!(b.is_rest()))),
         "tremoloPicking": tri(beats.iter().map(|b| json!(b.marks.tremolo_picking))),

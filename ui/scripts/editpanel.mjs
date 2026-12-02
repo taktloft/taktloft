@@ -84,6 +84,21 @@ check((await tab()) === "bar", "whole bars selected: the panel follows to the Ba
 await page.click('.edit-tabs [data-tab="note"]');
 check(await shows("Palm mute", "mixed"), "some of the notes palm-muted: the tile is mixed");
 check((await page.locator(".edit-crumbs").textContent()).includes("beats"), "the breadcrumb counts the beats", await page.locator(".edit-crumbs").textContent());
+// Different note values in the selection (#315): only the values it has light up, as mixed;
+// the others, the dots and the tuplets it doesn't have stay off.
+{
+  const durations = (await inspect()).beats.durations;
+  const values = { whole: "Whole note", half: "Half note", quarter: "Quarter note", eighth: "Eighth note", sixteenth: "Sixteenth note" };
+  if (durations.length > 1) {
+    for (const [value, label] of Object.entries(values)) {
+      const have = durations.filter((d) => d.value === value).length;
+      const want = have === 0 ? "false" : have === durations.length ? "true" : "mixed";
+      check(await shows(label, want), `mixed durations: ${label} is ${want}`);
+    }
+    if (durations.every((d) => d.dots === 0)) check(await shows("Double dot", "false"), "mixed durations without dots: no dot tile lights up");
+    if (durations.every((d) => !d.tuplet)) check(await shows("Quintuplet (5 in the time of 4)", "false"), "mixed durations without tuplets: no tuplet tile lights up");
+  } else check(false, "the demo's first bar has different note values", durations);
+}
 await tile("Palm mute").click();
 await settle();
 check((await inspect()).notes.palmMute === true, "a click on a mixed tile gives it to all");
