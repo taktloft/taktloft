@@ -35,6 +35,7 @@
   "drumGridNoSounds": "Kein Klang passt",
   "drumGridCopied": "{n} Schläge kopiert",
   "drumGridNothingCopied": "Im Schlagzeug-Raster ist noch nichts kopiert",
+  "drumGridMidiNumbers": "General-MIDI-Notennummern: diese Zahlen tippt man in der Tabulatur der Schlagzeugspur",
   "drumGridNewSound": "{name}: noch nicht im Set der Spur, der erste Schlag fügt ihn hinzu",
   "drumGridRuler": "Takt {bar}: Klick setzt den Cursor dorthin",
   "drumGridLaneKick": "Bassdrum",

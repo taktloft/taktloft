@@ -45,9 +45,17 @@ choked crash with the crashes, the open hi-hat under the hi-hat; other percussio
 
 Guitar Pro's kits name each sound with the way it is played, in brackets: *(hit)* is a normal
 stroke, *(choke)* a cymbal stopped by hand, *(rim shot)*, *(side stick)*, *(open)* and so on.
-The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one). A
-kit often has several pieces for the same sound (two kicks, say): a standard lane takes the one
-the song plays.
+The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one).
+
+**One lane per sound.** A kit often has several pieces for the same sound: pieces that play the
+same note and differ only in their name or how they are written, or the two kicks (35 and 36)
+and the two snares (38 and 40). They share one lane, which shows the hits of all of them; a new
+hit goes to the piece the song plays most. Sounds that really differ keep lanes of their own:
+the open and the closed hi-hat, the ride and the ride bell, toms of different pitch. No two
+lanes share a name.
+
+After each lane's name, in a lighter colour, stand its **General MIDI numbers**, for example
+`Kick 35 · 36`: the numbers that play that sound when you type them in the drum track's tab.
 
 Set the lanes up the way you like; the setup is saved with the drum track in the song, so it
 opens the same way next time, and bandmates see it too. Every change is one undo step.
@@ -55,8 +63,9 @@ opens the same way next time, and bandmates see it too. Every change is one undo
 - **Drag** a lane's name up or down to move it; or focus the name and press
   <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>.
 - **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
-  General MIDI kit the track's kit lacks. Type in its search field to narrow the list, for
-  example *tom* for every tom that has no lane yet; the arrow keys choose and <kbd>Enter</kbd>
+  General MIDI kit the track's kit lacks, each once, with its General MIDI numbers, and never
+  one that already has a lane. Type in its search field to narrow the list, for example *tom*
+  for every tom that has no lane yet, or a number such as *49*; the arrow keys choose and <kbd>Enter</kbd>
   adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
   the first hit adds it to the track's kit, in the same undo step.
 - The **×** at a lane's name hides it; it is there for lanes without hits. A sound with hits is
@@ -73,9 +82,9 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 **Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
 
 - **Click** a tile to focus it: it gets a ring, and the score's cursor goes to that beat.
-  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. So a hit is two
-  clicks on a tile that isn't focused yet (a double-click), one on the focused tile. The score
-  changes at once, and each hit set or cleared is one undo step.
+  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. A quick
+  **double-click** on any tile does both at once: it focuses the tile and sets or clears its
+  hit, as one change. The score changes at once, and each hit set or cleared is one undo step.
 - **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
   (f) with an accent; an accent shows as a small mark.
 - The **mouse wheel** scrolls as in the score: sideways through the song, with
@@ -94,9 +103,16 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
   the sounds played the same way (feet: the kicks and the pedal hi-hat; hands: everything
   else), and in an empty drum track the feet go into voice 2, the hands into voice 1.
 
-A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
-next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
-elsewhere in the same bar survive. Every hit has its own velocity, shown in the
+**How long the notes are.** Within a voice, a hit lasts until the next hit (or the end of the
+bar), so there are no rests between hits: four kicks on the quarters of a sixteenth grid are
+four quarter notes. Setting a hit shortens the hit before it; clearing one lengthens the hit
+before it over the gap, and a cleared first hit of a bar leaves rests up to the next one. Where
+the gap is one plain or dotted value that fits the beat, the hit gets that value (beat 1 to the
+"and" of 2 is a dotted quarter); where it isn't (beat 1 to the "e" of 3), the hit lasts to a
+beat and rests fill the rest, because drum notes aren't tied. Only the part between the hit
+before and the hit after the one you change is rewritten, so a bandmate's edits elsewhere in the
+same bar survive. On the triplet grids, and in a part of a bar that has triplets, the grid splits
+the note or rest it hits instead, as before. Every hit has its own velocity, shown in the
 [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.
 
 ### Select, copy and paste
