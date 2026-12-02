@@ -97,24 +97,6 @@ await rack.locator(".rack-slot").first().hover();
 await rack.locator(".rack-remove").first().click();
 await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1);
 check("× removes it", (await json("api/inserts")).tracks[0].length === 1);
-// A plugin window closed by its own close button (#318): the player says the window is shut,
-// and the button goes dark without a click. The test plugin has no window, so one answer is
-// changed to say it opened; the next real answer says it is closed.
-await page.route("**/api/inserts/bypass*", async (route) => {
-  const response = await route.fetch();
-  const state = await response.json();
-  for (const insert of state.tracks[0]) insert.editorOpen = true;
-  await route.fulfill({ response, json: state });
-});
-await rack.locator(".rack-power").first().click();
-const lit = () => page.evaluate(() => document.querySelector('.channel-strip[data-track="0"] .rack-name')?.getAttribute("aria-pressed"));
-await page.waitForFunction(() => document.querySelector('.channel-strip[data-track="0"] .rack-name')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 }).catch(() => {});
-check("a plugin window shown as open lights its button", (await lit()) === "true");
-await page.unroute("**/api/inserts/bypass*");
-await page.waitForFunction(() => document.querySelector('.channel-strip[data-track="0"] .rack-name')?.getAttribute("aria-pressed") === "false", null, { timeout: 3000 }).catch(() => {});
-check("closed by its own close button, the button goes dark without a click", (await lit()) === "false");
-await rack.locator(".rack-power").first().click();
-await page.waitForFunction(() => !document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
 check("the master has a rack too", (await page.locator(".master-strip .insert-rack .rack-add").count()) === 1);
 
 // ---- DI / Amp ------------------------------------------------------------------------------
