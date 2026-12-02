@@ -138,7 +138,8 @@ async function shot(name, clip, on = page) {
   const corners = await page.locator(".tl-corner").all();
   check(corners.length >= 1, `the default layout has corner handles where splitters meet (${corners.length})`);
   check((await page.locator(".tl-corner").first().evaluate((e) => getComputedStyle(e).cursor)) === "move", "a corner handle shows the four-way cursor");
-  // The corner at the Edit panel's left edge and the mixer's top edge (the default layout).
+  // The corner at the Edit panel's right edge (it is on the left) and the mixer's top edge (the
+  // default layout, #350).
   const edit = await groupOf("inspector");
   const mixer = await groupOf("mixer");
   let corner = null;
@@ -146,7 +147,7 @@ async function shot(name, clip, on = page) {
     const b = await c.boundingBox();
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
-    if (Math.abs(cx - edit.x) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy, b };
+    if (Math.abs(cx - (edit.x + edit.w)) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy, b };
   }
   check(corner !== null, "there is a handle where the Edit panel's splitter meets the mixer's");
   if (corner) {
@@ -154,8 +155,8 @@ async function shot(name, clip, on = page) {
     await settle(500);
     await shot("98/corner-handle", { x: corner.x - 160, y: corner.y - 110, width: 320, height: 220 });
     await page.mouse.down();
-    await page.mouse.move(corner.x - 20, corner.y - 20, { steps: 4 });
-    await page.mouse.move(corner.x - 50, corner.y - 40, { steps: 6 });
+    await page.mouse.move(corner.x + 20, corner.y - 20, { steps: 4 });
+    await page.mouse.move(corner.x + 50, corner.y - 40, { steps: 6 });
     await shot("98/corner-drag", { x: corner.x - 110, y: corner.y - 150, width: 320, height: 220 });
     check((await page.evaluate(() => getComputedStyle(document.body).cursor)) === "move", "the cursor stays the four-way one while dragging");
     await page.mouse.up();
@@ -169,7 +170,7 @@ async function shot(name, clip, on = page) {
     let follows = false;
     for (const c of await page.locator(".tl-corner").all()) {
       const b = await c.boundingBox();
-      if (Math.abs(b.x + b.width / 2 - edit2.x) < 8 && Math.abs(b.y + b.height / 2 - mixer2.y) < 8) follows = true;
+      if (Math.abs(b.x + b.width / 2 - (edit2.x + edit2.w)) < 8 && Math.abs(b.y + b.height / 2 - mixer2.y) < 8) follows = true;
     }
     check(follows, "and the handle sits on the junction's new place");
   }
@@ -193,14 +194,14 @@ for (const across of [false, true]) {
     const b = await c.boundingBox();
     const cx = b.x + b.width / 2;
     const cy = b.y + b.height / 2;
-    if (Math.abs(cx - edit.x) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy };
+    if (Math.abs(cx - (edit.x + edit.w)) < 8 && Math.abs(cy - mixer.y) < 8) corner = { x: cx, y: cy };
   }
   check(corner !== null, `there is a handle where the Edit panel meets the mixer ${where}`);
   if (!corner) continue;
   await page.mouse.move(corner.x, corner.y);
   await page.mouse.down();
-  await page.mouse.move(corner.x - 20, corner.y - 20, { steps: 4 });
-  await page.mouse.move(corner.x - 40, corner.y - 40, { steps: 6 });
+  await page.mouse.move(corner.x + 20, corner.y - 20, { steps: 4 });
+  await page.mouse.move(corner.x + 40, corner.y - 40, { steps: 6 });
   await page.evaluate(() => {
     const api = window.taktloft.dock.api;
     api.layout(api.width, api.height, true);

@@ -53,8 +53,11 @@ for OK keep their meaning whatever you choose.
 ## Interface size
 
 Scales the title bar, the transport, the rail, the panels (such as the Edit panel and the mixer), the messages and the status bar, from
-90 % to 200 %. Choose a larger size on a 4K screen or if you sit far from the screen. The
-score is not affected; it has its own size (below).
+80 % to 200 %. 100 %, the default, is a little smaller than versions before it showed as 100 %
+(they showed this as 90 %); sizes you chose before are converted, so nothing changes size
+on its own. Choose a larger size on a 4K screen or if you sit far from the screen. The
+score is not affected; it has its own size (below). **View** → **Save layout as my default**
+keeps the size you have now for new songs ([your own default](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)).
 
 At a large size in a small window, the panels beside the score start narrower than usual, so
 the score keeps at least two fifths of the room across and down. They don't get narrower than
@@ -63,7 +66,9 @@ layout (<kbd>F7</kbd>). A menu too long for the window scrolls.
 
 ## Score size when a song opens
 
-The zoom the score has when you start Taktloft, from 50 % to 300 %. You can still zoom a song
+The zoom a song has when it opens, from 50 % to 400 % (100 % is a little smaller than before:
+what older versions showed as 80 %; a size you chose then is converted). **Save layout as my
+default** in the View menu sets it to the zoom of the song in front. You can still zoom a song
 with <kbd>Ctrl</kbd>+<kbd>+</kbd>, <kbd>Ctrl</kbd>+<kbd>-</kbd> or <kbd>Ctrl</kbd> and the
 mouse wheel; <kbd>Ctrl</kbd>+<kbd>0</kbd> returns to the size chosen here. Both the
 horizontal view and the page view use it. Changing the setting zooms the open song at once.

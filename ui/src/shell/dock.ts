@@ -24,6 +24,7 @@ import {
   type DockviewMessages,
   type IContentRenderer,
   type IDockviewPanel,
+  type SerializedDockview,
 } from "dockview-core";
 import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
@@ -31,7 +32,14 @@ import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { attachCorners } from "./corners";
 import { areaGroups, type DropRules, type DropSource, dropAllowed, watchDragOut } from "./dockdrop";
-import { clearSavedLayout, restoreLayout, savedLayoutOutdated, saveLayoutOnChange } from "./layout";
+import {
+  clearSavedLayout,
+  restoreFrom,
+  restoreLayout,
+  savedLayoutOutdated,
+  saveLayoutOnChange,
+  showPanelGroups,
+} from "./layout";
 import { canPopout, popoutPanel, watchPopouts } from "./popout";
 import {
   type DockEdge,
@@ -60,6 +68,13 @@ export interface Dock {
   /** Moves a panel into a separate window that is open (`id` from `windows()`), as a tab. */
   moveToWindow(id: string, window: string): void;
   reset(): void;
+  /** The arrangement of the panels as dockview writes it, for the layouts Taktloft remembers
+   *  (layouts.ts). In the focus layout the hidden panels count as shown. */
+  layout(): SerializedDockview;
+  /** Puts a layout from `layout()` in place of the present one: the panels are rebuilt. A
+   *  layout that can't be used builds the default one. Windows of their own that are open
+   *  close, their panels float. The focus layout stays on, unless `endFocus`. */
+  applyLayout(layout: SerializedDockview, endFocus?: boolean): void;
   /** Called when panels were shown, hidden or moved. Returns the function that stops it. */
   onChange(fn: () => void): () => void;
   /** The panel that had the focus last (never the score); null if none. */
@@ -93,6 +108,9 @@ const DIRECTION = { left: "left", right: "right", top: "above", bottom: "below" 
 
 /** In the default layout the score keeps at least this share of the dock's width and height. */
 const SCORE_SHARE = 0.4;
+
+/** Panels the app has, the score included; a saved layout may hold others (older, newer). */
+const knownPanel = (id: string) => panelDefinition(id) !== undefined || id === SCORE_ID;
 
 function uiZoom(): number {
   return Number(getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")) || 1;
@@ -535,6 +553,27 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       defaultLayout();
       app.actions.showMessage(m.layoutResetDone());
     },
+    layout() {
+      const json = api.toJSON();
+      if (focusLayout) showPanelGroups(json);
+      return json;
+    },
+    applyLayout(layout, endFocus = false) {
+      if (endFocus) endFocusLayout();
+      const wasFocus = focusLayout;
+      if (!restoreFrom(api, layout, knownPanel, unavailable)) {
+        defaultLayout();
+      } else {
+        configureScore();
+        rememberPlaces();
+        scorePanel()?.api.setActive();
+        // Once dockview has measured the new layout.
+        requestAnimationFrame(() => requestAnimationFrame(enforceAreas));
+      }
+      // The new groups are shown; the focus layout hides them again.
+      if (wasFocus) applyFocusLayout();
+      notify();
+    },
     onChange(fn) {
       listeners.add(fn);
       return () => listeners.delete(fn);
@@ -629,7 +668,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   // ---- Start: the saved layout, or the default one -----------------------------------------
 
   const outdated = savedLayoutOutdated();
-  if (!restoreLayout(api, (id) => panelDefinition(id) !== undefined || id === SCORE_ID, unavailable)) {
+  if (!restoreLayout(api, knownPanel, unavailable)) {
     defaultLayout(options.initiallyHidden);
     // Said once the app is up (the message bar needs the score view).
     if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);

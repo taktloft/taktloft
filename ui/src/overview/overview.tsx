@@ -351,8 +351,8 @@ export const overviewPanel: PanelDefinition = {
   id: "overview",
   title: () => m.panelOverview(),
   defaultEdge: "bottom",
-  // Tabbed after the mixer.
-  order: 15,
+  // The first tab at the bottom; the mixer is tabbed after it (#350).
+  order: 10,
   defaultSize: 300,
   minimumSize: 120,
   defaultVisible: true,

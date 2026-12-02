@@ -56,9 +56,12 @@ du auch wählst.
 ## Größe der Oberfläche
 
 Skaliert die Titelleiste, die Transportleiste, die Leiste links, die Bereiche (etwa Bearbeiten und
-Mischpult), die Meldungen und die Statusleiste, von 90 % bis 200 %. Wähle eine größere Stufe auf einem 4K-Bildschirm oder wenn
-du weit vom Bildschirm sitzt. Die Noten bleiben unverändert; sie haben eine eigene Größe
-(unten).
+Mischpult), die Meldungen und die Statusleiste, von 80 % bis 200 %. 100 %, der Standard, ist etwas
+kleiner als in Versionen davor (dort hieß das 90 %); Größen, die du früher gewählt hast, werden
+umgerechnet, sodass sich nichts von selbst verändert. Wähle eine größere Stufe auf einem
+4K-Bildschirm oder wenn du weit vom Bildschirm sitzt. Die Noten bleiben unverändert; sie haben
+eine eigene Größe (unten). **Ansicht** → **Anordnung als meinen Standard speichern** behält die
+jetzige Größe für neue Songs ([dein eigener Standard](/de/getting-started/panels/#dein-eigener-standard-und-eine-anordnung-für-jeden-song)).
 
 Bei einer großen Stufe in einem kleinen Fenster starten die Bereiche neben den Noten schmaler als
 sonst, damit die Noten quer und hoch mindestens zwei Fünftel des Platzes behalten. Schmaler, als
@@ -68,7 +71,10 @@ lässt sich scrollen.
 
 ## Notengröße beim Öffnen eines Stücks
 
-Der Zoom, den die Noten beim Start von Taktloft haben, von 50 % bis 300 %. Du kannst ein Stück
+Der Zoom, den ein Stück beim Öffnen hat, von 50 % bis 400 % (100 % ist etwas kleiner als früher:
+was ältere Versionen als 80 % zeigten; eine damals gewählte Größe wird umgerechnet).
+**Anordnung als meinen Standard speichern** im Menü Ansicht setzt ihn auf den Zoom des Songs im
+Vordergrund. Du kannst ein Stück
 weiterhin mit <kbd>Strg</kbd>+<kbd>+</kbd>, <kbd>Strg</kbd>+<kbd>-</kbd> oder <kbd>Strg</kbd>
 und dem Mausrad zoomen; <kbd>Strg</kbd>+<kbd>0</kbd> kehrt zu der hier gewählten Größe zurück.
 Die horizontale Ansicht und die Seitenansicht nutzen sie beide. Ändert man die Einstellung,
