@@ -173,6 +173,8 @@ description: Changes in each version of Taktloft.
   played, which passes an ending is played on, the marks Segno, Segno Segno, Coda, Double Coda
   and Fine, and the jumps D.C., D.S. and D.S.S. (al Fine, al Coda, al Double Coda) and To Coda
   ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)).
+- Fixed: a plugin's window closed with its own close button left its button in the mixer (or
+  **Show window** in the Sound section) lit, and the next click only turned it off.
 - Fixed: the first ending, mark or jump in a song, and a staff's first palm mute, let ring,
   harmonic, vibrato, bend or whammy bar, weren't drawn until the song was opened again.
 - Fixed: a track's own bars in another time signature (the demo's 7/8 part) weren't played.
