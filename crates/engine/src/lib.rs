@@ -151,6 +151,9 @@ pub struct Engine {
     /// Counts the changes made, so a save that ran while the user kept typing doesn't mark
     /// the newer changes saved.
     revision: u64,
+    /// An edit (an undo or redo of an amp's settings) changed the mixer since the last
+    /// [`Engine::take_mixer_changed`]: the host hands it to the player.
+    mixer_changed: bool,
     /// Where the journal is fed (the autosave); none without one.
     journal: Option<Box<dyn FnMut(JournalEvent) + Send>>,
     /// The blobs the mixer names (plugin states), by hash.
@@ -241,6 +244,7 @@ impl Engine {
             shown_tracks: None,
             dirty: false,
             revision: 0,
+            mixer_changed: false,
             journal: None,
             blobs: std::collections::BTreeMap::new(),
             extras: NativeExtras::default(),
@@ -438,7 +442,13 @@ impl Engine {
             }
         }
         for (track, chain) in &mixer.chains {
-            if current.chain(*track) != chain.as_slice() {
+            // A chain from before the amp was an insert is written again in the new version,
+            // also when nothing in it changed (its migration has happened, #382), and so is a
+            // chain the song has no entry for, empty or not ("no amp" is a setting too).
+            if current.chain(*track) != chain.as_slice()
+                || !current.has_chain(*track)
+                || current.legacy_chains.contains(track)
+            {
                 ops.push(Op::SetChain {
                     track: *track,
                     inserts: chain.clone(),
@@ -482,6 +492,43 @@ impl Engine {
         } else {
             self.changed();
         }
+        Ok(true)
+    }
+
+    /// Whether an edit (an undo or a redo) changed the mixer since the last call: the host
+    /// then gives the player the song's amp settings (`player::Session::sync_amps`).
+    pub fn take_mixer_changed(&mut self) -> bool {
+        std::mem::take(&mut self.mixer_changed)
+    }
+
+    /// Turns the knobs of the `amp`-th built-in amp (counting only amps) on the chain of
+    /// `track` (`None`: the master): one undo step (issue #382). Undo and redo change the
+    /// document's mixer; the host then hands the amps' settings to the player
+    /// ([`model::Mixer`], `player::Session::sync_amps`). False if nothing changed.
+    pub fn set_amp(
+        &mut self,
+        track: Option<model::Id>,
+        amp: u16,
+        settings: model::AmpSpec,
+    ) -> Result<bool, Error> {
+        let current = self
+            .document
+            .score()
+            .mixer
+            .chain(track)
+            .iter()
+            .filter_map(|i| i.amp.as_ref())
+            .nth(usize::from(amp));
+        if current.is_none_or(|c| *c == settings) {
+            return Ok(false);
+        }
+        self.document.apply(document::Op::SetAmp {
+            track,
+            amp,
+            settings,
+        })?;
+        self.document.take_changes();
+        self.changed();
         Ok(true)
     }
 
@@ -826,6 +873,9 @@ impl Engine {
         }
         if changes.contains(&Change::Meta) {
             flags |= FLAG_TITLE;
+        }
+        if changes.contains(&Change::Mixer) {
+            self.mixer_changed = true;
         }
         // A column holds every staff of its bar: one layout per bar, however many staves
         // changed in it (a paste changes all of them).

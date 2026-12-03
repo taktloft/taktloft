@@ -40,6 +40,7 @@ use model::{BlobHash, ChannelMix, InsertSpec, Mixer, Score, SoundSpec};
 use sha2::{Digest, Sha256};
 
 use crate::SoundChoice;
+use crate::ampinsert::{AMP_KEY, AMP_NAME, AmpSettings};
 use crate::mix::{MixState, TrackMix, initial_mix};
 
 const HEADER: &str = "taktloft-song 1";
@@ -75,6 +76,8 @@ pub struct SavedInsert {
     pub bypass: bool,
     /// What the plugin saved (CLAP state, VST3 component state); none if it has none.
     pub state: Option<Vec<u8>>,
+    /// The built-in amp's settings, for the amp insert (key [`crate::AMP_KEY`]).
+    pub amp: Option<AmpSettings>,
 }
 
 /// A track's chosen sound that isn't automatic.
@@ -97,6 +100,10 @@ pub struct SavedSong {
     pub inserts: Vec<SavedInsert>,
     /// What the tracks play on, if not left to the player; by track.
     pub sounds: Vec<SavedSound>,
+    /// The tracks (and [`MASTER`]) whose chain the song holds as it is now, with the built-in
+    /// amp as an insert (issue #382), even if empty. The others are migrated when the song
+    /// opens: their amp is what their sound implied ([`crate::Session::open_song`]).
+    pub amp_chains: Vec<usize>,
 }
 
 /// The old settings file in `dir` that holds the settings of the song at `path`.
@@ -218,6 +225,7 @@ impl SavedSong {
                         key: plugin,
                         bypass,
                         state: (!state.is_empty()).then_some(state),
+                        amp: None,
                     });
                 }
                 "sound" => {
@@ -320,9 +328,20 @@ pub fn from_mixer(score: &Score, blob: &dyn Fn(&BlobHash) -> Option<Vec<u8>>) ->
                 key: insert.plugin_key.clone(),
                 bypass: insert.bypass,
                 state: insert.state.as_ref().and_then(blob),
+                amp: insert.amp.as_ref().map(AmpSettings::from_spec),
             });
         }
     }
+    let amp_chains = mixer
+        .chains
+        .iter()
+        .map(|(track, _)| *track)
+        .filter(|track| !mixer.legacy_chains.contains(track))
+        .filter_map(|track| match track {
+            None => Some(MASTER),
+            Some(id) => index(id),
+        })
+        .collect();
     let mut sounds = Vec::new();
     for (id, sound) in &mixer.sounds {
         let (Some(track), Some(choice)) = (
@@ -343,6 +362,7 @@ pub fn from_mixer(score: &Score, blob: &dyn Fn(&BlobHash) -> Option<Vec<u8>>) ->
         mix,
         inserts,
         sounds,
+        amp_chains,
     })
 }
 
@@ -392,10 +412,24 @@ pub fn to_mixer(score: &Score, song: &SavedSong) -> (Mixer, Blobs) {
             name: insert.name.clone(),
             bypass: insert.bypass,
             state: state(&insert.state),
+            amp: insert.amp.as_ref().map(AmpSettings::to_spec),
         };
         match mixer.chains.iter_mut().find(|(t, _)| *t == track) {
             Some((_, chain)) => chain.push(spec),
             None => mixer.chains.push((track, vec![spec])),
+        }
+    }
+    // Every chain the player has settled is written, empty ones too: "no amp" is a setting.
+    for &track in &song.amp_chains {
+        let id = if track == MASTER {
+            None
+        } else if let Some(t) = score.tracks.get(track) {
+            Some(t.id)
+        } else {
+            continue;
+        };
+        if !mixer.chains.iter().any(|(t, _)| *t == id) {
+            mixer.chains.push((id, Vec::new()));
         }
     }
     for sound in &song.sounds {
@@ -422,6 +456,55 @@ pub fn to_mixer(score: &Score, song: &SavedSong) -> (Mixer, Blobs) {
     (mixer, blobs)
 }
 
+/// Gives the tracks whose chain `song` doesn't hold in the current version (not in
+/// [`SavedSong::amp_chains`]: a Guitar Pro file, a new track, a song saved before the amp was
+/// an insert) the built-in amp the way their sound implied it (issue #382): automatic and the
+/// old `guitar` get the amp [`crate::sounds::default_amp`] picks as their first insert
+/// (acoustic and nylon guitars get none), the old `guitar-clean` becomes the guitar without
+/// it, and other sounds stay as they are. Afterwards every chain counts as current.
+pub fn migrate_amps(score: &Score, song: &mut SavedSong) {
+    for (track, t) in score.tracks.iter().enumerate() {
+        if song.amp_chains.contains(&track) {
+            continue;
+        }
+        song.amp_chains.push(track);
+        let sound = song.sounds.iter_mut().find(|s| s.track == track);
+        match sound.as_ref().map_or(&SoundChoice::Auto, |s| &s.choice) {
+            SoundChoice::GuitarClean => {
+                if let Some(sound) = sound {
+                    sound.choice = SoundChoice::Guitar;
+                }
+            }
+            SoundChoice::Auto | SoundChoice::Guitar => {
+                let Some(preset) = crate::sounds::default_amp(t) else {
+                    continue;
+                };
+                // Chains are in track order, the master last: the amp goes first in its own.
+                let at = song
+                    .inserts
+                    .iter()
+                    .position(|i| i.track >= track)
+                    .unwrap_or(song.inserts.len());
+                song.inserts.insert(
+                    at,
+                    SavedInsert {
+                        track,
+                        name: AMP_NAME.into(),
+                        key: AMP_KEY.into(),
+                        bypass: false,
+                        state: None,
+                        amp: Some(AmpSettings::preset(preset)),
+                    },
+                );
+            }
+            _ => {}
+        }
+    }
+    if !song.amp_chains.contains(&MASTER) {
+        song.amp_chains.push(MASTER);
+    }
+}
+
 /// The settings of the old side file for a Guitar Pro song that has none in its document yet,
 /// as a mixer and blobs for `Engine::set_song_state` (the one-time migration; see the module
 /// documentation). `None` if the document has settings already, or there is no file, or it
@@ -430,7 +513,9 @@ pub fn migrate_old_settings(score: &Score, dir: &Path, key: &SongKey) -> Option<
     if !score.mixer.is_empty() {
         return None;
     }
-    let old = load(dir, key)?;
+    let mut old = load(dir, key)?;
+    // Written before the amp was an insert: it gets the amps its sounds implied.
+    migrate_amps(score, &mut old);
     Some(to_mixer(score, &old))
 }
 
@@ -465,6 +550,7 @@ mod tests {
                     key: "clap:com.example.reverb:0123abcd".into(),
                     bypass: true,
                     state: Some(vec![0, 1, 254, 255]),
+                    amp: None,
                 },
                 SavedInsert {
                     track: MASTER,
@@ -472,8 +558,10 @@ mod tests {
                     key: "vst3:AABB:00000001".into(),
                     bypass: false,
                     state: None,
+                    amp: None,
                 },
             ],
+            amp_chains: Vec::new(),
             sounds: vec![
                 SavedSound {
                     track: 0,

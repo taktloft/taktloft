@@ -19,6 +19,7 @@ export interface InsertPopoverProps {
   /** Opens with the plugin search. */
   pick?: boolean;
   onClose: () => void;
+  onAmp?: (id: number) => void;
 }
 
 export function InsertPopover(props: InsertPopoverProps) {
@@ -48,7 +49,7 @@ export function InsertPopover(props: InsertPopoverProps) {
   return (
     <Portal mount={doc.body}>
       <div ref={element} class="insert-popover" style={style}>
-        <InsertPanel ctl={props.ctl} track={props.track} label={props.label} pick={props.pick} onClose={props.onClose} />
+        <InsertPanel ctl={props.ctl} track={props.track} label={props.label} pick={props.pick} onClose={props.onClose} onAmp={props.onAmp} />
       </div>
     </Portal>
   );

@@ -1421,6 +1421,8 @@ async function start(): Promise<void> {
   const first = await transport.songs().catch(() => null);
   if (first && first.songs.length === 0 && new URLSearchParams(location.search).has("demo")) {
     await transport.demoSong();
+    // The inserts asked for at load time were those of the empty song before it.
+    void refreshInserts();
   }
   // The view the last session kept (or that a reload of the page left): its mode and zoom
   // decide what the first page is.

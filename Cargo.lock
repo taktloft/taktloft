@@ -4258,6 +4258,7 @@ dependencies = [
  "model",
  "playback",
  "plugins",
+ "rtrb",
  "sampler",
  "sha2",
  "synth",

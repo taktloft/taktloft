@@ -142,6 +142,18 @@ pub(crate) struct ToneStack {
 
 impl ToneStack {
     pub(crate) fn new(components: &Components, knobs: Knobs, fs: f64) -> ToneStack {
+        let mut stack = ToneStack {
+            b: [0.0; 4],
+            a: [0.0; 3],
+            z: [0.0; 3],
+        };
+        stack.set(components, knobs, fs);
+        stack
+    }
+
+    /// New pot positions: the coefficients change, the filter's state stays (no click).
+    /// Allocates nothing, so it can run on the audio thread.
+    pub(crate) fn set(&mut self, components: &Components, knobs: Knobs, fs: f64) {
         let (bs, as_) = analog(components, knobs);
         // Bilinear transform s = c·(1 − z⁻¹)/(1 + z⁻¹): multiply through by (1 + z⁻¹)³.
         // sᵏ·(1 + z⁻¹)³ expands to cᵏ·(1 − z⁻¹)ᵏ(1 + z⁻¹)³⁻ᵏ, whose coefficients are below.
@@ -166,11 +178,8 @@ impl ToneStack {
         let num = expand(bs);
         let den = expand(as_);
         let a0 = den[0];
-        ToneStack {
-            b: num.map(|x| x / a0),
-            a: [den[1] / a0, den[2] / a0, den[3] / a0],
-            z: [0.0; 3],
-        }
+        self.b = num.map(|x| x / a0);
+        self.a = [den[1] / a0, den[2] / a0, den[3] / a0];
     }
 
     #[inline]

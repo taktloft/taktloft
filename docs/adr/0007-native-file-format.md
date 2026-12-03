@@ -52,13 +52,28 @@ and keeps them in the snapshot.
 
 **Mixer, inserts and sounds live in the document** (root containers named in
 `document::schema`): `mixer` (map: `master` or `t:<track id>` to volume, pan, mute, solo),
-`chains` (same keys, the list of inserts: plugin key, name, bypass, state hash) and `sounds`
-(`t:<track id>`: kind, plugin key, name, state hash). One binary value per key, last writer
+`chains` (same keys, the list of inserts: plugin key, name, bypass, state hash and, since
+chain version 2, the built-in amp's settings) and `sounds` (`t:<track id>`: kind, plugin key,
+name, state hash). One binary value per key, last writer
 wins; entries are versioned and entries of a later version are skipped, not misread. Keys are
 track IDs, so a removed and restored track keeps its mix. The read model is `model::Mixer`
 (`Score::mixer`). `Op::SetChannel`, `SetChain` and `SetSound` are written with
 `Document::apply_untracked`: no undo step (as in Guitar Pro), the redo stack is kept. Plugin
 states are blobs addressed by SHA-256 (`sha2`), identical states are stored once.
+
+**The amp is an insert** (chain version 2, 2026-12-03, #382): Taktloft's built-in amp is an
+insert with plugin key `builtin:amp`; its settings are structured values in the chain entry,
+not a blob: a preset name and named numbers (`gain`, `volume`, `bass`, `middle`, `treble`), so
+a later version can add a knob and an older one skips what it doesn't know (a missing knob
+means the preset's value). Version 1 chains are still read; they come from before the amp was
+an insert (`Mixer::legacy_chains`), and the player migrates them from the track's sound: the
+old kind `guitar` becomes the DI guitar with the amp first in its chain, `guitar-clean` the DI
+guitar without amp, automatic the DI guitar with the amp its sound implies (`preset_for`).
+The kind `guitar-clean` is still read and plays as `guitar`. An empty version 2 chain means
+"no amp"; a missing entry gets the default amp. Changing an amp's settings is the one mixer
+change with an undo step (`Op::SetAmp`, addressed by the amp's place among the chain's
+amps), since it is sound design rather than mixing; the host applies the song's settings to
+the player's amps after an undo or redo (`Engine::take_mixer_changed`, `Session::sync_amps`).
 
 **The player** takes its mix from the score (`player::saved::from_mixer`) and reports changes
 (`Session::take_changed`), which the host writes into the document

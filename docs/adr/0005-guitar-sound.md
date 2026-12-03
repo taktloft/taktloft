@@ -613,7 +613,16 @@ Loudness levels are within 2.4 dB of each other; high-gain sits low on purpose.
 
 **In the player (2026-11-16).** Wired as follows; the old recipe is kept below.
 
-- The amp lives inside `player::guitar::GuitarInstrument`, on the mono DI before it is spread
+- *Superseded 2026-12-03 (#382, owner's reading A in #339): the amp is now an insert,
+  `player::ampinsert` ("Taktloft Amp", plugin key `builtin:amp`), first in the chain of a
+  guitar or bass with the `preset_for` preset; `GuitarInstrument` plays the DI only. It still
+  runs on the mono DI (the insert sums its input to mono and writes both channels); Gain,
+  Volume and the tone stack's Bass, Middle and Treble change live through atomics, smoothed,
+  and a new preset is a prebuilt amp handed over a ring and crossfaded, so neither rebuilds
+  the graph. The level trims (`amp_trim`) move with the amp, so levels are unchanged. Its
+  latency is compensated as below, summed over the track's amp inserts. The song stores the
+  amp's settings as structured values (ADR 0007).* Before:
+  the amp lives inside `player::guitar::GuitarInstrument`, on the mono DI before it is spread
   to both channels (half the cost of `process_stereo`), so the track's insert slots stay free
   for plugins. Built off the audio thread when the engine starts; changing the preset or
   the sample rate rebuilds the graph. `preset_for` gets the track's RSE chain

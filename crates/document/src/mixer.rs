@@ -6,9 +6,12 @@
 //! ```text
 //! "mixer"    map   "master" | "t:<track id>"  →  binary {u8 v=1, f32 volume_db, f32 pan, u8 flags}
 //!                                                flags: 1 mute, 2 solo
-//! "chains"   map   "master" | "t:<track id>"  →  binary {u8 v=1, u16 n, n × insert}
+//! "chains"   map   "master" | "t:<track id>"  →  binary {u8 v=2, u16 n, n × insert}
 //!                                                insert: text plugin key, text name, u8 bypass,
-//!                                                        u8 has_state, [32] state hash
+//!                                                        u8 has_state, [32] state hash,
+//!                                                        u8 has_amp, [amp]
+//!                                                amp: text preset, u8 m, m × (text name, f32)
+//!                                                     names: gain, volume, bass, middle, treble
 //! "sounds"   map   "t:<track id>"             →  binary {u8 v=1, text kind, text plugin key,
 //!                                                        text name, u8 has_state, [32] hash}
 //! ```
@@ -21,9 +24,20 @@
 //!
 //! The state hashes name blobs of the native file (`io-native`); the document does not hold
 //! them.
+//!
+//! **Chains, version 2** (issue #382): the built-in amp is an insert (plugin key
+//! `builtin:amp`), with its settings as named values, so a later version can add a knob and
+//! an older one skips knobs it doesn't know. Version 1 entries (no amp field) are still read;
+//! they come from before the amp was an insert, so their track is listed in
+//! [`Mixer::legacy_chains`] and the player adds the amp the track's sound implied. A chain
+//! the player changes is written as version 2 (a whole mixer copied into a new store keeps
+//! its version 1 chains as they are, so the migration still happens when the song is played);
+//! an empty version 2 chain is kept (it says "no amp", where a missing entry lets the player
+//! add the default one). An older Taktloft skips version 2 chains, so it shows such a song
+//! without inserts but doesn't change them.
 
 use loro::{LoroDoc, LoroValue, ValueOrContainer};
-use model::{BlobHash, ChannelMix, Id, InsertSpec, Mixer, SoundSpec};
+use model::{AmpSpec, BlobHash, ChannelMix, Id, InsertSpec, Mixer, SoundSpec};
 
 use crate::Error;
 
@@ -32,6 +46,8 @@ pub(crate) const CHAINS: &str = "chains";
 pub(crate) const SOUNDS: &str = "sounds";
 
 const VERSION: u8 = 1;
+/// The version chains are written in (see the module documentation).
+const CHAIN_VERSION: u8 = 2;
 
 fn key(track: Option<Id>) -> String {
     match track {
@@ -117,7 +133,33 @@ fn decode_channel(bytes: &[u8]) -> Option<ChannelMix> {
 }
 
 pub(crate) fn encode_chain(inserts: &[InsertSpec]) -> Vec<u8> {
-    let mut out = vec![VERSION];
+    let mut out = vec![CHAIN_VERSION];
+    out.extend_from_slice(&(inserts.len().min(usize::from(u16::MAX)) as u16).to_le_bytes());
+    for insert in inserts.iter().take(usize::from(u16::MAX)) {
+        put_text(&mut out, &insert.plugin_key);
+        put_text(&mut out, &insert.name);
+        out.push(u8::from(insert.bypass));
+        put_hash(&mut out, &insert.state);
+        match &insert.amp {
+            None => out.push(0),
+            Some(amp) => {
+                out.push(1);
+                put_text(&mut out, &amp.preset);
+                let values = amp_values(amp);
+                out.push(values.len() as u8);
+                for (name, value) in values {
+                    put_text(&mut out, name);
+                    out.extend_from_slice(&value.to_le_bytes());
+                }
+            }
+        }
+    }
+    out
+}
+
+/// A chain in version 1 (no amp settings), for a chain that is still in it.
+fn encode_chain_v1(inserts: &[InsertSpec]) -> Vec<u8> {
+    let mut out = vec![1];
     out.extend_from_slice(&(inserts.len().min(usize::from(u16::MAX)) as u16).to_le_bytes());
     for insert in inserts.iter().take(usize::from(u16::MAX)) {
         put_text(&mut out, &insert.plugin_key);
@@ -128,20 +170,77 @@ pub(crate) fn encode_chain(inserts: &[InsertSpec]) -> Vec<u8> {
     out
 }
 
-fn decode_chain(bytes: &[u8]) -> Option<Vec<InsertSpec>> {
+fn amp_values(amp: &AmpSpec) -> [(&'static str, f32); 5] {
+    [
+        ("gain", amp.gain),
+        ("volume", amp.volume_db),
+        ("bass", amp.bass),
+        ("middle", amp.middle),
+        ("treble", amp.treble),
+    ]
+}
+
+/// A chain and the version it was written in (1 or 2).
+fn decode_chain(bytes: &[u8]) -> Option<(u8, Vec<InsertSpec>)> {
     let mut r = Reader(bytes);
-    (r.u8()? == VERSION).then_some(())?;
+    let version = r.u8()?;
+    if version != 1 && version != CHAIN_VERSION {
+        return None;
+    }
     let n = r.u16()?;
     let mut inserts = Vec::new();
     for _ in 0..n {
-        inserts.push(InsertSpec {
+        let mut insert = InsertSpec {
             plugin_key: r.text()?,
             name: r.text()?,
             bypass: r.u8()? == 1,
             state: r.hash()?,
-        });
+            amp: None,
+        };
+        if version >= 2 && r.u8()? == 1 {
+            let mut amp = AmpSpec {
+                preset: r.text()?,
+                gain: f32::NAN,
+                volume_db: 0.0,
+                bass: f32::NAN,
+                middle: f32::NAN,
+                treble: f32::NAN,
+            };
+            for _ in 0..r.u8()? {
+                let name = r.text()?;
+                let value = r.f32()?;
+                match name.as_str() {
+                    "gain" => amp.gain = value,
+                    "volume" => amp.volume_db = value,
+                    "bass" => amp.bass = value,
+                    "middle" => amp.middle = value,
+                    "treble" => amp.treble = value,
+                    // A knob of a later version.
+                    _ => {}
+                }
+            }
+            insert.amp = Some(amp);
+        }
+        inserts.push(insert);
     }
-    Some(inserts)
+    Some((version, inserts))
+}
+
+/// Gives the `ordinal`-th built-in amp of `chain` (counting only amps) the settings `amp`;
+/// returns the settings it had, or `None` if the chain has no such amp.
+pub(crate) fn set_amp(chain: &mut [InsertSpec], ordinal: usize, amp: AmpSpec) -> Option<AmpSpec> {
+    let insert = chain.iter_mut().filter(|i| i.amp.is_some()).nth(ordinal)?;
+    insert.amp.replace(amp)
+}
+
+/// The chain of `track` as the store has it now (empty if it has none).
+pub(crate) fn read_chain(doc: &LoroDoc, track: Option<Id>) -> Vec<InsertSpec> {
+    match doc.get_map(CHAINS).get(&key(track)) {
+        Some(ValueOrContainer::Value(LoroValue::Binary(bytes))) => {
+            decode_chain(bytes.as_slice()).map_or_else(Vec::new, |(_, c)| c)
+        }
+        _ => Vec::new(),
+    }
 }
 
 pub(crate) fn encode_sound(sound: &SoundSpec) -> Vec<u8> {
@@ -185,9 +284,13 @@ pub(crate) fn read_mixer(doc: &LoroDoc) -> Mixer {
         }
     }
     for (k, bytes) in entries(doc, CHAINS) {
-        if let (Some(track), Some(chain)) = (parse_key(&k), decode_chain(&bytes))
-            && !chain.is_empty()
-        {
+        if let (Some(track), Some((version, chain))) = (parse_key(&k), decode_chain(&bytes)) {
+            if version < CHAIN_VERSION {
+                mixer.legacy_chains.push(track);
+                if chain.is_empty() {
+                    continue;
+                }
+            }
             mixer.chains.push((track, chain));
         }
     }
@@ -199,6 +302,7 @@ pub(crate) fn read_mixer(doc: &LoroDoc) -> Mixer {
     mixer.channels.sort_by_key(|e| e.0);
     mixer.chains.sort_by_key(|e| e.0);
     mixer.sounds.sort_by_key(|e| e.0);
+    mixer.legacy_chains.sort();
     mixer
 }
 
@@ -246,7 +350,14 @@ pub(crate) fn write_mixer(doc: &LoroDoc, mixer: &Mixer) -> Result<(), Error> {
         write_channel(doc, *track, mix)?;
     }
     for (track, chain) in &mixer.chains {
-        write_chain(doc, *track, chain)?;
+        if mixer.legacy_chains.contains(track) {
+            // Still from before the amp was an insert: keep it that way, so the migration
+            // happens when the player opens the song.
+            doc.get_map(CHAINS)
+                .insert(&key(*track), encode_chain_v1(chain))?;
+        } else {
+            write_chain(doc, *track, chain)?;
+        }
     }
     for (track, sound) in &mixer.sounds {
         write_sound(doc, *track, Some(sound))?;
@@ -273,15 +384,61 @@ mod tests {
                 name: "Reverb ä".into(),
                 bypass: true,
                 state: Some([7; 32]),
+                amp: None,
+            },
+            InsertSpec {
+                plugin_key: "builtin:amp".into(),
+                name: "Taktloft Amp".into(),
+                bypass: false,
+                state: None,
+                amp: Some(AmpSpec {
+                    preset: "crunch".into(),
+                    gain: 6.5,
+                    volume_db: -3.0,
+                    bass: 4.0,
+                    middle: 7.5,
+                    treble: 6.0,
+                }),
             },
             InsertSpec {
                 plugin_key: String::new(),
                 name: String::new(),
                 bypass: false,
                 state: None,
+                amp: None,
             },
         ];
-        assert_eq!(decode_chain(&encode_chain(&chain)), Some(chain));
+        assert_eq!(
+            decode_chain(&encode_chain(&chain)),
+            Some((2, chain.clone()))
+        );
+        // A version 1 entry (before the amp was an insert) still reads, as version 1.
+        let mut old = vec![1u8, 1, 0];
+        for text in ["clap:x:1", "Reverb"] {
+            old.extend_from_slice(&(text.len() as u16).to_le_bytes());
+            old.extend_from_slice(text.as_bytes());
+        }
+        old.extend_from_slice(&[1, 0]);
+        old.extend_from_slice(&[0; 32]);
+        let (version, read) = decode_chain(&old).unwrap();
+        assert_eq!(version, 1);
+        assert_eq!(read[0].name, "Reverb");
+        assert!(read[0].bypass && read[0].amp.is_none());
+        // A knob from a later version is skipped; one that is missing reads as not a number
+        // (the player takes the preset's own setting).
+        let mut amp_only = chain[1..2].to_vec();
+        let mut bytes = encode_chain(&amp_only);
+        // The count of values comes before five (name, value) pairs: 56 bytes.
+        let at = bytes.len() - 56 - 1;
+        bytes[at] = 6;
+        bytes.extend_from_slice(&3u16.to_le_bytes());
+        bytes.extend_from_slice(b"air");
+        bytes.extend_from_slice(&1.0f32.to_le_bytes());
+        assert_eq!(decode_chain(&bytes), Some((2, amp_only.clone())));
+        assert_eq!(
+            set_amp(&mut amp_only, 1, chain[1].amp.clone().unwrap()),
+            None
+        );
         let sound = SoundSpec {
             kind: "plugin".into(),
             plugin_key: "vst3:a".into(),

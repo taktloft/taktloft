@@ -13,7 +13,6 @@
 use std::any::Any;
 use std::sync::Arc;
 
-use amp::BuiltinAmp;
 use audio::{Actions, Event, EventKind, Processor, Sequence};
 use guitar::{Action, Guitar, Setup};
 
@@ -37,27 +36,27 @@ pub struct GuitarActions(pub Vec<(u8, Action)>);
 /// without `--no-amp`); the amped tracks were 5.4 dB (clean), 13.0 (crunch), 9.7 to 11.1
 /// (high gain) and 10.9 (bass) louder before the trim. See ADR 0005, "Built-in amp".
 pub fn amp_gain(preset: amp::Preset) -> f32 {
+    GUITAR_GAIN * amp_trim(preset)
+}
+
+/// The part of [`amp_gain`] that belongs to the amp: since the amp is an insert (#382) the
+/// guitar track keeps [`GUITAR_GAIN`] and the amp insert trims its output by this, so a track
+/// with the amp is exactly as loud as it was when the amp was part of the instrument.
+pub fn amp_trim(preset: amp::Preset) -> f32 {
     let trim_db = match preset {
         amp::Preset::Clean => -5.4,
         amp::Preset::Crunch => -13.0,
         amp::Preset::HighGain => -10.6,
         amp::Preset::Bass => -10.9,
     };
-    GUITAR_GAIN * 10f32.powf(trim_db / 20.0)
+    10f32.powf(trim_db / 20.0)
 }
 
-/// Below this peak (about −100 dBFS) a released amp counts as silent.
-const SILENT: f32 = 1e-5;
-
-/// Mono DI from the string model, through the built-in amp when the track has one, sent to
-/// both channels. The amp is part of the instrument, so the track's insert slots stay free for
-/// plugins; its latency ([`GuitarInstrument::latency`]) is compensated by the sequence
+/// Mono DI from the string model, sent to both channels: Taktloft Guitar DI. The amp is an
+/// insert of the track ([`crate::ampinsert`]); its latency is compensated by the sequence
 /// ([`sequence`]'s `lead`).
 pub struct GuitarInstrument {
     guitar: Guitar,
-    amp: Option<BuiltinAmp>,
-    /// All notes were released: forget the amp's state once its output has died away.
-    settling: bool,
     strings: u8,
     scratch: Vec<guitar::Event>,
     mono: Vec<f32>,
@@ -76,17 +75,10 @@ const GAIN_GLIDE: f32 = 0.004;
 
 impl GuitarInstrument {
     pub fn new(setup: &Setup, sample_rate: u32) -> GuitarInstrument {
-        GuitarInstrument::with_amp(setup, sample_rate, None)
-    }
-
-    /// With the amp the DI plays through (built off the audio thread).
-    pub fn with_amp(setup: &Setup, sample_rate: u32, amp: Option<BuiltinAmp>) -> GuitarInstrument {
         let guitar = Guitar::new(setup, sample_rate);
         GuitarInstrument {
             strings: guitar.string_count() as u8,
             guitar,
-            amp,
-            settling: false,
             scratch: Vec::with_capacity(SCRATCH),
             mono: vec![0.0; audio::MAX_BLOCK],
             levels: Vec::with_capacity(SCRATCH),
@@ -94,11 +86,6 @@ impl GuitarInstrument {
             target: 1.0,
             smoothing: 1.0 - (-1.0 / (GAIN_GLIDE * sample_rate as f32)).exp(),
         }
-    }
-
-    /// Samples the sound is late by (the amp's), which events must start early to cancel.
-    pub fn latency(&self) -> usize {
-        self.amp.as_ref().map_or(0, BuiltinAmp::latency)
     }
 
     fn push(&mut self, event: guitar::Event) {
@@ -152,7 +139,6 @@ impl Processor for GuitarInstrument {
                 }
                 EventKind::AllNotesOff => {
                     self.levels.push((event.frame, 1.0));
-                    self.settling = self.amp.is_some();
                     for string in 0..self.strings {
                         for action in [
                             Action::Vibrato {
@@ -195,15 +181,6 @@ impl Processor for GuitarInstrument {
                 self.gain = self.target;
             }
         }
-        if let Some(amp) = &mut self.amp {
-            amp.process(mono);
-            // After a stop or a seek the old sound must not leak into what plays next: once it
-            // has died away, the amp starts from rest again.
-            if self.settling && mono.iter().all(|x| x.abs() < SILENT) {
-                amp.reset();
-                self.settling = false;
-            }
-        }
         left[..frames].copy_from_slice(mono);
         right[..frames].copy_from_slice(mono);
     }
@@ -218,7 +195,7 @@ impl Processor for GuitarInstrument {
 /// string is damped just before `end`, and playback goes back to `wrap`; without, the
 /// sequence lasts until `frames` or its last event.
 ///
-/// `lead` frames of latency (the amp's) are cancelled by starting every event that much
+/// `lead` frames of latency (the amp inserts') are cancelled by starting every event that much
 /// earlier, so the amped track sounds when the others do; events within `lead` of the start
 /// play at frame 0. In a loop, the events at the start of the loop (`wrap..wrap + lead`) are
 /// repeated at the end of the previous pass and the damping moves up by `lead`, so a note on

@@ -17,6 +17,7 @@ use synth::SoundFont;
 
 use audio::MASTER;
 
+use crate::ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
 use crate::saved::{SavedInsert, SavedSong, SavedSound};
 use crate::sounds::{Available, resolve};
 use crate::{
@@ -129,6 +130,11 @@ pub struct Session {
     kept_sounds: Vec<SavedSound>,
     /// The sounds as of the last full save (see `saved_inserts`).
     saved_sounds: Vec<SavedSound>,
+    /// How many tracks the open song has: every one of their chains is saved, empty ones
+    /// too (an empty chain says "no amp", issue #382).
+    tracks: usize,
+    /// Amps being previewed (a knob being dragged), with their settings from before.
+    previews: Vec<(u64, AmpSettings)>,
 }
 
 impl Session {
@@ -172,6 +178,8 @@ impl Session {
             sounds: Vec::new(),
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
+            tracks: 0,
+            previews: Vec::new(),
         }
     }
 
@@ -180,6 +188,12 @@ impl Session {
     /// is taken over at once, the plugin inserts (loaded again with their state) too, which
     /// can take a moment. Plugins that are no longer installed are listed in
     /// [`Session::inserts_json`].
+    ///
+    /// Tracks whose chain the song doesn't hold in the current version (a Guitar Pro file, a
+    /// new track, a song saved before the amp was an insert) get the built-in amp the way
+    /// their sound implied it ([`crate::saved::migrate_amps`], issue #382). Putting the amps
+    /// in waits for the SoundFont (the player needs it); without one they are kept for the
+    /// song all the same.
     pub fn open_song(&mut self, score: &Score, saved: Option<SavedSong>) {
         // Pausing saves the song being closed (its plugins' state isn't saved otherwise).
         self.pause();
@@ -191,9 +205,9 @@ impl Session {
         self.sounds.clear();
         self.kept_sounds.clear();
         self.saved_sounds.clear();
-        let Some(song) = saved else {
-            return;
-        };
+        self.tracks = score.tracks.len();
+        let mut song = saved.unwrap_or_default();
+        crate::saved::migrate_amps(score, &mut song);
         if let Some(mix) = song.mix.filter(|m| m.tracks.len() == score.tracks.len()) {
             self.mix = Some(mix);
             self.mix_set = true;
@@ -211,6 +225,7 @@ impl Session {
             .filter(|s| s.track < score.tracks.len())
             .collect();
         self.restore_sounds(score, sounds);
+        self.saved_inserts = self.current_inserts();
         self.saved_sounds = self.current_sounds();
     }
 
@@ -348,14 +363,29 @@ impl Session {
         if inserts.is_empty() {
             return;
         }
-        // A first scan (no cache yet) is a matter of seconds.
+        // A first scan (no cache yet) is a matter of seconds; the built-in amp needs none.
         let catalog = self.catalog().clone();
         let mut waited = 0;
-        while catalog.is_scanning() && waited < 1200 {
+        while inserts.iter().any(|i| i.key != AMP_KEY) && catalog.is_scanning() && waited < 1200 {
             std::thread::sleep(std::time::Duration::from_millis(50));
             waited += 1;
         }
         for item in inserts {
+            if item.key == AMP_KEY {
+                let settings = item.amp.unwrap_or(AmpSettings::preset(amp::Preset::Clean));
+                let tracks = score.tracks.len();
+                let added = self.player().and_then(|p| {
+                    let id = p
+                        .add_amp(tracks, item.track, usize::MAX, settings)
+                        .map_err(|e| e.to_string())?;
+                    p.set_insert_bypass(id, item.bypass);
+                    Ok(id)
+                });
+                if added.is_err() {
+                    self.kept.push(item);
+                }
+                continue;
+            }
             let Some(info) = catalog.find_saved(&item.key) else {
                 self.missing.push(item.name.clone());
                 self.kept.push(item);
@@ -405,6 +435,7 @@ impl Session {
             mix: if self.mix_set { self.mix.clone() } else { None },
             inserts: self.saved_inserts.clone(),
             sounds: self.saved_sounds.clone(),
+            amp_chains: (0..self.tracks).chain([MASTER]).collect(),
         });
     }
 
@@ -450,9 +481,20 @@ impl Session {
         })
     }
 
-    /// The installed plugins that can be inserts, as JSON (see [`Catalog::to_json`]).
+    /// The installed plugins that can be inserts, as JSON (see [`Catalog::to_json`]), with
+    /// the built-in amp first (`"format":"built-in"`, vendor Taktloft).
     pub fn plugins_json(&mut self) -> String {
-        self.catalog().to_json()
+        let json = self.catalog().to_json();
+        let amp = format!(
+            r#"{{"key":"{AMP_KEY}","name":"{AMP_NAME}","vendor":"Taktloft","format":"{AMP_FORMAT}","kind":"effect"}}"#
+        );
+        match json.split_once(r#""plugins":["#) {
+            Some((head, rest)) => {
+                let comma = if rest.starts_with(']') { "" } else { "," };
+                format!(r#"{head}"plugins":[{amp}{comma}{rest}"#)
+            }
+            None => json,
+        }
     }
 
     /// Scans for plugins again, in the background.
@@ -464,7 +506,8 @@ impl Session {
     /// `{"max":8,"missing":["name"…],"master":[insert…],"tracks":[[insert…],…]}` (`missing`:
     /// plugins saved with the song that are no longer installed), an insert being
     /// `{"id":1,"name":"…","format":"CLAP","bypass":false,"latency":0,"editor":true,
-    /// "editorOpen":false}`.
+    /// "editorOpen":false,"amp":null}`; the built-in amp has `"format":"built-in"` and its
+    /// settings in `amp` ([`AmpSettings::to_json`]).
     pub fn inserts_json(&mut self, score: &Score) -> String {
         let views = |track: usize, open: &[u64]| -> String {
             let list: Vec<InsertView> = self
@@ -475,14 +518,15 @@ impl Session {
                 .iter()
                 .map(|v| {
                     format!(
-                        r#"{{"id":{},"name":{},"format":"{}","bypass":{},"latency":{},"editor":{},"editorOpen":{}}}"#,
+                        r#"{{"id":{},"name":{},"format":"{}","bypass":{},"latency":{},"editor":{},"editorOpen":{},"amp":{}}}"#,
                         v.id,
                         json_string(&v.name),
-                        v.format.name(),
+                        v.format,
                         v.bypass,
                         v.latency,
                         v.has_editor,
-                        v.editor_open
+                        v.editor_open,
+                        v.amp.map_or("null".to_string(), |a| a.to_json())
                     )
                 })
                 .collect();
@@ -512,6 +556,25 @@ impl Session {
         index: Option<usize>,
         key: &str,
     ) -> Result<u64, String> {
+        if key == AMP_KEY {
+            // The preset the track's sound calls for; clean where it calls for none.
+            let preset = track
+                .and_then(|t| score.tracks.get(t))
+                .and_then(crate::sounds::default_amp)
+                .unwrap_or(amp::Preset::Clean);
+            let tracks = score.tracks.len();
+            let id = self
+                .player()?
+                .add_amp(
+                    tracks,
+                    track.unwrap_or(MASTER),
+                    index.unwrap_or(usize::MAX),
+                    AmpSettings::preset(preset),
+                )
+                .map_err(|e| e.to_string())?;
+            self.save_settings();
+            return Ok(id);
+        }
         let info = self
             .catalog()
             .find(key)
@@ -564,6 +627,88 @@ impl Session {
             self.save_settings();
         }
         set
+    }
+
+    /// Gives the built-in amp `id` new settings, heard at once. With `save`, they are noted
+    /// for the song ([`Session::take_changed`]); without, it is a preview (a knob being
+    /// dragged), saved by the call that ends it. Returns where the amp is: its track
+    /// ([`MASTER`] for the master) and which amp of that chain it is, counting only amps, for
+    /// the host's undo step (`engine::Engine::set_amp`).
+    pub fn set_amp(
+        &mut self,
+        id: u64,
+        settings: AmpSettings,
+        save: bool,
+    ) -> Result<(usize, u16), String> {
+        let player = self.player.as_mut().ok_or("no such insert")?;
+        let before = player.inserts().amp(id).ok_or("no such insert")?;
+        if !save && !self.previews.iter().any(|(p, _)| *p == id) {
+            self.previews.push((id, before));
+        }
+        player.set_amp(id, settings).map_err(|e| e.to_string())?;
+        let place = player
+            .inserts()
+            .find(id)
+            .and_then(|(track, _)| {
+                let ordinal = player
+                    .inserts()
+                    .amps(track)
+                    .iter()
+                    .position(|(a, _)| *a == id)?;
+                Some((track, ordinal as u16))
+            })
+            .ok_or("no such insert")?;
+        if save {
+            self.save_settings();
+        }
+        Ok(place)
+    }
+
+    /// Ends a preview of amp `id` (see [`Session::set_amp`]): it goes back to its settings
+    /// from before, so that the step that ends the preview starts from them.
+    pub fn end_amp_preview(&mut self, id: u64) {
+        let Some(at) = self.previews.iter().position(|(p, _)| *p == id) else {
+            return;
+        };
+        let (_, before) = self.previews.swap_remove(at);
+        if let Some(player) = &mut self.player {
+            let _ = player.set_amp(id, before);
+        }
+    }
+
+    /// The settings of built-in amp `id`.
+    pub fn amp(&self, id: u64) -> Option<AmpSettings> {
+        self.player.as_ref()?.inserts().amp(id)
+    }
+
+    /// Hands the amps the settings `mixer` (the song's, after an undo or redo) has for them:
+    /// the n-th amp of a chain gets the n-th amp's settings there. Returns whether any amp
+    /// changed.
+    pub fn sync_amps(&mut self, score: &Score) -> bool {
+        let Some(player) = &mut self.player else {
+            return false;
+        };
+        let mut changed = false;
+        let channels = (0..score.tracks.len())
+            .map(|t| (t, Some(score.tracks[t].id)))
+            .chain([(MASTER, None)]);
+        for (track, id) in channels {
+            let wanted: Vec<AmpSettings> = score
+                .mixer
+                .chain(id)
+                .iter()
+                .filter_map(|i| i.amp.as_ref().map(AmpSettings::from_spec))
+                .collect();
+            for ((amp, now), settings) in player.inserts().amps(track).into_iter().zip(wanted) {
+                if now != settings && player.set_amp(amp, settings).is_ok() {
+                    changed = true;
+                }
+            }
+        }
+        if changed {
+            self.save_settings();
+        }
+        changed
     }
 
     /// Opens (or closes) the plugin's own window.
@@ -863,6 +1008,11 @@ impl Session {
             .get(track)
             .ok_or_else(|| "the song has no such track".to_string())?;
         crate::sounds::validate(t, &choice)?;
+        // The old word for the guitar without the amp: the amp is an insert now.
+        let choice = match choice {
+            SoundChoice::GuitarClean => SoundChoice::Guitar,
+            other => other,
+        };
         let info =
             match &choice {
                 SoundChoice::Plugin(key) => {
@@ -952,12 +1102,12 @@ impl Session {
     /// {"kit":{"state":"ready|loading|missing|failed"},"scanning":false,
     ///  "instruments":[{"key":"…","name":"Surge XT","vendor":"…","format":"CLAP","drum":false}],
     ///  "tracks":[{"choice":"auto","plays":"guitar","options":["auto","guitar",…],
-    ///             "amp":"crunch","coverage":null,"missing":null,
+    ///             "coverage":null,"missing":null,
     ///             "plugin":{"key":"…","name":"…","format":"CLAP","editor":true,"editorOpen":false}}]}
     /// ```
     ///
     /// `plays` is what the track plays after settling "automatic" and any fallback (`guitar`,
-    /// `guitar-clean`, `soundfont`, `kit` or `plugin`); `options` are the choices the track
+    /// `soundfont`, `kit` or `plugin`); `options` are the choices the track
     /// allows; `coverage` is the share of a drum track's notes the kit has sounds for (0 to 1).
     /// Doesn't wait for anything.
     pub fn sounds_json(&mut self, score: &Score) -> String {
@@ -991,12 +1141,11 @@ impl Session {
             .map(|i| {
                 let track = &score.tracks[i];
                 let sound = resolve(score, i, &settings, &available);
-                let (plays, amp) = match &sound {
-                    Sound::Guitar(_, Some(preset)) => ("guitar", Some(amp_name(*preset))),
-                    Sound::Guitar(_, None) => ("guitar-clean", None),
-                    Sound::SoundFont { .. } => ("soundfont", None),
-                    Sound::Kit => ("kit", None),
-                    Sound::Plugin { .. } => ("plugin", None),
+                let plays = match &sound {
+                    Sound::Guitar(_) => "guitar",
+                    Sound::SoundFont { .. } => "soundfont",
+                    Sound::Kit => "kit",
+                    Sound::Plugin { .. } => "plugin",
                 };
                 let choice = match self.sounds.get(i) {
                     Some(c) => c.kind(),
@@ -1004,7 +1153,7 @@ impl Session {
                 };
                 let mut options = vec!["auto"];
                 if ::guitar::score::setup(track).is_some() {
-                    options.extend(["guitar", "guitar-clean"]);
+                    options.push("guitar");
                 }
                 if kit_keys.is_some() && track.instrument.kind == model::InstrumentKind::Drums {
                     options.push("kit");
@@ -1035,9 +1184,8 @@ impl Session {
                         )
                     });
                 format!(
-                    r#"{{"choice":"{choice}","plays":"{plays}","options":[{}],"amp":{},"coverage":{coverage},"missing":{missing},"plugin":{plugin}}}"#,
+                    r#"{{"choice":"{choice}","plays":"{plays}","options":[{}],"coverage":{coverage},"missing":{missing},"plugin":{plugin}}}"#,
                     options.join(","),
-                    amp.map_or("null".to_string(), json_string),
                 )
             })
             .collect();
@@ -1089,15 +1237,6 @@ impl Session {
     /// The levels since the last call, for the level meters; `None` while nothing plays.
     pub fn meters(&self) -> Option<Meters> {
         self.player.as_ref().and_then(Player::meters)
-    }
-}
-
-fn amp_name(preset: amp::Preset) -> &'static str {
-    match preset {
-        amp::Preset::Clean => "clean",
-        amp::Preset::Crunch => "crunch",
-        amp::Preset::HighGain => "high-gain",
-        amp::Preset::Bass => "bass",
     }
 }
 

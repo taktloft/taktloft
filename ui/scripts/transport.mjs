@@ -5,7 +5,7 @@
 // pauses with the cursor where the music was, Ctrl+Space plays from the start of the song and
 // stops back at where the play started, Back goes to the start of the song, and Space always
 // means playback, whatever button, checkbox or panel was clicked last (but not in a text
-// field). Also: switching a guitar between Amp and DI while it plays goes on without a break.
+// field). Also: changing a guitar's amp (its preset, #382) while it plays goes on without a break.
 // Needs `tools/devserver` with the demo song and an audio device (a null sink is fine).
 //
 //   node scripts/transport.mjs [URL]
@@ -228,32 +228,33 @@ check((await state()) === "stopped", "Space in a text field doesn't play");
 check((await page.locator("#test-text").inputValue()) === " ", "it types a space");
 await page.evaluate(() => document.getElementById("test-text").remove());
 
-// ---- Amp and DI switch without a break ----------------------------------------------------------
+// ---- Another amp preset without a break (#382) --------------------------------------------------
 
-const sounds = await api("api/sounds");
-const guitar = sounds.tracks?.findIndex((t) => t.plays === "guitar" || t.plays === "guitar-clean") ?? -1;
+const inserts = await api("api/inserts");
+const guitar = inserts.tracks?.findIndex((t) => t[0]?.amp) ?? -1;
 if (guitar < 0) {
-  check(false, "the demo song has a guitar track for the Amp/DI switch");
+  check(false, "the demo song has a guitar track with the amp");
 } else {
-  const was = sounds.tracks[guitar].plays;
+  const amp = inserts.tracks[guitar][0];
+  const was = amp.amp.preset;
   await page.evaluate(() => window.taktloft.view.setCursor(window.taktloft.view.cursor));
   await space(true);
-  await waitFor("playing", "play for the Amp/DI switch");
+  await waitFor("playing", "play for the amp change");
   await moving();
   await sleep(1500);
   const before = await api("api/playback");
-  await post(`api/sounds/set?track=${guitar}&kind=${was === "guitar" ? "guitar-clean" : "guitar"}`);
+  await post(`api/inserts/amp?id=${amp.id}&preset=${was === "clean" ? "high-gain" : "clean"}`);
   const seen = [];
   for (let i = 0; i < 10; i++) {
     seen.push(await api("api/playback"));
     await sleep(100);
   }
-  check(seen.every((s) => s.state === "playing"), "the song keeps playing through the switch");
+  check(seen.every((s) => s.state === "playing"), "the song keeps playing through the change");
   const forward = seen.every((s, i) => position(s) >= position(i === 0 ? before : seen[i - 1]) - 1e-6);
   check(forward, `the playhead never jumps back (${position(before).toFixed(3)} -> ${position(seen.at(-1)).toFixed(3)})`);
-  const switched = (await api("api/sounds")).tracks[guitar].plays;
-  check(switched !== was, `the track plays ${switched} now`);
-  await post(`api/sounds/set?track=${guitar}&kind=${was}`);
+  const now = (await api("api/inserts")).tracks[guitar][0].amp.preset;
+  check(now !== was, `the amp is ${now} now`);
+  await post(`api/inserts/amp?id=${amp.id}&preset=${was}`);
   await post("api/pause");
 }
 

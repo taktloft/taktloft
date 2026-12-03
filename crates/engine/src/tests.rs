@@ -293,3 +293,61 @@ fn the_page_view_cuts_systems_and_edits_break_again_from_their_system() {
     engine.view(200.0, crate::ViewMode::Horizontal);
     assert!(engine.layout().systems().is_empty());
 }
+
+/// Turning an amp's knob is one undo step; undo by the edit command takes back only the
+/// amp's settings and says that the mixer changed, for the host to tell the player (#382).
+#[test]
+fn an_amp_setting_is_one_undo_step() {
+    let mut engine = Engine::demo();
+    let track = engine.document().score().tracks[0].id;
+    let amp = |gain: f32| model::AmpSpec {
+        preset: "crunch".into(),
+        gain,
+        volume_db: 0.0,
+        bass: 5.0,
+        middle: 6.0,
+        treble: 6.0,
+    };
+    let mixer = model::Mixer {
+        chains: vec![(
+            Some(track),
+            vec![model::InsertSpec {
+                plugin_key: "builtin:amp".into(),
+                name: "Taktloft Amp".into(),
+                bypass: false,
+                state: None,
+                amp: Some(amp(6.0)),
+            }],
+        )],
+        ..model::Mixer::default()
+    };
+    engine.set_song_state(&mixer, Vec::new(), false).unwrap();
+    assert!(
+        !engine.take_mixer_changed(),
+        "the player wrote it, nothing to hand back"
+    );
+    assert!(engine.set_amp(Some(track), 0, amp(8.0)).unwrap());
+    assert!(
+        !engine.set_amp(Some(track), 0, amp(8.0)).unwrap(),
+        "no change, no step"
+    );
+    assert!(
+        !engine.set_amp(Some(track), 1, amp(8.0)).unwrap(),
+        "no such amp"
+    );
+    let chain = |e: &Engine| e.document().score().mixer.chain(Some(track))[0].amp.clone();
+    assert_eq!(chain(&engine), Some(amp(8.0)));
+    let undo = Command {
+        kind: CommandKind::Undo,
+        ..first_note_command(&engine, 0, 7)
+    };
+    engine.edit(&encode_command(&undo)).unwrap();
+    assert_eq!(chain(&engine), Some(amp(6.0)));
+    assert!(engine.take_mixer_changed());
+    let redo = Command {
+        kind: CommandKind::Redo,
+        ..undo
+    };
+    engine.edit(&encode_command(&redo)).unwrap();
+    assert_eq!(chain(&engine), Some(amp(8.0)));
+}
