@@ -121,6 +121,7 @@ pub fn fixture() -> Score {
             beats_per_minute: 120.0,
             beat_unit: Rational::new(1, 4),
             ramp_to_next: false,
+            text: String::new(),
         },
         TempoChange {
             id: ids.next_id(),
@@ -130,6 +131,7 @@ pub fn fixture() -> Score {
             beats_per_minute: 140.0,
             beat_unit: Rational::new(3, 8),
             ramp_to_next: true,
+            text: String::new(),
         },
     ];
 

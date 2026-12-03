@@ -282,6 +282,35 @@ export function cssVariables(t: Tokens, theme: ThemeName): Record<string, string
     "--on-danger": readableOn(t.danger),
     "--on-warning": readableOn(t.warning),
   });
+  Object.assign(vars, drumGroupVariables(theme));
+  return vars;
+}
+
+/** The drum grid's group colours (issue #338, variant A "Band" of its mock-ups in
+ * docs/design/issues/338): one hue per group, found by a search for the largest difference
+ * under simulated colour blindness and kept clear of the accent blue; lightness per theme.
+ * `--drum-<group>` is the colour of hits, rails and marks, `--drum-<group>-text` the group's
+ * name on its tinted band (4.5:1 or better). The name is always written, so colour is never
+ * the only cue. */
+const DRUM_GROUP_COLORS: Record<string, { h: number; c: number; light: number; dark: number }> = {
+  crash: { h: 53, c: 0.15, light: 0.57, dark: 0.68 },
+  china: { h: 170, c: 0.15, light: 0.56, dark: 0.74 },
+  splash: { h: 190, c: 0.15, light: 0.6, dark: 0.8 },
+  ride: { h: 99, c: 0.15, light: 0.62, dark: 0.84 },
+  "hi-hat": { h: 14, c: 0.15, light: 0.5, dark: 0.81 },
+  toms: { h: 333, c: 0.15, light: 0.5, dark: 0.72 },
+  snare: { h: 293, c: 0.15, light: 0.65, dark: 0.74 },
+  kick: { h: 210, c: 0.15, light: 0.6, dark: 0.8 },
+  percussion: { h: 75, c: 0.03, light: 0.58, dark: 0.68 },
+};
+
+/** The drum grid's group colours as custom properties, for a theme. */
+export function drumGroupVariables(theme: ThemeName): Record<string, string> {
+  const vars: Record<string, string> = {};
+  for (const [name, g] of Object.entries(DRUM_GROUP_COLORS)) {
+    vars[`--drum-${name}`] = oklchHex(theme === "dark" ? g.dark : g.light, g.c, g.h);
+    vars[`--drum-${name}-text`] = oklchHex(theme === "dark" ? 0.88 : 0.4, g.c * 0.65, g.h);
+  }
   return vars;
 }
 

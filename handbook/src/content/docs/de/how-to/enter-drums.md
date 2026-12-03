@@ -44,12 +44,41 @@ folgt das Auswahlmenü. Ein Song ohne Schlagzeugspur zeigt einen Hinweis: Füge 
 - Die Pfeiltasten wechseln zwischen den Feldern, <kbd>Eingabe</kbd> drückt
   eines, <kbd>Esc</kbd> geht zurück zur Partitur.
 - **Schritt** wählt das Raster: Sechzehntel, Achtel, Zweiunddreißigstel oder die Triolenraster
-  1/12 und 1/24. **Takte** zeigt einen, zwei oder vier Takte. Schläge, die nicht auf dem
-  gewählten Raster liegen (eine Triole auf dem Sechzehntelraster), werden nicht gezeigt; der
-  Bereich zählt sie.
+  1/12 und 1/24 (siehe [Triolen-Schläge](#triolen-schläge)). Ein anderer Schritt löscht nie eine
+  Note: Liegen unter einem Feld mehrere Noten oder eine, die nicht am Anfang des Felds beginnt,
+  zeigt das Feld ihre **Anzahl** (Sechzehntel im Achtelraster zeigen viele „2“). Ein solches Feld
+  zu löschen entfernt alle Noten darunter; neu gesetzt folgt es dem aktuellen Raster. Nur Noten
+  in anderen N-tolen (Quintolen, Septolen …) werden nicht gezeigt; der Bereich zählt sie als
+  neben dem Raster.
 
 Ein Schlag auf einem Schritt, den eine längere Pause oder Note überdeckt, teilt sie; ein
 gelöschter Schlag fügt die Pausen daneben wieder zusammen (bis zur Viertelpause). Nur der Schlag,
 den du berührst, ändert sich; Änderungen von Bandkollegen im selben Takt bleiben erhalten. Jeder
 Schlag hat seine eigene Lautstärke, im [Reiter Note](/de/getting-started/inspector/#der-reiter-note) als Dynamik der
 Note zu sehen.
+
+### Triolen-Schläge
+
+Ein Schlag (eine Viertel) lässt sich in **3 Felder** (Achteltriolen) oder **6 Felder**
+(Sechzehnteltriolen) teilen. Er behält die Breite eines geraden Schlags, so bleiben die Schläge
+über alle Reihen und mit dem Lineal in einer Linie. Das Lineal zeigt über einem Triolen-Schlag
+eine Klammer **3** oder **6**, seine Felder sind getönt.
+
+- Wähle einen oder mehrere Schläge (Klick auf eine Schlagnummer im Lineal oder Felder auswählen)
+  und drücke <kbd>T</kbd>: Die Schläge werden Achteltriolen, oder wieder gerade, wenn sie schon
+  Triolen sind. **Triole** in der Werkzeugleiste oder ein Rechtsklick ins Raster öffnet ein Menü
+  mit Achteltriolen, Sechzehnteltriolen und gerade. Jedes Umschalten ist ein Rückgängig-Schritt.
+- Im Song wird nichts zusätzlich gespeichert: Ein Schlag ist ein Triolen-Schlag, wenn die Noten
+  der Schlagzeugspur darin eine Triole sind. Ein umgeschalteter Schlag ohne Note gilt nur in
+  dieser Sitzung, seine Klammer ist **gestrichelt**; der erste Schlag schreibt die Triole.
+- Ein Schlag in einem Triolen-Schlag schreibt eine ganze Triolengruppe in seine Stimme, die den
+  Schlag füllt; innerhalb der Gruppe dauert ein Schlag bis zum nächsten.
+- **Zurück auf gerade:** Schläge am Anfang des Schlags bleiben, die anderen rücken auf das
+  nächste gerade Feld, und eine Meldung sagt, wie viele. Kämen zwei auf dasselbe Feld, wird das
+  Umschalten mit einer Meldung abgelehnt. Rückgängig holt die Triole zurück.
+- Triolen, die schon im Song stehen (aus Guitar Pro oder in der Partitur eingegeben), erscheinen
+  von selbst als Triolen-Schläge. Takte in Achteln (6/8, 12/8 …) bleiben gerade.
+
+**Das ganze Raster in Triolen.** Die Schritte **1/12** und **1/24** zeigen jeden Schlag als Achtel-
+bzw. Sechzehnteltriolen. Ein Schlag mit geraden Noten bleibt dort gerade und zeigt seine Noten
+auf geraden Feldern, wo nötig mit Anzahl.

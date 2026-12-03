@@ -81,6 +81,20 @@ unten). Es ist dasselbe Tempo, das du im
 [Reiter Takt des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-takt) für einen Takt eintragen kannst, der aber nur den
 Taktanfang erreicht; die Spur reicht auch in einen Takt hinein.
 
+## Tempoangaben in der Partitur
+
+Jeder Tempowechsel steht über dem System an seinem Takt oder Schlag, wie in Guitar Pro: der
+Schlag als Note und wie viele pro Minute (♩ = 120, ♩. = 80 für punktierte Viertel), hinter dem
+Text des Tempos, wenn es einen hat („Moderate ♩ = 120“). Eine allmähliche Änderung trägt
+**accel.**, wenn das nächste Tempo schneller ist, und **rit.**, wenn es langsamer ist.
+
+Der Text ist das Feld **Tempotext** im
+[Reiter Takt des Bereichs Bearbeiten](/de/getting-started/inspector/#der-reiter-takt): Er gehört
+zum Tempowechsel am Anfang des Takts, in dem der Cursor steht; ein Text an einem Takt ohne
+Tempowechsel setzt dort einen, mit dem geltenden Tempo. Guitar-Pro-Dateien bringen ihre
+Tempotexte mit (Guitar Pro 5 bis 8). **Tempo ausblenden** im Stylesheet blendet die Angaben aus
+([Stylesheet](/de/how-to/stylesheet/#notation)).
+
 ## Mehrere Punkte auswählen
 
 In jeder Spur, auch in der Tempospur, nimmt <kbd>Umschalt</kbd>+Klick oder <kbd>Strg</kbd>+Klick

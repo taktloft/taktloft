@@ -86,6 +86,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>K</kbd> | Tremolo picking: eighths, sixteenths, thirty-seconds, none ([More](/how-to/enter-tab/#effects)) |
 | <kbd>D</kbd> | Down-stroke ([More](/how-to/enter-tab/#effects)) |
 | <kbd>U</kbd> | Up-stroke ([More](/how-to/enter-tab/#effects)) |
+| <kbd>Alt</kbd>+<kbd>Page up</kbd> | Dynamic one step louder (p to mp, mf to f, …) ([More](/how-to/enter-tab/#dynamics)) |
+| <kbd>Alt</kbd>+<kbd>Page down</kbd> | Dynamic one step softer (f to mf, mp to p, …) ([More](/how-to/enter-tab/#dynamics)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste over what is there (overwrite) ([More](/how-to/copy-and-paste/#paste-modes)) |
@@ -151,10 +153,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid; on a group's header: ← collapses, → expands the group ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent); on a group's header: collapse or expand the group ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down within its group, or the focused group ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
@@ -162,3 +164,4 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste hits at the focused cell ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Clear the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>T</kbd> | Divide the focused or selected beats in eighth triplets, or back to straight ([More](/how-to/enter-drums/#triplet-beats)) |

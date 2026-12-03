@@ -102,6 +102,8 @@ pub enum EditCode {
     DeleteBeat = 14,
     ToggleNoteEffect = 15,
     ToggleBeatEffect = 16,
+    /// Sets the dynamic of the beats (index `a`, ppp = 0 … fff = 7; `b` = 0), or makes each
+    /// one step louder (`b` = 1) or softer (`b` = 2), stopping at fff and ppp.
     SetDynamic = 17,
     InsertBars = 18,
     DeleteBars = 19,
@@ -313,6 +315,9 @@ pub enum Problem {
     NoStringThere = 26,
     /// Drum notes have no pitch to transpose or to move to another string.
     NoPitch = 27,
+    /// Dividing a beat of the drum grid anew (or writing a triplet there) would put two hits on
+    /// one cell.
+    HitsCollide = 28,
 }
 
 /// What a command did.

@@ -89,11 +89,26 @@ Jede Effekttaste schaltet den Effekt an der Note unter dem Cursor oder an allen 
 um: <kbd>P</kbd> Palm Mute, <kbd>I</kbd> ausklingen lassen, <kbd>X</kbd> Dead Note, <kbd>G</kbd>
 Ghost Note, <kbd>W</kbd> Vibrato, <kbd>H</kbd> Hammer-on oder Pull-off, <kbd>S</kbd> Slide,
 <kbd>B</kbd> Bending, <kbd>A</kbd> Akzent, <kbd>O</kbd> Flageolett. Für den ganzen Schlag:
-<kbd>K</kbd> Tremolo Picking, <kbd>D</kbd> Abschlag, <kbd>U</kbd> Aufschlag. Dynamik steht im
-Reiter Note. Haben alle gewählten Noten den Effekt schon, entfernt die Taste ihn bei allen.
+<kbd>K</kbd> Tremolo Picking, <kbd>D</kbd> Abschlag, <kbd>U</kbd> Aufschlag. Haben alle
+gewählten Noten den Effekt schon, entfernt die Taste ihn bei allen.
 <kbd>B</kbd> setzt ein Bending von einem Ganzton; andere Bendings (Pre-Bend, Release, ¼ bis 3
 Töne) und der Whammy Bar stehen in den [Details des Reiters Note](/de/getting-started/inspector/#bendings-und-whammy-bar);
 <kbd>Umschalt</kbd>+<kbd>B</kbd> öffnet den [Bending-Editor](/de/how-to/edit-bends/), der ein Bending Punkt für Punkt formt.
+
+## Dynamik
+
+Jeder Schlag hat eine Dynamik, von *ppp* bis *fff*; ein neuer Song beginnt mit *mf*. Sie
+bestimmt, wie laut der Schlag spielt, und die Partitur zeigt sie dort, wo sie sich ändert: unter
+der Notenschrift (unter der Tabulatur, wenn eine Spur nur Tabulatur zeigt, unter dem
+Schlagzeugsystem bei Schlagzeug), wie in Guitar Pro. Pausen haben keine Dynamik: die nächste
+Note zeigt, ob sie sich geändert hat.
+
+<kbd>Alt</kbd>+<kbd>Bild auf</kbd> macht den Schlag unter dem Cursor oder alle gewählten
+Schläge eine Stufe lauter (*p* zu *mp*, *mf* zu *f*), <kbd>Alt</kbd>+<kbd>Bild ab</kbd> eine
+Stufe leiser. Jeder Schlag geht von seiner eigenen Dynamik aus, ein geschriebenes Crescendo
+bleibt also eines. Die Kacheln **Dynamik** im Reiter Note setzen für alle dieselbe Dynamik. Das
+Stylesheet kann [die Dynamik ausblenden](/de/how-to/stylesheet/#notation); sie spielt
+trotzdem.
 
 ## Takte
 

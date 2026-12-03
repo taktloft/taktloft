@@ -633,14 +633,26 @@ fn delete_beats(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Er
 
 // ---- Effects --------------------------------------------------------------------------------
 
+/// `SetDynamic`'s `b` (0: set dynamic `a`): make each beat one step louder or softer.
+const DYNAMIC_LOUDER: u8 = 1;
+const DYNAMIC_SOFTER: u8 = 2;
+
 fn set_dynamic(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
-    let dynamic = DYNAMICS[usize::from(command.a).min(DYNAMICS.len() - 1)];
     let beats = targets(doc.score(), command);
     if beats.is_empty() && command.selection.is_some() {
         return Ok(nothing_selected(command));
     }
     for (target, beat) in beats {
         let mut properties = beat.properties();
+        let index = DYNAMICS
+            .iter()
+            .position(|&d| d == properties.dynamic)
+            .unwrap_or(4);
+        let dynamic = match command.b {
+            DYNAMIC_LOUDER => DYNAMICS[(index + 1).min(DYNAMICS.len() - 1)],
+            DYNAMIC_SOFTER => DYNAMICS[index.saturating_sub(1)],
+            _ => DYNAMICS[usize::from(command.a).min(DYNAMICS.len() - 1)],
+        };
         if properties.dynamic != dynamic {
             properties.dynamic = dynamic;
             doc.apply(Op::SetBeatProperties {

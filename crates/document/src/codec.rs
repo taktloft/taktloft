@@ -27,10 +27,10 @@
 use model::CurveShape;
 use model::{
     AutomationTarget, Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump,
-    DirectionTarget, DrumLane, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove,
-    GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar,
-    MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke, StrokeDirection,
-    StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
+    DirectionTarget, DrumGroup, DrumLane, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound,
+    Grace, Groove, GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature,
+    LocalBar, MasterBar, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap,
+    Stroke, StrokeDirection, StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
@@ -58,6 +58,10 @@ const INSTRUMENT_VERSION: u8 = 3;
 /// Only a bar whose section has a groove is written as version 2, so an older build refuses
 /// exactly those bars as too new instead of dropping the groove.
 const MASTER_BAR_VERSION: u8 = 2;
+/// Format version of tempo changes: version 2 added the tempo text. Only a change with text is
+/// written as version 2, so an older build refuses exactly those as too new instead of
+/// dropping the text.
+const TEMPO_VERSION: u8 = 2;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DecodeError {
@@ -908,7 +912,7 @@ pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>
 
 /// A tempo change as stored: anchored to a master bar by ID. The read model's
 /// [`TempoChange`] holds the bar's index instead.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StoredTempo {
     pub bar: Id,
     /// `change.bar` is not stored and is 0 after decoding.
@@ -916,7 +920,12 @@ pub struct StoredTempo {
 }
 
 pub fn encode_tempo(change: &TempoChange, bar: Id) -> Vec<u8> {
-    let mut w = Writer::new(80);
+    let version = if change.text.is_empty() {
+        1
+    } else {
+        TEMPO_VERSION
+    };
+    let mut w = Writer::with_version(80 + change.text.len(), version);
     w.id(change.id);
     w.id(bar);
     w.rational(change.offset);
@@ -924,11 +933,14 @@ pub fn encode_tempo(change: &TempoChange, bar: Id) -> Vec<u8> {
     w.f64(change.beats_per_minute);
     w.rational(change.beat_unit);
     w.u8(u8::from(change.ramp_to_next));
+    if version >= TEMPO_VERSION {
+        w.text(&change.text);
+    }
     w.bytes
 }
 
 pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
-    let mut r = Reader::new(bytes, "tempo change")?;
+    let (mut r, version) = Reader::with_versions(bytes, "tempo change", TEMPO_VERSION)?;
     let id = r.id()?;
     let bar = r.id()?;
     let offset = r.rational()?;
@@ -936,6 +948,11 @@ pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
     let beats_per_minute = r.f64()?;
     let beat_unit = r.rational()?;
     let ramp_to_next = r.u8()? != 0;
+    let text = if version >= TEMPO_VERSION {
+        r.text()?
+    } else {
+        String::new()
+    };
     r.finish()?;
     Ok(StoredTempo {
         bar,
@@ -947,6 +964,7 @@ pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
             beats_per_minute,
             beat_unit,
             ramp_to_next,
+            text,
         },
     })
 }
@@ -1188,6 +1206,41 @@ pub fn encode_drum_lanes(lanes: &[DrumLane]) -> Vec<u8> {
     w.bytes
 }
 
+/// The drum grid's groups (issue #338), in the order of [`DrumGroup`]: part of the format.
+const DRUM_GROUPS: [DrumGroup; 9] = [
+    DrumGroup::Crash,
+    DrumGroup::China,
+    DrumGroup::Splash,
+    DrumGroup::Ride,
+    DrumGroup::HiHat,
+    DrumGroup::Toms,
+    DrumGroup::Snare,
+    DrumGroup::Kick,
+    DrumGroup::Percussion,
+];
+
+/// The drum grid's collapsed groups of a track (issue #338): a count, then each group's code.
+/// Stored under a key of its own next to the lanes, so readers from before it skip it.
+pub fn encode_drum_groups(groups: &[DrumGroup]) -> Vec<u8> {
+    let mut w = Writer::new(2 + groups.len());
+    w.u8(groups.len() as u8);
+    for &group in groups {
+        w.u8(group as u8);
+    }
+    w.bytes
+}
+
+pub fn decode_drum_groups(bytes: &[u8]) -> Result<Vec<DrumGroup>> {
+    let mut r = Reader::new(bytes, "drum groups")?;
+    let count = r.u8()?;
+    let mut groups = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        groups.push(r.lookup(&DRUM_GROUPS)?);
+    }
+    r.finish()?;
+    Ok(groups)
+}
+
 pub fn decode_drum_lanes(bytes: &[u8]) -> Result<Vec<DrumLane>> {
     let mut r = Reader::new(bytes, "drum lanes")?;
     let count = r.u16()?;
@@ -1368,11 +1421,28 @@ mod tests {
 
     /// The tables are the file format: each entry must sit at the position `as u8` writes.
     #[test]
+    fn drum_lanes_keep_their_format_and_groups_have_their_own_value() {
+        // The lanes' bytes are as before issue #338: a song saved then still opens.
+        let lanes = [DrumLane::Piece(3), DrumLane::Sound(47)];
+        let bytes = encode_drum_lanes(&lanes);
+        assert_eq!(bytes, [VERSION, 2, 0, 0, 3, 0, 1, 47]);
+        assert_eq!(decode_drum_lanes(&bytes).unwrap(), lanes);
+        let groups = [DrumGroup::Toms, DrumGroup::Crash, DrumGroup::Percussion];
+        let bytes = encode_drum_groups(&groups);
+        assert_eq!(decode_drum_groups(&bytes).unwrap(), groups);
+        assert!(decode_drum_groups(&bytes[..bytes.len() - 1]).is_err());
+        assert!(decode_drum_groups(&[VERSION, 1, 99]).is_err());
+    }
+
+    #[test]
     fn tables_match_the_enums() {
         for (code, value) in NOTE_VALUES.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in GRACES.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
+        for (code, value) in DRUM_GROUPS.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in DYNAMICS.iter().enumerate() {
@@ -1851,9 +1921,41 @@ mod tests {
             beats_per_minute: 125.0,
             beat_unit: Rational::new(3, 8),
             ramp_to_next: true,
+            text: String::new(),
         };
         let bytes = encode_tempo(&change, id(8));
-        assert_eq!(decode_tempo(&bytes), Ok(StoredTempo { bar: id(8), change }));
+        // Without text, the value stays version 1, which older builds read.
+        assert_eq!(bytes[0], 1);
+        assert_eq!(
+            decode_tempo(&bytes),
+            Ok(StoredTempo {
+                bar: id(8),
+                change: change.clone()
+            })
+        );
+
+        let with_text = TempoChange {
+            text: "Half time feel".into(),
+            ..change
+        };
+        let bytes = encode_tempo(&with_text, id(8));
+        assert_eq!(bytes[0], TEMPO_VERSION);
+        assert_eq!(
+            decode_tempo(&bytes),
+            Ok(StoredTempo {
+                bar: id(8),
+                change: with_text
+            })
+        );
+        let mut newer = bytes.clone();
+        newer[0] = TEMPO_VERSION + 1;
+        assert_eq!(
+            decode_tempo(&newer),
+            Err(DecodeError::NewerVersion {
+                what: "tempo change",
+                version: TEMPO_VERSION + 1
+            })
+        );
     }
 
     #[test]

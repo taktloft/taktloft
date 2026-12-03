@@ -145,6 +145,7 @@ pub fn score() -> Score {
         beats_per_minute: 112.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     };
     Score {
         stylesheet: Default::default(),
@@ -200,6 +201,7 @@ pub fn blank(track: &str) -> Score {
         beats_per_minute: 120.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     };
     Score {
         stylesheet: Default::default(),

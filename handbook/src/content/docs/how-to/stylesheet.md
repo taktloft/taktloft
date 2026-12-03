@@ -50,13 +50,13 @@ header is empty. Like the page settings, header and footer show on paper pages a
 |---|---|---|
 | **Hide rhythm in tab under standard notation** | off | A tab staff below a five-line staff shows only the frets: no stems, beams, flags, dots or rests (they are in the notation above). A track shown as tab only keeps its rhythm. |
 | **Hide chord diagrams** | off | [Chords](/how-to/chord-diagrams/) show their name only. |
+| **Hide dynamics** | off | No *ppp* … *fff* under the staves. The [dynamics](/how-to/enter-tab/#dynamics) still play. |
+| **Hide tempo** | off | No [tempo marks](/how-to/automation/#tempo-marks-in-the-score) (♩ = 120) above the system. The tempo still plays. |
 | **Show bar numbers** | on | The number above every bar. |
 
 The switches change the score at once, in both views.
 
-Coming with the features they belong to: hiding dynamics (with dynamics in the score,
-[#135](https://github.com/strassan/taktloft/issues/135)) and hiding tempo marks
-([#137](https://github.com/strassan/taktloft/issues/137)). The rest of Guitar Pro's stylesheet
+The rest of Guitar Pro's stylesheet
 (systems and staff spacing, fonts, the other switches) follows in
 [#146](https://github.com/strassan/taktloft/issues/146).
 

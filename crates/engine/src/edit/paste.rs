@@ -654,7 +654,7 @@ fn expand(mut clip: Clip, options: &PasteOptions, window: Option<Rational>) -> C
             let shift = one * Rational::integer(r as i64);
             for (offset, change) in &tempo {
                 if *offset + shift < length {
-                    clip.tempo.push((*offset + shift, *change));
+                    clip.tempo.push((*offset + shift, change.clone()));
                 }
             }
         }

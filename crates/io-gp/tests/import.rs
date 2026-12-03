@@ -30,7 +30,7 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Tracks>2 9 5</Tracks>
 <Automations>
 <Automation><Type>Tempo</Type><Linear>false</Linear><Bar>0</Bar><Position>0</Position><Visible>true</Visible><Value>120 2</Value></Automation>
-<Automation><Type>Tempo</Type><Linear>true</Linear><Bar>2</Bar><Position>0.5</Position><Visible>true</Visible><Value>80 3</Value></Automation>
+<Automation><Type>Tempo</Type><Linear>true</Linear><Bar>2</Bar><Position>0.5</Position><Visible>true</Visible><Text><![CDATA[Half time feel]]></Text><Value>80 3</Value></Automation>
 </Automations>
 </MasterTrack>
 <Tracks>
@@ -465,6 +465,8 @@ fn tempo_changes() {
     assert_eq!((first.bar, first.offset), (0, Rational::ZERO));
     assert_eq!(first.quarters_per_minute, 120.0);
     assert!(!first.ramp_to_next);
+    assert_eq!(first.text, "");
+    assert_eq!(second.text, "Half time feel");
     // 80 dotted quarters per minute, halfway through a 4/4 bar.
     assert_eq!((second.bar, second.offset), (2, Rational::new(1, 2)));
     assert_eq!(second.beat_unit, Rational::new(3, 8));

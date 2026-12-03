@@ -324,12 +324,13 @@ fn guitar_follows_repeats_speed_and_count_in() {
 fn guitar_follows_tempo_ramps_and_grace_notes() {
     let mut score = score("gp/grace.gp");
     // A ramp from the first tempo to twice as fast over the song.
-    let first = score.tempo_changes[0];
+    let first = score.tempo_changes[0].clone();
     score.tempo_changes[0].ramp_to_next = true;
     score.tempo_changes.push(model::TempoChange {
         bar: score.master_bars.len() - 1,
         quarters_per_minute: 2.0 * first.quarters_per_minute,
         ramp_to_next: false,
+        text: String::new(),
         ..first
     });
     assert_guitar_follows_soundfont(&score, 0, &Settings::default());

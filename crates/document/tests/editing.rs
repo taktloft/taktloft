@@ -321,6 +321,7 @@ fn tempo_changes_and_song_information() {
         beats_per_minute: 90.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     };
     let count = d.score().tempo_changes.len();
     let (changes, score) = round_trip(
@@ -328,7 +329,7 @@ fn tempo_changes_and_song_information() {
         Op::AddTempoChange {
             bar,
             offset: Rational::new(1, 2),
-            tempo,
+            tempo: tempo.clone(),
         },
     );
     assert!(changes.contains(&Change::Tempo));
@@ -343,6 +344,7 @@ fn tempo_changes_and_song_information() {
 
     let faster = Tempo {
         quarters_per_minute: 150.0,
+        text: "Allegro".into(),
         ..tempo
     };
     let second = bar_id(d.score(), 2);
@@ -359,13 +361,18 @@ fn tempo_changes_and_song_information() {
         score
             .tempo_changes
             .iter()
-            .any(|c| c.id == change && c.bar == 2)
+            .any(|c| c.id == change && c.bar == 2 && c.text == "Allegro")
     );
-    // Removing and undoing brings it back with the same ID.
+    // Removing and undoing brings it back with the same ID and its text.
     round_trip(&mut d, Op::RemoveTempoChange { change });
     assert!(d.score().tempo_changes.iter().all(|c| c.id != change));
     d.undo().unwrap();
-    assert!(d.score().tempo_changes.iter().any(|c| c.id == change));
+    assert!(
+        d.score()
+            .tempo_changes
+            .iter()
+            .any(|c| c.id == change && c.text == "Allegro")
+    );
 
     let (changes, score) = round_trip(
         &mut d,
@@ -509,11 +516,22 @@ fn tracks_can_be_added_removed_moved_and_changed() {
             midi_program: 33,
             ..d_instrument()
         }),
-        TrackProperty::DrumLanes(Some(vec![
+        // A setup from before the groups (issue #317): lanes only.
+        TrackProperty::DrumLanes(Some(model::DrumLanes::of(vec![
             model::DrumLane::Piece(3),
             model::DrumLane::Sound(47),
             model::DrumLane::Piece(0),
-        ])),
+        ]))),
+        // With collapsed groups (issue #338), then without them again.
+        TrackProperty::DrumLanes(Some(model::DrumLanes {
+            lanes: vec![model::DrumLane::Piece(0), model::DrumLane::Piece(3)],
+            collapsed: vec![model::DrumGroup::Toms, model::DrumGroup::Crash],
+        })),
+        TrackProperty::DrumLanes(Some(model::DrumLanes::of(vec![model::DrumLane::Piece(0)]))),
+        TrackProperty::DrumLanes(Some(model::DrumLanes {
+            lanes: vec![model::DrumLane::Piece(0)],
+            collapsed: vec![model::DrumGroup::Percussion],
+        })),
         TrackProperty::DrumLanes(None),
     ] {
         round_trip(
@@ -607,13 +625,14 @@ fn concurrent_adds_edits_and_tempo_changes_converge() {
         beats_per_minute: 100.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     };
     for d in [&mut a, &mut b] {
         let bar = bar_id(d.score(), 2);
         d.apply(Op::AddTempoChange {
             bar,
             offset: Rational::ZERO,
-            tempo,
+            tempo: tempo.clone(),
         })
         .unwrap();
     }

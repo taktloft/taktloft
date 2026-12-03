@@ -166,6 +166,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemNoStringThere();
     case 27:
       return m.problemNoPitch();
+    case 28:
+      return m.problemHitsCollide();
     default:
       return m.problemUnknown({ code: String(code) });
   }

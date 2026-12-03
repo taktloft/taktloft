@@ -32,7 +32,7 @@
 use loro::{LoroMap, LoroMovableList};
 use model::{AutomationTarget, CurveShape};
 use model::{
-    Bar, Beat, BeatProperties, Chord, Clef, DrumLane, Duration, Dynamic, Groove, Id, Instrument,
+    Bar, Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Dynamic, Groove, Id, Instrument,
     LocalBar, MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch,
     Tempo,
 };
@@ -92,7 +92,7 @@ pub enum TrackProperty {
     Color([u8; 3]),
     Instrument(Instrument),
     /// The drum grid's lanes; `None` takes them back to the default.
-    DrumLanes(Option<Vec<DrumLane>>),
+    DrumLanes(Option<DrumLanes>),
 }
 
 /// A track to add: its staves start empty.
@@ -1266,12 +1266,22 @@ impl Document {
                             Some(lanes) => {
                                 map.insert(
                                     schema::DRUM_LANES_KEY,
-                                    codec::encode_drum_lanes(lanes),
+                                    codec::encode_drum_lanes(&lanes.lanes),
                                 )?;
+                                if !lanes.collapsed.is_empty() {
+                                    map.insert(
+                                        schema::DRUM_COLLAPSED_KEY,
+                                        codec::encode_drum_groups(&lanes.collapsed),
+                                    )?;
+                                } else if map.get(schema::DRUM_COLLAPSED_KEY).is_some() {
+                                    map.delete(schema::DRUM_COLLAPSED_KEY)?;
+                                }
                             }
                             None => {
-                                if map.get(schema::DRUM_LANES_KEY).is_some() {
-                                    map.delete(schema::DRUM_LANES_KEY)?;
+                                for key in [schema::DRUM_LANES_KEY, schema::DRUM_COLLAPSED_KEY] {
+                                    if map.get(key).is_some() {
+                                        map.delete(key)?;
+                                    }
                                 }
                             }
                         }
@@ -1692,6 +1702,7 @@ fn tempo_change(id: Id, offset: timing::Rational, tempo: Tempo) -> model::TempoC
         beats_per_minute: tempo.beats_per_minute,
         beat_unit: tempo.beat_unit,
         ramp_to_next: tempo.ramp_to_next,
+        text: tempo.text,
     }
 }
 

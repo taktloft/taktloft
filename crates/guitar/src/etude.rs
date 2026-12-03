@@ -198,6 +198,7 @@ pub fn score() -> Score {
             beats_per_minute: 100.0,
             beat_unit: Rational::new(1, 4),
             ramp_to_next: false,
+            text: String::new(),
         }],
         tracks,
     }

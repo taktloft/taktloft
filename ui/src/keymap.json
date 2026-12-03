@@ -73,6 +73,8 @@
   {"id": "tremoloPicking", "context": "score", "keys": ["K"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 1}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "strokeDown", "context": "score", "keys": ["D"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 5}, "docs": "/how-to/enter-tab/#effects"},
   {"id": "strokeUp", "context": "score", "keys": ["U"], "action": {"kind": "edit", "code": "ToggleBeatEffect", "a": 6}, "docs": "/how-to/enter-tab/#effects"},
+  {"id": "dynamicLouder", "context": "score", "keys": ["Alt+PageUp"], "action": {"kind": "edit", "code": "SetDynamic", "b": 1}, "docs": "/how-to/enter-tab/#dynamics"},
+  {"id": "dynamicSofter", "context": "score", "keys": ["Alt+PageDown"], "action": {"kind": "edit", "code": "SetDynamic", "b": 2}, "docs": "/how-to/enter-tab/#dynamics"},
   {"id": "copy", "context": "score", "keys": ["Ctrl+C"], "action": {"kind": "copy"}, "docs": "/how-to/copy-and-paste/#copy-cut-and-paste"},
   {"id": "cut", "context": "score", "keys": ["Ctrl+X"], "action": {"kind": "cut"}, "docs": "/how-to/copy-and-paste/#copy-cut-and-paste"},
   {"id": "paste", "context": "score", "keys": ["Ctrl+V"], "action": {"kind": "paste", "mode": 0}, "docs": "/how-to/copy-and-paste/#paste-modes"},
@@ -123,5 +125,6 @@
   {"id": "gridCut", "context": "drumGrid", "keys": ["Ctrl+X"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
   {"id": "gridPaste", "context": "drumGrid", "keys": ["Ctrl+V"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
   {"id": "gridClear", "context": "drumGrid", "keys": ["Delete", "Backspace"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#select-copy-and-paste"},
-  {"id": "gridLeave", "context": "drumGrid", "keys": ["Escape"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"}
+  {"id": "gridLeave", "context": "drumGrid", "keys": ["Escape"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#the-drum-grid"},
+  {"id": "gridTriplet", "context": "drumGrid", "keys": ["T"], "handledBy": "drumgrid.tsx", "docs": "/how-to/enter-drums/#triplet-beats"}
 ] }

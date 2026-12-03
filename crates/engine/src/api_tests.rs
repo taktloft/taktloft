@@ -197,10 +197,38 @@ fn a_tempo_is_set_and_removed_at_a_bar() {
         .tempo_changes
         .iter()
         .find(|c| c.bar == 1 && c.offset.is_zero())
-        .copied();
+        .cloned();
     assert_eq!(found.map(|c| c.beats_per_minute), Some(90.0));
     let info = inspect(&engine, target.clone());
     assert_eq!(info["bar"]["tempo"]["beatsPerMinute"], 90.0);
+    // The text: set with the tempo, kept when only the count changes, drawn in the score.
+    let column_has = |engine: &mut Engine, c: char| {
+        let _ = engine.columns(0..3);
+        let glyph = layout::glyphs::text_glyph(c);
+        engine
+            .layout()
+            .column(1)
+            .is_some_and(|col| col.display.glyphs.iter().any(|g| g.glyph == glyph))
+    };
+    assert!(!column_has(&mut engine, 'Q'));
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempo": {"beatsPerMinute": 90.0, "beatUnit": [1, 4], "ramp": false, "text": " Quasi presto "}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["bar"]["tempo"]["text"], "Quasi presto");
+    assert!(column_has(&mut engine, 'Q'), "the score draws the text");
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempo": {"beatsPerMinute": 100.0, "beatUnit": [1, 4], "ramp": false}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["bar"]["tempo"]["text"], "Quasi presto");
+    assert_eq!(info["bar"]["tempo"]["beatsPerMinute"], 100.0);
     set(&mut engine, target, json!({"tempo": null})).unwrap();
     assert!(
         !engine
@@ -570,21 +598,9 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
     assert_eq!(hits[0]["dynamic"], "f");
     assert_eq!(hits[0]["accent"], true);
     assert_eq!(fill(&engine, track_index, 0), length);
-    // The first quarter became: a sixteenth rest, the hit, an eighth rest.
-    let first: Vec<_> = engine.document().score().tracks[track_index].staves[0].bars[0].voices[0]
-        .beats
-        .iter()
-        .take(3)
-        .map(|b| (b.duration.value, b.is_rest()))
-        .collect();
-    assert_eq!(
-        first,
-        [
-            (model::NoteValue::Sixteenth, true),
-            (model::NoteValue::Sixteenth, false),
-            (model::NoteValue::Eighth, true)
-        ]
-    );
+    // A sixteenth rest, then the hit lasts to the end of its beat (no tie), then rests on the
+    // beats (issue #338, point 7).
+    assert_eq!(layout(&engine, track_index, 0), "r1/16 h3/16 r1/4 r1/2");
 
     // A louder hit changes the velocity in place.
     set_hit(
@@ -607,16 +623,150 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
 
     set_hit(&mut engine, &track, [1, 16], 1, Value::Null);
     assert!(voice_1(&engine).is_empty());
-    let beats = &engine.document().score().tracks[track_index].staves[0].bars[0].voices[0].beats;
-    assert_eq!(beats.len(), 4, "the rests are quarters again");
-    assert!(beats.iter().all(|b| b.is_rest()));
+    // Nothing left: a whole-bar rest.
+    assert_eq!(layout(&engine, track_index, 0), "r1");
+}
+
+/// Voice 1 of a bar of the drums as "h1/4 r1/8 …": h a hit, r a rest, then its length.
+fn layout(engine: &Engine, track: usize, bar: usize) -> String {
+    engine.document().score().tracks[track].staves[0].bars[bar]
+        .voices
+        .iter()
+        .find(|v| v.slot == 0)
+        .map_or(Vec::new(), |v| {
+            v.beats
+                .iter()
+                .map(|b| {
+                    let kind = if b.is_rest() { "r" } else { "h" };
+                    format!("{kind}{}", b.duration.length())
+                })
+                .collect()
+        })
+        .join(" ")
+}
+
+/// Empties voice 1 of the drums' first bar (one whole-bar rest).
+fn empty_first_bar(engine: &mut Engine, track: usize) {
+    let bar = engine.document().score().master_bars[0].id;
+    let staff = engine.document().score().tracks[track].staves[0].id;
+    let voice = document::VoiceRef {
+        staff,
+        bar,
+        voice: 0,
+    };
+    let rest = model::Beat::rest(
+        model::Id {
+            origin: 0,
+            counter: 0,
+        },
+        model::BeatProperties {
+            duration: model::Duration {
+                value: model::NoteValue::Whole,
+                dots: 0,
+                tuplet: None,
+            },
+            grace: None,
+            dynamic: model::Dynamic::MF,
+            stroke: None,
+            marks: model::BeatMarks::default(),
+            chord: None,
+            lyrics: Vec::new(),
+        },
+    );
+    engine
+        .document
+        .apply(document::Op::SetVoice {
+            voice,
+            beats: vec![rest],
+        })
+        .unwrap();
+    let _ = engine.relayout();
 }
 
 #[test]
-fn hits_off_the_grid_are_counted() {
+fn hits_written_from_the_grid_last_until_the_next_hit() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    empty_first_bar(&mut engine, track_index);
+    let mf = || json!({"dynamic": "mf"});
+    // Four snare hits on the quarters of a sixteenth grid: four quarter notes, no rests.
+    for step in [0, 4, 8, 12] {
+        set_hit(&mut engine, &track, [1, 16], step, mf());
+    }
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/4 h1/4 h1/4");
+    // A hit between two shortens the one before; the new one lasts up to the next.
+    set_hit(&mut engine, &track, [1, 16], 6, mf());
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/8 h1/8 h1/4 h1/4");
+    // Clearing it lengthens the one before over the gap again.
+    set_hit(&mut engine, &track, [1, 16], 6, Value::Null);
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/4 h1/4 h1/4");
+    // Clearing beat 3 and 4: beat 2 lasts to the end of the bar, a half note from beat 2 would
+    // hide the middle of the bar, so it is a quarter and a half rest.
+    set_hit(&mut engine, &track, [1, 16], 8, Value::Null);
+    set_hit(&mut engine, &track, [1, 16], 12, Value::Null);
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/4 r1/2");
+    // From beat 1 to the "e" of 3 can't be one value: a half note to beat 3, then a sixteenth rest.
+    set_hit(&mut engine, &track, [1, 16], 4, Value::Null);
+    set_hit(&mut engine, &track, [1, 16], 9, mf());
+    assert_eq!(layout(&engine, track_index, 0), "h1/2 r1/16 h3/16 r1/4");
+    // Clearing the first hit of the bar leaves rests up to the next one.
+    set_hit(&mut engine, &track, [1, 16], 0, Value::Null);
+    assert_eq!(layout(&engine, track_index, 0), "r1/2 r1/16 h3/16 r1/4");
+    // A dotted value where it fits: beat 1 to the "and" of 2.
+    set_hit(&mut engine, &track, [1, 16], 0, mf());
+    set_hit(&mut engine, &track, [1, 16], 9, Value::Null);
+    set_hit(&mut engine, &track, [1, 16], 6, mf());
+    assert_eq!(layout(&engine, track_index, 0), "h3/8 h1/8 r1/2");
+    // Every edit is one undo step.
+    undo(&mut engine);
+    assert_eq!(layout(&engine, track_index, 0), "h1");
+}
+
+#[test]
+fn kicks_in_voice_2_last_until_the_next_kick() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let kick = |engine: &mut Engine, index: u32, hit: Value| {
+        let request = json!({"track": track, "bar": bar, "step": [1, 16], "index": index, "piece": KICK, "hit": hit});
+        engine.drum_grid_set(&request.to_string()).unwrap();
+    };
+    let voice_2 = |engine: &Engine| -> Vec<(Rational, bool)> {
+        let voice = engine.document().score().tracks[track_index].staves[0].bars[0]
+            .voices
+            .iter()
+            .find(|v| v.slot == 1)
+            .expect("the demo's kicks are in voice 2");
+        voice
+            .beats
+            .iter()
+            .map(|b| (b.duration.length(), b.is_rest()))
+            .collect()
+    };
+    // Clear every kick of the bar, then set two: the first lasts up to the second.
+    let hits: Vec<u32> = grid(&engine, &track, [1, 16])["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["bar"] == 0 && h["piece"] == KICK)
+        .map(|h| u32::try_from(h["step"].as_u64().unwrap()).unwrap())
+        .collect();
+    assert!(!hits.is_empty(), "the demo has kicks in bar 1");
+    for step in hits {
+        kick(&mut engine, step, Value::Null);
+    }
+    kick(&mut engine, 0, json!({"dynamic": "mf"}));
+    kick(&mut engine, 8, json!({"dynamic": "mf"}));
+    let half = Rational::new(1, 2);
+    assert_eq!(voice_2(&engine), [(half, false), (half, false)]);
+}
+
+#[test]
+fn hits_between_the_steps_are_listed_where_they_are() {
     let mut engine = Engine::demo();
     let (track, _) = drum_track(&engine);
-    // A hit on a sixteenth grid, read on a triplet grid: the grid doesn't see it.
+    // A hit on a sixteenth grid, read on a triplet grid: listed with its place in the bar
+    // (the grid shows it under the tile it falls in, issue #338), with no step.
     set_hit(
         &mut engine,
         &track,
@@ -625,7 +775,14 @@ fn hits_off_the_grid_are_counted() {
         json!({"dynamic": "mf", "accent": false}),
     );
     let g = grid(&engine, &track, [1, 12]);
-    assert!(g["offGrid"].as_u64().unwrap() >= 1);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["piece"] == SNARE && h["at"] == json!([1, 16]))
+        .expect("the hit is listed");
+    assert!(hit["step"].is_null());
+    assert_eq!(g["offGrid"], 0);
 }
 
 #[test]
@@ -725,6 +882,100 @@ fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
     )
     .unwrap();
     assert_eq!(grid(&engine, &track, [1, 16])["lanes"], Value::Null);
+}
+
+#[test]
+fn collapsed_drum_groups_are_saved_with_the_lanes_in_one_step() {
+    let mut engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(g["collapsed"], json!([]));
+    // Every sound comes with its group.
+    let group_of = |midi: u64| {
+        g["pieces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(g["more"].as_array().unwrap())
+            .find(|p| p["midi"] == midi)
+            .map(|p| p["group"].clone())
+            .unwrap()
+    };
+    assert_eq!(group_of(36), json!("kick"));
+    assert_eq!(group_of(47), json!("toms"));
+    assert_eq!(group_of(52), json!("china"));
+    assert_eq!(group_of(56), json!("percussion"));
+    // Without saved lanes there is nothing to collapse.
+    assert!(
+        set_bar(
+            &mut engine,
+            0,
+            json!({"track": {"track": track, "drumCollapsed": ["kick"]}})
+        )
+        .is_err()
+    );
+    let lanes = json!([{"piece": 2}, {"piece": 0}]);
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": lanes, "drumCollapsed": ["kick", "snare", "kick"]}}),
+    )
+    .unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(
+        (g["lanes"].clone(), g["collapsed"].clone()),
+        (lanes.clone(), json!(["kick", "snare"]))
+    );
+    // New lanes keep the collapsed groups; collapsing alone keeps the lanes.
+    let reordered = json!([{"piece": 0}, {"piece": 2}]);
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": reordered}}),
+    )
+    .unwrap();
+    assert_eq!(
+        grid(&engine, &track, [1, 16])["collapsed"],
+        json!(["kick", "snare"])
+    );
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumCollapsed": []}}),
+    )
+    .unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(
+        (g["lanes"].clone(), g["collapsed"].clone()),
+        (reordered, json!([]))
+    );
+    // One undo step each.
+    undo(&mut engine);
+    assert_eq!(
+        grid(&engine, &track, [1, 16])["collapsed"],
+        json!(["kick", "snare"])
+    );
+    // An unknown group is refused.
+    assert!(
+        set_bar(
+            &mut engine,
+            0,
+            json!({"track": {"track": track, "drumCollapsed": ["cowbell"]}})
+        )
+        .is_err()
+    );
+    // Back to the default: no collapsed groups either.
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": null}}),
+    )
+    .unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(
+        (g["lanes"].clone(), g["collapsed"].clone()),
+        (Value::Null, json!([]))
+    );
 }
 
 #[test]
@@ -1807,13 +2058,16 @@ fn the_stylesheet_is_inspected_and_set_in_one_undo_step() {
     let update = set(
         &mut engine,
         target.clone(),
-        json!({"stylesheet": {"hideTabRhythm": true, "paper": "letter", "marginTop": 20}}),
+        json!({"stylesheet": {"hideTabRhythm": true, "hideDynamics": true, "hideTempo": true, "paper": "letter", "marginTop": 20}}),
     )
     .unwrap();
     // The switches change every column: a new view.
     assert_ne!(flags(&update) & FLAG_RESET, 0);
     let style = &inspect(&engine, target.clone())["stylesheet"];
     assert_eq!(style["hideTabRhythm"], true);
+    assert_eq!(style["hideDynamics"], true);
+    assert_eq!(style["hideTempo"], true);
+    assert!(engine.layout().system_lanes().tempo.is_none());
     assert_eq!(style["paper"], "letter");
     assert_eq!(style["marginTop"], 20.0);
     undo(&mut engine);

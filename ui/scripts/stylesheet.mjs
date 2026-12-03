@@ -3,7 +3,10 @@
 
 // The stylesheet (issue #145): its section in the Edit panel's Song tab writes the song's
 // stylesheet (one undo step per change), "Save as my default" keeps it for new songs, "Use my
-// default" and "Taktloft's defaults" write it back. Needs `tools/devserver`.
+// default" and "Taktloft's defaults" write it back. Dynamics (issue #135): Alt+Page up/down
+// make a beat louder or softer, the score draws the mark, "Hide dynamics" hides it. Tempo marks
+// (issue #137): the Bar tab's tempo text is drawn with the mark, "Hide tempo" hides them. Needs
+// `tools/devserver`.
 //
 //   node scripts/stylesheet.mjs [URL]
 
@@ -53,6 +56,63 @@ await page.waitForFunction(() => {
   return fold?.open === true;
 }, null, { timeout: 5000 });
 const section = page.locator('details[data-section="song.stylesheet"]');
+await section.locator("select").first().waitFor({ timeout: 5000 });
+
+// Dynamics: drawn where they change, set from the keyboard, hidden by the stylesheet. The
+// items of a column live on the GPU; their count stays: a drawn dynamic adds one.
+const glyphCount = () => page.evaluate(() => window.taktloft.view.columns.get(0)?.glyphCount ?? -1);
+const beatDynamic = async () => (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.beats?.dynamic;
+const plain = await glyphCount();
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("Alt+PageUp");
+await settle();
+check("Alt+Page up makes the beat one step louder", (await beatDynamic()) === "f", await beatDynamic());
+const marked = await glyphCount();
+check("and the score draws the dynamic", marked > plain && marked <= plain + 2, { plain, marked });
+await page.keyboard.press("Alt+PageDown");
+await page.keyboard.press("Alt+PageDown");
+await settle();
+check("Alt+Page down makes it softer", (await beatDynamic()) === "mp", await beatDynamic());
+await section.getByLabel("Hide dynamics").check();
+s = await until((x) => x.hideDynamics);
+await settle();
+check("Hide dynamics hides them", s.hideDynamics === true && (await glyphCount()) === plain, await glyphCount());
+await section.getByLabel("Hide dynamics").uncheck();
+s = await until((x) => !x.hideDynamics);
+await settle();
+check("and shows them again", (await glyphCount()) > plain, await glyphCount());
+
+// Tempo marks: the demo song's tempo is drawn above bar 1; its text comes from the Bar tab.
+const withTempo = await glyphCount();
+await section.getByLabel("Hide tempo").check();
+s = await until((x) => x.hideTempo);
+await settle();
+const noTempo = await glyphCount();
+check("Hide tempo hides the tempo mark", s.hideTempo === true && noTempo < withTempo, { withTempo, noTempo });
+await section.getByLabel("Hide tempo").uncheck();
+s = await until((x) => !x.hideTempo);
+await settle();
+check("and shows it again", (await glyphCount()) === withTempo, await glyphCount());
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await page.click('.edit-tabs [data-tab="bar"]');
+const tempoText = page.locator('[data-section="bar.fields"]').getByLabel("Tempo text");
+await tempoText.waitFor({ timeout: 5000 });
+await tempoText.fill("Allegro");
+await tempoText.press("Enter");
+await page
+  .waitForFunction(async () => (await window.taktloft.editorApi.inspect())?.bar?.tempo?.text === "Allegro", null, { timeout: 5000 })
+  .catch(() => undefined);
+await settle();
+const bar = (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.bar;
+check("the tempo text is set at the bar", bar?.tempo?.text === "Allegro" && bar.tempoChangeHere !== null, bar?.tempo);
+const withText = await glyphCount();
+check("and drawn with the mark", withText === withTempo + "Allegro ".trim().length, { withTempo, withText });
+await page.evaluate(() => document.getElementById("score").focus());
+await page.keyboard.press("Control+z");
+await settle();
+check("undo takes the text back", (await glyphCount()) === withTempo, await glyphCount());
+await page.keyboard.press("Shift+F4");
 await section.locator("select").first().waitFor({ timeout: 5000 });
 
 const generation = await page.evaluate(() => window.taktloft.view.generation);
