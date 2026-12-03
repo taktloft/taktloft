@@ -251,7 +251,7 @@
 .drumgrid-corner {
   position: sticky;
   top: 0;
-  z-index: 1;
+  z-index: 3;
   height: var(--ruler);
   background: var(--bg1);
   border-bottom: 1px solid var(--line);
@@ -263,7 +263,8 @@
   align-items: center;
   gap: 4px;
   height: var(--row);
-  padding: 0 4px 0 12px;
+  /* Indented under the group's header, the name below the header's name. */
+  padding: 0 4px 0 26px;
   user-select: none;
   touch-action: none;
   /* The drum track's colour as a slim bar at the left edge, as in the overview. */
@@ -300,21 +301,248 @@
   background: var(--bg3);
 }
 
-/* Dragging a lane: it fades, a line in the accent shows where it goes. */
-.drumgrid-head.dragging {
+/* Dragging a lane or a group: it fades, a line in the accent shows where it goes. */
+.drumgrid-head.dragging,
+.drumgrid-group-head.dragging,
+.drumgrid-band.dragging {
   opacity: 0.45;
 }
 
-.drumgrid-head.drop-before {
-  box-shadow:
-    inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1)),
-    inset 0 2px 0 var(--primary-text);
+.drumgrid-drop-line {
+  position: absolute;
+  z-index: 6;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--primary-text);
+  pointer-events: none;
 }
 
-.drumgrid-head.drop-after {
+/* A lane dragged over another group: it can't go there. */
+.drumgrid-blocked {
+  position: absolute;
+  z-index: 6;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 8px 2px 6px;
+  border-radius: 5px;
+  background: var(--text);
+  color: var(--bg2);
+  font-size: 11.5px;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.drumgrid-blocked .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- Groups (issue #338, variant A "Band" of its mock-ups) ---------------------------------
+
+   Each group has its colour (--gc: hits, rails, marks) and the colour of its name on the
+   tinted band (--gt), theme tokens from theme.ts. The header and the band across the timeline
+   are tinted; the tiles stay neutral, the hits take the group's colour. */
+.drumgrid-g {
+  --lane-color: var(--gc);
+  --hit-color: var(--gc);
+}
+
+.g-crash { --gc: var(--drum-crash); --gt: var(--drum-crash-text); }
+.g-china { --gc: var(--drum-china); --gt: var(--drum-china-text); }
+.g-splash { --gc: var(--drum-splash); --gt: var(--drum-splash-text); }
+.g-ride { --gc: var(--drum-ride); --gt: var(--drum-ride-text); }
+.g-hi-hat { --gc: var(--drum-hi-hat); --gt: var(--drum-hi-hat-text); }
+.g-toms { --gc: var(--drum-toms); --gt: var(--drum-toms-text); }
+.g-snare { --gc: var(--drum-snare); --gt: var(--drum-snare-text); }
+.g-kick { --gc: var(--drum-kick); --gt: var(--drum-kick-text); }
+.g-percussion { --gc: var(--drum-percussion); --gt: var(--drum-percussion-text); }
+
+/* A group in the name column: its header, then its lanes. The header stays at the top while
+   the group's lanes scroll under it, until the next group's header pushes it away. */
+.drumgrid-group {
+  position: relative;
+}
+
+.drumgrid-group-head {
+  position: sticky;
+  top: var(--ruler);
+  z-index: 2;
+  display: flex;
+  height: 24px;
+  background: color-mix(in oklab, var(--gc) 16%, var(--bg1));
+  box-shadow: inset 3px 0 0 var(--gc);
+  user-select: none;
+  touch-action: none;
+}
+
+.drumgrid-group-head.hover {
+  filter: brightness(0.96);
+}
+
+[data-theme="dark"] .drumgrid-group-head.hover {
+  filter: brightness(1.15);
+}
+
+.drumgrid-group-head.pinned,
+.drumgrid-band.pinned {
+  box-shadow: 0 3px 6px -3px rgb(0 0 0 / 0.35);
+}
+
+.drumgrid-group-head.pinned {
   box-shadow:
-    inset 3px 0 0 color-mix(in oklab, var(--lane-color) 70%, var(--bg1)),
-    inset 0 -2px 0 var(--primary-text);
+    inset 3px 0 0 var(--gc),
+    0 3px 6px -3px rgb(0 0 0 / 0.35);
+}
+
+.drumgrid-group-toggle {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 5px;
+  min-width: 0;
+  height: 100%;
+  padding: 0 6px 0 5px;
+  border: none;
+  border-radius: 0;
+  background: transparent;
+  color: var(--gt);
+  font: inherit;
+  font-weight: 650;
+  text-align: left;
+  cursor: grab;
+}
+
+.drumgrid-group-toggle:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+  border-radius: 4px;
+}
+
+.drumgrid-group-toggle .icon {
+  width: 14px;
+  height: 14px;
+  color: var(--gt);
+}
+
+.drumgrid-group-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* How many lanes a collapsed group hides. */
+.drumgrid-group-count {
+  flex: none;
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 5px;
+  border-radius: 9px;
+  background: color-mix(in oklab, var(--gc) 26%, var(--bg1));
+  color: var(--gt);
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 16px;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  box-sizing: border-box;
+}
+
+/* The bands across the timeline: one per group, at its header's row, over the cells (it has
+   none of its own) so it can stay pinned while the group's lanes scroll under it. */
+.drumgrid-bands {
+  position: absolute;
+  z-index: 1;
+  pointer-events: none;
+}
+
+.drumgrid-band-group {
+  position: relative;
+}
+
+.drumgrid-band {
+  position: sticky;
+  top: var(--ruler);
+  height: 24px;
+  box-sizing: border-box;
+  background: color-mix(in oklab, var(--gc) 16%, var(--bg1));
+  border-top: 1px solid color-mix(in oklab, var(--gc) 45%, var(--bg1));
+}
+
+.drumgrid-band.focused {
+  outline: 2px solid var(--primary-text);
+  outline-offset: -2px;
+}
+
+/* The bar lines go on through the band. */
+.drumgrid-band-line {
+  position: absolute;
+  top: -1px;
+  bottom: 0;
+  width: 1px;
+  background: var(--border);
+}
+
+/* An expanded group's name in every bar. */
+.drumgrid-band-name {
+  position: absolute;
+  top: 0;
+  color: var(--gt);
+  font-size: 11px;
+  font-weight: 650;
+  line-height: 23px;
+  white-space: nowrap;
+  opacity: 0.85;
+}
+
+/* A collapsed group's mark: one of its sounds has a hit at this step (read-only). */
+.drumgrid-mark {
+  position: absolute;
+  top: 4px;
+  width: calc(var(--step) - 6px);
+  height: 14px;
+  border-radius: 3px;
+  background: color-mix(in oklab, var(--gc) calc(var(--velocity, 70) * 1%), color-mix(in oklab, var(--gc) 16%, var(--bg1)));
+  pointer-events: auto;
+}
+
+/* The toolbar's "collapse all" and "expand all". */
+.drumgrid-tool {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 26px;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg2);
+  color: var(--muted);
+}
+
+.drumgrid-tool:hover:not(:disabled) {
+  border-color: var(--primary-line);
+  color: var(--text);
+}
+
+.drumgrid-tool:disabled {
+  opacity: 0.45;
+}
+
+.drumgrid-tool .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* "Add lane": a dot in the group's colour before the sound. */
+.drumgrid-pick-dot {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--gc);
 }
 
 /* The sound's General MIDI note after its name, in a lighter font (issue #338, point 6; as in
@@ -554,4 +782,9 @@
 
 .drumgrid-playhead::before {
   border-top-color: var(--playhead);
+}
+
+/* A group's row in a bar's cells: empty, the band is drawn over it. */
+.drumgrid-band-row {
+  grid-column: 1 / -1;
 }

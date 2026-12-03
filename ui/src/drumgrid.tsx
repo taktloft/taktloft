@@ -8,6 +8,14 @@
 // dragging their names, or Alt+Up/Down), else the standard kit in the order of a drum set
 // (two crashes, ride and its bell, hi-hat, three toms, snare, kick; each in its plain sound); then every sound with a hit
 // that isn't among them. A sound the track's kit lacks is added to the kit with its first hit.
+//
+// Groups (issue #338, variant A of its mock-ups in docs/design/issues/338): every lane belongs
+// to the group of its drum or cymbal (the engine says which), shown under the group's header,
+// indented. The header's row is a band across the timeline in the group's colour, with the
+// group's name in every bar; a collapsed group shows a read-only mark in its band at every
+// step where one of its sounds has a hit. Groups stand in the order of their first saved lane,
+// else in the order of a drum set; they move by dragging the header (or Alt+Up/Down on it),
+// lanes only within their group. Which groups are collapsed is saved with the lanes.
 // The wheel scrolls as in the score: sideways, with Shift up and down; Alt+wheel: velocity.
 //
 // The grid and the score share the cursor: a line in the grid shows where the score's cursor
@@ -25,7 +33,7 @@
 import "./drumgrid.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { type DrumGrid as Grid, DYNAMIC_NAMES, type DynamicName, type Inspection, ProblemError } from "./api";
+import { type DrumGrid as Grid, type DrumGroupId, DYNAMIC_NAMES, type DynamicName, type Inspection, ProblemError } from "./api";
 import type { EditorApi } from "./editor-api";
 import { problemText } from "./editor";
 import { m } from "./i18n";
@@ -64,12 +72,42 @@ const STANDARD: Array<{ id: string; midi: number[]; label: () => string }> = [
   { id: "kick", midi: [36, 35], label: () => m.drumGridLaneKick() },
 ];
 
-/** Sizes in CSS px: a step, the gap before a bar, a lane, the ruler, the lane names. */
+/** Sizes in CSS px: a step, the gap before a bar, a lane, a group's header, the ruler, the
+ * lane names (wider than before the groups, for the chevron and the numbers). */
 const STEP_W = 22;
 const BAR_GAP = 8;
 const ROW = 21;
+const GROUP_ROW = 24;
 const RULER = 30;
-const HEAD = 148;
+const HEAD = 172;
+/** How far into the grid the line that shows where a dragged lane goes reaches. */
+const LANE_DROP_W = 300;
+
+/** The groups, in the order of a drum set top to bottom (#311): the default order. */
+const GROUPS: Array<{ id: DrumGroupId; label: () => string }> = [
+  { id: "crash", label: () => m.drumGridGroupCrash() },
+  { id: "china", label: () => m.drumGridGroupChina() },
+  { id: "splash", label: () => m.drumGridGroupSplash() },
+  { id: "ride", label: () => m.drumGridGroupRide() },
+  { id: "hiHat", label: () => m.drumGridGroupHiHat() },
+  { id: "toms", label: () => m.drumGridGroupToms() },
+  { id: "snare", label: () => m.drumGridGroupSnare() },
+  { id: "kick", label: () => m.drumGridGroupKick() },
+  { id: "percussion", label: () => m.drumGridGroupPercussion() },
+];
+const groupRank = (id: DrumGroupId) => GROUPS.findIndex((g) => g.id === id);
+const groupLabel = (id: DrumGroupId) => GROUPS[groupRank(id)]?.label() ?? id;
+/** The class that gives an element its group's colours (`--gc`, `--gt`). */
+const groupClass = (id: DrumGroupId) => `drumgrid-g g-${id.replace(/[A-Z]/g, (x) => `-${x.toLowerCase()}`)}`;
+
+/** A group as shown: its lanes in order, whether collapsed, its rows' top (px under the ruler). */
+interface Group {
+  id: DrumGroupId;
+  lanes: Lane[];
+  collapsed: boolean;
+  top: number;
+  height: number;
+}
 /** Bars made beyond the edges of the view, so scrolling and the arrows find cells there. */
 const BUFFER_PX = 400;
 
@@ -87,6 +125,8 @@ interface Lane {
   piece: number | null;
   /** Its General MIDI note, shown after its name (issue #338, point 6). */
   midi: number;
+  /** The group of its drum or cymbal (issue #338). */
+  group: DrumGroupId;
   add: number | null;
   /** Without hits: it can be hidden. */
   removable: boolean;
@@ -120,16 +160,6 @@ const isPlain = (name: string) => /\((hit|middle|closed)\)|^[^(]*$/.test(name);
 /** A sound's name without "(hit)", the plain way to play it (the full name is the tooltip). */
 const shortName = (name: string) => name.replace(/\s*\(hit\)$/, "");
 
-/** The families of sounds, by General MIDI note: sounds of one family stand together. */
-const FAMILY: Record<number, string> = {
-  35: "kick", 36: "kick",
-  37: "snare", 38: "snare", 39: "snare", 40: "snare",
-  41: "tom", 43: "tom", 45: "tom", 47: "tom", 48: "tom", 50: "tom",
-  42: "hiHat", 44: "hiHat", 46: "hiHat",
-  49: "crash", 52: "crash", 55: "crash", 57: "crash",
-  51: "ride", 53: "ride", 59: "ride",
-};
-
 /** A sound "Add lane" offers: its lane key, its kit name, for a standard lane that name, and
  * its General MIDI note. */
 interface Offer {
@@ -137,6 +167,7 @@ interface Offer {
   name: string;
   label?: string;
   midi?: number;
+  group?: DrumGroupId;
 }
 
 /** Whether every word of `query` is in the sound's names or its number (case does not matter). */
@@ -149,14 +180,17 @@ function matches(offer: Offer, query: string): boolean {
     .every((word) => text.includes(word));
 }
 
-/** "Add lane": a search field over the sounds that have no lane yet (the track's kit, then the
- * General MIDI sounds it lacks). A click or Enter adds the sound's lane and keeps the list open,
+/** "Add lane": a search field over the sounds that have no lane yet, under their groups' names
+ * (issue #338), each group's kit sounds before the General MIDI sounds the kit lacks, with the
+ * sound's number and a dot in its group's colour. A click or Enter adds the sound's lane and keeps the list open,
  * so several can be added in a row; the arrows choose, Escape or a click elsewhere closes it.
  * Placed in the document of the window the panel is in, so it works in a pop-out window too. */
 function LanePicker(props: {
   anchor: HTMLElement;
   kit: Offer[];
   more: Offer[];
+  /** The groups in the grid's order (the others follow in a drum set's order). */
+  order: DrumGroupId[];
   canReset: boolean;
   onPick: (key: string) => void;
   onClose: () => void;
@@ -177,11 +211,18 @@ function LanePicker(props: {
   };
   const [query, setQuery] = createSignal("");
   const [chosen, setChosen] = createSignal(0);
-  const kit = () => props.kit.filter((o) => matches(o, query()));
-  const more = () => props.more.filter((o) => matches(o, query()));
+  /** The matching sounds by group, in the grid's order of the groups. */
+  const sections = () => {
+    const found = [...props.kit, ...props.more].filter((o) => matches({ ...o, name: `${o.name} ${groupLabel(o.group ?? "percussion")}` }, query()));
+    const order = [...props.order, ...GROUPS.map((g) => g.id).filter((g) => !props.order.includes(g))];
+    return order.flatMap((id) => {
+      const offers = found.filter((o) => (o.group ?? "percussion") === id);
+      return offers.length > 0 ? [{ id, offers }] : [];
+    });
+  };
   const reset = () => props.canReset && matches({ key: RESET, name: m.drumGridResetLanes() }, query());
   /** Everything listed, in order, for the arrows and Enter. */
-  const all = () => [...kit(), ...more(), ...(reset() ? [{ key: RESET, name: m.drumGridResetLanes() }] : [])];
+  const all = () => [...sections().flatMap((s) => s.offers), ...(reset() ? [{ key: RESET, name: m.drumGridResetLanes() }] : [])];
   createEffect(on(query, () => setChosen(0)));
   createEffect(() => {
     if (chosen() >= all().length) setChosen(Math.max(0, all().length - 1));
@@ -225,6 +266,9 @@ function LanePicker(props: {
         onMouseEnter={() => setChosen(all().findIndex((a) => a.key === o.key))}
         onClick={() => pick(o.key)}
       >
+        <Show when={o.group}>
+          <span class={`drumgrid-pick-dot ${groupClass(o.group!)}`} />
+        </Show>
         <span class="drumgrid-pick-name">{o.label ? `${o.label} – ${shortName(o.name)}` : shortName(o.name)}</span>
         <Show when={o.midi !== undefined}>
           <span class="drumgrid-lane-midi">{o.midi}</span>
@@ -245,18 +289,16 @@ function LanePicker(props: {
           onInput={(event) => setQuery(event.currentTarget.value)}
         />
         <div class="drumgrid-picks">
-          <Show when={kit().length > 0}>
-            <p class="drumgrid-picks-title">{m.drumGridKitSounds()}</p>
-            <ul>
-              <For each={kit()}>{item}</For>
-            </ul>
-          </Show>
-          <Show when={more().length > 0}>
-            <p class="drumgrid-picks-title">{m.drumGridMoreSounds()}</p>
-            <ul>
-              <For each={more()}>{item}</For>
-            </ul>
-          </Show>
+          <For each={sections()}>
+            {(section) => (
+              <>
+                <p class="drumgrid-picks-title">{groupLabel(section.id)}</p>
+                <ul>
+                  <For each={section.offers}>{item}</For>
+                </ul>
+              </>
+            )}
+          </For>
           <Show when={reset()}>
             <ul class="drumgrid-picks-reset">{item({ key: RESET, name: m.drumGridResetLanes() })}</ul>
           </Show>
@@ -274,6 +316,7 @@ function DrumGridPanel(props: PanelProps) {
   const [stepId, setStepId] = createSignal("16");
   const [grid, setGrid] = createSignal<Grid | null>(null);
   const [scrollX, setScrollX] = createSignal(0);
+  const [scrollY, setScrollY] = createSignal(0);
   const [viewWidth, setViewWidth] = createSignal(800);
   const [cursor, setCursor] = createSignal<{ x: number; own: boolean } | null>(null);
   /** The cell with the tab stop: lane key, bar (of the grid), step. */
@@ -437,6 +480,9 @@ function DrumGridPanel(props: PanelProps) {
     return { keys, labels: out };
   });
 
+  /** The group of a lane key's sound. */
+  const groupOf = (key: string): DrumGroupId =>
+    (key.startsWith("p") ? grid()?.pieces[Number(key.slice(1))]?.group : grid()?.more.find((p) => `m${p.midi}` === key)?.group) ?? "percussion";
   const midiOf = (key: string) => (key.startsWith("p") ? grid()?.pieces[Number(key.slice(1))]?.midi : Number(key.slice(1))) ?? -1;
 
   /** A lane by its key ("p<index>": a kit piece, "m<midi>": a sound the kit lacks), or null. */
@@ -446,11 +492,11 @@ function DrumGridPanel(props: PanelProps) {
     if (key.startsWith("p")) {
       const piece = g.pieces[Number(key.slice(1))];
       if (!piece) return null;
-      return { key, label: label ?? shortName(piece.name), title: piece.name, piece: piece.index, midi: piece.midi, add: null, removable: !used.has(piece.index) };
+      return { key, label: label ?? shortName(piece.name), title: piece.name, piece: piece.index, midi: piece.midi, group: piece.group ?? "percussion", add: null, removable: !used.has(piece.index) };
     }
     const gm = g.more.find((p) => `m${p.midi}` === key);
     if (!gm) return null;
-    return { key, label: label ?? shortName(gm.name), title: m.drumGridNewSound({ name: gm.name }), piece: null, midi: gm.midi, add: gm.midi, removable: true };
+    return { key, label: label ?? shortName(gm.name), title: m.drumGridNewSound({ name: gm.name }), piece: null, midi: gm.midi, group: gm.group ?? "percussion", add: gm.midi, removable: true };
   }
 
   /** The lane keys in order: the ones saved with the track, else the standard kit; then every
@@ -471,13 +517,13 @@ function DrumGridPanel(props: PanelProps) {
     // to low), the rest after them.
     const std = standard().keys;
     const extras = playedKeys.filter((k) => !std.includes(k));
-    const family = (k: string) => FAMILY[midiOf(k)];
+    const family = groupOf;
     const keys: string[] = [];
     for (const [i, key] of std.entries()) {
       const f = family(key);
-      if (f === "tom") {
-        if (keys.some((k) => family(k) === "tom")) continue;
-        const toms = [...std, ...extras].filter((k) => family(k) === "tom");
+      if (f === "toms") {
+        if (keys.some((k) => family(k) === "toms")) continue;
+        const toms = [...std, ...extras].filter((k) => family(k) === "toms");
         keys.push(...toms.sort((a, b) => midiOf(b) - midiOf(a)));
         continue;
       }
@@ -487,7 +533,8 @@ function DrumGridPanel(props: PanelProps) {
     }
     return [...keys, ...extras.filter((k) => !keys.includes(k))];
   });
-  const lanes = createMemo((): Lane[] => {
+  /** Every lane, in the order of the saved setup (or the standard), before grouping. */
+  const laneList = createMemo((): Lane[] => {
     if (!grid()) return [];
     const used = new Set(grid()!.hits.map((h) => h.piece));
     const list = laneKeys().flatMap((key) => laneOf(key, used) ?? []);
@@ -502,13 +549,47 @@ function DrumGridPanel(props: PanelProps) {
       return label === lane.label ? lane : { ...lane, label };
     });
   });
+
+  /** The groups shown collapsed: the saved ones, and the change being saved until the grid
+   * answers (so a click folds at once). */
+  const [pendingCollapsed, setPendingCollapsed] = createSignal<DrumGroupId[] | null>(null);
+  const collapsedIds = () => new Set(pendingCollapsed() ?? grid()?.collapsed ?? []);
+  /** The groups with their lanes: in the order of their first saved lane, else of a drum set. */
+  const groups = createMemo((): Group[] => {
+    const byGroup = new Map<DrumGroupId, Lane[]>();
+    for (const lane of laneList()) {
+      const list = byGroup.get(lane.group);
+      if (list) list.push(lane);
+      else byGroup.set(lane.group, [lane]);
+    }
+    const order = grid()?.lanes ? [...byGroup.keys()] : GROUPS.map((g) => g.id).filter((id) => byGroup.has(id));
+    const collapsed = collapsedIds();
+    let top = 0;
+    return order.map((id) => {
+      const list = byGroup.get(id)!;
+      const isCollapsed = collapsed.has(id);
+      const height = GROUP_ROW + (isCollapsed ? 0 : list.length * ROW);
+      const group = { id, lanes: list, collapsed: isCollapsed, top, height };
+      top += height;
+      return group;
+    });
+  });
+  /** Every lane, grouped. */
+  const allLanes = createMemo(() => groups().flatMap((g) => g.lanes));
+  /** The lanes shown (those of expanded groups), top to bottom: the rows of the cells. */
+  const lanes = createMemo(() => groups().flatMap((g) => (g.collapsed ? [] : g.lanes)));
+  /** Where each shown lane's row starts, in px under the ruler. */
+  const laneTops = createMemo(() => groups().flatMap((g) => (g.collapsed ? [] : g.lanes.map((_, k) => g.top + GROUP_ROW + k * ROW))));
+  const rowsHeight = () => groups().reduce((sum, g) => sum + g.height, 0);
+  /** The rows of a bar's cells: a group's band row, then its lanes. */
+  const rows = createMemo(() => groups().flatMap((g) => [{ group: g, lane: null as Lane | null }, ...(g.collapsed ? [] : g.lanes.map((lane) => ({ group: g, lane })))]));
   /** What "Add lane" offers: the kit's other pieces, and the General MIDI sounds it lacks; never
    * a note that has a lane already, and each note once, since the player plays a note the same
    * whichever piece it is written with (issue #338, point 2). */
   const offers = createMemo(() => {
     const g = grid();
     if (!g) return { kit: [], more: [] };
-    const taken = new Set(lanes().map((l) => l.midi));
+    const taken = new Set(allLanes().map((l) => l.midi));
     const once = (midi: number) => {
       if (taken.has(midi)) return false;
       taken.add(midi);
@@ -520,62 +601,136 @@ function DrumGridPanel(props: PanelProps) {
     return {
       kit: g.pieces
         .filter((p) => offered.has(p.index))
-        .map((p) => ({ key: `p${p.index}`, name: p.name, label: standard().labels.get(`p${p.index}`), midi: p.midi })),
-      more: g.more.filter((p) => once(p.midi)).map((p) => ({ key: `m${p.midi}`, name: p.name, label: standard().labels.get(`m${p.midi}`), midi: p.midi })),
+        .map((p) => ({ key: `p${p.index}`, name: p.name, label: standard().labels.get(`p${p.index}`), midi: p.midi, group: p.group })),
+      more: g.more.filter((p) => once(p.midi)).map((p) => ({ key: `m${p.midi}`, name: p.name, label: standard().labels.get(`m${p.midi}`), midi: p.midi, group: p.group })),
     };
   });
 
-  /** Saves the lanes with the track, in the song (one undo step); null: back to the standard. */
-  async function saveLanes(keys: string[] | null): Promise<void> {
+  /** Saves the lanes with the track, in the song (one undo step), with the groups collapsed
+   * (unchanged if not given); null: back to the standard. */
+  async function saveLanes(keys: string[] | null, collapsed?: DrumGroupId[]): Promise<void> {
     const id = track()?.id;
     if (!api || !id) return;
     const drumLanes = keys?.map((k) => (k.startsWith("p") ? { piece: Number(k.slice(1)) } : { midi: Number(k.slice(1)) }));
-    try {
-      await api.set({ track: { track: id, drumLanes: drumLanes ?? null } });
-      cancel?.();
-      await reload();
-    } catch (error) {
-      if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
-    }
+    if (collapsed) setPendingCollapsed(collapsed);
+    pendingSaves++;
+    // One save after the other, so quick folds land in the song in their order.
+    const run = saving.then(async () => {
+      try {
+        await api!.set({ track: { track: id, drumLanes: drumLanes ?? null, ...(keys && collapsed ? { drumCollapsed: collapsed } : {}) } });
+        cancel?.();
+        if (pendingSaves === 1) await reload();
+      } catch (error) {
+        if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
+      } finally {
+        if (--pendingSaves === 0) setPendingCollapsed(null);
+      }
+    });
+    saving = run;
+    await run;
   }
-  const currentKeys = () => lanes().map((l) => l.key);
+  let saving: Promise<void> = Promise.resolve();
+  let pendingSaves = 0;
+  const currentKeys = () => allLanes().map((l) => l.key);
+  const keysOf = (list: Group[]) => list.flatMap((g) => g.lanes.map((l) => l.key));
+  /** Adds a lane at the end of its group, and shows the group: where a drum set has it, if it
+   * isn't shown; unfolded, if it is collapsed. */
   function addLane(key: string): void {
-    if (key === RESET) void saveLanes(null);
-    else if (key) void saveLanes([...currentKeys().filter((k) => k !== key), key]);
+    if (key === RESET) {
+      void saveLanes(null);
+      return;
+    }
+    if (!key) return;
+    const group = groupOf(key);
+    const keys = currentKeys().filter((k) => k !== key);
+    const inGroup = keys.map((k, i) => [k, i] as const).filter(([k]) => groupOf(k) === group);
+    let at: number;
+    if (inGroup.length > 0) at = inGroup[inGroup.length - 1][1] + 1;
+    else {
+      const later = keys.findIndex((k) => groupRank(groupOf(k)) > groupRank(group));
+      at = later < 0 ? keys.length : later;
+    }
+    keys.splice(at, 0, key);
+    void saveLanes(keys, [...collapsedIds()].filter((g) => g !== group));
   }
   function removeLane(key: string): void {
     void saveLanes(currentKeys().filter((k) => k !== key));
   }
-  /** Moves lane `key` to position `to` (in the order before the move). */
+  /** Moves lane `key` to position `to` of its group's lanes (in the order before the move). */
   function moveLane(key: string, to: number): void {
-    const keys = currentKeys();
-    const from = keys.indexOf(key);
-    if (from < 0 || to < 0 || to > keys.length || to === from || to === from + 1) return;
-    keys.splice(from, 1);
-    keys.splice(to > from ? to - 1 : to, 0, key);
-    void saveLanes(keys);
+    const list = groups().map((g) => ({ ...g, lanes: [...g.lanes] }));
+    const group = list.find((g) => g.lanes.some((l) => l.key === key));
+    if (!group) return;
+    const from = group.lanes.findIndex((l) => l.key === key);
+    if (to < 0 || to > group.lanes.length || to === from || to === from + 1) return;
+    const [lane] = group.lanes.splice(from, 1);
+    group.lanes.splice(to > from ? to - 1 : to, 0, lane);
+    void saveLanes(keysOf(list));
+  }
+  /** Moves group `id` (with its lanes) to position `to` of the groups (in the order before). */
+  function moveGroup(id: DrumGroupId, to: number): void {
+    const list = [...groups()];
+    const from = list.findIndex((g) => g.id === id);
+    if (from < 0 || to < 0 || to > list.length || to === from || to === from + 1) return;
+    const [group] = list.splice(from, 1);
+    list.splice(to > from ? to - 1 : to, 0, group);
+    void saveLanes(keysOf(list));
+  }
+  /** Folds or unfolds groups; saved with the lanes (one undo step). */
+  function setCollapsed(ids: DrumGroupId[]): void {
+    void saveLanes(currentKeys(), ids);
+  }
+  function toggleGroup(id: DrumGroupId, collapse = !collapsedIds().has(id)): void {
+    if (collapse === collapsedIds().has(id)) return;
+    const ids = [...collapsedIds()].filter((g) => g !== id);
+    setCollapsed(collapse ? [...ids, id] : ids);
   }
 
-  // ---- Reordering lanes by dragging their names ----------------------------------------------
+  // ---- Reordering groups and lanes by dragging their names -----------------------------------
 
-  /** While a lane is dragged: its key and where it would go (an index between lanes). */
-  const [drag, setDrag] = createSignal<{ key: string; to: number } | null>(null);
-  function dropIndex(y: number): number {
-    const heads = [...root.querySelectorAll<HTMLElement>(".drumgrid-head")];
-    const found = heads.findIndex((h) => {
-      const r = h.getBoundingClientRect();
-      return y < r.top + r.height / 2;
-    });
-    return found < 0 ? heads.length : found;
+  /** While a group or lane is dragged: what, where it would go (an index between the groups, or
+   * between its group's lanes), and the lane row a lane is over outside its group (it can't go
+   * there: a note says so). */
+  const [drag, setDrag] = createSignal<{ key: string; group: DrumGroupId; lane: boolean; to: number | null; blocked: number | null } | null>(null);
+  /** Set when a drag ended: the click that follows doesn't fold the header. */
+  let draggedHeader = false;
+  /** The y (px from the canvas's top) of a point on screen. */
+  function canvasY(clientY: number): number {
+    const canvas = root.querySelector<HTMLElement>(".drumgrid-canvas");
+    if (!canvas) return 0;
+    const box = canvas.getBoundingClientRect();
+    const zoom = box.height / canvas.offsetHeight || 1;
+    return (clientY - box.top) / zoom;
   }
-  function startDrag(event: PointerEvent, key: string): void {
+  function dropGroup(y: number): number {
+    const list = groups();
+    const found = list.findIndex((g) => y - RULER < g.top + g.height / 2);
+    return found < 0 ? list.length : found;
+  }
+  function startDrag(event: PointerEvent, key: string, group: DrumGroupId, lane: boolean): void {
     if (event.button !== 0) return;
     const startY = event.clientY;
     let moved = false;
     const move = (e: PointerEvent) => {
       if (!moved && Math.abs(e.clientY - startY) < 4) return;
       moved = true;
-      setDrag({ key, to: dropIndex(e.clientY) });
+      const y = canvasY(e.clientY);
+      if (!lane) {
+        setDrag({ key, group, lane, to: dropGroup(y), blocked: null });
+        return;
+      }
+      const g = groups().find((x) => x.id === group)!;
+      const first = RULER + g.top + GROUP_ROW;
+      const end = first + g.lanes.length * ROW;
+      if (y >= first - ROW / 2 && y <= end + ROW / 2) {
+        setDrag({ key, group, lane, to: Math.max(0, Math.min(g.lanes.length, Math.round((y - first) / ROW))), blocked: null });
+      } else {
+        // Over another group: the row under the pointer says it can't go there.
+        const rows = laneTops();
+        let row = rows.findIndex((top) => y - RULER >= top && y - RULER < top + ROW);
+        if (row < 0) row = rows.findIndex((top) => top > y - RULER);
+        setDrag({ key, group, lane, to: null, blocked: row < 0 ? null : row });
+      }
     };
     const end = () => {
       window.removeEventListener("pointermove", move);
@@ -583,12 +738,120 @@ function DrumGridPanel(props: PanelProps) {
       window.removeEventListener("pointercancel", end);
       const d = drag();
       setDrag(null);
-      if (moved && d) moveLane(d.key, d.to);
+      if (moved) {
+        draggedHeader = true;
+        setTimeout(() => (draggedHeader = false), 0);
+      }
+      if (moved && d && d.to !== null) {
+        if (d.lane) moveLane(d.key, d.to);
+        else moveGroup(d.group, d.to);
+      }
     };
     window.addEventListener("pointermove", move);
     window.addEventListener("pointerup", end);
     window.addEventListener("pointercancel", end);
   }
+  /** Where the line that shows a drop goes: its top (px from the canvas) and width. */
+  const dropLine = () => {
+    const d = drag();
+    if (!d || d.to === null) return null;
+    if (!d.lane) {
+      const list = groups();
+      const top = d.to < list.length ? list[d.to].top : rowsHeight();
+      return { top: RULER + top, width: viewWidth(), lane: false };
+    }
+    const g = groups().find((x) => x.id === d.group);
+    if (!g) return null;
+    return { top: RULER + g.top + GROUP_ROW + d.to * ROW, width: LANE_DROP_W, lane: true };
+  };
+
+  /** Moves the focus in the name column: to the header of a group or the name of a lane. */
+  function focusName(selector: string): void {
+    // At once if it is there, else once the grid has the new order.
+    const find = () => root.querySelector<HTMLElement>(selector);
+    const now = find();
+    if (now) now.focus();
+    const later = () => {
+      const el = find();
+      if (el && el !== root.ownerDocument.activeElement) el.focus();
+    };
+    setTimeout(later, 150);
+    setTimeout(later, 400);
+  }
+  /** The headers and lane names of the name column, top to bottom. */
+  const nameStops = () => [...root.querySelectorAll<HTMLElement>(".drumgrid-group-toggle, .drumgrid-lane-name")];
+  /** Up and Down in the name column: the previous or next header or lane name. */
+  function stepName(from: HTMLElement, by: number): void {
+    const stops = nameStops();
+    stops[stops.indexOf(from) + by]?.focus();
+  }
+  function onGroupKey(event: KeyboardEvent, g: Group): void {
+    const selector = `.drumgrid-group[data-group="${g.id}"] .drumgrid-group-toggle`;
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      const index = groups().findIndex((x) => x.id === g.id);
+      const up = event.key === "ArrowUp";
+      if (!(up && index === 0) && !(!up && index === groups().length - 1)) {
+        moveGroup(g.id, up ? index - 1 : index + 2);
+        focusName(selector);
+      }
+    } else if (event.altKey || event.ctrlKey || event.metaKey) return;
+    // Enter here, not as the button's click (Space plays and stops everywhere, #112).
+    else if (event.key === "Enter") toggleGroup(g.id);
+    else if (event.key === "ArrowLeft") {
+      if (!g.collapsed) toggleGroup(g.id, true);
+    } else if (event.key === "ArrowRight") {
+      if (g.collapsed) toggleGroup(g.id, false);
+      else root.querySelector<HTMLElement>(`.drumgrid-head[data-lane="${g.lanes[0]?.key}"] .drumgrid-lane-name`)?.focus();
+    } else if (event.key === "ArrowUp" || event.key === "ArrowDown") stepName(event.currentTarget as HTMLElement, event.key === "ArrowUp" ? -1 : 1);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  function onLaneNameKey(event: KeyboardEvent, lane: Lane): void {
+    const g = groups().find((x) => x.id === lane.group);
+    if (!g) return;
+    const row = g.lanes.findIndex((l) => l.key === lane.key);
+    if (event.altKey && (event.key === "ArrowUp" || event.key === "ArrowDown")) {
+      // Within its group: Alt+Up/Down stops at the group's edge.
+      const up = event.key === "ArrowUp";
+      if (!(up && row === 0) && !(!up && row === g.lanes.length - 1)) {
+        moveLane(lane.key, up ? row - 1 : row + 2);
+        focusName(`.drumgrid-head[data-lane="${lane.key}"] .drumgrid-lane-name`);
+      }
+    } else if (event.altKey || event.ctrlKey || event.metaKey) return;
+    else if (event.key === "ArrowLeft") root.querySelector<HTMLElement>(`.drumgrid-group[data-group="${g.id}"] .drumgrid-group-toggle`)?.focus();
+    else if (event.key === "ArrowUp" || event.key === "ArrowDown") stepName(event.currentTarget as HTMLElement, event.key === "ArrowUp" ? -1 : 1);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  /** The marks of a collapsed group's band: per bar, the steps where one of its sounds has a
+   * hit, with the strongest velocity there. */
+  const marks = createMemo(() => {
+    const out = new Map<DrumGroupId, Map<number, Map<number, number>>>();
+    const groupOfPiece = new Map<number, DrumGroupId>();
+    for (const g of groups()) if (g.collapsed) for (const l of g.lanes) if (l.piece !== null) groupOfPiece.set(l.piece, g.id);
+    for (const h of grid()?.hits ?? []) {
+      const id = groupOfPiece.get(h.piece);
+      if (!id) continue;
+      let bars = out.get(id);
+      if (!bars) out.set(id, (bars = new Map()));
+      let steps = bars.get(h.bar);
+      if (!steps) bars.set(h.bar, (steps = new Map()));
+      steps.set(h.step, Math.max(steps.get(h.step) ?? 0, STRENGTH[h.dynamic]));
+    }
+    return out;
+  });
+
+  /** The group whose header is pinned at the top while its lanes scroll under it. */
+  const pinned = createMemo(() => {
+    const y = scrollY();
+    return groups().find((g) => !g.collapsed && g.top < y && g.top + g.height > y + GROUP_ROW)?.id ?? null;
+  });
+  /** The group whose header has the pointer or the keyboard focus (its band shows it too). */
+  const [hoverGroup, setHoverGroup] = createSignal<DrumGroupId | null>(null);
+  const [focusGroup, setFocusGroup] = createSignal<DrumGroupId | null>(null);
 
   // ---- Cursor and playhead -----------------------------------------------------------------
 
@@ -807,8 +1070,8 @@ function DrumGridPanel(props: PanelProps) {
     return {
       left,
       width: HEAD + xOf(last.bar, last.step) + STEP_W - left,
-      top: RULER + box.r0 * ROW,
-      height: (box.r1 - box.r0 + 1) * ROW,
+      top: RULER + (laneTops()[box.r0] ?? 0),
+      height: (laneTops()[box.r1] ?? 0) + ROW - (laneTops()[box.r0] ?? 0),
     };
   };
   const spotOf = (cell: HTMLElement): Spot | null => {
@@ -965,8 +1228,9 @@ function DrumGridPanel(props: PanelProps) {
       const byName = list.find((l) => l.piece !== null && g.pieces[l.piece].name === r.name && g.pieces[l.piece].midi === r.midi);
       if (byName) return byName;
       const piece = g.pieces.find((p) => p.name === r.name && p.midi === r.midi) ?? g.pieces.find((p) => p.midi === r.midi && isPlain(p.name));
-      if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, midi: piece.midi, add: null, removable: false };
-      return list.find((l) => l.add === r.midi) ?? (g.more.some((p) => p.midi === r.midi) ? { key: `m${r.midi}`, label: "", title: "", piece: null, midi: r.midi, add: r.midi, removable: false } : null);
+      if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, midi: piece.midi, group: piece.group, add: null, removable: false };
+      const sound = g.more.find((p) => p.midi === r.midi);
+      return list.find((l) => l.add === r.midi) ?? (sound ? { key: `m${r.midi}`, label: "", title: "", piece: null, midi: r.midi, group: sound.group, add: r.midi, removable: false } : null);
     };
     const writes: Array<{ at: number; lane: Lane; hit: { dynamic: DynamicName; accent: boolean } | null }> = [];
     const rowsHit: number[] = [];
@@ -1128,6 +1392,7 @@ function DrumGridPanel(props: PanelProps) {
     const measure = () => {
       frame = 0;
       setScrollX(scroller.scrollLeft);
+      setScrollY(scroller.scrollTop);
       setViewWidth(scroller.clientWidth);
     };
     const onScroll = () => {
@@ -1198,6 +1463,7 @@ function DrumGridPanel(props: PanelProps) {
               anchor={addButton}
               kit={offers().kit}
               more={offers().more}
+              order={groups().map((g) => g.id)}
               canReset={!!grid()?.lanes}
               onPick={addLane}
               onClose={() => {
@@ -1206,6 +1472,28 @@ function DrumGridPanel(props: PanelProps) {
               }}
             />
           </Show>
+        </Show>
+        <Show when={groups().length > 0}>
+          <button
+            type="button"
+            class="drumgrid-tool"
+            title={m.drumGridCollapseAll()}
+            aria-label={m.drumGridCollapseAll()}
+            disabled={groups().every((g) => g.collapsed)}
+            onClick={() => setCollapsed(groups().map((g) => g.id))}
+          >
+            <Icon name="chevrons-down-up" />
+          </button>
+          <button
+            type="button"
+            class="drumgrid-tool"
+            title={m.drumGridExpandAll()}
+            aria-label={m.drumGridExpandAll()}
+            disabled={groups().every((g) => !g.collapsed)}
+            onClick={() => setCollapsed([])}
+          >
+            <Icon name="chevrons-up-down" />
+          </button>
         </Show>
         <span class="drumgrid-hint" title={m.drumGridVelocity()}>{m.drumGridVelocity()}</span>
         <Show when={(grid()?.offGrid ?? 0) > 0}>
@@ -1229,61 +1517,97 @@ function DrumGridPanel(props: PanelProps) {
                 "--ruler": `${RULER}px`,
                 "--step": `${STEP_W}px`,
                 width: `${HEAD + geometry().width + 16}px`,
-                height: `${RULER + lanes().length * ROW + 2}px`,
+                height: `${RULER + rowsHeight() + 2}px`,
               }}
             >
               <div class="drumgrid-heads">
                 <div class="drumgrid-corner" />
-                <For each={lanes()}>
-                  {(lane, row) => (
-                    <div
-                      class="drumgrid-head"
-                      data-lane={lane.key}
-                      classList={{
-                        "drumgrid-new": lane.piece === null,
-                        dragging: drag()?.key === lane.key,
-                        "drop-before": drag() !== null && drag()!.to === row(),
-                        "drop-after": drag() !== null && drag()!.to === lanes().length && row() === lanes().length - 1,
-                      }}
-                      title={`${lane.title}\n${m.drumGridMoveLane()}`}
-                      onPointerDown={(event) => {
-                        if (!(event.target as Element).closest(".drumgrid-hide")) startDrag(event, lane.key);
-                      }}
-                    >
-                      <button
-                        type="button"
-                        class="drumgrid-lane-name"
-                        aria-label={`${lane.label} ${lane.midi}. ${m.drumGridMoveLane()}`}
-                        onKeyDown={(event) => {
-                          if (!event.altKey || (event.key !== "ArrowUp" && event.key !== "ArrowDown")) return;
-                          event.preventDefault();
-                          event.stopPropagation();
-                          const up = event.key === "ArrowUp";
-                          if (up && row() === 0) return;
-                          moveLane(lane.key, up ? row() - 1 : row() + 2);
-                          // The name keeps the focus once the grid has the new order.
-                          const key = lane.key;
-                          setTimeout(() => root.querySelector<HTMLElement>(`.drumgrid-head[data-lane="${key}"] .drumgrid-lane-name`)?.focus(), 150);
+                <For each={groups().map((x) => x.id)}>
+                  {(id) => {
+                    // Keyed by the group (and below by the lane), so the header and the names
+                    // keep the focus while the grid answers.
+                    const g = () => groups().find((x) => x.id === id) ?? { id, lanes: [], collapsed: false, top: 0, height: 0 };
+                    return (
+                    <div class={`drumgrid-group ${groupClass(g().id)}`} data-group={g().id} style={{ height: `${g().height}px` }}>
+                      <div
+                        class="drumgrid-group-head"
+                        classList={{
+                          collapsed: g().collapsed,
+                          hover: hoverGroup() === g().id,
+                          pinned: pinned() === g().id,
+                          dragging: drag()?.lane === false && drag()!.group === g().id,
                         }}
+                        title={`${m.drumGridGroupLanes({ name: groupLabel(g().id), n: g().lanes.length })}\n${m.drumGridGroupHint()}`}
+                        onPointerEnter={() => setHoverGroup(g().id)}
+                        onPointerLeave={() => setHoverGroup(null)}
+                        onPointerDown={(event) => startDrag(event, g().id, g().id, false)}
                       >
-                        {lane.label}
-                      </button>
-                      <span class="drumgrid-lane-midi" title={m.drumGridMidiNumbers()}>
-                        {lane.midi}
-                      </span>
-                      <Show when={lane.removable}>
                         <button
                           type="button"
-                          class="drumgrid-hide"
-                          aria-label={m.drumGridHideLane({ name: lane.label })}
-                          title={m.drumGridHideLane({ name: lane.label })}
-                          onClick={() => removeLane(lane.key)}
+                          class="drumgrid-group-toggle"
+                          aria-expanded={!g().collapsed}
+                          aria-label={`${m.drumGridGroupLanes({ name: groupLabel(g().id), n: g().lanes.length })}. ${m.drumGridGroupHint()}`}
+                          onClick={() => {
+                            if (!draggedHeader) toggleGroup(g().id);
+                          }}
+                          onKeyDown={(event) => onGroupKey(event, g())}
+                          onFocus={() => setFocusGroup(g().id)}
+                          onBlur={() => setFocusGroup(null)}
                         >
-                          <Icon name="x" />
+                          <Icon name={g().collapsed ? "chevron-right" : "chevron-down"} />
+                          <span class="drumgrid-group-name">{groupLabel(g().id)}</span>
+                          <Show when={g().collapsed}>
+                            <span class="drumgrid-group-count">{g().lanes.length}</span>
+                          </Show>
                         </button>
+                      </div>
+                      <Show when={!g().collapsed}>
+                        <For each={g().lanes.map((l) => l.key)}>
+                          {(key) => {
+                            const lane = () => allLanes().find((l) => l.key === key) ?? g().lanes[0];
+                            return (
+                            <div
+                              class="drumgrid-head"
+                              data-lane={lane().key}
+                              classList={{
+                                "drumgrid-new": lane().piece === null,
+                                dragging: drag()?.lane === true && drag()!.key === lane().key,
+                              }}
+                              title={`${lane().title}\n${m.drumGridMoveLaneInGroup()}`}
+                              onPointerDown={(event) => {
+                                if (!(event.target as Element).closest(".drumgrid-hide")) startDrag(event, lane().key, g().id, true);
+                              }}
+                            >
+                              <button
+                                type="button"
+                                class="drumgrid-lane-name"
+                                aria-label={`${lane().label} ${lane().midi}. ${m.drumGridMoveLaneInGroup()}`}
+                                onKeyDown={(event) => onLaneNameKey(event, lane())}
+                              >
+                                {lane().label}
+                              </button>
+                              <span class="drumgrid-lane-midi" title={m.drumGridMidiNumbers()}>
+                                {lane().midi}
+                              </span>
+                              <Show when={lane().removable}>
+                                <button
+                                  type="button"
+                                  class="drumgrid-hide"
+                                  aria-label={m.drumGridHideLane({ name: lane().label })}
+                                  title={m.drumGridHideLane({ name: lane().label })}
+                                  onClick={() => removeLane(lane().key)}
+                                >
+                                  <Icon name="x" />
+                                </button>
+                              </Show>
+                            </div>
+                            );
+                          }}
+                        </For>
                       </Show>
                     </div>
-                  )}
+                    );
+                  }}
                 </For>
               </div>
               <For each={visibleBars()}>
@@ -1311,16 +1635,26 @@ function DrumGridPanel(props: PanelProps) {
                           )}
                         </For>
                       </div>
-                      <div class="drumgrid-cells" style={{ "grid-template-columns": `repeat(${bar().steps}, var(--step))` }}>
-                        <For each={lanes()}>
-                          {(lane) => (
+                      <div
+                        class="drumgrid-cells"
+                        style={{
+                          "grid-template-columns": `repeat(${bar().steps}, var(--step))`,
+                          "grid-template-rows": rows().map((r) => `${r.lane ? ROW : GROUP_ROW}px`).join(" "),
+                        }}
+                      >
+                        <For each={rows()}>
+                          {({ lane, group }) =>
+                            lane === null ? (
+                              // The group's band row: drawn by the band over the timeline.
+                              <div class="drumgrid-band-row" />
+                            ) : (
                             <For each={Array.from({ length: bar().steps }, (_, s) => s)}>
                               {(stepIndex) => {
                                 const hit = () => hitAt(lane, k, stepIndex);
                                 return (
                                   <button
                                     type="button"
-                                    class="drumgrid-cell"
+                                    class={`drumgrid-cell ${groupClass(group.id)}`}
                                     data-lane={lane.key}
                                     data-bar={k}
                                     data-step={stepIndex}
@@ -1338,13 +1672,72 @@ function DrumGridPanel(props: PanelProps) {
                                 );
                               }}
                             </For>
-                          )}
+                            )
+                          }
                         </For>
                       </div>
                     </div>
                   );
                 }}
               </For>
+              <div class="drumgrid-bands" style={{ left: `${HEAD}px`, top: `${RULER}px`, width: `${geometry().width + 16}px` }}>
+                <For each={groups()}>
+                  {(g) => (
+                    <div class="drumgrid-band-group" style={{ height: `${g.height}px` }}>
+                      <div
+                        class={`drumgrid-band ${groupClass(g.id)}`}
+                        data-group={g.id}
+                        classList={{
+                          collapsed: g.collapsed,
+                          hover: hoverGroup() === g.id,
+                          focused: focusGroup() === g.id,
+                          pinned: pinned() === g.id,
+                          dragging: drag()?.lane === false && drag()!.group === g.id,
+                        }}
+                      >
+                        <For each={visibleBars()}>
+                          {(k) => (
+                            <>
+                              <span class="drumgrid-band-line" style={{ left: `${(geometry().left[k] ?? 0) - 5}px` }} />
+                              <Show
+                                when={g.collapsed}
+                                fallback={
+                                  <span class="drumgrid-band-name" style={{ left: `${(geometry().left[k] ?? 0) + 6}px` }}>
+                                    {groupLabel(g.id)}
+                                  </span>
+                                }
+                              >
+                                <For each={[...(marks().get(g.id)?.get(k) ?? new Map<number, number>())]}>
+                                  {([stepIndex, strength]) => (
+                                    <span
+                                      class="drumgrid-mark"
+                                      data-bar={k}
+                                      data-step={stepIndex}
+                                      title={m.drumGridCollapsedHits({ name: groupLabel(g.id) })}
+                                      style={{ left: `${(geometry().left[k] ?? 0) + stepIndex * STEP_W + 3}px`, "--velocity": String(strength) }}
+                                    />
+                                  )}
+                                </For>
+                              </Show>
+                            </>
+                          )}
+                        </For>
+                      </div>
+                    </div>
+                  )}
+                </For>
+              </div>
+              <Show when={dropLine()}>
+                {(line) => (
+                  <div class="drumgrid-drop-line" style={{ left: `${scrollX()}px`, top: `${line().top - 1}px`, width: `${line().width}px` }} />
+                )}
+              </Show>
+              <Show when={drag()?.blocked != null}>
+                <div class="drumgrid-blocked" style={{ left: `${scrollX() + HEAD + 12}px`, top: `${RULER + (laneTops()[drag()!.blocked!] ?? 0) + 2}px` }}>
+                  <Icon name="ban" />
+                  {m.drumGridLaneStaysInGroup()}
+                </div>
+              </Show>
               <Show when={selectionBox()}>
                 {(box) => (
                   <div
