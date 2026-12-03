@@ -168,6 +168,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemNoPitch();
     case 28:
       return m.problemHitsCollide();
+    case 29:
+      return detail ? m.problemCannotMerge({ detail }) : m.problemCannotMergeMeter();
     default:
       return m.problemUnknown({ code: String(code) });
   }

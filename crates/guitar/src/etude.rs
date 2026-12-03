@@ -208,6 +208,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
     let bass = tuning.len() == 4;
     Track {
         drum_lanes: None,
+        notation: Default::default(),
         id: ids.next_id(),
         name: name.into(),
         short_name: name.into(),

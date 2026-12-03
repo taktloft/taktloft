@@ -2218,3 +2218,303 @@ fn a_new_song_gets_the_users_default_stylesheet() {
     // It is part of the song from the start: nothing to undo, nothing unsaved.
     assert!(!engine.is_dirty());
 }
+
+/// Quarter beats with one pitched note each (`None`: a rest).
+fn quarters(pitches: &[Option<u8>]) -> Vec<model::Beat> {
+    let id = model::Id {
+        origin: 0,
+        counter: 0,
+    };
+    pitches
+        .iter()
+        .map(|pitch| {
+            let mut beat = model::Beat::rest(
+                id,
+                model::BeatProperties {
+                    duration: model::Duration {
+                        value: model::NoteValue::Quarter,
+                        dots: 0,
+                        tuplet: None,
+                    },
+                    grace: None,
+                    dynamic: model::Dynamic::MF,
+                    stroke: None,
+                    marks: model::BeatMarks::default(),
+                    chord: None,
+                    lyrics: Vec::new(),
+                },
+            );
+            if let Some(midi) = pitch {
+                beat.notes.push(model::Note {
+                    id,
+                    pitch: NotePitch::Pitched { midi: *midi },
+                    tied: false,
+                    effects: model::NoteEffects::default(),
+                });
+            }
+            beat
+        })
+        .collect()
+}
+
+fn fill_voice(
+    engine: &mut Engine,
+    track: usize,
+    staff: usize,
+    bar: usize,
+    voice: u8,
+    pitches: &[Option<u8>],
+) {
+    let score = engine.document().score();
+    let voice = document::VoiceRef {
+        staff: score.tracks[track].staves[staff].id,
+        bar: score.master_bars[bar].id,
+        voice,
+    };
+    engine
+        .document
+        .apply(document::Op::SetVoice {
+            voice,
+            beats: quarters(pitches),
+        })
+        .unwrap();
+    let _ = engine.relayout();
+}
+
+/// The pitches of each voice of a bar of a staff: (slot, pitches per beat).
+fn voices_of(score: &Score, track: usize, staff: usize, bar: usize) -> Vec<(u8, Vec<Vec<u8>>)> {
+    score.tracks[track].staves[staff].bars[bar]
+        .voices
+        .iter()
+        .map(|v| {
+            let pitches = v
+                .beats
+                .iter()
+                .map(|b| {
+                    b.notes
+                        .iter()
+                        .map(|n| match n.pitch {
+                            NotePitch::Pitched { midi } => midi,
+                            _ => 0,
+                        })
+                        .collect()
+                })
+                .collect();
+            (v.slot, pitches)
+        })
+        .collect()
+}
+
+/// Issue #141: the notation of a track, chosen in the Track tab.
+#[test]
+fn a_track_shows_the_notation_chosen_for_it() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    let info = inspect(&engine, target.clone());
+    assert_eq!(
+        info["track"]["notation"],
+        json!({"standard": true, "tab": true})
+    );
+    let staves = engine.layout().staves().len();
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"track": {"notation": {"standard": false, "tab": true}}}),
+    )
+    .unwrap();
+    assert_eq!(score(&engine).tracks[0].notation, model::Notation::TAB_ONLY);
+    let info = inspect(&engine, target.clone());
+    assert_eq!(
+        info["track"]["notation"],
+        json!({"standard": false, "tab": true})
+    );
+    // The guitar lost its five-line staff.
+    assert_eq!(engine.layout().staves().len(), staves - 1);
+    undo(&mut engine);
+    assert_eq!(
+        score(&engine).tracks[0].notation,
+        model::Notation::default()
+    );
+    assert_eq!(engine.layout().staves().len(), staves);
+}
+
+/// Issue #141: a grand staff is split off and merged back.
+#[test]
+fn a_grand_staff_can_be_merged_into_one_and_split_again() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"preset": "piano", "name": "Keys"}}),
+    )
+    .unwrap();
+    let piano = score(&engine).tracks.len() - 1;
+    let id = score(&engine).tracks[piano].id.to_string();
+    // Bar 1: the right hand in voice 1, the left hand in voice 1 with the same rhythm.
+    fill_voice(
+        &mut engine,
+        piano,
+        0,
+        0,
+        0,
+        &[Some(72), Some(74), None, Some(76)],
+    );
+    fill_voice(
+        &mut engine,
+        piano,
+        1,
+        0,
+        0,
+        &[Some(48), None, Some(50), Some(76)],
+    );
+    // Bar 2: the left hand's rhythm differs: it gets a voice of its own.
+    fill_voice(
+        &mut engine,
+        piano,
+        0,
+        1,
+        0,
+        &[Some(72), Some(72), Some(72), Some(72)],
+    );
+    engine
+        .document
+        .apply(document::Op::SetVoice {
+            voice: document::VoiceRef {
+                staff: score(&engine).tracks[piano].staves[1].id,
+                bar: score(&engine).master_bars[1].id,
+                voice: 0,
+            },
+            beats: {
+                let mut beats = quarters(&[Some(36), Some(38)]);
+                for beat in &mut beats {
+                    beat.duration.value = model::NoteValue::Half;
+                }
+                beats
+            },
+        })
+        .unwrap();
+    let before = score(&engine);
+
+    // Merging bar 1 meets 76 twice: the left hand takes voice 2 there.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"track": {"track": id, "grandStaff": false}}),
+    )
+    .unwrap();
+    let merged = score(&engine);
+    assert_eq!(merged.tracks[piano].staves.len(), 1);
+    assert_eq!(
+        voices_of(&merged, piano, 0, 0),
+        [
+            (0, vec![vec![72], vec![74], vec![], vec![76]]),
+            (1, vec![vec![48], vec![], vec![50], vec![76]]),
+        ]
+    );
+    assert_eq!(
+        voices_of(&merged, piano, 0, 1),
+        [
+            (0, vec![vec![72], vec![72], vec![72], vec![72]]),
+            (1, vec![vec![36], vec![38]]),
+        ]
+    );
+    let inspected = inspect(&engine, target.clone());
+    assert_eq!(inspected["track"]["staves"].as_array().unwrap().len(), 1);
+    // One undo step brings both staves back.
+    undo(&mut engine);
+    assert_eq!(score(&engine), before);
+
+    // Without the clash the notes join the beats of the first staff.
+    fill_voice(
+        &mut engine,
+        piano,
+        1,
+        0,
+        0,
+        &[Some(48), None, Some(50), Some(43)],
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"track": {"track": id, "grandStaff": false}}),
+    )
+    .unwrap();
+    assert_eq!(
+        voices_of(&score(&engine), piano, 0, 0),
+        [(0, vec![vec![72, 48], vec![74], vec![50], vec![76, 43]])]
+    );
+
+    // Split: an empty second staff with a bass clef.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"track": {"track": id, "grandStaff": true}}),
+    )
+    .unwrap();
+    let split = score(&engine);
+    let staves = &split.tracks[piano].staves;
+    assert_eq!(staves.len(), 2);
+    assert!(
+        staves[1]
+            .bars
+            .iter()
+            .all(|b| b.clef == Clef::Bass && b.voices.is_empty())
+    );
+    // Splitting again changes nothing; a guitar gets no grand staff.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"track": {"track": id, "grandStaff": true}}),
+    )
+    .unwrap();
+    assert_eq!(score(&engine).tracks[piano].staves.len(), 2);
+    assert!(set(&mut engine, target, json!({"track": {"grandStaff": true}})).is_err());
+}
+
+/// Issue #141: a merge that doesn't fit into four voices changes nothing.
+#[test]
+fn staves_that_dont_fit_into_four_voices_are_not_merged() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"preset": "piano", "name": "Keys"}}),
+    )
+    .unwrap();
+    let piano = score(&engine).tracks.len() - 1;
+    let id = score(&engine).tracks[piano].id.to_string();
+    for voice in 0..3 {
+        fill_voice(
+            &mut engine,
+            piano,
+            0,
+            2,
+            voice,
+            &[Some(60 + voice), None, None, None],
+        );
+    }
+    // The same notes as the first staff's: they can't join its beats.
+    for voice in 0..2 {
+        fill_voice(
+            &mut engine,
+            piano,
+            1,
+            2,
+            voice,
+            &[Some(60 + voice), None, None, None],
+        );
+    }
+    let before = score(&engine);
+    let result = set(
+        &mut engine,
+        target,
+        json!({"track": {"track": id, "grandStaff": false}}),
+    );
+    match result {
+        Err(Error::Rejected(crate::edit::Problem::CannotMerge, bar)) => assert_eq!(bar, "3"),
+        other => panic!("expected a refusal, got {other:?}"),
+    }
+    assert_eq!(score(&engine), before);
+}

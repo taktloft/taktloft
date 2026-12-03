@@ -11,7 +11,8 @@ plugins, repeats, chords, lyrics, automation, polymeter and a drum kit. It lacks
 weight: sounds and instruments beyond guitar, bass, drums and General MIDI (GP8's "Orchestra"
 and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, audio export, ASCII);
 part of the notation that GP8 draws (fermatas, text, slash and numbered notation, octave signs,
-ornaments, fingering; dynamics, tempo marks and stroke arrows are drawn since 2026-12-03); layout control (stylesheet, design mode, page
+ornaments, fingering; dynamics, hairpins, tempo marks and stroke arrows are drawn, and each track
+chooses standard notation, tab or both, since 2026-12-03); layout control (stylesheet, design mode, page
 modes); GP8's tools (scales, transposition, tuner, MIDI capture, line-in, assistants,
 command palette, file protection); and the audio track. The gap list of issue #97 is built
 from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity`, its ID
@@ -120,7 +121,8 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   [stylesheet/notation](https://www.guitar-pro.com/docs/gp8/preferences-stylesheet/stylesheet/notation)):
   lists "Hide rhythmic in tablature when standard notation is visible" and "Hide dynamics".
   Hiding tempo marks, chord diagrams and bar numbers is not on that page (where GP8 offers
-  them, if at all, is unchecked).
+  them, if at all, is unchecked). Whether "Hide dynamics" also hides hairpins is unchecked;
+  Taktloft's switch hides both (#136).
 - **Forcing the default stylesheet** (**reported**, search-result summary, not confirmed in the
   manual): Preferences → General → "Force stylesheet" applies the user's default stylesheet to
   files as they are opened.
@@ -131,7 +133,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 `crates/layout` (glyph list and drawing code), `crates/io-gp` (what `skip` counts),
 `crates/player` (sound choices), `ui/messages/en.json`.
 
-- Has: tab, standard (with tab) and drum notation; 4 voices; durations from the longa to the 256th, tuplets (one level), ties, grace notes, rests; palm mute, let ring, dead, ghost,
+- Has: tab, standard and drum notation; 4 voices; durations from the longa to the 256th, tuplets (one level), ties, grace notes, rests; palm mute, let ring, dead, ghost,
   vibrato, hammer/pull, tapping, slides, harmonics, bends (presets), whammy, trills, tremolo
   picking, slap/pop/tap, fades, strokes, accents/staccato/tenuto; chord diagrams; lyrics;
   sections; repeats, endings, jumps; time/key signatures; triplet feel; polymeter; swing and
@@ -142,9 +144,9 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - Not drawn although stored or playable: triplet-feel and free-time marks. (Dynamics, tempo
   marks and stroke arrows were in this list; drawn since 2026-12-03, see below.)
   The glyph list has no fermata or ornament glyphs (metronome-mark glyphs since #137).
-- No model or UI for: fermata, text, hairpins, octave signs, simile bars, ornaments (mordent,
+- No model or UI for: fermata, text, octave signs, simile bars, ornaments (mordent,
   turn), wah, golpe, rasgueado, pick scrape, fingering marks, wide vibrato, quarter-tone bar,
-  slash/numbered notation, per-track notation choice, clef or transposition setting,
+  slash/numbered notation (N9 #176, N10 #288), clef or transposition setting,
   nested tuplets, beaming and stem control, courtesy accidentals, piano pedal, free-time
   editing UI.
 - No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII import or export, audio export, stylesheet
@@ -163,7 +165,12 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   under the staff where they change, with GP's "Hide dynamics" switch (#135); tempo marks
   (♩ = 120, with their text, accel./rit.) above the system, with "Hide tempo" (#137, PR #366);
   stroke marks (#140): brush and arpeggio arrows left of the chord on standard and tab staves,
-  pick strokes as down-bow/up-bow signs in the marks lane, all six set from the Edit panel.
+  pick strokes as down-bow/up-bow signs in the marks lane, all six set from the Edit panel;
+  crescendo and decrescendo hairpins (#136): imported from GP6–8 files (GP3–5 have none), drawn
+  under the staff, set from the Note tab and played as a velocity ramp to the next dynamic,
+  but held notes don't swell (#390); notation per track (#141): standard notation, tab or both
+  for each fretted track, single or grand staff (split and merge) for tracks without strings,
+  imported from GP5–8, set in the Track tab.
 
 ## Dead ends
 
@@ -179,6 +186,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 
 - Which instruments GP8's RSE actually samples beyond guitars, basses and drums (the manual
   names none). A look at a GP8 install's sound-bank folder would settle it.
+- Does GP8's "Hide dynamics" also hide hairpins? (A GP8 file with both and the switch on.)
 
 ## Changelog
 
@@ -192,3 +200,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   stylesheet (#145) and drawn dynamics (#135); one more dead end
 - 2026-12-03: tempo marks (#137) and stroke marks (#140) drawn: summary and "Where Taktloft
   stands" corrected (the not-drawn list, metronome-mark glyphs); rest reviewed, still current
+- 2026-12-03: hairpins (#136) and per-track notation (#141): summary and "Where Taktloft stands"
+  corrected (no longer in the "no model or UI" list; slash/numbered linked to their issues);
+  "Hide dynamics" vs hairpins added as unchecked and as an open question. Rest reviewed, still
+  current

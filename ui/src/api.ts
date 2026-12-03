@@ -106,8 +106,15 @@ export interface TrackJson {
   shortName: string;
   color: string;
   instrument: { kind: "fretted" | "drums" | "pitched"; gpType: string; program: number; pickup: string | null };
+  /** Which notation the track shows (issue #141); only fretted tracks have tab. */
+  notation: NotationJson;
   staves: StaffJson[];
   drumPieces: PieceJson[];
+}
+
+export interface NotationJson {
+  standard: boolean;
+  tab: boolean;
 }
 
 export type TripletFeel = "none" | "triplet8th" | "triplet16th" | "dotted8th" | "dotted16th" | "scottish8th" | "scottish16th";
@@ -420,6 +427,10 @@ export interface Changes {
     drumLanes: Array<{ piece: number } | { midi: number }> | null;
     /** The drum grid's groups shown collapsed (issue #338), saved with the lanes in the same step. */
     drumCollapsed: DrumGroupId[];
+    /** Which notation the track shows (issue #141). */
+    notation: NotationJson;
+    /** true: a grand staff (adds a second staff); false: a single staff (merges the others into the first). */
+    grandStaff: boolean;
   }>;
   tuning?: { staff: string; strings: number[]; keep: "frets" | "pitches" };
   capo?: { staff: string; fret: number; keep: "frets" | "pitches" };

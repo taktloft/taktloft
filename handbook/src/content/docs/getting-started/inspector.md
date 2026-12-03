@@ -20,7 +20,7 @@ The tabs at the top split the panel by level:
 |---|---|---|
 | **Note** | The note values, voice, strum, dynamic and techniques of the selected notes, and their details | <kbd>Shift</kbd>+<kbd>F1</kbd> |
 | **Bar** | Inserting, deleting and duplicating bars, the time and key signature, tempo, section, repeats and jumps | <kbd>Shift</kbd>+<kbd>F2</kbd> |
-| **Track** | The chosen track's name, colour, level, sound, effects and tuning | <kbd>Shift</kbd>+<kbd>F3</kbd> |
+| **Track** | The chosen track's name, colour, level, sound, effects, notation and tuning | <kbd>Shift</kbd>+<kbd>F3</kbd> |
 | **Song** | The song's information, its stylesheet, its tracks, adding a track, the master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
 
 These keys show the tab and leave the focus where it is, so you can keep typing in the score.
@@ -130,6 +130,14 @@ it); Taktloft remembers which ones are open.
 - **Sound:** what the track plays on: Automatic, a built-in sound or an instrument plugin
   with its own window ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins.
+- **Notation** (not for drums): for guitars and basses, whether the track shows **Standard
+  notation**, **Tab** or both (standard notation above the tab), as in Guitar Pro; the last one
+  ticked can't be unticked. For a piano or another track without strings, **Staves**: **Single
+  staff** or **Grand staff**. Grand staff adds a second, empty staff with a bass clef below the
+  first; Single staff moves the second staff's notes onto the first and removes it. Each
+  change is one undo step. Bar by bar, the second staff's notes join the first staff's beats
+  when both have the same rhythm, else they get a voice of their own; if a bar has no voice
+  left, Taktloft says which bar and changes nothing. Guitar Pro files bring each track's choice.
 - **Tuning** (guitars and basses): the pitch of every string with buttons for a semitone up or
   down, add or remove the highest string, and the capo. Choose whether the notes keep their
   **frets** or their **pitches** (they are fingered again; if a note can't be played on the new

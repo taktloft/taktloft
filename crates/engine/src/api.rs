@@ -346,6 +346,18 @@ pub struct PartialTrackJson {
     /// The drum grid's groups shown collapsed (issue #338), by name (`"crash"`, `"hiHat"` …),
     /// saved with the lanes in the same step; without `drumLanes`, with the saved ones.
     pub drum_collapsed: Option<Vec<String>>,
+    /// Which notation the track shows (issue #141).
+    pub notation: Option<NotationJson>,
+    /// `true`: a grand staff (a second staff is added), `false`: a single staff (the notes of
+    /// the other staves move onto the first). Issue #141.
+    pub grand_staff: Option<bool>,
+}
+
+/// Which notation a track shows: standard notation, tab or both (issue #141).
+#[derive(Clone, Copy, Debug, Deserialize)]
+pub struct NotationJson {
+    pub standard: bool,
+    pub tab: bool,
 }
 
 /// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a

@@ -20,7 +20,7 @@ Die Reiter oben teilen den Bereich nach Ebenen:
 |---|---|---|
 | **Note** | Notenwerte, Stimme, Anschlag, Dynamik und Spieltechniken der gewählten Noten und ihre Details | <kbd>Umschalt</kbd>+<kbd>F1</kbd> |
 | **Takt** | Takte einfügen, löschen und verdoppeln, Takt- und Tonart, Tempo, Abschnitt, Wiederholungen und Sprünge | <kbd>Umschalt</kbd>+<kbd>F2</kbd> |
-| **Spur** | Name, Farbe, Pegel, Klang, Effekte und Stimmung der gewählten Spur | <kbd>Umschalt</kbd>+<kbd>F3</kbd> |
+| **Spur** | Name, Farbe, Pegel, Klang, Effekte, Notation und Stimmung der gewählten Spur | <kbd>Umschalt</kbd>+<kbd>F3</kbd> |
 | **Song** | Die Angaben zum Song, sein Stylesheet, seine Spuren, eine Spur hinzufügen, die Master-Effekte | <kbd>Umschalt</kbd>+<kbd>F4</kbd> |
 
 Diese Tasten zeigen den Reiter und lassen den Fokus, wo er ist, so dass du in den Noten
@@ -140,6 +140,16 @@ oder drück <kbd>Eingabe</kbd> darauf); Taktloft merkt sich, welche offen sind.
 - **Klang:** was die Spur spielt: Automatisch, ein eingebauter Klang oder ein Instrument-Plugin
   mit eigenem Fenster ([Einen Klang für eine Spur wählen](/de/how-to/choose-a-sound/)).
 - **Effekte (Inserts):** die Plugins der Spur.
+- **Notation** (nicht bei Schlagzeug): bei Gitarren und Bässen, ob die Spur **Notenschrift**,
+  **Tabulatur** oder beides zeigt (die Notenschrift über der Tabulatur), wie in Guitar Pro; das
+  letzte angehakte Kästchen lässt sich nicht abwählen. Beim Klavier und anderen Spuren ohne
+  Saiten **Notensysteme**: **Ein System** oder **Klaviersystem**. Klaviersystem fügt unter dem
+  ersten ein zweites, leeres System mit Bassschlüssel hinzu; Ein System schiebt die Noten des
+  zweiten Systems ins erste und entfernt es. Jede Änderung ist ein Schritt für Rückgängig. Takt
+  für Takt kommen die Noten des zweiten Systems zu den Schlägen des ersten, wenn beide denselben
+  Rhythmus haben, sonst bekommen sie eine eigene Stimme; ist in einem Takt keine Stimme mehr
+  frei, nennt Taktloft den Takt und ändert nichts. Guitar-Pro-Dateien bringen die Wahl jeder
+  Spur mit.
 - **Stimmung** (Gitarren und Bässe): die Tonhöhe jeder Saite mit Tasten für einen Halbton hoch
   oder runter, die höchste Saite hinzufügen oder entfernen, und der Kapodaster. Wähle, ob die
   Noten ihre **Bünde** oder ihre **Tonhöhen** behalten (sie werden neu gegriffen; lässt sich eine

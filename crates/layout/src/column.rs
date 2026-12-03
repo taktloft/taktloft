@@ -1244,7 +1244,7 @@ impl<'a> Builder<'a, '_> {
         // Tied notes: shown in parentheses at the start of a bar, otherwise left out (Guitar
         // Pro's convention; the tie is in the standard notation above). Without standard
         // notation they are always shown.
-        let show_tied = slot.first_in_bar || !self.cx.layout.standard_with_tab();
+        let show_tied = slot.first_in_bar || !self.cx.layout.has_standard(usize::from(staff.model));
         let line_of = |string: u8| lines - 1 - i32::from(string).min(lines - 1);
         // The stylesheet can hide the rhythm (stems, beams, flags, dots, rests) of a tab staff
         // under standard notation.

@@ -47,7 +47,9 @@ in the benchmark file are **verified**.
   score views; per view a bool byte (multi-rest), a u32 count and one flag byte per track (bit 0
   standard notation, bit 1 tab, bit 2 slash, bit 3 numbered); then a u32 (active view). GP8
   writes one view of all tracks followed by one view per track. **verified**: alphaTab
-  `PartConfiguration.ts` and own analysis (62 bytes = 8 views for 7 tracks, all flags 3)
+  `PartConfiguration.ts` and own analysis (62 bytes = 8 views for 7 tracks, all flags 3).
+  The importer reads the first view's flags into each track's notation since 2026-12-03
+  (#141; slash and numbered are counted as not imported)
 - GPIF has no notation visibility of its own: tab vs. standard notation per track comes from
   `PartConfiguration`. **reported**: comment in alphaTab
 - File history: `.gp` since GP7 (April 2017); `.gpx` in GP6 (2010, a compressed container
@@ -189,7 +191,9 @@ in the benchmark file are **verified**.
 - Beat elements seen: Dynamic (PPP…FFF), Rhythm, Notes (missing = rest), GraceNotes, Fadding
   (sic), Hairpin, Whammy (attributes), Tremolo, Wah, stem orientations, Properties
   (PrimaryPickupVolume, PrimaryPickupTone, Slapped, Popped). **verified**: own analysis and
-  alphaTab's test files (`effects.gp`, 2026-11-17). alphaTab also reads Chord, Arpeggio,
+  alphaTab's test files (`effects.gp`, 2026-11-17). No vendored test file has a `Hairpin`
+  (2026-12-03), so that one must come from the benchmark (unchecked since 2026-11-17; see
+  [Hairpins](#hairpins)). alphaTab also reads Chord, Arpeggio,
   FreeText, Legato, Ottavia, Lyrics, Slashed, DeadSlapped, Golpe, Timer, Brush, PickStroke,
   VibratoWTremBar, Barre, Rasgueado. **reported**: alphaTab
 - Marks of a whole beat, as imported since 2026-11-17 (`model::BeatMarks`), from alphaTab's
@@ -335,6 +339,24 @@ with alphaTab's `beat-lyrics.gp`, `lyrics-null.gp`, `lyrics-template.gp`/`.gpx` 
 - alphaTab draws a tempo mark as the text, a quarter-note glyph, then " = value", without
   checking `isVisible`. **reported**: alphaTab `BarTempoGlyph.ts`, read 2026-12-03. Taktloft
   imports the text from GP5–GP8 and draws it (#137)
+
+### Hairpins
+
+Source: alphaTab on GitHub, `main` branch at commit `9dc087c`, read 2026-12-03 (#136).
+
+- **GPIF:** a beat carries `<Hairpin>Crescendo</Hairpin>` or `<Hairpin>Decrescendo</Hairpin>`;
+  `GpifParser.ts` reads it and `GpifWriter.ts` writes the same element. **verified**: alphaTab
+  source
+- **GP3–5** files carry no hairpins: `Gp3To5Importer.ts` reads no crescendo. **verified**:
+  alphaTab source
+- alphaTab doesn't play hairpins: `MidiFileGenerator.ts` never reads `crescendo`. **verified**:
+  alphaTab source
+- alphaTab joins consecutive beats with the same hairpin into one, drawn from the first beat to
+  the end of the last. **reported**: `CrescendoGlyph.ts`, `CrescendoEffectInfo.ts`
+- None of the vendored alphaTab test files in `crates/io-gp/tests/alphatab/gp` contains a
+  `Hairpin` element. **verified**: own check, 2026-12-03
+- Taktloft imports hairpins from GP6–8, draws and edits them, and plays them as a velocity
+  ramp to the next dynamic (#136); held notes don't swell yet (#390)
 
 ### Guitar Pro 6 (`.gpx`)
 
@@ -521,3 +543,7 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-12-03: tempo automation text and visibility (GPIF, GP5) and how alphaTab draws tempo
   marks (#137); how alphaTab draws brush, arpeggio and pick-stroke marks (#140). Reviewed the
   whole note: the "not imported yet" list and the rest are still current
+- 2026-12-03: hairpins (#136): GPIF element, none in GP3–5, alphaTab neither plays them nor has
+  a test file with one. The `PartConfiguration` bullet says the importer reads it now (#141).
+  Reviewed the whole note: the beat-elements bullet now says no test file has a `Hairpin`;
+  the "not imported yet" list is still current

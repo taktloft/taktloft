@@ -310,10 +310,7 @@ impl Engine {
                 .filter_map(|&i| score.tracks.get(i).map(|t| t.id))
                 .collect()
         });
-        let options = Options {
-            tracks,
-            ..self.layout.options().clone()
-        };
+        let options = Options { tracks };
         if &options != self.layout.options() {
             self.layout = Layout::new(self.document.score(), options);
             self.sent = vec![false; self.layout.column_count()];
@@ -851,7 +848,6 @@ impl Engine {
     fn rebuild_layout(&mut self) {
         let options = Options {
             tracks: self.shown_indices(),
-            ..self.layout.options().clone()
         };
         self.layout = Layout::new(self.document.score(), options);
         if self.mode == ViewMode::Page {

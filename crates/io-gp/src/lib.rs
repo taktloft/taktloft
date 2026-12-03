@@ -24,6 +24,7 @@ mod container;
 mod gp5;
 mod gpif;
 mod gpx;
+mod parts;
 mod sound;
 
 pub use container::SCORE_PATH;
@@ -94,7 +95,19 @@ pub fn import(file: &[u8]) -> Result<Import, Error> {
     if gp5::version(file).is_some() {
         return gp5::import(file);
     }
-    let mut import = import_gpif(&read_score_xml(file)?)?;
+    let (xml, parts) = if gpx::is_gpx(file) {
+        gpx::read_score(file)?
+    } else {
+        (
+            container::read_score_xml(file)?,
+            container::read_part_configuration(file),
+        )
+    };
+    let mut import = import_gpif(&xml)?;
+    // Which notation each track shows is kept next to the score, not in it (issue #141).
+    if let Some(parts) = parts {
+        parts::apply(&parts, &mut import.score, &mut import.info);
+    }
     // Guitar Pro 6 doesn't write its version into the score.
     if gpx::is_gpx(file) && import.info.gp_version.is_empty() {
         import.info.gp_version = "6".to_string();

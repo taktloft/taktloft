@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Notation per track**, as in Guitar Pro: a guitar or bass shows standard notation, tab or
+  both, and a piano a single or a grand staff. Choose it in the Track tab's **Notation**
+  section; Guitar Pro 5–8 files bring each track's choice
+  ([The Track tab](/getting-started/inspector/#the-track-tab)).
 - **Crescendo and decrescendo**, as in Guitar Pro: hairpins over several beats, drawn under the
   staff next to the dynamics and played as a ramp to the dynamic after them. Set them with the
   Note tab's **Crescendo** and **Decrescendo** tiles; Guitar Pro 6–8 files bring theirs

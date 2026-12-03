@@ -38,6 +38,7 @@ fn master_bar(counter: u32) -> MasterBar {
 fn track(counter: u32, bars: usize) -> Track {
     Track {
         drum_lanes: None,
+        notation: Default::default(),
         id: id(counter),
         name: String::new(),
         short_name: String::new(),

@@ -6,8 +6,8 @@ use std::time::Instant;
 
 use model::{
     Bar, Beat, Clef, DrumPiece, Duration, Dynamic, IdGen, Instrument, InstrumentKind, KeySignature,
-    LocalBar, MasterBar, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Score, Staff, Track,
-    TripletFeel, Tuplet, Voice,
+    LocalBar, MasterBar, MeterRegion, Notation, Note, NoteEffects, NotePitch, NoteValue, Score,
+    Staff, Track, TripletFeel, Tuplet, Voice,
 };
 use timing::TimeSignature;
 
@@ -86,6 +86,7 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
     };
     Track {
         drum_lanes: None,
+        notation: Default::default(),
         id: ids.next_id(),
         name: String::new(),
         short_name: String::new(),
@@ -149,6 +150,58 @@ fn all_columns(score: &Score) -> Layout {
     let count = layout.column_count();
     layout.lay_out(score, 0..count);
     layout
+}
+
+/// Each track shows the notation chosen for it (issue #141); a grand staff is two staves.
+#[test]
+fn each_track_shows_its_own_notation() {
+    let mut score = guitar_score(2);
+    let guitar = score.tracks[0].clone();
+    score.tracks = vec![guitar.clone(), guitar.clone(), guitar];
+    score.tracks[1].notation = Notation::STANDARD_ONLY;
+    score.tracks[2].notation = Notation::TAB_ONLY;
+    let layout = all_columns(&score);
+    let kinds: Vec<StaffKind> = layout.staves().iter().map(|s| s.kind).collect();
+    assert_eq!(
+        kinds,
+        [
+            StaffKind::Standard,
+            StaffKind::Tab,
+            StaffKind::Standard,
+            StaffKind::Tab
+        ]
+    );
+    let models = layout.model_staves();
+    assert_eq!((models[1].standard, models[1].tab), (Some(2), None));
+    assert_eq!((models[2].standard, models[2].tab), (None, Some(3)));
+
+    // Neither chosen: standard notation, as Guitar Pro does.
+    score.tracks[0].notation = Notation {
+        standard: false,
+        tab: false,
+    };
+    let layout = all_columns(&score);
+    assert_eq!(layout.staves()[0].kind, StaffKind::Standard);
+    assert_eq!(layout.model_staves()[0].tab, None);
+
+    // A piano on a grand staff: two five-line staves, whatever the choice says about tab.
+    let mut ids = IdGen::default();
+    let master_bars = vec![master_bar(&mut ids, ts(4, 4))];
+    let mut piano = track(&mut ids, InstrumentKind::Pitched, vec![bar(Vec::new())]);
+    let mut lower = piano.staves[0].clone();
+    lower.id = ids.next_id();
+    lower.bars[0].clef = Clef::Bass;
+    piano.staves.push(lower);
+    piano.notation = Notation::TAB_ONLY;
+    let score = Score {
+        master_bars,
+        tracks: vec![piano],
+        ..Score::default()
+    };
+    let layout = all_columns(&score);
+    let kinds: Vec<StaffKind> = layout.staves().iter().map(|s| s.kind).collect();
+    assert_eq!(kinds, [StaffKind::Standard, StaffKind::Standard]);
+    assert!(layout.staves()[1].top > layout.staves()[0].bottom());
 }
 
 #[test]
@@ -788,7 +841,6 @@ fn hidden_tracks_get_no_staves() {
 
     let only = |tracks: Vec<usize>| Options {
         tracks: Some(tracks),
-        ..Options::default()
     };
     let mut second_only = Layout::new(&score, only(vec![1]));
     assert_eq!(second_only.model_staves().len(), 1);
@@ -1361,13 +1413,8 @@ fn the_stylesheet_hides_the_tab_rhythm_under_standard_notation() {
     assert!(layout.height() < height, "no room kept below the tab");
 
     // Tab alone keeps its rhythm: it is the only one there is.
-    let mut layout = Layout::new(
-        &score,
-        Options {
-            standard_with_tab: false,
-            ..Options::default()
-        },
-    );
+    score.tracks[0].notation = Notation::TAB_ONLY;
+    let mut layout = Layout::new(&score, Options::default());
     layout.lay_out(&score, 0..2);
     assert!(items_in(layout.column(0).unwrap(), color::TAB_RHYTHM) > 0);
 }
@@ -1426,7 +1473,6 @@ fn only_a_shown_track_writes_its_chords() {
     score.tracks[1].staves[0].bars[0].voices[0].beats[0].chord = Some(id);
     let only = |track: usize| Options {
         tracks: Some(vec![track]),
-        ..Options::default()
     };
     assert!(
         Layout::new(&score, only(0))
@@ -1612,14 +1658,9 @@ fn lyrics_get_lines_below_the_standard_staff_and_a_hyphen_between_syllables() {
     assert_eq!(layout.lanes()[0].lyric_lines, 2);
 
     // Without standard notation the lyrics sit below the tab.
+    score.tracks[0].notation = Notation::TAB_ONLY;
     let layout = {
-        let mut layout = Layout::new(
-            &score,
-            Options {
-                standard_with_tab: false,
-                ..Options::default()
-            },
-        );
+        let mut layout = Layout::new(&score, Options::default());
         layout.lay_out(&score, 0..1);
         layout
     };
@@ -1735,11 +1776,8 @@ fn rests_carry_no_dynamic() {
 fn dynamics_go_under_the_tab_without_standard_notation_and_under_drums() {
     let mut score = guitar_score(1);
     set_dynamics(&mut score, 0, &[Dynamic::PP]);
-    let options = Options {
-        standard_with_tab: false,
-        ..Options::default()
-    };
-    let mut tab_only = Layout::new(&score, options);
+    score.tracks[0].notation = Notation::TAB_ONLY;
+    let mut tab_only = Layout::new(&score, Options::default());
     let tab = tab_only.staves()[0];
     assert_eq!(tab.kind, StaffKind::Tab);
     assert!(tab_only.lanes()[0].dynamics.expect("a dynamics lane") > tab.bottom());

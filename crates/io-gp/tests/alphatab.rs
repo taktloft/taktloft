@@ -526,3 +526,81 @@ fn tempo_texts_are_imported_from_every_format() {
         [(0, 120.0, String::new())]
     );
 }
+
+/// `notes.gp` with its `PartConfiguration` replaced by one that gives the track `flags`.
+fn with_part_configuration(flags: u8) -> Vec<u8> {
+    use std::io::{Read, Write};
+    let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/alphatab/gp/notes.gp");
+    let mut archive = zip::ZipArchive::new(std::fs::File::open(path).unwrap()).unwrap();
+    let mut out = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    for i in 0..archive.len() {
+        let mut entry = archive.by_index(i).unwrap();
+        let name = entry.name().unwrap().to_string();
+        let mut data = Vec::new();
+        entry.read_to_end(&mut data).unwrap();
+        if name == "Content/PartConfiguration" {
+            // One view of all tracks and one of the only track, then the active view.
+            data = Vec::new();
+            for _ in 0..2 {
+                data.push(0);
+                data.extend_from_slice(&1u32.to_be_bytes());
+                data.push(flags);
+            }
+            data.splice(0..0, 2u32.to_be_bytes());
+            data.extend_from_slice(&0u32.to_be_bytes());
+        }
+        out.start_file(name, zip::write::SimpleFileOptions::default())
+            .unwrap();
+        out.write_all(&data).unwrap();
+    }
+    out.finish().unwrap().into_inner()
+}
+
+/// Which notation each track shows (issue #141): from `PartConfiguration` in GP6–8 files,
+/// from the track's staff flags in GP5.
+#[test]
+fn the_notation_of_each_track_is_imported() {
+    use model::Notation;
+    let notations = |score: &model::Score| -> Vec<Notation> {
+        score.tracks.iter().map(|t| t.notation).collect()
+    };
+    // alphaTab's GP5 file with one track of each.
+    assert_eq!(
+        notations(&import("gp5/staves.gp5")),
+        [
+            Notation::default(),
+            Notation::STANDARD_ONLY,
+            Notation::TAB_ONLY
+        ]
+    );
+    for (flags, notation) in [
+        (2, Notation::TAB_ONLY),
+        (1, Notation::STANDARD_ONLY),
+        (3, Notation::default()),
+    ] {
+        let score = io_gp::import(&with_part_configuration(flags))
+            .unwrap()
+            .score;
+        assert_eq!(notations(&score), [notation], "flags {flags}");
+    }
+    // Slash notation is not drawn yet (N9): it is reported, and the others stay.
+    for file in ["gp/slash.gp", "gpx/slash.gpx"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/alphatab")
+            .join(file);
+        let import = io_gp::import(&std::fs::read(path).unwrap()).unwrap();
+        assert_eq!(
+            import
+                .info
+                .not_imported
+                .get("PartConfiguration/slash notation"),
+            Some(&1),
+            "{file}"
+        );
+        assert_eq!(
+            import.score.tracks[0].notation,
+            Notation::default(),
+            "{file}"
+        );
+    }
+}

@@ -160,12 +160,13 @@ export function TextField(props: { label: string; value: string; placeholder?: s
 }
 
 /** A checkbox that can show "mixed" (some of the selection have it). */
-export function Check(props: { label: string; value: boolean | "mixed" | undefined; onCommit: (value: boolean) => void }) {
+export function Check(props: { label: string; value: boolean | "mixed" | undefined; onCommit: (value: boolean) => void; disabled?: boolean; title?: string }) {
   return (
-    <label class="edit-check">
+    <label class="edit-check" title={props.title}>
       <input
         type="checkbox"
         checked={props.value === true}
+        disabled={props.disabled}
         ref={(input) => createEffect(() => (input.indeterminate = props.value === "mixed"))}
         onChange={(event) => props.onCommit(event.currentTarget.checked)}
       />
@@ -290,6 +291,57 @@ function TrackFields(props: { app: AppStore }) {
           </button>
         </div>
       )}
+    </Show>
+  );
+}
+
+/** The track's notation and staves (issue #141): standard notation and tab for fretted
+ *  tracks, single or grand staff for the others. */
+function NotationFields(props: { app: AppStore }) {
+  const data = useInspection(true);
+  const track = () => data()?.track ?? null;
+  return (
+    <Show when={track()} fallback={<p class="pending">{m.inspectorNoTarget()}</p>}>
+      {(t) => {
+        const fretted = () => t().instrument.kind === "fretted" && (t().staves[0]?.tuning.length ?? 0) > 0;
+        const setNotation = (standard: boolean, tab: boolean) => {
+          if (standard || tab) void change(props.app, { track: { track: t().id, notation: { standard, tab } } }, true);
+        };
+        // Neither ticked shows standard notation; the last one ticked can't be cleared.
+        const standard = () => t().notation.standard || !t().notation.tab;
+        return (
+          <div class="edit-fields">
+            <Show when={fretted()}>
+              <Check
+                label={m.inspectorNotationStandard()}
+                value={standard()}
+                disabled={!t().notation.tab}
+                title={!t().notation.tab ? m.inspectorNotationOneNeeded() : undefined}
+                onCommit={(on) => setNotation(on, t().notation.tab)}
+              />
+              <Check
+                label={m.inspectorNotationTab()}
+                value={t().notation.tab}
+                disabled={t().notation.tab && !standard()}
+                title={t().notation.tab && !standard() ? m.inspectorNotationOneNeeded() : undefined}
+                onCommit={(on) => setNotation(standard(), on)}
+              />
+            </Show>
+            <Show when={t().instrument.kind === "pitched" || t().staves.length > 1}>
+              <SelectField
+                label={m.inspectorStaves()}
+                value={t().staves.length > 1 ? "grand" : "single"}
+                options={[
+                  ["single", m.inspectorStavesSingle()],
+                  ["grand", m.inspectorStavesGrand()],
+                ]}
+                onCommit={(v) => void change(props.app, { track: { track: t().id, grandStaff: v === "grand" } }, true)}
+              />
+              <p class="pending">{m.inspectorStavesHint()}</p>
+            </Show>
+          </div>
+        );
+      }}
     </Show>
   );
 }
@@ -1276,6 +1328,16 @@ export function registerEditInspector(): void {
     when: hasTrack,
     component: (p) => <TrackFields app={p.app} />,
     override: true,
+  });
+  registerSection({
+    id: "track.notation",
+    host: "inspector",
+    group: "track",
+    order: 45,
+    title: () => m.inspectorNotation(),
+    // Drum tracks have neither tab nor a grand staff.
+    when: (app) => hasTrack(app) && app.state.song.tracks[app.state.selection.track ?? 0]?.instrument !== 1,
+    component: (p) => <NotationFields app={p.app} />,
   });
   registerSection({
     id: "track.tuning",
