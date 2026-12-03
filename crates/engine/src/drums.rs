@@ -384,7 +384,6 @@ impl Engine {
             .find(|entry| entry.id == bar_id)
             .ok_or(crate::not_found("bar", bar_id))?;
         let length = entry.time_signature.bar_length();
-        let pulse = pulse_of(&entry.time_signature);
         let at = Rational::new(i64::from(request.index), 1) * step;
         if at >= length {
             return Err(Error::Request("that step is outside the bar".into()));
@@ -457,7 +456,7 @@ impl Engine {
         let mut refused = None;
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
-            match write_hit(doc, voice, &beats, at, step, (length, pulse), piece, hit) {
+            match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
                 Ok(()) => {
                     if let Some((instrument, _, lanes)) = &added {
                         doc.apply(Op::SetTrackProperty {
@@ -547,7 +546,6 @@ impl Engine {
                     continue;
                 };
                 let length = entry.time_signature.bar_length();
-                let pulse = pulse_of(&entry.time_signature);
                 let at = Rational::new(i64::from(index), 1) * step;
                 if at >= length {
                     continue;
@@ -587,7 +585,7 @@ impl Engine {
                     bar: bar_id,
                     voice: slot,
                 };
-                match write_hit(doc, voice, &beats, at, step, (length, pulse), piece, hit) {
+                match write_hit(doc, voice, &beats, at, step, length, piece, hit) {
                     Ok(()) => {}
                     Err(Error::Document(error)) => return Err(error),
                     Err(_) => continue,
@@ -654,282 +652,6 @@ fn add_sound(
     Ok(())
 }
 
-/// The pulse of a bar: the beat that note values must not hide (a quarter in 4/4, a dotted
-/// quarter in 6/8, 9/8 and 12/8).
-fn pulse_of(time: &timing::TimeSignature) -> Rational {
-    let (n, d) = (i64::from(time.numerator), i64::from(time.denominator));
-    if d >= 8 && n > 3 && n % 3 == 0 {
-        Rational::new(3, d)
-    } else {
-        Rational::new(1, d)
-    }
-}
-
-/// The hits of a voice (beats with notes, not grace notes): where they start, and their ids.
-fn hits_of(beats: &[(Rational, Beat)]) -> Vec<(Rational, Id)> {
-    beats
-        .iter()
-        .filter(|(_, b)| b.grace.is_none() && !b.notes.is_empty())
-        .map(|(o, b)| (*o, b.id))
-        .collect()
-}
-
-/// `a / b`, rounded down (`b` > 0).
-fn floor_div(a: Rational, b: Rational) -> i64 {
-    (a.num() * b.den()).div_euclid(a.den() * b.num())
-}
-
-/// Whether `r` is a sum of plain note values (its denominator is a power of two).
-fn is_plain(r: Rational) -> bool {
-    let d = r.den();
-    d > 0 && d & (d - 1) == 0
-}
-
-/// `length` as one plain or dotted note value, if it is one.
-fn single_value(length: Rational) -> Option<Duration> {
-    Duration::decompose(length, None).and_then(|v| (v.len() == 1).then(|| v[0]))
-}
-
-/// Whether `[at, at + length)` stays within one pulse.
-fn within_pulse(at: Rational, length: Rational, pulse: Rational) -> bool {
-    let k = floor_div(at, pulse);
-    at + length <= Rational::new(k + 1, 1) * pulse
-}
-
-/// Rests from `from` to `to`, each a value that starts where it fits: on a multiple of its own
-/// length, and within a pulse or over whole pulses (a dotted rest only for a dotted pulse).
-fn rests_between(from: Rational, to: Rational, pulse: Rational) -> Option<Vec<Duration>> {
-    use model::NoteValue as V;
-    let values = [
-        V::Whole,
-        V::Half,
-        V::Quarter,
-        V::Eighth,
-        V::Sixteenth,
-        V::ThirtySecond,
-        V::SixtyFourth,
-        V::OneHundredTwentyEighth,
-    ];
-    let mut out = Vec::new();
-    let mut at = from;
-    while at < to {
-        let fits = |d: Duration| {
-            let l = d.length();
-            if at + l > to {
-                return false;
-            }
-            if d.dots > 0 {
-                return l == pulse && quotient(at, pulse).is_some();
-            }
-            if l <= pulse {
-                within_pulse(at, l, pulse) && quotient(at, l).is_some()
-            } else {
-                quotient(l, pulse).is_some()
-                    && quotient(at, pulse).is_some()
-                    && quotient(at, l).is_some()
-            }
-        };
-        let found = values.iter().flat_map(|&value| {
-            [1u8, 0].map(|dots| Duration {
-                value,
-                dots,
-                tuplet: None,
-            })
-        });
-        let d = found.into_iter().find(|&d| fits(d))?;
-        out.push(d);
-        at += d.length();
-        if out.len() > 64 {
-            return None;
-        }
-    }
-    Some(out)
-}
-
-/// A hit at `at` that lasts `gap` (to the next hit or the bar's end): its value first, then the
-/// rests that make up the gap (issue #338, point 7). One plain or dotted value where it fits the
-/// pulse (within one pulse, or from a pulse over whole pulses where the value's own grid
-/// allows); else the hit lasts to the farthest pulse it can reach in one value and rests follow
-/// (drum notes aren't tied).
-fn hit_values(at: Rational, gap: Rational, pulse: Rational) -> Option<Vec<Duration>> {
-    let fits = |length: Rational| -> Option<Duration> {
-        let v = single_value(length)?;
-        let undotted = Duration { dots: 0, ..v }.length();
-        let ok = within_pulse(at, length, pulse)
-            || (length >= pulse
-                && quotient(at, pulse).is_some()
-                && quotient(at, undotted).is_some());
-        ok.then_some(v)
-    };
-    if let Some(v) = fits(gap) {
-        return Some(vec![v]);
-    }
-    let end = at + gap;
-    let first_boundary = Rational::new(floor_div(at, pulse) + 1, 1) * pulse;
-    let mut best = None;
-    let mut boundary = first_boundary;
-    while boundary < end {
-        if let Some(v) = fits(boundary - at) {
-            best = Some(v);
-        }
-        boundary += pulse;
-    }
-    let first = match best {
-        Some(v) => v,
-        None => Duration::decompose(first_boundary.min(end) - at, None)?[0],
-    };
-    let mut out = vec![first];
-    out.extend(rests_between(at + first.length(), end, pulse)?);
-    Some(out)
-}
-
-/// One beat of the part [`fill_between_hits`] writes: a hit that stays (with its new value),
-/// or a beat to insert.
-enum Part {
-    Keep(Id, Duration),
-    New(Beat),
-}
-
-/// Rewrites the part of a voice around an edit at `at` so that every hit lasts until the next
-/// one (issue #338, point 7): from the hit before `at` (or the bar's start) to the hit after it
-/// (or the bar's end). `hits` are the voice's hits after the edit, in order: a beat that stays,
-/// or `None` for `new` at `at`. The part's other beats (rests, a cleared hit) go; the hits
-/// before and after the part are not touched. Returns false, writing nothing, where the part
-/// can't be written in plain values (tuplets, a triplet grid).
-fn fill_between_hits(
-    doc: &mut document::Document,
-    voice: VoiceRef,
-    beats: &[(Rational, Beat)],
-    at: Rational,
-    hits: &[(Rational, Option<Id>)],
-    new: Option<Beat>,
-    (length, pulse): (Rational, Rational),
-) -> Result<bool, Error> {
-    let start = hits
-        .iter()
-        .rev()
-        .find(|(o, _)| *o < at)
-        .map_or(Rational::ZERO, |(o, _)| *o);
-    let end = hits
-        .iter()
-        .find(|(o, _)| *o > at)
-        .map_or(length, |(o, _)| *o);
-    let region: Vec<&(Rational, Beat)> = beats
-        .iter()
-        .filter(|(o, b)| b.grace.is_none() && *o >= start && *o < end)
-        .collect();
-    if ![start, end, at, pulse].into_iter().all(is_plain)
-        || region
-            .iter()
-            .any(|(o, b)| b.duration.tuplet.is_some() || *o + b.bar_fill() > end)
-    {
-        return Ok(false);
-    }
-    // The plan: where each beat of the part starts, and what it is.
-    let inside: Vec<&(Rational, Option<Id>)> = hits
-        .iter()
-        .filter(|(o, _)| *o >= start && *o < end)
-        .collect();
-    let mut parts: Vec<(Rational, Part)> = Vec::new();
-    let first = inside.first().map_or(end, |(o, _)| *o);
-    if first > start {
-        let Some(rests) = rests_between(start, first, pulse) else {
-            return Ok(false);
-        };
-        let mut p = start;
-        for d in rests {
-            parts.push((p, Part::New(rest_beat(d))));
-            p += d.length();
-        }
-    }
-    for (k, (onset, id)) in inside.iter().enumerate() {
-        let next = inside.get(k + 1).map_or(end, |(n, _)| *n);
-        let Some(values) = hit_values(*onset, next - *onset, pulse) else {
-            return Ok(false);
-        };
-        match id {
-            Some(id) => parts.push((*onset, Part::Keep(*id, values[0]))),
-            None => {
-                let Some(mut beat) = new.clone() else {
-                    return Ok(false);
-                };
-                beat.duration = values[0];
-                parts.push((*onset, Part::New(beat)));
-            }
-        }
-        let mut p = *onset + values[0].length();
-        for d in &values[1..] {
-            parts.push((p, Part::New(rest_beat(*d))));
-            p += d.length();
-        }
-    }
-    // Write it: the part's other beats go, the hits that stay get their values, the new beats
-    // go in before the first beat that stays after them.
-    let kept: Vec<Id> = parts
-        .iter()
-        .filter_map(|(_, part)| match part {
-            Part::Keep(id, _) => Some(*id),
-            Part::New(_) => None,
-        })
-        .collect();
-    let gone: Vec<Id> = region
-        .iter()
-        .map(|(_, b)| b.id)
-        .filter(|id| !kept.contains(id))
-        .collect();
-    for id in &gone {
-        doc.apply(Op::DeleteBeat {
-            beat: BeatRef { voice, beat: *id },
-        })?;
-    }
-    let staying: Vec<(Rational, Id)> = beats
-        .iter()
-        .filter(|(_, b)| !gone.contains(&b.id))
-        .map(|(o, b)| (*o, b.id))
-        .collect();
-    let mut run: Vec<Beat> = Vec::new();
-    let mut run_start = Rational::ZERO;
-    let flush =
-        |doc: &mut document::Document, run: &mut Vec<Beat>, from: Rational| -> Result<(), Error> {
-            if run.is_empty() {
-                return Ok(());
-            }
-            let before = staying.iter().find(|(o, _)| *o >= from).map(|(_, id)| *id);
-            doc.apply(Op::InsertBeats {
-                voice,
-                before,
-                beats: std::mem::take(run),
-            })?;
-            Ok(())
-        };
-    for (onset, part) in parts {
-        match part {
-            Part::Keep(id, duration) => {
-                flush(doc, &mut run, run_start)?;
-                let Some((_, beat)) = beats.iter().find(|(_, b)| b.id == id) else {
-                    continue;
-                };
-                if beat.duration != duration {
-                    let mut properties = beat.properties();
-                    properties.duration = duration;
-                    doc.apply(Op::SetBeatProperties {
-                        beat: BeatRef { voice, beat: id },
-                        properties,
-                    })?;
-                }
-            }
-            Part::New(beat) => {
-                if run.is_empty() {
-                    run_start = onset;
-                }
-                run.push(beat);
-            }
-        }
-    }
-    flush(doc, &mut run, run_start)?;
-    Ok(true)
-}
-
 #[allow(clippy::too_many_arguments)]
 fn write_hit(
     doc: &mut document::Document,
@@ -937,7 +659,7 @@ fn write_hit(
     beats: &[(Rational, Beat)],
     at: Rational,
     step: Rational,
-    (length, pulse): (Rational, Rational),
+    length: Rational,
     piece: u16,
     hit: Option<(Dynamic, bool)>,
 ) -> Result<(), Error> {
@@ -965,19 +687,6 @@ fn write_hit(
                 note: note.id,
             },
         })?;
-        if beat.notes.len() > 1 {
-            // Another sound still plays there: the beat stays a hit.
-            return Ok(());
-        }
-        // The hit before lasts over the gap (issue #338, point 7).
-        let others: Vec<(Rational, Option<Id>)> = hits_of(beats)
-            .into_iter()
-            .filter(|(_, id)| *id != beat.id)
-            .map(|(o, id)| (o, Some(id)))
-            .collect();
-        if fill_between_hits(doc, voice, beats, at, &others, None, (length, pulse))? {
-            return Ok(());
-        }
         let mut list: Vec<(Rational, Id, Duration, bool)> = beats
             .iter()
             .map(|(o, b)| {
@@ -994,7 +703,6 @@ fn write_hit(
     };
     let effects = hit_effects(dynamic, accent);
     if let Some((_, beat)) = exact {
-        let was_rest = beat.notes.is_empty();
         match has_piece_in(beat, piece) {
             Some(note) => {
                 doc.apply(Op::SetNoteEffects {
@@ -1027,39 +735,8 @@ fn write_hit(
                 })?;
             }
         }
-        if was_rest {
-            // The rest became a hit: it lasts up to the next hit, the hit before ends here.
-            let mut all: Vec<(Rational, Option<Id>)> = hits_of(beats)
-                .into_iter()
-                .map(|(o, id)| (o, Some(id)))
-                .collect();
-            all.push((at, Some(beat.id)));
-            all.sort_by_key(|(o, _)| *o);
-            fill_between_hits(doc, voice, beats, at, &all, None, (length, pulse))?;
-        }
         return Ok(());
     }
-    // A new beat: it lasts up to the next hit, the hit before ends here (issue #338, point 7).
-    let mut all: Vec<(Rational, Option<Id>)> = hits_of(beats)
-        .into_iter()
-        .map(|(o, id)| (o, Some(id)))
-        .collect();
-    all.push((at, None));
-    all.sort_by_key(|(o, _)| *o);
-    let new = hit_beat(
-        Duration {
-            value: model::NoteValue::Quarter,
-            dots: 0,
-            tuplet: None,
-        },
-        piece,
-        effects.clone(),
-    );
-    if fill_between_hits(doc, voice, beats, at, &all, Some(new), (length, pulse))? {
-        return Ok(());
-    }
-    // Where plain values can't write it (a triplet grid, tuplets in the bar): split the beat
-    // that covers the step, as before.
     let triplet = (step.den() % 3 == 0).then_some(Tuplet {
         actual: 3,
         normal: 2,
