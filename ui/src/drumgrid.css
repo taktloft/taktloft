@@ -414,6 +414,11 @@
   cursor: grab;
 }
 
+/* Not the app's button hover: the whole header shows it. */
+.drumgrid-group-toggle:hover:not(:disabled) {
+  background: transparent;
+}
+
 .drumgrid-group-toggle:focus-visible {
   outline: 2px solid var(--primary-text);
   outline-offset: -2px;
