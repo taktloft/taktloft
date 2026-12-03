@@ -30,6 +30,7 @@ playback = { path = "crates/playback" }
 player = { path = "crates/player" }
 guitar = { path = "crates/guitar" }
 amp = { path = "crates/amp" }
+downloads = { path = "crates/downloads" }
 
 # Third-party (licences checked by cargo-deny, see deny.toml)
 anyhow = "1.0"
@@ -95,6 +96,19 @@ flacenc = "0.5"
 sha2 = "0.10"
 # The native file format and its journal (ADR 0007).
 crc32fast = "1.5"
+
+# Downloading free instruments into our own plugin folder (#383): HTTPS through the system's
+# proxy (HTTPS_PROXY, and the Windows proxy setting) and the system's certificates (the
+# platform verifier: no bundled root list), with `ring` as the crypto provider (no CMake).
+# Unpacking: tar.gz on Linux, zip on Windows (the `zip` above). No xattr support in tar.
+ureq = { version = "3.5", default-features = false, features = [
+    "rustls-no-provider",
+    "platform-verifier",
+    "win-system-proxy",
+] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+flate2 = { version = "1.1", default-features = false, features = ["zlib-rs"] }
+tar = { version = "0.4", default-features = false }
 
 # Builds NAM's C++ core, vendored in crates/amp/vendor (ADR 0005).
 cc = { version = "1.11", features = ["parallel"] }

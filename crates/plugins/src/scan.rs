@@ -67,7 +67,8 @@ fn extension(format: Format) -> &'static str {
     }
 }
 
-/// Plugin files (`.clap`) or bundles (`.vst3`) in and below `paths` (depth ≤ 6).
+/// Plugin files (`.clap`) or bundles (`.vst3`) in and below `paths` (depth ≤ 6; hidden
+/// folders and files are skipped).
 pub fn find_bundles(paths: &[PathBuf], format: Format) -> Vec<PathBuf> {
     fn walk(dir: &Path, ext: &str, depth: u32, out: &mut Vec<PathBuf>) {
         let Ok(entries) = std::fs::read_dir(dir) else {
@@ -76,6 +77,14 @@ pub fn find_bundles(paths: &[PathBuf], format: Format) -> Vec<PathBuf> {
         let mut entries: Vec<PathBuf> = entries.flatten().map(|e| e.path()).collect();
         entries.sort();
         for path in entries {
+            // Hidden folders hold no plugins to scan (a download being put together in
+            // Taktloft's own plugin folder is one).
+            if path
+                .file_name()
+                .is_some_and(|n| n.to_string_lossy().starts_with('.'))
+            {
+                continue;
+            }
             let matches = path
                 .extension()
                 .is_some_and(|e| e.eq_ignore_ascii_case(ext));

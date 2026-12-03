@@ -108,6 +108,8 @@ pub struct Session {
     mix_set: bool,
     /// Where the list of installed plugins is cached.
     plugin_cache: Option<PathBuf>,
+    /// Taktloft's own plugin folder (free instruments downloaded for the user, #383).
+    own_plugins: Option<PathBuf>,
     /// The installed plugins; scanned the first time they are asked for.
     catalog: Option<Catalog>,
     /// The settings as of the last change, for the host to write into the song
@@ -161,6 +163,7 @@ impl Session {
             mix: None,
             mix_set: false,
             plugin_cache: None,
+            own_plugins: None,
             catalog: None,
             changed: None,
             kept: Vec::new(),
@@ -251,6 +254,29 @@ impl Session {
                 }
             }
         }
+    }
+
+    /// Loads the saved instrument plugins that weren't installed when the song opened, now
+    /// that they may be (after a download, #383), with their saved state. Stops the music.
+    /// Returns how many came back; the others stay remembered.
+    pub fn restore_missing_sounds(&mut self, score: &Score) -> usize {
+        if self.kept_sounds.is_empty() {
+            return 0;
+        }
+        self.pause();
+        let kept = std::mem::take(&mut self.kept_sounds);
+        let before = kept.len();
+        self.missing
+            .retain(|name| !kept.iter().any(|k| &k.name == name));
+        self.restore_sounds(score, kept);
+        let back = before - self.kept_sounds.len();
+        if back > 0 {
+            self.save_settings();
+            if self.player.is_some() {
+                let _ = self.prepare(score);
+            }
+        }
+        back
     }
 
     /// Waits for a running plugin scan (a first scan, with no cache yet, takes seconds).
@@ -387,6 +413,23 @@ impl Session {
         self.plugin_cache = Some(file);
     }
 
+    /// Scans `folder` (Taktloft's own plugin folder) too, always. Set it before the plugins
+    /// are first asked for.
+    pub fn set_own_plugin_folder(&mut self, folder: PathBuf) {
+        self.own_plugins = Some(folder);
+    }
+
+    /// The catalog key of the instrument plugin in `folder`, else of an instrument called
+    /// `name` (installed by the user); `None` until a scan has found it.
+    pub fn instrument_key(&mut self, folder: &Path, name: &str) -> Option<String> {
+        self.catalog().instrument_key(folder, name)
+    }
+
+    /// Whether a plugin scan is running.
+    pub fn plugins_scanning(&mut self) -> bool {
+        self.catalog().is_scanning()
+    }
+
     /// Another song has been opened: its mixer starts from its file again, and its plugin
     /// inserts start empty.
     pub fn reset_mixer(&mut self) {
@@ -401,8 +444,10 @@ impl Session {
     /// The installed plugins; the first call starts scanning if there is no cache yet.
     fn catalog(&mut self) -> &Catalog {
         let cache = &self.plugin_cache;
-        self.catalog
-            .get_or_insert_with(|| Catalog::new(cache.clone()))
+        let own = &self.own_plugins;
+        self.catalog.get_or_insert_with(|| {
+            Catalog::with_folders(cache.clone(), own.iter().cloned().collect())
+        })
     }
 
     /// The installed plugins that can be inserts, as JSON (see [`Catalog::to_json`]).
