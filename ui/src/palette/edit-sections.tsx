@@ -174,19 +174,34 @@ const strums: Item[] = [
   { label: () => m.paletteArpeggioUp(), text: () => m.paletteShortArpeggioUp(), run: () => undefined, ...stroke("arpeggioUp") },
 ];
 
-/** Soft to loud, in two rows of four. */
+/** Soft to loud, in two rows of four (then the hairpins). */
 const DYNAMICS = ["ppp", "pp", "p", "mp", "mf", "f", "ff", "fff"] as const;
 /** The dynamics' SMuFL characters (Bravura), in the order above. */
 const DYNAMIC_GLYPHS = ["", "", "", "", "", "", "", ""];
 
-const dynamics: Item[] = DYNAMICS.map(
-  (name, a): Item => ({
-    label: () => m.paletteDynamic({ name }),
-    glyph: DYNAMIC_GLYPHS[a],
-    run: { code: "SetDynamic", a },
-    state: (d) => tri(beats(d)?.dynamic, (v) => v === name),
-  }),
-);
+/** A hairpin (issue #136) over the selected beats: it leads to the dynamic of the beat after
+ *  them. */
+const hairpin = (name: "crescendo" | "decrescendo", label: () => string, glyph: string): Item => ({
+  label,
+  glyph,
+  span: 2,
+  run: () => undefined,
+  state: (d) => tri(beats(d)?.hairpin, (v) => v === name),
+  set: (on) => ({ beatEffects: { hairpin: on ? name : null } }),
+});
+
+const dynamics: Item[] = [
+  ...DYNAMICS.map(
+    (name, a): Item => ({
+      label: () => m.paletteDynamic({ name }),
+      glyph: DYNAMIC_GLYPHS[a],
+      run: { code: "SetDynamic", a },
+      state: (d) => tri(beats(d)?.dynamic, (v) => v === name),
+    }),
+  ),
+  hairpin("crescendo", () => m.paletteCrescendo(), "\uE53E"),
+  hairpin("decrescendo", () => m.paletteDecrescendo(), "\uE53F"),
+];
 
 const fx = (id: string, label: () => string, text: () => string, more?: Partial<Item>): Item => ({
   label,

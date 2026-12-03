@@ -8,8 +8,8 @@ use std::time::Instant;
 
 use document::{NewTrack, Op, SectionText, TrackProperty, VoiceRef};
 use model::{
-    Beat, BeatProperties, DirectionJump, DirectionTarget, Dynamic, Fade, Grace, Harmonic, Id,
-    InstrumentKind, KeySignature, MasterBarProperties, MetaField, Note, NotePitch, Score, Slap,
+    Beat, BeatProperties, DirectionJump, DirectionTarget, Dynamic, Fade, Grace, Hairpin, Harmonic,
+    Id, InstrumentKind, KeySignature, MasterBarProperties, MetaField, Note, NotePitch, Score, Slap,
     Stroke, StrokeDirection, StrokeKind, Tempo, Track, TripletFeel, articulation, slide,
 };
 use serde_json::{Map, Value, json};
@@ -215,6 +215,11 @@ fn beats_json(beats: &[Beat]) -> Value {
             Some(Fade::In) => json!("in"),
             Some(Fade::Out) => json!("out"),
             Some(Fade::VolumeSwell) => json!("swell"),
+        })),
+        "hairpin": tri(beats.iter().map(|b| match b.marks.hairpin {
+            None => Value::Null,
+            Some(Hairpin::Crescendo) => json!("crescendo"),
+            Some(Hairpin::Decrescendo) => json!("decrescendo"),
         })),
         "slap": tri(beats.iter().map(|b| match b.marks.slap {
             None => Value::Null,
@@ -584,6 +589,14 @@ fn apply_beat_fx(p: &mut BeatProperties, fx: &PartialBeatFx) -> Result<(), Error
             Some("out") => Some(Fade::Out),
             Some("swell") => Some(Fade::VolumeSwell),
             Some(other) => return Err(Error::Request(format!("not a fade: {other}"))),
+        };
+    }
+    if let Some(hairpin) = &fx.hairpin {
+        p.marks.hairpin = match hairpin.as_deref() {
+            None => None,
+            Some("crescendo") => Some(Hairpin::Crescendo),
+            Some("decrescendo") => Some(Hairpin::Decrescendo),
+            Some(other) => return Err(Error::Request(format!("not a hairpin: {other}"))),
         };
     }
     if let Some(slap) = &fx.slap {

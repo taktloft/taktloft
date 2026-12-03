@@ -5,7 +5,8 @@
 //! dynamic differs from the one before it in its voice (a staff starts at *mf*, which isn't
 //! drawn). Rests carry no dynamic. They go below the staff that also has the lyrics (the
 //! standard notation, else the tab; drum staves too), at `Lanes::dynamics`, which the layout
-//! sets only when the staff has one to show and the stylesheet doesn't hide them.
+//! sets only when the staff has one to show and the stylesheet doesn't hide them. Hairpins
+//! share the lane (`hairpins.rs`).
 
 use model::{Bar, Beat, Dynamic, Voice};
 
@@ -30,7 +31,7 @@ fn glyph(dynamic: Dynamic) -> GlyphId {
     })
 }
 
-fn width(dynamic: Dynamic) -> f32 {
+pub(super) fn width(dynamic: Dynamic) -> f32 {
     glyph(dynamic).width() * DYNAMIC_SIZE
 }
 
@@ -43,13 +44,13 @@ fn last_dynamic<'b>(beats: impl DoubleEndedIterator<Item = &'b Beat>) -> Option<
 }
 
 /// The voice in `slot` of a bar.
-fn in_voice(bar: &Bar, slot: u8) -> Option<&Voice> {
+pub(super) fn in_voice(bar: &Bar, slot: u8) -> Option<&Voice> {
     bar.voices.iter().find(|v| v.slot == slot)
 }
 
 impl Builder<'_, '_> {
     /// The drawn staff whose dynamics lane shows model staff `model`'s dynamics.
-    fn dynamics_staff(&self, model: usize) -> Option<usize> {
+    pub(super) fn dynamics_staff(&self, model: usize) -> Option<usize> {
         let staff = &self.cx.layout.model_staves[model];
         let drawn = staff.standard.or(staff.tab)?;
         self.cx.layout.lanes[drawn].dynamics.map(|_| drawn)
@@ -85,7 +86,7 @@ impl Builder<'_, '_> {
 
     /// The dynamics drawn in this column: (drawn staff, event, dynamic), at most one per
     /// staff and event (the first voice's), in time order per staff.
-    fn dynamic_marks(&self) -> Vec<(usize, usize, Dynamic)> {
+    pub(super) fn dynamic_marks(&self) -> Vec<(usize, usize, Dynamic)> {
         let mut marks = Vec::new();
         for model in 0..self.cx.layout.model_staves.len() {
             let Some(drawn) = self.dynamics_staff(model) else {

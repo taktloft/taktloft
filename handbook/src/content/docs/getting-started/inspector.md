@@ -52,8 +52,10 @@ From top to bottom:
   **−** and **+** beside the heading make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum**: pick stroke, strum (brush) or arpeggio, each down or up,
   drawn in the score ([Strokes](/how-to/enter-tab/#strokes)).
-- **Dynamics:** *ppp* to *fff*, drawn in the score where they change
-  ([Dynamics](/how-to/enter-tab/#dynamics)).
+- **Dynamics:** *ppp* to *fff*, drawn in the score where they change, and **Crescendo** and
+  **Decrescendo** hairpins over the selected beats
+  ([Dynamics](/how-to/enter-tab/#dynamics),
+  [Crescendo and decrescendo](/how-to/enter-tab/#crescendo-and-decrescendo)).
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
   vibrato, accent, harmonic and tremolo picking. **More…** opens the rest in place: tapping,
   staccato, tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend,

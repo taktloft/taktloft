@@ -281,6 +281,21 @@ const DYNAMICS_DESCENT: f32 = 0.8;
 const DYNAMICS_TAB_BASELINE: f32 = 1.0;
 const DYNAMICS_TAB_LANE: f32 = 2.0;
 
+/// How many bars on either side of an edited bar are laid out again for a hairpin that goes
+/// on over them.
+const HAIRPIN_REACH: usize = 64;
+
+/// Whether a beat of master bar `index` has a hairpin, in any staff.
+fn bar_has_hairpin(score: &Score, index: usize) -> bool {
+    score
+        .tracks
+        .iter()
+        .flat_map(|t| &t.staves)
+        .filter_map(|staff| staff.bars.get(index))
+        .flat_map(|bar| bar.beats())
+        .any(|beat| beat.marks.hairpin.is_some())
+}
+
 /// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
 /// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
 /// that "P.M.", "let ring", vibrato and bends never overlap (Guitar Pro's effect bands).
@@ -297,9 +312,9 @@ pub struct Lanes {
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
-    /// Dynamics (ppp … fff), below the staff that also has the lyrics, right under its notes:
-    /// the baseline of the marks. `None` when the staff has no dynamic to show, or the
-    /// stylesheet hides them ([`Switch::HideDynamics`]).
+    /// Dynamics (ppp … fff) and hairpins, below the staff that also has the lyrics, right
+    /// under its notes: the baseline of the marks. `None` when the staff has none to show, or
+    /// the stylesheet hides them ([`Switch::HideDynamics`]).
     pub dynamics: Option<f32>,
     /// Lyrics, below the staff (its standard notation when shown, else its tab): the baseline
     /// of the first line, and how many lines the staff has, one below the other.
@@ -543,7 +558,7 @@ struct Uses {
     /// How many lyric lines the beats use (the highest line with a syllable, plus one).
     lyric_lines: u8,
     /// A dynamic is drawn somewhere: a beat with notes is not *mf* (the dynamic a staff
-    /// starts with), so it or the beat after it shows one.
+    /// starts with), so it or the beat after it shows one; or a beat has a hairpin.
     dynamics: bool,
 }
 
@@ -562,7 +577,8 @@ impl Uses {
                     .is_some_and(|s| s.kind == model::StrokeKind::Pick);
             uses.whammy |= beat.marks.whammy.is_some();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
-            uses.dynamics |= !beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF;
+            uses.dynamics |= (!beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF)
+                || beat.marks.hairpin.is_some();
             for note in &beat.notes {
                 uses.note(note);
             }
@@ -1023,17 +1039,29 @@ impl Layout {
     /// master bar or a local bar. Returns the columns that changed.
     ///
     /// The columns on either side are laid out again too: ties, slurs and technique lines
-    /// that cross a bar line are drawn half in each column. They count as changed only if
-    /// they look different.
+    /// that cross a bar line are drawn half in each column, and so are the parts of a hairpin
+    /// over several bars. They count as changed only if they look different.
     pub fn relayout_bar(&mut self, score: &Score, bar: Id) -> Vec<usize> {
         let range = match (self.master_index.get(&bar), self.local_bars.get(&bar)) {
             (Some(&index), _) => index..index + 1,
             (None, Some(range)) => range.clone(),
             (None, None) => return Vec::new(),
         };
-        let neighbours: Vec<usize> = [range.start.checked_sub(1), Some(range.end)]
-            .into_iter()
-            .flatten()
+        // A hairpin over several bars is drawn part by part, each as open as the time it has
+        // covered: the bars it reaches into on either side have hairpins themselves.
+        let mut first = range.start.saturating_sub(1);
+        while first > 0 && range.start - first < HAIRPIN_REACH && bar_has_hairpin(score, first) {
+            first -= 1;
+        }
+        let mut last = range.end;
+        while last + 1 < self.columns.len()
+            && last - range.end < HAIRPIN_REACH
+            && bar_has_hairpin(score, last)
+        {
+            last += 1;
+        }
+        let neighbours: Vec<usize> = (first..range.start)
+            .chain(range.end..last + 1)
             .filter(|&i| self.columns.get(i).is_some_and(Option::is_some))
             .collect();
         let before: Vec<Option<Column>> =
@@ -1042,7 +1070,7 @@ impl Layout {
             self.columns[index] = None;
         }
         // What is drawn from these in the page view is stale too.
-        for index in range.start.saturating_sub(1)..(range.end + 1).min(self.columns.len()) {
+        for index in first..(last + 1).min(self.columns.len()) {
             self.shown[index] = None;
             self.starts_cache[index] = None;
         }

@@ -50,7 +50,7 @@ header is empty. Like the page settings, header and footer show on paper pages a
 |---|---|---|
 | **Hide rhythm in tab under standard notation** | off | A tab staff below a five-line staff shows only the frets: no stems, beams, flags, dots or rests (they are in the notation above). A track shown as tab only keeps its rhythm. |
 | **Hide chord diagrams** | off | [Chords](/how-to/chord-diagrams/) show their name only. |
-| **Hide dynamics** | off | No *ppp* … *fff* under the staves. The [dynamics](/how-to/enter-tab/#dynamics) still play. |
+| **Hide dynamics** | off | No *ppp* … *fff* and no hairpins under the staves. The [dynamics](/how-to/enter-tab/#dynamics) still play. |
 | **Hide tempo** | off | No [tempo marks](/how-to/automation/#tempo-marks-in-the-score) (♩ = 120) above the system. The tempo still plays. |
 | **Show bar numbers** | on | The number above every bar. |
 

@@ -1527,6 +1527,55 @@ fn pick_strokes_brushes_and_arpeggios_are_set_and_read_apart() {
     assert_eq!(inspect(&engine, target)["beats"]["stroke"], Value::Null);
 }
 
+#[test]
+fn hairpins_are_set_read_and_taken_away() {
+    let mut engine = Engine::demo();
+    let target = bars_selection(&engine, 0, 0);
+    assert_eq!(
+        inspect(&engine, target.clone())["beats"]["hairpin"],
+        Value::Null
+    );
+    for name in ["crescendo", "decrescendo"] {
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"beatEffects": {"hairpin": name}}),
+        )
+        .unwrap();
+        assert_eq!(
+            inspect(&engine, target.clone())["beats"]["hairpin"],
+            json!(name)
+        );
+    }
+    let beats = |engine: &Engine| {
+        engine.document().score().tracks[0].staves[0].bars[0]
+            .beats()
+            .map(|b| b.marks.hairpin)
+            .collect::<Vec<_>>()
+    };
+    assert!(
+        beats(&engine)
+            .iter()
+            .all(|&h| h == Some(model::Hairpin::Decrescendo))
+    );
+    assert!(
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"beatEffects": {"hairpin": "louder"}}),
+        )
+        .is_err()
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"hairpin": null}}),
+    )
+    .unwrap();
+    assert_eq!(inspect(&engine, target)["beats"]["hairpin"], Value::Null);
+    assert!(beats(&engine).iter().all(Option::is_none));
+}
+
 // ---- Chords ---------------------------------------------------------------------------------
 
 /// A cursor on the beat `index` of voice 0 of bar `bar` of the first staff.

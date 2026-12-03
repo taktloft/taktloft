@@ -68,7 +68,7 @@ hammer-ons and pull-offs ("H", "P" over the tab), slides, tuplet brackets, grace
 ("full", "½"), vibrato, palm mute (P.M.), let ring, harmonics, dead notes (x), ghost notes in
 brackets and accents. Also drawn: tremolo picking (slashes on the stem, also on the tab's
 rhythm stems), trills ("tr"), slap, pop and tap ("S", "P", "T"), fade in, fade out and volume
-swells (a hairpin), the whammy bar's dips with their size ("-full"), and chord names with
+swells (a hairpin), crescendo and decrescendo hairpins under the staff, the whammy bar's dips with their size ("-full"), and chord names with
 their fretboard diagrams above the first staff ([Chord diagrams](/how-to/chord-diagrams/)), and
 lyrics under the staff ([Lyrics](/how-to/lyrics/)). Not drawn yet:
 fermatas, wide vibrato, wah-wah, fingering and rasgueado; Taktloft also skips

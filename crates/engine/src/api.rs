@@ -268,6 +268,9 @@ pub struct PartialBeatFx {
     pub stroke: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub fade: Option<Option<String>>,
+    /// "crescendo" or "decrescendo", `null` for none.
+    #[serde(default, deserialize_with = "double_option")]
+    pub hairpin: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]
     pub slap: Option<Option<String>>,
     #[serde(default, deserialize_with = "double_option")]

@@ -17,7 +17,7 @@ use crate::groove::BarFeel;
 use crate::staff::StaffBars;
 use crate::tempo::{TempoMap, TempoPoint};
 use crate::unroll::{Occurrence, unroll};
-use crate::{harmonic, repeat};
+use crate::{hairpin, harmonic, repeat};
 
 /// A note as played: when, how long, which key, how hard.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -369,6 +369,11 @@ fn compile_track(
         .iter()
         .map(|staff| StaffBars::new(score, staff))
         .collect();
+    let hairpins: Vec<HashMap<Id, f32>> = track
+        .staves
+        .iter()
+        .map(|staff| hairpin::velocities(score, staff, velocity))
+        .collect();
     for occurrence in bars {
         let feel = BarFeel::of(score, occurrence.bar, occurrence.length);
         for (s, (staff, placed)) in track.staves.iter().zip(&staves).enumerate() {
@@ -450,9 +455,15 @@ fn compile_track(
                             }
                             continue;
                         }
-                        let mut velocity = velocity(note.effects.dynamic.unwrap_or(beat.dynamic))
-                            * f32::from(gain)
-                            / 100.0;
+                        // A hit's own dynamic, else the hairpin's ramp, else the beat's dynamic.
+                        let written = match note.effects.dynamic {
+                            Some(dynamic) => velocity(dynamic),
+                            None => hairpins[s]
+                                .get(&beat.id)
+                                .copied()
+                                .unwrap_or_else(|| velocity(beat.dynamic)),
+                        };
+                        let mut velocity = written * f32::from(gain) / 100.0;
                         let mut end = end;
                         let length = end - start;
                         if fx.dead {

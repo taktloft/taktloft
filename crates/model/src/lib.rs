@@ -792,7 +792,8 @@ pub struct Beat {
     pub dynamic: Dynamic,
     /// A pick-stroke, strum or arpeggio mark, if the beat has one.
     pub stroke: Option<Stroke>,
-    /// Marks that colour the whole beat: tremolo picking, fades, slap and pop, whammy bar.
+    /// Marks that colour the whole beat: tremolo picking, fades, slap and pop, whammy bar,
+    /// hairpins.
     pub marks: BeatMarks,
     /// The chord written above the beat: an entry of [`Staff::chords`]. A reference to a
     /// chord that isn't there (removed by someone else meanwhile) shows nothing.
@@ -828,6 +829,9 @@ pub struct BeatMarks {
     /// Whammy (tremolo) bar: a curve of the same shape as a bend; values are negative for a
     /// dip.
     pub whammy: Option<Bend>,
+    /// A crescendo or decrescendo hairpin over the beat. Consecutive beats of a voice with the
+    /// same hairpin form one, which leads to the dynamic of the beat after them.
+    pub hairpin: Option<Hairpin>,
 }
 
 impl BeatMarks {
@@ -841,6 +845,15 @@ pub enum Fade {
     In,
     Out,
     VolumeSwell,
+}
+
+/// Guitar Pro's crescendo and decrescendo hairpins (`<Hairpin>` of a beat).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Hairpin {
+    /// Louder.
+    Crescendo,
+    /// Softer.
+    Decrescendo,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]

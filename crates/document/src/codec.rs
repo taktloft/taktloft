@@ -28,7 +28,7 @@ use model::CurveShape;
 use model::{
     AutomationTarget, Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump,
     DirectionTarget, DrumGroup, DrumLane, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound,
-    Grace, Groove, GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature,
+    Grace, Groove, GrooveTemplate, Hairpin, Harmonic, Id, Instrument, InstrumentKind, KeySignature,
     LocalBar, MasterBar, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap,
     Stroke, StrokeDirection, StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
 };
@@ -38,11 +38,14 @@ use timing::{Rational, TimeSignature};
 const VERSION: u8 = 1;
 /// Format version of beats: version 2 added the stroke mark (version 1 beats have none),
 /// version 3 the beat marks (tremolo picking, fade, slap, whammy bar) and the trill, version
-/// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics.
-/// Only a beat that has a chord is written as version 5 (the reference follows the marks), only
-/// one with lyrics as version 6 (a flags byte, the chord reference if flagged, then the lyric
-/// lines); the others stay version 4.
-const BEAT_VERSION: u8 = 6;
+/// 4 the per-note dynamic (`HAS_DYNAMIC`), version 5 the chord reference, version 6 the lyrics,
+/// version 7 the hairpin. Only a beat that has a chord is written as version 5 (the reference
+/// follows the marks), only one with lyrics as version 6 (a flags byte, the chord reference if
+/// flagged, then the lyric lines), only one with a hairpin as version 7 (as version 6, with the
+/// hairpin's byte after the marks); the others stay version 4.
+const BEAT_VERSION: u8 = 7;
+/// The version of a beat with lyrics and no hairpin.
+const BEAT_VERSION_LYRICS: u8 = 6;
 /// The newest version a beat without a chord or lyrics is written as.
 const BEAT_VERSION_PLAIN: u8 = 4;
 /// The version of a beat with a chord and no lyrics.
@@ -383,8 +386,10 @@ impl<'a> Reader<'a> {
 // ---- Beats and notes ------------------------------------------------------------------------
 
 pub fn encode_beat(beat: &Beat) -> Vec<u8> {
-    let version = if !beat.lyrics.is_empty() {
+    let version = if beat.marks.hairpin.is_some() {
         BEAT_VERSION
+    } else if !beat.lyrics.is_empty() {
+        BEAT_VERSION_LYRICS
     } else if beat.chord.is_some() {
         BEAT_VERSION_CHORD
     } else {
@@ -409,6 +414,13 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     encode_stroke(&mut w, beat.stroke);
     encode_marks(&mut w, &beat.marks);
     if version >= BEAT_VERSION {
+        w.u8(match beat.marks.hairpin {
+            None => 0,
+            Some(Hairpin::Crescendo) => 1,
+            Some(Hairpin::Decrescendo) => 2,
+        });
+    }
+    if version >= BEAT_VERSION_LYRICS {
         w.u8(if beat.chord.is_some() {
             BEAT_HAS_CHORD
         } else {
@@ -418,7 +430,7 @@ pub fn encode_beat(beat: &Beat) -> Vec<u8> {
     if let Some(chord) = beat.chord {
         w.id(chord);
     }
-    if version >= BEAT_VERSION {
+    if version >= BEAT_VERSION_LYRICS {
         w.u8(beat.lyrics.len() as u8);
         for syllable in &beat.lyrics {
             w.text(syllable);
@@ -500,6 +512,7 @@ fn decode_marks(r: &mut Reader) -> Result<BeatMarks> {
         } else {
             None
         },
+        hairpin: None,
     })
 }
 
@@ -635,11 +648,19 @@ pub fn decode_beat(bytes: &[u8]) -> Result<Beat> {
     } else {
         None
     };
-    let marks = if version >= 3 {
+    let mut marks = if version >= 3 {
         decode_marks(&mut r)?
     } else {
         BeatMarks::default()
     };
+    if version >= 7 {
+        marks.hairpin = match r.u8()? {
+            0 => None,
+            1 => Some(Hairpin::Crescendo),
+            2 => Some(Hairpin::Decrescendo),
+            _ => return Err(r.damaged()),
+        };
+    }
     let has_chord = match version {
         ..=4 => false,
         5 => true,
@@ -1572,6 +1593,7 @@ mod tests {
                     middle2: (50.0, -100.0),
                     destination: (100.0, 0.0),
                 }),
+                hairpin: None,
             },
             chord: Some(id(77)),
             lyrics: vec!["Hel-".to_string(), String::new(), "lö_".to_string()],
@@ -1794,6 +1816,31 @@ mod tests {
         // A version 3 value with bit 11 set is damaged: that version never wrote it.
         let mut damaged = V3_BEAT;
         damaged[38] |= 0x08;
+        assert_eq!(
+            decode_beat(&damaged),
+            Err(DecodeError::Damaged { what: "beat" })
+        );
+    }
+
+    /// Only a beat with a hairpin is written as version 7, so older builds read every other
+    /// beat; a lyrics beat stays version 6. An unknown hairpin byte is damage.
+    #[test]
+    fn hairpins_need_version_7() {
+        let mut beat = full_beat();
+        let plain = encode_beat(&beat);
+        assert_eq!(plain[0], BEAT_VERSION_LYRICS);
+        beat.marks.hairpin = Some(Hairpin::Decrescendo);
+        let bytes = encode_beat(&beat);
+        assert_eq!(bytes[0], 7);
+        assert_eq!(decode_beat(&bytes), Ok(beat.clone()));
+        beat.marks.hairpin = Some(Hairpin::Crescendo);
+        assert_eq!(decode_beat(&encode_beat(&beat)), Ok(beat.clone()));
+        // Version 7 is version 6 with the hairpin's byte inserted after the marks.
+        let at = (1..plain.len()).find(|&k| plain[k] != bytes[k]).unwrap();
+        assert_eq!(bytes[at], 2);
+        assert_eq!(bytes[at + 1..], plain[at..]);
+        let mut damaged = bytes;
+        damaged[at] = 3;
         assert_eq!(
             decode_beat(&damaged),
             Err(DecodeError::Damaged { what: "beat" })
