@@ -28,7 +28,7 @@ moved to GitHub keep their number and say so.
   note edit**. Taktloft: about **90 ms** to import and show it, **3–6 ms** per keystroke (§16).
 - **Replace Guitar Pro first** (owner, 2026-11-25, #97): the desktop app must be able to replace
   Guitar Pro 8 completely, with sound for every instrument it supports, before anything is sold.
-  The paid release (M09) waits for the **parity gate** (#246).
+  The paid release (M10) waits for the **parity gate** (#246).
 - **Business model:** open source + hosted service. App and engine GPL-3.0-or-later, sync
   server AGPL-3.0-or-later; income from a per-band subscription for hosted collaboration (§4).
 - **Stack:** one **Rust engine** with a **TypeScript (Solid) UI** in a **Tauri** desktop app.
@@ -36,7 +36,7 @@ moved to GitHub keep their number and say so.
 - **From day one:** the document is a CRDT (collaboration-ready); the audio clock drives the
   transport, notes are stored in musical time.
 - **Documentation is part of every feature** (§18.1).
-- **Order:** the GitHub milestones `M01`–`M12`, sorted by name (build order), and `M99` Later
+- **Order:** the GitHub milestones `M01`–`M13`, sorted by name (build order), and `M99` Later
   (§17).
 
 ---
@@ -62,19 +62,20 @@ The decisions in force. Superseded ones are in git history.
 | 11-11 | NAM amp engine | **NAM's C++ core** vendored and built with `cc`; `nam-rs` only for the web | A C++20 compiler in every desktop build (ADR 0005) |
 | 11-15 | Learned guitar sound | **Paused**; the waveguide engine is the guitar sound | Resume only as a hybrid or with a small vocoder (#294) |
 | 11-16 | UI framework | **Solid** + **Paraglide JS** | §8 |
-| 11-16 | Guitar sound | The **physical model** (waveguide) is the default guitar and bass sound | Tuning continues in M06 (#213) |
+| 11-16 | Guitar sound | The **physical model** (waveguide) is the default guitar and bass sound | Tuning continues in M07 (#213) |
 | 11-16 | Sounds in the installer | MuseScore General SF3 and the Taktloft Rock Kit | §12.6 |
 | 11-16 | Merging | Claude may merge its own pull requests when the local checks and CI pass (CLAUDE.md) | — |
 | 11-19 | UI | **Modular panels** (dockview), Guitar Pro-like default layout; virtual instruments for drums and synths in M02 | ADR 0006 |
 | 11-20 | UI direction | **Studio** layout plus a **Focus** layout; colours from one accent | `docs/design/ui-redesign/` |
 | 11-20 | Default bass | **Taktloft's simulated bass**; Surge XT not bundled | Users install instrument plugins themselves (handbook) |
-| 11-25 | Release order | **M04 and M06 before M09** (owner, #97): the desktop app must be able to replace Guitar Pro first, with sound for every instrument GP supports, via shippable virtual instruments or simulation | Parity milestones and gate (§17); confirmation in #172 |
+| 11-25 | Release order | **M05 and M07 before M10** (owner, #97): the desktop app must be able to replace Guitar Pro first, with sound for every instrument GP supports, via shippable virtual instruments or simulation | Parity milestones and gate (§17); confirmation in #172 |
 | 11-25 | Not built | **Fretlight** support, **mySongBook** (the opposite of our model), **GP's RSE sound banks** (replaced by §12.7), **activation and licence management** (open source) | Not in the roadmap |
 | 11-26 | Edit panel | One **Edit** panel with Note · Bar · Track · Song tabs; a **search** (Ctrl+K) that also runs commands | `docs/design/issues/99/merge/` |
 | 11-27 | Roadmap | **The roadmap moves to GitHub** milestones and issues; this plan keeps decisions and architecture | §17 |
 | 11-28 | Planning | **GitHub issues are the ground truth** for planning and project docs; Markdown links to issues, never repeats them. Every bug fix or feature asked for in chat starts as an issue, and its pull request closes it (`Closes #n`) | CLAUDE.md; §17; #309 |
 | 12-02 | Default layout and sizes | Edit panel **left**, track overview and mixer as tabs at the **bottom**; **100 % of the interface is 0.9 and 100 % of the score is 0.8** of the former unscaled sizes; a **personal default** layout and **one layout per song** are kept per user in localStorage, never in the song file | #350 |
 | 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, and only if `main` changed** since the last run that tested it. Pull requests start no CI run; merging needs the local checks (supersedes the CI condition of 11-16) | §18; CLAUDE.md; #359 |
+| 12-03 | Architecture | **Clean architecture before more features**: a new milestone **M04 Clean architecture** before Interop & output (M04–M12 became M05–M13). Dependencies between the logical blocks flow one way, enforced by checks in `./build.sh check`, not by a separately maintained model | §17; ADR 0009 (#372); #371 |
 
 ---
 
@@ -151,8 +152,8 @@ Short form; the reasoning is in git history (v0.3).
   (#292).
 - **3.10 "Collaboration only for paid users":** in open source a paywall in the app can be
   removed, so people pay for the **hosted service**; the server enforces access (§4).
-- **3.11 "Like live editing in Word":** for a band most value is asynchronous: M09 (cloud songs,
-  comments, versions) before M11 (live co-editing).
+- **3.11 "Like live editing in Word":** for a band most value is asynchronous: M10 (cloud songs,
+  comments, versions) before M12 (live co-editing).
 - **3.12 "The slowest file is huge":** it isn't (§6); GP8's slowness is in how it processes the
   score, which incremental layout avoids (§11).
 - **3.13 Linux dev machine, Windows-first product:** regular sessions on the Windows test
@@ -181,7 +182,7 @@ prices and free-tier limits are open (#271):
 
 | 100 bands | Costs per month | Break-even per band |
 |---|---|---|
-| Scores only (M09), AWS Lightsail Frankfurt | ≈ €35 AWS + ≈ €60 other fixed | ≈ €1.75/month, incl. VAT and fees |
+| Scores only (M10), AWS Lightsail Frankfurt | ≈ €35 AWS + ≈ €60 other fixed | ≈ €1.75/month, incl. VAT and fees |
 | With audio | + ≈ €110 storage and traffic | ≈ €3.10/month |
 
 - Reaching 100 paying bands is the problem, not infrastructure. Comparable services charge
@@ -266,8 +267,8 @@ parameters: #243.
 Many audio tracks, sample-accurate, with sync points that bend the tempo map, later automatic
 tempo detection. Misalignment comes from unhandled latency, tempo-conversion rounding or
 recordings not played to a click; sample-accurate transport, exact tempo math and sync points
-cover all three. GP8 level (one file) before M09 (#245), many tracks after (M10), recording in
-M12.
+cover all three. GP8 level (one file) before M10 (#245), many tracks after (M11), recording in
+M13.
 
 ### 5.5 What other Guitar Pro users complain about
 
@@ -276,17 +277,17 @@ From about 120 reviews (2026-11-08); evidence in
 
 | # | Complaint | Our answer | State |
 |---|---|---|---|
-| 1 | Weak built-in sounds; no third-party plugins | VST3/CLAP hosting, guitar engine, NAM, sound for every instrument | Plugins ✔; M06 |
+| 1 | Weak built-in sounds; no third-party plugins | VST3/CLAP hosting, guitar engine, NAM, sound for every instrument | Plugins ✔; M07 |
 | 2 | Mouse editing fiddly | Mouse as a full input method | ✔ M02 |
 | 3 | Disliked redesign, no dark mode, poor 4K scaling | Dark mode, HiDPI, adjustable UI and score size | ✔ M01 |
-| 4 | One audio track; manual sync hard | Many tracks, sync points, tempo detection | M07, M10 |
-| 5 | Layout control unintuitive | Breaks, bars per line, page defaults, chord diagram size | M04 (#147, #150) |
+| 4 | One audio track; manual sync hard | Many tracks, sync points, tempo detection | M08, M11 |
+| 5 | Layout control unintuitive | Breaks, bars per line, page defaults, chord diagram size | M05 (#147, #150) |
 | 6 | Crashes, no session restore | Continuous autosave, session restore | ✔ M02; isolation #292 |
 | 7 | Shortcuts break on non-English layouts | Bound to the **character** a key types; AltGr never a shortcut ([ADR 0004](adr/0004-layout-and-rendering.md)) | ✔ S2 |
 | 8 | No polymeter | Meter regions (§9) | ✔ M03 |
-| 9 | No MuseScore import; buggy MIDI export | MSCZ import, MIDI round-trip tests | M04 (#154, #160) |
+| 9 | No MuseScore import; buggy MIDI export | MSCZ import, MIDI round-trip tests | M05 (#154, #160) |
 | 10 | Drum entry awkward | Drum grid, per-hit velocity | ✔ M02 |
-| 11 | No free viewer; mobile costs extra | Free web viewer that works on phones | M09 (#268) |
+| 11 | No free viewer; mobile costs extra | Free web viewer that works on phones | M10 (#268) |
 | 12 | Only shuffle, no swing amount | Swing and groove templates per section | ✔ M03 |
 | 13 | No Linux | Native Linux build | ✔ M01 |
 | 14 | Subscriptions disliked | §4.1 principle | — |
@@ -330,8 +331,8 @@ GP8 baselines: #299.
 │  ENGINE (Rust) — same code native and WASM                                                │
 │   domain ops ─▶ CRDT store (Loro) ─▶ read model (the plain score, patched per bar)        │
 │   + undo/redo    │ history · versions                 │                                    │
-│                  └─ sync client (M09)                 ├─▶ layout (incremental)             │
-│   file I/O: GP5–8, native (+ MusicXML, MIDI, … M04)   │      └─▶ display lists per system  │
+│                  └─ sync client (M10)                 ├─▶ layout (incremental)             │
+│   file I/O: GP5–8, native (+ MusicXML, MIDI, … M05)   │      └─▶ display lists per system  │
 │                                                       └─▶ playback compiler                │
 │                                                              (score → performance events)  │
 └───────────────────────────────────────────────────────────────┬─────────────────────────┘
@@ -345,7 +346,7 @@ GP8 baselines: #299.
 ```
 
 - **Desktop:** engine + audio in the native process (Tauri backend); UI in the webview.
-- **Web (M09):** same UI; engine as WASM in a Web Worker; audio via AudioWorklet, built-in
+- **Web (M10):** same UI; engine as WASM in a Web Worker; audio via AudioWorklet, built-in
   instruments only.
 - **The UI never owns the document.** It sends commands that reference element IDs and receives
   display lists and state, over IPC (desktop) or postMessage (web).
@@ -365,7 +366,7 @@ GP8 baselines: #299.
 | CRDT | **Loro**: maps and movable lists, one value per beat, our own undo (ADR 0003) | Automerge is the fallback |
 | Music font | **Bravura** (SMuFL, OFL); **Noto Sans** for tab numbers and text | [fonts note](../knowledge/music-fonts.md) |
 | Default sounds | MuseScore General SF3 on `rustysynth`; Taktloft Rock Kit on our sampler `crates/sampler`; guitar engine `crates/guitar`; NAM core; own cabinet convolution | All redistributable (§12.6) |
-| Server (M09) | Rust (axum); SQLite or Postgres; local disk or S3; WebSocket sync | One binary, hosted and self-hosted |
+| Server (M10) | Rust (axum); SQLite or Postgres; local disk or S3; WebSocket sync | One binary, hosted and self-hosted |
 | Licence policy | `cargo-deny`, npm licence check, `reuse lint` | §4.2 |
 
 **Rust conventions** (plain code, so every change can be reviewed quickly)
@@ -398,8 +399,8 @@ Score
 │           │      ── one CRDT value per beat, notes included (rule 8) ──
 │           └─ Notes  string+fret | pitch | drum piece; tie; velocity; note effects
 ├─ Mixer           channels, inserts, sounds                    (own CRDT container)
-├─ Audio tracks    clips → content-addressed blob refs          (M07)
-└─ Comments        threads anchored to element IDs              (M09)
+├─ Audio tracks    clips → content-addressed blob refs          (M08)
+└─ Comments        threads anchored to element IDs              (M10)
 ```
 
 **Rules**
@@ -536,7 +537,7 @@ per-bar compilation only when needed (#297).
 | 1 | VSTi/CLAP instruments (+ articulation maps) | Pro sound for users who own libraries |
 | 2 | **Built-in guitar/bass engine** + built-in amp, NAM, cabinet IR | Good guitar tone with no third-party plugins: **the core sound bet** |
 | 3 | Own sampler + free drum kits | Sampled drums and percussion |
-| 4 | Sound packs and simulated instruments for every GM family (§12.7, M06) | Pianos, strings, brass, winds, keys, synths without a plugin |
+| 4 | Sound packs and simulated instruments for every GM family (§12.7, M07) | Pianos, strings, brass, winds, keys, synths without a plugin |
 
 **Guitar engine** ([ADR 0005](adr/0005-guitar-sound.md)): a digital waveguide per string with a
 pickup model, driven by guitar events rather than MIDI, in tune to 0.02 cents, about 0.1 % of a
@@ -554,9 +555,9 @@ Plugins exist per machine. When a collaborator lacks one: show it as missing, by
 the owner's **frozen stem** (#269).
 
 ### 12.5 Audio tracks
-**M07** (before M09): Guitar Pro's level, one audio file with sync points (#245).
-**M10** (after M09): many tracks, clips on absolute time (§10.4), tempo detection (#275, #276).
-Recording builds on this in M12.
+**M08** (before M10): Guitar Pro's level, one audio file with sync points (#245).
+**M11** (after M10): many tracks, clips on absolute time (§10.4), tempo detection (#275, #276).
+Recording builds on this in M13.
 
 ### 12.6 Shipped sounds and the plugin test sets
 
@@ -586,7 +587,7 @@ licence file before shipping. Sources:
 passed on Linux and Windows. **B**, what the band owns: all 38 plugins on the Windows test
 machine load and open their editors (2026-11-13); the drummer's list is still to get (#244).
 
-### 12.7 Sound for every instrument (M06; owner, 2026-11-25)
+### 12.7 Sound for every instrument (M07; owner, 2026-11-25)
 
 **Goal:** every instrument Guitar Pro 8 plays gets a fitting sound without a third-party
 plugin: **shipped virtual instruments where a licence allows, our own simulation where it
@@ -629,21 +630,21 @@ player, VS Chamber Orchestra CE's instrument list, sizes after reduction.
 
 | Format | Read | Write | Milestone / issue |
 |---|---|---|---|
-| GP7/8 `.gp` (ZIP + GPIF) | ✔ | opt-in | write: M04 #161 |
+| GP7/8 `.gp` (ZIP + GPIF) | ✔ | opt-in | write: M05 #161 |
 | GP6 `.gpx` | ✔ (drums: #163) | – | |
 | GP5 | ✔ | – | |
-| GP3, GP4 | M04 #158 | – | |
+| GP3, GP4 | M05 #158 | – | |
 | Native `.tlft` | ✔ | ✔ | ZIP: manifest + CRDT snapshot + content-addressed blobs; format level; autosave journal ([ADR 0007](adr/0007-native-file-format.md)) |
-| MusicXML 4 | M04 #155 | M04 #155 | meter regions on the shared grid with ties |
-| MIDI (SMF) | M04 #154 | M04 #154 | round-trip tested |
-| PDF / print | – | M04 #151, #152 | |
-| SVG / PNG | – | M04 #153 | |
-| Audio (WAV/FLAC/MP3/OGG) | M07 #245 | M04 #157 | |
+| MusicXML 4 | M05 #155 | M05 #155 | meter regions on the shared grid with ties |
+| MIDI (SMF) | M05 #154 | M05 #154 | round-trip tested |
+| PDF / print | – | M05 #151, #152 | |
+| SVG / PNG | – | M05 #153 | |
+| Audio (WAV/FLAC/MP3/OGG) | M08 #245 | M05 #157 | |
 | ASCII tab | clipboard ✔, files #156 | clipboard ✔, files #156 | |
-| MuseScore `.mscz` | M04 #160 | – | |
-| PowerTab, TablEdit | M04 #159 | – | |
-| TuxGuitar `.tg` | M04 #165 | – | |
-| DAWproject | – | M12 #286 | |
+| MuseScore `.mscz` | M05 #160 | – | |
+| PowerTab, TablEdit | M05 #159 | – | |
+| TuxGuitar `.tg` | M05 #165 | – | |
+| DAWproject | – | M13 #286 | |
 
 **Testing:** a private corpus (git-ignored) imported by `cargo test`; alphaTab's feature files
 as committed fixtures; fuzzing for every binary importer (#170); round trips; golden-image
@@ -651,18 +652,18 @@ rendering tests (#169).
 
 ---
 
-## 14. Collaboration (M09, M11)
+## 14. Collaboration (M10, M12)
 
-Moved to GitHub: M09 (#130) and M11 (#132). What stays here is the design.
+Moved to GitHub: M10 (#130) and M12 (#132). What stays here is the design.
 
-### 14.1 M09: Cloud songs (first paid release)
+### 14.1 M10: Cloud songs (first paid release)
 Starts after the parity gate. Accounts; cloud songs with offline editing that merges on
 reconnect; sharing with roles and read-only links; track ownership; comments anchored to
 element IDs; named versions, read-only view, restore as a new change (history is never
 rewritten), visual diff; the merge report (§9 rule 8); notifications; the free web viewer for
 phones.
 
-### 14.2 M11: Live
+### 14.2 M12: Live
 Presence and "follow me" playback; live co-editing (mostly UI, the CRDT supports it); warnings
 for musical conflicts the CRDT can't judge; later variants (#295).
 
@@ -675,7 +676,7 @@ for musical conflicts the CRDT can't judge; later variants (#295).
 
 ---
 
-## 15. DAW features (M12: recording & mixing)
+## 15. DAW features (M13: recording & mixing)
 
 Moved to GitHub (#133). Scope: **demos, not productions.** An instrument track owns its
 notation and zero or more audio lanes; per section the source is *synth* or *recording*.
@@ -735,22 +736,25 @@ order stays visible; rename the GitHub milestone and its tracking issue together
 |---|---|
 | Phase 0, spikes S0–S4 | the spikes before M01 |
 | M1, M2, M3 | M01, M02, M03 |
-| M4 Interop & output | M04 |
-| M4.5 Parity: notation and tools | M05 Notation & tools |
-| M5 Sound v2 | M06 Sound for every instrument |
-| M6 / M6a Audio track (GP level) | M07 Audio track & parity gate |
-| Release readiness | M08 |
-| Phase 2a Cloud songs | M09 |
-| M6b Audio tracks v2 | M10 |
-| Phase 2b Live | M11 |
-| Phase 3 Recording & mixing | M12 |
+| M4 Interop & output | M05 |
+| M4.5 Parity: notation and tools | M06 Notation & tools |
+| M5 Sound v2 | M07 Sound for every instrument |
+| M6 / M6a Audio track (GP level) | M08 Audio track & parity gate |
+| Release readiness | M09 |
+| Phase 2a Cloud songs | M10 |
+| M6b Audio tracks v2 | M11 |
+| Phase 2b Live | M12 |
+| Phase 3 Recording & mixing | M13 |
 | Later | M99 |
+
+On 2026-12-03 **M04 Clean architecture** was inserted (#371) and M04–M12 moved up to M05–M13;
+the column above shows the names since then.
 
 **Labels**
 - `roadmap`: every planning item (filter: `is:issue is:open label:roadmap`).
 - `priority: high` / `priority: medium` / `priority: low`: **high** blocks its milestone (in the
   parity milestones: needed for the parity gate; Guitar Pro users would leave without it);
-  **medium** belongs in the milestone but may slip past M09; **low** is nice to have.
+  **medium** belongs in the milestone but may slip past M10; **low** is nice to have.
   Change a priority by relabelling the issue. (In #97 these were P1, P2, P3.)
 - `gp-parity`: an item from the Guitar Pro 8 gap list of #97; its ID (N1, S8, F4 …) starts the
   title. Facts: [`guitar-pro-feature-gap`](../knowledge/guitar-pro-feature-gap.md).
@@ -866,12 +870,12 @@ taktloft/
 │  ├─ sampler/     SFZ-subset sampler (drums, sound packs)
 │  ├─ guitar/      guitar and bass engine
 │  ├─ amp/         built-in amp, NAM core, cabinet convolution
-│  ├─ io-gp/  io-native/   (io-midi, io-musicxml, io-mscz in M04)
+│  ├─ io-gp/  io-native/   (io-midi, io-musicxml, io-mscz in M05)
 │  └─ workspace/   shared workspace helpers
 ├─ tools/          gpstat, audiocheck, docbench, layoutbench, devserver, docgen, kitbuild,
 │                  tonecheck, testplugin
 ├─ ui/             TypeScript UI + WebGL2 score renderer; scripts/ for Playwright
-├─ apps/desktop/   Tauri shell          (apps/web/ and server/ in M09)
+├─ apps/desktop/   Tauri shell          (apps/web/ and server/ in M10)
 ├─ bench/          benchmarks; bench/corpus/ is private and git-ignored
 ├─ handbook/       user handbook (Starlight)
 ├─ knowledge/      research vault: sourced, dated facts
@@ -889,10 +893,10 @@ crate. Crate names are generic: the product name lives in one constant.
 | Risk | Mitigation |
 |---|---|
 | Scope: GP8 parity is many person-years for one developer | Priority labels are the scope control: only `priority: high` blocks the paid release; every milestone ships a usable app |
-| Parity first delays the first income | The gate is four checks, not "everything"; a free release after M04 is possible (#172) |
+| Parity first delays the first income | The gate is four checks, not "everything"; a free release after M05 is possible (#172) |
 | Sample libraries: licence, size, sound | Only CC0/MIT/CC-BY/PD; GM fallback stays; packs pinned and credited; listening before committing (#207) |
 | Code written faster than it can be reviewed | Tests, benchmarks, clippy; ADRs; plain code (§8) |
-| Guitar sound not convincing | Model accepted after five blind tests; tuning in M06 (#213); fallback sampled DI, VSTi path, own NAM captures |
+| Guitar sound not convincing | Model accepted after five blind tests; tuning in M07 (#213); fallback sampled DI, VSTi path, own NAM captures |
 | VST3/CLAP hosting edge cases | 38 plugins load on Windows; out-of-process hosting later (#292); fallback C++ shim |
 | Licence mistake | `cargo-deny`, npm licence check, `reuse lint`, origin notes (§4.2) |
 | Someone hosts a rival service | AGPL server, trademark, being the maintained original |
