@@ -5,8 +5,8 @@
 //! song) and how the player turns it into a [`Sound`] for a track, given what it has
 //! ([`Available`]: a loaded drum kit, instrument plugins).
 //!
-//! Left to the player ("automatic"), a guitar or bass plays on the guitar engine with the amp
-//! its sound calls for, drums play on the Taktloft Rock Kit when it is loaded and has the
+//! Left to the player ("automatic"), a guitar or bass plays on the guitar engine (its DI; the
+//! amp is an insert of the track, issue #382), drums play on the Taktloft Rock Kit when it is loaded and has the
 //! sounds the track uses, and everything else plays on the SoundFont. A choice that can't be
 //! carried out (a kit on a guitar, a plugin that isn't loaded) is ignored: the track plays what
 //! automatic would pick.
@@ -23,9 +23,11 @@ pub enum SoundChoice {
     Auto,
     /// The General MIDI sound of the SoundFont, whatever the track is.
     SoundFont,
-    /// The guitar engine with the amp the track's sound calls for (guitars and basses).
+    /// The guitar engine, Taktloft Guitar DI (guitars and basses). The amp is an insert.
     Guitar,
-    /// The guitar engine's clean DI, without the amp.
+    /// The old word `guitar-clean`, from before the amp was an insert (#382): the guitar
+    /// engine without an amp. Only read from old songs, where it tells the migration not to
+    /// add the amp; it plays as [`SoundChoice::Guitar`].
     GuitarClean,
     /// The Taktloft Rock Kit (drum tracks).
     Kit,
@@ -125,6 +127,17 @@ pub(crate) fn validate(track: &Track, choice: &SoundChoice) -> Result<(), String
     }
 }
 
+/// The amp a guitar or bass track gets by default (issue #382): the preset
+/// [`amp::preset_for`] picks from its Guitar Pro effect chain and program; `None` for
+/// acoustic and nylon guitars and for tracks the guitar engine doesn't play.
+pub(crate) fn default_amp(track: &Track) -> Option<amp::Preset> {
+    ::guitar::score::setup(track)?;
+    amp::preset_for(
+        track.instrument.gp_sound.effects.iter().map(String::as_str),
+        track.instrument.midi_program,
+    )
+}
+
 /// What plays track `track` of `score` with `settings`, given what is `available`.
 pub(crate) fn resolve(
     score: &Score,
@@ -143,24 +156,11 @@ pub(crate) fn resolve(
         program: t.instrument.midi_program,
         drums,
     };
-    let guitar = |amp: bool| {
-        ::guitar::score::setup(t).map(|setup| {
-            let preset = amp
-                .then(|| {
-                    amp::preset_for(
-                        t.instrument.gp_sound.effects.iter().map(String::as_str),
-                        t.instrument.midi_program,
-                    )
-                })
-                .flatten();
-            Sound::Guitar(setup, preset)
-        })
-    };
+    let guitar = || ::guitar::score::setup(t).map(Sound::Guitar);
     let explicit = match settings.sounds.get(track).unwrap_or(&SoundChoice::Auto) {
         SoundChoice::Auto => None,
         SoundChoice::SoundFont => Some(font.clone()),
-        SoundChoice::Guitar => guitar(true),
-        SoundChoice::GuitarClean => guitar(false),
+        SoundChoice::Guitar | SoundChoice::GuitarClean => guitar(),
         SoundChoice::Kit => (drums && available.kit_keys.is_some()).then_some(Sound::Kit),
         SoundChoice::Plugin(_) => available
             .plugin_tracks
@@ -173,7 +173,7 @@ pub(crate) fn resolve(
     if settings.soundfont_tracks.contains(&track) {
         return font;
     }
-    if let Some(sound) = guitar(!settings.no_amp_tracks.contains(&track)) {
+    if let Some(sound) = guitar() {
         return sound;
     }
     let kit_fits = available

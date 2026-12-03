@@ -7,6 +7,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The amp is an insert.** A guitar or bass plays its plain DI signal into its inserts, and its
+  amp, **Taktloft Amp**, is the first of them in the mixer: turn it off or remove it to use your
+  own amp plugin such as Neural Amp Modeler, or add it to any track or the master with **+**.
+  A click on its name opens its settings beside the rack: the preset, **Gain**, **Volume**,
+  **Bass**, **Middle** and **Treble**, heard at once and each change one undo step. The DI | Amp
+  switch is gone; songs saved with it open with the same sound
+  ([The amp](/getting-started/play/#the-amp)).
 - **Drum grid: triplet beats, and no note hidden by the step.** Select beats (click a beat number
   in the ruler) and press <kbd>T</kbd>, or use **Triplet** in the toolbar or the right-click
   menu, to split a beat into eighth or sixteenth triplets; the ruler marks it with a 3 or 6
@@ -249,9 +256,6 @@ description: Changes in each version of Taktloft.
 - The mixer's strips have an **Inserts** rack, like Studio One's console: **+** adds an effect
   plugin, the power button bypasses it, a click on its name shows its window, and rows can be
   dragged into another order ([Add plugins](/getting-started/play/#add-plugins-effects)).
-- **DI | Amp** for guitar and bass tracks, in the mixer and in the inspector's Sound section:
-  play the plain DI signal and put your own amp plugin, such as Neural Amp Modeler, in the
-  inserts ([Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam)).
 - The **Track overview** panel (<kbd>F9</kbd>), next to the mixer: every track with a grid of
   the bars it plays in, the sections above, and mute, solo and volume per track
   ([Panels](/getting-started/panels/#the-track-overview)).
@@ -281,7 +285,7 @@ description: Changes in each version of Taktloft.
   [Copy and paste](/how-to/copy-and-paste/). The shortcut reference is now generated from the
   program's own shortcut list.
 - Choose a sound for each track in the inspector's **Sound** section: Automatic, the General
-  MIDI sound, the guitar with or without amp, the drum kit, or any VST3 or CLAP instrument (a
+  MIDI sound, the guitar, the drum kit, or any VST3 or CLAP instrument (a
   synthesizer such as Surge XT, or a drum plugin with General MIDI drum notes) with its own
   window. The choice and the plugin's settings are saved with the song ([Choose a
   sound for a track](/how-to/choose-a-sound/), [Install free

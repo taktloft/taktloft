@@ -20,6 +20,7 @@ plugins.workspace = true
 sampler.workspace = true
 sha2.workspace = true
 synth.workspace = true
+rtrb.workspace = true
 thiserror.workspace = true
 timing.workspace = true
 

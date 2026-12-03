@@ -377,7 +377,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
 
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
-    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
     let rate = 48_000;
@@ -423,13 +423,19 @@ fn the_guitar_instrument_sounds_without_allocating() {
     assert!(rms(&left[at..at + 4800]) > 0.005);
 }
 
-/// The amp preset of every guitar and bass track of a fixture.
+/// The amp preset every guitar and bass track of a fixture gets by default (as the amp
+/// insert of an offline render, or of a song opened without chains).
 fn presets(score: &Score, settings: &Settings) -> Vec<Option<amp::Preset>> {
     let plan = Plan::new(score, 0, settings).unwrap();
     plan.instruments
         .iter()
-        .filter_map(|s| match s {
-            Sound::Guitar(_, preset) => Some(*preset),
+        .enumerate()
+        .filter_map(|(i, s)| match s {
+            Sound::Guitar(_) => Some(if settings.no_amp_tracks.contains(&i) {
+                None
+            } else {
+                crate::sounds::default_amp(&score.tracks[i])
+            }),
             _ => None,
         })
         .collect()
@@ -480,18 +486,27 @@ fn amped_graph(
     compensate: bool,
 ) -> (audio::Graph, usize) {
     let plan = Plan::new(score, 0, &Settings::default()).unwrap();
-    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
-    let amp = preset.map(|p| amp::BuiltinAmp::new(p, rate).unwrap());
-    let instrument = guitar::GuitarInstrument::with_amp(setup, rate, amp);
-    let latency = instrument.latency();
+    let instrument = guitar::GuitarInstrument::new(setup, rate);
+    // The amp is the track's insert (#382).
+    let mut inserts = Vec::new();
+    let mut latency = 0;
+    if let Some(p) = preset {
+        let (handle, processor) =
+            crate::ampinsert::AmpHandle::new(crate::AmpSettings::preset(p), rate).unwrap();
+        latency = handle.latency();
+        inserts.push(audio::Insert::new(1, Box::new(processor)));
+        // The handle can go: the processor keeps its amp.
+        drop(handle);
+    }
     let track = Track {
         name: "guitar".into(),
         instrument: Box::new(instrument),
-        inserts: Vec::new(),
+        inserts,
         sequence: Sequence::default(),
-        gain: preset.map_or(guitar::GUITAR_GAIN, guitar::amp_gain),
+        gain: guitar::GUITAR_GAIN,
     };
     let mut graph = audio::Graph::with_workers(vec![track], Vec::new(), 0);
     let lead = if compensate { latency } else { 0 };
@@ -653,7 +668,7 @@ fn mixer_changes_are_heard_without_allocating() {
 
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
-    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
     let rate = 48_000;
@@ -770,7 +785,7 @@ fn inserts_change_while_playing_without_allocating() {
 
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
-    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
     let rate = 48_000;
@@ -1102,7 +1117,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
     let rate = 48_000u32;
     let settings = Settings::default();
     let plan = Plan::new(&score, 0, &settings).unwrap();
-    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
     let track = Track {
@@ -1242,7 +1257,9 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
             key: "vst3:AABB:00000001".into(),
             bypass: true,
             state: Some(vec![1, 2, 3]),
+            amp: None,
         }],
+        amp_chains: Vec::new(),
         sounds: vec![SavedSound {
             track: 0,
             choice: SoundChoice::SoundFont,
@@ -1278,6 +1295,8 @@ fn the_old_settings_file_is_read_and_becomes_a_mixer() {
     let back = saved::from_mixer(&song, &|h| (h == &state.0).then(|| state.1.clone())).unwrap();
     let mut expected = old.clone();
     expected.mix.as_mut().unwrap().metronome_db = 0.0;
+    // The master's chain is written in the current version.
+    expected.amp_chains = vec![audio::MASTER];
     assert_eq!(back, expected);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -1380,15 +1399,18 @@ fn play_work() -> (Duration, Duration, Duration) {
         .instruments
         .iter()
         .filter_map(|sound| match sound {
-            Sound::Guitar(setup, _) => Some(setup),
+            Sound::Guitar(setup) => Some(setup),
             _ => None,
         })
         .collect();
     assert!(guitars.len() >= 8, "the demo song has guitars");
     let started = Instant::now();
     for (i, setup) in guitars.iter().enumerate() {
-        let preset = (i % 2 == 0).then_some(amp::Preset::HighGain);
-        std::hint::black_box(guitar_instrument(setup, preset, rate));
+        std::hint::black_box(guitar::GuitarInstrument::new(setup, rate));
+        if i % 2 == 0 {
+            let amp = crate::AmpSettings::preset(amp::Preset::HighGain);
+            std::hint::black_box(crate::ampinsert::AmpHandle::new(amp, rate).unwrap());
+        }
     }
     let instruments = started.elapsed();
     (compile, sequenced, instruments)
@@ -1625,7 +1647,8 @@ fn explicit_choices_override_and_impossible_ones_are_ignored() {
     let riff = score("gp5/repeat-close.gp5");
     let plan = Plan::with(&riff, 0, &choosing(&[SoundChoice::Kit]), &with_kit()).unwrap();
     assert!(matches!(plan.instruments[0], Sound::Guitar(..)));
-    // The guitar can be chosen clean, or sent to the SoundFont.
+    // The old word for the clean guitar plays the guitar (its amp is an insert); a guitar
+    // can be sent to the SoundFont.
     let plan = Plan::with(
         &riff,
         0,
@@ -1633,7 +1656,7 @@ fn explicit_choices_override_and_impossible_ones_are_ignored() {
         &with_kit(),
     )
     .unwrap();
-    assert!(matches!(plan.instruments[0], Sound::Guitar(_, None)));
+    assert!(matches!(plan.instruments[0], Sound::Guitar(_)));
     let plan = Plan::with(&riff, 0, &choosing(&[SoundChoice::SoundFont]), &with_kit()).unwrap();
     assert!(matches!(plan.instruments[0], Sound::SoundFont { .. }));
     // A guitar sound on drums is ignored too.
@@ -1806,11 +1829,13 @@ fn sounds_json_lists_what_each_track_can_play() {
         "{own}"
     );
     assert!(own.contains(r#""coverage":null"#) && own.contains(r#""plugin":null"#));
-    // A guitar offers the guitar sounds and names its amp.
+    // A guitar offers the guitar (its amp is an insert, #382).
     let riff = score("gp/pick-slide.gp");
     let json = session.sounds_json(&riff);
     assert!(
-        json.contains(r#""plays":"guitar","options":["auto","guitar","guitar-clean","soundfont","plugin"],"amp":""#),
+        json.contains(
+            r#""plays":"guitar","options":["auto","guitar","soundfont","plugin"],"coverage""#
+        ),
         "{json}"
     );
     // With a kit loaded, drums offer it, play it and report the coverage.
@@ -1932,9 +1957,9 @@ fn the_real_kit_plays_the_demo_drums() {
     assert!(peak > 0.05 && peak < 1.0, "peak {peak}");
 }
 
-/// A bass left on Automatic plays Taktloft's own simulated bass with the bass amp (owner,
-/// 2026-11-20); a bass the user puts on an instrument plugin plays the plugin, and one put on
-/// DI plays the simulated bass without the amp.
+/// A bass left on Automatic plays Taktloft's own simulated bass, with the bass amp as its
+/// default insert (owner, 2026-11-20; #382); a bass the user puts on an instrument plugin
+/// plays the plugin, and the old word for DI plays the simulated bass.
 #[test]
 fn a_bass_plays_the_simulated_bass_unless_the_user_chooses_another_sound() {
     let score = engine::demo::score();
@@ -1953,9 +1978,12 @@ fn a_bass_plays_the_simulated_bass_unless_the_user_chooses_another_sound() {
     };
     let nothing_loaded = crate::sounds::Available::default();
     match crate::sounds::resolve(&score, bass, &Settings::default(), &nothing_loaded) {
-        Sound::Guitar(setup, preset) => {
+        Sound::Guitar(setup) => {
             assert_eq!(setup.strings().len(), 4, "a four-string bass");
-            assert_eq!(preset, Some(amp::Preset::Bass));
+            assert_eq!(
+                crate::sounds::default_amp(&score.tracks[bass]),
+                Some(amp::Preset::Bass)
+            );
         }
         other => panic!("Automatic plays {other:?}"),
     }
@@ -1977,7 +2005,7 @@ fn a_bass_plays_the_simulated_bass_unless_the_user_chooses_another_sound() {
             &choose(SoundChoice::GuitarClean),
             &nothing_loaded
         ),
-        Sound::Guitar(_, None)
+        Sound::Guitar(_)
     ));
 }
 
@@ -2311,7 +2339,7 @@ fn audio_and_playback_agree_about_straight_lines() {
 fn render_guitar(score: &Score, plan: &Plan, seconds: f64) -> Vec<f32> {
     use audio::{Cue, Graph};
 
-    let Sound::Guitar(setup, _) = &plan.instruments[0] else {
+    let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };
     let rate = 48_000;
@@ -2464,10 +2492,13 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
 }
 
 #[test]
-fn the_amp_switch_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
+fn the_guitar_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
     let setup = ::guitar::Setup::new(::guitar::Kind::Guitar, vec![64, 59, 55, 50, 45, 40]);
-    let amp = Sound::Guitar(setup.clone(), Some(amp::Preset::Crunch));
-    let di = Sound::Guitar(setup, None);
+    let amp = Sound::Guitar(setup.clone());
+    let di = Sound::Guitar(::guitar::Setup::new(
+        ::guitar::Kind::Bass,
+        vec![43, 38, 33, 28],
+    ));
     let font = Sound::SoundFont {
         program: 0,
         drums: false,
@@ -2483,4 +2514,172 @@ fn the_amp_switch_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
     assert!(!can(&[&plugin], &[&di]));
     assert!(can(&[&plugin, &amp], &[&plugin, &di]));
     assert!(!can(&[&amp], &[&di, &font]));
+}
+
+/// The amp insert (#382) plays the demo's guitar exactly as loud as the amp did when it was
+/// part of the guitar instrument: the old way was the DI through the amp, at the track gain
+/// `amp_gain`; the new way is the DI at `GUITAR_GAIN` through the amp insert and its trim.
+#[test]
+fn the_amp_insert_plays_the_guitar_as_loud_as_before() {
+    let score = engine::demo::score();
+    let rate = 48_000;
+    let preset = crate::sounds::default_amp(&score.tracks[0]).expect("the demo guitar has an amp");
+    assert_eq!(preset, amp::Preset::Crunch);
+    let (mut di, _) = amped_graph(&score, None, rate, false);
+    let (mut amped, _) = amped_graph(&score, Some(preset), rate, false);
+    let di = render_mono(&mut di, 6, rate, 128);
+    let new = render_mono(&mut amped, 6, rate, 128);
+    // The old way, from the same DI.
+    let mut old: Vec<f32> = di.iter().map(|x| x / guitar::GUITAR_GAIN).collect();
+    let mut amp = amp::BuiltinAmp::new(preset, rate).unwrap();
+    for block in old.chunks_mut(128) {
+        amp.process(block);
+    }
+    for x in &mut old {
+        *x *= guitar::amp_gain(preset);
+    }
+    let db = |x: &[f32]| {
+        10.0 * (x.iter().map(|v| f64::from(*v).powi(2)).sum::<f64>() / x.len() as f64).log10()
+    };
+    let (old_db, new_db) = (db(&old), db(&new));
+    eprintln!("LEVEL old {old_db:.3} dB, new {new_db:.3} dB");
+    assert!(old_db > -60.0, "the guitar plays");
+    assert!((old_db - new_db).abs() < 0.01, "{old_db} vs {new_db}");
+    let worst = old
+        .iter()
+        .zip(&new)
+        .fold(0.0f32, |m, (a, b)| m.max((a - b).abs()));
+    let peak = old.iter().fold(0.0f32, |m, x| m.max(x.abs()));
+    eprintln!("LEVEL largest difference {worst} at a peak of {peak}");
+    assert!(worst < peak * 1e-3, "{worst} of {peak}");
+}
+
+/// Songs from before the amp was an insert keep their sound (#382): `guitar` and automatic
+/// become the guitar with the amp as the first insert, `guitar-clean` the guitar without it;
+/// a chain the song holds in the current version is left as it is.
+#[test]
+fn old_sound_choices_become_the_amp_insert() {
+    let score = engine::demo::score();
+    let (guitar, bass) = (
+        0,
+        score.tracks.iter().position(|t| t.name == "Bass").unwrap(),
+    );
+    let reverb = |track| SavedInsert {
+        track,
+        name: "Reverb".into(),
+        key: "clap:reverb:1".into(),
+        bypass: false,
+        state: None,
+        amp: None,
+    };
+    let sound = |track, choice| SavedSound {
+        track,
+        choice,
+        name: String::new(),
+        state: None,
+    };
+    let amps = |song: &SavedSong, track| -> Vec<Option<amp::Preset>> {
+        song.inserts
+            .iter()
+            .filter(|i| i.track == track)
+            .map(|i| i.amp.map(|a| a.preset))
+            .collect()
+    };
+    // `guitar` (with a plugin after it) and automatic.
+    let mut song = SavedSong {
+        inserts: vec![reverb(guitar)],
+        sounds: vec![sound(guitar, SoundChoice::Guitar)],
+        ..SavedSong::default()
+    };
+    saved::migrate_amps(&score, &mut song);
+    assert_eq!(amps(&song, guitar), [Some(amp::Preset::Crunch), None]);
+    assert_eq!(amps(&song, bass), [Some(amp::Preset::Bass)]);
+    assert_eq!(song.sounds[0].choice, SoundChoice::Guitar);
+    assert!(song.amp_chains.contains(&guitar) && song.amp_chains.contains(&audio::MASTER));
+    // Once is enough.
+    let again = song.clone();
+    saved::migrate_amps(&score, &mut song);
+    assert_eq!(song, again);
+    // `guitar-clean`: the guitar, without the amp. The SoundFont: no amp either.
+    let mut song = SavedSong {
+        sounds: vec![
+            sound(guitar, SoundChoice::GuitarClean),
+            sound(bass, SoundChoice::SoundFont),
+        ],
+        ..SavedSong::default()
+    };
+    saved::migrate_amps(&score, &mut song);
+    assert!(amps(&song, guitar).is_empty() && amps(&song, bass).is_empty());
+    assert_eq!(song.sounds[0].choice, SoundChoice::Guitar);
+    // Through the document: a version 1 chain is migrated, the current one (here: empty,
+    // the amp removed) stays.
+    let id = |t: usize| score.tracks[t].id;
+    let mut old = score.clone();
+    old.mixer = model::Mixer {
+        chains: vec![(
+            Some(id(guitar)),
+            vec![model::InsertSpec {
+                plugin_key: "clap:reverb:1".into(),
+                name: "Reverb".into(),
+                bypass: false,
+                state: None,
+                amp: None,
+            }],
+        )],
+        legacy_chains: vec![Some(id(guitar))],
+        ..model::Mixer::default()
+    };
+    old.mixer.chains.push((Some(id(bass)), Vec::new()));
+    let mut song = saved::from_mixer(&old, &|_| None).unwrap();
+    assert_eq!(song.amp_chains, [bass]);
+    saved::migrate_amps(&old, &mut song);
+    assert_eq!(amps(&song, guitar), [Some(amp::Preset::Crunch), None]);
+    assert!(
+        amps(&song, bass).is_empty(),
+        "the bass's amp was removed: it stays so"
+    );
+}
+
+/// The amp's settings go into the song as structured values and come back the same.
+#[test]
+fn amp_settings_round_trip_through_the_song() {
+    let score = engine::demo::score();
+    let settings = crate::AmpSettings {
+        preset: amp::Preset::HighGain,
+        controls: amp::Controls {
+            gain: 9.0,
+            volume_db: -6.5,
+            bass: 3.0,
+            middle: 8.0,
+            treble: 4.5,
+        },
+    };
+    let song = SavedSong {
+        inserts: vec![SavedInsert {
+            track: 1,
+            name: crate::AMP_NAME.into(),
+            key: crate::AMP_KEY.into(),
+            bypass: true,
+            state: None,
+            amp: Some(settings),
+        }],
+        amp_chains: (0..score.tracks.len()).chain([audio::MASTER]).collect(),
+        ..SavedSong::default()
+    };
+    let (mixer, blobs) = saved::to_mixer(&score, &song);
+    assert!(blobs.is_empty(), "no blob: the settings are values");
+    let spec = mixer.chain(Some(score.tracks[1].id))[0]
+        .amp
+        .clone()
+        .unwrap();
+    assert_eq!(spec.gain, 9.0);
+    assert_eq!(spec.preset, "high-gain");
+    // Every channel has its chain, the empty ones too.
+    assert_eq!(mixer.chains.len(), score.tracks.len() + 1);
+    let mut with = score.clone();
+    with.mixer = mixer;
+    assert_eq!(
+        saved::from_mixer(&with, &|_| None).unwrap().inserts,
+        song.inserts
+    );
 }

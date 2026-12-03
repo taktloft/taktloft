@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The mixer's insert rack (add with +, bypass with the power button, remove, move by
-// dragging), the DI/Amp switch in the mixer and the inspector, and the track overview panel
+// dragging), the built-in amp as the guitar's first insert and its settings panel, and the
+// track overview panel
 // (where tracks play, a click moves the cursor, mute and volume). Starts its own
 // `tools/devserver` with the CLAP test plugin (`tools/testplugin`) in a plugin folder of its
 // own. Needs a SoundFont (the player loads plugins only with one).
@@ -66,63 +67,120 @@ const json = (path) => page.evaluate((p) => fetch(p).then((r) => r.json()), path
 // ---- The insert rack ---------------------------------------------------------------------
 const strip = (track) => page.locator(`.channel-strip[data-track="${track}"]`);
 const rack = strip(0).locator(".insert-rack");
-check("each strip has an insert rack", (await page.locator(".channel-strip .insert-rack").count()) === 5);
+const slots = (track) => page.evaluate((t) => document.querySelectorAll(`.channel-strip[data-track="${t}"] .rack-slot`).length, track);
+const strips = await page.locator(".channel-strip").count();
+// The mixer shows as many strips as fit (#352): each of them has a rack.
+check("each strip has an insert rack", strips > 0 && (await page.locator(".channel-strip .insert-rack").count()) === strips, strips);
+
+// ---- The amp: the guitar's first insert (#382) ------------------------------------------------
+let inserts = await json("api/inserts");
+const amp0 = inserts.tracks[0][0];
+check("the demo guitar's rack starts with the amp", (await rack.locator(".rack-name").first().textContent()) === "Taktloft Amp");
+check("the player has it, with the preset's settings", amp0?.format === "built-in" && amp0.amp?.preset === "crunch" && amp0.amp.gain === amp0.amp.defaults.gain, amp0);
+const sounds = await json("api/sounds");
+check("the guitar plays its DI into it", sounds.tracks[0].plays === "guitar" && sounds.tracks[0].amp === undefined, sounds.tracks[0]);
+check("the DI/Amp switch is gone", (await page.locator(".amp-switch").count()) === 0);
+
+await rack.locator(".rack-name").first().click();
+await page.waitForSelector(".amp-panel .amp-knob");
+check("its name opens the amp's settings", (await page.locator(".amp-panel .knob[role=slider]").count()) === 5);
+check("the panel shows the preset", (await page.locator(".amp-panel select").inputValue()) === "crunch");
+const gainKnob = page.locator('.amp-panel [data-knob="gain"] .knob');
+const ampOf = async () => (await json("api/inserts")).tracks[0][0].amp;
+const gain = (await ampOf()).gain;
+await gainKnob.focus();
+await gainKnob.press("ArrowUp");
+await page.waitForFunction((g) => fetch("api/inserts").then((r) => r.json()).then((s) => s.tracks[0][0].amp.gain !== g), gain).catch(() => {});
+check("an arrow key turns Gain up", (await ampOf()).gain === gain + 0.5, await ampOf());
+check("the knob shows its value", (await page.locator('.amp-panel [data-knob="gain"] .amp-knob-value').textContent()) === (gain + 0.5).toFixed(1));
+await gainKnob.press("End");
+await page.waitForTimeout(300);
+check("End turns it all the way up", (await ampOf()).gain === 10);
+await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+await page.waitForFunction((g) => fetch("api/inserts").then((r) => r.json()).then((s) => s.tracks[0][0].amp.gain === g), gain + 0.5).catch(() => {});
+check("undo takes one step back", (await ampOf()).gain === gain + 0.5, await ampOf());
+await page.waitForFunction((g) => document.querySelector('.amp-panel [data-knob="gain"] .amp-knob-value')?.textContent === g, (gain + 0.5).toFixed(1)).catch(() => {});
+check("and the panel follows", (await page.locator('.amp-panel [data-knob="gain"] .amp-knob-value').textContent()) === (gain + 0.5).toFixed(1));
+await gainKnob.dblclick();
+await page.waitForTimeout(300);
+check("a double-click goes back to the preset's value", (await ampOf()).gain === gain);
+
+// A drag: the amp follows; letting go is one undo step from where it started.
+const treble = (await ampOf()).treble;
+const box = await page.locator('.amp-panel [data-knob="treble"] .knob').boundingBox();
+await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+await page.mouse.down();
+for (let y = 1; y <= 5; y++) await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2 - y * 10);
+await page.mouse.up();
+await page.waitForTimeout(400);
+const dragged = (await ampOf()).treble;
+check("dragging a knob up turns it up", dragged > treble, { treble, dragged });
+await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+await page.waitForTimeout(400);
+check("undo takes the whole drag back", (await ampOf()).treble === treble, await ampOf());
+
+await page.locator(".amp-panel select").selectOption("clean");
+await page.waitForTimeout(400);
+let amp = await ampOf();
+check("another preset sets its own knobs", amp.preset === "clean" && amp.gain === amp.defaults.gain && amp.gain !== gain, amp);
+await page.evaluate(() => window.taktloft.editorApi.run("undo"));
+await page.waitForTimeout(400);
+check("undo brings the preset back", (await ampOf()).preset === "crunch");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+check("Escape closes the panel", (await page.locator(".amp-panel").count()) === 0);
+
+await rack.locator(".rack-power").first().click();
+await page.waitForFunction(() => document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
+check("the power button bypasses the amp", (await json("api/inserts")).tracks[0][0].bypass === true);
+await rack.locator(".rack-power").first().click();
+await page.waitForFunction(() => !document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
+await rack.locator(".rack-slot").first().hover();
+await rack.locator(".rack-remove").first().click();
+await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 0);
+check("× removes the amp", (await json("api/inserts")).tracks[0].length === 0);
+await rack.locator(".rack-add").click();
+await page.waitForFunction(() => document.querySelector(".insert-popover .picker-item") !== null, null, { timeout: 15000 });
+check("the amp is first in the + list", (await page.locator(".insert-popover .picker-name").first().textContent()) === "Taktloft Amp");
+await page.locator(".insert-popover .picker-search").fill("taktloft amp");
+await page.locator(".insert-popover .picker-search").press("Enter");
+await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1, null, { timeout: 15000 });
+amp = (await json("api/inserts")).tracks[0][0];
+check("+ adds it again, with the track's preset", amp?.amp?.preset === "crunch", amp);
+
+// ---- Plugins ----------------------------------------------------------------------------------
 await rack.locator(".rack-add").click();
 await page.waitForSelector(".insert-popover .picker-search");
 await page.waitForFunction(() => document.querySelector(".insert-popover .picker-item") !== null, null, { timeout: 15000 });
 check("+ opens the plugin search", await page.locator(".insert-popover .picker-item").first().isVisible());
 await page.locator(".insert-popover .picker-search").fill("test gain");
 await page.locator(".insert-popover .picker-search").press("Enter");
-await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1, null, { timeout: 15000 });
-check("Enter adds the plugin and the popover closes", (await page.locator(".insert-popover").count()) === 0);
-check("the rack shows it", (await rack.locator(".rack-name").first().textContent()) === "Taktloft Test Gain");
-let inserts = await json("api/inserts");
-check("the player has it on track 1", inserts.tracks[0].length === 1 && inserts.tracks[0][0].name === "Taktloft Test Gain", inserts.tracks[0]);
-
-await rack.locator(".rack-power").first().click();
-await page.waitForFunction(() => document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
-inserts = await json("api/inserts");
-check("the power button bypasses it", inserts.tracks[0][0].bypass === true);
-await rack.locator(".rack-power").first().click();
-await page.waitForFunction(() => !document.querySelector('.channel-strip[data-track="0"] .rack-slot')?.classList.contains("bypassed"));
-
-// A second one, then drag the second onto the first.
-await rack.locator(".rack-add").click();
-await page.waitForFunction(() => document.querySelector(".insert-popover .picker-item") !== null, null, { timeout: 15000 });
-await page.locator(".insert-popover .picker-item").first().click();
 await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 2, null, { timeout: 15000 });
+check("Enter adds the plugin and the popover closes", (await page.locator(".insert-popover").count()) === 0);
+check("the rack shows it after the amp", (await rack.locator(".rack-name").nth(1).textContent()) === "Taktloft Test Gain");
+inserts = await json("api/inserts");
+check("the player has it on track 1", inserts.tracks[0].length === 2 && inserts.tracks[0][1].name === "Taktloft Test Gain", inserts.tracks[0]);
+
+await rack.locator(".rack-power").nth(1).click();
+await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot')[1]?.classList.contains("bypassed"));
+inserts = await json("api/inserts");
+check("the power button bypasses it", inserts.tracks[0][1].bypass === true);
+await rack.locator(".rack-power").nth(1).click();
+await page.waitForFunction(() => !document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot')[1]?.classList.contains("bypassed"));
+
+// Drag the plugin above the amp.
 const before = (await json("api/inserts")).tracks[0].map((i) => i.id);
 await rack.locator(".rack-slot").nth(1).dragTo(rack.locator(".rack-slot").nth(0));
 await page.waitForTimeout(500);
 const after = (await json("api/inserts")).tracks[0].map((i) => i.id);
-check("dragging a row moves the plugin", after.join() === [before[1], before[0]].join(), { before, after });
+check("dragging a row moves the insert", after.join() === [before[1], before[0]].join(), { before, after });
 await rack.locator(".rack-slot").first().hover();
 await rack.locator(".rack-remove").first().click();
 await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1);
 check("× removes it", (await json("api/inserts")).tracks[0].length === 1);
 check("the master has a rack too", (await page.locator(".master-strip .insert-rack .rack-add").count()) === 1);
-
-// ---- DI / Amp ------------------------------------------------------------------------------
-const sounds = await json("api/sounds");
-const bass = sounds.tracks.findIndex((t, i) => i === 2);
-const drums = sounds.tracks.findIndex((t) => t.options.includes("kit") || !t.options.includes("guitar"));
-check("guitar and bass strips have the switch", (await strip(0).locator(".amp-switch").count()) === 1 && (await strip(bass).locator(".amp-switch").count()) === 1);
-check("the drum strip has none", (await strip(drums).locator(".amp-switch").count()) === 0);
-check("the bass plays the simulated bass with its amp", sounds.tracks[bass].plays === "guitar" && sounds.tracks[bass].amp === "bass", sounds.tracks[bass]);
-check("Amp is lit", (await strip(bass).locator(".amp-switch-amp").getAttribute("aria-pressed")) === "true");
-await strip(bass).locator(".amp-switch-di").click();
-await page.waitForFunction((t) => document.querySelector(`.channel-strip[data-track="${t}"] .amp-switch-di`)?.getAttribute("aria-pressed") === "true", bass);
-let state = await json("api/sounds");
-check("DI makes the track play its clean DI", state.tracks[bass].plays === "guitar-clean" && state.tracks[bass].choice === "guitar-clean", state.tracks[bass]);
-await page.evaluate((t) => window.taktloft.app.actions.selectTrack(t), bass);
-await page.waitForSelector("fieldset.sound .amp-switch");
-check("the inspector shows the same switch", (await page.locator("fieldset.sound .amp-switch-di").getAttribute("aria-pressed")) === "true");
-check("and says how to use an amp plugin", (await page.locator("fieldset.sound").innerText()).includes("Neural Amp Modeler"));
-await page.locator("fieldset.sound .amp-switch-amp").click();
-await page.waitForFunction((t) => document.querySelector(`.channel-strip[data-track="${t}"] .amp-switch-amp`)?.getAttribute("aria-pressed") === "true", bass);
-state = await json("api/sounds");
-check("Amp from the inspector, and the mixer follows", state.tracks[bass].plays === "guitar");
 check("the song now has unsaved changes", (await json("api/song")).dirty === true);
+void slots;
 
 // ---- The track overview ----------------------------------------------------------------------
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();
@@ -144,9 +202,9 @@ const at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("a click puts the cursor on that track and bar", at?.track === 3 && at?.bar === 9, at);
 check("the cursor's bar is outlined", (await page.locator(".ov-cursor").count()) === 1);
 await page.locator('.ov-track[data-track="1"] .mix-toggle.mute').click();
-await page.waitForTimeout(300);
+await page.waitForFunction(() => fetch("api/mixer").then((r) => r.json()).then((m) => m.tracks[1].mute), null, { timeout: 3000 }).catch(() => {});
 let mixer = await json("api/mixer");
-check("M mutes the track", mixer.tracks[1].mute === true);
+check("M mutes the track", mixer.tracks[1].mute === true, { mixer: mixer.tracks[1], pressed: await page.locator('.ov-track[data-track="1"] .mix-toggle.mute').getAttribute("aria-pressed") });
 check("a click on a drum bar leaves the overview in front", await page.locator(".overview .ov-track").first().isVisible());
 await page.locator(".dv-tab", { hasText: "Mixer" }).click();
 check("the mixer's M follows", (await strip(1).locator(".mix-toggle.mute").getAttribute("aria-pressed")) === "true");

@@ -18,13 +18,16 @@
 //! instrument, or an instrument plugin if the user chose one ([`sounds`]); a last track plays
 //! the metronome and the count-in on wood blocks.
 //!
-//! The guitar's DI plays through the built-in amp (`crates/amp`, ADR 0005) that the track's
-//! sound calls for: [`amp::preset_for`] picks clean, crunch, high gain or bass from the amp
-//! and pedals in the file's effect chain, else from the General MIDI program; acoustic and
-//! nylon guitars stay as they are. The amp runs inside [`guitar::GuitarInstrument`] on the
-//! mono DI (so the track's insert slots stay free for plugins), and the cabinet's latency is
-//! cancelled by starting the track's guitar events that many frames early; every track keeps
-//! its place in time without delaying the others. [`Settings::no_amp_tracks`] turns it off.
+//! The guitar engine is the guitar's instrument and plays its DI ("Taktloft Guitar DI"). The
+//! built-in amp (`crates/amp`, ADR 0005) is an insert of the track, "Taktloft Amp"
+//! ([`ampinsert`], issue #382), with a preset and Gain, Volume, Bass, Middle and Treble: a
+//! guitar track gets it as its first insert when the song has no chain for it, with the
+//! preset [`amp::preset_for`] picks from the amp and pedals in the file's effect chain, else
+//! from the General MIDI program; acoustic and nylon guitars get none. The amps' latency is
+//! cancelled by starting the track's guitar events that many frames early
+//! ([`Inserts::latency`]); every track keeps its place in time without delaying the others.
+//! Offline renders ([`render`]) put the same amp in unless [`Settings::no_amp_tracks`] says
+//! not to.
 //!
 //! Plugin inserts (VST3 and CLAP effects on a track or the master) are kept by the player
 //! like the mixer: they belong to the open song and survive every play and graph rebuild
@@ -38,6 +41,7 @@
 //! belongs to the song, not to a play: it starts from the file ([`initial_mix`]), is changed
 //! live through [`Player::set_mix`], and survives every re-compile and graph rebuild.
 
+mod ampinsert;
 mod catalog;
 pub mod guitar;
 mod inserts;
@@ -47,6 +51,7 @@ pub mod saved;
 mod session;
 mod sounds;
 
+pub use ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
 pub use catalog::{Catalog, PATH_VARIABLE, key as plugin_key};
 pub use inserts::{InsertView, Inserts, InstrumentView};
 pub use mix::{
@@ -69,8 +74,8 @@ use std::time::Instant;
 
 use audio::{
     Automation, Control, ControlKind, Engine, Graph, Knot as AutomationKnot,
-    Lane as AutomationLane, MASTER, Mixer, NewInstrument, Note, Output, OutputRequest, Param,
-    Processor, Sequence, Track,
+    Lane as AutomationLane, Mixer, NewInstrument, Note, Output, OutputRequest, Param, Processor,
+    Sequence, Track,
 };
 use model::Score;
 use playback::automation::{Target as AutomationTarget, window};
@@ -78,7 +83,7 @@ use playback::{Click, Cursor, Performance};
 use synth::{ChannelProgram, SoundFont, SoundFontInstrument};
 use timing::Rational;
 
-use crate::guitar::{GUITAR_GAIN, GuitarInstrument, amp_gain};
+use crate::guitar::{GUITAR_GAIN, GuitarInstrument};
 use crate::sounds::{Available, resolve};
 
 /// The sample rate plugins are loaded at while there is no audio device.
@@ -152,7 +157,7 @@ pub struct AudioStats {
     pub errors: Vec<&'static str>,
 }
 
-pub use audio::StatsSnapshot;
+pub use audio::{MASTER, StatsSnapshot};
 
 /// How to play.
 #[derive(Clone, Debug, PartialEq)]
@@ -167,7 +172,8 @@ pub struct Settings {
     /// Tracks (indices into the score's tracks) that play on the SoundFont although they are
     /// guitars or basses: the way back if the guitar engine doesn't suit a track.
     pub soundfont_tracks: Vec<usize>,
-    /// Guitar and bass tracks that play the guitar engine's DI without the built-in amp.
+    /// Guitar and bass tracks that an offline render ([`render`]) plays without the built-in
+    /// amp insert (the player's own tracks have the amps their chains have).
     pub no_amp_tracks: Vec<usize>,
     /// What each track plays on, by track; tracks beyond the list (or left at
     /// [`SoundChoice::Auto`]) get what the player picks.
@@ -199,9 +205,8 @@ enum Sound {
         program: u8,
         drums: bool,
     },
-    /// The guitar engine, for guitars and basses, with the amp preset the track's sound calls
-    /// for (none: the clean DI).
-    Guitar(::guitar::Setup, Option<amp::Preset>),
+    /// The guitar engine's DI, for guitars and basses (the amp is an insert).
+    Guitar(::guitar::Setup),
     /// The Taktloft Rock Kit ([`sampler::KitInstrument`]), for drum tracks; kit keys.
     Kit,
     /// The instrument plugin loaded for the track ([`Inserts::load_instrument`]).
@@ -818,14 +823,16 @@ impl Player {
     }
 
     /// What the running graph's tracks play on, as text for reports: e.g. `16 guitar engine
-    /// (8 high-gain, 4 crunch, 4 clean DI), 2 SoundFont`. The metronome isn't counted.
+    /// (8 high-gain, 4 crunch, 4 clean DI), 2 SoundFont`; a guitar is named by the first amp
+    /// insert of its chain. The metronome isn't counted.
     pub fn instruments_summary(&self) -> String {
         let mut amps: Vec<(String, usize)> = Vec::new();
         let (mut guitars, mut soundfont, mut kits, mut plugins) = (0, 0, 0, 0);
-        for sound in &self.instruments {
+        for (track, sound) in self.instruments.iter().enumerate() {
             match sound {
-                Sound::Guitar(_, preset) => {
+                Sound::Guitar(_) => {
                     guitars += 1;
+                    let preset = self.inserts.amps(track).first().map(|(_, s)| s.preset);
                     let name = preset.map_or_else(
                         || "clean DI".to_string(),
                         |p| match p {
@@ -949,6 +956,42 @@ impl Player {
             .inserts
             .load(track, index, info, rate)
             .map_err(Error::Plugin)?;
+        self.place(track, index, insert)
+    }
+
+    /// Puts the built-in amp with `settings` at `index` of the chain of `track` (as
+    /// [`Player::add_insert`]). Returns the insert's id.
+    pub fn add_amp(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        index: usize,
+        settings: AmpSettings,
+    ) -> Result<u64, Error> {
+        if track != MASTER && track >= tracks {
+            return Err(Error::Plugin(format!("the song has no track {track}")));
+        }
+        self.reclaim();
+        let rate = self.plugin_rate()?;
+        if self.engine.is_none() && self.inserts.rate().is_some_and(|r| r != rate) {
+            self.inserts.reload(rate);
+        }
+        let insert = self
+            .inserts
+            .load_amp(track, index, settings, rate)
+            .map_err(Error::Plugin)?;
+        self.place(track, index, insert)
+    }
+
+    /// Gives the built-in amp `id` new settings: heard at once while the music plays,
+    /// smoothed, without rebuilding anything.
+    pub fn set_amp(&mut self, id: u64, settings: AmpSettings) -> Result<(), Error> {
+        self.reclaim();
+        self.inserts.set_amp(id, settings).map_err(Error::Plugin)
+    }
+
+    /// Puts a loaded insert into the running graph, or parks it.
+    fn place(&mut self, track: usize, index: usize, insert: audio::Insert) -> Result<u64, Error> {
         let id = insert.id;
         match &mut self.engine {
             Some(engine) => {
@@ -961,6 +1004,15 @@ impl Player {
             None => self.inserts.park(insert),
         }
         Ok(id)
+    }
+
+    /// Each track's lead in frames: its instrument's latency and its amps'.
+    fn leads(&self) -> Vec<usize> {
+        self.latencies
+            .iter()
+            .enumerate()
+            .map(|(track, l)| l + self.inserts.latency(track))
+            .collect()
     }
 
     /// Takes insert `id` out of the song; its plugin is shut down (when the audio thread has
@@ -1148,7 +1200,7 @@ impl Player {
             self.start_engine(&plan.instruments)?;
         }
         let started = Instant::now();
-        let sequences = plan.sequences(score, self.sample_rate, &self.latencies);
+        let sequences = plan.sequences(score, self.sample_rate, &self.leads());
         let automation = plan.automation(self.sample_rate);
         self.times.sequences = started.elapsed();
         // A running graph takes the mixer as it is now (a play may come with a new one).
@@ -1227,6 +1279,9 @@ impl Player {
             return Ok(Recued::No);
         };
         let rate = self.sample_rate;
+        let amp_leads: Vec<usize> = (0..self.latencies.len())
+            .map(|track| self.inserts.latency(track))
+            .collect();
         let started = std::time::Instant::now();
         let now = engine.position() as f64 / rate;
         let current = match &self.next {
@@ -1288,7 +1343,12 @@ impl Player {
                 swapped = Some((instruments, latencies));
             }
             let latencies = swapped.as_ref().map_or(&self.latencies, |(_, l)| l);
-            let sequences = plan.sequences(score, rate, latencies);
+            let leads: Vec<usize> = latencies
+                .iter()
+                .enumerate()
+                .map(|(i, l)| l + amp_leads.get(i).copied().unwrap_or(0))
+                .collect();
+            let sequences = plan.sequences(score, rate, &leads);
             let automation = plan.automation(rate);
             let cost = started.elapsed().as_secs_f64();
             self.recue_cost = cost.max(0.5 * self.recue_cost + 0.5 * cost);
@@ -1420,18 +1480,6 @@ fn mixer_for(mix: &MixState, tracks: usize) -> Arc<Mixer> {
 
 /// The graph's tracks: one per score track, then the metronome; and each track's latency in
 /// frames.
-/// The guitar engine for one track, with the amp `preset` names, and the track's gain.
-fn guitar_instrument(
-    setup: &::guitar::Setup,
-    preset: Option<amp::Preset>,
-    sample_rate: u32,
-) -> (GuitarInstrument, f32) {
-    // An amp that can't be built (a rate it doesn't support) leaves the DI clean.
-    let amp = preset.and_then(|p| amp::BuiltinAmp::new(p, sample_rate).ok());
-    let gain = amp.as_ref().map_or(GUITAR_GAIN, |a| amp_gain(a.preset()));
-    (GuitarInstrument::with_amp(setup, sample_rate, amp), gain)
-}
-
 fn tracks(
     font: &Arc<SoundFont>,
     kit: Option<&Arc<sampler::Kit>>,
@@ -1467,13 +1515,12 @@ fn build_track(
     mut plugin: impl FnMut(usize) -> Option<Box<dyn Processor>>,
 ) -> Result<(Track, usize), Error> {
     {
-        let mut latency = 0;
+        let latency = 0;
         let (instrument, gain): (Box<dyn Processor>, f32) = match sound {
-            Sound::Guitar(setup, preset) => {
-                let (instrument, gain) = guitar_instrument(setup, *preset, sample_rate);
-                latency = instrument.latency();
-                (Box::new(instrument), gain)
-            }
+            Sound::Guitar(setup) => (
+                Box::new(GuitarInstrument::new(setup, sample_rate)),
+                GUITAR_GAIN,
+            ),
             &Sound::SoundFont { program, drums } => {
                 // Melodic tracks get their program on the effect channels too, which notes
                 // with bends play on.

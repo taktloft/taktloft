@@ -573,7 +573,9 @@ licence file before shipping. Sources:
   source fetched from the release asset `kit-rock-1`.
 - **Built-in amp:** our own DSP amp (tube stage and tone stack after Guitarix and Yeh/Smith) in
   clean, crunch, high-gain and bass presets, chosen from the file's RSE amp; cabinets: a CC0 4x12
-  and Guitarix's (GPL-2.0-or-later). NAM's C++ core for captures (ADR 0005).
+  and Guitarix's (GPL-2.0-or-later). NAM's C++ core for captures (ADR 0005). The amp is an
+  insert ("Taktloft Amp") with Gain, Volume, Bass, Middle and Treble; the guitar engine plays
+  the DI (owner's decision in #339, built in #382; ADR 0005, ADR 0007).
 
 **Content policy:**
 - More drum kits as downloads (DRSKit, CrocellKit, Naked Drums: CC-BY-4.0; Karoryfer: CC0).

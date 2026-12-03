@@ -132,12 +132,9 @@ The **Mixer** panel (**View** menu, or <kbd>F8</kbd>) is a mixing desk along the
 window: one channel strip per track, and the **Master** strip on the right, laid out like the
 console of a DAW such as Studio One. From top to bottom, a strip has:
 
-- For a guitar or bass track, **DI | Amp**: **Amp** plays the track through Taktloft's amp
-  simulation, **DI** plays the plain guitar or bass, as from a DI box, so that an amp plugin in
-  the inserts can shape it ([Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam)).
-  Switching while the song plays changes the sound at once; the music goes on without a break.
-- The **Inserts** rack: the track's plugin effects in the order they run (see [Add
-  plugins](#add-plugins-effects)). **+** adds one.
+- The **Inserts** rack: the track's effects in the order they run (see [Add
+  plugins](#add-plugins-effects)). **+** adds one. For a guitar or bass the first is its amp,
+  **Taktloft Amp** ([The amp](#the-amp)).
 - The **pan** knob, from far left to far right. Drag it up or down, or focus it and use the
   arrow keys (5 % a step, <kbd>Shift</kbd> for 1 %); <kbd>Delete</kbd> or a double-click
   centres it.
@@ -235,12 +232,43 @@ Taktloft, or set `CLAP_PATH` for CLAP.
   ([Choose a sound for a track](/how-to/choose-a-sound/)).
 :::
 
+## The amp
+
+A guitar or bass track plays Taktloft's simulated instrument as a plain DI signal, as from a
+DI box, into its **Inserts**, and the first insert is its amp: **Taktloft Amp**, Taktloft's
+amp and cabinet simulation, with the preset the track's Guitar Pro sound calls for (clean,
+crunch, high gain or bass). Acoustic and nylon-string guitars have none. The amp is an insert
+like any plugin: the power button turns it off, **×** removes it, you can drag it to another
+place, and **+** adds it again (it is first in the list, under the vendor *Taktloft*), also to
+other tracks or the master. It counts toward the eight inserts of a track.
+
+Click **Taktloft Amp** in the rack (or **Window** in the **⋯** list) to open its settings
+beside the rack:
+
+- **Preset**: clean, crunch, high gain or bass. Choosing one sets all knobs to its values.
+- **Gain**: how hard the amp is driven, from 0 to 10; more gain, more distortion.
+- **Volume**: the amp's output level, from −24 to +12 dB.
+- **Bass**, **Middle** and **Treble**: the amp's tone controls, from 0 to 10.
+
+Each knob shows its value. Drag a knob up or down (<kbd>Shift</kbd> for fine steps), or focus
+it with <kbd>Tab</kbd> and use the arrow keys (half a step on a dial, 1 dB on Volume;
+<kbd>Shift</kbd> for a tenth of that), <kbd>Page&nbsp;up</kbd> and <kbd>Page&nbsp;down</kbd> for five
+steps, <kbd>Home</kbd> and <kbd>End</kbd> for the lowest and highest setting. A double-click or
+<kbd>Delete</kbd> puts a knob back to the preset's value. Changes are heard at once, also
+while the song plays, without a break in the music, and each change is one step that
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back (a drag is one step). <kbd>Esc</kbd> closes the
+settings. The amp and its settings are saved in the song.
+
+Songs saved before the amp became an insert open with the sound they had: a track that played
+the guitar with amp gets **Taktloft Amp**, one that played the clean guitar gets none.
+
 ## Sound
 
 Guitar and bass tracks play with Taktloft's own guitar sound: every string is modelled, and
 the pickup follows the one stored in the Guitar Pro file. Electric guitars and basses then
-play through a built-in amp with a speaker cabinet, chosen from the sound stored in the file
-(its amp and pedals, or else the instrument): clean, crunch, high gain or bass. A distorted
+play through a built-in amp with a speaker cabinet, **Taktloft Amp** ([The amp](#the-amp)), set
+from the sound stored in the file (its amp and pedals, or else the instrument): clean, crunch,
+high gain or bass. A distorted
 part therefore sounds distorted, and a clean one stays clean. Acoustic and nylon-string
 guitars play without an amp. Drum tracks play the *Taktloft Rock Kit*, a sampled acoustic rock
 kit with several strengths and alternating hits for each drum, so a fast roll doesn't repeat

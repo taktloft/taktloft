@@ -131,13 +131,10 @@ Der Bereich **Mischpult** (Menü **Ansicht** oder <kbd>F8</kbd>) ist ein Mischpu
 Fensterrand: ein Kanalzug pro Spur und rechts der **Master**, aufgebaut wie die Konsole einer
 DAW wie Studio One. Von oben nach unten hat ein Kanalzug:
 
-- Bei einer Gitarren- oder Bassspur **DI | Amp**: **Amp** spielt die Spur durch Taktlofts
-  Amp-Simulation, **DI** spielt die reine Gitarre oder den reinen Bass wie aus einer DI-Box,
-  damit ein Amp-Plugin in den Inserts ihn formen kann ([Ein eigenes Amp-Plugin
-  verwenden](/de/how-to/choose-a-sound/)). Wechselst du beim Abspielen, ändert sich der Klang
-  sofort; die Musik spielt ohne Unterbrechung weiter.
-- Das **Inserts**-Rack: die Plugin-Effekte der Spur in der Reihenfolge, in der sie laufen
-  (siehe [Plugins hinzufügen](#plugins-effekte-hinzufügen)). **+** fügt eines hinzu.
+- Das **Inserts**-Rack: die Effekte der Spur in der Reihenfolge, in der sie laufen (siehe
+  [Plugins hinzufügen](#plugins-effekte-hinzufügen)). **+** fügt einen hinzu. Bei einer Gitarre
+  oder einem Bass ist der erste ihr Verstärker, **Taktloft Amp** ([Der
+  Verstärker](#der-verstärker)).
 - Den **Pan**-Drehregler, von ganz links bis ganz rechts. Zieh ihn nach oben oder unten, oder
   fokussiere ihn und nimm die Pfeiltasten (5 % pro Schritt, mit <kbd>Umschalt</kbd> 1 %);
   <kbd>Entf</kbd> oder ein Doppelklick stellt ihn in die Mitte.
@@ -240,12 +237,45 @@ hast. Für weitere Ordner nimm sie (getrennt wie bei `PATH`) in die Umgebungsvar
 - Angeboten werden nur Effekte; Synthesizer und Sampler lassen sich nicht einfügen.
 :::
 
+## Der Verstärker
+
+Eine Gitarren- oder Bassspur spielt Taktlofts simuliertes Instrument als reines DI-Signal, wie
+aus einer DI-Box, in ihre **Inserts**, und der erste Insert ist ihr Verstärker: **Taktloft
+Amp**, Taktlofts Simulation von Verstärker und Lautsprecherbox, mit dem Preset, das der
+Guitar-Pro-Klang der Spur verlangt (clean, Crunch, High Gain oder Bass). Akustik- und
+Nylongitarren haben keinen. Der Verstärker ist ein Insert wie jedes Plugin: Der Einschaltknopf
+schaltet ihn aus, **×** entfernt ihn, du kannst ihn an eine andere Stelle ziehen, und **+**
+fügt ihn wieder hinzu (er steht als Erster in der Liste, unter dem Hersteller *Taktloft*), auch
+auf anderen Spuren oder dem Master. Er zählt zu den acht Inserts einer Spur.
+
+Ein Klick auf **Taktloft Amp** im Rack (oder **Fenster** in der Liste unter **⋯**) öffnet seine
+Einstellungen neben dem Rack:
+
+- **Preset**: clean, Crunch, High Gain oder Bass. Ein Preset stellt alle Regler auf seine Werte.
+- **Gain**: wie stark der Verstärker angefahren wird, von 0 bis 10; mehr Gain, mehr Verzerrung.
+- **Lautstärke**: der Ausgangspegel des Verstärkers, von −24 bis +12 dB.
+- **Bässe**, **Mitten** und **Höhen**: die Klangregler des Verstärkers, von 0 bis 10.
+
+Jeder Regler zeigt seinen Wert. Zieh einen Regler nach oben oder unten (<kbd>Umschalt</kbd> für
+feine Schritte), oder fokussiere ihn mit <kbd>Tab</kbd> und nimm die Pfeiltasten (ein halber
+Schritt auf der Skala, 1 dB bei der Lautstärke; mit <kbd>Umschalt</kbd> ein Zehntel davon),
+<kbd>Bild&nbsp;auf</kbd> und <kbd>Bild&nbsp;ab</kbd> für fünf Schritte, <kbd>Pos1</kbd> und
+<kbd>Ende</kbd> für die kleinste und größte Einstellung. Ein Doppelklick oder <kbd>Entf</kbd>
+setzt einen Regler auf den Wert des Presets zurück. Änderungen sind sofort zu hören, auch
+während der Song spielt, ohne Unterbrechung der Musik, und jede Änderung ist ein Schritt, den
+<kbd>Strg</kbd>+<kbd>Z</kbd> zurücknimmt (ein Ziehen ist ein Schritt). <kbd>Esc</kbd> schließt
+die Einstellungen. Der Verstärker und seine Einstellungen werden mit dem Song gespeichert.
+
+Songs, die gespeichert wurden, bevor der Verstärker ein Insert war, öffnen mit ihrem bisherigen
+Klang: Eine Spur, die die Gitarre mit Verstärker spielte, bekommt **Taktloft Amp**, eine, die
+die cleane Gitarre spielte, keinen.
+
 ## Klang
 
 Gitarren- und Bassspuren spielen mit Taktlofts eigenem Gitarrenklang: Jede Saite wird
 nachgebildet, und der Tonabnehmer folgt dem in der Guitar-Pro-Datei gespeicherten. E-Gitarren und
-E-Bässe spielen dann durch einen eingebauten Verstärker mit Lautsprecherbox, ausgewählt nach
-dem in der Datei gespeicherten Klang (Verstärker und Effektpedale, sonst das Instrument):
+E-Bässe spielen dann durch einen eingebauten Verstärker mit Lautsprecherbox, **Taktloft Amp**
+([Der Verstärker](#der-verstärker)), eingestellt nach dem in der Datei gespeicherten Klang (Verstärker und Effektpedale, sonst das Instrument):
 clean, Crunch, High Gain oder Bass. Eine verzerrte Stimme klingt also verzerrt, eine saubere
 bleibt sauber. Akustik- und Nylongitarren spielen ohne Verstärker. Schlagzeugspuren spielen das *Taktloft Rock
 Kit*, ein gesampeltes akustisches Rock-Schlagzeug mit mehreren Anschlagstärken und

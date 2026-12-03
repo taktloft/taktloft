@@ -204,6 +204,22 @@ fn sync_song(state: &AppState) {
     let _ = with_workspace(state, |ws| ws.take_player_changes(&changed));
 }
 
+/// An undo or redo changed the song's mixer (an amp's settings, #382): the player's amps
+/// take the song's settings.
+fn sync_amps(state: &AppState) {
+    let score = with_engine(state, |engine| {
+        engine
+            .take_mixer_changed()
+            .then(|| engine.document().score().clone())
+    });
+    if let Ok(Some(score)) = score
+        && let Ok(mut session) = state.player.lock()
+    {
+        session.sync_amps(&score);
+    }
+    sync_song(state);
+}
+
 #[tauri::command]
 fn config(state: State<'_, AppState>) -> Config {
     Config {
@@ -685,6 +701,7 @@ fn edit(
     let response = with_engine(&state, |engine| engine.edit(bytes))?
         .map(Response::new)
         .map_err(|e| e.to_string())?;
+    sync_amps(&state);
     if state.playing.load(Ordering::Relaxed) {
         cue_edit(app, state.latest_edit.fetch_add(1, Ordering::SeqCst) + 1);
     }
@@ -1170,15 +1187,30 @@ fn insert_add(
 }
 
 /// Changes one insert (`action`: `remove`, `move` to `to`, `bypass` to `on`, `editor`
-/// opening or closing its window with `on`). Returns the inserts as `inserts` does.
+/// opening or closing its window with `on`, `amp` setting the built-in amp's `preset` and
+/// knobs, see `amp_change`). Returns the inserts as `inserts` does.
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
 fn insert_change(
     state: State<'_, AppState>,
     id: u64,
     action: String,
     to: Option<usize>,
     on: Option<bool>,
+    preset: Option<String>,
+    knobs: Option<std::collections::HashMap<String, f32>>,
+    commit: Option<bool>,
 ) -> Result<String, String> {
+    if action == "amp" {
+        let knobs = knobs.unwrap_or_default();
+        return amp_change(
+            &state,
+            id,
+            preset.as_deref(),
+            |name| knobs.get(name).copied(),
+            commit.unwrap_or(true),
+        );
+    }
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     let found = || "no such insert".to_string();
@@ -1201,6 +1233,51 @@ fn insert_change(
     Ok(json)
 }
 
+/// Sets the built-in amp `id` (#382): another `preset` (with its own knobs unless knobs come
+/// too) and knobs by name (`gain`, `volume`, `bass`, `middle`, `treble`). Heard at once. With
+/// `commit` it is one undo step of the song; without, a preview while a knob is dragged.
+fn amp_change(
+    state: &AppState,
+    id: u64,
+    preset: Option<&str>,
+    knob: impl Fn(&str) -> Option<f32>,
+    commit: bool,
+) -> Result<String, String> {
+    let score = with_engine(state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    let settings = session
+        .amp(id)
+        .ok_or("no such amp")?
+        .changed(preset, knob)?;
+    if commit {
+        // The song holds the amp as it was (before any preview), so the step has something
+        // to take back.
+        session.end_amp_preview(id);
+        session.save_settings();
+        drop(session);
+        sync_song(state);
+        session = state.player.lock().map_err(|e| e.to_string())?;
+    }
+    let (track, ordinal) = session.set_amp(id, settings, commit)?;
+    let json = session.inserts_json(&score);
+    drop(session);
+    if commit {
+        let channel = if track == player::MASTER {
+            Some(None)
+        } else {
+            score.tracks.get(track).map(|t| Some(t.id))
+        };
+        if let Some(channel) = channel {
+            with_engine(state, |engine| {
+                engine.set_amp(channel, ordinal, settings.to_spec())
+            })?
+            .map_err(|e| e.to_string())?;
+        }
+        sync_song(state);
+    }
+    Ok(json)
+}
+
 // Sounds and instruments (M2)
 
 /// What each track of the open song plays on, and the instruments and the kit that are there
@@ -1215,7 +1292,8 @@ fn sounds(state: State<'_, AppState>) -> Result<String, String> {
         .sounds_json(&score))
 }
 
-/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar`, `guitar-clean`, `kit` or
+/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar` (the DI guitar; the old
+/// `guitar-clean` is read as it), `kit` or
 /// `plugin` with the catalog key `plugin`). Loading a plugin takes as long as the plugin
 /// needs; if the music plays it goes on from the current bar. Returns the sounds as `sounds`
 /// does.
