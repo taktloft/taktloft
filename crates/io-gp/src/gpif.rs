@@ -280,6 +280,8 @@ struct RawTempo {
     /// Guitar Pro's tempo unit code (1–5), if given.
     unit: Option<u8>,
     linear: bool,
+    /// The text written before the tempo mark ("Moderate"), often empty.
+    text: String,
 }
 
 #[derive(Default)]
@@ -962,6 +964,9 @@ impl Importer {
                             beats_per_minute: parse(values.next().unwrap_or_default())?,
                             unit: values.next().map(parse).transpose()?,
                             linear: child_text(automation, "Linear") == Some("true"),
+                            text: child_text(automation, "Text")
+                                .unwrap_or_default()
+                                .to_string(),
                         });
                     }
                 }
@@ -1164,6 +1169,7 @@ fn build_tempo_changes(
             beats_per_minute: tempo.beats_per_minute,
             beat_unit,
             ramp_to_next: tempo.linear,
+            text: tempo.text.clone(),
         });
     }
     changes.sort_by_key(|c| (c.bar, c.offset));

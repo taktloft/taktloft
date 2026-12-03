@@ -11,8 +11,8 @@ use document::{
     Change, Document, Error, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty,
 };
 use model::{
-    Beat, BeatMarks, Clef, Dynamic, Fade, Id, MasterBarProperties, MetaField, NoteEffects,
-    NotePitch, NoteValue, Score, Tempo, TripletFeel,
+    Align, Beat, BeatMarks, Clef, Dynamic, Fade, Id, MasterBarProperties, MetaField, NoteEffects,
+    NotePitch, NoteValue, Score, StyleField, StyleValue, Switch, Tempo, TripletFeel,
 };
 use timing::Rational;
 
@@ -321,6 +321,7 @@ fn tempo_changes_and_song_information() {
         beats_per_minute: 90.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     };
     let count = d.score().tempo_changes.len();
     let (changes, score) = round_trip(
@@ -328,7 +329,7 @@ fn tempo_changes_and_song_information() {
         Op::AddTempoChange {
             bar,
             offset: Rational::new(1, 2),
-            tempo,
+            tempo: tempo.clone(),
         },
     );
     assert!(changes.contains(&Change::Tempo));
@@ -343,6 +344,7 @@ fn tempo_changes_and_song_information() {
 
     let faster = Tempo {
         quarters_per_minute: 150.0,
+        text: "Allegro".into(),
         ..tempo
     };
     let second = bar_id(d.score(), 2);
@@ -359,13 +361,18 @@ fn tempo_changes_and_song_information() {
         score
             .tempo_changes
             .iter()
-            .any(|c| c.id == change && c.bar == 2)
+            .any(|c| c.id == change && c.bar == 2 && c.text == "Allegro")
     );
-    // Removing and undoing brings it back with the same ID.
+    // Removing and undoing brings it back with the same ID and its text.
     round_trip(&mut d, Op::RemoveTempoChange { change });
     assert!(d.score().tempo_changes.iter().all(|c| c.id != change));
     d.undo().unwrap();
-    assert!(d.score().tempo_changes.iter().any(|c| c.id == change));
+    assert!(
+        d.score()
+            .tempo_changes
+            .iter()
+            .any(|c| c.id == change && c.text == "Allegro")
+    );
 
     let (changes, score) = round_trip(
         &mut d,
@@ -385,6 +392,49 @@ fn tempo_changes_and_song_information() {
         },
     );
     assert_eq!(d.score().meta.title, "");
+    assert_read_model_is_current(&d);
+}
+
+#[test]
+fn stylesheet_settings() {
+    let mut d = document();
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::SetStyle {
+            field: StyleField::Switch(Switch::HideTabRhythm),
+            value: Some(StyleValue::Bool(true)),
+        },
+    );
+    assert_eq!(changes, vec![Change::Style]);
+    assert!(score.stylesheet.switch(Switch::HideTabRhythm));
+    let (_, score) = round_trip(
+        &mut d,
+        Op::SetStyle {
+            field: StyleField::Footer(Align::Right),
+            value: Some(StyleValue::Text("%TITLE%".into())),
+        },
+    );
+    assert_eq!(score.stylesheet.footer[2], "%TITLE%");
+    // `None` is the default again.
+    round_trip(
+        &mut d,
+        Op::SetStyle {
+            field: StyleField::Switch(Switch::HideTabRhythm),
+            value: None,
+        },
+    );
+    assert!(!d.score().stylesheet.switch(Switch::HideTabRhythm));
+    // A value that doesn't suit the field is refused.
+    assert!(
+        d.apply(Op::SetStyle {
+            field: StyleField::StaffSize,
+            value: Some(StyleValue::Number(50.0)),
+        })
+        .is_err()
+    );
+    // It is saved with the song.
+    let opened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score().stylesheet, d.score().stylesheet);
     assert_read_model_is_current(&d);
 }
 
@@ -575,13 +625,14 @@ fn concurrent_adds_edits_and_tempo_changes_converge() {
         beats_per_minute: 100.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     };
     for d in [&mut a, &mut b] {
         let bar = bar_id(d.score(), 2);
         d.apply(Op::AddTempoChange {
             bar,
             offset: Rational::ZERO,
-            tempo,
+            tempo: tempo.clone(),
         })
         .unwrap();
     }

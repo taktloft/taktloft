@@ -10,6 +10,7 @@
 //! "automation"                 map    lane ID → value (target, points anchored to master bar IDs)
 //! "tracks"                     list   track IDs, in display order
 //! "format"                     map    level:<n> → true; the format level (see `crate::FORMAT_LEVEL`)
+//! "style"                      map    the stylesheet, one entry per setting (see `style.rs`)
 //! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs)
 //! "staff:<id>"                 map    tuning, capo,
 //!                                     clef             the clef of bars without a b:<bar> entry
@@ -131,6 +132,8 @@ pub(crate) enum Container {
     Format,
     /// The mixer, chains or sounds map (see `mixer.rs`).
     Mixer,
+    /// The stylesheet (see `style.rs`).
+    Style,
     Track(Id),
     Staff(Id),
     Voice {
@@ -151,6 +154,7 @@ pub(crate) fn parse_container_name(name: &str) -> Option<Container> {
         crate::mixer::MIXER | crate::mixer::CHAINS | crate::mixer::SOUNDS => {
             return Some(Container::Mixer);
         }
+        crate::style::STYLE => return Some(Container::Style),
         _ => {}
     }
     let (kind, rest) = name.split_once(':')?;
@@ -846,6 +850,7 @@ pub(crate) fn read_score(doc: &LoroDoc) -> Result<Score, Error> {
     Ok(Score {
         automation,
         mixer: crate::mixer::read_mixer(doc),
+        stylesheet: crate::style::read_stylesheet(doc),
         meta,
         master_bars,
         sections,
@@ -911,6 +916,7 @@ pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
         write_track(doc, track, &score.master_bars)?;
     }
     crate::mixer::write_mixer(doc, &score.mixer)?;
+    crate::style::write_stylesheet(doc, &score.stylesheet)?;
     Ok(())
 }
 

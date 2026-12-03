@@ -58,7 +58,8 @@ stehen, wie in einer gedruckten Partitur. Mit dem Mausrad scrollst du.
 - Jede Zeile beginnt mit Schlüssel und Vorzeichen. Die Taktart steht nur dort, wo sie sich
   ändert.
 - Volten und Haltebögen, die in der nächsten Zeile weitergehen, laufen dort weiter.
-- Taktnummern stehen über jedem Takt.
+- Taktnummern stehen über jedem Takt, außer das [Stylesheet](/de/how-to/stylesheet/#notation)
+  des Songs schaltet sie aus.
 - Wenn du das Fenster in der Größe änderst oder zoomst, wird für die neue Breite neu
   umbrochen.
 - Ausgewählte und wiederholte Takte werden Zeile für Zeile hervorgehoben, und die bernsteinfarbene

@@ -1,9 +1,11 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Plan §18: the Free plan gives a private repository $12 of runner time a month
-# (knowledge/github-actions.md). Linux runs once per commit: for pull requests on the pull
-# request, plus on pushes to main. Windows costs most, so it runs only when started by hand.
+# Plan §18, #359: the Free plan gives a private repository $12 of runner time a month
+# (knowledge/github-actions.md), so testing is local (`./build.sh check`, CLAUDE.md) and CI is
+# a safety net, not a gate: it runs on main only, nightly, and only when main has changed since
+# the last run that tested it. Pull requests and pushes start nothing. Windows costs most, so it
+# runs only when started by hand.
 #
 # The desktop app embeds the built UI (ui/dist), so the UI is built before anything that
 # compiles the workspace (ADR 0004). build.sh and build.ps1 know that order; the jobs call them.
@@ -11,23 +13,80 @@
 name: CI
 
 on:
-  push:
-    branches: [main]
-  pull_request:
+  schedule:
+    # Every night at 02:43 UTC. Scheduled workflows always run on the default branch, i.e. main.
+    - cron: "43 2 * * *"
+  # Actions → CI → Run workflow, on main or on a branch: always tests (Linux), and runs Windows.
   workflow_dispatch:
 
-# A new commit on a pull request cancels the run for the one before. Runs on main all finish.
+permissions:
+  contents: read
+
+# Runs never overlap on a ref and none is cancelled: the nightly run on main finishes.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
 
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
 
 jobs:
-  linux:
+  # Has main changed since the last run that tested it? The only job a night without commits
+  # pays for: no checkout, a few API calls. A run started by hand always tests.
+  changes:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+    outputs:
+      changed: ${{ steps.gate.outputs.changed }}
+      # What the Docs: trailer check compares against (docgen trailers BASE HEAD).
+      base: ${{ steps.gate.outputs.base }}
+    steps:
+      - id: gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          set -euo pipefail
+          if [ "$EVENT" != schedule ]; then
+            echo "Started by hand: test."
+            { echo changed=true; echo base=origin/main; } >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          # The newest finished run on main whose Linux job really ran its steps (passed or
+          # failed; not skipped, cancelled, or failed in 2 s without a runner when the budget
+          # was spent) and the commit it tested. That includes the push and by-hand runs.
+          tested=""
+          mapfile -t runs < <(gh api \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100" \
+            --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
+          for run in "${runs[@]}"; do
+            read -r id sha <<< "$run"
+            ran=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$id/jobs" --jq \
+              '[.jobs[] | select(.name == "linux" and (.conclusion == "success" or .conclusion == "failure") and (.steps | length) > 0)] | length')
+            if [ "$ran" -gt 0 ]; then
+              tested=$sha
+              echo "Last tested: $tested (run $id)"
+              break
+            fi
+          done
+          if [ -n "$tested" ] && [ "$tested" = "$GITHUB_SHA" ]; then
+            echo "main is unchanged since then: nothing to test."
+            echo changed=false >> "$GITHUB_OUTPUT"
+          else
+            echo "main has changed ($GITHUB_SHA): test."
+            { echo changed=true; echo "base=${tested:-origin/main}"; } >> "$GITHUB_OUTPUT"
+          fi
+
+  linux:
+    needs: changes
+    # Also when the gate itself failed (an API hiccup): better one run too many than none.
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-latest
+    # The longest run so far took 35 minutes; a hung job must not eat the month's budget.
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
         with:
@@ -62,13 +121,12 @@ jobs:
       # (check 6), app changes come with handbook changes or a Docs: trailer (check 4); and the
       # browser tests against tools/devserver (keyboard layouts, page view; ui/scripts).
       - name: Build and check
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
         run: |
-          if [ "${{ github.event_name }}" = pull_request ]; then
-            base="origin/${{ github.base_ref }}"
-          else
-            base=origin/main
-          fi
-          ./build.sh --ci --base "$base" ui fmt clippy test docgen uitest
+          # Nightly: the commits since the last tested one. By hand: this branch against main.
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
+          ./build.sh --ci --base "$BASE" ui fmt clippy test docgen uitest
       # Licence policy and security advisories (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@v2
 
@@ -78,6 +136,8 @@ jobs:
     # crates/amp or the audio code.
     if: github.event_name == 'workflow_dispatch'
     runs-on: windows-latest
+    # The longest run so far took 57 minutes.
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable

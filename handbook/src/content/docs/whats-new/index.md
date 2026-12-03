@@ -22,6 +22,20 @@ description: Changes in each version of Taktloft.
   number. A quick **double-click** on a tile sets or clears its hit at once. Hits now **last
   until the next hit**: four kicks on the quarters are four quarter notes, not sixteenths with
   rests between ([Enter drums](/how-to/enter-drums/)).
+- **Tempo marks in the score**, as in Guitar Pro: every tempo change is written above the
+  system at its bar or beat (♩ = 120), with its text ("Moderate") and **accel.** or **rit.** for
+  gradual changes. The text is imported from Guitar Pro 5 to 8 files and edited in the Bar tab;
+  the stylesheet's **Hide tempo** hides the marks
+  ([Tempo marks in the score](/how-to/automation/#tempo-marks-in-the-score)).
+- **Dynamics in the score**, as in Guitar Pro: *ppp* to *fff* under the standard notation (or
+  the tab, or the drum staff) wherever the dynamic changes. <kbd>Alt</kbd>+<kbd>Page up</kbd>
+  and <kbd>Alt</kbd>+<kbd>Page down</kbd> make the beats one step louder or softer; the
+  stylesheet's **Hide dynamics** hides them ([Dynamics](/how-to/enter-tab/#dynamics)).
+- **A stylesheet per song**, as in Guitar Pro: paper, margins, staff size, header and footer
+  with fields like `%TITLE%` and `%PAGE%`, and notation switches: hide the rhythm in tab under
+  standard notation, hide chord diagrams, show bar numbers. It is saved with the song; **Save
+  as my default** gives it to every new song. It is in the Edit panel's Song tab
+  ([The stylesheet](/how-to/stylesheet/)).
 - **A layout closer to Guitar Pro.** The Edit panel is on the left, the track overview along
   the bottom with the mixer as its second tab. The interface and the score start a little
   smaller: what was 90 % is now the interface's 100 % and what was 80 % is now the score's

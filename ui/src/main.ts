@@ -55,6 +55,7 @@ import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts
 import { type EditTab, inspectorPanel, installEditKeys, showEditTab } from "./inspector/inspector";
 import { installSearch } from "./search";
 import { registerNoteTab } from "./inspector/note-tab";
+import { defaultStylesheetJson, registerStylesheetSection } from "./inspector/stylesheet";
 import { mixerPanel } from "./mixer/mixer";
 import { automationPanel } from "./automation/automation";
 import { overviewPanel } from "./overview/overview";
@@ -261,6 +262,7 @@ registerPanel(settingsPanel);
 registerPanel(drumGridPanel);
 setDrumGridApi(editorApi());
 registerEditInspector();
+registerStylesheetSection();
 
 // The old "trackPanel" preference is gone: the track list lives in the inspector now.
 try {
@@ -874,7 +876,7 @@ async function openSong(source: SongSource): Promise<void> {
 /** A new, empty song in a new tab, with the cursor in its first bar. */
 async function newSong(): Promise<void> {
   try {
-    if (!(await frontChange(() => transport.newSong(m.newSongTrack())))) return;
+    if (!(await frontChange(() => transport.newSong(m.newSongTrack(), defaultStylesheetJson())))) return;
     // On the top string, as after a click there.
     const first = view.columns.get(0);
     const strings = view.system?.modelStaves[0]?.strings ?? 1;

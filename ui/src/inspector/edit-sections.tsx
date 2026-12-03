@@ -143,12 +143,13 @@ export function Row(props: { label: string; children: JSX.Element }) {
   );
 }
 
-function TextField(props: { label: string; value: string; onCommit: (value: string) => void }) {
+export function TextField(props: { label: string; value: string; placeholder?: string; onCommit: (value: string) => void }) {
   return (
     <Row label={props.label}>
       <input
         type="text"
         value={props.value}
+        placeholder={props.placeholder}
         onChange={(event) => props.onCommit(event.currentTarget.value)}
         onKeyDown={(event) => {
           if (event.key === "Enter") event.currentTarget.blur();
@@ -967,6 +968,23 @@ export function BarFields(props: { app: AppStore }) {
               </button>
             </span>
           </Row>
+          <TextField
+            label={m.inspectorTempoText()}
+            placeholder={m.inspectorTempoTextHint()}
+            value={b().tempoChangeHere !== null ? (b().tempo?.text ?? "") : ""}
+            onCommit={(text) => {
+              // A text at a bar without a tempo change starts one there, at the tempo in force.
+              if (text.trim() === "" && b().tempoChangeHere === null) return;
+              void change(props.app, {
+                tempo: {
+                  beatsPerMinute: b().tempo?.beatsPerMinute ?? 120,
+                  beatUnit: b().tempo?.beatUnit ?? [1, 4],
+                  ramp: b().tempo?.ramp ?? false,
+                  text,
+                },
+              });
+            }}
+          />
           <TextField
             label={m.inspectorSection()}
             value={b().section?.name ?? ""}

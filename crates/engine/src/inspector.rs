@@ -158,6 +158,7 @@ fn bar_json(score: &Score, index: usize) -> Value {
             "beatsPerMinute": c.beats_per_minute,
             "beatUnit": [c.beat_unit.num(), c.beat_unit.den()],
             "ramp": c.ramp_to_next,
+            "text": c.text,
         })),
         "tempoChangeHere": here.map(|c| c.id.to_string()),
         "section": section.map(|s| json!({"id": s.id.to_string(), "letter": s.letter, "name": s.name})),
@@ -340,6 +341,10 @@ impl Engine {
                 "copyright": meta.copyright, "tabber": meta.tabber,
                 "instructions": meta.instructions, "notices": meta.notices,
             }),
+        );
+        out.insert(
+            "stylesheet".into(),
+            crate::stylesheet::stylesheet_json(&score.stylesheet),
         );
         out.insert(
             "track".into(),
@@ -873,6 +878,11 @@ fn tempo_op(
                 beats_per_minute: t.beats_per_minute,
                 beat_unit: unit,
                 ramp_to_next: t.ramp,
+                text: match (&t.text, existing) {
+                    (Some(text), _) => text.trim().to_string(),
+                    (None, Some(change)) => change.text.clone(),
+                    (None, None) => String::new(),
+                },
             };
             Some(match existing {
                 Some(change) => Op::SetTempoChange {
@@ -1207,6 +1217,11 @@ fn plan(
                 });
             }
         }
+    }
+
+    // The stylesheet.
+    if let Some(change) = &ch.stylesheet {
+        ops.extend(crate::stylesheet::change_ops(&score.stylesheet, change)?);
     }
 
     // The track list.

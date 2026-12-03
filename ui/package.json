@@ -17,6 +17,7 @@
     "test:drumgrid": "node scripts/drumgrid.mjs",
     "test:landing": "node scripts/landing.mjs",
     "test:inspector": "node scripts/inspector.mjs",
+    "test:stylesheet": "node scripts/stylesheet.mjs",
     "test:edit": "node scripts/editpanel.mjs",
     "test:search": "node scripts/search.mjs",
     "test:bend": "node scripts/bend.mjs",

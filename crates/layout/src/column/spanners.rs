@@ -363,7 +363,10 @@ impl Builder<'_, '_> {
             let first = &self.shapes[run[0]];
             let staff = self.cx.layout.staves[first.staff];
             let tab = staff.kind == StaffKind::Tab;
-            if tab && self.slots[first.slot].voice_index != 0 {
+            if tab
+                && (self.slots[first.slot].voice_index != 0
+                    || !self.cx.layout.tab_rhythm(usize::from(staff.model)))
+            {
                 continue;
             }
             let beats: Vec<_> = run

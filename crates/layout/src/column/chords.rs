@@ -36,17 +36,19 @@ const FINGER_SIZE: f32 = 1.1;
 const FINGER_BASELINE: f32 = 1.2;
 
 /// How wide a chord's name and diagram are, centred on the beat.
-fn chord_width(chord: &Chord) -> f32 {
+fn chord_width(chord: &Chord, diagrams: bool) -> f32 {
     let name = text_width(&chord.name) * NAME_SIZE;
-    if shows_diagram(chord) {
+    if shows_diagram(chord, diagrams) {
         name.max(grid_width(chord) + 2.0 * NUMBER_ROOM)
     } else {
         name
     }
 }
 
-fn shows_diagram(chord: &Chord) -> bool {
-    chord.show_diagram && chord.diagram.has_shape()
+/// Whether a chord is drawn with its diagram; `diagrams` is false when the stylesheet hides
+/// them.
+fn shows_diagram(chord: &Chord, diagrams: bool) -> bool {
+    diagrams && chord.show_diagram && chord.diagram.has_shape()
 }
 
 fn grid_width(chord: &Chord) -> f32 {
@@ -98,7 +100,11 @@ impl Builder<'_, '_> {
             };
             for slot in self.slots.iter().filter(|slot| slot.model == model) {
                 if let Some(chord) = self.chord_of(model, slot.beat) {
-                    reaches.push((drawn, slot.event, chord_width(chord) / 2.0));
+                    reaches.push((
+                        drawn,
+                        slot.event,
+                        chord_width(chord, self.cx.layout.chord_diagrams()) / 2.0,
+                    ));
                 }
             }
         }
@@ -132,11 +138,15 @@ impl Builder<'_, '_> {
             return;
         }
         let centres: Vec<f32> = found.iter().map(|(x, _)| *x).collect();
-        let widths: Vec<f32> = found.iter().map(|(_, c)| chord_width(c)).collect();
+        let diagrams = self.cx.layout.chord_diagrams();
+        let widths: Vec<f32> = found
+            .iter()
+            .map(|(_, c)| chord_width(c, diagrams))
+            .collect();
         for (((_, chord), left), width) in found.iter().zip(spread(&centres, &widths)).zip(&widths)
         {
             let centre = left + width / 2.0;
-            match (shows_diagram(chord), diagram_lane, name_lane) {
+            match (shows_diagram(chord, diagrams), diagram_lane, name_lane) {
                 (true, Some(top), _) => {
                     self.draw_name(&chord.name, centre, top - 0.5);
                     self.draw_diagram(chord, centre, top);

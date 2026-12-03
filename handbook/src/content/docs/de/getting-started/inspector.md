@@ -21,7 +21,7 @@ Die Reiter oben teilen den Bereich nach Ebenen:
 | **Note** | Notenwerte, Stimme, Anschlag, Dynamik und Spieltechniken der gewählten Noten und ihre Details | <kbd>Umschalt</kbd>+<kbd>F1</kbd> |
 | **Takt** | Takte einfügen, löschen und verdoppeln, Takt- und Tonart, Tempo, Abschnitt, Wiederholungen und Sprünge | <kbd>Umschalt</kbd>+<kbd>F2</kbd> |
 | **Spur** | Name, Farbe, Pegel, Klang, Effekte und Stimmung der gewählten Spur | <kbd>Umschalt</kbd>+<kbd>F3</kbd> |
-| **Song** | Die Angaben zum Song, seine Spuren, eine Spur hinzufügen, die Master-Effekte | <kbd>Umschalt</kbd>+<kbd>F4</kbd> |
+| **Song** | Die Angaben zum Song, sein Stylesheet, seine Spuren, eine Spur hinzufügen, die Master-Effekte | <kbd>Umschalt</kbd>+<kbd>F4</kbd> |
 
 Diese Tasten zeigen den Reiter und lassen den Fokus, wo er ist, so dass du in den Noten
 weitertippen kannst. <kbd>F2</kbd> zeigt den Reiter **Note** und setzt den Fokus hinein; noch
@@ -55,7 +55,8 @@ Von oben nach unten:
   Quintole und Septole, Pause und Haltebogen. **−** und **+** neben der Überschrift machen die
   Note kürzer oder länger.
 - **Stimme** 1 bis 4 und **Anschlag** ab oder auf.
-- **Dynamik:** *ppp* bis *fff*.
+- **Dynamik:** *ppp* bis *fff*, in der Partitur dort gezeigt, wo sie sich ändert
+  ([Dynamik](/de/how-to/enter-tab/#dynamik)).
 - **Spieltechnik:** Palm Mute, Ausklingen, Dead Note, Ghost Note, Hammer-on oder Pull-off, Slide,
   Bending, Vibrato, Akzent, Flageolett und Tremolo-Picking. **Mehr…** öffnet die übrigen an Ort
   und Stelle: Tapping, Staccato, Tenuto, starker Akzent, künstliches und Pinch-Flageolett,
@@ -107,8 +108,9 @@ auf die Noten zu verteilen ([Liedtext](/de/how-to/lyrics/)).
   **Dupl.** verdoppelt den Takt oder die gewählten Takte.
 - Die **Taktart** des Takts (zwei Felder und **Vorlagen** mit den gängigen), die **Tonart** und
   Moll, und **Eine Änderung gilt**: bis zur nächsten Änderung davon oder nur für diesen Takt.
-- **Tempo** (× entfernt einen Tempowechsel am Takt), **Abschnittsname** und -buchstabe (leerer
-  Name und Buchstabe entfernen den Abschnitt).
+- **Tempo** (× entfernt einen Tempowechsel am Takt) und **Tempotext**, der vor der
+  [Tempoangabe](/de/how-to/automation/#tempoangaben-in-der-partitur) steht („Allegro“);
+  **Abschnittsname** und -buchstabe (leerer Name und Buchstabe entfernen den Abschnitt).
 - **Wiederholungen und Volten**, Sprungmarken und Sprünge ([Wiederholungen, Volten und
   Sprünge](/de/how-to/repeats-and-jumps/)), Doppelstrich und **Triolen-Feeling**.
 - Zugeklappt: **Groove**, Swing und Groove-Vorlage des Abschnitts, zu dem der Takt gehört: ein
@@ -146,6 +148,8 @@ oder drück <kbd>Eingabe</kbd> darauf); Taktloft merkt sich, welche offen sind.
 - **Informationen:** Titel, Untertitel, Interpret, Album, Copyright und wer die Tabs geschrieben
   hat. Ändere ein Feld und drück <kbd>Eingabe</kbd> oder verlass es; jede Änderung ist ein
   Schritt zum Rückgängigmachen.
+- **Stylesheet** (zugeklappt): Papier, Ränder, Systemgröße, Kopf- und Fußzeile und die
+  Notationsschalter, mit deiner eigenen Vorgabe ([Das Stylesheet](/de/how-to/stylesheet/)).
 - **Spuren:** die Liste der Spuren. Klick auf eine Spur, um nur diese zu zeigen;
   <kbd>Strg</kbd>+Klick und <kbd>Umschalt</kbd>+Klick fügen weitere hinzu. Siehe [Spuren
   auswählen](/de/getting-started/first-song/#spuren-auswählen). Die Spur, die du anklickst, ist

@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Bar, Id, InstrumentKind, Score, TimelineBar};
+use model::{Bar, Id, InstrumentKind, Score, Switch, TimelineBar};
 use timing::Rational;
 
 mod column;
@@ -153,6 +153,9 @@ pub struct Column {
 #[derive(Clone, Debug)]
 pub struct Layout {
     options: Options,
+    /// The song's notation switches (its stylesheet), as they were when the layout was
+    /// made: a change of the stylesheet makes a new layout.
+    style: model::Stylesheet,
     model_staves: Vec<ModelStaff>,
     staves: Vec<StaffLayout>,
     /// Per drawn staff: its technique lanes.
@@ -169,6 +172,9 @@ pub struct Layout {
     height: f32,
     /// Where each master bar starts; one more entry than there are master bars.
     starts: Vec<Rational>,
+    /// The master bars with a tempo change, as they were when their columns were laid out
+    /// (see [`Layout::relayout_tempo`]).
+    tempo_bars: Vec<usize>,
     master_index: HashMap<Id, usize>,
     /// Local bar → the master bars its region covers.
     local_bars: HashMap<Id, Range<usize>>,
@@ -227,6 +233,8 @@ const ABOVE_TAB: f32 = 0.8;
 const BELOW_STANDARD: f32 = 7.5;
 /// Below a tab staff: the rhythm.
 const BELOW_TAB: f32 = 6.0;
+/// Below a tab staff without rhythm (the stylesheet hides it under standard notation).
+const BELOW_TAB_PLAIN: f32 = 2.5;
 const BETWEEN_TRACKS: f32 = 1.5;
 /// Room kept beyond the furthest notehead of a staff: its ledger lines' ends and marks.
 const REACH_MARGIN: f32 = 1.5;
@@ -243,6 +251,8 @@ const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
 pub(crate) const DIRECTION_ROW: f32 = 1.4;
 const SECTION_LANE: f32 = 2.2;
+/// Tempo marks (♩ = 120) above the system.
+const TEMPO_LANE: f32 = 2.8;
 /// The chord names above a staff, and the room of a fretboard diagram (with the x and o row
 /// over its strings); a diagram's name sits in a second name row above it. Fingering, when a
 /// chord has it, takes a row below the grid.
@@ -260,6 +270,16 @@ const TEXT_BASELINE: f32 = 1.05;
 /// baseline of the first.
 pub(crate) const LYRIC_LINE: f32 = 1.9;
 const LYRIC_BASELINE: f32 = 1.5;
+/// Dynamics below a five-line staff: what they keep clear of below the bottom line (stems
+/// down and the notes' own reach, if more), from there to the marks' baseline, and the room
+/// kept below the baseline.
+const DYNAMICS_CLEAR: f32 = 2.5;
+const DYNAMICS_BASELINE: f32 = 1.2;
+const DYNAMICS_DESCENT: f32 = 0.8;
+/// Dynamics below a tab staff without standard notation: from the end of its room (the
+/// rhythm) to the baseline, and the height they add.
+const DYNAMICS_TAB_BASELINE: f32 = 1.0;
+const DYNAMICS_TAB_LANE: f32 = 2.0;
 
 /// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
 /// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
@@ -277,6 +297,10 @@ pub struct Lanes {
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
+    /// Dynamics (ppp … fff), below the staff that also has the lyrics, right under its notes:
+    /// the baseline of the marks. `None` when the staff has no dynamic to show, or the
+    /// stylesheet hides them ([`Switch::HideDynamics`]).
+    pub dynamics: Option<f32>,
     /// Lyrics, below the staff (its standard notation when shown, else its tab): the baseline
     /// of the first line, and how many lines the staff has, one below the other.
     pub lyrics: Option<f32>,
@@ -297,6 +321,7 @@ impl Lanes {
             &mut self.bend,
             &mut self.marks,
             &mut self.whammy,
+            &mut self.dynamics,
             &mut self.lyrics,
             &mut self.chord_name,
             &mut self.chord_diagram,
@@ -308,9 +333,10 @@ impl Lanes {
         }
     }
 
-    /// The lanes above the staff, without the lyrics below it.
+    /// The lanes above the staff, without the dynamics and lyrics below it.
     pub(crate) fn techniques(self) -> Lanes {
         Lanes {
+            dynamics: None,
             lyrics: None,
             lyric_lines: 0,
             chord_name: None,
@@ -318,6 +344,13 @@ impl Lanes {
             ..self
         }
     }
+}
+
+/// The master bars with a tempo change, in order, each once.
+fn tempo_bars(score: &Score) -> Vec<usize> {
+    let mut bars: Vec<usize> = score.tempo_changes.iter().map(|c| c.bar).collect();
+    bars.dedup();
+    bars
 }
 
 /// What is drawn above the first staff: the baselines of bar numbers, directions (Segno,
@@ -331,6 +364,9 @@ pub struct SystemLanes {
     /// meet. `direction` is the baseline of the lower row.
     pub direction_rows: u8,
     pub section: Option<f32>,
+    /// Tempo marks: their baseline. `None` when the song has no tempo change, or the
+    /// stylesheet hides them ([`Switch::HideTempo`]).
+    pub tempo: Option<f32>,
     /// Chords of the first staff shown as a name only: the baseline of the name.
     pub chord_name: Option<f32>,
     /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
@@ -347,6 +383,7 @@ struct SystemShape {
     /// (Fine, D.S., ×N) at its end, which could meet.
     direction_rows: u8,
     section: bool,
+    tempo: bool,
     /// The shown staves with chords and the kinds they show: see [`chord_shape`].
     chords: Vec<(usize, u8)>,
 }
@@ -375,6 +412,7 @@ impl SystemShape {
                 (true, true) => 2,
             },
             section: !score.sections.is_empty(),
+            tempo: !score.tempo_changes.is_empty() && !score.stylesheet.switch(Switch::HideTempo),
             chords: chord_shape(score, options),
         }
     }
@@ -389,6 +427,7 @@ impl SystemShape {
             volta: lanes.volta.is_some(),
             direction_rows: lanes.direction_rows,
             section: lanes.section.is_some(),
+            tempo: lanes.tempo.is_some(),
             chords: chords.to_vec(),
         }
     }
@@ -436,7 +475,10 @@ fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> {
         }
         for staff in &track.staves {
             if !staff.chords.is_empty() {
-                let shows = |chord: &model::Chord| chord.show_diagram && chord.diagram.has_shape();
+                let diagrams = !score.stylesheet.switch(Switch::HideChordDiagrams);
+                let shows = |chord: &model::Chord| {
+                    diagrams && chord.show_diagram && chord.diagram.has_shape()
+                };
                 let any_diagram = staff.chords.iter().any(shows);
                 let any_fingering = staff
                     .chords
@@ -500,6 +542,9 @@ struct Uses {
     whammy: bool,
     /// How many lyric lines the beats use (the highest line with a syllable, plus one).
     lyric_lines: u8,
+    /// A dynamic is drawn somewhere: a beat with notes is not *mf* (the dynamic a staff
+    /// starts with), so it or the beat after it shows one.
+    dynamics: bool,
 }
 
 impl Uses {
@@ -513,6 +558,7 @@ impl Uses {
             uses.marks |= beat.marks.fade.is_some() || beat.marks.slap.is_some();
             uses.whammy |= beat.marks.whammy.is_some();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
+            uses.dynamics |= !beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF;
             for note in &beat.notes {
                 uses.note(note);
             }
@@ -531,9 +577,10 @@ impl Uses {
             || (self.whammy && lanes.whammy.is_none())
     }
 
-    /// Whether the lyrics used here need more lines than `lanes` has.
-    fn lacks_lyrics_in(&self, lanes: &Lanes) -> bool {
-        self.lyric_lines > lanes.lyric_lines
+    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic is
+    /// drawn and there is no room for it.
+    fn lacks_room_below(&self, lanes: &Lanes) -> bool {
+        self.lyric_lines > lanes.lyric_lines || (self.dynamics && lanes.dynamics.is_none())
     }
 
     fn note(&mut self, note: &model::Note) {
@@ -610,7 +657,8 @@ impl Layout {
                     has_regions: !staff.regions.is_empty(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
-                let uses = Uses::of(staff);
+                let mut uses = Uses::of(staff);
+                uses.dynamics &= !score.stylesheet.switch(Switch::HideDynamics);
                 // The chords of the first staff go above the system's lanes; those of the
                 // others get room above their own top staff, inside its band.
                 let mut chord_band = None;
@@ -641,7 +689,15 @@ impl Layout {
                     } else {
                         ABOVE_STANDARD.max(reach_above + REACH_MARGIN)
                     };
-                    let below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    let mut below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    // Dynamics right under the notes, inside the room below the staff when
+                    // it is enough.
+                    let dynamics = uses.dynamics.then(|| {
+                        let baseline =
+                            (reach_below + REACH_MARGIN).max(DYNAMICS_CLEAR) + DYNAMICS_BASELINE;
+                        below = below.max(baseline + DYNAMICS_DESCENT);
+                        baseline
+                    });
                     if staves.is_empty() {
                         first_reach = reach_above;
                     }
@@ -659,6 +715,7 @@ impl Layout {
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
                     // tab it would be too far from the notes), else below the tab.
+                    staff_lanes.dynamics = dynamics.map(|baseline| top + 4.0 + baseline);
                     let lyrics_room = f32::from(uses.lyric_lines) * LYRIC_LINE;
                     if uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(top + 4.0 + below + LYRIC_BASELINE);
@@ -693,10 +750,16 @@ impl Layout {
                         line_spacing: TAB_LINE_SPACING,
                     };
                     reach_up.push(chord_band.take().unwrap_or(y));
-                    y = tab.bottom() + BELOW_TAB;
+                    let rhythm =
+                        entry.standard.is_none() || !score.stylesheet.switch(Switch::HideTabRhythm);
+                    y = tab.bottom() + if rhythm { BELOW_TAB } else { BELOW_TAB_PLAIN };
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
+                    if entry.standard.is_none() && uses.dynamics {
+                        staff_lanes.dynamics = Some(y + DYNAMICS_TAB_BASELINE);
+                        y += DYNAMICS_TAB_LANE;
+                    }
                     if !(!fretted || options.standard_with_tab) && uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
                         staff_lanes.lyric_lines = uses.lyric_lines;
@@ -737,6 +800,10 @@ impl Layout {
             edge -= height;
             system.direction = Some(edge + height - 0.5);
         }
+        if shape.tempo {
+            edge -= TEMPO_LANE;
+            system.tempo = Some(edge + TEMPO_LANE - 0.5);
+        }
         if shape.section {
             edge -= SECTION_LANE;
             system.section = Some(edge + SECTION_LANE - 0.5);
@@ -753,6 +820,7 @@ impl Layout {
             &mut system.volta,
             &mut system.direction,
             &mut system.section,
+            &mut system.tempo,
             &mut system.chord_name,
             &mut system.chord_diagram,
         ]
@@ -794,6 +862,7 @@ impl Layout {
         }
         Layout {
             options,
+            style: score.stylesheet.clone(),
             model_staves,
             staves,
             lanes,
@@ -802,6 +871,7 @@ impl Layout {
             band_tops,
             height: y + shift,
             starts,
+            tempo_bars: tempo_bars(score),
             master_index,
             local_bars,
             columns: vec![None; score.master_bars.len()],
@@ -869,10 +939,11 @@ impl Layout {
         let Some(lanes) = entry.tab.or(entry.standard).and_then(|i| self.lanes.get(i)) else {
             return false;
         };
-        let uses = Uses::of_bars(std::iter::once(content));
-        // The lyrics are below the standard notation when it is shown, else below the tab.
+        let mut uses = Uses::of_bars(std::iter::once(content));
+        uses.dynamics &= !self.style.switch(Switch::HideDynamics);
+        // The dynamics and lyrics are below the standard notation when it is shown, else below the tab.
         let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
-        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_lyrics_in(lanes))
+        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_room_below(lanes))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {
@@ -979,6 +1050,30 @@ impl Layout {
             }
         }
         changed.sort_unstable();
+        changed
+    }
+
+    /// Lays out again the columns whose tempo marks may have changed after the song's tempo
+    /// changes did: those of the bars with a tempo change before or after (a ramp's mark
+    /// also depends on the next change). Returns the columns that changed, like
+    /// [`Layout::relayout_bar`].
+    pub fn relayout_tempo(&mut self, score: &Score) -> Vec<usize> {
+        let new = tempo_bars(score);
+        let mut bars = std::mem::replace(&mut self.tempo_bars, new.clone());
+        if self.style.switch(Switch::HideTempo) {
+            return Vec::new();
+        }
+        bars.extend(new);
+        bars.sort_unstable();
+        bars.dedup();
+        let mut changed = Vec::new();
+        for index in bars {
+            if let Some(bar) = score.master_bars.get(index) {
+                changed.extend(self.relayout_bar(score, bar.id));
+            }
+        }
+        changed.sort_unstable();
+        changed.dedup();
         changed
     }
 
@@ -1220,6 +1315,26 @@ impl Layout {
 
     /// Whether tied notes are shown in tab only at the start of a bar (standard notation
     /// shows the ties) or always.
+    /// Whether the tab staff of model staff `model` draws its rhythm: always, unless the
+    /// stylesheet hides it and the staff shows standard notation above the tab.
+    pub(crate) fn tab_rhythm(&self, model: usize) -> bool {
+        !self.style.switch(Switch::HideTabRhythm)
+            || self
+                .model_staves
+                .get(model)
+                .is_none_or(|s| s.standard.is_none())
+    }
+
+    /// Whether chords may show their fretboard diagram (the stylesheet can hide them).
+    pub(crate) fn chord_diagrams(&self) -> bool {
+        !self.style.switch(Switch::HideChordDiagrams)
+    }
+
+    /// Whether bar numbers are drawn (a stylesheet switch).
+    pub(crate) fn bar_numbers(&self) -> bool {
+        self.style.switch(Switch::BarNumbers)
+    }
+
     pub(crate) fn standard_with_tab(&self) -> bool {
         self.options.standard_with_tab
     }
