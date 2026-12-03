@@ -60,7 +60,7 @@ jobs:
           # was spent) and the commit it tested. That includes the push and by-hand runs.
           tested=""
           mapfile -t runs < <(gh api \
-            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=30" \
+            "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?branch=main&status=completed&per_page=100" \
             --jq '.workflow_runs[] | "\(.id) \(.head_sha)"')
           for run in "${runs[@]}"; do
             read -r id sha <<< "$run"
