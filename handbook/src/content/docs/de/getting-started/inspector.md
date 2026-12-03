@@ -108,8 +108,9 @@ auf die Noten zu verteilen ([Liedtext](/de/how-to/lyrics/)).
   **Dupl.** verdoppelt den Takt oder die gewählten Takte.
 - Die **Taktart** des Takts (zwei Felder und **Vorlagen** mit den gängigen), die **Tonart** und
   Moll, und **Eine Änderung gilt**: bis zur nächsten Änderung davon oder nur für diesen Takt.
-- **Tempo** (× entfernt einen Tempowechsel am Takt), **Abschnittsname** und -buchstabe (leerer
-  Name und Buchstabe entfernen den Abschnitt).
+- **Tempo** (× entfernt einen Tempowechsel am Takt) und **Tempotext**, der vor der
+  [Tempoangabe](/de/how-to/automation/#tempoangaben-in-der-partitur) steht („Allegro“);
+  **Abschnittsname** und -buchstabe (leerer Name und Buchstabe entfernen den Abschnitt).
 - **Wiederholungen und Volten**, Sprungmarken und Sprünge ([Wiederholungen, Volten und
   Sprünge](/de/how-to/repeats-and-jumps/)), Doppelstrich und **Triolen-Feeling**.
 - Zugeklappt: **Groove**, Swing und Groove-Vorlage des Abschnitts, zu dem der Takt gehört: ein

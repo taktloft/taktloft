@@ -1692,6 +1692,7 @@ fn tempo_change(id: Id, offset: timing::Rational, tempo: Tempo) -> model::TempoC
         beats_per_minute: tempo.beats_per_minute,
         beat_unit: tempo.beat_unit,
         ramp_to_next: tempo.ramp_to_next,
+        text: tempo.text,
     }
 }
 

@@ -111,6 +111,12 @@ pub enum Smufl {
     DynamicForte,
     DynamicFF,
     DynamicFFF,
+    MetNoteWhole,
+    MetNoteHalfUp,
+    MetNoteQuarterUp,
+    MetNote8thUp,
+    MetNote16thUp,
+    MetAugmentationDot,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -214,6 +220,12 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::DynamicForte, "dynamicForte", 0xE522),
     (Smufl::DynamicFF, "dynamicFF", 0xE52F),
     (Smufl::DynamicFFF, "dynamicFFF", 0xE530),
+    (Smufl::MetNoteWhole, "metNoteWhole", 0xECA2),
+    (Smufl::MetNoteHalfUp, "metNoteHalfUp", 0xECA3),
+    (Smufl::MetNoteQuarterUp, "metNoteQuarterUp", 0xECA5),
+    (Smufl::MetNote8thUp, "metNote8thUp", 0xECA7),
+    (Smufl::MetNote16thUp, "metNote16thUp", 0xECA9),
+    (Smufl::MetAugmentationDot, "metAugmentationDot", 0xECB7),
 ];
 
 /// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the

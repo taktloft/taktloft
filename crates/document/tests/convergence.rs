@@ -311,6 +311,7 @@ fn random_editor_op(
                 beats_per_minute: 100.0,
                 beat_unit: timing::Rational::new(1, 4),
                 ramp_to_next: false,
+                text: String::new(),
             };
             let existing = random.pick(&score.tempo_changes);
             match existing {

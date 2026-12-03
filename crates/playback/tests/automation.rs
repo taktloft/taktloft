@@ -76,6 +76,7 @@ fn tempo(bar: usize, qpm: f64) -> TempoChange {
         beats_per_minute: qpm,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: String::new(),
     }
 }
 

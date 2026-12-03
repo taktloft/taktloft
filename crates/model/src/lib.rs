@@ -446,7 +446,7 @@ impl Score {
     }
 }
 
-#[derive(Clone, Copy, PartialEq, Debug)]
+#[derive(Clone, PartialEq, Debug)]
 pub struct TempoChange {
     pub id: Id,
     /// Index into [`Score::master_bars`].
@@ -461,15 +461,18 @@ pub struct TempoChange {
     pub beat_unit: Rational,
     /// The tempo changes gradually (linearly) from here to the next tempo change.
     pub ramp_to_next: bool,
+    /// Text written before the tempo mark ("Allegro", "Half time feel"); often empty.
+    pub text: String,
 }
 
 /// A tempo without its place: what a tempo change says.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct Tempo {
     pub quarters_per_minute: f64,
     pub beats_per_minute: f64,
     pub beat_unit: Rational,
     pub ramp_to_next: bool,
+    pub text: String,
 }
 
 impl TempoChange {
@@ -479,6 +482,7 @@ impl TempoChange {
             beats_per_minute: self.beats_per_minute,
             beat_unit: self.beat_unit,
             ramp_to_next: self.ramp_to_next,
+            text: self.text.clone(),
         }
     }
 }

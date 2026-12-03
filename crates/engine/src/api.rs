@@ -187,7 +187,7 @@ pub struct KeyJson {
     pub minor: bool,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TempoJson {
     pub beats_per_minute: f64,
@@ -196,6 +196,10 @@ pub struct TempoJson {
     pub beat_unit: [i64; 2],
     #[serde(default)]
     pub ramp: bool,
+    /// The text written before the tempo mark ("Allegro"). Left out: a tempo change that
+    /// exists keeps its text, a new one has none.
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 fn quarter_unit() -> [i64; 2] {

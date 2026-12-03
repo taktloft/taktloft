@@ -63,6 +63,8 @@ export interface TempoJson {
   /** The beat's length in whole notes: a quarter is [1, 4]. */
   beatUnit: [number, number];
   ramp: boolean;
+  /** The text before the tempo mark ("Allegro"). Left out when setting: an existing change keeps its text. */
+  text?: string;
 }
 
 export interface SectionJson {
@@ -316,6 +318,7 @@ export interface StylesheetJson {
   hideTabRhythm: boolean;
   hideChordDiagrams: boolean;
   hideDynamics: boolean;
+  hideTempo: boolean;
   barNumbers: boolean;
 }
 export const PAPER_NAMES = ["a4", "a3", "a5", "letter", "legal", "tabloid"] as const;
