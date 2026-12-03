@@ -74,6 +74,7 @@ fn a_mixer(score: &model::Score) -> (Mixer, Vec<(model::BlobHash, Vec<u8>)>) {
                 name: "Reverb".into(),
                 bypass: true,
                 state: Some(hash),
+                amp: None,
             }],
         )],
         sounds: vec![(
@@ -85,6 +86,7 @@ fn a_mixer(score: &model::Score) -> (Mixer, Vec<(model::BlobHash, Vec<u8>)>) {
                 state: None,
             },
         )],
+        legacy_chains: Vec::new(),
     };
     (mixer, vec![(hash, state)])
 }

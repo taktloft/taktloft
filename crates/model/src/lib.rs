@@ -161,12 +161,29 @@ pub struct InsertSpec {
     pub bypass: bool,
     /// The plugin's saved state, as a blob in the file.
     pub state: Option<BlobHash>,
+    /// The settings of Taktloft's built-in amp, for an insert that is the amp (plugin key
+    /// `builtin:amp`): structured values, not a blob (plan §9, issue #382).
+    pub amp: Option<AmpSpec>,
+}
+
+/// The settings of the built-in amp insert. Dials go from 0 to 10.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AmpSpec {
+    /// `clean`, `crunch`, `high-gain` or `bass`.
+    pub preset: String,
+    pub gain: f32,
+    /// Output level in dB (0: the preset's level).
+    pub volume_db: f32,
+    pub bass: f32,
+    pub middle: f32,
+    pub treble: f32,
 }
 
 /// What a track plays on when the user chose it (not left to the player).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SoundSpec {
-    /// `soundfont`, `guitar`, `guitar-clean`, `kit` or `plugin`.
+    /// `soundfont`, `guitar` (the DI guitar; its amp is an insert), `kit` or `plugin`; songs
+    /// from before #382 can also say `guitar-clean`, read as `guitar` without the amp.
     pub kind: String,
     /// The instrument plugin's catalog key (kind `plugin`).
     pub plugin_key: String,
@@ -185,6 +202,10 @@ pub struct Mixer {
     pub chains: Vec<(Option<Id>, Vec<InsertSpec>)>,
     /// Tracks that don't play on automatic.
     pub sounds: Vec<(Id, SoundSpec)>,
+    /// Chains written before the built-in amp was an insert (entry version 1): their track's
+    /// amp is still implied by its sound (`guitar`, `guitar-clean`, automatic) and gets
+    /// migrated when the song opens (issue #382).
+    pub legacy_chains: Vec<Option<Id>>,
 }
 
 impl Mixer {
@@ -198,6 +219,11 @@ impl Mixer {
             .iter()
             .find(|(t, _)| *t == track)
             .map(|(_, c)| c)
+    }
+
+    /// Whether the channel has a chain entry of its own (an empty one counts).
+    pub fn has_chain(&self, track: Option<Id>) -> bool {
+        self.chains.iter().any(|(t, _)| *t == track)
     }
 
     pub fn chain(&self, track: Option<Id>) -> &[InsertSpec] {

@@ -34,6 +34,7 @@ fn a_file_round_trips_with_its_blobs() {
             name: "X".into(),
             bypass: false,
             state: Some(hash),
+            amp: None,
         }],
     })
     .unwrap();
