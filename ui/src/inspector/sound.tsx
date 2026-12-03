@@ -13,6 +13,7 @@
 import "./sound.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
+import { DownloadEntries, MissingDownload, offeredInPicker } from "../downloads";
 import { m } from "../i18n";
 import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
@@ -32,6 +33,8 @@ export interface SoundController {
   set: (track: number, kind: SoundKind, plugin?: { key: string; name: string }) => Promise<void>;
   editor: (track: number, open: boolean) => Promise<void>;
   rescan: () => Promise<void>;
+  /** Loads the song's missing instrument plugins again (after a download). */
+  restore: () => Promise<void>;
   dispose: () => void;
 }
 
@@ -94,6 +97,7 @@ export function createSoundController(transport: Transport): SoundController {
       }
     },
     editor: (track, open) => run(() => transport.soundEditor(track, open)),
+    restore: () => run(() => transport.restoreSounds()),
     rescan: async () => {
       await transport.rescanPlugins();
       await refresh();
@@ -380,11 +384,12 @@ export function SoundSection(props: { app: AppStore }) {
                     </li>
                   )}
                 </For>
+                <DownloadEntries query={query()} onInstalled={(plugin) => void pick(plugin)} />
               </ul>
               <p class="sound-status" role="status">
                 {ctl.state().scanning
                   ? m.soundScanning()
-                  : matches().length === 0
+                  : matches().length === 0 && !offeredInPicker(query())
                     ? ctl.state().instruments.length === 0
                       ? m.soundPluginNone()
                       : m.soundPluginNoMatch()
@@ -417,9 +422,12 @@ export function SoundSection(props: { app: AppStore }) {
           </Show>
           <Show when={current().missing}>
             {(name) => (
-              <p class="sound-status" role="status">
-                {m.soundMissing({ name: name(), plays: playsText(current()) })}
-              </p>
+              <>
+                <p class="sound-status" role="status">
+                  {m.soundMissing({ name: name(), plays: playsText(current()) })}
+                </p>
+                <MissingDownload name={name()} onInstalled={() => void ctl.restore()} />
+              </>
             )}
           </Show>
           <Show when={kitProblem()}>

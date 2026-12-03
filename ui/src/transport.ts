@@ -137,6 +137,38 @@ export interface SoundState {
   tracks: TrackSound[];
 }
 
+// Free instruments downloaded into Taktloft's own plugin folder (#383)
+
+/** A free instrument Taktloft can download (`downloads::Downloads::to_json`). */
+export interface DownloadOffer {
+  id: string;
+  name: string;
+  version: string;
+  /** Bytes to download, and the same rounded for people. */
+  size: number;
+  megabytes: number;
+  /** In Taktloft's own plugin folder. */
+  installed: boolean;
+  /** Its catalog key once the plugin scan found it (also if the user installed it). */
+  key: string | null;
+  /** The user wants to be asked at start (not "Not now" this run, not "Don't ask again"). */
+  ask: boolean;
+  state: "idle" | "running" | "done" | "cancelled" | "failed";
+  stage: "download" | "unpack" | null;
+  done: number;
+  total: number;
+  cancelling: boolean;
+  error: string | null;
+}
+
+export interface DownloadState {
+  /** A plugin scan is running (an install is found once it ends). */
+  scanning: boolean;
+  offers: DownloadOffer[];
+}
+
+export type DownloadAnswer = "ask" | "later" | "never";
+
 /** What can be done to an insert that is there. */
 export type InsertAction =
   | { action: "remove" }
@@ -436,6 +468,18 @@ export interface Transport {
   setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState>;
   /** Opens or closes the window of a track's instrument plugin. */
   soundEditor(track: number, open: boolean): Promise<SoundState>;
+  /** Loads the song's instrument plugins that weren't installed when it opened (after a
+   * download); the music stops. */
+  restoreSounds(): Promise<SoundState>;
+  /** The free instruments on offer, and how their downloads go. */
+  downloads(): Promise<DownloadState>;
+  /** Starts downloading one in the background; the plugins are scanned again once it is in. */
+  downloadStart(id: string): Promise<DownloadState>;
+  downloadCancel(id: string): Promise<DownloadState>;
+  /** Takes a downloaded instrument out of Taktloft's plugin folder. */
+  downloadRemove(id: string): Promise<DownloadState>;
+  /** What the user said when asked at start. */
+  downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
   // Editing (M2)
@@ -690,6 +734,27 @@ class TauriTransport implements Transport {
   }
   async soundEditor(track: number, open: boolean): Promise<SoundState> {
     return JSON.parse((await this.tauri.core.invoke("sound_editor", { track, open })) as string) as SoundState;
+  }
+  async restoreSounds(): Promise<SoundState> {
+    return JSON.parse((await this.tauri.core.invoke("restore_sounds")) as string) as SoundState;
+  }
+  private async downloadCommand(command: string, args?: Record<string, unknown>): Promise<DownloadState> {
+    return JSON.parse((await this.tauri.core.invoke(command, args)) as string) as DownloadState;
+  }
+  async downloads(): Promise<DownloadState> {
+    return this.downloadCommand("downloads_state");
+  }
+  async downloadStart(id: string): Promise<DownloadState> {
+    return this.downloadCommand("download_start", { id });
+  }
+  async downloadCancel(id: string): Promise<DownloadState> {
+    return this.downloadCommand("download_cancel", { id });
+  }
+  async downloadRemove(id: string): Promise<DownloadState> {
+    return this.downloadCommand("download_remove", { id });
+  }
+  async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
+    return this.downloadCommand("download_answer", { id, answer });
   }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
@@ -1019,6 +1084,31 @@ class HttpTransport implements Transport {
   }
   async soundEditor(track: number, open: boolean): Promise<SoundState> {
     return this.soundRequest(`api/sounds/editor?track=${track}&open=${open ? 1 : 0}`);
+  }
+  async restoreSounds(): Promise<SoundState> {
+    return this.soundRequest("api/sounds/restore");
+  }
+  async downloads(): Promise<DownloadState> {
+    const response = await fetch("api/downloads");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as DownloadState;
+  }
+  private async downloadRequest(action: string, id: string, extra = ""): Promise<DownloadState> {
+    const response = await fetch(`api/downloads/${action}?id=${encodeURIComponent(id)}${extra}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as DownloadState;
+  }
+  async downloadStart(id: string): Promise<DownloadState> {
+    return this.downloadRequest("start", id);
+  }
+  async downloadCancel(id: string): Promise<DownloadState> {
+    return this.downloadRequest("cancel", id);
+  }
+  async downloadRemove(id: string): Promise<DownloadState> {
+    return this.downloadRequest("remove", id);
+  }
+  async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
+    return this.downloadRequest("answer", id, `&answer=${answer}`);
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

@@ -35,6 +35,16 @@ kleineres Kit gebaut:
 Das veränderte Kit steht unter derselben Lizenz, CC BY 4.0. Seine Zip-Datei enthält die
 Danksagung noch einmal (`CREDITS.md`) und eine Liste, welche Taste was spielt (`KEYMAP.md`).
 
+## Für dich heruntergeladen, nicht enthalten
+
+Taktloft kann dieses Instrument in seinen eigenen Plugin-Ordner laden ([Kostenlose Instrumente
+installieren](/de/how-to/install-free-instruments/)). Es steckt nicht in den Installern: Es kommt
+unverändert aus dem Release seiner Hersteller.
+
+| Werk | Von | Lizenz | Was es in Taktloft ist |
+|---|---|---|---|
+| *Surge XT*, Version 1.3.4: das CLAP-Plugin und seine Werksdaten (Klänge, Wavetables, Skins, Stimmungen) | Das Surge Synth Team ([surge-synthesizer.github.io](https://surge-synthesizer.github.io/)) | GPL-3.0 ([Quellcode](https://github.com/surge-synthesizer/surge)) | Ein Synthesizer, den du als Instrument einer Spur wählen kannst. Auf Wunsch aus [ihren Releases](https://github.com/surge-synthesizer/releases-xt/releases) heruntergeladen; behalten werden nur das CLAP-Plugin und die Daten. |
+
 ## Schriften
 
 | Werk | Von | Lizenz | Was es in Taktloft ist |

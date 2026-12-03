@@ -33,6 +33,16 @@ DrumGizmo drum sampler. For Taktloft, the tool `tools/kitbuild` made a smaller k
 The changed kit is shared under the same licence, CC BY 4.0. Its zip file contains the
 credits again (`CREDITS.md`) and a list of which key plays what (`KEYMAP.md`).
 
+## Downloaded for you, not included
+
+Taktloft can download this instrument into its own plugin folder ([Install free
+instruments](/how-to/install-free-instruments/)). It is not part of the installers: it comes
+from its makers' own release, unchanged.
+
+| Work | By | Licence | What it is in Taktloft |
+|---|---|---|---|
+| *Surge XT*, version 1.3.4: the CLAP plugin and its factory data (patches, wavetables, skins, tunings) | The Surge Synth Team ([surge-synthesizer.github.io](https://surge-synthesizer.github.io/)) | GPL-3.0 ([source code](https://github.com/surge-synthesizer/surge)) | A synthesizer to choose as a track's instrument. Downloaded from [their releases](https://github.com/surge-synthesizer/releases-xt/releases) on request; only the CLAP plugin and the data are kept. |
+
 ## Fonts
 
 | Work | By | Licence | What it is in Taktloft |

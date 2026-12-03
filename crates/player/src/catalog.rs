@@ -9,7 +9,9 @@
 //! tab-separated file in the app's config folder; the list is available at once from it.
 //!
 //! Where it looks: the standard CLAP and VST3 folders of the platform
-//! ([`plugins::default_paths`]) plus the folders in `TAKTLOFT_PLUGIN_PATH`.
+//! ([`plugins::default_paths`]), Taktloft's own plugin folder (where it downloads free
+//! instruments for the user, #383; [`Catalog::with_folders`]) and the folders in
+//! `TAKTLOFT_PLUGIN_PATH`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -34,6 +36,8 @@ struct State {
 pub struct Catalog {
     state: Arc<Mutex<State>>,
     cache: Option<PathBuf>,
+    /// Folders scanned besides the standard ones (Taktloft's own plugin folder).
+    folders: Vec<PathBuf>,
 }
 
 /// A stable key for a plugin: its format, id and a hash of its path (one file can hold
@@ -60,6 +64,12 @@ pub fn is_drum(info: &PluginInfo) -> bool {
 impl Catalog {
     /// The list from `cache` (if there is one); scans in the background if there is none.
     pub fn new(cache: Option<PathBuf>) -> Catalog {
+        Catalog::with_folders(cache, Vec::new())
+    }
+
+    /// As [`Catalog::new`], scanning `folders` too (always, in addition to the standard
+    /// folders).
+    pub fn with_folders(cache: Option<PathBuf>, folders: Vec<PathBuf>) -> Catalog {
         let plugins = cache.as_deref().and_then(read_cache);
         let catalog = Catalog {
             state: Arc::new(Mutex::new(State {
@@ -67,6 +77,7 @@ impl Catalog {
                 ..State::default()
             })),
             cache,
+            folders,
         };
         if plugins.is_none() {
             catalog.rescan();
@@ -85,12 +96,15 @@ impl Catalog {
         }
         let state = Arc::clone(&self.state);
         let cache = self.cache.clone();
+        let mut extra = self.folders.clone();
         std::thread::Builder::new()
             .name("plugin scan".into())
             .spawn(move || {
-                let extra: Vec<PathBuf> = std::env::var_os(PATH_VARIABLE)
-                    .map(|v| std::env::split_paths(&v).collect())
-                    .unwrap_or_default();
+                extra.extend(
+                    std::env::var_os(PATH_VARIABLE)
+                        .map(|v| std::env::split_paths(&v).collect::<Vec<_>>())
+                        .unwrap_or_default(),
+                );
                 let (mut found, failures) = plugins::scan(&extra);
                 found.sort_by(|a, b| {
                     a.name
@@ -146,6 +160,31 @@ impl Catalog {
                 .iter()
                 .find(|p| key(p).rsplit_once(':').is_some_and(|(k, _)| k == kind))
                 .cloned()
+        })
+    }
+
+    /// The key of the instrument plugin in `folder` (CLAP before VST3), else of an instrument
+    /// called `name` anywhere (installed by the user).
+    pub fn instrument_key(&self, folder: &Path, name: &str) -> Option<String> {
+        let state = self.state.lock().unwrap();
+        let instruments = || state.plugins.iter().filter(|p| p.kind == Kind::Instrument);
+        let pick = |list: Vec<&PluginInfo>| {
+            list.iter()
+                .find(|p| p.format == Format::Clap)
+                .or(list.first())
+                .map(|p| key(p))
+        };
+        pick(
+            instruments()
+                .filter(|p| p.path.starts_with(folder))
+                .collect(),
+        )
+        .or_else(|| {
+            pick(
+                instruments()
+                    .filter(|p| p.name.eq_ignore_ascii_case(name))
+                    .collect(),
+            )
         })
     }
 
@@ -293,11 +332,43 @@ mod tests {
                 ..State::default()
             })),
             cache: None,
+            folders: Vec::new(),
         };
         let names: Vec<String> = catalog.instruments().into_iter().map(|p| p.name).collect();
         assert_eq!(names, ["Zonk Drummer", "Zebra"]);
         assert!(is_drum(&catalog.instruments()[0]));
         assert!(!is_drum(&catalog.instruments()[1]));
+    }
+
+    #[test]
+    fn a_downloaded_instrument_is_found_in_its_folder_first() {
+        let mut list = Vec::new();
+        for (format, path) in [
+            (Format::Vst3, "/own/Surge XT/Surge XT.vst3"),
+            (Format::Clap, "/usr/lib/clap/Surge XT.clap"),
+            (Format::Clap, "/own/Surge XT/Surge XT.clap"),
+        ] {
+            let mut p = info(format, "Surge XT", path);
+            p.kind = Kind::Instrument;
+            list.push(p);
+        }
+        let catalog = Catalog {
+            state: Arc::new(Mutex::new(State {
+                plugins: list.clone(),
+                ..State::default()
+            })),
+            cache: None,
+            folders: Vec::new(),
+        };
+        let own = Path::new("/own/Surge XT");
+        assert_eq!(catalog.instrument_key(own, "Surge XT"), Some(key(&list[2])));
+        // Not downloaded, but installed by the user.
+        let elsewhere = Path::new("/nowhere");
+        assert_eq!(
+            catalog.instrument_key(elsewhere, "surge xt"),
+            Some(key(&list[1]))
+        );
+        assert_eq!(catalog.instrument_key(elsewhere, "Dexed"), None);
     }
 
     #[test]
