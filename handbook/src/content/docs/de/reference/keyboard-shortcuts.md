@@ -164,3 +164,4 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>V</kbd> | Schläge an der fokussierten Zelle einfügen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Entf</kbd>, <kbd>Rücktaste</kbd> | Die ausgewählten Schläge löschen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Esc</kbd> | Zurück zur Partitur ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>T</kbd> | Den fokussierten oder gewählten Schlag in Achteltriolen teilen, oder zurück auf gerade ([Mehr](/de/how-to/enter-drums/)) |
