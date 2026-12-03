@@ -160,6 +160,18 @@ export function DownloadProgress(props: { ctl: DownloadController; id: string })
 /** The offers that aren't there to choose: neither downloaded nor installed by the user. */
 const missingOffers = (ctl: DownloadController) => ctl.state().offers.filter((o) => !o.installed && o.key === null);
 
+/** The offers the picker lists for `query`: those whose name has every word, and a running one. */
+function pickerOffers(ctl: DownloadController, query: string): DownloadOffer[] {
+  const words = query.toLowerCase().split(/\s+/).filter(Boolean);
+  return missingOffers(ctl).filter((o) => words.every((w) => o.name.toLowerCase().includes(w)) || o.state === "running");
+}
+
+/** Whether the instrument picker lists a download entry for `query` (`DownloadEntries`). */
+export function offeredInPicker(query: string): boolean {
+  const ctl = downloadController();
+  return ctl !== null && pickerOffers(ctl, query).length > 0;
+}
+
 /**
  * The instrument picker's entries for instruments that aren't installed ("Surge XT (not
  * installed)"), filtered by the picker's search. Choosing one downloads it, then hands it to
@@ -170,10 +182,7 @@ export function DownloadEntries(props: { query: string; onInstalled: (plugin: { 
   if (!ctl) return null;
   void ctl.refresh();
   const [notFound, setNotFound] = createSignal<string | null>(null);
-  const shown = () => {
-    const words = props.query.toLowerCase().split(/\s+/).filter(Boolean);
-    return missingOffers(ctl).filter((o) => words.every((w) => o.name.toLowerCase().includes(w)) || o.state === "running");
-  };
+  const shown = () => pickerOffers(ctl, props.query);
   async function choose(offer: DownloadOffer): Promise<void> {
     setNotFound(null);
     if (offer.state !== "running") await ctl!.start(offer.id);

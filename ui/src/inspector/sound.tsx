@@ -13,7 +13,7 @@
 import "./sound.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
-import { DownloadEntries, MissingDownload } from "../downloads";
+import { DownloadEntries, MissingDownload, offeredInPicker } from "../downloads";
 import { m } from "../i18n";
 import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
@@ -389,7 +389,7 @@ export function SoundSection(props: { app: AppStore }) {
               <p class="sound-status" role="status">
                 {ctl.state().scanning
                   ? m.soundScanning()
-                  : matches().length === 0
+                  : matches().length === 0 && !offeredInPicker(query())
                     ? ctl.state().instruments.length === 0
                       ? m.soundPluginNone()
                       : m.soundPluginNoMatch()

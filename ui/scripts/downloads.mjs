@@ -107,6 +107,11 @@ await page.waitForSelector(".sound-picker");
 const entry = section.locator(".download-offer");
 await entry.waitFor({ timeout: 5000 }).catch(() => undefined);
 check("the picker lists Surge XT as not installed", /Surge XT \(not installed\)/.test(await entry.innerText().catch(() => "")));
+check(
+  "no \"No instrument plugins found\" next to it",
+  !/No instrument plugins found/.test(await section.locator(".sound-status").innerText()),
+  await section.locator(".sound-status").innerText(),
+);
 await section.locator(".picker-search").fill("dexed");
 check("the search filters it", (await entry.count()) === 0);
 await section.locator(".picker-search").fill("surge");
