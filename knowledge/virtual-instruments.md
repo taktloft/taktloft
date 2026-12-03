@@ -56,7 +56,7 @@ CLAP/VST3)
 
 | Synth | Licence | Latest | Notes | Confidence |
 |---|---|---|---|---|
-| **Surge XT** | GPL-3 | 1.3.4, 2024-08-11 (nightlies to 2026-11) | VST3 + CLAP on Windows and Linux. Plugins-only download: 43 MB (Windows zip), 92.8 MB (Linux tar.gz). README, FAQ and LICENSE say nothing about factory patches or wavetables, or about the name | verified: [releases](https://github.com/surge-synthesizer/releases-xt/releases), [FAQ](https://surge-synthesizer.github.io/faq), 2026-11-19 |
+| **Surge XT** | GPL-3 | 1.3.4, 2024-08-11 (nightlies to 2026-11) | VST3 + CLAP on Windows and Linux. Plugins-only download: 49.1 MB (Windows x64 zip; corrected 2026-12-03, 43 MB was too low), 97.3 MB (Linux tar.gz). README, FAQ and LICENSE say nothing about factory patches or wavetables, or about the name | verified: [releases](https://github.com/surge-synthesizer/releases-xt/releases), [FAQ](https://surge-synthesizer.github.io/faq), 2026-11-19 |
 | Dexed (DX7) | GPL-3 (engine msfa Apache-2.0) | 1.1.0, 2026-10-31 | README names VST3 and CLAP; DX7 cartridges are of mixed origin | verified (licence, version) |
 | Odin 2 | GPL-3 | stable on thewavewarden.com | README: VST3, CLAP, AU, LV2 | verified (licence) |
 | OB-Xf (continues OB-Xd) | GPL-3 | 1.0.3, 2026-03-27 | Linux .deb 36.7 MB; Windows x64 asset not seen | verified (version) |
