@@ -315,6 +315,7 @@ export interface StylesheetJson {
   footerRight: string;
   hideTabRhythm: boolean;
   hideChordDiagrams: boolean;
+  hideDynamics: boolean;
   barNumbers: boolean;
 }
 export const PAPER_NAMES = ["a4", "a3", "a5", "letter", "legal", "tabloid"] as const;

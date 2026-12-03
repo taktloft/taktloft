@@ -74,13 +74,16 @@ pub enum Switch {
     HideChordDiagrams,
     /// Bar numbers above the first staff.
     BarNumbers,
+    /// Guitar Pro's "Hide dynamics": no ppp … fff under the staves (they still play).
+    HideDynamics,
 }
 
 impl Switch {
     /// Every switch, in the order the stylesheet lists them.
-    pub const ALL: [Switch; 3] = [
+    pub const ALL: [Switch; 4] = [
         Switch::HideTabRhythm,
         Switch::HideChordDiagrams,
+        Switch::HideDynamics,
         Switch::BarNumbers,
     ];
 
@@ -90,13 +93,14 @@ impl Switch {
             Switch::HideTabRhythm => "hideTabRhythm",
             Switch::HideChordDiagrams => "hideChordDiagrams",
             Switch::BarNumbers => "barNumbers",
+            Switch::HideDynamics => "hideDynamics",
         }
     }
 
     /// Whether it is on in a song that doesn't set it.
     pub fn default_on(self) -> bool {
         match self {
-            Switch::HideTabRhythm | Switch::HideChordDiagrams => false,
+            Switch::HideTabRhythm | Switch::HideChordDiagrams | Switch::HideDynamics => false,
             Switch::BarNumbers => true,
         }
     }
