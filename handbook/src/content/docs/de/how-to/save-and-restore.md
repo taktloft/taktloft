@@ -41,7 +41,9 @@ unerwartet angehalten hat, zeigt die [Startseite](/de/getting-started/first-song
 Ihr Knopf **Letzte Sitzung wiederherstellen** nennt die Songs, die offen waren (und welche davon
 ungespeicherte Änderungen haben), und bringt jeden zurück, jeden in seinem Tab und mit seinen
 ungespeicherten Änderungen, dazu die Ansicht, wie du sie verlassen hast: Seiten- oder horizontale
-Ansicht, Zoom, Scrollposition, Cursor und gezeigte Spuren. Eine Meldung nennt die Songs, deren
+Ansicht, Zoom, Scrollposition, Cursor und gezeigte Spuren (die Bereiche kommen in der Anordnung
+jedes Songs zurück, [mehr](/de/getting-started/panels/#dein-eigener-standard-und-eine-anordnung-für-jeden-song)).
+Eine Meldung nennt die Songs, deren
 Änderungen zurückgekommen sind. Speichere, um die Änderungen zu behalten; die Dateien auf der
 Platte bleiben bis dahin, wie sie waren.
 

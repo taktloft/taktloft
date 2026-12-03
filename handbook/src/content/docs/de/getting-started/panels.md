@@ -26,16 +26,16 @@ Studio:
   Bereich.
 - Die Partitur in der Mitte, mit den **Bereichen** darum herum. Standardmäßig:
 
-- Das **Schlagzeug-Raster** liegt als Reiter beim Mischpult unten ([Schlagzeug eingeben](/de/how-to/enter-drums/)).
-- Der Bereich **Bearbeiten** rechts (<kbd>F6</kbd>, oder <kbd>F2</kbd> für seinen Reiter Note):
+- Der Bereich **Bearbeiten** links, wie in Guitar Pro (<kbd>F6</kbd>, oder <kbd>F2</kbd> für seinen Reiter Note):
   was die gewählten Noten haben, der Takt, die gewählte Spur und der Song, in vier Reitern
   ([der Bereich Bearbeiten](/de/getting-started/inspector/)), samt Spurenliste. Die Spurnamen
   stehen links neben den Noten ([Spurnamen](/de/getting-started/views/#spurnamen)).
-- Das [**Mischpult**](/de/getting-started/play/#spuren-mischen) unten (<kbd>F8</kbd>).
-- Die **Spurübersicht** liegt als Reiter beim Mischpult (<kbd>F9</kbd>), siehe unten.
-- Der Bereich **Automation** (<kbd>F4</kbd>) ist zunächst nicht sichtbar; öffne ihn mit seiner Taste
-  oder über das Menü Ansicht, dann liegt er ebenfalls als Reiter beim Mischpult:
-  [Automation](/de/how-to/automation/).
+- Die **Spurübersicht** unten (<kbd>F9</kbd>), siehe unten, mit dem
+  [**Mischpult**](/de/getting-started/play/#spuren-mischen) als zweitem Reiter (<kbd>F8</kbd>).
+- Das **Schlagzeug-Raster** und der Bereich **Automation** (<kbd>F4</kbd>) sind zunächst nicht
+  sichtbar; öffne sie mit ihren Tasten oder über das Menü Ansicht, dann liegen sie ebenfalls als
+  Reiter beim Mischpult ([Schlagzeug eingeben](/de/how-to/enter-drums/),
+  [Automation](/de/how-to/automation/)).
 
 Die Partitur bleibt immer in der Mitte und immer im Hauptfenster. Alles andere kannst du nach
 Wunsch anordnen; Taktloft merkt sich die Anordnung.
@@ -175,8 +175,32 @@ zurückzuholen. Zeigst du einen Bereich (mit seiner Taste, etwa <kbd>F8</kbd> f�
 Mischpult, oder über das Menü Ansicht), kehrt Taktloft von selbst zu Studio zurück. Taktloft
 merkt sich die Ansicht für das nächste Mal.
 
+## Dein eigener Standard und eine Anordnung für jeden Song
+
+Eine Anordnung besteht aus den Bereichen, der [Größe der Oberfläche](/de/getting-started/settings/#größe-der-oberfläche)
+und dem Zoom der Noten. Taktloft hält sie an drei Stellen:
+
+- **Taktlofts eigener Standard** ist, womit ein neues Profil startet: der Bereich Bearbeiten
+  links, Spurübersicht und Mischpult unten, Oberfläche und Noten bei 100 %.
+- **Dein Standard.** Ordne die Bereiche an, stelle Größe und Zoom ein und wähle dann
+  **Ansicht** → **Anordnung als meinen Standard speichern**. Jeder Song, der noch keine eigene
+  Anordnung hat (ein neuer Song, eine Datei, die du zum ersten Mal öffnest), startet so.
+  **Ansicht** → **Meinen Standard vergessen** (sichtbar, solange du einen hast) nimmt ihn zurück
+  und kehrt zu Taktlofts eigenem Standard zurück.
+- **Die eigene Anordnung jedes Songs.** Taktloft merkt sich die Anordnung, in der du einen Song
+  verlassen hast (zu einem anderen gewechselt, seinen Tab oder Taktloft geschlossen), und holt
+  sie zurück, wenn du zum Song zurückwechselst oder dieselbe Datei wieder öffnest. Sie wird für
+  dich auf diesem Computer gespeichert, nach dem Namen der Datei, und gehört nicht zum Song: Wer
+  eine Datei weitergibt, gibt keine Anordnung weiter. Über einen Neustart hinweg merkt sich
+  Taktloft nur Songs mit einer Datei; ein neuer Song behält seine Anordnung, solange sein Tab
+  offen ist. Beim Wechseln zwischen offenen Songs werden die Bereiche nur neu aufgebaut, wenn
+  sie anders angeordnet sind; die Fokus-Ansicht und eigene Fenster bleiben unberührt (die
+  Bereiche des Songs kommen zurück, wenn die Fokus-Ansicht endet). Die Größen der Bereiche eines
+  Songs kommen beim Öffnen zurück.
+
 ## Zurücksetzen
 
-**Ansicht** → **Anordnung zurücksetzen** bringt jeden Bereich an seinen Standardplatz. Taktloft
-tut das auch von selbst, einmal, wenn eine neue Version die Standardanordnung so ändert, dass
-deine gespeicherte nicht mehr passt.
+**Ansicht** → **Anordnung zurücksetzen** bringt Bereiche, Größe der Oberfläche und Zoom auf
+deinen Standard zurück, oder auf Taktlofts eigenen, wenn du keinen gespeichert hast. Taktloft tut
+das auch von selbst, einmal, wenn eine neue Version die Standardanordnung so ändert, dass deine
+gespeicherte nicht mehr passt.

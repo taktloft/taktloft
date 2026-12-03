@@ -19,7 +19,9 @@ import { chromium } from "playwright-core";
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shotsAt = process.argv.indexOf("--shots");
 const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
-const SIZES = [90, 100, 110, 125, 150, 175, 200];
+// 100 % is 0.9 of the unscaled size (#350).
+const BASE = 0.9;
+const SIZES = [80, 90, 100, 110, 125, 150, 175, 200];
 const WIDTH = 1200;
 const HEIGHT = 800;
 const browser = await chromium.launch({
@@ -49,6 +51,8 @@ async function open(percent) {
     if (!sessionStorage.getItem("uisize-test")) {
       localStorage.clear();
       localStorage.setItem("uiSize", String(p));
+      // The size is in today's unit (an older unit is converted, see settings.mjs).
+      localStorage.setItem("sizeUnit", "2");
       sessionStorage.setItem("uisize-test", "1");
     }
   }, percent);
@@ -116,7 +120,7 @@ for (const size of SIZES) {
   const m = await measure(page);
   if (size === 100) base = m;
   const label = `${size} %`;
-  check(Math.abs(Number(m.zoom) - size / 100) < 1e-9, `${label}: --ui-zoom is ${m.zoom}`);
+  check(Math.abs(Number(m.zoom) - (size / 100) * BASE) < 1e-9, `${label}: --ui-zoom is ${m.zoom}`);
   check(m.scrollWidth <= WIDTH, `${label}: nothing scrolls sideways (${m.scrollWidth} <= ${WIDTH})`);
   check(m.scrollHeight <= HEIGHT, `${label}: nothing scrolls down (${m.scrollHeight} <= ${HEIGHT})`);
   // The default layout leaves the score 40 % of the dock (dock.ts, SCORE_SHARE), unless the
@@ -200,11 +204,11 @@ for (const size of SIZES) {
   await click(page, "#settings");
   await page.waitForSelector("#setting-uiSize");
   await page.selectOption("#setting-uiSize", "150");
-  check((await zoomOf(page)) === "1.5", `choosing 150 % applies at once (--ui-zoom ${await zoomOf(page)})`);
+  check((await zoomOf(page)) === "1.35", `choosing 150 % applies at once (--ui-zoom ${await zoomOf(page)})`);
   check((await page.evaluate(() => localStorage.getItem("uiSize"))) === "150", "and is stored");
   await page.reload();
   await ready(page);
-  check((await zoomOf(page)) === "1.5", "and is still 150 % after a reload");
+  check((await zoomOf(page)) === "1.35", "and is still 150 % after a reload");
   await page.context().close();
 }
 

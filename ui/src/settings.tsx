@@ -48,21 +48,64 @@ function storedNumber(key: string, allowed: (n: number) => boolean, fallback: nu
   return text !== null && text !== "" && Number.isFinite(value) && allowed(value) ? value : fallback;
 }
 
-/** The interface sizes on offer, in percent. */
-export const UI_SIZES = [90, 100, 110, 125, 150, 175, 200];
-/** The score sizes a song can open with, in percent. */
-export const SCORE_SIZES = [50, 75, 100, 125, 150, 200, 250, 300];
+/**
+ * The interface sizes on offer, in percent. 100 % is `UI_BASE` of the unscaled size: what was
+ * shown as 90 % before #350 is the new 100 %.
+ */
+export const UI_SIZES = [80, 90, 100, 110, 125, 150, 175, 200];
+export const UI_BASE = 0.9;
+/** The score sizes a song can open with, in percent (100 % is 80 % of the old 100 %, #350). */
+export const SCORE_SIZES = [50, 75, 100, 125, 150, 200, 250, 300, 400];
+export const SCORE_BASE = 0.8;
+/** Any whole percent in this range is accepted as the score size a user saved as their own. */
+const SCORE_RANGE = [25, 500] as const;
 /** The playback speeds of the transport bar, in percent. */
 export const SPEEDS = [25, 50, 75, 90, 100, 110, 125, 150];
 
+/**
+ * Sizes saved before #350 count from the unscaled size (100 % = 100 %); today 100 % is smaller.
+ * The key says the sizes are in today's unit; without it, what is stored is converted once, so
+ * the interface and the scores look as they did.
+ */
+const SIZE_UNIT_KEY = "sizeUnit";
+const SIZE_UNIT = "2";
+
+function nearest(list: readonly number[], value: number): number {
+  return list.reduce((best, n) => (Math.abs(n - value) < Math.abs(best - value) ? n : best));
+}
+
+/** Converts the interface and score sizes an older version stored (once). */
+export function migrateSizes(): void {
+  if (stored(SIZE_UNIT_KEY) === SIZE_UNIT) return;
+  const ui = Number(stored("uiSize"));
+  if (stored("uiSize") !== null && Number.isFinite(ui)) store("uiSize", String(nearest(UI_SIZES, ui / UI_BASE)));
+  const score = Number(stored("scoreSize"));
+  if (stored("scoreSize") !== null && Number.isFinite(score)) store("scoreSize", String(Math.round(score / SCORE_BASE)));
+  store(SIZE_UNIT_KEY, SIZE_UNIT);
+}
+
+migrateSizes();
+
 export const loadUiSize = () => storedNumber("uiSize", (n) => UI_SIZES.includes(n), 100);
-export const loadScoreSize = () => storedNumber("scoreSize", (n) => SCORE_SIZES.includes(n), 100);
+export const loadScoreSize = () =>
+  storedNumber("scoreSize", (n) => Number.isInteger(n) && n >= SCORE_RANGE[0] && n <= SCORE_RANGE[1], 100);
+
+/** Remembers the score size without applying it (the one a personal default saved). */
+export const saveScoreSize = (percent: number) => store("scoreSize", String(percent));
+
+/** The sizes on offer plus the one in use, if it is none of them (a saved personal size). */
+export const withCurrent = (sizes: readonly number[], current: number) =>
+  (sizes.includes(current) ? [...sizes] : [...sizes, current].sort((a, b) => a - b)).map((n) => ({
+    value: n,
+    label: () => `${n} %`,
+  }));
 
 /** Scales the interface around the score: the toolbar, the track panel, the messages and the
  * status bar (CSS `zoom` on those; the canvas keeps its own pixel grid, so hit-testing needs
  * no correction). `--ui-zoom` tells code that positions fixed elements. */
 export function applyUiSize(percent: number): void {
-  document.documentElement.style.setProperty("--ui-zoom", String(percent / 100));
+  // Rounded to four places: 110 % is 0.99, not 0.9900000000000001.
+  document.documentElement.style.setProperty("--ui-zoom", String(Math.round(percent * UI_BASE * 100) / 10000));
 }
 
 // ---- The settings -----------------------------------------------------------------------------
@@ -162,7 +205,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
     type: "number",
     label: () => m.settingsUiSize(),
     default: 100,
-    options: () => UI_SIZES.map((n) => ({ value: n, label: () => percent(n) })),
+    options: () => withCurrent(UI_SIZES, loadUiSize()),
     load: loadUiSize,
     save: (value) => store("uiSize", String(value)),
   },
@@ -173,9 +216,9 @@ export const SETTINGS: readonly SettingDefinition[] = [
     label: () => m.settingsScoreSize(),
     description: () => m.settingsHint({ key: shortcutLabel("zoomReset") || m.shortcutNone() }),
     default: 100,
-    options: () => SCORE_SIZES.map((n) => ({ value: n, label: () => percent(n) })),
+    options: () => withCurrent(SCORE_SIZES, loadScoreSize()),
     load: loadScoreSize,
-    save: (value) => store("scoreSize", String(value)),
+    save: saveScoreSize,
   },
   {
     id: "trackHeaders",

@@ -128,29 +128,34 @@ function returnPopouts(data: SerializedDockview): SerializedDockview {
   return { ...rest, grid, floatingGroups };
 }
 
+/** The saved layout of the window, or null if there is none or it can't be used. */
+function loadSaved(): SerializedDockview | null {
+  try {
+    const text = localStorage.getItem(LAYOUT_KEY);
+    if (!text) return null;
+    const saved = JSON.parse(text) as SavedLayout;
+    return saved && saved.version === LAYOUT_VERSION && saved.dock?.panels?.["score"] ? saved.dock : null;
+  } catch {
+    return null;
+  }
+}
+
 /**
- * Loads the saved layout. Returns false when there is none or it can't be used; the caller
- * builds the default layout then. Panels whose id is no longer known are removed (`known` says
- * which are; unknown ones were created as placeholders and are listed in `placeholders`).
+ * Puts a serialized layout (the saved one, a personal default, a song's) into the dock.
+ * Panels whose id is no longer known are removed (`known` says which are; unknown ones were
+ * created as placeholders and are listed in `placeholders`). False when it can't be used (the
+ * dock is empty then and the caller builds a layout).
  */
-export function restoreLayout(
+export function restoreFrom(
   api: DockviewApi,
+  dock: SerializedDockview,
   known: (id: string) => boolean,
   placeholders: Set<string>,
 ): boolean {
-  let saved: SavedLayout;
+  if (!dock?.panels?.["score"]) return false;
   try {
-    const text = localStorage.getItem(LAYOUT_KEY);
-    if (!text) return false;
-    saved = JSON.parse(text) as SavedLayout;
+    api.fromJSON(returnPopouts(dock));
   } catch {
-    return false;
-  }
-  if (!saved || saved.version !== LAYOUT_VERSION || !saved.dock?.panels?.["score"]) return false;
-  try {
-    api.fromJSON(returnPopouts(saved.dock));
-  } catch {
-    clearSavedLayout();
     return false;
   }
   for (const panel of [...api.panels]) {
@@ -158,4 +163,57 @@ export function restoreLayout(
   }
   placeholders.clear();
   return api.getPanel("score") !== undefined;
+}
+
+/**
+ * Loads the saved layout. Returns false when there is none or it can't be used; the caller
+ * builds the default layout then.
+ */
+export function restoreLayout(
+  api: DockviewApi,
+  known: (id: string) => boolean,
+  placeholders: Set<string>,
+): boolean {
+  const saved = loadSaved();
+  if (!saved) return false;
+  if (restoreFrom(api, saved, known, placeholders)) return true;
+  clearSavedLayout();
+  return false;
+}
+
+/**
+ * What a layout arranges, without any size: the groups with their panels in order, how the
+ * grid splits, and the floating groups. Two layouts with the same structure look alike but for
+ * the widths and heights, so switching between them needs no rebuilding.
+ */
+export function layoutStructure(dock: SerializedDockview): string {
+  const walk = (node: GridNode): unknown => {
+    if (node.type === "leaf") {
+      const group = node.data as GroupData;
+      return ["l", group.views, group.activeView ?? null, (node as { visible?: boolean }).visible !== false];
+    }
+    return ["b", (node.data as GridNode[]).map(walk)];
+  };
+  return JSON.stringify([
+    dock.grid.orientation,
+    walk(dock.grid.root as GridNode),
+    (dock.floatingGroups ?? []).map((g) => g.data?.views ?? []),
+    (dock.popoutGroups ?? []).map((g) => popoutPanels(g)?.views ?? []),
+  ]);
+}
+
+/**
+ * The focus layout hides every docked group but the score's; a layout saved while it is on
+ * must not carry that over (the layout mode is a choice of its own). Shows the groups that
+ * hold panels again, in `dock` itself.
+ */
+export function showPanelGroups(dock: SerializedDockview): void {
+  const visit = (node: GridNode): void => {
+    if (node.type === "leaf") {
+      if ((node.data as GroupData).views.length > 0) (node as { visible?: boolean }).visible = true;
+      return;
+    }
+    (node.data as GridNode[]).forEach(visit);
+  };
+  visit(dock.grid.root as GridNode);
 }
