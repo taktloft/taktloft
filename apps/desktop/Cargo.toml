@@ -15,6 +15,10 @@ publish.workspace = true
 tauri-build = { version = "2.7", features = [] }
 
 [dependencies]
+# The app's data and config folders before Tauri runs (`--fetch-instrument`); the crate Tauri
+# itself takes them from.
+dirs = "7"
+downloads.workspace = true
 engine.workspace = true
 io-native.workspace = true
 layout.workspace = true

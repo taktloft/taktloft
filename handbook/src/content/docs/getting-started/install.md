@@ -18,13 +18,16 @@ the installers are only handed out for testing. You can always
 Run the setup program (`Taktloft_…_x64-setup.exe`). It installs Taktloft for your user
 account only, so it doesn't ask for administrator rights, and adds Taktloft to the Start menu.
 If the WebView2 runtime is missing (it is part of Windows 10 and 11), the setup program
-downloads it.
+downloads it. Its welcome page has a box **Download Surge XT (synthesizer, about 300 MB)**,
+ticked: the free synthesizer Surge XT is then downloaded into Taktloft's own plugin folder at
+the end of the installation. Untick it to skip it ([Install free
+instruments](/how-to/install-free-instruments/)).
 
 The installers aren't signed yet, so Windows may warn that it "protected your PC". Click
 **More info**, then **Run anyway**. To remove Taktloft, use **Settings → Apps → Installed
 apps**. The uninstaller asks whether to delete the application data as well: your recent
-files and what Taktloft remembers for each song (mixer, plugins and their settings). Leave it
-unticked to keep them for a later installation.
+files, what Taktloft remembers for each song (mixer, plugins and their settings) and the
+instruments it downloaded (Surge XT). Leave it unticked to keep them for a later installation.
 
 ## Linux
 
@@ -39,6 +42,10 @@ Start Taktloft from your applications menu, or with `taktloft-desktop` in a term
 opens on its [start page](/getting-started/first-song/#the-start-page).
 The package also makes Taktloft the app for `.tlft` files, so double-clicking a song in your
 file manager opens it. `sudo apt remove taktloft` removes it again.
+
+At its first start, Taktloft asks whether to download the free synthesizer Surge XT (about
+350 MB) into its own plugin folder: **Download**, **Not now** or **Don't ask again** ([Install
+free instruments](/how-to/install-free-instruments/)). The AppImage asks the same.
 
 **Other distributions:** the AppImage runs without installing. Make it executable and start
 it:

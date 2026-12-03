@@ -18,14 +18,18 @@ ersten Version werden die Installer nur zum Testen weitergegeben. Du kannst Takt
 Starte das Setup-Programm (`Taktloft_…_x64-setup.exe`). Es installiert Taktloft nur für dein
 Benutzerkonto, fragt deshalb nicht nach Administratorrechten, und trägt Taktloft ins
 Startmenü ein. Fehlt die WebView2-Laufzeit (sie ist Teil von Windows 10 und 11), lädt das
-Setup-Programm sie herunter.
+Setup-Programm sie herunter. Seine Willkommensseite hat ein Kästchen **Surge XT herunterladen
+(Synthesizer, etwa 300 MB)**, angehakt: Dann wird der kostenlose Synthesizer Surge XT am Ende der
+Installation in Taktlofts eigenen Plugin-Ordner geladen. Nimm den Haken weg, um das auszulassen
+([Kostenlose Instrumente installieren](/de/how-to/install-free-instruments/)).
 
 Die Installer sind noch nicht signiert, deshalb warnt Windows eventuell, es habe „den PC
 geschützt“. Klicke auf **Weitere Informationen** und dann auf **Trotzdem ausführen**.
 Entfernen kannst du Taktloft unter **Einstellungen → Apps → Installierte Apps**. Das
 Deinstallationsprogramm fragt, ob es auch die Anwendungsdaten löschen soll: deine zuletzt
-geöffneten Dateien und was Taktloft sich für jeden Song merkt (Mixer, Plugins und ihre
-Einstellungen). Lass das Häkchen weg, um sie für eine spätere Installation zu behalten.
+geöffneten Dateien, was Taktloft sich für jeden Song merkt (Mixer, Plugins und ihre
+Einstellungen) und die Instrumente, die es heruntergeladen hat (Surge XT). Lass das Häkchen weg,
+um sie für eine spätere Installation zu behalten.
 
 ## Linux
 
@@ -40,6 +44,11 @@ Starte Taktloft über das Anwendungsmenü oder mit `taktloft-desktop` im Termina
 öffnet sich mit seiner [Startseite](/de/getting-started/first-song/#die-startseite).
 Das Paket macht Taktloft außerdem zur App für `.tlft`-Dateien: Ein Doppelklick auf einen Song im
 Dateimanager öffnet ihn. `sudo apt remove taktloft` entfernt es wieder.
+
+Beim ersten Start fragt Taktloft, ob es den kostenlosen Synthesizer Surge XT (etwa 350 MB) in
+seinen eigenen Plugin-Ordner laden soll: **Herunterladen**, **Jetzt nicht** oder **Nicht mehr
+fragen** ([Kostenlose Instrumente installieren](/de/how-to/install-free-instruments/)). Das
+AppImage fragt genauso.
 
 **Andere Distributionen:** Das AppImage läuft ohne Installation. Mach es ausführbar und
 starte es:
