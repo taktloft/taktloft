@@ -36,7 +36,9 @@ Klicke auf einen Tab oder drücke <kbd>Strg</kbd>+<kbd>Tab</kbd> (oder
 vorigen. Hat ein Tab den Fokus, gehen die Pfeiltasten zu seinen Nachbarn.
 
 Beim Wechseln stoppt die Wiedergabe. Jeder Song behält seine eigene Ansicht (Seiten- oder
-horizontale Ansicht, Zoom, Scrollposition, Cursor, gezeigte Spuren), seinen Verlauf zum
+horizontale Ansicht, Zoom, Scrollposition, Cursor, gezeigte Spuren), seine eigene Anordnung der
+Bereiche ([eine Anordnung für jeden
+Song](/de/getting-started/panels/#dein-eigener-standard-und-eine-anordnung-für-jeden-song)), seinen Verlauf zum
 Rückgängigmachen, sein Mischpult, seine Plugins und Klänge. Die Plugins des Songs, der nach
 vorne kommt, laden mit ihren Einstellungen neu; das kann einen Moment dauern.
 

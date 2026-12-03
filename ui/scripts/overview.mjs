@@ -80,6 +80,17 @@ await cell(0, 2).click();
 await settle();
 check("a click on the first track's bar: cursor there", JSON.stringify(await cursorAt()) === '{"track":0,"bar":2}', await cursorAt());
 check("... and its staff is in view", (await staffInView()).ok, await staffInView());
+// A click on a drum track's bar offers the drum grid as a tab, but the overview stays in front.
+const drumTrack = await page.evaluate(() => window.taktloft.view.system.modelStaves.find((s) => s.instrument === 1)?.track ?? -1);
+check("the demo song has a drum track", drumTrack >= 0, drumTrack);
+await cell(drumTrack, 3).click();
+await settle();
+const drumGrid = await page.evaluate(() => {
+  const p = window.taktloft.dock.api.getPanel("drumgrid");
+  return { there: p !== undefined, front: p?.api.isVisible ?? false };
+});
+check("a click on a drum bar offers the drum grid behind the overview", drumGrid.there && !drumGrid.front, drumGrid);
+check("... the overview stays in front", await page.locator(".overview .ov-track").first().isVisible());
 await cell(3, 9).click();
 await settle();
 check("a click on the last track's bar: cursor there", JSON.stringify(await cursorAt()) === '{"track":3,"bar":9}', await cursorAt());

@@ -73,6 +73,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-26 | Edit panel | One **Edit** panel with Note · Bar · Track · Song tabs; a **search** (Ctrl+K) that also runs commands | `docs/design/issues/99/merge/` |
 | 11-27 | Roadmap | **The roadmap moves to GitHub** milestones and issues; this plan keeps decisions and architecture | §17 |
 | 11-28 | Planning | **GitHub issues are the ground truth** for planning and project docs; Markdown links to issues, never repeats them. Every bug fix or feature asked for in chat starts as an issue, and its pull request closes it (`Closes #n`) | CLAUDE.md; §17; #309 |
+| 12-02 | Default layout and sizes | Edit panel **left**, track overview and mixer as tabs at the **bottom**; **100 % of the interface is 0.9 and 100 % of the score is 0.8** of the former unscaled sizes; a **personal default** layout and **one layout per song** are kept per user in localStorage, never in the song file | #350 |
 | 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, and only if `main` changed** since the last run that tested it. Pull requests start no CI run; merging needs the local checks (supersedes the CI condition of 11-16) | §18; CLAUDE.md; #359 |
 
 ---

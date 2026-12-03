@@ -112,7 +112,8 @@ if (shots) {
 await page.selectOption("#setting-theme", "system");
 check("the theme follows the system again", (await page.evaluate(() => localStorage.getItem("theme"))) === null);
 await page.selectOption("#setting-uiSize", "110");
-check("the interface size", (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom").trim())) === "1.1");
+// 100 % is 0.9 of the unscaled size (#350): 110 % is 0.99.
+check("the interface size", (await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom").trim())) === "0.99");
 await page.selectOption("#setting-uiSize", "100");
 
 // ---- Playback -----------------------------------------------------------------------------

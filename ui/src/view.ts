@@ -51,10 +51,16 @@ import {
   type ParkedColumns,
   type Renderer,
 } from "./renderer";
-import type { GhostRestGlyphs, Transport, ViewState } from "./transport";
+import { type GhostRestGlyphs, type Transport, VIEW_FORMAT, type ViewState } from "./transport";
 
-/** CSS pixels per staff space at zoom 1. */
-const BASE_SCALE = 8;
+/**
+ * CSS pixels per staff space at zoom 1 (shown as 100 %). It was 8 until 80 % of that became
+ * the new 100 % (#350); `viewZoom` (transport.ts) converts the zooms older versions stored.
+ * The limits are the old 0.3 and 5 in the new unit.
+ */
+const BASE_SCALE = 6.4;
+const ZOOM_MIN = 0.375;
+const ZOOM_MAX = 6.25;
 const STAFF_LINE = 0.13;
 /**
  * Bytes per background request. Smaller batches let an edit typed while a big song is still
@@ -723,6 +729,7 @@ export class ScoreView {
     const c = this.cursor;
     const staff = c && this.system?.modelStaves[c.staff];
     return {
+      format: VIEW_FORMAT,
       mode: this.mode,
       zoom: this.zoom,
       x: Math.round(this.x * 100) / 100,
@@ -2102,7 +2109,7 @@ export class ScoreView {
 
   setZoom(zoom: number, anchorCssX = this.canvas.clientWidth / 2): void {
     const worldX = this.x + anchorCssX / this.scale;
-    this.zoom = Math.max(0.3, Math.min(5, zoom));
+    this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
     this.onZoom();
     if (this.isPage) {
       // The systems fill the width: a new zoom cuts them again, once it has settled.

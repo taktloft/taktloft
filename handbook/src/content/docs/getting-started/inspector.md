@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: The Edit panel
-description: The panel on the right with everything about the note, the bar, the track and the song.
+description: The panel on the left with everything about the note, the bar, the track and the song.
 sidebar:
   order: 5
 ---
 
-The **Edit** panel (**View** menu, or <kbd>F6</kbd>) is on the right of the score. It has
+The **Edit** panel (**View** menu, or <kbd>F6</kbd>) is on the left of the score, as in Guitar Pro. It has
 everything you can set: what the selected notes have, the bar's signatures and repeats, the
 track's sound and tuning, and the song's information. It used to be two panels, the edit
 palette and the inspector; now there is one place for each setting.
