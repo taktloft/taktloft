@@ -18,6 +18,7 @@ timing = { path = "crates/timing" }
 model = { path = "crates/model" }
 io-gp = { path = "crates/io-gp" }
 io-native = { path = "crates/io-native" }
+io-audio = { path = "crates/io-audio" }
 workspace = { path = "crates/workspace" }
 audio = { path = "crates/audio" }
 synth = { path = "crates/synth" }
@@ -93,6 +94,11 @@ realfft = "3.5"
 claxon = "0.4"
 hound = "3.5"
 flacenc = "0.5"
+# Audio export (#157): MP3 through LAME and Ogg Vorbis through libvorbis (aoTuV), both C
+# libraries vendored in their -sys crates and built with `cc` (no system packages). LAME is
+# LGPL, libvorbis BSD-3-Clause. No pure-Rust encoder of either was mature enough (2026-12).
+mp3lame-encoder = "0.3"
+vorbis_rs = { version = "0.5", default-features = false }
 sha2 = "0.10"
 # The native file format and its journal (ADR 0007).
 crc32fast = "1.5"

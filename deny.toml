@@ -38,6 +38,19 @@ exceptions = [
     { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
 ]
 
+# The MP3 encoder of the audio export (#157): both crates say "LGPL-3.0", the deprecated
+# SPDX name of LGPL-3.0-only (their LICENSE file is the LGPL 3.0; LAME's own sources inside
+# are LGPL-2.0-or-later). Check on every update whether they say it the current way.
+[[licenses.clarify]]
+crate = "mp3lame-sys"
+expression = "LGPL-3.0-only"
+license-files = []
+
+[[licenses.clarify]]
+crate = "mp3lame-encoder"
+expression = "LGPL-3.0-only"
+license-files = []
+
 [bans]
 multiple-versions = "warn"
 wildcards = "deny"

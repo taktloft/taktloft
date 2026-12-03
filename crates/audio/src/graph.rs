@@ -162,6 +162,10 @@ struct Slot {
     /// The gain of each channel as the mixer's controls have moved it so far.
     ramp_left: Ramp,
     ramp_right: Ramp,
+    /// The track as it went into the mix in the last block, when the graph keeps stems
+    /// ([`Graph::keep_stems`]); empty otherwise.
+    stem_left: Vec<f32>,
+    stem_right: Vec<f32>,
 }
 
 impl Job for Slot {
@@ -221,6 +225,10 @@ pub struct Graph {
     levels: Levels,
     /// A cue was applied: the next block starts from the automated gains without a ramp.
     snap_gains: bool,
+    /// Whether each track's part of the mix is kept ([`Graph::keep_stems`]).
+    stems: bool,
+    /// Frames of the last block rendered.
+    last_frames: usize,
 }
 
 impl Graph {
@@ -268,6 +276,8 @@ impl Graph {
                     left: vec![0.0; MAX_BLOCK],
                     right: vec![0.0; MAX_BLOCK],
                     dropped: 0,
+                    stem_left: Vec::new(),
+                    stem_right: Vec::new(),
                 }
             })
             .collect();
@@ -288,7 +298,30 @@ impl Graph {
             automation: Automation::default(),
             levels: Levels::new(slots_len),
             snap_gains: false,
+            stems: false,
+            last_frames: 0,
         }
+    }
+
+    /// Keeps each track's part of the mix of every block, for [`Graph::stem`] (an export of
+    /// one file per track): the track after its inserts, volume, pan and automation, and the
+    /// master volume; not the master's inserts, which only the whole mix goes through. The
+    /// mix stays bit for bit what it is without. Main thread, before the graph plays.
+    pub fn keep_stems(&mut self) {
+        self.stems = true;
+        for slot in &mut self.slots {
+            slot.stem_left = vec![0.0; MAX_BLOCK];
+            slot.stem_right = vec![0.0; MAX_BLOCK];
+        }
+    }
+
+    /// Track `track`'s part of the last block rendered (see [`Graph::keep_stems`]); `None` if
+    /// stems aren't kept or there is no such track. After a [`Graph::render`] of more than
+    /// [`MAX_BLOCK`] frames (or one a cue split), only the last block's part is here.
+    pub fn stem(&self, track: usize) -> Option<(&[f32], &[f32])> {
+        let slot = self.slots.get(track).filter(|_| self.stems)?;
+        let n = self.last_frames;
+        Some((&slot.stem_left[..n], &slot.stem_right[..n]))
     }
 
     /// How many helper threads render tracks besides the audio thread.
@@ -519,12 +552,39 @@ impl Graph {
             let (target_left, target_right) =
                 Self::automated_targets(&self.mixer, &self.levels, i, any_solo);
             let gain = slot.track.gain;
-            let peak_left = slot
-                .ramp_left
-                .add_peak(left, &slot.left[..frames], target_left * gain);
-            let peak_right =
-                slot.ramp_right
-                    .add_peak(right, &slot.right[..frames], target_right * gain);
+            let (peak_left, peak_right) = if self.stems {
+                // The track's part on its own first, then into the mix: the same sums.
+                let (stem_left, stem_right) = (
+                    &mut slot.stem_left[..frames],
+                    &mut slot.stem_right[..frames],
+                );
+                stem_left.fill(0.0);
+                stem_right.fill(0.0);
+                let peaks = (
+                    slot.ramp_left
+                        .add_peak(stem_left, &slot.left[..frames], target_left * gain),
+                    slot.ramp_right.add_peak(
+                        stem_right,
+                        &slot.right[..frames],
+                        target_right * gain,
+                    ),
+                );
+                left.iter_mut()
+                    .zip(stem_left.iter())
+                    .for_each(|(o, x)| *o += x);
+                right
+                    .iter_mut()
+                    .zip(stem_right.iter())
+                    .for_each(|(o, x)| *o += x);
+                peaks
+            } else {
+                (
+                    slot.ramp_left
+                        .add_peak(left, &slot.left[..frames], target_left * gain),
+                    slot.ramp_right
+                        .add_peak(right, &slot.right[..frames], target_right * gain),
+                )
+            };
             if i < self.mixer.len() {
                 self.mixer.note_peak(i, peak_left.max(peak_right));
             }
@@ -535,8 +595,20 @@ impl Graph {
                 effect.processor.process(&[], left, right);
             }
         }
-        self.master_ramp
-            .scale_stereo(left, right, self.mixer.master() * self.levels.master);
+        let master = self.mixer.master() * self.levels.master;
+        if self.stems {
+            // Each part gets the master volume as the mix does, ramp and all.
+            for slot in &mut self.slots {
+                let mut ramp = self.master_ramp;
+                ramp.scale_stereo(
+                    &mut slot.stem_left[..frames],
+                    &mut slot.stem_right[..frames],
+                    master,
+                );
+            }
+        }
+        self.last_frames = frames;
+        self.master_ramp.scale_stereo(left, right, master);
         let peak = |buffer: &[f32]| buffer.iter().fold(0.0f32, |m, x| m.max(x.abs()));
         self.mixer.note_master_peak(peak(left), peak(right));
         self.release_notes = false;
@@ -868,6 +940,46 @@ mod tests {
         assert!(serial.0.iter().any(|&x| x != 0.0));
         assert_eq!(render(3), serial);
         assert_eq!(render(7), serial);
+    }
+
+    #[test]
+    fn stems_add_up_to_the_mix_and_leave_it_as_it_is() {
+        let render = |stems: bool| {
+            let mut g = many_tracks(2);
+            g.mixer().set_master(0.8);
+            g.mixer().set_pan(3, -0.5);
+            if stems {
+                g.keep_stems();
+            }
+            g.set_playing(true);
+            g.start();
+            let (mut l, mut r) = (vec![0.0; 3000], vec![0.0; 3000]);
+            let mut parts = vec![(Vec::new(), Vec::new()); 12];
+            for (lc, rc) in l.chunks_mut(128).zip(r.chunks_mut(128)) {
+                g.render(lc, rc);
+                for (track, (pl, pr)) in parts.iter_mut().enumerate() {
+                    if let Some((sl, sr)) = g.stem(track) {
+                        assert_eq!(sl.len(), lc.len());
+                        pl.extend_from_slice(sl);
+                        pr.extend_from_slice(sr);
+                    }
+                }
+            }
+            g.stop();
+            (l, r, parts)
+        };
+        let (l, r, none) = render(false);
+        assert!(none.iter().all(|(pl, _)| pl.is_empty()));
+        let (ls, rs, parts) = render(true);
+        assert_eq!((&ls, &rs), (&l, &r), "the mix doesn't change");
+        // The master chain halves the mix; the parts don't go through it.
+        for i in 0..l.len() {
+            let sum_l: f32 = parts.iter().map(|(pl, _)| pl[i]).sum();
+            let sum_r: f32 = parts.iter().map(|(_, pr)| pr[i]).sum();
+            assert!((sum_l * 0.5 - l[i]).abs() < 1e-5, "frame {i}");
+            assert!((sum_r * 0.5 - r[i]).abs() < 1e-5, "frame {i}");
+        }
+        assert!(parts[3].0.iter().any(|&x| x != 0.0));
     }
 
     /// Three Gate tracks that sound from frame 0 on (the last one plays the metronome's role).

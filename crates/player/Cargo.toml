@@ -14,6 +14,7 @@ publish.workspace = true
 amp.workspace = true
 audio.workspace = true
 guitar.workspace = true
+io-audio.workspace = true
 model.workspace = true
 playback.workspace = true
 plugins.workspace = true
@@ -25,6 +26,7 @@ thiserror.workspace = true
 timing.workspace = true
 
 [dev-dependencies]
+claxon.workspace = true
 engine.workspace = true
 hound.workspace = true
 io-gp.workspace = true

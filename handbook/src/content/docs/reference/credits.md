@@ -43,6 +43,15 @@ from its makers' own release, unchanged.
 |---|---|---|---|
 | *Surge XT*, version 1.3.4: the CLAP plugin and its factory data (patches, wavetables, skins, tunings) | The Surge Synth Team ([surge-synthesizer.github.io](https://surge-synthesizer.github.io/)) | GPL-3.0 ([source code](https://github.com/surge-synthesizer/surge)) | A synthesizer to choose as a track's instrument. Downloaded from [their releases](https://github.com/surge-synthesizer/releases-xt/releases) on request; only the CLAP plugin and the data are kept. |
 
+## Libraries in the program
+
+| Work | By | Licence | What it is in Taktloft |
+|---|---|---|---|
+| *LAME* | The LAME authors ([lame.sourceforge.io](https://lame.sourceforge.io)) | LGPL-2.0-or-later, distributed under the GPL 3 | Writes the MP3 files of the [audio export](/how-to/export-audio/). |
+| *libvorbis* with *aoTuV*, *libogg* | Xiph.Org Foundation; aoTuV by Aoyumi ([xiph.org](https://xiph.org)) | BSD-3-Clause | Write the Ogg Vorbis files of the audio export. |
+
+The full licence texts are in `licenses/NOTICES.md` next to the program.
+
 ## Fonts
 
 | Work | By | Licence | What it is in Taktloft |

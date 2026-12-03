@@ -35,6 +35,58 @@ export type PlaybackStatus =
   | { state: "countIn"; beat: number; beats: number }
   | { state: "playing"; bar: number; offset: number; x: number | null };
 
+/** The file formats of the audio export. */
+export type AudioFormat = "wav" | "flac" | "mp3" | "ogg";
+
+/** What to export as audio (`player::export::request_from`, issue #157). */
+export interface AudioExportRequest {
+  format: AudioFormat;
+  /** WAV: 16, 24 or 32 (float); FLAC: 16 or 24. */
+  bits: number;
+  /** MP3: kbit/s. */
+  kbps: number;
+  /** Ogg Vorbis: 0 to 10. */
+  quality: number;
+  /** Master bars (0-based): the first, and the one it stops before (null: to the end). */
+  from: number;
+  until: number | null;
+  metronome: boolean;
+  countIn: boolean;
+  /** One file per track instead of the mix. */
+  perTrack: boolean;
+  /** The metronome's part of a file name ("Song - Metronome.wav"). */
+  metronomeName: string;
+  /** The file name to suggest, without extension. */
+  name: string;
+}
+
+/** How the audio export goes (`player::export::Job::status_json`). */
+export type AudioExportStatus =
+  | { state: "idle" }
+  | { state: "running"; progress: number }
+  | { state: "done"; files: string[] }
+  | { state: "failed"; error: string }
+  | { state: "cancelled" };
+
+/** The request as the host's parameters: text for every value. */
+function exportParams(request: AudioExportRequest): Record<string, string> {
+  const flag = (b: boolean) => (b ? "1" : "0");
+  const params: Record<string, string> = {
+    format: request.format,
+    bits: String(request.bits),
+    kbps: String(request.kbps),
+    quality: String(request.quality),
+    from: String(request.from),
+    metronome: flag(request.metronome),
+    countIn: flag(request.countIn),
+    perTrack: flag(request.perTrack),
+    metronomeName: request.metronomeName,
+    name: request.name,
+  };
+  if (request.until !== null) params.until = String(request.until);
+  return params;
+}
+
 /** One track's mixer settings (`player::MixState::to_json`). */
 export interface TrackMix {
   /** Decibels: MIN_DB (-60) is silence. */
@@ -503,6 +555,15 @@ export interface Transport {
   downloadRemove(id: string): Promise<DownloadState>;
   /** What the user said when asked at start. */
   downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState>;
+  /** Starts exporting the song as audio, after asking where to save it (the desktop app); the
+   * music stops. "cancelled" if the user didn't choose a file. Throws with the reason. */
+  exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled">;
+  exportStatus(): Promise<AudioExportStatus>;
+  /** Stops the export; its files are removed. */
+  exportCancel(): Promise<void>;
+  /** Hands over the files of a finished export: the desktop app has written them where the
+   * user said; a browser downloads them. */
+  deliverExport(files: string[]): Promise<void>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
   // Editing (M2)
@@ -781,6 +842,16 @@ class TauriTransport implements Transport {
   async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
     return this.downloadCommand("download_answer", { id, answer });
   }
+  async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
+    return (await this.tauri.core.invoke("export_audio", { options: exportParams(request) })) as "started" | "cancelled";
+  }
+  async exportStatus(): Promise<AudioExportStatus> {
+    return JSON.parse((await this.tauri.core.invoke("export_status")) as string) as AudioExportStatus;
+  }
+  async exportCancel(): Promise<void> {
+    await this.tauri.core.invoke("export_cancel");
+  }
+  async deliverExport(): Promise<void> {}
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
   }
@@ -1140,6 +1211,31 @@ class HttpTransport implements Transport {
   }
   async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
     return this.downloadRequest("answer", id, `&answer=${answer}`);
+  }
+  async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
+    // The browser has no save dialog: the files are downloaded when they are done.
+    const response = await fetch(`api/export?${new URLSearchParams(exportParams(request))}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return "started";
+  }
+  async exportStatus(): Promise<AudioExportStatus> {
+    return (await (await fetch("api/export/status")).json()) as AudioExportStatus;
+  }
+  async exportCancel(): Promise<void> {
+    await fetch("api/export/cancel", { method: "POST" });
+  }
+  async deliverExport(files: string[]): Promise<void> {
+    for (let n = 0; n < files.length; n++) {
+      const response = await fetch(`api/export/file?n=${n}`);
+      if (!response.ok) continue;
+      const name = decodeURIComponent(response.headers.get("X-Taktloft-Name") ?? `export-${n}`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

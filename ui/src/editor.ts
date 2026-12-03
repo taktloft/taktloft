@@ -44,6 +44,8 @@ export interface EditorHooks {
   enterLyrics(): void;
   /** Opens the bend editor for the note at the cursor (or the selected notes). */
   editBend(): void;
+  /** Opens the audio export dialog. */
+  exportAudio(): void;
   /** Whether no song is open (the start page): only the keys for a new song and the open
    * dialog do something then. */
   noSong?(): boolean;
@@ -424,6 +426,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         else if (action.id === "enterLyrics") hooks.enterLyrics();
         else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
+        else if (action.id === "exportAudio") hooks.exportAudio();
         break;
     }
   }

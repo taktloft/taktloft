@@ -127,6 +127,13 @@
 //! POST /api/downloads/answer?id=ID&answer=ask|later|never   what was said when asked at start
 //!                                  each answers with the offers as GET does (400 with a
 //!                                  message if it can't be done)
+//! POST /api/export?format=F&…&name=N  starts an audio export of the open song (the parameters
+//!                                  of `player::export::request_from`) into the save folder's
+//!                                  `export` (N: the file name, without extension); the music
+//!                                  stops. 202, or 409 while one runs
+//! GET  /api/export/status          how it goes (JSON, `player::export::Job::status_json`)
+//! POST /api/export/cancel          stops it; its files are removed
+//! GET  /api/export/file?n=I        file I of the finished export, with `X-Taktloft-Name`
 //! GET  /api/playback               where playback is, with the peak levels since the last
 //!                                  poll while playing (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
@@ -213,6 +220,8 @@ struct Shared {
     last: Mutex<LastSession>,
     /// The songs opened or saved last (in the session folder; none without one).
     recent: Option<RecentFiles>,
+    /// The audio export running or done last.
+    export: Mutex<Option<player::export::Job>>,
 }
 
 #[derive(Default)]
@@ -313,6 +322,7 @@ fn main() -> Result<()> {
         tabs: Mutex::new(tabs),
         last: Mutex::new(last),
         recent,
+        export: Mutex::new(None),
     });
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
@@ -787,6 +797,40 @@ fn serve(
                 };
                 (200, "application/json", json.into_bytes())
             }
+            ("POST", "/api/export") => {
+                let decoded = |name: &str| text_param(name).map(percent_decode);
+                start_export(engine, session, cueing, shared, decoded)
+            }
+            ("GET", "/api/export/status") => {
+                let json = shared.export.lock().unwrap().as_ref().map_or_else(
+                    || player::export::IDLE_JSON.to_string(),
+                    |j| j.status_json(),
+                );
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", "/api/export/cancel") => {
+                if let Some(job) = shared.export.lock().unwrap().as_ref() {
+                    job.cancel();
+                }
+                (204, "text/plain", Vec::new())
+            }
+            ("GET", "/api/export/file") => {
+                let files = shared
+                    .export
+                    .lock()
+                    .unwrap()
+                    .as_ref()
+                    .and_then(player::export::Job::files)
+                    .unwrap_or_default();
+                let file = param("n").and_then(|n| files.get(n as usize));
+                match file.map(|f| (f, std::fs::read(f))) {
+                    Some((path, Ok(bytes))) => {
+                        SAVED_NAME.with(|n| *n.borrow_mut() = Some(file_name(path)));
+                        (200, "application/octet-stream", bytes)
+                    }
+                    _ => (404, "text/plain", b"no such file".to_vec()),
+                }
+            }
             ("POST", "/api/pause") => {
                 cueing.playing.store(false, Ordering::Relaxed);
                 session.lock().unwrap().pause();
@@ -843,6 +887,60 @@ fn serve(
         writer.write_all(&response)?;
         writer.flush()?;
     }
+}
+
+// ---- Audio export (#157) ------------------------------------------------------------------
+
+/// `/api/export`: starts the export on a thread of its own, which holds the player while it
+/// renders.
+fn start_export(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Cueing,
+    shared: &Shared,
+    param: impl Fn(&str) -> Option<String>,
+) -> (u16, &'static str, Vec<u8>) {
+    let mut export = shared.export.lock().unwrap();
+    if export.as_ref().is_some_and(player::export::Job::is_running) {
+        return (409, "text/plain", b"an export is running".to_vec());
+    }
+    let (request, options, metronome_name) = match player::export::request_from(&param) {
+        Ok(parsed) => parsed,
+        Err(error) => return (400, "text/plain", error.into_bytes()),
+    };
+    let name: String = param("name")
+        .unwrap_or_default()
+        .chars()
+        .filter(|c| !matches!(c, '/' | '\\' | ':' | '\0'))
+        .collect();
+    let name = if name.trim().is_empty() {
+        "song".to_string()
+    } else {
+        name.trim().to_string()
+    };
+    let dir = shared.save_dir.join("export");
+    if let Err(error) = std::fs::create_dir_all(&dir) {
+        return (500, "text/plain", error.to_string().into_bytes());
+    }
+    let target = player::export::Target {
+        path: dir.join(format!("{name}.{}", options.format.extension())),
+        options,
+        metronome_name,
+    };
+    let score = engine.lock().unwrap().document().score().clone();
+    let job = player::export::Job::new();
+    *export = Some(job.clone());
+    cueing.playing.store(false, Ordering::Relaxed);
+    let session = Arc::clone(session);
+    std::thread::spawn(move || {
+        let outcome =
+            session
+                .lock()
+                .unwrap()
+                .export_audio(&score, &request, &target, &job.progress);
+        job.finish(outcome);
+    });
+    (202, "text/plain", Vec::new())
 }
 
 // ---- Songs: open, save, and the player's settings in the song ----------------------------------
