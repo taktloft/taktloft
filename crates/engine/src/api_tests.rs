@@ -723,21 +723,6 @@ fn hits_written_from_the_grid_last_until_the_next_hit() {
 }
 
 #[test]
-fn a_triplet_grid_still_splits_the_beat() {
-    let mut engine = Engine::demo();
-    let (track, track_index) = drum_track(&engine);
-    empty_first_bar(&mut engine, track_index);
-    // Triplets come later (issue #338, point 8): plain values can't write the "and" of a
-    // triplet, so the beat it is in is split into a triplet as before.
-    set_hit(&mut engine, &track, [1, 12], 1, json!({"dynamic": "mf"}));
-    let beats = &engine.document().score().tracks[track_index].staves[0].bars[0].voices[0].beats;
-    let hit = beats.iter().find(|b| !b.is_rest()).unwrap();
-    assert_eq!(hit.duration.length(), Rational::new(1, 12));
-    assert!(hit.duration.tuplet.is_some());
-    assert_eq!(fill(&engine, track_index, 0), Rational::new(1, 1));
-}
-
-#[test]
 fn kicks_in_voice_2_last_until_the_next_kick() {
     let mut engine = Engine::demo();
     let (track, track_index) = drum_track(&engine);
@@ -777,10 +762,11 @@ fn kicks_in_voice_2_last_until_the_next_kick() {
 }
 
 #[test]
-fn hits_off_the_grid_are_counted() {
+fn hits_between_the_steps_are_listed_where_they_are() {
     let mut engine = Engine::demo();
     let (track, _) = drum_track(&engine);
-    // A hit on a sixteenth grid, read on a triplet grid: the grid doesn't see it.
+    // A hit on a sixteenth grid, read on a triplet grid: listed with its place in the bar
+    // (the grid shows it under the tile it falls in, issue #338), with no step.
     set_hit(
         &mut engine,
         &track,
@@ -789,7 +775,14 @@ fn hits_off_the_grid_are_counted() {
         json!({"dynamic": "mf", "accent": false}),
     );
     let g = grid(&engine, &track, [1, 12]);
-    assert!(g["offGrid"].as_u64().unwrap() >= 1);
+    let hit = g["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|h| h["piece"] == SNARE && h["at"] == json!([1, 16]))
+        .expect("the hit is listed");
+    assert!(hit["step"].is_null());
+    assert_eq!(g["offGrid"], 0);
 }
 
 #[test]

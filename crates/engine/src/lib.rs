@@ -1164,6 +1164,8 @@ fn micros(since: Instant) -> f32 {
 #[cfg(test)]
 mod api_tests;
 #[cfg(test)]
+mod drum_triplet_tests;
+#[cfg(test)]
 mod meter_tests;
 #[cfg(test)]
 mod tests;
