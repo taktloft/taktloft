@@ -983,6 +983,25 @@ impl Session {
         played
     }
 
+    /// Exports `request` of `score` into files at `target` with the song's mixer, sounds,
+    /// inserts and instrument plugins ([`crate::export::export_files`]); the music stops.
+    /// Waits for the SoundFont and the drum kit. Returns the files written.
+    pub fn export_audio(
+        &mut self,
+        score: &Score,
+        request: &crate::export::Request,
+        target: &crate::export::Target,
+        progress: &crate::export::Progress,
+    ) -> Result<Vec<PathBuf>, crate::Error> {
+        let settings = Settings {
+            mix: Some(self.mixer(score).clone()),
+            sounds: self.sounds.clone(),
+            ..Settings::default()
+        };
+        let player = self.player().map_err(crate::Error::Export)?;
+        crate::export::export_files(player, score, request, &settings, target, progress)
+    }
+
     // Sounds and instruments (M2)
 
     /// What each track of the open song plays on, by track (shorter than the song: the rest

@@ -21,4 +21,5 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Verschiedene Taktarten pro Spur (Polymeter)](/de/how-to/polymeter/)
 - [Wiederholungen, Volten und Sprünge](/de/how-to/repeats-and-jumps/)
 - [Speichern und Wiederherstellen](/de/how-to/save-and-restore/)
+- [Audio exportieren](/de/how-to/export-audio/)
 - [An mehreren Songs arbeiten](/de/how-to/several-songs/)

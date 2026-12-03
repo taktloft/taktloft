@@ -288,6 +288,7 @@ function Invoke-Target([string]$t) {
             Invoke-BrowserTest 'keyboard.mjs' 8317 $chromium
             Invoke-BrowserTest 'pageview.mjs' 8326 $chromium
             Invoke-BrowserTest 'downloads.mjs' 8327 $chromium @('--demo', '--fake-downloads')
+            Invoke-BrowserTest 'audioexport.mjs' 8328 $chromium @('--demo')
         }
     }
 }

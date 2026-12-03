@@ -1,0 +1,25 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "io-audio"
+description = "Writing audio files: WAV, FLAC, MP3 and Ogg Vorbis (audio export, issue #157)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+flacenc.workspace = true
+hound.workspace = true
+mp3lame-encoder.workspace = true
+thiserror.workspace = true
+vorbis_rs.workspace = true
+
+[dev-dependencies]
+claxon.workspace = true
+lewton.workspace = true
+
+[lints]
+workspace = true

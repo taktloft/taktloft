@@ -21,6 +21,7 @@ import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid";
 import { type NoteValueName, ProblemError } from "./api";
 import { installEditor, problemText as editProblemText } from "./editor";
+import { installAudioExport } from "./exportaudio";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./inspector/bendeditor";
@@ -126,6 +127,7 @@ const messageClose = document.getElementById("message-close") as HTMLButtonEleme
 const dropOverlay = document.getElementById("drop-overlay")!;
 const saveButton = document.getElementById("save") as HTMLButtonElement;
 const saveAsButton = document.getElementById("save-as") as HTMLButtonElement;
+const exportAudioButton = document.getElementById("export-audio") as HTMLButtonElement;
 const zoomLevel = document.getElementById("zoom-level")!;
 
 document.title = m.title();
@@ -157,6 +159,7 @@ messageClose.setAttribute("aria-label", m.dismiss());
 dropOverlay.textContent = m.dropHint();
 setIconButton(saveButton, "save", m.save());
 setIconButton(saveAsButton, "save-all", m.saveAs());
+setIconButton(exportAudioButton, "file-audio", m.exportAudio());
 
 /** A command's first key as shown in a tooltip ("no key" if the user took them all). */
 const keyOf = (id: string) => shortcutLabel(id) || m.shortcutNone();
@@ -186,6 +189,7 @@ function showShortcutTexts(): void {
   document.getElementById("follow-playback")!.title = m.followPlaybackTitle({ key: keyOf("followPlayback") });
   saveButton.title = m.saveTooltip({ key: keyOf("save") });
   saveAsButton.title = m.saveAsTooltip({ key: keyOf("saveAs") });
+  exportAudioButton.title = m.exportAudioTooltip({ key: keyOf("exportAudio") });
 }
 
 const transport = connect();
@@ -199,6 +203,18 @@ saveAsButton.addEventListener("click", () => {
   void session.save(true);
   canvas.focus();
 });
+// File → Export → Audio (#157): the dialog asks what and how, the engine renders.
+const audioExport = installAudioExport({
+  transport,
+  selectedBars: () => view.selectedBars(),
+  loopBars: () => (view.looping ? view.loopRange() : null),
+  songName: () => view.system?.title ?? "",
+  stopMusic: async () => {
+    if (playing) await stopPlay();
+  },
+  done: () => canvas.focus(),
+});
+exportAudioButton.addEventListener("click", () => void audioExport.open());
 
 // ---- The app store and the dock ------------------------------------------------------------
 
@@ -1125,6 +1141,7 @@ const editor = installEditor(view, transport, {
   drumGrid: () => drumGridHooks.show(),
   enterLyrics: () => lyricsEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
+  exportAudio: () => void audioExport.open(),
   noSong,
   chordFromNotes: () => {
     editorApi()

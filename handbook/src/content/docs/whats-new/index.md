@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Audio export**, as in Guitar Pro: **Export audio** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>)
+  saves the song as WAV, FLAC, MP3 or Ogg Vorbis, rendered faster than it plays with the mixer,
+  sounds, amps, plugins and automation. Export the whole song, the selected bars or the loop,
+  as the mix or one file per track, with or without the metronome and the count-in; a progress
+  bar shows how far it is, and **Cancel** stops it ([Export audio](/how-to/export-audio/)).
 - **Grand staff with a brace**, as in Guitar Pro: a piano's two staves are joined by a brace at
   the start of every system and by their bar lines.
   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd>

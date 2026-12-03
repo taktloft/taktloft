@@ -43,6 +43,7 @@
 
 mod ampinsert;
 mod catalog;
+pub mod export;
 pub mod guitar;
 mod inserts;
 mod mix;
@@ -126,6 +127,12 @@ pub enum Error {
     NoBar(usize),
     #[error("{0}")]
     Plugin(String),
+    /// Writing an export failed.
+    #[error("{0}")]
+    Export(String),
+    /// The export was cancelled.
+    #[error("cancelled")]
+    Cancelled,
 }
 
 /// Where the time of the last play went, until its first block was handed to the device
@@ -264,6 +271,9 @@ struct Timeline {
     speed: f64,
     /// Looped range in performance seconds.
     looping: Option<(f64, f64)>,
+    /// Performance seconds where the music stops when it doesn't play to the end of the song
+    /// (an export of some bars; never with a loop).
+    stop: Option<f64>,
     /// Seconds on the sequences' clock after which playback stops (without a loop).
     end: f64,
 }
@@ -344,7 +354,7 @@ impl Timeline {
                 AutomationTarget::TrackVolume(track) => (track, Param::Volume),
                 AutomationTarget::TrackPan(track) => (track, Param::Pan),
             };
-            let end = self.looping.map(|(_, end)| end);
+            let end = self.looping.map(|(_, end)| end).or(self.stop);
             let place = |knots: Vec<playback::automation::Knot>, base: f64, lo: f64| {
                 knots
                     .into_iter()
@@ -406,7 +416,7 @@ impl Timeline {
             - 1e-9;
         let (upto, section) = match self.looping {
             Some((start, end)) => (end, Some((start, end))),
-            None => (f64::INFINITY, None),
+            None => (self.stop.unwrap_or(f64::INFINITY), None),
         };
         // A note placed where performance second `lo` is at clock second `base`, cut at `hi`.
         let place = |n: &playback::PlayedNote, lo: f64, hi: f64, base: f64| {
@@ -1644,6 +1654,20 @@ impl Plan {
         settings: &Settings,
         available: &Available,
     ) -> Result<Plan, Error> {
+        Plan::build_until(score, origin, settings, available, None)
+    }
+
+    /// Like [`Plan::build`], stopping before master bar `until` (an index; `None`: at the end
+    /// of the song) unless a loop is on: the bars from the start to `until`, once, as an
+    /// export plays them. Without repeats in between, the first time `until - 1` is played
+    /// is the last bar.
+    fn build_until(
+        score: &Score,
+        origin: Origin,
+        settings: &Settings,
+        available: &Available,
+        until: Option<usize>,
+    ) -> Result<Plan, Error> {
         let performance = Performance::compile(score);
         let (mut from_occurrence, mut start_offset, resumed) = match origin {
             Origin::Start(PlayFrom {
@@ -1685,6 +1709,12 @@ impl Plan {
                 .unwrap_or(performance.bars.len() - 1);
             Some(first..last + 1)
         });
+        // The occurrence the music stops at (exclusive), when it stops before the end.
+        let stop = until.filter(|_| looping.is_none()).map(|end| {
+            (from_occurrence..performance.bars.len())
+                .find(|&i| performance.bars[i].bar + 1 >= end)
+                .map_or(performance.bars.len(), |last| last + 1)
+        });
         // Playing from outside the loop starts at the loop.
         if let Some(range) = &looping
             && !range.contains(&from_occurrence)
@@ -1715,7 +1745,9 @@ impl Plan {
             (Vec::new(), 0.0)
         };
         let metronome = if settings.metronome {
-            let end = looping.as_ref().map_or(performance.bars.len(), |r| r.end);
+            let end = looping
+                .as_ref()
+                .map_or(stop.unwrap_or(performance.bars.len()), |r| r.end);
             // A loop's whole section, for the copy of it that follows a start inside it.
             let first = looping
                 .as_ref()
@@ -1732,7 +1764,8 @@ impl Plan {
         let occurrences = from_occurrence
             ..looping
                 .as_ref()
-                .map_or(performance.bars.len(), |range| range.end);
+                .map_or(stop.unwrap_or(performance.bars.len()), |range| range.end);
+        let stop = stop.map(|o| performance.bar_seconds[o]);
         let origin = resumed.unwrap_or(0.0);
         let loop_occurrences = looping.clone();
         let timeline = Timeline {
@@ -1746,7 +1779,11 @@ impl Plan {
                     performance.bar_seconds[r.end],
                 )
             }),
-            end: origin + count_in_length + (performance.seconds() - from) / speed + TAIL,
+            end: origin
+                + count_in_length
+                + (stop.unwrap_or(performance.seconds()) - from) / speed
+                + TAIL,
+            stop,
             from,
             count_in: count_in_length,
             speed,
