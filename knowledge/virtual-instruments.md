@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-25
+updated: 2026-12-03
 area: sounds, plugins
 ---
 
@@ -13,7 +13,9 @@ MuldjordKit3. For synths, Surge XT (GPL-3, VST3 +
 CLAP on Windows and Linux) is the strongest open choice. Its factory-content licence and the
 use of its name in a bundle are not stated anywhere we read (as of 2026-11-19). It is not
 bundled: the owner listened to it playing the demo bass and found it doesn't sound good for
-bass (2026-11-20); bass stays on our guitar engine.
+bass (2026-11-20); bass stays on our guitar engine. Since 2026-11-29 (#339, #383) it is
+**downloaded for the user** from the Surge team's release into Taktloft's own plugin folder,
+with its factory data beside it (facts below, 2026-12-03).
 
 **Used by:** `docs/PLAN.md` §12.3, §12.6, §1 (virtual instruments in M2, 2026-11-19)
 
@@ -54,7 +56,7 @@ CLAP/VST3)
 
 | Synth | Licence | Latest | Notes | Confidence |
 |---|---|---|---|---|
-| **Surge XT** | GPL-3 | 1.3.4, 2024-08-11 (nightlies to 2026-11) | VST3 + CLAP on Windows and Linux. Plugins-only download: 43 MB (Windows zip), 92.8 MB (Linux tar.gz). README, FAQ and LICENSE say nothing about factory patches or wavetables, or about the name | verified: [releases](https://github.com/surge-synthesizer/releases-xt/releases), [FAQ](https://surge-synthesizer.github.io/faq), 2026-11-19 |
+| **Surge XT** | GPL-3 | 1.3.4, 2024-08-11 (nightlies to 2026-11) | VST3 + CLAP on Windows and Linux. Plugins-only download: 49.1 MB (Windows x64 zip; corrected 2026-12-03, 43 MB was too low), 97.3 MB (Linux tar.gz). README, FAQ and LICENSE say nothing about factory patches or wavetables, or about the name | verified: [releases](https://github.com/surge-synthesizer/releases-xt/releases), [FAQ](https://surge-synthesizer.github.io/faq), 2026-11-19 |
 | Dexed (DX7) | GPL-3 (engine msfa Apache-2.0) | 1.1.0, 2026-10-31 | README names VST3 and CLAP; DX7 cartridges are of mixed origin | verified (licence, version) |
 | Odin 2 | GPL-3 | stable on thewavewarden.com | README: VST3, CLAP, AU, LV2 | verified (licence) |
 | OB-Xf (continues OB-Xd) | GPL-3 | 1.0.3, 2026-03-27 | Linux .deb 36.7 MB; Windows x64 asset not seen | verified (version) |
@@ -80,8 +82,8 @@ where a simulation is smaller and more playable, the options are our own DSP. Al
   (VS Chamber Orchestra CE, VCSL) and keep MuseScore General as fallback.
 - **Percussion and mallets:** VCSL (CC0) covers most; modal synthesis for bells and chimes if a
   sample is missing.
-- **Surge XT** (GPL-3.0, VST3 and CLAP) stays an optional user install: the owner found it
-  unfit for bass (2026-11-20), and its factory content licence is unchecked.
+- **Surge XT** (GPL-3.0, VST3 and CLAP) is not the bass (owner, 2026-11-20), but it is the
+  one synth Taktloft downloads for the user on request or at install (#383, owner 2026-11-29).
 
 Sample size is the real cost: the CC0 libraries are 3 to 5 GB as a whole; we would ship
 reduced, SF3/FLAC-compressed subsets as downloads on demand, as the drum kit was reduced from
@@ -176,6 +178,38 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
   github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/. It holds `Surge XT.clap`,
   `Surge XT.vst3`, `Surge XT.lv2` and the same for `Surge XT Effects`, as bundles to copy to
   `~/.clap` and `~/.vst3` (verified by extracting it, 2026-11-20).
+- **Surge XT download for a private plugin folder** (#383; checked 2026-12-03):
+  - **1.3.4 is still the latest stable** (published 2024-08-11; GitHub API `releases/latest`
+    of surge-synthesizer/releases-xt). Verified.
+  - The API gives no SHA-256 for the assets (`digest: null`); there is only an MD5 list. So the
+    pins below are our own downloads. Verified.
+  - **Windows x64:** `surge-xt-win64-1.3.4-pluginsonly.zip`, 49,093,875 bytes, SHA-256
+    `564e162c560af07ad4ed47fe1bfcd827cf97a575de30d06c48249aad2e7c35e6`. It holds
+    `Surge XT.clap`, the `Surge XT.vst3` bundle, `Surge XT.exe`, `surge-xt-cli.exe` and the
+    Effects variants, but **no factory data**. Verified by extracting it.
+  - **Linux x64:** the same pluginsonly `.tar.gz` and SHA-256 as above; downloaded again
+    2026-12-03, hash unchanged. Verified.
+  - **Factory data** (patches, wavetables, skins, tunings): `surge-xt-portable-content-1.3.4.tar.gz`,
+    252,763,750 bytes, SHA-256
+    `7ed24822eab69f73101d8558222979b1bceb4882a780292bb7087309b7b101bd`, 5,036 entries, under
+    `Surge Synth Team/SurgeXTData/`. Verified.
+  - **Where the plugin looks for its data, on Windows and Linux:** a `SurgeXTData` folder beside
+    the plugin binary or in any parent folder. On Linux, `SURGE_DATA_HOME` also overrides it.
+    Otherwise it uses the system folders: `%PROGRAMDATA%\Surge XT`, `/usr/share/surge-xt`.
+    Verified in `src/common/SurgeStorage.cpp` at tag `release-xt/1.3.4` and in the archive's
+    README.txt.
+  - So a private folder can hold `Surge XT.clap` next to `SurgeXTData/`, about 300 MB in all.
+  - **Licences:**
+    - Code: GPL-3.0 (the repository's LICENSE). Verified.
+    - Factory content: it is in the same repository. No separate licence statement was found,
+      so this is unverified. Since we download it from the Surge team's own release and don't
+      redistribute it, this matters less.
+    - VST2 and ASIO builds may not be redistributed (README); the pluginsonly CLAP and VST3 are
+      neither.
+    - No trademark or name-use policy was found (dead end: README and FAQ).
+  - **Downloads** go from github.com to `release-assets.githubusercontent.com` or
+    `objects.githubusercontent.com`, so redirects must be followed. Rate limits were not
+    researched.
 - **Install locations used in the handbook how-to** (standard, not looked up per product):
   VST3 `C:\Program Files\Common Files\VST3` and CLAP `...\CLAP` on Windows; `~/.vst3`,
   `~/.clap`, `/usr/lib/vst3`, `/usr/lib/clap` on Linux (the folders our scanner reads,
@@ -192,8 +226,8 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 ## Open questions
 
 - How do the kit's stand-ins and the mix sound? (Listen to `audiocheck kit --tour`.)
-- Surge XT's content licence no longer matters for us (not bundled, plan §1, owner 2026-11-20);
-  keep only if bundling a synth comes up again.
+- Surge XT's factory content licence: no separate statement found (2026-12-03). It matters less
+  because users download it from the Surge team's own release (#383), and we don't redistribute it.
 - Dexed and OB-Xf: which Windows x64 VST3/CLAP files exist?
 
 ## Changelog
@@ -209,3 +243,6 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 - 2026-11-20: the owner's verdict on Surge XT for bass (not good; not bundled); summary and
   open question updated
 - 2026-11-25: simulation options for instruments without a free sample set (issue #97)
+- 2026-12-03: Surge XT download facts for #383: Windows asset, factory data, data-path lookup,
+  hashes. The open question on its licence is corrected: Surge XT is now downloaded, not
+  "not relevant"
