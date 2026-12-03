@@ -30,6 +30,9 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   above) that says what is expected, what happens now and when it is done. Then implement it on
   a branch and open a pull request whose description says `Closes #n`, so merging the pull
   request closes the issue. One pull request may close several issues; name each.
+- **Read the whole issue before you start: its body and every comment.** Comments hold the
+  owner's later decisions (a chosen mock-up, changed scope, a bug that is no longer one), and
+  they overrule the body. Also follow the issues and branches the comments point to.
 - **Keep the issue current while you work:** findings, changed scope and decisions go into the
   issue (body or comment), not only into the chat or the pull request. Work found along the way
   becomes its own issue.
