@@ -18,8 +18,8 @@ On the start page, where no panels are shown, they open as a dialog instead.
 Use <kbd>Tab</kbd> and the arrow keys to move between the settings. Every change applies at
 once, and Taktloft remembers it for the next time.
 
-The settings come in four groups: **General**, **Appearance**, **Playback** and **Keyboard
-shortcuts**.
+The settings come in five groups: **General**, **Appearance**, **Playback**, **Free
+instruments** (on Windows and Linux) and **Keyboard shortcuts**.
 
 ## Language
 
@@ -92,6 +92,12 @@ same switch.
 
 Count-in and speed in the transport are for the moment: change them there while you practise,
 and Taktloft starts with the values from the settings again next time.
+
+## Free instruments
+
+Whether Surge XT, the free synthesizer Taktloft can download into its own plugin folder, is
+installed (and which version), with **Download** (with a progress bar and **Cancel**) or
+**Remove** ([Install free instruments](/how-to/install-free-instruments/)).
 
 ## Keyboard shortcuts
 
