@@ -85,6 +85,10 @@ fn track_json(score: &Score, index: usize, track: &Track) -> Value {
             "program": track.instrument.midi_program,
             "pickup": pickup,
         },
+        "notation": {
+            "standard": track.notation.standard,
+            "tab": track.notation.tab,
+        },
         "staves": track.staves.iter().map(|s| json!({
             "id": s.id.to_string(),
             "tuning": s.tuning,
@@ -428,6 +432,12 @@ impl Engine {
         )?;
         let chord_changes = chords::wanted(&request.set);
         let mut chord_error = None;
+        // A cursor on a staff that a merge removes goes to the track's first staff, at the
+        // start of its bar (issue #141).
+        let merged_away = ops.iter().find_map(|op| match op {
+            Op::RemoveStaff { track, staff } if *staff == cursor.staff => Some(*track),
+            _ => None,
+        });
         let mut new_cursor = None;
         let mut meter_error = None;
         let result = self.document.group(|doc| {
@@ -450,6 +460,22 @@ impl Engine {
             }
             Ok(())
         });
+        if let Some(track) = merged_away.filter(|_| result.is_ok()) {
+            let score = self.document.score();
+            new_cursor = score.tracks.iter().find(|t| t.id == track).map(|t| {
+                let staff = &t.staves[0];
+                let beat = edit::master_index(score, cursor.bar)
+                    .and_then(|i| staff.bars.get(i))
+                    .and_then(|bar| bar.voices.iter().find(|v| v.slot == cursor.voice))
+                    .and_then(|voice| voice.beats.first())
+                    .map(|beat| beat.id);
+                CursorRef {
+                    staff: staff.id,
+                    beat,
+                    ..cursor
+                }
+            });
+        }
         let operation = micros(started);
         let layout_started = Instant::now();
         let (flags, columns) = self.relayout();
@@ -1179,6 +1205,27 @@ fn plan(
             ops.push(Op::SetTrackProperty {
                 track: id,
                 property: TrackProperty::DrumLanes(lanes),
+            });
+        }
+        if let Some(notation) = track.notation {
+            ops.push(Op::SetTrackProperty {
+                track: id,
+                property: TrackProperty::Notation(model::Notation {
+                    standard: notation.standard,
+                    tab: notation.tab,
+                }),
+            });
+        }
+        if let Some(grand) = track.grand_staff {
+            let current = score
+                .tracks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))?;
+            ops.extend(if grand {
+                tracks::split_staff(current)?
+            } else {
+                tracks::merge_staves(score, current)?
             });
         }
     }

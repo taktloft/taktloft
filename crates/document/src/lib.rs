@@ -79,6 +79,9 @@ pub enum Error {
     /// was changed.
     #[error("the target beat has a note there already")]
     Occupied,
+    /// A track's only staff can't be removed.
+    #[error("a track keeps at least one staff")]
+    LastStaff,
     /// The document was written by a newer version of the app.
     #[error("the document was written by a newer version of the app (format level {level})")]
     NewerFormat { level: u32 },

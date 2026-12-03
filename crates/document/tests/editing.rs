@@ -533,6 +533,10 @@ fn tracks_can_be_added_removed_moved_and_changed() {
             collapsed: vec![model::DrumGroup::Percussion],
         })),
         TrackProperty::DrumLanes(None),
+        // Issue #141: tab only, standard notation only, then back to the default (both).
+        TrackProperty::Notation(model::Notation::TAB_ONLY),
+        TrackProperty::Notation(model::Notation::STANDARD_ONLY),
+        TrackProperty::Notation(model::Notation::default()),
     ] {
         round_trip(
             &mut d,
@@ -552,6 +556,64 @@ fn tracks_can_be_added_removed_moved_and_changed() {
     );
     assert_eq!(changes, vec![Change::Staff { staff }]);
     round_trip(&mut d, Op::SetCapo { staff, fret: 4 });
+}
+
+#[test]
+fn a_staff_can_be_added_to_a_track_and_removed_again() {
+    let mut d = document();
+    let track = d.score().tracks[0].id;
+    let first = d.score().tracks[0].staves[0].id;
+    // A grand staff (issue #141): a second, empty staff with a bass clef.
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::AddStaff {
+            track,
+            staff: NewStaff {
+                tuning: Vec::new(),
+                capo_fret: 0,
+                clef: Clef::Bass,
+            },
+        },
+    );
+    assert!(changes.contains(&Change::Tracks));
+    let staves = &score.tracks[0].staves;
+    assert_eq!(staves.len(), 2);
+    assert_eq!(staves[0].id, first);
+    assert_eq!(staves[1].bars.len(), 6);
+    assert!(
+        staves[1]
+            .bars
+            .iter()
+            .all(|bar| bar.clef == Clef::Bass && bar.voices.is_empty())
+    );
+    let second = staves[1].id;
+    // Removing it (or the first) keeps the content in the store: undo brings it back.
+    round_trip(
+        &mut d,
+        Op::RemoveStaff {
+            track,
+            staff: second,
+        },
+    );
+    d.undo().unwrap();
+    let (_, score) = round_trip(
+        &mut d,
+        Op::RemoveStaff {
+            track,
+            staff: first,
+        },
+    );
+    assert_eq!(score.tracks[0].staves[0].id, second);
+    // The last staff stays.
+    assert!(matches!(
+        d.apply(Op::RemoveStaff {
+            track,
+            staff: second
+        }),
+        Err(Error::LastStaff)
+    ));
+    let opened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score(), d.score());
 }
 
 #[test]

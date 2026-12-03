@@ -318,6 +318,9 @@ pub enum Problem {
     /// Dividing a beat of the drum grid anew (or writing a triplet there) would put two hits on
     /// one cell.
     HitsCollide = 28,
+    /// A track's staves can't be merged into one (issue #141): the detail is the bar (from
+    /// 1) whose notes don't fit into four voices; empty when a staff has a meter of its own.
+    CannotMerge = 29,
 }
 
 /// What a command did.

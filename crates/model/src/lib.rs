@@ -525,6 +525,48 @@ pub struct Track {
     /// groups shown collapsed (issue #338); `None`: not set, the grid shows the standard kit
     /// and every sound in use. Empty for tracks that aren't drums.
     pub drum_lanes: Option<DrumLanes>,
+    /// Which notation the track shows (issue #141).
+    pub notation: Notation,
+}
+
+/// Which notation a track shows: standard notation (five lines), tab, or both (Guitar Pro's
+/// per-track choice, issue #141). Only fretted tracks have tab; the others always show
+/// standard notation (or drum notation). A track shows at least one of them: with neither
+/// set, it shows standard notation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Notation {
+    pub standard: bool,
+    pub tab: bool,
+}
+
+impl Default for Notation {
+    /// Standard notation above the tab, Guitar Pro's default.
+    fn default() -> Notation {
+        Notation {
+            standard: true,
+            tab: true,
+        }
+    }
+}
+
+impl Notation {
+    pub const TAB_ONLY: Notation = Notation {
+        standard: false,
+        tab: true,
+    };
+    pub const STANDARD_ONLY: Notation = Notation {
+        standard: true,
+        tab: false,
+    };
+
+    /// What a staff shows, given whether it has tab at all (a fretted instrument with
+    /// strings): `(standard notation, tab)`, at least one of them true.
+    pub fn shown(self, fretted: bool) -> (bool, bool) {
+        if !fretted {
+            return (true, false);
+        }
+        (self.standard || !self.tab, self.tab)
+    }
 }
 
 /// The drum grid's lane setup of a track (issues #317, #338).

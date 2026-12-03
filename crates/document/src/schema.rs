@@ -11,7 +11,8 @@
 //! "tracks"                     list   track IDs, in display order
 //! "format"                     map    level:<n> → true; the format level (see `crate::FORMAT_LEVEL`)
 //! "style"                      map    the stylesheet, one entry per setting (see `style.rs`)
-//! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs)
+//! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs),
+//!                                     notation (absent: standard notation and tab)
 //! "staff:<id>"                 map    tuning, capo,
 //!                                     clef             the clef of bars without a b:<bar> entry
 //!                                     b:<bar>          what the staff stores per bar (clef)
@@ -95,6 +96,23 @@ pub(crate) const DRUM_LANES_KEY: &str = "drum_lanes";
 /// The drum grid's collapsed groups (issue #338), next to the lanes: a key of its own, so a
 /// reader from before it opens the song with its groups expanded.
 pub(crate) const DRUM_COLLAPSED_KEY: &str = "drum_collapsed";
+/// Which notation a track shows (issue #141), as bits: 1 standard notation, 2 tab. Absent:
+/// both (the default, and what a reader from before it shows).
+pub(crate) const NOTATION_KEY: &str = "notation";
+
+pub(crate) fn encode_notation(notation: model::Notation) -> i64 {
+    i64::from(notation.standard) | (i64::from(notation.tab) << 1)
+}
+
+fn decode_notation(value: &ValueOrContainer) -> Result<model::Notation, Error> {
+    match value {
+        ValueOrContainer::Value(LoroValue::I64(bits)) => Ok(model::Notation {
+            standard: bits & 1 != 0,
+            tab: bits & 2 != 0,
+        }),
+        _ => Err(damaged("track notation")),
+    }
+}
 
 /// The format level the store says its writers have reached: the largest `level:<n>` key.
 /// 0 for a store without any (made before levels existed).
@@ -516,6 +534,7 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
     let map = doc.get_map(track_name(id));
     let mut track = Track {
         drum_lanes: None,
+        notation: Default::default(),
         id,
         name: String::new(),
         short_name: String::new(),
@@ -549,6 +568,9 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
             lanes.collapsed = codec::decode_drum_groups(binary(&value, "drum groups")?)?;
         }
         track.drum_lanes = Some(lanes);
+    }
+    if let Some(value) = map.get(NOTATION_KEY) {
+        track.notation = decode_notation(&value)?;
     }
     let staves = match map.get("staves") {
         Some(value) => codec::decode_ids(binary(&value, "staff list")?)?,
@@ -934,6 +956,9 @@ fn write_track(doc: &LoroDoc, track: &Track, master_bars: &[MasterBar]) -> Resul
                 codec::encode_drum_groups(&lanes.collapsed),
             )?;
         }
+    }
+    if track.notation != model::Notation::default() {
+        map.insert(NOTATION_KEY, encode_notation(track.notation))?;
     }
     let staff_ids: Vec<Id> = track.staves.iter().map(|staff| staff.id).collect();
     map.insert("staves", codec::encode_ids(&staff_ids))?;

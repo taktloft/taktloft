@@ -36,8 +36,8 @@ use model::{
 use model::{AutomationTarget, CurveShape};
 use model::{
     Bar, Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Dynamic, Groove, Id, Instrument,
-    LocalBar, MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch,
-    Tempo,
+    LocalBar, MasterBar, MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects,
+    NotePitch, Tempo,
 };
 use timing::TimeSignature;
 
@@ -95,6 +95,8 @@ pub enum TrackProperty {
     Instrument(Instrument),
     /// The drum grid's lanes; `None` takes them back to the default.
     DrumLanes(Option<DrumLanes>),
+    /// Which notation the track shows (issue #141).
+    Notation(Notation),
 }
 
 /// A track to add: its staves start empty.
@@ -310,6 +312,19 @@ pub enum Op {
         track: Id,
         property: TrackProperty,
     },
+    /// Adds an empty staff at the end of a track's staves (a grand staff's second staff,
+    /// issue #141). Creates the staff.
+    AddStaff {
+        track: Id,
+        staff: NewStaff,
+    },
+    /// Removes a staff from its track's list of staves. Like a removed track, its content
+    /// stays in the store, invisible, and undo brings it back. A track keeps at least one
+    /// staff.
+    RemoveStaff {
+        track: Id,
+        staff: Id,
+    },
     SetTuning {
         staff: Id,
         tuning: Vec<u8>,
@@ -456,12 +471,27 @@ pub(crate) enum Action {
         track: Id,
         before: Option<Id>,
     },
+    /// Puts a removed staff back into its track's list of staves, at `position` (or at the
+    /// end if the list is shorter now).
+    PutStaff {
+        track: Id,
+        staff: Id,
+        position: usize,
+    },
     /// Several actions in one: each is performed, those whose target no longer exists are
     /// skipped, and the inverse is the several inverses in the opposite order.
     Several(Vec<Action>),
 }
 
 impl Document {
+    /// The IDs of a track's staves as the store has them.
+    fn staff_list(&self, track: Id) -> Result<Vec<Id>, Error> {
+        if !self.score.tracks.iter().any(|t| t.id == track) {
+            return Err(Error::NotFound("track", track));
+        }
+        Ok(schema::read_track_properties(&self.store, track)?.1)
+    }
+
     /// Writes an action into the store, without committing, and returns the ID of the
     /// object it created (if any) and the action that takes it back.
     ///
@@ -668,6 +698,21 @@ impl Document {
                 };
                 list.insert(index.unwrap_or(list.len()), codec::encode_id(track))?;
                 Ok((None, Action::Op(Op::RemoveTrack { track })))
+            }
+            Action::PutStaff {
+                track,
+                staff,
+                position,
+            } => {
+                let mut staves = self.staff_list(track)?;
+                if staves.contains(&staff) {
+                    return Err(Error::AlreadyExists("staff", staff));
+                }
+                staves.insert(position.min(staves.len()), staff);
+                self.store
+                    .get_map(schema::track_name(track))
+                    .insert("staves", codec::encode_ids(&staves))?;
+                Ok((None, Action::Op(Op::RemoveStaff { track, staff })))
             }
             Action::Several(actions) => {
                 let mut inverse = Vec::with_capacity(actions.len());
@@ -1296,6 +1341,16 @@ impl Document {
                         map.insert("instrument", codec::encode_instrument(&instrument))?;
                         TrackProperty::Instrument(old.instrument)
                     }
+                    TrackProperty::Notation(notation) => {
+                        if notation == Notation::default() {
+                            if map.get(schema::NOTATION_KEY).is_some() {
+                                map.delete(schema::NOTATION_KEY)?;
+                            }
+                        } else {
+                            map.insert(schema::NOTATION_KEY, schema::encode_notation(notation))?;
+                        }
+                        TrackProperty::Notation(old.notation)
+                    }
                     TrackProperty::DrumLanes(lanes) => {
                         match &lanes {
                             Some(lanes) => {
@@ -1329,6 +1384,41 @@ impl Document {
                         track,
                         property: undo,
                     }),
+                ))
+            }
+            Op::AddStaff { track, staff: new } => {
+                let mut staves = self.staff_list(track)?;
+                let id = self.new_id();
+                let map = self.staff_map(id);
+                map.insert("tuning", codec::encode_tuning(&new.tuning))?;
+                map.insert("capo", i64::from(new.capo_fret))?;
+                map.insert(schema::CLEF_KEY, codec::encode_bar_properties(new.clef))?;
+                staves.push(id);
+                self.store
+                    .get_map(schema::track_name(track))
+                    .insert("staves", codec::encode_ids(&staves))?;
+                Ok((Some(id), Action::Op(Op::RemoveStaff { track, staff: id })))
+            }
+            Op::RemoveStaff { track, staff } => {
+                let mut staves = self.staff_list(track)?;
+                let position = staves
+                    .iter()
+                    .position(|&s| s == staff)
+                    .ok_or(Error::NotFound("staff", staff))?;
+                if staves.len() == 1 {
+                    return Err(Error::LastStaff);
+                }
+                staves.remove(position);
+                self.store
+                    .get_map(schema::track_name(track))
+                    .insert("staves", codec::encode_ids(&staves))?;
+                Ok((
+                    None,
+                    Action::PutStaff {
+                        track,
+                        staff,
+                        position,
+                    },
                 ))
             }
             Op::SetTuning { staff, tuning } => {

@@ -71,6 +71,7 @@ fn compile_bars(bars: Vec<Vec<Beat>>) -> Part {
             .collect(),
         tracks: vec![Track {
             drum_lanes: None,
+            notation: Default::default(),
             id: ids.next_id(),
             name: String::new(),
             short_name: String::new(),

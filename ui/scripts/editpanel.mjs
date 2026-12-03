@@ -3,7 +3,7 @@
 
 // The Edit panel (issues #99 and #106): the tabs, the Note tab's tiles showing what the
 // selected notes have (pressed, mixed), More and Less in place, the stroke tiles and their
-// drawn marks (#140), the hairpin tiles (#136), the tab following the cursor, F2 and Shift+F1…F4, and the focus
+// drawn marks (#140), the hairpin tiles (#136), the Track tab's notation and staves (#141), the tab following the cursor, F2 and Shift+F1…F4, and the focus
 // layout's More… popover. Needs `tools/devserver` with the
 // demo song (it edits the song: restart the devserver before other tests).
 //
@@ -183,6 +183,63 @@ check((await more.getAttribute("aria-expanded")) === "false", "Less… closes th
     await page.keyboard.press("Control+z");
     await settle();
   }
+}
+
+// ---- The Track tab: notation and staves (#141) ----------------------------------------------
+
+{
+  const staves = () => page.evaluate(() => window.taktloft.view.system?.staves.length ?? -1);
+  const changed = (before) =>
+    page.waitForFunction((n) => (window.taktloft.view.system?.staves.length ?? -1) !== n, before, { timeout: 4000 }).then(() => true, () => false);
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Shift+F3");
+  check((await tab()) === "track", "Shift+F3: the Track tab");
+  const standard = page.locator('.edit-check:has-text("Standard notation") input');
+  const tabBox = page.locator('.edit-check:has-text("Tab") input').last();
+  await standard.waitFor({ timeout: 4000 }).catch(() => undefined);
+  check((await standard.count()) === 1 && (await standard.isChecked()), "a guitar shows standard notation", await standard.count());
+  check((await tabBox.isChecked()) && !(await tabBox.isDisabled()), "and tab");
+  const before = await staves();
+  await standard.uncheck();
+  check(await changed(before), "unticking standard notation removes the five-line staff", [before, await staves()]);
+  check((await inspect()).track.notation.standard === false, "the track keeps tab only");
+  const tabDisabled = await page
+    .waitForFunction(() => [...document.querySelectorAll(".edit-check")].find((c) => c.textContent === "Tab")?.querySelector("input")?.disabled, null, { timeout: 4000 })
+    .then(() => true, () => false);
+  check(tabDisabled, "the last notation can't be unticked");
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Control+z");
+  check(await changed(before - 1), "undo brings the staff back");
+
+  // A piano's grand staff: merged into one staff, then split again.
+  const tracks = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
+  await page.evaluate(() => window.taktloft.editorApi.set({ addTrack: { preset: "piano", name: "Keys" } }));
+  await page.waitForFunction((n) => window.taktloft.app.state.song.tracks.length > n, tracks, { timeout: 4000 }).catch(() => undefined);
+  const piano = await page.evaluate(() => window.taktloft.app.state.song.tracks.length - 1);
+  check(piano === tracks, "a piano track is added", [tracks, piano]);
+  // The Track tab's fields follow the cursor's track.
+  await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), piano);
+  const select = page.locator('.edit-row:has-text("Staves") select');
+  await select.waitFor({ timeout: 4000 }).catch(() => undefined);
+  check((await select.count()) === 1 && (await select.inputValue()) === "grand", "a piano has a grand staff", await select.count());
+  check((await standard.count()) === 0, "and no tab to choose");
+  const grand = await staves();
+  await select.selectOption("single");
+  check(await changed(grand), "Single staff merges it into one", [grand, await staves()]);
+  await page.waitForFunction(() => document.querySelector(".edit-row select")?.value !== "grand", null, { timeout: 4000 }).catch(() => undefined);
+  await select.selectOption("grand");
+  check(await changed(grand - 1), "Grand staff splits it again");
+  for (let k = 0; k < 3; k++) {
+    await page.evaluate(() => document.getElementById("score").focus());
+    await page.keyboard.press("Control+z");
+    await settle();
+  }
+  await page.waitForFunction((n) => window.taktloft.app.state.song.tracks.length === n, piano, { timeout: 4000 }).catch(() => undefined);
+  check((await page.evaluate(() => window.taktloft.app.state.song.tracks.length)) === piano, "undo takes the piano away again");
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Shift+F1");
 }
 
 // ---- Details: only what matters --------------------------------------------------------------

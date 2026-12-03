@@ -37,6 +37,19 @@ pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
     Ok(xml)
 }
 
+/// Where Guitar Pro keeps which notation each track shows.
+const PARTS_PATH: &str = "Content/PartConfiguration";
+
+/// The `PartConfiguration` entry of a `.gp` file (issue #141); `None` if it has none. It is a
+/// few bytes per track; larger entries are not read.
+pub fn read_part_configuration(file: &[u8]) -> Option<Vec<u8>> {
+    let mut archive = zip::ZipArchive::new(Cursor::new(file)).ok()?;
+    let entry = archive.by_name(PARTS_PATH).ok()?;
+    let mut data = Vec::new();
+    entry.take(1024 * 1024).read_to_end(&mut data).ok()?;
+    Some(data)
+}
+
 /// Explains what a file that isn't a ZIP archive probably is.
 fn describe_non_zip(file: &[u8], zip_error: &str) -> String {
     if file.len() > 19 && &file[1..19] == b"FICHIER GUITAR PRO" {

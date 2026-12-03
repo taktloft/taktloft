@@ -100,23 +100,12 @@ pub struct ModelStaff {
     pub has_regions: bool,
 }
 
-#[derive(Clone, PartialEq, Eq, Debug)]
+#[derive(Clone, PartialEq, Eq, Debug, Default)]
 pub struct Options {
-    /// Show fretted instruments in standard notation above the tab (Guitar Pro's default).
-    pub standard_with_tab: bool,
     /// The tracks shown (indices into the score's tracks), or `None` for all. Hidden tracks
     /// get no staves. Indices that don't exist are ignored; if none of them exists, all
     /// tracks are shown.
     pub tracks: Option<Vec<usize>>,
-}
-
-impl Default for Options {
-    fn default() -> Options {
-        Options {
-            standard_with_tab: true,
-            tracks: None,
-        }
-    }
 }
 
 impl Options {
@@ -677,6 +666,8 @@ impl Layout {
                     has_regions: !staff.regions.is_empty(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
+                // The track's choice of notation (issue #141); only fretted staves have tab.
+                let (show_standard, show_tab) = track.notation.shown(fretted);
                 let mut uses = Uses::of(staff);
                 uses.dynamics &= !score.stylesheet.switch(Switch::HideDynamics);
                 // The chords of the first staff go above the system's lanes; those of the
@@ -692,7 +683,7 @@ impl Layout {
                     chord_band = Some(y);
                     y -= top;
                 }
-                if !fretted || options.standard_with_tab {
+                if show_standard {
                     // The skyline: how far the song's notes reach beyond the lines.
                     let (reach_above, reach_below) = if kind == InstrumentKind::Drums {
                         (0.0, 0.0)
@@ -722,7 +713,7 @@ impl Layout {
                         first_reach = reach_above;
                     }
                     // Without tab, the techniques go above the five-line staff.
-                    let (staff_lanes, height) = if fretted {
+                    let (staff_lanes, height) = if show_tab {
                         (Lanes::default(), 0.0)
                     } else {
                         let (lanes, edge) = uses.stack(0.0);
@@ -757,7 +748,7 @@ impl Layout {
                     reach_up.push(chord_band.take().unwrap_or(y));
                     y = top + 4.0 + below + lyrics_room;
                 }
-                if fretted {
+                if show_tab {
                     let lines = staff.tuning.len().min(12) as u8;
                     let top = y + ABOVE_TAB + uses.height();
                     let (staff_lanes, _) = uses.stack(top - ABOVE_TAB);
@@ -780,7 +771,7 @@ impl Layout {
                         staff_lanes.dynamics = Some(y + DYNAMICS_TAB_BASELINE);
                         y += DYNAMICS_TAB_LANE;
                     }
-                    if !(!fretted || options.standard_with_tab) && uses.lyric_lines > 0 {
+                    if !show_standard && uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
                         staff_lanes.lyric_lines = uses.lyric_lines;
                         y += f32::from(uses.lyric_lines) * LYRIC_LINE;
@@ -1345,8 +1336,6 @@ impl Layout {
         &self.starts
     }
 
-    /// Whether tied notes are shown in tab only at the start of a bar (standard notation
-    /// shows the ties) or always.
     /// Whether the tab staff of model staff `model` draws its rhythm: always, unless the
     /// stylesheet hides it and the staff shows standard notation above the tab.
     pub(crate) fn tab_rhythm(&self, model: usize) -> bool {
@@ -1367,8 +1356,13 @@ impl Layout {
         self.style.switch(Switch::BarNumbers)
     }
 
-    pub(crate) fn standard_with_tab(&self) -> bool {
-        self.options.standard_with_tab
+    /// Whether model staff `model` shows standard notation (above its tab, if it has one).
+    /// Tied notes are shown in its tab only at the start of a bar then (the standard
+    /// notation shows the ties), otherwise always.
+    pub(crate) fn has_standard(&self, model: usize) -> bool {
+        self.model_staves
+            .get(model)
+            .is_some_and(|s| s.standard.is_some())
     }
 
     /// The drawn staff whose band contains `y`.

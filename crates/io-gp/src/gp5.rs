@@ -17,9 +17,9 @@ use std::collections::BTreeMap;
 use model::{
     Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump, DirectionTarget,
     DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Harmonic, IdGen, Instrument,
-    InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch, NoteValue, Score,
-    Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel,
-    Tuplet, Voice,
+    InstrumentKind, KeySignature, MasterBar, Meta, Notation, Note, NoteEffects, NotePitch,
+    NoteValue, Score, Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange,
+    Track, TripletFeel, Tuplet, Voice,
 };
 use timing::{Rational, TimeSignature};
 
@@ -555,7 +555,8 @@ impl Gp5<'_> {
         let capo = d.i32()?;
         let color = d.take(4)?;
         let color = [color[0], color[1], color[2]];
-        d.skip(1)?; // which staves show (tab, standard notation)
+        // Which notation the track shows (issue #141): 0x01 tab, 0x02 standard notation.
+        let staff_flags = d.u8()?;
         d.skip(1 + 1)?;
         d.skip(1)?; // MIDI bank
         d.skip(1)?;
@@ -597,6 +598,11 @@ impl Gp5<'_> {
         };
         let track = Track {
             drum_lanes: None,
+            notation: Notation {
+                // Neither: standard notation, which every track can show.
+                standard: staff_flags & 0x02 != 0 || staff_flags & 0x01 == 0,
+                tab: staff_flags & 0x01 != 0,
+            },
             id: self.ids.next_id(),
             name: name.clone(),
             short_name: String::new(),

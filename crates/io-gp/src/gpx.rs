@@ -32,7 +32,25 @@ pub fn is_gpx(file: &[u8]) -> bool {
 
 /// Unpacks the score XML from the bytes of a `.gpx` file.
 pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
-    let file_system = match file.get(..4) {
+    score_xml(&file_system(file)?)
+}
+
+/// The score XML and the `PartConfiguration` entry (which notation each track shows, issue
+/// #141; `None` if there is none) of a `.gpx` file.
+pub fn read_score(file: &[u8]) -> Result<(String, Option<Vec<u8>>), Error> {
+    let file_system = file_system(file)?;
+    let parts = find_file(&file_system, "PartConfiguration").ok();
+    Ok((score_xml(&file_system)?, parts))
+}
+
+fn score_xml(file_system: &[u8]) -> Result<String, Error> {
+    let xml = find_file(file_system, "score.gpif")?;
+    String::from_utf8(xml).map_err(|_| gpx_error("score.gpif is not UTF-8"))
+}
+
+/// The unpacked BCFS file system of a `.gpx` file, after its header.
+fn file_system(file: &[u8]) -> Result<Vec<u8>, Error> {
+    Ok(match file.get(..4) {
         Some(b"BCFZ") => {
             let unpacked = decompress(&file[4..])?;
             if !unpacked.starts_with(b"BCFS") {
@@ -42,9 +60,7 @@ pub fn read_score_xml(file: &[u8]) -> Result<String, Error> {
         }
         Some(b"BCFS") => file[4..].to_vec(),
         _ => return Err(gpx_error("no BCFZ or BCFS header")),
-    };
-    let xml = find_file(&file_system, "score.gpif")?;
-    String::from_utf8(xml).map_err(|_| gpx_error("score.gpif is not UTF-8"))
+    })
 }
 
 fn gpx_error(message: &str) -> Error {

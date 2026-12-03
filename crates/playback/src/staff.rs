@@ -137,6 +137,7 @@ mod tests {
             tempo_changes: Vec::new(),
             tracks: vec![Track {
                 drum_lanes: None,
+                notation: Default::default(),
                 id: ids.next_id(),
                 name: "Guitar".into(),
                 short_name: "Gtr".into(),
