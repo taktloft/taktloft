@@ -51,12 +51,12 @@ und im Druck.
 |---|---|---|
 | **Rhythmus in der Tabulatur unter Notenschrift ausblenden** | aus | Eine Tabulatur unter einem Fünfliniensystem zeigt nur die Bünde: keine Hälse, Balken, Fähnchen, Punkte oder Pausen (sie stehen in der Notenschrift darüber). Eine Spur, die nur als Tabulatur gezeigt wird, behält ihren Rhythmus. |
 | **Akkorddiagramme ausblenden** | aus | [Akkorde](/de/how-to/chord-diagrams/) zeigen nur ihren Namen. |
+| **Dynamik ausblenden** | aus | Kein *ppp* … *fff* unter den Systemen. Die [Dynamik](/de/how-to/enter-tab/#dynamik) spielt trotzdem. |
 | **Taktnummern anzeigen** | an | Die Nummer über jedem Takt. |
 
 Die Schalter ändern die Partitur sofort, in beiden Ansichten.
 
-Mit den Funktionen, zu denen sie gehören, kommen: Dynamik ausblenden (mit der Dynamik in der
-Partitur, [#135](https://github.com/strassan/taktloft/issues/135)) und Tempoangaben ausblenden
+Mit der Funktion, zu der er gehört, kommt: Tempoangaben ausblenden
 ([#137](https://github.com/strassan/taktloft/issues/137)). Der Rest des Stylesheets von Guitar
 Pro (Abstände von Systemen und Notenzeilen, Schriften, die übrigen Schalter) folgt in
 [#146](https://github.com/strassan/taktloft/issues/146).

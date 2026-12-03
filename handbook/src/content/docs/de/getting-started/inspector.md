@@ -55,7 +55,8 @@ Von oben nach unten:
   Quintole und Septole, Pause und Haltebogen. **−** und **+** neben der Überschrift machen die
   Note kürzer oder länger.
 - **Stimme** 1 bis 4 und **Anschlag** ab oder auf.
-- **Dynamik:** *ppp* bis *fff*.
+- **Dynamik:** *ppp* bis *fff*, in der Partitur dort gezeigt, wo sie sich ändert
+  ([Dynamik](/de/how-to/enter-tab/#dynamik)).
 - **Spieltechnik:** Palm Mute, Ausklingen, Dead Note, Ghost Note, Hammer-on oder Pull-off, Slide,
   Bending, Vibrato, Akzent, Flageolett und Tremolo-Picking. **Mehr…** öffnet die übrigen an Ort
   und Stelle: Tapping, Staccato, Tenuto, starker Akzent, künstliches und Pinch-Flageolett,

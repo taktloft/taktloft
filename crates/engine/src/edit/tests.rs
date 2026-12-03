@@ -610,6 +610,23 @@ fn effects_toggle_on_the_cursor_note_or_the_selection() {
     };
     run(&mut engine, &loud);
     assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::F);
+    // One step louder or softer, from each beat's own dynamic, stopping at fff and ppp.
+    let step = |b: u8| EditCommand {
+        b,
+        ..EditCommand::new(EditCode::SetDynamic, on)
+    };
+    run(&mut engine, &step(1));
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::FF);
+    for _ in 0..3 {
+        run(&mut engine, &step(1));
+    }
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::FFF);
+    run(&mut engine, &step(2));
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::FF);
+    for _ in 0..9 {
+        run(&mut engine, &step(2));
+    }
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::PPP);
 }
 
 #[test]

@@ -103,6 +103,14 @@ pub enum Smufl {
     FretboardFilledCircle,
     FretboardX,
     FretboardO,
+    DynamicPPP,
+    DynamicPP,
+    DynamicPiano,
+    DynamicMP,
+    DynamicMF,
+    DynamicForte,
+    DynamicFF,
+    DynamicFFF,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -198,6 +206,14 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::FretboardFilledCircle, "fretboardFilledCircle", 0xE858),
     (Smufl::FretboardX, "fretboardX", 0xE859),
     (Smufl::FretboardO, "fretboardO", 0xE85A),
+    (Smufl::DynamicPPP, "dynamicPPP", 0xE52A),
+    (Smufl::DynamicPP, "dynamicPP", 0xE52B),
+    (Smufl::DynamicPiano, "dynamicPiano", 0xE520),
+    (Smufl::DynamicMP, "dynamicMP", 0xE52C),
+    (Smufl::DynamicMF, "dynamicMF", 0xE52D),
+    (Smufl::DynamicForte, "dynamicForte", 0xE522),
+    (Smufl::DynamicFF, "dynamicFF", 0xE52F),
+    (Smufl::DynamicFFF, "dynamicFFF", 0xE530),
 ];
 
 /// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the

@@ -51,7 +51,8 @@ From top to bottom:
 - **Note values:** whole to 64th, then dot, double dot, triplet, 5 and 7 tuplets, rest and tie.
   **−** and **+** beside the heading make the note shorter or longer.
 - **Voice** 1 to 4, and **Strum** down or up.
-- **Dynamics:** *ppp* to *fff*.
+- **Dynamics:** *ppp* to *fff*, drawn in the score where they change
+  ([Dynamics](/how-to/enter-tab/#dynamics)).
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,
   vibrato, accent, harmonic and tremolo picking. **More…** opens the rest in place: tapping,
   staccato, tenuto, heavy accent, artificial and pinch harmonic, legato slide, pre-bend,

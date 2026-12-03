@@ -1807,13 +1807,14 @@ fn the_stylesheet_is_inspected_and_set_in_one_undo_step() {
     let update = set(
         &mut engine,
         target.clone(),
-        json!({"stylesheet": {"hideTabRhythm": true, "paper": "letter", "marginTop": 20}}),
+        json!({"stylesheet": {"hideTabRhythm": true, "hideDynamics": true, "paper": "letter", "marginTop": 20}}),
     )
     .unwrap();
     // The switches change every column: a new view.
     assert_ne!(flags(&update) & FLAG_RESET, 0);
     let style = &inspect(&engine, target.clone())["stylesheet"];
     assert_eq!(style["hideTabRhythm"], true);
+    assert_eq!(style["hideDynamics"], true);
     assert_eq!(style["paper"], "letter");
     assert_eq!(style["marginTop"], 20.0);
     undo(&mut engine);

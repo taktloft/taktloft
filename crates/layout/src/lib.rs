@@ -265,6 +265,16 @@ const TEXT_BASELINE: f32 = 1.05;
 /// baseline of the first.
 pub(crate) const LYRIC_LINE: f32 = 1.9;
 const LYRIC_BASELINE: f32 = 1.5;
+/// Dynamics below a five-line staff: what they keep clear of below the bottom line (stems
+/// down and the notes' own reach, if more), from there to the marks' baseline, and the room
+/// kept below the baseline.
+const DYNAMICS_CLEAR: f32 = 2.5;
+const DYNAMICS_BASELINE: f32 = 1.2;
+const DYNAMICS_DESCENT: f32 = 0.8;
+/// Dynamics below a tab staff without standard notation: from the end of its room (the
+/// rhythm) to the baseline, and the height they add.
+const DYNAMICS_TAB_BASELINE: f32 = 1.0;
+const DYNAMICS_TAB_LANE: f32 = 2.0;
 
 /// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
 /// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
@@ -282,6 +292,10 @@ pub struct Lanes {
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
+    /// Dynamics (ppp … fff), below the staff that also has the lyrics, right under its notes:
+    /// the baseline of the marks. `None` when the staff has no dynamic to show, or the
+    /// stylesheet hides them ([`Switch::HideDynamics`]).
+    pub dynamics: Option<f32>,
     /// Lyrics, below the staff (its standard notation when shown, else its tab): the baseline
     /// of the first line, and how many lines the staff has, one below the other.
     pub lyrics: Option<f32>,
@@ -302,6 +316,7 @@ impl Lanes {
             &mut self.bend,
             &mut self.marks,
             &mut self.whammy,
+            &mut self.dynamics,
             &mut self.lyrics,
             &mut self.chord_name,
             &mut self.chord_diagram,
@@ -313,9 +328,10 @@ impl Lanes {
         }
     }
 
-    /// The lanes above the staff, without the lyrics below it.
+    /// The lanes above the staff, without the dynamics and lyrics below it.
     pub(crate) fn techniques(self) -> Lanes {
         Lanes {
+            dynamics: None,
             lyrics: None,
             lyric_lines: 0,
             chord_name: None,
@@ -508,6 +524,9 @@ struct Uses {
     whammy: bool,
     /// How many lyric lines the beats use (the highest line with a syllable, plus one).
     lyric_lines: u8,
+    /// A dynamic is drawn somewhere: a beat with notes is not *mf* (the dynamic a staff
+    /// starts with), so it or the beat after it shows one.
+    dynamics: bool,
 }
 
 impl Uses {
@@ -521,6 +540,7 @@ impl Uses {
             uses.marks |= beat.marks.fade.is_some() || beat.marks.slap.is_some();
             uses.whammy |= beat.marks.whammy.is_some();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
+            uses.dynamics |= !beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF;
             for note in &beat.notes {
                 uses.note(note);
             }
@@ -539,9 +559,10 @@ impl Uses {
             || (self.whammy && lanes.whammy.is_none())
     }
 
-    /// Whether the lyrics used here need more lines than `lanes` has.
-    fn lacks_lyrics_in(&self, lanes: &Lanes) -> bool {
-        self.lyric_lines > lanes.lyric_lines
+    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic is
+    /// drawn and there is no room for it.
+    fn lacks_room_below(&self, lanes: &Lanes) -> bool {
+        self.lyric_lines > lanes.lyric_lines || (self.dynamics && lanes.dynamics.is_none())
     }
 
     fn note(&mut self, note: &model::Note) {
@@ -618,7 +639,8 @@ impl Layout {
                     has_regions: !staff.regions.is_empty(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
-                let uses = Uses::of(staff);
+                let mut uses = Uses::of(staff);
+                uses.dynamics &= !score.stylesheet.switch(Switch::HideDynamics);
                 // The chords of the first staff go above the system's lanes; those of the
                 // others get room above their own top staff, inside its band.
                 let mut chord_band = None;
@@ -649,7 +671,15 @@ impl Layout {
                     } else {
                         ABOVE_STANDARD.max(reach_above + REACH_MARGIN)
                     };
-                    let below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    let mut below = BELOW_STANDARD.max(reach_below + REACH_MARGIN);
+                    // Dynamics right under the notes, inside the room below the staff when
+                    // it is enough.
+                    let dynamics = uses.dynamics.then(|| {
+                        let baseline =
+                            (reach_below + REACH_MARGIN).max(DYNAMICS_CLEAR) + DYNAMICS_BASELINE;
+                        below = below.max(baseline + DYNAMICS_DESCENT);
+                        baseline
+                    });
                     if staves.is_empty() {
                         first_reach = reach_above;
                     }
@@ -667,6 +697,7 @@ impl Layout {
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
                     // Lyrics go below the standard notation when it is shown (below the
                     // tab it would be too far from the notes), else below the tab.
+                    staff_lanes.dynamics = dynamics.map(|baseline| top + 4.0 + baseline);
                     let lyrics_room = f32::from(uses.lyric_lines) * LYRIC_LINE;
                     if uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(top + 4.0 + below + LYRIC_BASELINE);
@@ -707,6 +738,10 @@ impl Layout {
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
+                    if entry.standard.is_none() && uses.dynamics {
+                        staff_lanes.dynamics = Some(y + DYNAMICS_TAB_BASELINE);
+                        y += DYNAMICS_TAB_LANE;
+                    }
                     if !(!fretted || options.standard_with_tab) && uses.lyric_lines > 0 {
                         staff_lanes.lyrics = Some(y + LYRIC_BASELINE);
                         staff_lanes.lyric_lines = uses.lyric_lines;
@@ -880,10 +915,11 @@ impl Layout {
         let Some(lanes) = entry.tab.or(entry.standard).and_then(|i| self.lanes.get(i)) else {
             return false;
         };
-        let uses = Uses::of_bars(std::iter::once(content));
-        // The lyrics are below the standard notation when it is shown, else below the tab.
+        let mut uses = Uses::of_bars(std::iter::once(content));
+        uses.dynamics &= !self.style.switch(Switch::HideDynamics);
+        // The dynamics and lyrics are below the standard notation when it is shown, else below the tab.
         let lyric_lanes = entry.standard.or(entry.tab).and_then(|i| self.lanes.get(i));
-        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_lyrics_in(lanes))
+        uses.lacks_lane_in(lanes) || lyric_lanes.is_some_and(|lanes| uses.lacks_room_below(lanes))
     }
 
     pub fn model_staves(&self) -> &[ModelStaff] {

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-28
+updated: 2026-12-03
 area: competitors, notation, sounds
 ---
 
@@ -93,7 +93,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   staves, header and footer, texts and styles, notation (about 40 switches, e.g. hide
   dynamics, beams on rests, HoPo labels, "C" for 4/4, real pitch for bends, fingering types
   T1234/P1234 and pimac etc.). Preferences: general, interface, notation errors, user info,
-  audio/MIDI.
+  audio/MIDI. Details of three tabs below.
 - **Import**: ASCII tab, MIDI, MusicXML, PowerTab, TablEdit, batch converter. **Export**: audio
   (MP3, WAV, OGG, FLAC, AIFF; selection only; per-track files; with or without metronome and
   count-in), ASCII, MIDI, MusicXML, PDF, PNG (resolution, selection, transparent background),
@@ -104,6 +104,26 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   marks, fixed tempo, chord and diatonic transposition, quarter-tone bar, slash notation,
   courtesy accidentals, resizable selection.
 - **mySongBook**: paid song shop inside GP (out of scope for us).
+
+### Stylesheet details (read 2026-12-03, for #145)
+
+- **Header and footer** (**verified**,
+  [stylesheet/header-footer](https://www.guitar-pro.com/docs/gp8/preferences-stylesheet/stylesheet/header-footer)):
+  fields `%TITLE%`, `%SUBTITLE%`, `%ARTIST%`, `%ALBUM%`, `%WORDS%`, `%MUSIC%`, `%TABBER%`,
+  `%COPYRIGHT%`, `%PAGE%`, `%PAGES%`; the labels can be changed; each text is aligned left,
+  centre or right; the first page and the other pages are set separately.
+- **Page format** (**verified**,
+  [stylesheet/page-format](https://www.guitar-pro.com/docs/gp8/preferences-stylesheet/stylesheet/page-format)):
+  12 preset paper formats plus custom, portrait or landscape, margins, an overall proportion
+  (scale). The page gives no units and no default values.
+- **Notation** (**verified**,
+  [stylesheet/notation](https://www.guitar-pro.com/docs/gp8/preferences-stylesheet/stylesheet/notation)):
+  lists "Hide rhythmic in tablature when standard notation is visible" and "Hide dynamics".
+  Hiding tempo marks, chord diagrams and bar numbers is not on that page (where GP8 offers
+  them, if at all, is unchecked).
+- **Forcing the default stylesheet** (**reported**, search-result summary, not confirmed in the
+  manual): Preferences → General → "Force stylesheet" applies the user's default stylesheet to
+  files as they are opened.
 
 ## Where Taktloft stands (checked in code and handbook, 2026-11-25)
 
@@ -119,16 +139,17 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   drum grid; mouse editing; mixer with VST3/CLAP inserts and instruments; GM SoundFont; guitar
   and bass engine with amp; Rock Kit; speed 25–150 %, loop, metronome, count-in (one bar);
   `.tlft`; GP5/6/7/8 import.
-- Not drawn although stored or playable: dynamics (the beat's dynamic is played, no symbol),
-  tempo marks, triplet-feel and free-time marks, stroke arrows. The glyph list has no
-  dynamics, fermata, metronome-mark or ornament glyphs.
+- Not drawn although stored or playable: dynamics (the beat's dynamic is played, no symbol;
+  drawn since #135, see below), tempo marks, triplet-feel and free-time marks, stroke arrows.
+  The glyph list has no fermata, metronome-mark or ornament glyphs.
 - No model or UI for: fermata, text, hairpins, octave signs, simile bars, ornaments (mordent,
   turn), wah, golpe, rasgueado, pick scrape, fingering marks, wide vibrato, quarter-tone bar,
   slash/numbered notation, per-track notation choice, clef or transposition setting,
   nested tuplets, beaming and stem control, courtesy accidentals, piano pedal, free-time
   editing UI.
-- No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII import or export, audio export, stylesheet,
-  design mode, page setup, headers/footers, scale/transposition/tuner/capture/line-in tools,
+- No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII import or export, audio export, stylesheet
+  (v1 since #145, see below), design mode, page setup and headers/footers (stored since #145,
+  used once paper pages and print exist), scale/transposition/tuner/capture/line-in tools,
   speed trainer, command palette, file protection, audio track, MIDI input, instrument views
   (fretboard, keyboard), track-type presets beyond five (electric, acoustic, bass, drums,
   piano), sound-change automation, per-element drum mix, playing-style settings.
@@ -137,11 +158,16 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   with General MIDI quality.
 - Since this check (2026-11-26): semitone and octave transposition keys for the selection
   (#115); the search (Ctrl+K) runs commands, a partial answer to GP's command palette.
+  2026-12-03: a stylesheet per song (#145: paper, margins, staff size, header and footer with
+  GP's fields, switches hide tab rhythm, hide chord diagrams, bar numbers); dynamics drawn
+  under the staff where they change, with GP's "Hide dynamics" switch (#135).
 
 ## Dead ends
 
 - `guitar-pro.com/guitar-pro-8` and `/docs/gp8` return 404 (2026-11-25); the pages under
   `/docs/gp8/<chapter>/…` work.
+- `…/preferences-stylesheet/stylesheet/header-and-footer` is 404 (2026-12-03); the page is
+  `…/stylesheet/header-footer`.
 - Not retrieved: Fretlight page, preferences pages, voices/bars/sections/lyrics/directions
   pages, the list of instruments per RSE bank ("other instruments"
   has no list in the manual), mixer details (EQ per track is from the interface note).
@@ -158,3 +184,6 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   updated; two changes since the check added (#115, search runs commands). Rest still current.
 - 2026-11-28: the shortcuts appendix was read for guitar-pro-tab-entry (removed from the
   dead ends; linked); rest reviewed, nothing outdated
+- 2026-12-03: stylesheet details (header/footer fields, page format, notation switches, "Force
+  stylesheet" reported) from the #145 work; "Where Taktloft stands" corrected for the
+  stylesheet (#145) and drawn dynamics (#135); one more dead end
