@@ -6,7 +6,8 @@ area: formats
 # Guitar Pro file formats
 
 **Summary:** Guitar Pro 7 and 8 save `.gp` files: a ZIP that holds the score as GPIF XML plus
-GP's own view data. GPIF keeps each kind of object (master bars, bars, voices, beats, notes,
+GP's own view data (among it `PartConfiguration`, which notation each track shows; `.gp5` keeps
+that in the track's staff flags). GPIF keeps each kind of object (master bars, bars, voices, beats, notes,
 rhythms) in a flat list and links them by ID; identical **beats and notes** are stored once and
 referenced many times, also across tracks, while bars and voices are not shared. A master bar
 lists one bar **per staff**. Older versions use other containers (`.gpx`, `.gp3`–`.gp5`). The
@@ -16,7 +17,8 @@ format is not publicly documented; alphaTab's parser is the best public referenc
 **Used by:** `docs/PLAN.md` §6 (benchmark findings), §13 (file formats), spike S0
 ([ADR 0001](../docs/adr/0001-gp-import.md), `crates/io-gp`), M1 step 5 (the guitar's pickup
 from the track's RSE sound, `crates/io-gp/src/sound.rs`), M1 step 11 (the mixer's start
-volume and pan, `crates/player/src/mix.rs`)
+volume and pan, `crates/player/src/mix.rs`), #141 (notation per track,
+`crates/io-gp/src/parts.rs`)
 
 **Related:** [trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension is
 one reason "GP" reads as Guitar Pro), [open-source-licences](open-source-licences.md),
@@ -48,8 +50,10 @@ in the benchmark file are **verified**.
   standard notation, bit 1 tab, bit 2 slash, bit 3 numbered); then a u32 (active view). GP8
   writes one view of all tracks followed by one view per track. **verified**: alphaTab
   `PartConfiguration.ts` and own analysis (62 bytes = 8 views for 7 tracks, all flags 3).
-  The importer reads the first view's flags into each track's notation since 2026-12-03
-  (#141; slash and numbered are counted as not imported)
+  A flag byte of 0 counts as standard notation. **verified**: alphaTab `PartConfiguration.ts`
+  at commit `9dc087c`, read 2026-12-03. The importer reads the first view's flags into each
+  track's notation since 2026-12-03 (#141; slash and numbered are counted as not imported);
+  `.gpx` files carry the same entry (see Guitar Pro 6 below)
 - GPIF has no notation visibility of its own: tab vs. standard notation per track comes from
   `PartConfiguration`. **reported**: comment in alphaTab
 - File history: `.gp` since GP7 (April 2017); `.gpx` in GP6 (2010, a compressed container
@@ -375,6 +379,9 @@ test files with `crates/io-gp/src/gpx.rs`.
   size at +0x8C, zero-terminated list of data sectors at +0x94. Files in a test file:
   `score.gpif`, `misc.xml`, `BinaryStylesheet`, `PartConfiguration`, `LayoutConfiguration`.
   **verified**
+- **Notation per track:** `GpxImporter.ts` reads `PartConfiguration` from the BCFS file system
+  too, the same layout as in `.gp` (Container above). **verified**: alphaTab commit `9dc087c`,
+  read 2026-12-03; our importer reads it since #141
 - **GPIF differences in GP6** (revision 11686 in all test files): no `GPVersion` element;
   `Track/Instrument ref="…"` names the instrument (`s-gtr6`, `e-gtr6`, `a-bass4` in the test
   files) instead of `InstrumentSet`; `Track/GeneralMidi` holds `Program`, `Port`,
@@ -408,7 +415,9 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   when the time signature is set, alternate-ending bit mask, triplet feel, 1 byte.
 - **Track:** flags (0x01 drums), name (40-byte field), string count + 7 int32 tunings
   **highest string first**, port, channel, effect channel, fret count, capo, colour, staff
-  flags, MIDI bank, clef mode (12 = bass), RSE bank (16 bytes: four int32, the RSE
+  flags (0x01 tab, 0x02 standard notation: which notation the track shows; **verified**:
+  alphaTab `Gp3To5Importer.ts` at commit `9dc087c`, read 2026-12-03, and alphaTab's test file
+  `staves.gp5` gives both / standard only / tab only in our importer, #141), MIDI bank, clef mode (12 = bass), RSE bank (16 bytes: four int32, the RSE
   instrument as a General MIDI-like number (25, 29, 33, 40, 128 seen; −1 none), a 1, a 1,
   an effect number), 5.10: EQ (4 bytes) + two texts, the effect preset's name and category
   ("British Vintage - Screamer Overdrive" / "Amp Tones", "Acoustic - Default" / "Acoustic
@@ -547,3 +556,7 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
   a test file with one. The `PartConfiguration` bullet says the importer reads it now (#141).
   Reviewed the whole note: the beat-elements bullet now says no test file has a `Hairpin`;
   the "not imported yet" list is still current
+- 2026-12-03: notation per track in all three formats (#141): `PartConfiguration` flag 0 =
+  standard notation, `.gpx` carries `PartConfiguration`, GP5 staff flags 0x01 tab / 0x02
+  standard (alphaTab commit `9dc087c`). Reviewed the whole note: nothing outdated found; the
+  summary now names `PartConfiguration`
