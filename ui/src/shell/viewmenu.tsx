@@ -12,6 +12,7 @@ import { Icon } from "../icon";
 import { m } from "../i18n";
 import type { Dock, Place } from "./dock";
 import type { LayoutControl } from "./focus";
+import type { LayoutMemory } from "./memory";
 import { setSetting, settingValue } from "../settings";
 import { menuPosition } from "../menuposition";
 import { shortcutLabel } from "../shortcuts";
@@ -22,6 +23,8 @@ export interface ViewMenuProps {
   dock: Dock;
   app: AppStore;
   layout: LayoutControl;
+  /** The personal default layout and the layouts of the songs (#350). */
+  memory: LayoutMemory;
 }
 
 export function ViewMenu(props: ViewMenuProps) {
@@ -153,9 +156,32 @@ export function ViewMenu(props: ViewMenuProps) {
 
   function reset(): void {
     close(false);
-    props.dock.reset();
+    if (props.memory.reset() === "personal") props.app.actions.showMessage(m.layoutResetPersonalDone());
     props.app.actions.focusScore();
   }
+
+  function saveDefault(): void {
+    close(false);
+    props.memory.saveAsDefault();
+    setTick((t) => t + 1);
+    props.app.actions.showMessage(m.layoutSaveDefaultDone());
+    props.app.actions.focusScore();
+  }
+
+  function forgetDefault(): void {
+    close(false);
+    props.memory.forgetDefault();
+    setTick((t) => t + 1);
+    props.app.actions.showMessage(m.layoutForgetDefaultDone());
+    props.app.actions.focusScore();
+  }
+
+  /** Whether a personal default is saved (read again when the menu opens). */
+  const hasDefault = () => {
+    tick();
+    open();
+    return props.memory.hasDefault();
+  };
 
   const moves: Array<{ place: Place | "window"; label: () => string }> = [
     { place: "left", label: () => m.panelMoveLeft() },
@@ -264,6 +290,16 @@ export function ViewMenu(props: ViewMenuProps) {
             <span class="menu-check" aria-hidden="true" />
             <span class="menu-label">{m.layoutReset()}</span>
           </li>
+          <li role="menuitem" tabindex="-1" data-action="save-default" onClick={saveDefault}>
+            <span class="menu-check" aria-hidden="true" />
+            <span class="menu-label">{m.layoutSaveDefault()}</span>
+          </li>
+          <Show when={hasDefault()}>
+            <li role="menuitem" tabindex="-1" data-action="forget-default" onClick={forgetDefault}>
+              <span class="menu-check" aria-hidden="true" />
+              <span class="menu-label">{m.layoutForgetDefault()}</span>
+            </li>
+          </Show>
         </ul>
       </Show>
     </>

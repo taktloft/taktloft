@@ -58,6 +58,9 @@ page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
 await page.waitForTimeout(500);
+// The mixer is the second tab under the track overview: bring it to the front.
+await page.evaluate(() => window.taktloft.dock.show("mixer"));
+await page.waitForTimeout(400);
 const json = (path) => page.evaluate((p) => fetch(p).then((r) => r.json()), path);
 
 // ---- The insert rack ---------------------------------------------------------------------

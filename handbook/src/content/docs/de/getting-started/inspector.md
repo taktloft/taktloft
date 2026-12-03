@@ -2,12 +2,12 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Der Bereich Bearbeiten
-description: Der Bereich rechts mit allem zur Note, zum Takt, zur Spur und zum Song.
+description: Der Bereich links mit allem zur Note, zum Takt, zur Spur und zum Song.
 sidebar:
   order: 5
 ---
 
-Der Bereich **Bearbeiten** (Menü **Ansicht** oder <kbd>F6</kbd>) liegt rechts neben den Noten.
+Der Bereich **Bearbeiten** (Menü **Ansicht** oder <kbd>F6</kbd>) liegt links neben den Noten, wie in Guitar Pro.
 Er hat alles, was du einstellen kannst: was die gewählten Noten haben, Taktart und
 Wiederholungen des Takts, Klang und Stimmung der Spur und die Angaben zum Song. Früher waren das
 zwei Bereiche, die Bearbeitungspalette und der Inspektor; jetzt hat jede Einstellung einen Ort.

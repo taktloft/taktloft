@@ -47,7 +47,7 @@ Then it opens the song straight away instead of the start page. Which files it c
 
 ## Choose which tracks to show
 
-The **Tracks** list is in the **Edit** panel on the right, on its **Song** tab (**View** menu, or
+The **Tracks** list is in the **Edit** panel on the left, on its **Song** tab (**View** menu, or
 <kbd>F6</kbd>; see [the Edit panel](/getting-started/inspector/#the-song-tab)).
 
 - **Click** a track to show only that track.

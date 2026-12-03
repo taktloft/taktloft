@@ -39,6 +39,8 @@ const address = new URL(url);
 address.searchParams.set("demo", "");
 await page.goto(address.href);
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+// The mixer is the second tab under the track overview: bring it to the front.
+await page.evaluate(() => window.taktloft.dock.show("mixer"));
 await page.evaluate(() => window.taktloft.app.inserts.refresh());
 
 const button = '.channel-strip[data-track="0"] .rack-name';

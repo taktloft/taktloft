@@ -37,7 +37,8 @@ unexpectedly, shows the [start page](/getting-started/first-song/#the-start-page
 **Restore last session** button names the songs that were open (and which of them have unsaved
 changes) and brings every one of them back, each in its tab and with its unsaved changes, and
 the view as you left it: page or horizontal view, zoom, scroll position, cursor and shown
-tracks. A message names the songs whose changes came back. Save to keep the changes; the files
+tracks (the panels come back in the layout of each song,
+[more](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)). A message names the songs whose changes came back. Save to keep the changes; the files
 on disk stay as they were until you do.
 
 Songs without unsaved changes come back from their files; a new song that you never changed

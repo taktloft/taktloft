@@ -25,10 +25,10 @@ imported as [automation lanes](/how-to/automation/): you can see, edit and play 
   <kbd>AltGr</kbd> always type characters (such as @ or € on a German keyboard) and are never
   shortcuts.
 - **The panels sit where Guitar Pro's do, with similar keys.** Guitar Pro's edit palette
-  and inspector are one **Edit** panel on the right: <kbd>F2</kbd> opens its Note tab, as in
+  and inspector are one **Edit** panel on the left, as in Guitar Pro: <kbd>F2</kbd> opens its Note tab, as in
   Guitar Pro, and <kbd>F6</kbd> the panel (Guitar Pro uses
   <kbd>F5</kbd> and <kbd>F6</kbd> for its sidebars, but <kbd>F5</kbd> reloads a page in a browser,
-  so Taktloft doesn't use it) and the mixer at the bottom (<kbd>F8</kbd>, Guitar Pro's global
+  so Taktloft doesn't use it) and the track overview with the mixer behind it at the bottom (<kbd>F9</kbd> and <kbd>F8</kbd>; the mixer is Guitar Pro's global
   view). Drag any of them elsewhere, or press a key twice to hide it
   ([panels](/getting-started/panels/)).
 - **Some editing keys differ.** A tie is <kbd>T</kbd>, looping is <kbd>L</kbd>, voices are

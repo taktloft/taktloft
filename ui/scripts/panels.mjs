@@ -66,7 +66,7 @@ const savedLayout = () => page.evaluate(() => JSON.parse(localStorage.getItem("l
 
 let tracks = await panelBox("inspector");
 let score = await panelBox("score");
-check(tracks && score && tracks.x >= score.x + score.width - 2, "the Edit panel is right of the score");
+check(tracks && score && tracks.x + tracks.width <= score.x + 2, "the Edit panel is left of the score (#350)");
 check(
   await page.evaluate(() => {
     const top = (id) => window.taktloft.dock.api.getPanel(id).group.element.getBoundingClientRect().top;
@@ -83,6 +83,17 @@ check(await page.evaluate(() => window.taktloft.dock.api.getPanel("score").group
 // ---- The mixer panel ----------------------------------------------------------------------
 
 {
+  // The track overview is the tab to see at the bottom, the mixer is the second one (#350).
+  check(
+    await page.evaluate(() => {
+      const api = window.taktloft.dock.api;
+      const group = api.getPanel("overview").group;
+      return group === api.getPanel("mixer").group && group.activePanel?.id === "overview";
+    }),
+    "the overview is the first tab at the bottom, with the mixer behind it",
+  );
+  await page.evaluate(() => window.taktloft.dock.show("mixer"));
+  await settle();
   const mixer = await panelBox("mixer");
   score = await panelBox("score");
   check(mixer && mixer.y >= score.y + score.height - 2, "the mixer is at the bottom");
@@ -277,8 +288,9 @@ await settle(600);
 {
   const t = await panelBox("inspector");
   const s = await panelBox("score");
-  // At the right of the score, at its default width.
-  check(Math.abs(t.width - 300) <= 3 && t.x >= s.x + s.width - 2, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
+  // At the left of the score (#350), at its default width (300 px at the interface size 100 % = 0.9).
+  const zoom = Number(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue("--ui-zoom")));
+  check(Math.abs(t.width - 300 * zoom) <= 3 && t.x + t.width <= s.x + 2, `Reset layout brings the default back (${t.width.toFixed(0)} px wide)`);
   check((await page.locator("#message-text").textContent()).includes("default places"), "a message says the layout was reset");
   check((await savedLayout()) !== null, "the layout key is written again");
 }
@@ -299,7 +311,7 @@ check((await page.locator('.tl-panel[data-panel="inspector"]').count()) === 0, "
 check(await page.evaluate(() => document.activeElement?.id === "score"), "the focus goes back to the score");
 await page.keyboard.press("F2");
 await settle(300);
-check((await panelBox("inspector"))?.x >= (await panelBox("score")).x, "F2 shows it again where it was");
+check((await panelBox("inspector"))?.x <= (await panelBox("score")).x, "F2 shows it again where it was");
 check(await focusedInPanel(), "and focuses it");
 check(await page.evaluate(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab === "note"), "on the Note tab");
 await page.keyboard.press("Shift+F3");
@@ -312,7 +324,7 @@ await page.keyboard.press("Shift+F1");
 await settle(200);
 check(await page.evaluate(() => document.querySelector('.edit-tabs [aria-selected="true"]')?.dataset.tab === "note"), "Shift+F1 the Note tab");
 await page.keyboard.press("Control+F6");
-check(await page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="mixer"]') !== null), "Ctrl+F6 goes on to the mixer");
+check(await page.evaluate(() => document.activeElement?.closest?.('.tl-panel[data-panel="overview"]') !== null), "Ctrl+F6 goes on to the track overview (the tab to see at the bottom)");
 await page.keyboard.press("Control+F6");
 check(await page.evaluate(() => document.activeElement?.id === "score"), "Ctrl+F6 goes on to the score");
 await page.keyboard.press("Control+F6");
@@ -327,15 +339,15 @@ await page.evaluate(() => window.taktloft.dock.reset());
 await settle(500);
 {
   const inspector = await panelBox("inspector");
-  const mixer = await panelBox("mixer");
+  const overview = await panelBox("overview");
   const score = await panelBox("score");
   const toolbar = await box("#toolbar");
   const dock = await box("#dock");
-  check(inspector.x >= score.x + score.width - 2, "default layout: the Edit panel right");
-  check(mixer.y >= score.y + score.height - 2, "default layout: mixer bottom");
+  check(inspector.x + inspector.width <= score.x + 2, "default layout: the Edit panel left (#350)");
+  check(overview.y >= score.y + score.height - 2, "default layout: track overview bottom");
   check(toolbar.y + toolbar.height <= dock.y + 1, "default layout: toolbar above the dock");
   check(score.width >= 600, `the score is ${score.width.toFixed(0)} px wide at 1280x800 (at least 600)`);
-  check(score.x - (await box("#dock")).x < 140, "the score starts at the dock's left (only the track names before it)");
+  check(score.x - (inspector.x + inspector.width) < 140, "the score starts at the Edit panel's right (only the track names before it)");
   await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
   await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 }).catch(() => {});
   check((await page.locator(".note-tab .palette-group").count()) >= 4, "the Note tab shows its groups of edit tiles");
@@ -427,6 +439,9 @@ await page.click('.edit-tabs [data-tab="track"]');
 
 // Resize the bottom sash: the faders get longer.
 {
+  // The mixer is the second tab at the bottom (#350).
+  await page.evaluate(() => window.taktloft.dock.show("mixer"));
+  await settle();
   const faderHeight = () => page.locator('.channel-strip[data-track="0"] .fader-input').evaluate((e) => e.getBoundingClientRect().height);
   const before = await faderHeight();
   const mixer = await panelBox("mixer");
