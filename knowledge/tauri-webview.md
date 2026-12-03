@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-28
+updated: 2026-12-03
 area: platforms, rust, tooling
 ---
 
@@ -248,6 +248,23 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
   `preventDefault` for F5, Ctrl+R/P/F in a page. **reported** (common knowledge, not
   re-checked on WebView2 or WebKitGTK), 2026-11-26
 
+### NSIS installer hooks (for #383; read 2026-12-03)
+
+Source: the `tauri-bundler` 2.10.4 crate (the version `@tauri-apps/cli` 2.12.4 pins), its
+`installer.nsi`, read from static.crates.io on 2026-12-03 (GitHub wasn't reachable from the
+session). Verified from the source; **not yet tried in a real Windows install**: makensis
+wasn't available.
+- **Config:** the hooks file is set with `bundle > windows > nsis > installerHooks`. It is
+  included at line 36 of `installer.nsi`, after `MUI2.nsh` and before the pages.
+- **Macros:** `NSIS_HOOK_PREINSTALL`, `NSIS_HOOK_POSTINSTALL`, `NSIS_HOOK_PREUNINSTALL` and
+  `NSIS_HOOK_POSTUNINSTALL`.
+- **Welcome page:** it has only a PRE function, and is skipped in passive installs. A checkbox
+  on it therefore needs our own code, and passive or silent installs never see it.
+- **Uninstall:** with "delete app data", the uninstaller removes `$APPDATA\<identifier>`. That
+  includes a private plugin folder kept there.
+- **NSIS version:** 3.13, downloaded from tauri-apps/binary-releases. `nsExec` isn't on Tauri's
+  list of signed plugins (relevant once the installer is signed).
+
 ## Open questions
 
 - Check on Windows that a release build with the accelerator keys off still passes F5, Ctrl+R
@@ -274,3 +291,4 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
 - 2026-11-28: WebKitGTK input differences (vertical range inputs, Shift+wheel axes);
   llvmpipe's CPU cost in the installed app (owner check #248; #319, #320); WebGL2 under Xvfb
   needs `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`
+- 2026-12-03: NSIS installer hooks in tauri-bundler 2.10.4 (#383)
