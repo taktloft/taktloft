@@ -53,6 +53,8 @@
   {"id": "transposeDown", "context": "score", "keys": ["Alt+Shift+ArrowDown"], "action": {"kind": "edit", "code": "Transpose", "a": 1, "b": 1}, "docs": "/how-to/enter-tab/#move-and-transpose-notes"},
   {"id": "octaveUp", "context": "score", "keys": ["Alt+Shift+PageUp"], "action": {"kind": "edit", "code": "Transpose", "a": 12, "b": 0}, "docs": "/how-to/enter-tab/#move-and-transpose-notes"},
   {"id": "octaveDown", "context": "score", "keys": ["Alt+Shift+PageDown"], "action": {"kind": "edit", "code": "Transpose", "a": 12, "b": 1}, "docs": "/how-to/enter-tab/#move-and-transpose-notes"},
+  {"id": "staffUp", "context": "score", "keys": ["Ctrl+Shift+ArrowUp"], "action": {"kind": "edit", "code": "MoveToStaff", "b": 0}, "docs": "/how-to/enter-tab/#move-notes-to-the-other-staff"},
+  {"id": "staffDown", "context": "score", "keys": ["Ctrl+Shift+ArrowDown"], "action": {"kind": "edit", "code": "MoveToStaff", "b": 1}, "docs": "/how-to/enter-tab/#move-notes-to-the-other-staff"},
   {"id": "voice1", "context": "score", "keys": ["Ctrl+Digit1"], "show": ["Ctrl+1"], "action": {"kind": "voice", "voice": 0}, "docs": "/how-to/enter-tab/#voices"},
   {"id": "voice2", "context": "score", "keys": ["Ctrl+Digit2"], "show": ["Ctrl+2"], "action": {"kind": "voice", "voice": 1}, "docs": "/how-to/enter-tab/#voices"},
   {"id": "voice3", "context": "score", "keys": ["Ctrl+Digit3"], "show": ["Ctrl+3"], "action": {"kind": "voice", "voice": 2}, "docs": "/how-to/enter-tab/#voices"},

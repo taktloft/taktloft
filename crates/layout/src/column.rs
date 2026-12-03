@@ -30,7 +30,7 @@ use crate::notation::{
     harmonic_notehead, has_stem, key_alter, key_signature_positions, notehead_glyph, rest_glyph,
     spell,
 };
-use crate::{Column, Layout, StaffKind, StaffLayout, timeline};
+use crate::{Column, Layout, StaffKind, StaffLayout, curves, timeline};
 
 mod chords;
 mod dynamics;
@@ -323,17 +323,18 @@ pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
         time: None,
     };
     let layout = cx.layout;
-    for staff in layout.staves.iter().copied() {
+    for (k, staff) in layout.staves.iter().copied().enumerate() {
         builder.draw_clef_and_key(staff, &header);
         builder.display.line(
             THIN_BAR / 2.0,
             staff.top,
             THIN_BAR / 2.0,
-            staff.bottom(),
+            layout.bar_line_bottom(k),
             THIN_BAR,
             color::BAR_LINE,
         );
     }
+    builder.draw_braces();
     // An ending that began in an earlier system goes on above the clef and key.
     let master = &cx.score.master_bars;
     if let Some(y) = layout.system_lanes().volta
@@ -358,6 +359,8 @@ pub(crate) fn lay_out_start(cx: &Context, index: usize) -> Column {
 }
 
 const START_CLEF_X: f32 = 0.8;
+/// From a brace's ends to the system's opening bar line.
+const BRACE_GAP: f32 = 0.35;
 const CLEF_WIDTH: f32 = 3.6;
 
 /// The key signature drawn at the start of a system that begins with master bar `index`.
@@ -1798,27 +1801,40 @@ impl<'a> Builder<'a, '_> {
         let score = self.cx.score;
         let master = &score.master_bars[self.index];
         let last_column = self.index + 1 == score.master_bars.len();
-        for staff in layout.staves.iter() {
+        // A local bar running across the master bar line: no line there on this staff.
+        let crosses: Vec<bool> = layout
+            .staves
+            .iter()
+            .map(|staff| {
+                let model = usize::from(staff.model);
+                self.bars
+                    .iter()
+                    .any(|b| b.model == model && b.local && b.start < self.t1 && b.end > self.t1)
+            })
+            .collect();
+        for (k, staff) in layout.staves.iter().enumerate() {
             let model = usize::from(staff.model);
-            // A local bar running across the master bar line: no line there on this staff.
-            let crosses = self
-                .bars
-                .iter()
-                .any(|b| b.model == model && b.local && b.start < self.t1 && b.end > self.t1);
             let overfull = self.bars.iter().any(|b| b.model == model && b.overfull);
             let role = if overfull {
                 color::ERROR
             } else {
                 color::BAR_LINE
             };
-            let (top, bottom) = (staff.top, staff.bottom());
+            let top = staff.top;
+            // A grand staff's bar lines go on to the next staff (issue #142), unless only
+            // one of them has a line here.
+            let bottom = if crosses.get(k + 1) == Some(&crosses[k]) {
+                layout.bar_line_bottom(k)
+            } else {
+                staff.bottom()
+            };
             if self.index == 0 && !(master.repeat_start && header.repeat_x == Some(0.0)) {
                 self.display
                     .line(THIN_BAR / 2.0, top, THIN_BAR / 2.0, bottom, THIN_BAR, role);
             }
-            if !crosses {
+            if !crosses[k] {
                 if master.repeat_end.is_some() {
-                    self.draw_repeat_end(staff, width, role);
+                    self.draw_repeat_end(staff, bottom, width, role);
                 } else if self.next_starts_repeat() {
                     // The next column's start repeat sign is the bar line.
                 } else if last_column {
@@ -1838,6 +1854,9 @@ impl<'a> Builder<'a, '_> {
                     self.display.line(line, top, line, bottom, THIN_BAR, role);
                 }
             }
+        }
+        if self.index == 0 {
+            self.draw_braces();
         }
 
         // Bar lines of meter regions inside the column, with their time signatures.
@@ -1872,6 +1891,21 @@ impl<'a> Builder<'a, '_> {
                     );
                 }
             }
+        }
+    }
+
+    /// The braces of the grand staves, left of the system's opening bar line (in the margin:
+    /// x < 0), at the start of every system.
+    fn draw_braces(&mut self) {
+        for &(first, last) in self.cx.layout.braces() {
+            let staves = &self.cx.layout.staves;
+            curves::brace(
+                &mut self.display,
+                -BRACE_GAP,
+                staves[first].top,
+                staves[last].bottom(),
+                color::INK,
+            );
         }
     }
 

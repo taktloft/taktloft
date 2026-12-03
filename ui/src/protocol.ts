@@ -482,6 +482,8 @@ export const enum EditCode {
   ShiftString,
   /** a: semitones; b: 0 up, 1 down (#115). */
   Transpose,
+  /** b: 0 to the staff above, 1 to the staff below, in the same track (a grand staff, #142). */
+  MoveToStaff,
 }
 
 export const EDIT_SELECTION = 1;

@@ -6,7 +6,8 @@
 // checks what the score does. Needs `tools/devserver` with the demo song. Also: + and - for
 // the note value (#114), the Alt keys that move and transpose notes, never from AltGr (#115),
 // the browser keys and context menu the app blocks (#101), typing on the clicked string
-// of an empty bar in a new song (#306), and the ghost rest at the end slot that Enter adds (#333).
+// of an empty bar in a new song (#306), the ghost rest at the end slot that Enter adds (#333),
+// and Ctrl+Shift+↑/↓ moving a note between the staves of a grand staff (#142).
 //
 //   node scripts/keyboard.mjs [URL]
 //
@@ -292,6 +293,39 @@ results.push({ name: "no ghost on a beat", ok: ghost.ghost === null && ghost.bea
 await press("Enter", "Enter", 0, 13);
 ghost = await ghostNow();
 results.push({ name: "Enter on a beat adds nothing", ok: ghost.beats === 2, now: ghost });
+
+// #142: Ctrl+Shift+↑/↓ move a note between the staves of a piano's grand staff.
+const trackCount = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
+await page.evaluate(() => window.taktloft.editorApi.set({ addTrack: { preset: "piano", name: "Keys" } }));
+await page.waitForFunction((n) => window.taktloft.app.state.song.tracks.length > n, trackCount, { timeout: 4000 }).catch(() => undefined);
+const piano = await page.evaluate(() => window.taktloft.app.state.song.tracks.length - 1);
+await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), piano);
+await page.evaluate(() => document.getElementById("score").focus());
+await page.evaluate(() => window.taktloft.editor.edit("SetFret", { a: 72 }));
+await page.evaluate(() => window.taktloft.view.enqueue(() => null, 0));
+if (await page.evaluate(() => window.taktloft.view.cursor.beat === null)) await press("ArrowLeft", "ArrowLeft", 0, 37);
+const grandState = () =>
+  page.evaluate((track) => {
+    const v = window.taktloft.view;
+    const staves = v.system.modelStaves.map((s, k) => (s.track === track ? k : -1)).filter((k) => k >= 0);
+    const notes = staves.map((k) => v.columns.get(0).beats.filter((b) => b.staff === k).reduce((n, b) => n + b.noteCount, 0));
+    return { staves: staves.length, cursor: staves.indexOf(v.cursor.staff), notes: JSON.stringify(notes) };
+  }, piano);
+const before142 = await grandState();
+results.push({ name: "a piano note on the upper staff of its grand staff", ok: before142.staves === 2 && before142.cursor === 0 && before142.notes === "[1,0]", now: before142 });
+await press("ArrowDown", "ArrowDown", CTRL | SHIFT, 40);
+const down142 = await grandState();
+results.push({ name: "Ctrl+Shift+↓ moves it to the lower staff, the cursor along", ok: down142.cursor === 1 && down142.notes === "[0,1]", now: down142 });
+await press("ArrowDown", "ArrowDown", CTRL | SHIFT, 40);
+const refused142 = await grandState();
+results.push({ name: "Ctrl+Shift+↓ on the lower staff changes nothing", ok: refused142.cursor === 1 && refused142.notes === "[0,1]", now: refused142 });
+await press("ArrowUp", "ArrowUp", CTRL | SHIFT, 38);
+const up142 = await grandState();
+results.push({ name: "Ctrl+Shift+↑ moves it back up", ok: up142.cursor === 0 && up142.notes === "[1,0]", now: up142 });
+await press("z", "KeyZ", CTRL, 90);
+await press("z", "KeyZ", CTRL, 90);
+const undone142 = await grandState();
+results.push({ name: "undo takes both moves back", ok: undone142.notes === "[1,0]", now: undone142 });
 
 let failed = 0;
 for (const r of results) {

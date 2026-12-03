@@ -83,6 +83,23 @@ nicht, der Bund wäre unter 0 oder über 30, oder die Saite ist belegt), ändert
 eine Meldung sagt warum. Schlagzeugnoten haben keine Tonhöhe und bleiben, wie sie sind. Die
 Gruppe **Tonhöhe** im Reiter Note hat dieselben Befehle als Kacheln.
 
+## Noten ins andere System legen
+
+Ein Klavier im Klaviersystem (Reiter Spur, **Notation**) hat zwei Notensysteme, verbunden durch
+eine geschweifte Klammer und durchgehende Taktstriche: meist oben die rechte und unten die linke
+Hand. <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> und
+<kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>↓</kbd> legen die Note unter dem Cursor (alle Noten des
+Schlags, wenn der Cursor auf keiner steht) ins System darüber oder darunter, zur selben Zeit und
+mit derselben Tonhöhe; mit einer Auswahl alle gewählten Noten, als ein Rückgängig-Schritt. Der
+Cursor geht mit.
+
+Im anderen System kommt eine Note in den Schlag, der zu ihrer Zeit mit demselben Notenwert
+beginnt (eine Pause oder ein Akkord ohne diese Tonhöhe), möglichst in ihrer eigenen Stimme, sonst
+in einer anderen. Gibt es keinen, kommt sie in eine leere Stimme, die den Rhythmus der Stimme der
+Note als Pausen übernimmt. Geht beides nicht, ändert sich nichts, und eine Meldung nennt den
+Takt. Ein Schlag, dessen Noten alle fortgingen, wird zur Pause. Guitar-Pro- und Taktloft-Dateien
+behalten das System jeder Note.
+
 ## Effekte
 
 Jede Effekttaste schaltet den Effekt an der Note unter dem Cursor oder an allen gewählten Noten

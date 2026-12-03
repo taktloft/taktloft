@@ -66,6 +66,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>↓</kbd> | Noten einen Halbton tiefer transponieren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↑</kbd> | Noten eine Oktave höher transponieren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>Bild ↓</kbd> | Noten eine Oktave tiefer transponieren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> | Noten ins System darüber legen (die andere Hand im Klaviersystem) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>↓</kbd> | Noten ins System darunter legen (die andere Hand im Klaviersystem) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>1</kbd> | Stimme 1 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>2</kbd> | Stimme 2 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>3</kbd> | Stimme 3 bearbeiten ([Mehr](/de/how-to/enter-tab/)) |

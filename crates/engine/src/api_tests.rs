@@ -2518,3 +2518,254 @@ fn staves_that_dont_fit_into_four_voices_are_not_merged() {
     }
     assert_eq!(score(&engine), before);
 }
+
+/// A piano (two staves) added to the demo song; bar 1 of the right hand plays C5 D5 rest E5
+/// with a C chord (C5 E5 G5) on the last beat. Returns the engine and the piano's index.
+fn grand_staff() -> (Engine, usize) {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target,
+        json!({"addTrack": {"preset": "piano", "name": "Keys"}}),
+    )
+    .unwrap();
+    let piano = score(&engine).tracks.len() - 1;
+    fill_voice(
+        &mut engine,
+        piano,
+        0,
+        0,
+        0,
+        &[Some(72), Some(74), None, Some(76)],
+    );
+    let staff = score(&engine).tracks[piano].staves[0].id;
+    let bar = score(&engine).master_bars[0].id;
+    let last = score(&engine).tracks[piano].staves[0].bars[0].voices[0].beats[3].id;
+    for midi in [72, 79] {
+        engine
+            .document
+            .apply(document::Op::AddNote {
+                beat: document::BeatRef {
+                    voice: document::VoiceRef {
+                        staff,
+                        bar,
+                        voice: 0,
+                    },
+                    beat: last,
+                },
+                pitch: NotePitch::Pitched { midi },
+            })
+            .unwrap();
+    }
+    (engine, piano)
+}
+
+/// A cursor on beat `beat` of voice 1 in bar `bar` of staff `staff` of a track; `note`: the
+/// k-th note of the beat (255: the whole beat).
+fn staff_cursor(
+    engine: &Engine,
+    track: usize,
+    staff: usize,
+    bar: usize,
+    beat: usize,
+    note: u8,
+) -> crate::edit::CursorRef {
+    let score = engine.document().score();
+    let staff = &score.tracks[track].staves[staff];
+    crate::edit::CursorRef {
+        staff: staff.id,
+        bar: score.master_bars[bar].id,
+        voice: 0,
+        beat: Some(staff.bars[bar].voices[0].beats[beat].id),
+        string: note,
+    }
+}
+
+fn to_staff(engine: &mut Engine, at: crate::edit::CursorRef, down: bool) -> crate::edit::Outcome {
+    let command = EditCommand {
+        b: u8::from(down),
+        ..EditCommand::new(EditCode::MoveToStaff, at)
+    };
+    engine.edit_v2_outcome(&command).unwrap().1
+}
+
+/// Issue #142: a note moves to the other staff of a grand staff and back, keeping its pitch
+/// and ID; the cursor follows it.
+#[test]
+fn a_note_moves_between_the_staves_of_a_grand_staff() {
+    let (mut engine, piano) = grand_staff();
+    let before = score(&engine);
+    let id = before.tracks[piano].staves[0].bars[0].voices[0].beats[1].notes[0].id;
+
+    // D5 down into the empty left hand: it gets the right hand's rhythm, as rests.
+    let outcome = {
+        let at = staff_cursor(&engine, piano, 0, 0, 1, 255);
+        to_staff(&mut engine, at, true)
+    };
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let moved = score(&engine);
+    assert_eq!(
+        voices_of(&moved, piano, 0, 0),
+        [(0, vec![vec![72], vec![], vec![], vec![76, 72, 79]])]
+    );
+    assert_eq!(
+        voices_of(&moved, piano, 1, 0),
+        [(0, vec![vec![], vec![74], vec![], vec![]])]
+    );
+    let lower = &moved.tracks[piano].staves[1];
+    assert_eq!(lower.bars[0].voices[0].beats[1].notes[0].id, id);
+    let cursor = outcome.cursor.unwrap();
+    assert_eq!(cursor.staff, lower.id);
+    assert_eq!(cursor.beat, Some(lower.bars[0].voices[0].beats[1].id));
+
+    // One note of the chord (the k-th note under the cursor) joins the rest there.
+    let outcome = {
+        let at = staff_cursor(&engine, piano, 0, 0, 3, 1);
+        to_staff(&mut engine, at, true)
+    };
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    assert_eq!(
+        voices_of(&score(&engine), piano, 1, 0),
+        [(0, vec![vec![], vec![74], vec![], vec![72]])]
+    );
+
+    // Back up from the cursor where it went: into the rest the note left.
+    to_staff(&mut engine, cursor, false);
+    assert_eq!(
+        voices_of(&score(&engine), piano, 0, 0),
+        [(0, vec![vec![72], vec![74], vec![], vec![76, 79]])]
+    );
+
+    // Each move is one undo step.
+    undo(&mut engine);
+    undo(&mut engine);
+    undo(&mut engine);
+    assert_eq!(score(&engine), before);
+}
+
+/// Issue #142: a selection moves together; where the other staff has no room, or there is
+/// no staff in that direction, nothing changes.
+#[test]
+fn moving_to_the_other_staff_needs_room_and_a_staff_there() {
+    let (mut engine, piano) = grand_staff();
+    let before = score(&engine);
+    // No staff above the right hand, none on a guitar.
+    let outcome = {
+        let at = staff_cursor(&engine, piano, 0, 0, 0, 255);
+        to_staff(&mut engine, at, false)
+    };
+    assert_eq!(outcome.problems[0].0, crate::edit::Problem::NoOtherStaff);
+    let outcome = {
+        let at = staff_cursor(&engine, 0, 0, 0, 0, 255);
+        to_staff(&mut engine, at, true)
+    };
+    assert_eq!(outcome.problems[0].0, crate::edit::Problem::NoOtherStaff);
+    assert_eq!(score(&engine), before);
+
+    // The left hand's four voices all play halves: no beat at the time of a quarter.
+    let lower = score(&engine).tracks[piano].staves[1].id;
+    let bar = score(&engine).master_bars[0].id;
+    for voice in 0..4 {
+        let mut beats = quarters(&[Some(36 + voice), Some(38 + voice)]);
+        for beat in &mut beats {
+            beat.duration.value = model::NoteValue::Half;
+        }
+        engine
+            .document
+            .apply(document::Op::SetVoice {
+                voice: document::VoiceRef {
+                    staff: lower,
+                    bar,
+                    voice,
+                },
+                beats,
+            })
+            .unwrap();
+    }
+    let full = score(&engine);
+    let outcome = {
+        let at = staff_cursor(&engine, piano, 0, 0, 1, 255);
+        to_staff(&mut engine, at, true)
+    };
+    assert_eq!(
+        outcome.problems[0],
+        (crate::edit::Problem::StaffHasNoRoom, "1".to_string())
+    );
+    assert_eq!(score(&engine), full);
+
+    // A selection of the right hand's bar 2 moves into the empty bar 2 of the left hand.
+    fill_voice(
+        &mut engine,
+        piano,
+        0,
+        1,
+        0,
+        &[Some(60), Some(62), Some(64), Some(65)],
+    );
+    let staff = score(&engine).tracks[piano].staves[0].id;
+    let second = score(&engine).master_bars[1].id;
+    let at = staff_cursor(&engine, piano, 0, 1, 0, 255);
+    let mut command = EditCommand {
+        b: 1,
+        ..EditCommand::new(EditCode::MoveToStaff, at)
+    };
+    command.selection = Some(crate::edit::Selection {
+        start_bar: second,
+        start_beat: None,
+        end_bar: second,
+        end_beat: None,
+        staves: vec![staff],
+        voices: 1,
+        pieces: None,
+        notes: None,
+        whole_bars: true,
+    });
+    let outcome = engine.edit_v2_outcome(&command).unwrap().1;
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    let moved = score(&engine);
+    assert_eq!(
+        voices_of(&moved, piano, 1, 1),
+        [(0, vec![vec![60], vec![62], vec![64], vec![65]])]
+    );
+    assert_eq!(
+        voices_of(&moved, piano, 0, 1),
+        [(0, vec![vec![], vec![], vec![], vec![]])]
+    );
+    // The moved bar is laid out on the lower staff.
+    let _ = engine.relayout();
+    assert_eq!(
+        engine.layout().braces(),
+        &[(
+            engine.layout().staves().len() - 2,
+            engine.layout().staves().len() - 1
+        )]
+    );
+}
+
+#[test]
+fn the_move_to_staff_code_round_trips() {
+    let code = EditCode::MoveToStaff;
+    assert_eq!(EditCode::from_u8(code as u8), Some(code));
+    let id = model::Id {
+        origin: 1,
+        counter: 2,
+    };
+    let command = EditCommand {
+        b: 1,
+        ..EditCommand::new(
+            code,
+            crate::edit::CursorRef {
+                staff: id,
+                bar: id,
+                voice: 0,
+                beat: Some(id),
+                string: 255,
+            },
+        )
+    };
+    assert_eq!(
+        crate::edit::decode_edit(&encode_edit(&command)),
+        Some(command)
+    );
+}

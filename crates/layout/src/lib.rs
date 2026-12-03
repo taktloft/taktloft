@@ -73,6 +73,9 @@ pub struct StaffLayout {
     pub top: f32,
     pub lines: u8,
     pub line_spacing: f32,
+    /// Bar lines go on down to the next staff's top line: the staves of a grand staff share
+    /// them (issue #142).
+    pub joined: bool,
 }
 
 impl StaffLayout {
@@ -154,6 +157,8 @@ pub struct Layout {
     /// each shows (see [`chord_shape`]); each writes them above its own top staff. Empty for
     /// scores without chords.
     chords: Vec<(usize, u8)>,
+    /// The grand staves: the first and the last drawn staff a brace joins (issue #142).
+    braces: Vec<(usize, usize)>,
     /// Where each staff's band starts: at the top of the space it needs above it (room for
     /// stems, its lanes). Everything drawn below that line, down to the next band, belongs
     /// to the staff.
@@ -273,6 +278,39 @@ const DYNAMICS_TAB_LANE: f32 = 2.0;
 /// How many bars on either side of an edited bar are laid out again for a hairpin that goes
 /// on over them.
 const HAIRPIN_REACH: usize = 64;
+
+/// The grand staves among the drawn staves: a track with several staves, all of them
+/// five-line staves of standard notation (a piano). Their bar lines are joined
+/// ([`StaffLayout::joined`]); returns the first and the last drawn staff of each, for its
+/// brace.
+fn grand_staves(model_staves: &[ModelStaff], staves: &mut [StaffLayout]) -> Vec<(usize, usize)> {
+    let mut braces = Vec::new();
+    let mut start = 0;
+    while start < model_staves.len() {
+        let track = model_staves[start].track;
+        let end = start
+            + model_staves[start..]
+                .iter()
+                .take_while(|m| m.track == track)
+                .count();
+        let group = &model_staves[start..end];
+        let drawn: Option<Vec<usize>> = group
+            .iter()
+            .map(|m| match (m.standard, m.tab) {
+                (Some(k), None) if staves[k].kind == StaffKind::Standard => Some(k),
+                _ => None,
+            })
+            .collect();
+        if let Some(drawn) = drawn.filter(|d| d.len() >= 2) {
+            for &k in &drawn[..drawn.len() - 1] {
+                staves[k].joined = true;
+            }
+            braces.push((drawn[0], drawn[drawn.len() - 1]));
+        }
+        start = end;
+    }
+    braces
+}
 
 /// Whether a beat of master bar `index` has a hairpin, in any staff.
 fn bar_has_hairpin(score: &Score, index: usize) -> bool {
@@ -743,6 +781,7 @@ impl Layout {
                         top,
                         lines: 5,
                         line_spacing: 1.0,
+                        joined: false,
                     });
                     lanes.push(staff_lanes);
                     reach_up.push(chord_band.take().unwrap_or(y));
@@ -759,6 +798,7 @@ impl Layout {
                         top,
                         lines,
                         line_spacing: TAB_LINE_SPACING,
+                        joined: false,
                     };
                     reach_up.push(chord_band.take().unwrap_or(y));
                     let rhythm =
@@ -783,6 +823,7 @@ impl Layout {
             }
             y += BETWEEN_TRACKS;
         }
+        let braces = grand_staves(&model_staves, &mut staves);
 
         // Lanes above the first staff, stacked upwards from what it needs itself; then
         // everything moves down to make room for them.
@@ -879,6 +920,7 @@ impl Layout {
             lanes,
             system,
             chords: shape.chords,
+            braces,
             band_tops,
             height: y + shift,
             starts,
@@ -898,6 +940,12 @@ impl Layout {
 
     pub fn staves(&self) -> &[StaffLayout] {
         &self.staves
+    }
+
+    /// The grand staves: the first and the last drawn staff (indices into
+    /// [`Layout::staves`]) that a brace joins at the start of each system (issue #142).
+    pub fn braces(&self) -> &[(usize, usize)] {
+        &self.braces
     }
 
     /// The technique lanes of each drawn staff.
@@ -1363,6 +1411,16 @@ impl Layout {
         self.model_staves
             .get(model)
             .is_some_and(|s| s.standard.is_some())
+    }
+
+    /// Where the bar lines of drawn staff `k` end: at its bottom line, or at the next staff's
+    /// top line when they are joined (a grand staff).
+    pub(crate) fn bar_line_bottom(&self, k: usize) -> f32 {
+        let staff = &self.staves[k];
+        match self.staves.get(k + 1) {
+            Some(next) if staff.joined => next.top,
+            _ => staff.bottom(),
+        }
     }
 
     /// The drawn staff whose band contains `y`.

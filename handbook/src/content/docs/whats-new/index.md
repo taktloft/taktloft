@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Grand staff with a brace**, as in Guitar Pro: a piano's two staves are joined by a brace at
+  the start of every system and by their bar lines.
+  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd>
+  move notes to the staff above or below; Guitar Pro files keep the staff of every note
+  ([Move notes to the other staff](/how-to/enter-tab/#move-notes-to-the-other-staff)).
 - **Notation per track**, as in Guitar Pro: a guitar or bass shows standard notation, tab or
   both, and a piano a single or a grand staff. Choose it in the Track tab's **Notation**
   section; Guitar Pro 5–8 files bring each track's choice

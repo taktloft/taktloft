@@ -93,6 +93,59 @@ pub(crate) fn tie_from_edge(list: &mut DisplayList, to: (f32, f32), up: bool, co
     arc(list, from, to, bulge, (0.5, 1.0), (TIE_END, TIE_MID), color);
 }
 
+/// The brace that joins the staves of a grand staff, from `top` to `bottom`, its ends at
+/// `right` and its point `width` to the left of them, in the middle. Each half is a cubic
+/// curve that swells in its middle and is thin at the ends and the point, like the brace
+/// of an engraved score; the renderer has no glyph stretched to any height (issue #142).
+pub(crate) fn brace(list: &mut DisplayList, right: f32, top: f32, bottom: f32, color: u8) {
+    let height = bottom - top;
+    let width = brace_width(height);
+    let middle = (top + bottom) / 2.0;
+    let half = height / 2.0;
+    let thickest = (height * 0.03).clamp(0.2, 0.5);
+    for direction in [1.0f32, -1.0] {
+        let end = if direction > 0.0 { top } else { bottom };
+        // From the end (t = 0) to the point (t = 1).
+        let controls = [
+            (right, end),
+            (right - 0.75 * width, end + direction * 0.12 * half),
+            (right - 0.35 * width, middle - direction * 0.4 * half),
+            (right - width, middle),
+        ];
+        let point = |t: f32| {
+            let u = 1.0 - t;
+            let weights = [u * u * u, 3.0 * u * u * t, 3.0 * u * t * t, t * t * t];
+            controls
+                .iter()
+                .zip(weights)
+                .fold((0.0, 0.0), |(x, y), (c, w)| (x + c.0 * w, y + c.1 * w))
+        };
+        let segments = ((half * 2.0).ceil() as usize).clamp(8, 48);
+        let mut previous = point(0.0);
+        for k in 1..=segments {
+            let t = k as f32 / segments as f32;
+            let next = point(t);
+            let middle_t = t - 0.5 / segments as f32;
+            let thickness = TIE_END + (thickest - TIE_END) * (PI * middle_t).sin();
+            let (dx, dy) = (next.0 - previous.0, next.1 - previous.1);
+            let norm = (dx * dx + dy * dy).sqrt().max(1e-6);
+            let overlap = thickness * 0.4 / norm;
+            let start = if k == 1 {
+                previous
+            } else {
+                (previous.0 - dx * overlap, previous.1 - dy * overlap)
+            };
+            list.line(start.0, start.1, next.0, next.1, thickness, color);
+            previous = next;
+        }
+    }
+}
+
+/// How wide a brace of this height is.
+pub(crate) fn brace_width(height: f32) -> f32 {
+    (height * 0.07).clamp(0.8, 1.3)
+}
+
 /// A horizontal dashed line from `x1` to `x2`.
 pub(crate) fn dashed(list: &mut DisplayList, x1: f32, x2: f32, y: f32, thickness: f32, color: u8) {
     const DASH: f32 = 0.6;
@@ -141,6 +194,35 @@ mod tests {
         assert!(start.x1.abs() < 1e-4);
         assert!((start.y1 - (3.0 + CROSSING_HEIGHT)).abs() < 1e-4);
         assert!((start.thickness - end.thickness).abs() < 0.02);
+    }
+
+    #[test]
+    fn a_brace_reaches_from_top_to_bottom_with_its_point_in_the_middle() {
+        let mut list = DisplayList::default();
+        brace(&mut list, -0.4, 2.0, 22.0, color::INK);
+        let quads = &list.quads;
+        let ys = quads.iter().flat_map(|q| [q.y1, q.y2]);
+        let (low, high) = ys.fold((f32::MAX, f32::MIN), |(a, b), y| (a.min(y), b.max(y)));
+        assert!(
+            (low - 2.0).abs() < 1e-4 && (high - 22.0).abs() < 1e-4,
+            "{low} {high}"
+        );
+        // Everything left of `right`; the leftmost point is the middle.
+        assert!(
+            quads
+                .iter()
+                .all(|q| q.x1 <= -0.4 + 1e-4 && q.x2 <= -0.4 + 1e-4)
+        );
+        let leftmost = quads
+            .iter()
+            .flat_map(|q| [(q.x1, q.y1), (q.x2, q.y2)])
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .unwrap();
+        assert!((leftmost.1 - 12.0).abs() < 0.2, "{leftmost:?}");
+        assert!((leftmost.0 - (-0.4 - brace_width(20.0))).abs() < 1e-3);
+        // Thin at the ends, thick in between.
+        let thickest = quads.iter().map(|q| q.thickness).fold(0.0, f32::max);
+        assert!(quads[0].thickness < thickest / 2.0);
     }
 
     #[test]

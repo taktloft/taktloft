@@ -128,7 +128,8 @@ pub(super) fn perform(
         | EditCode::SectionDelete
         | EditCode::SectionDuplicate
         | EditCode::ShiftString
-        | EditCode::Transpose => Ok(Outcome::at(command.cursor)),
+        | EditCode::Transpose
+        | EditCode::MoveToStaff => Ok(Outcome::at(command.cursor)),
     })
 }
 
