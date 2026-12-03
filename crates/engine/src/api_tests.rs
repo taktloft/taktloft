@@ -892,6 +892,100 @@ fn the_drum_lanes_are_saved_with_the_track_and_a_new_sound_keeps_its_lane() {
 }
 
 #[test]
+fn collapsed_drum_groups_are_saved_with_the_lanes_in_one_step() {
+    let mut engine = Engine::demo();
+    let (track, _) = drum_track(&engine);
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(g["collapsed"], json!([]));
+    // Every sound comes with its group.
+    let group_of = |midi: u64| {
+        g["pieces"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .chain(g["more"].as_array().unwrap())
+            .find(|p| p["midi"] == midi)
+            .map(|p| p["group"].clone())
+            .unwrap()
+    };
+    assert_eq!(group_of(36), json!("kick"));
+    assert_eq!(group_of(47), json!("toms"));
+    assert_eq!(group_of(52), json!("china"));
+    assert_eq!(group_of(56), json!("percussion"));
+    // Without saved lanes there is nothing to collapse.
+    assert!(
+        set_bar(
+            &mut engine,
+            0,
+            json!({"track": {"track": track, "drumCollapsed": ["kick"]}})
+        )
+        .is_err()
+    );
+    let lanes = json!([{"piece": 2}, {"piece": 0}]);
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": lanes, "drumCollapsed": ["kick", "snare", "kick"]}}),
+    )
+    .unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(
+        (g["lanes"].clone(), g["collapsed"].clone()),
+        (lanes.clone(), json!(["kick", "snare"]))
+    );
+    // New lanes keep the collapsed groups; collapsing alone keeps the lanes.
+    let reordered = json!([{"piece": 0}, {"piece": 2}]);
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": reordered}}),
+    )
+    .unwrap();
+    assert_eq!(
+        grid(&engine, &track, [1, 16])["collapsed"],
+        json!(["kick", "snare"])
+    );
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumCollapsed": []}}),
+    )
+    .unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(
+        (g["lanes"].clone(), g["collapsed"].clone()),
+        (reordered, json!([]))
+    );
+    // One undo step each.
+    undo(&mut engine);
+    assert_eq!(
+        grid(&engine, &track, [1, 16])["collapsed"],
+        json!(["kick", "snare"])
+    );
+    // An unknown group is refused.
+    assert!(
+        set_bar(
+            &mut engine,
+            0,
+            json!({"track": {"track": track, "drumCollapsed": ["cowbell"]}})
+        )
+        .is_err()
+    );
+    // Back to the default: no collapsed groups either.
+    set_bar(
+        &mut engine,
+        0,
+        json!({"track": {"track": track, "drumLanes": null}}),
+    )
+    .unwrap();
+    let g = grid(&engine, &track, [1, 16]);
+    assert_eq!(
+        (g["lanes"].clone(), g["collapsed"].clone()),
+        (Value::Null, json!([]))
+    );
+}
+
+#[test]
 fn several_hits_are_written_as_one_undo_step_and_unwritable_ones_left_out() {
     let mut engine = Engine::demo();
     let (track, track_index) = drum_track(&engine);

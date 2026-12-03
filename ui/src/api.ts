@@ -415,6 +415,8 @@ export interface Changes {
     color: string;
     /** The drum grid's lanes in order (a kit piece, or a General MIDI sound the kit lacks); null: the standard. */
     drumLanes: Array<{ piece: number } | { midi: number }> | null;
+    /** The drum grid's groups shown collapsed (issue #338), saved with the lanes in the same step. */
+    drumCollapsed: DrumGroupId[];
   }>;
   tuning?: { staff: string; strings: number[]; keep: "frets" | "pitches" };
   capo?: { staff: string; fret: number; keep: "frets" | "pitches" };
@@ -445,12 +447,17 @@ export interface DrumGridRequest {
   step: [number, number];
 }
 
+/** The drum grid's groups: a drum or cymbal of the set, or percussion (issue #338). */
+export type DrumGroupId = "crash" | "china" | "splash" | "ride" | "hiHat" | "toms" | "snare" | "kick" | "percussion";
+
 export interface DrumGrid {
-  pieces: PieceJson[];
+  pieces: Array<PieceJson & { group: DrumGroupId }>;
   /** Sounds of the General MIDI kit the track's kit lacks (a hit on one adds it to the kit). */
-  more: { name: string; midi: number; line: number }[];
+  more: { name: string; midi: number; line: number; group: DrumGroupId }[];
   /** The lanes saved with the track, in order; null: not set (the standard kit). */
   lanes: Array<{ piece: number } | { midi: number }> | null;
+  /** The groups shown collapsed (issue #338). */
+  collapsed: DrumGroupId[];
   bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean }[];
   /** The beats of every voice (0–3), where they start and end in steps of their bar (`bar` as in `hits`). */
   beats: { bar: number; voice: number; id: string; start: number; end: number }[];

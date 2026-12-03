@@ -1113,18 +1113,39 @@ fn plan(
                 property: TrackProperty::Color(parse_color(color)?),
             });
         }
-        if let Some(lanes) = &track.drum_lanes {
-            let kit = &score
+        if track.drum_lanes.is_some() || track.drum_collapsed.is_some() {
+            let current = &score
                 .tracks
                 .iter()
                 .find(|t| t.id == id)
-                .ok_or(crate::not_found("track", id))?
-                .instrument
-                .drum_pieces;
-            let lanes = lanes
+                .ok_or(crate::not_found("track", id))?;
+            let kit = &current.instrument.drum_pieces;
+            let collapsed = track
+                .drum_collapsed
                 .as_ref()
-                .map(|lanes| crate::drums::parse_lanes(kit, lanes))
+                .map(|names| crate::drums::parse_groups(names))
                 .transpose()?;
+            let lanes = match &track.drum_lanes {
+                Some(Some(lanes)) => Some(model::DrumLanes {
+                    lanes: crate::drums::parse_lanes(kit, lanes)?,
+                    // New lanes keep the groups collapsed as they were.
+                    collapsed: collapsed.unwrap_or_else(|| {
+                        current
+                            .drum_lanes
+                            .as_ref()
+                            .map(|l| l.collapsed.clone())
+                            .unwrap_or_default()
+                    }),
+                }),
+                Some(None) => None,
+                None => {
+                    let mut lanes = current.drum_lanes.clone().ok_or_else(|| {
+                        Error::Request("collapsed groups need the drum lanes".into())
+                    })?;
+                    lanes.collapsed = collapsed.unwrap_or_default();
+                    Some(lanes)
+                }
+            };
             ops.push(Op::SetTrackProperty {
                 track: id,
                 property: TrackProperty::DrumLanes(lanes),
