@@ -458,11 +458,15 @@ export interface DrumGrid {
   lanes: Array<{ piece: number } | { midi: number }> | null;
   /** The groups shown collapsed (issue #338). */
   collapsed: DrumGroupId[];
-  bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean }[];
+  /** `division`: per beat (quarter note) what its notes are: 0 nothing off the beat, 1 straight,
+   * 3 or 6 a triplet (issue #338); empty for bars in eighths (6/8 …). */
+  bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean; division: number[] }[];
   /** The beats of every voice (0–3), where they start and end in steps of their bar (`bar` as in `hits`). */
   beats: { bar: number; voice: number; id: string; start: number; end: number }[];
-  /** The hits of every voice of the drum staff (issue #312). */
-  hits: { bar: number; step: number; piece: number; voice: number; dynamic: DynamicName; accent: boolean; note: string }[];
+  /** The hits of every voice of the drum staff (issue #312): `at` where in its bar, in whole
+   * notes (`[1, 12]`); `step` only where that is on a step of the request. */
+  hits: { bar: number; at: [number, number]; step?: number; piece: number; voice: number; dynamic: DynamicName; accent: boolean; note: string }[];
+  /** Notes of tuplets other than triplets (5, 7 …): not on any cell. */
   offGrid: number;
 }
 
@@ -478,6 +482,8 @@ export interface DrumGridSet {
   hit: { dynamic: DynamicName; accent: boolean } | null;
   /** A sound of `DrumGrid.more` (its MIDI note): added to the kit with the hit; `piece` is ignored. */
   addPiece?: number;
+  /** With `hit: null`: clears every hit of the sound from the step for this long (whole notes). */
+  span?: [number, number];
 }
 
 /** Several hits set or cleared as one undo step (a paste, a cut, Delete). Hits that can't be
@@ -485,7 +491,12 @@ export interface DrumGridSet {
 export interface DrumGridWrite {
   track: string;
   step: [number, number];
-  hits: Array<Omit<DrumGridSet, "track" | "step">>;
+  /** Each hit may have its own step (a cell of a triplet beat). */
+  hits: Array<Omit<DrumGridSet, "track" | "step"> & { step?: [number, number] }>;
+  /** Beats (quarter notes, counted from 0) divided anew before the hits are written: 3 or 6
+   * (eighth or 16th triplets), or 0 for straight cells of `straight`. The hits in them move to
+   * the nearest new cell; two on one cell refuse the write (problem 28). */
+  beats?: Array<{ bar: string; beat: number; division: number; straight: [number, number] }>;
 }
 
 export interface SectionList {

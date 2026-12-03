@@ -32,7 +32,8 @@ cursor goes onto a drum staff.
 cursor is, and the grid scrolls to it when it leaves the view: click somewhere in the score, or
 move with the keys, and the grid follows. When the cursor is on another track, the line stands
 at the start of its bar, more faintly. The other way round, a click on a tile, or on the ruler,
-puts the score's cursor on that beat of the drum track and scrolls the score there. While the
+puts the score's cursor on that beat of the drum track and scrolls the score there; a click on a
+beat number in the ruler also selects that beat (Shift+click: several beats). While the
 song plays, an orange line shows the playhead and the grid keeps it in view.
 
 **Lanes.** A song whose drum track has no lanes set up yet (a new song, or one imported from
@@ -126,8 +127,12 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.
 - **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
-  1/24. Hits that are not on the chosen grid (a triplet on a sixteenth grid) are not shown; the
-  panel counts them.
+  1/24 (see [Triplet beats](#triplet-beats)). Changing the step never deletes a note: where a
+  tile covers more than one note, or a note that doesn't start on the tile's start, the tile
+  shows a **count** of the notes under it (sixteenths on an eighth grid show many "2"s).
+  Clearing such a tile removes every note under it; setting it again writes one hit on the
+  current grid. Only notes in other tuplets (quintuplets, septuplets …) are not shown; the panel
+  counts them as off the grid.
 - The grid shows the hits of **every voice** of the drum staff: drums are usually written in
   two voices, the hands with stems up (voice 1) and the feet with stems down (voice 2).
   Clearing a hit takes it out of whichever voice has it. A new hit goes into the voice the song
@@ -143,9 +148,39 @@ the gap is one plain or dotted value that fits the beat, the hit gets that value
 "and" of 2 is a dotted quarter); where it isn't (beat 1 to the "e" of 3), the hit lasts to a
 beat and rests fill the rest, because drum notes aren't tied. Only the part between the hit
 before and the hit after the one you change is rewritten, so a bandmate's edits elsewhere in the
-same bar survive. On the triplet grids, and in a part of a bar that has triplets, the grid splits
-the note or rest it hits instead, as before. Every hit has its own velocity, shown in the
+same bar survive. The same holds inside a triplet beat (below). Every hit has its own velocity, shown in the
 [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.
+
+### Triplet beats
+
+A beat (a quarter) can be split into **3 cells** (eighth triplets) or **6 cells** (sixteenth
+triplets). It keeps the width of a straight beat, so the beats stay in line across the lanes and
+with the ruler. The ruler shows a **3** or **6** bracket over a triplet beat and its tiles are
+tinted.
+
+- Select one or more beats (click a beat number in the ruler, or select tiles) and press
+  <kbd>T</kbd>: the beats become eighth triplets, or straight again if they already are
+  triplets. **Triplet** in the toolbar, or a right-click in the grid, opens a menu with
+  **Eighth triplets (3)**, **16th triplets (6)** and **Straight (4)**; the button is pressed
+  while the selected beats are triplets. Each switch is one undo step.
+- Nothing extra is saved in the song: a beat is a triplet beat when the drum track's notes in
+  it are a triplet. A switched beat without a hit is kept only for this session and its bracket
+  is **dashed**; the first hit writes the triplet.
+- A hit in a triplet beat writes a complete triplet group in its voice that fills the beat, and
+  within the group a hit lasts until the next hit (a triplet quarter and a triplet eighth, for
+  instance).
+- **Switching back to straight**: hits on the beat's start stay, the others move to the nearest
+  straight tile and a message says how many moved. If two hits would land on the same tile, the
+  switch is refused with a message; pick a finer step and try again. Undo brings the triplet
+  back.
+- Triplets already in a song, imported from Guitar Pro or entered in the score, show as triplet
+  beats by themselves. Triplet beats exist in bars counted in quarters (4/4, 3/4 …); bars counted
+  in eighths (6/8, 12/8 …) stay straight.
+
+**The whole grid in triplets.** The steps **1/12** and **1/24** show every beat as eighth or
+sixteenth triplets, so you can enter a shuffle or a triplet feel throughout. A beat that holds
+straight notes stays straight there and shows its notes on straight tiles, with counts where
+needed; switch it with <kbd>T</kbd> if you want it in triplets.
 
 ### Select, copy and paste
 

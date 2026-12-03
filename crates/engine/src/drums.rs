@@ -5,6 +5,8 @@
 //! cleared (write, with the velocity). The grid writes fine-grained operations, not whole
 //! voices, so a bandmate's edits elsewhere in the same bar survive a merge.
 
+mod triplets;
+
 use std::time::Instant;
 
 use document::{BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
@@ -257,13 +259,18 @@ fn hit_effects(dynamic: Dynamic, accent: bool) -> NoteEffects {
 
 impl Engine {
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
-    /// `{"pieces": […], "more": […], "lanes": […] | null, "bars": [{"id", "index", "steps", "timeSignature"}],
-    /// "beats": [{"bar", "id", "start", "end"}], "hits": [{"bar", "step", "piece", "dynamic",
-    /// "accent", "note"}], "offGrid": n}` (`bar` counts from the first bar of the request).
+    /// `{"pieces": […], "more": […], "lanes": […] | null, "bars": [{"id", "index", "steps",
+    /// "timeSignature", "division"}], "beats": [{"bar", "id", "start", "end"}], "hits": [{"bar",
+    /// "at", "step", "piece", "dynamic", "accent", "note"}], "offGrid": n}` (`bar` counts from
+    /// the first bar of the request). A bar's `division` says what each of its beats (quarter
+    /// notes) holds: 0 nothing off the beat, 1 straight notes, 3 or 6 a triplet (issue #338);
+    /// empty for bars in eighths (6/8 …). A hit's `at` is where it is in its bar, in whole notes
+    /// (`[1, 12]`); `step` only where that is on a step.
     /// `beats` are the voice's beats with where they start and end, in steps (the grid puts the
     /// score's cursor on them); `more` are the sounds of the General MIDI kit the track's kit
     /// lacks (`{"name", "midi", "line"}`); `lanes` the lanes saved with the track, in order
-    /// (`{"piece"}` or `{"midi"}`), or null for the default. Hits that aren't on a step are counted, not shown.
+    /// (`{"piece"}` or `{"midi"}`), or null for the default. Notes of tuplets other than
+    /// triplets (5, 7 …) are counted in `offGrid`, not listed.
     pub fn drum_grid(&self, request: &str) -> Result<String, Error> {
         let request: DrumGridRequest = parse(request)?;
         let step = step_of(request.step)?;
@@ -300,6 +307,7 @@ impl Engine {
                 }),
                 "timeSignature": [entry.time_signature.numerator, entry.time_signature.denominator],
                 "local": entry.region.is_some(),
+                "division": triplets::divisions(entry.bar, &entry.time_signature),
             }));
             for (slot, (onset, beat)) in voice_slots(entry.bar).into_iter().flat_map(|slot| {
                 voice_beats(entry.bar, slot)
@@ -323,19 +331,24 @@ impl Engine {
                     let NotePitch::Drum { piece } = note.pitch else {
                         continue;
                     };
-                    match quotient(onset, step) {
-                        Some(at) => hits.push(json!({
-                            "bar": k,
-                            "step": at,
-                            "piece": piece,
-                            "voice": slot,
-                            "dynamic": dynamic_name(velocity(&beat, note)),
-                            "accent": note.effects.accent_flags
-                                & (articulation::ACCENT | articulation::HEAVY_ACCENT) != 0,
-                            "note": note.id.to_string(),
-                        })),
-                        None => off_grid += 1,
+                    if !triplets::on_grid(onset, beat.duration.tuplet) {
+                        off_grid += 1;
+                        continue;
                     }
+                    let mut hit = json!({
+                        "bar": k,
+                        "at": [onset.num(), onset.den()],
+                        "piece": piece,
+                        "voice": slot,
+                        "dynamic": dynamic_name(velocity(&beat, note)),
+                        "accent": note.effects.accent_flags
+                            & (articulation::ACCENT | articulation::HEAVY_ACCENT) != 0,
+                        "note": note.id.to_string(),
+                    });
+                    if let Some(at) = quotient(onset, step) {
+                        hit["step"] = json!(at);
+                    }
+                    hits.push(hit);
                 }
             }
         }
@@ -481,11 +494,29 @@ impl Engine {
             }
         };
         let piece = added.as_ref().map_or(request.piece, |(_, k, _)| *k as u16);
+        let triplet_beats = triplets::has_beats(&entry.time_signature);
+        let span = request.span.map(step_of).transpose()?;
         // A refusal comes before any write: the group stays empty.
         let mut refused = None;
         let result = self.document.group(|doc| {
             // The hit first: a refusal comes before any write, so the kit stays as it was.
-            match write_hit(doc, voice, &beats, at, step, (length, pulse), piece, hit) {
+            let written = match span {
+                Some(span) if hit.is_none() => {
+                    clear_span(doc, track_id, bar_id, (at, span), step, request.piece)
+                }
+                _ => write_cell(
+                    doc,
+                    voice,
+                    &beats,
+                    at,
+                    step,
+                    (length, pulse),
+                    piece,
+                    hit,
+                    triplet_beats,
+                ),
+            };
+            match written {
                 Ok(()) => {
                     if let Some((instrument, _, lanes)) = &added {
                         doc.apply(Op::SetTrackProperty {
@@ -545,7 +576,41 @@ impl Engine {
                 .as_ref()
                 .map(|h| parse_dynamic(&h.dynamic).map(|d| (d, h.accent)))
                 .transpose()?;
-            writes.push((item.bar.id()?, item.index, item.piece, hit, item.add_piece));
+            let own = item.step.map(step_of).transpose()?.unwrap_or(step);
+            let span = item.span.map(step_of).transpose()?;
+            writes.push((
+                item.bar.id()?,
+                item.index,
+                item.piece,
+                hit,
+                item.add_piece,
+                own,
+                span,
+            ));
+        }
+        // Beats divided anew (issue #338, point 8): checked on the song before anything is
+        // written, so a refusal changes nothing.
+        let mut divisions = Vec::with_capacity(request.beats.len());
+        {
+            let score = self.document.score();
+            let staff = drum_staff(score, track_id)?;
+            let timeline = score.staff_timeline(staff);
+            for item in &request.beats {
+                let bar_id = item.bar.id()?;
+                let entry = timeline
+                    .iter()
+                    .find(|entry| entry.id == bar_id)
+                    .ok_or(crate::not_found("bar", bar_id))?;
+                let start = Rational::new(i64::from(item.beat), 4);
+                if !triplets::has_beats(&entry.time_signature)
+                    || start >= entry.time_signature.bar_length()
+                {
+                    return Err(Error::Request("that bar has no such beat".into()));
+                }
+                let straight = step_of(item.straight)?;
+                triplets::plan_divide(entry.bar, start, item.division, straight)?;
+                divisions.push((bar_id, start, item.division, straight));
+            }
         }
         // Where new hits go is decided on the song before this write (#312).
         let choice = {
@@ -559,9 +624,12 @@ impl Engine {
             VoiceChoice::of(score, staff, kit)
         };
         let result = self.document.group(|doc| {
+            for &(bar_id, start, division, straight) in &divisions {
+                divide_beat(doc, track_id, bar_id, start, division, straight)?;
+            }
             // The kit piece each new sound got in this write.
             let mut added: Vec<(u8, u16)> = Vec::new();
-            for &(bar_id, index, piece, hit, add_piece) in &writes {
+            for &(bar_id, index, piece, hit, add_piece, step, span) in &writes {
                 let score = doc.score();
                 let Ok(staff) = drum_staff(score, track_id) else {
                     continue;
@@ -615,7 +683,24 @@ impl Engine {
                     bar: bar_id,
                     voice: slot,
                 };
-                match write_hit(doc, voice, &beats, at, step, (length, pulse), piece, hit) {
+                let triplet_beats = triplets::has_beats(&entry.time_signature);
+                let written = match span {
+                    Some(span) if hit.is_none() => {
+                        clear_span(doc, track_id, bar_id, (at, span), step, piece)
+                    }
+                    _ => write_cell(
+                        doc,
+                        voice,
+                        &beats,
+                        at,
+                        step,
+                        (length, pulse),
+                        piece,
+                        hit,
+                        triplet_beats,
+                    ),
+                };
+                match written {
                     Ok(()) => {}
                     Err(Error::Document(error)) => return Err(error),
                     Err(_) => continue,
@@ -641,6 +726,147 @@ impl Engine {
             Extras::default(),
         ))
     }
+}
+
+/// Writes a hit (or clears it) on a cell: in a triplet beat as a triplet group (issue #338,
+/// point 8), else as [`write_hit`] does. A hit set on a cell of a triplet step (1/12, 1/24)
+/// is in a triplet beat; a hit cleared from a triplet group leaves the rest of the group.
+#[allow(clippy::too_many_arguments)]
+fn write_cell(
+    doc: &mut document::Document,
+    voice: VoiceRef,
+    beats: &[(Rational, Beat)],
+    at: Rational,
+    step: Rational,
+    bar: (Rational, Rational),
+    piece: u16,
+    hit: Option<(Dynamic, bool)>,
+    triplet_beats: bool,
+) -> Result<(), Error> {
+    if triplet_beats {
+        if hit.is_none() {
+            // A hit is cleared as its voice has it: from a triplet group, or straight.
+            if let Some(unit) = triplets::unit_of(beats, triplets::beat_start(at)) {
+                return triplets::write_triplet_hit(doc, voice, beats, at, unit, bar, piece, None);
+            }
+        } else if triplets::is_triplet_step(step) {
+            return triplets::write_triplet_hit(doc, voice, beats, at, step, bar, piece, hit);
+        }
+    }
+    write_hit(doc, voice, beats, at, step, bar, piece, hit)
+}
+
+/// Clears every hit of `piece` from `at` for `span`, in every voice of the bar (a tile over
+/// several notes, issue #338): each as a hit cleared on its own.
+fn clear_span(
+    doc: &mut document::Document,
+    track: Id,
+    bar_id: Id,
+    (at, span): (Rational, Rational),
+    step: Rational,
+    piece: u16,
+) -> Result<(), Error> {
+    for _ in 0..512 {
+        let score = doc.score();
+        let staff = drum_staff(score, track)?;
+        let staff_id = staff.id;
+        let Some(entry) = score
+            .staff_timeline(staff)
+            .into_iter()
+            .find(|entry| entry.id == bar_id)
+        else {
+            return Ok(());
+        };
+        let length = entry.time_signature.bar_length();
+        let pulse = pulse_of(&entry.time_signature);
+        let triplet_beats = triplets::has_beats(&entry.time_signature);
+        let found = voice_slots(entry.bar).into_iter().find_map(|slot| {
+            let beats = voice_beats(entry.bar, slot);
+            let onset = beats.iter().find_map(|(o, b)| {
+                (b.grace.is_none()
+                    && *o >= at
+                    && *o < at + span
+                    && b.notes
+                        .iter()
+                        .any(|n| matches!(n.pitch, NotePitch::Drum { piece: p } if p == piece)))
+                .then_some(*o)
+            })?;
+            Some((slot, beats, onset))
+        });
+        let Some((slot, beats, onset)) = found else {
+            return Ok(());
+        };
+        let voice = VoiceRef {
+            staff: staff_id,
+            bar: bar_id,
+            voice: slot,
+        };
+        write_cell(
+            doc,
+            voice,
+            &beats,
+            onset,
+            step,
+            (length, pulse),
+            piece,
+            None,
+            triplet_beats,
+        )?;
+    }
+    Ok(())
+}
+
+/// Divides a beat of a bar anew (issue #338, point 8): every voice's hits in it go to the
+/// nearest new cell, written as a triplet group or straight. Checked before (a refusal there
+/// writes nothing); a voice that can't be cut here after all is left as it is.
+fn divide_beat(
+    doc: &mut document::Document,
+    track: Id,
+    bar_id: Id,
+    start: Rational,
+    division: u8,
+    straight: Rational,
+) -> Result<(), document::Error> {
+    let score = doc.score();
+    let Ok(staff) = drum_staff(score, track) else {
+        return Ok(());
+    };
+    let staff_id = staff.id;
+    let Some(entry) = score
+        .staff_timeline(staff)
+        .into_iter()
+        .find(|entry| entry.id == bar_id)
+    else {
+        return Ok(());
+    };
+    let length = entry.time_signature.bar_length();
+    let pulse = pulse_of(&entry.time_signature);
+    let Ok(plans) = triplets::plan_divide(entry.bar, start, division, straight) else {
+        return Ok(());
+    };
+    let bar = entry.bar.clone();
+    for plan in plans {
+        let beats = voice_beats(&bar, plan.slot);
+        let voice = VoiceRef {
+            staff: staff_id,
+            bar: bar_id,
+            voice: plan.slot,
+        };
+        match triplets::rewrite_beat(
+            doc,
+            voice,
+            &beats,
+            start,
+            &plan.hits,
+            plan.mode,
+            (length, pulse),
+        ) {
+            Ok(()) | Err(Error::Rejected(..) | Error::Request(_)) => {}
+            Err(Error::Document(error)) => return Err(error),
+            Err(_) => {}
+        }
+    }
+    Ok(())
 }
 
 /// A saved lane for the General MIDI sound `midi` becomes the lane of kit piece `index`.
@@ -838,15 +1064,32 @@ fn fill_between_hits(
     new: Option<Beat>,
     (length, pulse): (Rational, Rational),
 ) -> Result<bool, Error> {
-    let start = hits
+    let mut start = hits
         .iter()
         .rev()
         .find(|(o, _)| *o < at)
         .map_or(Rational::ZERO, |(o, _)| *o);
-    let end = hits
+    let mut end = hits
         .iter()
         .find(|(o, _)| *o > at)
         .map_or(length, |(o, _)| *o);
+    // A triplet group (issue #338, point 8) fills its beat on its own: the part stops at its
+    // edges, and the hits in it keep their values.
+    for (o, b) in beats
+        .iter()
+        .filter(|(_, b)| b.grace.is_none() && b.duration.tuplet.is_some())
+    {
+        let until = *o + b.bar_fill();
+        if *o <= at && at < until {
+            return Ok(false);
+        }
+        if until <= at {
+            start = start.max(until);
+        }
+        if *o > at {
+            end = end.min(*o);
+        }
+    }
     let region: Vec<&(Rational, Beat)> = beats
         .iter()
         .filter(|(o, b)| b.grace.is_none() && *o >= start && *o < end)
@@ -896,8 +1139,20 @@ fn fill_between_hits(
             p += d.length();
         }
     }
-    // Write it: the part's other beats go, the hits that stay get their values, the new beats
-    // go in before the first beat that stays after them.
+    apply_plan(doc, voice, beats, &region, parts)?;
+    Ok(true)
+}
+
+/// Writes a plan for a part of a voice: the part's beats (`region`) that the plan doesn't keep
+/// go, the hits that stay get their values, the new beats go in before the first beat that
+/// stays after them. `parts` are in order of their onsets.
+fn apply_plan(
+    doc: &mut document::Document,
+    voice: VoiceRef,
+    beats: &[(Rational, Beat)],
+    region: &[&(Rational, Beat)],
+    parts: Vec<(Rational, Part)>,
+) -> Result<(), Error> {
     let kept: Vec<Id> = parts
         .iter()
         .filter_map(|(_, part)| match part {
@@ -960,7 +1215,7 @@ fn fill_between_hits(
         }
     }
     flush(doc, &mut run, run_start)?;
-    Ok(true)
+    Ok(())
 }
 
 #[allow(clippy::too_many_arguments)]

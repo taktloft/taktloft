@@ -315,6 +315,9 @@ pub enum Problem {
     NoStringThere = 26,
     /// Drum notes have no pitch to transpose or to move to another string.
     NoPitch = 27,
+    /// Dividing a beat of the drum grid anew (or writing a triplet there) would put two hits on
+    /// one cell.
+    HitsCollide = 28,
 }
 
 /// What a command did.

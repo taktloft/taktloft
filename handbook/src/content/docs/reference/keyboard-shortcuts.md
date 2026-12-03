@@ -164,3 +164,4 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste hits at the focused cell ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Clear the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>T</kbd> | Divide the focused or selected beats in eighth triplets, or back to straight ([More](/how-to/enter-drums/#triplet-beats)) |
