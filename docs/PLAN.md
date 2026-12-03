@@ -74,6 +74,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-27 | Roadmap | **The roadmap moves to GitHub** milestones and issues; this plan keeps decisions and architecture | §17 |
 | 11-28 | Planning | **GitHub issues are the ground truth** for planning and project docs; Markdown links to issues, never repeats them. Every bug fix or feature asked for in chat starts as an issue, and its pull request closes it (`Closes #n`) | CLAUDE.md; §17; #309 |
 | 12-02 | Default layout and sizes | Edit panel **left**, track overview and mixer as tabs at the **bottom**; **100 % of the interface is 0.9 and 100 % of the score is 0.8** of the former unscaled sizes; a **personal default** layout and **one layout per song** are kept per user in localStorage, never in the song file | #350 |
+| 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, and only if `main` changed** since the last run that tested it. Pull requests start no CI run; merging needs the local checks (supersedes the CI condition of 11-16) | §18; CLAUDE.md; #359 |
 
 ---
 
@@ -791,10 +792,12 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
   keystroke budget even drawing in software; its webview takes about 0.8 s to start.
 - **macOS (later):** no Mac available; the code stays portable (#291).
 - **CI with a private repository:** GitHub's free plan gives $12 of runner time a month
-  ([`github-actions`](../knowledge/github-actions.md)). Linux build, tests, clippy and licence
-  check once per commit on pull requests and pushes to `main`; Windows and macOS only by hand.
-  November's budget is used up (CLAUDE.md has the rule for merging meanwhile); a self-hosted
-  runner on the Windows test machine is #173 (safe only while the repository is private).
+  ([`github-actions`](../knowledge/github-actions.md)), so testing is local
+  (`./build.sh check`) and CI is a safety net (#359): the Linux build, tests, clippy and licence
+  check run on `main` only, nightly, and only when `main` has changed since the last run that
+  tested it. Pull requests and pushes start nothing; Windows and macOS only by hand. A
+  self-hosted runner on the Windows test machine is #173 (safe only while the repository is
+  private).
 - **Tests:** Rust unit and property tests; the corpus import test; Playwright suites through
   `tools/devserver` (keyboard layouts, editing, panels, page view, sounds, sessions, UI size);
   `docbench`, `layoutbench`, `ui/scripts/measure.mjs` for budgets.
@@ -823,8 +826,8 @@ dates follow the locale; layouts leave room for German. German may lag behind be
 Pages under a custom domain (#256). Pricing and sign-up pages live on the service's own site.
 
 **CI checks:**
-1. The handbook builds; internal links and anchors checked on every push
-   (`starlight-links-validator`), external links weekly with lychee. ✔
+1. The handbook builds; internal links and anchors checked by every build, locally and in the
+   nightly CI run (`starlight-links-validator`), external links weekly with lychee. ✔
 2. Generated reference is current (`tools/docgen`: file formats, keyboard shortcuts). ✔
 3. Coverage: every user-facing command links to a handbook page (#257).
 4. Docs trailer: a change to user-facing code without `handbook/` changes needs

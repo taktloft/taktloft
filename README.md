@@ -14,8 +14,8 @@ milestones (the ground truth; plan §17); the Markdown files don't repeat them.
 - Architecture decision records: [`docs/adr/`](docs/adr/README.md)
 - Windows test session (all spikes, step by step): [`docs/windows-test-session.md`](docs/windows-test-session.md)
 - Research notes: [`knowledge/`](knowledge/README.md)
-- User handbook: [`handbook/`](handbook/src/content/docs/index.mdx), built by CI as the
-  `handbook` artifact; preview with `cd handbook && npm ci && npm run dev`
+- User handbook: [`handbook/`](handbook/src/content/docs/index.mdx), built by the nightly CI run as
+  the `handbook` artifact; preview with `cd handbook && npm ci && npm run dev`
 
 ## Building
 
@@ -26,7 +26,7 @@ libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`; Fedora:
 sounds).
 
 `build.sh` (Linux) and `build.ps1` (Windows, same targets and options) build what you name and
-everything it needs first, each step once, from any folder. CI calls them too.
+everything it needs first, each step once, from any folder. The nightly CI run calls them too.
 
 ```sh
 ./build.sh desktop        # UI, sounds (downloaded once), then the app in target/release/
