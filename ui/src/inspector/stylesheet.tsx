@@ -18,13 +18,14 @@ import { editorApi } from "../editor-api";
 import { registerSection } from "../shell/registry";
 import { change, Check, Row, SelectField, TextField, useInspection } from "./edit-sections";
 
-type SwitchKey = "hideTabRhythm" | "hideChordDiagrams" | "hideDynamics" | "barNumbers";
+type SwitchKey = "hideTabRhythm" | "hideChordDiagrams" | "hideDynamics" | "hideTempo" | "barNumbers";
 
 /** The notation switches, in the order they are listed. */
 export const STYLE_SWITCHES: Array<{ key: SwitchKey; label: () => string }> = [
   { key: "hideTabRhythm", label: () => m.stylesheetHideTabRhythm() },
   { key: "hideChordDiagrams", label: () => m.stylesheetHideChordDiagrams() },
   { key: "hideDynamics", label: () => m.stylesheetHideDynamics() },
+  { key: "hideTempo", label: () => m.stylesheetHideTempo() },
   { key: "barNumbers", label: () => m.stylesheetBarNumbers() },
 ];
 

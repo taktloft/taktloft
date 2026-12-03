@@ -99,8 +99,9 @@ syllable on it, and a box to paste a text and spread it over the notes from here
   bar or the selected bars).
 - The bar's **time signature** (two fields, and **Presets** with the common ones), **key
   signature** and minor, and **A change reaches**: up to the next change of it, or only this bar.
-- **Tempo** (× removes a tempo change at the bar), **section** name and letter (an empty name
-  and letter remove the section).
+- **Tempo** (× removes a tempo change at the bar) and **Tempo text**, written before the
+  [tempo mark](/how-to/automation/#tempo-marks-in-the-score) ("Allegro"); **section** name and
+  letter (an empty name and letter remove the section).
 - **Repeats and endings**, navigation marks and jumps ([Repeats, endings and
   jumps](/how-to/repeats-and-jumps/)), double bar and **triplet feel**.
 - Folded: **Groove**, the swing and groove template of the section the bar belongs to: a box to

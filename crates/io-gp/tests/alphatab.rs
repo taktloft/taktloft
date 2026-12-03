@@ -487,3 +487,42 @@ fn a_mix_table_change_that_changes_nothing_makes_no_lane() {
     // The file sets the volume again, to the value the channel has.
     assert!(score.automation.is_empty());
 }
+
+/// The tempo texts of a song: (bar, beats per minute, text).
+fn tempo_texts(score: &model::Score) -> Vec<(usize, f64, String)> {
+    score
+        .tempo_changes
+        .iter()
+        .map(|c| (c.bar, c.beats_per_minute, c.text.clone()))
+        .collect()
+}
+
+#[test]
+fn tempo_texts_are_imported_from_every_format() {
+    for file in [
+        "gp/score-info.gp",
+        "gpx/score-info.gpx",
+        "gp5/score-info.gp5",
+    ] {
+        assert_eq!(
+            tempo_texts(&import(file)),
+            [(0, 120.0, "Moderate".to_string())],
+            "{file}"
+        );
+    }
+    // A mix table change (GP5) or tempo automation without text has none.
+    for file in ["gp/effects.gp", "gpx/effects.gpx", "gp5/effects.gp5"] {
+        assert_eq!(
+            tempo_texts(&import(file)),
+            [
+                (0, 120.0, "Moderate".to_string()),
+                (21, 120.0, String::new())
+            ],
+            "{file}"
+        );
+    }
+    assert_eq!(
+        tempo_texts(&import("gp/anacrusis.gp")),
+        [(0, 120.0, String::new())]
+    );
+}

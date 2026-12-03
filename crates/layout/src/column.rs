@@ -39,6 +39,7 @@ mod lyrics;
 pub(crate) mod marks;
 mod spanners;
 mod techniques;
+mod tempo;
 
 // Sizes in staff spaces. Engraving defaults from Bravura's metadata (knowledge note
 // `music-fonts.md`).
@@ -1569,6 +1570,7 @@ impl<'a> Builder<'a, '_> {
             }
             if kind == EVENT_END {
                 position = position.max(header.width + self.marks_width());
+                position = position.max(self.tempo_end(&x));
             }
             x.push(position);
             for (staff, right) in last_right.iter_mut().enumerate() {
@@ -1612,6 +1614,7 @@ impl<'a> Builder<'a, '_> {
         }
         self.draw_header(header, width);
         self.draw_system_marks(width, header.width);
+        self.draw_tempo(x);
         let (bars, beats, notes) = self.targets(x);
         let (glyph_bands, quad_bands) = self.sort_into_bands();
         Column {

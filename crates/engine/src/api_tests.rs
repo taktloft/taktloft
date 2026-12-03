@@ -197,10 +197,38 @@ fn a_tempo_is_set_and_removed_at_a_bar() {
         .tempo_changes
         .iter()
         .find(|c| c.bar == 1 && c.offset.is_zero())
-        .copied();
+        .cloned();
     assert_eq!(found.map(|c| c.beats_per_minute), Some(90.0));
     let info = inspect(&engine, target.clone());
     assert_eq!(info["bar"]["tempo"]["beatsPerMinute"], 90.0);
+    // The text: set with the tempo, kept when only the count changes, drawn in the score.
+    let column_has = |engine: &mut Engine, c: char| {
+        let _ = engine.columns(0..3);
+        let glyph = layout::glyphs::text_glyph(c);
+        engine
+            .layout()
+            .column(1)
+            .is_some_and(|col| col.display.glyphs.iter().any(|g| g.glyph == glyph))
+    };
+    assert!(!column_has(&mut engine, 'Q'));
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempo": {"beatsPerMinute": 90.0, "beatUnit": [1, 4], "ramp": false, "text": " Quasi presto "}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["bar"]["tempo"]["text"], "Quasi presto");
+    assert!(column_has(&mut engine, 'Q'), "the score draws the text");
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"tempo": {"beatsPerMinute": 100.0, "beatUnit": [1, 4], "ramp": false}}),
+    )
+    .unwrap();
+    let info = inspect(&engine, target.clone());
+    assert_eq!(info["bar"]["tempo"]["text"], "Quasi presto");
+    assert_eq!(info["bar"]["tempo"]["beatsPerMinute"], 100.0);
     set(&mut engine, target, json!({"tempo": null})).unwrap();
     assert!(
         !engine
@@ -1807,7 +1835,7 @@ fn the_stylesheet_is_inspected_and_set_in_one_undo_step() {
     let update = set(
         &mut engine,
         target.clone(),
-        json!({"stylesheet": {"hideTabRhythm": true, "hideDynamics": true, "paper": "letter", "marginTop": 20}}),
+        json!({"stylesheet": {"hideTabRhythm": true, "hideDynamics": true, "hideTempo": true, "paper": "letter", "marginTop": 20}}),
     )
     .unwrap();
     // The switches change every column: a new view.
@@ -1815,6 +1843,8 @@ fn the_stylesheet_is_inspected_and_set_in_one_undo_step() {
     let style = &inspect(&engine, target.clone())["stylesheet"];
     assert_eq!(style["hideTabRhythm"], true);
     assert_eq!(style["hideDynamics"], true);
+    assert_eq!(style["hideTempo"], true);
+    assert!(engine.layout().system_lanes().tempo.is_none());
     assert_eq!(style["paper"], "letter");
     assert_eq!(style["marginTop"], 20.0);
     undo(&mut engine);

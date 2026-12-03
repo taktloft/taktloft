@@ -474,6 +474,10 @@ impl Clip {
                 w.u8(*shape as u8);
             }
         }
+        // The tempo texts come last, for the same reason.
+        for (_, tempo) in &self.tempo {
+            w.bytes(tempo.text.as_bytes());
+        }
         format!("{TEXT_HEADER}{}", base64_encode(&w.0))
     }
 
@@ -502,6 +506,7 @@ impl Clip {
                     beats_per_minute: r.f64()?,
                     beat_unit: r.rational()?,
                     ramp_to_next: r.u8()? != 0,
+                    text: String::new(),
                 },
             ));
         }
@@ -564,6 +569,11 @@ impl Clip {
                     points,
                 });
             }
+        }
+        // Clips written before tempo texts existed end here.
+        for (_, tempo) in &mut tempo {
+            let Some(text) = r.bytes() else { break };
+            tempo.text = String::from_utf8(text.to_vec()).ok()?;
         }
         let mut clip = Clip {
             length,
@@ -1150,7 +1160,7 @@ fn insert(
         doc.apply(Op::AddTempoChange {
             bar: ids[i],
             offset: *offset - starts[i],
-            tempo: *tempo,
+            tempo: tempo.clone(),
         })?;
     }
     Ok((start, start + source.length))

@@ -158,6 +158,7 @@ fn bar_json(score: &Score, index: usize) -> Value {
             "beatsPerMinute": c.beats_per_minute,
             "beatUnit": [c.beat_unit.num(), c.beat_unit.den()],
             "ramp": c.ramp_to_next,
+            "text": c.text,
         })),
         "tempoChangeHere": here.map(|c| c.id.to_string()),
         "section": section.map(|s| json!({"id": s.id.to_string(), "letter": s.letter, "name": s.name})),
@@ -877,6 +878,11 @@ fn tempo_op(
                 beats_per_minute: t.beats_per_minute,
                 beat_unit: unit,
                 ramp_to_next: t.ramp,
+                text: match (&t.text, existing) {
+                    (Some(text), _) => text.trim().to_string(),
+                    (None, Some(change)) => change.text.clone(),
+                    (None, None) => String::new(),
+                },
             };
             Some(match existing {
                 Some(change) => Op::SetTempoChange {

@@ -1315,6 +1315,7 @@ fn duplicating_a_section_copies_bars_tempo_regions_and_the_section() {
         beats_per_minute: 150.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: "Più mosso".into(),
     };
     let third = bar(&engine, 18);
     {
@@ -1349,6 +1350,15 @@ fn duplicating_a_section_copies_bars_tempo_regions_and_the_section() {
     let copied: Vec<_> = s.tempo_changes.iter().filter(|c| c.bar >= 32).collect();
     assert_eq!(copied.len(), 1);
     assert_eq!((copied[0].bar, copied[0].offset), (34, Rational::new(1, 4)));
+    assert_eq!(copied[0].text, "Più mosso");
+
+    // Whole bars copied as text keep the tempo change and its text.
+    let wanted = selection(&engine, &[0], 18, 18, 1);
+    copy(&mut engine, &wanted);
+    let clip = Clip::from_text(&engine.clipboard_text().unwrap()).unwrap();
+    assert_eq!(clip.tempo.len(), 1);
+    assert_eq!(clip.tempo[0].1.text, "Più mosso");
+    let s = score(&engine);
     // The section, with a new ID.
     let last = s.sections.last().unwrap();
     assert_eq!((last.first_bar, last.name.as_str()), (32, "Odd part"));

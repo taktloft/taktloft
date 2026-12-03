@@ -172,6 +172,9 @@ pub struct Layout {
     height: f32,
     /// Where each master bar starts; one more entry than there are master bars.
     starts: Vec<Rational>,
+    /// The master bars with a tempo change, as they were when their columns were laid out
+    /// (see [`Layout::relayout_tempo`]).
+    tempo_bars: Vec<usize>,
     master_index: HashMap<Id, usize>,
     /// Local bar → the master bars its region covers.
     local_bars: HashMap<Id, Range<usize>>,
@@ -248,6 +251,8 @@ const DIRECTION_LANE: f32 = 2.6;
 /// Distance between the rows of a lane of directions.
 pub(crate) const DIRECTION_ROW: f32 = 1.4;
 const SECTION_LANE: f32 = 2.2;
+/// Tempo marks (♩ = 120) above the system.
+const TEMPO_LANE: f32 = 2.8;
 /// The chord names above a staff, and the room of a fretboard diagram (with the x and o row
 /// over its strings); a diagram's name sits in a second name row above it. Fingering, when a
 /// chord has it, takes a row below the grid.
@@ -341,6 +346,13 @@ impl Lanes {
     }
 }
 
+/// The master bars with a tempo change, in order, each once.
+fn tempo_bars(score: &Score) -> Vec<usize> {
+    let mut bars: Vec<usize> = score.tempo_changes.iter().map(|c| c.bar).collect();
+    bars.dedup();
+    bars
+}
+
 /// What is drawn above the first staff: the baselines of bar numbers, directions (Segno,
 /// Coda, D.S., …) and section names, and the line of the volta brackets.
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
@@ -352,6 +364,9 @@ pub struct SystemLanes {
     /// meet. `direction` is the baseline of the lower row.
     pub direction_rows: u8,
     pub section: Option<f32>,
+    /// Tempo marks: their baseline. `None` when the song has no tempo change, or the
+    /// stylesheet hides them ([`Switch::HideTempo`]).
+    pub tempo: Option<f32>,
     /// Chords of the first staff shown as a name only: the baseline of the name.
     pub chord_name: Option<f32>,
     /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
@@ -368,6 +383,7 @@ struct SystemShape {
     /// (Fine, D.S., ×N) at its end, which could meet.
     direction_rows: u8,
     section: bool,
+    tempo: bool,
     /// The shown staves with chords and the kinds they show: see [`chord_shape`].
     chords: Vec<(usize, u8)>,
 }
@@ -396,6 +412,7 @@ impl SystemShape {
                 (true, true) => 2,
             },
             section: !score.sections.is_empty(),
+            tempo: !score.tempo_changes.is_empty() && !score.stylesheet.switch(Switch::HideTempo),
             chords: chord_shape(score, options),
         }
     }
@@ -410,6 +427,7 @@ impl SystemShape {
             volta: lanes.volta.is_some(),
             direction_rows: lanes.direction_rows,
             section: lanes.section.is_some(),
+            tempo: lanes.tempo.is_some(),
             chords: chords.to_vec(),
         }
     }
@@ -782,6 +800,10 @@ impl Layout {
             edge -= height;
             system.direction = Some(edge + height - 0.5);
         }
+        if shape.tempo {
+            edge -= TEMPO_LANE;
+            system.tempo = Some(edge + TEMPO_LANE - 0.5);
+        }
         if shape.section {
             edge -= SECTION_LANE;
             system.section = Some(edge + SECTION_LANE - 0.5);
@@ -798,6 +820,7 @@ impl Layout {
             &mut system.volta,
             &mut system.direction,
             &mut system.section,
+            &mut system.tempo,
             &mut system.chord_name,
             &mut system.chord_diagram,
         ]
@@ -848,6 +871,7 @@ impl Layout {
             band_tops,
             height: y + shift,
             starts,
+            tempo_bars: tempo_bars(score),
             master_index,
             local_bars,
             columns: vec![None; score.master_bars.len()],
@@ -1026,6 +1050,30 @@ impl Layout {
             }
         }
         changed.sort_unstable();
+        changed
+    }
+
+    /// Lays out again the columns whose tempo marks may have changed after the song's tempo
+    /// changes did: those of the bars with a tempo change before or after (a ramp's mark
+    /// also depends on the next change). Returns the columns that changed, like
+    /// [`Layout::relayout_bar`].
+    pub fn relayout_tempo(&mut self, score: &Score) -> Vec<usize> {
+        let new = tempo_bars(score);
+        let mut bars = std::mem::replace(&mut self.tempo_bars, new.clone());
+        if self.style.switch(Switch::HideTempo) {
+            return Vec::new();
+        }
+        bars.extend(new);
+        bars.sort_unstable();
+        bars.dedup();
+        let mut changed = Vec::new();
+        for index in bars {
+            if let Some(bar) = score.master_bars.get(index) {
+                changed.extend(self.relayout_bar(score, bar.id));
+            }
+        }
+        changed.sort_unstable();
+        changed.dedup();
         changed
     }
 

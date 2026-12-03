@@ -229,7 +229,8 @@ struct MixPoint {
 
 /// What a mix table change sets: a tempo, a volume, a balance.
 struct MixChange {
-    tempo: Option<i32>,
+    /// The tempo and its name (the text written before the tempo mark).
+    tempo: Option<(i32, String)>,
     volume: Option<(u8, u8)>,
     balance: Option<(u8, u8)>,
 }
@@ -319,7 +320,7 @@ impl Gp5<'_> {
             d.string_int_byte()?;
         }
 
-        let _tempo_name = d.string_int_byte()?;
+        let tempo_name = d.string_int_byte()?;
         let tempo = d.i32()?;
         if self.version >= 510 {
             d.skip(1)?; // hide tempo
@@ -378,7 +379,7 @@ impl Gp5<'_> {
         if tempo > 0 && bar_count > 0 {
             score
                 .tempo_changes
-                .push(self.tempo_change(0, Rational::ZERO, tempo));
+                .push(self.tempo_change(0, Rational::ZERO, tempo, tempo_name));
         }
 
         let mut states = Vec::with_capacity(track_count);
@@ -424,13 +425,27 @@ impl Gp5<'_> {
         }
         self.stored.bars = bar_count * track_count;
         score.tempo_changes.sort_by_key(|c| (c.bar, c.offset));
+        // The song's tempo and a mix table change at its first beat often say the same; the
+        // one kept takes the other's name if it has none.
         score.tempo_changes.dedup_by(|a, b| {
-            a.bar == b.bar && a.offset == b.offset && a.quarters_per_minute == b.quarters_per_minute
+            let same = a.bar == b.bar
+                && a.offset == b.offset
+                && a.quarters_per_minute == b.quarters_per_minute;
+            if same && b.text.is_empty() {
+                b.text = std::mem::take(&mut a.text);
+            }
+            same
         });
         Ok(score)
     }
 
-    fn tempo_change(&mut self, bar: usize, offset: Rational, tempo: i32) -> TempoChange {
+    fn tempo_change(
+        &mut self,
+        bar: usize,
+        offset: Rational,
+        tempo: i32,
+        name: String,
+    ) -> TempoChange {
         let tempo = f64::from(tempo);
         TempoChange {
             id: self.ids.next_id(),
@@ -440,6 +455,7 @@ impl Gp5<'_> {
             beats_per_minute: tempo,
             beat_unit: Rational::new(1, 4),
             ramp_to_next: false,
+            text: name.trim().to_string(),
         }
     }
 
@@ -729,8 +745,8 @@ impl Gp5<'_> {
         self.tremolo_picking = 0;
         if flags & 0x10 != 0 {
             let change = self.read_mix_table()?;
-            if let Some(tempo) = change.tempo {
-                tempo_changes.push(self.tempo_change(bar_index, position, tempo));
+            if let Some((tempo, name)) = change.tempo {
+                tempo_changes.push(self.tempo_change(bar_index, position, tempo, name));
             }
             let point = |(value, beats): (u8, u8)| MixPoint {
                 bar: bar_index,
@@ -963,7 +979,7 @@ impl Gp5<'_> {
         for change in &mut changes {
             *change = d.i8()?;
         }
-        d.string_int_byte()?; // tempo name
+        let tempo_name = d.string_int_byte()?;
         let tempo = d.i32()?;
         let mut beats = [0u8; 6];
         for (k, &change) in changes.iter().enumerate() {
@@ -988,7 +1004,7 @@ impl Gp5<'_> {
         }
         let setting = |k: usize| (changes[k] >= 0).then(|| (changes[k] as u8, beats[k]));
         Ok(MixChange {
-            tempo: (tempo > 0).then_some(tempo),
+            tempo: (tempo > 0).then_some((tempo, tempo_name)),
             volume: setting(0),
             balance: setting(1),
         })

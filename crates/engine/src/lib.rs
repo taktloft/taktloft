@@ -851,7 +851,13 @@ impl Engine {
                     changed_natural.extend(changed.iter().copied());
                     columns.extend(changed);
                 }
-                Change::Tempo | Change::Automation | Change::Meta | Change::Mixer => {}
+                // The tempo marks above the system: the bars that have or had one.
+                Change::Tempo => {
+                    let changed = self.layout.relayout_tempo(self.document.score());
+                    changed_natural.extend(changed.iter().copied());
+                    columns.extend(changed);
+                }
+                Change::Automation | Change::Meta | Change::Mixer => {}
                 // The stylesheet's switches change what every column draws.
                 Change::Tracks | Change::MasterBars | Change::Staff { .. } | Change::Style => {
                     reset = true;
