@@ -71,8 +71,8 @@ Hammer-ons und Pull-offs („H“, „P“ über der Tab), Slides, Triolen- und 
 N-tolen-Klammern, Vorschlagnoten, Bendings („full“, „½“), Vibrato, Palm Mute (P.M.), Let Ring,
 Flageoletts, Dead Notes (x), Ghost Notes in Klammern und Akzente. Außerdem gezeichnet:
 Tremolopicking (Balken am Notenhals, auch an den Rhythmushälsen der Tab), Triller („tr“), Slap,
-Pop und Tap („S“, „P“, „T“), Einblenden, Ausblenden und Lautstärke-Swells (als Gabel) und die
-Ausschläge des Tremolohebels mit ihrer Größe („-full“) und Akkordnamen mit ihren
+Pop und Tap („S“, „P“, „T“), Einblenden, Ausblenden und Lautstärke-Swells (als Gabel), Crescendo- und Decrescendo-Gabeln unter dem
+System und die Ausschläge des Tremolohebels mit ihrer Größe („-full“) und Akkordnamen mit ihren
 Griffbrettdiagrammen über dem ersten System ([Akkorddiagramme](/de/how-to/chord-diagrams/)) und
 Liedtext unter dem System ([Liedtext](/de/how-to/lyrics/)). Noch nicht gezeichnet: Fermaten,
 breites Vibrato, Wah-Wah, Fingersatz und Rasgueado; Taktloft überspringt

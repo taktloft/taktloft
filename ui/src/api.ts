@@ -182,6 +182,8 @@ export interface BeatsJson {
   tremoloPicking: Tri<number>;
   stroke: Tri<string | null>;
   fade: Tri<string | null>;
+  /** "crescendo" or "decrescendo" (issue #136). */
+  hairpin: Tri<string | null>;
   slap: Tri<string | null>;
   grace: Tri<string | null>;
   whammy: Tri<CurvePreset | null>;
@@ -379,6 +381,7 @@ export interface Changes {
     tremoloPicking: number;
     stroke: string | null;
     fade: string | null;
+    hairpin: string | null;
     slap: string | null;
     grace: string | null;
     whammy: { kind: string; amount: number } | null;

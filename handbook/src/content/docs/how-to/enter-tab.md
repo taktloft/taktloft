@@ -121,6 +121,22 @@ Each beat steps from its own dynamic, so a crescendo you wrote stays one. The No
 **Dynamics** tiles set one dynamic for all of them. The stylesheet can
 [hide the dynamics](/how-to/stylesheet/#notation); they still play.
 
+### Crescendo and decrescendo
+
+A **hairpin** makes the music grow louder (crescendo, opening) or softer (decrescendo,
+closing) over several beats. Select the beats and click the **Crescendo** or **Decrescendo**
+tile under the Dynamics tiles; a click on the pressed tile takes the hairpin away. The hairpin
+leads to the dynamic of the beat after it: write *p* on its first beat and *f* on the beat after
+it for a crescendo from *p* to *f*. It is drawn under the staff next to the dynamics, and goes
+on over bar lines and line breaks.
+
+Playback follows it: each beat under the hairpin is a little louder (or softer) than the one
+before, and the beat after it plays at the target dynamic. A hairpin whose next dynamic doesn't
+go its way (a crescendo to the same or a softer dynamic, or with nothing after it) changes the
+loudness by one step, *mf* to *f* for example. Guitar Pro 6, 7 and 8 files bring their hairpins
+along (Guitar Pro 5 files have none). **Hide dynamics** in the stylesheet hides the hairpins
+too; they still play.
+
 ## Bars
 
 <kbd>Ctrl</kbd>+<kbd>Insert</kbd> inserts an empty bar before the cursor's bar, in all

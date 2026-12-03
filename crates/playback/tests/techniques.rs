@@ -2,13 +2,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! The guitar techniques as the playback compiler performs them (plan §12.2): trills,
-//! tremolo picking, harmonics, bends, the whammy bar, slides, vibrato and fades.
+//! tremolo picking, harmonics, bends, the whammy bar, slides, vibrato, fades and hairpins.
 
 use model::slide::{IN_FROM_BELOW, LEGATO, OUT_DOWN, SHIFT};
 use model::{
-    Bar, Beat, BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Harmonic, IdGen, Instrument,
-    InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue, Score, Staff,
-    Track, TripletFeel, Voice,
+    Bar, Beat, BeatMarks, Bend, Clef, Duration, Dynamic, Fade, Hairpin, Harmonic, IdGen,
+    Instrument, InstrumentKind, KeySignature, MasterBar, Note, NoteEffects, NotePitch, NoteValue,
+    Score, Staff, Track, TripletFeel, Voice,
 };
 use playback::{Part, Performance};
 use timing::TimeSignature;
@@ -44,24 +44,31 @@ fn beat(ids: &mut IdGen, value: NoteValue, marks: BeatMarks, notes: Vec<Note>) -
 /// One 4/4 bar at 120 quarters per minute (a quarter is half a second) of `beats`, on a
 /// standard-tuned six-string guitar.
 fn compile(beats: Vec<Beat>) -> Part {
+    compile_bars(vec![beats])
+}
+
+/// Like [`compile`], one 4/4 bar per entry of `bars`.
+fn compile_bars(bars: Vec<Vec<Beat>>) -> Part {
     let mut ids = IdGen::default();
     let score = Score {
-        master_bars: vec![MasterBar {
-            id: ids.next_id(),
-            time_signature: TimeSignature {
-                numerator: 4,
-                denominator: 4,
-            },
-            key_signature: KeySignature::default(),
-            repeat_start: false,
-            repeat_end: None,
-            alternate_endings: 0,
-            targets: Vec::new(),
-            jumps: Vec::new(),
-            triplet_feel: TripletFeel::None,
-            double_bar: false,
-            free_time: false,
-        }],
+        master_bars: (0..bars.len())
+            .map(|_| MasterBar {
+                id: ids.next_id(),
+                time_signature: TimeSignature {
+                    numerator: 4,
+                    denominator: 4,
+                },
+                key_signature: KeySignature::default(),
+                repeat_start: false,
+                repeat_end: None,
+                alternate_endings: 0,
+                targets: Vec::new(),
+                jumps: Vec::new(),
+                triplet_feel: TripletFeel::None,
+                double_bar: false,
+                free_time: false,
+            })
+            .collect(),
         tracks: vec![Track {
             drum_lanes: None,
             id: ids.next_id(),
@@ -80,10 +87,13 @@ fn compile(beats: Vec<Beat>) -> Part {
                 id: ids.next_id(),
                 tuning: vec![40, 45, 50, 55, 59, 64],
                 capo_fret: 0,
-                bars: vec![Bar {
-                    clef: Clef::Treble,
-                    voices: vec![Voice { slot: 0, beats }],
-                }],
+                bars: bars
+                    .into_iter()
+                    .map(|beats| Bar {
+                        clef: Clef::Treble,
+                        voices: vec![Voice { slot: 0, beats }],
+                    })
+                    .collect(),
                 regions: Vec::new(),
                 chords: Vec::new(),
             }],
@@ -450,4 +460,60 @@ fn a_whammy_dive_over_tremolo_picking_goes_on_through_the_repeats() {
         .collect();
     assert!(at_start.windows(2).all(|w| w[1] < w[0]), "{at_start:?}");
     assert!((at_start[4] + 1.0).abs() < 1e-6);
+}
+
+/// Quarter notes with these dynamics and hairpins.
+fn quarters(ids: &mut IdGen, marks: &[(Dynamic, Option<Hairpin>)]) -> Vec<Beat> {
+    marks
+        .iter()
+        .map(|&(dynamic, hairpin)| {
+            let n = note(ids, 0, 5, fx());
+            let marks = BeatMarks {
+                hairpin,
+                ..BeatMarks::default()
+            };
+            Beat {
+                dynamic,
+                ..beat(ids, NoteValue::Quarter, marks, vec![n])
+            }
+        })
+        .collect()
+}
+
+fn velocities(part: &Part) -> Vec<f32> {
+    part.notes
+        .iter()
+        .map(|n| (n.velocity * 1000.0).round() / 1000.0)
+        .collect()
+}
+
+#[test]
+fn a_crescendo_ramps_up_to_the_dynamic_after_it() {
+    let mut ids = IdGen::default();
+    let cresc = Some(Hairpin::Crescendo);
+    let beats = quarters(
+        &mut ids,
+        &[
+            (Dynamic::P, cresc),
+            (Dynamic::P, cresc),
+            (Dynamic::P, cresc),
+            (Dynamic::F, None),
+        ],
+    );
+    // p is 0.45, f 0.75: a third of the way at each beat.
+    assert_eq!(velocities(&compile(beats)), [0.45, 0.55, 0.65, 0.75]);
+}
+
+#[test]
+fn a_hairpin_goes_on_over_bar_lines_and_without_a_target_goes_one_step() {
+    let mut ids = IdGen::default();
+    let dim = Some(Hairpin::Decrescendo);
+    let mf = Dynamic::MF;
+    let first = quarters(&mut ids, &[(mf, None), (mf, None), (mf, dim), (mf, dim)]);
+    let second = quarters(&mut ids, &[(mf, dim), (mf, dim), (mf, None), (mf, None)]);
+    // mf (0.65) to mp (0.55) over four quarters; mf comes back after it.
+    assert_eq!(
+        velocities(&compile_bars(vec![first, second])),
+        [0.65, 0.65, 0.65, 0.625, 0.6, 0.575, 0.65, 0.65]
+    );
 }

@@ -12,8 +12,8 @@ use std::io::{Cursor, Write};
 
 use io_gp::{Error, import, import_gpif};
 use model::{
-    Clef, DirectionJump, DirectionTarget, Grace, Id, InstrumentKind, NotePitch, Score, Stroke,
-    StrokeDirection, StrokeKind, TripletFeel,
+    Clef, DirectionJump, DirectionTarget, Grace, Hairpin, Id, InstrumentKind, NotePitch, Score,
+    Stroke, StrokeDirection, StrokeKind, TripletFeel,
 };
 use timing::Rational;
 
@@ -118,7 +118,7 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Voice id="6"><Beats>5 6</Beats></Voice>
 </Voices>
 <Beats>
-<Beat id="0"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0</Notes>
+<Beat id="0"><Dynamic>F</Dynamic><Hairpin>Crescendo</Hairpin><Rhythm ref="0" /><Notes>0</Notes>
 <TransposedPitchStemOrientation>Upward</TransposedPitchStemOrientation>
 <Properties><Property name="PrimaryPickupVolume"><Float>0.5</Float></Property></Properties></Beat>
 <Beat id="1"><Dynamic>F</Dynamic><Rhythm ref="0" /><Notes>0 1</Notes><Whammy originValue="0" /><Wah>Open</Wah>
@@ -127,7 +127,7 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Beat id="2"><Dynamic>MF</Dynamic><GraceNotes>BeforeBeat</GraceNotes><Rhythm ref="1" /><Notes>0</Notes></Beat>
 <Beat id="3"><Dynamic>MF</Dynamic><Rhythm ref="2" /><Notes>1</Notes><Properties><Property name="PickStroke"><Direction>Up</Direction></Property></Properties></Beat>
 <Beat id="4"><Dynamic>MF</Dynamic><Rhythm ref="3" /></Beat>
-<Beat id="5"><Dynamic>PP</Dynamic><Rhythm ref="4" /><Notes>1</Notes></Beat>
+<Beat id="5"><Dynamic>PP</Dynamic><Hairpin>Decrescendo</Hairpin><Rhythm ref="4" /><Notes>1</Notes></Beat>
 <Beat id="6"><Dynamic>PP</Dynamic><Rhythm ref="0" /><Notes>2</Notes></Beat>
 <Beat id="7"><Dynamic>MF</Dynamic><Arpeggio>Up</Arpeggio><Rhythm ref="5" /><Notes>3 4</Notes></Beat>
 <Beat id="8"><Dynamic>MF</Dynamic><Rhythm ref="4" /></Beat>
@@ -322,6 +322,22 @@ fn shared_beats_and_notes_become_separate_objects() {
     }
     let unique: HashSet<Id> = ids.iter().copied().collect();
     assert_eq!(unique.len(), ids.len());
+}
+
+/// GP7/8 hairpins: `<Hairpin>Crescendo|Decrescendo</Hairpin>` on a beat (GP6 writes the same
+/// GPIF; Guitar Pro 5 files have none).
+#[test]
+fn hairpins() {
+    let score = fixture();
+    let hairpins = |track: usize, bar: usize| -> Vec<Option<Hairpin>> {
+        score.tracks[track].staves[0].bars[bar]
+            .beats()
+            .map(|b| b.marks.hairpin)
+            .collect()
+    };
+    let cresc = Some(Hairpin::Crescendo);
+    assert_eq!(hairpins(0, 0), vec![cresc, cresc, None, None]);
+    assert_eq!(hairpins(0, 2), vec![Some(Hairpin::Decrescendo), None]);
 }
 
 #[test]

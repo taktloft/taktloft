@@ -35,6 +35,7 @@ use crate::{Column, Layout, StaffKind, StaffLayout, timeline};
 mod chords;
 mod dynamics;
 mod form;
+mod hairpins;
 mod lyrics;
 pub(crate) mod marks;
 mod spanners;
@@ -1626,6 +1627,7 @@ impl<'a> Builder<'a, '_> {
         self.draw_techniques(x, width);
         self.draw_chords(x);
         self.draw_dynamics(x);
+        self.draw_hairpins(x);
         self.draw_lyrics(x, width);
         self.draw_bar_lines(x, width, header);
         if let Some(repeat_x) = header.repeat_x {

@@ -56,8 +56,10 @@ Von oben nach unten:
   Note kürzer oder länger.
 - **Stimme** 1 bis 4 und **Anschlag**: Plektrumanschlag, Strum (Brush) oder Arpeggio, jeweils
   ab oder auf, in der Partitur gezeigt ([Anschläge](/de/how-to/enter-tab/#anschläge)).
-- **Dynamik:** *ppp* bis *fff*, in der Partitur dort gezeigt, wo sie sich ändert
-  ([Dynamik](/de/how-to/enter-tab/#dynamik)).
+- **Dynamik:** *ppp* bis *fff*, in der Partitur dort gezeigt, wo sie sich ändert, und die
+  Gabeln **Crescendo** und **Decrescendo** über den gewählten Schlägen
+  ([Dynamik](/de/how-to/enter-tab/#dynamik),
+  [Crescendo und Decrescendo](/de/how-to/enter-tab/#crescendo-und-decrescendo)).
 - **Spieltechnik:** Palm Mute, Ausklingen, Dead Note, Ghost Note, Hammer-on oder Pull-off, Slide,
   Bending, Vibrato, Akzent, Flageolett und Tremolo-Picking. **Mehr…** öffnet die übrigen an Ort
   und Stelle: Tapping, Staccato, Tenuto, starker Akzent, künstliches und Pinch-Flageolett,

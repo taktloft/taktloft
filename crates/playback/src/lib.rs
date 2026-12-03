@@ -14,8 +14,8 @@
 //!    the order bars are played in: the *performance* timeline of plan §10.1.
 //! 2. [`tempo`] builds the tempo map on that timeline, with ramps.
 //! 3. [`compile`](Performance::compile) walks every track through the occurrences and
-//!    performs the notes: ties, triplet feel, grace notes, dynamics, accents, staccato, palm
-//!    mutes, dead and ghost notes, let ring. A staff with meter regions plays their local
+//!    performs the notes: ties, triplet feel, grace notes, dynamics and hairpins ([`hairpin`]),
+//!    accents, staccato, palm mutes, dead and ghost notes, let ring. A staff with meter regions plays their local
 //!    bars where they start ([`staff`]).
 //!
 //! Techniques: trills and tremolo picking become many notes ([`repeat`]), harmonics sound
@@ -34,6 +34,7 @@ mod compile;
 pub mod curve;
 pub mod drums;
 pub mod groove;
+mod hairpin;
 pub mod harmonic;
 pub mod repeat;
 pub mod staff;

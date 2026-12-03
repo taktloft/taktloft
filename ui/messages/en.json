@@ -660,6 +660,8 @@
   "cmdPanelSettings": "Show the settings and focus them; hide them if they have the focus",
   "paletteVoice": "Voice",
   "paletteDynamics": "Dynamics",
+  "paletteCrescendo": "Crescendo (louder towards the next dynamic)",
+  "paletteDecrescendo": "Decrescendo (softer towards the next dynamic)",
   "paletteTechnique": "Technique",
   "paletteBeat": "Beat",
   "palettePitch": "Pitch",

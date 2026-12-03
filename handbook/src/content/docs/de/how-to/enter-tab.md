@@ -128,6 +128,22 @@ bleibt also eines. Die Kacheln **Dynamik** im Reiter Note setzen für alle diese
 Stylesheet kann [die Dynamik ausblenden](/de/how-to/stylesheet/#notation); sie spielt
 trotzdem.
 
+### Crescendo und Decrescendo
+
+Eine **Gabel** (Hairpin) macht die Musik über mehrere Schläge lauter (Crescendo, sie öffnet
+sich) oder leiser (Decrescendo, sie schließt sich). Wähle die Schläge und klicke unter den
+Dynamik-Kacheln auf **Crescendo** oder **Decrescendo**; ein Klick auf die gedrückte Kachel nimmt
+die Gabel wieder weg. Die Gabel führt zur Dynamik des Schlags nach ihr: schreib *p* auf ihren
+ersten Schlag und *f* auf den Schlag danach, dann ist sie ein Crescendo von *p* zu *f*. Sie
+steht unter dem System neben der Dynamik und geht über Taktstriche und Zeilenumbrüche weiter.
+
+Die Wiedergabe folgt ihr: jeder Schlag unter der Gabel ist etwas lauter (oder leiser) als der
+vorige, und der Schlag nach ihr spielt in der Zieldynamik. Passt die nächste Dynamik nicht zur
+Richtung (ein Crescendo zur selben oder einer leiseren Dynamik, oder es kommt keine mehr),
+ändert die Gabel die Lautstärke um eine Stufe, zum Beispiel von *mf* zu *f*. Dateien aus Guitar
+Pro 6, 7 und 8 bringen ihre Gabeln mit (Dateien aus Guitar Pro 5 haben keine). **Dynamik
+ausblenden** im Stylesheet blendet auch die Gabeln aus; sie spielen trotzdem.
+
 ## Takte
 
 <kbd>Strg</kbd>+<kbd>Einfg</kbd> fügt vor dem Takt des Cursors einen leeren Takt ein, in allen

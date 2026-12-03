@@ -114,6 +114,8 @@ guitar sound and on every instrument that plays from the SoundFont:
   octaves, on the 4th or 9th two octaves and a major third. An artificial or tapped harmonic is
   an octave above the fretted note, a pinch harmonic an octave and a fifth.
 - **Fades** (fade in, fade out, volume swell) change the loudness over the beat.
+- **Hairpins** (crescendo, decrescendo) make each beat under them louder or softer, towards the
+  dynamic after them ([Crescendo and decrescendo](/how-to/enter-tab/#crescendo-and-decrescendo)).
 
 On the SoundFont, a bent note plays on its own channel of the instrument so that it doesn't
 bend the other notes of the track; a track with many bent notes at once may run out of free

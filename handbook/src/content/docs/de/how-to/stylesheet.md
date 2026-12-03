@@ -51,7 +51,7 @@ und im Druck.
 |---|---|---|
 | **Rhythmus in der Tabulatur unter Notenschrift ausblenden** | aus | Eine Tabulatur unter einem Fünfliniensystem zeigt nur die Bünde: keine Hälse, Balken, Fähnchen, Punkte oder Pausen (sie stehen in der Notenschrift darüber). Eine Spur, die nur als Tabulatur gezeigt wird, behält ihren Rhythmus. |
 | **Akkorddiagramme ausblenden** | aus | [Akkorde](/de/how-to/chord-diagrams/) zeigen nur ihren Namen. |
-| **Dynamik ausblenden** | aus | Kein *ppp* … *fff* unter den Systemen. Die [Dynamik](/de/how-to/enter-tab/#dynamik) spielt trotzdem. |
+| **Dynamik ausblenden** | aus | Kein *ppp* … *fff* und keine Gabeln unter den Systemen. Die [Dynamik](/de/how-to/enter-tab/#dynamik) spielt trotzdem. |
 | **Tempo ausblenden** | aus | Keine [Tempoangaben](/de/how-to/automation/#tempoangaben-in-der-partitur) (♩ = 120) über dem System. Das Tempo spielt trotzdem. |
 | **Taktnummern anzeigen** | an | Die Nummer über jedem Takt. |
 

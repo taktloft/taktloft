@@ -3,7 +3,7 @@
 
 // The Edit panel (issues #99 and #106): the tabs, the Note tab's tiles showing what the
 // selected notes have (pressed, mixed), More and Less in place, the stroke tiles and their
-// drawn marks (#140), the tab following the cursor, F2 and Shift+F1…F4, and the focus
+// drawn marks (#140), the hairpin tiles (#136), the tab following the cursor, F2 and Shift+F1…F4, and the focus
 // layout's More… popover. Needs `tools/devserver` with the
 // demo song (it edits the song: restart the devserver before other tests).
 //
@@ -154,6 +154,32 @@ check((await more.getAttribute("aria-expanded")) === "false", "Less… closes th
   check((await inspect()).beats.stroke === null, "a click on the pressed tile takes the stroke away");
   check((await counts())[0] === glyphs, "and its mark");
   for (let k = 0; k < 4; k++) {
+    await page.keyboard.press("Control+z");
+    await settle();
+  }
+}
+
+// ---- Hairpins (#136): over the selected beats, drawn under the staff -------------------------
+
+{
+  const quads = () => page.evaluate(() => window.taktloft.view.columns.get(0)?.quadCount ?? -1);
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await settle();
+  await page.evaluate(() => document.getElementById("score").focus());
+  await page.keyboard.press("Shift+ArrowRight");
+  await settle();
+  const before = await quads();
+  const label = "Crescendo (louder towards the next dynamic)";
+  await tile(label).click();
+  await settle();
+  check((await inspect()).beats.hairpin === "crescendo", "the Crescendo tile gives the selected beats a hairpin", (await inspect()).beats);
+  check(await shows(label, "true"), "and is pressed");
+  check((await quads()) === before + 2, "the score draws the hairpin (two lines)", { before, after: await quads() });
+  await tile(label).click();
+  await settle();
+  check((await inspect()).beats.hairpin === null, "a second click takes it away");
+  check((await quads()) === before, "and its lines");
+  for (let k = 0; k < 2; k++) {
     await page.keyboard.press("Control+z");
     await settle();
   }

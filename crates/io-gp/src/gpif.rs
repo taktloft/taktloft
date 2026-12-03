@@ -21,10 +21,10 @@ use std::str::FromStr;
 
 use model::{
     Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump, DirectionTarget,
-    DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Harmonic, Id, IdGen, Instrument,
-    InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch, NoteValue, Score,
-    Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange, Track, TripletFeel,
-    Tuplet, Voice,
+    DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Hairpin, Harmonic, Id, IdGen,
+    Instrument, InstrumentKind, KeySignature, MasterBar, Meta, Note, NoteEffects, NotePitch,
+    NoteValue, Score, Section, Slap, Staff, Stroke, StrokeDirection, StrokeKind, TempoChange,
+    Track, TripletFeel, Tuplet, Voice,
 };
 use roxmltree::{Document, Node};
 use timing::{Rational, TimeSignature};
@@ -494,6 +494,11 @@ impl Importer {
                     "FadeOut" => marks.fade = Some(Fade::Out),
                     "VolumeSwell" => marks.fade = Some(Fade::VolumeSwell),
                     other => self.skip(format!("Beat/Fadding {other}")),
+                },
+                "Hairpin" => match text(child) {
+                    "Crescendo" => marks.hairpin = Some(Hairpin::Crescendo),
+                    "Decrescendo" => marks.hairpin = Some(Hairpin::Decrescendo),
+                    other => self.skip(format!("Beat/Hairpin {other}")),
                 },
                 "Whammy" => {
                     let point = |offset: &str, value: &str| -> Result<(f32, f32)> {

@@ -660,6 +660,8 @@
   "cmdPanelSettings": "Die Einstellungen zeigen und fokussieren; ausblenden, wenn sie den Fokus haben",
   "paletteVoice": "Stimme",
   "paletteDynamics": "Dynamik",
+  "paletteCrescendo": "Crescendo (lauter zur nächsten Dynamik)",
+  "paletteDecrescendo": "Decrescendo (leiser zur nächsten Dynamik)",
   "paletteTechnique": "Spieltechnik",
   "paletteBeat": "Schlag",
   "palettePitch": "Tonhöhe",
