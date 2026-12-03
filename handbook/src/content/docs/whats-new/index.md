@@ -7,6 +7,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Drum grid: General MIDI numbers, double-click, notes without rests between.** Each lane's
+  name is followed by its General MIDI number in a lighter font (`Kick  36`), the number you
+  type in the tab; **Add lane…** shows the numbers too, finds a sound by its number and no
+  longer offers a number that already has a lane, and no two lanes show the same name and
+  number. A quick **double-click** on a tile sets or clears its hit at once. Hits now **last
+  until the next hit**: four kicks on the quarters are four quarter notes, not sixteenths with
+  rests between ([Enter drums](/how-to/enter-drums/)).
 - **Tempo marks in the score**, as in Guitar Pro: every tempo change is written above the
   system at its bar or beat (♩ = 120), with its text ("Moderate") and **accel.** or **rit.** for
   gradual changes. The text is imported from Guitar Pro 5 to 8 files and edited in the Bar tab;
