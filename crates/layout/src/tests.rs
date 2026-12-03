@@ -204,6 +204,102 @@ fn each_track_shows_its_own_notation() {
     assert!(layout.staves()[1].top > layout.staves()[0].bottom());
 }
 
+/// A piano's grand staff (issue #142): one brace in front of each system, and bar lines that
+/// run from the top line of the upper staff to the bottom line of the lower one. A guitar
+/// beside it keeps its own bar lines.
+#[test]
+fn a_grand_staff_has_a_brace_and_shared_bar_lines() {
+    let mut ids = IdGen::default();
+    let master_bars: Vec<MasterBar> = (0..12).map(|_| master_bar(&mut ids, ts(4, 4))).collect();
+    let quarter = |ids: &mut IdGen, midi: u8| {
+        bar((0..4)
+            .map(|_| beat(ids, NoteValue::Quarter, &[NotePitch::Pitched { midi }]))
+            .collect())
+    };
+    let upper: Vec<Bar> = (0..12).map(|_| quarter(&mut ids, 72)).collect();
+    let mut piano = track(&mut ids, InstrumentKind::Pitched, upper);
+    let mut lower = piano.staves[0].clone();
+    lower.id = ids.next_id();
+    lower.bars = (0..12)
+        .map(|_| Bar {
+            clef: Clef::Bass,
+            ..quarter(&mut ids, 48)
+        })
+        .collect();
+    piano.staves.push(lower);
+    let guitar = guitar_score(12).tracks.remove(0);
+    let score = Score {
+        master_bars,
+        tracks: vec![guitar, piano],
+        ..Score::default()
+    };
+    let mut layout = all_columns(&score);
+    let staves = layout.staves().to_vec();
+    assert_eq!(
+        staves.len(),
+        4,
+        "guitar standard and tab, piano upper and lower"
+    );
+    assert_eq!(layout.braces(), &[(2, 3)]);
+    assert_eq!(
+        staves.iter().map(|s| s.joined).collect::<Vec<_>>(),
+        [false, false, true, false]
+    );
+    let (top, bottom) = (staves[2].top, staves[3].bottom());
+    let bar_lines = |column: &crate::Column| -> Vec<(f32, f32)> {
+        column
+            .display
+            .quads
+            .iter()
+            .filter(|q| q.color == color::BAR_LINE && q.x1 == q.x2 && q.x1 >= 0.0)
+            .map(|q| (q.y1, q.y2))
+            .collect()
+    };
+    for index in [0, 5, 11] {
+        let lines = bar_lines(layout.column(index).unwrap());
+        assert!(lines.contains(&(top, staves[3].top)), "{index}: {lines:?}");
+        assert!(
+            lines.contains(&(staves[3].top, bottom)),
+            "{index}: {lines:?}"
+        );
+        assert!(lines.contains(&(staves[0].top, staves[0].bottom())));
+    }
+    // The brace: left of the first column, from the upper staff's top to the lower one's
+    // bottom; no other column has one.
+    let brace = |column: &crate::Column| -> Vec<crate::display::QuadItem> {
+        column
+            .display
+            .quads
+            .iter()
+            .filter(|q| q.x1 < 0.0 || q.x2 < 0.0)
+            .copied()
+            .collect()
+    };
+    let first = brace(layout.column(0).unwrap());
+    assert!(!first.is_empty());
+    let low = first
+        .iter()
+        .map(|q| q.y1.min(q.y2))
+        .fold(f32::MAX, f32::min);
+    let high = first
+        .iter()
+        .map(|q| q.y1.max(q.y2))
+        .fold(f32::MIN, f32::max);
+    assert!((low - top).abs() < 1e-3 && (high - bottom).abs() < 1e-3);
+    assert!(brace(layout.column(5).unwrap()).is_empty());
+
+    // The page view: every later system starts with a brace too.
+    layout.set_page(&score, 60.0);
+    let systems = layout.systems().to_vec();
+    assert!(systems.len() > 1);
+    let firsts: Vec<usize> = systems.iter().skip(1).map(|s| s.first).collect();
+    layout.ensure_start(&score, systems[1].first);
+    let start = layout.start_column(firsts[0]).unwrap();
+    assert!(!brace(start).is_empty());
+    let opening: Vec<(f32, f32)> = bar_lines(start);
+    assert!(opening.contains(&(top, staves[3].top)), "{opening:?}");
+}
+
 #[test]
 fn every_column_gets_a_width_items_and_targets() {
     let score = guitar_score(3);

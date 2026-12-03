@@ -57,6 +57,7 @@ mod entry;
 mod lyrics;
 mod paste;
 mod selection;
+mod staves;
 mod targets;
 #[cfg(test)]
 mod tests;
@@ -126,12 +127,15 @@ pub enum EditCode {
     /// Transposes the notes by `a` semitones, up (`b` = 0) or down (`b` = 1)
     /// (`transpose.rs`).
     Transpose = 31,
+    /// Moves the notes to the staff above (`b` = 0) or below (`b` = 1) of their track, the
+    /// other hand of a grand staff (`staves.rs`, issue #142).
+    MoveToStaff = 32,
 }
 
 impl EditCode {
     pub fn from_u8(code: u8) -> Option<EditCode> {
         use EditCode::*;
-        const ALL: [EditCode; 31] = [
+        const ALL: [EditCode; 32] = [
             SetFret,
             RemoveNote,
             Undo,
@@ -163,6 +167,7 @@ impl EditCode {
             PasteLyrics,
             ShiftString,
             Transpose,
+            MoveToStaff,
         ];
         usize::from(code)
             .checked_sub(1)
@@ -321,6 +326,12 @@ pub enum Problem {
     /// A track's staves can't be merged into one (issue #141): the detail is the bar (from
     /// 1) whose notes don't fit into four voices; empty when a staff has a meter of its own.
     CannotMerge = 29,
+    /// Notes were to move to the staff above or below, and their track has none there
+    /// (issue #142).
+    NoOtherStaff = 30,
+    /// Notes can't move to the other staff: the detail is the bar (from 1) where it has no
+    /// beat at their time and no free voice; empty when a staff has a meter of its own.
+    StaffHasNoRoom = 31,
 }
 
 /// What a command did.
@@ -383,6 +394,7 @@ pub(crate) fn perform(
             arranger::perform(doc, command)
         }
         ShiftString | Transpose => doc.group(|doc| transpose::perform(doc, command)),
+        MoveToStaff => doc.group(|doc| staves::perform(doc, command)),
     }
 }
 

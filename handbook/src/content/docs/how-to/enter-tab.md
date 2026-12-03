@@ -81,6 +81,21 @@ fret would be below 0 or above 30, or the string is taken), nothing changes and 
 why. Drum notes have no pitch and stay as they are. The Note tab's **Pitch** group has the same
 commands as tiles.
 
+## Move notes to the other staff
+
+A piano on a grand staff (Track tab, **Notation**) has two staves, joined by a brace and by
+their bar lines: usually the right hand above and the left hand below.
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd>
+move the note under the cursor (all notes of the beat if the cursor is on none of them) to the
+staff above or below, at the same time and with the same pitch; with a selection, every selected
+note, as one undo step. The cursor goes along.
+
+In the other staff, a note goes into the beat that starts at its time with the same note value
+(a rest, or a chord without that pitch), in its own voice if it can, else in another one. If
+there is none, it goes into an empty voice, which takes the rhythm of the note's voice as rests.
+If neither is possible, nothing changes and a message names the bar. A beat whose notes all
+moved away becomes a rest. Guitar Pro and Taktloft files keep the staff of every note.
+
 ## Effects
 
 Each effect key toggles the effect on the note under the cursor, or on every selected note:

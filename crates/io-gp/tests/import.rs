@@ -105,7 +105,7 @@ const FIXTURE: &str = r#"<?xml version="1.0" encoding="utf-8"?>
 <Bar id="6"><Clef>Neutral</Clef><Voices>5 -1 -1 -1</Voices></Bar>
 <Bar id="7"><Clef>G2</Clef><Voices>6 -1 -1 -1</Voices></Bar>
 <Bar id="8"><Clef>G2</Clef><Voices>-1 -1 -1 -1</Voices></Bar>
-<Bar id="9"><Clef>F4</Clef><Voices>-1 -1 -1 -1</Voices></Bar>
+<Bar id="9"><Clef>F4</Clef><Voices>1 -1 -1 -1</Voices></Bar>
 <Bar id="10"><Clef>Neutral</Clef><Voices>-1 -1 -1 -1</Voices></Bar>
 </Bars>
 <Voices>
@@ -287,6 +287,21 @@ fn every_staff_has_one_bar_per_master_bar() {
     assert!(piano.staves[0].bars[1].voices.is_empty());
     // A voice in the second slot keeps its slot number.
     assert_eq!(piano.staves[1].bars[1].voices[0].slot, 1);
+    // The notes of the lower staff stay on it (issue #142): bar 3 of the left hand plays
+    // the chord the right hand plays in bar 1, and the right hand rests.
+    let lower: Vec<NotePitch> = piano.staves[1].bars[2].voices[0].beats[0]
+        .notes
+        .iter()
+        .map(|n| n.pitch)
+        .collect();
+    assert_eq!(
+        lower,
+        [
+            NotePitch::Pitched { midi: 60 },
+            NotePitch::Pitched { midi: 51 }
+        ]
+    );
+    assert!(piano.staves[0].bars[2].voices.is_empty());
 }
 
 #[test]

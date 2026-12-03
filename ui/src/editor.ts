@@ -86,6 +86,7 @@ const CODES: Record<string, EditCode> = {
   Duplicate: EditCode.Duplicate,
   ShiftString: EditCode.ShiftString,
   Transpose: EditCode.Transpose,
+  MoveToStaff: EditCode.MoveToStaff,
 };
 
 /** The commands that work on the selected beats when there is a selection. */
@@ -107,6 +108,7 @@ const ON_SELECTION = new Set<EditCode>([
   EditCode.ClearSelection,
   EditCode.ShiftString,
   EditCode.Transpose,
+  EditCode.MoveToStaff,
 ]);
 
 /** What the user is told when a command did nothing (code of the engine's `Problem`). */
@@ -170,6 +172,10 @@ export function problemText(code: number, detail: string): string {
       return m.problemHitsCollide();
     case 29:
       return detail ? m.problemCannotMerge({ detail }) : m.problemCannotMergeMeter();
+    case 30:
+      return m.problemNoOtherStaff();
+    case 31:
+      return detail ? m.problemStaffHasNoRoom({ detail }) : m.problemStaffHasNoRoomMeter();
     default:
       return m.problemUnknown({ code: String(code) });
   }

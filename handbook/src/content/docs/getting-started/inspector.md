@@ -134,7 +134,10 @@ it); Taktloft remembers which ones are open.
   notation**, **Tab** or both (standard notation above the tab), as in Guitar Pro; the last one
   ticked can't be unticked. For a piano or another track without strings, **Staves**: **Single
   staff** or **Grand staff**. Grand staff adds a second, empty staff with a bass clef below the
-  first; Single staff moves the second staff's notes onto the first and removes it. Each
+  first, joined to it by a brace and by the bar lines (move notes between the two with
+  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>↓</kbd>:
+  [Move notes to the other staff](/how-to/enter-tab/#move-notes-to-the-other-staff)); Single
+  staff moves the second staff's notes onto the first and removes it. Each
   change is one undo step. Bar by bar, the second staff's notes join the first staff's beats
   when both have the same rhythm, else they get a voice of their own; if a bar has no voice
   left, Taktloft says which bar and changes nothing. Guitar Pro files bring each track's choice.

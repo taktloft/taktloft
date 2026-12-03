@@ -58,8 +58,9 @@ impl Builder<'_, '_> {
     /// thin line and dots right after an end repeat sign.
     pub(super) fn draw_repeat_start(&mut self, x: f32) {
         let shared = self.previous_ends_repeat() && self.index > 0;
-        for staff in self.cx.layout.staves.clone() {
-            let (top, bottom) = (staff.top, staff.bottom());
+        let layout = self.cx.layout;
+        for (k, staff) in layout.staves.iter().copied().enumerate() {
+            let (top, bottom) = (staff.top, layout.bar_line_bottom(k));
             let thin = if shared {
                 x + 0.4 + THIN_BAR / 2.0
             } else {
@@ -79,9 +80,16 @@ impl Builder<'_, '_> {
         }
     }
 
-    /// The end repeat sign of one staff, ending at `right`: dots, thin and thick line.
-    pub(super) fn draw_repeat_end(&mut self, staff: &StaffLayout, right: f32, role: u8) {
-        let (top, bottom) = (staff.top, staff.bottom());
+    /// The end repeat sign of one staff, ending at `right`: dots, thin and thick line (down
+    /// to `bottom`: the next staff of a grand staff).
+    pub(super) fn draw_repeat_end(
+        &mut self,
+        staff: &StaffLayout,
+        bottom: f32,
+        right: f32,
+        role: u8,
+    ) {
+        let top = staff.top;
         let thick = right - THICK_BAR / 2.0;
         let thin = right - THICK_BAR - 0.4 - THIN_BAR / 2.0;
         self.display.line(thin, top, thin, bottom, THIN_BAR, role);

@@ -144,7 +144,10 @@ oder drück <kbd>Eingabe</kbd> darauf); Taktloft merkt sich, welche offen sind.
   **Tabulatur** oder beides zeigt (die Notenschrift über der Tabulatur), wie in Guitar Pro; das
   letzte angehakte Kästchen lässt sich nicht abwählen. Beim Klavier und anderen Spuren ohne
   Saiten **Notensysteme**: **Ein System** oder **Klaviersystem**. Klaviersystem fügt unter dem
-  ersten ein zweites, leeres System mit Bassschlüssel hinzu; Ein System schiebt die Noten des
+  ersten ein zweites, leeres System mit Bassschlüssel hinzu, mit ihm durch eine geschweifte
+  Klammer und die Taktstriche verbunden (Noten zwischen beiden verschieben
+  <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>↑</kbd> und <kbd>↓</kbd>:
+  [Noten ins andere System legen](/de/how-to/enter-tab/#noten-ins-andere-system-legen)); Ein System schiebt die Noten des
   zweiten Systems ins erste und entfernt es. Jede Änderung ist ein Schritt für Rückgängig. Takt
   für Takt kommen die Noten des zweiten Systems zu den Schlägen des ersten, wenn beide denselben
   Rhythmus haben, sonst bekommen sie eine eigene Stimme; ist in einem Takt keine Stimme mehr

@@ -66,6 +66,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Transpose the notes down a semitone ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd> | Transpose the notes up an octave ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
 | <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page down</kbd> | Transpose the notes down an octave ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> | Move the notes to the staff above (a grand staff's other hand) ([More](/how-to/enter-tab/#move-notes-to-the-other-staff)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd> | Move the notes to the staff below (a grand staff's other hand) ([More](/how-to/enter-tab/#move-notes-to-the-other-staff)) |
 | <kbd>Ctrl</kbd>+<kbd>1</kbd> | Edit voice 1 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>2</kbd> | Edit voice 2 ([More](/how-to/enter-tab/#voices)) |
 | <kbd>Ctrl</kbd>+<kbd>3</kbd> | Edit voice 3 ([More](/how-to/enter-tab/#voices)) |
