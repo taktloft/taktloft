@@ -38,6 +38,7 @@ mod form;
 mod lyrics;
 pub(crate) mod marks;
 mod spanners;
+mod strokes;
 mod techniques;
 mod tempo;
 
@@ -838,6 +839,8 @@ impl<'a> Builder<'a, '_> {
         let mut right = 0.0f32;
         let mut stem = None;
         let (mut reach_top, mut reach_bottom);
+        // Where a brush or arpeggio arrow goes: from the highest note to the lowest.
+        let mut arrow_span = None;
 
         if heads.is_empty() {
             // A rest. Voices of a two-voice bar move their rests up and down.
@@ -905,6 +908,7 @@ impl<'a> Builder<'a, '_> {
             let lowest = all[all.len() - 1].position;
             reach_top = y_of(highest) - 0.5;
             reach_bottom = y_of(lowest) + 0.5;
+            arrow_span = Some((reach_top, reach_bottom));
             let ledger = |position: i32, display: &mut DisplayList| {
                 let y = y_of(position);
                 display.line(
@@ -1103,7 +1107,11 @@ impl<'a> Builder<'a, '_> {
                 reach_bottom = reach_bottom.max(centre + height / 2.0);
             }
         }
-        if !slot.graces.is_empty() && staff.kind == StaffKind::Standard {
+        let graces = !slot.graces.is_empty();
+        if let Some((from, to)) = arrow_span {
+            left = self.stroke_arrow(beat, left, from, to, color::INK);
+        }
+        if graces && staff.kind == StaffKind::Standard {
             left = self.standard_graces(slot_index, staff, left);
         }
         Shape {
@@ -1373,6 +1381,17 @@ impl<'a> Builder<'a, '_> {
                 }
             }
         }
+
+        // A brush or arpeggio arrow, from the highest string to the lowest.
+        let strings = self.frets[frets_start..]
+            .iter()
+            .fold(None, |span: Option<(f32, f32)>, f| {
+                Some(span.map_or((f.y, f.y), |(a, b)| (a.min(f.y), b.max(f.y))))
+            });
+        if let Some((from, to)) = strings {
+            left = self.stroke_arrow(beat, left, from - 0.6, to + 0.6, color::TAB_NUMBER);
+        }
+        let slot = &self.slots[slot_index];
 
         // Grace notes: small fret numbers before the beat.
         let mut x = left - 0.3;

@@ -158,14 +158,20 @@ const voices: Item[] = [1, 2, 3, 4].map(
   }),
 );
 
-const stroke = (direction: "down" | "up"): Pick<Item, "state" | "set"> => ({
-  state: (d) => tri(beats(d)?.stroke, (v) => v === direction || v === `arpeggio${direction === "down" ? "Down" : "Up"}`),
-  set: (on) => ({ beatEffects: { stroke: on ? direction : null } }),
+/** A stroke mark (issue #140): the inspection's name for it, set and taken away as one. */
+const stroke = (name: string): Pick<Item, "state" | "set"> => ({
+  state: (d) => tri(beats(d)?.stroke, (v) => v === name),
+  set: (on) => ({ beatEffects: { stroke: on ? name : null } }),
 });
 
+/** Pick strokes (down-bow and up-bow signs), brushes (strums) and arpeggios, down and up. */
 const strums: Item[] = [
-  { label: () => m.cmdStrokeDown(), text: () => m.paletteShortStrokeDown(), run: "strokeDown", span: 2, ...stroke("down") },
-  { label: () => m.cmdStrokeUp(), text: () => m.paletteShortStrokeUp(), run: "strokeUp", span: 2, ...stroke("up") },
+  { label: () => m.cmdStrokeDown(), glyph: "\uE610", run: "strokeDown", ...stroke("down") },
+  { label: () => m.cmdStrokeUp(), glyph: "\uE612", run: "strokeUp", ...stroke("up") },
+  { label: () => m.paletteBrushDown(), text: () => m.paletteShortStrokeDown(), run: () => undefined, ...stroke("brushDown") },
+  { label: () => m.paletteBrushUp(), text: () => m.paletteShortStrokeUp(), run: () => undefined, ...stroke("brushUp") },
+  { label: () => m.paletteArpeggioDown(), text: () => m.paletteShortArpeggioDown(), run: () => undefined, ...stroke("arpeggioDown") },
+  { label: () => m.paletteArpeggioUp(), text: () => m.paletteShortArpeggioUp(), run: () => undefined, ...stroke("arpeggioUp") },
 ];
 
 /** Soft to loud, in two rows of four. */

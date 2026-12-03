@@ -95,6 +95,24 @@ gewählten Noten den Effekt schon, entfernt die Taste ihn bei allen.
 Töne) und der Whammy Bar stehen in den [Details des Reiters Note](/de/getting-started/inspector/#bendings-und-whammy-bar);
 <kbd>Umschalt</kbd>+<kbd>B</kbd> öffnet den [Bending-Editor](/de/how-to/edit-bends/), der ein Bending Punkt für Punkt formt.
 
+## Anschläge
+
+Ein Schlag kann sagen, wie seine Saiten angeschlagen werden, wie in Guitar Pro. Du setzt das in
+der Gruppe **Anschlag** im Reiter Note, oder mit <kbd>D</kbd> und <kbd>U</kbd> für einen
+Plektrumanschlag:
+
+- **Abschlag** oder **Aufschlag** mit dem Plektrum (<kbd>D</kbd>, <kbd>U</kbd>): das
+  Abstrich-Zeichen (⊓) oder das Aufstrich-Zeichen (V) über der Tabulatur, oder über der
+  Notenschrift, wenn die Spur keine Tabulatur hat.
+- **Strum** (Brush) abwärts oder aufwärts: ein gerader Pfeil links vom Akkord, in der
+  Notenschrift und in der Tabulatur. Ein Strum von den tiefen zu den hohen Saiten (abwärts)
+  zeigt nach oben, zu den höheren Noten; einer zurück (aufwärts) nach unten. Ein hier gesetzter
+  Strum spielt im natürlichen Tempo eines Strums; einer aus Guitar Pro behält seine Länge.
+- **Arpeggio** abwärts oder aufwärts: ein gewellter Pfeil, der Akkord langsam gebrochen, Saite
+  für Saite.
+
+Ein Klick auf die gedrückte Kachel nimmt den Anschlag wieder weg. Pausen zeigen keinen Anschlag.
+
 ## Dynamik
 
 Jeder Schlag hat eine Dynamik, von *ppp* bis *fff*; ein neuer Song beginnt mit *mf*. Sie

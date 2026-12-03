@@ -1245,6 +1245,65 @@ fn whammy_presets_are_set_and_read_on_the_beat() {
     assert_eq!(inspect(&engine, target)["beats"]["whammy"], Value::Null);
 }
 
+#[test]
+fn pick_strokes_brushes_and_arpeggios_are_set_and_read_apart() {
+    use model::StrokeKind;
+    let mut engine = Engine::demo();
+    let target = bars_selection(&engine, 0, 0);
+    for name in [
+        "down",
+        "up",
+        "brushDown",
+        "brushUp",
+        "arpeggioDown",
+        "arpeggioUp",
+    ] {
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"beatEffects": {"stroke": name}}),
+        )
+        .unwrap();
+        assert_eq!(
+            inspect(&engine, target.clone())["beats"]["stroke"],
+            json!(name)
+        );
+    }
+    // A brush set here has no length of its own: it is strummed at the natural speed.
+    let first = |engine: &Engine| {
+        engine.document().score().tracks[0].staves[0].bars[0].voices[0].beats[0]
+            .stroke
+            .unwrap()
+    };
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"stroke": "brushDown"}}),
+    )
+    .unwrap();
+    assert_eq!(
+        first(&engine).kind,
+        StrokeKind::Brush {
+            length: Rational::ZERO
+        }
+    );
+    assert!(
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"beatEffects": {"stroke": "sideways"}}),
+        )
+        .is_err()
+    );
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"beatEffects": {"stroke": null}}),
+    )
+    .unwrap();
+    assert_eq!(inspect(&engine, target)["beats"]["stroke"], Value::Null);
+}
+
 // ---- Chords ---------------------------------------------------------------------------------
 
 /// A cursor on the beat `index` of voice 0 of bar `bar` of the first staff.

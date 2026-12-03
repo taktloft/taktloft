@@ -50,7 +50,8 @@ From top to bottom:
   and redo are in the toolbar.
 - **Note values:** whole to 64th, then dot, double dot, triplet, 5 and 7 tuplets, rest and tie.
   **−** and **+** beside the heading make the note shorter or longer.
-- **Voice** 1 to 4, and **Strum** down or up.
+- **Voice** 1 to 4, and **Strum**: pick stroke, strum (brush) or arpeggio, each down or up,
+  drawn in the score ([Strokes](/how-to/enter-tab/#strokes)).
 - **Dynamics:** *ppp* to *fff*, drawn in the score where they change
   ([Dynamics](/how-to/enter-tab/#dynamics)).
 - **Technique:** palm mute, let ring, dead note, ghost note, hammer-on or pull-off, slide, bend,

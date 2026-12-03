@@ -2,8 +2,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The Edit panel (issues #99 and #106): the tabs, the Note tab's tiles showing what the
-// selected notes have (pressed, mixed), More and Less in place, the tab following the cursor,
-// F2 and Shift+F1…F4, and the focus layout's More… popover. Needs `tools/devserver` with the
+// selected notes have (pressed, mixed), More and Less in place, the stroke tiles and their
+// drawn marks (#140), the tab following the cursor, F2 and Shift+F1…F4, and the focus
+// layout's More… popover. Needs `tools/devserver` with the
 // demo song (it edits the song: restart the devserver before other tests).
 //
 //   node scripts/editpanel.mjs [URL]
@@ -126,6 +127,37 @@ await page.keyboard.press("Control+z");
 await settle();
 await more.click();
 check((await more.getAttribute("aria-expanded")) === "false", "Less… closes them");
+
+// ---- Strokes (#140): pick strokes, brushes, arpeggios ---------------------------------------
+
+{
+  // The items of a column live on the GPU; their counts tell what the score draws.
+  const counts = () => page.evaluate(() => {
+    const c = window.taktloft.view.columns.get(0);
+    return c ? [c.glyphCount, c.quadCount] : [-1, -1];
+  });
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  await settle();
+  const [glyphs, quads] = await counts();
+  for (const [label, name] of [["Down-stroke", "down"], ["Strum (brush) up", "brushUp"], ["Arpeggio down", "arpeggioDown"]]) {
+    await tile(label).click();
+    await settle();
+    check((await inspect()).beats.stroke === name, `the ${label} tile sets the beat's stroke`, (await inspect()).beats.stroke);
+    check(await shows(label, "true"), `and is pressed`);
+    const [g, q] = await counts();
+    if (name === "down") check(g === glyphs + 1, "a pick stroke draws its sign", { glyphs, g });
+    // An arrow on the five-line staff and on the tab: two arrowheads and their lines.
+    else check(g === glyphs + 2 && q > quads + 1, `${label}: an arrow on both staves`, { glyphs, g, quads, q });
+  }
+  await tile("Arpeggio down").click();
+  await settle();
+  check((await inspect()).beats.stroke === null, "a click on the pressed tile takes the stroke away");
+  check((await counts())[0] === glyphs, "and its mark");
+  for (let k = 0; k < 4; k++) {
+    await page.keyboard.press("Control+z");
+    await settle();
+  }
+}
 
 // ---- Details: only what matters --------------------------------------------------------------
 

@@ -180,8 +180,10 @@ fn stroke_name(stroke: Option<Stroke>) -> Value {
         Some(s) => json!(match (s.direction, s.kind) {
             (StrokeDirection::Down, StrokeKind::Arpeggio) => "arpeggioDown",
             (StrokeDirection::Up, StrokeKind::Arpeggio) => "arpeggioUp",
-            (StrokeDirection::Down, _) => "down",
-            (StrokeDirection::Up, _) => "up",
+            (StrokeDirection::Down, StrokeKind::Brush { .. }) => "brushDown",
+            (StrokeDirection::Up, StrokeKind::Brush { .. }) => "brushUp",
+            (StrokeDirection::Down, StrokeKind::Pick) => "down",
+            (StrokeDirection::Up, StrokeKind::Pick) => "up",
         }),
     }
 }
@@ -554,6 +556,21 @@ fn apply_beat_fx(p: &mut BeatProperties, fx: &PartialBeatFx) -> Result<(), Error
                     "up" => (StrokeDirection::Up, StrokeKind::Pick),
                     "arpeggioDown" => (StrokeDirection::Down, StrokeKind::Arpeggio),
                     "arpeggioUp" => (StrokeDirection::Up, StrokeKind::Arpeggio),
+                    // A brush keeps its length when only its direction changes; a new one
+                    // has none, and is played at the natural speed of a strum.
+                    "brushDown" | "brushUp" => (
+                        if name == "brushDown" {
+                            StrokeDirection::Down
+                        } else {
+                            StrokeDirection::Up
+                        },
+                        match p.stroke.map(|s| s.kind) {
+                            Some(kind @ StrokeKind::Brush { .. }) => kind,
+                            _ => StrokeKind::Brush {
+                                length: Rational::ZERO,
+                            },
+                        },
+                    ),
                     other => return Err(Error::Request(format!("not a stroke: {other}"))),
                 };
                 Some(Stroke { direction, kind })

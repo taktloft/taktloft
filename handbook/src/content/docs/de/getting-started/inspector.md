@@ -54,7 +54,8 @@ Von oben nach unten:
 - **Notenwerte:** ganze bis Vierundsechzigstel, dann Punktierung, doppelte Punktierung, Triole,
   Quintole und Septole, Pause und Haltebogen. **−** und **+** neben der Überschrift machen die
   Note kürzer oder länger.
-- **Stimme** 1 bis 4 und **Anschlag** ab oder auf.
+- **Stimme** 1 bis 4 und **Anschlag**: Plektrumanschlag, Strum (Brush) oder Arpeggio, jeweils
+  ab oder auf, in der Partitur gezeigt ([Anschläge](/de/how-to/enter-tab/#anschläge)).
 - **Dynamik:** *ppp* bis *fff*, in der Partitur dort gezeigt, wo sie sich ändert
   ([Dynamik](/de/how-to/enter-tab/#dynamik)).
 - **Spieltechnik:** Palm Mute, Ausklingen, Dead Note, Ghost Note, Hammer-on oder Pull-off, Slide,

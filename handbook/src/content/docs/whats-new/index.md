@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Strokes in the score**, as in Guitar Pro: strums (brushes) and arpeggios are arrows left of
+  the chord, on the standard notation and the tab; pick strokes are down-bow and up-bow signs
+  above the tab. The Note tab's **Strum** group sets all six
+  ([Strokes](/how-to/enter-tab/#strokes)).
 - **Tempo marks in the score**, as in Guitar Pro: every tempo change is written above the
   system at its bar or beat (♩ = 120), with its text ("Moderate") and **accel.** or **rit.** for
   gradual changes. The text is imported from Guitar Pro 5 to 8 files and edited in the Bar tab;

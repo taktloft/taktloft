@@ -2,10 +2,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Marks of a whole beat: tremolo picking (slashes on the stem), and in the lanes above the
-//! staff trills, slap, pop and tap, fades (hairpins) and the whammy bar's curve.
+//! staff trills, slap, pop and tap, pick strokes (down-bow and up-bow signs), fades
+//! (hairpins) and the whammy bar's curve.
 
 use model::{Beat, Fade, Note, Slap};
 
+use super::strokes::{PICK_SIZE, pick_glyph};
 use super::techniques::Moment;
 use super::{Builder, MUSIC};
 use crate::display::color;
@@ -47,14 +49,15 @@ pub(super) fn has_trill(note: &Note) -> bool {
 /// A label (text or glyph) in a lane.
 enum Label {
     Text(&'static str),
-    Trill,
+    /// A music glyph, and its size.
+    Glyph(Smufl, f32),
 }
 
 impl Label {
     fn width(&self) -> f32 {
         match self {
             Label::Text(text) => text_width(text) * LANE_TEXT,
-            Label::Trill => GlyphId::from(Smufl::OrnamentTrill).width() * TRILL_SIZE,
+            Label::Glyph(glyph, size) => GlyphId::from(*glyph).width() * size,
         }
     }
 }
@@ -79,7 +82,10 @@ impl Builder<'_, '_> {
         let mut labels: Vec<(f32, Label)> = Vec::new();
         for moment in moments {
             if moment.beats.iter().flat_map(|b| &b.notes).any(has_trill) {
-                labels.push((moment.x, Label::Trill));
+                labels.push((moment.x, Label::Glyph(Smufl::OrnamentTrill, TRILL_SIZE)));
+            }
+            if let Some(glyph) = moment.beats.iter().find_map(|b| pick_glyph(b)) {
+                labels.push((moment.x, Label::Glyph(glyph, PICK_SIZE)));
             }
             if let Some(text) = moment.beats.iter().find_map(|b| slap_text(b)) {
                 labels.push((moment.x, Label::Text(text)));
@@ -93,16 +99,11 @@ impl Builder<'_, '_> {
                     self.display
                         .text(text, left, baseline, LANE_TEXT, color::INK);
                 }
-                Label::Trill => {
-                    let glyph = GlyphId::from(Smufl::OrnamentTrill);
+                Label::Glyph(glyph, size) => {
+                    let glyph = GlyphId::from(*glyph);
                     let bbox = glyph.metrics().bbox;
-                    self.display.glyph(
-                        glyph,
-                        left - bbox[0] * TRILL_SIZE,
-                        baseline,
-                        TRILL_SIZE,
-                        color::INK,
-                    );
+                    self.display
+                        .glyph(glyph, left - bbox[0] * size, baseline, *size, color::INK);
                 }
             }
         }
