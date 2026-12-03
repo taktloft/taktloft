@@ -586,7 +586,7 @@ await page.waitForTimeout(300);
   await page.waitForFunction(() => document.querySelector('.drumgrid-ruler[data-bar="3"] .drumgrid-tri-bracket') === null, null, { timeout: 5000 }).catch(() => {});
   const note = page.locator(".drumgrid-note");
   check("T switches it back to straight", (await bracket.count()) === 0 && (await tiles('[data-triplet="true"]').count()) === 0);
-  check("a note says that hits moved", (await note.count()) === 1 && /2 hits moved to the nearest straight step/.test(await note.textContent()), await note.allTextContents());
+  check("a note says that hits moved", (await note.count()) === 1 && /Hits moved to the nearest straight step: 2\./.test(await note.textContent()), await note.allTextContents());
   const g = await bar4();
   const snarePiece = Number(snareLane.slice(1));
   const snares = g.hits.filter((h) => h.piece === snarePiece && h.at[0] / h.at[1] >= 0.5 && h.at[0] / h.at[1] < 0.75).map((h) => h.at.join("/"));
