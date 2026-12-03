@@ -342,6 +342,10 @@ impl Engine {
             }),
         );
         out.insert(
+            "stylesheet".into(),
+            crate::stylesheet::stylesheet_json(&score.stylesheet),
+        );
+        out.insert(
             "track".into(),
             track_of(score, cursor.staff).map_or(Value::Null, |(i, t)| track_json(score, i, t)),
         );
@@ -1186,6 +1190,11 @@ fn plan(
                 });
             }
         }
+    }
+
+    // The stylesheet.
+    if let Some(change) = &ch.stylesheet {
+        ops.extend(crate::stylesheet::change_ops(&score.stylesheet, change)?);
     }
 
     // The track list.

@@ -21,7 +21,7 @@ The tabs at the top split the panel by level:
 | **Note** | The note values, voice, strum, dynamic and techniques of the selected notes, and their details | <kbd>Shift</kbd>+<kbd>F1</kbd> |
 | **Bar** | Inserting, deleting and duplicating bars, the time and key signature, tempo, section, repeats and jumps | <kbd>Shift</kbd>+<kbd>F2</kbd> |
 | **Track** | The chosen track's name, colour, level, sound, effects and tuning | <kbd>Shift</kbd>+<kbd>F3</kbd> |
-| **Song** | The song's information, its tracks, adding a track, the master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
+| **Song** | The song's information, its stylesheet, its tracks, adding a track, the master effects | <kbd>Shift</kbd>+<kbd>F4</kbd> |
 
 These keys show the tab and leave the focus where it is, so you can keep typing in the score.
 <kbd>F2</kbd> shows the **Note** tab and puts the focus in it; press it again there to hide the
@@ -134,6 +134,8 @@ it); Taktloft remembers which ones are open.
 
 - **Information:** the song's title, subtitle, artist, album, copyright and who tabbed it. Edit
   a field and press <kbd>Enter</kbd> or leave it; each change is one undo step.
+- **Stylesheet** (folded): paper, margins, staff size, header and footer, and the notation
+  switches, with your own default ([The stylesheet](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks. Click a track to show only that track; <kbd>Ctrl</kbd>+click
   and <kbd>Shift</kbd>+click add more. See [Choose which tracks to
   show](/getting-started/first-song/#choose-which-tracks-to-show). The track you click is also

@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **A stylesheet per song**, as in Guitar Pro: paper, margins, staff size, header and footer
+  with fields like `%TITLE%` and `%PAGE%`, and notation switches: hide the rhythm in tab under
+  standard notation, hide chord diagrams, show bar numbers. It is saved with the song; **Save
+  as my default** gives it to every new song. It is in the Edit panel's Song tab
+  ([The stylesheet](/how-to/stylesheet/)).
 - **A layout closer to Guitar Pro.** The Edit panel is on the left, the track overview along
   the bottom with the mixer as its second tab. The interface and the score start a little
   smaller: what was 90 % is now the interface's 100 % and what was 80 % is now the score's

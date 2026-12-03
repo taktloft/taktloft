@@ -143,7 +143,7 @@ export function Row(props: { label: string; children: JSX.Element }) {
   );
 }
 
-function TextField(props: { label: string; value: string; onCommit: (value: string) => void }) {
+export function TextField(props: { label: string; value: string; onCommit: (value: string) => void }) {
   return (
     <Row label={props.label}>
       <input

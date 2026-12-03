@@ -147,6 +147,7 @@ pub fn score() -> Score {
         ramp_to_next: false,
     };
     Score {
+        stylesheet: Default::default(),
         mixer: Default::default(),
         automation: Vec::new(),
         meta: Meta {
@@ -201,6 +202,7 @@ pub fn blank(track: &str) -> Score {
         ramp_to_next: false,
     };
     Score {
+        stylesheet: Default::default(),
         mixer: Default::default(),
         automation: Vec::new(),
         meta: Meta::default(),

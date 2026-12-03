@@ -45,6 +45,7 @@ mod merge;
 mod mixer;
 mod ops;
 mod schema;
+mod style;
 
 pub use merge::Override;
 use ops::Action;
@@ -118,6 +119,8 @@ pub enum Change {
     Meta,
     /// The mixer, the plugin inserts or the sound choices changed. Nothing in the layout.
     Mixer,
+    /// The stylesheet changed.
+    Style,
     /// Tuning, capo, meter regions or chords of a staff changed.
     Staff {
         staff: Id,
@@ -141,6 +144,7 @@ enum Dirty {
     Automation,
     Meta,
     Mixer,
+    Style,
     StaffProperties(Id),
     Regions(Id),
     Chords(Id),
@@ -542,6 +546,10 @@ impl Document {
                     self.score.mixer = mixer::read_mixer(&self.store);
                     self.changes.push(Change::Mixer);
                 }
+                Dirty::Style => {
+                    self.score.stylesheet = style::read_stylesheet(&self.store);
+                    self.changes.push(Change::Style);
+                }
                 Dirty::StaffProperties(staff) => {
                     let (tuning, capo_fret) = schema::read_staff_properties(&self.store, staff)?;
                     if let Some(target) = self.staff_mut(staff) {
@@ -783,6 +791,7 @@ fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
         // The format level is read when a document is opened and written by `perform`.
         schema::Container::Format => {}
         schema::Container::Mixer => dirty.push(Dirty::Mixer),
+        schema::Container::Style => dirty.push(Dirty::Style),
         schema::Container::Track(track) => dirty.push(Dirty::Track(track)),
         schema::Container::Voice { staff, bar, voice } => {
             dirty.push(Dirty::Voice { staff, bar, voice });

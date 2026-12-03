@@ -38,7 +38,7 @@
 use std::collections::HashMap;
 use std::ops::Range;
 
-use model::{Bar, Id, InstrumentKind, Score, TimelineBar};
+use model::{Bar, Id, InstrumentKind, Score, Switch, TimelineBar};
 use timing::Rational;
 
 mod column;
@@ -153,6 +153,9 @@ pub struct Column {
 #[derive(Clone, Debug)]
 pub struct Layout {
     options: Options,
+    /// The song's notation switches (its stylesheet), as they were when the layout was
+    /// made: a change of the stylesheet makes a new layout.
+    style: model::Stylesheet,
     model_staves: Vec<ModelStaff>,
     staves: Vec<StaffLayout>,
     /// Per drawn staff: its technique lanes.
@@ -227,6 +230,8 @@ const ABOVE_TAB: f32 = 0.8;
 const BELOW_STANDARD: f32 = 7.5;
 /// Below a tab staff: the rhythm.
 const BELOW_TAB: f32 = 6.0;
+/// Below a tab staff without rhythm (the stylesheet hides it under standard notation).
+const BELOW_TAB_PLAIN: f32 = 2.5;
 const BETWEEN_TRACKS: f32 = 1.5;
 /// Room kept beyond the furthest notehead of a staff: its ledger lines' ends and marks.
 const REACH_MARGIN: f32 = 1.5;
@@ -436,7 +441,10 @@ fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> {
         }
         for staff in &track.staves {
             if !staff.chords.is_empty() {
-                let shows = |chord: &model::Chord| chord.show_diagram && chord.diagram.has_shape();
+                let diagrams = !score.stylesheet.switch(Switch::HideChordDiagrams);
+                let shows = |chord: &model::Chord| {
+                    diagrams && chord.show_diagram && chord.diagram.has_shape()
+                };
                 let any_diagram = staff.chords.iter().any(shows);
                 let any_fingering = staff
                     .chords
@@ -693,7 +701,9 @@ impl Layout {
                         line_spacing: TAB_LINE_SPACING,
                     };
                     reach_up.push(chord_band.take().unwrap_or(y));
-                    y = tab.bottom() + BELOW_TAB;
+                    let rhythm =
+                        entry.standard.is_none() || !score.stylesheet.switch(Switch::HideTabRhythm);
+                    y = tab.bottom() + if rhythm { BELOW_TAB } else { BELOW_TAB_PLAIN };
                     let mut staff_lanes = staff_lanes;
                     staff_lanes.chord_name = chord_lanes.chord_name.take();
                     staff_lanes.chord_diagram = chord_lanes.chord_diagram.take();
@@ -794,6 +804,7 @@ impl Layout {
         }
         Layout {
             options,
+            style: score.stylesheet.clone(),
             model_staves,
             staves,
             lanes,
@@ -1220,6 +1231,26 @@ impl Layout {
 
     /// Whether tied notes are shown in tab only at the start of a bar (standard notation
     /// shows the ties) or always.
+    /// Whether the tab staff of model staff `model` draws its rhythm: always, unless the
+    /// stylesheet hides it and the staff shows standard notation above the tab.
+    pub(crate) fn tab_rhythm(&self, model: usize) -> bool {
+        !self.style.switch(Switch::HideTabRhythm)
+            || self
+                .model_staves
+                .get(model)
+                .is_none_or(|s| s.standard.is_none())
+    }
+
+    /// Whether chords may show their fretboard diagram (the stylesheet can hide them).
+    pub(crate) fn chord_diagrams(&self) -> bool {
+        !self.style.switch(Switch::HideChordDiagrams)
+    }
+
+    /// Whether bar numbers are drawn (a stylesheet switch).
+    pub(crate) fn bar_numbers(&self) -> bool {
+        self.style.switch(Switch::BarNumbers)
+    }
+
     pub(crate) fn standard_with_tab(&self) -> bool {
         self.options.standard_with_tab
     }

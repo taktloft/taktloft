@@ -1235,8 +1235,13 @@ impl<'a> Builder<'a, '_> {
         // notation they are always shown.
         let show_tied = slot.first_in_bar || !self.cx.layout.standard_with_tab();
         let line_of = |string: u8| lines - 1 - i32::from(string).min(lines - 1);
+        // The stylesheet can hide the rhythm (stems, beams, flags, dots, rests) of a tab staff
+        // under standard notation.
+        let rhythm = self.cx.layout.tab_rhythm(usize::from(staff.model));
 
-        if beat.is_rest() {
+        if beat.is_rest() && !rhythm {
+            // Nothing: the rest is in the standard notation above.
+        } else if beat.is_rest() {
             let glyph = rest_glyph(value);
             let width = GlyphId::from(glyph).width() * TAB_REST;
             let y = staff.middle()
@@ -1326,7 +1331,7 @@ impl<'a> Builder<'a, '_> {
                     right = right.max(half + 0.2 + SLIDE_LENGTH);
                 }
             }
-            if slot.voice_index == 0 && has_stem(value) {
+            if rhythm && slot.voice_index == 0 && has_stem(value) {
                 let bottom = staff.bottom();
                 let start = bottom
                     + if value == model::NoteValue::Half {
@@ -1356,7 +1361,7 @@ impl<'a> Builder<'a, '_> {
                     tab: true,
                 });
             }
-            if slot.voice_index == 0 {
+            if rhythm && slot.voice_index == 0 {
                 for dot in 0..beat.duration.dots {
                     let x = 0.35 + f32::from(dot) * 0.45;
                     let y = staff.bottom() + TAB_STEM_END - 0.5;
@@ -1930,14 +1935,16 @@ impl<'a> Builder<'a, '_> {
         // Bar number and section name above the first staff.
         let lanes = layout.system_lanes();
         if !layout.staves.is_empty() {
-            let number = (self.index + 1).to_string();
-            self.display.text(
-                &number,
-                0.3,
-                lanes.bar_number,
-                BAR_NUMBER_SIZE,
-                color::BAR_NUMBER,
-            );
+            if layout.bar_numbers() {
+                let number = (self.index + 1).to_string();
+                self.display.text(
+                    &number,
+                    0.3,
+                    lanes.bar_number,
+                    BAR_NUMBER_SIZE,
+                    color::BAR_NUMBER,
+                );
+            }
             if let Some(section) = score.sections.iter().find(|s| s.first_bar == self.index) {
                 let label = match (section.letter.is_empty(), section.name.is_empty()) {
                     (false, false) => format!("{} {}", section.letter, section.name),

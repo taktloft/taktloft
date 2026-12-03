@@ -11,8 +11,8 @@ use document::{
     Change, Document, Error, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty,
 };
 use model::{
-    Beat, BeatMarks, Clef, Dynamic, Fade, Id, MasterBarProperties, MetaField, NoteEffects,
-    NotePitch, NoteValue, Score, Tempo, TripletFeel,
+    Align, Beat, BeatMarks, Clef, Dynamic, Fade, Id, MasterBarProperties, MetaField, NoteEffects,
+    NotePitch, NoteValue, Score, StyleField, StyleValue, Switch, Tempo, TripletFeel,
 };
 use timing::Rational;
 
@@ -385,6 +385,49 @@ fn tempo_changes_and_song_information() {
         },
     );
     assert_eq!(d.score().meta.title, "");
+    assert_read_model_is_current(&d);
+}
+
+#[test]
+fn stylesheet_settings() {
+    let mut d = document();
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::SetStyle {
+            field: StyleField::Switch(Switch::HideTabRhythm),
+            value: Some(StyleValue::Bool(true)),
+        },
+    );
+    assert_eq!(changes, vec![Change::Style]);
+    assert!(score.stylesheet.switch(Switch::HideTabRhythm));
+    let (_, score) = round_trip(
+        &mut d,
+        Op::SetStyle {
+            field: StyleField::Footer(Align::Right),
+            value: Some(StyleValue::Text("%TITLE%".into())),
+        },
+    );
+    assert_eq!(score.stylesheet.footer[2], "%TITLE%");
+    // `None` is the default again.
+    round_trip(
+        &mut d,
+        Op::SetStyle {
+            field: StyleField::Switch(Switch::HideTabRhythm),
+            value: None,
+        },
+    );
+    assert!(!d.score().stylesheet.switch(Switch::HideTabRhythm));
+    // A value that doesn't suit the field is refused.
+    assert!(
+        d.apply(Op::SetStyle {
+            field: StyleField::StaffSize,
+            value: Some(StyleValue::Number(50.0)),
+        })
+        .is_err()
+    );
+    // It is saved with the song.
+    let opened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score().stylesheet, d.score().stylesheet);
     assert_read_model_is_current(&d);
 }
 

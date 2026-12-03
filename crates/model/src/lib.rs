@@ -13,7 +13,7 @@
 //!
 //! ```text
 //! Score
-//! ├─ meta, sections, tempo changes, automation lanes (volume, pan)
+//! ├─ meta, sections, tempo changes, automation lanes (volume, pan), stylesheet
 //! ├─ master_bars        shared by all tracks: time and key signature, repeats, endings
 //! └─ tracks
 //!    └─ staves          a piano has two; tuning and capo are per staff
@@ -41,6 +41,7 @@ mod chord;
 mod groove;
 mod lyrics;
 mod meter;
+mod stylesheet;
 
 pub use automation::{
     AutomationLane, AutomationPoint, AutomationTarget, CurveShape, EXPONENTIAL_STEEPNESS,
@@ -53,6 +54,10 @@ pub use chord::{
 pub use groove::{Groove, GrooveTemplate, SwingGrid, TemplateStep, TemplateTable};
 pub use lyrics::{MAX_LYRIC_LINES, apply_lyrics_text, lyric_line, set_lyric_line, split_lyrics};
 pub use meter::{LocalBar, MeterRegion, RegionProblem, TimelineBar};
+pub use stylesheet::{
+    Align, MAX_LINE_CHARS, MAX_MARGIN_MM, Paper, STAFF_SIZE_MM, StyleField, StyleValue, Stylesheet,
+    Switch, TEXT_FIELDS, fill_in,
+};
 
 /// Stable identity of an object in the score (plan §9, rule 1), unique across all replicas of
 /// a document.
@@ -128,6 +133,8 @@ pub struct Score {
     pub tracks: Vec<Track>,
     /// What the song says about how it sounds: mixer, plugin inserts, sound choices.
     pub mixer: Mixer,
+    /// How it looks on paper and which notation it shows (module `stylesheet`).
+    pub stylesheet: Stylesheet,
 }
 
 /// One mixer channel: a track's, or the master's (where only `volume_db` counts).

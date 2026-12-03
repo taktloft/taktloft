@@ -495,6 +495,12 @@ visible ones drawn; colour roles, so themes switch without layout; binary messag
 one column per master bar) and a continuous page view (greedy breaking, justified systems).
 A column is laid out again in 0.06–0.23 ms, so no bar cache is needed yet.
 
+**Stylesheet** (#145): one per song, in the document's `style` map, one entry per setting (last
+writer wins per setting; unknown keys are kept and skipped, so new settings need no format
+level). Notation switches are `model::Switch` variants that the layout asks; a stylesheet change
+lays the song out again. The user's default is a UI preference (localStorage) that new songs
+start with; songs that are opened keep their own.
+
 ---
 
 ## 12. Audio engine and sound generation
