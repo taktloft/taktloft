@@ -466,11 +466,22 @@ fn tracks_can_be_added_removed_moved_and_changed() {
             midi_program: 33,
             ..d_instrument()
         }),
-        TrackProperty::DrumLanes(Some(vec![
+        // A setup from before the groups (issue #317): lanes only.
+        TrackProperty::DrumLanes(Some(model::DrumLanes::of(vec![
             model::DrumLane::Piece(3),
             model::DrumLane::Sound(47),
             model::DrumLane::Piece(0),
-        ])),
+        ]))),
+        // With collapsed groups (issue #338), then without them again.
+        TrackProperty::DrumLanes(Some(model::DrumLanes {
+            lanes: vec![model::DrumLane::Piece(0), model::DrumLane::Piece(3)],
+            collapsed: vec![model::DrumGroup::Toms, model::DrumGroup::Crash],
+        })),
+        TrackProperty::DrumLanes(Some(model::DrumLanes::of(vec![model::DrumLane::Piece(0)]))),
+        TrackProperty::DrumLanes(Some(model::DrumLanes {
+            lanes: vec![model::DrumLane::Piece(0)],
+            collapsed: vec![model::DrumGroup::Percussion],
+        })),
         TrackProperty::DrumLanes(None),
     ] {
         round_trip(

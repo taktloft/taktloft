@@ -9,8 +9,8 @@ use std::time::Instant;
 
 use document::{BeatRef, NoteRef, Op, TrackProperty, VoiceRef};
 use model::{
-    Beat, BeatProperties, DrumLane, Duration, Dynamic, Id, Note, NoteEffects, NotePitch, Score,
-    Tuplet, articulation,
+    Beat, BeatProperties, DrumGroup, DrumLane, DrumLanes, Duration, Dynamic, Id, Note, NoteEffects,
+    NotePitch, Score, Tuplet, articulation,
 };
 use serde_json::{Value, json};
 use timing::Rational;
@@ -44,6 +44,19 @@ pub(crate) fn parse_lanes(
             return Err(Error::Request("a drum sound has one lane".into()));
         }
         out.push(parsed);
+    }
+    Ok(out)
+}
+
+/// Checks the names of collapsed drum groups (issue #338): each a group, each once (in order).
+pub(crate) fn parse_groups(names: &[String]) -> Result<Vec<DrumGroup>, Error> {
+    let mut out = Vec::with_capacity(names.len());
+    for name in names {
+        let group = DrumGroup::from_name(name)
+            .ok_or_else(|| Error::Request(format!("no drum group {name:?}")))?;
+        if !out.contains(&group) {
+            out.push(group);
+        }
     }
     Ok(out)
 }
@@ -332,7 +345,13 @@ impl Engine {
             .iter()
             .enumerate()
             .map(|(k, p)| {
-                json!({"index": k, "name": p.name, "midi": p.midi_note, "line": p.staff_line})
+                json!({
+                    "index": k,
+                    "name": p.name,
+                    "midi": p.midi_note,
+                    "line": p.staff_line,
+                    "group": DrumGroup::of(p.midi_note, &p.name).name(),
+                })
             })
             .collect();
         let more: Vec<Value> = model::drums::gm_kit()
@@ -344,16 +363,33 @@ impl Engine {
                     .iter()
                     .any(|p| p.midi_note == gm.midi_note)
             })
-            .map(|p| json!({"name": p.name, "midi": p.midi_note, "line": p.staff_line}))
+            .map(|p| {
+                json!({
+                    "name": p.name,
+                    "midi": p.midi_note,
+                    "line": p.staff_line,
+                    "group": DrumGroup::of(p.midi_note, &p.name).name(),
+                })
+            })
             .collect();
-        let lanes = track
+        let lanes = track.drum_lanes.as_ref().map(|lanes| {
+            lanes
+                .lanes
+                .iter()
+                .copied()
+                .map(lane_json)
+                .collect::<Vec<_>>()
+        });
+        let collapsed: Vec<&str> = track
             .drum_lanes
             .as_ref()
-            .map(|lanes| lanes.iter().copied().map(lane_json).collect::<Vec<_>>());
+            .map(|lanes| lanes.collapsed.iter().map(|g| g.name()).collect())
+            .unwrap_or_default();
         Ok(json!({
             "pieces": pieces,
             "more": more,
             "lanes": lanes,
+            "collapsed": collapsed,
             "bars": bars,
             "beats": beat_list,
             "hits": hits,
@@ -440,15 +476,7 @@ impl Engine {
                     .iter()
                     .find(|t| t.id == track_id)
                     .and_then(|t| t.drum_lanes.clone())
-                    .map(|lanes| {
-                        lanes
-                            .into_iter()
-                            .map(|lane| match lane {
-                                DrumLane::Sound(m) if m == midi => DrumLane::Piece(index as u16),
-                                other => other,
-                            })
-                            .collect::<Vec<_>>()
-                    });
+                    .map(|lanes| sound_becomes_piece(lanes, midi, index as u16));
                 Some((instrument, index, lanes))
             }
         };
@@ -615,6 +643,16 @@ impl Engine {
     }
 }
 
+/// A saved lane for the General MIDI sound `midi` becomes the lane of kit piece `index`.
+fn sound_becomes_piece(mut lanes: DrumLanes, midi: u8, index: u16) -> DrumLanes {
+    for lane in &mut lanes.lanes {
+        if *lane == DrumLane::Sound(midi) {
+            *lane = DrumLane::Piece(index);
+        }
+    }
+    lanes
+}
+
 /// Adds the General MIDI sound `midi` to a track's kit as piece `index` (its next one), and
 /// turns a saved lane for the sound into the piece's lane.
 fn add_sound(
@@ -632,15 +670,10 @@ fn add_sound(
     };
     let mut instrument = track.instrument.clone();
     instrument.drum_pieces.push(gm);
-    let lanes = track.drum_lanes.clone().map(|lanes| {
-        lanes
-            .into_iter()
-            .map(|lane| match lane {
-                DrumLane::Sound(m) if m == midi => DrumLane::Piece(index),
-                other => other,
-            })
-            .collect::<Vec<_>>()
-    });
+    let lanes = track
+        .drum_lanes
+        .clone()
+        .map(|lanes| sound_becomes_piece(lanes, midi, index));
     doc.apply(Op::SetTrackProperty {
         track: track_id,
         property: TrackProperty::Instrument(instrument),

@@ -27,10 +27,10 @@
 use model::CurveShape;
 use model::{
     AutomationTarget, Bar, Beat, BeatMarks, Bend, Chord, ChordDiagram, Clef, DirectionJump,
-    DirectionTarget, DrumLane, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound, Grace, Groove,
-    GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature, LocalBar, MasterBar,
-    MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap, Stroke, StrokeDirection,
-    StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
+    DirectionTarget, DrumGroup, DrumLane, DrumPiece, Duration, Dynamic, Fade, Finger, GpSound,
+    Grace, Groove, GrooveTemplate, Harmonic, Id, Instrument, InstrumentKind, KeySignature,
+    LocalBar, MasterBar, MeterRegion, Note, NoteEffects, NotePitch, NoteValue, Pickup, Slap,
+    Stroke, StrokeDirection, StrokeKind, SwingGrid, TempoChange, TripletFeel, Tuplet,
 };
 use timing::{Rational, TimeSignature};
 
@@ -1188,6 +1188,41 @@ pub fn encode_drum_lanes(lanes: &[DrumLane]) -> Vec<u8> {
     w.bytes
 }
 
+/// The drum grid's groups (issue #338), in the order of [`DrumGroup`]: part of the format.
+const DRUM_GROUPS: [DrumGroup; 9] = [
+    DrumGroup::Crash,
+    DrumGroup::China,
+    DrumGroup::Splash,
+    DrumGroup::Ride,
+    DrumGroup::HiHat,
+    DrumGroup::Toms,
+    DrumGroup::Snare,
+    DrumGroup::Kick,
+    DrumGroup::Percussion,
+];
+
+/// The drum grid's collapsed groups of a track (issue #338): a count, then each group's code.
+/// Stored under a key of its own next to the lanes, so readers from before it skip it.
+pub fn encode_drum_groups(groups: &[DrumGroup]) -> Vec<u8> {
+    let mut w = Writer::new(2 + groups.len());
+    w.u8(groups.len() as u8);
+    for &group in groups {
+        w.u8(group as u8);
+    }
+    w.bytes
+}
+
+pub fn decode_drum_groups(bytes: &[u8]) -> Result<Vec<DrumGroup>> {
+    let mut r = Reader::new(bytes, "drum groups")?;
+    let count = r.u8()?;
+    let mut groups = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        groups.push(r.lookup(&DRUM_GROUPS)?);
+    }
+    r.finish()?;
+    Ok(groups)
+}
+
 pub fn decode_drum_lanes(bytes: &[u8]) -> Result<Vec<DrumLane>> {
     let mut r = Reader::new(bytes, "drum lanes")?;
     let count = r.u16()?;
@@ -1368,11 +1403,28 @@ mod tests {
 
     /// The tables are the file format: each entry must sit at the position `as u8` writes.
     #[test]
+    fn drum_lanes_keep_their_format_and_groups_have_their_own_value() {
+        // The lanes' bytes are as before issue #338: a song saved then still opens.
+        let lanes = [DrumLane::Piece(3), DrumLane::Sound(47)];
+        let bytes = encode_drum_lanes(&lanes);
+        assert_eq!(bytes, [VERSION, 2, 0, 0, 3, 0, 1, 47]);
+        assert_eq!(decode_drum_lanes(&bytes).unwrap(), lanes);
+        let groups = [DrumGroup::Toms, DrumGroup::Crash, DrumGroup::Percussion];
+        let bytes = encode_drum_groups(&groups);
+        assert_eq!(decode_drum_groups(&bytes).unwrap(), groups);
+        assert!(decode_drum_groups(&bytes[..bytes.len() - 1]).is_err());
+        assert!(decode_drum_groups(&[VERSION, 1, 99]).is_err());
+    }
+
+    #[test]
     fn tables_match_the_enums() {
         for (code, value) in NOTE_VALUES.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in GRACES.iter().enumerate() {
+            assert_eq!(*value as usize, code);
+        }
+        for (code, value) in DRUM_GROUPS.iter().enumerate() {
             assert_eq!(*value as usize, code);
         }
         for (code, value) in DYNAMICS.iter().enumerate() {

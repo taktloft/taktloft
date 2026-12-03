@@ -336,6 +336,9 @@ pub struct PartialTrackJson {
     /// The drum grid's lanes in order; `null` takes them back to the default.
     #[serde(default, deserialize_with = "double_option")]
     pub drum_lanes: Option<Option<Vec<DrumLaneJson>>>,
+    /// The drum grid's groups shown collapsed (issue #338), by name (`"crash"`, `"hiHat"` …),
+    /// saved with the lanes in the same step; without `drumLanes`, with the saved ones.
+    pub drum_collapsed: Option<Vec<String>>,
 }
 
 /// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a
