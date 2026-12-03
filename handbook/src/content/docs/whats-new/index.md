@@ -7,6 +7,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Drum grid: General MIDI numbers, double-click, notes without rests between.** Each lane's
+  name is followed by its General MIDI number in a lighter font (`Kick  36`), the number you
+  type in the tab; **Add lane…** shows the numbers too, finds a sound by its number and no
+  longer offers a number that already has a lane, and no two lanes show the same name and
+  number. A quick **double-click** on a tile sets or clears its hit at once. Hits now **last
+  until the next hit**: four kicks on the quarters are four quarter notes, not sixteenths with
+  rests between ([Enter drums](/how-to/enter-drums/)).
 - **A ghost rest at the end slot**, as in Guitar Pro: after the last beat of a bar that isn't
   full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
   and the tab. Type a fret to make it a note, or press <kbd>Enter</kbd> to keep it as a rest.

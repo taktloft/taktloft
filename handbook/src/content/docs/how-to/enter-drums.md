@@ -45,9 +45,15 @@ choked crash with the crashes, the open hi-hat under the hi-hat; other percussio
 
 Guitar Pro's kits name each sound with the way it is played, in brackets: *(hit)* is a normal
 stroke, *(choke)* a cymbal stopped by hand, *(rim shot)*, *(side stick)*, *(open)* and so on.
-The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one). A
-kit often has several pieces for the same sound (two kicks, say): a standard lane takes the one
-the song plays.
+The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one).
+
+After each lane's name, in a lighter font, stands its **General MIDI number**, for example
+`Kick  36`: the number that plays that sound when you type it in the drum track's tab. Each
+lane is one piece of the track's kit (or one General MIDI sound it lacks). A kit can have
+several pieces with the same number, for example a crash's hit and its choke: they sound the
+same, and each one with hits keeps its own lane. Two kicks (35 and 36) are told apart by their
+numbers. No two lanes show the same name and number: where they would, a lane shows the
+piece's full name.
 
 Set the lanes up the way you like; the setup is saved with the drum track in the song, so it
 opens the same way next time, and bandmates see it too. Every change is one undo step.
@@ -55,9 +61,10 @@ opens the same way next time, and bandmates see it too. Every change is one undo
 - **Drag** a lane's name up or down to move it; or focus the name and press
   <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>.
 - **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
-  General MIDI kit the track's kit lacks. Type in its search field to narrow the list, for
-  example *tom* for every tom that has no lane yet; the arrow keys choose and <kbd>Enter</kbd>
-  adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
+  General MIDI kit the track's kit lacks, each with its General MIDI number. It never offers a
+  number that already has a lane (that number sounds the same in the player), and each number
+  once. Type in its search field to narrow the list, for example *tom* for every tom that has
+  no lane yet, or a number such as *49*; the arrow keys choose and <kbd>Enter</kbd> adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
   the first hit adds it to the track's kit, in the same undo step.
 - The **×** at a lane's name hides it; it is there for lanes without hits. A sound with hits is
   always shown: if the saved setup doesn't have it, it comes after the others.
@@ -73,9 +80,9 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 **Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
 
 - **Click** a tile to focus it: it gets a ring, and the score's cursor goes to that beat.
-  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. So a hit is two
-  clicks on a tile that isn't focused yet (a double-click), one on the focused tile. The score
-  changes at once, and each hit set or cleared is one undo step.
+  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. A quick
+  **double-click** on any tile does both at once: it focuses the tile and sets or clears its
+  hit, as one change. The score changes at once, and each hit set or cleared is one undo step.
 - **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
   (f) with an accent; an accent shows as a small mark.
 - The **mouse wheel** scrolls as in the score: sideways through the song, with
