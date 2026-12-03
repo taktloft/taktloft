@@ -151,10 +151,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 
 | Keys | What it does |
 |---|---|
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent) ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Move between the cells of the grid; on a group's header: ← collapses, → expands the group ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Enter</kbd> | Set or clear a hit (Shift: loud with accent); on a group's header: collapse or expand the group ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Page up</kbd>, <kbd>Page down</kbd> | Louder or softer hit ([More](/how-to/enter-drums/#the-drum-grid)) |
-| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the focused lane up or down within its group, or the focused group ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>Shift</kbd>+<kbd>←</kbd>, <kbd>Shift</kbd>+<kbd>→</kbd>, <kbd>Shift</kbd>+<kbd>↑</kbd>, <kbd>Shift</kbd>+<kbd>↓</kbd> | Select cells ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole grid ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |

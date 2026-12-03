@@ -151,10 +151,10 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 
 | Tasten | Was sie tun |
 |---|---|
-| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent) ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd> | Zwischen den Feldern des Rasters wechseln; auf dem Kopf einer Gruppe: ← klappt sie ein, → aus ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Eingabe</kbd> | Einen Schlag setzen oder löschen (Umschalt: laut mit Akzent); auf dem Kopf einer Gruppe: sie ein- oder ausklappen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Bild ↑</kbd>, <kbd>Bild ↓</kbd> | Lauterer oder leiserer Schlag ([Mehr](/de/how-to/enter-drums/)) |
-| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile nach oben oder unten verschieben ([Mehr](/de/how-to/enter-drums/)) |
+| <kbd>Alt</kbd>+<kbd>↑</kbd>, <kbd>Alt</kbd>+<kbd>↓</kbd> | Die fokussierte Zeile innerhalb ihrer Gruppe oder die fokussierte Gruppe nach oben oder unten verschieben ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Umschalt</kbd>+<kbd>←</kbd>, <kbd>Umschalt</kbd>+<kbd>→</kbd>, <kbd>Umschalt</kbd>+<kbd>↑</kbd>, <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Zellen auswählen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Das ganze Raster auswählen ([Mehr](/de/how-to/enter-drums/)) |
 | <kbd>Strg</kbd>+<kbd>C</kbd> | Die ausgewählten Schläge kopieren ([Mehr](/de/how-to/enter-drums/)) |

@@ -39,9 +39,34 @@ song plays, an orange line shows the playhead and the grid keeps it in view.
 Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick), top
 to bottom as you see a drum set: crash 1 and 2, ride and ride bell, hi-hat (closed), high, mid
 and floor tom, snare, kick.
-Every other sound that has a hit in the song is shown too, so nothing is hidden, next to its
-family: a rim shot under the snare, extra toms between the toms (high to low), a china or a
-choked crash with the crashes, the open hi-hat under the hi-hat; other percussion comes last.
+Every other sound that has a hit in the song is shown too, so nothing is hidden, in its group:
+a rim shot under the snare, extra toms between the toms (high to low), a choked crash with the
+crashes, the open hi-hat under the hi-hat.
+
+**Groups.** Every lane belongs to the group of its drum or cymbal: **Crash**, **China**,
+**Splash**, **Ride**, **Hi-hat**, **Toms**, **Snare**, **Kick**, and **Percussion** for the
+sounds of no drum or cymbal of the set (cowbell, tambourine, hand clap …). A sound goes by its
+General MIDI number, or, for a Guitar Pro piece on another number, by the drum or cymbal its
+name mentions. The lanes stand indented under their group's **header**: a chevron and the
+group's name. The header's row is a **band** across the whole timeline with the group's name
+in every bar, so you can tell which drum you are on far from the names. The groups start in the
+order of a drum set, top to bottom: crashes, china and splash, ride, hi-hat, toms, snare, kick,
+percussion. When you scroll down through a group's lanes, its header stays at the top until the
+next group's header pushes it away.
+
+Each group has its **own colour**, in the header, the band, a slim bar at the left of its lanes
+and its hits (their strength still shows the velocity); the tiles stay neutral. The colours are
+chosen so they stay apart in the light and the dark theme and for colour-blind eyes, and the
+name is always written in the header and the band, so colour is never the only cue.
+
+- **Click** a header, or focus it and press <kbd>Enter</kbd>, to **collapse** the group or
+  expand it again; <kbd>←</kbd> collapses, <kbd>→</kbd> expands (and on an expanded group goes to
+  its first lane), <kbd>↑</kbd> and <kbd>↓</kbd> move between the headers and lane names. A
+  collapsed header shows how many lanes it holds, and its band shows a mark at every step where
+  one of its sounds has a hit (one mark however many sounds hit there). The marks can't be
+  edited: expand the group to change its hits.
+- The two buttons after **Add lane…** **collapse all** groups and **expand all** of them.
+- The arrow keys in the grid skip a collapsed group.
 
 Guitar Pro's kits name each sound with the way it is played, in brackets: *(hit)* is a normal
 stroke, *(choke)* a cymbal stopped by hand, *(rim shot)*, *(side stick)*, *(open)* and so on.
@@ -55,16 +80,25 @@ same, and each one with hits keeps its own lane. Two kicks (35 and 36) are told 
 numbers. No two lanes show the same name and number: where they would, a lane shows the
 piece's full name.
 
-Set the lanes up the way you like; the setup is saved with the drum track in the song, so it
-opens the same way next time, and bandmates see it too. Every change is one undo step.
+Set the lanes up the way you like; the setup (the order of the groups and lanes, the hidden
+lanes and which groups are collapsed) is saved with the drum track in the song, so it opens the
+same way next time, and bandmates see it too. Every change is one undo step, collapsing and
+expanding a group too. Songs saved before the groups open with every group expanded.
 
-- **Drag** a lane's name up or down to move it; or focus the name and press
-  <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>.
+- **Drag** a group's header up or down to move the group with its lanes; or focus the header
+  and press <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A line in the accent
+  colour shows where it goes.
+- **Drag** a lane's name up or down to move it within its group; or focus the name and press
+  <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A lane stays in its group:
+  dragged over another group it says so, and <kbd>Alt</kbd>+<kbd>Up</kbd> or
+  <kbd>Alt</kbd>+<kbd>Down</kbd> stops at the group's edge.
 - **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
-  General MIDI kit the track's kit lacks, each with its General MIDI number. It never offers a
+  General MIDI kit the track's kit lacks, listed under their groups' names, each with a dot in
+  its group's colour and its General MIDI number. The new lane goes at the end of its group; a
+  group that wasn't shown comes in at its place in a drum set, a collapsed one expands. It never offers a
   number that already has a lane (that number sounds the same in the player), and each number
   once. Type in its search field to narrow the list, for example *tom* for every tom that has
-  no lane yet, or a number such as *49*; the arrow keys choose and <kbd>Enter</kbd> adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
+  no lane yet, a group such as *ride*, or a number such as *49*; the arrow keys choose and <kbd>Enter</kbd> adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
   the first hit adds it to the track's kit, in the same undo step.
 - The **×** at a lane's name hides it; it is there for lanes without hits. A sound with hits is
   always shown: if the saved setup doesn't have it, it comes after the others.
