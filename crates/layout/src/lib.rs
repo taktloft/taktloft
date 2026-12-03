@@ -293,7 +293,7 @@ pub struct Lanes {
     pub harmonic: Option<f32>,
     pub vibrato: Option<f32>,
     pub bend: Option<f32>,
-    /// Trills, slap, pop, tap and fades (baseline of the text).
+    /// Trills, slap, pop, tap, pick strokes and fades (baseline of the text).
     pub marks: Option<f32>,
     /// The whammy bar: y of the line the curve starts from.
     pub whammy: Option<f32>,
@@ -555,7 +555,11 @@ impl Uses {
     fn of_bars<'a>(bars: impl Iterator<Item = &'a Bar>) -> Uses {
         let mut uses = Uses::default();
         for beat in bars.flat_map(Bar::beats) {
-            uses.marks |= beat.marks.fade.is_some() || beat.marks.slap.is_some();
+            uses.marks |= beat.marks.fade.is_some()
+                || beat.marks.slap.is_some()
+                || beat
+                    .stroke
+                    .is_some_and(|s| s.kind == model::StrokeKind::Pick);
             uses.whammy |= beat.marks.whammy.is_some();
             uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
             uses.dynamics |= !beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF;

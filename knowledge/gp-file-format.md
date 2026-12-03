@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-21
+updated: 2026-12-03
 area: formats
 ---
 
@@ -224,6 +224,15 @@ in the benchmark file are **verified**.
   `Beat.ts` ("duration of the brush between the notes in midi ticks"),
   `MidiFileGenerator.ts` `_fillBrushInfo`, main branch, checked 2026-11-15. Imported since
   2026-11-15 (`model::Stroke`)
+- How alphaTab draws them: brush and arpeggio as a vertical arrow left of the chord, from the
+  highest to the lowest note; an up-stroke's arrowhead at the bottom (pointing down), a
+  down-stroke's at the top (pointing up), on standard and tab staves alike; arpeggios as a
+  rotated vibrato wave, brushes as a straight line, and brushes only on the tab (the standard
+  staff draws arpeggios only). Pick strokes are SMuFL `stringsDownBow` / `stringsUpBow` at
+  grace-note size in an effect band above the staff. **reported**: alphaTab
+  `ScoreBrushGlyph.ts`, `TabBrushGlyph.ts`, `PickStrokeGlyph.ts`, `PickStrokeEffectInfo.ts`,
+  main branch, read 2026-12-03. Taktloft draws them the same way, brushes on both staves
+  (#140)
 
 ### Notes
 
@@ -315,6 +324,17 @@ with alphaTab's `beat-lyrics.gp`, `lyrics-null.gp`, `lyrics-template.gp`/`.gpx` 
   1 = eighth, 2 = quarter, 3 = dotted quarter, 4 = half, 5 = dotted half. A value without a unit
   is treated as code 1 (seen in GP6 files). **reported**: alphaTab `Automation.ts`; the unit
   names are our inference from the factors
+- Tempo automations also have `<Visible>` and `<Text>` (CDATA, e.g. "Moderate").
+  **verified**: the repository's alphaTab test files, 2026-12-03: 19 of 51 tempo automations
+  have a text
+- alphaTab reads `Text` into `automation.text` and `Visible` into `isVisible`. **reported**:
+  alphaTab `GpifParser.ts`, main branch, read 2026-12-03
+- Guitar Pro 5 has a tempo name in the header and in each mix table change; alphaTab reads
+  both but loses them, and ignores the hide-tempo byte. **reported**: alphaTab
+  `Gp3To5Importer.ts`, read 2026-12-03
+- alphaTab draws a tempo mark as the text, a quarter-note glyph, then " = value", without
+  checking `isVisible`. **reported**: alphaTab `BarTempoGlyph.ts`, read 2026-12-03. Taktloft
+  imports the text from GP5–GP8 and draws it (#137)
 
 ### Guitar Pro 6 (`.gpx`)
 
@@ -498,3 +518,6 @@ features the notes (start, duration, pitch, tie), bars and tunings equal the GP7
 - 2026-11-21: mix table duration unit and volume range checked in TuxGuitar, PyGuitarPro and the
   dguitar page: still undefined; PyGuitarPro raw-GitHub paths 404 (use the PyPI wheel).
   Reviewed the note; nothing else outdated
+- 2026-12-03: tempo automation text and visibility (GPIF, GP5) and how alphaTab draws tempo
+  marks (#137); how alphaTab draws brush, arpeggio and pick-stroke marks (#140). Reviewed the
+  whole note: the "not imported yet" list and the rest are still current

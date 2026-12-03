@@ -10,8 +10,8 @@ it, Taktloft at the end of M3 has the editing core, the techniques with playback
 plugins, repeats, chords, lyrics, automation, polymeter and a drum kit. It lacks, in order of
 weight: sounds and instruments beyond guitar, bass, drums and General MIDI (GP8's "Orchestra"
 and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, audio export, ASCII);
-part of the notation that GP8 draws (dynamics, tempo marks, fermatas, text, slash and numbered
-notation, octave signs, ornaments, fingering); layout control (stylesheet, design mode, page
+part of the notation that GP8 draws (fermatas, text, slash and numbered notation, octave signs,
+ornaments, fingering; dynamics, tempo marks and stroke arrows are drawn since 2026-12-03); layout control (stylesheet, design mode, page
 modes); GP8's tools (scales, transposition, tuner, MIDI capture, line-in, assistants,
 command palette, file protection); and the audio track. The gap list of issue #97 is built
 from this note; since 2026-11-27 every gap is a GitHub issue labelled `gp-parity`, its ID
@@ -139,9 +139,9 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   drum grid; mouse editing; mixer with VST3/CLAP inserts and instruments; GM SoundFont; guitar
   and bass engine with amp; Rock Kit; speed 25–150 %, loop, metronome, count-in (one bar);
   `.tlft`; GP5/6/7/8 import.
-- Not drawn although stored or playable: dynamics (the beat's dynamic is played, no symbol;
-  drawn since #135, see below), tempo marks, triplet-feel and free-time marks, stroke arrows.
-  The glyph list has no fermata, metronome-mark or ornament glyphs.
+- Not drawn although stored or playable: triplet-feel and free-time marks. (Dynamics, tempo
+  marks and stroke arrows were in this list; drawn since 2026-12-03, see below.)
+  The glyph list has no fermata or ornament glyphs (metronome-mark glyphs since #137).
 - No model or UI for: fermata, text, hairpins, octave signs, simile bars, ornaments (mordent,
   turn), wah, golpe, rasgueado, pick scrape, fingering marks, wide vibrato, quarter-tone bar,
   slash/numbered notation, per-track notation choice, clef or transposition setting,
@@ -160,7 +160,10 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   (#115); the search (Ctrl+K) runs commands, a partial answer to GP's command palette.
   2026-12-03: a stylesheet per song (#145: paper, margins, staff size, header and footer with
   GP's fields, switches hide tab rhythm, hide chord diagrams, bar numbers); dynamics drawn
-  under the staff where they change, with GP's "Hide dynamics" switch (#135).
+  under the staff where they change, with GP's "Hide dynamics" switch (#135); tempo marks
+  (♩ = 120, with their text, accel./rit.) above the system, with "Hide tempo" (#137, PR #366);
+  stroke marks (#140): brush and arpeggio arrows left of the chord on standard and tab staves,
+  pick strokes as down-bow/up-bow signs in the marks lane, all six set from the Edit panel.
 
 ## Dead ends
 
@@ -187,3 +190,5 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-03: stylesheet details (header/footer fields, page format, notation switches, "Force
   stylesheet" reported) from the #145 work; "Where Taktloft stands" corrected for the
   stylesheet (#145) and drawn dynamics (#135); one more dead end
+- 2026-12-03: tempo marks (#137) and stroke marks (#140) drawn: summary and "Where Taktloft
+  stands" corrected (the not-drawn list, metronome-mark glyphs); rest reviewed, still current

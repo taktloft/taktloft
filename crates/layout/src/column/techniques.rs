@@ -287,7 +287,7 @@ impl<'a> Builder<'a, '_> {
                 let x = at;
                 self.display
                     .line(x, fret.y - 0.7, x, top + 0.5, BEND_LINE, color::INK);
-                self.arrowhead(x, top, true);
+                self.arrowhead(x, top, true, ARROWHEAD, color::INK);
                 self.bend_label(shape.start, x, top);
                 point = (x, top);
                 level = shape.start;
@@ -306,7 +306,7 @@ impl<'a> Builder<'a, '_> {
                 );
                 let tip = if up { end.1 + 0.5 } else { end.1 - 0.5 };
                 self.bend_curve(point, (end.0, tip));
-                self.arrowhead(end.0, end.1, up);
+                self.arrowhead(end.0, end.1, up, ARROWHEAD, color::INK);
                 if value > 0 {
                     self.bend_label(value, end.0, if up { end.1 } else { top });
                 }
@@ -341,22 +341,21 @@ impl<'a> Builder<'a, '_> {
         }
     }
 
-    /// An arrowhead with its tip at (x, y), pointing up or down.
-    fn arrowhead(&mut self, x: f32, y: f32, up: bool) {
+    /// An arrowhead of size `size` with its tip at (x, y), pointing up or down.
+    pub(super) fn arrowhead(&mut self, x: f32, y: f32, up: bool, size: f32, role: u8) {
         let glyph = GlyphId::from(if up {
             Smufl::ArrowheadBlackUp
         } else {
             Smufl::ArrowheadBlackDown
         });
         let bbox = glyph.metrics().bbox;
-        let left = x - (bbox[0] + bbox[2]) / 2.0 * ARROWHEAD;
+        let left = x - (bbox[0] + bbox[2]) / 2.0 * size;
         let baseline = if up {
-            y + bbox[3] * ARROWHEAD
+            y + bbox[3] * size
         } else {
-            y + bbox[1] * ARROWHEAD
+            y + bbox[1] * size
         };
-        self.display
-            .glyph(glyph, left, baseline, ARROWHEAD, color::INK);
+        self.display.glyph(glyph, left, baseline, size, role);
     }
 
     fn bend_label(&mut self, value: u32, x: f32, top: f32) {

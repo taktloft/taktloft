@@ -93,6 +93,21 @@ selected note already has the effect, the key removes it from all.
 whammy bar are in the [Note tab's details](/getting-started/inspector/#bends-and-the-whammy-bar);
 <kbd>Shift</kbd>+<kbd>B</kbd> opens the [bend editor](/how-to/edit-bends/) to shape a bend point by point.
 
+## Strokes
+
+A beat can say how its strings are struck, as in Guitar Pro. Set it in the Note tab's
+**Strum** group, or with <kbd>D</kbd> and <kbd>U</kbd> for a pick stroke:
+
+- **Pick stroke** down or up (<kbd>D</kbd>, <kbd>U</kbd>): the down-bow sign (⊓) or the
+  up-bow sign (V) above the tab, or above the standard notation when the track has no tab.
+- **Strum** (brush) down or up: a straight arrow left of the chord, on the standard notation
+  and on the tab. A strum played from the low strings to the high ones (down) points up, towards
+  the higher notes; one played back (up) points down. A strum set here plays at the natural
+  speed of a strum; one imported from Guitar Pro keeps its length.
+- **Arpeggio** down or up: a wavy arrow, the chord rolled slowly, string after string.
+
+A click on the pressed tile takes the stroke away. Rests have no stroke to show.
+
 ## Dynamics
 
 Every beat has a dynamic, from *ppp* to *fff*; a new song starts at *mf*. It sets how loud the

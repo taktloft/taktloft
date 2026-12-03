@@ -117,6 +117,8 @@ pub enum Smufl {
     MetNote8thUp,
     MetNote16thUp,
     MetAugmentationDot,
+    StringsDownBow,
+    StringsUpBow,
 }
 
 /// Every [`Smufl`] glyph with its SMuFL name and code point, in the order of the enum.
@@ -226,6 +228,8 @@ pub const SMUFL_GLYPHS: &[(Smufl, &str, u32)] = &[
     (Smufl::MetNote8thUp, "metNote8thUp", 0xECA7),
     (Smufl::MetNote16thUp, "metNote16thUp", 0xECA9),
     (Smufl::MetAugmentationDot, "metAugmentationDot", 0xECB7),
+    (Smufl::StringsDownBow, "stringsDownBow", 0xE610),
+    (Smufl::StringsUpBow, "stringsUpBow", 0xE612),
 ];
 
 /// Characters drawn from the text font (Noto Sans SemiBold): printable ASCII, Latin-1 and the

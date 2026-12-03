@@ -149,6 +149,13 @@
   top: -0.05em;
 }
 
+/* Down-bow and up-bow (pick strokes) are small and sit on the baseline: larger, and lifted. */
+.palette-glyph[data-glyph="\E610"],
+.palette-glyph[data-glyph="\E612"] {
+  font-size: 26px;
+  top: -0.12em;
+}
+
 /* A narrow palette (the default 220 px, or dragged smaller): smaller words and tighter tiles,
    so every word still fits a quarter of the width. Wider, the tiles breathe. */
 @container (max-width: 210px) {

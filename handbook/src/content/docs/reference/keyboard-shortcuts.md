@@ -84,8 +84,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>L</kbd> | Enter lyrics: type the syllables, one per note ([More](/how-to/lyrics/#type-the-syllables)) |
 | <kbd>C</kbd> | Chord from the notes at the cursor (name and diagram) ([More](/how-to/chord-diagrams/#from-the-notes)) |
 | <kbd>K</kbd> | Tremolo picking: eighths, sixteenths, thirty-seconds, none ([More](/how-to/enter-tab/#effects)) |
-| <kbd>D</kbd> | Down-stroke ([More](/how-to/enter-tab/#effects)) |
-| <kbd>U</kbd> | Up-stroke ([More](/how-to/enter-tab/#effects)) |
+| <kbd>D</kbd> | Down-stroke ([More](/how-to/enter-tab/#strokes)) |
+| <kbd>U</kbd> | Up-stroke ([More](/how-to/enter-tab/#strokes)) |
 | <kbd>Alt</kbd>+<kbd>Page up</kbd> | Dynamic one step louder (p to mp, mf to f, …) ([More](/how-to/enter-tab/#dynamics)) |
 | <kbd>Alt</kbd>+<kbd>Page down</kbd> | Dynamic one step softer (f to mf, mp to p, …) ([More](/how-to/enter-tab/#dynamics)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |

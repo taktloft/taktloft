@@ -304,7 +304,7 @@ export function NoteTab(props: { app: AppStore }): JSX.Element {
           >
             <PaletteButtons items={TILES.voices} />
           </TileGroup>
-          <TileGroup id="strum" title={m.paletteStrum()} columns={4}>
+          <TileGroup id="strum" title={m.paletteStrum()} columns={2}>
             <PaletteButtons items={TILES.strums} />
           </TileGroup>
         </div>

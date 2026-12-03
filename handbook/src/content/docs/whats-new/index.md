@@ -7,6 +7,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Strokes in the score**, as in Guitar Pro: strums (brushes) and arpeggios are arrows left of
+  the chord, on the standard notation and the tab; pick strokes are down-bow and up-bow signs
+  above the tab. The Note tab's **Strum** group sets all six
+  ([Strokes](/how-to/enter-tab/#strokes)).
 - **The amp is an insert.** A guitar or bass plays its plain DI signal into its inserts, and its
   amp, **Taktloft Amp**, is the first of them in the mixer: turn it off or remove it to use your
   own amp plugin such as Neural Amp Modeler, or add it to any track or the master with **+**.
