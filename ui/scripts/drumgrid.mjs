@@ -53,6 +53,17 @@ const standard = ["Crash 1", "Crash 2", "Ride", "Ride bell", "Hi-hat", "High tom
 const names = await laneNames();
 check("the standard kit's lanes come first, top to bottom as on a drum set", standard.every((n, k) => names[k] === n), names);
 check("no other lanes without hits", names.length === standard.length, names);
+// The demo's kicks are in voice 2 (#312): the Kick lane shows them.
+{
+  const kickLane = await page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: /^Kick$/ }) }).getAttribute("data-lane");
+  const kicks = await page.locator(`.drumgrid-cell[data-lane="${kickLane}"][data-bar="0"][aria-pressed="true"]`).count();
+  check("the Kick lane shows the demo's kicks from voice 2", kicks > 0, { kickLane, kicks });
+  // Its General MIDI number follows its name, in a lighter font (#338, point 6).
+  const midi = page.locator(`.drumgrid-head[data-lane="${kickLane}"] .drumgrid-lane-midi`);
+  check("the Kick lane shows its General MIDI number", (await midi.textContent()) === "35", await midi.textContent());
+  const lighter = await midi.evaluate((e) => getComputedStyle(e).color !== getComputedStyle(e.previousElementSibling).color);
+  check("in a lighter colour than the name", lighter);
+}
 const scroller = page.locator(".drumgrid-scroll");
 const barNumbers = () => page.locator(".drumgrid-bar-number").allTextContents();
 await scroller.evaluate((e) => (e.scrollLeft = e.scrollWidth));
@@ -108,7 +119,7 @@ await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pre
 const after = await kitSize();
 check("a hit on the mid tom adds it to the kit", after === before + 1, { before, after });
 await page.waitForFunction(() => [...document.querySelectorAll(".drumgrid-head")][6]?.dataset.lane.startsWith("p"), null, { timeout: 5000 }).catch(() => {});
-const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][6].textContent.trim());
+const midLane = await page.evaluate(() => [...document.querySelectorAll(".drumgrid-head")][6].querySelector(".drumgrid-lane-name").textContent.trim());
 check("the mid tom keeps its lane", midLane === "Mid tom", midLane);
 at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("the score's cursor goes to the hit's bar", at.track === drum && at.bar === 2, at);
@@ -118,15 +129,41 @@ await settle();
 await page.waitForTimeout(400);
 check("undo takes the hit and the new sound back", (await kitSize()) === before);
 
+// A quick double-click on a tile that hasn't the focus sets its hit, once (#338, point 5).
+{
+  const tile = page.locator('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]');
+  await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+  check("the tile has no hit and no focus", (await tile.getAttribute("aria-pressed")) === "false" && !(await tile.evaluate((e) => e === document.activeElement)));
+  await tile.dblclick();
+  await settle();
+  await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 }).catch(() => {});
+  check("a double-click sets the hit", (await tile.getAttribute("aria-pressed")) === "true");
+  // Now focused: a double-click clears it, once (not cleared and set again).
+  await tile.dblclick();
+  await settle();
+  await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "false", null, { timeout: 5000 }).catch(() => {});
+  check("a double-click on the focused tile clears it", (await tile.getAttribute("aria-pressed")) === "false");
+  await page.evaluate(() => window.taktloft.view.canvas.focus());
+  await page.keyboard.press("Control+z");
+  await settle();
+  await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "true", null, { timeout: 5000 }).catch(() => {});
+  check("one undo brings the hit back: the double-click was one change", (await tile.getAttribute("aria-pressed")) === "true");
+  await page.keyboard.press("Control+z");
+  await settle();
+  await page.waitForFunction(() => document.querySelector('.drumgrid-cell[data-lane="p1"][data-bar="2"][data-step="3"]')?.getAttribute("aria-pressed") === "false", null, { timeout: 5000 }).catch(() => {});
+  check("a second undo takes it away", (await tile.getAttribute("aria-pressed")) === "false");
+}
+
 const savedLanes = () => page.evaluate(async (t) => {
   const track = (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track;
-  return (await window.taktloft.editorApi.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1, step: [1, 16] })).lanes;
+  return (await window.taktloft.editorApi.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] })).lanes;
 }, drum);
 check("no lanes saved with the demo's drums", (await savedLanes()) === null);
 
 // Add lane: a sound of the General MIDI kit; it can be hidden again while it has no hits.
 const picker2 = page.locator(".drumgrid-picker");
-const picks = () => picker2.locator(".drumgrid-pick").allTextContents();
+/** The sounds offered, without their General MIDI numbers. */
+const picks = () => picker2.locator(".drumgrid-pick").evaluateAll((els) => els.map((e) => e.childNodes[0].textContent));
 async function openPicker(query) {
   if (!(await picker2.isVisible())) await page.locator(".drumgrid button.drumgrid-add").click();
   await picker2.locator(".drumgrid-search").fill(query);
@@ -151,18 +188,23 @@ await page.keyboard.press("Control+z");
 await page.waitForFunction((n) => document.querySelectorAll(".drumgrid-lane-name").length === n, lanesBefore, { timeout: 5000 }).catch(() => {});
 check("undo takes the added lane away", (await laneNames()).length === lanesBefore);
 await openPicker("cowbell low");
-await picker2.locator(".drumgrid-pick", { hasText: /^Cowbell low$/ }).click();
+check("Add lane shows the sound's General MIDI number", (await picker2.locator(".drumgrid-pick .drumgrid-lane-midi").first().textContent()) === "56");
+await picker2.locator(".drumgrid-pick", { hasText: /^Cowbell low\d*$/ }).click();
 await page.waitForTimeout(200);
 check("Add lane shows the cowbell, without \"(hit)\"", (await laneNames()).includes("Cowbell low"), await laneNames());
 check("the picker no longer offers it", !(await picks()).includes("Cowbell low"), await picks());
 await page.keyboard.press("Escape");
 await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).hover();
 await page.locator(".drumgrid-head", { hasText: "Cowbell low" }).locator(".drumgrid-hide").click();
-await page.waitForTimeout(200);
+await page.waitForFunction(() => ![...document.querySelectorAll(".drumgrid-lane-name")].some((e) => e.textContent === "Cowbell low"), null, { timeout: 5000 }).catch(() => {});
 check("its x hides it again", !(await laneNames()).includes("Cowbell low"));
+// The grid shows the saved lanes once the song answers: wait until it has settled.
+await settle();
+await page.waitForTimeout(300);
 
 // Reordering: drag Kick above Snare; it is saved in the song (one undo step).
 const head = (name) => page.locator(".drumgrid-head", { has: page.locator(".drumgrid-lane-name", { hasText: new RegExp(`^${name}$`) }) });
+await head("Snare").waitFor({ state: "visible", timeout: 5000 });
 const kick = await head("Kick").boundingBox();
 const snare = await head("Snare").boundingBox();
 const lastTwo = () => page.evaluate(() => [...document.querySelectorAll(".drumgrid-lane-name")].slice(-2).map((e) => e.textContent).join());
@@ -216,7 +258,7 @@ check("Shift+wheel scrolls up and down", down[0] === sideways[0] && (down[1] > 0
 const hitsOf = () => page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;
   const track = (await api.inspectTrackBar(t, 0)).track;
-  return (await api.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1e6, step: [1, 16] })).hits.map((h) => `${h.bar}:${h.step}:${h.piece}`);
+  return (await api.drumGrid({ track: track.id, firstBar: 0, bars: 1e6, step: [1, 16] })).hits.map((h) => `${h.bar}:${h.step}:${h.piece}`);
 }, drum);
 const inBar = (hits, bar, pieces) => hits.filter((h) => h.startsWith(`${bar}:`) && pieces.includes(Number(h.split(":")[2]))).map((h) => h.slice(h.indexOf(":") + 1)).sort().join();
 await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
@@ -332,8 +374,8 @@ await page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;
   const track = (await api.inspectTrackBar(t, 0)).track;
   const kick35 = track.drumPieces.findIndex((p) => p.midi === 35);
-  const g = await api.drumGrid({ track: track.id, voice: 0, firstBar: 0, bars: 1, step: [1, 16] });
-  await api.setDrumHit({ track: track.id, voice: 0, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } });
+  const g = await api.drumGrid({ track: track.id, firstBar: 0, bars: 1, step: [1, 16] });
+  await api.setDrumHit({ track: track.id, bar: g.bars[0].id, step: [1, 16], index: 0, piece: kick35, hit: { dynamic: "mf", accent: false } });
 }, both[1]);
 await settle();
 await scroller.evaluate((e) => (e.scrollLeft = 0));
@@ -341,6 +383,15 @@ await page.waitForFunction(() => document.querySelector('.drumgrid-cell[aria-pre
 const kickLanes = await page.locator(".drumgrid-head").evaluateAll((hs) => hs.filter((h) => /kick/i.test(h.textContent)).map((h) => [h.textContent, h.dataset.lane]));
 const kick35 = await page.evaluate(async (t) => (await window.taktloft.editorApi.inspectTrackBar(t, 0)).track.drumPieces.findIndex((p) => p.midi === 35), both[1]);
 check("the Kick lane is the kick piece with hits, no second kick lane", kickLanes.length === 1 && kickLanes[0][1] === `p${kick35}`, kickLanes);
+check("the Kick lane plays both kicks: 35 · 36", kickLanes[0]?.[0].includes("35 · 36"), kickLanes);
+await page.locator(".drumgrid button.drumgrid-add").click();
+await picker2.locator(".drumgrid-search").fill("kick");
+await page.waitForTimeout(100);
+check("Add lane offers no second Kick", (await picks()).length === 0, await picks());
+await page.keyboard.press("Escape");
+// No two lanes share a name.
+const names2 = await laneNames();
+check("no two lanes share a name", new Set(names2).size === names2.length, names2);
 await page.evaluate(() => window.taktloft.view.canvas.focus());
 await page.keyboard.press("Control+z");
 await settle();
@@ -360,6 +411,37 @@ await settle();
 await page.waitForFunction(() => window.taktloft.app.state.song.tracks.filter((t) => t.instrument === 1).length === 1, null, { timeout: 5000 }).catch(() => {});
 const left = await drumTracks();
 check("undo removes the extra track and the drop-down goes", left.length === 1 && (await picker.count()) === 0, left);
+
+// A kit with two pieces of one sound (#338, point 3): Guitar Pro kits name, for example, a
+// crash's hit and its choke differently, though both play note 49. The grid's answer is changed
+// to such a kit: the two pieces share one lane, which shows the hits of both.
+{
+  await page.route("**/api/drums", async (route) => {
+    const response = await route.fetch();
+    const g = await response.json();
+    const crash = g.pieces.find((p) => p.midi === 49);
+    if (crash) {
+      const index = g.pieces.length;
+      g.pieces.push({ ...crash, index, name: "Crash medium (choke)" });
+      g.hits.push({ bar: 0, step: 6, piece: index, voice: 0, dynamic: "mf", accent: false, note: "0:0" });
+    }
+    await route.fulfill({ response, json: g });
+  });
+  const steps = page.locator(".drumgrid-toolbar select:not(.drumgrid-track), .drumgrid select:not(.drumgrid-track)").first();
+  await steps.selectOption("8");
+  await steps.selectOption("16");
+  await scroller.evaluate((e) => (e.scrollLeft = 0));
+  await page.waitForTimeout(500);
+  const crashes = await page.locator(".drumgrid-head").evaluateAll((hs) =>
+    hs.filter((h) => h.querySelector(".drumgrid-lane-midi")?.textContent === "49").map((h) => h.dataset.lane),
+  );
+  check("two pieces of one sound share one lane", crashes.length === 1, crashes);
+  const shown = await page.locator(`.drumgrid-cell[data-lane="${crashes[0]}"][data-bar="0"][data-step="6"]`).getAttribute("aria-pressed");
+  check("the lane shows the second piece's hit", shown === "true", shown);
+  const names3 = await laneNames();
+  check("and no lane of its own for the choke", !names3.some((n) => /choke/i.test(n)), names3);
+  await page.unroute("**/api/drums");
+}
 
 if (process.env.SHOT) {
   await goTo(drums[0], 1);

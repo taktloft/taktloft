@@ -79,12 +79,17 @@ const STRENGTH: Record<DynamicName, number> = { ppp: 28, pp: 38, p: 48, mp: 58, 
 const louder = (d: DynamicName, by: number): DynamicName =>
   DYNAMIC_NAMES[Math.max(0, Math.min(DYNAMIC_NAMES.length - 1, DYNAMIC_NAMES.indexOf(d) + by))];
 
-/** A lane: a piece of the track's kit, or a sound of the General MIDI kit it lacks (`add`). */
+/** A lane: one sound (issue #338, point 3): the pieces of the track's kit that sound the same
+ * (`pieces`; a new hit goes to `piece`, the one the song plays most), or a sound of the General
+ * MIDI kit the kit lacks (`add`). */
 interface Lane {
   key: string;
   label: string;
   title: string;
   piece: number | null;
+  pieces: number[];
+  /** The General MIDI notes of the sound, shown after its name (point 6). */
+  numbers: number[];
   add: number | null;
   /** Without hits: it can be hidden. */
   removable: boolean;
@@ -128,16 +133,29 @@ const FAMILY: Record<number, string> = {
   51: "ride", 53: "ride", 59: "ride",
 };
 
+/** Which sound a General MIDI note plays (issue #338, point 3). Pieces of a kit with the same
+ * note sound the same: they differ only in name or notation. The two kicks (35, 36) and the two
+ * snares (38, 40) count as one drum each; toms of different pitch stay apart. */
+const soundOf = (midi: number): string => {
+  if (midi === 35 || midi === 36) return "kick";
+  if (midi === 38 || midi === 40) return "snare";
+  return `n:${midi}`;
+};
+
+/** "35 · 36": the General MIDI notes of a sound. */
+const numbersText = (numbers: number[]) => numbers.join(" · ");
+
 /** A sound "Add lane" offers: its lane key, its kit name and, for a standard lane, that name. */
 interface Offer {
   key: string;
   name: string;
   label?: string;
+  numbers?: number[];
 }
 
-/** Whether every word of `query` is in the sound's names (case does not matter). */
+/** Whether every word of `query` is in the sound's names or numbers (case does not matter). */
 function matches(offer: Offer, query: string): boolean {
-  const text = `${offer.name} ${offer.label ?? ""}`.toLowerCase();
+  const text = `${offer.name} ${offer.label ?? ""} ${offer.numbers?.join(" ") ?? ""}`.toLowerCase();
   return query
     .toLowerCase()
     .split(/\s+/)
@@ -222,6 +240,9 @@ function LanePicker(props: {
         onClick={() => pick(o.key)}
       >
         {o.label ? `${o.label} – ${shortName(o.name)}` : shortName(o.name)}
+        <Show when={o.numbers && o.numbers.length > 0}>
+          <span class="drumgrid-lane-midi">{numbersText(o.numbers!)}</span>
+        </Show>
       </button>
     </li>
   );
@@ -317,7 +338,7 @@ function DrumGridPanel(props: PanelProps) {
       const found = index === null ? null : await api.inspectTrackBar(index, 0);
       const drums = found?.track?.instrument.kind === "drums" ? found.track : null;
       const next = drums
-        ? await api.drumGrid({ track: drums.id, voice: 0, firstBar: 0, bars: 1_000_000, step: step() })
+        ? await api.drumGrid({ track: drums.id, firstBar: 0, bars: 1_000_000, step: step() })
         : null;
       if (mine !== generation) return;
       // The cells are made anew: a cell that had the focus gives it to its successor.
@@ -385,8 +406,10 @@ function DrumGridPanel(props: PanelProps) {
     for (const h of grid()?.hits ?? []) map.set(`${h.bar}:${h.step}:${h.piece}`, h);
     return map;
   });
-  const hitAt = (lane: Lane, bar: number, stepIndex: number) =>
-    lane.piece === null ? undefined : hitIndex().get(`${bar}:${stepIndex}:${lane.piece}`);
+  /** The hits of a lane's pieces at a step (two pieces of one sound can both have one). */
+  const hitsAt = (lane: Lane, bar: number, stepIndex: number) =>
+    lane.pieces.flatMap((piece) => hitIndex().get(`${bar}:${stepIndex}:${piece}`) ?? []);
+  const hitAt = (lane: Lane, bar: number, stepIndex: number) => hitsAt(lane, bar, stepIndex)[0];
 
   // ---- Lanes -------------------------------------------------------------------------------
 
@@ -435,15 +458,39 @@ function DrumGridPanel(props: PanelProps) {
   /** A lane by its key ("p<index>": a kit piece, "m<midi>": a sound the kit lacks), or null. */
   function laneOf(key: string, used: Set<number>): Lane | null {
     const g = grid()!;
-    const label = standard().labels.get(key);
-    if (key.startsWith("p")) {
-      const piece = g.pieces[Number(key.slice(1))];
-      if (!piece) return null;
-      return { key, label: label ?? shortName(piece.name), title: piece.name, piece: piece.index, add: null, removable: !used.has(piece.index) };
+    const midi = midiOf(key);
+    const slot = STANDARD.find((s) => s.midi.includes(midi));
+    const label = standard().labels.get(key) ?? slot?.label();
+    // Every piece of the kit that plays this sound; a new hit goes to the one played most.
+    const members = g.pieces.filter((p) => soundOf(p.midi) === soundOf(midi));
+    if (members.length > 0) {
+      const own = key.startsWith("p") ? g.pieces[Number(key.slice(1))] : undefined;
+      const count = hitCount();
+      const target = [...members].sort((a, b) => (count.get(b.index) ?? 0) - (count.get(a.index) ?? 0))[0];
+      const piece = (count.get(target.index) ?? 0) > 0 ? target : (own ?? members[0]);
+      return {
+        key,
+        label: label ?? shortName(piece.name),
+        title: [...new Set(members.map((p) => p.name))].join(", "),
+        piece: piece.index,
+        pieces: members.map((p) => p.index),
+        numbers: [...new Set(members.map((p) => p.midi))].sort((a, b) => a - b),
+        add: null,
+        removable: !members.some((p) => used.has(p.index)),
+      };
     }
     const gm = g.more.find((p) => `m${p.midi}` === key);
     if (!gm) return null;
-    return { key, label: label ?? shortName(gm.name), title: m.drumGridNewSound({ name: gm.name }), piece: null, add: gm.midi, removable: true };
+    return {
+      key,
+      label: label ?? shortName(gm.name),
+      title: m.drumGridNewSound({ name: gm.name }),
+      piece: null,
+      pieces: [],
+      numbers: [gm.midi],
+      add: gm.midi,
+      removable: true,
+    };
   }
 
   /** The lane keys in order: the ones saved with the track, else the standard kit; then every
@@ -483,17 +530,33 @@ function DrumGridPanel(props: PanelProps) {
   const lanes = createMemo((): Lane[] => {
     if (!grid()) return [];
     const used = new Set(grid()!.hits.map((h) => h.piece));
-    return laneKeys().flatMap((key) => laneOf(key, used) ?? []);
+    // One lane per sound: the first key of a sound stands for all of its pieces.
+    const seen = new Set<string>();
+    return laneKeys().flatMap((key) => {
+      const sound = soundOf(midiOf(key));
+      if (seen.has(sound)) return [];
+      seen.add(sound);
+      return laneOf(key, used) ?? [];
+    });
   });
   /** What "Add lane" offers: the kit's other pieces, and the General MIDI sounds it lacks. */
   const offers = createMemo(() => {
     const g = grid();
     if (!g) return { kit: [], more: [] };
-    const shownKeys = new Set(lanes().map((l) => l.key));
-    return {
-      kit: g.pieces.filter((p) => !shownKeys.has(`p${p.index}`)).map((p) => ({ key: `p${p.index}`, name: p.name, label: standard().labels.get(`p${p.index}`) })),
-      more: g.more.filter((p) => !shownKeys.has(`m${p.midi}`)).map((p) => ({ key: `m${p.midi}`, name: p.name, label: standard().labels.get(`m${p.midi}`) })),
+    // Never a sound that is shown already, and each sound once (issue #338, point 2).
+    const taken = new Set(lanes().map((l) => soundOf(midiOf(l.key))));
+    const once = (midi: number) => {
+      const sound = soundOf(midi);
+      if (taken.has(sound)) return false;
+      taken.add(sound);
+      return true;
     };
+    const numbers = (midi: number) =>
+      [...new Set([midi, ...g.pieces.filter((p) => soundOf(p.midi) === soundOf(midi)).map((p) => p.midi)])].sort((a, b) => a - b);
+    const label = (key: string, midi: number) => standard().labels.get(key) ?? STANDARD.find((s) => s.midi.includes(midi))?.label();
+    const kit = g.pieces.filter((p) => once(p.midi)).map((p) => ({ key: `p${p.index}`, name: p.name, label: label(`p${p.index}`, p.midi), numbers: numbers(p.midi) }));
+    const more = g.more.filter((p) => once(p.midi)).map((p) => ({ key: `m${p.midi}`, name: p.name, label: label(`m${p.midi}`, p.midi), numbers: [p.midi] }));
+    return { kit, more };
   });
 
   /** Saves the lanes with the track, in the song (one undo step); null: back to the standard. */
@@ -582,8 +645,9 @@ function DrumGridPanel(props: PanelProps) {
       return;
     }
     let steps = 0;
-    if (own && at.voice === 0) {
-      const beats = g.beats.filter((b) => b.bar === k);
+    if (own) {
+      // The cursor's own voice (#312): a cursor in voice 2 stands on its beat too.
+      const beats = g.beats.filter((b) => b.bar === k && b.voice === at.voice);
       steps = at.beat === null ? (beats.at(-1)?.end ?? 0) : (beats.find((b) => b.id === at.beat)?.start ?? 0);
     }
     const x = xOf(k, steps);
@@ -632,7 +696,8 @@ function DrumGridPanel(props: PanelProps) {
     const g = grid();
     const index = shown();
     if (!api || !g || index === null || !g.bars[k]) return;
-    const beats = g.beats.filter((b) => b.bar === k);
+    // The score's cursor goes into voice 1 (goToBeat).
+    const beats = g.beats.filter((b) => b.bar === k && b.voice === 0);
     const beat = beats.find((b) => b.start <= steps + 1e-9 && steps < b.end - 1e-9) ?? null;
     api.goToBeat(index, g.bars[k].index, g.bars[k].id, beat?.id ?? null);
   }
@@ -644,17 +709,25 @@ function DrumGridPanel(props: PanelProps) {
     const t = track();
     if (!api || !g || !t) return;
     if (lane.piece === null && hit === null) return;
+    // A hit the sound has already is changed on its own piece; clearing clears every piece's.
+    const existing = hitsAt(lane, bar, stepIndex);
     try {
-      await api.setDrumHit({
-        track: t.id,
-        voice: 0,
-        bar: g.bars[bar].id,
-        step: step(),
-        index: stepIndex,
-        piece: lane.piece ?? 0,
-        hit,
-        ...(lane.add !== null ? { addPiece: lane.add } : {}),
-      });
+      if (hit === null && existing.length > 1) {
+        await api.writeDrumHits({
+          track: t.id,
+          step: step(),
+          hits: existing.map((h) => ({ bar: g.bars[bar].id, index: stepIndex, piece: h.piece, hit: null })),
+        });
+      } else
+        await api.setDrumHit({
+          track: t.id,
+          bar: g.bars[bar].id,
+          step: step(),
+          index: stepIndex,
+          piece: existing[0]?.piece ?? lane.piece ?? 0,
+          hit,
+          ...(lane.add !== null ? { addPiece: lane.add } : {}),
+        });
       // The grid's own click shows at once; edits elsewhere wait for typing to pause.
       cancel?.();
       await reload();
@@ -667,6 +740,8 @@ function DrumGridPanel(props: PanelProps) {
   /** What the press that starts a click found: whether its tile had the focus already, and
    * the tile focused before (where a Shift+click selects from). Set in startSelect(). */
   let pressed: { cell: HTMLElement; focused: boolean; before: { lane: string; bar: number; step: number } | null } | null = null;
+  /** The tile ("lane:bar:step") whose hit the first click of a double-click set or cleared. */
+  let toggledBy: string | null = null;
 
   /** A click on a tile. The first click focuses it (and puts the score's cursor there); a click
    * on the focused tile sets or clears its hit (with Shift: a loud hit with an accent). Shift+click
@@ -683,7 +758,13 @@ function DrumGridPanel(props: PanelProps) {
     const fromKeys = event.detail === 0;
     const info = !fromKeys && pressed?.cell === cell ? pressed : null;
     pressed = null;
-    const focused = fromKeys || (info?.focused ?? false);
+    // A quick double-click sets or clears the hit once (issue #338, point 5): its second click
+    // counts as a click on the focused tile, unless its first click already did that.
+    const spot = `${lane.key}:${bar}:${stepIndex}`;
+    const second = event.detail >= 2 && !event.shiftKey;
+    if (second && toggledBy === spot) return;
+    toggledBy = null;
+    const focused = fromKeys || second || (info?.focused ?? false);
     if (!focused && event.shiftKey) {
       const list = lanes();
       const from = info?.before ?? active();
@@ -703,6 +784,7 @@ function DrumGridPanel(props: PanelProps) {
       return;
     }
     const existing = hitAt(lane, bar, stepIndex);
+    if (event.detail === 1) toggledBy = spot;
     if (event.shiftKey) void write(lane, bar, stepIndex, { dynamic: "f", accent: true });
     else if (existing) void write(lane, bar, stepIndex, null);
     else void write(lane, bar, stepIndex, { dynamic: "mf", accent: false });
@@ -822,7 +904,7 @@ function DrumGridPanel(props: PanelProps) {
 
   /** The hits in the selection (or the focused cell): their lane row and step. */
   function hitsIn(box: { r0: number; r1: number; a0: number; a1: number }) {
-    const rowOf = new Map(lanes().map((l, row) => [l.piece, row] as const));
+    const rowOf = new Map(lanes().flatMap((l, row) => l.pieces.map((piece) => [piece, row] as const)));
     return (grid()?.hits ?? []).flatMap((h) => {
       const row = rowOf.get(h.piece);
       const at = toAt(h.bar, h.step);
@@ -861,21 +943,20 @@ function DrumGridPanel(props: PanelProps) {
   }
 
   /** Sends hits as one undo step, then shows the grid again. */
-  async function writeAll(hits: Array<{ at: number; lane: Lane; hit: { dynamic: DynamicName; accent: boolean } | null }>): Promise<void> {
+  async function writeAll(hits: Array<{ at: number; lane: Lane; piece?: number; hit: { dynamic: DynamicName; accent: boolean } | null }>): Promise<void> {
     const g = grid();
     const t = track();
     if (!api || !g || !t || hits.length === 0) return;
     try {
       await api.writeDrumHits({
         track: t.id,
-        voice: 0,
         step: step(),
-        hits: hits.map(({ at, lane, hit }) => {
+        hits: hits.map(({ at, lane, piece, hit }) => {
           const where = fromAt(at);
           return {
             bar: g.bars[where.bar].id,
             index: where.step,
-            piece: lane.piece ?? 0,
+            piece: piece ?? hitAt(lane, where.bar, where.step)?.piece ?? lane.piece ?? 0,
             hit,
             ...(lane.add !== null ? { addPiece: lane.add } : {}),
           };
@@ -893,7 +974,7 @@ function DrumGridPanel(props: PanelProps) {
     const box = currentBox();
     if (!box) return;
     const list = lanes();
-    void writeAll(hitsIn(box).map((h) => ({ at: h.at, lane: list[h.row], hit: null })));
+    void writeAll(hitsIn(box).map((h) => ({ at: h.at, lane: list[h.row], piece: h.piece, hit: null })));
   }
 
   /** Pastes what was copied at the selection's top left (or the focused cell): over the same
@@ -925,10 +1006,10 @@ function DrumGridPanel(props: PanelProps) {
       const byName = list.find((l) => l.piece !== null && g.pieces[l.piece].name === r.name && g.pieces[l.piece].midi === r.midi);
       if (byName) return byName;
       const piece = g.pieces.find((p) => p.name === r.name && p.midi === r.midi) ?? g.pieces.find((p) => p.midi === r.midi && isPlain(p.name));
-      if (piece) return { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, add: null, removable: false };
-      return list.find((l) => l.add === r.midi) ?? (g.more.some((p) => p.midi === r.midi) ? { key: `m${r.midi}`, label: "", title: "", piece: null, add: r.midi, removable: false } : null);
+      if (piece) return list.find((l) => l.pieces.includes(piece.index)) ?? { key: `p${piece.index}`, label: piece.name, title: piece.name, piece: piece.index, pieces: [piece.index], numbers: [piece.midi], add: null, removable: false };
+      return list.find((l) => l.add === r.midi) ?? (g.more.some((p) => p.midi === r.midi) ? { key: `m${r.midi}`, label: "", title: "", piece: null, pieces: [], numbers: [r.midi], add: r.midi, removable: false } : null);
     };
-    const writes: Array<{ at: number; lane: Lane; hit: { dynamic: DynamicName; accent: boolean } | null }> = [];
+    const writes: Array<{ at: number; lane: Lane; piece?: number; hit: { dynamic: DynamicName; accent: boolean } | null }> = [];
     const rowsHit: number[] = [];
     for (let row = 0; row < c.rows.length; row++) {
       const lane = target(row);
@@ -945,9 +1026,9 @@ function DrumGridPanel(props: PanelProps) {
         if (at >= stepStarts().total) break;
         const where = fromAt(at);
         const want = wanted.get(offset) ?? null;
-        const has = hitAt(lane, where.bar, where.step);
+        const has = hitsAt(lane, where.bar, where.step);
         if (want) writes.push({ at, lane, hit: want });
-        else if (has) writes.push({ at, lane, hit: null });
+        else for (const h of has) writes.push({ at, lane, piece: h.piece, hit: null });
       }
     }
     await writeAll(writes);
@@ -1228,6 +1309,9 @@ function DrumGridPanel(props: PanelProps) {
                       >
                         {lane.label}
                       </button>
+                      <span class="drumgrid-lane-midi" title={m.drumGridMidiNumbers()}>
+                        {numbersText(lane.numbers)}
+                      </span>
                       <Show when={lane.removable}>
                         <button
                           type="button"

@@ -173,6 +173,8 @@ export interface BeatsJson {
   /** The ghost rest at the end slot (issue #333): not in the song yet; Enter adds it. */
   ghost?: boolean;
   duration: Tri<DurationJson>;
+  /** Each duration of the beats once (issue #315). */
+  durations?: DurationJson[];
   dynamic: Tri<DynamicName>;
   rest: Tri<boolean>;
   tremoloPicking: Tri<number>;
@@ -405,7 +407,6 @@ export interface InspectorSet {
 
 export interface DrumGridRequest {
   track: string;
-  voice: number;
   firstBar: number;
   bars: number;
   /** The grid step in whole notes: [1, 16]. */
@@ -419,15 +420,17 @@ export interface DrumGrid {
   /** The lanes saved with the track, in order; null: not set (the standard kit). */
   lanes: Array<{ piece: number } | { midi: number }> | null;
   bars: { id: string; index: number; steps: number; timeSignature: [number, number]; local?: boolean }[];
-  /** The voice's beats, where they start and end in steps of their bar (`bar` as in `hits`). */
-  beats: { bar: number; id: string; start: number; end: number }[];
-  hits: { bar: number; step: number; piece: number; dynamic: DynamicName; accent: boolean; note: string }[];
+  /** The beats of every voice (0–3), where they start and end in steps of their bar (`bar` as in `hits`). */
+  beats: { bar: number; voice: number; id: string; start: number; end: number }[];
+  /** The hits of every voice of the drum staff (issue #312). */
+  hits: { bar: number; step: number; piece: number; voice: number; dynamic: DynamicName; accent: boolean; note: string }[];
   offGrid: number;
 }
 
+/** One hit set or cleared. The engine picks the voice (issue #312): the one that has the hit,
+ * else the voice the track uses for the sound. */
 export interface DrumGridSet {
   track: string;
-  voice: number;
   bar: string;
   step: [number, number];
   index: number;
@@ -442,9 +445,8 @@ export interface DrumGridSet {
  * written are left out. */
 export interface DrumGridWrite {
   track: string;
-  voice: number;
   step: [number, number];
-  hits: Array<Omit<DrumGridSet, "track" | "voice" | "step">>;
+  hits: Array<Omit<DrumGridSet, "track" | "step">>;
 }
 
 export interface SectionList {

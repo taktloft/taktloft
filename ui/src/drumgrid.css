@@ -310,6 +310,19 @@
 }
 
 /* A sound the kit doesn't have yet: quieter until its first hit. */
+/* The sound's General MIDI notes after its name, lighter (issue #338, point 6). */
+.drumgrid-lane-midi {
+  flex: none;
+  color: var(--muted);
+  font-size: 0.85em;
+  font-variant-numeric: tabular-nums;
+  font-weight: 400;
+}
+
+.drumgrid-pick .drumgrid-lane-midi {
+  margin-left: 8px;
+}
+
 .drumgrid-new .drumgrid-lane-name {
   color: var(--muted);
   font-weight: 400;

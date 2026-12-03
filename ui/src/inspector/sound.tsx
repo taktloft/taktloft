@@ -14,6 +14,7 @@ import "./sound.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
 import type { SoundKind, SoundState, TrackSound, Transport } from "../transport";
 import { registerSection } from "../shell/registry";
@@ -35,11 +36,20 @@ export interface SoundController {
 }
 
 export function createSoundController(transport: Transport): SoundController {
-  const [state, setState] = createSignal<SoundState>(NO_SOUNDS);
+  const [state, setLoaded] = createSignal<SoundState>(NO_SOUNDS);
   const [problem, setProblem] = createSignal<string | null>(null);
   const [loading, setLoading] = createSignal<string | null>(null);
   let polling: ReturnType<typeof setTimeout> | undefined;
-  const dispose = () => clearTimeout(polling);
+  // A window closed by its own close button (#318) is noticed while one is open.
+  const windows = watchPluginWindows(() => void refresh());
+  const setState = (next: SoundState) => {
+    setLoaded(next);
+    windows.update(next.tracks.some((t) => t.plugin?.editorOpen === true));
+  };
+  const dispose = () => {
+    clearTimeout(polling);
+    windows.dispose();
+  };
 
   // Several parts ask at once (the inspector, every mixer strip's switch): one request.
   let pending: Promise<void> | null = null;

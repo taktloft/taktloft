@@ -35,6 +35,7 @@
   "drumGridNoSounds": "No sound matches",
   "drumGridCopied": "{n} hits copied",
   "drumGridNothingCopied": "Nothing copied in the drum grid yet",
+  "drumGridMidiNumbers": "General MIDI note numbers: type these in the drum track's tab",
   "drumGridNewSound": "{name}: not in the track's kit yet, the first hit adds it",
   "drumGridRuler": "Bar {bar}: click to put the cursor there",
   "drumGridLaneKick": "Kick",

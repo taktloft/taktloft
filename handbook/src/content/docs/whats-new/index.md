@@ -15,6 +15,13 @@ description: Changes in each version of Taktloft.
   back in the layout you left it in, kept for you and not in the file. A profile that already
   has a saved layout keeps it: **View** → **Reset layout** shows the new default
   ([Your own default](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)).
+- **Drum grid: one lane per sound, with its General MIDI numbers.** Pieces of a kit that sound
+  the same share a lane, so a Guitar Pro kit no longer spreads one kick or crash over several
+  lanes, and **Add lane…** offers no sound that is already shown. Each lane's name is followed
+  by its General MIDI numbers (`Kick 35 · 36`), the numbers you type in the tab. A
+  **double-click** on a tile sets or clears its hit at once. Hits now **last until the next
+  hit**: four kicks on the quarters are four quarter notes, not sixteenths with rests between
+  ([Enter drums](/how-to/enter-drums/)).
 - **A ghost rest at the end slot**, as in Guitar Pro: after the last beat of a bar that isn't
   full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
   and the tab. Type a fret to make it a note, or press <kbd>Enter</kbd> to keep it as a rest.
@@ -181,6 +188,8 @@ description: Changes in each version of Taktloft.
   played, which passes an ending is played on, the marks Segno, Segno Segno, Coda, Double Coda
   and Fine, and the jumps D.C., D.S. and D.S.S. (al Fine, al Coda, al Double Coda) and To Coda
   ([Repeats, endings and jumps](/how-to/repeats-and-jumps/)).
+- Fixed: a plugin's window closed with its own close button left its button in the mixer (or
+  **Show window** in the Sound section) lit, and the next click only turned it off.
 - Fixed: the first ending, mark or jump in a song, and a staff's first palm mute, let ring,
   harmonic, vibrato, bend or whammy bar, weren't drawn until the song was opened again.
 - Fixed: a track's own bars in another time signature (the demo's 7/8 part) weren't played.
