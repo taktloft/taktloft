@@ -94,9 +94,16 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
   the sounds played the same way (feet: the kicks and the pedal hi-hat; hands: everything
   else), and in an empty drum track the feet go into voice 2, the hands into voice 1.
 
-A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
-next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
-elsewhere in the same bar survive. Every hit has its own velocity, shown in the
+**How long the notes are.** Within a voice, a hit lasts until the next hit (or the end of the
+bar), so there are no rests between hits: four kicks on the quarters of a sixteenth grid are
+four quarter notes. Setting a hit shortens the hit before it; clearing one lengthens the hit
+before it over the gap, and a cleared first hit of a bar leaves rests up to the next one. Where
+the gap is one plain or dotted value that fits the beat, the hit gets that value (beat 1 to the
+"and" of 2 is a dotted quarter); where it isn't (beat 1 to the "e" of 3), the hit lasts to a
+beat and rests fill the rest, because drum notes aren't tied. Only the part between the hit
+before and the hit after the one you change is rewritten, so a bandmate's edits elsewhere in the
+same bar survive. On the triplet grids, and in a part of a bar that has triplets, the grid splits
+the note or rest it hits instead, as before. Every hit has its own velocity, shown in the
 [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.
 
 ### Select, copy and paste

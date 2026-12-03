@@ -570,21 +570,9 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
     assert_eq!(hits[0]["dynamic"], "f");
     assert_eq!(hits[0]["accent"], true);
     assert_eq!(fill(&engine, track_index, 0), length);
-    // The first quarter became: a sixteenth rest, the hit, an eighth rest.
-    let first: Vec<_> = engine.document().score().tracks[track_index].staves[0].bars[0].voices[0]
-        .beats
-        .iter()
-        .take(3)
-        .map(|b| (b.duration.value, b.is_rest()))
-        .collect();
-    assert_eq!(
-        first,
-        [
-            (model::NoteValue::Sixteenth, true),
-            (model::NoteValue::Sixteenth, false),
-            (model::NoteValue::Eighth, true)
-        ]
-    );
+    // A sixteenth rest, then the hit lasts to the end of its beat (no tie), then rests on the
+    // beats (issue #338, point 7).
+    assert_eq!(layout(&engine, track_index, 0), "r1/16 h3/16 r1/4 r1/2");
 
     // A louder hit changes the velocity in place.
     set_hit(
@@ -607,9 +595,157 @@ fn a_hit_on_an_empty_step_splits_the_rest_and_clearing_it_joins_the_rests_again(
 
     set_hit(&mut engine, &track, [1, 16], 1, Value::Null);
     assert!(voice_1(&engine).is_empty());
+    // Nothing left: a whole-bar rest.
+    assert_eq!(layout(&engine, track_index, 0), "r1");
+}
+
+/// Voice 1 of a bar of the drums as "h1/4 r1/8 …": h a hit, r a rest, then its length.
+fn layout(engine: &Engine, track: usize, bar: usize) -> String {
+    engine.document().score().tracks[track].staves[0].bars[bar]
+        .voices
+        .iter()
+        .find(|v| v.slot == 0)
+        .map_or(Vec::new(), |v| {
+            v.beats
+                .iter()
+                .map(|b| {
+                    let kind = if b.is_rest() { "r" } else { "h" };
+                    format!("{kind}{}", b.duration.length())
+                })
+                .collect()
+        })
+        .join(" ")
+}
+
+/// Empties voice 1 of the drums' first bar (one whole-bar rest).
+fn empty_first_bar(engine: &mut Engine, track: usize) {
+    let bar = engine.document().score().master_bars[0].id;
+    let staff = engine.document().score().tracks[track].staves[0].id;
+    let voice = document::VoiceRef {
+        staff,
+        bar,
+        voice: 0,
+    };
+    let rest = model::Beat::rest(
+        model::Id {
+            origin: 0,
+            counter: 0,
+        },
+        model::BeatProperties {
+            duration: model::Duration {
+                value: model::NoteValue::Whole,
+                dots: 0,
+                tuplet: None,
+            },
+            grace: None,
+            dynamic: model::Dynamic::MF,
+            stroke: None,
+            marks: model::BeatMarks::default(),
+            chord: None,
+            lyrics: Vec::new(),
+        },
+    );
+    engine
+        .document
+        .apply(document::Op::SetVoice {
+            voice,
+            beats: vec![rest],
+        })
+        .unwrap();
+    let _ = engine.relayout();
+}
+
+#[test]
+fn hits_written_from_the_grid_last_until_the_next_hit() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    empty_first_bar(&mut engine, track_index);
+    let mf = || json!({"dynamic": "mf"});
+    // Four snare hits on the quarters of a sixteenth grid: four quarter notes, no rests.
+    for step in [0, 4, 8, 12] {
+        set_hit(&mut engine, &track, [1, 16], step, mf());
+    }
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/4 h1/4 h1/4");
+    // A hit between two shortens the one before; the new one lasts up to the next.
+    set_hit(&mut engine, &track, [1, 16], 6, mf());
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/8 h1/8 h1/4 h1/4");
+    // Clearing it lengthens the one before over the gap again.
+    set_hit(&mut engine, &track, [1, 16], 6, Value::Null);
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/4 h1/4 h1/4");
+    // Clearing beat 3 and 4: beat 2 lasts to the end of the bar, a half note from beat 2 would
+    // hide the middle of the bar, so it is a quarter and a half rest.
+    set_hit(&mut engine, &track, [1, 16], 8, Value::Null);
+    set_hit(&mut engine, &track, [1, 16], 12, Value::Null);
+    assert_eq!(layout(&engine, track_index, 0), "h1/4 h1/4 r1/2");
+    // From beat 1 to the "e" of 3 can't be one value: a half note to beat 3, then a sixteenth rest.
+    set_hit(&mut engine, &track, [1, 16], 4, Value::Null);
+    set_hit(&mut engine, &track, [1, 16], 9, mf());
+    assert_eq!(layout(&engine, track_index, 0), "h1/2 r1/16 h3/16 r1/4");
+    // Clearing the first hit of the bar leaves rests up to the next one.
+    set_hit(&mut engine, &track, [1, 16], 0, Value::Null);
+    assert_eq!(layout(&engine, track_index, 0), "r1/2 r1/16 h3/16 r1/4");
+    // A dotted value where it fits: beat 1 to the "and" of 2.
+    set_hit(&mut engine, &track, [1, 16], 0, mf());
+    set_hit(&mut engine, &track, [1, 16], 9, Value::Null);
+    set_hit(&mut engine, &track, [1, 16], 6, mf());
+    assert_eq!(layout(&engine, track_index, 0), "h3/8 h1/8 r1/2");
+    // Every edit is one undo step.
+    undo(&mut engine);
+    assert_eq!(layout(&engine, track_index, 0), "h1");
+}
+
+#[test]
+fn a_triplet_grid_still_splits_the_beat() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    empty_first_bar(&mut engine, track_index);
+    // Triplets come later (issue #338, point 8): plain values can't write the "and" of a
+    // triplet, so the beat it is in is split into a triplet as before.
+    set_hit(&mut engine, &track, [1, 12], 1, json!({"dynamic": "mf"}));
     let beats = &engine.document().score().tracks[track_index].staves[0].bars[0].voices[0].beats;
-    assert_eq!(beats.len(), 4, "the rests are quarters again");
-    assert!(beats.iter().all(|b| b.is_rest()));
+    let hit = beats.iter().find(|b| !b.is_rest()).unwrap();
+    assert_eq!(hit.duration.length(), Rational::new(1, 12));
+    assert!(hit.duration.tuplet.is_some());
+    assert_eq!(fill(&engine, track_index, 0), Rational::new(1, 1));
+}
+
+#[test]
+fn kicks_in_voice_2_last_until_the_next_kick() {
+    let mut engine = Engine::demo();
+    let (track, track_index) = drum_track(&engine);
+    let bar = engine.document().score().master_bars[0].id.to_string();
+    let kick = |engine: &mut Engine, index: u32, hit: Value| {
+        let request = json!({"track": track, "bar": bar, "step": [1, 16], "index": index, "piece": KICK, "hit": hit});
+        engine.drum_grid_set(&request.to_string()).unwrap();
+    };
+    let voice_2 = |engine: &Engine| -> Vec<(Rational, bool)> {
+        let voice = engine.document().score().tracks[track_index].staves[0].bars[0]
+            .voices
+            .iter()
+            .find(|v| v.slot == 1)
+            .expect("the demo's kicks are in voice 2");
+        voice
+            .beats
+            .iter()
+            .map(|b| (b.duration.length(), b.is_rest()))
+            .collect()
+    };
+    // Clear every kick of the bar, then set two: the first lasts up to the second.
+    let hits: Vec<u32> = grid(&engine, &track, [1, 16])["hits"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|h| h["bar"] == 0 && h["piece"] == KICK)
+        .map(|h| u32::try_from(h["step"].as_u64().unwrap()).unwrap())
+        .collect();
+    assert!(!hits.is_empty(), "the demo has kicks in bar 1");
+    for step in hits {
+        kick(&mut engine, step, Value::Null);
+    }
+    kick(&mut engine, 0, json!({"dynamic": "mf"}));
+    kick(&mut engine, 8, json!({"dynamic": "mf"}));
+    let half = Rational::new(1, 2);
+    assert_eq!(voice_2(&engine), [(half, false), (half, false)]);
 }
 
 #[test]
