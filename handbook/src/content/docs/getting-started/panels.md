@@ -22,18 +22,19 @@ Taktloft's window has two layouts: **Studio**, with every panel around the score
   still reach every panel.
 - The score is in the middle, with the **panels** around it. By default:
 
-- The **Drum grid** is tabbed with the mixer along the bottom ([enter drums](/how-to/enter-drums/#the-drum-grid)).
-- The **Edit** panel is on the right (<kbd>F6</kbd>, or <kbd>F2</kbd> for its Note tab): what the
+- The **Edit** panel is on the left, as in Guitar Pro (<kbd>F6</kbd>, or <kbd>F2</kbd> for its Note tab): what the
   selected notes have, the bar, the chosen track and the song, in four tabs
   ([the Edit panel](/getting-started/inspector/)), including the track list. The track names are
   at the left of the score ([Track names](/getting-started/views/#track-names)).
-- The [**Mixer**](/getting-started/play/#mix-the-tracks) is along the bottom (<kbd>F8</kbd>).
-- The **Track overview** is tabbed with the mixer (<kbd>F9</kbd>), see below.
-- The **Automation** panel (<kbd>F4</kbd>) is not shown at first; open it with its key or the
-  View menu and it is tabbed with the mixer too: [automation](/how-to/automation/).
+- The **Track overview** is along the bottom (<kbd>F9</kbd>), see below, with the
+  [**Mixer**](/getting-started/play/#mix-the-tracks) as its second tab (<kbd>F8</kbd>).
+- The **Drum grid** and the **Automation** panel (<kbd>F4</kbd>) are not shown at first; open
+  them with their keys or the View menu and they are tabbed with the mixer too
+  ([enter drums](/how-to/enter-drums/#the-drum-grid), [automation](/how-to/automation/)).
 
 The score is always in the middle and always in the main window. Everything else you can
-arrange to suit you; Taktloft remembers the arrangement.
+arrange to suit you; Taktloft remembers the arrangement, and [keeps one for each
+song](#your-own-default-and-a-layout-for-each-song).
 
 ## The track overview
 
@@ -153,8 +154,28 @@ The panels keep their places. Press <kbd>F7</kbd> or choose **Studio** to bring 
 Showing a panel (its key, such as <kbd>F8</kbd> for the mixer, or the View menu) goes back to
 Studio by itself. Taktloft remembers the layout for the next time.
 
+## Your own default, and a layout for each song
+
+A layout is the arrangement of the panels, the [interface size](/getting-started/settings/#interface-size)
+and the zoom of the score. Taktloft keeps these in three places:
+
+- **Taktloft's own default** is what a new profile starts with: the Edit panel on the left, the
+  track overview and the mixer along the bottom, the interface and the score at 100 %.
+- **Your default.** Arrange the panels, set the size and the zoom, then choose **View** →
+  **Save layout as my default**. Every song that has no layout of its own yet (a new song, a
+  file you open for the first time) starts like this. **View** → **Forget my default layout**
+  (shown while you have one) takes it back and returns to Taktloft's own default.
+- **Each song's own layout.** Taktloft remembers the layout a song was in when you left it
+  (switched to another song, closed its tab or closed Taktloft) and brings it back when you
+  switch back to the song or open the same file again. It is kept for you on this computer, by
+  the file's name, and is not part of the song: sharing a file shares no layout. Only songs
+  with a file are remembered across restarts; a new song keeps its layout while its tab is
+  open. Switching between open songs rebuilds the panels only if they are arranged differently,
+  and leaves the focus layout and separate windows alone (the panels of the song come back when
+  the focus layout ends); a song's panel sizes come back when you open it.
+
 ## Reset
 
-**View** → **Reset layout** puts every panel back in its default place. Taktloft also does this
-by itself once if a new version changes the default layout so much that your saved arrangement
-no longer fits.
+**View** → **Reset layout** puts the panels, the interface size and the zoom back to your default,
+or to Taktloft's own if you have not saved one. Taktloft also does this by itself once if a new
+version changes the default layout so much that your saved arrangement no longer fits.

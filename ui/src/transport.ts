@@ -306,8 +306,15 @@ function fixTabs(tabs: SongTabs): SongTabs {
   return { ...tabs, active: tabs.active ?? "" };
 }
 
+/** The version of `ViewState`: 2 counts the zoom from the score's new 100 % (#350), which is
+ *  `ZOOM_BASE` of what 100 % was before. */
+export const VIEW_FORMAT = 2;
+export const ZOOM_BASE = 0.8;
+
 /** What the UI keeps of the view between sessions (opaque to the engine). */
 export interface ViewState {
+  /** Absent in what versions before #350 saved. */
+  format?: number;
   mode: "horizontal" | "page";
   zoom: number;
   /** Scroll position in staff spaces. */
@@ -317,6 +324,12 @@ export interface ViewState {
   cursor: { staff: string; bar: string; beat: string | null; voice: number; string: number } | null;
   /** The shown tracks (indices), null for all. */
   tracks: number[] | null;
+}
+
+/** The zoom a saved view has in today's unit (a view saved before #350 counted from 8 px per
+ *  staff space, now it is 6.4). */
+export function viewZoom(state: ViewState): number {
+  return (state.format ?? 1) >= VIEW_FORMAT ? state.zoom : state.zoom / ZOOM_BASE;
 }
 
 export interface SessionState {

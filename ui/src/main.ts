@@ -44,6 +44,7 @@ import {
   focusSetting,
   settingsPanel,
   setSetting,
+  saveScoreSize,
   setSettingsOpener,
   settingValue,
   SPEEDS,
@@ -62,6 +63,7 @@ import { focusCycle, installShortcuts } from "./shell/commands";
 import { createDock } from "./shell/dock";
 import { nextFrameOfAnyWindow, syncWindows } from "./shell/popout";
 import { panelDefinitions, registerPanel, registerSection } from "./shell/registry";
+import { createLayoutMemory } from "./shell/memory";
 import { ViewMenu } from "./shell/viewmenu";
 import { FocusTools, installLayoutMode, LayoutSwitch } from "./shell/focus";
 import { installTrackHeaders } from "./trackheaders";
@@ -89,6 +91,7 @@ import {
   type SongSource,
   type SongTabs,
   sourceName,
+  viewZoom,
 } from "./transport";
 import { installScoreScrolling } from "./scrollbars";
 import { type Cursor, ScoreView, type SelectionState } from "./view";
@@ -293,7 +296,6 @@ installTrackHeaders(canvas.parentElement!, view, {
   narrow: () => layout.mode() === "focus",
   resize: () => view.resize(),
 });
-render(() => createComponent(ViewMenu, { dock, app, layout }), document.getElementById("view-controls")!);
 render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);
 render(() => createComponent(Rail, { dock, app }), document.getElementById("rail")!);
 // The view the song was last shown in.
@@ -310,8 +312,8 @@ const session = installSession(view, transport, {
   },
   setFileName: (name) => {
     currentFileName = name;
-    // Saved under a name: the tab shows it.
-    void refreshTabs();
+    // Saved under a name: the tab shows it, and the song's layout goes with its file.
+    void refreshTabs().then(() => memory.saved());
   },
   showMessage: (text) => showMessage(text),
   setStatus: (text) => (status.textContent = text),
@@ -353,6 +355,7 @@ onSetting<number>("uiSize", (percent) => {
   app.set("ui", "uiSize", percent);
   syncWindows(dock);
   view.resize();
+  memory.changed();
 });
 onSetting<number>("scoreSize", (percent) => {
   defaultZoom = percent / 100;
@@ -763,11 +766,35 @@ function showTitle(fileName: string | null = currentFileName): void {
 
 let switching = false;
 
+/** The song in front, or null on the start page. */
+const frontSong = () => songTabs().songs.find((s) => s.id === songTabs().active) ?? null;
+/** The layout each song was left in (shell/memory.ts, #350). */
+const memory = createLayoutMemory({
+  dock,
+  front: frontSong,
+  uiSize: () => settingValue<number>("uiSize"),
+  setUiSize: (percent) => setSetting("uiSize", percent),
+  zoom: () => view.zoom,
+  setZoom: (zoom) => view.setZoom(zoom),
+  setStartZoom: (percent) => {
+    defaultZoom = percent / 100;
+    saveScoreSize(percent);
+    app.set("ui", "scoreSize", percent);
+  },
+  held: () => switching,
+});
+dock.api.onDidLayoutChange(() => memory.changed());
+// The layout of the song in front is kept when the window goes (the page is hidden or closed).
+window.addEventListener("pagehide", () => memory.flush(true));
+render(() => createComponent(ViewMenu, { dock, app, layout, memory }), document.getElementById("view-controls")!);
+
 /** Runs `change` (which may bring another song to the front) and shows the song in front
  * afterwards: the view the song was left in (mode, zoom, scroll position, cursor), its mixer
  * and inserts. Playback stops. False if another change is under way. */
 async function frontChange(change: () => Promise<SongTabs | void>): Promise<boolean> {
   if (switching || !harness.ready) return false;
+  // The layout the song in front has now is written before another one takes its place.
+  memory.flush(true);
   switching = true;
   // The view of the song that goes to the back stays with it.
   await session.sendView();
@@ -801,9 +828,15 @@ async function showFront(before: string): Promise<void> {
   hideMessage();
   loopButton.setAttribute("aria-pressed", "false");
   const state = await transport.sessionState().catch(() => null);
+  // The layout of this song (the panels, the interface size) before its first page is cut.
+  const front = frontSong();
+  const layoutZoom = front ? memory.enter(front) : null;
   if (state?.view) {
     view.mode = state.view.mode;
-    view.zoom = state.view.zoom;
+    view.zoom = viewZoom(state.view);
+  } else if (layoutZoom !== null) {
+    // A song opened now: it starts at the zoom its layout has.
+    view.zoom = layoutZoom;
   }
   showZoom();
   pageViewButton.setAttribute("aria-pressed", String(view.isPage));
@@ -1201,6 +1234,16 @@ function followCursor(): void {
   if ((app.state.inspector !== null) !== Boolean(cursor)) actions.setInspector(cursor ? { target: true } : null);
   if (model && app.state.selection.track !== model.track) app.set("selection", "track", model.track);
 }
+/** When the pointer last went down in the track overview (it moves the cursor from there). */
+let overviewTouched = Number.NEGATIVE_INFINITY;
+document.addEventListener(
+  "pointerdown",
+  (e) => {
+    if ((e.target as Element | null)?.closest?.('.tl-panel[data-panel="overview"]')) overviewTouched = performance.now();
+  },
+  true,
+);
+
 view.onTarget(() => {
   cancelFollow?.();
   cancelFollow = whenIdle(followCursor);
@@ -1209,12 +1252,13 @@ view.onTarget(() => {
   // Not in the focus layout: showing a panel would end it.
   if (model?.instrument === 1 && !drumGridOffered && !dock.isFocusLayout()) {
     drumGridOffered = true;
-    // Not over the track overview: a click on a drum track's bar there brings the cursor here.
+    // Not over the track overview when the click that brought the cursor here was in it (a drum
+    // track's bar there): the overview stays where the user is working.
     const overview = dock.api.getPanel("overview");
-    const overviewInFront = overview?.api.isVisible ?? false;
+    const fromOverview = overview?.api.isVisible === true && performance.now() - overviewTouched < 1500;
     dock.show("drumgrid", false);
-    // Its tab comes to the front (the mixer's is in front of it), without taking the focus.
-    if (overviewInFront) overview?.api.setActive();
+    // Its tab comes to the front (the overview's or the mixer's is in front of it), without taking the focus.
+    if (fromOverview) overview?.api.setActive();
     else dock.api.getPanel("drumgrid")?.api.setActive();
     canvas.focus();
   }
@@ -1228,7 +1272,10 @@ zoomOut.addEventListener("click", () => view.setZoom(view.zoom * 0.8));
 function showZoom(): void {
   zoomLevel.textContent = `${Math.round(view.zoom * 100)} %`;
 }
-view.onZoom = showZoom;
+view.onZoom = () => {
+  showZoom();
+  memory.changed();
+};
 showZoom();
 new ResizeObserver(() => view.resize()).observe(canvas);
 
@@ -1344,7 +1391,7 @@ const harness = {
   /** The colour engine, for the contrast sweep in scripts/layout.mjs. */
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
   /** The settings and the shortcuts (scripts/settings.mjs). */
-  settings: { SETTINGS, focusSetting, shortcutCommands },
+  settings: { SETTINGS, focusSetting, shortcutCommands, setSetting },
   benchKeys,
   benchIpc,
   firstPage: 0,
@@ -1377,7 +1424,7 @@ async function start(): Promise<void> {
   const state = await transport.sessionState().catch(() => null);
   if (state?.view) {
     view.mode = state.view.mode;
-    view.zoom = state.view.zoom;
+    view.zoom = viewZoom(state.view);
     pageViewButton.setAttribute("aria-pressed", String(view.isPage));
     showZoom();
   }
@@ -1397,6 +1444,10 @@ async function start(): Promise<void> {
   const startFile = await transport.startFile();
   await refreshTabs();
   setTabsKnown(true);
+  // The window shows what it was left with: the layout of the song in front is only checked.
+  const front = frontSong();
+  if (front) memory.enter(front, false);
+  memory.enable();
   showTitle();
   // A file given at start that can't be opened: the start page, and why.
   if (startFile.error) showMessage(problemText(startFile.error));

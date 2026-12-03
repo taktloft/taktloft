@@ -241,10 +241,17 @@ const canvasLeft = await page.evaluate(() => {
   return Math.round(canvas.left - column.right);
 });
 check(Math.abs(canvasLeft) <= 1, "the score starts right of the column");
-await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(v.x + 150, 60); v.requestDraw(); });
-await page.waitForTimeout(300);
-const scrolled = await headers();
-const cut = scrolled.find((h) => h.top < scoreTop && h.bottom > scoreTop + 60);
+// Scroll down until a track's top is out of the view while its bottom is still in it (where
+// that happens depends on the zoom: the scale was 8 px per staff space, now 6.4, #350).
+let scrolled = [];
+let cut;
+for (const y of [20, 30, 40, 50, 60, 75, 90]) {
+  await page.evaluate((y) => { const v = window.taktloft.view; v.scrollTo(v.x + 150, y); v.requestDraw(); }, y);
+  await page.waitForTimeout(250);
+  scrolled = await headers();
+  cut = scrolled.find((h) => h.top < scoreTop && h.bottom > scoreTop + 60);
+  if (cut) break;
+}
 check(cut !== undefined && Math.abs(cut.label - scoreTop - 6) <= 1, `a track whose top is scrolled out keeps its name at the top (${cut?.name})`);
 check(scrolled.every((h) => h.label <= h.bottom - 44), "no name leaves its track");
 await page.click("#view-menu-button");

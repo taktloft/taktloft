@@ -27,10 +27,10 @@ Songs speichert Taktloft im Format `.tlft`.
   französischen Tastaturen gleichermaßen. Tasten, die du mit <kbd>AltGr</kbd> drückst,
   tippen immer Zeichen (etwa @ oder €) und sind nie Tastenkürzel.
 - **Die Bereiche sitzen dort, wo sie in Guitar Pro sind, mit ähnlichen Tasten.** Bearbeitungspalette
-  und Inspektor von Guitar Pro sind ein Bereich **Bearbeiten** rechts: <kbd>F2</kbd> öffnet seinen
+  und Inspektor von Guitar Pro sind ein Bereich **Bearbeiten** links, wie in Guitar Pro: <kbd>F2</kbd> öffnet seinen
   Reiter Note, wie in Guitar Pro, und <kbd>F6</kbd> den Bereich (Guitar Pro nutzt <kbd>F5</kbd> und <kbd>F6</kbd> für seine Seitenleisten, aber
-  <kbd>F5</kbd> lädt in einem Browser die Seite neu, deshalb nutzt Taktloft sie nicht) und das
-  Mischpult unten (<kbd>F8</kbd>, Guitar Pros globale Ansicht). Zieh jeden Bereich woandershin,
+  <kbd>F5</kbd> lädt in einem Browser die Seite neu, deshalb nutzt Taktloft sie nicht) und die
+  Spurübersicht mit dem Mischpult dahinter unten (<kbd>F9</kbd> und <kbd>F8</kbd>; das Mischpult ist Guitar Pros globale Ansicht). Zieh jeden Bereich woandershin,
   oder drück eine Taste zweimal, um ihn auszublenden ([Bereiche](/de/getting-started/panels/)).
 - **Einige Bearbeitungstasten sind anders.** Ein Haltebogen ist <kbd>T</kbd>, die Schleife
   <kbd>L</kbd>, Stimmen sind <kbd>Strg</kbd>+<kbd>1</kbd> bis <kbd>Strg</kbd>+<kbd>4</kbd>, und

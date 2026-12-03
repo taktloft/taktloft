@@ -227,7 +227,8 @@ registerBuiltinSections();
 export const inspectorPanel: PanelDefinition = {
   id: "inspector",
   title: () => m.panelInspector(),
-  defaultEdge: "right",
+  // On the left, as in Guitar Pro (#350).
+  defaultEdge: "left",
   order: 10,
   defaultSize: 300,
   minimumSize: 220,

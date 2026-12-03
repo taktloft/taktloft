@@ -12,6 +12,14 @@ description: Changes in each version of Taktloft.
   standard notation, hide chord diagrams, show bar numbers. It is saved with the song; **Save
   as my default** gives it to every new song. It is in the Edit panel's Song tab
   ([The stylesheet](/how-to/stylesheet/)).
+- **A layout closer to Guitar Pro.** The Edit panel is on the left, the track overview along
+  the bottom with the mixer as its second tab. The interface and the score start a little
+  smaller: what was 90 % is now the interface's 100 % and what was 80 % is now the score's
+  100 %; sizes you had chosen are converted and look as before. Save your own arrangement, size
+  and zoom with **View** → **Save layout as my default** for new songs, and every song comes
+  back in the layout you left it in, kept for you and not in the file. A profile that already
+  has a saved layout keeps it: **View** → **Reset layout** shows the new default
+  ([Your own default](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)).
 - **A ghost rest at the end slot**, as in Guitar Pro: after the last beat of a bar that isn't
   full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
   and the tab. Type a fret to make it a note, or press <kbd>Enter</kbd> to keep it as a rest.

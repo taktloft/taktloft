@@ -50,7 +50,7 @@ unter [Dateiformate](/de/reference/file-formats/).
 
 ## Spuren auswählen
 
-Die Liste der **Spuren** steht im Bereich **Bearbeiten** rechts, im Reiter **Song** (Menü
+Die Liste der **Spuren** steht im Bereich **Bearbeiten** links, im Reiter **Song** (Menü
 **Ansicht** oder <kbd>F6</kbd>; siehe [den Bereich Bearbeiten](/de/getting-started/inspector/#der-reiter-song)).
 
 - **Klicke** eine Spur an, um nur diese Spur zu zeigen.

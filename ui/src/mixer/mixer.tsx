@@ -39,7 +39,8 @@ export const mixerPanel: PanelDefinition = {
   id: "mixer",
   title: () => m.panelMixer(),
   defaultEdge: "bottom",
-  order: 10,
+  // The second tab after the track overview (#350).
+  order: 15,
   defaultSize: 300,
   minimumSize: 180,
   defaultVisible: true,
