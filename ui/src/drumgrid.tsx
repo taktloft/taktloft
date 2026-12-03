@@ -18,6 +18,15 @@
 // lanes only within their group. Which groups are collapsed is saved with the lanes.
 // The wheel scrolls as in the score: sideways, with Shift up and down; Alt+wheel: velocity.
 //
+// Triplet beats (issue #338, point 8; the mock-ups' "triplet" pages): a beat (a quarter note)
+// is divided in 3 or 6 cells instead of the straight ones, keeping its width, so beats stay
+// aligned with the ruler. The engine says what each beat's notes are; a beat switched to a
+// triplet that is still empty is kept here, for the session (a dashed bracket). The step size
+// 1/12 or 1/24 shows every beat without straight notes as a triplet. Switching a beat moves its
+// hits to the nearest new cell (the engine refuses where two would meet). A tile covers a span
+// of time: notes finer than the grid stay, and the tile shows how many lie under it; clearing
+// it clears them all.
+//
 // The grid and the score share the cursor: a line in the grid shows where the score's cursor
 // is (and the grid scrolls to it), a click on a cell or the ruler puts the score's cursor on
 // the beat there. During playback the grid shows the playhead and keeps it in view.
@@ -47,6 +56,99 @@ let api: EditorApi | null = null;
 export function setDrumGridApi(editor: EditorApi): void {
   api = editor;
 }
+
+/** Time in a bar, in ticks of 1/96 of a whole note: every cell of every step size (1/8 … 1/32,
+ * 1/12, 1/24) starts on a whole tick. */
+const TICKS = 96;
+const QUARTER = TICKS / 4;
+
+/** The straight step that goes with a step size (eighths with eighth triplets), and the
+ * division of a triplet step's beats (0: a straight step). */
+const straightOf = (d: number) => (d === 12 ? 8 : d === 24 ? 16 : d);
+const tripletOf = (d: number) => (d === 12 ? 3 : d === 24 ? 6 : 0);
+
+/** A tile of a bar (issue #338): where it starts and how long it is (ticks), where it is drawn
+ * (px from the bar's left edge), the step its hit is written with and its index there, the beat
+ * it is in and how that beat is divided (3 or 6: a triplet, 0: straight). */
+interface Cell {
+  start: number;
+  length: number;
+  x: number;
+  w: number;
+  step: [number, number];
+  index: number;
+  beat: number;
+  division: number;
+}
+/** A beat (quarter note) of a bar: how it is divided as shown, what its notes are (the engine's
+ * `division`), and whether it is a triplet for this session only (still empty). */
+interface BeatView {
+  x: number;
+  w: number;
+  division: number;
+  detected: number;
+  session: boolean;
+}
+/** A bar of the grid: its tiles, width, length in ticks and quarter-note beats (none for bars
+ * in eighths, 6/8 …). */
+interface BarLayout {
+  cells: Cell[];
+  width: number;
+  ticks: number;
+  beats: BeatView[];
+}
+
+/** Lays out a bar for a step of 1/`d`; `session(q)`: the division beat q got in this session. */
+function layoutBar(bar: Grid["bars"][number], d: number, session: (q: number) => number | undefined): BarLayout {
+  const ticks = Math.round((TICKS * bar.timeSignature[0]) / bar.timeSignature[1]);
+  // Every quarter is as wide as on the step's own grid.
+  const quarterW = (d / 4) * STEP_W;
+  const px = (t: number) => (t / QUARTER) * quarterW;
+  const straight = straightOf(d);
+  const cells: Cell[] = [];
+  const beats: BeatView[] = [];
+  const push = (start: number, length: number, division: number, beat: number) => {
+    const sd = division === 3 ? 12 : division === 6 ? 24 : straight;
+    cells.push({ start, length, x: px(start), w: px(length), step: [1, sd], index: Math.round(start / (TICKS / sd)), beat, division });
+  };
+  const divisions = bar.division ?? [];
+  if (divisions.length > 0) {
+    divisions.forEach((detected, q) => {
+      const own = session(q);
+      // The song's triplets show as triplets; straight notes as straight cells; an empty beat
+      // as switched in this session, else as the step size says.
+      let division: number;
+      if (detected === 3 || detected === 6) division = own === 6 ? 6 : detected;
+      else if (detected === 1) division = 0;
+      else division = own ?? tripletOf(d);
+      beats.push({ x: px(q * QUARTER), w: quarterW, division, detected, session: division > 0 && detected !== 3 && detected !== 6 });
+      const n = division || straight / 4;
+      for (let i = 0; i < n; i++) push(q * QUARTER + (i * QUARTER) / n, QUARTER / n, division, q);
+    });
+  } else {
+    const size = TICKS / straight;
+    const beatTicks = TICKS / bar.timeSignature[1];
+    for (let t = 0; t + size <= ticks; t += size) push(t, size, 0, Math.floor(t / beatTicks));
+  }
+  return { cells, width: px(ticks), ticks, beats };
+}
+
+/** The cell of a layout that time `t` (ticks) falls in, or -1. */
+function cellAt(layout: BarLayout, t: number): number {
+  const cells = layout.cells;
+  let lo = 0;
+  let hi = cells.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if (cells[mid].start <= t + 1e-9) lo = mid;
+    else hi = mid - 1;
+  }
+  const c = cells[lo];
+  return c && t >= c.start - 1e-9 && t < c.start + c.length - 1e-9 ? lo : -1;
+}
+
+/** Where a hit is in its bar, in ticks. */
+const tickOf = (h: { at: [number, number] }) => (h.at[0] * TICKS) / h.at[1];
 
 const STEPS: Array<{ id: string; step: [number, number]; label: () => string }> = [
   { id: "16", step: [1, 16], label: () => "1/16" },
@@ -133,11 +235,10 @@ interface Lane {
 }
 
 /** What Ctrl+C / Ctrl+X in the grid copied: the sounds of the selected lanes (top to bottom),
- * the width in steps of size `step`, and the hits by row and step offset. Kept for the session,
- * across tracks and songs. */
+ * the width in ticks, and the hits by row and offset in ticks (so a paste works on any step
+ * size and over triplet beats). Kept for the session, across tracks and songs. */
 interface Clip {
   track: string;
-  step: [number, number];
   rows: Array<{ key: string; name: string; midi: number }>;
   width: number;
   hits: Array<{ row: number; offset: number; dynamic: DynamicName; accent: boolean }>;
@@ -311,6 +412,88 @@ function LanePicker(props: {
   );
 }
 
+/** The choices for the beats the triplet command acts on (issue #338, point 8): eighth
+ * triplets (3, also `T`), 16th triplets (6), or straight; the current one checked (none when
+ * the beats differ). Opened by the toolbar's "Triplet" and as the grid's context menu, at
+ * `at` (px in the window). The arrows choose, Enter picks, Escape or a click elsewhere closes. */
+function TripletMenu(props: {
+  doc: Document;
+  at: { x: number; y: number };
+  /** The button that opened it: a press on it closes the menu by its own click. */
+  anchor?: HTMLElement;
+  current: number | null;
+  straight: number;
+  onPick: (division: number) => void;
+  onClose: () => void;
+}) {
+  const zoom = Number(getComputedStyle(props.doc.documentElement).getPropertyValue("--ui-zoom")) || 1;
+  const view = props.doc.defaultView ?? window;
+  const width = 232 * zoom;
+  const style = {
+    left: `${Math.max(4, Math.min(props.at.x, view.innerWidth - width - 4)) / zoom}px`,
+    top: `${Math.min(props.at.y, view.innerHeight - 120 * zoom) / zoom}px`,
+  };
+  const items = [
+    { division: 3, label: () => m.drumGridEighthTriplets(), key: "T" },
+    { division: 6, label: () => m.drumGridSixteenthTriplets(), key: "" },
+    { division: 0, label: () => m.drumGridStraightBeat({ n: props.straight / 4 }), key: "" },
+  ];
+  let element!: HTMLDivElement;
+  const outside = (event: MouseEvent) => {
+    const target = event.target as Node;
+    if (!element.contains(target) && !props.anchor?.contains(target)) props.onClose();
+  };
+  onMount(() => {
+    props.doc.addEventListener("mousedown", outside);
+    (element.querySelector<HTMLElement>("[aria-checked=true]") ?? element.querySelector<HTMLElement>("button"))?.focus();
+  });
+  onCleanup(() => props.doc.removeEventListener("mousedown", outside));
+  function onKeyDown(event: KeyboardEvent): void {
+    const buttons = [...element.querySelectorAll<HTMLElement>("button")];
+    const at = buttons.indexOf(props.doc.activeElement as HTMLElement);
+    if (event.key === "Escape") props.onClose();
+    else if (event.key === "ArrowDown") buttons[Math.min(buttons.length - 1, at + 1)]?.focus();
+    else if (event.key === "ArrowUp") buttons[Math.max(0, at - 1)]?.focus();
+    else if (event.key.toLowerCase() === "t" && !event.ctrlKey && !event.metaKey && !event.altKey) props.onPick(props.current === 3 || props.current === 6 ? 0 : 3);
+    else return;
+    event.preventDefault();
+    event.stopPropagation();
+  }
+  return (
+    <Portal mount={props.doc.body}>
+      <div ref={element} class="drumgrid-menu" role="menu" aria-label={m.drumGridTriplet()} style={style} onKeyDown={onKeyDown}>
+        <For each={items}>
+          {(item) => (
+            <>
+              <Show when={item.division === 0}>
+                <div class="drumgrid-menu-sep" role="separator" />
+              </Show>
+              <button
+                type="button"
+                class="drumgrid-menu-item"
+                role="menuitemradio"
+                aria-checked={props.current === item.division}
+                data-division={item.division}
+                onClick={() => props.onPick(item.division)}
+              >
+                <span class="drumgrid-menu-check">
+                  <Show when={props.current === item.division}>
+                    <Icon name="check" />
+                  </Show>
+                </span>
+                {item.label()}
+                <Show when={item.key}>
+                  <kbd>{item.key}</kbd>
+                </Show>
+              </button>
+            </>
+          )}
+        </For>
+      </div>
+    </Portal>
+  );
+}
+
 function DrumGridPanel(props: PanelProps) {
   const [inspection, setInspection] = createSignal<Inspection | null>(null);
   const [stepId, setStepId] = createSignal("16");
@@ -349,7 +532,27 @@ function DrumGridPanel(props: PanelProps) {
     return t?.instrument.kind === "drums" ? t : null;
   };
   const step = () => STEPS.find((s) => s.id === stepId())!.step;
-  const stepLength = () => step()[0] / step()[1];
+  /** A position in steps of the grid's step (the engine's `beats`) in ticks. */
+  const toTicks = (steps: number) => (steps * TICKS * step()[0]) / step()[1];
+
+  /** Beats switched in this session (issue #338, point 8): `track|bar|beat` → 0, 3 or 6. An
+   * empty beat switched to a triplet stays one only here, until its first hit writes it. */
+  const [sessionBeats, setSessionBeats] = createSignal(new Map<string, number>());
+  const beatKey = (barId: string, beat: number) => `${track()?.id ?? ""}|${barId}|${beat}`;
+  function setSession(entries: Array<[string, number]>): void {
+    const next = new Map(sessionBeats());
+    for (const [key, division] of entries) next.set(key, division);
+    setSessionBeats(next);
+  }
+  /** Each bar's tiles and beats. */
+  const layouts = createMemo((): BarLayout[] => {
+    const g = grid();
+    if (!g) return [];
+    const map = sessionBeats();
+    return g.bars.map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q))));
+  });
+  /** How wide a quarter note is, in px. */
+  const quarterW = () => (step()[1] / 4) * STEP_W;
 
   // Asked again when edits pause, not after every keystroke (see INSPECT_DELAY_MS).
   let cancel: (() => void) | undefined;
@@ -406,12 +609,11 @@ function DrumGridPanel(props: PanelProps) {
 
   /** Left edge of each bar of the grid (from the first bar's), and the whole width. */
   const geometry = createMemo(() => {
-    const bars = grid()?.bars ?? [];
     const left: number[] = [];
     let x = 0;
-    for (const bar of bars) {
+    for (const layout of layouts()) {
       left.push(x);
-      x += bar.steps * STEP_W + BAR_GAP;
+      x += layout.width + BAR_GAP;
     }
     return { left, width: x };
   });
@@ -423,20 +625,42 @@ function DrumGridPanel(props: PanelProps) {
     const to = scrollX() + viewWidth() - HEAD + BUFFER_PX;
     const out: number[] = [];
     for (let k = 0; k < bars.length; k++) {
-      const right = left[k] + bars[k].steps * STEP_W;
+      const right = left[k] + (layouts()[k]?.width ?? 0);
       if (right >= from && left[k] <= to) out.push(k);
       else if (left[k] > to) break;
     }
     return out;
   });
 
-  const hitIndex = createMemo(() => {
-    const map = new Map<string, Grid["hits"][number]>();
-    for (const h of grid()?.hits ?? []) map.set(`${h.bar}:${h.step}:${h.piece}`, h);
+  /** The hits under each tile (`bar:cell:piece`), in time order: a tile shows how many notes
+   * lie under it when they are more than one, or one off its start (issue #338). */
+  const tiles = createMemo(() => {
+    const map = new Map<string, Grid["hits"]>();
+    const list = layouts();
+    for (const h of grid()?.hits ?? []) {
+      const layout = list[h.bar];
+      const cell = layout ? cellAt(layout, tickOf(h)) : -1;
+      if (cell < 0) continue;
+      const key = `${h.bar}:${cell}:${h.piece}`;
+      const found = map.get(key);
+      if (found) found.push(h);
+      else map.set(key, [h]);
+    }
+    for (const hits of map.values()) hits.sort((a, b) => tickOf(a) - tickOf(b));
     return map;
   });
-  const hitAt = (lane: Lane, bar: number, stepIndex: number) =>
-    lane.piece === null ? undefined : hitIndex().get(`${bar}:${stepIndex}:${lane.piece}`);
+  const tileAt = (lane: Lane, bar: number, cell: number) => (lane.piece === null ? undefined : tiles().get(`${bar}:${cell}:${lane.piece}`));
+  /** The hit right on a tile's start: the one the velocity keys change. */
+  const hitAt = (lane: Lane, bar: number, cell: number) => {
+    const c = layouts()[bar]?.cells[cell];
+    return c ? tileAt(lane, bar, cell)?.find((h) => Math.abs(tickOf(h) - c.start) < 1e-9) : undefined;
+  };
+  /** How many notes a tile shows it covers (0: none, or one on its start). */
+  const countAt = (lane: Lane, bar: number, cell: number) => {
+    const list = tileAt(lane, bar, cell);
+    if (!list) return 0;
+    return list.length > 1 || !hitAt(lane, bar, cell) ? list.length : 0;
+  };
 
   // ---- Lanes -------------------------------------------------------------------------------
 
@@ -834,12 +1058,15 @@ function DrumGridPanel(props: PanelProps) {
     for (const g of groups()) if (g.collapsed) for (const l of g.lanes) if (l.piece !== null) groupOfPiece.set(l.piece, g.id);
     for (const h of grid()?.hits ?? []) {
       const id = groupOfPiece.get(h.piece);
-      if (!id) continue;
+      const layout = layouts()[h.bar];
+      if (!id || !layout) continue;
+      const cell = cellAt(layout, tickOf(h));
+      if (cell < 0) continue;
       let bars = out.get(id);
       if (!bars) out.set(id, (bars = new Map()));
       let steps = bars.get(h.bar);
       if (!steps) bars.set(h.bar, (steps = new Map()));
-      steps.set(h.step, Math.max(steps.get(h.step) ?? 0, STRENGTH[h.dynamic]));
+      steps.set(cell, Math.max(steps.get(cell) ?? 0, STRENGTH[h.dynamic]));
     }
     return out;
   });
@@ -855,8 +1082,11 @@ function DrumGridPanel(props: PanelProps) {
 
   // ---- Cursor and playhead -----------------------------------------------------------------
 
-  /** Where a beat position (in steps of grid bar `k`) is, from the first bar's left edge. */
-  const xOf = (k: number, steps: number) => (geometry().left[k] ?? 0) + steps * STEP_W;
+  /** Where a time (ticks into grid bar `k`) is, from the first bar's left edge: every quarter
+   * note has the same width, straight or triplet. */
+  const xAt = (k: number, ticks: number) => (geometry().left[k] ?? 0) + (ticks / QUARTER) * quarterW();
+  /** Where a tile of bar `k` starts, from the first bar's left edge. */
+  const cellX = (k: number, cell: number) => (geometry().left[k] ?? 0) + (layouts()[k]?.cells[cell]?.x ?? 0);
 
   /** Puts the grid's cursor line where the score's cursor is; `scroll`: and into view. */
   function placeCursor(scroll: boolean): void {
@@ -879,7 +1109,7 @@ function DrumGridPanel(props: PanelProps) {
       const beats = g.beats.filter((b) => b.bar === k && b.voice === at.voice);
       steps = at.beat === null ? (beats.at(-1)?.end ?? 0) : (beats.find((b) => b.id === at.beat)?.start ?? 0);
     }
-    const x = xOf(k, steps);
+    const x = xAt(k, toTicks(steps));
     setCursor({ x, own });
     if (scroll) reveal(x);
   }
@@ -904,7 +1134,7 @@ function DrumGridPanel(props: PanelProps) {
       const bar = g.bars[k];
       if (bar.index !== status.bar) continue;
       const length = bar.timeSignature[0] / bar.timeSignature[1];
-      if (offset < length || g.bars[k + 1]?.index !== status.bar) return xOf(k, Math.min(offset, length) / stepLength());
+      if (offset < length || g.bars[k + 1]?.index !== status.bar) return xAt(k, Math.min(offset, length) * TICKS);
       offset -= length;
     }
     return null;
@@ -919,39 +1149,46 @@ function DrumGridPanel(props: PanelProps) {
 
   // ---- Moving the score's cursor -----------------------------------------------------------
 
-  /** Puts the score's cursor on the beat at `steps` of grid bar `k` (the end slot past the
+  /** Puts the score's cursor on the beat at `ticks` into grid bar `k` (the end slot past the
    * voice's last beat). */
-  function cursorTo(k: number, steps: number): void {
+  function cursorTo(k: number, ticks: number): void {
     const g = grid();
     const index = shown();
     if (!api || !g || index === null || !g.bars[k]) return;
     // The score's cursor goes into voice 1 (goToBeat).
     const beats = g.beats.filter((b) => b.bar === k && b.voice === 0);
-    const beat = beats.find((b) => b.start <= steps + 1e-9 && steps < b.end - 1e-9) ?? null;
+    const beat = beats.find((b) => toTicks(b.start) <= ticks + 1e-9 && ticks < toTicks(b.end) - 1e-9) ?? null;
     api.goToBeat(index, g.bars[k].index, g.bars[k].id, beat?.id ?? null);
   }
 
   // ---- Writing -----------------------------------------------------------------------------
 
+  /** Sets a hit on a tile (on its start, in its beat's division), or clears every note under
+   * it. A hit in a triplet beat keeps the beat a triplet for the session, also once it is
+   * cleared again. */
   async function write(lane: Lane, bar: number, stepIndex: number, hit: { dynamic: DynamicName; accent: boolean } | null) {
     const g = grid();
     const t = track();
-    if (!api || !g || !t) return;
+    const cell = layouts()[bar]?.cells[stepIndex];
+    if (!api || !g || !t || !cell) return;
     if (lane.piece === null && hit === null) return;
+    setNote(null);
     try {
       await api.setDrumHit({
         track: t.id,
         bar: g.bars[bar].id,
-        step: step(),
-        index: stepIndex,
+        step: cell.step,
+        index: cell.index,
         piece: lane.piece ?? 0,
         hit,
+        ...(hit === null ? { span: [cell.length, TICKS] as [number, number] } : {}),
         ...(lane.add !== null ? { addPiece: lane.add } : {}),
       });
+      if (cell.division > 0) setSession([[beatKey(g.bars[bar].id, cell.beat), cell.division]]);
       // The grid's own click shows at once; edits elsewhere wait for typing to pause.
       cancel?.();
       await reload();
-      cursorTo(bar, stepIndex);
+      cursorTo(bar, cell.start);
     } catch (error) {
       if (error instanceof ProblemError) props.app.actions.showMessage(problemText(error.problem, error.detail));
     }
@@ -1001,10 +1238,11 @@ function DrumGridPanel(props: PanelProps) {
     setSelection(null);
     setActive({ lane: lane.key, bar, step: stepIndex });
     if (!focused) {
-      cursorTo(bar, stepIndex);
+      cursorTo(bar, layouts()[bar]?.cells[stepIndex]?.start ?? 0);
       return;
     }
-    const existing = hitAt(lane, bar, stepIndex);
+    // A tile with notes under it is cleared, all of them (issue #338).
+    const existing = tileAt(lane, bar, stepIndex);
     // Further clicks of the same quick series leave it as it is now.
     if (!fromKeys) toggledBy = spot;
     if (event.shiftKey) void write(lane, bar, stepIndex, { dynamic: "f", accent: true });
@@ -1021,16 +1259,28 @@ function DrumGridPanel(props: PanelProps) {
 
   // ---- Selection and clipboard ------------------------------------------------------------
 
-  /** Where each bar of the grid starts, in steps through the whole song, and the song's steps. */
+  /** Where each bar of the grid starts, in tiles through the whole song and in ticks, and the
+   * song's tiles. */
   const stepStarts = createMemo(() => {
     const starts: number[] = [];
+    const ticks: number[] = [];
     let n = 0;
-    for (const bar of grid()?.bars ?? []) {
+    let t = 0;
+    for (const layout of layouts()) {
       starts.push(n);
-      n += bar.steps;
+      ticks.push(t);
+      n += layout.cells.length;
+      t += layout.ticks;
     }
-    return { starts, total: n };
+    return { starts, ticks, total: n };
   });
+  /** Where a tile through the song starts and ends, in ticks through the song. */
+  const tileTicks = (at: number) => {
+    const where = fromAt(at);
+    const cell = layouts()[where.bar]?.cells[where.step];
+    const start = (stepStarts().ticks[where.bar] ?? 0) + (cell?.start ?? 0);
+    return { start, end: start + (cell?.length ?? 0) };
+  };
   const toAt = (bar: number, stepIndex: number) => (stepStarts().starts[bar] ?? 0) + stepIndex;
   /** The bar and step of a step through the song. */
   function fromAt(at: number): { bar: number; step: number } {
@@ -1066,10 +1316,11 @@ function DrumGridPanel(props: PanelProps) {
     if (!box) return null;
     const first = fromAt(box.a0);
     const last = fromAt(box.a1);
-    const left = HEAD + xOf(first.bar, first.step);
+    const end = layouts()[last.bar]?.cells[last.step];
+    const left = HEAD + cellX(first.bar, first.step);
     return {
       left,
-      width: HEAD + xOf(last.bar, last.step) + STEP_W - left,
+      width: HEAD + cellX(last.bar, last.step) + (end?.w ?? STEP_W) - left,
       top: RULER + (laneTops()[box.r0] ?? 0),
       height: (laneTops()[box.r1] ?? 0) + ROW - (laneTops()[box.r0] ?? 0),
     };
@@ -1124,13 +1375,18 @@ function DrumGridPanel(props: PanelProps) {
     doc.addEventListener("pointercancel", end);
   }
 
-  /** The hits in the selection (or the focused cell): their lane row and step. */
+  /** The hits in the selection (or the focused cell): their lane row, tile through the song
+   * and time through the song (ticks). */
   function hitsIn(box: { r0: number; r1: number; a0: number; a1: number }) {
     const rowOf = new Map(lanes().map((l, row) => [l.piece, row] as const));
     return (grid()?.hits ?? []).flatMap((h) => {
       const row = rowOf.get(h.piece);
-      const at = toAt(h.bar, h.step);
-      return row !== undefined && row >= box.r0 && row <= box.r1 && at >= box.a0 && at <= box.a1 ? [{ ...h, row, at }] : [];
+      const layout = layouts()[h.bar];
+      const cell = layout ? cellAt(layout, tickOf(h)) : -1;
+      if (row === undefined || cell < 0) return [];
+      const at = toAt(h.bar, cell);
+      const ticks = (stepStarts().ticks[h.bar] ?? 0) + tickOf(h);
+      return row >= box.r0 && row <= box.r1 && at >= box.a0 && at <= box.a1 ? [{ ...h, row, at, ticks }] : [];
     });
   }
   /** The selection, else the focused cell, as a box. */
@@ -1151,12 +1407,12 @@ function DrumGridPanel(props: PanelProps) {
     if (!box || !t || !g) return 0;
     const list = lanes().slice(box.r0, box.r1 + 1);
     const hits = hitsIn(box);
+    const base = tileTicks(box.a0).start;
     clip = {
       track: t.id,
-      step: step(),
-      width: box.a1 - box.a0 + 1,
+      width: tileTicks(box.a1).end - base,
       rows: list.map((l) => ({ key: l.key, name: l.title.replace(/^.*: /, ""), midi: midiOf(l.key) })),
-      hits: hits.map((h) => ({ row: h.row - box.r0, offset: h.at - box.a0, dynamic: h.dynamic, accent: h.accent })),
+      hits: hits.map((h) => ({ row: h.row - box.r0, offset: h.ticks - base, dynamic: h.dynamic, accent: h.accent })),
     };
     // The kit's own name for the sound (a new sound's title is a sentence).
     clip.rows = clip.rows.map((r, k) => ({ ...r, name: list[k].piece !== null ? g.pieces[list[k].piece!].name : r.name }));
@@ -1169,21 +1425,31 @@ function DrumGridPanel(props: PanelProps) {
     const g = grid();
     const t = track();
     if (!api || !g || !t || hits.length === 0) return;
+    setNote(null);
+    const triplets: Array<[string, number]> = [];
     try {
       await api.writeDrumHits({
         track: t.id,
         step: step(),
-        hits: hits.map(({ at, lane, hit }) => {
+        hits: hits.flatMap(({ at, lane, hit }) => {
           const where = fromAt(at);
-          return {
-            bar: g.bars[where.bar].id,
-            index: where.step,
-            piece: lane.piece ?? 0,
-            hit,
-            ...(lane.add !== null ? { addPiece: lane.add } : {}),
-          };
+          const cell = layouts()[where.bar]?.cells[where.step];
+          if (!cell) return [];
+          if (hit && cell.division > 0) triplets.push([beatKey(g.bars[where.bar].id, cell.beat), cell.division]);
+          return [
+            {
+              bar: g.bars[where.bar].id,
+              index: cell.index,
+              step: cell.step,
+              piece: lane.piece ?? 0,
+              hit,
+              ...(hit === null ? { span: [cell.length, TICKS] as [number, number] } : {}),
+              ...(lane.add !== null ? { addPiece: lane.add } : {}),
+            },
+          ];
         }),
       });
+      if (triplets.length > 0) setSession(triplets);
       cancel?.();
       await reload();
     } catch (error) {
@@ -1191,18 +1457,26 @@ function DrumGridPanel(props: PanelProps) {
     }
   }
 
-  /** Clears the hits of the selection (or the focused cell). */
+  /** Clears the hits of the selection (or the focused cell): every note under its tiles. */
   function clearSelected(): void {
     const box = currentBox();
     if (!box) return;
     const list = lanes();
-    void writeAll(hitsIn(box).map((h) => ({ at: h.at, lane: list[h.row], hit: null })));
+    const seen = new Set<string>();
+    void writeAll(
+      hitsIn(box).flatMap((h) => {
+        const key = `${h.row}:${h.at}`;
+        if (seen.has(key)) return [];
+        seen.add(key);
+        return [{ at: h.at, lane: list[h.row], hit: null }];
+      }),
+    );
   }
 
   /** Pastes what was copied at the selection's top left (or the focused cell): over the same
    * sounds, or, when one lane was copied, over the lane pasted on. The area pasted over is
-   * replaced. A step size other than the copy's turns the steps over (hits between them are
-   * left out). */
+   * replaced. Each hit goes onto the tile its time falls in (on the tile's start), so another
+   * step size or a triplet beat takes it as its grid has it. */
   async function paste(): Promise<void> {
     const box = currentBox();
     const g = grid();
@@ -1214,9 +1488,7 @@ function DrumGridPanel(props: PanelProps) {
     }
     const c = clip;
     const list = lanes();
-    // The copy's steps in this grid's steps.
-    const ratio = (c.step[0] / c.step[1]) / stepLength();
-    const width = Math.round(c.width * ratio);
+    const base = tileTicks(box.a0).start;
     /** The lane each copied row goes to. */
     const target = (row: number): Lane | null => {
       if (c.rows.length === 1) return list[box.r0] ?? null;
@@ -1234,32 +1506,26 @@ function DrumGridPanel(props: PanelProps) {
     };
     const writes: Array<{ at: number; lane: Lane; hit: { dynamic: DynamicName; accent: boolean } | null }> = [];
     const rowsHit: number[] = [];
+    let last = box.a0;
     for (let row = 0; row < c.rows.length; row++) {
       const lane = target(row);
       if (!lane) continue;
       const laneRow = list.findIndex((l) => l.key === lane.key);
       if (laneRow >= 0) rowsHit.push(laneRow);
-      const wanted = new Map<number, { dynamic: DynamicName; accent: boolean }>();
-      for (const h of c.hits.filter((h) => h.row === row)) {
-        const offset = h.offset * ratio;
-        if (Math.abs(offset - Math.round(offset)) < 1e-6) wanted.set(Math.round(offset), { dynamic: h.dynamic, accent: h.accent });
-      }
-      for (let offset = 0; offset < width; offset++) {
-        const at = box.a0 + offset;
-        if (at >= stepStarts().total) break;
+      const hits = c.hits.filter((h) => h.row === row);
+      for (let at = box.a0; at < stepStarts().total; at++) {
+        const tile = tileTicks(at);
+        if (tile.start - base >= c.width - 1e-9) break;
+        last = Math.max(last, at);
+        const want = hits.find((h) => h.offset >= tile.start - base - 1e-9 && h.offset < tile.end - base - 1e-9) ?? null;
         const where = fromAt(at);
-        const want = wanted.get(offset) ?? null;
-        const has = hitAt(lane, where.bar, where.step);
-        if (want) writes.push({ at, lane, hit: want });
-        else if (has) writes.push({ at, lane, hit: null });
+        if (tileAt(lane, where.bar, where.step)) writes.push({ at, lane, hit: null });
+        if (want) writes.push({ at, lane, hit: { dynamic: want.dynamic, accent: want.accent } });
       }
     }
     await writeAll(writes);
     // The pasted area is selected.
-    if (rowsHit.length > 0) {
-      const at1 = Math.min(box.a0 + width - 1, stepStarts().total - 1);
-      setSelection({ anchor: { row: Math.min(...rowsHit), at: box.a0 }, head: { row: Math.max(...rowsHit), at: at1 } });
-    }
+    if (rowsHit.length > 0) setSelection({ anchor: { row: Math.min(...rowsHit), at: box.a0 }, head: { row: Math.max(...rowsHit), at: last } });
   }
 
   // ---- Keyboard ----------------------------------------------------------------------------
@@ -1270,7 +1536,7 @@ function DrumGridPanel(props: PanelProps) {
     const g = grid();
     const list = lanes();
     if (!g || list.length === 0) return null;
-    if (a && list.some((l) => l.key === a.lane) && g.bars[a.bar] && a.step < g.bars[a.bar].steps) return a;
+    if (a && list.some((l) => l.key === a.lane) && g.bars[a.bar] && a.step < (layouts()[a.bar]?.cells.length ?? 0)) return a;
     return { lane: list[0].key, bar: visibleBars()[0] ?? 0, step: 0 };
   });
   const isTabStop = (lane: string, bar: number, stepIndex: number) => {
@@ -1281,7 +1547,7 @@ function DrumGridPanel(props: PanelProps) {
   /** Focuses a cell, scrolling it into view first (only the bars in view are made). */
   function focusCell(lane: string, bar: number, stepIndex: number): void {
     setActive({ lane, bar, step: stepIndex });
-    reveal(xOf(bar, stepIndex), STEP_W * 2);
+    reveal(cellX(bar, stepIndex), STEP_W * 2);
     const find = () => root.querySelector<HTMLElement>(`.drumgrid-cell[data-lane="${lane}"][data-bar="${bar}"][data-step="${stepIndex}"]`);
     // At once when the cell is made (fast keys then start from it), else once it is.
     const cell = find();
@@ -1298,6 +1564,14 @@ function DrumGridPanel(props: PanelProps) {
       // The first Escape drops the selection, the next one goes back to the score.
       if (selection()) setSelection(null);
       else props.app.actions.focusScore();
+      return;
+    }
+    // T: triplet beats (issue #338); not while typing in a field.
+    const typing = (event.target as Element | null)?.closest?.("input, select, textarea");
+    if (event.key.toLowerCase() === "t" && !event.ctrlKey && !event.metaKey && !event.altKey && !event.shiftKey && !typing && grid()) {
+      event.preventDefault();
+      event.stopPropagation();
+      toggleTriplet();
       return;
     }
     const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
@@ -1345,9 +1619,9 @@ function DrumGridPanel(props: PanelProps) {
     else if (event.key === "ArrowDown" && row < list.length - 1) next = { lane: list[row + 1].key, bar, step: stepIndex };
     else if (event.key === "ArrowLeft") {
       if (stepIndex > 0) next = { lane: laneKey, bar, step: stepIndex - 1 };
-      else if (bar > 0) next = { lane: laneKey, bar: bar - 1, step: g.bars[bar - 1].steps - 1 };
+      else if (bar > 0) next = { lane: laneKey, bar: bar - 1, step: (layouts()[bar - 1]?.cells.length ?? 1) - 1 };
     } else if (event.key === "ArrowRight") {
-      if (stepIndex < g.bars[bar].steps - 1) next = { lane: laneKey, bar, step: stepIndex + 1 };
+      if (stepIndex < (layouts()[bar]?.cells.length ?? 0) - 1) next = { lane: laneKey, bar, step: stepIndex + 1 };
       else if (bar < g.bars.length - 1) next = { lane: laneKey, bar: bar + 1, step: 0 };
     } else return;
     // The arrows move in the grid, not the score's cursor.
@@ -1364,6 +1638,165 @@ function DrumGridPanel(props: PanelProps) {
       setSelection({ anchor: goesOn ? sel.anchor : here, head });
     } else setSelection(null);
     focusCell(next.lane, next.bar, next.step);
+  }
+
+  // ---- Triplet beats (issue #338, point 8) -------------------------------------------------
+
+  /** The beats the triplet command acts on: the selection's, else the focused tile's (bars in
+   * eighths, 6/8 …, have none). */
+  const targetBeats = createMemo((): Array<{ bar: number; beat: number }> => {
+    const box = currentBox();
+    if (!box) return [];
+    const out: Array<{ bar: number; beat: number }> = [];
+    const seen = new Set<string>();
+    for (let at = box.a0; at <= box.a1; at++) {
+      const where = fromAt(at);
+      const layout = layouts()[where.bar];
+      const cell = layout?.cells[where.step];
+      if (!cell || layout.beats.length === 0) continue;
+      const key = `${where.bar}:${cell.beat}`;
+      if (seen.has(key)) continue;
+      seen.add(key);
+      out.push({ bar: where.bar, beat: cell.beat });
+    }
+    return out;
+  });
+  const beatView = (b: { bar: number; beat: number }) => layouts()[b.bar]?.beats[b.beat];
+  /** How the target beats are divided, if alike (3, 6 or 0), else null. */
+  const targetDivision = () => {
+    const kinds = new Set(targetBeats().map((b) => beatView(b)?.division ?? 0));
+    return kinds.size === 1 ? [...kinds][0] : null;
+  };
+  const tripletPressed = () => targetBeats().some((b) => (beatView(b)?.division ?? 0) > 0);
+  /** The target beats are triplets for this session only (still empty). */
+  const sessionOnly = () => targetBeats().length > 0 && targetBeats().every((b) => beatView(b)?.session);
+  /** The beats selected in the ruler's numbers. */
+  const selectedBeats = createMemo(() => new Set(selection() ? targetBeats().map((b) => `${b.bar}:${b.beat}`) : []));
+
+  /** A short note in the toolbar: what switching a beat did, or why it didn't. */
+  const [note, setNote] = createSignal<string | null>(null);
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(
+    on(note, (text) => {
+      clearTimeout(noteTimer);
+      if (text) noteTimer = setTimeout(() => setNote(null), 12_000);
+    }),
+  );
+  onCleanup(() => clearTimeout(noteTimer));
+
+  /** Divides the target beats anew (3, 6, or straight: 0), as one undo step. Beats with notes
+   * are rewritten by the engine, their hits moved to the nearest new cell (refused where two
+   * would land on one); an empty beat is only switched here. */
+  async function switchBeats(division: number): Promise<void> {
+    const g = grid();
+    const t = track();
+    if (!api || !g || !t) return;
+    const all = targetBeats();
+    const list = all.filter((b) => beatView(b)?.division !== division);
+    if (list.length === 0) return;
+    const sel = selected();
+    const focused = active();
+    const focusedBeat = focused ? layouts()[focused.bar]?.cells[focused.step]?.beat : undefined;
+    const straight = straightOf(step()[1]);
+    const written = list.filter((b) => beatView(b)?.detected !== 0);
+    // The hits that move to another cell (the engine moves them the same way).
+    const unit = division ? QUARTER / division : TICKS / straight;
+    let moved = 0;
+    for (const b of written) {
+      const from = b.beat * QUARTER;
+      for (const h of g.hits) {
+        const offset = tickOf(h) - from;
+        if (h.bar !== b.bar || offset < -1e-9 || offset >= QUARTER - 1e-9) continue;
+        const k = Math.min(Math.max(Math.round(offset / unit), 0), QUARTER / unit - 1);
+        if (Math.abs(k * unit - offset) > 1e-9) moved++;
+      }
+    }
+    setNote(null);
+    try {
+      if (written.length > 0) {
+        await api.writeDrumHits({
+          track: t.id,
+          step: step(),
+          hits: [],
+          beats: written.map((b) => ({ bar: g.bars[b.bar].id, beat: b.beat, division, straight: [1, straight] as [number, number] })),
+        });
+      }
+      setSession(list.map((b) => [beatKey(g.bars[b.bar].id, b.beat), division]));
+      // The beats have other tiles now: the selection and the focus stay on the same beats.
+      const first = all[0];
+      const last = all[all.length - 1];
+      if (sel) setSelection({ anchor: { row: sel.r0, at: toAt(first.bar, beatCells(first.bar, first.beat)[0]) }, head: { row: sel.r1, at: toAt(last.bar, beatCells(last.bar, last.beat)[1]) } });
+      if (moved > 0) setNote(division ? m.drumGridMovedToTriplet({ n: moved }) : m.drumGridMovedToStraight({ n: moved }));
+      cancel?.();
+      await reload();
+      if (focused && focusedBeat !== undefined && list.some((b) => b.bar === focused.bar && b.beat === focusedBeat)) {
+        focusCell(focused.lane, focused.bar, beatCells(focused.bar, focusedBeat)[0]);
+      }
+    } catch (error) {
+      if (error instanceof ProblemError) setNote(problemText(error.problem, error.detail));
+    }
+  }
+  /** The first and last tile of a beat of a bar. */
+  function beatCells(bar: number, beat: number): [number, number] {
+    const cells = layouts()[bar]?.cells ?? [];
+    const first = Math.max(0, cells.findIndex((c) => c.beat === beat));
+    let last = first;
+    while (cells[last + 1]?.beat === beat) last++;
+    return [first, last];
+  }
+  /** `T`: the target beats to eighth triplets, or back to straight when one is a triplet. */
+  function toggleTriplet(): void {
+    void switchBeats(tripletPressed() ? 0 : 3);
+  }
+
+  /** Where the triplet menu is open (px in the window), or null. */
+  const [menuAt, setMenuAt] = createSignal<{ x: number; y: number } | null>(null);
+  let tripletButton: HTMLButtonElement | undefined;
+
+  /** A click on the ruler: selects the beat there in every lane (Shift: from the selection's
+   * start to it), focuses its first tile and puts the score's cursor there. */
+  function selectBeat(k: number, ticks: number, extend: boolean): void {
+    const layout = layouts()[k];
+    const rows = lanes().length - 1;
+    if (!layout) return;
+    const cell = cellAt(layout, Math.min(ticks, layout.ticks - 1e-6));
+    if (cell < 0) return;
+    const [first, last] = beatCells(k, layout.cells[cell].beat);
+    cursorTo(k, layout.cells[first].start);
+    if (rows < 0) return;
+    const a0 = toAt(k, first);
+    const a1 = toAt(k, last);
+    const sel = selection();
+    if (extend && sel) {
+      const anchor = sel.anchor.at;
+      setSelection({ anchor: { row: 0, at: Math.min(anchor, a0) }, head: { row: rows, at: anchor <= a0 ? a1 : a0 } });
+    } else setSelection({ anchor: { row: 0, at: a0 }, head: { row: rows, at: a1 } });
+    const lane = lanes().find((l) => l.key === active()?.lane) ?? lanes()[0];
+    focusCell(lane.key, k, first);
+  }
+
+  /** The context menu over the tiles and the ruler: the triplet choices for the beat there (or
+   * the selection, if the pointer is in it). */
+  function onContextMenu(event: MouseEvent): void {
+    const target = event.target as Element | null;
+    const cell = target?.closest?.<HTMLElement>(".drumgrid-cell");
+    const ruler = target?.closest?.<HTMLElement>(".drumgrid-ruler");
+    if (cell) {
+      const spot = spotOf(cell);
+      const box = selected();
+      const inside = spot && box && spot.row >= box.r0 && spot.row <= box.r1 && spot.at >= box.a0 && spot.at <= box.a1;
+      if (!inside) {
+        setSelection(null);
+        focusCell(cell.dataset.lane!, Number(cell.dataset.bar), Number(cell.dataset.step));
+      }
+    } else if (ruler) {
+      const k = Number(ruler.dataset.bar);
+      const rect = ruler.getBoundingClientRect();
+      selectBeat(k, ((event.clientX - rect.left) / rect.width) * (layouts()[k]?.ticks ?? 0), false);
+    } else return;
+    if (targetBeats().length === 0) return;
+    event.preventDefault();
+    setMenuAt({ x: event.clientX, y: event.clientY });
   }
 
   // ---- Scrolling ---------------------------------------------------------------------------
@@ -1415,8 +1848,18 @@ function DrumGridPanel(props: PanelProps) {
     if (g && (!before || before.bars.length !== g.bars.length)) queueMicrotask(() => placeCursor(true));
   }));
 
-  /** Steps per beat of a bar (its time signature's beat), at least 1. */
-  const perBeat = (timeSignature: [number, number]) => Math.max(1, Math.round(step()[1] / step()[0] / timeSignature[1]));
+  /** The numbers of a bar's ruler: its quarter-note beats (with their division and whether
+   * they are selected) in x/4, else the beats of its time signature. */
+  const rulerBeats = (k: number) => {
+    const bar = grid()!.bars[k];
+    const layout = layouts()[k];
+    if (bar.timeSignature[1] === 4 && layout) {
+      return layout.beats.map((b, i) => ({ x: b.x, w: b.w, label: i + 1, beat: i, division: b.division, session: b.session, sel: selectedBeats().has(`${k}:${i}`) }));
+    }
+    const ticks = TICKS / bar.timeSignature[1];
+    const w = (ticks / QUARTER) * quarterW();
+    return Array.from({ length: bar.timeSignature[0] }, (_, i) => ({ x: i * w, w, label: i + 1, beat: -1, division: 0, session: false, sel: false }));
+  };
 
   const color = () => track()?.color ?? "var(--primary)";
 
@@ -1495,7 +1938,62 @@ function DrumGridPanel(props: PanelProps) {
             <Icon name="chevrons-up-down" />
           </button>
         </Show>
-        <span class="drumgrid-hint" title={m.drumGridVelocity()}>{m.drumGridVelocity()}</span>
+        <Show when={layouts().some((l) => l.beats.length > 0)}>
+          <button
+            type="button"
+            ref={tripletButton}
+            class="drumgrid-triplet"
+            title={m.drumGridTripletTooltip()}
+            aria-pressed={tripletPressed()}
+            aria-haspopup="menu"
+            aria-expanded={menuAt() !== null}
+            onClick={() => {
+              if (menuAt()) {
+                setMenuAt(null);
+                return;
+              }
+              const rect = tripletButton!.getBoundingClientRect();
+              setMenuAt({ x: rect.left, y: rect.bottom + 2 });
+            }}
+          >
+            <span class="drumgrid-tri-badge" aria-hidden="true">
+              3
+            </span>
+            {m.drumGridTriplet()}
+            <kbd>T</kbd>
+          </button>
+        </Show>
+        <Show when={menuAt()}>
+          {(at) => (
+            <TripletMenu
+              doc={root.ownerDocument}
+              at={at()}
+              anchor={tripletButton}
+              current={targetDivision()}
+              straight={straightOf(step()[1])}
+              onPick={(division) => {
+                setMenuAt(null);
+                const t = tabStop();
+                if (t) focusCell(t.lane, t.bar, t.step);
+                void switchBeats(division);
+              }}
+              onClose={() => {
+                setMenuAt(null);
+                const t = tabStop();
+                if (t) focusCell(t.lane, t.bar, t.step);
+              }}
+            />
+          )}
+        </Show>
+        <span class="drumgrid-hint" title={sessionOnly() ? m.drumGridSessionTriplet() : m.drumGridVelocity()}>
+          {sessionOnly() ? m.drumGridSessionTriplet() : m.drumGridVelocity()}
+        </span>
+        <Show when={note()}>
+          <span class="drumgrid-warning drumgrid-note" role="status">
+            <Icon name="triangle-alert" />
+            {note()}
+          </span>
+        </Show>
         <Show when={(grid()?.offGrid ?? 0) > 0}>
           <span class="drumgrid-warning">{m.drumGridOffGrid({ n: grid()!.offGrid })}</span>
         </Show>
@@ -1509,6 +2007,7 @@ function DrumGridPanel(props: PanelProps) {
             <div
               class="drumgrid-canvas"
               onPointerDown={startSelect}
+              onContextMenu={onContextMenu}
               role="group"
               aria-label={m.drumGridTitle()}
               style={{
@@ -1613,32 +2112,52 @@ function DrumGridPanel(props: PanelProps) {
               <For each={visibleBars()}>
                 {(k) => {
                   const bar = () => grid()!.bars[k];
-                  const beat = () => perBeat(bar().timeSignature);
+                  const layout = () => layouts()[k];
+                  const cellCount = () => layout()?.cells.length ?? 0;
                   return (
-                    <div class="drumgrid-bar" style={{ left: `${HEAD + geometry().left[k]}px`, width: `${bar().steps * STEP_W}px` }}>
+                    <div class="drumgrid-bar" style={{ left: `${HEAD + geometry().left[k]}px`, width: `${layout()?.width ?? 0}px` }}>
                       <div
                         class="drumgrid-ruler"
+                        data-bar={k}
                         title={m.drumGridRuler({ bar: bar().index + 1 })}
                         onClick={(event) => {
                           const rect = event.currentTarget.getBoundingClientRect();
                           // Screen pixels and grid pixels differ by the interface zoom.
-                          const steps = ((event.clientX - rect.left) / rect.width) * bar().steps;
-                          cursorTo(k, Math.floor(steps));
+                          const ticks = ((event.clientX - rect.left) / rect.width) * (layout()?.ticks ?? 0);
+                          selectBeat(k, ticks, event.shiftKey);
                         }}
                       >
                         <span class="drumgrid-bar-number">{bar().index + 1}</span>
-                        <For each={Array.from({ length: Math.ceil(bar().steps / beat()) }, (_, b) => b)}>
+                        <For each={rulerBeats(k)}>
                           {(b) => (
-                            <span class="drumgrid-beat-number" style={{ left: `${b * beat() * STEP_W}px`, width: `${beat() * STEP_W}px` }}>
-                              {b + 1}
-                            </span>
+                            <>
+                              <span
+                                class="drumgrid-beat-number"
+                                classList={{ tri: b.division > 0, sel: b.sel }}
+                                data-beat={b.beat}
+                                style={{ left: `${b.x}px`, width: `${b.w}px` }}
+                              >
+                                {b.label}
+                              </span>
+                              <Show when={b.division > 0}>
+                                <span
+                                  class="drumgrid-tri-bracket"
+                                  classList={{ session: b.session }}
+                                  data-beat={b.beat}
+                                  title={b.session ? m.drumGridSessionTriplet() : undefined}
+                                  style={{ left: `${b.x + 4}px`, width: `${b.w - 8}px` }}
+                                >
+                                  <span>{b.division}</span>
+                                </span>
+                              </Show>
+                            </>
                           )}
                         </For>
                       </div>
                       <div
                         class="drumgrid-cells"
                         style={{
-                          "grid-template-columns": `repeat(${bar().steps}, var(--step))`,
+                          "grid-template-columns": (layout()?.cells ?? []).map((c) => `${c.w}px`).join(" "),
                           "grid-template-rows": rows().map((r) => `${r.lane ? ROW : GROUP_ROW}px`).join(" "),
                         }}
                       >
@@ -1648,9 +2167,13 @@ function DrumGridPanel(props: PanelProps) {
                               // The group's band row: drawn by the band over the timeline.
                               <div class="drumgrid-band-row" />
                             ) : (
-                            <For each={Array.from({ length: bar().steps }, (_, s) => s)}>
+                            <For each={Array.from({ length: cellCount() }, (_, s) => s)}>
                               {(stepIndex) => {
-                                const hit = () => hitAt(lane, k, stepIndex);
+                                const cell = () => layout()!.cells[stepIndex];
+                                // The hit on the tile's start, else the first note under it.
+                                const hit = () => hitAt(lane, k, stepIndex) ?? tileAt(lane, k, stepIndex)?.[0];
+                                const count = () => countAt(lane, k, stepIndex);
+                                const under = () => (count() > 0 ? `, ${m.drumGridNotesUnder({ n: count() })}` : "");
                                 return (
                                   <button
                                     type="button"
@@ -1658,17 +2181,25 @@ function DrumGridPanel(props: PanelProps) {
                                     data-lane={lane.key}
                                     data-bar={k}
                                     data-step={stepIndex}
-                                    data-beat={stepIndex % beat() === 0}
-                                    data-offbeat={Math.floor(stepIndex / beat()) % 2 === 1}
+                                    data-beat={cell().start % (TICKS / bar().timeSignature[1]) === 0}
+                                    data-offbeat={cell().beat % 2 === 1}
+                                    data-triplet={cell().division > 0}
+                                    data-count={count()}
                                     data-accent={hit()?.accent ?? false}
                                     tabIndex={isTabStop(lane.key, k, stepIndex) ? 0 : -1}
                                     style={hit() ? { "--velocity": String(STRENGTH[hit()!.dynamic]) } : undefined}
                                     aria-pressed={hit() !== undefined}
-                                    aria-label={`${lane.label}, ${bar().index + 1}.${stepIndex + 1}${hit() ? `, ${hit()!.dynamic}` : ""}`}
-                                    title={hit() ? `${lane.label}: ${hit()!.dynamic}${hit()!.accent ? " >" : ""}` : undefined}
+                                    aria-label={`${lane.label}, ${bar().index + 1}.${stepIndex + 1}${hit() ? `, ${hit()!.dynamic}` : ""}${under()}`}
+                                    title={hit() ? `${lane.label}: ${hit()!.dynamic}${hit()!.accent ? " >" : ""}${under()}` : undefined}
                                     onFocus={() => setActive({ lane: lane.key, bar: k, step: stepIndex })}
                                     onClick={(event) => press(event, lane, k, stepIndex)}
-                                  />
+                                  >
+                                    <Show when={count() > 0}>
+                                      <span class="drumgrid-count" aria-hidden="true">
+                                        {count()}
+                                      </span>
+                                    </Show>
+                                  </button>
                                 );
                               }}
                             </For>
@@ -1714,7 +2245,11 @@ function DrumGridPanel(props: PanelProps) {
                                       data-bar={k}
                                       data-step={stepIndex}
                                       title={m.drumGridCollapsedHits({ name: groupLabel(g.id) })}
-                                      style={{ left: `${(geometry().left[k] ?? 0) + stepIndex * STEP_W + 3}px`, "--velocity": String(strength) }}
+                                      style={{
+                                        left: `${cellX(k, stepIndex) + 3}px`,
+                                        width: `${(layouts()[k]?.cells[stepIndex]?.w ?? STEP_W) - 6}px`,
+                                        "--velocity": String(strength),
+                                      }}
                                     />
                                   )}
                                 </For>

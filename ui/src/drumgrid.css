@@ -211,10 +211,142 @@
 }
 
 .drumgrid-warning {
+  display: inline-flex;
   flex: none;
+  align-items: center;
+  gap: 5px;
   color: var(--warning);
   font-size: 11px;
   white-space: nowrap;
+}
+
+.drumgrid-warning .icon {
+  width: 13px;
+  height: 13px;
+}
+
+/* What switching a beat did (moved hits) or why it didn't: in the toolbar until the next edit. */
+.drumgrid-note {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* "Triplet": pressed while the focused tile or the selection is in a triplet beat. */
+.drumgrid-triplet {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 5px;
+  height: 24px;
+  margin-left: -6px;
+  padding: 0 6px 0 7px;
+  border: 1px solid var(--border);
+  border-radius: 5px;
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  white-space: nowrap;
+}
+
+.drumgrid-triplet:hover,
+.drumgrid-triplet[aria-expanded="true"] {
+  border-color: var(--primary-line);
+}
+
+.drumgrid .drumgrid-triplet[aria-pressed="true"] {
+  border-color: var(--primary-text);
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.drumgrid-tri-badge {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  border: 1.5px solid currentColor;
+  border-radius: 50%;
+  box-sizing: border-box;
+  font-size: 9px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.drumgrid-triplet kbd,
+.drumgrid-menu kbd {
+  margin-left: 2px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  background: var(--bg1);
+  color: var(--faint);
+  font-family: inherit;
+  font-size: 10.5px;
+  font-weight: 500;
+  line-height: 15px;
+}
+
+/* The triplet choices: from the toolbar's button, and as the grid's context menu. */
+.drumgrid-menu {
+  position: fixed;
+  z-index: 20;
+  zoom: var(--ui-zoom, 1);
+  width: 232px;
+  padding: 4px;
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--bg1);
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
+  color: var(--text);
+  font-size: 12px;
+}
+
+.drumgrid-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 26px;
+  padding: 0 8px;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.drumgrid-menu-item:hover,
+.drumgrid-menu-item:focus {
+  outline: none;
+  background: var(--primary-soft);
+  color: var(--primary-text);
+}
+
+.drumgrid-menu-item kbd {
+  margin-left: auto;
+}
+
+.drumgrid-menu-check {
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  color: var(--primary-text);
+}
+
+.drumgrid-menu-check .icon {
+  width: 14px;
+  height: 14px;
+}
+
+.drumgrid-menu-sep {
+  height: 1px;
+  margin: 4px 2px;
+  background: var(--line);
 }
 
 .drumgrid-empty {
@@ -662,15 +794,62 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* The ruler's number of a triplet beat, and of a selected beat. */
+.drumgrid-ruler .drumgrid-beat-number.tri {
+  color: var(--primary-text);
+}
+
+.drumgrid-ruler .drumgrid-beat-number.sel {
+  background: var(--primary-soft);
+  color: var(--primary-text);
+  font-weight: 600;
+}
+
+/* The bracket over a triplet beat, as in notation; dashed while the beat is a triplet only in
+   this session (still empty). */
+.drumgrid-tri-bracket {
+  position: absolute;
+  top: 8px;
+  height: 7px;
+  border: 1.5px solid var(--primary-text);
+  border-bottom: none;
+  border-radius: 2px 2px 0 0;
+  box-sizing: border-box;
+  pointer-events: none;
+}
+
+.drumgrid-tri-bracket.session {
+  border-style: dashed dashed none dashed;
+}
+
+.drumgrid-tri-bracket span {
+  position: absolute;
+  top: -8px;
+  left: 50%;
+  padding: 0 4px;
+  transform: translateX(-50%);
+  background: var(--bg1);
+  color: var(--primary-text);
+  font-size: 11px;
+  font-style: italic;
+  font-weight: 700;
+  line-height: 14px;
+}
+
+.drumgrid-ruler:hover .drumgrid-tri-bracket span {
+  background: color-mix(in oklab, var(--bg3) 60%, var(--bg1));
+}
+
 .drumgrid-cells {
   display: grid;
   grid-auto-rows: var(--row);
 }
 
-/* A step: a rounded tile inside its cell, so the tiles have gaps between them. */
+/* A step: a rounded tile inside its cell, so the tiles have gaps between them. Its column is
+   as wide as its step (a triplet beat's tiles are wider, issue #338). */
 .drumgrid-cell {
   position: relative;
-  width: var(--step);
+  width: 100%;
   min-width: 0;
   height: var(--row);
   padding: 0;
@@ -718,6 +897,40 @@
 /* A hit: the track's colour, as strong as its velocity. */
 .drumgrid-cell[aria-pressed="true"]::before {
   background: color-mix(in oklab, var(--hit-color) calc(var(--velocity, 70) * 1%), var(--bg2));
+}
+
+/* A triplet beat (issue #338): its tiles tinted toward the accent, so straight and triplet
+   beats can't be mixed up. */
+.drumgrid-cell[data-triplet="true"]::before {
+  background: color-mix(in oklab, var(--primary) 11%, var(--bg2));
+}
+
+.drumgrid-cell[data-triplet="true"][data-offbeat="true"]::before {
+  background: color-mix(in oklab, var(--primary) 15%, color-mix(in oklab, var(--bg3) 55%, var(--bg2)));
+}
+
+.drumgrid-cell[data-triplet="true"]:hover::before {
+  background: color-mix(in oklab, var(--lane-color) 18%, color-mix(in oklab, var(--primary) 14%, var(--bg3)));
+}
+
+.drumgrid-cell[data-triplet="true"][aria-pressed="true"]::before {
+  background: color-mix(in oklab, var(--hit-color) calc(var(--velocity, 70) * 1%), color-mix(in oklab, var(--primary) 11%, var(--bg2)));
+}
+
+/* How many notes lie under a tile (a grid coarser than the notes, issue #338). */
+.drumgrid-count {
+  position: absolute;
+  inset: 2px;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: var(--on-primary);
+  font-size: 10px;
+  font-weight: 700;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  text-shadow: 0 0 2px rgb(0 0 0 / 0.45);
+  pointer-events: none;
 }
 
 /* An accent: a small mark at the top of the tile. */
