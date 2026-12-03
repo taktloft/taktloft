@@ -7,6 +7,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **A stylesheet per song**, as in Guitar Pro: paper, margins, staff size, header and footer
+  with fields like `%TITLE%` and `%PAGE%`, and notation switches: hide the rhythm in tab under
+  standard notation, hide chord diagrams, show bar numbers. It is saved with the song; **Save
+  as my default** gives it to every new song. It is in the Edit panel's Song tab
+  ([The stylesheet](/how-to/stylesheet/)).
 - **A ghost rest at the end slot**, as in Guitar Pro: after the last beat of a bar that isn't
   full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
   and the tab. Type a fret to make it a note, or press <kbd>Enter</kbd> to keep it as a rest.

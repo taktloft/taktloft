@@ -296,8 +296,35 @@ export interface LyricText {
   text: string;
 }
 
+/** The song's stylesheet (issue #145; engine `stylesheet.rs`): page, margins and staff size in
+ * millimetres, header and footer texts with %TITLE%-style fields, and the notation switches.
+ * A new switch is one more boolean key here and in `STYLE_SWITCHES` (inspector/stylesheet.tsx). */
+export interface StylesheetJson {
+  paper: PaperName;
+  landscape: boolean;
+  marginTop: number;
+  marginBottom: number;
+  marginLeft: number;
+  marginRight: number;
+  staffSize: number;
+  headerLeft: string;
+  headerCenter: string;
+  headerRight: string;
+  footerLeft: string;
+  footerCenter: string;
+  footerRight: string;
+  hideTabRhythm: boolean;
+  hideChordDiagrams: boolean;
+  barNumbers: boolean;
+}
+export const PAPER_NAMES = ["a4", "a3", "a5", "letter", "legal", "tabloid"] as const;
+export type PaperName = (typeof PAPER_NAMES)[number];
+/** A change of the stylesheet: the settings it sets; `null` takes one back to its default. */
+export type StylesheetChange = { [K in keyof StylesheetJson]?: StylesheetJson[K] | null };
+
 export interface Inspection {
   song: SongJson;
+  stylesheet: StylesheetJson;
   track: TrackJson | null;
   bar: BarJson | null;
   /** Polymeter: the staff's own meter; null without a staff. */
@@ -388,6 +415,7 @@ export interface Changes {
   tuning?: { staff: string; strings: number[]; keep: "frets" | "pitches" };
   capo?: { staff: string; fret: number; keep: "frets" | "pitches" };
   song?: Partial<SongJson>;
+  stylesheet?: StylesheetChange;
   addTrack?: { preset: TrackPreset; after?: string | null; name?: string };
   removeTrack?: string;
   moveTrack?: { track: string; before: string | null };

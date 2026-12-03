@@ -24,6 +24,8 @@
 //!                                  be restored: {"songs": [{"name","kind","unsaved"}]}
 //! POST /api/songs/restore          restores them in tabs: the tabs, plus "missing": [names]
 //! POST /api/songs/demo             the demo song in a new tab: the tabs
+//! POST /api/songs/new?track=T      a new song in a new tab; the body: the user's default
+//!                                  stylesheet (JSON), or empty: the tabs
 //! GET  /api/recent                 the songs opened or saved last (`--session-dir`):
 //!                                  [{"path","name","folder","opened","exists"}]
 //! POST /api/recent/forget?path=P   takes P out of the list; answers with the list
@@ -391,13 +393,16 @@ fn serve(
                     .unwrap_or_else(|| "Guitar".into());
                 let discard = param("discard") == Some(1.0);
                 let to = param("to").map(|t| t as usize);
+                // A new song: the user's default stylesheet (JSON) in the body, if any.
+                let stylesheet = String::from_utf8_lossy(&body).into_owned();
+                let stylesheet = (!stylesheet.trim().is_empty()).then_some(stylesheet.as_str());
                 song_tab(
                     engine,
                     session,
                     cueing,
                     shared,
                     &p["/api/songs/".len()..],
-                    (&id, &track, discard, to),
+                    (&id, &track, discard, to, stylesheet),
                 )
             }
             ("GET", "/api/song") => (
@@ -970,7 +975,8 @@ fn enter_song(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Sessio
     session.lock().unwrap().open_song(&score, saved);
 }
 
-/// `/api/songs/<what>`: a new song (`track`: the name of its guitar track), bringing a tab to
+/// `/api/songs/<what>`: a new song (`track`: the name of its guitar track; the body: the
+/// user's default stylesheet as JSON, or empty), bringing a tab to
 /// the front (`id`), closing one (`id`; refused with 409 if it has unsaved changes, unless
 /// `discard`; the last tab is replaced by a new song) and moving one (`id`, `to`). The
 /// answer is the tabs, as `GET /api/songs`.
@@ -980,14 +986,14 @@ fn song_tab(
     cueing: &Arc<Cueing>,
     shared: &Shared,
     what: &str,
-    (id, track, discard, to): (&str, &str, bool, Option<usize>),
+    (id, track, discard, to, stylesheet): (&str, &str, bool, Option<usize>, Option<&str>),
 ) -> Answer {
     let mut tabs = shared.tabs.lock().unwrap();
     let in_front = engine.lock().unwrap().id().to_string();
     match what {
         "new" => {
             leave_song(engine, session, cueing);
-            let song = Workspace::blank(track, shared.session.as_ref());
+            let song = Workspace::blank_with_stylesheet(track, stylesheet, shared.session.as_ref());
             if let Some(old) = tabs.add(&mut engine.lock().unwrap(), song) {
                 old.discard();
             }

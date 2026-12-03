@@ -36,12 +36,12 @@ use model::{
     LocalBar, MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch,
     Tempo,
 };
-use model::{ChannelMix, InsertSpec, KeySignature, SoundSpec, TripletFeel};
+use model::{ChannelMix, InsertSpec, KeySignature, SoundSpec, StyleField, StyleValue, TripletFeel};
 use timing::TimeSignature;
 
 use crate::codec::{self, SectionMark};
 use crate::{Document, Error};
-use crate::{mixer, schema};
+use crate::{mixer, schema, style};
 
 /// A point of an automation lane in an operation: where (a master bar by ID), what value and
 /// which curve to the next point. `id` is the identity of a point that already exists.
@@ -350,6 +350,12 @@ pub enum Op {
     SetSound {
         track: Id,
         sound: Option<SoundSpec>,
+    },
+    /// Sets a setting of the stylesheet; `None` takes it back to its default. The value
+    /// must suit the field (`model::Stylesheet::set`).
+    SetStyle {
+        field: StyleField,
+        value: Option<StyleValue>,
     },
 }
 
@@ -1141,6 +1147,19 @@ impl Document {
             Op::SetSound { track, sound } => {
                 mixer::write_sound(&self.store, track, sound.as_ref())?;
                 Ok((None, Action::Op(Op::SetSound { track, sound })))
+            }
+            Op::SetStyle { field, value } => {
+                if let Some(value) = &value
+                    && !model::Stylesheet::default().set(field, value.clone())
+                {
+                    return Err(Error::InvalidScore(format!(
+                        "{value:?} is not a value for the stylesheet's {}",
+                        field.key()
+                    )));
+                }
+                let old = style::stored(&self.store, field);
+                style::write_field(&self.store, field, value.as_ref())?;
+                Ok((None, Action::Op(Op::SetStyle { field, value: old })))
             }
             Op::SetMeta { field, text } => {
                 let map = self.store.get_map(schema::META);

@@ -180,6 +180,7 @@ pub fn score() -> Score {
         }
     }
     Score {
+        stylesheet: Default::default(),
         mixer: Default::default(),
         automation: Vec::new(),
         meta: Meta {

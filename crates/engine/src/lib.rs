@@ -35,6 +35,7 @@ mod inspector;
 mod meter;
 mod overview;
 pub mod protocol;
+pub mod stylesheet;
 mod techniques;
 mod tracks;
 
@@ -254,6 +255,19 @@ impl Engine {
     /// A new, empty song ([`demo::blank`]): one guitar track named `track`.
     pub fn blank(track: &str) -> Engine {
         Engine::from_score(demo::blank(track)).expect("the blank song is valid")
+    }
+
+    /// A new, empty song like [`Engine::blank`], with the user's default stylesheet: a JSON
+    /// object of stylesheet settings ([`stylesheet`]), applied to the defaults. What can't
+    /// be read is ignored.
+    pub fn blank_with_stylesheet(track: &str, stylesheet: Option<&str>) -> Engine {
+        let mut score = demo::blank(track);
+        if let Some(Ok(serde_json::Value::Object(change))) =
+            stylesheet.map(serde_json::from_str::<serde_json::Value>)
+        {
+            score.stylesheet = stylesheet::from_change(&change);
+        }
+        Engine::from_score(score).expect("the blank song is valid")
     }
 
     /// Another song of the window takes over from `from` (the user switched tabs): what was
@@ -838,7 +852,8 @@ impl Engine {
                     columns.extend(changed);
                 }
                 Change::Tempo | Change::Automation | Change::Meta | Change::Mixer => {}
-                Change::Tracks | Change::MasterBars | Change::Staff { .. } => {
+                // The stylesheet's switches change what every column draws.
+                Change::Tracks | Change::MasterBars | Change::Staff { .. } | Change::Style => {
                     reset = true;
                     break;
                 }

@@ -21,7 +21,7 @@ Die Reiter oben teilen den Bereich nach Ebenen:
 | **Note** | Notenwerte, Stimme, Anschlag, Dynamik und Spieltechniken der gewählten Noten und ihre Details | <kbd>Umschalt</kbd>+<kbd>F1</kbd> |
 | **Takt** | Takte einfügen, löschen und verdoppeln, Takt- und Tonart, Tempo, Abschnitt, Wiederholungen und Sprünge | <kbd>Umschalt</kbd>+<kbd>F2</kbd> |
 | **Spur** | Name, Farbe, Pegel, Klang, Effekte und Stimmung der gewählten Spur | <kbd>Umschalt</kbd>+<kbd>F3</kbd> |
-| **Song** | Die Angaben zum Song, seine Spuren, eine Spur hinzufügen, die Master-Effekte | <kbd>Umschalt</kbd>+<kbd>F4</kbd> |
+| **Song** | Die Angaben zum Song, sein Stylesheet, seine Spuren, eine Spur hinzufügen, die Master-Effekte | <kbd>Umschalt</kbd>+<kbd>F4</kbd> |
 
 Diese Tasten zeigen den Reiter und lassen den Fokus, wo er ist, so dass du in den Noten
 weitertippen kannst. <kbd>F2</kbd> zeigt den Reiter **Note** und setzt den Fokus hinein; noch
@@ -146,6 +146,8 @@ oder drück <kbd>Eingabe</kbd> darauf); Taktloft merkt sich, welche offen sind.
 - **Informationen:** Titel, Untertitel, Interpret, Album, Copyright und wer die Tabs geschrieben
   hat. Ändere ein Feld und drück <kbd>Eingabe</kbd> oder verlass es; jede Änderung ist ein
   Schritt zum Rückgängigmachen.
+- **Stylesheet** (zugeklappt): Papier, Ränder, Systemgröße, Kopf- und Fußzeile und die
+  Notationsschalter, mit deiner eigenen Vorgabe ([Das Stylesheet](/de/how-to/stylesheet/)).
 - **Spuren:** die Liste der Spuren. Klick auf eine Spur, um nur diese zu zeigen;
   <kbd>Strg</kbd>+Klick und <kbd>Umschalt</kbd>+Klick fügen weitere hinzu. Siehe [Spuren
   auswählen](/de/getting-started/first-song/#spuren-auswählen). Die Spur, die du anklickst, ist

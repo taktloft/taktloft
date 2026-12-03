@@ -380,13 +380,19 @@ fn songs(state: State<'_, AppState>) -> Result<String, String> {
 }
 
 /// A new, empty song in a new tab (`track`: the name of its guitar track, in the user's
-/// language). Answers with the tabs.
+/// language; `stylesheet`: the user's default stylesheet as JSON, if they saved one).
+/// Answers with the tabs.
 #[tauri::command(async)]
-fn new_song(app: AppHandle, state: State<'_, AppState>, track: String) -> Result<String, String> {
+fn new_song(
+    app: AppHandle,
+    state: State<'_, AppState>,
+    track: String,
+    stylesheet: Option<String>,
+) -> Result<String, String> {
     let mut tabs = state.tabs.lock().map_err(|e| e.to_string())?;
     let tabs = tabs.as_mut().ok_or("no song yet")?;
     leave_song(&state);
-    let song = Workspace::blank(&track, state.session.get());
+    let song = Workspace::blank_with_stylesheet(&track, stylesheet.as_deref(), state.session.get());
     if let Some(old) = with_workspace(&state, |ws| tabs.add(ws, song))? {
         old.discard();
     }

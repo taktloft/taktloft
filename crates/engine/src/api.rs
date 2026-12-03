@@ -444,6 +444,8 @@ pub struct Changes {
     pub tuning: Option<TuningChange>,
     pub capo: Option<CapoChange>,
     pub song: Option<PartialSongJson>,
+    /// Stylesheet settings by key, `null` for the default (module `crate::stylesheet`).
+    pub stylesheet: Option<serde_json::Map<String, Value>>,
     pub add_track: Option<AddTrackJson>,
     pub remove_track: Option<IdText>,
     pub move_track: Option<MoveTrackJson>,

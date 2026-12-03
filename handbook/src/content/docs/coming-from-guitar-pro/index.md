@@ -38,4 +38,8 @@ imported as [automation lanes](/how-to/automation/): you can see, edit and play 
   <kbd>Enter</kbd> keeps it as a rest ([enter tab](/how-to/enter-tab/)). Guitar Pro's
   <kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Insert</kbd> are the other way round (bar and
   beat), and its <kbd>Ctrl</kbd>+arrows rewind and change track; here they move by a bar.
+- **The stylesheet is part of the Edit panel**, not a window of its own (Guitar Pro's
+  File → Stylesheet, <kbd>F7</kbd>): the folded **Stylesheet** section of the Song tab. It has
+  the page, header and footer and the switches used most so far ([the
+  stylesheet](/how-to/stylesheet/)).
 - **One long line.** For now the song is shown as one horizontal line; a page view follows.

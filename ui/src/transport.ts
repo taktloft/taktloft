@@ -354,8 +354,9 @@ export interface Transport {
   open(source: SongSource): Promise<void>;
   /** The songs of the window. */
   songs(): Promise<SongTabs>;
-  /** A new, empty song in a new tab, in front; `track` names its guitar track. */
-  newSong(track: string): Promise<SongTabs>;
+  /** A new, empty song in a new tab, in front; `track` names its guitar track, `stylesheet` is
+   *  the user's default stylesheet (JSON), if they saved one. */
+  newSong(track: string, stylesheet?: string): Promise<SongTabs>;
   /** The demo song in a new tab, in front. */
   demoSong(): Promise<SongTabs>;
   /** The songs of the last session that can be restored (none once they are). */
@@ -532,8 +533,8 @@ class TauriTransport implements Transport {
   songs(): Promise<SongTabs> {
     return this.tabs("songs");
   }
-  newSong(track: string): Promise<SongTabs> {
-    return this.tabs("new_song", { track });
+  newSong(track: string, stylesheet?: string): Promise<SongTabs> {
+    return this.tabs("new_song", { track, stylesheet: stylesheet ?? null });
   }
   demoSong(): Promise<SongTabs> {
     return this.tabs("demo_song");
@@ -789,8 +790,8 @@ class HttpTransport implements Transport {
       input.click();
     });
   }
-  private async tabs(path: string): Promise<SongTabs> {
-    const response = await fetch(path, path.startsWith("api/songs/") ? { method: "POST" } : undefined);
+  private async tabs(path: string, body?: string): Promise<SongTabs> {
+    const response = await fetch(path, path.startsWith("api/songs/") ? { method: "POST", body } : undefined);
     if (response.status === 409) throw new Error("unsaved");
     if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
     return fixTabs((await response.json()) as SongTabs);
@@ -798,8 +799,8 @@ class HttpTransport implements Transport {
   songs(): Promise<SongTabs> {
     return this.tabs("api/songs");
   }
-  newSong(track: string): Promise<SongTabs> {
-    return this.tabs(`api/songs/new?track=${encodeURIComponent(track)}`);
+  newSong(track: string, stylesheet?: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/new?track=${encodeURIComponent(track)}`, stylesheet);
   }
   demoSong(): Promise<SongTabs> {
     return this.tabs("api/songs/demo");

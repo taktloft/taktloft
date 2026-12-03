@@ -442,6 +442,23 @@ impl Workspace {
         )
     }
 
+    /// A new, empty song like [`Workspace::blank`], with the user's default stylesheet (a
+    /// JSON object of settings, [`Engine::blank_with_stylesheet`]).
+    pub fn blank_with_stylesheet(
+        track: &str,
+        stylesheet: Option<&str>,
+        session: Option<&SessionDir>,
+    ) -> Workspace {
+        Workspace::start(
+            Engine::blank_with_stylesheet(track, stylesheet),
+            Source::New,
+            session,
+            None,
+            true,
+            Vec::new(),
+        )
+    }
+
     /// The demo song.
     pub fn demo(session: Option<&SessionDir>) -> Workspace {
         Workspace::start(

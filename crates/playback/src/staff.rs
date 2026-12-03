@@ -128,6 +128,7 @@ mod tests {
                 .collect(),
         };
         Score {
+            stylesheet: Default::default(),
             mixer: Default::default(),
             automation: Vec::new(),
             meta: Meta::default(),

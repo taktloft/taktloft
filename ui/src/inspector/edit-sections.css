@@ -143,3 +143,20 @@
   width: 6.5em;
   min-width: 0;
 }
+
+/* The stylesheet (stylesheet.tsx): its groups and the note on header and footer fields. */
+.stylesheet h4 {
+  margin: 8px 0 2px;
+  font-size: inherit;
+  font-weight: 600;
+}
+
+.stylesheet h4:first-child {
+  margin-top: 0;
+}
+
+.stylesheet .hint {
+  margin: 2px 0;
+  color: var(--muted);
+  font-size: 0.9em;
+}
