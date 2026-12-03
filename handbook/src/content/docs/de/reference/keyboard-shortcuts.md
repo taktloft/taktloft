@@ -86,6 +86,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>K</kbd> | Tremolo Picking: Achtel, Sechzehntel, Zweiunddreißigstel, keines ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>D</kbd> | Abschlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>U</kbd> | Aufschlag ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Bild ↑</kbd> | Dynamik eine Stufe lauter (p zu mp, mf zu f, …) ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Bild ↓</kbd> | Dynamik eine Stufe leiser (f zu mf, mp zu p, …) ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>C</kbd> | Auswahl kopieren ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>X</kbd> | Auswahl ausschneiden ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>V</kbd> | Einfügen und überschreiben, was dort ist ([Mehr](/de/how-to/copy-and-paste/)) |

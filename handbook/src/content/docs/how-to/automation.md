@@ -73,6 +73,19 @@ tempo change, at the start of the song, can change its value but not its place. 
 selected and edited together like those of the other lanes (see below). It is the same tempo you can type in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab)
 for a bar, which only reaches the start of a bar; the lane also reaches into a bar.
 
+## Tempo marks in the score
+
+Every tempo change is written above the system at its bar or beat, as in Guitar Pro: the beat
+as a note and how many per minute (♩ = 120, ♩. = 80 for dotted quarters), after the tempo's
+text if it has one ("Moderate ♩ = 120"). A gradual change says **accel.** when the next tempo
+is faster and **rit.** when it is slower.
+
+The text is the **Tempo text** field in the [Edit panel's Bar tab](/getting-started/inspector/#the-bar-tab):
+it belongs to the tempo change at the start of the cursor's bar, and typing a text at a bar
+without one starts a tempo change there, at the tempo in force. Guitar Pro files bring their
+tempo texts along (Guitar Pro 5 to 8). The stylesheet's **Hide tempo** hides the marks
+([Stylesheet](/how-to/stylesheet/#notation)).
+
 ## Select several points
 
 In every lane, including the tempo lane, <kbd>Shift</kbd>+click or <kbd>Ctrl</kbd>+click adds a

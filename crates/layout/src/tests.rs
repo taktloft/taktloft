@@ -1316,6 +1316,72 @@ fn the_first_chord_gets_a_lane_and_a_diagram_is_drawn() {
     let column = layout.column(0).unwrap();
     assert_eq!(glyph_count(column, Smufl::FretboardFilledCircle), 0);
     assert_eq!(glyph_count(column, text_glyph('C')), 1);
+
+    // The stylesheet hides every diagram: names only.
+    score.tracks[0].staves[0].chords[0].show_diagram = true;
+    score
+        .stylesheet
+        .set_switch(model::Switch::HideChordDiagrams, true);
+    let mut layout = all_columns(&score);
+    assert!(layout.system_lanes().chord_diagram.is_none());
+    layout.lay_out(&score, 0..1);
+    let column = layout.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::FretboardFilledCircle), 0);
+    assert_eq!(glyph_count(column, text_glyph('C')), 1);
+}
+
+/// How many items of a column are drawn in `role`.
+fn items_in(column: &crate::Column, role: u8) -> usize {
+    column
+        .display
+        .glyphs
+        .iter()
+        .filter(|g| g.color == role)
+        .count()
+        + column
+            .display
+            .quads
+            .iter()
+            .filter(|q| q.color == role)
+            .count()
+}
+
+#[test]
+fn the_stylesheet_hides_the_tab_rhythm_under_standard_notation() {
+    let mut score = guitar_score(2);
+    let layout = all_columns(&score);
+    assert!(items_in(layout.column(0).unwrap(), color::TAB_RHYTHM) > 0);
+    let height = layout.height();
+
+    score
+        .stylesheet
+        .set_switch(model::Switch::HideTabRhythm, true);
+    let layout = all_columns(&score);
+    assert_eq!(items_in(layout.column(0).unwrap(), color::TAB_RHYTHM), 0);
+    assert!(layout.height() < height, "no room kept below the tab");
+
+    // Tab alone keeps its rhythm: it is the only one there is.
+    let mut layout = Layout::new(
+        &score,
+        Options {
+            standard_with_tab: false,
+            ..Options::default()
+        },
+    );
+    layout.lay_out(&score, 0..2);
+    assert!(items_in(layout.column(0).unwrap(), color::TAB_RHYTHM) > 0);
+}
+
+#[test]
+fn the_stylesheet_switches_bar_numbers_off() {
+    let mut score = guitar_score(2);
+    let layout = all_columns(&score);
+    assert_eq!(items_in(layout.column(1).unwrap(), color::BAR_NUMBER), 1);
+    score
+        .stylesheet
+        .set_switch(model::Switch::BarNumbers, false);
+    let layout = all_columns(&score);
+    assert_eq!(items_in(layout.column(1).unwrap(), color::BAR_NUMBER), 0);
 }
 
 #[test]
@@ -1591,4 +1657,296 @@ fn a_melisma_extender_is_a_line_and_scores_without_lyrics_are_unchanged() {
             .iter()
             .any(|q| (q.y1 - (baseline - 0.25)).abs() < 0.01 && q.x2 > q.x1)
     );
+}
+
+// ---- Dynamics ---------------------------------------------------------------------------
+
+/// Sets the dynamics of the beats of bar `bar` of the first staff.
+fn set_dynamics(score: &mut Score, bar: usize, dynamics: &[Dynamic]) {
+    let beats = &mut score.tracks[0].staves[0].bars[bar].voices[0].beats;
+    for (beat, &dynamic) in beats.iter_mut().zip(dynamics) {
+        beat.dynamic = dynamic;
+    }
+}
+
+#[test]
+fn dynamics_are_drawn_under_the_standard_staff_where_they_change() {
+    let plain = Layout::new(&guitar_score(2), Options::default());
+    assert!(plain.lanes().iter().all(|l| l.dynamics.is_none()));
+
+    let mut score = guitar_score(2);
+    set_dynamics(
+        &mut score,
+        0,
+        &[Dynamic::MF, Dynamic::F, Dynamic::F, Dynamic::P],
+    );
+    set_dynamics(
+        &mut score,
+        1,
+        &[Dynamic::P, Dynamic::MF, Dynamic::MF, Dynamic::MF],
+    );
+    let layout = all_columns(&score);
+    let (standard, tab) = (layout.staves()[0], layout.staves()[1]);
+    let baseline = layout.lanes()[0].dynamics.expect("a dynamics lane");
+    assert!(baseline > standard.bottom() + 2.0 && baseline < tab.top);
+    assert!(
+        layout.lanes()[1].dynamics.is_none(),
+        "not under the tab too"
+    );
+    // The tab moves down only if the room below the standard staff isn't enough.
+    assert!(tab.top >= plain.staves()[1].top);
+
+    // Bar 1: f where it changes (the first mf isn't drawn), then p.
+    let first = layout.column(0).unwrap();
+    assert_eq!(glyph_count(first, Smufl::DynamicForte), 1);
+    assert_eq!(glyph_count(first, Smufl::DynamicPiano), 1);
+    assert_eq!(glyph_count(first, Smufl::DynamicMF), 0);
+    let mark = first
+        .display
+        .glyphs
+        .iter()
+        .find(|g| g.glyph == Smufl::DynamicForte.into())
+        .unwrap();
+    assert_eq!(mark.y, baseline);
+    // Bar 2: p goes on from bar 1, mf comes back once.
+    let second = layout.column(1).unwrap();
+    assert_eq!(glyph_count(second, Smufl::DynamicPiano), 0);
+    assert_eq!(glyph_count(second, Smufl::DynamicMF), 1);
+}
+
+#[test]
+fn rests_carry_no_dynamic() {
+    let mut score = guitar_score(1);
+    set_dynamics(
+        &mut score,
+        0,
+        &[Dynamic::F, Dynamic::FF, Dynamic::F, Dynamic::F],
+    );
+    score.tracks[0].staves[0].bars[0].voices[0].beats[1]
+        .notes
+        .clear();
+    let layout = all_columns(&score);
+    let column = layout.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::DynamicForte), 1);
+    assert_eq!(glyph_count(column, Smufl::DynamicFF), 0);
+}
+
+#[test]
+fn dynamics_go_under_the_tab_without_standard_notation_and_under_drums() {
+    let mut score = guitar_score(1);
+    set_dynamics(&mut score, 0, &[Dynamic::PP]);
+    let options = Options {
+        standard_with_tab: false,
+        ..Options::default()
+    };
+    let mut tab_only = Layout::new(&score, options);
+    let tab = tab_only.staves()[0];
+    assert_eq!(tab.kind, StaffKind::Tab);
+    assert!(tab_only.lanes()[0].dynamics.expect("a dynamics lane") > tab.bottom());
+    tab_only.lay_out(&score, 0..1);
+    assert_eq!(
+        glyph_count(tab_only.column(0).unwrap(), Smufl::DynamicPP),
+        1
+    );
+
+    let mut ids = IdGen::default();
+    let mut hits: Vec<Beat> = (0..4)
+        .map(|_| {
+            beat(
+                &mut ids,
+                NoteValue::Quarter,
+                &[NotePitch::Drum { piece: 0 }],
+            )
+        })
+        .collect();
+    hits[2].dynamic = Dynamic::FFF;
+    let drums = Score {
+        master_bars: vec![master_bar(&mut ids, ts(4, 4))],
+        tracks: vec![track(&mut ids, InstrumentKind::Drums, vec![bar(hits)])],
+        ..Score::default()
+    };
+    let layout = all_columns(&drums);
+    assert_eq!(layout.staves()[0].kind, StaffKind::Percussion);
+    assert!(layout.lanes()[0].dynamics.expect("a dynamics lane") > layout.staves()[0].bottom());
+    let column = layout.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::DynamicFFF), 1);
+    assert_eq!(
+        glyph_count(column, Smufl::DynamicMF),
+        1,
+        "back to mf after it"
+    );
+}
+
+#[test]
+fn the_stylesheet_hides_dynamics_and_a_first_dynamic_needs_new_lanes() {
+    let plain = guitar_score(1);
+    let layout = Layout::new(&plain, Options::default());
+    let mut score = plain.clone();
+    set_dynamics(&mut score, 0, &[Dynamic::P]);
+    let (staff, bar) = (score.tracks[0].staves[0].id, score.master_bars[0].id);
+    assert!(layout.bar_needs_new_lanes(&score, staff, bar));
+
+    score
+        .stylesheet
+        .set_switch(model::Switch::HideDynamics, true);
+    let hidden = all_columns(&score);
+    assert!(hidden.lanes().iter().all(|l| l.dynamics.is_none()));
+    assert_eq!(
+        glyph_count(hidden.column(0).unwrap(), Smufl::DynamicPiano),
+        0
+    );
+    assert_eq!(
+        hidden.staves(),
+        Layout::new(&plain, Options::default()).staves()
+    );
+    let mut plain_hidden = plain;
+    plain_hidden
+        .stylesheet
+        .set_switch(model::Switch::HideDynamics, true);
+    let layout = Layout::new(&plain_hidden, Options::default());
+    assert!(!layout.bar_needs_new_lanes(&score, staff, bar));
+}
+
+// ---- Tempo marks ----------------------------------------------------------------------------
+
+fn tempo(
+    ids: &mut IdGen,
+    bar: usize,
+    offset: timing::Rational,
+    bpm: f64,
+    unit: timing::Rational,
+) -> model::TempoChange {
+    model::TempoChange {
+        id: ids.next_id(),
+        bar,
+        offset,
+        quarters_per_minute: bpm * unit.to_f64() * 4.0,
+        beats_per_minute: bpm,
+        beat_unit: unit,
+        ramp_to_next: false,
+        text: String::new(),
+    }
+}
+
+/// Three bars: "Moderate ♩ = 120" ramping at bar 1, "♩. = 60" in the middle of bar 3.
+fn tempo_score() -> Score {
+    use timing::Rational;
+    let mut score = guitar_score(3);
+    let mut ids = IdGen::new(7);
+    let mut first = tempo(&mut ids, 0, Rational::ZERO, 120.0, Rational::new(1, 4));
+    first.text = "Moderate".into();
+    first.ramp_to_next = true;
+    let second = tempo(&mut ids, 2, Rational::new(1, 2), 60.0, Rational::new(3, 8));
+    score.tempo_changes = vec![first, second];
+    score
+}
+
+fn texts(column: &crate::Column, text: &str) -> usize {
+    glyph_count(column, text_glyph(text.chars().next().unwrap()))
+}
+
+#[test]
+fn tempo_marks_are_drawn_above_the_system_at_their_beat() {
+    let plain = Layout::new(&guitar_score(3), Options::default());
+    assert!(plain.system_lanes().tempo.is_none());
+
+    let score = tempo_score();
+    let layout = all_columns(&score);
+    let baseline = layout.system_lanes().tempo.expect("a tempo lane");
+    assert!(baseline < layout.staves()[0].top);
+    assert!(baseline < layout.system_lanes().bar_number);
+
+    // Bar 1: text, quarter note, count, and "rit." (the next tempo is slower).
+    let first = layout.column(0).unwrap();
+    assert_eq!(glyph_count(first, Smufl::MetNoteQuarterUp), 1);
+    assert_eq!(glyph_count(first, Smufl::MetAugmentationDot), 0);
+    assert_eq!(texts(first, "M"), 1);
+    assert_eq!(texts(first, "="), 1);
+    assert!(texts(first, "r") >= 2, "Moderate and rit.");
+    let note = first
+        .display
+        .glyphs
+        .iter()
+        .find(|g| g.glyph == Smufl::MetNoteQuarterUp.into())
+        .unwrap();
+    assert_eq!(note.y, baseline);
+    // Bar 2 has none.
+    let second = layout.column(1).unwrap();
+    assert_eq!(glyph_count(second, Smufl::MetNoteQuarterUp), 0);
+    assert_eq!(texts(second, "="), 0);
+    // Bar 3: a dotted quarter at its third beat, right of the bar's second beat.
+    let third = layout.column(2).unwrap();
+    assert_eq!(glyph_count(third, Smufl::MetNoteQuarterUp), 1);
+    assert_eq!(glyph_count(third, Smufl::MetAugmentationDot), 1);
+    let note = third
+        .display
+        .glyphs
+        .iter()
+        .find(|g| g.glyph == Smufl::MetNoteQuarterUp.into())
+        .unwrap();
+    let beats: Vec<f32> = third
+        .beats
+        .iter()
+        .filter(|b| b.staff == 0)
+        .map(|b| b.x)
+        .collect();
+    assert!(
+        note.x > beats[1] && note.x < beats[3],
+        "{} {beats:?}",
+        note.x
+    );
+}
+
+#[test]
+fn a_ramp_to_a_faster_tempo_says_accel() {
+    let mut score = tempo_score();
+    score.tempo_changes[1].beats_per_minute = 160.0;
+    score.tempo_changes[1].quarters_per_minute = 240.0;
+    let layout = all_columns(&score);
+    let first = layout.column(0).unwrap();
+    assert_eq!(texts(first, "a"), 2, "Moderate and accel.");
+    assert_eq!(texts(first, "c"), 2);
+}
+
+#[test]
+fn the_stylesheet_hides_tempo_marks() {
+    let mut score = tempo_score();
+    score.stylesheet.set_switch(model::Switch::HideTempo, true);
+    let hidden = all_columns(&score);
+    assert!(hidden.system_lanes().tempo.is_none());
+    assert_eq!(
+        glyph_count(hidden.column(0).unwrap(), Smufl::MetNoteQuarterUp),
+        0
+    );
+    assert_eq!(
+        hidden.staves(),
+        Layout::new(&guitar_score(3), Options::default()).staves()
+    );
+}
+
+#[test]
+fn tempo_edits_lay_out_the_bars_with_tempo_marks_again() {
+    let mut score = tempo_score();
+    let mut layout = all_columns(&score);
+    let before = layout.column(2).unwrap().clone();
+    score.tempo_changes[1].text = "Half time feel".into();
+    assert!(!layout.system_lanes_outdated(&score));
+    let changed = layout.relayout_tempo(&score);
+    assert!(changed.contains(&2), "{changed:?}");
+    assert_ne!(layout.column(2).unwrap(), &before);
+    assert_eq!(texts(layout.column(2).unwrap(), "H"), 1);
+    // The marks fit in the bar.
+    let column = layout.column(2).unwrap();
+    let right = column
+        .display
+        .glyphs
+        .iter()
+        .filter(|g| g.y == layout.system_lanes().tempo.unwrap())
+        .map(|g| g.x)
+        .fold(f32::MIN, f32::max);
+    assert!(right < column.width, "{right} {}", column.width);
+
+    // Removing the only tempo removes the lane: the layout must be made again.
+    score.tempo_changes.clear();
+    assert!(layout.system_lanes_outdated(&score));
 }

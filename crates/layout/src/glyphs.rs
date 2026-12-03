@@ -132,6 +132,25 @@ mod tests {
     }
 
     #[test]
+    fn metronome_marks_are_in_the_font() {
+        // A code point Bravura doesn't have would give an empty outline.
+        for glyph in [
+            Smufl::MetNoteWhole,
+            Smufl::MetNoteHalfUp,
+            Smufl::MetNoteQuarterUp,
+            Smufl::MetNote8thUp,
+            Smufl::MetNote16thUp,
+            Smufl::MetAugmentationDot,
+        ] {
+            assert!(GlyphId::from(glyph).width() > 0.0, "{glyph:?}");
+        }
+        // Notes with a stem are taller than wide; the dot is small.
+        let quarter = GlyphId::from(Smufl::MetNoteQuarterUp).metrics().bbox;
+        assert!(quarter[3] - quarter[1] > 2.0 * (quarter[2] - quarter[0]));
+        assert!(GlyphId::from(Smufl::MetAugmentationDot).width() < 0.2);
+    }
+
+    #[test]
     fn text_glyphs() {
         assert_eq!(text_glyph(' '), GlyphId(SMUFL_GLYPHS.len() as u16));
         assert!(text_glyph('7').metrics().advance > 0.4);

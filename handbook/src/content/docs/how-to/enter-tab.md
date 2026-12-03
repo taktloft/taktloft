@@ -87,11 +87,24 @@ Each effect key toggles the effect on the note under the cursor, or on every sel
 <kbd>P</kbd> palm mute, <kbd>I</kbd> let ring, <kbd>X</kbd> dead note, <kbd>G</kbd> ghost note,
 <kbd>W</kbd> vibrato, <kbd>H</kbd> hammer-on or pull-off, <kbd>S</kbd> slide,
 <kbd>B</kbd> bend, <kbd>A</kbd> accent, <kbd>O</kbd> harmonic. For the whole beat:
-<kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd> up-stroke. Dynamics are
-in the Note tab. If every selected note already has the effect, the key removes it from all.
+<kbd>K</kbd> tremolo picking, <kbd>D</kbd> down-stroke, <kbd>U</kbd> up-stroke. If every
+selected note already has the effect, the key removes it from all.
 <kbd>B</kbd> sets a bend of one whole tone; other bends (pre-bend, release, ¼ to 3 tones) and the
 whammy bar are in the [Note tab's details](/getting-started/inspector/#bends-and-the-whammy-bar);
 <kbd>Shift</kbd>+<kbd>B</kbd> opens the [bend editor](/how-to/edit-bends/) to shape a bend point by point.
+
+## Dynamics
+
+Every beat has a dynamic, from *ppp* to *fff*; a new song starts at *mf*. It sets how loud the
+beat plays, and the score shows it where it changes: under the standard notation (under the tab
+when a track shows tab only, under the drum staff for drums), as in Guitar Pro. Rests have no
+dynamic: the next note shows whether it changed.
+
+<kbd>Alt</kbd>+<kbd>Page up</kbd> makes the beat under the cursor, or every selected beat, one
+step louder (*p* to *mp*, *mf* to *f*), <kbd>Alt</kbd>+<kbd>Page down</kbd> one step softer.
+Each beat steps from its own dynamic, so a crescendo you wrote stays one. The Note tab's
+**Dynamics** tiles set one dynamic for all of them. The stylesheet can
+[hide the dynamics](/how-to/stylesheet/#notation); they still play.
 
 ## Bars
 

@@ -56,7 +56,8 @@ other, like a printed score. Scroll with the mouse wheel.
 - Every line starts with the clef and the key signature. The time signature appears only
   where it changes.
 - Endings and ties that continue into the next line carry on there.
-- Bar numbers stand above every bar.
+- Bar numbers stand above every bar, unless the song's [stylesheet](/how-to/stylesheet/#notation)
+  switches them off.
 - When you resize the window or zoom, the lines are broken again for the new width.
 - Selected and looped bars are highlighted line by line, and the amber line moves from line
   to line while the song plays; the view scrolls to the line being played.

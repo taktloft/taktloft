@@ -45,8 +45,9 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   and type-checks the UI first (the desktop app embeds it), then runs `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
   imports every file in `bench/corpus/`), the docgen checks, `cargo deny check` and the
-  browser tests against `tools/devserver` (`keyboard.mjs`, `pageview.mjs`; ADR 0004). CI runs
-  the same through the same scripts; keep `build.sh` and `build.ps1` in step.
+  browser tests against `tools/devserver` (`keyboard.mjs`, `pageview.mjs`; ADR 0004). The
+  nightly CI run on `main` runs the same through the same scripts; keep `build.sh` and
+  `build.ps1` in step.
 - Screenshots and measurements of corpus songs stay on this machine: never commit or share
   them (`ui/scripts/screenshots.mjs` only takes the demo song).
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
@@ -61,18 +62,20 @@ so GitHub can't tell your pushes from the owner's.
 - Never commit to or push to `main`. Work on a branch, push it and open a pull request; once
   checks pass, it is merged (see the next rule).
 - You may merge your own pull requests (owner, 2026-11-16), but only when the checks under
-  "Code" pass locally, CI on the pull request is green, and the change does what it should
-  (tried, not assumed). Otherwise leave it open and say why. Pull requests into
+  "Code" pass locally (`build.sh check` includes the browser tests) and the change does what it
+  should (tried, not assumed). Otherwise leave it open and say why. Pull requests into
   `neural-sound` follow the same rule.
-  **Exception while CI can't run** (owner, 2026-11-17): the Actions budget for November is used
-  up, so jobs fail in seconds without a runner. Until a self-hosted runner exists or CI runs
-  again, merge when every check under "Code" passes locally (`build.sh check`
-  includes the browser tests), and say in the pull request that CI
-  couldn't run.
+  **CI doesn't run on pull requests** (owner, 2026-12-03, #359): GitHub's allowance for a
+  private repository is $12 of runner time a month, so testing is local. CI (`ci.yml`) runs
+  only on `main`, nightly, and only if `main` has changed since the last run that tested it
+  (the Windows job and the Release workflow stay manual). Say in the pull request which checks
+  you ran locally. A self-hosted runner (#173) would make CI free.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
-- Before opening a pull request, the checks under "Code" pass locally; after pushing, look at
-  the CI run (`gh run list`, `gh run view`) and fix what fails.
+- Before opening a pull request, the checks under "Code" pass locally. No CI run follows it;
+  at the start of a session look at the latest nightly run on `main` (`gh run list --workflow
+  ci.yml --branch main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any
+  other change (or file an issue if it is more than a small fix).
 
 ## Neural sound experiment: branch `neural-sound`, not `main`
 

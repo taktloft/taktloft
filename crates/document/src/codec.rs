@@ -58,6 +58,10 @@ const INSTRUMENT_VERSION: u8 = 3;
 /// Only a bar whose section has a groove is written as version 2, so an older build refuses
 /// exactly those bars as too new instead of dropping the groove.
 const MASTER_BAR_VERSION: u8 = 2;
+/// Format version of tempo changes: version 2 added the tempo text. Only a change with text is
+/// written as version 2, so an older build refuses exactly those as too new instead of
+/// dropping the text.
+const TEMPO_VERSION: u8 = 2;
 
 #[derive(Debug, thiserror::Error, PartialEq, Eq)]
 pub enum DecodeError {
@@ -908,7 +912,7 @@ pub fn decode_master_bar(bytes: &[u8]) -> Result<(MasterBar, Option<SectionMark>
 
 /// A tempo change as stored: anchored to a master bar by ID. The read model's
 /// [`TempoChange`] holds the bar's index instead.
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct StoredTempo {
     pub bar: Id,
     /// `change.bar` is not stored and is 0 after decoding.
@@ -916,7 +920,12 @@ pub struct StoredTempo {
 }
 
 pub fn encode_tempo(change: &TempoChange, bar: Id) -> Vec<u8> {
-    let mut w = Writer::new(80);
+    let version = if change.text.is_empty() {
+        1
+    } else {
+        TEMPO_VERSION
+    };
+    let mut w = Writer::with_version(80 + change.text.len(), version);
     w.id(change.id);
     w.id(bar);
     w.rational(change.offset);
@@ -924,11 +933,14 @@ pub fn encode_tempo(change: &TempoChange, bar: Id) -> Vec<u8> {
     w.f64(change.beats_per_minute);
     w.rational(change.beat_unit);
     w.u8(u8::from(change.ramp_to_next));
+    if version >= TEMPO_VERSION {
+        w.text(&change.text);
+    }
     w.bytes
 }
 
 pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
-    let mut r = Reader::new(bytes, "tempo change")?;
+    let (mut r, version) = Reader::with_versions(bytes, "tempo change", TEMPO_VERSION)?;
     let id = r.id()?;
     let bar = r.id()?;
     let offset = r.rational()?;
@@ -936,6 +948,11 @@ pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
     let beats_per_minute = r.f64()?;
     let beat_unit = r.rational()?;
     let ramp_to_next = r.u8()? != 0;
+    let text = if version >= TEMPO_VERSION {
+        r.text()?
+    } else {
+        String::new()
+    };
     r.finish()?;
     Ok(StoredTempo {
         bar,
@@ -947,6 +964,7 @@ pub fn decode_tempo(bytes: &[u8]) -> Result<StoredTempo> {
             beats_per_minute,
             beat_unit,
             ramp_to_next,
+            text,
         },
     })
 }
@@ -1851,9 +1869,41 @@ mod tests {
             beats_per_minute: 125.0,
             beat_unit: Rational::new(3, 8),
             ramp_to_next: true,
+            text: String::new(),
         };
         let bytes = encode_tempo(&change, id(8));
-        assert_eq!(decode_tempo(&bytes), Ok(StoredTempo { bar: id(8), change }));
+        // Without text, the value stays version 1, which older builds read.
+        assert_eq!(bytes[0], 1);
+        assert_eq!(
+            decode_tempo(&bytes),
+            Ok(StoredTempo {
+                bar: id(8),
+                change: change.clone()
+            })
+        );
+
+        let with_text = TempoChange {
+            text: "Half time feel".into(),
+            ..change
+        };
+        let bytes = encode_tempo(&with_text, id(8));
+        assert_eq!(bytes[0], TEMPO_VERSION);
+        assert_eq!(
+            decode_tempo(&bytes),
+            Ok(StoredTempo {
+                bar: id(8),
+                change: with_text
+            })
+        );
+        let mut newer = bytes.clone();
+        newer[0] = TEMPO_VERSION + 1;
+        assert_eq!(
+            decode_tempo(&newer),
+            Err(DecodeError::NewerVersion {
+                what: "tempo change",
+                version: TEMPO_VERSION + 1
+            })
+        );
     }
 
     #[test]

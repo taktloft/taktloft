@@ -610,6 +610,23 @@ fn effects_toggle_on_the_cursor_note_or_the_selection() {
     };
     run(&mut engine, &loud);
     assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::F);
+    // One step louder or softer, from each beat's own dynamic, stopping at fff and ppp.
+    let step = |b: u8| EditCommand {
+        b,
+        ..EditCommand::new(EditCode::SetDynamic, on)
+    };
+    run(&mut engine, &step(1));
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::FF);
+    for _ in 0..3 {
+        run(&mut engine, &step(1));
+    }
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::FFF);
+    run(&mut engine, &step(2));
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::FF);
+    for _ in 0..9 {
+        run(&mut engine, &step(2));
+    }
+    assert_eq!(beats(&engine, 0, 0, 0)[0].dynamic, model::Dynamic::PPP);
 }
 
 #[test]
@@ -1298,6 +1315,7 @@ fn duplicating_a_section_copies_bars_tempo_regions_and_the_section() {
         beats_per_minute: 150.0,
         beat_unit: Rational::new(1, 4),
         ramp_to_next: false,
+        text: "Più mosso".into(),
     };
     let third = bar(&engine, 18);
     {
@@ -1332,6 +1350,15 @@ fn duplicating_a_section_copies_bars_tempo_regions_and_the_section() {
     let copied: Vec<_> = s.tempo_changes.iter().filter(|c| c.bar >= 32).collect();
     assert_eq!(copied.len(), 1);
     assert_eq!((copied[0].bar, copied[0].offset), (34, Rational::new(1, 4)));
+    assert_eq!(copied[0].text, "Più mosso");
+
+    // Whole bars copied as text keep the tempo change and its text.
+    let wanted = selection(&engine, &[0], 18, 18, 1);
+    copy(&mut engine, &wanted);
+    let clip = Clip::from_text(&engine.clipboard_text().unwrap()).unwrap();
+    assert_eq!(clip.tempo.len(), 1);
+    assert_eq!(clip.tempo[0].1.text, "Più mosso");
+    let s = score(&engine);
     // The section, with a new ID.
     let last = s.sections.last().unwrap();
     assert_eq!((last.first_bar, last.name.as_str()), (32, "Odd part"));

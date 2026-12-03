@@ -13,6 +13,7 @@ Each guide here explains one task from start to finish.
 - [Enter drums](/how-to/enter-drums/)
 - [Edit bends](/how-to/edit-bends/)
 - [Chord diagrams](/how-to/chord-diagrams/)
+- [The stylesheet: page, header and footer, notation switches](/how-to/stylesheet/)
 - [Lyrics](/how-to/lyrics/)
 - [Arrange sections](/how-to/arrange-sections/)
 - [Automation: volume, pan and tempo over time](/how-to/automation/)

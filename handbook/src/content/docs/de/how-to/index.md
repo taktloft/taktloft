@@ -13,6 +13,7 @@ Jede Anleitung hier erklärt eine Aufgabe von Anfang bis Ende.
 - [Schlagzeug eingeben](/de/how-to/enter-drums/)
 - [Bendings bearbeiten](/de/how-to/edit-bends/)
 - [Akkorddiagramme](/de/how-to/chord-diagrams/)
+- [Das Stylesheet: Seite, Kopf- und Fußzeile, Notationsschalter](/de/how-to/stylesheet/)
 - [Liedtext](/de/how-to/lyrics/)
 - [Abschnitte arrangieren](/de/how-to/arrange-sections/)
 - [Automation: Lautstärke, Panorama und Tempo im Zeitverlauf](/de/how-to/automation/)

@@ -41,5 +41,9 @@ Songs speichert Taktloft im Format `.tlft`.
   <kbd>Einfg</kbd> und <kbd>Strg</kbd>+<kbd>Einfg</kbd> andersherum belegt (Takt und Schlag),
   und seine <kbd>Strg</kbd>+Pfeiltasten spulen und wechseln die Spur; hier gehen sie um einen
   Takt.
+- **Das Stylesheet ist Teil der Bearbeiten-Leiste**, kein eigenes Fenster (in Guitar Pro Datei
+  → Stylesheet, <kbd>F7</kbd>): der zugeklappte Abschnitt **Stylesheet** im Reiter Song. Er hat
+  Seite, Kopf- und Fußzeile und die bisher meistgenutzten Schalter ([das
+  Stylesheet](/de/how-to/stylesheet/)).
 - **Eine lange Zeile.** Vorerst wird der Song als eine waagrechte Zeile gezeigt; eine
   Seitenansicht folgt.
