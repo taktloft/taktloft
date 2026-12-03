@@ -19,8 +19,8 @@ Auf der Startseite, wo keine Bereiche zu sehen sind, öffnen sie sich stattdesse
 Mit <kbd>Tab</kbd> und den Pfeiltasten bewegst du dich zwischen den Einstellungen. Jede
 Änderung gilt sofort, und Taktloft merkt sie sich für das nächste Mal.
 
-Die Einstellungen sind in vier Gruppen geteilt: **Allgemein**, **Darstellung**, **Wiedergabe**
-und **Tastenkürzel**.
+Die Einstellungen sind in fünf Gruppen geteilt: **Allgemein**, **Darstellung**, **Wiedergabe**,
+**Kostenlose Instrumente** (unter Windows und Linux) und **Tastenkürzel**.
 
 ## Sprache
 
@@ -100,6 +100,13 @@ hat denselben Schalter.
 
 Einzähler und Tempo in der Transportleiste gelten für den Moment: Ändere sie dort beim Üben,
 und Taktloft beginnt beim nächsten Mal wieder mit den Werten aus den Einstellungen.
+
+## Kostenlose Instrumente
+
+Ob Surge XT, der kostenlose Synthesizer, den Taktloft in seinen eigenen Plugin-Ordner laden
+kann, installiert ist (und in welcher Version), mit **Herunterladen** (mit Fortschrittsbalken und
+**Abbrechen**) oder **Entfernen** ([Kostenlose Instrumente
+installieren](/de/how-to/install-free-instruments/)).
 
 ## Tastenkürzel
 

@@ -111,8 +111,22 @@
 //!                                  guitar; `guitar-clean` is read as it), kit or plugin;
 //!                                  answers with the sounds
 //! POST /api/sounds/editor?track=N&open=0|1   the instrument plugin's own window
+//! POST /api/sounds/restore         loads the song's instrument plugins that weren't installed
+//!                                  when it opened (after a download)
 //!                                  each answers with the inserts as GET does (400 with a
 //!                                  message if the change can't be made)
+//! GET  /api/downloads              the free instruments on offer (#383; only with
+//!                                  `--plugin-dir` or `--fake-downloads`, else none):
+//!                                  {"scanning":bool,"offers":[{"id","name","installed","key",
+//!                                  "ask","state","done","total","error",…}]}
+//!                                  (`downloads::Downloads::to_json`)
+//! POST /api/downloads/start?id=ID  starts downloading; once installed, the plugins are scanned
+//!                                  again
+//! POST /api/downloads/cancel?id=ID
+//! POST /api/downloads/remove?id=ID
+//! POST /api/downloads/answer?id=ID&answer=ask|later|never   what was said when asked at start
+//!                                  each answers with the offers as GET does (400 with a
+//!                                  message if it can't be done)
 //! GET  /api/playback               where playback is, with the peak levels since the last
 //!                                  poll while playing (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
@@ -164,6 +178,15 @@ struct Args {
     /// before the native format); read once when such a file is opened (default: nowhere)
     #[arg(long)]
     settings_dir: Option<PathBuf>,
+    /// Taktloft's own plugin folder: scanned besides the standard folders, and where free
+    /// instruments are downloaded to (#383). Without it (and `--fake-downloads`), nothing is
+    /// offered
+    #[arg(long)]
+    plugin_dir: Option<PathBuf>,
+    /// Pretend to download (browser tests): progress over three seconds, then the instrument
+    /// counts as installed, without files and without a plugin to load
+    #[arg(long)]
+    fake_downloads: bool,
     /// Where the autosave journal and the session (open song, view) are kept; without it,
     /// nothing is restored after a restart
     #[arg(long)]
@@ -177,6 +200,8 @@ struct Args {
 /// What the server knows besides the song.
 struct Shared {
     session: Option<SessionDir>,
+    /// Free instruments for Taktloft's own plugin folder.
+    downloads: downloads::Downloads,
     settings_dir: Option<PathBuf>,
     save_dir: PathBuf,
     /// What happened at start, for `/api/start`.
@@ -255,6 +280,20 @@ fn main() -> Result<()> {
     if let Some(cache) = &args.plugin_cache {
         session.set_plugin_cache(cache.clone());
     }
+    // "Don't ask again" is kept in the session folder (nowhere without one).
+    let answers = session_dir.as_ref().map(|d| d.path().join("downloads.tsv"));
+    let downloads = match (&args.plugin_dir, args.fake_downloads) {
+        (dir, true) => downloads::Downloads::fake(
+            dir.clone()
+                .unwrap_or_else(|| std::env::temp_dir().join("taktloft-fake-plugins")),
+            answers,
+        ),
+        (Some(dir), false) => {
+            session.set_own_plugin_folder(dir.clone());
+            downloads::Downloads::new(dir.clone(), answers)
+        }
+        (None, false) => downloads::Downloads::none(),
+    };
     workspace.open_in_player(&mut session, args.settings_dir.as_deref(), None);
     let engine = Arc::new(Mutex::new(workspace));
     let session = Arc::new(Mutex::new(session));
@@ -267,6 +306,7 @@ fn main() -> Result<()> {
     });
     let shared = Arc::new(Shared {
         session: session_dir,
+        downloads,
         settings_dir: args.settings_dir.clone(),
         save_dir,
         start: Mutex::new(start_info),
@@ -683,11 +723,48 @@ fn serve(
                     "editor" => {
                         session.set_sound_editor(track, param("open").is_some_and(|v| v != 0.0))
                     }
+                    "restore" => {
+                        session.restore_missing_sounds(score);
+                        Ok(())
+                    }
                     _ => Err("unknown request".to_string()),
                 };
                 match result {
                     Ok(()) => {
                         let json = session.sounds_json(score);
+                        (200, "application/json", json.into_bytes())
+                    }
+                    Err(message) => (400, "text/plain", message.into_bytes()),
+                }
+            }
+            ("GET", "/api/downloads") => {
+                let json = downloads_json(&shared.downloads, session);
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", p) if p.starts_with("/api/downloads/") => {
+                let downloads = &shared.downloads;
+                let id = text_param("id").map(percent_decode).unwrap_or_default();
+                let result = match &p["/api/downloads/".len()..] {
+                    "start" => {
+                        let session = Arc::clone(session);
+                        downloads.start(&id, move || session.lock().unwrap().rescan_plugins())
+                    }
+                    "cancel" => {
+                        downloads.cancel(&id);
+                        Ok(())
+                    }
+                    "remove" => downloads.remove(&id).map(|()| {
+                        session.lock().unwrap().rescan_plugins();
+                    }),
+                    "answer" => match text_param("answer").and_then(downloads::Answer::parse) {
+                        Some(answer) => downloads.answer(&id, answer),
+                        None => Err("unknown answer".to_string()),
+                    },
+                    _ => Err("unknown request".to_string()),
+                };
+                match result {
+                    Ok(()) => {
+                        let json = downloads_json(downloads, session);
                         (200, "application/json", json.into_bytes())
                     }
                     Err(message) => (400, "text/plain", message.into_bytes()),
@@ -855,6 +932,20 @@ fn sync_amps(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session
         session.lock().unwrap().sync_amps(&score);
         sync_song(engine, session);
     }
+}
+
+/// The offers of free instruments, with the plugins' catalog keys.
+fn downloads_json(downloads: &downloads::Downloads, session: &Mutex<player::Session>) -> String {
+    if downloads.packages().is_empty() || downloads.is_fake() {
+        // Nothing to look up (a fake download installs no plugin): no plugin scan for it, and
+        // a Surge XT installed on this machine doesn't change what the tests see.
+        return downloads.to_json(false, |_, _| None);
+    }
+    let mut session = session.lock().unwrap();
+    let scanning = session.plugins_scanning();
+    downloads.to_json(scanning, |package, dir| {
+        session.instrument_key(&package.folder_in(dir), &package.name)
+    })
 }
 
 /// Writes what the player changed (mixer, inserts, sounds) into the song.

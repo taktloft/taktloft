@@ -416,7 +416,10 @@
 }
 
 .rack-name {
+  /* A block, not the buttons' centred flex box: a long name is cut at its end. */
+  display: block;
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;

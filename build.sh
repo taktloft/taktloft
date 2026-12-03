@@ -36,8 +36,8 @@ Targets (each builds what it needs first):
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
   deny        cargo deny check: licences and security advisories
-  uitest      browser tests against tools/devserver: keyboard layouts and
-              the page view (needs Chromium or Chrome)                      needs: ui
+  uitest      browser tests against tools/devserver: keyboard layouts, the
+              page view and downloads (needs Chromium or Chrome)            needs: ui
 
 Groups:
   all         ui handbook desktop
@@ -124,9 +124,11 @@ find_chromium() {
 }
 
 # Starts a fresh devserver (each test changes the song), runs one browser test against it.
-browser_test() { # script port
+# Arguments after the port go to the devserver.
+browser_test() { # script port [devserver arguments...]
     local script=$1 port=$2
-    local server_args=(--port "$port" --ui ui/dist)
+    shift 2
+    local server_args=(--port "$port" --ui ui/dist "$@")
     [ -f apps/desktop/sounds/MuseScore_General.sf3 ] &&
         server_args+=(--soundfont apps/desktop/sounds/MuseScore_General.sf3)
     ./target/debug/devserver "${server_args[@]}" &
@@ -215,6 +217,7 @@ run_target() {
         cargo build -p devserver
         browser_test keyboard.mjs 8317
         browser_test pageview.mjs 8326
+        browser_test downloads.mjs 8327 --demo --fake-downloads
         ;;
     all | check | ci) ;;
     *)

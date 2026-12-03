@@ -5,7 +5,8 @@
 // opens floating over the window (the gear in the title bar, Ctrl+,) and can be docked like
 // any panel. On the start page, where the dock is out of sight, the same view opens as a
 // dialog. Sections: General (the language), Appearance (theme, accent colour, sizes),
-// Playback (metronome volume, count-in, speed) and Keyboard shortcuts (shortcut-editor.tsx).
+// Playback (metronome volume, count-in, speed), Free instruments (downloads.tsx: Surge XT
+// installed or not, Download and Remove) and Keyboard shortcuts (shortcut-editor.tsx).
 //
 // Every setting is one entry of `SETTINGS`: id, section, label and description (message
 // functions), type, default, how it is stored and how it is applied. The list is exported so
@@ -16,6 +17,7 @@
 import "./settings.css";
 import { createSignal, For, type JSX, Match, onCleanup, onMount, Show, Switch } from "solid-js";
 import { render } from "solid-js/web";
+import { hasDownloadOffers, InstrumentDownloads } from "./downloads";
 import { Icon } from "./icon";
 import { languageSetting, m, runningLanguage, systemLanguage } from "./i18n";
 import { ShortcutEditor } from "./shortcut-editor";
@@ -110,12 +112,13 @@ export function applyUiSize(percent: number): void {
 
 // ---- The settings -----------------------------------------------------------------------------
 
-export type SettingSection = "general" | "appearance" | "playback" | "shortcuts";
+export type SettingSection = "general" | "appearance" | "playback" | "instruments" | "shortcuts";
 
 export const SETTING_SECTIONS: ReadonlyArray<{ id: SettingSection; title: () => string }> = [
   { id: "general", title: () => m.settingsGeneral() },
   { id: "appearance", title: () => m.settingsAppearance() },
   { id: "playback", title: () => m.settingsPlayback() },
+  { id: "instruments", title: () => m.settingsInstruments() },
   { id: "shortcuts", title: () => m.settingsShortcuts() },
 ];
 
@@ -517,12 +520,20 @@ export function SettingsView(): JSX.Element {
     <div class="settings" ref={root}>
       <For each={SETTING_SECTIONS}>
         {(section) => (
-          <section class="settings-section" data-section={section.id} aria-labelledby={`settings-${section.id}`}>
-            <h2 id={`settings-${section.id}`}>{section.title()}</h2>
-            <Show when={section.id === "shortcuts"} fallback={<For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>}>
-              <ShortcutEditor />
-            </Show>
-          </section>
+          // Free instruments to download (#383): only where there are any (not on macOS).
+          <Show when={section.id !== "instruments" || hasDownloadOffers()}>
+            <section class="settings-section" data-section={section.id} aria-labelledby={`settings-${section.id}`}>
+              <h2 id={`settings-${section.id}`}>{section.title()}</h2>
+              <Switch fallback={<For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>}>
+                <Match when={section.id === "shortcuts"}>
+                  <ShortcutEditor />
+                </Match>
+                <Match when={section.id === "instruments"}>
+                  <InstrumentDownloads />
+                </Match>
+              </Switch>
+            </section>
+          </Show>
         )}
       </For>
     </div>

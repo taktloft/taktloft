@@ -23,7 +23,12 @@ const PRESETS: AmpPreset[] = ["clean", "crunch", "high-gain", "bass"];
 
 /** The name of a preset, for people. */
 export function presetName(preset: AmpPreset): string {
-  return { clean: m.soundAmpClean(), crunch: m.soundAmpCrunch(), "high-gain": m.soundAmpHighGain(), bass: m.soundAmpBass() }[preset];
+  return {
+    clean: m.ampPresetClean(),
+    crunch: m.ampPresetCrunch(),
+    "high-gain": m.ampPresetHighGain(),
+    bass: m.ampPresetBass(),
+  }[preset];
 }
 
 interface KnobSpec {

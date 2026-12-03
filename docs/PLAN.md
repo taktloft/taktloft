@@ -67,12 +67,13 @@ The decisions in force. Superseded ones are in git history.
 | 11-16 | Merging | Claude may merge its own pull requests when the local checks and CI pass (CLAUDE.md) | — |
 | 11-19 | UI | **Modular panels** (dockview), Guitar Pro-like default layout; virtual instruments for drums and synths in M02 | ADR 0006 |
 | 11-20 | UI direction | **Studio** layout plus a **Focus** layout; colours from one accent | `docs/design/ui-redesign/` |
-| 11-20 | Default bass | **Taktloft's simulated bass**; Surge XT not bundled | Users install instrument plugins themselves (handbook) |
+| 11-20 | Default bass | **Taktloft's simulated bass**; Surge XT not bundled | Users install instrument plugins themselves (handbook); Surge XT is fetched since 11-29 (§12.6) |
 | 11-25 | Release order | **M05 and M07 before M10** (owner, #97): the desktop app must be able to replace Guitar Pro first, with sound for every instrument GP supports, via shippable virtual instruments or simulation | Parity milestones and gate (§17); confirmation in #172 |
 | 11-25 | Not built | **Fretlight** support, **mySongBook** (the opposite of our model), **GP's RSE sound banks** (replaced by §12.7), **activation and licence management** (open source) | Not in the roadmap |
 | 11-26 | Edit panel | One **Edit** panel with Note · Bar · Track · Song tabs; a **search** (Ctrl+K) that also runs commands | `docs/design/issues/99/merge/` |
 | 11-27 | Roadmap | **The roadmap moves to GitHub** milestones and issues; this plan keeps decisions and architecture | §17 |
 | 11-28 | Planning | **GitHub issues are the ground truth** for planning and project docs; Markdown links to issues, never repeats them. Every bug fix or feature asked for in chat starts as an issue, and its pull request closes it (`Closes #n`) | CLAUDE.md; §17; #309 |
+| 11-29 | Instruments ([#339](https://github.com/strassan/taktloft/issues/339)) | **One interface and one catalog** for built-in and hosted instruments; a track plays the SoundFont or an instrument. Built-ins stay Rust and WASM-capable, so the web viewer plays the real sounds. The amp is an **insert** with its own settings; Guitar DI is the guitar's instrument. **Surge XT** is the one third-party instrument we fetch for users | §12.3, §12.6; #385, #382, #383, #384 |
 | 12-02 | Default layout and sizes | Edit panel **left**, track overview and mixer as tabs at the **bottom**; **100 % of the interface is 0.9 and 100 % of the score is 0.8** of the former unscaled sizes; a **personal default** layout and **one layout per song** are kept per user in localStorage, never in the song file | #350 |
 | 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, and only if `main` changed** since the last run that tested it. Pull requests start no CI run; merging needs the local checks (supersedes the CI condition of 11-16) | §18; CLAUDE.md; #359 |
 | 12-03 | Architecture | **Clean architecture before more features**: a new milestone **M04 Clean architecture** before Interop & output (M04–M12 became M05–M13). Dependencies between the logical blocks flow one way, enforced by checks in `./build.sh check`, not by a separately maintained model | §17; ADR 0009 (#372); #371 |
@@ -539,11 +540,22 @@ per-bar compilation only when needed (#297).
 | 3 | Own sampler + free drum kits | Sampled drums and percussion |
 | 4 | Sound packs and simulated instruments for every GM family (§12.7, M07) | Pianos, strings, brass, winds, keys, synths without a plugin |
 
+**One interface** (owner, 2026-11-29, #339): built-in instruments (guitar engine, sampler) and
+hosted plugins are entries of one catalog behind one `Instrument` interface, and a track plays
+the SoundFont or an instrument, nothing else (#385). Built-ins stay in process as Rust crates,
+so they compile to WASM and the web viewer plays the real sounds (#268); they keep structured
+parameters in the document and expose them like plugin parameters (#243). The SoundFont is
+always the fallback; a song may sound different where an instrument is missing, as long as
+that is clearly shown (#269). Users can load their own kit samples (#384).
+
 **Guitar engine** ([ADR 0005](adr/0005-guitar-sound.md)): a digital waveguide per string with a
 pickup model, driven by guitar events rather than MIDI, in tune to 0.02 cents, about 0.1 % of a
 128-frame block per sounding string. Five blind tests against GP8 closed the gap to −1 to −13
 points; the owner declared it the default sound (2026-11-16). Pickup from the file's RSE sound.
 Remaining tuning: #213. Fallback: a sampled DI through our sampler and the same amp chain.
+**Guitar DI** is the instrument of guitar and bass tracks; the **amp is an insert** ("Taktloft
+Amp") in the track's rack like any plugin, on by default with the preset from the file, with
+Gain, Volume and a 3-band EQ stored as structured values (#382).
 The learned DI model is paused (#294).
 
 **Drums:** our own SFZ-subset player (`crates/sampler`: velocity layers, round robins, hi-hat
@@ -583,7 +595,13 @@ licence file before shipping. Sources:
 - **Amp captures:** best are the band's own amps captured with NAM (#244). TONE3000 tones can't
   be bundled (site terms); `NAM_models` only with its capturers' consent.
 - **Recommended free plugins** (handbook how-to): Neural Amp Modeler, AIDA-X, Surge XT,
-  Dragonfly Reverb, Airwindows Consolidated. Surge XT is not bundled (owner, 2026-11-20).
+  Dragonfly Reverb, Airwindows Consolidated.
+- **Fetched for the user** (owner, 2026-11-29, #339, #383): **Surge XT only**, for synths. It is
+  downloaded from the Surge team's own release (pinned by SHA-256) into **Taktloft's own plugin
+  folder**, never into the system's VST3/CLAP folders; on Windows by the installer unless the
+  user opts out, on Linux on the first start; when missing, it is offered on first use. Other
+  instruments are researched within their sound issues. Facts:
+  [`virtual-instruments`](../knowledge/virtual-instruments.md).
 
 **Plugin test sets:** **A**, shippable (NAM, Surge XT as VST3 and CLAP, Airwindows, Dragonfly):
 passed on Linux and Windows. **B**, what the band owns: all 38 plugins on the Windows test

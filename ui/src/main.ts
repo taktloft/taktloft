@@ -12,6 +12,7 @@ import "./keyfix";
 import "./browserkeys";
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
+import { initDownloads, offerAtStart } from "./downloads";
 import { Landing } from "./landing";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
@@ -188,6 +189,8 @@ function showShortcutTexts(): void {
 }
 
 const transport = connect();
+// Free instruments to download (#383): the picker, the settings and the first start use it.
+initDownloads(transport);
 saveButton.addEventListener("click", () => {
   void session.save(false);
   canvas.focus();
@@ -1462,6 +1465,8 @@ async function start(): Promise<void> {
   });
   view.fetchMissing();
   view.onStatus();
+  // The first start asks once whether to download Surge XT (not during benchmarks and tests).
+  if (!config.benchIpc && config.benchKeys === 0 && !config.keyboardTest) void offerAtStart(transport);
   if (config.benchIpc || config.benchKeys > 0) {
     // Benchmarks measure the steady state, after every column has arrived.
     while (view.allColumnsAt === 0) await new Promise((resolve) => setTimeout(resolve, 20));
