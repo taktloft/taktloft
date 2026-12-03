@@ -101,10 +101,80 @@ impl Preset {
     pub fn cabinet(self) -> Cabinet {
         self.voicing().cabinet
     }
+
+    /// The preset's own settings of the amp's knobs: what [`Controls`] start from.
+    pub fn controls(self) -> Controls {
+        let v = self.voicing();
+        let dial = |x: f64| (x * 10.0) as f32;
+        Controls {
+            gain: v.gain_dial,
+            volume_db: 0.0,
+            bass: dial(v.tone.1.bass),
+            middle: dial(v.tone.1.middle),
+            treble: dial(v.tone.1.treble),
+        }
+    }
+}
+
+/// How much the Gain knob changes the drive, in dB per step of the dial (0–10).
+pub const GAIN_DB_PER_STEP: f32 = 2.4;
+
+/// The lowest and highest Volume (dB).
+pub const VOLUME_RANGE: (f32, f32) = (-24.0, 12.0);
+
+/// The amp's knobs as a player sees them. Dials go from 0 to 10, as on an amp.
+///
+/// - `gain` drives the preamp: each step of the dial is [`GAIN_DB_PER_STEP`] more or less
+///   signal into the first stage than the preset's own setting ([`Preset::controls`]).
+/// - `volume_db` is the output level, 0 dB being the preset's calibrated level.
+/// - `bass`, `middle` and `treble` are the tone stack's own pots (5 = noon).
+///
+/// At the preset's settings the amp sounds exactly as the preset did before it had knobs.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Controls {
+    pub gain: f32,
+    pub volume_db: f32,
+    pub bass: f32,
+    pub middle: f32,
+    pub treble: f32,
+}
+
+impl Controls {
+    /// The same settings, each within its range (anything not a number becomes the middle).
+    pub fn clamped(self) -> Controls {
+        let dial = |x: f32| {
+            if x.is_finite() {
+                x.clamp(0.0, 10.0)
+            } else {
+                5.0
+            }
+        };
+        Controls {
+            gain: dial(self.gain),
+            volume_db: if self.volume_db.is_finite() {
+                self.volume_db.clamp(VOLUME_RANGE.0, VOLUME_RANGE.1)
+            } else {
+                0.0
+            },
+            bass: dial(self.bass),
+            middle: dial(self.middle),
+            treble: dial(self.treble),
+        }
+    }
+
+    fn knobs(&self) -> Knobs {
+        Knobs {
+            bass: f64::from(self.bass) / 10.0,
+            middle: f64::from(self.middle) / 10.0,
+            treble: f64::from(self.treble) / 10.0,
+        }
+    }
 }
 
 /// A preset's circuit values.
 struct Voicing {
+    /// Where the Gain dial stands for this preset (0–10).
+    gain_dial: f32,
     screamer: Option<ScreamerSettings>,
     stages: &'static [StageSettings],
     tone: (Components, Knobs),
@@ -173,6 +243,7 @@ const fn stage(
 use GridResistor::{R68k, R250k};
 
 static CLEAN: Voicing = Voicing {
+    gain_dial: 4.0,
     screamer: None,
     stages: &[
         // Fender-style: fully bypassed cathodes, the tone stack after the first stage.
@@ -201,6 +272,7 @@ static CLEAN: Voicing = Voicing {
 };
 
 static CRUNCH: Voicing = Voicing {
+    gain_dial: 6.0,
     screamer: Some(ScreamerSettings {
         drive: 0.0,
         tone_hz: 3000.0,
@@ -233,6 +305,7 @@ static CRUNCH: Voicing = Voicing {
 };
 
 static HIGH_GAIN: Voicing = Voicing {
+    gain_dial: 7.0,
     screamer: Some(ScreamerSettings {
         drive: 0.0,
         tone_hz: 3500.0,
@@ -267,6 +340,7 @@ static HIGH_GAIN: Voicing = Voicing {
 };
 
 static BASS: Voicing = Voicing {
+    gain_dial: 4.0,
     screamer: None,
     stages: &[
         stage(0.8, R68k, 1500.0, 3.0, 10.0, 8000.0),
@@ -428,13 +502,61 @@ pub struct BuiltinAmp {
     dc: DcBlocker,
     output_gain: f32,
     cabinet: Option<Convolver>,
+    /// The knobs: what they are set to, and where the smoothed values are now.
+    controls: Controls,
+    components: Components,
+    /// Oversampled rate, for the tone stack.
+    fs: f64,
+    /// Input and output trims from Gain and Volume (linear): now and where they glide to.
+    drive: (f32, f32),
+    volume: (f32, f32),
+    /// The tone pots now (they glide to `controls`' in small steps).
+    knobs: Knobs,
+    /// Per-sample step of the trims' glide.
+    smoothing: f32,
 }
+
+/// How long Gain and Volume take to settle on a new setting, in seconds.
+const CONTROL_GLIDE: f32 = 0.01;
+/// Samples between two updates of the tone stack while a pot moves.
+const TONE_STEP: usize = 32;
+/// How far a pot moves (0–1) per update while it glides: a full turn in about 0.1 s at 48 kHz.
+const KNOB_STEP: f64 = 0.0067;
 
 impl BuiltinAmp {
     /// The preset's amp and cabinet at `sample_rate`, with the default oversampling.
     /// Allocates; build it off the audio thread.
     pub fn new(preset: Preset, sample_rate: u32) -> Result<BuiltinAmp, Error> {
         BuiltinAmp::with_options(preset, sample_rate, preset.oversampling(sample_rate), true)
+    }
+
+    /// As [`BuiltinAmp::new`], with the knobs set to `controls` from the start.
+    pub fn with_controls(
+        preset: Preset,
+        sample_rate: u32,
+        controls: Controls,
+    ) -> Result<BuiltinAmp, Error> {
+        let mut amp = BuiltinAmp::new(preset, sample_rate)?;
+        amp.set_controls(controls);
+        amp.drive.0 = amp.drive.1;
+        amp.volume.0 = amp.volume.1;
+        amp.knobs = amp.controls.knobs();
+        amp.tone.set(&amp.components, amp.knobs, amp.fs);
+        Ok(amp)
+    }
+
+    /// Turns the knobs. Real-time safe: the change glides in over a few milliseconds.
+    pub fn set_controls(&mut self, controls: Controls) {
+        let c = controls.clamped();
+        let default = self.preset.controls();
+        self.controls = c;
+        self.drive.1 = db_to_gain((c.gain - default.gain) * GAIN_DB_PER_STEP);
+        self.volume.1 = db_to_gain(c.volume_db);
+    }
+
+    /// What the knobs are set to.
+    pub fn controls(&self) -> Controls {
+        self.controls
     }
 
     /// As [`BuiltinAmp::new`], with the oversampling factor (1, 2, 4 or 8) and whether the
@@ -490,6 +612,13 @@ impl BuiltinAmp {
             dc: DcBlocker::new(base, 5.0),
             output_gain: db_to_gain(v.output_db),
             cabinet,
+            controls: preset.controls(),
+            components: v.tone.0,
+            fs,
+            drive: (1.0, 1.0),
+            volume: (1.0, 1.0),
+            knobs: v.tone.1,
+            smoothing: 1.0 - (-1.0 / (CONTROL_GLIDE * sample_rate as f32)).exp(),
         })
     }
 
@@ -536,17 +665,56 @@ impl BuiltinAmp {
     pub fn process(&mut self, io: &mut [f32]) {
         let factor = self.oversampler.factor();
         let mut buffer = [0.0f32; MAX_FACTOR];
-        for s in io.iter_mut() {
-            self.oversampler.up(*s * self.input_gain, &mut buffer);
-            for o in &mut buffer[..factor] {
-                *o = self.amp(*o);
+        for chunk in io.chunks_mut(TONE_STEP) {
+            self.glide_tone();
+            let gliding = self.drive.0 != self.drive.1 || self.volume.0 != self.volume.1;
+            for s in chunk.iter_mut() {
+                if gliding {
+                    self.drive.0 += (self.drive.1 - self.drive.0) * self.smoothing;
+                    self.volume.0 += (self.volume.1 - self.volume.0) * self.smoothing;
+                }
+                self.oversampler
+                    .up(*s * self.input_gain * self.drive.0, &mut buffer);
+                for o in &mut buffer[..factor] {
+                    *o = self.amp(*o);
+                }
+                let y = self.oversampler.down(&buffer[..factor]);
+                *s = flush(self.dc.process(y)) * self.output_gain * self.volume.0;
             }
-            let y = self.oversampler.down(&buffer[..factor]);
-            *s = flush(self.dc.process(y)) * self.output_gain;
+            if gliding {
+                let settle = |(now, target): &mut (f32, f32)| {
+                    if (*now - *target).abs() <= 1e-4 * target.abs().max(1e-6) {
+                        *now = *target;
+                    }
+                };
+                settle(&mut self.drive);
+                settle(&mut self.volume);
+            }
         }
         if let Some(cab) = &mut self.cabinet {
             cab.process(io);
         }
+    }
+
+    /// Moves the tone pots one step towards their settings, if they aren't there.
+    fn glide_tone(&mut self) {
+        let target = self.controls.knobs();
+        if target == self.knobs {
+            return;
+        }
+        let step = |now: f64, to: f64| {
+            if (to - now).abs() <= KNOB_STEP {
+                to
+            } else {
+                now + KNOB_STEP.copysign(to - now)
+            }
+        };
+        self.knobs = Knobs {
+            bass: step(self.knobs.bass, target.bass),
+            middle: step(self.knobs.middle, target.middle),
+            treble: step(self.knobs.treble, target.treble),
+        };
+        self.tone.set(&self.components, self.knobs, self.fs);
     }
 
     /// Processes a stereo block the way an `audio::Processor` gets it: the mono input is

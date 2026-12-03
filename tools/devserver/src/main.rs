@@ -89,21 +89,44 @@
 //! POST /api/plugins/scan           scan again
 //! GET  /api/inserts                the plugin inserts of the open song: {"max":8,
 //!                                  "missing":["name"…],"master":[…],"tracks":[[{"id","name",
-//!                                  "format","bypass","latency","editor","editorOpen"}…]…]};
+//!                                  "format","bypass","latency","editor","editorOpen","amp"}…]…]}
+//!                                  (the built-in amp: format "built-in", its settings in
+//!                                  "amp", see `AmpSettings::to_json`);
 //!                                  reset by /api/open (`missing`: saved plugins that are no
 //!                                  longer installed)
-//! POST /api/inserts/add?track=N|master&plugin=KEY[&index=I]   adds a plugin, heard at once
+//! POST /api/inserts/add?track=N|master&plugin=KEY[&index=I]   adds a plugin (`builtin:amp`:
+//!                                  the built-in amp), heard at once
 //! POST /api/inserts/remove?id=ID
 //! POST /api/inserts/move?id=ID&to=I
 //! POST /api/inserts/bypass?id=ID&on=0|1
 //! POST /api/inserts/editor?id=ID&open=0|1   the plugin's own window (needs a display)
+//! POST /api/inserts/amp?id=ID[&preset=P][&gain=G&volume=DB&bass=B&middle=M&treble=T][&commit=0|1]
+//!                                  sets the built-in amp: a preset (clean, crunch, high-gain,
+//!                                  bass; with its own knobs unless knobs come too) and knobs
+//!                                  (dials 0–10, volume in dB); one undo step unless
+//!                                  `commit=0` (a preview while a knob is dragged)
 //! GET  /api/sounds                 what each track plays on, with the kit's state and the
 //!                                  instrument plugins to choose from (`Session::sounds_json`)
-//! POST /api/sounds/set?track=N&kind=K[&plugin=KEY]   K: auto, soundfont, guitar,
-//!                                  guitar-clean, kit or plugin; answers with the sounds
+//! POST /api/sounds/set?track=N&kind=K[&plugin=KEY]   K: auto, soundfont, guitar (the DI
+//!                                  guitar; `guitar-clean` is read as it), kit or plugin;
+//!                                  answers with the sounds
 //! POST /api/sounds/editor?track=N&open=0|1   the instrument plugin's own window
+//! POST /api/sounds/restore         loads the song's instrument plugins that weren't installed
+//!                                  when it opened (after a download)
 //!                                  each answers with the inserts as GET does (400 with a
 //!                                  message if the change can't be made)
+//! GET  /api/downloads              the free instruments on offer (#383; only with
+//!                                  `--plugin-dir` or `--fake-downloads`, else none):
+//!                                  {"scanning":bool,"offers":[{"id","name","installed","key",
+//!                                  "ask","state","done","total","error",…}]}
+//!                                  (`downloads::Downloads::to_json`)
+//! POST /api/downloads/start?id=ID  starts downloading; once installed, the plugins are scanned
+//!                                  again
+//! POST /api/downloads/cancel?id=ID
+//! POST /api/downloads/remove?id=ID
+//! POST /api/downloads/answer?id=ID&answer=ask|later|never   what was said when asked at start
+//!                                  each answers with the offers as GET does (400 with a
+//!                                  message if it can't be done)
 //! GET  /api/playback               where playback is, with the peak levels since the last
 //!                                  poll while playing (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
@@ -155,6 +178,15 @@ struct Args {
     /// before the native format); read once when such a file is opened (default: nowhere)
     #[arg(long)]
     settings_dir: Option<PathBuf>,
+    /// Taktloft's own plugin folder: scanned besides the standard folders, and where free
+    /// instruments are downloaded to (#383). Without it (and `--fake-downloads`), nothing is
+    /// offered
+    #[arg(long)]
+    plugin_dir: Option<PathBuf>,
+    /// Pretend to download (browser tests): progress over three seconds, then the instrument
+    /// counts as installed, without files and without a plugin to load
+    #[arg(long)]
+    fake_downloads: bool,
     /// Where the autosave journal and the session (open song, view) are kept; without it,
     /// nothing is restored after a restart
     #[arg(long)]
@@ -168,6 +200,8 @@ struct Args {
 /// What the server knows besides the song.
 struct Shared {
     session: Option<SessionDir>,
+    /// Free instruments for Taktloft's own plugin folder.
+    downloads: downloads::Downloads,
     settings_dir: Option<PathBuf>,
     save_dir: PathBuf,
     /// What happened at start, for `/api/start`.
@@ -246,6 +280,20 @@ fn main() -> Result<()> {
     if let Some(cache) = &args.plugin_cache {
         session.set_plugin_cache(cache.clone());
     }
+    // "Don't ask again" is kept in the session folder (nowhere without one).
+    let answers = session_dir.as_ref().map(|d| d.path().join("downloads.tsv"));
+    let downloads = match (&args.plugin_dir, args.fake_downloads) {
+        (dir, true) => downloads::Downloads::fake(
+            dir.clone()
+                .unwrap_or_else(|| std::env::temp_dir().join("taktloft-fake-plugins")),
+            answers,
+        ),
+        (Some(dir), false) => {
+            session.set_own_plugin_folder(dir.clone());
+            downloads::Downloads::new(dir.clone(), answers)
+        }
+        (None, false) => downloads::Downloads::none(),
+    };
     workspace.open_in_player(&mut session, args.settings_dir.as_deref(), None);
     let engine = Arc::new(Mutex::new(workspace));
     let session = Arc::new(Mutex::new(session));
@@ -258,6 +306,7 @@ fn main() -> Result<()> {
     });
     let shared = Arc::new(Shared {
         session: session_dir,
+        downloads,
         settings_dir: args.settings_dir.clone(),
         save_dir,
         start: Mutex::new(start_info),
@@ -468,15 +517,11 @@ fn serve(
                 let message = engine.lock().unwrap().columns(from..to);
                 (200, "application/octet-stream", message)
             }
-            ("POST", "/api/edit") => match engine.lock().unwrap().edit(&body) {
-                Ok(message) => {
-                    if cueing.playing.load(Ordering::Relaxed) {
-                        cue_edit(engine, session, cueing);
-                    }
-                    (200, "application/octet-stream", message)
-                }
-                Err(error) => (400, "text/plain", error.to_string().into_bytes()),
-            },
+            ("POST", "/api/edit") => {
+                // The song is let go before the amps are synced (that takes it again).
+                let edited = engine.lock().unwrap().edit(&body);
+                edit_answer(engine, session, cueing, edited)
+            }
             // Editing (M2)
             ("POST", "/api/copy") => match engine.lock().unwrap().copy(&body) {
                 Ok(json) => (200, "application/json", json.into_bytes()),
@@ -602,6 +647,15 @@ fn serve(
                     .inserts_json(engine.document().score());
                 (200, "application/json", json.into_bytes())
             }
+            ("POST", "/api/inserts/amp") => {
+                let id = param("id").map(|v| v as u64).unwrap_or(0);
+                let preset = text_param("preset").map(percent_decode);
+                let commit = param("commit").is_none_or(|v| v != 0.0);
+                match amp_change(engine, session, id, preset.as_deref(), &param, commit) {
+                    Ok(json) => (200, "application/json", json.into_bytes()),
+                    Err(message) => (400, "text/plain", message.into_bytes()),
+                }
+            }
             ("POST", p) if p.starts_with("/api/inserts/") => {
                 let id = param("id").map(|v| v as u64).unwrap_or(0);
                 let engine = engine.lock().unwrap();
@@ -669,11 +723,48 @@ fn serve(
                     "editor" => {
                         session.set_sound_editor(track, param("open").is_some_and(|v| v != 0.0))
                     }
+                    "restore" => {
+                        session.restore_missing_sounds(score);
+                        Ok(())
+                    }
                     _ => Err("unknown request".to_string()),
                 };
                 match result {
                     Ok(()) => {
                         let json = session.sounds_json(score);
+                        (200, "application/json", json.into_bytes())
+                    }
+                    Err(message) => (400, "text/plain", message.into_bytes()),
+                }
+            }
+            ("GET", "/api/downloads") => {
+                let json = downloads_json(&shared.downloads, session);
+                (200, "application/json", json.into_bytes())
+            }
+            ("POST", p) if p.starts_with("/api/downloads/") => {
+                let downloads = &shared.downloads;
+                let id = text_param("id").map(percent_decode).unwrap_or_default();
+                let result = match &p["/api/downloads/".len()..] {
+                    "start" => {
+                        let session = Arc::clone(session);
+                        downloads.start(&id, move || session.lock().unwrap().rescan_plugins())
+                    }
+                    "cancel" => {
+                        downloads.cancel(&id);
+                        Ok(())
+                    }
+                    "remove" => downloads.remove(&id).map(|()| {
+                        session.lock().unwrap().rescan_plugins();
+                    }),
+                    "answer" => match text_param("answer").and_then(downloads::Answer::parse) {
+                        Some(answer) => downloads.answer(&id, answer),
+                        None => Err("unknown answer".to_string()),
+                    },
+                    _ => Err("unknown request".to_string()),
+                };
+                match result {
+                    Ok(()) => {
+                        let json = downloads_json(downloads, session);
                         (200, "application/json", json.into_bytes())
                     }
                     Err(message) => (400, "text/plain", message.into_bytes()),
@@ -761,6 +852,100 @@ fn file_name(path: &Path) -> String {
         || path.display().to_string(),
         |n| n.to_string_lossy().into_owned(),
     )
+}
+
+/// The answer to an edit: after an undo or redo the amps take the song's settings, and a
+/// song that plays hears the edit.
+fn edit_answer(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    cueing: &Arc<Cueing>,
+    edited: Result<Vec<u8>, engine::Error>,
+) -> Answer {
+    match edited {
+        Ok(message) => {
+            sync_amps(engine, session);
+            if cueing.playing.load(Ordering::Relaxed) {
+                cue_edit(engine, session, cueing);
+            }
+            (200, "application/octet-stream", message)
+        }
+        Err(error) => (400, "text/plain", error.to_string().into_bytes()),
+    }
+}
+
+/// Sets the built-in amp `id` (see `/api/inserts/amp`); with `commit`, one undo step of the
+/// song. Answers with the inserts.
+fn amp_change(
+    engine: &Arc<Mutex<Workspace>>,
+    session: &Arc<Mutex<player::Session>>,
+    id: u64,
+    preset: Option<&str>,
+    param: &dyn Fn(&str) -> Option<f64>,
+    commit: bool,
+) -> Result<String, String> {
+    let score = engine.lock().unwrap().document().score().clone();
+    let settings = session
+        .lock()
+        .unwrap()
+        .amp(id)
+        .ok_or("no such amp")?
+        .changed(preset, |name| param(name).map(|v| v as f32))?;
+    if commit {
+        // The song holds the amp as it was (before any preview), so the step has something
+        // to take back.
+        let mut lock = session.lock().unwrap();
+        lock.end_amp_preview(id);
+        lock.save_settings();
+        drop(lock);
+        sync_song(engine, session);
+    }
+    let (track, ordinal) = session.lock().unwrap().set_amp(id, settings, commit)?;
+    if commit {
+        let channel = if track == player::MASTER {
+            Some(None)
+        } else {
+            score.tracks.get(track).map(|t| Some(t.id))
+        };
+        if let Some(channel) = channel {
+            engine
+                .lock()
+                .unwrap()
+                .set_amp(channel, ordinal, settings.to_spec())
+                .map_err(|e| e.to_string())?;
+        }
+        sync_song(engine, session);
+    }
+    Ok(session.lock().unwrap().inserts_json(&score))
+}
+
+/// An undo or redo changed the song's mixer (an amp's settings): the player's amps take the
+/// song's settings.
+fn sync_amps(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session>>) {
+    let score = {
+        let mut engine = engine.lock().unwrap();
+        engine
+            .take_mixer_changed()
+            .then(|| engine.document().score().clone())
+    };
+    if let Some(score) = score {
+        session.lock().unwrap().sync_amps(&score);
+        sync_song(engine, session);
+    }
+}
+
+/// The offers of free instruments, with the plugins' catalog keys.
+fn downloads_json(downloads: &downloads::Downloads, session: &Mutex<player::Session>) -> String {
+    if downloads.packages().is_empty() || downloads.is_fake() {
+        // Nothing to look up (a fake download installs no plugin): no plugin scan for it, and
+        // a Surge XT installed on this machine doesn't change what the tests see.
+        return downloads.to_json(false, |_, _| None);
+    }
+    let mut session = session.lock().unwrap();
+    let scanning = session.plugins_scanning();
+    downloads.to_json(scanning, |package, dir| {
+        session.instrument_key(&package.folder_in(dir), &package.name)
+    })
 }
 
 /// Writes what the player changed (mixer, inserts, sounds) into the song.

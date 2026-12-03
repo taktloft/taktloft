@@ -62,7 +62,8 @@ export interface PluginEntry {
   key: string;
   name: string;
   vendor: string;
-  format: "CLAP" | "VST3";
+  /** "built-in": Taktloft's own (the amp). */
+  format: "CLAP" | "VST3" | "built-in";
   kind: "effect" | "other";
 }
 
@@ -74,11 +75,32 @@ export interface PluginList {
   plugins: PluginEntry[];
 }
 
-/** One plugin insert on a track or the master (`player::Session::inserts_json`). */
+/** The built-in amp's presets (`amp::Preset`). */
+export type AmpPreset = "clean" | "crunch" | "high-gain" | "bass";
+
+/** The built-in amp's knobs: dials 0 to 10, `volume` in dB (-24 to +12). */
+export interface AmpKnobs {
+  gain: number;
+  volume: number;
+  bass: number;
+  middle: number;
+  treble: number;
+}
+
+/** The settings of a built-in amp insert (`player::AmpSettings::to_json`). */
+export interface AmpSettings extends AmpKnobs {
+  preset: AmpPreset;
+  /** The preset's own knobs (what a double-click goes back to). */
+  defaults: AmpKnobs;
+}
+
+/** One insert on a track or the master (`player::Session::inserts_json`): a plugin or the
+ *  built-in amp ("built-in", with its settings in `amp`). */
 export interface InsertInfo {
   id: number;
   name: string;
-  format: "CLAP" | "VST3";
+  format: "CLAP" | "VST3" | "built-in";
+  amp: AmpSettings | null;
   bypass: boolean;
   /** The plugin's reported latency in frames. */
   latency: number;
@@ -100,7 +122,7 @@ export interface InsertState {
 // Sounds and instruments (M2)
 
 /** What can play a track (`player::SoundChoice`). */
-export type SoundKind = "auto" | "soundfont" | "guitar" | "guitar-clean" | "kit" | "plugin";
+export type SoundKind = "auto" | "soundfont" | "guitar" | "kit" | "plugin";
 
 /** An installed instrument plugin to choose as a track's sound. */
 export interface InstrumentPlugin {
@@ -120,8 +142,6 @@ export interface TrackSound {
   plays: Exclude<SoundKind, "auto">;
   /** The choices this kind of track allows. */
   options: SoundKind[];
-  /** The amp of a guitar that plays through one. */
-  amp: "clean" | "crunch" | "high-gain" | "bass" | null;
   /** Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks. */
   coverage: number | null;
   /** Name of a saved instrument plugin that isn't installed (the track plays what "auto" picks). */
@@ -137,12 +157,47 @@ export interface SoundState {
   tracks: TrackSound[];
 }
 
+// Free instruments downloaded into Taktloft's own plugin folder (#383)
+
+/** A free instrument Taktloft can download (`downloads::Downloads::to_json`). */
+export interface DownloadOffer {
+  id: string;
+  name: string;
+  version: string;
+  /** Bytes to download, and the same rounded for people. */
+  size: number;
+  megabytes: number;
+  /** In Taktloft's own plugin folder. */
+  installed: boolean;
+  /** Its catalog key once the plugin scan found it (also if the user installed it). */
+  key: string | null;
+  /** The user wants to be asked at start (not "Not now" this run, not "Don't ask again"). */
+  ask: boolean;
+  state: "idle" | "running" | "done" | "cancelled" | "failed";
+  stage: "download" | "unpack" | null;
+  done: number;
+  total: number;
+  cancelling: boolean;
+  error: string | null;
+}
+
+export interface DownloadState {
+  /** A plugin scan is running (an install is found once it ends). */
+  scanning: boolean;
+  offers: DownloadOffer[];
+}
+
+export type DownloadAnswer = "ask" | "later" | "never";
+
 /** What can be done to an insert that is there. */
 export type InsertAction =
   | { action: "remove" }
   | { action: "move"; to: number }
   | { action: "bypass"; on: boolean }
-  | { action: "editor"; on: boolean };
+  | { action: "editor"; on: boolean }
+  /** Sets the built-in amp: a preset (with its own knobs unless `knobs` come too) and knobs.
+   *  `commit`: one undo step; otherwise a preview while a knob is dragged. */
+  | { action: "amp"; preset?: AmpPreset; knobs?: Partial<AmpKnobs>; commit: boolean };
 
 /** Why a song couldn't be opened (the UI words the message from the catalog). */
 export interface OpenProblem {
@@ -436,6 +491,18 @@ export interface Transport {
   setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState>;
   /** Opens or closes the window of a track's instrument plugin. */
   soundEditor(track: number, open: boolean): Promise<SoundState>;
+  /** Loads the song's instrument plugins that weren't installed when it opened (after a
+   * download); the music stops. */
+  restoreSounds(): Promise<SoundState>;
+  /** The free instruments on offer, and how their downloads go. */
+  downloads(): Promise<DownloadState>;
+  /** Starts downloading one in the background; the plugins are scanned again once it is in. */
+  downloadStart(id: string): Promise<DownloadState>;
+  downloadCancel(id: string): Promise<DownloadState>;
+  /** Takes a downloaded instrument out of Taktloft's plugin folder. */
+  downloadRemove(id: string): Promise<DownloadState>;
+  /** What the user said when asked at start. */
+  downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState>;
   /** Measurements for whoever started the app (printed by the desktop app). */
   report(kind: string, data: unknown): Promise<void>;
   // Editing (M2)
@@ -676,8 +743,10 @@ class TauriTransport implements Transport {
   async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
     const to = change.action === "move" ? change.to : null;
     const on = change.action === "bypass" || change.action === "editor" ? change.on : null;
+    const amp =
+      change.action === "amp" ? { preset: change.preset ?? null, knobs: change.knobs ?? null, commit: change.commit } : {};
     return JSON.parse(
-      (await this.tauri.core.invoke("insert_change", { id, action: change.action, to, on })) as string,
+      (await this.tauri.core.invoke("insert_change", { id, action: change.action, to, on, ...amp })) as string,
     ) as InsertState;
   }
   async sounds(): Promise<SoundState> {
@@ -690,6 +759,27 @@ class TauriTransport implements Transport {
   }
   async soundEditor(track: number, open: boolean): Promise<SoundState> {
     return JSON.parse((await this.tauri.core.invoke("sound_editor", { track, open })) as string) as SoundState;
+  }
+  async restoreSounds(): Promise<SoundState> {
+    return JSON.parse((await this.tauri.core.invoke("restore_sounds")) as string) as SoundState;
+  }
+  private async downloadCommand(command: string, args?: Record<string, unknown>): Promise<DownloadState> {
+    return JSON.parse((await this.tauri.core.invoke(command, args)) as string) as DownloadState;
+  }
+  async downloads(): Promise<DownloadState> {
+    return this.downloadCommand("downloads_state");
+  }
+  async downloadStart(id: string): Promise<DownloadState> {
+    return this.downloadCommand("download_start", { id });
+  }
+  async downloadCancel(id: string): Promise<DownloadState> {
+    return this.downloadCommand("download_cancel", { id });
+  }
+  async downloadRemove(id: string): Promise<DownloadState> {
+    return this.downloadCommand("download_remove", { id });
+  }
+  async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
+    return this.downloadCommand("download_answer", { id, answer });
   }
   async report(kind: string, data: unknown) {
     await this.tauri.core.invoke("report", { kind, data: JSON.stringify(data) });
@@ -1000,7 +1090,13 @@ class HttpTransport implements Transport {
           ? `&on=${change.on ? 1 : 0}`
           : change.action === "editor"
             ? `&open=${change.on ? 1 : 0}`
-            : "";
+            : change.action === "amp"
+              ? (change.preset ? `&preset=${change.preset}` : "") +
+                Object.entries(change.knobs ?? {})
+                  .map(([name, value]) => `&${name}=${value}`)
+                  .join("") +
+                `&commit=${change.commit ? 1 : 0}`
+              : "";
     return this.insertRequest(`api/inserts/${change.action}?id=${id}${extra}`);
   }
   async sounds(): Promise<SoundState> {
@@ -1019,6 +1115,31 @@ class HttpTransport implements Transport {
   }
   async soundEditor(track: number, open: boolean): Promise<SoundState> {
     return this.soundRequest(`api/sounds/editor?track=${track}&open=${open ? 1 : 0}`);
+  }
+  async restoreSounds(): Promise<SoundState> {
+    return this.soundRequest("api/sounds/restore");
+  }
+  async downloads(): Promise<DownloadState> {
+    const response = await fetch("api/downloads");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as DownloadState;
+  }
+  private async downloadRequest(action: string, id: string, extra = ""): Promise<DownloadState> {
+    const response = await fetch(`api/downloads/${action}?id=${encodeURIComponent(id)}${extra}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as DownloadState;
+  }
+  async downloadStart(id: string): Promise<DownloadState> {
+    return this.downloadRequest("start", id);
+  }
+  async downloadCancel(id: string): Promise<DownloadState> {
+    return this.downloadRequest("cancel", id);
+  }
+  async downloadRemove(id: string): Promise<DownloadState> {
+    return this.downloadRequest("remove", id);
+  }
+  async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
+    return this.downloadRequest("answer", id, `&answer=${answer}`);
   }
   async report(kind: string, data: unknown) {
     await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });

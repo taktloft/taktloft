@@ -15,11 +15,13 @@ name tape in the [mixer](/getting-started/play/#mix-the-tracks)), open the **Sou
 in the Edit panel's **Track** tab, and pick one of the options. Which options you see depends on
 the track:
 
-- **Automatic** (the default) shows what it plays now. A guitar or bass plays with Taktloft's
-  own simulated guitar or bass through the amp its sound calls for. A drum track plays the *Taktloft Rock Kit*
+- **Automatic** (the default) shows what it plays now. A guitar or bass plays Taktloft's own
+  simulated guitar or bass, as from a DI box, into its amp, **Taktloft Amp**, the first of its
+  inserts in the mixer ([The amp](/getting-started/play/#the-amp)). A drum track plays the *Taktloft Rock Kit*
   when the kit has the drums the track uses; percussion with congas, cowbells and the like
   stays on the General MIDI sound. Everything else plays the General MIDI sound.
-- **Taktloft guitar with amp** and **Taktloft guitar, clean (no amp)**, for guitars and basses.
+- **Taktloft guitar (DI)**, for guitars and basses: the same simulated instrument. Its sound
+  comes from the inserts after it, usually the amp.
 - **Taktloft Rock Kit**, for drum tracks. If the kit lacks some of the track's drums, the
   section says how many it has; the others are silent.
 - **General MIDI sound (MuseScore General)**, for every track: the way back if you prefer it
@@ -32,17 +34,13 @@ the track:
 
 ## Use your own amp plugin (NAM)
 
-For a guitar or bass track, the **Sound** section and the track's strip in the
-[mixer](/getting-started/play/#mix-the-tracks) have a switch, **DI | Amp**:
-
-- **Amp** (the usual setting) plays the track through Taktloft's amp simulation.
-- **DI** plays the plain guitar or bass, as if it came from a DI box, without any amp.
-
-To use an amp plugin instead, such as *Neural Amp Modeler* (NAM) with a capture of your amp,
-switch the track to **DI** and add the plugin to the track's **Inserts** in the mixer
-(**+**, then type its name; [Add plugins](/getting-started/play/#add-plugins-effects)). Open its
-window by clicking its name in the rack to load a capture. The switch is saved with the song,
-like the plugins.
+A guitar or bass track plays its plain DI signal into its inserts, and its amp is the first
+of them, **Taktloft Amp** ([The amp](/getting-started/play/#the-amp)). To use an amp plugin
+instead, such as *Neural Amp Modeler* (NAM) with a capture of your amp, turn off the track's
+**Taktloft Amp** in the mixer with its power button (or remove it with **×**) and add the
+plugin to the track's **Inserts** (**+**, then type its name; [Add
+plugins](/getting-started/play/#add-plugins-effects)). Open its window by clicking its name in
+the rack to load a capture. The inserts are saved with the song.
 
 ## A plugin's window
 

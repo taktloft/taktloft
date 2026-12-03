@@ -92,6 +92,9 @@ pub(crate) fn level_key(level: u32) -> String {
 pub(crate) const CLEF_KEY: &str = "clef";
 /// A track's drum grid lanes (absent: not set). Older readers skip the key.
 pub(crate) const DRUM_LANES_KEY: &str = "drum_lanes";
+/// The drum grid's collapsed groups (issue #338), next to the lanes: a key of its own, so a
+/// reader from before it opens the song with its groups expanded.
+pub(crate) const DRUM_COLLAPSED_KEY: &str = "drum_collapsed";
 
 /// The format level the store says its writers have reached: the largest `level:<n>` key.
 /// 0 for a store without any (made before levels existed).
@@ -540,7 +543,12 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
         track.instrument = codec::decode_instrument(binary(&value, "instrument")?)?;
     }
     if let Some(value) = map.get(DRUM_LANES_KEY) {
-        track.drum_lanes = Some(codec::decode_drum_lanes(binary(&value, "drum lanes")?)?);
+        let mut lanes =
+            model::DrumLanes::of(codec::decode_drum_lanes(binary(&value, "drum lanes")?)?);
+        if let Some(value) = map.get(DRUM_COLLAPSED_KEY) {
+            lanes.collapsed = codec::decode_drum_groups(binary(&value, "drum groups")?)?;
+        }
+        track.drum_lanes = Some(lanes);
     }
     let staves = match map.get("staves") {
         Some(value) => codec::decode_ids(binary(&value, "staff list")?)?,
@@ -919,7 +927,13 @@ fn write_track(doc: &LoroDoc, track: &Track, master_bars: &[MasterBar]) -> Resul
     map.insert("color", codec::encode_color(track.color))?;
     map.insert("instrument", codec::encode_instrument(&track.instrument))?;
     if let Some(lanes) = &track.drum_lanes {
-        map.insert(DRUM_LANES_KEY, codec::encode_drum_lanes(lanes))?;
+        map.insert(DRUM_LANES_KEY, codec::encode_drum_lanes(&lanes.lanes))?;
+        if !lanes.collapsed.is_empty() {
+            map.insert(
+                DRUM_COLLAPSED_KEY,
+                codec::encode_drum_groups(&lanes.collapsed),
+            )?;
+        }
     }
     let staff_ids: Vec<Id> = track.staves.iter().map(|staff| staff.id).collect();
     map.insert("staves", codec::encode_ids(&staff_ids))?;

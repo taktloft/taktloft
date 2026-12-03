@@ -1,19 +1,19 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// A channel strip like a mixing desk's (Studio One's console as the model), top to bottom: for
-// guitars and basses the DI/Amp switch, the insert rack, (a place for an EQ), pan knob, mute
-// and solo, the fader with its scale and level meter, the level as a number (click to type
-// one) and, at the foot, the scribble strip with the track's icon and name. The master has the
-// same strip without the switch, pan, mute and solo.
+// A channel strip like a mixing desk's (Studio One's console as the model), top to bottom: the
+// insert rack (a guitar's amp is its first insert), (a place for an EQ), pan knob, mute and
+// solo, the fader with its scale and level meter, the level as a number (click to type one)
+// and, at the foot, the scribble strip with the track's icon and name. The master has the same
+// strip without pan, mute and solo.
 
 import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
-import { AmpSwitch } from "../inspector/sound";
 import { Icon, instrumentType, dbText, panText } from "../tracks";
 import type { Followed } from "./automated";
 import { Fader, MAX_DB, MIN_DB } from "./fader";
+import { AmpPanel } from "./amppanel";
 import { InsertPopover } from "./insertpopover";
 import { Knob } from "./knob";
 import { Meter } from "./meter";
@@ -21,13 +21,17 @@ import { Meter } from "./meter";
 /**
  * The insert rack of one channel, like Studio One's: a header with "+" (the plugin search,
  * in a popover) and one row per insert in processing order. A row's power button bypasses
- * the plugin, its name shows the plugin's window, × removes it; drag a row to move it. "⋯"
- * opens the full list with the buttons to move inserts by keyboard.
+ * the plugin, its name shows the plugin's window (the amp's: its settings beside the rack),
+ * × removes it; drag a row to move it. "⋯" opens the full list with the buttons to move
+ * inserts by keyboard.
  */
 function InsertRack(props: { app: AppStore; track: number | null; label: string }) {
   const [anchor, setAnchor] = createSignal<HTMLElement | null>(null);
   const [picking, setPicking] = createSignal(false);
   const [dragging, setDragging] = createSignal<number | null>(null);
+  // The amp whose settings are open, and the button they belong to.
+  const [ampOpen, setAmpOpen] = createSignal<{ id: number; anchor: HTMLElement } | null>(null);
+  let rack!: HTMLDivElement;
   const ctl = props.app.inserts;
   const list = () => ctl.of(props.track);
   const full = () => list().length >= ctl.state().max;
@@ -43,9 +47,21 @@ function InsertRack(props: { app: AppStore; track: number | null; label: string 
     const target = element?.isConnected ? element : element?.closest(".insert-rack")?.querySelector<HTMLElement>(".rack-add");
     target?.focus();
   }
+  function showAmp(id: number, anchor?: HTMLElement): void {
+    const button =
+      anchor ?? rack.querySelectorAll<HTMLElement>(".rack-name")[list().findIndex((i) => i.id === id)] ?? rack;
+    setAnchor(null);
+    setAmpOpen(ampOpen()?.id === id && anchor ? null : { id, anchor: button });
+  }
+  function closeAmp(): void {
+    const open = ampOpen();
+    setAmpOpen(null);
+    const index = list().findIndex((i) => i.id === open?.id);
+    (rack.querySelectorAll<HTMLElement>(".rack-name")[index] ?? rack.querySelector<HTMLElement>(".rack-add"))?.focus();
+  }
 
   return (
-    <div class="insert-rack" role="group" aria-label={m.mixInsertsOf({ track: props.label })}>
+    <div ref={rack} class="insert-rack" role="group" aria-label={m.mixInsertsOf({ track: props.label })}>
       <div class="rack-header">
         <span class="rack-title">{m.mixInserts()}</span>
         <button
@@ -108,11 +124,14 @@ function InsertRack(props: { app: AppStore; track: number | null; label: string 
               <button
                 type="button"
                 class="rack-name"
-                aria-pressed={insert.editorOpen}
+                aria-pressed={insert.amp ? ampOpen()?.id === insert.id : insert.editorOpen}
                 aria-label={m.mixInsertSlot({ number: index() + 1, name: insert.name })}
-                title={insert.editor ? m.mixInsertOpen({ name: insert.name }) : `${insert.name}: ${m.insertNoEditor()}`}
-                onClick={() => {
-                  if (insert.editor) void ctl.change(insert.id, { action: "editor", on: !insert.editorOpen });
+                title={
+                  insert.amp || insert.editor ? m.mixInsertOpen({ name: insert.name }) : `${insert.name}: ${m.insertNoEditor()}`
+                }
+                onClick={(event) => {
+                  if (insert.amp) showAmp(insert.id, event.currentTarget);
+                  else if (insert.editor) void ctl.change(insert.id, { action: "editor", on: !insert.editorOpen });
                 }}
               >
                 {insert.name}
@@ -140,7 +159,13 @@ function InsertRack(props: { app: AppStore; track: number | null; label: string 
             anchor={element()}
             pick={picking()}
             onClose={close}
+            onAmp={(id) => showAmp(id)}
           />
+        )}
+      </Show>
+      <Show when={ampOpen()} keyed>
+        {(open) => (
+          <AmpPanel ctl={ctl} id={open.id} label={m.ampOf({ track: props.label })} anchor={open.anchor} onClose={closeAmp} />
         )}
       </Show>
     </div>
@@ -244,7 +269,6 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
 
   return (
     <Strip class="track-strip" track={props.track} label={m.mixerStripOf({ track: name() })} selected={selected()}>
-      <AmpSwitch app={app} track={props.track} compact />
       <InsertRack app={app} track={props.track} label={name()} />
       <div class="eq-slot" hidden>
         {/* 3-band EQ: later (extension point) */}
@@ -320,7 +344,6 @@ export function MasterStrip(props: { app: AppStore; followed: Followed }) {
   const shownVolume = createMemo(() => props.followed.volume(null, app.state.mixer.master));
   return (
     <Strip class="master-strip" label={m.mixMasterStrip()}>
-      <div class="amp-switch-space" />
       <InsertRack app={app} track={null} label={m.insertsMaster()} />
       <div class="pan-row" />
       <div class="mute-solo" />

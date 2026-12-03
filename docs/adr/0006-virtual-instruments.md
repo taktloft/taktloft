@@ -38,6 +38,9 @@ archived on 2026-06-21; DrumGizmo has no VST3 or CLAP build; Drumlabooh has one 
    choke from a hit (step 3).
 4. **Instrument plugins can be a track's sound**, sharing the plugin host thread (step 4).
 5. **Surge XT is not bundled**: its content licence and the use of its name are unverified.
+   *Superseded 2026-11-29 (#339, #383):* Surge XT is not bundled but **downloaded for the user**
+   from the Surge team's own release into Taktloft's private plugin folder, so we don't
+   redistribute it; its code is GPL-3.0 and its factory content comes from the same repository.
 
 ## The SFZ subset
 

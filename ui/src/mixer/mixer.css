@@ -416,7 +416,10 @@
 }
 
 .rack-name {
+  /* A block, not the buttons' centred flex box: a long name is cut at its end. */
+  display: block;
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   text-align: left;
   text-overflow: ellipsis;
@@ -450,59 +453,6 @@
 }
 
 /* DI / Amp, at the top of a guitar or bass strip and in the inspector. */
-.amp-switch {
-  display: flex;
-  align-items: center;
-  gap: 0;
-}
-
-.amp-switch button {
-  flex: 1;
-  min-width: 0;
-  height: 18px;
-  padding: 0 4px;
-  font-size: 10px;
-  line-height: 1;
-  border-radius: 0;
-}
-
-.amp-switch button:first-of-type {
-  border-radius: 4px 0 0 4px;
-}
-
-.amp-switch button:last-of-type {
-  border-radius: 0 4px 4px 0;
-  margin-left: -1px;
-}
-
-.amp-switch button[aria-pressed="true"] {
-  background: var(--pressed);
-  border-color: var(--pressed-border);
-  position: relative;
-}
-
-.amp-switch:not(.compact) {
-  margin: 2px 0 6px;
-  gap: 6px;
-}
-
-.amp-switch:not(.compact) .amp-switch-label {
-  margin-right: 4px;
-}
-
-.amp-switch:not(.compact) button {
-  flex: 0 0 auto;
-  height: auto;
-  padding: 2px 10px;
-  font-size: inherit;
-}
-
-.amp-switch-space {
-  height: 18px;
-}
-
-.amp-switch,
-.amp-switch-space,
 .insert-rack {
   flex-shrink: 0;
 }
@@ -528,4 +478,79 @@
 
 .knob.automated .knob-arc {
   accent-color: var(--primary);
+}
+
+/* The built-in amp's settings (amppanel.tsx), beside the insert rack. */
+.amp-panel {
+  position: fixed;
+  z-index: 20;
+  zoom: var(--ui-zoom, 1);
+  width: 300px;
+  box-sizing: border-box;
+  padding: 8px 10px 10px;
+  background: var(--button);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.3);
+  font-size: 12px;
+}
+
+.amp-panel button:focus-visible,
+.amp-panel select:focus-visible {
+  outline: 2px solid var(--pressed-border);
+  outline-offset: 1px;
+}
+
+.amp-panel-head {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+
+.amp-panel-title {
+  font-weight: 600;
+  flex: 1;
+}
+
+.amp-preset {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.amp-panel-close {
+  padding: 0 6px;
+}
+
+.amp-knobs {
+  display: flex;
+  justify-content: space-between;
+  gap: 4px;
+}
+
+.amp-knob {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  min-width: 48px;
+}
+
+.amp-knob-label,
+.amp-knob-value {
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+.amp-knob-value {
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.amp-panel-hint {
+  margin: 8px 0 0;
+  font-size: 11px;
+  color: var(--muted);
 }

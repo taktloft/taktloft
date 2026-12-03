@@ -30,6 +30,13 @@ allow = [
 confidence-threshold = 0.9
 # The list is the policy, not an inventory: licences nobody uses yet are fine.
 unused-allowed-license = "allow"
+# Mozilla's list of root certificates as data. rustls-platform-verifier (the downloads of
+# free instruments, #383) uses it only when built for WebAssembly, which none of our builds
+# is; on Windows and Linux it uses the system's certificates. If the web viewer ever builds
+# this crate for the browser, decide then.
+exceptions = [
+    { crate = "webpki-root-certs", allow = ["CDLA-Permissive-2.0"] },
+]
 
 [bans]
 multiple-versions = "warn"

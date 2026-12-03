@@ -32,32 +32,74 @@ cursor goes onto a drum staff.
 cursor is, and the grid scrolls to it when it leaves the view: click somewhere in the score, or
 move with the keys, and the grid follows. When the cursor is on another track, the line stands
 at the start of its bar, more faintly. The other way round, a click on a tile, or on the ruler,
-puts the score's cursor on that beat of the drum track and scrolls the score there. While the
+puts the score's cursor on that beat of the drum track and scrolls the score there; a click on a
+beat number in the ruler also selects that beat (Shift+click: several beats). While the
 song plays, an orange line shows the playhead and the grid keeps it in view.
 
 **Lanes.** A song whose drum track has no lanes set up yet (a new song, or one imported from
 Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick), top
 to bottom as you see a drum set: crash 1 and 2, ride and ride bell, hi-hat (closed), high, mid
 and floor tom, snare, kick.
-Every other sound that has a hit in the song is shown too, so nothing is hidden, next to its
-family: a rim shot under the snare, extra toms between the toms (high to low), a china or a
-choked crash with the crashes, the open hi-hat under the hi-hat; other percussion comes last.
+Every other sound that has a hit in the song is shown too, so nothing is hidden, in its group:
+a rim shot under the snare, extra toms between the toms (high to low), a choked crash with the
+crashes, the open hi-hat under the hi-hat.
+
+**Groups.** Every lane belongs to the group of its drum or cymbal: **Crash**, **China**,
+**Splash**, **Ride**, **Hi-hat**, **Toms**, **Snare**, **Kick**, and **Percussion** for the
+sounds of no drum or cymbal of the set (cowbell, tambourine, hand clap …). A sound goes by its
+General MIDI number, or, for a Guitar Pro piece on another number, by the drum or cymbal its
+name mentions. The lanes stand indented under their group's **header**: a chevron and the
+group's name. The header's row is a **band** across the whole timeline with the group's name
+in every bar, so you can tell which drum you are on far from the names. The groups start in the
+order of a drum set, top to bottom: crashes, china and splash, ride, hi-hat, toms, snare, kick,
+percussion. When you scroll down through a group's lanes, its header stays at the top until the
+next group's header pushes it away.
+
+Each group has its **own colour**, in the header, the band, a slim bar at the left of its lanes
+and its hits (their strength still shows the velocity); the tiles stay neutral. The colours are
+chosen so they stay apart in the light and the dark theme and for colour-blind eyes, and the
+name is always written in the header and the band, so colour is never the only cue.
+
+- **Click** a header, or focus it and press <kbd>Enter</kbd>, to **collapse** the group or
+  expand it again; <kbd>←</kbd> collapses, <kbd>→</kbd> expands (and on an expanded group goes to
+  its first lane), <kbd>↑</kbd> and <kbd>↓</kbd> move between the headers and lane names. A
+  collapsed header shows how many lanes it holds, and its band shows a mark at every step where
+  one of its sounds has a hit (one mark however many sounds hit there). The marks can't be
+  edited: expand the group to change its hits.
+- The two buttons after **Add lane…** **collapse all** groups and **expand all** of them.
+- The arrow keys in the grid skip a collapsed group.
 
 Guitar Pro's kits name each sound with the way it is played, in brackets: *(hit)* is a normal
 stroke, *(choke)* a cymbal stopped by hand, *(rim shot)*, *(side stick)*, *(open)* and so on.
-The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one). A
-kit often has several pieces for the same sound (two kicks, say): a standard lane takes the one
-the song plays.
+The grid leaves out *(hit)* and shows the other ways (hover over a name for the full one).
 
-Set the lanes up the way you like; the setup is saved with the drum track in the song, so it
-opens the same way next time, and bandmates see it too. Every change is one undo step.
+After each lane's name, in a lighter font, stands its **General MIDI number**, for example
+`Kick  36`: the number that plays that sound when you type it in the drum track's tab. Each
+lane is one piece of the track's kit (or one General MIDI sound it lacks). A kit can have
+several pieces with the same number, for example a crash's hit and its choke: they sound the
+same, and each one with hits keeps its own lane. Two kicks (35 and 36) are told apart by their
+numbers. No two lanes show the same name and number: where they would, a lane shows the
+piece's full name.
 
-- **Drag** a lane's name up or down to move it; or focus the name and press
-  <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>.
+Set the lanes up the way you like; the setup (the order of the groups and lanes, the hidden
+lanes and which groups are collapsed) is saved with the drum track in the song, so it opens the
+same way next time, and bandmates see it too. Every change is one undo step, collapsing and
+expanding a group too. Songs saved before the groups open with every group expanded.
+
+- **Drag** a group's header up or down to move the group with its lanes; or focus the header
+  and press <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A line in the accent
+  colour shows where it goes.
+- **Drag** a lane's name up or down to move it within its group; or focus the name and press
+  <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A lane stays in its group:
+  dragged over another group it says so, and <kbd>Alt</kbd>+<kbd>Up</kbd> or
+  <kbd>Alt</kbd>+<kbd>Down</kbd> stops at the group's edge.
 - **Add lane…** shows another sound: the other sounds of the track's kit, and the sounds of the
-  General MIDI kit the track's kit lacks. Type in its search field to narrow the list, for
-  example *tom* for every tom that has no lane yet; the arrow keys choose and <kbd>Enter</kbd>
-  adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
+  General MIDI kit the track's kit lacks, listed under their groups' names, each with a dot in
+  its group's colour and its General MIDI number. The new lane goes at the end of its group; a
+  group that wasn't shown comes in at its place in a drum set, a collapsed one expands. It never offers a
+  number that already has a lane (that number sounds the same in the player), and each number
+  once. Type in its search field to narrow the list, for example *tom* for every tom that has
+  no lane yet, a group such as *ride*, or a number such as *49*; the arrow keys choose and <kbd>Enter</kbd> adds. The list stays open, so you can add several sounds in a row; <kbd>Esc</kbd> closes it. Such a sound is written in grey until it has a hit;
   the first hit adds it to the track's kit, in the same undo step.
 - The **×** at a lane's name hides it; it is there for lanes without hits. A sound with hits is
   always shown: if the saved setup doesn't have it, it comes after the others.
@@ -73,9 +115,9 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 **Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
 
 - **Click** a tile to focus it: it gets a ring, and the score's cursor goes to that beat.
-  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. So a hit is two
-  clicks on a tile that isn't focused yet (a double-click), one on the focused tile. The score
-  changes at once, and each hit set or cleared is one undo step.
+  **Click the focused tile** to set a hit (at mf), or to clear the hit it has. A quick
+  **double-click** on any tile does both at once: it focuses the tile and sets or clears its
+  hit, as one change. The score changes at once, and each hit set or cleared is one undo step.
 - **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
   (f) with an accent; an accent shows as a small mark.
 - The **mouse wheel** scrolls as in the score: sideways through the song, with
@@ -85,8 +127,12 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,
   <kbd>Esc</kbd> goes back to the score.
 - **Step** chooses the grid: sixteenths, eighths, thirty-seconds, or the triplet grids 1/12 and
-  1/24. Hits that are not on the chosen grid (a triplet on a sixteenth grid) are not shown; the
-  panel counts them.
+  1/24 (see [Triplet beats](#triplet-beats)). Changing the step never deletes a note: where a
+  tile covers more than one note, or a note that doesn't start on the tile's start, the tile
+  shows a **count** of the notes under it (sixteenths on an eighth grid show many "2"s).
+  Clearing such a tile removes every note under it; setting it again writes one hit on the
+  current grid. Only notes in other tuplets (quintuplets, septuplets …) are not shown; the panel
+  counts them as off the grid.
 - The grid shows the hits of **every voice** of the drum staff: drums are usually written in
   two voices, the hands with stems up (voice 1) and the feet with stems down (voice 2).
   Clearing a hit takes it out of whichever voice has it. A new hit goes into the voice the song
@@ -94,10 +140,47 @@ score, the drop-down follows it. A song without a drum track shows a hint instea
   the sounds played the same way (feet: the kicks and the pedal hi-hat; hands: everything
   else), and in an empty drum track the feet go into voice 2, the hands into voice 1.
 
-A hit on a step that a longer rest or note covers splits it, and clearing a hit joins the rests
-next to it again (up to a quarter rest). Only the beat you touch changes, so a bandmate's edits
-elsewhere in the same bar survive. Every hit has its own velocity, shown in the
+**How long the notes are.** Within a voice, a hit lasts until the next hit (or the end of the
+bar), so there are no rests between hits: four kicks on the quarters of a sixteenth grid are
+four quarter notes. Setting a hit shortens the hit before it; clearing one lengthens the hit
+before it over the gap, and a cleared first hit of a bar leaves rests up to the next one. Where
+the gap is one plain or dotted value that fits the beat, the hit gets that value (beat 1 to the
+"and" of 2 is a dotted quarter); where it isn't (beat 1 to the "e" of 3), the hit lasts to a
+beat and rests fill the rest, because drum notes aren't tied. Only the part between the hit
+before and the hit after the one you change is rewritten, so a bandmate's edits elsewhere in the
+same bar survive. The same holds inside a triplet beat (below). Every hit has its own velocity, shown in the
 [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.
+
+### Triplet beats
+
+A beat (a quarter) can be split into **3 cells** (eighth triplets) or **6 cells** (sixteenth
+triplets). It keeps the width of a straight beat, so the beats stay in line across the lanes and
+with the ruler. The ruler shows a **3** or **6** bracket over a triplet beat and its tiles are
+tinted.
+
+- Select one or more beats (click a beat number in the ruler, or select tiles) and press
+  <kbd>T</kbd>: the beats become eighth triplets, or straight again if they already are
+  triplets. **Triplet** in the toolbar, or a right-click in the grid, opens a menu with
+  **Eighth triplets (3)**, **16th triplets (6)** and **Straight (4)**; the button is pressed
+  while the selected beats are triplets. Each switch is one undo step.
+- Nothing extra is saved in the song: a beat is a triplet beat when the drum track's notes in
+  it are a triplet. A switched beat without a hit is kept only for this session and its bracket
+  is **dashed**; the first hit writes the triplet.
+- A hit in a triplet beat writes a complete triplet group in its voice that fills the beat, and
+  within the group a hit lasts until the next hit (a triplet quarter and a triplet eighth, for
+  instance).
+- **Switching back to straight**: hits on the beat's start stay, the others move to the nearest
+  straight tile and a message says how many moved. If two hits would land on the same tile, the
+  switch is refused with a message; pick a finer step and try again. Undo brings the triplet
+  back.
+- Triplets already in a song, imported from Guitar Pro or entered in the score, show as triplet
+  beats by themselves. Triplet beats exist in bars counted in quarters (4/4, 3/4 …); bars counted
+  in eighths (6/8, 12/8 …) stay straight.
+
+**The whole grid in triplets.** The steps **1/12** and **1/24** show every beat as eighth or
+sixteenth triplets, so you can enter a shuffle or a triplet feel throughout. A beat that holds
+straight notes stays straight there and shows its notes on straight tiles, with counts where
+needed; switch it with <kbd>T</kbd> if you want it in triplets.
 
 ### Select, copy and paste
 

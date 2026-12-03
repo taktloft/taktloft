@@ -1,10 +1,10 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Plugin inserts (VST3 and CLAP effects) of a track or the master: the list under a track's
-// mixer strip that the "FX" button opens. Each insert can be bypassed, moved up and down,
-// removed and (if the plugin has one) shown in its own window; "Add plugin…" opens a search
-// over the installed plugins. Everything is a button or a text field: Tab reaches it all,
+// Inserts of a track or the master: plugins (VST3 and CLAP effects) and Taktloft's own amp,
+// the list that the mixer strip's "⋯" opens. Each insert can be bypassed, moved up and down,
+// removed and (if the plugin has one) shown in its own window, the amp in its settings panel;
+// "Add plugin…" opens a search over the installed plugins, the amp first. Everything is a button or a text field: Tab reaches it all,
 // Enter in the search adds the first match, Escape closes the search, then the list.
 //
 // The inserts belong to the open song and are heard at once, also while it plays. They are
@@ -115,6 +115,8 @@ export interface InsertPanelProps {
   pick?: boolean;
   /** Closes the panel; focus goes back to its FX button. */
   onClose: () => void;
+  /** Shows the settings of the built-in amp `id` (its "window"). */
+  onAmp?: (id: number) => void;
 }
 
 export function InsertPanel(props: InsertPanelProps) {
@@ -200,11 +202,14 @@ export function InsertPanel(props: InsertPanelProps) {
                 </button>
                 <button
                   type="button"
-                  disabled={!insert.editor}
+                  disabled={!insert.editor && !(insert.amp && props.onAmp)}
                   aria-pressed={insert.editorOpen}
                   aria-label={m.insertEditorNamed({ name: insert.name })}
-                  title={insert.editor ? m.insertEditorTooltip() : m.insertNoEditor()}
-                  onClick={() => void props.ctl.change(insert.id, { action: "editor", on: !insert.editorOpen })}
+                  title={insert.amp ? m.ampOpenTooltip() : insert.editor ? m.insertEditorTooltip() : m.insertNoEditor()}
+                  onClick={() => {
+                    if (insert.amp) props.onAmp?.(insert.id);
+                    else void props.ctl.change(insert.id, { action: "editor", on: !insert.editorOpen });
+                  }}
                 >
                   {m.insertEditorShort()}
                 </button>

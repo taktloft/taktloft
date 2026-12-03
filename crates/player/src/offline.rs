@@ -13,7 +13,9 @@ use audio::{Cue, Graph};
 use model::Score;
 use synth::SoundFont;
 
-use crate::sounds::Available;
+use crate::SoundChoice;
+use crate::ampinsert::{AmpHandle, AmpSettings};
+use crate::sounds::{Available, default_amp};
 use crate::{Error, Inserts, Plan, Settings, Sound, initial_mix, mixer_for, tracks};
 
 /// What the instruments of a render are made of.
@@ -83,7 +85,7 @@ pub fn render(
         plugin_tracks: inserts.instrument_tracks(),
     };
     let plan = Plan::with(score, from_bar, settings, &available)?;
-    let (tracks, latencies) = tracks(
+    let (mut tracks, mut latencies) = tracks(
         &sounds.font,
         sounds.kit.as_ref(),
         &plan.instruments,
@@ -105,11 +107,28 @@ pub fn render(
         .iter()
         .filter(|s| matches!(s, Sound::Guitar(..)))
         .count();
-    let amped_tracks = plan
-        .instruments
-        .iter()
-        .filter(|s| matches!(s, Sound::Guitar(_, Some(_))))
-        .count();
+    // Guitars play through the built-in amp insert, as a song without saved chains does in
+    // the player (issue #382), unless told otherwise.
+    let mut amps = Vec::new();
+    for (i, sound) in plan.instruments.iter().enumerate() {
+        let choice = settings.sounds.get(i).unwrap_or(&SoundChoice::Auto);
+        let wants = matches!(choice, SoundChoice::Auto | SoundChoice::Guitar)
+            && !settings.no_amp_tracks.contains(&i);
+        let preset = match (sound, score.tracks.get(i)) {
+            (Sound::Guitar(_), Some(track)) if wants => default_amp(track),
+            _ => None,
+        };
+        if let Some(preset) = preset {
+            let (handle, processor) =
+                AmpHandle::new(AmpSettings::preset(preset), sample_rate).map_err(Error::Plugin)?;
+            let mut insert = audio::Insert::new(i as u64, Box::new(processor));
+            insert.latency = handle.latency() as u32;
+            tracks[i].inserts.push(insert);
+            latencies[i] += handle.latency();
+            amps.push(handle);
+        }
+    }
+    let amped_tracks = amps.len();
     let track_count = tracks.len();
     let mix = settings.mix.clone().unwrap_or_else(|| initial_mix(score));
     let mixer = mixer_for(&mix, plan.instruments.len());
@@ -158,6 +177,7 @@ pub fn render(
     }
     drop(graph.into_processors());
     drop(inserts);
+    drop(amps);
     Ok(Rendered {
         left,
         right,

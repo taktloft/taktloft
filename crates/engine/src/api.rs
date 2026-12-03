@@ -340,6 +340,9 @@ pub struct PartialTrackJson {
     /// The drum grid's lanes in order; `null` takes them back to the default.
     #[serde(default, deserialize_with = "double_option")]
     pub drum_lanes: Option<Option<Vec<DrumLaneJson>>>,
+    /// The drum grid's groups shown collapsed (issue #338), by name (`"crash"`, `"hiHat"` …),
+    /// saved with the lanes in the same step; without `drumLanes`, with the saved ones.
+    pub drum_collapsed: Option<Vec<String>>,
 }
 
 /// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a
@@ -518,6 +521,10 @@ pub struct DrumGridSet {
     /// added to the kit with the hit, and `piece` is ignored.
     #[serde(default)]
     pub add_piece: Option<u8>,
+    /// With `hit: null`: clears every hit of the sound from the step for this long, in whole
+    /// notes (a tile over several notes, issue #338).
+    #[serde(default)]
+    pub span: Option<[u32; 2]>,
 }
 
 /// Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete).
@@ -527,6 +534,26 @@ pub struct DrumGridWrite {
     pub track: IdText,
     pub step: [u32; 2],
     pub hits: Vec<HitWrite>,
+    /// Beats divided anew (triplet or straight, issue #338), before the hits are written.
+    #[serde(default)]
+    pub beats: Vec<BeatDivision>,
+}
+
+/// A beat (a quarter note) of a bar divided anew: `division` 3 or 6 (eighth or 16th
+/// triplets), or 0 for straight cells of `straight` whole notes. The hits in it move to the
+/// nearest new cell.
+#[derive(Clone, Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BeatDivision {
+    pub bar: IdText,
+    pub beat: u32,
+    pub division: u8,
+    #[serde(default = "sixteenth")]
+    pub straight: [u32; 2],
+}
+
+fn sixteenth() -> [u32; 2] {
+    [1, 16]
 }
 
 /// One hit of a [`DrumGridWrite`]: as [`DrumGridSet`], without track and step.
@@ -540,6 +567,11 @@ pub struct HitWrite {
     pub hit: Option<HitSet>,
     #[serde(default)]
     pub add_piece: Option<u8>,
+    /// This hit's own step (a cell of a triplet beat), else the write's.
+    #[serde(default)]
+    pub step: Option<[u32; 2]>,
+    #[serde(default)]
+    pub span: Option<[u32; 2]>,
 }
 
 // ---- Names ---------------------------------------------------------------------------------------

@@ -9,6 +9,8 @@
 //! ```text
 //! taktloft-desktop [FILE] [--demo] [--soundfont FILE] [--kit FILE] [--bench-keys N] [--bench-ipc]
 //!                  [--keyboard-test] [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
+//!                  [--plugin-dir DIR]
+//! taktloft-desktop --fetch-instrument ID | --remove-instrument ID | --decline-instrument ID
 //! ```
 //!
 //! Without a file it shows the start page (the UI's), which offers a new song, the open dialog,
@@ -29,6 +31,9 @@
 //! `--bench-ipc` times IPC round trips of different sizes; `--keyboard-test` puts the cursor
 //! on the first note and reports every key pressed and what it did; `--report`
 //! also appends every measurement to a file (handy on Windows, where the app has no console).
+//! `--plugin-dir` names Taktloft's own plugin folder (default: `plugins` in the app's data
+//! folder), where free instruments are downloaded; `--fetch-instrument` and the others
+//! download, remove or decline one without opening a window (`instruments.rs`, #383).
 
 // No console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -49,6 +54,8 @@ use tauri::{
 };
 use tauri_plugin_dialog::DialogExt as _;
 use workspace::{LastSession, RecentFiles, SessionDir, Tabs, Workspace};
+
+mod instruments;
 
 /// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
 /// 5–8).
@@ -89,6 +96,8 @@ struct AppState {
     last: Mutex<LastSession>,
     /// Where the old per-song settings files are (read once for Guitar Pro songs).
     settings: OnceLock<PathBuf>,
+    /// Free instruments downloaded into Taktloft's own plugin folder (#383).
+    downloads: OnceLock<downloads::Downloads>,
 }
 
 /// Why a song couldn't be opened. `kind` is `unreadable` (the file can't be read) or
@@ -120,6 +129,10 @@ struct Options {
     check_sounds: bool,
     /// Plugins to put on every track of the song opened at start (load tests).
     test_inserts: Vec<String>,
+    /// Taktloft's own plugin folder, if not the default.
+    plugin_dir: Option<PathBuf>,
+    /// Download, remove or decline a free instrument, then quit.
+    instrument: Option<instruments::Command>,
 }
 
 #[derive(serde::Serialize)]
@@ -202,6 +215,22 @@ fn sync_song(state: &AppState) {
         return;
     };
     let _ = with_workspace(state, |ws| ws.take_player_changes(&changed));
+}
+
+/// An undo or redo changed the song's mixer (an amp's settings, #382): the player's amps
+/// take the song's settings.
+fn sync_amps(state: &AppState) {
+    let score = with_engine(state, |engine| {
+        engine
+            .take_mixer_changed()
+            .then(|| engine.document().score().clone())
+    });
+    if let Ok(Some(score)) = score
+        && let Ok(mut session) = state.player.lock()
+    {
+        session.sync_amps(&score);
+    }
+    sync_song(state);
 }
 
 #[tauri::command]
@@ -685,6 +714,7 @@ fn edit(
     let response = with_engine(&state, |engine| engine.edit(bytes))?
         .map(Response::new)
         .map_err(|e| e.to_string())?;
+    sync_amps(&state);
     if state.playing.load(Ordering::Relaxed) {
         cue_edit(app, state.latest_edit.fetch_add(1, Ordering::SeqCst) + 1);
     }
@@ -1170,15 +1200,30 @@ fn insert_add(
 }
 
 /// Changes one insert (`action`: `remove`, `move` to `to`, `bypass` to `on`, `editor`
-/// opening or closing its window with `on`). Returns the inserts as `inserts` does.
+/// opening or closing its window with `on`, `amp` setting the built-in amp's `preset` and
+/// knobs, see `amp_change`). Returns the inserts as `inserts` does.
 #[tauri::command(async)]
+#[allow(clippy::too_many_arguments)]
 fn insert_change(
     state: State<'_, AppState>,
     id: u64,
     action: String,
     to: Option<usize>,
     on: Option<bool>,
+    preset: Option<String>,
+    knobs: Option<std::collections::HashMap<String, f32>>,
+    commit: Option<bool>,
 ) -> Result<String, String> {
+    if action == "amp" {
+        let knobs = knobs.unwrap_or_default();
+        return amp_change(
+            &state,
+            id,
+            preset.as_deref(),
+            |name| knobs.get(name).copied(),
+            commit.unwrap_or(true),
+        );
+    }
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     let found = || "no such insert".to_string();
@@ -1201,6 +1246,51 @@ fn insert_change(
     Ok(json)
 }
 
+/// Sets the built-in amp `id` (#382): another `preset` (with its own knobs unless knobs come
+/// too) and knobs by name (`gain`, `volume`, `bass`, `middle`, `treble`). Heard at once. With
+/// `commit` it is one undo step of the song; without, a preview while a knob is dragged.
+fn amp_change(
+    state: &AppState,
+    id: u64,
+    preset: Option<&str>,
+    knob: impl Fn(&str) -> Option<f32>,
+    commit: bool,
+) -> Result<String, String> {
+    let score = with_engine(state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    let settings = session
+        .amp(id)
+        .ok_or("no such amp")?
+        .changed(preset, knob)?;
+    if commit {
+        // The song holds the amp as it was (before any preview), so the step has something
+        // to take back.
+        session.end_amp_preview(id);
+        session.save_settings();
+        drop(session);
+        sync_song(state);
+        session = state.player.lock().map_err(|e| e.to_string())?;
+    }
+    let (track, ordinal) = session.set_amp(id, settings, commit)?;
+    let json = session.inserts_json(&score);
+    drop(session);
+    if commit {
+        let channel = if track == player::MASTER {
+            Some(None)
+        } else {
+            score.tracks.get(track).map(|t| Some(t.id))
+        };
+        if let Some(channel) = channel {
+            with_engine(state, |engine| {
+                engine.set_amp(channel, ordinal, settings.to_spec())
+            })?
+            .map_err(|e| e.to_string())?;
+        }
+        sync_song(state);
+    }
+    Ok(json)
+}
+
 // Sounds and instruments (M2)
 
 /// What each track of the open song plays on, and the instruments and the kit that are there
@@ -1215,7 +1305,8 @@ fn sounds(state: State<'_, AppState>) -> Result<String, String> {
         .sounds_json(&score))
 }
 
-/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar`, `guitar-clean`, `kit` or
+/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar` (the DI guitar; the old
+/// `guitar-clean` is read as it), `kit` or
 /// `plugin` with the catalog key `plugin`). Loading a plugin takes as long as the plugin
 /// needs; if the music plays it goes on from the current bar. Returns the sounds as `sounds`
 /// does.
@@ -1231,6 +1322,19 @@ fn set_sound(
     let score = with_engine(&state, |engine| engine.document().score().clone())?;
     let mut session = state.player.lock().map_err(|e| e.to_string())?;
     session.set_track_sound(&score, track, choice)?;
+    let json = session.sounds_json(&score);
+    drop(session);
+    sync_song(&state);
+    Ok(json)
+}
+
+/// Loads the song's instrument plugins that weren't installed when it opened (after a
+/// download, #383). Returns the sounds.
+#[tauri::command(async)]
+fn restore_sounds(state: State<'_, AppState>) -> Result<String, String> {
+    let score = with_engine(&state, |engine| engine.document().score().clone())?;
+    let mut session = state.player.lock().map_err(|e| e.to_string())?;
+    session.restore_missing_sounds(&score);
     let json = session.sounds_json(&score);
     drop(session);
     sync_song(&state);
@@ -1559,6 +1663,16 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Options {
             "--soundfont" => options.soundfont = args.next().map(PathBuf::from),
             "--kit" => options.kit = args.next().map(PathBuf::from),
             "--check-sounds" => options.check_sounds = true,
+            "--plugin-dir" => options.plugin_dir = args.next().map(PathBuf::from),
+            "--fetch-instrument" => {
+                options.instrument = args.next().map(instruments::Command::Fetch);
+            }
+            "--remove-instrument" => {
+                options.instrument = args.next().map(instruments::Command::Remove);
+            }
+            "--decline-instrument" => {
+                options.instrument = args.next().map(instruments::Command::Decline);
+            }
             "--test-inserts" => {
                 options.test_inserts = args
                     .next()
@@ -1738,6 +1852,10 @@ fn check_sounds(state: &AppState, font: Option<PathBuf>, kit: Option<PathBuf>) -
 fn main() -> ExitCode {
     let options = parse_options();
     let context = tauri::generate_context!();
+    let identifier = context.config().identifier.clone();
+    if let Some(command) = &options.instrument {
+        return instruments::run(command, &identifier, options.plugin_dir.as_deref());
+    }
     // Where the installer put the app's resources: next to the program on Windows,
     // /usr/lib/Taktloft from the .deb, inside the AppImage.
     let resources =
@@ -1764,6 +1882,7 @@ fn main() -> ExitCode {
         session: OnceLock::new(),
         last: Mutex::new(LastSession::default()),
         settings: OnceLock::new(),
+        downloads: OnceLock::new(),
     };
     if state.options.check_sounds {
         return check_sounds(&state, font, kit);
@@ -1807,6 +1926,20 @@ fn main() -> ExitCode {
                     hwnd.0 as usize as u64,
                 )));
             }
+            // Taktloft's own plugin folder, scanned besides the standard ones (#383).
+            let (data, config) = instruments::app_dirs(&app.config().identifier);
+            {
+                let state = app.state::<AppState>();
+                let own = instruments::plugin_folder(state.options.plugin_dir.as_deref(), data.as_deref());
+                if let Some(own) = own {
+                    if let Ok(mut session) = state.player.lock() {
+                        session.set_own_plugin_folder(own.clone());
+                    }
+                    let _ = state
+                        .downloads
+                        .set(instruments::downloads(own, config.as_deref()));
+                }
+            }
             if let Ok(dir) = app.path().app_config_dir() {
                 let state = app.state::<AppState>();
                 // `recent.txt` was the list before it remembered when a song was opened.
@@ -1814,7 +1947,7 @@ fn main() -> ExitCode {
                     .with_legacy(dir.join("recent.txt"));
                 let _ = state.recent.set(recent);
                 if let Ok(mut session) = state.player.lock() {
-                    session.set_plugin_cache(dir.join("plugins.tsv"));
+                    session.set_plugin_cache(dir.join(instruments::PLUGIN_CACHE));
                 }
                 let _ = state.settings.set(dir.join("songs"));
             }
@@ -1939,6 +2072,7 @@ fn main() -> ExitCode {
             sounds,
             set_sound,
             sound_editor,
+            restore_sounds,
             pause,
             beat_at,
             playback,
@@ -1954,7 +2088,12 @@ fn main() -> ExitCode {
             recent_files,
             forget_recent,
             close_popout,
-            read_clipboard
+            read_clipboard,
+            instruments::downloads_state,
+            instruments::download_start,
+            instruments::download_cancel,
+            instruments::download_remove,
+            instruments::download_answer
         ])
         .run(context)
         .expect("error while running the app");
@@ -1980,6 +2119,26 @@ mod tests {
             .collect();
         assert_eq!(extensions, [io_native::EXTENSION]);
         assert_eq!(associations[0]["mimeType"], io_native::MIME);
+    }
+
+    /// The download commands of free instruments (#383) take an id; their options are not
+    /// songs.
+    #[test]
+    fn the_instrument_commands_take_their_id() {
+        use super::instruments::Command;
+        let parse = |list: &[&str]| super::parse_args(list.iter().map(|a| (*a).to_string()));
+        let options = parse(&["--fetch-instrument", "surge-xt", "--plugin-dir", "/tmp/p"]);
+        assert_eq!(options.instrument, Some(Command::Fetch("surge-xt".into())));
+        assert_eq!(options.plugin_dir, Some(std::path::PathBuf::from("/tmp/p")));
+        assert_eq!(options.file, None);
+        assert_eq!(
+            parse(&["--decline-instrument", "surge-xt"]).instrument,
+            Some(Command::Decline("surge-xt".into()))
+        );
+        assert_eq!(
+            parse(&["--remove-instrument", "surge-xt"]).instrument,
+            Some(Command::Remove("surge-xt".into()))
+        );
     }
 
     /// A second start (a double click on a song) hands its song to the running instance, made

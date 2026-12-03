@@ -161,12 +161,29 @@ pub struct InsertSpec {
     pub bypass: bool,
     /// The plugin's saved state, as a blob in the file.
     pub state: Option<BlobHash>,
+    /// The settings of Taktloft's built-in amp, for an insert that is the amp (plugin key
+    /// `builtin:amp`): structured values, not a blob (plan §9, issue #382).
+    pub amp: Option<AmpSpec>,
+}
+
+/// The settings of the built-in amp insert. Dials go from 0 to 10.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AmpSpec {
+    /// `clean`, `crunch`, `high-gain` or `bass`.
+    pub preset: String,
+    pub gain: f32,
+    /// Output level in dB (0: the preset's level).
+    pub volume_db: f32,
+    pub bass: f32,
+    pub middle: f32,
+    pub treble: f32,
 }
 
 /// What a track plays on when the user chose it (not left to the player).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SoundSpec {
-    /// `soundfont`, `guitar`, `guitar-clean`, `kit` or `plugin`.
+    /// `soundfont`, `guitar` (the DI guitar; its amp is an insert), `kit` or `plugin`; songs
+    /// from before #382 can also say `guitar-clean`, read as `guitar` without the amp.
     pub kind: String,
     /// The instrument plugin's catalog key (kind `plugin`).
     pub plugin_key: String,
@@ -185,6 +202,10 @@ pub struct Mixer {
     pub chains: Vec<(Option<Id>, Vec<InsertSpec>)>,
     /// Tracks that don't play on automatic.
     pub sounds: Vec<(Id, SoundSpec)>,
+    /// Chains written before the built-in amp was an insert (entry version 1): their track's
+    /// amp is still implied by its sound (`guitar`, `guitar-clean`, automatic) and gets
+    /// migrated when the song opens (issue #382).
+    pub legacy_chains: Vec<Option<Id>>,
 }
 
 impl Mixer {
@@ -198,6 +219,11 @@ impl Mixer {
             .iter()
             .find(|(t, _)| *t == track)
             .map(|(_, c)| c)
+    }
+
+    /// Whether the channel has a chain entry of its own (an empty one counts).
+    pub fn has_chain(&self, track: Option<Id>) -> bool {
+        self.chains.iter().any(|(t, _)| *t == track)
     }
 
     pub fn chain(&self, track: Option<Id>) -> &[InsertSpec] {
@@ -495,9 +521,117 @@ pub struct Track {
     pub color: [u8; 3],
     pub instrument: Instrument,
     pub staves: Vec<Staff>,
-    /// The drum grid's lanes, in the order the user set (issue #317); `None`: not set, the grid
-    /// shows the standard kit and every sound in use. Empty for tracks that aren't drums.
-    pub drum_lanes: Option<Vec<DrumLane>>,
+    /// The drum grid's lane setup: its lanes in the order the user set (issue #317) and the
+    /// groups shown collapsed (issue #338); `None`: not set, the grid shows the standard kit
+    /// and every sound in use. Empty for tracks that aren't drums.
+    pub drum_lanes: Option<DrumLanes>,
+}
+
+/// The drum grid's lane setup of a track (issues #317, #338).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DrumLanes {
+    /// The lanes, top to bottom. The groups stand in the order of their first lane.
+    pub lanes: Vec<DrumLane>,
+    /// The groups shown collapsed, each once.
+    pub collapsed: Vec<DrumGroup>,
+}
+
+impl DrumLanes {
+    /// Lanes without collapsed groups (a setup saved before issue #338).
+    pub fn of(lanes: Vec<DrumLane>) -> Self {
+        DrumLanes {
+            lanes,
+            collapsed: Vec::new(),
+        }
+    }
+}
+
+/// The group of the drum grid a sound belongs to: its drum or cymbal (issue #338).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DrumGroup {
+    Crash,
+    China,
+    Splash,
+    Ride,
+    HiHat,
+    Toms,
+    Snare,
+    Kick,
+    /// Sounds without a drum or cymbal of the set.
+    Percussion,
+}
+
+impl DrumGroup {
+    /// Every group, in the order of a drum set top to bottom (#311): the default order.
+    pub const ALL: [DrumGroup; 9] = [
+        DrumGroup::Crash,
+        DrumGroup::China,
+        DrumGroup::Splash,
+        DrumGroup::Ride,
+        DrumGroup::HiHat,
+        DrumGroup::Toms,
+        DrumGroup::Snare,
+        DrumGroup::Kick,
+        DrumGroup::Percussion,
+    ];
+
+    /// The group's name in the API and the stored code (stable).
+    pub fn name(self) -> &'static str {
+        match self {
+            DrumGroup::Crash => "crash",
+            DrumGroup::China => "china",
+            DrumGroup::Splash => "splash",
+            DrumGroup::Ride => "ride",
+            DrumGroup::HiHat => "hiHat",
+            DrumGroup::Toms => "toms",
+            DrumGroup::Snare => "snare",
+            DrumGroup::Kick => "kick",
+            DrumGroup::Percussion => "percussion",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|g| g.name() == name)
+    }
+
+    /// The group of a sound: by its General MIDI note, else by the drum or cymbal its name
+    /// mentions (a Guitar Pro kit has pieces on other notes, e.g. a choked crash), else
+    /// percussion.
+    pub fn of(midi: u8, name: &str) -> Self {
+        match midi {
+            35 | 36 => return DrumGroup::Kick,
+            37 | 38 | 40 => return DrumGroup::Snare,
+            41 | 43 | 45 | 47 | 48 | 50 => return DrumGroup::Toms,
+            42 | 44 | 46 => return DrumGroup::HiHat,
+            49 | 57 => return DrumGroup::Crash,
+            52 => return DrumGroup::China,
+            55 => return DrumGroup::Splash,
+            51 | 53 | 59 => return DrumGroup::Ride,
+            _ => {}
+        }
+        let name = name.to_lowercase();
+        let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).collect();
+        let has = |word: &str| words.contains(&word);
+        if has("china") {
+            DrumGroup::China
+        } else if has("splash") {
+            DrumGroup::Splash
+        } else if has("crash") {
+            DrumGroup::Crash
+        } else if has("ride") {
+            DrumGroup::Ride
+        } else if name.contains("hi-hat") || has("hihat") {
+            DrumGroup::HiHat
+        } else if has("tom") {
+            DrumGroup::Toms
+        } else if has("snare") || has("rimshot") {
+            DrumGroup::Snare
+        } else if has("kick") {
+            DrumGroup::Kick
+        } else {
+            DrumGroup::Percussion
+        }
+    }
 }
 
 /// A lane of the drum grid.
@@ -1282,5 +1416,28 @@ mod tests {
         assert_eq!(Id::parse("0.0"), Some(IdGen::default().next_id()));
         assert_eq!(Id::parse("12"), None);
         assert_eq!(Id::parse("x.1"), None);
+    }
+}
+
+#[cfg(test)]
+mod drum_group_tests {
+    use super::DrumGroup;
+
+    #[test]
+    fn a_sound_belongs_to_its_drum_or_cymbal() {
+        assert_eq!(DrumGroup::of(35, "Kick (hit)"), DrumGroup::Kick);
+        assert_eq!(DrumGroup::of(53, "Ride (bell)"), DrumGroup::Ride);
+        assert_eq!(DrumGroup::of(39, "Hand Clap (hit)"), DrumGroup::Percussion);
+        // Guitar Pro pieces on notes outside the General MIDI kit, by their names.
+        assert_eq!(DrumGroup::of(93, "Ride (choke)"), DrumGroup::Ride);
+        assert_eq!(DrumGroup::of(94, "Crash medium (choke)"), DrumGroup::Crash);
+        assert_eq!(DrumGroup::of(91, "Snare (rim shot)"), DrumGroup::Snare);
+        assert_eq!(DrumGroup::of(92, "Hi-Hat (half)"), DrumGroup::HiHat);
+        assert_eq!(DrumGroup::of(95, "Splash (choke)"), DrumGroup::Splash);
+        assert_eq!(DrumGroup::of(96, "China (choke)"), DrumGroup::China);
+        assert_eq!(DrumGroup::of(97, "Cymbal"), DrumGroup::Percussion);
+        for group in DrumGroup::ALL {
+            assert_eq!(DrumGroup::from_name(group.name()), Some(group));
+        }
     }
 }

@@ -33,7 +33,12 @@
 //! asks each plugin for its state ([`Inserts::export`]) and hands it back to a plugin loaded
 //! again ([`Inserts::load_state`]).
 //!
-//! Not yet: delay compensation, and crash isolation (plugins run in this process).
+//! The built-in amp ("Taktloft Amp", [`crate::ampinsert`]) is an insert too: it has no plugin
+//! on the host thread, its processor is made here, and its settings are structured values
+//! that are saved with the song rather than a state blob (issue #382). Its latency is
+//! compensated by the guitar sequences ([`Inserts::latency`]).
+//!
+//! Not yet: delay compensation for plugins, and crash isolation (plugins run in this process).
 
 use std::any::Any;
 use std::collections::BTreeMap;
@@ -47,7 +52,11 @@ use audio::{Insert, MASTER, MAX_BLOCK, MAX_INSERTS, Processor};
 use plugins::{AudioSetup, Format, HostInfo, MainLoop, Plugin, PluginInfo};
 
 use crate::SoundChoice;
+use crate::ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpHandle, AmpSettings};
 use crate::saved::{SavedInsert, SavedSound};
+
+/// Ids of built-in amp inserts start here, far above the plugin host's.
+const FIRST_AMP_ID: u64 = 1 << 40;
 
 /// What the plugin host thread is asked to do.
 enum Request {
@@ -337,7 +346,10 @@ impl HostState {
 pub struct InsertView {
     pub id: u64,
     pub name: String,
-    pub format: Format,
+    /// `VST3`, `CLAP` or `built-in`.
+    pub format: &'static str,
+    /// The built-in amp's settings (none for a plugin).
+    pub amp: Option<AmpSettings>,
     pub bypass: bool,
     /// The plugin's reported latency in frames.
     pub latency: u32,
@@ -357,12 +369,18 @@ pub struct InstrumentView {
     pub editor_open: bool,
 }
 
+/// What an insert is.
+enum Source {
+    Plugin(PluginInfo),
+    Amp(AmpHandle),
+}
+
 /// An insert of the song, or a track's instrument plugin.
 struct Entry {
     id: u64,
     name: String,
     format: Format,
-    info: PluginInfo,
+    source: Source,
     bypass: Arc<AtomicBool>,
     latency: u32,
     has_editor: bool,
@@ -380,6 +398,7 @@ pub struct Inserts {
     rate: Option<u32>,
     /// Inserts removed from the running graph that haven't come back yet.
     leaving: Vec<u64>,
+    next_amp: u64,
 }
 
 impl Default for Inserts {
@@ -400,6 +419,7 @@ impl Inserts {
             instruments: BTreeMap::new(),
             rate: None,
             leaving: Vec::new(),
+            next_amp: FIRST_AMP_ID,
         }
     }
 
@@ -431,7 +451,11 @@ impl Inserts {
                 .map(|e| InsertView {
                     id: e.id,
                     name: e.name.clone(),
-                    format: e.format,
+                    format: match &e.source {
+                        Source::Plugin(_) => e.format.name(),
+                        Source::Amp(_) => AMP_FORMAT,
+                    },
+                    amp: e.amp_settings(),
                     bypass: e.bypass.load(Relaxed),
                     latency: e.latency,
                     has_editor: e.has_editor,
@@ -453,9 +477,13 @@ impl Inserts {
             .map(|(track, e)| SavedInsert {
                 track,
                 name: e.name.clone(),
-                key: crate::catalog::key(&e.info),
+                key: e.key(),
                 bypass: e.bypass.load(Relaxed),
-                state: self.host.save_state(e.id),
+                state: match e.source {
+                    Source::Plugin(_) => self.host.save_state(e.id),
+                    Source::Amp(_) => None,
+                },
+                amp: e.amp_settings(),
             })
             .collect()
     }
@@ -482,7 +510,7 @@ impl Inserts {
             id: e.id,
             name: e.name.clone(),
             format: e.format,
-            key: crate::catalog::key(&e.info),
+            key: e.key(),
             has_editor: e.has_editor,
             editor_open: open.contains(&e.id),
         })
@@ -494,7 +522,7 @@ impl Inserts {
             .iter()
             .map(|(&track, e)| SavedSound {
                 track,
-                choice: SoundChoice::Plugin(crate::catalog::key(&e.info)),
+                choice: SoundChoice::Plugin(e.key()),
                 name: e.name.clone(),
                 state: self.host.save_state(e.id),
             })
@@ -518,7 +546,7 @@ impl Inserts {
                 id: loaded.id,
                 name: loaded.name,
                 format: info.format,
-                info: info.clone(),
+                source: Source::Plugin(info.clone()),
                 bypass: Arc::new(AtomicBool::new(false)),
                 latency: loaded.latency,
                 has_editor: loaded.has_editor,
@@ -537,7 +565,7 @@ impl Inserts {
                 id: u64::MAX - track as u64,
                 name: name.into(),
                 format: Format::Clap,
-                info: PluginInfo {
+                source: Source::Plugin(PluginInfo {
                     format: Format::Clap,
                     path: "test.clap".into(),
                     id: "test".into(),
@@ -546,7 +574,7 @@ impl Inserts {
                     version: String::new(),
                     kind: plugins::Kind::Instrument,
                     categories: String::new(),
-                },
+                }),
                 bypass: Arc::new(AtomicBool::new(false)),
                 latency: 0,
                 has_editor: false,
@@ -613,7 +641,7 @@ impl Inserts {
                 id: loaded.id,
                 name: loaded.name,
                 format: info.format,
-                info: info.clone(),
+                source: Source::Plugin(info.clone()),
                 bypass: insert.bypass.clone(),
                 latency: loaded.latency,
                 has_editor: loaded.has_editor,
@@ -621,6 +649,117 @@ impl Inserts {
             },
         );
         Ok(insert)
+    }
+
+    /// Makes a built-in amp with `settings` for `rate` and returns the insert (still to be put
+    /// in a graph, or parked) at `index` in the chain of `track`.
+    pub(crate) fn load_amp(
+        &mut self,
+        track: usize,
+        index: usize,
+        settings: AmpSettings,
+        rate: u32,
+    ) -> Result<Insert, String> {
+        self.load_amp_as(track, index, settings, rate, None)
+    }
+
+    /// [`Inserts::load_amp`], keeping the id `keep` of an amp being built again (the UI
+    /// knows it by that id).
+    fn load_amp_as(
+        &mut self,
+        track: usize,
+        index: usize,
+        settings: AmpSettings,
+        rate: u32,
+        keep: Option<u64>,
+    ) -> Result<Insert, String> {
+        if self.len(track) >= MAX_INSERTS {
+            return Err(format!("at most {MAX_INSERTS} inserts per track"));
+        }
+        self.rate = Some(rate);
+        let (handle, processor) = AmpHandle::new(settings, rate)?;
+        let id = keep.unwrap_or_else(|| {
+            self.next_amp += 1;
+            self.next_amp - 1
+        });
+        let mut insert = Insert::new(id, Box::new(processor));
+        insert.latency = handle.latency() as u32;
+        let chain = self.chains.entry(track).or_default();
+        chain.insert(
+            index.min(chain.len()),
+            Entry {
+                id,
+                name: AMP_NAME.into(),
+                format: Format::Clap,
+                source: Source::Amp(handle),
+                bypass: insert.bypass.clone(),
+                latency: insert.latency,
+                // The amp's "editor" is Taktloft's own panel, in the UI.
+                has_editor: true,
+                parked: None,
+            },
+        );
+        Ok(insert)
+    }
+
+    /// The settings of built-in amp `id` (none if it is no amp of the song).
+    pub fn amp(&self, id: u64) -> Option<AmpSettings> {
+        self.chains
+            .values()
+            .flatten()
+            .find(|e| e.id == id)
+            .and_then(Entry::amp_settings)
+    }
+
+    /// Gives built-in amp `id` new settings, heard at once (smoothed) also while it plays.
+    pub fn set_amp(&mut self, id: u64, settings: AmpSettings) -> Result<(), String> {
+        let entry = self
+            .chains
+            .values_mut()
+            .flatten()
+            .find(|e| e.id == id)
+            .ok_or("no such insert")?;
+        let Source::Amp(handle) = &mut entry.source else {
+            return Err("that insert is not the amp".into());
+        };
+        handle.set(settings)?;
+        entry.latency = handle.latency() as u32;
+        Ok(())
+    }
+
+    /// The built-in amps of `track`, in chain order: their ids and settings.
+    pub fn amps(&self, track: usize) -> Vec<(u64, AmpSettings)> {
+        self.chains.get(&track).map_or_else(Vec::new, |chain| {
+            chain
+                .iter()
+                .filter_map(|e| e.amp_settings().map(|s| (e.id, s)))
+                .collect()
+        })
+    }
+
+    /// The frames the built-in amps on `track` that aren't bypassed delay its sound by: what
+    /// the guitar sequence starts early to cancel.
+    pub fn latency(&self, track: usize) -> usize {
+        self.chains.get(&track).map_or(0, |chain| {
+            chain
+                .iter()
+                .filter(|e| !e.bypass.load(Relaxed))
+                .map(|e| match &e.source {
+                    Source::Amp(handle) => handle.latency(),
+                    Source::Plugin(_) => 0,
+                })
+                .sum()
+        })
+    }
+
+    /// Lets go of an insert's processor: a plugin's goes back to its host to be shut down, an
+    /// amp's is simply freed.
+    fn release(&self, id: u64, processor: Option<Box<dyn Processor>>) {
+        if id >= FIRST_AMP_ID {
+            drop(processor);
+        } else {
+            self.host.unload(id, processor);
+        }
     }
 
     /// Keeps a loaded insert's processor here until a graph takes it.
@@ -632,7 +771,7 @@ impl Inserts {
             }
         }
         // Not (or no longer) an insert of the song.
-        self.host.unload(insert.id, Some(insert.processor));
+        self.release(insert.id, Some(insert.processor));
     }
 
     /// Takes the parked inserts of `track`, in order, for a new graph.
@@ -663,7 +802,7 @@ impl Inserts {
         let entry = self.chains.get_mut(&track)?.remove(index);
         let parked = entry.parked.is_some();
         if parked {
-            self.host.unload(id, entry.parked);
+            self.release(id, entry.parked);
         } else {
             self.leaving.push(id);
         }
@@ -675,7 +814,7 @@ impl Inserts {
     pub(crate) fn returned(&mut self, insert: Insert) {
         if let Some(i) = self.leaving.iter().position(|&id| id == insert.id) {
             self.leaving.swap_remove(i);
-            self.host.unload(insert.id, Some(insert.processor));
+            self.release(insert.id, Some(insert.processor));
         } else {
             self.park(insert);
         }
@@ -687,7 +826,7 @@ impl Inserts {
         if let Some(i) = self.leaving.iter().position(|&x| x == id) {
             self.leaving.swap_remove(i);
         }
-        self.host.unload(id, None);
+        self.release(id, None);
     }
 
     /// Moves insert `id` to position `to` of its chain (in the song's list only).
@@ -713,6 +852,9 @@ impl Inserts {
     pub fn open_editor(&mut self, id: u64) -> Result<(), String> {
         if !self.has(id) {
             return Err("no such insert".into());
+        }
+        if id >= FIRST_AMP_ID {
+            return Err("the amp's settings are in Taktloft's own panel".into());
         }
         self.host.open_editor(id)
     }
@@ -759,26 +901,51 @@ impl Inserts {
     }
 
     /// Loads every insert again for `rate` (the device changed its sample rate). Plugin
-    /// settings are lost. Everything must be parked.
+    /// settings are lost; the amps keep theirs. Everything must be parked.
     pub(crate) fn reload(&mut self, rate: u32) {
         let instruments = std::mem::take(&mut self.instruments);
         for (track, entry) in instruments {
             self.host.unload(entry.id, entry.parked);
             // A plugin that can't be loaded again is gone from the song.
-            let _ = self.load_instrument(track, &entry.info, rate);
+            if let Source::Plugin(info) = &entry.source {
+                let _ = self.load_instrument(track, info, rate);
+            }
         }
         let old: Vec<(usize, Vec<Entry>)> = std::mem::take(&mut self.chains).into_iter().collect();
         for (track, chain) in old {
             for entry in chain {
-                self.host.unload(entry.id, entry.parked);
+                self.release(entry.id, entry.parked);
                 let bypass = entry.bypass.load(Relaxed);
-                if let Ok(insert) = self.load(track, usize::MAX, &entry.info, rate) {
+                let loaded = match &entry.source {
+                    Source::Plugin(info) => self.load(track, usize::MAX, info, rate),
+                    Source::Amp(handle) => {
+                        self.load_amp_as(track, usize::MAX, handle.settings(), rate, Some(entry.id))
+                    }
+                };
+                if let Ok(insert) = loaded {
                     if let Some(new) = self.chains.get(&track).and_then(|c| c.last()) {
                         new.bypass.store(bypass, Relaxed);
                     }
                     self.park(insert);
                 }
             }
+        }
+    }
+}
+
+impl Entry {
+    fn amp_settings(&self) -> Option<AmpSettings> {
+        match &self.source {
+            Source::Amp(handle) => Some(handle.settings()),
+            Source::Plugin(_) => None,
+        }
+    }
+
+    /// The catalog key the song saves.
+    fn key(&self) -> String {
+        match &self.source {
+            Source::Plugin(info) => crate::catalog::key(info),
+            Source::Amp(_) => AMP_KEY.to_string(),
         }
     }
 }

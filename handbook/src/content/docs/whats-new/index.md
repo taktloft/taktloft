@@ -11,6 +11,45 @@ description: Changes in each version of Taktloft.
   the chord, on the standard notation and the tab; pick strokes are down-bow and up-bow signs
   above the tab. The Note tab's **Strum** group sets all six
   ([Strokes](/how-to/enter-tab/#strokes)).
+- **The amp is an insert.** A guitar or bass plays its plain DI signal into its inserts, and its
+  amp, **Taktloft Amp**, is the first of them in the mixer: turn it off or remove it to use your
+  own amp plugin such as Neural Amp Modeler, or add it to any track or the master with **+**.
+  A click on its name opens its settings beside the rack: the preset, **Gain**, **Volume**,
+  **Bass**, **Middle** and **Treble**, heard at once and each change one undo step. The DI | Amp
+  switch is gone; songs saved with it open with the same sound
+  ([The amp](/getting-started/play/#the-amp)).
+- **Surge XT, downloaded for you.** Taktloft can download the free synthesizer Surge XT
+  (GPL-3.0, by the Surge Synth Team) from the Surge team's release into its own plugin folder,
+  where other music programs don't see it. The Windows installer does it unless you untick
+  **Download Surge XT**; on Linux, the first start asks (**Download**, **Not now**, **Don't ask
+  again**). The instrument picker lists **Surge XT (not installed)** and downloads it when you
+  choose it, a song that uses it offers **Download Surge XT**, and **Settings** → **Free
+  instruments** downloads or removes it. Every download shows its progress, can be cancelled,
+  is checked against a pinned checksum, and leaves nothing behind when it fails ([Install free
+  instruments](/how-to/install-free-instruments/)).
+- **Drum grid: triplet beats, and no note hidden by the step.** Select beats (click a beat number
+  in the ruler) and press <kbd>T</kbd>, or use **Triplet** in the toolbar or the right-click
+  menu, to split a beat into eighth or sixteenth triplets; the ruler marks it with a 3 or 6
+  bracket. Hits in a triplet beat are written as a whole triplet group; switching back moves the
+  hits to the nearest straight tile, or refuses when two would meet. Triplets in imported songs
+  show as triplet beats, and the steps 1/12 and 1/24 show the whole grid in triplets. Changing
+  the step no longer hides notes: a tile over several notes shows how many, and clearing it
+  removes them all ([Triplet beats](/how-to/enter-drums/#triplet-beats)).
+- **Drum grid: groups per drum and cymbal, each in its colour.** The lanes stand in groups
+  (Crash, China, Splash, Ride, Hi-hat, Toms, Snare, Kick, Percussion) under a header whose band
+  runs across the timeline with the group's name in every bar. Click a header (or press
+  <kbd>Enter</kbd> on it) to collapse the group: its band then marks every step where one of its
+  sounds has a hit. Drag a header (or <kbd>Alt</kbd>+<kbd>Up</kbd>/<kbd>Down</kbd>) to move the
+  group; lanes move only within their group. Two toolbar buttons collapse and expand all groups,
+  and **Add lane…** lists the sounds by group. The order and which groups are collapsed are
+  saved in the song ([Enter drums](/how-to/enter-drums/#the-drum-grid)).
+- **Drum grid: General MIDI numbers, double-click, notes without rests between.** Each lane's
+  name is followed by its General MIDI number in a lighter font (`Kick  36`), the number you
+  type in the tab; **Add lane…** shows the numbers too, finds a sound by its number and no
+  longer offers a number that already has a lane, and no two lanes show the same name and
+  number. A quick **double-click** on a tile sets or clears its hit at once. Hits now **last
+  until the next hit**: four kicks on the quarters are four quarter notes, not sixteenths with
+  rests between ([Enter drums](/how-to/enter-drums/)).
 - **Tempo marks in the score**, as in Guitar Pro: every tempo change is written above the
   system at its bar or beat (♩ = 120), with its text ("Moderate") and **accel.** or **rit.** for
   gradual changes. The text is imported from Guitar Pro 5 to 8 files and edited in the Bar tab;
@@ -230,9 +269,6 @@ description: Changes in each version of Taktloft.
 - The mixer's strips have an **Inserts** rack, like Studio One's console: **+** adds an effect
   plugin, the power button bypasses it, a click on its name shows its window, and rows can be
   dragged into another order ([Add plugins](/getting-started/play/#add-plugins-effects)).
-- **DI | Amp** for guitar and bass tracks, in the mixer and in the inspector's Sound section:
-  play the plain DI signal and put your own amp plugin, such as Neural Amp Modeler, in the
-  inserts ([Use your own amp plugin](/how-to/choose-a-sound/#use-your-own-amp-plugin-nam)).
 - The **Track overview** panel (<kbd>F9</kbd>), next to the mixer: every track with a grid of
   the bars it plays in, the sections above, and mute, solo and volume per track
   ([Panels](/getting-started/panels/#the-track-overview)).
@@ -262,7 +298,7 @@ description: Changes in each version of Taktloft.
   [Copy and paste](/how-to/copy-and-paste/). The shortcut reference is now generated from the
   program's own shortcut list.
 - Choose a sound for each track in the inspector's **Sound** section: Automatic, the General
-  MIDI sound, the guitar with or without amp, the drum kit, or any VST3 or CLAP instrument (a
+  MIDI sound, the guitar, the drum kit, or any VST3 or CLAP instrument (a
   synthesizer such as Surge XT, or a drum plugin with General MIDI drum notes) with its own
   window. The choice and the plugin's settings are saved with the song ([Choose a
   sound for a track](/how-to/choose-a-sound/), [Install free

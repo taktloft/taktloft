@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-19
+updated: 2026-12-03
 area: rust
 ---
 
@@ -169,6 +169,14 @@ passes. Details on NAM implementations, including the ones not chosen:
   done nothing since PR#830; with it, 0.21 rejects the config. **verified**: own runs and the
   [changelog](https://github.com/EmbarkStudios/cargo-deny/blob/0.21.0/CHANGELOG.md),
   2026-11-19. `scripts/cloud-setup.sh` installs 0.21.0.
+- `cargo-deny` 0.21.0 can fence a third-party crate to the workspace crates allowed to use it:
+  `[bans] deny = [{ crate = "loro", wrappers = ["document"] }]`. Any other direct parent fails
+  `cargo deny check bans` (`error[banned]`, plus `warning[unmatched-wrapper]` naming the
+  parent); a listed wrapper that no longer uses it gives `warning[unused-wrapper]`. Today each
+  of loro (`document`), cpal (`audio`), clack-host and vst3 (`plugins`), rustysynth (`synth`),
+  nam-rs (`amp`) and tauri (`desktop`) has exactly one workspace user, so such rules would pass
+  as they are. **verified**: own run with a temporary `deny.toml` (loro fenced to the wrong
+  crate fails, cpal fenced to `audio` passes), 2026-12-03
 - Loro 1.18.0 is adopted (2026-11-19): it replaces `im` (and with it `bitmaps`,
   `sized-chunks`) by `imbl`; their three exceptions are gone from `deny.toml`, only
   `atomic-polyfill` (via `heapless` 0.7 / `postcard`) is left. **verified**: `cargo update -p
@@ -219,8 +227,10 @@ crates.io through the proxy without trouble.
 - 2026-11-11: Tauri, fdsm and the build-time atlas crates of spike S2; three new advisory
   exceptions
 - 2026-11-11: nam-rs and realfft for spike S4
-- 2026-11-19: cargo-deny 0.21.0 (cloud sessions, unsound defaults, deprecated
-  git-fetch-with-cli); Loro 1.18 drops `im`
 - 2026-11-16: audio_thread_priority (M1 worker priority), serde_json in docgen; confirmed
   Tauri depends on `time`; WSL2 machine's toolchain
+- 2026-11-19: cargo-deny 0.21.0 (cloud sessions, unsound defaults, deprecated
+  git-fetch-with-cli); Loro 1.18 drops `im`
 - 2026-11-19: M2 kit sampler: claxon, hound, flacenc (and sha2 for kitbuild)
+- 2026-12-03: cargo-deny `wrappers` to fence a crate to its one workspace user (architecture
+  check); changelog put in date order

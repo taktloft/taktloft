@@ -30,13 +30,15 @@
 //! never refuses them, because a merge could produce them anyway.
 
 use loro::{LoroMap, LoroMovableList};
+use model::{
+    AmpSpec, ChannelMix, InsertSpec, KeySignature, SoundSpec, StyleField, StyleValue, TripletFeel,
+};
 use model::{AutomationTarget, CurveShape};
 use model::{
-    Bar, Beat, BeatProperties, Chord, Clef, DrumLane, Duration, Dynamic, Groove, Id, Instrument,
+    Bar, Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Dynamic, Groove, Id, Instrument,
     LocalBar, MasterBar, MasterBarProperties, MetaField, MeterRegion, Note, NoteEffects, NotePitch,
     Tempo,
 };
-use model::{ChannelMix, InsertSpec, KeySignature, SoundSpec, StyleField, StyleValue, TripletFeel};
 use timing::TimeSignature;
 
 use crate::codec::{self, SectionMark};
@@ -92,7 +94,7 @@ pub enum TrackProperty {
     Color([u8; 3]),
     Instrument(Instrument),
     /// The drum grid's lanes; `None` takes them back to the default.
-    DrumLanes(Option<Vec<DrumLane>>),
+    DrumLanes(Option<DrumLanes>),
 }
 
 /// A track to add: its staves start empty.
@@ -350,6 +352,15 @@ pub enum Op {
     SetSound {
         track: Id,
         sound: Option<SoundSpec>,
+    },
+    /// Sets the knobs of the `amp`-th built-in amp of a channel's chain (counting only the
+    /// amps; `None` is the master). Unlike the other mixer settings this is an undo step
+    /// (issue #382), and it changes only that amp's settings, whatever else happened to the
+    /// chain since. A chain without that amp is left alone.
+    SetAmp {
+        track: Option<Id>,
+        amp: u16,
+        settings: AmpSpec,
     },
     /// Sets a setting of the stylesheet; `None` takes it back to its default. The value
     /// must suit the field (`model::Stylesheet::set`).
@@ -1148,6 +1159,30 @@ impl Document {
                 mixer::write_sound(&self.store, track, sound.as_ref())?;
                 Ok((None, Action::Op(Op::SetSound { track, sound })))
             }
+            Op::SetAmp {
+                track,
+                amp,
+                settings,
+            } => {
+                let mut chain = mixer::read_chain(&self.store, track);
+                let old = mixer::set_amp(&mut chain, usize::from(amp), settings.clone());
+                let undo = match old {
+                    Some(old) => {
+                        mixer::write_chain(&self.store, track, &chain)?;
+                        old
+                    }
+                    // No such amp (any more): nothing to change or to take back.
+                    None => settings,
+                };
+                Ok((
+                    None,
+                    Action::Op(Op::SetAmp {
+                        track,
+                        amp,
+                        settings: undo,
+                    }),
+                ))
+            }
             Op::SetStyle { field, value } => {
                 if let Some(value) = &value
                     && !model::Stylesheet::default().set(field, value.clone())
@@ -1266,12 +1301,22 @@ impl Document {
                             Some(lanes) => {
                                 map.insert(
                                     schema::DRUM_LANES_KEY,
-                                    codec::encode_drum_lanes(lanes),
+                                    codec::encode_drum_lanes(&lanes.lanes),
                                 )?;
+                                if !lanes.collapsed.is_empty() {
+                                    map.insert(
+                                        schema::DRUM_COLLAPSED_KEY,
+                                        codec::encode_drum_groups(&lanes.collapsed),
+                                    )?;
+                                } else if map.get(schema::DRUM_COLLAPSED_KEY).is_some() {
+                                    map.delete(schema::DRUM_COLLAPSED_KEY)?;
+                                }
                             }
                             None => {
-                                if map.get(schema::DRUM_LANES_KEY).is_some() {
-                                    map.delete(schema::DRUM_LANES_KEY)?;
+                                for key in [schema::DRUM_LANES_KEY, schema::DRUM_COLLAPSED_KEY] {
+                                    if map.get(key).is_some() {
+                                        map.delete(key)?;
+                                    }
                                 }
                             }
                         }

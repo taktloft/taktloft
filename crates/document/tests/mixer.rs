@@ -7,7 +7,7 @@ mod common;
 
 use common::*;
 use document::{Change, Document, Op, Store};
-use model::{ChannelMix, InsertSpec, Mixer, SoundSpec};
+use model::{AmpSpec, ChannelMix, InsertSpec, Mixer, SoundSpec};
 
 fn channel(volume_db: f32) -> ChannelMix {
     ChannelMix {
@@ -24,6 +24,28 @@ fn insert(name: &str) -> InsertSpec {
         name: name.into(),
         bypass: false,
         state: Some([3; 32]),
+        amp: None,
+    }
+}
+
+fn amp(preset: &str, gain: f32) -> AmpSpec {
+    AmpSpec {
+        preset: preset.into(),
+        gain,
+        volume_db: 0.0,
+        bass: 5.0,
+        middle: 5.0,
+        treble: 5.0,
+    }
+}
+
+fn amp_insert(preset: &str, gain: f32) -> InsertSpec {
+    InsertSpec {
+        plugin_key: "builtin:amp".into(),
+        name: "Taktloft Amp".into(),
+        bypass: false,
+        state: None,
+        amp: Some(amp(preset, gain)),
     }
 }
 
@@ -169,4 +191,62 @@ fn take_updates_feeds_a_shadow_store() {
     // The shadow's snapshot opens to the same document.
     let from_shadow = Document::open(&shadow.snapshot().unwrap()).unwrap();
     assert_eq!(from_shadow.score(), doc.score());
+}
+
+/// The amp's knobs are structured values in the chain; turning one is an undo step that
+/// takes back only that amp's settings, whatever else changed in the chain since (#382).
+#[test]
+fn amp_settings_are_undo_steps_of_their_own() {
+    let mut doc = Document::from_score(fixture()).unwrap();
+    let track = Some(doc.score().tracks[0].id);
+    doc.apply_untracked(Op::SetChain {
+        track,
+        inserts: vec![amp_insert("crunch", 6.0), insert("a")],
+    })
+    .unwrap();
+    assert!(!doc.can_undo());
+    doc.apply(Op::SetAmp {
+        track,
+        amp: 0,
+        settings: amp("high-gain", 8.5),
+    })
+    .unwrap();
+    assert_eq!(
+        doc.score().mixer.chain(track)[0].amp,
+        Some(amp("high-gain", 8.5))
+    );
+    // Another plugin comes in meanwhile (not an undo step).
+    doc.apply_untracked(Op::SetChain {
+        track,
+        inserts: vec![amp_insert("high-gain", 8.5), insert("a"), insert("b")],
+    })
+    .unwrap();
+    assert!(doc.undo().unwrap());
+    let chain = doc.score().mixer.chain(track).to_vec();
+    assert_eq!(chain.len(), 3, "undo leaves the other inserts alone");
+    assert_eq!(chain[0].amp, Some(amp("crunch", 6.0)));
+    assert!(doc.redo().unwrap());
+    assert_eq!(
+        doc.score().mixer.chain(track)[0].amp,
+        Some(amp("high-gain", 8.5))
+    );
+    // Snapshots keep the settings, and an empty chain stays an entry ("no amp").
+    let reopened = Document::open(&doc.snapshot().unwrap()).unwrap();
+    assert_eq!(reopened.score().mixer, doc.score().mixer);
+    doc.apply_untracked(Op::SetChain {
+        track,
+        inserts: Vec::new(),
+    })
+    .unwrap();
+    assert!(doc.score().mixer.has_chain(track));
+    assert!(doc.score().mixer.legacy_chains.is_empty());
+    // An amp that is gone: nothing happens, and undo has nothing to take back.
+    doc.apply(Op::SetAmp {
+        track,
+        amp: 0,
+        settings: amp("clean", 1.0),
+    })
+    .unwrap();
+    assert!(doc.score().mixer.chain(track).is_empty());
+    assert_read_model_is_current(&doc);
 }

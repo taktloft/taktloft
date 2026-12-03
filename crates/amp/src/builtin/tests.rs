@@ -288,3 +288,69 @@ fn presets_have_names() {
     }
     assert_eq!(Preset::from_name("loud"), None);
 }
+
+/// The preset's own knob settings change nothing: the amp sounds as it did without knobs.
+#[test]
+fn the_presets_controls_sound_like_the_preset() {
+    let input = strums(1.0, 48_000);
+    for preset in Preset::ALL {
+        let mut plain = BuiltinAmp::new(preset, 48_000).unwrap();
+        let mut knobs = BuiltinAmp::with_controls(preset, 48_000, preset.controls()).unwrap();
+        assert_eq!(
+            run(&mut plain, &input, 128),
+            run(&mut knobs, &input, 128),
+            "{preset:?}"
+        );
+    }
+}
+
+/// Gain drives the amp harder, Volume sets its level, the tone pots shape its tone; turning
+/// them while it plays doesn't allocate.
+#[test]
+fn the_knobs_change_the_sound_without_allocating() {
+    let input = strums(1.0, 48_000);
+    let base = Preset::Crunch.controls();
+    let level = |c: Controls| {
+        let mut amp = BuiltinAmp::with_controls(Preset::Crunch, 48_000, c).unwrap();
+        rms_db(&run(&mut amp, &input, 128)[24_000..])
+    };
+    let reference = level(base);
+    let quiet = level(Controls {
+        volume_db: -12.0,
+        ..base
+    });
+    assert!(
+        (reference - quiet - 12.0).abs() < 0.1,
+        "{reference} {quiet}"
+    );
+    let louder = level(Controls { gain: 10.0, ..base });
+    assert!(louder > reference, "{louder} {reference}");
+    let mut amp = BuiltinAmp::with_controls(Preset::Crunch, 48_000, base).unwrap();
+    let dull = Controls {
+        treble: 0.0,
+        ..base
+    };
+    let mut dull_amp = BuiltinAmp::with_controls(Preset::Crunch, 48_000, dull).unwrap();
+    let bright = band_share_db(&run(&mut amp, &input, 128), 48_000, 2000.0, 6000.0);
+    let dark = band_share_db(&run(&mut dull_amp, &input, 128), 48_000, 2000.0, 6000.0);
+    assert!(bright > dark + 1.0, "{bright} {dark}");
+
+    let mut amp = BuiltinAmp::new(Preset::HighGain, 48_000).unwrap();
+    let mut io = input[..4096].to_vec();
+    audio::set_audio_thread(true);
+    let before = audio::audio_thread_allocations();
+    amp.set_controls(Controls {
+        gain: 2.0,
+        volume_db: -6.0,
+        bass: 9.0,
+        middle: 1.0,
+        treble: 3.0,
+    });
+    for block in io.chunks_mut(128) {
+        amp.process(block);
+    }
+    let after = audio::audio_thread_allocations();
+    audio::set_audio_thread(false);
+    assert_eq!(after, before);
+    assert!(io.iter().all(|x| x.is_finite()));
+}

@@ -37,8 +37,8 @@ Targets (each builds what it needs first):
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
   deny        cargo deny check: licences and security advisories
-  uitest      browser tests against tools\devserver: keyboard layouts and
-              the page view (needs Chrome or Edge)                          needs: ui
+  uitest      browser tests against tools\devserver: keyboard layouts, the
+              page view and downloads (needs Chrome or Edge)                needs: ui
 
 Groups:
   all         ui handbook desktop
@@ -182,8 +182,9 @@ function Find-Chromium {
 }
 
 # Starts a fresh devserver (each test changes the song), runs one browser test against it.
-function Invoke-BrowserTest([string]$script, [int]$port, [string]$chromium) {
-    $serverArgs = @('--port', "$port", '--ui', 'ui/dist')
+# $extra goes to the devserver.
+function Invoke-BrowserTest([string]$script, [int]$port, [string]$chromium, [string[]]$extra = @()) {
+    $serverArgs = @('--port', "$port", '--ui', 'ui/dist') + $extra
     if (Test-Path 'apps\desktop\sounds\MuseScore_General.sf3') {
         $serverArgs += @('--soundfont', 'apps/desktop/sounds/MuseScore_General.sf3')
     }
@@ -286,6 +287,7 @@ function Invoke-Target([string]$t) {
             Invoke-Native 'cargo' @('build', '-p', 'devserver')
             Invoke-BrowserTest 'keyboard.mjs' 8317 $chromium
             Invoke-BrowserTest 'pageview.mjs' 8326 $chromium
+            Invoke-BrowserTest 'downloads.mjs' 8327 $chromium @('--demo', '--fake-downloads')
         }
     }
 }
