@@ -21,7 +21,10 @@ mod builtin;
 #[cfg(feature = "nam-core")]
 mod nam_core;
 
-pub use builtin::{BuiltinAmp, CABINET_PARTITION, Cabinet, PRESET_LOUDNESS, Preset, preset_for};
+pub use builtin::{
+    BuiltinAmp, CABINET_PARTITION, Cabinet, Controls, GAIN_DB_PER_STEP, PRESET_LOUDNESS, Preset,
+    VOLUME_RANGE, preset_for,
+};
 
 use std::sync::Arc;
 
