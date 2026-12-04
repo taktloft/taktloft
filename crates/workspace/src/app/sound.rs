@@ -646,7 +646,7 @@ pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
         suggested,
         chosen: name.as_deref(),
         extension,
-        label: &label,
+        label,
         folder: file.as_deref().and_then(Path::parent),
     };
     let Some(path) = app.host.save_path(&ask)? else {
