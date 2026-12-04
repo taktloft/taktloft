@@ -78,6 +78,7 @@ The decisions in force. Superseded ones are in git history.
 | 12-02 | Default layout and sizes | Edit panel **left**, track overview and mixer as tabs at the **bottom**; **100 % of the interface is 0.9 and 100 % of the score is 0.8** of the former unscaled sizes; a **personal default** layout and **one layout per song** are kept per user in localStorage, never in the song file | #350 |
 | 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, and only if `main` changed** since the last run that tested it. Pull requests start no CI run; merging needs the local checks (supersedes the CI condition of 11-16) | §18; CLAUDE.md; #359 |
 | 12-03 | Architecture | **Clean architecture before more features**: a new milestone **M04 Clean architecture** before Interop & output (M04–M12 became M05–M13). Dependencies between the logical blocks flow one way, enforced by checks in `./build.sh check`, not by a separately maintained model | §17; ADR 0009 (#372); #371 |
+| 12-04 | Architecture rules | Crate **layers with allowed dependencies** (host → composition → cores → score services / sound sources → infrastructure / foundation), `engine` limited to score and foundation (WASM), named exceptions; **`workspace` uses `document` and `io-native` only through `engine`** (owner); third-party crates fenced to one user | [ADR 0009](adr/0009-architecture-rules.md); [#372](https://github.com/strassan/taktloft/issues/372); #373, #374, #414 |
 
 ---
 
@@ -323,31 +324,43 @@ GP8 baselines: #299.
 ## 7. Architecture overview
 
 ```
-┌──────────────────────────── UI shell (TypeScript, web tech) ─────────────────────────────┐
-│  panels · menus · Edit panel · mixer · search  │ score canvas (WebGL2):                    │
-│  arranger · automation lanes · drum grid       │ draws display lists; local scroll, zoom, │
-│                                                │ hit-testing — no round trip              │
-└──────────────────────▲─────────────────────────────────────────────┬─────────────────────┘
-                       │ view updates (display lists, UI state)      │ commands (element IDs)
-┌──────────────────────┴─────────────────────────────────────────────▼─────────────────────┐
-│  ENGINE (Rust) — same code native and WASM                                                │
-│   domain ops ─▶ CRDT store (Loro) ─▶ read model (the plain score, patched per bar)        │
-│   + undo/redo    │ history · versions                 │                                    │
-│                  └─ sync client (M10)                 ├─▶ layout (incremental)             │
-│   file I/O: GP5–8, native (+ MusicXML, MIDI, … M05)   │      └─▶ display lists per system  │
-│                                                       └─▶ playback compiler                │
-│                                                              (score → performance events)  │
-└───────────────────────────────────────────────────────────────┬─────────────────────────┘
-                                                                │ lock-free, atomically swapped
-┌───────────────────────────────────────────────────────────────▼─────────────────────────┐
-│  AUDIO ENGINE (Rust, real-time thread; desktop full, web reduced)                         │
-│   transport (sample clock) ─▶ instruments: guitar engine · SF3 · sampler · VSTi/CLAP      │
-│   + audio clips ─▶ inserts: built-in amp · NAM · cab IR · VST3/CLAP ─▶ channels ─▶ master │
-│   ─▶ device                                                                              │
-└──────────────────────────────────────────────────────────────────────────────────────────┘
+┌────────────────────────────── UI shell (TypeScript, web tech) ───────────────────────────────┐
+│ panels · menus · Edit panel · mixer · search  score canvas (WebGL2): display lists;          │
+│ arranger · automation lanes · drum grid       local scroll, zoom, hit-testing; no round trip │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+   ▲ display lists, UI state    │ edit commands (element IDs)    ▲ position,   │ play, mixer,
+   │                            ▼                                │ meters      ▼ sounds
+┌─────────────────── HOST: Tauri app (desktop) · devserver (browser tests) ────────────────────┐
+│ WORKSPACE, the composition root: the open song, save and open, autosave journal,             │
+│ song ⇄ player glue (hands the engine's score to the player)                                  │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
+   ▲ │                                            ▲ │
+   │ ▼                                            │ ▼
+┌─────── ENGINE (Rust): native and WASM ──────┐  ┌─────────────── PLAYER (Rust) ───────────────┐
+│ domain ops ─▶ CRDT store (Loro) ─▶ read     │  │ score ─▶ playback compiler (tempo map,      │
+│ + undo/redo   history · versions   model    │  │ unrolling, techniques) ─▶ notes in seconds  │
+│ sync client (M10)                   │       │  │ ─▶ one sequence per track                   │
+│ file I/O: GP5–8, native (+ M05)     ▼       │  │ transport · mixer · inserts                 │
+│       layout (incremental) ─▶ display lists │  │ saved song state                            │
+└─────────────────────────────────────────────┘  └─────────────────────────────────────────────┘
+                                                                      │ lock-free, atomically swapped
+                                                                      ▼
+┌───────────────── AUDIO (Rust, real-time thread; desktop full, web reduced) ──────────────────┐
+│ sample clock ─▶ instruments: guitar engine · SF3 · sampler · VSTi/CLAP                       │
+│ + audio clips ─▶ inserts: built-in amp · NAM · cab IR · VST3/CLAP ─▶ channels ─▶ master      │
+│ ─▶ device                                                                                    │
+└──────────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
-- **Desktop:** engine + audio in the native process (Tauri backend); UI in the webview.
+The two cores don't know each other: `engine` owns the document and its layout, `player`
+compiles the score it is given and plays it; `workspace` hands the score from one to the
+other. The UI talks to both through the host. Which crate may use which is a rule the build
+checks ([ADR 0009](adr/0009-architecture-rules.md)): hosts → composition → cores → score
+services and sound sources → infrastructure and foundation, and `engine`'s whole tree stays
+in score services and foundation so it builds for WASM.
+
+- **Desktop:** workspace, engine, player and audio in the native process (Tauri backend); UI
+  in the webview.
 - **Web (M10):** same UI; engine as WASM in a Web Worker; audio via AudioWorklet, built-in
   instruments only.
 - **The UI never owns the document.** It sends commands that reference element IDs and receives
@@ -878,26 +891,28 @@ behaviour is read against its handbook page.
 
 ```
 taktloft/
-├─ crates/
-│  ├─ model/       domain types, IDs, meter regions
-│  ├─ document/    CRDT store (Loro), ops, undo, sync, read model
-│  ├─ timing/      rationals, tempo map, repeat unrolling
-│  ├─ layout/      engraving, display lists, glyph atlas
-│  ├─ engine/      document + layout behind the binary command protocol
-│  ├─ playback/    score → performance events
-│  ├─ player/      transport, sequences, mixer state, inserts, saved song state
-│  ├─ audio/       engine, graph, devices
-│  ├─ plugins/     VST3 / CLAP hosting
-│  ├─ synth/       SoundFont player
-│  ├─ sampler/     SFZ-subset sampler (drums, sound packs)
-│  ├─ guitar/      guitar and bass engine
-│  ├─ amp/         built-in amp, NAM core, cabinet convolution
-│  ├─ io-gp/  io-native/   (io-midi, io-musicxml, io-mscz in M05)
-│  └─ workspace/   shared workspace helpers
-├─ tools/          gpstat, audiocheck, docbench, layoutbench, devserver, docgen, kitbuild,
-│                  tonecheck, testplugin
+├─ crates/           layer in brackets (ADR 0009)
+│  ├─ workspace/   [composition] the open song, save/open, autosave journal, song ⇄ player glue
+│  ├─ engine/      [core] document + layout behind the UI's commands
+│  ├─ player/      [core] transport, sequences, mixer state, inserts, saved song state
+│  ├─ document/    [score] CRDT store (Loro), ops, undo, sync, read model
+│  ├─ io-gp/  io-native/   [score] (io-midi, io-musicxml, io-mscz in M05)
+│  ├─ layout/      [score] engraving, display lists, glyph atlas
+│  ├─ playback/    [score] the playback compiler: repeat unrolling, tempo map, score → notes
+│  ├─ guitar/      [sound] guitar and bass engine
+│  ├─ amp/         [sound] built-in amp, NAM core, cabinet convolution
+│  ├─ synth/       [sound] SoundFont player
+│  ├─ sampler/     [sound] SFZ-subset sampler (drums, sound packs)
+│  ├─ plugins/     [sound] VST3 / CLAP hosting
+│  ├─ audio/       [infrastructure] engine, graph, devices
+│  ├─ io-audio/    [infrastructure] audio file writing (export)
+│  ├─ downloads/   [infrastructure] free instruments fetched for the user
+│  ├─ model/       [foundation] domain types, IDs, meter regions
+│  └─ timing/      [foundation] exact rationals, time signatures
+├─ tools/          gpstat, audiocheck, docbench, layoutbench, docgen, kitbuild, tonecheck,
+│                  testplugin [tool]; devserver [host]
 ├─ ui/             TypeScript UI + WebGL2 score renderer; scripts/ for Playwright
-├─ apps/desktop/   Tauri shell          (apps/web/ and server/ in M10)
+├─ apps/desktop/   Tauri shell [host]   (apps/web/ and server/ in M10)
 ├─ bench/          benchmarks; bench/corpus/ is private and git-ignored
 ├─ handbook/       user handbook (Starlight)
 ├─ knowledge/      research vault: sourced, dated facts
@@ -906,7 +921,9 @@ taktloft/
 
 `crates/document` is separate from `crates/model` so importers, layout and playback don't depend
 on the CRDT library; `crates/timing` isn't called `time` to avoid clashing with the crates.io
-crate. Crate names are generic: the product name lives in one constant.
+crate. Crate names are generic: the product name lives in one constant. Which layer may use
+which, and the exceptions, are in [ADR 0009](adr/0009-architecture-rules.md); the build checks
+them.
 
 ---
 
