@@ -1,0 +1,17 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "sizecheck"
+description = "Checks the file size limits in size-limits.toml, with a baseline that only shrinks (#404)"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+# No dependencies on purpose: the check runs in every build.sh/build.ps1 check.
+[dependencies]
+
+[lints]
+workspace = true

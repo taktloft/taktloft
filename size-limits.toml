@@ -1,0 +1,67 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# File size limits (#404). A session re-reads every file it has read on every later turn, and
+# it must read a file before it can edit it, so big files are expensive. Checked by
+# `./build.sh check` and `.\build.ps1 check` (tools/sizecheck) and, after each Edit or Write,
+# by .claude/hooks/size-limit.sh. This file is the only place for the numbers.
+#
+# Sizes are bytes (a Windows line ending counts as one). Keep every array on one line.
+
+# The limit per kind of file. A file over it fails the check, unless it is in [baseline].
+[limits]
+source = 40000
+markdown = 25000
+messages = 80000
+
+# Which files are of which kind: an extension (`rs`) or a path prefix (`ui/messages/`); a
+# prefix beats an extension. A file of no kind has no limit (images, fonts, lock files, ...).
+[kinds]
+source = ["rs", "ts", "tsx", "js", "mjs", "cjs", "css", "html", "sh", "ps1", "c", "cc", "cpp", "h", "hpp"]
+markdown = ["md", "mdx"]
+messages = ["ui/messages/"]
+
+# Files that don't count: vendored code, generated files, licence texts. A path ending in `/`
+# is a folder.
+[exempt]
+paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/"]
+
+# Every file that is over its limit, with its size as its own cap. A file here may shrink and
+# never grow; when it shrinks, lower its cap (`cargo run -q -p sizecheck -- --update-baseline`
+# does that and removes entries that are no longer needed; it never raises a cap or adds a
+# file). Don't add entries: split the file along a topic instead (#405).
+[baseline]
+"apps/desktop/src/main.rs" = 87552
+"crates/audio/src/graph.rs" = 51651
+"crates/document/src/codec.rs" = 67097
+"crates/document/src/lib.rs" = 41222
+"crates/document/src/ops.rs" = 74359
+"crates/engine/src/api_tests.rs" = 93338
+"crates/engine/src/drums.rs" = 58959
+"crates/engine/src/edit/clipboard.rs" = 53863
+"crates/engine/src/edit/entry.rs" = 46928
+"crates/engine/src/edit/tests.rs" = 114093
+"crates/engine/src/inspector.rs" = 51367
+"crates/engine/src/lib.rs" = 45023
+"crates/io-gp/src/gp5.rs" = 52182
+"crates/io-gp/src/gpif.rs" = 75739
+"crates/layout/src/column.rs" = 85852
+"crates/layout/src/lib.rs" = 57456
+"crates/layout/src/tests.rs" = 84672
+"crates/model/src/lib.rs" = 49708
+"crates/player/src/lib.rs" = 73857
+"crates/player/src/session.rs" = 52944
+"crates/player/src/tests.rs" = 99932
+"crates/plugins/src/vst3/mod.rs" = 40279
+"docs/PLAN.md" = 62301
+"docs/adr/0005-guitar-sound.md" = 49921
+"handbook/src/content/docs/whats-new/index.md" = 32087
+"knowledge/gp-file-format.md" = 41904
+"tools/audiocheck/src/main.rs" = 42537
+"tools/devserver/src/main.rs" = 69527
+"ui/scripts/drumgrid.mjs" = 52150
+"ui/src/drumgrid.tsx" = 107101
+"ui/src/inspector/edit-sections.tsx" = 54353
+"ui/src/main.ts" = 58039
+"ui/src/transport.ts" = 56759
+"ui/src/view.ts" = 93868
