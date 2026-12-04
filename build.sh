@@ -282,6 +282,7 @@ run_target() {
         browser_test pageview.mjs 8326
         browser_test downloads.mjs 8327 --demo --fake-downloads
         browser_test audioexport.mjs 8328 --demo
+        browser_test nowebgl.mjs 8329
         ;;
     all | check | ci) ;;
     *)

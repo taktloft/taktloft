@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Taktloft starts even when the graphics driver lets it down**: on Linux it starts again by
+  itself with software rendering when the driver offers no WebGL2 (often in a virtual machine
+  with 3D acceleration on), and if even that fails, the start page, the mixer and the rest still
+  work while the score area says why it is empty, instead of a window where nothing works
+  ([Install Taktloft](/getting-started/install/#linux)).
+
 - **Whammy bars from Guitar Pro 6.** `.gpx` files now bring their whammy bar dives and dips;
   they were skipped before ([Bends and whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
 

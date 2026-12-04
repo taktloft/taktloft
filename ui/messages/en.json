@@ -340,6 +340,7 @@
   "recentTooltip": "Songs opened recently",
   "recentNone": "No songs opened yet",
   "dropHint": "Drop a Taktloft or Guitar Pro file to open it",
+  "noWebgl": "Taktloft can't draw the score: the graphics driver offers no WebGL2.\nUpdating the graphics driver usually helps. On Linux, starting Taktloft with MESA_LOADER_DRIVER_OVERRIDE=llvmpipe draws without the graphics card.",
   "opening": "Opening {name}…",
   "opened": "Opened {name}",
   "openUnreadable": "Can't read {name}: {detail}",

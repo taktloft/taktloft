@@ -293,10 +293,46 @@ export class GlyphBatch {
   }
 }
 
-/** Columns kept on the GPU while their song is in the back (`Renderer.takeColumns`). */
+/** Columns kept on the GPU while their song is in the back (`GlRenderer.takeColumns`). */
 export type ParkedColumns = ReadonlyMap<number, ColumnBuffers>;
 
-export class Renderer {
+/** What the score view needs from a renderer: `GlRenderer`, or `NoRenderer` without WebGL2. */
+export type Renderer = Pick<
+  GlRenderer,
+  "theme" | "info" | "setAtlas" | "setColumn" | "clearColumns" | "takeColumns" | "restoreColumns" | "freeColumns" | "hasColumn" | "draw"
+>;
+
+/** Draws nothing: stands in for `GlRenderer` when there is no WebGL2, so the score view and
+ * everything around it keep working while the score area says why it is empty. */
+export class NoRenderer implements Renderer {
+  theme: Theme = LIGHT;
+  readonly info = "none (no WebGL2)";
+  private readonly columns = new Set<number>();
+  setAtlas(): void {}
+  setColumn(index: number): void {
+    this.columns.add(index);
+  }
+  clearColumns(): void {
+    this.columns.clear();
+  }
+  takeColumns(): ParkedColumns {
+    const taken: ParkedColumns = new Map([...this.columns].map((index) => [index, null as unknown as ColumnBuffers]));
+    this.columns.clear();
+    return taken;
+  }
+  restoreColumns(columns: ParkedColumns): void {
+    this.columns.clear();
+    for (const index of columns.keys()) this.columns.add(index);
+  }
+  freeColumns(): void {}
+  hasColumn(index: number): boolean {
+    return this.columns.has(index);
+  }
+  draw(): void {}
+}
+
+/** Draws the score with WebGL2; the constructor throws without it. */
+export class GlRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly glyphProgram: Program;
   private readonly quadProgram: Program;

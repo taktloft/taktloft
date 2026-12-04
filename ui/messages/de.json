@@ -340,6 +340,7 @@
   "recentTooltip": "Zuletzt geöffnete Songs",
   "recentNone": "Noch keine Songs geöffnet",
   "dropHint": "Taktloft- oder Guitar-Pro-Datei loslassen, um sie zu öffnen",
+  "noWebgl": "Taktloft kann die Noten nicht zeichnen: Der Grafiktreiber bietet kein WebGL2.\nMeist hilft es, den Grafiktreiber zu aktualisieren. Unter Linux zeichnet Taktloft ohne Grafikkarte, wenn es mit MESA_LOADER_DRIVER_OVERRIDE=llvmpipe gestartet wird.",
   "opening": "{name} wird geöffnet …",
   "opened": "{name} geöffnet",
   "openUnreadable": "{name} lässt sich nicht lesen: {detail}",

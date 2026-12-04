@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-04
 area: platforms, rust, tooling
 ---
 
@@ -9,7 +9,8 @@ area: platforms, rust, tooling
 alpha. Commands can return raw bytes (`tauri::ipc::Response`) and take raw bodies
 (`tauri::ipc::Request`, `InvokeBody::Raw`), so display lists never become JSON. On Linux it
 uses WebKitGTK 4.1 (2.52.6 on Kali), where WebGL2 works even without a GPU (software
-rendering). Measured on the VM: an IPC round trip takes about 1 ms up to ~190 KB and 4 ms for
+rendering), but not with a broken GPU driver: then only `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`
+brings it back, and the desktop app restarts itself with it (#423, 2026-12-04). Measured on the VM: an IPC round trip takes about 1 ms up to ~190 KB and 4 ms for
 750 KB; the webview's start-up costs about 0.8 s; the webview process needs about 190 MB of
 private memory before any score is loaded. On Windows (WebView2) IPC and keystrokes are about
 as fast (2026-11-13). Installers come from the Tauri CLI (npm `@tauri-apps/cli`): NSIS on
@@ -127,7 +128,11 @@ Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (20
   package from Tauri. **verified**: [config reference](https://v2.tauri.app/reference/config/),
   checked 2026-11-11, and own build
 
-### WebKitGTK on the VM (Kali, no 3D acceleration)
+### WebKitGTK on the VM (Kali, VirtualBox VMSVGA)
+
+Until 2026-11-28 the VM had no 3D acceleration; since the boot at 19:42 that day it has
+(see the last bullets).
+
 
 - WebGL2 works; the renderer string is masked as "Apple GPU" (WebKit hides the real one);
   libEGL logs that DRI3/DRI2 are unavailable ("VMware: No 3D enabled"), so drawing is in
@@ -136,7 +141,18 @@ Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (20
   not available") until Mesa is told to use its software driver:
   `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`. `LIBGL_ALWAYS_SOFTWARE=1`,
   `WEBKIT_DISABLE_DMABUF_RENDERER=1` and `+extension GLX` didn't help; it seems to pick the
-  VM's render node, which has no 3D. **verified**: own test, 2026-11-28
+  VM's render node, which has no 3D. **verified**: own test, 2026-11-28 (VM without 3D)
+- **With 3D switched on (VirtualBox VMSVGA), WebKitGTK gets no WebGL2 on the real display
+  either.** The kernel's `vmwgfx` then reports "Available shader model: SM4" (before:
+  "Legacy") and warns "running on an unsupported hypervisor … likely broken"; `vmw_msg_ioctl`
+  logs "Failed to open channel". Mesa loads its `svga` driver and WebGL2 context creation
+  fails. Taktloft's renderer used to throw at startup, which killed the whole UI (no start
+  page). **verified**: own test, kernel log of each boot, 2026-12-04
+- Software rendering on that VM (3D on, Xvfb, 2026-12-04): `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`
+  alone gives WebGL2; `LIBGL_ALWAYS_SOFTWARE=1` alone gives WebGL2 too (unlike 2026-11-28
+  without 3D); **both together give none**. So the override alone is the one that worked in
+  both configurations; the desktop app uses it when it restarts itself (#423).
+  **verified**: own test, 2026-12-04
 - `performance.now()` has 1 ms resolution in WebKitGTK (all latencies come in whole
   milliseconds); Chromium gives 0.1 ms. **verified**: own measurement, 2026-11-11
 - Start-up of the desktop app: `setup` runs about 250–350 ms after process start; the page's
@@ -292,3 +308,6 @@ wasn't available.
   llvmpipe's CPU cost in the installed app (owner check #248; #319, #320); WebGL2 under Xvfb
   needs `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`
 - 2026-12-03: NSIS installer hooks in tauri-bundler 2.10.4 (#383)
+- 2026-12-04: VM with 3D on: no WebGL2 from Mesa's `svga` driver, which killed the UI (#423);
+  which Mesa variables bring software rendering back (the 2026-11-28 finding about
+  `LIBGL_ALWAYS_SOFTWARE` holds only without 3D); summary updated
