@@ -73,6 +73,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-26 | Edit panel | One **Edit** panel with Note · Bar · Track · Song tabs; a **search** (Ctrl+K) that also runs commands | `docs/design/issues/99/merge/` |
 | 11-27 | Roadmap | **The roadmap moves to GitHub** milestones and issues; this plan keeps decisions and architecture | §17 |
 | 11-28 | Planning | **GitHub issues are the ground truth** for planning and project docs; Markdown links to issues, never repeats them. Every bug fix or feature asked for in chat starts as an issue, and its pull request closes it (`Closes #n`) | CLAUDE.md; §17; #309 |
+| 11-28 | Audio track | **No single Guitar Pro 8-style audio track before M10** (owner, #172): audio tracks come only with M11 (many tracks, sync points, tempo detection; #245 moved there). M08 is the parity gate alone. A free release after M05 is still undecided (#172) | §5.4, §12.5 |
 | 11-29 | Instruments ([#339](https://github.com/strassan/taktloft/issues/339)) | **One interface and one catalog** for built-in and hosted instruments; a track plays the SoundFont or an instrument. Built-ins stay Rust and WASM-capable, so the web viewer plays the real sounds. The amp is an **insert** with its own settings; Guitar DI is the guitar's instrument. **Surge XT** is the one third-party instrument we fetch for users | §12.3, §12.6; #385, #382, #383, #384 |
 | 12-02 | Default layout and sizes | Edit panel **left**, track overview and mixer as tabs at the **bottom**; **100 % of the interface is 0.9 and 100 % of the score is 0.8** of the former unscaled sizes; a **personal default** layout and **one layout per song** are kept per user in localStorage, never in the song file | #350 |
 | 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, and only if `main` changed** since the last run that tested it. Pull requests start no CI run; merging needs the local checks (supersedes the CI condition of 11-16) | §18; CLAUDE.md; #359 |
@@ -268,8 +269,8 @@ parameters: #243.
 Many audio tracks, sample-accurate, with sync points that bend the tempo map, later automatic
 tempo detection. Misalignment comes from unhandled latency, tempo-conversion rounding or
 recordings not played to a click; sample-accurate transport, exact tempo math and sync points
-cover all three. GP8 level (one file) before M10 (#245), many tracks after (M11), recording in
-M13.
+cover all three. Audio tracks come after M10, in M11: many tracks, Guitar Pro 8's audio track
+included (#245); there is no single-track step before M10 (owner, #172). Recording in M13.
 
 ### 5.5 What other Guitar Pro users complain about
 
@@ -281,7 +282,7 @@ From about 120 reviews (2026-11-08); evidence in
 | 1 | Weak built-in sounds; no third-party plugins | VST3/CLAP hosting, guitar engine, NAM, sound for every instrument | Plugins ✔; M07 |
 | 2 | Mouse editing fiddly | Mouse as a full input method | ✔ M02 |
 | 3 | Disliked redesign, no dark mode, poor 4K scaling | Dark mode, HiDPI, adjustable UI and score size | ✔ M01 |
-| 4 | One audio track; manual sync hard | Many tracks, sync points, tempo detection | M08, M11 |
+| 4 | One audio track; manual sync hard | Many tracks, sync points, tempo detection | M11 |
 | 5 | Layout control unintuitive | Breaks, bars per line, page defaults, chord diagram size | M05 (#147, #150) |
 | 6 | Crashes, no session restore | Continuous autosave, session restore | ✔ M02; isolation #292 |
 | 7 | Shortcuts break on non-English layouts | Bound to the **character** a key types; AltGr never a shortcut ([ADR 0004](adr/0004-layout-and-rendering.md)) | ✔ S2 |
@@ -400,7 +401,7 @@ Score
 │           │      ── one CRDT value per beat, notes included (rule 8) ──
 │           └─ Notes  string+fret | pitch | drum piece; tie; velocity; note effects
 ├─ Mixer           channels, inserts, sounds                    (own CRDT container)
-├─ Audio tracks    clips → content-addressed blob refs          (M08)
+├─ Audio tracks    clips → content-addressed blob refs          (M11)
 └─ Comments        threads anchored to element IDs              (M10)
 ```
 
@@ -567,8 +568,9 @@ Plugins exist per machine. When a collaborator lacks one: show it as missing, by
 the owner's **frozen stem** (#269).
 
 ### 12.5 Audio tracks
-**M08** (before M10): Guitar Pro's level, one audio file with sync points (#245).
-**M11** (after M10): many tracks, clips on absolute time (§10.4), tempo detection (#275, #276).
+**M11** (after M10): many tracks, clips on absolute time (§10.4), tempo detection (#275, #276),
+and Guitar Pro 8's audio track with its sync points (#245). No single-track step comes before
+M10 (owner, #172).
 Recording builds on this in M13.
 
 ### 12.6 Shipped sounds and the plugin test sets
@@ -659,7 +661,7 @@ player, VS Chamber Orchestra CE's instrument list, sizes after reduction.
 | MIDI (SMF) | M05 #154 | M05 #154 | round-trip tested |
 | PDF / print | – | M05 #151, #152 | |
 | SVG / PNG | – | M05 #153 | |
-| Audio (WAV/FLAC/MP3/OGG) | M08 #245 | M05 #157 | |
+| Audio (WAV/FLAC/MP3/OGG) | M11 #245, #275 | ✔ M05 #157 | AIFF #397 |
 | ASCII tab | clipboard ✔, files #156 | clipboard ✔, files #156 | |
 | MuseScore `.mscz` | M05 #160 | – | |
 | PowerTab, TablEdit | M05 #159 | – | |
@@ -759,7 +761,7 @@ order stays visible; rename the GitHub milestone and its tracking issue together
 | M4 Interop & output | M05 |
 | M4.5 Parity: notation and tools | M06 Notation & tools |
 | M5 Sound v2 | M07 Sound for every instrument |
-| M6 / M6a Audio track (GP level) | M08 Audio track & parity gate |
+| M6 / M6a Audio track (GP level) | M08 Parity gate (the audio track moved to M11, #172) |
 | Release readiness | M09 |
 | Phase 2a Cloud songs | M10 |
 | M6b Audio tracks v2 | M11 |
