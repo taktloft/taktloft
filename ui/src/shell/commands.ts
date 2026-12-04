@@ -11,7 +11,7 @@ import type { AppStore } from "../app/store";
 import { matchesCommand } from "../shortcuts";
 import type { Dock } from "./dock";
 import { panelDefinitions, SCORE_ID } from "./registry";
-import { popoutKeyHandlers } from "./popout";
+import { popoutKeyHandlers } from "../popoutkeys";
 
 /** Moves the focus to the next (1) or previous (-1) place: the score, then the shown panels. */
 export function focusCycle(dock: Dock, app: AppStore, direction: 1 | -1): void {

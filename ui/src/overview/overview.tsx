@@ -17,11 +17,11 @@ import { createEffect, createSignal, For, Index, on, onCleanup, onMount, Show } 
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
-import { whenIdle } from "../inspector/edit-sections";
+import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { Icon as Glyph } from "../icon";
 import { dbText, Icon, instrumentType } from "../tracks";
-import type { Overview } from "../transport";
+import type { Overview } from "../bridge/transport";
 
 /** The narrowest a bar gets in the grid, in CSS px; wider panels stretch the bars. */
 const CELL = 16;

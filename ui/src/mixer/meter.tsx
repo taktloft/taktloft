@@ -14,7 +14,7 @@
 
 import { createEffect, createSignal, onCleanup, onMount } from "solid-js";
 import { m } from "../i18n";
-import { dbToPos, posToDb } from "./fader";
+import { dbToPos, posToDb } from "../widgets/fader";
 
 const FLOOR = -60;
 const FALL_DB_PER_SECOND = 24;

@@ -7,7 +7,7 @@
 
 import { m } from "./i18n";
 import type { ScoreView } from "./view";
-import type { Transport } from "./transport";
+import type { Transport } from "./bridge/transport";
 
 export interface SessionHooks {
   /** The song's name for the title changed or it became (un)modified: show it again. */

@@ -16,8 +16,8 @@
 // flicker, no lost focus); a song's panel sizes come back when it is opened. The focus layout
 // and windows of their own are left alone.
 
-import { UI_SIZES } from "../settings";
-import type { SongInfo } from "../transport";
+import { UI_SIZES } from "../app/settings";
+import type { SongInfo } from "../bridge/transport";
 import type { Dock } from "./dock";
 import { layoutStructure } from "./layout";
 import {

@@ -12,10 +12,10 @@ import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { Icon, instrumentType, dbText, panText } from "../tracks";
 import type { Followed } from "./automated";
-import { Fader, MAX_DB, MIN_DB } from "./fader";
+import { Fader, MAX_DB, MIN_DB } from "../widgets/fader";
 import { AmpPanel } from "./amppanel";
 import { InsertPopover } from "./insertpopover";
-import { Knob } from "./knob";
+import { Knob } from "../widgets/knob";
 import { Meter } from "./meter";
 
 /**

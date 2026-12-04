@@ -11,12 +11,12 @@
 // `model::Switch`).
 
 import { createSignal, For, Show } from "solid-js";
-import { PAPER_NAMES, type PaperName, type StylesheetChange, type StylesheetJson } from "../api";
+import { PAPER_NAMES, type PaperName, type StylesheetChange, type StylesheetJson } from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { editorApi } from "../editor-api";
 import { registerSection } from "../shell/registry";
-import { change, Check, Row, SelectField, TextField, useInspection } from "./edit-sections";
+import { change, Check, Row, SelectField, TextField, useInspection } from "../widgets/edit-sections";
 
 type SwitchKey = "hideTabRhythm" | "hideChordDiagrams" | "hideDynamics" | "hideTempo" | "barNumbers";
 

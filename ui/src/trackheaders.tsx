@@ -18,8 +18,8 @@ import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
-import type { System, TrackInfo } from "./protocol";
-import { onSetting, settingValue } from "./settings";
+import type { System, TrackInfo } from "./bridge/protocol";
+import { onSetting, settingValue } from "./app/settings";
 import { instrumentType } from "./tracks";
 import type { ScoreView } from "./view";
 

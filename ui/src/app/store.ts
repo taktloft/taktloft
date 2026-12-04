@@ -8,8 +8,8 @@
 
 import { createStore, type SetStoreFunction } from "solid-js/store";
 import type { InsertsController } from "../inserts";
-import type { TrackInfo } from "../protocol";
-import type { MixChange, MixState, PlaybackStatus, Transport } from "../transport";
+import type { TrackInfo } from "../bridge/protocol";
+import type { MixChange, MixState, PlaybackStatus, Transport } from "../bridge/transport";
 
 export interface MeterFrame {
   /** Linear peak per track since the last poll (0..; above 1 clips). */

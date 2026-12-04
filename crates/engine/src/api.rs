@@ -8,7 +8,7 @@
 //! The rule: **reads return JSON; every write returns the binary update** of
 //! [`crate::protocol`], which the UI applies like the answer to an edit. IDs travel as text
 //! (`Id::to_string()`, e.g. `"1f3a.2c"`). A value that differs across a selection is the
-//! string `"mixed"`. The shapes are mirrored in `ui/src/api.ts`.
+//! string `"mixed"`. The shapes are mirrored in `ui/src/bridge/api.ts`.
 
 use model::{Duration, Dynamic, Id, NoteValue, Tuplet};
 use serde::{Deserialize, Deserializer};

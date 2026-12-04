@@ -3,12 +3,12 @@
 
 // The transport's display, like a desk's time display: the bar (the one that plays, else the
 // cursor's), and the tempo, time signature and key there. It reads the inspection of the
-// cursor (inspector/edit-sections.tsx), so it costs nothing while typing.
+// cursor (widgets/edit-sections.tsx), so it costs nothing while typing.
 
 import { Show } from "solid-js";
 import type { AppStore } from "./app/store";
 import { m } from "./i18n";
-import { useInspection } from "./inspector/edit-sections";
+import { useInspection } from "./widgets/edit-sections";
 
 const MAJOR = ["C♭", "G♭", "D♭", "A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯"];
 const MINOR = ["A♭", "E♭", "B♭", "F", "C", "G", "D", "A", "E", "B", "F♯", "C♯", "G♯", "D♯", "A♯"];
