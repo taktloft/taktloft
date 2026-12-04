@@ -118,6 +118,14 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
   `whats-new/index.md`: it is generated (`cargo run -p docgen -- write`) and `docgen check`
   fails when it is out of date. A fragment counts as a handbook change for the `Docs:`
   trailer check. `docgen release X.Y.Z` moves the files under that version at release time.
+- **A feature changes the English handbook only** (#407). Don't edit the German pages
+  (`handbook/src/content/docs/de/`) with a feature, and don't ask for German in the `Docs:`
+  trailer: they are brought up to date in one batch before 1.0 (M09, #255). Each German page's
+  `source:` front matter line names the commit of the English page it follows; `docgen check`
+  lists German pages that are missing or behind, with the English commits since (information in
+  `build.sh check`; `--strict` fails on gaps, for release builds). After translating a page,
+  `cargo run -p docgen -- mark <page>` records the new source. The app's messages
+  (`ui/messages/de.json`) are separate: see the last bullet of this section.
 - If a user-facing change really needs no docs, say why in a commit trailer:
   `Docs: none needed (<reason>)`.
 - Never leave the handbook describing old behaviour: when you change behaviour, search the

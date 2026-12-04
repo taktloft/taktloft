@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Das Stylesheet
 description: Papier, Ränder, Systemgröße, Kopf- und Fußzeile und welche Notation die Partitur zeigt; mit dem Song gespeichert, mit deiner eigenen Vorgabe.
+source: 95eae5dd954d
 ---
 
 Jeder Song hat ein **Stylesheet**, wie in Guitar Pro (dort Datei → Stylesheet): wie der Song

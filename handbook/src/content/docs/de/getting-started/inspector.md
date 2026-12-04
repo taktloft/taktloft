@@ -5,6 +5,7 @@ title: Der Bereich Bearbeiten
 description: Der Bereich links mit allem zur Note, zum Takt, zur Spur und zum Song.
 sidebar:
   order: 5
+source: ba7dcbfdbd0c
 ---
 
 Der Bereich **Bearbeiten** (Menü **Ansicht** oder <kbd>F6</kbd>) liegt links neben den Noten, wie in Guitar Pro.

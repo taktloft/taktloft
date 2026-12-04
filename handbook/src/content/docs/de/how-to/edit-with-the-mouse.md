@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Mit der Maus bearbeiten
 description: Klicken, ziehen, doppelklicken und auswählen mit der Maus.
+source: cad1551ceac6
 ---
 
 Maus und [Tastatur](/de/how-to/enter-tab/) bearbeiten denselben Cursor und dieselbe Auswahl.

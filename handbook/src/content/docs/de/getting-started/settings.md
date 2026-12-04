@@ -5,6 +5,7 @@ title: Einstellungen
 description: Sprache, Farbschema und Akzentfarbe wählen, die Größen, Vorgaben für die Wiedergabe und eigene Tastenkürzel.
 sidebar:
   order: 5
+source: 366b580db7e9
 ---
 
 Mit dem Zahnrad am rechten Ende der Titelleiste oder mit <kbd>Strg</kbd>+<kbd>,</kbd> öffnest

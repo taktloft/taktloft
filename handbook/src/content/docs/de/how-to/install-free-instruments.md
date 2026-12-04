@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Kostenlose Instrumente installieren
 description: Surge XT von Taktloft in seinen eigenen Plugin-Ordner laden lassen, andere kostenlose Synthesizer installieren und Schlagzeug-Plugins mit Taktloft nutzen.
+source: 366b580db7e9
 ---
 
 Taktloft spielt Schlagzeug mit dem eigenen Kit und alles andere mit General-MIDI-Klängen. Für

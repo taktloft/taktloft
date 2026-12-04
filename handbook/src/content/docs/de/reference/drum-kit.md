@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Das Schlagzeug
 description: Was das Taktloft Rock Kit spielt, welche Guitar-Pro-Schlagzeugklänge es kennt und wie Abdämpfungen und Ersatzklänge funktionieren.
+source: d1d408386f25
 ---
 
 Schlagzeugspuren spielen das *Taktloft Rock Kit*: ein gesampeltes akustisches Rock-Schlagzeug,

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: "Automation: Lautstärke, Panorama und Tempo im Zeitverlauf"
 description: "Eine Spur einblenden, das Panorama wandern lassen, am Ende langsamer werden: Lautstärke, Panorama und Tempo als Kurven über den Song zeichnen."
+source: 4e4704482f6e
 ---
 
 **Automation** verändert eine Einstellung, während der Song läuft: eine Gitarre, die über vier

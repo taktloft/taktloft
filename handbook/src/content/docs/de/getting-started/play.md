@@ -5,6 +5,7 @@ title: Einen Song abspielen
 description: Einen Song anhören, mit Metronom, Einzähler und langsameren Tempi.
 sidebar:
   order: 3
+source: 34f0148f89ee
 ---
 
 ## Starten und anhalten

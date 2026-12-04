@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Swing und Grooves
 description: Einem Abschnitt einen Swing-Anteil und eine Groove-Vorlage geben, damit er so klingt, wie du ihn willst.
+source: cad1551ceac6
 ---
 
 Geschriebene Achtelnoten sind alle gleich lang, aber eine Band spielt sie kaum so. Ein

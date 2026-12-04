@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Audio exportieren
 description: Den Song, einige Takte oder jede Spur als WAV-, FLAC-, MP3- oder Ogg-Vorbis-Datei speichern.
+source: 79d6aaa87f03
 ---
 
 Taktloft macht aus einem Song eine Audiodatei, die so klingt wie beim Abspielen: mit dem Mixer

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Verschiedene Taktarten pro Spur (Polymeter)
 description: Eine Spur in ihrer eigenen Taktart spielen lassen, während die anderen in der des Songs bleiben.
+source: cad1551ceac6
 ---
 
 Die meisten Songs haben immer nur eine Taktart, die für alle Spuren gilt. Manche nicht: Ein

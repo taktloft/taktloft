@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Speichern und Wiederherstellen
 description: Songs speichern, was Taktloft während der Arbeit festhält und was nach einem Absturz zurückkommt.
+source: 86ba9673574e
 ---
 
 ## Einen Song speichern

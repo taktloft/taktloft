@@ -298,6 +298,17 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
     }
 }
 
+/// The German pages that people translate, as paths relative to the docs folder (starting with
+/// `de/`): all of them but the generated ones, which always follow the code.
+pub fn german_pages(root: &Path, docs: &Path) -> Result<Vec<String>> {
+    let generated: Vec<String> = generated(root)?.into_iter().map(|p| p.path).collect();
+    let mut pages = Vec::new();
+    collect(docs, &docs.join("de"), &mut pages)?;
+    pages.retain(|p| !generated.contains(p));
+    pages.sort();
+    Ok(pages)
+}
+
 /// English pages without a German counterpart, as paths relative to the docs folder.
 pub fn untranslated(docs: &Path) -> Result<Vec<String>> {
     let mut pages = Vec::new();
@@ -310,7 +321,7 @@ pub fn untranslated(docs: &Path) -> Result<Vec<String>> {
         .collect())
 }
 
-fn collect(docs: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
+pub fn collect(docs: &Path, dir: &Path, out: &mut Vec<String>) -> Result<()> {
     for entry in std::fs::read_dir(dir)? {
         let path = entry?.path();
         if path.is_dir() {
