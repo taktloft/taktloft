@@ -22,7 +22,8 @@ Then open `http://127.0.0.1:8317/`. URL parameters: `?bench=1000` runs the keyst
 benchmark after loading, `?ipc` the round-trip benchmark, `?keyboard` the keyboard test (as
 the desktop app's options); results go to the server's output as `report` lines.
 
-The API mirrors the desktop app's Tauri commands with the same binary messages
+Its routes are the commands of the table the desktop app uses too (`workspace::app`, #375),
+with the same binary messages
 (`crates/engine/src/protocol.rs`): `GET /api/atlas`, `GET /api/view?width=W`,
 `GET /api/columns?from=A&to=B`, `POST /api/edit` (the 52-byte command), `POST
 /api/report?kind=K`. It keeps one engine for all browser tabs: edits from one test run are

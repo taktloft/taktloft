@@ -21,9 +21,6 @@ use std::process::ExitCode;
 use std::sync::atomic::AtomicBool;
 
 use downloads::{Answer, Downloads, Progress, Stage};
-use tauri::State;
-
-use crate::AppState;
 
 /// What the command line asks for.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -152,81 +149,4 @@ pub fn run(command: &Command, identifier: &str, explicit: Option<&Path>) -> Exit
             }
         }
     }
-}
-
-/// The offers as JSON (`downloads::Downloads::to_json`), with the plugins' catalog keys.
-fn offers(state: &AppState) -> Result<String, String> {
-    let downloads = state
-        .downloads
-        .get()
-        .ok_or("Taktloft has no plugin folder on this system")?;
-    if downloads.packages().is_empty() {
-        // Nothing offered here (macOS): no plugin scan for it.
-        return Ok(downloads.to_json(false, |_, _| None));
-    }
-    let mut session = state.player.lock().map_err(|e| e.to_string())?;
-    let scanning = session.plugins_scanning();
-    Ok(downloads.to_json(scanning, |package, dir| {
-        session.instrument_key(&package.folder_in(dir), &package.name)
-    }))
-}
-
-/// The free instruments on offer, whether they are installed and how a download goes.
-#[tauri::command(async)]
-pub fn downloads_state(state: State<'_, AppState>) -> Result<String, String> {
-    offers(&state)
-}
-
-/// Starts downloading `id` in the background; once it is installed, the plugins are scanned
-/// again so it can be chosen.
-#[tauri::command(async)]
-pub fn download_start(
-    app: tauri::AppHandle,
-    state: State<'_, AppState>,
-    id: String,
-) -> Result<String, String> {
-    use tauri::Manager as _;
-    let downloads = state.downloads.get().ok_or("no plugin folder")?;
-    downloads.start(&id, move || {
-        if let Ok(mut session) = app.state::<AppState>().player.lock() {
-            session.rescan_plugins();
-        }
-    })?;
-    offers(&state)
-}
-
-#[tauri::command(async)]
-pub fn download_cancel(state: State<'_, AppState>, id: String) -> Result<String, String> {
-    state.downloads.get().ok_or("no plugin folder")?.cancel(&id);
-    offers(&state)
-}
-
-/// Takes a downloaded instrument away and scans the plugins again.
-#[tauri::command(async)]
-pub fn download_remove(state: State<'_, AppState>, id: String) -> Result<String, String> {
-    state
-        .downloads
-        .get()
-        .ok_or("no plugin folder")?
-        .remove(&id)?;
-    if let Ok(mut session) = state.player.lock() {
-        session.rescan_plugins();
-    }
-    offers(&state)
-}
-
-/// What the user answered when asked at start: `ask`, `later` or `never`.
-#[tauri::command(async)]
-pub fn download_answer(
-    state: State<'_, AppState>,
-    id: String,
-    answer: String,
-) -> Result<String, String> {
-    let answer = Answer::parse(&answer).ok_or_else(|| format!("unknown answer {answer:?}"))?;
-    state
-        .downloads
-        .get()
-        .ok_or("no plugin folder")?
-        .answer(&id, answer)?;
-    offers(&state)
 }

@@ -14,11 +14,6 @@ publish.workspace = true
 anyhow.workspace = true
 clap.workspace = true
 downloads.workspace = true
-engine.workspace = true
-io-native.workspace = true
-layout.workspace = true
-model.workspace = true
-player.workspace = true
 serde_json.workspace = true
 workspace.workspace = true
 

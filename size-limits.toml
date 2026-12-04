@@ -31,7 +31,6 @@ paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "han
 # does that and removes entries that are no longer needed; it never raises a cap or adds a
 # file). Don't add entries: split the file along a topic instead (#405).
 [baseline]
-"apps/desktop/src/main.rs" = 87552
 "crates/audio/src/graph.rs" = 51545
 "crates/document/src/codec.rs" = 67097
 "crates/document/src/lib.rs" = 41222
@@ -57,7 +56,6 @@ paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "han
 "docs/adr/0005-guitar-sound.md" = 49921
 "knowledge/gp-file-format.md" = 41904
 "tools/audiocheck/src/main.rs" = 42537
-"tools/devserver/src/main.rs" = 69527
 "ui/scripts/drumgrid.mjs" = 52150
 "ui/src/drumgrid.tsx" = 107101
 "ui/src/inspector/edit-sections.tsx" = 54353

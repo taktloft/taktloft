@@ -26,7 +26,7 @@ top to bottom:
 | Layer | Crates | What it is |
 |---|---|---|
 | host | `taktloft-desktop`, `devserver` | serve the UI: the Tauri app and the browser-test server |
-| composition | `workspace` | the composition root: the open song, save and open, the autosave journal, the song ⇄ player glue |
+| composition | `workspace` | the composition root: the open song, save and open, the autosave journal, the song ⇄ player glue, the UI's command table |
 | core | `engine`, `player` | the application cores: `engine` owns the document and its layout behind the UI's commands; `player` runs the playback compiler and owns the transport, the mixer and the inserts |
 | score | `document`, `io-gp`, `io-native`, `layout`, `playback` | score services: the CRDT store, file formats, engraving, score → performance |
 | sound | `guitar`, `amp`, `synth`, `sampler`, `plugins` | sound sources and effects |
@@ -61,9 +61,11 @@ Temporary ones name the issue that removes them, and the issue removes the excep
 exception that no dependency uses any more fails the check):
 
 - `workspace → document`, `workspace → io-native`: see decision 4; #414.
-- `taktloft-desktop` and `devserver` → `engine`, `player`, `layout`, `io-native`: the hosts
-  skip the composition layer today (#371); #375 gives them one command table and leaves them
-  using what the rules allow.
+
+The hosts skipped the composition layer until #375 (they used `engine`, `player`, `layout`
+and `io-native` directly, #371); since then every UI command is in one table in `workspace`
+(`workspace::app`), which both hosts map their transport onto, and they use only
+`workspace`, `downloads` and their own host crates.
 
 **4. `workspace` uses `document` and `io-native` only through `engine`** (owner,
 2026-12-04, #372). The composition root glues the song to the player and to files; how a

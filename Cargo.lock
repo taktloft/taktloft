@@ -1275,11 +1275,6 @@ dependencies = [
  "anyhow",
  "clap",
  "downloads",
- "engine",
- "io-native",
- "layout",
- "model",
- "player",
  "serde_json",
  "workspace",
 ]
@@ -5632,11 +5627,7 @@ dependencies = [
  "arboard",
  "dirs",
  "downloads",
- "engine",
  "io-native",
- "layout",
- "model",
- "player",
  "serde",
  "serde_json",
  "tauri",
@@ -7294,6 +7285,7 @@ name = "workspace"
 version = "0.0.0"
 dependencies = [
  "document",
+ "downloads",
  "engine",
  "io-native",
  "model",

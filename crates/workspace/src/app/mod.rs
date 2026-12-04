@@ -1,0 +1,491 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The UI's commands, once for both hosts (#375): the desktop app maps Tauri's IPC onto
+//! [`call`], the devserver maps HTTP onto it. A command takes its arguments as a JSON object
+//! (or raw bytes, `Request::body`) and answers with a [`Reply`] or a [`Failure`]; the hosts
+//! turn those into their own answers (an IPC value or error, an HTTP status and body).
+//!
+//! [`App`] holds what the commands work on: the song in front and the other tabs, the player,
+//! the session folder, the recent files, the downloads and the audio export. What only a host
+//! can do (the save dialog, printing measurements) goes through [`Host`].
+
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, OnceLock, PoisonError};
+use std::time::Instant;
+
+use serde_json::{Map, Value};
+
+use crate::{LastSession, RecentFiles, SessionDir, Tabs, Workspace};
+
+mod request;
+mod songs;
+mod sound;
+mod table;
+
+pub use request::{Failure, OpenError, Reply, Request};
+pub use table::{COMMANDS, Command, call, command};
+
+/// The extension of Taktloft's own songs, without the dot (for the hosts' dialogs).
+pub const NATIVE_EXTENSION: &str = io_native::EXTENSION;
+
+/// What only the host can do.
+pub trait Host: Send + Sync {
+    /// Prints a line: measurements and messages (the app also appends them to its report).
+    fn print(&self, line: &str);
+    /// Where to save a song or an audio export: `Ok(None)` if the user cancelled.
+    fn save_path(&self, ask: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure>;
+}
+
+/// What is saved.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SaveKind {
+    Song,
+    Export,
+}
+
+/// A question for [`Host::save_path`].
+#[derive(Debug)]
+pub struct SaveAsk<'a> {
+    pub kind: SaveKind,
+    /// The file name to suggest, without extension.
+    pub suggested: &'a str,
+    /// The name the request already gives (`name`), if any.
+    pub chosen: Option<&'a str>,
+    /// The extension of the file, without the dot.
+    pub extension: &'a str,
+    /// What kind of file it is, for the dialog's filter ("Taktloft", "WAV", ...).
+    pub label: &'a str,
+    /// The folder to start in: the song's own.
+    pub folder: Option<&'a Path>,
+}
+
+/// How the app is set up; the folders the host only knows later have setters on [`App`].
+#[derive(Clone, Debug, Default)]
+pub struct Options {
+    /// The SoundFont for playback (`player::find_soundfont` looks for one without it).
+    pub soundfont: Option<PathBuf>,
+    /// The drum kit (`player::find_kit`).
+    pub kit: Option<PathBuf>,
+    /// The installer's resource folder, where the sounds are looked for too.
+    pub resources: Option<PathBuf>,
+    /// Gets playback of every song opened ready in the background (the desktop app).
+    pub prepare_playback: bool,
+    /// Prints where the time of a play goes and how the audio did (the desktop app).
+    pub measure: bool,
+    /// Plugins to put on every track of the song opened at start (load tests).
+    pub test_inserts: Vec<String>,
+}
+
+/// What was opened at start.
+#[derive(Default)]
+struct StartInfo {
+    name: Option<String>,
+    error: Option<OpenError>,
+}
+
+/// The song in front, once loaded.
+#[derive(Default)]
+struct Front {
+    loaded: bool,
+    song: Option<Workspace>,
+}
+
+/// The state the commands work on. Shared between threads as `Arc<App>`.
+pub struct App {
+    started: Instant,
+    host: Box<dyn Host>,
+    options: Options,
+    /// The SoundFont and kit the player uses (for `check_sounds`).
+    font: Option<PathBuf>,
+    kit: Option<PathBuf>,
+    /// The song in front (the active tab). Commands wait until the host has loaded it.
+    front: Mutex<Front>,
+    loaded: Condvar,
+    /// The other songs of the window. Taken before `front` for anything that changes which
+    /// song is in front; never held with the player.
+    tabs: Mutex<Option<Tabs>>,
+    /// Never taken on the desktop app's main thread (#336): whoever holds it may wait for the
+    /// plugin host thread, which waits for the main thread while it opens or closes a plugin
+    /// window. The hosts run commands that take it on worker threads.
+    player: Mutex<player::Session>,
+    start: Mutex<StartInfo>,
+    recent: OnceLock<RecentFiles>,
+    session: OnceLock<SessionDir>,
+    /// Where the old per-song settings files are (read once for Guitar Pro songs).
+    settings: OnceLock<PathBuf>,
+    /// Free instruments for Taktloft's own plugin folder (#383).
+    downloads: OnceLock<downloads::Downloads>,
+    /// The songs of the last session the start page offers, until they are restored.
+    last: Mutex<LastSession>,
+    /// The audio export running or done last (#157). It holds the player while it renders.
+    export: Mutex<Option<player::export::Job>>,
+    /// Whether music plays, so an edit has to be cued into it.
+    playing: AtomicBool,
+    /// The number of the latest edit; only the latest is cued into the music.
+    latest_edit: AtomicU64,
+    /// The number of the latest song opened; playback is prepared for that one only.
+    latest_open: AtomicU64,
+    /// The audio counters when the music started, to report the load when it stops.
+    play_stats: Mutex<Option<player::StatsSnapshot>>,
+}
+
+/// A lock, also when another thread panicked while holding it.
+fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
+    mutex.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The file name of `path`, for messages and titles.
+pub fn file_name(path: &Path) -> String {
+    path.file_name().map_or_else(
+        || path.display().to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    )
+}
+
+/// What the app holds while there are no songs (the start page): a new song that is no tab
+/// and not in the session.
+fn placeholder() -> Workspace {
+    Workspace::blank("Guitar", None)
+}
+
+/// Makes plugin windows belong to the host's main window (`id`: its native handle), so
+/// Windows keeps them in front of it (#322).
+pub fn set_plugin_window_owner(id: u64) {
+    player::set_plugin_window_owner(Some(player::NativeWindowId(id)));
+}
+
+impl App {
+    /// The app with its player; the SoundFont and the kit start loading in the background.
+    /// No song yet: [`App::start`] opens one.
+    pub fn new(options: Options, host: Box<dyn Host>) -> App {
+        let resources = options.resources.as_deref();
+        let font = player::find_soundfont(options.soundfont.as_deref(), resources);
+        let kit = player::find_kit(options.kit.as_deref(), resources);
+        let mut session = player::Session::new(font.clone(), Default::default());
+        // Loads next to the font; drum tracks play it once it is ready (ADR 0006).
+        session.load_kit(kit.clone());
+        App {
+            started: Instant::now(),
+            host,
+            options,
+            font,
+            kit,
+            front: Mutex::new(Front::default()),
+            loaded: Condvar::new(),
+            tabs: Mutex::new(None),
+            player: Mutex::new(session),
+            start: Mutex::new(StartInfo::default()),
+            recent: OnceLock::new(),
+            session: OnceLock::new(),
+            settings: OnceLock::new(),
+            downloads: OnceLock::new(),
+            last: Mutex::new(LastSession::default()),
+            export: Mutex::new(None),
+            playing: AtomicBool::new(false),
+            latest_edit: AtomicU64::new(0),
+            latest_open: AtomicU64::new(0),
+            play_stats: Mutex::new(None),
+        }
+    }
+
+    pub fn print(&self, line: &str) {
+        self.host.print(line);
+    }
+
+    /// When the app started, for measurements.
+    pub fn started(&self) -> Instant {
+        self.started
+    }
+
+    /// The recent files list. Set once.
+    pub fn set_recent(&self, recent: RecentFiles) {
+        let _ = self.recent.set(recent);
+    }
+
+    /// The session folder (autosave journal, open songs and view). Set once, before `start`.
+    pub fn set_session_dir(&self, dir: SessionDir) {
+        let _ = self.session.set(dir);
+    }
+
+    pub fn session_dir(&self) -> Option<&SessionDir> {
+        self.session.get()
+    }
+
+    /// Where the old per-song settings of Guitar Pro files are. Set once.
+    pub fn set_settings_dir(&self, dir: PathBuf) {
+        let _ = self.settings.set(dir);
+    }
+
+    /// The free instruments on offer. Set once.
+    pub fn set_downloads(&self, downloads: downloads::Downloads) {
+        let _ = self.downloads.set(downloads);
+    }
+
+    /// Where the list of installed plugins is cached.
+    pub fn set_plugin_cache(&self, path: PathBuf) {
+        lock(&self.player).set_plugin_cache(path);
+    }
+
+    /// Taktloft's own plugin folder, scanned besides the standard ones (#383).
+    pub fn set_own_plugin_folder(&self, dir: PathBuf) {
+        lock(&self.player).set_own_plugin_folder(dir);
+    }
+
+    /// Whether `path` is in the recent files list.
+    pub fn is_recent(&self, path: &Path) -> bool {
+        self.recent.get().is_some_and(|r| r.contains(path))
+    }
+
+    /// The files of the finished audio export (none while it runs or if it failed).
+    pub fn export_files(&self) -> Vec<PathBuf> {
+        lock(&self.export)
+            .as_ref()
+            .and_then(player::export::Job::files)
+            .unwrap_or_default()
+    }
+
+    /// Opens the song at start: `file`, else the demo song with `demo`, else nothing (the
+    /// start page, which offers the last session's songs). A file that can't be opened leaves
+    /// the reason for `start_file` and is returned. What the song says about its mixer and
+    /// plugins goes into the player.
+    pub fn start(self: &Arc<Self>, file: Option<&Path>, demo: bool) -> Option<OpenError> {
+        let started = Instant::now();
+        let session = self.session.get();
+        if let Some(dir) = session {
+            *lock(&self.last) = dir.last_session();
+        }
+        let (song, tabs, key, error) = match file {
+            Some(path) => match songs::read_song(path, session) {
+                Ok((song, key)) => {
+                    self.remember(path);
+                    lock(&self.start).name = Some(file_name(path));
+                    let tabs = Tabs::new(&song);
+                    (song, tabs, key, None)
+                }
+                Err(error) => {
+                    self.print(&format!("can't open {}: {}", path.display(), error.detail));
+                    lock(&self.start).error = Some(error.clone());
+                    (placeholder(), Tabs::empty(), None, Some(error))
+                }
+            },
+            None if demo => {
+                let song = Workspace::demo(session);
+                let tabs = Tabs::new(&song);
+                (song, tabs, None, None)
+            }
+            None => (placeholder(), Tabs::empty(), None, None),
+        };
+        let timings = song.open_timings();
+        self.print(&format!(
+            "opened in {:.1} ms (import {:.1} ms, document {:.1} ms), process start + {:.0} ms",
+            started.elapsed().as_secs_f64() * 1000.0,
+            timings.import,
+            timings.document,
+            self.started.elapsed().as_secs_f64() * 1000.0
+        ));
+        *lock(&self.tabs) = Some(tabs);
+        {
+            let mut front = lock(&self.front);
+            front.song = Some(song);
+            front.loaded = true;
+        }
+        self.loaded.notify_all();
+        // What the song says about its mixer and plugins comes back (plugins load in the
+        // background of the first page, not before it).
+        let number = self.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
+        let settings = self.settings.get().cloned();
+        let score = {
+            let mut player = lock(&self.player);
+            let mut front = lock(&self.front);
+            front.song.as_mut().map(|song| {
+                song.open_in_player(&mut player, settings.as_deref(), key);
+                song.engine.document().score().clone()
+            })
+        };
+        if let Some(score) = score {
+            self.prepare_playback(score, number);
+        }
+        error
+    }
+
+    /// The song in front; waits until it has been loaded.
+    fn front(&self) -> MutexGuard<'_, Front> {
+        let mut front = lock(&self.front);
+        while !front.loaded {
+            front = self
+                .loaded
+                .wait(front)
+                .unwrap_or_else(PoisonError::into_inner);
+        }
+        front
+    }
+
+    /// Runs `f` on the song in front with its file side (save, session).
+    fn with_song<T>(&self, f: impl FnOnce(&mut Workspace) -> T) -> Result<T, Failure> {
+        let mut front = self.front();
+        match front.song.as_mut() {
+            Some(song) => Ok(f(song)),
+            None => Err(Failure::Internal("no song".into())),
+        }
+    }
+
+    /// Runs `f` on the engine of the song in front.
+    fn with_engine<T>(&self, f: impl FnOnce(&mut engine::Engine) -> T) -> Result<T, Failure> {
+        self.with_song(|song| f(&mut song.engine))
+    }
+
+    /// A copy of the score of the song in front, so the song stays free while the player
+    /// works with it.
+    fn score(&self) -> Result<model::Score, Failure> {
+        self.with_engine(|engine| engine.document().score().clone())
+    }
+
+    /// Writes what the player changed (mixer, inserts, sounds) into the song, so it is saved
+    /// with it. The player's lock is let go before the song's.
+    fn sync_song(&self) {
+        let Some(changed) = lock(&self.player).take_changed() else {
+            return;
+        };
+        let _ = self.with_song(|song| song.take_player_changes(&changed));
+    }
+
+    /// An undo or redo changed the song's mixer (an amp's settings, #382): the player's amps
+    /// take the song's settings.
+    fn sync_amps(&self) {
+        let score = self.with_engine(|engine| {
+            engine
+                .take_mixer_changed()
+                .then(|| engine.document().score().clone())
+        });
+        if let Ok(Some(score)) = score {
+            lock(&self.player).sync_amps(&score);
+        }
+        self.sync_song();
+    }
+
+    /// Puts `path` at the top of the recent files. Failing to save the list is not worth an
+    /// error message.
+    fn remember(&self, path: &Path) {
+        if let Some(recent) = self.recent.get() {
+            let _ = recent.remember(path);
+        }
+    }
+
+    /// After a write: music that plays is cued again, so the change is heard.
+    fn after_write(self: &Arc<Self>) {
+        if self.playing.load(Ordering::Relaxed) {
+            self.cue_edit(self.latest_edit.fetch_add(1, Ordering::SeqCst) + 1);
+        }
+    }
+
+    /// Cues the song as it is now into the music that plays, on another thread: the edit's
+    /// answer doesn't wait for the compile, and when edits come faster than it runs, only
+    /// the latest is compiled (`number` is this edit's).
+    fn cue_edit(self: &Arc<Self>, number: u64) {
+        let app = Arc::clone(self);
+        std::thread::spawn(move || {
+            let mut player = lock(&app.player);
+            if app.latest_edit.load(Ordering::SeqCst) != number {
+                return;
+            }
+            let Ok(score) = app.score() else {
+                return;
+            };
+            let started = Instant::now();
+            match player.recue(&score) {
+                Ok(true) => app.print(&format!(
+                    "edit cued into the music in {:.1} ms",
+                    started.elapsed().as_secs_f64() * 1000.0
+                )),
+                Ok(false) => {}
+                Err(error) => app.print(&format!("cueing the edit: {error}")),
+            }
+        });
+    }
+
+    /// Before another song comes to the front: playback stops, and what the player holds of
+    /// the song in front (mixer, plugins and their state, sounds) goes into it.
+    fn leave_song(&self) {
+        self.playing.store(false, Ordering::Relaxed);
+        {
+            let mut player = lock(&self.player);
+            player.pause();
+            player.save_settings();
+        }
+        self.sync_song();
+    }
+
+    /// The song now in front goes into the player, and its playback is prepared. The song is
+    /// let go before the player is taken.
+    fn enter_song(self: &Arc<Self>) {
+        let Ok((score, saved)) = self.with_song(|song| song.for_player()) else {
+            return;
+        };
+        lock(&self.player).open_song(&score, saved);
+        let number = self.latest_open.fetch_add(1, Ordering::SeqCst) + 1;
+        self.prepare_playback(score, number);
+    }
+
+    /// Before the host quits: the player's state goes into the song and playback stops.
+    pub fn prepare_quit(&self) {
+        self.sync_song();
+        lock(&self.player).pause();
+    }
+
+    /// When the window is to close: the plugins' state is saved into the songs. Whether any
+    /// song of the window has unsaved changes (then the UI asks first).
+    pub fn closing(&self) -> bool {
+        lock(&self.player).save_settings();
+        self.sync_song();
+        self.any_dirty()
+    }
+
+    /// Whether any song of the window has unsaved changes. Doesn't wait for a song that is
+    /// busy.
+    fn any_dirty(&self) -> bool {
+        let Ok(tabs) = self.tabs.try_lock() else {
+            return false;
+        };
+        let Ok(front) = self.front.try_lock() else {
+            return false;
+        };
+        let Some(active) = front.song.as_ref() else {
+            return false;
+        };
+        let Some(tabs) = tabs.as_ref() else {
+            return active.engine.is_dirty();
+        };
+        let json: Value = serde_json::from_str(&tabs.json(active)).unwrap_or_default();
+        json["songs"]
+            .as_array()
+            .is_some_and(|songs| songs.iter().any(|s| s["dirty"] == true))
+    }
+
+    /// Closes every song as the app quits: the journals go (a new song's stays), the session
+    /// keeps the tabs.
+    pub fn close_all(&self) {
+        let tabs = lock(&self.tabs).take();
+        if let Some(song) = lock(&self.front).song.take() {
+            song.close();
+        }
+        if let Some(tabs) = tabs {
+            tabs.close_all();
+        }
+    }
+
+    /// Opens a song by its path, as the open command does (a file dropped on the window, a
+    /// file given when the app is started again).
+    pub fn open_path(self: &Arc<Self>, path: &Path) -> Result<Reply, Failure> {
+        songs::open_path(self, path)
+    }
+}
+
+/// An object of named arguments, for hosts that build one.
+pub fn args(pairs: impl IntoIterator<Item = (String, Value)>) -> Map<String, Value> {
+    pairs.into_iter().collect()
+}
+
+#[cfg(test)]
+mod tests;

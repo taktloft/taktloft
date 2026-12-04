@@ -34,6 +34,7 @@ use engine::{Engine, JournalEvent, Opened};
 use io_native::journal;
 use serde::{Deserialize, Serialize};
 
+pub mod app;
 mod player_glue;
 mod recent;
 mod tabs;
