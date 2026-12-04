@@ -38,17 +38,17 @@ impl Config {
             let (key, value) = line
                 .split_once('=')
                 .ok_or_else(|| at("expected `key = value`".into()))?;
-            let key = unquote(key.trim()).map_err(&at)?;
+            let key = unquote(key.trim()).map_err(at)?;
             let value = value.trim();
             match section.as_str() {
                 "limits" => {
-                    config.limits.insert(key, parse_int(value).map_err(&at)?);
+                    config.limits.insert(key, parse_int(value).map_err(at)?);
                 }
-                "kinds" => config.kinds.push((key, parse_array(value).map_err(&at)?)),
-                "exempt" if key == "paths" => config.exempt = parse_array(value).map_err(&at)?,
+                "kinds" => config.kinds.push((key, parse_array(value).map_err(at)?)),
+                "exempt" if key == "paths" => config.exempt = parse_array(value).map_err(at)?,
                 "exempt" => return Err(at("[exempt] only has `paths = [...]`".into())),
                 "baseline" => {
-                    config.baseline.insert(key, parse_int(value).map_err(&at)?);
+                    config.baseline.insert(key, parse_int(value).map_err(at)?);
                 }
                 _ => return Err(at("a key before any [section]".into())),
             }

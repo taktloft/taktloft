@@ -27,13 +27,14 @@ import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./widgets/bendeditor";
 import { registerEditInspector, whenIdle } from "./widgets/edit-sections";
 import { registerEditPalette } from "./widgets/edit-tiles";
-import { commandById, resolve } from "./input";
+import { commandById } from "./input";
 import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
 import { installSession } from "./session";
 import { SongTabStrip } from "./songtabs";
 import { decodeAtlas, EditCode, type Id } from "./bridge/protocol";
-import { Renderer } from "./renderer";
+import { scoreRenderer } from "./nowebgl";
+import { benchIpc, benchKeys, startKeyboardTest } from "./bench";
 import { createInsertsController } from "./inserts";
 import { type EditTab, showEditTab } from "./app/edit-tab";
 import {
@@ -296,7 +297,7 @@ installShortcuts(dock, app, {
   toggle: (id) => (id === "settings" && document.body.dataset.landing === "true" ? toggleSettings() : dock.toggle(id)),
 });
 
-const renderer = new Renderer(canvas);
+const renderer = scoreRenderer(canvas, transport);
 const view = new ScoreView(canvas, renderer, transport);
 // Scrollbars over the score and the "Follow playback" button.
 installScoreScrolling(view);
@@ -1312,92 +1313,6 @@ function watchPixelRatio(): void {
 }
 watchPixelRatio();
 
-// ---- The keystroke benchmark (plan §5.1) -------------------------------------------------
-
-/**
- * Types `count` fret numbers into the notes in view, one after another, as key events that go
- * through the same handler as real keys, and waits for each to be on screen.
- */
-async function benchKeys(count: number) {
-  const targets = view.beatsWithNotes();
-  if (targets.length === 0) throw new Error("no notes in view");
-  view.latency.clear();
-  for (let k = 0; k < count; k++) {
-    const target = targets[k % targets.length];
-    view.setCursor(view.cursorOn(view.columns.get(target.column)!, target.beat, target.note.string));
-    const digit = (target.note.fret + 1 + (k % 9)) % 10;
-    window.dispatchEvent(new KeyboardEvent("keydown", { key: String(digit), code: `Digit${digit}` }));
-    await view.enqueue(() => null, 0);
-    await nextFrame();
-  }
-  return {
-    keys: count,
-    transport: transport.name,
-    renderer: renderer.info,
-    userAgent: navigator.userAgent,
-    devicePixelRatio: window.devicePixelRatio,
-    canvas: [canvas.width, canvas.height],
-    frame: view.latency.stats("frame"),
-    drawn: view.latency.stats("drawn"),
-    response: view.latency.stats("response"),
-    draw: view.latency.stats("draw"),
-    engineMicros: view.latency.stats("engine"),
-  };
-}
-
-/** Round trips through the transport for messages of different sizes (columns 0..n). */
-async function benchIpc(rounds = 200) {
-  const result: Record<string, { bytes: number; p50: number; p90: number; p99: number }> = {};
-  for (const count of [0, 1, 4, 16]) {
-    const times: number[] = [];
-    let bytes = 0;
-    for (let k = 0; k < rounds; k++) {
-      const started = performance.now();
-      bytes = (await transport.columns(0, count)).byteLength;
-      times.push(performance.now() - started);
-    }
-    times.sort((a, b) => a - b);
-    const at = (q: number) => times[Math.min(times.length - 1, Math.floor(q * times.length))];
-    result[`columns ${count}`] = { bytes, p50: at(0.5), p90: at(0.9), p99: at(0.99) };
-  }
-  return result;
-}
-
-/**
- * Keyboard test with real keys (ADR 0004): the cursor goes to the first note of a fretted
- * staff, and every key event is reported with what the layout made of it and the fret
- * afterwards. Run the desktop app with --keyboard-test and press keys on the keyboard to test.
- */
-function startKeyboardTest(): void {
-  const first = view.beatsWithNotes()[0];
-  if (!first) return;
-  view.setCursor(view.cursorOn(view.columns.get(first.column)!, first.beat, first.note.string));
-  view.requestDraw();
-  const fret = () => {
-    const found = view.cursorBeat();
-    if (!found || !view.cursor) return null;
-    for (let k = 0; k < found.beat.noteCount; k++) {
-      const note = found.column.notes[found.beat.firstNote + k];
-      if (note.string === view.cursor.string) return note.fret;
-    }
-    return null;
-  };
-  void transport.report("keyboard-ready", { fret: fret(), zoom: view.zoom });
-  window.addEventListener("keydown", (event) => {
-    const action = resolve(event);
-    const record = {
-      key: event.key,
-      code: event.code,
-      ctrl: event.ctrlKey,
-      alt: event.altKey,
-      shift: event.shiftKey,
-      altGraph: event.getModifierState("AltGraph"),
-      action: action?.kind ?? null,
-    };
-    void view.enqueue(() => null, 0).then(() => transport.report("key", { ...record, fret: fret(), zoom: view.zoom }));
-  });
-}
-
 // For test harnesses (Playwright, the desktop app's --bench-keys).
 const harness = {
   view,
@@ -1410,8 +1325,8 @@ const harness = {
   theme: { tokens: themeTokens, contrastChecks, oklchHex },
   /** The settings and the shortcuts (scripts/settings.mjs). */
   settings: { SETTINGS, focusSetting, shortcutCommands, setSetting },
-  benchKeys,
-  benchIpc,
+  benchKeys: (count: number) => benchKeys(view, transport, count),
+  benchIpc: (rounds?: number) => benchIpc(transport, rounds),
   firstPage: 0,
   /** performance.now() when each step of starting finished. */
   marks: {} as Record<string, number>,
@@ -1487,10 +1402,10 @@ async function start(): Promise<void> {
     while (view.allColumnsAt === 0) await new Promise((resolve) => setTimeout(resolve, 20));
     await transport.report("all-columns", { ms: view.allColumnsAt, columns: view.columns.size });
   }
-  if (config.keyboardTest) startKeyboardTest();
-  if (config.benchIpc) await transport.report("ipc", await benchIpc());
+  if (config.keyboardTest) startKeyboardTest(view, transport);
+  if (config.benchIpc) await transport.report("ipc", await benchIpc(transport));
   if (config.benchKeys > 0) {
-    const result = await benchKeys(config.benchKeys);
+    const result = await benchKeys(view, transport, config.benchKeys);
     await transport.report("keys", result);
   }
 }

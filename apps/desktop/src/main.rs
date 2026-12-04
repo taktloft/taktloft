@@ -57,6 +57,7 @@ use workspace::app::{App, Failure, Host, NATIVE_EXTENSION, Reply, Request, SaveA
 use workspace::{RecentFiles, SessionDir};
 
 mod instruments;
+mod software_rendering;
 
 /// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
 /// 5–8).
@@ -418,6 +419,8 @@ fn report(app: AppHandle, state: State<'_, AppState>, kind: String, data: String
 
 fn main() -> ExitCode {
     let options = parse_options();
+    #[cfg(target_os = "linux")]
+    software_rendering::wait_for_previous_instance();
     let context = tauri::generate_context!();
     let identifier = context.config().identifier.clone();
     if let Some(command) = &options.instrument {
@@ -473,7 +476,8 @@ fn main() -> ExitCode {
         quit,
         read_clipboard,
         close_popout,
-        report
+        report,
+        software_rendering::software_rendering
     ]);
     builder
         .plugin(tauri_plugin_dialog::init())
