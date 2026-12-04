@@ -5,6 +5,7 @@ title: Die Bereiche anordnen
 description: Die Bereiche um die Partitur ein- und ausblenden, verschieben und abreißen.
 sidebar:
   order: 4
+source: 86ba9673574e
 ---
 
 Das Fenster von Taktloft hat zwei Ansichten: **Studio**, mit allen Bereichen rund um die Partitur,

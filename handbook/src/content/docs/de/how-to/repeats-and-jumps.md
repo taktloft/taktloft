@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Wiederholungen, Volten und Sprünge
 description: Wiederholungszeichen, erste und zweite Volta, Segno, Coda, Fine, D.C. und D.S.
+source: cad1551ceac6
 ---
 
 Die Form eines Songs legst du pro Takt fest, im

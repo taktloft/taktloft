@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Tabulatur mit der Tastatur eingeben
 description: Noten, Notenwerte, Pausen, Haltebögen, Stimmen und Effekte tippen und Takte hinzufügen.
+source: ba7dcbfdbd0c
 ---
 
 Taktloft arbeitet wie Guitar Pro: Du setzt den Cursor an die Stelle für eine Note und tippst.

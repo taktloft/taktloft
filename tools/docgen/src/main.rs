@@ -5,7 +5,8 @@
 //!
 //! ```text
 //! docgen write                 # rewrite the generated pages (reference, What's new)
-//! docgen check                 # fail if they are out of date; report untranslated pages
+//! docgen check [--strict]      # fail if they are out of date; list German pages missing or behind
+//! docgen mark PAGE...          # German PAGE follows its English page as of now (`source:`)
 //! docgen release X.Y.Z         # move handbook/changes/*.md under a version of What's new
 //! docgen trailers BASE [HEAD]  # fail if a commit changes the app without handbook or Docs: trailer
 //! ```
@@ -22,6 +23,7 @@ use clap::{Parser, Subcommand};
 
 mod pages;
 mod trailers;
+mod translations;
 mod whatsnew;
 
 #[derive(Parser)]
@@ -47,9 +49,20 @@ enum Cmd {
         #[arg(long)]
         date: Option<String>,
     },
-    /// Fail if a generated page is out of date; list handbook pages and app messages without
-    /// a German version.
-    Check,
+    /// Fail if a generated page is out of date. Also list the German handbook pages that are
+    /// missing or behind their English page, and the app messages without a German text.
+    Check {
+        /// Fail on any of those gaps as well (for release builds, plan §18.1 check 6).
+        #[arg(long)]
+        strict: bool,
+    },
+    /// Record that German pages follow their English page as of its last commit: sets their
+    /// `source:` front matter line. Run it after bringing a page up to date.
+    Mark {
+        /// Pages relative to the docs folder, such as how-to/enter-tab.md.
+        #[arg(required = true)]
+        pages: Vec<String>,
+    },
     /// Fail if a commit in BASE..HEAD changes user-facing code, the range changes nothing in
     /// handbook/, and the commit has no `Docs:` trailer.
     Trailers {
@@ -67,13 +80,18 @@ fn main() -> Result<()> {
     let docs = root.join("handbook/src/content/docs");
     match args.command {
         Cmd::Write => write_pages(&root, &docs)?,
+        Cmd::Mark { pages } => {
+            for line in translations::mark(&root, &docs, &pages)? {
+                println!("{line}");
+            }
+        }
         Cmd::Release { version, date } => {
             let date = date.unwrap_or_else(whatsnew::today);
             let moved = whatsnew::release(&root, &version, &date)?;
             println!("{moved} entries moved to {version} ({date})");
             write_pages(&root, &docs)?;
         }
-        Cmd::Check => {
+        Cmd::Check { strict } => {
             let mut stale = Vec::new();
             for page in pages::generated(&root)? {
                 let path = docs.join(&page.path);
@@ -83,11 +101,19 @@ fn main() -> Result<()> {
                     stale.push(page.path);
                 }
             }
+            let mut gaps = 0;
             for page in pages::untranslated(&docs)? {
                 println!("not translated into German yet: {page}");
+                gaps += 1;
+            }
+            let german = pages::german_pages(&root, &docs)?;
+            for (page, gap) in translations::gaps(&root, &docs, &german)? {
+                println!("{}", gap.describe(&page));
+                gaps += 1;
             }
             for message in pages::untranslated_messages(&root.join("ui"))? {
                 println!("app message not translated into German yet: {message}");
+                gaps += 1;
             }
             if !stale.is_empty() {
                 bail!(
@@ -96,6 +122,9 @@ fn main() -> Result<()> {
                 );
             }
             println!("generated pages are up to date");
+            if strict && gaps > 0 {
+                bail!("{gaps} German translation gaps (listed above); `--strict` fails on them");
+            }
         }
         Cmd::Trailers { base, head } => {
             let range = format!("{base}..{head}");

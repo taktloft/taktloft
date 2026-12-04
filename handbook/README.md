@@ -56,7 +56,8 @@ npm run preview   # serves dist/ at http://localhost:4321/
 - `src/content/docs/`: the pages, in Markdown or MDX. The sidebar follows the folders (see
   `astro.config.mjs`).
 - `src/content/docs/de/`: German pages, at the same paths as the English ones. A page that
-  isn't translated yet shows the English text with a "not translated yet" note.
+  isn't translated yet shows the English text with a "not translated yet" note. A feature
+  changes the English pages only; see "German pages" below.
 - `examples/`: example songs the handbook offers. A test checks that each one opens.
 - `changes/`: the entries of the *What's new* page, one file per change (see below).
 
@@ -68,6 +69,26 @@ repository root:
 cargo run -p docgen -- write   # rewrite the generated pages
 cargo run -p docgen -- check   # also part of `./build.sh check` and the nightly CI run: fails if a generated page is out of date
 ```
+
+## German pages: one batch before 1.0
+
+German pages are not edited with each feature (plan §18.1, #407). Each one says which English
+version it was translated from, in a `source:` line in its front matter: the abbreviated commit
+of the English page.
+
+```md
+---
+title: Tabulatur mit der Tastatur eingeben
+source: ba7dcbfdbd0c
+---
+```
+
+`cargo run -p docgen -- check` (part of `./build.sh check`, where it is information only) lists
+the German pages that are missing, have no `source:` or are behind, with the English commits
+since. To bring a page up to date, translate what changed (`git diff <source>..HEAD -- <English
+page>`), commit, then run `cargo run -p docgen -- mark <page>` (for example `how-to/enter-tab.md`)
+to record the new source. `check --strict` fails on any gap; release builds from 1.0 use it. The
+generated reference pages are German too and always current.
 
 ## What's new: one file per change
 

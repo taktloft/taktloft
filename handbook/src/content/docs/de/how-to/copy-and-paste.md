@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Kopieren und Einfügen
 description: Auswählen, kopieren, ausschneiden, überschreibend einfügen, einschieben oder verschmelzen, Inhalte einfügen (Rhythmus, Tonhöhen, Effekte, Dynamik, Schlagzeug-Instrumente, mehrere Spuren, andere Stimmungen), Takte füllen und Takte verdoppeln.
+source: cad1551ceac6
 ---
 
 ## Auswählen

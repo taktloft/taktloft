@@ -5,6 +5,7 @@ title: Suche
 description: Einen Takt, einen Abschnitt, Liedtext, einen Befehl oder eine Einstellung über ihren Namen finden.
 sidebar:
   order: 6
+source: 8cb7bff184d5
 ---
 
 Der Titel des Songs oben im Fenster ist zugleich ein Suchfeld. Klick ihn an oder drück

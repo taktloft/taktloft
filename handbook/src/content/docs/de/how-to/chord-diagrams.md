@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Akkorddiagramme
 description: Einen Akkordnamen über einen Schlag schreiben, auf Wunsch mit einem kleinen Griffbrettdiagramm.
+source: cad1551ceac6
 ---
 
 Ein Schlag kann einen **Akkord** zeigen: seinen Namen (zum Beispiel „Am7“) über dem System und,

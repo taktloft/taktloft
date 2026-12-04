@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Danksagungen und Lizenzen
 description: Die Werke anderer, die mit Taktloft ausgeliefert werden, und ihre Lizenzen.
+source: 79d6aaa87f03
 ---
 
 Taktloft ist freie Software unter der GNU General Public License, Version 3 oder neuer. Die
