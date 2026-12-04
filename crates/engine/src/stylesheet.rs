@@ -4,7 +4,7 @@
 //! The stylesheet in the editor's JSON (issue #145): the inspection's `"stylesheet"` object
 //! has one entry per [`StyleField`], under its key (`"paper": "a4"`, `"marginTop": 15`,
 //! `"barNumbers": true`, …), and a change (`set.stylesheet`) names the fields it sets, with
-//! `null` for "back to the default". The shapes are mirrored in `ui/src/api.ts`.
+//! `null` for "back to the default". The shapes are mirrored in `ui/src/bridge/api.ts`.
 
 use document::Op;
 use model::{StyleField, StyleValue, Stylesheet};

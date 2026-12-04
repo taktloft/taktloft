@@ -10,29 +10,16 @@
 
 import "./automation.css";
 import { createEffect, createMemo, createRoot, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
-import type { Changes } from "../api";
+import type { Changes } from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
-import { whenIdle } from "../inspector/edit-sections";
+import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { dbText, panText } from "../tracks";
-import type { AutomationPointSet, Overview } from "../transport";
-import {
-  type AutomationData,
-  curvePath,
-  type Grid,
-  GRIDS,
-  type Knot,
-  type LaneTarget,
-  type Rat,
-  type Shape,
-  SHAPES,
-  snap,
-  Timeline,
-  toPlace,
-  valueAt,
-} from "./curve";
+import type { AutomationPointSet, Overview } from "../bridge/transport";
+import { curvePath, type Grid, GRIDS, type Knot, SHAPES, snap, Timeline, toPlace, valueAt } from "../widgets/curve";
+import type { AutomationData, LaneTarget, Rat, Shape } from "../bridge/automation";
 
 const ROW_H = 76;
 const PAD = 9;

@@ -8,15 +8,15 @@
 // a note or beat has read it from the engine's inspection, so they show what the selection
 // has (issue #106): pressed, or "mixed" when only some of it has it; a click on a mixed tile
 // gives it to all, a second click takes it from all. The Edit panel's Note and Bar tabs
-// (inspector/note-tab.tsx) and the focus layout's edit bar (shell/focus.tsx) show them.
+// (inspector/note-tab.tsx) and the focus layout's edit bar (focus.tsx) show them.
 
 import { For, type JSX } from "solid-js";
-import type { Changes, DurationJson, Inspection, Tri } from "../api";
+import type { Changes, DurationJson, Inspection, Tri } from "../bridge/api";
 import type { EditorHandle } from "../editor";
 import { editorApi } from "../editor-api";
 import type { IconName } from "../icon";
 import { m } from "../i18n";
-import { useInspection } from "../inspector/edit-sections";
+import { useInspection } from "./edit-sections";
 import { shortcutLabel } from "../shortcuts";
 import { PaletteButton } from "./palette";
 
@@ -341,7 +341,7 @@ const barActions: Item[] = [
 /** The tile groups, by name, for the Note and Bar tabs. */
 export const TILES = { durations, voices, strums, dynamics, effects, moreEffects, pitch, noteActions, pasteMore, shorterLonger, barActions };
 
-/** The few tools the focus layout's edit bar offers (shell/focus.tsx): the common note
+/** The few tools the focus layout's edit bar offers (focus.tsx): the common note
  *  values, dot, triplet, rest and tie, and the techniques a guitarist types most. */
 export function focusItems(): Item[][] {
   const pick = (list: Item[], ids: Array<string | number>) =>

@@ -216,7 +216,7 @@ deleting the last point removes the stored lane). Editing: click adds (snap bar,
 release** (ids kept; Ctrl/Alt fine steps; several selected points move together), Delete
 removes, shape by toolbar or context menu, numeric fields (value, bar, beat) for one point,
 arrows/Tab/Enter/Escape on the keyboard, Ctrl+Z/Y in the panel. The curves are drawn with
-`ui/src/automation/curve.ts`, a copy of `CurveShape::ease`; `ease-fixture.json` holds 32
+`ui/src/widgets/curve.ts`, a copy of `CurveShape::ease`; `ease-fixture.json` holds 32
 values that a Rust test (`engine::automation`) and `scripts/automation.mjs` check against the
 model and the TypeScript. The tempo lane selects, moves and deletes several points at once (decision 14),
 offers Step and Linear, shows quarter notes per minute as its axis and the point's own beat

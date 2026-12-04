@@ -8,7 +8,7 @@
 import { createSignal, For } from "solid-js";
 import { m } from "./i18n";
 import { shortcutLabel } from "./shortcuts";
-import type { SongInfo, SongTabs } from "./transport";
+import type { SongInfo, SongTabs } from "./bridge/transport";
 
 export interface SongTabsProps {
   tabs: () => SongTabs;

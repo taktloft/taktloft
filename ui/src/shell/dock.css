@@ -98,7 +98,7 @@
   background: var(--primary-text);
 }
 
-/* The focus layout (shell/focus.tsx): only the score; floating panels step aside too. */
+/* The focus layout (focus.tsx): only the score; floating panels step aside too. */
 body[data-layout="focus"] .dockview-theme-taktloft .dv-resize-container {
   display: none;
 }

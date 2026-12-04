@@ -126,7 +126,7 @@ the music plays restarts it at the current bar. API: `Session::sounds_json`, `se
 `set_sound_editor`; `sounds`, `set_sound`, `sound_editor` in the desktop app and
 `/api/sounds*` in the devserver.
 
-**The inspector (step 5).** `ui/src/inspector/sound.tsx` replaces the placeholder "Sound"
+**The inspector (step 5).** `ui/src/widgets/sound.tsx` replaces the placeholder "Sound"
 section; handbook how-tos "Choose a sound for a track" and "Install free instruments".
 
 ## Later

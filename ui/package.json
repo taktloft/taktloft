@@ -6,8 +6,8 @@
   "type": "module",
   "scripts": {
     "dev": "npm run i18n && vite",
-    "build": "npm run i18n && tsc --noEmit && vite build",
-    "check": "npm run i18n && tsc --noEmit",
+    "build": "npm run i18n && tsc --noEmit && node scripts/importrules.mjs && vite build",
+    "check": "npm run i18n && tsc --noEmit && node scripts/importrules.mjs",
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",

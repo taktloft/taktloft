@@ -42,13 +42,13 @@
 import "./drumgrid.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, onMount, Show } from "solid-js";
 import { Portal } from "solid-js/web";
-import { type DrumGrid as Grid, type DrumGroupId, DYNAMIC_NAMES, type DynamicName, type Inspection, ProblemError } from "./api";
-import type { EditorApi } from "./editor-api";
-import { problemText } from "./editor";
-import { m } from "./i18n";
-import { Icon } from "./icon";
-import type { PanelDefinition, PanelProps } from "./shell/registry";
-import { whenIdle } from "./inspector/edit-sections";
+import { type DrumGrid as Grid, type DrumGroupId, DYNAMIC_NAMES, type DynamicName, type Inspection, ProblemError } from "../bridge/api";
+import type { EditorApi } from "../editor-api";
+import { problemText } from "../editor";
+import { m } from "../i18n";
+import { Icon } from "../icon";
+import type { PanelDefinition, PanelProps } from "../shell/registry";
+import { whenIdle } from "../widgets/edit-sections";
 
 let api: EditorApi | null = null;
 

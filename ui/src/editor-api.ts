@@ -5,10 +5,10 @@
 // current target (cursor or selection), the engine's inspector data, writes that come back as
 // updates, and a way to run keymap commands. The panels never touch the view directly.
 
-import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, Target } from "./api";
+import type { Changes, DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, Target } from "./bridge/api";
 import type { EditorHandle } from "./editor";
-import { EditCode, idText, parseIdText } from "./protocol";
-import type { AutomationSet, Transport } from "./transport";
+import { EditCode, idText, parseIdText } from "./bridge/protocol";
+import type { AutomationSet, Transport } from "./bridge/transport";
 import type { ScoreView } from "./view";
 
 export interface EditorApi {
