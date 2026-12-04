@@ -1,0 +1,695 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The player's commands: playback, the mixer, plugin inserts, sounds, the free instruments
+//! and the audio export; and the measurements of playback the desktop app prints.
+
+use std::path::Path;
+use std::sync::Arc;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use serde_json::Value;
+
+use super::request::number;
+use super::{App, Failure, Reply, Request, SaveAsk, SaveKind, lock};
+
+type Answer = Result<Reply, Failure>;
+
+/// How long the first sound may take to be reported before it is given up on.
+const FIRST_SOUND_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// Where the time of a play went, for [`App::report_first_sound`].
+struct PlayTimes {
+    /// When the play command arrived.
+    pressed: Instant,
+    /// Copying the score.
+    copied: Duration,
+    /// Waiting for the player, which an opening song may hold (it restores plugins).
+    locked: Duration,
+    /// The player's parts (SoundFont wait, compile, device, instruments, stream, sequences).
+    player: player::PlayTimes,
+    /// When the player had cued the music.
+    returned: Instant,
+    /// Whether the SoundFont was still loading when the command arrived.
+    font_loading: bool,
+}
+
+fn ms(d: Duration) -> f64 {
+    d.as_secs_f64() * 1000.0
+}
+
+impl App {
+    /// Gets playback of the song just opened (`number`, see `latest_open`) ready in the
+    /// background, if the host wants that: the instruments, the mixer and the device's stream
+    /// (paused), so the first play only compiles and cues the music (plan §16, "play → first
+    /// sound"). Waits for the SoundFont without holding the player; gives up when another
+    /// song has been opened since.
+    pub(super) fn prepare_playback(self: &Arc<Self>, score: model::Score, number: u64) {
+        if !self.options.prepare_playback {
+            return;
+        }
+        let app = Arc::clone(self);
+        std::thread::spawn(move || {
+            loop {
+                let mut session = lock(&app.player);
+                if app.latest_open.load(Ordering::SeqCst) != number {
+                    return;
+                }
+                if session.font_loading() {
+                    drop(session);
+                    std::thread::sleep(Duration::from_millis(10));
+                    continue;
+                }
+                let tests = &app.options.test_inserts;
+                if number == 1 && !tests.is_empty() {
+                    let started = Instant::now();
+                    match session.add_test_inserts(&score, tests) {
+                        Ok(0) => {
+                            app.print("test inserts: none added, the song already has inserts")
+                        }
+                        Ok(added) => app.print(&format!(
+                            "test inserts: {added} added ({} on each of {} tracks) in {:.0} ms",
+                            tests.join(" → "),
+                            score.tracks.len(),
+                            ms(started.elapsed())
+                        )),
+                        Err(error) => app.print(&format!("test inserts: {error}")),
+                    }
+                }
+                let started = Instant::now();
+                match session.prepare(&score) {
+                    Ok(()) => app.print(&format!(
+                        "playback prepared in {:.1} ms, process start + {:.0} ms: {}",
+                        ms(started.elapsed()),
+                        ms(app.started.elapsed()),
+                        session.instruments_summary()
+                    )),
+                    Err(error) => app.print(&format!("preparing playback: {error}")),
+                }
+                return;
+            }
+        });
+    }
+
+    /// Prints when the SoundFont has finished loading and how long it took, to tell from the
+    /// report whether a play could have come while it loaded. Doesn't wait for the player
+    /// while something else holds it.
+    pub fn report_font_loaded(self: &Arc<Self>) {
+        let app = Arc::clone(self);
+        std::thread::spawn(move || {
+            loop {
+                std::thread::sleep(Duration::from_millis(10));
+                let mut session = match app.player.try_lock() {
+                    Ok(session) => session,
+                    Err(std::sync::TryLockError::WouldBlock) => continue,
+                    Err(std::sync::TryLockError::Poisoned(_)) => return,
+                };
+                if let Some((took, done)) = session.font_loaded() {
+                    drop(session);
+                    app.print(&format!(
+                        "SoundFont loaded in {:.0} ms, process start + {:.0} ms",
+                        ms(took),
+                        ms(done.duration_since(app.started))
+                    ));
+                    return;
+                }
+                if !session.font_loading() {
+                    return;
+                }
+            }
+        });
+    }
+
+    /// Prints how long it took from the play command until its first block is heard (plan
+    /// §16, "play → first sound"), once the audio thread has played it, and where the time
+    /// went.
+    fn report_first_sound(self: &Arc<Self>, times: PlayTimes) {
+        let app = Arc::clone(self);
+        std::thread::spawn(move || {
+            let since_start = |at: Instant| ms(at.duration_since(app.started));
+            while times.pressed.elapsed() < FIRST_SOUND_TIMEOUT {
+                std::thread::sleep(Duration::from_millis(1));
+                let mut session = lock(&app.player);
+                let Some((heard, latency)) = session.first_sound() else {
+                    continue;
+                };
+                let font = session.font_loaded();
+                drop(session);
+                // `Engine::play` cleared the last play's value, so this is this play's. The
+                // callback may have started a moment before the command came (saturates to 0).
+                let latency = if latency > 0.0 {
+                    format!("{:.1} ms", latency * 1000.0)
+                } else {
+                    "not reported".into()
+                };
+                let p = &times.player;
+                let font = match font {
+                    Some((took, done)) => format!(
+                        "loaded in {:.0} ms, at process start + {:.0} ms",
+                        ms(took),
+                        since_start(done)
+                    ),
+                    None => "not loaded".into(),
+                };
+                app.print(&format!(
+                    "play → first sound {:.1} ms, at process start + {:.0} ms: score copy {:.1}, waiting for the player {:.1}, SoundFont {:.1}, drum kit {:.1}, compile {:.1}, device {:.1}, instruments {:.1}, stream {:.1}, sequences {:.1}, first block {:.1} ms (output latency {latency}); SoundFont {} at the press, {font}",
+                    ms(heard.duration_since(times.pressed)),
+                    since_start(times.pressed),
+                    ms(times.copied),
+                    ms(times.locked),
+                    ms(p.font_wait),
+                    ms(p.kit_wait),
+                    ms(p.compile),
+                    ms(p.device),
+                    ms(p.instruments),
+                    ms(p.stream),
+                    ms(p.sequences),
+                    ms(heard.duration_since(times.returned)),
+                    if times.font_loading {
+                        "still loading"
+                    } else {
+                        "loaded"
+                    },
+                ));
+                return;
+            }
+        });
+    }
+
+    /// Prints how the audio callback did since the music started (load, overruns, late
+    /// callbacks, driver errors), once per play: when it is paused or has ended.
+    fn report_audio(&self, session: &player::Session) {
+        if !self.options.measure {
+            return;
+        }
+        let Some(start) = lock(&self.play_stats).take() else {
+            return;
+        };
+        let Some(now) = session.audio_stats() else {
+            return;
+        };
+        let delta = now.snapshot.since(&start);
+        let h = delta.load_histogram;
+        let errors = if now.errors.is_empty() {
+            "none".to_string()
+        } else {
+            now.errors.join(", ")
+        };
+        self.print(&format!(
+            concat!(
+                "audio while playing: {:.1} s, buffers {}–{} frames at {} Hz; ",
+                "load {:.1} % average; callbacks by load <10% {}, <25% {}, <50% {}, <75% {}, ",
+                "<100% {}, overrun {}; late callbacks {}; driver xruns {}, errors {} ",
+                "(kinds since the device opened: {})"
+            ),
+            delta.frames as f64 / now.sample_rate,
+            delta.min_frames,
+            delta.max_frames,
+            now.sample_rate,
+            delta.average_load_percent(now.sample_rate),
+            h[0],
+            h[1],
+            h[2],
+            h[3],
+            h[4],
+            h[5],
+            delta.late_callbacks,
+            delta.xruns,
+            delta.errors,
+            errors,
+        ));
+    }
+
+    /// Loads the SoundFont and the drum kit the app uses and prints where they came from and
+    /// how long loading took. False if either can't be loaded.
+    pub fn check_sounds(&self) -> bool {
+        let path = |p: &Option<std::path::PathBuf>| {
+            p.as_ref()
+                .map_or_else(|| "none".into(), |p| p.display().to_string())
+        };
+        self.print(&format!("SoundFont: {}", path(&self.font)));
+        let started = Instant::now();
+        let mut ok = true;
+        let mut session = lock(&self.player);
+        match session.wait_for_font() {
+            Ok(()) => self.print(&format!(
+                "loaded in {:.2} s",
+                started.elapsed().as_secs_f64()
+            )),
+            Err(error) => {
+                self.print(&format!("not usable: {error}"));
+                ok = false;
+            }
+        }
+        let kit_path = path(&self.kit);
+        match session.wait_for_kit() {
+            Ok(kit) => {
+                let info = kit.info();
+                self.print(&format!(
+                    "kit: {kit_path}, loaded in {:.2} s, {} regions, {} samples, {:.1} MB decoded",
+                    info.load_time.as_secs_f64(),
+                    info.regions,
+                    info.samples,
+                    info.bytes as f64 / 1e6
+                ));
+                for warning in &info.warnings {
+                    self.print(&format!("kit warning: {warning}"));
+                }
+            }
+            Err(error) => {
+                self.print(&format!("kit: {kit_path}: not usable: {error}"));
+                ok = false;
+            }
+        }
+        ok
+    }
+
+    /// Runs `f` on the player with the song's score, then writes what the player changed into
+    /// the song. Answers with `answer`'s JSON.
+    fn player_change(
+        &self,
+        f: impl FnOnce(&mut player::Session, &model::Score) -> Result<(), String>,
+        answer: impl FnOnce(&mut player::Session, &model::Score) -> String,
+    ) -> Answer {
+        let score = self.score()?;
+        let mut session = lock(&self.player);
+        f(&mut session, &score)?;
+        let json = answer(&mut session, &score);
+        drop(session);
+        self.sync_song();
+        Ok(Reply::JsonText(json))
+    }
+}
+
+/// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
+/// given, else `offset` whole notes into it; `speed`, `metronome`, `countIn`, and
+/// `loopFrom..=loopTo` to loop those bars.
+pub fn play(app: &Arc<App>, request: &Request) -> Answer {
+    let pressed = Instant::now();
+    let bar = request.number("bar").unwrap_or(0.0) as usize;
+    let beat = request.text("beat");
+    // A copy, so the document stays free for edits while the SoundFont may still be loading.
+    let (score, onset) = app.with_engine(|engine| {
+        let onset = beat
+            .as_deref()
+            .and_then(model::Id::parse)
+            .and_then(|beat| engine.beat_onset(bar, beat));
+        (engine.document().score().clone(), onset)
+    })?;
+    let from = player::PlayFrom {
+        bar,
+        offset: onset.or_else(|| request.number("offset")).unwrap_or(0.0),
+        occurrence: None,
+    };
+    let copied = pressed.elapsed();
+    let settings = player::settings_from(|name| request.number(name));
+    let locking = Instant::now();
+    let mut session = lock(&app.player);
+    let locked = locking.elapsed();
+    let font_loading = session.font_loading();
+    session
+        .play(&score, from, &settings)
+        .map_err(Failure::Internal)?;
+    let times = PlayTimes {
+        pressed,
+        copied,
+        locked,
+        player: session.play_times(),
+        returned: Instant::now(),
+        font_loading,
+    };
+    let stats = session.audio_stats().map(|s| s.snapshot);
+    drop(session);
+    *lock(&app.play_stats) = stats;
+    app.playing.store(true, Ordering::Relaxed);
+    if app.options.measure {
+        app.report_first_sound(times);
+    }
+    Ok(Reply::Empty)
+}
+
+pub fn pause(app: &Arc<App>, _: &Request) -> Answer {
+    app.playing.store(false, Ordering::Relaxed);
+    let mut session = lock(&app.player);
+    app.report_audio(&session);
+    session.pause();
+    drop(session);
+    // Pausing asks the plugins for their state again.
+    app.sync_song();
+    Ok(Reply::Empty)
+}
+
+/// Where playback is, as JSON (`player::status_json`), with the peak levels since the last
+/// call while playing. Asked on every frame while playing.
+pub fn playback(app: &Arc<App>, _: &Request) -> Answer {
+    let mut session = lock(&app.player);
+    let status = session.status();
+    if status == player::Status::Stopped {
+        app.playing.store(false, Ordering::Relaxed);
+        app.report_audio(&session);
+    }
+    let meters = session.meters();
+    drop(session);
+    Ok(Reply::JsonText(app.with_engine(|engine| {
+        player::status_json(
+            status,
+            |bar, offset| engine.playhead_x(bar, offset),
+            meters.as_ref(),
+        )
+    })?))
+}
+
+/// The beat of voice `voice` of staff `staff` (text ID) that plays `offset` whole notes into
+/// master bar `bar`: its text ID, or `null` (`Engine::beat_at`).
+pub fn beat_at(app: &Arc<App>, request: &Request) -> Answer {
+    let Some(staff) = request.text("staff").as_deref().and_then(model::Id::parse) else {
+        return Ok(Reply::Value(Value::Null));
+    };
+    let beat = app.with_engine(|engine| {
+        engine.beat_at(
+            request.number("bar").unwrap_or(0.0) as usize,
+            request.number("offset").unwrap_or(0.0),
+            staff,
+            request.number("voice").unwrap_or(0.0) as u8,
+        )
+    })?;
+    Ok(Reply::Value(
+        beat.map_or(Value::Null, |id| Value::String(id.to_string())),
+    ))
+}
+
+/// The mixer of the open song as JSON (`player::MixState::to_json`): decibels, pan, mute,
+/// solo per track and the master.
+pub fn mixer(app: &Arc<App>, _: &Request) -> Answer {
+    let score = app.score()?;
+    Ok(Reply::JsonText(lock(&app.player).mixer(&score).to_json()))
+}
+
+/// Changes the mixer, heard at once while playing: `track` and any of `volume` (dB), `pan`,
+/// `mute`, `solo`; `master` and `metronome` (dB) need no track. Answers with the mixer.
+pub fn set_mixer(app: &Arc<App>, request: &Request) -> Answer {
+    let (track, update) = player::update_from(|name| request.number(name));
+    app.player_change(
+        |session, score| {
+            session.set_mixer(score, track, &update);
+            Ok(())
+        },
+        |session, score| session.mixer(score).to_json(),
+    )
+}
+
+/// The installed plugins that can be inserts as JSON (`player::Catalog::to_json`); the first
+/// call starts scanning in the background if there is no cache.
+pub fn plugins(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(lock(&app.player).plugins_json()))
+}
+
+/// Scans for plugins again, in the background.
+pub fn rescan_plugins(app: &Arc<App>, _: &Request) -> Answer {
+    lock(&app.player).rescan_plugins();
+    Ok(Reply::Empty)
+}
+
+/// The plugin inserts of the open song as JSON (`player::Session::inserts_json`).
+pub fn inserts(app: &Arc<App>, _: &Request) -> Answer {
+    let score = app.score()?;
+    Ok(Reply::JsonText(lock(&app.player).inserts_json(&score)))
+}
+
+/// Puts the plugin with catalog key `plugin` (`builtin:amp`: the built-in amp) on `track`
+/// (none or `master`: the master) at `index` (default: the end), heard at once while playing.
+/// Loading takes as long as the plugin needs. Answers with the inserts.
+pub fn insert_add(app: &Arc<App>, request: &Request) -> Answer {
+    let track = request.number("track").map(|t| t as usize);
+    let index = request.number("index").map(|i| i as usize);
+    let plugin = request.text("plugin").unwrap_or_default();
+    app.player_change(
+        |session, score| session.add_insert(score, track, index, &plugin).map(|_| ()),
+        |session, score| session.inserts_json(score),
+    )
+}
+
+/// Changes insert `id` (`action`: `remove`, `move` to `to`, `bypass` to `on`, `editor`
+/// opening or closing its window with `on` or `open`, `amp`: see [`amp_change`]). Answers
+/// with the inserts.
+pub fn insert_change(app: &Arc<App>, request: &Request) -> Answer {
+    let id = request.number("id").unwrap_or(0.0) as u64;
+    let action = request.text("action").unwrap_or_default();
+    if action == "amp" {
+        return amp_change(app, request, id);
+    }
+    let on = request
+        .flag("on")
+        .or_else(|| request.flag("open"))
+        .unwrap_or(true);
+    let to = request.number("to").unwrap_or(0.0) as usize;
+    app.player_change(
+        |session, _| {
+            let found = || "no such insert".to_string();
+            match action.as_str() {
+                "remove" => session.remove_insert(id).then_some(()).ok_or_else(found),
+                "move" => session.move_insert(id, to).then_some(()).ok_or_else(found),
+                "bypass" => session
+                    .set_insert_bypass(id, on)
+                    .then_some(())
+                    .ok_or_else(found),
+                "editor" => session.set_insert_editor(id, on),
+                _ => Err("unknown action".into()),
+            }
+        },
+        |session, score| session.inserts_json(score),
+    )
+}
+
+/// Sets the built-in amp `id` (#382): another `preset` (with its own knobs unless knobs come
+/// too) and knobs by name (`gain`, `volume`, `bass`, `middle`, `treble`; in `knobs` or at the
+/// top). Heard at once. With `commit` (the default) it is one undo step of the song; without,
+/// a preview while a knob is dragged.
+fn amp_change(app: &Arc<App>, request: &Request, id: u64) -> Answer {
+    let preset = request.text("preset");
+    let commit = request.flag("commit").unwrap_or(true);
+    let score = app.score()?;
+    let mut session = lock(&app.player);
+    let settings = session
+        .amp(id)
+        .ok_or("no such amp")?
+        .changed(preset.as_deref(), |name| {
+            request
+                .grouped("knobs", name)
+                .and_then(number)
+                .map(|v| v as f32)
+        })?;
+    if commit {
+        // The song holds the amp as it was (before any preview), so the step has something
+        // to take back.
+        session.end_amp_preview(id);
+        session.save_settings();
+        drop(session);
+        app.sync_song();
+        session = lock(&app.player);
+    }
+    let (track, ordinal) = session.set_amp(id, settings, commit)?;
+    let json = session.inserts_json(&score);
+    drop(session);
+    if commit {
+        let channel = if track == player::MASTER {
+            Some(None)
+        } else {
+            score.tracks.get(track).map(|t| Some(t.id))
+        };
+        if let Some(channel) = channel {
+            app.with_engine(|engine| engine.set_amp(channel, ordinal, settings.to_spec()))?
+                .map_err(|e| Failure::Invalid(e.to_string()))?;
+        }
+        app.sync_song();
+    }
+    Ok(Reply::JsonText(json))
+}
+
+/// What each track of the open song plays on, and the instruments and the kit that are there
+/// to choose from, as JSON (`player::Session::sounds_json`).
+pub fn sounds(app: &Arc<App>, _: &Request) -> Answer {
+    let score = app.score()?;
+    Ok(Reply::JsonText(lock(&app.player).sounds_json(&score)))
+}
+
+/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar` (the DI guitar; the old
+/// `guitar-clean` is read as it), `kit` or `plugin` with the catalog key `plugin`). Loading a
+/// plugin takes as long as the plugin needs; if the music plays it goes on from the current
+/// bar. Answers with the sounds.
+pub fn set_sound(app: &Arc<App>, request: &Request) -> Answer {
+    let track = request.number("track").unwrap_or(0.0) as usize;
+    let kind = request.text("kind").unwrap_or_else(|| "auto".into());
+    let choice = player::SoundChoice::parse(&kind, request.text("plugin").as_deref())
+        .ok_or_else(|| Failure::Invalid(format!("unknown sound {kind:?}")))?;
+    app.player_change(
+        |session, score| session.set_track_sound(score, track, choice),
+        |session, score| session.sounds_json(score),
+    )
+}
+
+/// Opens or closes (`open`) the window of the instrument plugin of `track`. Answers with the
+/// sounds.
+pub fn sound_editor(app: &Arc<App>, request: &Request) -> Answer {
+    let track = request.number("track").unwrap_or(0.0) as usize;
+    let open = request.flag("open").unwrap_or(false);
+    app.player_change(
+        |session, _| session.set_sound_editor(track, open),
+        |session, score| session.sounds_json(score),
+    )
+}
+
+/// Loads the song's instrument plugins that weren't installed when it opened (after a
+/// download, #383). Answers with the sounds.
+pub fn restore_sounds(app: &Arc<App>, _: &Request) -> Answer {
+    app.player_change(
+        |session, score| {
+            session.restore_missing_sounds(score);
+            Ok(())
+        },
+        |session, score| session.sounds_json(score),
+    )
+}
+
+// ---- Free instruments (#383) ----------------------------------------------------------------
+
+fn downloads(app: &App) -> Result<&downloads::Downloads, Failure> {
+    app.downloads
+        .get()
+        .ok_or_else(|| Failure::Invalid("Taktloft has no plugin folder on this system".into()))
+}
+
+/// The free instruments on offer, whether they are installed and how a download goes, as
+/// JSON (`downloads::Downloads::to_json`), with the plugins' catalog keys.
+pub fn downloads_state(app: &Arc<App>, _: &Request) -> Answer {
+    let downloads = downloads(app)?;
+    if downloads.packages().is_empty() || downloads.is_fake() {
+        // Nothing to look up (nothing offered here, or a fake download, which installs no
+        // plugin): no plugin scan for it.
+        return Ok(Reply::JsonText(downloads.to_json(false, |_, _| None)));
+    }
+    let mut session = lock(&app.player);
+    let scanning = session.plugins_scanning();
+    Ok(Reply::JsonText(
+        downloads.to_json(scanning, |package, dir| {
+            session.instrument_key(&package.folder_in(dir), &package.name)
+        }),
+    ))
+}
+
+/// Starts downloading `id` in the background; once it is installed, the plugins are scanned
+/// again so it can be chosen. Answers with the offers.
+pub fn download_start(app: &Arc<App>, request: &Request) -> Answer {
+    let id = request.text("id").unwrap_or_default();
+    let rescan = Arc::clone(app);
+    downloads(app)?.start(&id, move || lock(&rescan.player).rescan_plugins())?;
+    downloads_state(app, request)
+}
+
+pub fn download_cancel(app: &Arc<App>, request: &Request) -> Answer {
+    downloads(app)?.cancel(&request.text("id").unwrap_or_default());
+    downloads_state(app, request)
+}
+
+/// Takes a downloaded instrument away and scans the plugins again.
+pub fn download_remove(app: &Arc<App>, request: &Request) -> Answer {
+    downloads(app)?.remove(&request.text("id").unwrap_or_default())?;
+    lock(&app.player).rescan_plugins();
+    downloads_state(app, request)
+}
+
+/// What the user answered when asked at start: `answer` is `ask`, `later` or `never`.
+pub fn download_answer(app: &Arc<App>, request: &Request) -> Answer {
+    let answer = request.text("answer").unwrap_or_default();
+    let parsed = downloads::Answer::parse(&answer)
+        .ok_or_else(|| Failure::Invalid(format!("unknown answer {answer:?}")))?;
+    downloads(app)?.answer(&request.text("id").unwrap_or_default(), parsed)?;
+    downloads_state(app, request)
+}
+
+// ---- Audio export (#157) --------------------------------------------------------------------
+
+/// Starts an audio export of the open song (the parameters of `player::export::request_from`,
+/// in `options` or at the top, and `name`, the file name to suggest). Asks the host where to
+/// save it first; answers `"cancelled"` if the user didn't say, else `"started"`. The export
+/// renders on a thread of its own, with the player: `export_status` says how it goes,
+/// `export_cancel` stops it. The music stops.
+pub fn export_audio(app: &Arc<App>, request: &Request) -> Answer {
+    if lock(&app.export)
+        .as_ref()
+        .is_some_and(player::export::Job::is_running)
+    {
+        return Err(Failure::Busy("an export is running".into()));
+    }
+    let option = |name: &str| match request.grouped("options", name)? {
+        Value::String(text) => Some(text.clone()),
+        other => Some(other.to_string()),
+    };
+    let (export, file_options, metronome_name) = player::export::request_from(option)?;
+    let (score, file) = app.with_song(|song| {
+        (
+            song.engine.document().score().clone(),
+            song.file().map(Path::to_path_buf),
+        )
+    })?;
+    let extension = file_options.format.extension();
+    let name = option("name");
+    let suggested = name
+        .as_deref()
+        .map(str::trim)
+        .filter(|n| !n.is_empty())
+        .unwrap_or("song");
+    let label = file_options.format.label();
+    let ask = SaveAsk {
+        kind: SaveKind::Export,
+        suggested,
+        chosen: name.as_deref(),
+        extension,
+        label,
+        folder: file.as_deref().and_then(Path::parent),
+    };
+    let Some(path) = app.host.save_path(&ask)? else {
+        return Ok(Reply::Value(Value::String("cancelled".into())));
+    };
+    let target = player::export::Target {
+        path: path.with_extension(extension),
+        options: file_options,
+        metronome_name,
+    };
+    let job = player::export::Job::new();
+    *lock(&app.export) = Some(job.clone());
+    app.playing.store(false, Ordering::Relaxed);
+    let app = Arc::clone(app);
+    std::thread::spawn(move || {
+        let started = Instant::now();
+        let outcome = lock(&app.player).export_audio(&score, &export, &target, &job.progress);
+        match &outcome {
+            Ok(files) => app.print(&format!(
+                "export: {} file(s) in {:.2} s",
+                files.len(),
+                started.elapsed().as_secs_f64()
+            )),
+            Err(e) => app.print(&format!("export: {e}")),
+        }
+        job.finish(outcome);
+    });
+    Ok(Reply::Value(Value::String("started".into())))
+}
+
+/// How the audio export goes, as JSON (`player::export::Job::status_json`; `{"state":"idle"}`
+/// when none has run).
+pub fn export_status(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(lock(&app.export).as_ref().map_or_else(
+        || player::export::IDLE_JSON.to_string(),
+        player::export::Job::status_json,
+    )))
+}
+
+/// Cancels the audio export; its files are removed.
+pub fn export_cancel(app: &Arc<App>, _: &Request) -> Answer {
+    if let Some(job) = lock(&app.export).as_ref() {
+        job.cancel();
+    }
+    Ok(Reply::Empty)
+}

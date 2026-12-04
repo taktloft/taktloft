@@ -5,8 +5,9 @@
 //! browser: for Playwright tests and measurements in Chromium, the engine of WebView2 on
 //! Windows (spike S2, ADR 0004). The desktop app does the same through Tauri's IPC.
 //!
-//! The API mirrors the app's commands; messages are the engine's binary formats
-//! (`engine::protocol`):
+//! Every route is a command of the table both hosts share (`workspace::app::COMMANDS`, #375):
+//! the query's parameters and the body are its arguments, its answer the response. Messages
+//! are the engine's binary formats (`engine::protocol`):
 //!
 //! ```text
 //! GET  /api/atlas                  glyph atlas
@@ -143,18 +144,18 @@
 //! `--soundfont` (or where `player::find_soundfont` looks).
 //!
 //! Plain HTTP/1.1 with keep-alive on the standard library: one thread per connection, the
-//! engine behind a mutex. Only for local testing; it binds to 127.0.0.1.
+//! song behind a mutex (`workspace::app::App`). Only for local testing; it binds to 127.0.0.1.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::path::{Path, PathBuf};
-use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
-use std::sync::{Arc, Mutex};
-use std::time::Instant;
+use std::sync::Arc;
 
-use anyhow::{Context, Result};
+use anyhow::Result;
 use clap::Parser;
-use workspace::{Error as SaveError, LastSession, RecentFiles, SessionDir, Tabs, Workspace};
+use serde_json::{Map, Value};
+use workspace::app::{App, Failure, Host, Options, Reply, Request, SaveAsk, SaveKind};
+use workspace::{RecentFiles, SessionDir};
 
 #[derive(Parser)]
 #[command(about = "Serves the UI and the engine over HTTP for browser tests")]
@@ -204,138 +205,117 @@ struct Args {
     save_dir: Option<PathBuf>,
 }
 
-/// What the server knows besides the song.
-struct Shared {
-    session: Option<SessionDir>,
-    /// Free instruments for Taktloft's own plugin folder.
-    downloads: downloads::Downloads,
-    settings_dir: Option<PathBuf>,
+/// What only the devserver does: no save dialog (songs go to `--save-dir` under the name the
+/// request gives, exports to its `export` folder), and lines go to stdout.
+struct DevHost {
     save_dir: PathBuf,
-    /// What happened at start, for `/api/start`.
-    start: Mutex<StartInfo>,
-    /// The songs of the window apart from the one in front (`engine`). Taken before the song
-    /// for anything that changes which song is in front.
-    tabs: Mutex<Tabs>,
-    /// The songs of the last session the start page offers, until they are restored.
-    last: Mutex<LastSession>,
-    /// The songs opened or saved last (in the session folder; none without one).
-    recent: Option<RecentFiles>,
-    /// The audio export running or done last.
-    export: Mutex<Option<player::export::Job>>,
 }
 
-#[derive(Default)]
-struct StartInfo {
-    name: Option<String>,
-    /// A problem opening the file given at start (JSON), or why it wasn't opened.
-    error: Option<String>,
-    restored: bool,
-    /// How many songs came back with unsaved changes.
-    restored_songs: usize,
-    missing: Vec<String>,
-}
+impl Host for DevHost {
+    fn print(&self, line: &str) {
+        println!("{line}");
+    }
 
-/// What edits and playback tell each other: whether music plays (so an edit has to be cued
-/// into it), and the number of the latest edit (so only the latest is cued).
-#[derive(Default)]
-struct Cueing {
-    playing: AtomicBool,
-    latest: AtomicU64,
+    fn save_path(&self, ask: &SaveAsk<'_>) -> Result<Option<PathBuf>, Failure> {
+        match ask.kind {
+            SaveKind::Song => {
+                let Some(name) = ask.chosen else {
+                    // The browser has no save dialog: the UI asks for a name and tries again.
+                    let stem: String = ask
+                        .suggested
+                        .chars()
+                        .map(|c| {
+                            if c.is_alphanumeric() || c == ' ' {
+                                c
+                            } else {
+                                '-'
+                            }
+                        })
+                        .collect();
+                    let stem = stem.trim();
+                    let stem = if stem.is_empty() { "song" } else { stem };
+                    return Err(Failure::NeedsName(format!("{stem}.{}", ask.extension)));
+                };
+                let name = Path::new(name)
+                    .file_name()
+                    .ok_or_else(|| Failure::Invalid("no file name".into()))?;
+                let _ = std::fs::create_dir_all(&self.save_dir);
+                Ok(Some(workspace::native_path(&self.save_dir.join(name))))
+            }
+            SaveKind::Export => {
+                let name: String = ask
+                    .chosen
+                    .unwrap_or_default()
+                    .chars()
+                    .filter(|c| !matches!(c, '/' | '\\' | ':' | '\0'))
+                    .collect();
+                let name = match name.trim() {
+                    "" => "song",
+                    name => name,
+                };
+                let dir = self.save_dir.join("export");
+                std::fs::create_dir_all(&dir).map_err(|e| Failure::Internal(e.to_string()))?;
+                Ok(Some(dir.join(format!("{name}.{}", ask.extension))))
+            }
+        }
+    }
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
-    let started = Instant::now();
     let session_dir = args.session_dir.clone().map(SessionDir::new);
-    let mut start_info = StartInfo::default();
-    // Nothing comes back on its own: the start page offers the last session's songs.
-    let last = session_dir
-        .as_ref()
-        .map(SessionDir::last_session)
-        .unwrap_or_default();
-    let recent = session_dir
-        .as_ref()
-        .map(|dir| RecentFiles::new(dir.path().join("recent.json")));
-    let (mut workspace, tabs) = match &args.file {
-        Some(path) => {
-            let path = path.canonicalize().unwrap_or_else(|_| path.clone());
-            start_info.name = Some(file_name(&path));
-            let bytes =
-                std::fs::read(&path).with_context(|| format!("reading {}", path.display()))?;
-            let opened = Workspace::open(&bytes, &path, session_dir.as_ref())?;
-            if let Some(recent) = &recent {
-                let _ = recent.remember(&path);
-            }
-            let tabs = Tabs::new(&opened);
-            (opened, tabs)
-        }
-        None if args.demo => {
-            let demo = Workspace::demo(session_dir.as_ref());
-            let tabs = Tabs::new(&demo);
-            (demo, tabs)
-        }
-        None => (placeholder(), Tabs::empty()),
+    let save_dir = args.save_dir.clone().unwrap_or_else(|| {
+        session_dir
+            .as_ref()
+            .map_or_else(std::env::temp_dir, |d| d.path().join("saved"))
+    });
+    let options = Options {
+        soundfont: args.soundfont.clone(),
+        kit: args.kit.clone(),
+        ..Options::default()
     };
-    let timings = workspace.open_timings();
-    println!(
-        "opened in {:.1} ms (import {:.1} ms, document {:.1} ms)",
-        started.elapsed().as_secs_f64() * 1000.0,
-        timings.import,
-        timings.document
-    );
-    let font = player::find_soundfont(args.soundfont.as_deref(), None);
-    let mut session = player::Session::new(font, Default::default());
-    session.load_kit(player::find_kit(args.kit.as_deref(), None));
+    let app = Arc::new(App::new(
+        options,
+        Box::new(DevHost {
+            save_dir: save_dir.clone(),
+        }),
+    ));
     if let Some(cache) = &args.plugin_cache {
-        session.set_plugin_cache(cache.clone());
+        app.set_plugin_cache(cache.clone());
+    }
+    if let Some(dir) = &args.settings_dir {
+        app.set_settings_dir(dir.clone());
     }
     // "Don't ask again" is kept in the session folder (nowhere without one).
     let answers = session_dir.as_ref().map(|d| d.path().join("downloads.tsv"));
-    let downloads = match (&args.plugin_dir, args.fake_downloads) {
+    app.set_downloads(match (&args.plugin_dir, args.fake_downloads) {
         (dir, true) => downloads::Downloads::fake(
             dir.clone()
                 .unwrap_or_else(|| std::env::temp_dir().join("taktloft-fake-plugins")),
             answers,
         ),
         (Some(dir), false) => {
-            session.set_own_plugin_folder(dir.clone());
+            app.set_own_plugin_folder(dir.clone());
             downloads::Downloads::new(dir.clone(), answers)
         }
         (None, false) => downloads::Downloads::none(),
-    };
-    workspace.open_in_player(&mut session, args.settings_dir.as_deref(), None);
-    let engine = Arc::new(Mutex::new(workspace));
-    let session = Arc::new(Mutex::new(session));
-    let cueing = Arc::new(Cueing::default());
-    let atlas: Arc<Vec<u8>> = Arc::new(layout::glyphs::atlas_package());
-    let save_dir = args.save_dir.clone().unwrap_or_else(|| {
-        session_dir
-            .as_ref()
-            .map_or_else(std::env::temp_dir, |d| d.path().join("saved"))
     });
-    let shared = Arc::new(Shared {
-        session: session_dir,
-        downloads,
-        settings_dir: args.settings_dir.clone(),
-        save_dir,
-        start: Mutex::new(start_info),
-        tabs: Mutex::new(tabs),
-        last: Mutex::new(last),
-        recent,
-        export: Mutex::new(None),
-    });
+    if let Some(dir) = session_dir {
+        // The songs opened or saved last are kept in the session folder (none without one).
+        app.set_recent(RecentFiles::new(dir.path().join("recent.json")));
+        app.set_session_dir(dir);
+    }
+    if let Some(error) = app.start(args.file.as_deref(), args.demo) {
+        anyhow::bail!("{}: {}", error.name, error.detail);
+    }
     let listener = TcpListener::bind(("127.0.0.1", args.port))?;
     println!("serving http://127.0.0.1:{}/", args.port);
     for stream in listener.incoming() {
         let stream = stream?;
-        let engine = Arc::clone(&engine);
-        let session = Arc::clone(&session);
-        let atlas = Arc::clone(&atlas);
+        let app = Arc::clone(&app);
         let ui = args.ui.clone();
-        let shared = Arc::clone(&shared);
-        let cueing = Arc::clone(&cueing);
         std::thread::spawn(move || {
-            if let Err(error) = serve(stream, &engine, &session, &cueing, &atlas, &ui, &shared) {
+            if let Err(error) = serve(stream, &app, &ui) {
                 eprintln!("connection: {error:#}");
             }
         });
@@ -343,16 +323,176 @@ fn main() -> Result<()> {
     Ok(())
 }
 
+/// The routes onto the command table: method, path, command. A path that ends in `/` takes
+/// the rest of the path as the argument `action` (`/api/inserts/bypass`); the first route
+/// that matches wins.
+const ROUTES: &[(&str, &str, &str)] = &[
+    ("GET", "/api/atlas", "atlas"),
+    ("GET", "/api/view", "view"),
+    ("GET", "/api/columns", "columns"),
+    ("POST", "/api/tracks", "tracks"),
+    ("GET", "/api/start", "start_file"),
+    ("GET", "/api/last-session", "last_session"),
+    ("GET", "/api/recent", "recent_files"),
+    ("POST", "/api/recent/forget", "forget_recent"),
+    ("POST", "/api/open", "open_bytes"),
+    ("POST", "/api/open-recent", "open_path"),
+    ("GET", "/api/songs", "songs"),
+    ("POST", "/api/songs/new", "new_song"),
+    ("POST", "/api/songs/demo", "demo_song"),
+    ("POST", "/api/songs/restore", "restore_session"),
+    ("POST", "/api/songs/switch", "switch_song"),
+    ("POST", "/api/songs/close", "close_song"),
+    ("POST", "/api/songs/move", "move_song"),
+    ("GET", "/api/song", "song_info"),
+    ("POST", "/api/save", "save"),
+    ("GET", "/api/session", "session_state"),
+    ("POST", "/api/view-state", "set_view_state"),
+    ("POST", "/api/edit", "edit"),
+    ("POST", "/api/copy", "copy"),
+    ("GET", "/api/editor-info", "editor_info"),
+    ("GET", "/api/lyrics", "lyrics_text"),
+    ("POST", "/api/inspect", "inspect"),
+    ("POST", "/api/inspect/set", "inspect_set"),
+    ("POST", "/api/drums", "drum_grid"),
+    ("POST", "/api/drums/set", "drum_grid_set"),
+    ("POST", "/api/drums/write", "drum_grid_write"),
+    ("GET", "/api/automation", "automation"),
+    ("POST", "/api/automation/set", "automation_set"),
+    ("GET", "/api/overview", "overview"),
+    ("GET", "/api/sections", "sections"),
+    ("POST", "/api/play", "play"),
+    ("POST", "/api/pause", "pause"),
+    ("GET", "/api/beat-at", "beat_at"),
+    ("GET", "/api/playback", "playback"),
+    ("GET", "/api/mixer", "mixer"),
+    ("POST", "/api/mixer", "set_mixer"),
+    ("GET", "/api/plugins", "plugins"),
+    ("POST", "/api/plugins/scan", "rescan_plugins"),
+    ("GET", "/api/inserts", "inserts"),
+    ("POST", "/api/inserts/add", "insert_add"),
+    ("POST", "/api/inserts/", "insert_change"),
+    ("GET", "/api/sounds", "sounds"),
+    ("POST", "/api/sounds/set", "set_sound"),
+    ("POST", "/api/sounds/editor", "sound_editor"),
+    ("POST", "/api/sounds/restore", "restore_sounds"),
+    ("GET", "/api/downloads", "downloads_state"),
+    ("POST", "/api/downloads/start", "download_start"),
+    ("POST", "/api/downloads/cancel", "download_cancel"),
+    ("POST", "/api/downloads/remove", "download_remove"),
+    ("POST", "/api/downloads/answer", "download_answer"),
+    ("POST", "/api/export", "export_audio"),
+    ("GET", "/api/export/status", "export_status"),
+    ("POST", "/api/export/cancel", "export_cancel"),
+];
+
+/// The command for a request, with the argument the path gives (`action`), if any.
+fn route(method: &str, path: &str) -> Option<(&'static str, Option<String>)> {
+    ROUTES.iter().find_map(|&(m, p, command)| {
+        if m != method {
+            return None;
+        }
+        if p.ends_with('/') {
+            let rest = path.strip_prefix(p)?;
+            (!rest.is_empty() && !rest.contains('/')).then(|| (command, Some(rest.to_string())))
+        } else {
+            (p == path).then_some((command, None))
+        }
+    })
+}
+
+/// An HTTP answer: status, content type, body, and the file name for `X-Taktloft-Name`.
+struct Answer {
+    status: u16,
+    content_type: &'static str,
+    body: Vec<u8>,
+    name: Option<String>,
+}
+
+impl From<(u16, &'static str, Vec<u8>)> for Answer {
+    fn from((status, content_type, body): (u16, &'static str, Vec<u8>)) -> Answer {
+        Answer {
+            status,
+            content_type,
+            body,
+            name: None,
+        }
+    }
+}
+
+/// Answers one request: a command of the table, one of the devserver's own (the export's
+/// files, the UI's reports) or a file of the UI.
+fn answer(app: &Arc<App>, ui: &Path, method: &str, target: &str, body: &[u8]) -> Answer {
+    let (path, query) = target.split_once('?').unwrap_or((target, ""));
+    let mut args: Map<String, Value> = query
+        .split('&')
+        .filter_map(|pair| pair.split_once('='))
+        .map(|(key, value)| (key.to_string(), Value::String(percent_decode(value))))
+        .collect();
+    match (method, path) {
+        ("GET", "/api/export/file") => {
+            let files = app.export_files();
+            let file = args
+                .get("n")
+                .and_then(|n| n.as_str()?.parse::<usize>().ok())
+                .and_then(|n| files.get(n));
+            return match file.map(|f| (f, std::fs::read(f))) {
+                Some((path, Ok(bytes))) => Answer {
+                    name: Some(workspace::app::file_name(path)),
+                    ..(200, "application/octet-stream", bytes).into()
+                },
+                _ => (404, "text/plain", b"no such file".to_vec()).into(),
+            };
+        }
+        ("POST", "/api/report") => {
+            let kind = query.strip_prefix("kind=").unwrap_or("report");
+            println!("report {kind} {}", String::from_utf8_lossy(body));
+            return (204, "text/plain", Vec::new()).into();
+        }
+        _ => {}
+    }
+    let Some((command, action)) = route(method, path) else {
+        return match (method, static_file(ui, path)) {
+            ("GET", Some((content_type, bytes))) => (200, content_type, bytes).into(),
+            ("GET", None) => (404, "text/plain", b"not found".to_vec()).into(),
+            _ => (405, "text/plain", Vec::new()).into(),
+        };
+    };
+    if let Some(action) = action {
+        args.insert("action".into(), Value::String(action));
+    }
+    // The browser can't name a file: only those of the recent list can be opened by path.
+    if command == "open_path"
+        && !args
+            .get("path")
+            .and_then(Value::as_str)
+            .is_some_and(|p| app.is_recent(Path::new(p)))
+    {
+        return (404, "text/plain", b"not a recent song".to_vec()).into();
+    }
+    let result = workspace::app::call(app, command, &Request::new(&args, body));
+    match (command, result) {
+        // The saved file is the answer, so a browser can download it too.
+        ("save", Ok(Reply::Value(saved))) => {
+            let path = PathBuf::from(saved["path"].as_str().unwrap_or_default());
+            match std::fs::read(&path) {
+                Ok(bytes) => Answer {
+                    name: Some(workspace::app::file_name(&path)),
+                    ..(200, "application/octet-stream", bytes).into()
+                },
+                Err(error) => Failure::Save(error.to_string()).http().into(),
+            }
+        }
+        ("beat_at", Ok(Reply::Value(beat))) => Reply::Value(serde_json::json!({ "beat": beat }))
+            .http()
+            .into(),
+        (_, Ok(reply)) => reply.http().into(),
+        (_, Err(failure)) => failure.http().into(),
+    }
+}
+
 /// Answers requests on one connection until the browser closes it.
-fn serve(
-    stream: TcpStream,
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-    atlas: &[u8],
-    ui: &Path,
-    shared: &Shared,
-) -> Result<()> {
+fn serve(stream: TcpStream, app: &Arc<App>, ui: &Path) -> Result<()> {
     stream.set_nodelay(true)?;
     let mut reader = BufReader::new(stream.try_clone()?);
     let mut writer = stream;
@@ -380,1153 +520,21 @@ fn serve(
         }
         let mut body = vec![0u8; length];
         reader.read_exact(&mut body)?;
-
-        let (path, query) = target.split_once('?').unwrap_or((&target, ""));
-        let param = |name: &str| -> Option<f64> {
-            query
-                .split('&')
-                .filter_map(|pair| pair.split_once('='))
-                .find(|(key, _)| *key == name)
-                .and_then(|(_, value)| value.parse().ok())
-        };
-        let text_param = |name: &str| -> Option<&str> {
-            query
-                .split('&')
-                .filter_map(|pair| pair.split_once('='))
-                .find(|(key, _)| *key == name)
-                .map(|(_, value)| value)
-        };
-        let (status, content_type, response) = match (method.as_str(), path) {
-            ("GET", "/api/atlas") => (200, "application/octet-stream", atlas.to_vec()),
-            ("GET", "/api/start") => {
-                let start = shared.start.lock().unwrap();
-                let json = format!(
-                    r#"{{"name":{},"error":{},"restored":{},"restored_songs":{},"missing":[{}]}}"#,
-                    start.name.as_deref().map_or("null".into(), json_string),
-                    start.error.as_deref().unwrap_or("null"),
-                    start.restored,
-                    start.restored_songs,
-                    start
-                        .missing
-                        .iter()
-                        .map(|m| json_string(m))
-                        .collect::<Vec<_>>()
-                        .join(",")
-                );
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/open") => {
-                let name = text_param("name").map(percent_decode).unwrap_or_default();
-                open_song(engine, session, cueing, shared, &name, &body)
-            }
-            ("GET", "/api/last-session") => {
-                let songs = match &shared.session {
-                    Some(dir) => shared.last.lock().unwrap().json(dir),
-                    None => serde_json::Value::Array(Vec::new()),
-                };
-                let json = serde_json::json!({ "songs": songs }).to_string();
-                (200, "application/json", json.into_bytes())
-            }
-            ("GET", "/api/recent") => (200, "application/json", recent_json(shared)),
-            ("POST", "/api/recent/forget") => {
-                let path = text_param("path").map(percent_decode).unwrap_or_default();
-                if let Some(recent) = &shared.recent {
-                    let _ = recent.forget(Path::new(&path));
-                }
-                (200, "application/json", recent_json(shared))
-            }
-            ("POST", "/api/open-recent") => {
-                let path = text_param("path").map(percent_decode).unwrap_or_default();
-                open_recent(engine, session, cueing, shared, Path::new(&path))
-            }
-            // Tabs: the songs of the window
-            ("GET", "/api/songs") => {
-                let tabs = shared.tabs.lock().unwrap();
-                let json = tabs.json(&engine.lock().unwrap());
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", p) if p.starts_with("/api/songs/") => {
-                let id = text_param("id").map(percent_decode).unwrap_or_default();
-                let track = text_param("track")
-                    .map(percent_decode)
-                    .unwrap_or_else(|| "Guitar".into());
-                let discard = param("discard") == Some(1.0);
-                let to = param("to").map(|t| t as usize);
-                // A new song: the user's default stylesheet (JSON) in the body, if any.
-                let stylesheet = String::from_utf8_lossy(&body).into_owned();
-                let stylesheet = (!stylesheet.trim().is_empty()).then_some(stylesheet.as_str());
-                song_tab(
-                    engine,
-                    session,
-                    cueing,
-                    shared,
-                    &p["/api/songs/".len()..],
-                    (&id, &track, discard, to, stylesheet),
-                )
-            }
-            ("GET", "/api/song") => (
-                200,
-                "application/json",
-                engine.lock().unwrap().info_json().into_bytes(),
-            ),
-            ("POST", "/api/save") => save_song(engine, session, shared, text_param("name")),
-            ("GET", "/api/session") => {
-                let engine = engine.lock().unwrap();
-                let view = engine
-                    .view_state()
-                    .map_or("null".to_string(), |v| v.to_string());
-                let json = format!(r#"{{"song":{},"view":{view}}}"#, engine.info_json());
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/view-state") => {
-                match serde_json::from_slice::<serde_json::Value>(&body) {
-                    Ok(view) => {
-                        engine.lock().unwrap().set_view(view);
-                        (204, "text/plain", Vec::new())
-                    }
-                    Err(error) => (400, "text/plain", error.to_string().into_bytes()),
-                }
-            }
-            ("POST", "/api/tracks") => {
-                let width = param("width").unwrap_or(200.0) as f32;
-                let tracks = text_param("tracks").map(|list| {
-                    list.split(',')
-                        .filter_map(|t| t.parse().ok())
-                        .collect::<Vec<usize>>()
-                });
-                let mode = if param("page") == Some(1.0) {
-                    engine::ViewMode::Page
-                } else {
-                    engine::ViewMode::Horizontal
-                };
-                let mut engine = engine.lock().unwrap();
-                engine.show_tracks(tracks);
-                (200, "application/octet-stream", engine.view(width, mode))
-            }
-            ("GET", "/api/view") => {
-                let width = param("width").unwrap_or(200.0) as f32;
-                let mode = if param("page") == Some(1.0) {
-                    engine::ViewMode::Page
-                } else {
-                    engine::ViewMode::Horizontal
-                };
-                let message = match param("keep") {
-                    Some(generation) => {
-                        engine
-                            .lock()
-                            .unwrap()
-                            .resume(generation as u32, width, mode)
-                    }
-                    None => engine.lock().unwrap().view(width, mode),
-                };
-                (200, "application/octet-stream", message)
-            }
-            ("GET", "/api/columns") => {
-                let from = param("from").unwrap_or(0.0) as usize;
-                let to = param("to").unwrap_or(0.0) as usize;
-                let message = engine.lock().unwrap().columns(from..to);
-                (200, "application/octet-stream", message)
-            }
-            ("POST", "/api/edit") => {
-                // The song is let go before the amps are synced (that takes it again).
-                let edited = engine.lock().unwrap().edit(&body);
-                edit_answer(engine, session, cueing, edited)
-            }
-            // Editing (M2)
-            ("POST", "/api/copy") => match engine.lock().unwrap().copy(&body) {
-                Ok(json) => (200, "application/json", json.into_bytes()),
-                Err(error) => (400, "text/plain", error.to_string().into_bytes()),
-            },
-            ("GET", "/api/editor-info") => {
-                (200, "application/json", engine::editor_info().into_bytes())
-            }
-            ("GET", "/api/lyrics") => (
-                200,
-                "application/json",
-                engine.lock().unwrap().lyrics_text().into_bytes(),
-            ),
-            ("POST", "/api/inspect") => json_answer(
-                engine
-                    .lock()
-                    .unwrap()
-                    .inspect(&String::from_utf8_lossy(&body)),
-            ),
-            ("POST", "/api/inspect/set") => {
-                let result = engine
-                    .lock()
-                    .unwrap()
-                    .inspect_set(&String::from_utf8_lossy(&body));
-                write_answer(result, engine, session, cueing)
-            }
-            ("POST", "/api/drums") => json_answer(
-                engine
-                    .lock()
-                    .unwrap()
-                    .drum_grid(&String::from_utf8_lossy(&body)),
-            ),
-            ("POST", "/api/drums/set") => {
-                let result = engine
-                    .lock()
-                    .unwrap()
-                    .drum_grid_set(&String::from_utf8_lossy(&body));
-                write_answer(result, engine, session, cueing)
-            }
-            ("POST", "/api/drums/write") => {
-                let result = engine
-                    .lock()
-                    .unwrap()
-                    .drum_grid_write(&String::from_utf8_lossy(&body));
-                write_answer(result, engine, session, cueing)
-            }
-            ("GET", "/api/automation") => (
-                200,
-                "application/json",
-                engine.lock().unwrap().automation().into_bytes(),
-            ),
-            ("POST", "/api/automation/set") => {
-                let result = engine
-                    .lock()
-                    .unwrap()
-                    .automation_set(&String::from_utf8_lossy(&body));
-                write_answer(result, engine, session, cueing)
-            }
-            ("GET", "/api/overview") => (
-                200,
-                "application/json",
-                engine.lock().unwrap().overview().into_bytes(),
-            ),
-            ("GET", "/api/sections") => (
-                200,
-                "application/json",
-                engine.lock().unwrap().sections().into_bytes(),
-            ),
-            ("POST", "/api/play") => {
-                let bar = param("bar").unwrap_or(0.0) as usize;
-                let settings = player::settings_from(param);
-                let (score, onset) = {
-                    let engine = engine.lock().unwrap();
-                    let onset = text_param("beat")
-                        .and_then(model::Id::parse)
-                        .and_then(|beat| engine.engine.beat_onset(bar, beat));
-                    (engine.document().score().clone(), onset)
-                };
-                let from = player::PlayFrom {
-                    bar,
-                    offset: onset.or_else(|| param("offset")).unwrap_or(0.0),
-                    occurrence: None,
-                };
-                match session.lock().unwrap().play(&score, from, &settings) {
-                    Ok(()) => {
-                        cueing.playing.store(true, Ordering::Relaxed);
-                        (204, "text/plain", Vec::new())
-                    }
-                    Err(error) => (500, "text/plain", error.into_bytes()),
-                }
-            }
-            ("GET", "/api/mixer") => {
-                let engine = engine.lock().unwrap();
-                let json = session
-                    .lock()
-                    .unwrap()
-                    .mixer(engine.document().score())
-                    .to_json();
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/mixer") => {
-                let (track, update) = player::update_from(param);
-                let engine = engine.lock().unwrap();
-                let score = engine.document().score();
-                let mut session = session.lock().unwrap();
-                session.set_mixer(score, track, &update);
-                let json = session.mixer(score).to_json();
-                (200, "application/json", json.into_bytes())
-            }
-            ("GET", "/api/plugins") => {
-                let json = session.lock().unwrap().plugins_json();
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/plugins/scan") => {
-                session.lock().unwrap().rescan_plugins();
-                (204, "text/plain", Vec::new())
-            }
-            ("GET", "/api/inserts") => {
-                let engine = engine.lock().unwrap();
-                let json = session
-                    .lock()
-                    .unwrap()
-                    .inserts_json(engine.document().score());
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/inserts/amp") => {
-                let id = param("id").map(|v| v as u64).unwrap_or(0);
-                let preset = text_param("preset").map(percent_decode);
-                let commit = param("commit").is_none_or(|v| v != 0.0);
-                match amp_change(engine, session, id, preset.as_deref(), &param, commit) {
-                    Ok(json) => (200, "application/json", json.into_bytes()),
-                    Err(message) => (400, "text/plain", message.into_bytes()),
-                }
-            }
-            ("POST", p) if p.starts_with("/api/inserts/") => {
-                let id = param("id").map(|v| v as u64).unwrap_or(0);
-                let engine = engine.lock().unwrap();
-                let score = engine.document().score();
-                let mut session = session.lock().unwrap();
-                let result: Result<(), String> = match &p["/api/inserts/".len()..] {
-                    "add" => {
-                        let track = match text_param("track") {
-                            Some("master") => None,
-                            _ => Some(param("track").unwrap_or(0.0) as usize),
-                        };
-                        let key = text_param("plugin").map(percent_decode).unwrap_or_default();
-                        session
-                            .add_insert(score, track, param("index").map(|i| i as usize), &key)
-                            .map(|_| ())
-                    }
-                    "remove" => session
-                        .remove_insert(id)
-                        .then_some(())
-                        .ok_or_else(|| "no such insert".to_string()),
-                    "move" => session
-                        .move_insert(id, param("to").unwrap_or(0.0) as usize)
-                        .then_some(())
-                        .ok_or_else(|| "no such insert".to_string()),
-                    "bypass" => session
-                        .set_insert_bypass(id, param("on").is_some_and(|v| v != 0.0))
-                        .then_some(())
-                        .ok_or_else(|| "no such insert".to_string()),
-                    "editor" => {
-                        session.set_insert_editor(id, param("open").is_some_and(|v| v != 0.0))
-                    }
-                    _ => Err("unknown request".to_string()),
-                };
-                match result {
-                    Ok(()) => {
-                        let json = session.inserts_json(score);
-                        (200, "application/json", json.into_bytes())
-                    }
-                    Err(message) => (400, "text/plain", message.into_bytes()),
-                }
-            }
-            // Sounds and instruments (M2)
-            ("GET", "/api/sounds") => {
-                let engine = engine.lock().unwrap();
-                let json = session
-                    .lock()
-                    .unwrap()
-                    .sounds_json(engine.document().score());
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", p) if p.starts_with("/api/sounds/") => {
-                let track = param("track").unwrap_or(0.0) as usize;
-                let engine = engine.lock().unwrap();
-                let score = engine.document().score();
-                let mut session = session.lock().unwrap();
-                let result: Result<(), String> = match &p["/api/sounds/".len()..] {
-                    "set" => {
-                        let kind = text_param("kind").unwrap_or("auto");
-                        let key = text_param("plugin").map(percent_decode);
-                        match player::SoundChoice::parse(kind, key.as_deref()) {
-                            Some(choice) => session.set_track_sound(score, track, choice),
-                            None => Err(format!("unknown sound {kind:?}")),
-                        }
-                    }
-                    "editor" => {
-                        session.set_sound_editor(track, param("open").is_some_and(|v| v != 0.0))
-                    }
-                    "restore" => {
-                        session.restore_missing_sounds(score);
-                        Ok(())
-                    }
-                    _ => Err("unknown request".to_string()),
-                };
-                match result {
-                    Ok(()) => {
-                        let json = session.sounds_json(score);
-                        (200, "application/json", json.into_bytes())
-                    }
-                    Err(message) => (400, "text/plain", message.into_bytes()),
-                }
-            }
-            ("GET", "/api/downloads") => {
-                let json = downloads_json(&shared.downloads, session);
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", p) if p.starts_with("/api/downloads/") => {
-                let downloads = &shared.downloads;
-                let id = text_param("id").map(percent_decode).unwrap_or_default();
-                let result = match &p["/api/downloads/".len()..] {
-                    "start" => {
-                        let session = Arc::clone(session);
-                        downloads.start(&id, move || session.lock().unwrap().rescan_plugins())
-                    }
-                    "cancel" => {
-                        downloads.cancel(&id);
-                        Ok(())
-                    }
-                    "remove" => downloads.remove(&id).map(|()| {
-                        session.lock().unwrap().rescan_plugins();
-                    }),
-                    "answer" => match text_param("answer").and_then(downloads::Answer::parse) {
-                        Some(answer) => downloads.answer(&id, answer),
-                        None => Err("unknown answer".to_string()),
-                    },
-                    _ => Err("unknown request".to_string()),
-                };
-                match result {
-                    Ok(()) => {
-                        let json = downloads_json(downloads, session);
-                        (200, "application/json", json.into_bytes())
-                    }
-                    Err(message) => (400, "text/plain", message.into_bytes()),
-                }
-            }
-            ("GET", "/api/beat-at") => {
-                let beat = text_param("staff")
-                    .and_then(model::Id::parse)
-                    .and_then(|staff| {
-                        engine.lock().unwrap().engine.beat_at(
-                            param("bar").unwrap_or(0.0) as usize,
-                            param("offset").unwrap_or(0.0),
-                            staff,
-                            param("voice").unwrap_or(0.0) as u8,
-                        )
-                    });
-                let json = match beat {
-                    Some(id) => format!("{{\"beat\":\"{id}\"}}"),
-                    None => "{\"beat\":null}".to_string(),
-                };
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/export") => {
-                let decoded = |name: &str| text_param(name).map(percent_decode);
-                start_export(engine, session, cueing, shared, decoded)
-            }
-            ("GET", "/api/export/status") => {
-                let json = shared.export.lock().unwrap().as_ref().map_or_else(
-                    || player::export::IDLE_JSON.to_string(),
-                    |j| j.status_json(),
-                );
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/export/cancel") => {
-                if let Some(job) = shared.export.lock().unwrap().as_ref() {
-                    job.cancel();
-                }
-                (204, "text/plain", Vec::new())
-            }
-            ("GET", "/api/export/file") => {
-                let files = shared
-                    .export
-                    .lock()
-                    .unwrap()
-                    .as_ref()
-                    .and_then(player::export::Job::files)
-                    .unwrap_or_default();
-                let file = param("n").and_then(|n| files.get(n as usize));
-                match file.map(|f| (f, std::fs::read(f))) {
-                    Some((path, Ok(bytes))) => {
-                        SAVED_NAME.with(|n| *n.borrow_mut() = Some(file_name(path)));
-                        (200, "application/octet-stream", bytes)
-                    }
-                    _ => (404, "text/plain", b"no such file".to_vec()),
-                }
-            }
-            ("POST", "/api/pause") => {
-                cueing.playing.store(false, Ordering::Relaxed);
-                session.lock().unwrap().pause();
-                (204, "text/plain", Vec::new())
-            }
-            ("GET", "/api/playback") => {
-                let (status, meters) = {
-                    let mut session = session.lock().unwrap();
-                    (session.status(), session.meters())
-                };
-                if status == player::Status::Stopped {
-                    cueing.playing.store(false, Ordering::Relaxed);
-                }
-                let engine = engine.lock().unwrap();
-                let json = player::status_json(
-                    status,
-                    |bar, offset| engine.playhead_x(bar, offset),
-                    meters.as_ref(),
-                );
-                (200, "application/json", json.into_bytes())
-            }
-            ("POST", "/api/report") => {
-                let kind = query.strip_prefix("kind=").unwrap_or("report");
-                println!("report {kind} {}", String::from_utf8_lossy(&body));
-                (204, "text/plain", Vec::new())
-            }
-            ("GET", _) => match static_file(ui, path) {
-                Some((content_type, bytes)) => (200, content_type, bytes),
-                None => (404, "text/plain", b"not found".to_vec()),
-            },
-            _ => (405, "text/plain", Vec::new()),
-        };
-        // Anything that can change the mixer, the inserts or the sounds writes them into the
-        // song, so they are saved with it.
-        if method == "POST"
-            && (path == "/api/mixer"
-                || path == "/api/pause"
-                || path.starts_with("/api/inserts/")
-                || path.starts_with("/api/sounds/"))
-        {
-            sync_song(engine, session);
-        }
-        let saved_name = SAVED_NAME
-            .with(|n| n.borrow_mut().take())
-            .map_or_else(String::new, |n| {
-                format!("X-Taktloft-Name: {}\r\n", percent_encode(&n))
-            });
+        let answer = answer(app, ui, &method, &target, &body);
+        let name = answer.name.map_or_else(String::new, |n| {
+            format!("X-Taktloft-Name: {}\r\n", percent_encode(&n))
+        });
         let head = format!(
-            "HTTP/1.1 {status} {}\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n{saved_name}Cache-Control: no-store\r\nConnection: keep-alive\r\n\r\n",
-            if status < 300 { "OK" } else { "Error" },
-            response.len()
+            "HTTP/1.1 {} {}\r\nContent-Type: {}\r\nContent-Length: {}\r\n{name}Cache-Control: no-store\r\nConnection: keep-alive\r\n\r\n",
+            answer.status,
+            if answer.status < 300 { "OK" } else { "Error" },
+            answer.content_type,
+            answer.body.len()
         );
         writer.write_all(head.as_bytes())?;
-        writer.write_all(&response)?;
+        writer.write_all(&answer.body)?;
         writer.flush()?;
     }
-}
-
-// ---- Audio export (#157) ------------------------------------------------------------------
-
-/// `/api/export`: starts the export on a thread of its own, which holds the player while it
-/// renders.
-fn start_export(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Cueing,
-    shared: &Shared,
-    param: impl Fn(&str) -> Option<String>,
-) -> (u16, &'static str, Vec<u8>) {
-    let mut export = shared.export.lock().unwrap();
-    if export.as_ref().is_some_and(player::export::Job::is_running) {
-        return (409, "text/plain", b"an export is running".to_vec());
-    }
-    let (request, options, metronome_name) = match player::export::request_from(&param) {
-        Ok(parsed) => parsed,
-        Err(error) => return (400, "text/plain", error.into_bytes()),
-    };
-    let name: String = param("name")
-        .unwrap_or_default()
-        .chars()
-        .filter(|c| !matches!(c, '/' | '\\' | ':' | '\0'))
-        .collect();
-    let name = if name.trim().is_empty() {
-        "song".to_string()
-    } else {
-        name.trim().to_string()
-    };
-    let dir = shared.save_dir.join("export");
-    if let Err(error) = std::fs::create_dir_all(&dir) {
-        return (500, "text/plain", error.to_string().into_bytes());
-    }
-    let target = player::export::Target {
-        path: dir.join(format!("{name}.{}", options.format.extension())),
-        options,
-        metronome_name,
-    };
-    let score = engine.lock().unwrap().document().score().clone();
-    let job = player::export::Job::new();
-    *export = Some(job.clone());
-    cueing.playing.store(false, Ordering::Relaxed);
-    let session = Arc::clone(session);
-    std::thread::spawn(move || {
-        let outcome =
-            session
-                .lock()
-                .unwrap()
-                .export_audio(&score, &request, &target, &job.progress);
-        job.finish(outcome);
-    });
-    (202, "text/plain", Vec::new())
-}
-
-// ---- Songs: open, save, and the player's settings in the song ----------------------------------
-
-fn file_name(path: &Path) -> String {
-    path.file_name().map_or_else(
-        || path.display().to_string(),
-        |n| n.to_string_lossy().into_owned(),
-    )
-}
-
-/// The answer to an edit: after an undo or redo the amps take the song's settings, and a
-/// song that plays hears the edit.
-fn edit_answer(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-    edited: Result<Vec<u8>, engine::Error>,
-) -> Answer {
-    match edited {
-        Ok(message) => {
-            sync_amps(engine, session);
-            if cueing.playing.load(Ordering::Relaxed) {
-                cue_edit(engine, session, cueing);
-            }
-            (200, "application/octet-stream", message)
-        }
-        Err(error) => (400, "text/plain", error.to_string().into_bytes()),
-    }
-}
-
-/// Sets the built-in amp `id` (see `/api/inserts/amp`); with `commit`, one undo step of the
-/// song. Answers with the inserts.
-fn amp_change(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    id: u64,
-    preset: Option<&str>,
-    param: &dyn Fn(&str) -> Option<f64>,
-    commit: bool,
-) -> Result<String, String> {
-    let score = engine.lock().unwrap().document().score().clone();
-    let settings = session
-        .lock()
-        .unwrap()
-        .amp(id)
-        .ok_or("no such amp")?
-        .changed(preset, |name| param(name).map(|v| v as f32))?;
-    if commit {
-        // The song holds the amp as it was (before any preview), so the step has something
-        // to take back.
-        let mut lock = session.lock().unwrap();
-        lock.end_amp_preview(id);
-        lock.save_settings();
-        drop(lock);
-        sync_song(engine, session);
-    }
-    let (track, ordinal) = session.lock().unwrap().set_amp(id, settings, commit)?;
-    if commit {
-        let channel = if track == player::MASTER {
-            Some(None)
-        } else {
-            score.tracks.get(track).map(|t| Some(t.id))
-        };
-        if let Some(channel) = channel {
-            engine
-                .lock()
-                .unwrap()
-                .set_amp(channel, ordinal, settings.to_spec())
-                .map_err(|e| e.to_string())?;
-        }
-        sync_song(engine, session);
-    }
-    Ok(session.lock().unwrap().inserts_json(&score))
-}
-
-/// An undo or redo changed the song's mixer (an amp's settings): the player's amps take the
-/// song's settings.
-fn sync_amps(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session>>) {
-    let score = {
-        let mut engine = engine.lock().unwrap();
-        engine
-            .take_mixer_changed()
-            .then(|| engine.document().score().clone())
-    };
-    if let Some(score) = score {
-        session.lock().unwrap().sync_amps(&score);
-        sync_song(engine, session);
-    }
-}
-
-/// The offers of free instruments, with the plugins' catalog keys.
-fn downloads_json(downloads: &downloads::Downloads, session: &Mutex<player::Session>) -> String {
-    if downloads.packages().is_empty() || downloads.is_fake() {
-        // Nothing to look up (a fake download installs no plugin): no plugin scan for it, and
-        // a Surge XT installed on this machine doesn't change what the tests see.
-        return downloads.to_json(false, |_, _| None);
-    }
-    let mut session = session.lock().unwrap();
-    let scanning = session.plugins_scanning();
-    downloads.to_json(scanning, |package, dir| {
-        session.instrument_key(&package.folder_in(dir), &package.name)
-    })
-}
-
-/// Writes what the player changed (mixer, inserts, sounds) into the song.
-fn sync_song(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session>>) {
-    let Some(changed) = session.lock().unwrap().take_changed() else {
-        return;
-    };
-    engine.lock().unwrap().take_player_changes(&changed);
-}
-
-fn open_song(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-    shared: &Shared,
-    name: &str,
-    body: &[u8],
-) -> Answer {
-    let mut tabs = shared.tabs.lock().unwrap();
-    // A browser has no path: the upload is kept in the session folder, so that a restart can
-    // open it again.
-    let file = Path::new(name)
-        .file_name()
-        .map_or_else(|| "song".into(), |n| n.to_owned());
-    let uploads = shared
-        .session
-        .as_ref()
-        .map(|dir| dir.path().join("uploads"));
-    let path = uploads
-        .as_ref()
-        .map_or_else(|| PathBuf::from(&file), |dir| dir.join(&file));
-    // The same file again: its tab comes to the front, unless it is a different file under
-    // the same name.
-    let open_id = tabs.find_file(&engine.lock().unwrap(), &path);
-    if let Some(id) = open_id
-        && std::fs::read(&path).is_ok_and(|on_disk| on_disk == body)
-    {
-        if engine.lock().unwrap().id() != id {
-            leave_song(engine, session, cueing);
-            tabs.switch(&mut engine.lock().unwrap(), &id);
-            enter_song(engine, session);
-        }
-        return (204, "text/plain", Vec::new());
-    }
-    let path = match &uploads {
-        Some(dir) => {
-            let _ = std::fs::create_dir_all(dir);
-            // A different file under the name of an open one gets a name of its own.
-            let mut path = path.clone();
-            let mut n = 1;
-            while tabs.find_file(&engine.lock().unwrap(), &path).is_some() {
-                n += 1;
-                let stem = Path::new(&file)
-                    .file_stem()
-                    .unwrap_or_default()
-                    .to_string_lossy();
-                let ext = Path::new(&file).extension().map(|e| e.to_string_lossy());
-                path = dir.join(match ext {
-                    Some(ext) => format!("{stem} ({n}).{ext}"),
-                    None => format!("{stem} ({n})"),
-                });
-            }
-            if std::fs::write(&path, body).is_err() {
-                PathBuf::from(&file)
-            } else {
-                path
-            }
-        }
-        None => path,
-    };
-    let key = format!("upload:{name}");
-    let answer = open_bytes(engine, session, cueing, shared, &mut tabs, body, &path, key);
-    // Only an upload kept in the session folder can be opened again from the list.
-    if answer.0 < 300
-        && uploads.is_some()
-        && let Some(recent) = &shared.recent
-    {
-        let _ = recent.remember(&path);
-    }
-    answer
-}
-
-/// Opens a song from its bytes in a new tab (`path`: where they came from; `key`: what the old
-/// per-song settings of a Guitar Pro file are found under).
-#[allow(clippy::too_many_arguments)]
-fn open_bytes(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-    shared: &Shared,
-    tabs: &mut Tabs,
-    body: &[u8],
-    path: &Path,
-    key: String,
-) -> Answer {
-    match Workspace::open(body, path, shared.session.as_ref()) {
-        Ok(mut opened) => {
-            leave_song(engine, session, cueing);
-            let key = player::SongKey {
-                path: key,
-                hash: player::hash_bytes(body),
-            };
-            // Old settings of a Guitar Pro file go into the song before it is in front.
-            opened.open_in_player(
-                &mut session.lock().unwrap(),
-                shared.settings_dir.as_deref(),
-                Some(key),
-            );
-            let replaced = tabs.add(&mut engine.lock().unwrap(), opened);
-            if let Some(old) = replaced {
-                old.discard();
-            }
-            (204, "text/plain", Vec::new())
-        }
-        Err(error) => {
-            let kind = match &error {
-                SaveError::Engine(e) if e.is_newer_format() => "newer",
-                _ => "unsupported",
-            };
-            let json = format!(
-                r#"{{"kind":"{kind}","detail":{}}}"#,
-                json_string(&error.to_string())
-            );
-            (422, "application/json", json.into_bytes())
-        }
-    }
-}
-
-/// Opens a song of the recent list (only those: the browser can't name any other file), or
-/// brings its tab to the front.
-fn open_recent(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-    shared: &Shared,
-    path: &Path,
-) -> Answer {
-    let Some(recent) = shared.recent.as_ref().filter(|r| r.contains(path)) else {
-        return (404, "text/plain", b"not a recent song".to_vec());
-    };
-    let mut tabs = shared.tabs.lock().unwrap();
-    let open_id = tabs.find_file(&engine.lock().unwrap(), path);
-    if let Some(id) = open_id {
-        if engine.lock().unwrap().id() != id {
-            leave_song(engine, session, cueing);
-            tabs.switch(&mut engine.lock().unwrap(), &id);
-            enter_song(engine, session);
-        }
-        let _ = recent.remember(path);
-        return (204, "text/plain", Vec::new());
-    }
-    let body = match std::fs::read(path) {
-        Ok(body) => body,
-        Err(error) => {
-            let json = format!(
-                r#"{{"kind":"unreadable","detail":{}}}"#,
-                json_string(&error.to_string())
-            );
-            return (422, "application/json", json.into_bytes());
-        }
-    };
-    let answer = open_bytes(
-        engine,
-        session,
-        cueing,
-        shared,
-        &mut tabs,
-        &body,
-        path,
-        path.display().to_string(),
-    );
-    if answer.0 < 300 {
-        let _ = recent.remember(path);
-    }
-    answer
-}
-
-/// What the host holds while there are no songs (the start page): a new song that is no tab
-/// and not in the session.
-fn placeholder() -> Workspace {
-    Workspace::blank("Guitar", None)
-}
-
-fn recent_json(shared: &Shared) -> Vec<u8> {
-    shared
-        .recent
-        .as_ref()
-        .map_or_else(|| "[]".to_string(), RecentFiles::json)
-        .into_bytes()
-}
-
-/// Before another song comes to the front: playback stops, and what the player holds of the
-/// song in front (mixer, plugins and their state, sounds) goes into it.
-fn leave_song(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-) {
-    cueing.playing.store(false, Ordering::Relaxed);
-    {
-        let mut session = session.lock().unwrap();
-        session.pause();
-        session.save_settings();
-    }
-    sync_song(engine, session);
-}
-
-/// The song now in front goes into the player. The song is let go before the player is
-/// taken (the cueing thread takes them the other way round).
-fn enter_song(engine: &Arc<Mutex<Workspace>>, session: &Arc<Mutex<player::Session>>) {
-    let (score, saved) = engine.lock().unwrap().for_player();
-    session.lock().unwrap().open_song(&score, saved);
-}
-
-/// `/api/songs/<what>`: a new song (`track`: the name of its guitar track; the body: the
-/// user's default stylesheet as JSON, or empty), bringing a tab to
-/// the front (`id`), closing one (`id`; refused with 409 if it has unsaved changes, unless
-/// `discard`; the last tab is replaced by a new song) and moving one (`id`, `to`). The
-/// answer is the tabs, as `GET /api/songs`.
-fn song_tab(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-    shared: &Shared,
-    what: &str,
-    (id, track, discard, to, stylesheet): (&str, &str, bool, Option<usize>, Option<&str>),
-) -> Answer {
-    let mut tabs = shared.tabs.lock().unwrap();
-    let in_front = engine.lock().unwrap().id().to_string();
-    match what {
-        "new" => {
-            leave_song(engine, session, cueing);
-            let song = Workspace::blank_with_stylesheet(track, stylesheet, shared.session.as_ref());
-            if let Some(old) = tabs.add(&mut engine.lock().unwrap(), song) {
-                old.discard();
-            }
-            enter_song(engine, session);
-        }
-        "demo" => {
-            leave_song(engine, session, cueing);
-            let song = Workspace::demo(shared.session.as_ref());
-            if let Some(old) = tabs.add(&mut engine.lock().unwrap(), song) {
-                old.discard();
-            }
-            enter_song(engine, session);
-        }
-        "restore" => {
-            let Some(dir) = &shared.session else {
-                return (404, "text/plain", b"no session".to_vec());
-            };
-            let (restored, missing) = shared.last.lock().unwrap().restore(dir);
-            if !restored.is_empty() {
-                leave_song(engine, session, cueing);
-                if let Some(old) = tabs.add_restored(&mut engine.lock().unwrap(), restored) {
-                    old.discard();
-                }
-                enter_song(engine, session);
-            }
-            let mut json: serde_json::Value =
-                serde_json::from_str(&tabs.json(&engine.lock().unwrap())).unwrap_or_default();
-            json["missing"] = missing.into();
-            return (200, "application/json", json.to_string().into_bytes());
-        }
-        "switch" => {
-            if tabs.song(&engine.lock().unwrap(), id).is_none() {
-                return (404, "text/plain", b"no such song".to_vec());
-            }
-            if id != in_front {
-                leave_song(engine, session, cueing);
-                tabs.switch(&mut engine.lock().unwrap(), id);
-                enter_song(engine, session);
-            }
-        }
-        "close" => {
-            if id == in_front {
-                // The player's changes count as changes of the song.
-                session.lock().unwrap().save_settings();
-                sync_song(engine, session);
-            }
-            let dirty = match tabs.song(&engine.lock().unwrap(), id) {
-                Some(song) => song.is_dirty(),
-                None => return (404, "text/plain", b"no such song".to_vec()),
-            };
-            if dirty && !discard {
-                return (
-                    409,
-                    "application/json",
-                    br#"{"kind":"unsaved","detail":""}"#.to_vec(),
-                );
-            }
-            if id == in_front {
-                leave_song(engine, session, cueing);
-            }
-            let closed = tabs.close(&mut engine.lock().unwrap(), id, placeholder);
-            if let Some(closed) = closed {
-                closed.song.discard();
-                if closed.switched {
-                    enter_song(engine, session);
-                }
-            }
-        }
-        "move" => {
-            if !tabs.move_to(&engine.lock().unwrap(), id, to.unwrap_or(0)) {
-                return (404, "text/plain", b"no such song".to_vec());
-            }
-        }
-        _ => return (404, "text/plain", b"unknown request".to_vec()),
-    }
-    let json = tabs.json(&engine.lock().unwrap());
-    (200, "application/json", json.into_bytes())
-}
-
-/// The equivalent of the save dialog: the song goes to its own file, or to `--save-dir` under
-/// `name`; the answer is the file, for the browser to download.
-fn save_song(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    shared: &Shared,
-    name: Option<&str>,
-) -> Answer {
-    // The plugins' state first (it is part of the file).
-    session.lock().unwrap().save_settings();
-    sync_song(engine, session);
-    let (handle, target) = {
-        let mut workspace = engine.lock().unwrap();
-        let target = match (name, workspace.file()) {
-            (Some(name), _) => {
-                let name = percent_decode(name);
-                let name = Path::new(&name).file_name().map(|n| n.to_owned());
-                let Some(name) = name else {
-                    return (400, "text/plain", b"no file name".to_vec());
-                };
-                let _ = std::fs::create_dir_all(&shared.save_dir);
-                Some(workspace::native_path(&shared.save_dir.join(name)))
-            }
-            (None, Some(_)) => None,
-            (None, None) => {
-                let suggest = format!(
-                    "{}.{}",
-                    {
-                        let title = workspace.document().score().meta.title.clone();
-                        let stem = if title.trim().is_empty() {
-                            "song".to_string()
-                        } else {
-                            title
-                                .chars()
-                                .map(|c| {
-                                    if c.is_alphanumeric() || c == ' ' {
-                                        c
-                                    } else {
-                                        '-'
-                                    }
-                                })
-                                .collect()
-                        };
-                        stem.trim().to_string()
-                    },
-                    io_native::EXTENSION
-                );
-                return (
-                    409,
-                    "application/json",
-                    format!(
-                        r#"{{"needsName":true,"suggest":{}}}"#,
-                        json_string(&suggest)
-                    )
-                    .into_bytes(),
-                );
-            }
-        };
-        match workspace.begin_save(target.as_deref()) {
-            Ok(handle) => (handle, target),
-            Err(error) => return save_error(&error),
-        }
-    };
-    let _ = target;
-    // Waiting for the autosave thread, outside the lock: typing goes on meanwhile.
-    let result = handle.wait();
-    let (info, revision) = match result {
-        Ok(ok) => ok,
-        Err(error) => return save_error(&error),
-    };
-    engine.lock().unwrap().finish_save(&info, revision);
-    if let Some(recent) = &shared.recent {
-        let _ = recent.remember(&info.path);
-    }
-    match std::fs::read(&info.path) {
-        Ok(bytes) => {
-            // The name travels in the body's first line? No: in a header; see `serve`.
-            SAVED_NAME.with(|n| *n.borrow_mut() = Some(file_name(&info.path)));
-            (200, "application/octet-stream", bytes)
-        }
-        Err(error) => (422, "application/json", save_json_error(&error.to_string())),
-    }
-}
-
-thread_local! {
-    /// The name of the file just saved, for the response header.
-    static SAVED_NAME: std::cell::RefCell<Option<String>> = const { std::cell::RefCell::new(None) };
-}
-
-fn save_json_error(detail: &str) -> Vec<u8> {
-    format!(r#"{{"detail":{}}}"#, json_string(detail)).into_bytes()
-}
-
-fn save_error(error: &SaveError) -> Answer {
-    (422, "application/json", save_json_error(&error.to_string()))
-}
-
-// ---- Editing (M2) ------------------------------------------------------------------------
-
-type Answer = (u16, &'static str, Vec<u8>);
-
-/// The text answer of a read of the editor panels' API: JSON, or why not.
-fn json_answer(result: Result<String, engine::Error>) -> Answer {
-    match result {
-        Ok(json) => (200, "application/json", json.into_bytes()),
-        Err(error) => error_answer(&error),
-    }
-}
-
-/// A refusal is 422 with `{"problem": code, "detail": text}`; a bad request 400.
-fn error_answer(error: &engine::Error) -> Answer {
-    match error {
-        engine::Error::Rejected(problem, detail) => (
-            422,
-            "application/json",
-            format!(
-                "{{\"problem\":{},\"detail\":{}}}",
-                *problem as u32,
-                json_string(detail)
-            )
-            .into_bytes(),
-        ),
-        other => (400, "text/plain", other.to_string().into_bytes()),
-    }
-}
-
-/// The answer to a write of the editor panels' API: the update; while music plays, the change
-/// is heard from the play position on.
-fn write_answer(
-    result: Result<Vec<u8>, engine::Error>,
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-) -> Answer {
-    match result {
-        Ok(message) => {
-            if cueing.playing.load(Ordering::Relaxed) {
-                cue_edit(engine, session, cueing);
-            }
-            (200, "application/octet-stream", message)
-        }
-        Err(error) => error_answer(&error),
-    }
-}
-
-/// Cues the song as it is now into the music that plays, on another thread: the edit's
-/// answer doesn't wait for the compile, and when edits come faster than it runs, only the
-/// latest is compiled.
-fn cue_edit(
-    engine: &Arc<Mutex<Workspace>>,
-    session: &Arc<Mutex<player::Session>>,
-    cueing: &Arc<Cueing>,
-) {
-    let number = cueing.latest.fetch_add(1, Ordering::SeqCst) + 1;
-    let (engine, session, cueing) = (Arc::clone(engine), Arc::clone(session), Arc::clone(cueing));
-    std::thread::spawn(move || {
-        let mut session = session.lock().unwrap();
-        if cueing.latest.load(Ordering::SeqCst) != number {
-            return;
-        }
-        let score = engine.lock().unwrap().document().score().clone();
-        let started = Instant::now();
-        match session.recue(&score) {
-            Ok(true) => println!(
-                "edit cued into the music in {:.1} ms",
-                started.elapsed().as_secs_f64() * 1000.0
-            ),
-            Ok(false) => {}
-            Err(error) => eprintln!("cueing the edit: {error}"),
-        }
-    });
 }
 
 /// A query value with its `%XX` escapes resolved.
@@ -1563,22 +571,6 @@ fn percent_encode(text: &str) -> String {
     out
 }
 
-/// `text` as a JSON string.
-fn json_string(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if u32::from(c) < 0x20 => out.push_str(&format!("\\u{:04x}", u32::from(c))),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
-}
-
 /// A file from the built UI. Paths with `..` are refused.
 fn static_file(ui: &Path, path: &str) -> Option<(&'static str, Vec<u8>)> {
     let relative = path.trim_start_matches('/');
@@ -1604,4 +596,33 @@ fn static_file(ui: &Path, path: &str) -> Option<(&'static str, Vec<u8>)> {
     std::fs::read(ui.join(relative))
         .ok()
         .map(|bytes| (content_type, bytes))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn every_route_names_a_command_of_the_table() {
+        for (_, _, command) in ROUTES {
+            assert!(
+                workspace::app::command(command).is_some(),
+                "{command} is not in the table"
+            );
+        }
+    }
+
+    #[test]
+    fn a_route_ending_in_a_slash_passes_the_rest_as_the_action() {
+        assert_eq!(
+            route("POST", "/api/inserts/add"),
+            Some(("insert_add", None))
+        );
+        assert_eq!(
+            route("POST", "/api/inserts/bypass"),
+            Some(("insert_change", Some("bypass".into())))
+        );
+        assert_eq!(route("GET", "/api/inserts/bypass"), None);
+        assert_eq!(route("POST", "/api/inserts/a/b"), None);
+    }
 }

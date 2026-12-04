@@ -389,3 +389,9 @@ pub fn encode_command(command: &Command) -> Vec<u8> {
     }
     out
 }
+
+/// The glyph atlas the UI draws with (`layout::glyphs::atlas_package`): asked for once, at
+/// start, by both hosts (#375).
+pub fn atlas() -> Vec<u8> {
+    layout::glyphs::atlas_package()
+}

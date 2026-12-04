@@ -12,6 +12,7 @@ publish.workspace = true
 
 [dependencies]
 document.workspace = true
+downloads.workspace = true
 engine.workspace = true
 io-native.workspace = true
 model.workspace = true

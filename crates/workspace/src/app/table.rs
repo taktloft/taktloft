@@ -1,0 +1,269 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The table: every command by name, and the engine's commands (the view, edits, the editor
+//! panels' API).
+
+use std::sync::Arc;
+
+use super::{App, Failure, Reply, Request, songs, sound};
+
+type Answer = Result<Reply, Failure>;
+
+/// A command of the UI.
+pub struct Command {
+    /// Its name: the desktop app's IPC command; the devserver maps its routes onto it.
+    pub name: &'static str,
+    /// Short and doesn't wait for the player's plugins: a host may run it on the thread the
+    /// request arrived on (the desktop app's main thread), saving a hop. Every other command
+    /// runs on a worker thread (#336).
+    pub quick: bool,
+    run: fn(&Arc<App>, &Request) -> Answer,
+}
+
+const fn quick(name: &'static str, run: fn(&Arc<App>, &Request) -> Answer) -> Command {
+    Command {
+        name,
+        quick: true,
+        run,
+    }
+}
+
+const fn worker(name: &'static str, run: fn(&Arc<App>, &Request) -> Answer) -> Command {
+    Command {
+        name,
+        quick: false,
+        run,
+    }
+}
+
+/// Every command of the UI that isn't the host's own (dialogs, windows, the clipboard).
+pub const COMMANDS: &[Command] = &[
+    // The view
+    worker("atlas", atlas),
+    worker("view", view),
+    worker("columns", columns),
+    worker("tracks", tracks),
+    // Songs and tabs
+    worker("start_file", songs::start_file),
+    quick("songs", songs::songs),
+    worker("new_song", songs::new_song),
+    worker("demo_song", songs::demo_song),
+    quick("last_session", songs::last_session),
+    worker("restore_session", songs::restore_session),
+    worker("switch_song", songs::switch_song),
+    worker("close_song", songs::close_song),
+    quick("move_song", songs::move_song),
+    worker("open_path", songs::open_path_command),
+    worker("open_bytes", songs::open_bytes),
+    worker("save", songs::save),
+    quick("song_info", songs::song_info),
+    quick("set_view_state", songs::set_view_state),
+    quick("view_state", songs::view_state),
+    quick("session_state", songs::session_state),
+    worker("recent_files", songs::recent_files),
+    worker("forget_recent", songs::forget_recent),
+    // Editing
+    quick("edit", edit),
+    quick("copy", copy),
+    quick("editor_info", editor_info),
+    quick("lyrics_text", lyrics_text),
+    quick("inspect", inspect),
+    quick("inspect_set", inspect_set),
+    quick("drum_grid", drum_grid),
+    quick("drum_grid_set", drum_grid_set),
+    quick("drum_grid_write", drum_grid_write),
+    quick("automation", automation),
+    quick("automation_set", automation_set),
+    quick("overview", overview),
+    quick("sections", sections),
+    // Playback and the mixer
+    worker("play", sound::play),
+    worker("pause", sound::pause),
+    quick("beat_at", sound::beat_at),
+    worker("playback", sound::playback),
+    worker("mixer", sound::mixer),
+    worker("set_mixer", sound::set_mixer),
+    worker("plugins", sound::plugins),
+    worker("rescan_plugins", sound::rescan_plugins),
+    worker("inserts", sound::inserts),
+    worker("insert_add", sound::insert_add),
+    worker("insert_change", sound::insert_change),
+    worker("sounds", sound::sounds),
+    worker("set_sound", sound::set_sound),
+    worker("sound_editor", sound::sound_editor),
+    worker("restore_sounds", sound::restore_sounds),
+    // Free instruments
+    worker("downloads_state", sound::downloads_state),
+    worker("download_start", sound::download_start),
+    worker("download_cancel", sound::download_cancel),
+    worker("download_remove", sound::download_remove),
+    worker("download_answer", sound::download_answer),
+    // Audio export
+    worker("export_audio", sound::export_audio),
+    quick("export_status", sound::export_status),
+    quick("export_cancel", sound::export_cancel),
+];
+
+/// The command named `name`.
+pub fn command(name: &str) -> Option<&'static Command> {
+    COMMANDS.iter().find(|c| c.name == name)
+}
+
+/// Runs the command `name`.
+pub fn call(app: &Arc<App>, name: &str, request: &Request) -> Answer {
+    match command(name) {
+        Some(command) => (command.run)(app, request),
+        None => Err(Failure::NotFound(format!("unknown command {name:?}"))),
+    }
+}
+
+// ---- The view -------------------------------------------------------------------------------
+
+/// The glyph atlas (`layout::glyphs`), made once.
+fn atlas(_: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::Bytes(engine::protocol::atlas()))
+}
+
+/// The page view with `page`, else the horizontal one.
+fn view_mode(request: &Request) -> engine::ViewMode {
+    if request.flag("page") == Some(true) {
+        engine::ViewMode::Page
+    } else {
+        engine::ViewMode::Horizontal
+    }
+}
+
+/// The first page of a view `width` staff spaces wide: the system, offsets and the columns
+/// to fill it. With `keep`, the UI still holds view `keep` of this song (it was in the back):
+/// no reset if it is current (`Engine::resume`).
+fn view(app: &Arc<App>, request: &Request) -> Answer {
+    let width = request.number("width").unwrap_or(200.0) as f32;
+    let mode = view_mode(request);
+    let keep = request.number("keep").map(|g| g as u32);
+    Ok(Reply::Bytes(app.with_engine(|engine| match keep {
+        Some(generation) => engine.resume(generation, width, mode),
+        None => engine.view(width, mode),
+    })?))
+}
+
+/// Columns `from..to`.
+fn columns(app: &Arc<App>, request: &Request) -> Answer {
+    let from = request.number("from").unwrap_or(0.0) as usize;
+    let to = request.number("to").unwrap_or(0.0) as usize;
+    Ok(Reply::Bytes(
+        app.with_engine(|engine| engine.columns(from..to))?,
+    ))
+}
+
+/// Shows only `tracks` (all without it) and starts a new view as `view` does.
+fn tracks(app: &Arc<App>, request: &Request) -> Answer {
+    let width = request.number("width").unwrap_or(200.0) as f32;
+    let mode = view_mode(request);
+    let tracks = request.numbers("tracks");
+    Ok(Reply::Bytes(app.with_engine(|engine| {
+        engine.show_tracks(tracks);
+        engine.view(width, mode)
+    })?))
+}
+
+// ---- Editing ----------------------------------------------------------------------------------
+
+/// An edit command (the body: 52 bytes, `engine::edit`) → the update. After an undo or redo
+/// the amps take the song's settings; while music plays, the edit is heard from the play
+/// position on.
+fn edit(app: &Arc<App>, request: &Request) -> Answer {
+    let update = app
+        .with_engine(|engine| engine.edit(request.body()))?
+        .map_err(|e| Failure::Invalid(e.to_string()))?;
+    app.sync_amps();
+    app.after_write();
+    Ok(Reply::Bytes(update))
+}
+
+/// Copies a selection (the body, `engine::edit`) into the engine's clipboard. Answers
+/// `{"text": ASCII tab, "bars": n, "staves": n, "kinds": [..], "pieces": [..]}`.
+fn copy(app: &Arc<App>, request: &Request) -> Answer {
+    let json = app
+        .with_engine(|engine| engine.copy(request.body()))?
+        .map_err(|e| Failure::Invalid(e.to_string()))?;
+    Ok(Reply::JsonText(json))
+}
+
+/// What the editor needs to know about the engine, as JSON.
+fn editor_info(_: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(engine::editor_info()))
+}
+
+/// The song's lyrics per track, bar and line, for the search (`Engine::lyrics_text`).
+fn lyrics_text(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.lyrics_text())?))
+}
+
+/// A read of the editor panels' API (`engine::api`): `request` (or the body) is its JSON.
+fn api_read(
+    app: &Arc<App>,
+    request: &Request,
+    read: fn(&mut engine::Engine, &str) -> Result<String, engine::Error>,
+) -> Answer {
+    let json = request.json_text("request");
+    Ok(Reply::JsonText(app.with_engine(|e| read(e, &json))??))
+}
+
+/// A write of the editor panels' API: the answer is the update, like an edit's; while music
+/// plays, the change is heard from the play position on. A refusal keeps its problem code.
+fn api_write(
+    app: &Arc<App>,
+    request: &Request,
+    write: fn(&mut engine::Engine, &str) -> Result<Vec<u8>, engine::Error>,
+) -> Answer {
+    let json = request.json_text("request");
+    let update = app.with_engine(|e| write(e, &json))??;
+    app.after_write();
+    Ok(Reply::Bytes(update))
+}
+
+/// What the inspector shows for the cursor or the selection.
+fn inspect(app: &Arc<App>, request: &Request) -> Answer {
+    api_read(app, request, |e, json| e.inspect(json))
+}
+
+/// Applies the inspector's changes (one undo step).
+fn inspect_set(app: &Arc<App>, request: &Request) -> Answer {
+    api_write(app, request, |e, json| e.inspect_set(json))
+}
+
+/// The hits of a drum track on a grid.
+fn drum_grid(app: &Arc<App>, request: &Request) -> Answer {
+    api_read(app, request, |e, json| e.drum_grid(json))
+}
+
+/// Sets or clears one hit of the drum grid.
+fn drum_grid_set(app: &Arc<App>, request: &Request) -> Answer {
+    api_write(app, request, |e, json| e.drum_grid_set(json))
+}
+
+/// Sets or clears several hits of the drum grid as one undo step.
+fn drum_grid_write(app: &Arc<App>, request: &Request) -> Answer {
+    api_write(app, request, |e, json| e.drum_grid_write(json))
+}
+
+/// The volume and pan lanes (`Engine::automation`).
+fn automation(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.automation())?))
+}
+
+/// Adds, changes or removes an automation lane (`{"op": "add"|"set"|"put"|"remove", …}`).
+fn automation_set(app: &Arc<App>, request: &Request) -> Answer {
+    api_write(app, request, |e, json| e.automation_set(json))
+}
+
+/// The track overview: which bars each track plays in, and the sections.
+fn overview(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.overview())?))
+}
+
+/// The song's sections.
+fn sections(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(app.with_engine(|e| e.sections())?))
+}

@@ -19,11 +19,6 @@ tauri-build = { version = "2.7", features = [] }
 # itself takes them from.
 dirs = "7"
 downloads.workspace = true
-engine.workspace = true
-io-native.workspace = true
-layout.workspace = true
-model.workspace = true
-player.workspace = true
 serde = { version = "1", features = ["derive"] }
 serde_json.workspace = true
 tauri = { version = "2.12", features = [] }
@@ -40,6 +35,10 @@ tauri-plugin-single-instance = "2"
 [target.'cfg(windows)'.dependencies]
 webview2-com = "0.39"
 windows-core = "0.62"
+
+[dev-dependencies]
+# The test that the installer's file association is the native extension and MIME type.
+io-native.workspace = true
 
 [lints]
 workspace = true
