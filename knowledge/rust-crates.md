@@ -20,7 +20,8 @@ compiler and a WebAssembly-only build would export WAV and FLAC only.
 [ADR 0004](../docs/adr/0004-layout-and-rendering.md) (S2: Tauri, fdsm),
 [ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/adr/0006` (M2: claxon, hound, flacenc),
 `crates/io-audio` (audio export, #157), `docs/PLAN.md` §8 (licence policy), §19 (crate names),
-`deny.toml` (licence clarifications for the LAME crates)
+`deny.toml` (licence clarifications for the LAME crates; third-party fences, #374),
+[ADR 0009](../docs/adr/0009-architecture-rules.md) (fences)
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
 [plugin-hosting](plugin-hosting.md) and [audio-devices-and-latency](audio-devices-and-latency.md)
@@ -109,9 +110,9 @@ compiler and a WebAssembly-only build would export WAV and FLAC only.
   `cargo deny list`, 2026-11-10
 - RustSec "unmaintained" advisories (no vulnerabilities) for four of them: `im`
   (RUSTSEC-2026-0248), `bitmaps` (RUSTSEC-2026-0247), `sized-chunks` (RUSTSEC-2026-0251),
-  `atomic-polyfill` (RUSTSEC-2023-0089, via `heapless` 0.7 ← `postcard`). Listed under
-  `[advisories] ignore` in `deny.toml` with reasons; without that `cargo deny check` fails.
-  **verified**: `cargo deny check advisories`, 2026-11-10
+  `atomic-polyfill` (RUSTSEC-2023-0089, via `heapless` 0.7 ← `postcard`). **verified**:
+  `cargo deny check advisories`, 2026-11-10. Since Loro 1.18 (2026-11-19, below) only
+  `atomic-polyfill` is left and ignored in `deny.toml`.
 - Considered and not used: `automerge` (MIT; `cargo info` showed 0.7.0 as the newest that
   fits our Rust version setting, 0.12.0 as the latest), `yrs` 0.28.1 (MIT, the Rust port of
   Yjs). Neither was measured. **verified** (versions and licences only): `cargo info`,
@@ -179,9 +180,13 @@ passes. Details on NAM implementations, including the ones not chosen:
   `cargo deny check bans` (`error[banned]`, plus `warning[unmatched-wrapper]` naming the
   parent); a listed wrapper that no longer uses it gives `warning[unused-wrapper]`. Today each
   of loro (`document`), cpal (`audio`), clack-host and vst3 (`plugins`), rustysynth (`synth`),
-  nam-rs (`amp`) and tauri (`desktop`) has exactly one workspace user, so such rules would pass
-  as they are. **verified**: own run with a temporary `deny.toml` (loro fenced to the wrong
-  crate fails, cpal fenced to `audio` passes), 2026-12-03
+  nam-rs (`amp`) and tauri (`desktop`) has exactly one workspace user. **Third-party parents
+  count too**: `clack-extensions` uses `clack-host`, and `tauri-plugin-dialog`, `-fs` and
+  `-single-instance` use `tauri` (`-fs` only through `-dialog`), so each must be listed as a
+  wrapper and gets its own fence; a wrapper missing from the graph gives
+  `warning[unused-wrapper]` and fails too. In `deny.toml` since #374. **verified**: own runs
+  with cargo-deny 0.21.0, 2026-12-03 and 2026-12-04 (`layout` given `loro` fails with
+  `error[banned]`)
 - Loro 1.18.0 is adopted (2026-11-19): it replaces `im` (and with it `bitmaps`,
   `sized-chunks`) by `imbl`; their three exceptions are gone from `deny.toml`, only
   `atomic-polyfill` (via `heapless` 0.7 / `postcard`) is left. **verified**: `cargo update -p
@@ -270,3 +275,6 @@ versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5)
   check); changelog put in date order
 - 2026-12-04: audio export encoders of #157 (hound, flacenc, mp3lame-encoder, vorbis_rs) and
   the encoders not chosen; reviewed the whole note, nothing outdated found
+- 2026-12-04: cargo-deny fences count third-party parents (clack-extensions, the Tauri
+  plugins), now in `deny.toml` (#374); corrected the S1 advisory bullet (only atomic-polyfill
+  is still ignored)

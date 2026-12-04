@@ -73,7 +73,9 @@ behind `engine`.
 direct user, enforced by `cargo deny check bans` with `wrappers` (#374): Loro only in
 `document` (so import, layout and playback never depend on the CRDT library), cpal only in
 `audio`, `clack-host` and `vst3` only in `plugins`, rustysynth only in `synth`, nam-rs only
-in `amp`, Tauri only in `taktloft-desktop`.
+in `amp`, Tauri only in `taktloft-desktop`. cargo-deny counts third-party parents too, so the crates that
+build on a fenced one (`clack-extensions`, the Tauri plugins) are listed as its wrappers and
+fenced to our crate in turn (`deny.toml`).
 
 **6. Checks in `./build.sh check`, not a separate model.** The layers are declared in each
 crate's `Cargo.toml` (`[package.metadata.taktloft] layer = "…"`) and the rules in one table
