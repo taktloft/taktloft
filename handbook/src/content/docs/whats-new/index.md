@@ -7,6 +7,8 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Whammy bars from Guitar Pro 6.** `.gpx` files now bring their whammy bar dives and dips;
+  they were skipped before ([Bends and whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
 - **Audio export**, as in Guitar Pro: **Export audio** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>)
   saves the song as WAV, FLAC, MP3 or Ogg Vorbis, rendered faster than it plays with the mixer,
   sounds, amps, plugins and automation. Export the whole song, the selected bars or the loop,

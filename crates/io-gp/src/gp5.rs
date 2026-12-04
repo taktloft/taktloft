@@ -1005,8 +1005,13 @@ impl Gp5<'_> {
             d.string_int_byte()?; // RSE effect name
             d.string_int_byte()?; // RSE effect category
         }
-        if instrument >= 0 || changes[2..].iter().any(|&c| c >= 0) {
-            self.skip("Beat/MixTableChange");
+        // A new instrument is a sound change (S8, #230); chorus, reverb, phaser and tremolo
+        // are effect sends Taktloft's mixer doesn't have.
+        if instrument >= 0 {
+            self.skip("Beat/MixTableChange instrument (sound changes)");
+        }
+        if changes[2..].iter().any(|&c| c >= 0) {
+            self.skip("Beat/MixTableChange effects (chorus, reverb, phaser, tremolo)");
         }
         let setting = |k: usize| (changes[k] >= 0).then(|| (changes[k] as u8, beats[k]));
         Ok(MixChange {

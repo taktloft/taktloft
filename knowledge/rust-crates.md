@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-04
 area: rust
 ---
 
@@ -9,13 +9,18 @@ area: rust
 DEFLATE only), `thiserror` 2, `anyhow` 1 and `clap` 4.6; all are MIT and/or Apache-2.0 and pass
 our `cargo-deny` policy. `roxmltree` parses the 1.3 MB benchmark score in about 9 ms. The crate
 name `time` is taken by a widely used crates.io crate, so our time crate is called `timing`.
+Audio export (#157) writes WAV with `hound`, FLAC with `flacenc` (both pure Rust), MP3 with
+`mp3lame-encoder` (bundled LAME, LGPL) and Ogg Vorbis with `vorbis_rs` (aoTuV libvorbis, BSD-3);
+as of 2026-12-03 there is no mature pure-Rust MP3 or Vorbis encoder, so those two need a C
+compiler and a WebAssembly-only build would export WAV and FLAC only.
 
 **Used by:** [ADR 0001](../docs/adr/0001-gp-import.md) (S0 crate choices),
 [ADR 0002](../docs/adr/0002-audio-and-plugins.md) (S3 crate choices),
 [ADR 0003](../docs/adr/0003-document-store.md) (S1: Loro),
 [ADR 0004](../docs/adr/0004-layout-and-rendering.md) (S2: Tauri, fdsm),
-[ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/adr/0006` (M2: claxon, hound, flacenc), `docs/PLAN.md` §8
-(licence policy), §19 (crate names), `deny.toml`
+[ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/adr/0006` (M2: claxon, hound, flacenc),
+`crates/io-audio` (audio export, #157), `docs/PLAN.md` §8 (licence policy), §19 (crate names),
+`deny.toml` (licence clarifications for the LAME crates)
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
 [plugin-hosting](plugin-hosting.md) and [audio-devices-and-latency](audio-devices-and-latency.md)
@@ -207,6 +212,35 @@ passes. Details on NAM implementations, including the ones not chosen:
 Dead end: none of the three FLAC/WAV crates was in the local registry cache; all came from
 crates.io through the proxy without trouble.
 
+### Audio export encoders (#157, checked 2026-12-03)
+
+| Crate | Version | Licence | Use |
+|---|---|---|---|
+| hound | 3.5.1 | Apache-2.0 | WAV export (pure Rust; also the sampler's WAV reader, above) |
+| flacenc | 0.5.1 | Apache-2.0 | FLAC export (pure Rust; last release 2025-12-18). Its `to_bytes` is test-only, so the stream is written through `BitRepr::write` |
+| mp3lame-encoder | 0.3.0 | LGPL (see below) | MP3 export, on `mp3lame-sys` 0.2.0 ([repository](https://github.com/DoumanAsh/mp3lame-encoder)); last release 2026-11-03, about 300k recent downloads |
+| vorbis_rs | 0.5.6 | BSD-3-Clause | Ogg Vorbis export with `default-features = false` ([repository](https://github.com/ComunidadAylas/vorbis-rs)); last release 2026-07-30, about 168k recent downloads |
+
+**verified** unless marked: crates.io API and the crates' sources, 2026-12-03; resolved
+versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5), 2026-12-04.
+
+- `mp3lame-sys` bundles the LAME 4.0 C sources and compiles them with `cc`. Its README calls
+  LAME 4.0 the "latest as of 2026/07" (**reported**). The bundled LAME sources are
+  LGPL-2.0-or-later, but the crates.io licence field of both crates says "LGPL-3.0", which
+  cargo-deny rejects as not an SPDX expression; `deny.toml` clarifies both crates (check the
+  field again on every update).
+- `vorbis_rs` uses the aoTuV-tuned libvorbis (`aotuv_lancer_vorbis_sys`) and `ogg_next_sys`,
+  both compiled with `cc`.
+- So MP3 and Ogg need a C compiler at build time; a WebAssembly-only build without one would
+  get WAV and FLAC only.
+- Guitar Pro's "OGG" export is Vorbis, so Opus (`opus` 0.4.0) isn't needed.
+- Dead ends (2026-12-03): `shine-rs` 0.1.6 (LGPL-2.0, a port of the shine encoder, lower
+  quality than LAME); `rusty_mp3` 1.2.2 and `rusty_vorbis` 0.1.5 (Apache-2.0, both created
+  2026-07-29); `vorbis-enc` 0.1.1 (BSD-3, created 2026-11-21); `oxivorbis` 0.1.0 (2026-11-28)
+  and `chelys-mp3` 0.0.2 (2026-11-29), too new to trust; `audio2mp3-core` 0.2.0 (constant bit
+  rate only); `vorbis-encoder` 0.1.4 (2016) and `lame` 0.1.3 (2017), unmaintained. None is a
+  mature pure-Rust MP3 or Vorbis encoder.
+
 ### Measurements
 
 - `roxmltree::Document::parse` on the 1.3 MB benchmark score: ≈ 9 ms (≈ 145 MB/s); on the
@@ -234,3 +268,5 @@ crates.io through the proxy without trouble.
 - 2026-11-19: M2 kit sampler: claxon, hound, flacenc (and sha2 for kitbuild)
 - 2026-12-03: cargo-deny `wrappers` to fence a crate to its one workspace user (architecture
   check); changelog put in date order
+- 2026-12-04: audio export encoders of #157 (hound, flacenc, mp3lame-encoder, vorbis_rs) and
+  the encoders not chosen; reviewed the whole note, nothing outdated found
