@@ -202,23 +202,19 @@ function TrackHeaders(props: { view: ScoreView; options: TrackHeaderOptions }): 
 }
 
 /**
- * Puts the track headers into the score panel (`panel`, the canvas's parent) and keeps them
- * in step with the "trackHeaders" setting and the layout. `resize` is called when the column
- * appears, goes or changes width (the canvas's width changes with it).
+ * Fills the track headers' host (`#track-headers-host`; the dock puts it into the score panel,
+ * again each time the layout is rebuilt and the panel is made anew) and keeps the headers in
+ * step with the "trackHeaders" setting and the layout. The state goes on `<body>`, not on the
+ * panel, so it survives a rebuilt panel. `resize` is called when the column appears, goes or
+ * changes width (the canvas's width changes with it).
  */
-export function installTrackHeaders(
-  panel: HTMLElement,
-  view: ScoreView,
-  options: TrackHeaderOptions & { resize: () => void },
-): void {
-  const host = document.createElement("div");
-  host.className = "track-headers-host";
-  panel.prepend(host);
+export function installTrackHeaders(view: ScoreView, options: TrackHeaderOptions & { resize: () => void }): void {
+  const host = document.getElementById("track-headers-host")!;
   const [narrow, setNarrow] = createSignal(options.narrow());
   const apply = () => {
     const on = settingValue<boolean>("trackHeaders");
     setNarrow(options.narrow());
-    panel.dataset.trackHeaders = on ? (narrow() ? "narrow" : "on") : "off";
+    document.body.dataset.trackHeaders = on ? (narrow() ? "narrow" : "on") : "off";
     host.hidden = !on;
     requestAnimationFrame(options.resize);
   };
