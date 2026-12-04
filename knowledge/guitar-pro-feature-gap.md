@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-04
 area: competitors, notation, sounds
 ---
 
@@ -9,7 +9,8 @@ area: competitors, notation, sounds
 it, Taktloft at the end of M3 has the editing core, the techniques with playback, a mixer with
 plugins, repeats, chords, lyrics, automation, polymeter and a drum kit. It lacks, in order of
 weight: sounds and instruments beyond guitar, bass, drums and General MIDI (GP8's "Orchestra"
-and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, audio export, ASCII);
+and keyboard families); output (print, PDF/PNG/SVG, MIDI, MusicXML, ASCII; audio export
+exists since 2026-12-03, without a sample-rate choice or AIFF);
 part of the notation that GP8 draws (fermatas, text, slash and numbered notation, octave signs,
 ornaments, fingering; dynamics, hairpins, tempo marks and stroke arrows are drawn, and each track
 chooses standard notation, tab or both, since 2026-12-03); layout control (stylesheet, design mode, page
@@ -149,7 +150,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   slash/numbered notation (N9 #176, N10 #288), clef or transposition setting,
   nested tuplets, beaming and stem control, courtesy accidentals, piano pedal, free-time
   editing UI.
-- No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII import or export, audio export, stylesheet
+- No: print, PDF/PNG/SVG, MIDI/MusicXML/ASCII import or export, stylesheet
   (v1 since #145, see below), design mode, page setup and headers/footers (stored since #145,
   used once paper pages and print exist), scale/transposition/tuner/capture/line-in tools,
   speed trainer, command palette, file protection, audio track, MIDI input, instrument views
@@ -170,7 +171,11 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   under the staff, set from the Note tab and played as a velocity ramp to the next dynamic,
   but held notes don't swell (#390); notation per track (#141): standard notation, tab or both
   for each fretted track, single or grand staff (split and merge) for tracks without strings,
-  imported from GP5–8, set in the Track tab.
+  imported from GP5–8, set in the Track tab; a piano's two staves joined by a brace and shared
+  bar lines, notes moved between them (#142). Audio export (#157): WAV, FLAC, MP3 and Ogg
+  Vorbis (GP's "OGG" is Vorbis), of the song, the selection or the loop, as the mix or one file
+  per track, with or without metronome and count-in. Still missing against GP8: choosing the
+  sample rate (#396) and AIFF (#397). Encoder crates: [rust-crates](rust-crates.md).
 
 ## Dead ends
 
@@ -203,4 +208,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-03: hairpins (#136) and per-track notation (#141): summary and "Where Taktloft stands"
   corrected (no longer in the "no model or UI" list; slash/numbered linked to their issues);
   "Hide dynamics" vs hairpins added as unchecked and as an open question. Rest reviewed, still
+  current
+- 2026-12-04: audio export done (#157), with sample rate (#396) and AIFF (#397) still open;
+  grand staff brace (#142) added; summary and the "No" list corrected. Rest reviewed, still
   current
