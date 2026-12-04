@@ -1,11 +1,10 @@
 # Taktloft — Product & Architecture Plan
 
 Status: **v0.5**, 2026-11-28. This file holds the product's lasting decisions, architecture,
-budgets and rules. **GitHub issues and milestones are the ground truth for all planning**
-(work, status, order, priority, open decisions; §17): this file doesn't repeat them, it links
-to them, and where the two disagree the issue is right (owner, 2026-11-28, #309). The history of the phases (spike reports, milestone status logs,
-earlier versions of this plan) is in `git log -- docs/PLAN.md`, the ADRs in `docs/adr/`, and
-the closed issues and pull requests.
+budgets and rules. **GitHub issues and milestones are the ground truth for all planning** (§17):
+this file links to them, and where the two disagree the issue is right (owner, 2026-11-28, #309).
+History (spike reports, milestone logs, earlier versions of this plan): `git log -- docs/PLAN.md`,
+the ADRs in `docs/adr/`, closed issues and pull requests.
 
 - **Facts** (research with sources and dates): the knowledge vault, [`knowledge/`](../knowledge/README.md).
 - **Decisions and architecture:** this file and the ADRs.
@@ -135,9 +134,9 @@ command-based undo, MusicXML depth, accessibility.
 
 Short form; the reasoning is in git history (v0.3).
 
-- **3.1 "Phase 1 = rebuild Guitar Pro 8":** too big as one step. Ship a read-only Player
-  first, grow it in milestones; since 2026-11-25 the paid release waits until the editor can
-  replace Guitar Pro, and the priority labels are the scope control (§17).
+- **3.1 "Phase 1 = rebuild Guitar Pro 8":** too big as one step. Ship a read-only Player first
+  and grow it in milestones; the paid release waits until the editor can replace Guitar Pro
+  (2026-11-25), and the priority labels are the scope control (§17).
 - **3.2 "Collaboration is Phase 2":** the *feature* yes, the *architecture* no. Stable IDs,
   domain operations and a CRDT store from day one (§9).
 - **3.3 "The sample rate is the master clock":** at run time yes, in storage no. Three time
@@ -148,19 +147,18 @@ Short form; the reasoning is in git history (v0.3).
   amp chain, articulation maps for third-party instruments, a fallback for missing plugins (§12.4).
 - **3.6 Formats:** GP import essential, MusicXML the interchange format, GP export opt-in (§13).
 - **3.7 Reusing others' code:** allowed under GPL-3.0 with notices (MuseScore, TuxGuitar,
-  alphaTab). Borrow algorithms, test files and edge cases first; port modules only when that is
-  clearly cheaper.
+  alphaTab): borrow algorithms, test files and edge cases first, port modules only when clearly
+  cheaper.
 - **3.8 Performance:** measured against GP8 from the first spike (§16).
 - **3.9 Plugins crash:** continuous autosave and session restore; out-of-process hosting later
   (#292).
-- **3.10 "Collaboration only for paid users":** in open source a paywall in the app can be
-  removed, so people pay for the **hosted service**; the server enforces access (§4).
-- **3.11 "Like live editing in Word":** for a band most value is asynchronous: M10 (cloud songs,
+- **3.10 "Collaboration only for paid users":** a paywall in an open-source app can be removed,
+  so people pay for the **hosted service**; the server enforces access (§4).
+- **3.11 "Like live editing in Word":** a band's value is mostly asynchronous: M10 (cloud songs,
   comments, versions) before M12 (live co-editing).
-- **3.12 "The slowest file is huge":** it isn't (§6); GP8's slowness is in how it processes the
-  score, which incremental layout avoids (§11).
-- **3.13 Linux dev machine, Windows-first product:** regular sessions on the Windows test
-  machine.
+- **3.12 "The slowest file is huge":** it isn't (§6); GP8 is slow in how it processes the score,
+  which incremental layout avoids (§11).
+- **3.13 Linux dev machine, Windows-first product:** regular sessions on the Windows machine.
 - **3.14 Real-time audio and plugin hosting are the hardest Rust:** done early (spike S3);
   `unsafe` confined to few crates (§8).
 - **3.15 "Test only with shippable plugins":** right for what we ship, wrong as the only test;
@@ -754,77 +752,43 @@ guard.
 The roadmap is kept in **GitHub milestones and issues**, not in this file (owner, 2026-11-27).
 
 **Milestones.** One naming scheme for everything: `Mnn` with two digits, numbered in the
-order they are built, so **sorting by name gives the build order** (on GitHub, in the project
-board and here). M01–M03 are done; there are no "phases" any more. Each milestone has a
+order they are built, so **sorting by name gives the build order**. Each milestone has a
 tracking issue, labelled `epic`, whose sub-issues are its work items and show its progress.
 
-The milestones, their goals, tracking issues and progress are on GitHub
-([milestones](https://github.com/strassan/taktloft/milestones?sort=title&direction=asc)); this
-file doesn't list them.
+The milestones, their goals and progress are on GitHub
+([milestones](https://github.com/strassan/taktloft/milestones?sort=title&direction=asc)), not
+here. A new milestone between two others takes the next free number and the others move up;
+rename the GitHub milestone and its tracking issue together.
 
-A new milestone between two others takes the next free number and the others move up, so the
-order stays visible; rename the GitHub milestone and its tracking issue together.
-
-**Earlier names** (2026-11-27), for ADRs, vault notes and closed issues that use them:
-
-| Earlier | Now |
-|---|---|
-| Phase 0, spikes S0–S4 | the spikes before M01 |
-| M1, M2, M3 | M01, M02, M03 |
-| M4 Interop & output | M05 |
-| M4.5 Parity: notation and tools | M06 Notation & tools |
-| M5 Sound v2 | M07 Sound for every instrument |
-| M6 / M6a Audio track (GP level) | M08 Parity gate (the audio track moved to M11, #172) |
-| Release readiness | M09 |
-| Phase 2a Cloud songs | M10 |
-| M6b Audio tracks v2 | M11 |
-| Phase 2b Live | M12 |
-| Phase 3 Recording & mixing | M13 |
-| Later | M99 |
-
-On 2026-12-03 **M04 Clean architecture** was inserted (#371) and M04–M12 moved up to M05–M13;
-the column above shows the names since then.
+**Earlier names** of the milestones (2026-11-27): [`milestone-names`](milestone-names.md).
 
 **Labels**
 - `roadmap`: every planning item (filter: `is:issue is:open label:roadmap`).
 - `priority: high` / `priority: medium` / `priority: low`: **high** blocks its milestone (in the
   parity milestones: needed for the parity gate; Guitar Pro users would leave without it);
   **medium** belongs in the milestone but may slip past M10; **low** is nice to have.
-  Change a priority by relabelling the issue. (In #97 these were P1, P2, P3.)
+  Change a priority by relabelling the issue.
 - `gp-parity`: an item from the Guitar Pro 8 gap list of #97; its ID (N1, S8, F4 …) starts the
   title. Facts: [`guitar-pro-feature-gap`](../knowledge/guitar-pro-feature-gap.md).
 - `area: …`: notation, editing, layout & print, import/export, playback, sound, audio tracks,
   collaboration, server, release, infra, docs.
 - `decision`: needs an answer from the owner (§21). `owner check`: only the owner can do it
   (listening, Windows, the band's files). `epic`: a milestone's tracking issue.
-- Issue types: **Feature** (new capability), **Task** (work that isn't a feature: checks,
-  decisions, infrastructure), **Bug**.
+- Issue types: Feature, Task (checks, decisions, infrastructure), Bug.
 
 **Project board:** [Taktloft roadmap](https://github.com/users/strassan/projects/1) holds every
-`roadmap` issue, with the views *Roadmap* (all open items), *Milestones* (the tracking issues
-with their progress), *Priority: high / medium / low* (for going through the items one by one
-and relabelling them), *Decisions & owner checks* and a *Board* by status. Grouping a view (for
-example by milestone) is set in the web UI; the API can't set it.
+`roadmap` issue. Its views (roadmap, milestones, priorities, decisions, status board) and their
+grouping are set in the web UI; the API can't set them.
 
 **Working with it** (owner, 2026-11-28, #309):
-- **Issues are the ground truth.** Work, its status, order and priority, and open decisions
-  exist only in issues and milestones. Markdown files (this plan, ADRs, vault, READMEs) link to
-  them and don't copy them; where they disagree, the issue is right and the file is corrected.
-- **Every change starts as an issue**, also one asked for in chat: create it (or find the
-  existing one) before the work starts, implement it on a branch, and open a pull request with
-  `Closes #n`, so merging closes the issue.
+- **Issues are the ground truth**, and **every change starts as an issue**, also one asked for
+  in chat; a pull request says `Closes #n`. Markdown files link to issues and don't copy them;
+  where they disagree, the issue is right (`CLAUDE.md` has the rules).
 - New planned work becomes an issue with `roadmap`, a priority, an area and a milestone (and a
   sub-issue of the milestone's tracking issue); add it to the project board. An issue's body
   says what Guitar Pro or the plan expects, what exists now and when it is done; findings and
   changes of scope go into the issue. A lasting decision it rests on is recorded in §1 with a
   link to the issue. When an issue is closed, its pull request has updated the handbook (§18.1).
-
-**History** (details in git history and the ADRs): the spikes S0 (GP import), S3 (audio and
-plugins), S1 (document store), S2 (layout and rendering), S4 (guitar sound) ran 2026-11-09 to
-11-16 (ADRs 0001–0005). **M01 Player** done 2026-11-19 (owner); **M02 Editor core** built
-2026-11-20 (modular panels, editing, drum grid, native format, session restore, tabs; ADRs 0006,
-0007); **M03 Notation depth** built 2026-11-21 (all GP techniques with playback, chords, lyrics,
-grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner checks: #124.
 
 ---
 
@@ -944,7 +908,6 @@ them.
 | Dependence on Loro | Only its core is used, behind `crates/document`; undo is ours; convergence test on every change; Automerge fallback |
 | Engraving below MuseScore/Dorico | Tab-first; SMuFL; skylines (#167); golden tests (#169) |
 | GP format changes | Corpus tests; alphaTab reference; MusicXML path |
-| Plugin crashes lose work | Continuous autosave; session restore; isolation later |
 | Running a paid service alone | Managed Postgres and storage; boring tech; merchant of record |
 | Name conflict found late | Trademark search before domains and release (#252); runners-up kept in the vault |
 | Speed matters less to casual tab users | Lead with "for bands": speed is the reason to switch, sharing the reason to stay |
