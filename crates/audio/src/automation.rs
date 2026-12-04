@@ -15,8 +15,7 @@
 //! block ahead of the clock at most and is smooth; a jump (a step) is as fast as the ramp
 //! (10 ms). After a cue the gains start at the value at the cue's position, without a ramp.
 
-use crate::graph::MASTER;
-use crate::mixer::db_to_gain;
+use crate::mixer::{MASTER, db_to_gain};
 
 /// What a lane changes on its channel.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

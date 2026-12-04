@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering::Relaxed};
 
 use crate::MAX_BLOCK;
 use crate::automation::{Automation, Levels};
-use crate::mixer::{Mixer, Ramp};
+use crate::mixer::{MASTER, Mixer, Ramp};
 use crate::pool::{self, Block, Job, Pool};
 use crate::processor::{Event, EventKind, Processor};
 use crate::sequence::Sequence;
@@ -17,9 +17,6 @@ use crate::sequence::Sequence;
 /// most [`MAX_BLOCK`] frames (21 ms at 48 kHz); 512 events in that time is far beyond any
 /// real part.
 const EVENT_CAPACITY: usize = 512;
-
-/// The track number that addresses the master chain in [`InsertChange`]s.
-pub const MASTER: usize = usize::MAX;
 
 /// Inserts a track (or the master chain) has room for; the graph reserves this much when it
 /// is built, so adding one on the audio thread never allocates.
