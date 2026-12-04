@@ -48,6 +48,10 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   browser tests against `tools/devserver` (`keyboard.mjs`, `pageview.mjs`; ADR 0004). The
   nightly CI run on `main` runs the same through the same scripts; keep `build.sh` and
   `build.ps1` in step.
+- `build.sh` prints one line per step; each step's full output is in `target/check/<step>.log`.
+  When a step fails it prints the lines that matter (errors, failed tests, the failing browser
+  test) and the log's path: read that summary, then the log if you need more (`grep`, `tail`);
+  don't re-run the check or add `--verbose` just to see more output (#406).
 - Screenshots and measurements of corpus songs stay on this machine: never commit or share
   them (`ui/scripts/screenshots.mjs` only takes the demo song).
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas

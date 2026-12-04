@@ -11,6 +11,10 @@
 #   .\build.ps1 check                 # everything that must pass before a merge (CLAUDE.md)
 #   .\build.ps1 --help                # all targets and options
 #
+# Each step prints one line (name, result, seconds); its full output goes to
+# target\check\<step>.log. When a step fails, the lines that matter from its log are printed,
+# then the log's path. --verbose (or CI=true) prints everything as it happens instead.
+#
 # If scripts are blocked: powershell -ExecutionPolicy Bypass -File build.ps1 desktop
 
 $ErrorActionPreference = 'Stop'
@@ -52,6 +56,8 @@ Options:
   --version X.Y.Z   version number of the installers (default: tauri.conf.json)
   --no-kit          leave out the drum kit (sounds, installer)
   --base REF        compare against REF for the Docs: trailer check (default: origin/main)
+  -v, --verbose     print each step's full output instead of one line per step (default
+                    when CI=true); otherwise it goes to target\check\<step>.log
   -h, --help        this help
 
 Options also work with one dash (-debug, -bundles nsis).
@@ -62,6 +68,7 @@ Options also work with one dash (-debug, -bundles nsis).
 
 $profileName = 'release'
 $ci = $env:CI -eq 'true'
+$verbose = $ci
 $bundles = 'nsis'
 $version = ''
 $noKit = $false
@@ -90,6 +97,7 @@ for ($i = 0; $i -lt $argv.Count; $i++) {
         '^--?version$' { $version = Get-OptionValue $i $a; $i++; break }
         '^--?no-kit$' { $noKit = $true; break }
         '^--?base$' { $base = Get-OptionValue $i $a; $i++; break }
+        '^(-v|--?verbose)$' { $verbose = $true; break }
         '^(-h|--help|-\?)$' { Show-Usage; exit 0 }
         '^-' { Write-Host "build.ps1: unknown option $a (see --help)" -ForegroundColor Red; exit 2 }
         default {
@@ -114,15 +122,51 @@ $out = Join-Path $root "target\$profileName"
 # --- Helpers -----------------------------------------------------------------------------
 
 $summary = New-Object System.Collections.Generic.List[string]
+$logDir = Join-Path $root 'target\check'
+# Without --verbose: the log of the step that is running, and its notes.
+$script:logFile = $null
+$script:notes = New-Object System.Collections.Generic.List[string]
 
 function Write-Step([string]$text) {
     Write-Host ''
     Write-Host "== $text" -ForegroundColor Cyan
 }
 
+# A line of a step's output: into its log, or with --verbose on the screen.
+function Write-Info([string]$text) {
+    if ($script:logFile) { [IO.File]::AppendAllText($script:logFile, "$text`r`n") }
+    else { Write-Host $text }
+}
+
+# A result worth seeing without --verbose (where the app or installers are): printed below
+# the step's line.
+function Write-Note([string]$text) {
+    if ($script:logFile) { $script:notes.Add($text) }
+    Write-Info $text
+}
+
 # Runs a program and stops the build when it fails (Windows PowerShell doesn't on its own).
+# Without --verbose its output (stdout and stderr) goes to the step's log.
 function Invoke-Native([string]$exe, [string[]]$arguments) {
-    & $exe @arguments
+    if ($script:logFile) {
+        # 'Continue': Windows PowerShell would otherwise stop at the first line on stderr.
+        $ErrorActionPreference = 'Continue'
+        $writer = New-Object System.IO.StreamWriter($script:logFile, $true)
+        try {
+            # Windows PowerShell turns an empty line on stderr into the exception's type name;
+            # the excerpts need the empty line (it ends a diagnostic).
+            & $exe @arguments 2>&1 | ForEach-Object {
+                $line = "$_"
+                if ($line -eq 'System.Management.Automation.RemoteException') { $line = '' }
+                $writer.WriteLine($line)
+            }
+        } finally {
+            $writer.Close()
+            $ErrorActionPreference = 'Stop'
+        }
+    } else {
+        & $exe @arguments
+    }
     if ($LASTEXITCODE -ne 0) {
         throw "$exe $($arguments -join ' ') failed (exit code $LASTEXITCODE)"
     }
@@ -144,7 +188,7 @@ function Install-NpmDeps([string]$dir) {
     if ($ci -or $stale) {
         Invoke-NativeIn $dir 'npm.cmd' @('ci', '--no-audit', '--no-fund')
     } else {
-        Write-Host "$dir\node_modules is up to date (npm ci skipped)"
+        Write-Info "$dir\node_modules is up to date (npm ci skipped)"
     }
 }
 
@@ -188,8 +232,22 @@ function Invoke-BrowserTest([string]$script, [int]$port, [string]$chromium, [str
     if (Test-Path 'apps\desktop\sounds\MuseScore_General.sf3') {
         $serverArgs += @('--soundfont', 'apps/desktop/sounds/MuseScore_General.sf3')
     }
-    $server = Start-Process -FilePath (Join-Path $root 'target\debug\devserver.exe') `
-        -ArgumentList $serverArgs -WorkingDirectory $root -NoNewWindow -PassThru
+    Write-Info "-- browser test $script"
+    $start = @{
+        FilePath = (Join-Path $root 'target\debug\devserver.exe')
+        ArgumentList = $serverArgs
+        WorkingDirectory = $root
+        NoNewWindow = $true
+        PassThru = $true
+    }
+    # Start-Process can't send both streams to one file; they go to the log afterwards.
+    $serverLogs = @()
+    if ($script:logFile) {
+        $serverLogs = @("$($script:logFile).devserver.out", "$($script:logFile).devserver.err")
+        $start.RedirectStandardOutput = $serverLogs[0]
+        $start.RedirectStandardError = $serverLogs[1]
+    }
+    $server = Start-Process @start
     try {
         $up = $false
         for ($k = 0; $k -lt 60 -and -not $up; $k++) {
@@ -202,9 +260,21 @@ function Invoke-BrowserTest([string]$script, [int]$port, [string]$chromium, [str
         }
         if (-not $up) { throw "devserver did not start on port $port" }
         $env:CHROMIUM = $chromium
-        Invoke-NativeIn 'ui' 'node' @("scripts/$script", "http://127.0.0.1:$port/")
+        try {
+            Invoke-NativeIn 'ui' 'node' @("scripts/$script", "http://127.0.0.1:$port/")
+        } catch {
+            Write-Info "build.ps1: browser test $script failed"
+            throw
+        }
     } finally {
         Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
+        $server.WaitForExit(5000) | Out-Null
+        foreach ($f in $serverLogs) {
+            if (Test-Path $f) {
+                Get-Content $f -Encoding UTF8 | ForEach-Object { Write-Info $_ }
+                Remove-Item $f -ErrorAction SilentlyContinue
+            }
+        }
     }
 }
 
@@ -245,11 +315,11 @@ function Invoke-Target([string]$t) {
                         ((Get-FileHash $target).Hash -eq (Get-FileHash $_.FullName).Hash)
                     if (-not $same) { Copy-Item $_.FullName $target }
                 }
-            Write-Host "Sounds next to the app: $dest"
+            Write-Note "Sounds next to the app: $dest"
         }
         'desktop' {
             Invoke-Native 'cargo' (@('build') + $cargoProfile + @('-p', 'taktloft-desktop'))
-            Write-Host "App: $out\taktloft-desktop.exe"
+            Write-Note "App: $out\taktloft-desktop.exe"
         }
         'installer' {
             Install-NpmDeps 'apps\desktop'
@@ -264,7 +334,7 @@ function Invoke-Target([string]$t) {
             $tauriArgs += @('--bundles', $bundles)
             if ($profileName -eq 'debug') { $tauriArgs += '--debug' }
             Invoke-NativeIn 'apps\desktop' 'npx.cmd' $tauriArgs
-            Write-Host "Installers in $out\bundle\"
+            Write-Note "Installers in $out\bundle\"
         }
         'tools' {
             $packages = @()
@@ -293,6 +363,68 @@ function Invoke-Target([string]$t) {
     }
 }
 
+# --- Failure excerpts --------------------------------------------------------------------
+
+# A log without its Rust backtraces (RUST_BACKTRACE): one line stands for each.
+function Remove-Backtraces([string[]]$lines) {
+    $trace = $false
+    foreach ($l in $lines) {
+        if ($l -cmatch '^[Ss]tack backtrace:$') {
+            '(backtrace in the log)'
+            $trace = $true
+            continue
+        }
+        if ($trace -and $l -match '^ *[0-9]+: |^ +at |^note: Some details are omitted') { continue }
+        $trace = $false
+        $l
+    }
+}
+
+# Compiler, clippy and cargo-deny errors (each up to its blank line) and cargo test's
+# failures section (each failed test's output, then the list).
+function Get-CargoExcerpt([string[]]$lines) {
+    $inList = $false
+    $para = $false
+    foreach ($l in (Remove-Backtraces $lines)) {
+        if (-not $inList -and $l -eq 'failures:') { $inList = $true }
+        if ($inList) {
+            $l
+            if ($l -like 'test result: FAILED*') { $inList = $false }
+            continue
+        }
+        if ($l -cmatch '^error(\[[^\]]*\])?: ') { $para = $true }
+        if ($para) {
+            $l
+            if ($l -eq '') { $para = $false }
+        }
+    }
+}
+
+# The lines of a failed step's log that matter, at most 80: compiler, clippy and cargo-deny
+# errors, failed tests with their messages, the failing browser test; otherwise the log's end.
+function Show-Excerpt([string]$t, [string]$log) {
+    $all = @(Get-Content $log -Encoding UTF8)
+    $lines = @()
+    $cargo = @('clippy', 'test', 'deny', 'desktop', 'tools') -contains $t
+    if ($t -eq 'uitest') {
+        # From the last browser test's header on (the failing one), without its passed checks
+        # and the devserver's start-up chatter.
+        $last = -1
+        for ($k = 0; $k -lt $all.Count; $k++) {
+            if ($all[$k] -like '-- browser test *') { $last = $k }
+        }
+        if ($last -ge 0) {
+            $lines = @($all[$last..($all.Count - 1)] | Where-Object { $_ -notmatch '^(ok |ALSA lib |report |serving |opened in )' })
+        } else {
+            $cargo = $true
+        }
+    }
+    if ($cargo) { $lines = @(Get-CargoExcerpt $all) }
+    if ($lines.Count -eq 0) { $lines = @(Remove-Backtraces $all | Select-Object -Last 40) }
+    $lines | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
+    if ($lines.Count -gt 80) { Write-Host "... $($lines.Count - 80) more lines" }
+}
+
 # --- Run ---------------------------------------------------------------------------------
 
 $done = @{}
@@ -301,12 +433,43 @@ function Invoke-Visit([string]$t) {
     $done[$t] = $true
     foreach ($d in (Get-Deps $t)) { Invoke-Visit $d }
     if ($groups -contains $t) { return }
-    Write-Step $t
     $watch = [System.Diagnostics.Stopwatch]::StartNew()
-    Invoke-Target $t
-    $summary.Add(('{0,-10} {1,4}s' -f $t, [int]$watch.Elapsed.TotalSeconds))
+    if ($verbose) {
+        Write-Step $t
+        Invoke-Target $t
+        $summary.Add(('{0,-10} {1,4}s' -f $t, [int]$watch.Elapsed.TotalSeconds))
+        return
+    }
+    $log = Join-Path $logDir "$t.log"
+    Write-Host -NoNewline ('{0,-10} ' -f $t)
+    [IO.File]::WriteAllText($log, '')
+    $script:notes.Clear()
+    $script:logFile = $log
+    $failure = $null
+    try {
+        Invoke-Target $t
+    } catch {
+        $failure = $_.Exception.Message
+    } finally {
+        $script:logFile = $null
+    }
+    $seconds = [int]$watch.Elapsed.TotalSeconds
+    if (-not $failure) {
+        Write-Host ('ok   {0,4}s' -f $seconds)
+        $script:notes | ForEach-Object { Write-Host "           $_" }
+        return
+    }
+    [IO.File]::AppendAllText($log, "build.ps1: $failure`r`n")
+    Write-Host ('FAILED {0,2}s' -f $seconds) -ForegroundColor Red
+    Write-Host ''
+    Show-Excerpt $t $log
+    Write-Host ''
+    Write-Host "Full output: target\check\$t.log"
+    exit 1
 }
 
+if (-not $verbose) { New-Item -ItemType Directory -Force $logDir | Out-Null }
+$total = [System.Diagnostics.Stopwatch]::StartNew()
 try {
     foreach ($t in $targets) { Invoke-Visit $t }
 } catch {
@@ -315,5 +478,9 @@ try {
     exit 1
 }
 
-Write-Step 'done'
-$summary | ForEach-Object { Write-Host $_ }
+if ($verbose) {
+    Write-Step 'done'
+    $summary | ForEach-Object { Write-Host $_ }
+} else {
+    Write-Host ('done in {0}s; full output in target\check\' -f [int]$total.Elapsed.TotalSeconds)
+}

@@ -33,9 +33,13 @@ everything it needs first, each step once, from any folder. The nightly CI run c
 ./build.sh installer      # UI, sounds, then installers with the sounds inside (.deb, AppImage; NSIS on Windows)
 ./build.sh handbook       # the user handbook, links checked
 ./build.sh check          # fmt, clippy, test, docgen, deny and the browser tests: before every merge
-./build.sh --help         # all targets (ui, sounds, tools, test, ...) and options (--debug, --no-kit, ...)
+./build.sh --help         # all targets (ui, sounds, tools, test, ...) and options (--debug, --verbose, ...)
 ./target/release/taktloft-desktop            # the demo song; or a .gp, .gpx or .gp5 file
 ```
+
+Each step prints one line; its full output goes to `target/check/<step>.log`, and a failing
+step prints the errors that matter and the log's path. `--verbose` (the default in CI) prints
+everything as it happens.
 
 The steps by hand, if you need one alone: the desktop app embeds the built UI, so
 `cd ui && npm ci && npm run build` comes before any `cargo build` of the workspace.
