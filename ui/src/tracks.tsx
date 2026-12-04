@@ -8,7 +8,7 @@
 
 import { createSignal, For, type JSX } from "solid-js";
 import { m } from "./i18n";
-import type { TrackInfo } from "./protocol";
+import type { TrackInfo } from "./bridge/protocol";
 
 const MIN_DB = -60;
 

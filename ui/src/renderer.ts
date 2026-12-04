@@ -7,7 +7,7 @@
 // shader smooths itself. Item data comes from the engine in the form the GPU reads; nothing
 // is touched item by item here.
 
-import { type Atlas, GLYPH_BYTES, QUAD_BYTES } from "./protocol";
+import { type Atlas, GLYPH_BYTES, QUAD_BYTES } from "./bridge/protocol";
 
 /** Colour roles: crates/layout/src/display.rs `color`, plus the UI's own from 11 on. */
 export const ROLE_STAFF_LINE = 1;

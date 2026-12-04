@@ -11,9 +11,10 @@
 import { createEffect, createMemo, createSignal, on, onCleanup, onMount } from "solid-js";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
-import { whenIdle } from "../inspector/edit-sections";
-import { type AutomationData, type Knot, type LaneTarget, Timeline, valueAt } from "../automation/curve";
-import { MAX_DB, MIN_DB } from "./fader";
+import { whenIdle } from "../widgets/edit-sections";
+import type { AutomationData, LaneTarget } from "../bridge/automation";
+import { type Knot, Timeline, valueAt } from "../widgets/curve";
+import { MAX_DB, MIN_DB } from "../widgets/fader";
 
 /** The automated values of the controls, or null where a control has no lane. */
 export interface Followed {

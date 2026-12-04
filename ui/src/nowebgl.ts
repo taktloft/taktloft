@@ -7,7 +7,7 @@
 
 import { m } from "./i18n";
 import { GlRenderer, NoRenderer, type Renderer } from "./renderer";
-import type { Transport } from "./transport";
+import type { Transport } from "./bridge/transport";
 
 /** The score's renderer: WebGL2, or one that draws nothing while the notice explains why. */
 export function scoreRenderer(canvas: HTMLCanvasElement, transport: Transport): Renderer {

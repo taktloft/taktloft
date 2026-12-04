@@ -10,7 +10,7 @@
 // The choices are remembered until the window closes.
 
 import { m } from "./i18n";
-import type { AudioExportRequest, AudioExportStatus, AudioFormat, Transport } from "./transport";
+import type { AudioExportRequest, AudioExportStatus, AudioFormat, Transport } from "./bridge/transport";
 
 export interface AudioExportDeps {
   transport: Transport;

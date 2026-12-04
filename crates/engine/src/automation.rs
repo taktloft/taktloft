@@ -236,11 +236,11 @@ impl Engine {
 mod tests {
     use model::CurveShape;
 
-    /// The panel draws curves with its own copy of `CurveShape::ease` (ui/src/automation/
+    /// The panel draws curves with its own copy of `CurveShape::ease` (ui/src/widgets/
     /// curve.ts); both are checked against this table of values.
     #[test]
     fn the_ui_fixture_of_curve_values_agrees_with_the_model() {
-        let text = include_str!("../../../ui/src/automation/ease-fixture.json");
+        let text = include_str!("../../../ui/src/widgets/ease-fixture.json");
         let rows: Vec<serde_json::Value> = serde_json::from_str(text).unwrap();
         assert_eq!(rows.len(), 32);
         for row in rows {

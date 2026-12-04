@@ -26,7 +26,7 @@ function Show-Usage {
 Usage: .\build.ps1 [OPTIONS] TARGET...
 
 Targets (each builds what it needs first):
-  ui          npm dependencies, type check and build of ui\ (ui\dist)
+  ui          npm dependencies, type check, import rules and build of ui\ (ui\dist)
   handbook    the user handbook (handbook\dist), with every link checked
   sounds      download the SoundFont and drum kit into apps\desktop\sounds when missing
               (checked against their SHA-256; needs Git Bash, the kit needs gh), and

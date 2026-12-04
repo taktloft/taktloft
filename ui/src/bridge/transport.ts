@@ -7,8 +7,8 @@
 
 import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
 import { ProblemError } from "./api";
-import { m } from "./i18n";
-import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
+import { m } from "../i18n";
+import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import { type Id, idText, parseIdText } from "./protocol";
 import { listenForFileDrops } from "./filedrops";
 

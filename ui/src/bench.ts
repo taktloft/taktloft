@@ -6,7 +6,7 @@
 
 import { resolve } from "./input";
 import { nextFrame } from "./latency";
-import type { Transport } from "./transport";
+import type { Transport } from "./bridge/transport";
 import type { ScoreView } from "./view";
 
 /**

@@ -29,7 +29,7 @@ import {
   type TargetName,
   type TrackPreset,
   type TripletFeel,
-} from "../api";
+} from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { type CurveKind, openCurveEditor } from "./bendeditor";
 import { problemText } from "../editor";

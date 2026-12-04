@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The app's window: the Studio layout (title bar with the song tabs, transport row, icon rail,
-// the dock with the score and the panels, status bar) or the focus layout (shell/focus.tsx);
+// the dock with the score and the panels, status bar) or the focus layout (focus.tsx);
 // the score, its input, playback, the songs, the theme from the accent colour (theme.ts), and
 // latency measurements (ADR 0004).
 
@@ -18,45 +18,43 @@ import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore, type MeterFrame } from "./app/store";
 import { m, startLanguage } from "./i18n";
-import { drumGridPanel, setDrumGridApi } from "./drumgrid";
-import { type NoteValueName, ProblemError } from "./api";
+import { drumGridPanel, setDrumGridApi } from "./drumgrid/drumgrid";
+import { type NoteValueName, ProblemError } from "./bridge/api";
 import { installEditor, problemText as editProblemText } from "./editor";
 import { installAudioExport } from "./exportaudio";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
-import { openCurveEditor } from "./inspector/bendeditor";
-import { registerEditInspector, whenIdle } from "./inspector/edit-sections";
-import { registerEditPalette } from "./palette/edit-sections";
+import { openCurveEditor } from "./widgets/bendeditor";
+import { registerEditInspector, whenIdle } from "./widgets/edit-sections";
+import { registerEditPalette } from "./widgets/edit-tiles";
 import { commandById } from "./input";
 import { nextFrame } from "./latency";
 import { OpenButtons } from "./open";
 import { installSession } from "./session";
 import { SongTabStrip } from "./songtabs";
-import { decodeAtlas, EditCode, type Id } from "./protocol";
+import { decodeAtlas, EditCode, type Id } from "./bridge/protocol";
 import { scoreRenderer } from "./nowebgl";
 import { benchIpc, benchKeys, startKeyboardTest } from "./bench";
 import { createInsertsController } from "./inserts";
+import { type EditTab, showEditTab } from "./app/edit-tab";
 import {
   applyUiSize,
+  focusSetting,
   loadScoreSize,
   loadUiSize,
   onSetting,
-  SettingsButton,
-  settingsDialogOpen,
   SETTINGS,
-  focusSetting,
-  settingsPanel,
-  setSetting,
   saveScoreSize,
+  setSetting,
   setSettingsOpener,
   settingValue,
   SPEEDS,
   type ThemeSetting,
-  toggleSettingsDialog,
-} from "./settings";
+} from "./app/settings";
+import { SettingsButton, settingsDialogOpen, settingsPanel, toggleSettingsDialog } from "./settings/settings";
 import { onShortcutsChanged, shortcutCommands, shortcutLabel } from "./shortcuts";
-import { type EditTab, inspectorPanel, installEditKeys, showEditTab } from "./inspector/inspector";
-import { installSearch } from "./search";
+import { inspectorPanel, installEditKeys } from "./inspector/inspector";
+import { installSearch } from "./search/search";
 import { registerNoteTab } from "./inspector/note-tab";
 import { defaultStylesheetJson, registerStylesheetSection } from "./inspector/stylesheet";
 import { mixerPanel } from "./mixer/mixer";
@@ -68,7 +66,7 @@ import { nextFrameOfAnyWindow, syncWindows } from "./shell/popout";
 import { panelDefinitions, registerPanel, registerSection } from "./shell/registry";
 import { createLayoutMemory } from "./shell/memory";
 import { ViewMenu } from "./shell/viewmenu";
-import { FocusTools, installLayoutMode, LayoutSwitch } from "./shell/focus";
+import { FocusTools, installLayoutMode, LayoutSwitch } from "./focus";
 import { installTrackHeaders } from "./trackheaders";
 import { Rail } from "./shell/rail";
 import { iconSvg, setIconButton } from "./icon";
@@ -95,7 +93,7 @@ import {
   type SongTabs,
   sourceName,
   viewZoom,
-} from "./transport";
+} from "./bridge/transport";
 import { installScoreScrolling } from "./scrollbars";
 import { type Cursor, ScoreView, type SelectionState } from "./view";
 
@@ -304,7 +302,7 @@ const view = new ScoreView(canvas, renderer, transport);
 // Scrollbars over the score and the "Follow playback" button.
 installScoreScrolling(view);
 
-// Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
+// Studio or focus layout (focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
 installTrackHeaders(view, {

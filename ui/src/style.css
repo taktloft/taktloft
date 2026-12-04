@@ -156,7 +156,7 @@ body {
   display: flex;
 }
 
-/* The song's title, which is also the search field (src/search.tsx): centred, as wide as fits. */
+/* The song's title, which is also the search field (src/search/search.tsx): centred, as wide as fits. */
 #search-open {
   flex: 0 1 520px;
   min-width: 3em;
@@ -1202,7 +1202,7 @@ input:focus-visible,
   font-size: 16px;
 }
 
-/* ---- The focus layout (shell/focus.tsx) ---------------------------------------------------- */
+/* ---- The focus layout (focus.tsx) ---------------------------------------------------- */
 
 #focus-holder {
   position: absolute;

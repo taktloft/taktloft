@@ -11,7 +11,7 @@
 import "./bendeditor.css";
 import { createMemo, createSignal, For, Index, onCleanup, onMount, Show } from "solid-js";
 import { render } from "solid-js/web";
-import { type Changes, type CurvePoint, ProblemError } from "../api";
+import { type Changes, type CurvePoint, ProblemError } from "../bridge/api";
 import { problemText } from "../editor";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";

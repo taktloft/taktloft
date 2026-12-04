@@ -13,13 +13,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
   <body data-layout="studio">
     <!-- The Studio layout (docs/design/ui-redesign): a title bar with the song tabs, a
          transport row, an icon rail beside the panels, and the status bar. In the focus
-         layout (src/shell/focus.tsx) the transport shrinks and everything but the score
+         layout (src/focus.tsx) the transport shrinks and everything but the score
          steps aside. -->
     <header id="toolbar">
       <div id="titlebar">
         <span id="app-mark" aria-hidden="true">T</span>
         <nav id="song-tabs-holder"></nav>
-        <!-- The song's title is also the search field (src/search.tsx, Ctrl+K). -->
+        <!-- The song's title is also the search field (src/search/search.tsx, Ctrl+K). -->
         <button id="search-open" type="button">
           <span id="search-icon" aria-hidden="true"></span>
           <strong id="title"></strong>

@@ -17,7 +17,7 @@ import { DownloadEntries, MissingDownload, offeredInPicker } from "../downloads"
 import { m } from "../i18n";
 import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
-import type { SoundKind, SoundState, TrackSound, Transport } from "../transport";
+import type { SoundKind, SoundState, TrackSound, Transport } from "../bridge/transport";
 import { registerSection } from "../shell/registry";
 
 const NO_SOUNDS: SoundState = { kit: { state: "missing" }, scanning: false, instruments: [], tracks: [] };
