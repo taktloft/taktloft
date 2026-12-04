@@ -263,6 +263,19 @@ await page.click("#view-menu-button");
 await page.click('[data-action="track-headers"]');
 await page.waitForTimeout(200);
 check((await page.locator(".track-header").count()) > 0, "and shows them again");
+// A rebuilt layout makes a new score panel (#410): the names go with it, and the switch still works.
+await page.evaluate(() => window.taktloft.dock.reset());
+await page.waitForTimeout(800);
+const inPanel = () => page.evaluate(() => document.getElementById("score").parentElement.contains(document.querySelector(".track-headers")));
+check((await page.locator(".track-header").count()) > 0 && (await inPanel()), "the names are still beside the score after the layout is reset");
+await page.click("#view-menu-button");
+await page.click('[data-action="track-headers"]');
+await page.waitForTimeout(200);
+check((await page.locator(".track-header").count()) === 0, "and the View menu still hides them");
+await page.click("#view-menu-button");
+await page.click('[data-action="track-headers"]');
+await page.waitForTimeout(200);
+check((await page.locator(".track-header").count()) > 0 && (await inPanel()), "and shows them again");
 
 check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
 await browser.close();

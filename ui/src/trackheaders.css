@@ -31,11 +31,11 @@ SPDX-License-Identifier: GPL-3.0-or-later
   --track-header-width: 0px;
 }
 
-.tl-panel[data-panel="score"][data-track-headers="on"] {
+body[data-track-headers="on"] .tl-panel[data-panel="score"] {
   --track-header-width: 132px;
 }
 
-.tl-panel[data-panel="score"][data-track-headers="narrow"] {
+body[data-track-headers="narrow"] .tl-panel[data-panel="score"] {
   --track-header-width: 44px;
 }
 
@@ -97,7 +97,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   color: var(--track-color);
 }
 
-.tl-panel[data-track-headers="narrow"] .track-header-label {
+body[data-track-headers="narrow"] .track-header-label {
   justify-content: center;
   padding: 4px 0;
 }

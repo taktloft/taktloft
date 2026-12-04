@@ -306,7 +306,7 @@ installScoreScrolling(view);
 // Studio or focus layout (shell/focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
-installTrackHeaders(canvas.parentElement!, view, {
+installTrackHeaders(view, {
   onSelect: (track) => {
     app.actions.selectTrack(track);
     showEditTab("track");
