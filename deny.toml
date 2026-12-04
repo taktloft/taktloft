@@ -57,6 +57,38 @@ wildcards = "deny"
 # Our own crates are path dependencies without a version; that's fine because none of them
 # is published.
 allow-wildcard-paths = true
+# Fences (ADR 0009, #374): each heavy third-party crate has exactly one of our crates as its
+# direct user. Any other direct user fails `cargo deny check bans` ("banned"); a new crate
+# that needs one goes through its wrapper or changes the ADR first. cargo-deny counts
+# third-party parents too, so a third-party crate that uses a fenced one is listed as a
+# wrapper and fenced to our crate in turn.
+deny = [
+    # The CRDT library stays inside the document store, so import, layout and playback never
+    # depend on it (plan §19).
+    { crate = "loro", wrappers = ["document"] },
+    # Audio devices only in the audio crate: the engine and the score services stay free of
+    # them (and buildable for WASM).
+    { crate = "cpal", wrappers = ["audio"] },
+    # Plugin hosting (CLAP, VST3) in one crate, which holds its `unsafe` (plan §8).
+    { crate = "clack-host", wrappers = ["plugins", "clack-extensions"] },
+    { crate = "clack-extensions", wrappers = ["plugins"] },
+    { crate = "vst3", wrappers = ["plugins"] },
+    # The SoundFont player behind our synth crate.
+    { crate = "rustysynth", wrappers = ["synth"] },
+    # NAM in Rust (the web build's amp, ADR 0005) only inside the amp crate.
+    { crate = "nam-rs", wrappers = ["amp"] },
+    # The desktop shell's framework only in the desktop app; everything below it stays
+    # usable from the devserver and the web companion.
+    { crate = "tauri", wrappers = [
+        "taktloft-desktop",
+        "tauri-plugin-dialog",
+        "tauri-plugin-fs",
+        "tauri-plugin-single-instance",
+    ] },
+    { crate = "tauri-plugin-dialog", wrappers = ["taktloft-desktop"] },
+    { crate = "tauri-plugin-fs", wrappers = ["tauri-plugin-dialog"] },
+    { crate = "tauri-plugin-single-instance", wrappers = ["taktloft-desktop"] },
+]
 
 [sources]
 unknown-registry = "deny"
