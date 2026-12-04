@@ -5,7 +5,8 @@
 //!
 //! ```text
 //! docgen write                 # rewrite the generated pages (reference, What's new)
-//! docgen check                 # fail if they are out of date; report untranslated pages
+//! docgen check                 # fail if they are out of date or a crate breaks its layer
+//!                              # rules (ADR 0009); report untranslated pages
 //! docgen release X.Y.Z         # move handbook/changes/*.md under a version of What's new
 //! docgen trailers BASE [HEAD]  # fail if a commit changes the app without handbook or Docs: trailer
 //! ```
@@ -20,6 +21,7 @@ use std::process::Command;
 use anyhow::{Context as _, Result, bail};
 use clap::{Parser, Subcommand};
 
+mod layers;
 mod pages;
 mod trailers;
 mod whatsnew;
@@ -47,8 +49,8 @@ enum Cmd {
         #[arg(long)]
         date: Option<String>,
     },
-    /// Fail if a generated page is out of date; list handbook pages and app messages without
-    /// a German version.
+    /// Fail if a generated page is out of date or a crate breaks the layer rules of ADR 0009;
+    /// list handbook pages and app messages without a German version.
     Check,
     /// Fail if a commit in BASE..HEAD changes user-facing code, the range changes nothing in
     /// handbook/, and the commit has no `Docs:` trailer.
@@ -89,6 +91,15 @@ fn main() -> Result<()> {
             for message in pages::untranslated_messages(&root.join("ui"))? {
                 println!("app message not translated into German yet: {message}");
             }
+            let layer_problems = layer_problems(&root)?;
+            if !layer_problems.is_empty() {
+                bail!(
+                    "crate layer rules (ADR 0009; layers in each Cargo.toml, rules in the \
+                     workspace Cargo.toml):\n{}",
+                    layer_problems.join("\n")
+                );
+            }
+            println!("crate layers follow ADR 0009");
             if !stale.is_empty() {
                 bail!(
                     "generated pages are out of date: {}\nrun `cargo run -p docgen -- write` and commit the result",
@@ -125,6 +136,30 @@ fn main() -> Result<()> {
         }
     }
     Ok(())
+}
+
+/// The layer rule problems of the workspace at `root`, from `cargo metadata`.
+fn layer_problems(root: &Path) -> Result<Vec<String>> {
+    // `cargo run` sets CARGO to the cargo that runs us.
+    let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
+    let output = Command::new(cargo)
+        .current_dir(root)
+        .args([
+            "metadata",
+            "--format-version",
+            "1",
+            "--no-deps",
+            "--offline",
+        ])
+        .output()?;
+    if !output.status.success() {
+        bail!(
+            "cargo metadata: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    let metadata = serde_json::from_slice(&output.stdout).context("cargo metadata's JSON")?;
+    Ok(layers::check(&metadata))
 }
 
 fn write_pages(root: &Path, docs: &Path) -> Result<()> {

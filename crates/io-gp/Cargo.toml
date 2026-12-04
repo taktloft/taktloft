@@ -22,3 +22,7 @@ workspace = true
 
 [dev-dependencies]
 model.workspace = true
+
+# Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
+[package.metadata.taktloft]
+layer = "score"
