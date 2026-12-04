@@ -15,16 +15,10 @@ import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { installBrowserGuard } from "../browserkeys";
 import { installKeyFix } from "../keyfix";
-import { refuseFileDrops, type Transport } from "../transport";
-import type { Dock } from "./dock";
+import { refuseFileDrops, type Transport } from "../bridge/transport";
+import type { Dock } from "./docktypes";
+import { popoutCaptureHandlers, popoutKeyHandlers } from "../popoutkeys";
 import { SCORE_ID } from "./registry";
-
-/** Key handlers every pop-out window gets (global shortcuts, panel keys). */
-export const popoutKeyHandlers: Array<(event: KeyboardEvent) => void> = [];
-
-/** Handlers of keydown and keyup that come before the focused element, in the capture phase
- * (Space and Ctrl+Space for playback). */
-export const popoutCaptureHandlers: Array<(event: KeyboardEvent) => void> = [];
 
 /** Whether this app can open panels in separate windows. */
 export function canPopout(_transport: Transport): boolean {

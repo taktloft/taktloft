@@ -17,7 +17,7 @@ import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import type { InsertsController } from "../inserts";
 import { dbText } from "../tracks";
-import type { AmpKnobs, AmpPreset, InsertAction, InsertInfo } from "../transport";
+import type { AmpKnobs, AmpPreset, InsertAction, InsertInfo } from "../bridge/transport";
 
 const PRESETS: AmpPreset[] = ["clean", "crunch", "high-gain", "bass"];
 

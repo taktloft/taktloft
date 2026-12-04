@@ -3,11 +3,11 @@
 
 // What the automation panel knows about lanes: the shapes of the curves between points (a
 // copy of `model::CurveShape::ease`, ADR 0008 decision 2; the same values are checked in
-// Rust and in scripts/automation.mjs against ease-fixture.json), the JSON of
-// `Engine::automation`, and the arithmetic of positions. No imports: node loads this file
-// for the test.
+// Rust and in scripts/automation.mjs against ease-fixture.json) and the arithmetic of
+// positions. The JSON's types are the bridge's (bridge/automation.ts). Only a type import:
+// node loads this file for the test.
 
-export type Shape = "step" | "linear" | "exponential" | "sCurve";
+import type { Rat, Shape } from "../bridge/automation";
 
 /** In the order of the engine's table. */
 export const SHAPES: readonly Shape[] = ["step", "linear", "exponential", "sCurve"];
@@ -33,56 +33,6 @@ export function ease(shape: Shape, u: number): number {
 /** The value `u` of the way from `from` to `to`, in the lane's own unit. */
 export function interpolate(shape: Shape, from: number, to: number, u: number): number {
   return from + (to - from) * ease(shape, u);
-}
-
-export type Rat = [number, number];
-
-export interface LanePoint {
-  id: string;
-  /** The master bar's index. */
-  bar: number;
-  barId: string;
-  /** Whole notes into the bar. */
-  offset: Rat;
-  value: number;
-  shape: Shape;
-}
-
-export type LaneTarget = "masterVolume" | "trackVolume" | "trackPan";
-
-export interface Lane {
-  id: string;
-  target: LaneTarget;
-  /** The track's ID, null for the master. */
-  track: string | null;
-  trackIndex: number | null;
-  unit: "dB" | "pan";
-  min: number;
-  max: number;
-  points: LanePoint[];
-}
-
-export interface TempoPoint {
-  id: string;
-  bar: number;
-  offset: Rat;
-  beatsPerMinute: number;
-  quartersPerMinute: number;
-  beatUnit: Rat;
-  ramp: boolean;
-}
-
-/** `Engine::automation`. */
-export interface AutomationData {
-  /** The length of each master bar in whole notes. */
-  bars: Rat[];
-  barIds: string[];
-  /** The track IDs, by index. */
-  tracks: string[];
-  /** Each master bar's time signature: the denominator is the beat. */
-  signatures: Rat[];
-  tempo: TempoPoint[];
-  lanes: Lane[];
 }
 
 /** The song's bars on a line of musical time (whole notes). */

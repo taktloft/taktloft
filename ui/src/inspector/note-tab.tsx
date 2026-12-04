@@ -6,17 +6,17 @@
 // (beats, clipboard), the note value, voice and strum, the dynamic, the techniques (More opens
 // the rest in place, Less closes them; remembered), pitch, and the details: the kind of an
 // active technique, the bend, and folded rows for the whammy bar, the chord and the lyrics.
-// Every tile shows what the selected notes have (palette/edit-sections.tsx). The focus
-// layout's More… shows this tab in a popover (shell/focus.tsx).
+// Every tile shows what the selected notes have (widgets/edit-tiles.tsx). The focus
+// layout's More… shows this tab in a popover (focus.tsx).
 
 import { createSignal, type JSX, Show } from "solid-js";
-import { BEND_AMOUNTS, BEND_KINDS, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson } from "../api";
+import { BEND_AMOUNTS, BEND_KINDS, WHAMMY_AMOUNTS, WHAMMY_KINDS, type Inspection, type NotesJson } from "../bridge/api";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { lyricLine } from "../lyrics";
-import { PaletteButtons, TILES } from "../palette/edit-sections";
-import { PaletteButton, Toolbar } from "../palette/palette";
+import { PaletteButtons, TILES } from "../widgets/edit-tiles";
+import { PaletteButton, Toolbar } from "../widgets/palette";
 import { registerSection } from "../shell/registry";
 import { shortcutLabel } from "../shortcuts";
 import {
@@ -30,7 +30,7 @@ import {
   Toggles,
   useInspection,
   whammyKindLabel,
-} from "./edit-sections";
+} from "../widgets/edit-sections";
 
 function remembered(key: string): boolean {
   try {

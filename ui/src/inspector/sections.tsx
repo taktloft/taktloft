@@ -13,11 +13,11 @@ import { For, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { InsertPanel } from "../inserts";
 import { m } from "../i18n";
-import { Fader } from "../mixer/fader";
-import { Knob } from "../mixer/knob";
+import { Fader } from "../widgets/fader";
+import { Knob } from "../widgets/knob";
 import { instrumentType, dbText, panText, TrackList } from "../tracks";
 import { registerSection } from "../shell/registry";
-import { registerSoundSection } from "./sound";
+import { registerSoundSection } from "../widgets/sound";
 
 /** The track the inspector shows: the chosen one, else the first. */
 const current = (app: AppStore) => app.state.selection.track ?? 0;

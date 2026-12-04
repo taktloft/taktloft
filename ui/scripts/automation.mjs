@@ -11,7 +11,7 @@
 
 import { readFileSync } from "node:fs";
 import { chromium } from "playwright-core";
-import { ease } from "../src/automation/curve.ts";
+import { ease } from "../src/widgets/curve.ts";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 let failed = 0;
@@ -22,7 +22,7 @@ function check(ok, what) {
 
 // ---- The curves: the same values as the model's (the Rust test reads the same file) ---------
 
-const fixture = JSON.parse(readFileSync(new URL("../src/automation/ease-fixture.json", import.meta.url), "utf8"));
+const fixture = JSON.parse(readFileSync(new URL("../src/widgets/ease-fixture.json", import.meta.url), "utf8"));
 check(
   fixture.every((row) => Math.abs(ease(row.shape, row.u) - row.value) < 1e-12),
   `the TypeScript curves agree with the model's on ${fixture.length} values`,

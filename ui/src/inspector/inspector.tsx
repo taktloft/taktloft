@@ -15,20 +15,18 @@
 import "./inspector.css";
 import { createComponent, createSignal, For, type JSX, Show } from "solid-js";
 import type { AppStore } from "../app/store";
+import { EDIT_TABS, type EditTab, editTab as tab, showEditTab } from "../app/edit-tab";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
 import { type PanelDefinition, type PanelProps, type SectionDefinition, sections } from "../shell/registry";
 import { matchesCommand } from "../shortcuts";
-import { whenIdle } from "./edit-sections";
+import { whenIdle } from "../widgets/edit-sections";
 import { registerBuiltinSections } from "./sections";
 
-export type EditTab = "note" | "bar" | "track" | "song";
-export const EDIT_TABS: readonly EditTab[] = ["note", "bar", "track", "song"];
 /** The keymap commands that switch to each tab (Shift+F1…F4). */
 const TAB_COMMANDS: Record<EditTab, string> = { note: "editTabNote", bar: "editTabBar", track: "editTabTrack", song: "editTabSong" };
 
 const STORAGE_KEY = "inspectorSections";
-const TAB_KEY = "editTab";
 
 function loadOpen(): Record<string, boolean> {
   try {
@@ -38,30 +36,7 @@ function loadOpen(): Record<string, boolean> {
   }
 }
 
-function loadTab(): EditTab {
-  try {
-    const tab = localStorage.getItem(TAB_KEY) as EditTab | null;
-    return tab && EDIT_TABS.includes(tab) ? tab : "note";
-  } catch {
-    return "note";
-  }
-}
-
 const [open, setOpen] = createSignal<Record<string, boolean>>(loadOpen());
-const [tab, setTab] = createSignal<EditTab>(loadTab());
-
-/** The tab the Edit panel shows (reactive). */
-export const editTab = tab;
-
-/** Shows a tab of the Edit panel (it does not show the panel itself). */
-export function showEditTab(next: EditTab): void {
-  setTab(next);
-  try {
-    localStorage.setItem(TAB_KEY, next);
-  } catch {
-    // Only a preference.
-  }
-}
 
 function setSectionOpen(id: string, value: boolean): void {
   const next = { ...open(), [id]: value };

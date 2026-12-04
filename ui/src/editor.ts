@@ -9,9 +9,9 @@
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
-import { EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./protocol";
-import { popoutCaptureHandlers, popoutKeyHandlers } from "./shell/popout";
-import type { CopyResult, Transport } from "./transport";
+import { EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./bridge/protocol";
+import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
+import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type ScoreView, type SelectedNote } from "./view";
 import { wheelDeltaY } from "./wheel";
 

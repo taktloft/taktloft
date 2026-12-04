@@ -15,7 +15,7 @@ import "./inserts.css";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { m } from "./i18n";
 import { watchPluginWindows } from "./pluginwindows";
-import type { InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./transport";
+import type { InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./bridge/transport";
 
 const NO_INSERTS: InsertState = { max: 8, missing: [], master: [], tracks: [] };
 const NO_PLUGINS: PluginList = { scanning: false, failed: 0, plugins: [] };

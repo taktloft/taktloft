@@ -9,7 +9,7 @@ import { Icon } from "./icon";
 import { m } from "./i18n";
 import { menuPosition } from "./menuposition";
 import { shortcutLabel } from "./shortcuts";
-import type { RecentFile } from "./transport";
+import type { RecentFile } from "./bridge/transport";
 
 export interface OpenButtonsProps {
   /** A new, empty song in a new tab. */

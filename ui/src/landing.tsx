@@ -12,7 +12,7 @@ import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
 import { shortcutLabel } from "./shortcuts";
 import { getLocale } from "./paraglide/runtime.js";
-import type { LastSessionSong, RecentFile } from "./transport";
+import type { LastSessionSong, RecentFile } from "./bridge/transport";
 
 export interface LandingProps {
   visible: () => boolean;

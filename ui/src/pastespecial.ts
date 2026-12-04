@@ -8,10 +8,10 @@
 // <dialog>: Tab moves through the fields, Enter pastes, Esc cancels. The options are
 // remembered until the window closes.
 
-import type { PieceJson } from "./api";
+import type { PieceJson } from "./bridge/api";
 import { m } from "./i18n";
-import { idText, type PasteOptions, type PasteWhat } from "./protocol";
-import type { CopyResult, Transport } from "./transport";
+import { idText, type PasteOptions, type PasteWhat } from "./bridge/protocol";
+import type { CopyResult, Transport } from "./bridge/transport";
 import type { ScoreView } from "./view";
 
 export interface PasteSpecialDeps {

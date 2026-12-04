@@ -10,17 +10,15 @@
 // Showing a panel (its key, the View menu) goes back to Studio, so nothing is ever out of reach.
 
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
-import type { AppStore } from "../app/store";
-import { Icon } from "../icon";
-import { m } from "../i18n";
-import { NoteTab } from "../inspector/note-tab";
-import { focusItems, PaletteButtons } from "../palette/edit-sections";
-import { PaletteButton } from "../palette/palette";
-import { matchesCommand, shortcutLabel } from "../shortcuts";
-import type { Dock } from "./dock";
-
-export type LayoutMode = "studio" | "focus";
-
+import type { AppStore } from "./app/store";
+import { Icon } from "./icon";
+import { m } from "./i18n";
+import { NoteTab } from "./inspector/note-tab";
+import { focusItems, PaletteButtons } from "./widgets/edit-tiles";
+import { PaletteButton } from "./widgets/palette";
+import { matchesCommand, shortcutLabel } from "./shortcuts";
+import type { Dock } from "./shell/dock";
+import type { LayoutControl, LayoutMode } from "./shell/layoutmode";
 
 function load(): LayoutMode {
   try {
@@ -28,12 +26,6 @@ function load(): LayoutMode {
   } catch {
     return "studio";
   }
-}
-
-export interface LayoutControl {
-  mode: () => LayoutMode;
-  set(mode: LayoutMode): void;
-  toggle(): void;
 }
 
 /** Applies the remembered layout and returns the control the switch and the keys use.

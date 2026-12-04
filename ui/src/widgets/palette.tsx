@@ -6,7 +6,7 @@
 // move between its buttons, Tab moves to the next group. A tile shows a music character (note
 // values, dynamics), a short word (techniques, bars) or an icon (actions), and what the
 // selected notes have: pressed (in the primary colour) when all of them have it, "mixed" (a
-// dashed outline) when only some do. The editor core supplies the tiles (edit-sections.tsx).
+// dashed outline) when only some do. The editor core supplies the tiles (edit-tiles.tsx).
 // Until issue #99 this was the edit palette, a panel of its own on the left.
 
 import "./palette.css";

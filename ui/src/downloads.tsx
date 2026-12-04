@@ -14,7 +14,7 @@ import "./downloads.css";
 import { createSignal, For, type JSX, Show } from "solid-js";
 import { render } from "solid-js/web";
 import { m } from "./i18n";
-import type { DownloadAnswer, DownloadOffer, DownloadState, Transport } from "./transport";
+import type { DownloadAnswer, DownloadOffer, DownloadState, Transport } from "./bridge/transport";
 
 export interface DownloadController {
   state: () => DownloadState;

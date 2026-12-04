@@ -36,7 +36,7 @@ import {
   type SystemInfo,
   type Timings,
   type Update,
-} from "./protocol";
+} from "./bridge/protocol";
 import {
   type Camera,
   GlyphBatch,
@@ -51,7 +51,7 @@ import {
   type ParkedColumns,
   type Renderer,
 } from "./renderer";
-import { type GhostRestGlyphs, type Transport, VIEW_FORMAT, type ViewState } from "./transport";
+import { type GhostRestGlyphs, type Transport, VIEW_FORMAT, type ViewState } from "./bridge/transport";
 
 /**
  * CSS pixels per staff space at zoom 1 (shown as 100 %). It was 8 until 80 % of that became

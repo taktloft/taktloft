@@ -6,7 +6,7 @@
 //  - Go to: bars ("17"), sections (by letter or name) and the bars whose lyrics match;
 //  - Commands, with their keys (keymap.json and the message catalog);
 //  - Settings of the Edit panel (where they are: "Edit › Bar"), and Preferences (the settings
-//    panel, from settings.tsx);
+//    panel, from settings/settings.tsx);
 //  - Panels, with their keys; tracks.
 // A prefix narrows it: ">" commands, "@" settings and preferences, ":" go to, "#" tracks; the
 // chips under the field do the same. ↑/↓ choose, Tab and Shift+Tab jump between the groups,
@@ -17,15 +17,15 @@
 import "./search.css";
 import { createEffect, createMemo, createSignal, For, type JSX, on, Show } from "solid-js";
 import { render } from "solid-js/web";
-import type { LyricText } from "./api";
-import type { AppStore } from "./app/store";
-import { Icon } from "./icon";
-import { m } from "./i18n";
-import { type EditTab, showEditTab } from "./inspector/inspector";
-import type { SectionInfo } from "./protocol";
-import { SETTING_SECTIONS, SETTINGS } from "./settings";
-import { panelDefinitions } from "./shell/registry";
-import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "./shortcuts";
+import type { LyricText } from "../bridge/api";
+import type { AppStore } from "../app/store";
+import { Icon } from "../icon";
+import { m } from "../i18n";
+import { type EditTab, showEditTab } from "../app/edit-tab";
+import type { SectionInfo } from "../bridge/protocol";
+import { SETTING_SECTIONS, SETTINGS } from "../app/settings";
+import { panelDefinitions } from "../shell/registry";
+import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
 
 export type SearchGroup = "recent" | "goto" | "lyrics" | "commands" | "settings" | "preferences" | "panels" | "tracks";
 
@@ -56,7 +56,7 @@ export interface SearchHooks {
   showEditPanel(): void;
   /** The element of a panel, to find a setting's control in. */
   panelElement(id: string): HTMLElement | undefined;
-  /** Opens the preferences at a setting (settings.tsx's `focusSetting`). */
+  /** Opens the preferences at a setting (settings/settings.tsx's `focusSetting`). */
   focusPreference(id: string): void;
   /** Puts the cursor on a track's first beat in a bar (0-based) and scrolls there. */
   goTo(track: number, bar: number): void;
