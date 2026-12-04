@@ -10,19 +10,22 @@ use std::path::Path;
 use anyhow::Result;
 use io_gp::{FORMATS, Gap, Support};
 
+use crate::whatsnew;
+
 pub struct Page {
     /// Relative to `handbook/src/content/docs/`.
     pub path: String,
     pub text: String,
 }
 
-pub fn generated() -> Vec<Page> {
-    vec![
+pub fn generated(root: &Path) -> Result<Vec<Page>> {
+    Ok(vec![
         file_formats(Lang::En),
         file_formats(Lang::De),
         keyboard_shortcuts(Lang::En),
         keyboard_shortcuts(Lang::De),
-    ]
+        whatsnew::generated(root)?,
+    ])
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]

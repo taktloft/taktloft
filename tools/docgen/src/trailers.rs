@@ -70,6 +70,16 @@ mod tests {
         assert!(missing_docs(&with_docs).is_empty());
     }
 
+    /// A What's new fragment (`handbook/changes/`, #408) is a handbook change.
+    #[test]
+    fn a_changes_fragment_counts_as_a_handbook_change() {
+        let with_fragment = [
+            commit(&["ui/src/main.ts"], "UI: new button\n"),
+            commit(&["handbook/changes/12-new-button.md"], "Handbook: entry\n"),
+        ];
+        assert!(missing_docs(&with_fragment).is_empty());
+    }
+
     #[test]
     fn other_paths_need_nothing() {
         let c = commit(&["crates/io-gp/src/lib.rs", "docs/PLAN.md"], "Importer\n");

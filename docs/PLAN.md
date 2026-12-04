@@ -840,40 +840,40 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
 
 ### 18.1 Documentation (decided 2026-11-09)
 
-Taktloft is for people who have never seen it: band members, many of them Guitar Pro users,
-some not technical. The handbook is part of the product. Tooling facts:
-[`documentation-tooling`](../knowledge/documentation-tooling.md).
+Taktloft is for people who have never seen it: band members, many Guitar Pro users, some
+not technical. The handbook is part of the product (see
+[`documentation-tooling`](../knowledge/documentation-tooling.md)).
 
 **Rule: a user-facing change is not done until the handbook describes it**, in the same commit
 or pull request (`CLAUDE.md`).
 
 **Contents:** getting started; coming from Guitar Pro ("Guitar Pro" only descriptively); how-to
 guides, one task per page; reference (commands, shortcuts, settings, techniques, formats),
-**generated from the code** where possible; self-hosting; developer docs; what's new.
+**generated from the code** where possible; self-hosting; developer docs; what's new, English
+only and **generated from one file per change**, `handbook/changes/<issue>-<slug>.md`: a
+change never opens the page (#408, 2026-12-04; format: `handbook/README.md`).
 
-**Tooling:** **Starlight** (Astro, MIT) in `handbook/`, content CC-BY-4.0.
+**Tooling:** Starlight (Astro, MIT) in `handbook/`, content CC-BY-4.0. **Hosting:** CI keeps the
+handbook as a build artifact while private; GitHub Pages under a custom domain once public
+(#256). Pricing and sign-up pages: the service's own site.
 
-**Languages:** English first; translation-ready from the start; **1.0 ships in English and
-German**, app and handbook. No hard-coded UI text: every string goes through Paraglide
-(`ui/messages/<locale>.json`); Rust reports what happened and the UI words it; numbers and
-dates follow the locale; layouts leave room for German. German may lag behind before 1.0 (#255).
-
-**Hosting:** while private, CI keeps the handbook as a build artifact; once public, GitHub
-Pages under a custom domain (#256). Pricing and sign-up pages live on the service's own site.
+**Languages:** English first, translation-ready; **1.0 ships in English and German**, app and
+handbook. Every UI string goes through Paraglide (`ui/messages/<locale>.json`); Rust reports
+what happened and the UI words it; numbers and dates follow the locale; layouts leave room for
+German. German may lag behind before 1.0 (#255).
 
 **CI checks:**
-1. The handbook builds; internal links and anchors checked by every build, locally and in the
-   nightly CI run (`starlight-links-validator`), external links weekly with lychee. ✔
-2. Generated reference is current (`tools/docgen`: file formats, keyboard shortcuts). ✔
+1. The handbook builds, with internal links and anchors checked (`starlight-links-validator`);
+   lychee checks external links weekly. ✔
+2. Generated pages are current (`tools/docgen`). ✔
 3. Coverage: every user-facing command links to a handbook page (#257).
 4. Docs trailer: a change to user-facing code without `handbook/` changes needs
    `Docs: none needed (<reason>)` (`docgen trailers`). ✔
 5. Example songs in `handbook/examples/` open in tests (#257).
 6. Translations: `docgen check` lists gaps; strict for release builds from 1.0. ✔ (reporting)
-7. Automatic screenshots from the demo song (`ui/scripts/screenshots.mjs`) and a prose linter
-   (#257).
+7. Demo-song screenshots (`ui/scripts/screenshots.mjs`) and a prose linter (#257).
 
-What CI can't check is whether the text is good and still true: every pull request that changes
+CI can't tell whether the text is good and still true: every pull request that changes
 behaviour is read against its handbook page.
 
 ---

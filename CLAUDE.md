@@ -111,6 +111,13 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
   server API, self-hosting) is not done until the handbook describes it, in the same commit.
 - Reference pages are generated (`tools/docgen`); change the code's metadata, not the
   generated page.
+- **What's new: one small file per change** (#408). Add `handbook/changes/<issue>-<slug>.md`
+  with the front matter `issue:`, `added:` (today, `YYYY-MM-DD`; add `THH:MM` UTC to order
+  entries of one day) and optionally `area:`, then the entry's text as it should read on the
+  page (no leading `- `), written like the entries on the page. Never edit or read
+  `whats-new/index.md`: it is generated (`cargo run -p docgen -- write`) and `docgen check`
+  fails when it is out of date. A fragment counts as a handbook change for the `Docs:`
+  trailer check. `docgen release X.Y.Z` moves the files under that version at release time.
 - If a user-facing change really needs no docs, say why in a commit trailer:
   `Docs: none needed (<reason>)`.
 - Never leave the handbook describing old behaviour: when you change behaviour, search the
