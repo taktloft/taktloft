@@ -4,8 +4,9 @@
 //! The handbook's generated pages and checks (plan §18.1).
 //!
 //! ```text
-//! docgen write                 # rewrite the generated reference pages
+//! docgen write                 # rewrite the generated pages (reference, What's new)
 //! docgen check                 # fail if they are out of date; report untranslated pages
+//! docgen release X.Y.Z         # move handbook/changes/*.md under a version of What's new
 //! docgen trailers BASE [HEAD]  # fail if a commit changes the app without handbook or Docs: trailer
 //! ```
 //!
@@ -21,6 +22,7 @@ use clap::{Parser, Subcommand};
 
 mod pages;
 mod trailers;
+mod whatsnew;
 
 #[derive(Parser)]
 #[command(about = "Generated handbook pages and handbook checks (plan §18.1)")]
@@ -36,6 +38,15 @@ struct Args {
 enum Cmd {
     /// Rewrite the generated pages.
     Write,
+    /// Release a version: move the entries in `handbook/changes/` under its heading on the
+    /// What's new page and delete the files.
+    Release {
+        /// The version, such as 0.1.0.
+        version: String,
+        /// The release date (default: today, UTC), such as 2026-12-31.
+        #[arg(long)]
+        date: Option<String>,
+    },
     /// Fail if a generated page is out of date; list handbook pages and app messages without
     /// a German version.
     Check,
@@ -55,18 +66,16 @@ fn main() -> Result<()> {
         .unwrap_or_else(|| Path::new(env!("CARGO_MANIFEST_DIR")).join("../.."));
     let docs = root.join("handbook/src/content/docs");
     match args.command {
-        Cmd::Write => {
-            for page in pages::generated() {
-                let path = docs.join(&page.path);
-                std::fs::create_dir_all(path.parent().unwrap())?;
-                std::fs::write(&path, &page.text)
-                    .with_context(|| format!("writing {}", path.display()))?;
-                println!("wrote {}", page.path);
-            }
+        Cmd::Write => write_pages(&root, &docs)?,
+        Cmd::Release { version, date } => {
+            let date = date.unwrap_or_else(whatsnew::today);
+            let moved = whatsnew::release(&root, &version, &date)?;
+            println!("{moved} entries moved to {version} ({date})");
+            write_pages(&root, &docs)?;
         }
         Cmd::Check => {
             let mut stale = Vec::new();
-            for page in pages::generated() {
+            for page in pages::generated(&root)? {
                 let path = docs.join(&page.path);
                 // Git on Windows may check the pages out with CRLF line endings.
                 let current = std::fs::read_to_string(&path).map(|t| t.replace("\r\n", "\n"));
@@ -114,6 +123,16 @@ fn main() -> Result<()> {
             }
             println!("{} commits in {range}: handbook rule met", commits.len());
         }
+    }
+    Ok(())
+}
+
+fn write_pages(root: &Path, docs: &Path) -> Result<()> {
+    for page in pages::generated(root)? {
+        let path = docs.join(&page.path);
+        std::fs::create_dir_all(path.parent().unwrap())?;
+        std::fs::write(&path, &page.text).with_context(|| format!("writing {}", path.display()))?;
+        println!("wrote {}", page.path);
     }
     Ok(())
 }

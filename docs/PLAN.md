@@ -847,6 +847,13 @@ or pull request (`CLAUDE.md`).
 guides, one task per page; reference (commands, shortcuts, settings, techniques, formats),
 **generated from the code** where possible; self-hosting; developer docs; what's new.
 
+**What's new** is generated from one small file per change (decided 2026-12-04, #408): a
+change adds `handbook/changes/<issue>-<slug>.md` (front matter `issue`, `added`, optional
+`area`; then the entry's text) and never edits the page, so features don't read a 30 KB page
+to add five lines and parallel branches don't conflict in it. `tools/docgen` builds
+`whats-new/index.md` from the files ("Not released yet", newest first, released versions below);
+`docgen release X.Y.Z` moves them into `handbook/changes/released/X.Y.Z.md`. English only.
+
 **Tooling:** **Starlight** (Astro, MIT) in `handbook/`, content CC-BY-4.0.
 
 **Languages:** English first; translation-ready from the start; **1.0 ships in English and
@@ -860,7 +867,7 @@ Pages under a custom domain (#256). Pricing and sign-up pages live on the servic
 **CI checks:**
 1. The handbook builds; internal links and anchors checked by every build, locally and in the
    nightly CI run (`starlight-links-validator`), external links weekly with lychee. ✔
-2. Generated reference is current (`tools/docgen`: file formats, keyboard shortcuts). ✔
+2. Generated pages are current (`tools/docgen`: file formats, keyboard shortcuts, what's new). ✔
 3. Coverage: every user-facing command links to a handbook page (#257).
 4. Docs trailer: a change to user-facing code without `handbook/` changes needs
    `Docs: none needed (<reason>)` (`docgen trailers`). ✔

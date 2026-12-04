@@ -58,6 +58,7 @@ npm run preview   # serves dist/ at http://localhost:4321/
 - `src/content/docs/de/`: German pages, at the same paths as the English ones. A page that
   isn't translated yet shows the English text with a "not translated yet" note.
 - `examples/`: example songs the handbook offers. A test checks that each one opens.
+- `changes/`: the entries of the *What's new* page, one file per change (see below).
 
 Some reference pages are **generated** from the code by `tools/docgen`, and they say so at
 the top. Don't edit them by hand: change the code's metadata, then run this from the
@@ -67,6 +68,34 @@ repository root:
 cargo run -p docgen -- write   # rewrite the generated pages
 cargo run -p docgen -- check   # also part of `./build.sh check` and the nightly CI run: fails if a generated page is out of date
 ```
+
+## What's new: one file per change
+
+The *What's new* page (`src/content/docs/whats-new/index.md`) is generated. A change that users
+can see adds one file, `changes/<issue>-<slug>.md`, and doesn't touch the page:
+
+```md
+---
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: CC-BY-4.0
+issue: 164
+added: 2026-12-04
+---
+
+**Whammy bars from Guitar Pro 6.** `.gpx` files now bring their whammy bar dives and dips
+([Bends and whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
+```
+
+- `issue` is the issue the change closes; `area` (optional) is a free label.
+- `added` is the day, `YYYY-MM-DD`, in UTC. Entries are listed newest first; to order several
+  of one day, add the time: `2026-12-04T07:20`. Ties go by file name.
+- The text is Markdown as it should read on the page, wrapped like the other entries, without
+  the leading `- `. Link to the handbook page that explains the change.
+
+`cargo run -p docgen -- write` rebuilds the page; `docgen check` (part of `./build.sh check`)
+fails when it is out of date or a file is malformed. At a release, `cargo run -p docgen --
+release X.Y.Z` moves the files under that version's heading (into `changes/released/X.Y.Z.md`)
+and deletes them.
 
 ## Publishing
 
