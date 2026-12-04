@@ -38,10 +38,9 @@ pub use alloc::{CountingAllocator, audio_thread_allocations, is_audio_thread, se
 pub use automation::{Automation, Knot, Lane, Levels, Param};
 pub use device::{DeviceInfo, Engine, Output, OutputRequest, list_devices};
 pub use graph::{
-    Command, Cue, Discard, Graph, Insert, InsertChange, MASTER, MAX_INSERTS, NewInstrument,
-    Silence, Track,
+    Command, Cue, Discard, Graph, Insert, InsertChange, MAX_INSERTS, NewInstrument, Silence, Track,
 };
-pub use mixer::{MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
+pub use mixer::{MASTER, MIN_DB, Mixer, db_to_gain, gain_to_db, pan_gains};
 pub use processor::{Actions, BEND_RANGE, Event, EventKind, Processor};
 pub use sequence::{Control, ControlKind, Note, Sequence};
 pub use stats::{Stats, StatsSnapshot};

@@ -18,6 +18,11 @@
 
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering::Relaxed};
 
+/// The track number that addresses the master: its chain in [`crate::InsertChange`]s and its
+/// volume in automation lanes. Here because both `graph` and `automation` need it, and
+/// `graph` uses `automation`.
+pub const MASTER: usize = usize::MAX;
+
 /// Gains below this many decibels count as silence (the bottom of a fader).
 pub const MIN_DB: f32 = -60.0;
 
