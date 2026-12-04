@@ -42,7 +42,8 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
 - Rust workspace: `crates/*`, `tools/*`. Conventions in `docs/PLAN.md` §8; spike results as
   ADRs in `docs/adr/`.
 - Before calling a change done: `./build.sh check` (Windows: `.\build.ps1 check`). It builds
-  and type-checks the UI first (the desktop app embeds it), then runs `cargo fmt --all`,
+  and type-checks the UI first (the desktop app embeds it) and checks its import rules
+  (`ui/scripts/importrules.mjs`), then runs `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
   imports every file in `bench/corpus/`), the docgen checks (also the crate layer rules of
   ADR 0009), `cargo deny check` and the browser tests against `tools/devserver`

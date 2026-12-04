@@ -15,7 +15,7 @@ need no round trip.
 ```sh
 npm ci
 npm run build     # type check (tsc) and build into dist/
-npm run check     # type check only
+npm run check     # type check and import rules, no build
 npm run dev       # Vite's dev server (the engine is not there: use tools/devserver instead)
 ```
 
@@ -49,8 +49,8 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 ### Folders
 
 `src/` is layered, and an import goes down only (the table and its reasons are in
-[`scripts/import-layers.mjs`](scripts/import-layers.mjs); #378 makes `./build.sh check` fail on a
-breach):
+[`scripts/import-layers.mjs`](scripts/import-layers.mjs)). `scripts/importrules.mjs` checks it in
+`npm run build` and `npm run check`, so `./build.sh check` fails on a breach, naming both files:
 
 | Layer | Where | May import |
 |---|---|---|
