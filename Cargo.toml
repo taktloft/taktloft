@@ -129,6 +129,83 @@ windows-sys = { version = "0.61", features = [
     "Win32_UI_WindowsAndMessaging",
 ] }
 
+# Architecture rules (ADR 0009, checked by `docgen check` in `./build.sh check`, #373). Each
+# crate names its layer in its own Cargo.toml (`[package.metadata.taktloft] layer`). A
+# crate's normal and build dependencies on our crates may only go to the layers listed for
+# its layer here; dev dependencies are free.
+[workspace.metadata.taktloft.layers]
+host = ["composition", "infrastructure", "foundation"]
+composition = ["core", "infrastructure", "foundation"]
+core = ["score", "sound", "infrastructure", "foundation"]
+score = ["score", "foundation"]
+sound = ["infrastructure", "foundation"]
+infrastructure = ["foundation"]
+foundation = ["foundation"]
+tool = ["composition", "core", "score", "sound", "infrastructure", "foundation"]
+
+# Crates whose own rule is narrower than their layer's.
+[workspace.metadata.taktloft.only]
+# The engine builds for WASM (web companion, M10): only score services and foundation,
+# which use nothing else.
+engine = ["score", "foundation"]
+
+# Named exceptions. A temporary one names the issue that removes it; an exception no
+# dependency uses any more fails the check.
+[[workspace.metadata.taktloft.exception]]
+from = "guitar"
+to = "playback"
+why = "the guitar engine performs the score: tempo map, bar feel, repeats, harmonics"
+
+[[workspace.metadata.taktloft.exception]]
+from = "workspace"
+to = "document"
+why = "temporary: workspace goes through engine (#414)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "workspace"
+to = "io-native"
+why = "temporary: workspace goes through engine (#414)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "taktloft-desktop"
+to = "engine"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "taktloft-desktop"
+to = "player"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "taktloft-desktop"
+to = "layout"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "taktloft-desktop"
+to = "io-native"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "devserver"
+to = "engine"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "devserver"
+to = "player"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "devserver"
+to = "layout"
+why = "temporary: hosts skip the composition layer (#375)"
+
+[[workspace.metadata.taktloft.exception]]
+from = "devserver"
+to = "io-native"
+why = "temporary: hosts skip the composition layer (#375)"
+
 [workspace.lints.rust]
 # Plan §8: `unsafe` only in the plugin and audio-device crates, which allow it themselves.
 unsafe_code = "deny"

@@ -57,7 +57,8 @@ score and foundation use nothing else.
 - `guitar → playback`: the guitar engine performs the score, so it needs the tempo map, the
   bar feel, repeats and harmonics that `playback` computes.
 
-Temporary ones name the issue that removes them, and the issue removes the exception:
+Temporary ones name the issue that removes them, and the issue removes the exception (an
+exception that no dependency uses any more fails the check):
 
 - `workspace → document`, `workspace → io-native`: see decision 4; #414.
 - `taktloft-desktop` and `devserver` → `engine`, `player`, `layout`, `io-native`: the hosts

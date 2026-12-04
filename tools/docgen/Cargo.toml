@@ -3,7 +3,7 @@
 
 [package]
 name = "docgen"
-description = "Writes the handbook's generated reference pages and runs its CI checks (plan §18.1)"
+description = "Writes the handbook's generated reference pages and runs its CI checks (plan §18.1) and the crate layer check (ADR 0009)"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -19,3 +19,7 @@ serde_json = "1"
 
 [lints]
 workspace = true
+
+# Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
+[package.metadata.taktloft]
+layer = "tool"

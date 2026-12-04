@@ -44,9 +44,9 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
 - Before calling a change done: `./build.sh check` (Windows: `.\build.ps1 check`). It builds
   and type-checks the UI first (the desktop app embeds it), then runs `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
-  imports every file in `bench/corpus/`), the docgen checks, `cargo deny check` and the
-  browser tests against `tools/devserver` (`keyboard.mjs`, `pageview.mjs`; ADR 0004). The
-  nightly CI run on `main` runs the same through the same scripts; keep `build.sh` and
+  imports every file in `bench/corpus/`), the docgen checks (also the crate layer rules of
+  ADR 0009), `cargo deny check` and the browser tests against `tools/devserver`
+  (`keyboard.mjs`, `pageview.mjs`; ADR 0004). The nightly CI run on `main` runs the same through the same scripts; keep `build.sh` and
   `build.ps1` in step.
 - `build.sh` prints one line per step; each step's full output is in `target/check/<step>.log`.
   When a step fails it prints the lines that matter (errors, failed tests, the failing browser
