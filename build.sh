@@ -39,13 +39,14 @@ Targets (each builds what it needs first):
   test        cargo test on the workspace (imports bench/corpus too)        needs: ui
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
+  sizecheck   file size limits (size-limits.toml); files over a limit may only shrink
   deny        cargo deny check: licences and security advisories
   uitest      browser tests against tools/devserver: keyboard layouts, the
               page view and downloads (needs Chromium or Chrome)            needs: ui
 
 Groups:
   all         ui handbook desktop
-  check       fmt clippy test docgen deny uitest: what must pass before a merge
+  check       fmt sizecheck clippy test docgen deny uitest: what must pass before a merge
   ci          what the Linux CI job runs: check and handbook, without deny
 
 Options:
@@ -145,6 +146,7 @@ excerpt() { # step log
         fi
         ;;
     clippy | test | deny | desktop | tools) lines=$(excerpt_cargo "$log") ;;
+    sizecheck) lines=$(cat "$log") ;; # its output is the message: file, size, limit, what to do
     *) lines="" ;;
     esac
     [ -n "$lines" ] || lines=$(no_backtraces "$log" | tail -n 40)
@@ -217,8 +219,8 @@ deps() {
     clippy | test | uitest) echo ui ;;
     desktop | installer) echo ui sounds ;;
     all) echo ui handbook desktop ;;
-    check) echo fmt clippy test docgen deny uitest ;;
-    ci) echo ui handbook fmt clippy test docgen uitest ;;
+    check) echo fmt sizecheck clippy test docgen deny uitest ;;
+    ci) echo ui handbook fmt sizecheck clippy test docgen uitest ;;
     esac
 }
 
@@ -271,6 +273,7 @@ run_target() {
         cargo run -q -p docgen -- check
         cargo run -q -p docgen -- trailers "$base" HEAD
         ;;
+    sizecheck) cargo run -q -p sizecheck ;;
     deny) cargo deny check ;;
     uitest)
         chromium="$(find_chromium)"
@@ -329,7 +332,7 @@ visit() {
 # Unknown targets fail before anything is built.
 for t in "${targets[@]}"; do
     case "$t" in
-    ui | handbook | sounds | desktop | installer | tools | fmt | clippy | test | docgen | deny | uitest | all | check | ci) ;;
+    ui | handbook | sounds | desktop | installer | tools | fmt | clippy | test | docgen | sizecheck | deny | uitest | all | check | ci) ;;
     *) echo "build.sh: unknown target '$t' (see --help)" >&2; exit 2 ;;
     esac
 done
