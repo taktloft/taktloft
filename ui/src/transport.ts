@@ -10,6 +10,7 @@ import { ProblemError } from "./api";
 import { m } from "./i18n";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation/curve";
 import { type Id, idText, parseIdText } from "./protocol";
+import { listenForFileDrops } from "./filedrops";
 
 export interface Config {
   /** Run the keystroke benchmark with this many keys after the first page, then report. */
@@ -277,51 +278,6 @@ export function sourceName(source: SongSource): string {
 }
 
 /** The file opened at start: its name (none for the demo song), or why it couldn't be. */
-/**
- * Calls `drop` with the files dropped on `win` and `hover` while files are dragged over it.
- * Other drags (a panel by its tab, #105) are left alone.
- */
-export function listenForFileDrops(win: Window, drop: (files: FileList) => void, hover: (over: boolean) => void): void {
-  const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes("Files") ?? false;
-  // dragenter and dragleave fire for every element crossed: count them.
-  let depth = 0;
-  win.addEventListener("dragenter", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    if (depth++ === 0) hover(true);
-  });
-  win.addEventListener("dragleave", (event) => {
-    if (!hasFiles(event)) return;
-    if (--depth <= 0) {
-      depth = 0;
-      hover(false);
-    }
-  });
-  win.addEventListener("dragover", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
-  });
-  win.addEventListener("drop", (event) => {
-    if (!hasFiles(event)) return;
-    event.preventDefault();
-    depth = 0;
-    hover(false);
-    if (event.dataTransfer && event.dataTransfer.files.length > 0) drop(event.dataTransfer.files);
-  });
-}
-
-/** Keeps files dropped on `win` from replacing the page (a pop-out window opens no songs). */
-export function refuseFileDrops(win: Window): void {
-  const refuse = (event: DragEvent) => {
-    if (!event.dataTransfer?.types.includes("Files")) return;
-    event.preventDefault();
-    event.dataTransfer.dropEffect = "none";
-  };
-  win.addEventListener("dragover", refuse);
-  win.addEventListener("drop", refuse);
-}
-
 /** WebView2's way to pass dropped files to the app, which reads their paths (Windows). */
 interface WebView2 {
   postMessageWithAdditionalObjects(message: string, objects: ArrayLike<unknown>): void;
@@ -507,6 +463,9 @@ export interface Transport {
   /** The songs opened or saved last, the last first (empty in a browser without a session
    * folder). Each opens with `open({ path })`. */
   recentFiles(): Promise<RecentFile[]>;
+  /** The page has no WebGL2 (#423): the desktop app on Linux starts again once with software
+   * rendering. True if it is restarting (the window closes), false if that can't help. */
+  softwareRendering(): Promise<boolean>;
   /** Takes a song out of the recent list; answers with the list. */
   forgetRecent(path: string): Promise<RecentFile[]>;
   /** Calls `drop` for a song dropped on the window, `hover` while files are dragged over it. */
@@ -730,6 +689,9 @@ class TauriTransport implements Transport {
   }
   async recentFiles(): Promise<RecentFile[]> {
     return JSON.parse((await this.tauri.core.invoke("recent_files")) as string) as RecentFile[];
+  }
+  async softwareRendering(): Promise<boolean> {
+    return (await this.tauri.core.invoke("software_rendering")) as boolean;
   }
   async forgetRecent(path: string): Promise<RecentFile[]> {
     return JSON.parse((await this.tauri.core.invoke("forget_recent", { path })) as string) as RecentFile[];
@@ -1073,6 +1035,10 @@ class HttpTransport implements Transport {
   }
   async recentFiles(): Promise<RecentFile[]> {
     return (await (await fetch("api/recent")).json()) as RecentFile[];
+  }
+  async softwareRendering(): Promise<boolean> {
+    // A browser chooses its own way of drawing.
+    return false;
   }
   async forgetRecent(path: string): Promise<RecentFile[]> {
     return (await (await fetch(`api/recent/forget?path=${encodeURIComponent(path)}`, { method: "POST" })).json()) as RecentFile[];

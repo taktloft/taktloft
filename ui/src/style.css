@@ -794,6 +794,25 @@ input:focus-visible,
   display: none;
 }
 
+/* No WebGL2 (#423): the score can't be drawn; says why in its place. */
+#no-webgl {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 32px;
+  text-align: center;
+  line-height: 1.5;
+  white-space: pre-line;
+  color: var(--muted);
+  pointer-events: none;
+}
+
+#no-webgl[hidden] {
+  display: none;
+}
+
 /* The score's scrollbars (src/scrollbars.ts): thin, over the canvas, wider under the pointer.
    The thumb's size and place come from --size and --position (fractions of the track). */
 .score-scrollbar {

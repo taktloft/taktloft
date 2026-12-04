@@ -15,7 +15,8 @@ import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { installBrowserGuard } from "../browserkeys";
 import { installKeyFix } from "../keyfix";
-import { refuseFileDrops, type Transport } from "../transport";
+import { refuseFileDrops } from "../filedrops";
+import type { Transport } from "../transport";
 import type { Dock } from "./dock";
 import { SCORE_ID } from "./registry";
 

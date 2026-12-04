@@ -65,6 +65,15 @@ most desktops run already; you don't need to join a group or change any limits. 
 system refuses, Taktloft still plays, at normal priority, where a busy computer can cause
 dropouts.
 
+**Graphics on Linux:** Taktloft draws the score with WebGL2, through your graphics driver. If
+the driver offers none (it is missing or broken, as it often is in a virtual machine with 3D
+acceleration switched on), Taktloft starts again by itself with software rendering
+(Mesa's llvmpipe), which draws without the graphics card: it works the same, only drawing
+large songs is slower. You can start it that way yourself:
+`MESA_LOADER_DRIVER_OVERRIDE=llvmpipe taktloft-desktop`. If even that gives no WebGL2, the rest of
+Taktloft still works and the score area says that it can't draw the score; updating the
+graphics driver usually helps.
+
 ## Check the sounds
 
 Start Taktloft with `--check-sounds` to see which SoundFont and which drum kit it uses and
