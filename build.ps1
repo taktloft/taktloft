@@ -40,13 +40,14 @@ Targets (each builds what it needs first):
   test        cargo test on the workspace (imports bench\corpus too)        needs: ui
   docgen      the handbook's generated pages are current, and app changes
               since --base come with handbook changes or a Docs: trailer
+  sizecheck   file size limits (size-limits.toml); files over a limit may only shrink
   deny        cargo deny check: licences and security advisories
   uitest      browser tests against tools\devserver: keyboard layouts, the
               page view and downloads (needs Chrome or Edge)                needs: ui
 
 Groups:
   all         ui handbook desktop
-  check       fmt clippy test docgen deny uitest: what must pass before a merge
+  check       fmt sizecheck clippy test docgen deny uitest: what must pass before a merge
   ci          what the Linux CI job runs: check and handbook, without deny
 
 Options:
@@ -76,7 +77,7 @@ $base = 'origin/main'
 $targets = @()
 
 $known = @('ui', 'handbook', 'sounds', 'desktop', 'installer', 'tools', 'fmt', 'clippy', 'test',
-    'docgen', 'deny', 'uitest', 'all', 'check', 'ci')
+    'docgen', 'sizecheck', 'deny', 'uitest', 'all', 'check', 'ci')
 $groups = @('all', 'check', 'ci')
 
 function Get-OptionValue([int]$i, [string]$name) {
@@ -285,8 +286,8 @@ function Get-Deps([string]$t) {
         { @('clippy', 'test', 'uitest') -contains $_ } { return @('ui') }
         { @('desktop', 'installer') -contains $_ } { return @('ui', 'sounds') }
         'all' { return @('ui', 'handbook', 'desktop') }
-        'check' { return @('fmt', 'clippy', 'test', 'docgen', 'deny', 'uitest') }
-        'ci' { return @('ui', 'handbook', 'fmt', 'clippy', 'test', 'docgen', 'uitest') }
+        'check' { return @('fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'deny', 'uitest') }
+        'ci' { return @('ui', 'handbook', 'fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'uitest') }
     }
     return @()
 }
@@ -351,6 +352,7 @@ function Invoke-Target([string]$t) {
             Invoke-Native 'cargo' @('run', '-q', '-p', 'docgen', '--', 'check')
             Invoke-Native 'cargo' @('run', '-q', '-p', 'docgen', '--', 'trailers', $base, 'HEAD')
         }
+        'sizecheck' { Invoke-Native 'cargo' @('run', '-q', '-p', 'sizecheck') }
         'deny' { Invoke-Native 'cargo' @('deny', 'check') }
         'uitest' {
             $chromium = Find-Chromium
@@ -420,6 +422,8 @@ function Show-Excerpt([string]$t, [string]$log) {
         }
     }
     if ($cargo) { $lines = @(Get-CargoExcerpt $all) }
+    # sizecheck's output is the message: file, size, limit, what to do.
+    if ($t -eq 'sizecheck') { $lines = @($all) }
     if ($lines.Count -eq 0) { $lines = @(Remove-Backtraces $all | Select-Object -Last 40) }
     $lines | Select-Object -First 80 | ForEach-Object { Write-Host $_ }
     if ($lines.Count -gt 80) { Write-Host "... $($lines.Count - 80) more lines" }
