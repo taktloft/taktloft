@@ -153,7 +153,13 @@ function Invoke-Native([string]$exe, [string[]]$arguments) {
         $ErrorActionPreference = 'Continue'
         $writer = New-Object System.IO.StreamWriter($script:logFile, $true)
         try {
-            & $exe @arguments 2>&1 | ForEach-Object { $writer.WriteLine("$_") }
+            # Windows PowerShell turns an empty line on stderr into the exception's type name;
+            # the excerpts need the empty line (it ends a diagnostic).
+            & $exe @arguments 2>&1 | ForEach-Object {
+                $line = "$_"
+                if ($line -eq 'System.Management.Automation.RemoteException') { $line = '' }
+                $writer.WriteLine($line)
+            }
         } finally {
             $writer.Close()
             $ErrorActionPreference = 'Stop'
@@ -265,7 +271,7 @@ function Invoke-BrowserTest([string]$script, [int]$port, [string]$chromium, [str
         $server.WaitForExit(5000) | Out-Null
         foreach ($f in $serverLogs) {
             if (Test-Path $f) {
-                Get-Content $f | ForEach-Object { Write-Info $_ }
+                Get-Content $f -Encoding UTF8 | ForEach-Object { Write-Info $_ }
                 Remove-Item $f -ErrorAction SilentlyContinue
             }
         }
@@ -397,7 +403,7 @@ function Get-CargoExcerpt([string[]]$lines) {
 # The lines of a failed step's log that matter, at most 80: compiler, clippy and cargo-deny
 # errors, failed tests with their messages, the failing browser test; otherwise the log's end.
 function Show-Excerpt([string]$t, [string]$log) {
-    $all = @(Get-Content $log)
+    $all = @(Get-Content $log -Encoding UTF8)
     $lines = @()
     $cargo = @('clippy', 'test', 'deny', 'desktop', 'tools') -contains $t
     if ($t -eq 'uitest') {
