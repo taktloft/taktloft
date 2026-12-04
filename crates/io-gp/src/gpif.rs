@@ -101,6 +101,12 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
             }
             // Guitar Pro's own views; not needed for the music (plan §6, finding 3).
             "ScoreViews" => {}
+            // Guitar Pro 7 and 8 write the list even when the song has no audio track.
+            "AudioTracks" => {
+                if elements(node).next().is_some() {
+                    im.skip("GPIF/AudioTracks".to_string());
+                }
+            }
             other => im.skip(format!("GPIF/{other}")),
         }
     }
@@ -167,6 +173,8 @@ pub fn import_gpif(xml: &str) -> Result<Import> {
                             capo_fret: staff.capo_fret,
                             drum_pieces: track.instrument.drum_pieces.len(),
                             chords: chord_maps.get(&staff.id).unwrap_or(&no_chords),
+                            soundbank: &track.instrument.gp_sound.soundbank,
+                            first_bar: index == 0,
                         };
                         im.build_bar(template, &context, &store)?
                     }
@@ -235,6 +243,8 @@ struct BeatTemplate {
     chord: Option<i64>,
     lyrics: Vec<String>,
     notes: Vec<i64>,
+    /// Guitar Pro 6: the sound bank the beat switches to (usually the track's own).
+    bank: Option<String>,
 }
 
 /// A note's stored properties. Which of them define the pitch depends on the track it ends up
@@ -260,6 +270,11 @@ struct NoteContext<'a> {
     drum_pieces: usize,
     /// The staff's chords by the number the file gives them, for the beats' references.
     chords: &'a HashMap<i64, Id>,
+    /// The track's sound bank (Guitar Pro 6), to tell a beat's sound change from a repeat.
+    soundbank: &'a str,
+    /// Whether the bar is the song's first. Its beats' banks set the sound the track starts
+    /// with; they can disagree with the track's own, because tracks share identical beats.
+    first_bar: bool,
 }
 
 /// What a `<Properties>` element of a staff (or an older track) holds.
@@ -364,6 +379,12 @@ impl Importer {
                 "Trill" => note.effects.trill = parse(text(child)).ok(),
                 "Accent" => note.effects.accent_flags = parse(text(child))?,
                 "AntiAccent" => note.effects.ghost = true,
+                "XProperties" => {
+                    for property in elements(child) {
+                        let id = property.attribute("id").unwrap_or("?");
+                        self.skip(format!("Note/XProperty {id}"));
+                    }
+                }
                 other => self.skip(format!("Note/{other}")),
             }
         }
@@ -424,9 +445,18 @@ impl Importer {
         let mut marks = BeatMarks::default();
         let mut chord = None;
         let mut lyrics = Vec::new();
+        let mut bank = None;
+        // Guitar Pro 6 keeps the whammy bar as beat properties.
+        let mut gp6_whammy = Gp6Whammy::default();
         for child in elements(node) {
             match child.tag_name().name() {
                 "Chord" => chord = text(child).trim().parse().ok(),
+                "Bank" => {
+                    let name = text(child).trim();
+                    if !name.is_empty() {
+                        bank = Some(name.to_string());
+                    }
+                }
                 "Lyrics" => {
                     for line in elements(child).filter(|l| l.has_tag_name("Line")) {
                         lyrics.push(text(line).trim().to_string());
@@ -476,6 +506,11 @@ impl Importer {
                             "Brush" => brush = marked(),
                             "Slapped" => marks.slap = Some(Slap::Slap),
                             "Popped" => marks.slap = Some(Slap::Pop),
+                            name if name.starts_with("WhammyBar") => {
+                                if !gp6_whammy.read(name, property)? {
+                                    self.skip(format!("Beat/Property {name}"));
+                                }
+                            }
                             other => self.skip(format!("Beat/Property {other}")),
                         }
                     }
@@ -534,6 +569,9 @@ impl Importer {
             }
         }
         let duration = duration.ok_or_else(|| format_error(format!("beat {id} has no rhythm")))?;
+        if marks.whammy.is_none() {
+            marks.whammy = gp6_whammy.bend();
+        }
         // A brush says more than an arpeggio, which says more than a pick direction.
         let stroke = if let Some(direction) = brush {
             Some(Stroke {
@@ -562,6 +600,7 @@ impl Importer {
             chord,
             lyrics,
             notes,
+            bank,
         })
     }
 
@@ -719,6 +758,8 @@ impl Importer {
         let mut percussion = false;
         let mut mixer = ChannelStrip::default();
         let mut lyric_lines = Vec::new();
+        // Semitones between written and sounding pitch, from <Transpose> and <PartSounding>.
+        let mut transpositions = Vec::new();
         for child in elements(node) {
             match child.tag_name().name() {
                 "Lyrics" => {
@@ -812,8 +853,40 @@ impl Importer {
                         });
                     }
                 }
+                // The sounds the track switches to during the song. The sound at the start is
+                // the first of <Sounds>, read above.
+                "Automations" => {
+                    for automation in elements(child).filter(|a| a.has_tag_name("Automation")) {
+                        let kind = child_text(automation, "Type").unwrap_or_default();
+                        let at_start = child_text(automation, "Bar").unwrap_or("0").trim() == "0"
+                            && child_text(automation, "Position").unwrap_or("0").trim() == "0";
+                        match kind {
+                            "Sound" if at_start => {}
+                            "Sound" => self.skip("Track/Sounds (sound changes)".to_string()),
+                            other => self.skip(format!("Track/Automation {other}")),
+                        }
+                    }
+                }
+                "Transpose" => {
+                    let number =
+                        |tag| -> Result<i32> { parse(child_text(child, tag).unwrap_or("0")) };
+                    transpositions.push(number("Chromatic")? + 12 * number("Octave")?);
+                }
+                "PartSounding" => {
+                    let pitch = child_text(child, "TranspositionPitch").unwrap_or("0");
+                    transpositions.push(parse(pitch)?);
+                }
+                // Playing style, palm-mute amount and accentuation for Guitar Pro's sound
+                // engine (S5, #227): only reported when they differ from the default.
+                "PlayingStyle" | "PalmMute" | "AutoAccentuation" => {
+                    let value = text(child).trim();
+                    if !matches!(value, "" | "Default" | "0") {
+                        self.skip(format!("Track/{}", child.tag_name().name()));
+                    }
+                }
                 // Guitar Pro's own layout, sound engine and MIDI routing.
-                "SystemsDefautLayout"
+                "MIDISettings"
+                | "SystemsDefautLayout"
                 | "SystemsLayout"
                 | "IconId"
                 | "AudioEngineState"
@@ -856,6 +929,16 @@ impl Importer {
         } else {
             InstrumentKind::Pitched
         };
+        // Guitars and basses sound an octave below their written notes, which the layout
+        // already assumes; any other transposition is a transposing instrument (N13, #212).
+        let expected = if track.instrument.kind == InstrumentKind::Fretted {
+            -12
+        } else {
+            0
+        };
+        if transpositions.iter().any(|&t| t != expected) {
+            self.skip("Track/Transpose (transposing instrument)".to_string());
+        }
         track.instrument.gp_sound.mixer_volume = mixer.volume;
         track.instrument.gp_sound.mixer_pan = mixer.pan;
         self.strips.insert(track.id, mixer);
@@ -1029,6 +1112,14 @@ impl Importer {
         context: &NoteContext,
         store: &Store,
     ) -> Result<Beat> {
+        if !context.first_bar
+            && template
+                .bank
+                .as_deref()
+                .is_some_and(|bank| bank != context.soundbank)
+        {
+            self.skip("Beat/Bank (sound changes)".to_string());
+        }
         let id = self.ids.next_id();
         let mut notes = Vec::with_capacity(template.notes.len());
         for &note_id in &template.notes {
@@ -1520,6 +1611,62 @@ fn harmonic(note: &mut NoteTemplate) -> &mut Harmonic {
 
 fn bend(note: &mut NoteTemplate) -> &mut Bend {
     note.effects.bend.get_or_insert_with(Bend::default)
+}
+
+/// Guitar Pro 6's whammy bar: one beat property per point value and offset, in the units of
+/// Guitar Pro 7's `<Whammy>` attributes. Missing points follow alphaTab's reading: the origin
+/// at 0, the destination at the end, and the middle only when it has a value.
+#[derive(Default)]
+struct Gp6Whammy {
+    enabled: bool,
+    origin: (Option<f32>, Option<f32>),
+    middle_value: Option<f32>,
+    middle_offsets: (Option<f32>, Option<f32>),
+    destination: (Option<f32>, Option<f32>),
+}
+
+impl Gp6Whammy {
+    /// Reads one `WhammyBar…` property; `false` if the name is not one of them.
+    fn read(&mut self, name: &str, property: Node) -> Result<bool> {
+        let float = || parse::<f32>(child_text(property, "Float").unwrap_or("0"));
+        match name {
+            "WhammyBar" => self.enabled = true,
+            // Guitar Pro 6 doesn't say what it means; alphaTab ignores it too.
+            "WhammyBarExtend" => {}
+            "WhammyBarOriginOffset" => self.origin.0 = Some(float()?),
+            "WhammyBarOriginValue" => self.origin.1 = Some(float()?),
+            "WhammyBarMiddleValue" => self.middle_value = Some(float()?),
+            "WhammyBarMiddleOffset1" => self.middle_offsets.0 = Some(float()?),
+            "WhammyBarMiddleOffset2" => self.middle_offsets.1 = Some(float()?),
+            "WhammyBarDestinationOffset" => self.destination.0 = Some(float()?),
+            "WhammyBarDestinationValue" => self.destination.1 = Some(float()?),
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
+
+    fn bend(&self) -> Option<Bend> {
+        if !self.enabled {
+            return None;
+        }
+        let point = |(offset, value): (Option<f32>, Option<f32>), at: f32| {
+            (offset.unwrap_or(at), value.unwrap_or(0.0))
+        };
+        let (middle1, middle2) = match self.middle_value.filter(|&v| v != 0.0) {
+            None => ((0.0, 0.0), (0.0, 0.0)),
+            Some(value) => {
+                let (first, second) = self.middle_offsets;
+                let first = first.or(second).unwrap_or(50.0);
+                ((first, value), (second.unwrap_or(first), value))
+            }
+        };
+        Some(Bend {
+            origin: point(self.origin, 0.0),
+            middle1,
+            middle2,
+            destination: point(self.destination, 100.0),
+        })
+    }
 }
 
 // ---------------------------------------------------------------------------------------------

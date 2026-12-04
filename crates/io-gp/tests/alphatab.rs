@@ -314,6 +314,48 @@ fn tremolo_picking_fades_whammy_and_slaps_are_imported() {
     assert!(marks.iter().any(|m| m.whammy.is_some()));
 }
 
+/// Guitar Pro 6 keeps the whammy bar as beat properties, one per point value and offset.
+/// Missing points are read as alphaTab reads them: the origin at 0 %, the destination at
+/// 100 %, and the middle only when it has a value (#164).
+#[test]
+fn guitar_pro_6_whammy_bars_are_imported() {
+    use model::Bend;
+    let whammies = |file: &str| -> Vec<Bend> {
+        marks_of(&import(file))
+            .0
+            .iter()
+            .filter_map(|m| m.whammy)
+            .collect()
+    };
+    let gp6 = whammies("gpx/tremolo.gpx");
+    // The same song saved by Guitar Pro 7 has the same dives.
+    assert_eq!(gp6.len(), whammies("gp/tremolo.gp").len());
+    // A dip: down a whole tone halfway, back up at the end.
+    assert_eq!(
+        gp6[0],
+        Bend {
+            origin: (0.0, 0.0),
+            middle1: (50.0, -100.0),
+            middle2: (50.0, -100.0),
+            destination: (100.0, 0.0),
+        }
+    );
+    assert_eq!(gp6[0].points(), [(0.0, 0.0), (50.0, -100.0), (100.0, 0.0)]);
+    // Middle offsets without a middle value add no point.
+    assert_eq!(gp6[1].points(), [(0.0, -100.0), (100.0, 0.0)]);
+    for file in ["gpx/tremolo.gpx", "gpx/effects.gpx"] {
+        let path = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("tests/alphatab")
+            .join(file);
+        let info = io_gp::import(&std::fs::read(path).unwrap()).unwrap().info;
+        assert!(
+            !info.not_imported.keys().any(|k| k.contains("WhammyBar")),
+            "{file}: {:?}",
+            info.not_imported
+        );
+    }
+}
+
 /// The chords of the first staff and the name each chord beat shows, in order.
 fn chords_of(score: &model::Score) -> (Vec<model::Chord>, Vec<String>) {
     let staff = &score.tracks[0].staves[0];

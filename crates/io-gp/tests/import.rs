@@ -533,6 +533,61 @@ fn file_info_counts_and_skipped_content() {
     );
 }
 
+/// Only what is lost is reported: settings at their defaults, the sound a track starts with
+/// and the guitar's octave (which the layout assumes) aren't (#164).
+#[test]
+fn only_lost_content_is_reported() {
+    let settings = |automations: &str, transpose: i32, style: &str| {
+        format!(
+            "<Name><![CDATA[Guitar]]></Name><Automations>{automations}</Automations>\
+             <Transpose><Chromatic>{transpose}</Chromatic><Octave>-1</Octave></Transpose>\
+             <PartSounding><NominalKey>C</NominalKey><TranspositionPitch>-12</TranspositionPitch></PartSounding>\
+             <PlayingStyle>{style}</PlayingStyle><PalmMute>0</PalmMute>\
+             <MIDISettings><Port>0</Port></MIDISettings>"
+        )
+    };
+    let sound = |bar: u32| {
+        format!(
+            "<Automation><Type>Sound</Type><Linear>false</Linear><Bar>{bar}</Bar>\
+             <Position>0</Position><Value>Stringed/Electric Guitars/Clean Guitar;Clean;Factory</Value></Automation>"
+        )
+    };
+    let not_imported = |track: &str, extra: &str| {
+        let xml = FIXTURE
+            .replace("<Name><![CDATA[Guitar]]></Name>", track)
+            .replace(
+                "<Tracks>\n<Track id=\"5\">",
+                &format!("{extra}<Tracks>\n<Track id=\"5\">"),
+            );
+        import_gpif(&xml).unwrap().info.not_imported
+    };
+
+    let quiet = not_imported(
+        &settings(&sound(0), 0, "Default"),
+        "<AudioTracks>\n</AudioTracks>\n",
+    );
+    for key in quiet.keys() {
+        assert!(
+            ["Track/", "GPIF/"].iter().all(|p| !key.starts_with(p)),
+            "{key} reported: {quiet:?}"
+        );
+    }
+
+    let lost = not_imported(
+        &settings(&format!("{}{}", sound(0), sound(2)), -3, "StringedFinger"),
+        "<AudioTracks><AudioTrack /></AudioTracks>\n",
+    );
+    for key in [
+        "Track/Sounds (sound changes)",
+        "Track/Transpose (transposing instrument)",
+        "Track/PlayingStyle",
+        "GPIF/AudioTracks",
+    ] {
+        assert_eq!(lost.get(key), Some(&1), "{key}: {lost:?}");
+    }
+    assert!(!lost.contains_key("Track/PalmMute"));
+}
+
 #[test]
 fn broken_references_are_errors() {
     let broken = FIXTURE.replace("<Bars>0 1 2 3</Bars>", "<Bars>0 1 2 99</Bars>");
