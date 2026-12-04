@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-04
 area: platforms, rust, tooling
 ---
 
@@ -123,6 +123,17 @@ Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (20
   While the UI pulls large batches in the background, small requests wait (p90 11 ms on the
   monster with 860 KB batches). **verified**: own measurement, `taktloft-desktop
   --bench-ipc`, 2026-11-11
+- Commands can be dispatched by name at run time, without one `#[tauri::command]` each:
+  `Builder::invoke_handler` takes any `Fn(Invoke) -> bool`; `invoke.message.command()` is
+  the name, `invoke.message.payload()` the `InvokeBody` (`Json(Value)`, the JS object with
+  its camelCase keys as sent, or `Raw(Vec<u8>)`), and `invoke.resolver.resolve(..)` /
+  `.reject(..)` answer (a `Response` for raw bytes, any `Serialize` value otherwise). The
+  closure `generate_handler!` makes returns `false` for a name it doesn't know, so it can
+  serve as the fallback of a custom handler. `Invoke` is marked "not stable" in its docs.
+  App commands dispatched this way need no capability entry, like generated ones
+  (**unverified**: not checked in the source). Used by the
+  desktop app's command table (#375). **verified**: tauri 2.12.5 source (`src/ipc/mod.rs`,
+  `src/app.rs`) and tauri-macros (`command/handler.rs`), read 2026-12-04; own build
 - `withGlobalTauri: true` exposes `window.__TAURI__.core.invoke`, so the UI needs no npm
   package from Tauri. **verified**: [config reference](https://v2.tauri.app/reference/config/),
   checked 2026-11-11, and own build
@@ -292,3 +303,4 @@ wasn't available.
   llvmpipe's CPU cost in the installed app (owner check #248; #319, #320); WebGL2 under Xvfb
   needs `MESA_LOADER_DRIVER_OVERRIDE=llvmpipe`
 - 2026-12-03: NSIS installer hooks in tauri-bundler 2.10.4 (#383)
+- 2026-12-04: dispatching commands by name with a custom `invoke_handler` (#375)
