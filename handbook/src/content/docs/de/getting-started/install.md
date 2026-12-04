@@ -5,6 +5,7 @@ title: Taktloft installieren
 description: Taktloft unter Windows oder Linux installieren oder aus dem Quellcode bauen.
 sidebar:
   order: 1
+source: 366b580db7e9
 ---
 
 Taktloft gibt es als Installer für Windows und als `.deb`-Paket oder AppImage für Linux. Die

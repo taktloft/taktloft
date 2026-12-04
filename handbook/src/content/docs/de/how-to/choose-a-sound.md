@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Einen Klang für eine Spur wählen
 description: Eine Spur mit Taktlofts eigenen Klängen oder einem Instrument-Plugin spielen und das Fenster des Plugins öffnen.
+source: 34f0148f89ee
 ---
 
 Jede Spur hat einen Klang. Taktloft wählt einen, wenn du einen Song öffnest, und du kannst ihn

@@ -5,6 +5,7 @@ title: Einen Song öffnen und ändern
 description: Eine Guitar-Pro-Datei öffnen, sich darin bewegen und eine Note ändern.
 sidebar:
   order: 2
+source: 95eae5dd954d
 ---
 
 ## Die Startseite

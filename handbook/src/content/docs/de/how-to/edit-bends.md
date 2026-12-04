@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Bendings bearbeiten
 description: Ein Bending oder den Whammy-Bar im Bending-Editor Punkt für Punkt formen.
+source: cad1551ceac6
 ---
 
 Die Taste <kbd>B</kbd> und die Liste **Bending** im Reiter Note geben einer Note eines der

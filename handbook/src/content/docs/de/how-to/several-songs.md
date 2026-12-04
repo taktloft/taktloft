@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: An mehreren Songs arbeiten
 description: Songs nebeneinander in Tabs öffnen, einen neuen Song beginnen, wechseln, Tabs verschieben und schließen.
+source: 86ba9673574e
 ---
 
 Jeder Song, den du öffnest, bekommt einen eigenen Tab in der Tab-Leiste über den Noten. Den Song,

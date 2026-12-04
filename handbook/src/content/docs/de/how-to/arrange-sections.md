@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Abschnitte arrangieren
 description: Takte und Abschnitte verdoppeln, verschieben und löschen.
+source: d1d408386f25
 ---
 
 Ein **Abschnitt** ist ein benannter Block des Songs (Strophe, Refrain, …), der an einem Takt

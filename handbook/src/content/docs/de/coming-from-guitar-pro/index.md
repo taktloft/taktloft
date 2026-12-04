@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Umstieg von Guitar Pro
 description: Guitar-Pro-Dateien in Taktloft öffnen, und was anders funktioniert.
+source: 795e3d8ae053
 ---
 
 Taktloft ist ein neues Programm, keine Version von Guitar Pro. Es öffnet Guitar-Pro-Dateien,

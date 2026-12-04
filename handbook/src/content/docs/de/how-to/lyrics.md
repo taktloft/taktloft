@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Liedtext
 description: Den Text eines Songs unter die Noten schreiben, eine Silbe pro Note.
+source: cad1551ceac6
 ---
 
 Ein Schlag kann eine **Silbe** des Liedtexts tragen. Die Silben stehen unter dem System, jede

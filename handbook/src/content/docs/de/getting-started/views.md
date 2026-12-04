@@ -5,6 +5,7 @@ title: Die zwei Ansichten
 description: Einen Song als eine lange Zeile oder in Zeilen untereinander zeigen.
 sidebar:
   order: 4
+source: 795e3d8ae053
 ---
 
 Taktloft zeigt einen Song in einer von zwei Ansichten. Wechsle mit dem Knopf

@@ -3,6 +3,7 @@
 # SPDX-License-Identifier: CC-BY-4.0
 title: Schlagzeug eingeben
 description: Schlagzeugnoten mit ihren General-MIDI-Nummern tippen.
+source: 688f8b0ea517
 ---
 
 ## Schlagzeugnummern tippen
