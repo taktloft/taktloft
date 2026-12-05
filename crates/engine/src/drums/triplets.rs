@@ -11,10 +11,10 @@ use document::{BeatRef, NoteRef, Op, VoiceRef};
 use model::{Beat, Duration, Dynamic, Id, NotePitch, Tuplet};
 use timing::Rational;
 
-use super::{
-    Part, apply_plan, fill_between_hits, floor_div, hit_beat, hit_effects, hit_values, hits_of,
-    is_plain, quotient, rest_beat, rests_between, voice_beats, voice_slots,
+use super::fill::{
+    Part, apply_plan, fill_between_hits, floor_div, hit_values, hits_of, is_plain, rests_between,
 };
+use super::{hit_beat, hit_effects, quotient, rest_beat, voice_beats, voice_slots};
 use crate::Error;
 use crate::edit::Problem;
 
