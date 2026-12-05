@@ -16,6 +16,7 @@
 
 use std::any::Any;
 use std::path::{Path, PathBuf};
+use std::sync::{Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, Instant};
 
 mod clap;
@@ -37,6 +38,15 @@ pub enum Error {
     Plugin(String),
     #[error("{0}")]
     Window(String),
+}
+
+/// Held while a plugin library is loaded and set up. Plugins expect that from one thread at a
+/// time: loading them from two threads at once corrupts the process's heap (#433).
+static LOADING: Mutex<()> = Mutex::new(());
+
+/// The turn to load a plugin library: one at a time in the whole process.
+fn loading() -> MutexGuard<'static, ()> {
+    LOADING.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// How the host introduces itself to plugins.
@@ -112,6 +122,8 @@ impl Plugin {
         host: &HostInfo,
         setup: AudioSetup,
     ) -> Result<(Plugin, Box<dyn audio::Processor>), Error> {
+        // A scan may be running on another thread.
+        let _turn = loading();
         Ok(match info.format {
             Format::Clap => {
                 let (p, processor) = clap::ClapPlugin::load(info, host, setup)?;

@@ -8,6 +8,9 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **A crash while Taktloft looks for plugins is fixed**: loading a plugin while the search for
+  installed plugins was still running could take Taktloft down. They now take turns.
+
 - **Two-digit frets in the desktop app**: typing <kbd>1</kbd> and <kbd>2</kbd> in quick
   succession writes fret 12 again, not 2. The ghost rest at the end of a bar that isn't full is
   drawn there too.
