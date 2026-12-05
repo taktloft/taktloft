@@ -1,0 +1,142 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Where time is drawn: the playhead and the beats around a point in time.
+
+use crate::Engine;
+
+impl Engine {
+    /// Where the playhead is drawn, in staff spaces from the start of the system, at
+    /// `offset` whole notes into master bar `bar`: between the beats around that time,
+    /// interpolated linearly. A column not laid out yet is interpolated over its estimated
+    /// width.
+    pub fn playhead_x(&self, bar: usize, offset: f64) -> Option<f32> {
+        let score = self.document.score();
+        let length = score
+            .master_bars
+            .get(bar)?
+            .time_signature
+            .bar_length()
+            .to_f64();
+        // In the page view: x within the bar's system, with the column stretched.
+        let (left, scale): (f32, f32) = match self.layout.system_of(bar) {
+            Some((_, system)) => (self.layout.column_offset(bar), system.scale),
+            None => (
+                (0..bar).map(|i| self.layout.width_or_estimate(i)).sum(),
+                1.0,
+            ),
+        };
+        let fixed = self.layout.column(bar).map_or(0.0, |c| c.fixed);
+        let stretch = |x: f32| fixed + (x - fixed) * scale;
+        let width = stretch(self.layout.width_or_estimate(bar));
+        // (onset in whole notes, x in the column) of every beat drawn in this bar.
+        let mut points: Vec<(f64, f32)> = vec![(length, width)];
+        if let Some(column) = self.layout.column(bar) {
+            let mut onsets = std::collections::HashMap::new();
+            for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+                // Staves with their own bar lines (meter regions) don't follow master bars.
+                if !staff.regions.is_empty() {
+                    continue;
+                }
+                let Some(staff_bar) = staff.bars.get(bar) else {
+                    continue;
+                };
+                for voice in &staff_bar.voices {
+                    let mut at = timing::Rational::ZERO;
+                    for beat in &voice.beats {
+                        onsets.insert(beat.id, at.to_f64());
+                        at += beat.bar_fill();
+                    }
+                }
+            }
+            points.extend(
+                column
+                    .beats
+                    .iter()
+                    .filter_map(|b| onsets.get(&b.beat).map(|&t| (t, stretch(b.x)))),
+            );
+        }
+        // Without beats (a column not laid out yet), from the bar line.
+        if points.len() == 1 {
+            points.push((0.0, 0.0));
+        }
+        points.sort_by(|a, b| a.0.total_cmp(&b.0).then(a.1.total_cmp(&b.1)));
+        let offset = offset.clamp(0.0, length);
+        // The last point at or before the offset (the leftmost beat at a time) and the first
+        // point after it.
+        let i = points.partition_point(|p| p.0 <= offset).max(1) - 1;
+        let (t0, x0) = points[i];
+        let (t1, x1) = points[i + 1..]
+            .iter()
+            .copied()
+            .find(|p| p.0 > t0)
+            .unwrap_or((length, width));
+        let x0 = points[..=i]
+            .iter()
+            .filter(|p| p.0 == t0)
+            .map(|p| p.1)
+            .fold(x0, f32::min);
+        let fraction = if t1 > t0 {
+            ((offset - t0) / (t1 - t0)) as f32
+        } else {
+            0.0
+        };
+        Some(left + x0 + (x1 - x0) * fraction)
+    }
+
+    /// Where beat `beat` starts in master bar `bar`: whole notes from the bar's start (for a
+    /// play from that beat). None if no staff that follows the master bars has the beat there
+    /// (a staff with its own bar lines, a beat that is gone).
+    pub fn beat_onset(&self, bar: usize, beat: model::Id) -> Option<f64> {
+        let score = self.document.score();
+        for staff in score.tracks.iter().flat_map(|t| &t.staves) {
+            if !staff.regions.is_empty() {
+                continue;
+            }
+            for voice in &staff.bars.get(bar)?.voices {
+                let mut at = timing::Rational::ZERO;
+                for b in &voice.beats {
+                    if b.id == beat {
+                        return Some(at.to_f64());
+                    }
+                    at += b.bar_fill();
+                }
+            }
+        }
+        None
+    }
+
+    /// The beat of voice `voice` of staff `staff` that plays at `offset` whole notes into
+    /// master bar `bar`: the last one that starts at or before it (or the first, if none
+    /// does). None if the staff has no beats there or its own bar lines.
+    pub fn beat_at(
+        &self,
+        bar: usize,
+        offset: f64,
+        staff: model::Id,
+        voice: u8,
+    ) -> Option<model::Id> {
+        let score = self.document.score();
+        let staff = score
+            .tracks
+            .iter()
+            .flat_map(|t| &t.staves)
+            .find(|s| s.id == staff && s.regions.is_empty())?;
+        let voice = staff
+            .bars
+            .get(bar)?
+            .voices
+            .iter()
+            .find(|v| v.slot == voice)?;
+        let mut at = timing::Rational::ZERO;
+        let mut found = voice.beats.first()?.id;
+        for b in &voice.beats {
+            if at.to_f64() > offset + 1e-9 {
+                break;
+            }
+            found = b.id;
+            at += b.bar_fill();
+        }
+        Some(found)
+    }
+}

@@ -221,8 +221,8 @@ values that a Rust test (`engine::automation`) and `scripts/automation.mjs` chec
 model and the TypeScript. The tempo lane selects, moves and deletes several points at once (decision 14),
 offers Step and Linear, shows quarter notes per minute as its axis and the point's own beat
 unit in the BPM field, and keeps its first point at the start of the song. Tests:
-`npm run test:automation`, Rust tests in `edit/tests.rs` (clipboard, arranger, undo) and
-`api_tests.rs`.
+`npm run test:automation`, Rust tests in `edit/tests/` (clipboard, arranger, undo) and
+`api_tests/`.
 
 **14. Follow-up (2026-11-21).** *The mixer follows the lanes.* The mixer panel evaluates the
 lanes itself (`ui/src/mixer/automated.ts`, with `valueAt` of `curve.ts`) instead of the engine

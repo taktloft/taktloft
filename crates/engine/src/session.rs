@@ -1,0 +1,221 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The state of the song as a file and a session: unsaved changes, the journal, blobs, native
+//! extras, and the mixer settings the engine keeps for the player.
+
+use crate::{Engine, Error, JournalEvent, NativeExtras};
+
+impl Engine {
+    /// Whether the song has changes that no file has (the title shows a mark).
+    pub fn is_dirty(&self) -> bool {
+        self.dirty
+    }
+
+    /// Counts the changes made since the song was opened ([`Engine::mark_saved`]).
+    pub fn revision(&self) -> u64 {
+        self.revision
+    }
+
+    /// The song was saved as of `revision` (from [`Engine::revision`], taken when the save
+    /// began): it is clean unless it changed since.
+    pub fn mark_saved(&mut self, revision: u64) {
+        if self.revision == revision {
+            self.dirty = false;
+        }
+    }
+
+    /// Takes the changes of the document into account: the song is dirty, and the journal
+    /// gets what was written.
+    pub(crate) fn changed(&mut self) {
+        self.dirty = true;
+        self.revision += 1;
+        self.flush_journal();
+    }
+
+    /// Feeds the journal with the updates written since the last time. Cheap enough for
+    /// every keystroke; the worker on the other end does the writing.
+    pub fn flush_journal(&mut self) {
+        if self.journal.is_none() {
+            return;
+        }
+        match self.document.take_updates() {
+            Ok(Some(updates)) => {
+                if let Some(journal) = &mut self.journal {
+                    journal(JournalEvent::Updates(updates));
+                }
+            }
+            Ok(None) => {}
+            Err(error) => eprintln!("the autosave couldn't take the changes: {error}"),
+        }
+    }
+
+    /// Where the journal is fed from now on. What was written before isn't sent: whoever
+    /// sets the journal up starts it from a snapshot ([`Document::store_handle`]).
+    pub fn set_journal(&mut self, journal: Option<Box<dyn FnMut(JournalEvent) + Send>>) {
+        // What is written before this point is in the snapshot the journal starts from.
+        let _ = self.document.take_updates();
+        self.journal = journal;
+    }
+
+    /// Takes blobs back that a recovered journal held.
+    pub fn restore_blobs(&mut self, blobs: Vec<(model::BlobHash, Vec<u8>)>) {
+        for (hash, data) in blobs {
+            self.blobs.insert(hash, std::sync::Arc::new(data));
+        }
+    }
+
+    /// Marks the song as having unsaved changes without counting one: for a song that was
+    /// recovered from the journal.
+    pub fn mark_changed_quiet(&mut self) {
+        self.dirty = true;
+    }
+
+    /// The blob with this hash (a plugin's state), if the song has it.
+    pub fn blob(&self, hash: &model::BlobHash) -> Option<std::sync::Arc<Vec<u8>>> {
+        self.blobs.get(hash).cloned()
+    }
+
+    /// The blobs the mixer names, to be written to a file.
+    pub fn referenced_blobs(&self) -> Vec<(model::BlobHash, Vec<u8>)> {
+        let mixer = &self.document.score().mixer;
+        let mut hashes: Vec<model::BlobHash> = mixer
+            .chains
+            .iter()
+            .flat_map(|(_, chain)| chain.iter().filter_map(|i| i.state))
+            .chain(mixer.sounds.iter().filter_map(|(_, s)| s.state))
+            .collect();
+        hashes.sort_unstable();
+        hashes.dedup();
+        hashes
+            .into_iter()
+            .filter_map(|h| self.blobs.get(&h).map(|b| (h, b.as_ref().clone())))
+            .collect()
+    }
+
+    /// What the file has that this version doesn't know, to write it back.
+    pub fn native_extras(&self) -> &NativeExtras {
+        &self.extras
+    }
+
+    /// Writes the mixer, inserts and sounds of the song (from the player) into the document,
+    /// as far as they differ from what it has, without undo steps. The blobs (plugin states)
+    /// are kept and sent to the journal. Marks the song changed unless `quiet` (a migration
+    /// of an old settings file doesn't ask the user to save).
+    pub fn set_song_state(
+        &mut self,
+        mixer: &model::Mixer,
+        blobs: Vec<(model::BlobHash, Vec<u8>)>,
+        quiet: bool,
+    ) -> Result<bool, Error> {
+        use document::Op;
+        for (hash, data) in blobs {
+            if !self.blobs.contains_key(&hash) {
+                let data = std::sync::Arc::new(data);
+                if let Some(journal) = &mut self.journal {
+                    journal(JournalEvent::Blob(hash, data.clone()));
+                }
+                self.blobs.insert(hash, data);
+            }
+        }
+        let current = self.document.score().mixer.clone();
+        let mut ops = Vec::new();
+        for (track, mix) in &mixer.channels {
+            if current.channel(*track) != Some(mix) {
+                ops.push(Op::SetChannel {
+                    track: *track,
+                    mix: *mix,
+                });
+            }
+        }
+        for (track, chain) in &mixer.chains {
+            // A chain from before the amp was an insert is written again in the new version,
+            // also when nothing in it changed (its migration has happened, #382), and so is a
+            // chain the song has no entry for, empty or not ("no amp" is a setting too).
+            if current.chain(*track) != chain.as_slice()
+                || !current.has_chain(*track)
+                || current.legacy_chains.contains(track)
+            {
+                ops.push(Op::SetChain {
+                    track: *track,
+                    inserts: chain.clone(),
+                });
+            }
+        }
+        // A chain that was emptied.
+        for (track, chain) in &current.chains {
+            if !chain.is_empty() && mixer.chain(*track).is_empty() {
+                ops.push(Op::SetChain {
+                    track: *track,
+                    inserts: Vec::new(),
+                });
+            }
+        }
+        for (track, sound) in &mixer.sounds {
+            if current.sound(*track) != Some(sound) {
+                ops.push(Op::SetSound {
+                    track: *track,
+                    sound: Some(sound.clone()),
+                });
+            }
+        }
+        for (track, _) in &current.sounds {
+            if mixer.sound(*track).is_none() {
+                ops.push(Op::SetSound {
+                    track: *track,
+                    sound: None,
+                });
+            }
+        }
+        if ops.is_empty() {
+            return Ok(false);
+        }
+        for op in ops {
+            self.document.apply_untracked(op)?;
+        }
+        self.document.take_changes();
+        if quiet {
+            self.flush_journal();
+        } else {
+            self.changed();
+        }
+        Ok(true)
+    }
+
+    /// Whether an edit (an undo or a redo) changed the mixer since the last call: the host
+    /// then gives the player the song's amp settings (`player::Session::sync_amps`).
+    pub fn take_mixer_changed(&mut self) -> bool {
+        std::mem::take(&mut self.mixer_changed)
+    }
+
+    /// Turns the knobs of the `amp`-th built-in amp (counting only amps) on the chain of
+    /// `track` (`None`: the master): one undo step (issue #382). Undo and redo change the
+    /// document's mixer; the host then hands the amps' settings to the player
+    /// ([`model::Mixer`], `player::Session::sync_amps`). False if nothing changed.
+    pub fn set_amp(
+        &mut self,
+        track: Option<model::Id>,
+        amp: u16,
+        settings: model::AmpSpec,
+    ) -> Result<bool, Error> {
+        let current = self
+            .document
+            .score()
+            .mixer
+            .chain(track)
+            .iter()
+            .filter_map(|i| i.amp.as_ref())
+            .nth(usize::from(amp));
+        if current.is_none_or(|c| *c == settings) {
+            return Ok(false);
+        }
+        self.document.apply(document::Op::SetAmp {
+            track,
+            amp,
+            settings,
+        })?;
+        self.document.take_changes();
+        self.changed();
+        Ok(true)
+    }
+}
