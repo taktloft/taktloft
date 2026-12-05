@@ -26,7 +26,8 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use audio::{Cue, Graph, MASTER};
 use model::Score;
 
-use crate::{Error, Origin, Plan, PlayFrom, Player, Settings, Sound, mixer_for, tracks};
+use crate::plan::{Origin, Plan, mixer_for, tracks};
+use crate::{Error, PlayFrom, Player, Settings, Sound};
 
 /// Seconds an export goes on after the music's tail while something still sounds.
 pub const MAX_TAIL: f64 = 10.0;

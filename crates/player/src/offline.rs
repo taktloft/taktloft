@@ -15,8 +15,9 @@ use synth::SoundFont;
 
 use crate::SoundChoice;
 use crate::ampinsert::{AmpHandle, AmpSettings};
+use crate::plan::{Plan, mixer_for, tracks};
 use crate::sounds::{Available, default_amp};
-use crate::{Error, Inserts, Plan, Settings, Sound, initial_mix, mixer_for, tracks};
+use crate::{Error, Inserts, Settings, Sound, initial_mix};
 
 /// What the instruments of a render are made of.
 #[derive(Clone)]

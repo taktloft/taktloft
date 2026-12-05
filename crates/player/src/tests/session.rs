@@ -1,0 +1,146 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The session: the mix and the plugin state it takes from the song and saves with it.
+
+use super::*;
+
+#[test]
+fn a_session_takes_the_mix_from_the_song() {
+    let score = score("gp5/repeat-close.gp5");
+    let mut first = Session::new(None, Default::default());
+    first.open_song(&score, None);
+    assert!(first.take_changed().is_none());
+    first.set_mixer(
+        &score,
+        Some(0),
+        &MixUpdate {
+            volume_db: Some(-9.0),
+            mute: Some(true),
+            ..MixUpdate::default()
+        },
+    );
+    first.set_mixer(
+        &score,
+        None,
+        &MixUpdate {
+            master_db: Some(-2.0),
+            ..MixUpdate::default()
+        },
+    );
+    let saved = first.mixer(&score).clone();
+    let changed = first.take_changed().expect("the settings changed");
+    assert!(first.take_changed().is_none());
+    // The song holds them: the next session opens it with the same mix.
+    let song = with_settings(&score, &changed);
+    let mut second = Session::new(None, Default::default());
+    second.open_song(&song, saved::from_mixer(&song, &|_| None));
+    assert_eq!(second.mixer(&song), &saved);
+    assert_eq!(saved.tracks[0].volume_db, -9.0);
+    // A song without settings starts from what its file says.
+    let mut plain = Session::new(None, Default::default());
+    plain.open_song(&score, saved::from_mixer(&score, &|_| None));
+    assert_eq!(plain.mixer(&score), &initial_mix(&score));
+    // Channels of tracks that are gone are dropped, the others kept by ID.
+    let mut fewer = song.clone();
+    fewer.tracks.remove(0);
+    let mut third = Session::new(None, Default::default());
+    third.open_song(&fewer, saved::from_mixer(&fewer, &|_| None));
+    assert_eq!(third.mixer(&fewer).tracks.len(), fewer.tracks.len());
+    assert_eq!(third.mixer(&fewer).master_db, -2.0);
+}
+
+#[test]
+fn the_old_settings_file_is_read_and_becomes_a_mixer() {
+    let score = score("gp5/repeat-close.gp5");
+    let dir = temp_dir("migrate");
+    let key = SongKey {
+        path: "song.gp5".into(),
+        hash: 7,
+    };
+    let old = SavedSong {
+        mix: Some(MixState {
+            tracks: initial_mix(&score).tracks,
+            master_db: -3.0,
+            metronome_db: 0.0,
+        }),
+        inserts: vec![SavedInsert {
+            track: audio::MASTER,
+            name: "Limiter".into(),
+            key: "vst3:AABB:00000001".into(),
+            bypass: true,
+            state: Some(vec![1, 2, 3]),
+            amp: None,
+        }],
+        amp_chains: Vec::new(),
+        sounds: vec![SavedSound {
+            track: 0,
+            choice: SoundChoice::SoundFont,
+            name: String::new(),
+            state: None,
+        }],
+    };
+    std::fs::create_dir_all(&dir).unwrap();
+    std::fs::write(saved::file_for(&dir, &key.path), old.to_text(&key)).unwrap();
+    // Found for the same file content only.
+    assert!(
+        saved::load(
+            &dir,
+            &SongKey {
+                hash: 8,
+                ..key.clone()
+            }
+        )
+        .is_none()
+    );
+    let loaded = saved::load(&dir, &key).expect("the old file is read");
+    let (mixer, blobs) = saved::to_mixer(&score, &loaded);
+    assert_eq!(blobs.len(), 1);
+    assert_eq!(
+        mixer.chain(None)[0].state,
+        Some(saved::hash_state(&[1, 2, 3]))
+    );
+    assert_eq!(mixer.sound(score.tracks[0].id).unwrap().kind, "soundfont");
+    // And back: the song's settings equal the old file's.
+    let mut song = score.clone();
+    song.mixer = mixer;
+    let state = blobs[0].clone();
+    let back = saved::from_mixer(&song, &|h| (h == &state.0).then(|| state.1.clone())).unwrap();
+    let mut expected = old.clone();
+    expected.mix.as_mut().unwrap().metronome_db = 0.0;
+    // The master's chain is written in the current version.
+    expected.amp_chains = vec![audio::MASTER];
+    assert_eq!(back, expected);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn a_plugins_state_is_saved_and_restored_in_both_formats() {
+    use plugins::{Format, Kind};
+    // Uses the effects installed on this machine (none: nothing to check).
+    let (found, _) = plugins::scan(&[]);
+    for format in [Format::Clap, Format::Vst3] {
+        let Some(info) = found
+            .iter()
+            .find(|p| p.format == format && p.kind == Kind::Effect)
+        else {
+            continue;
+        };
+        let mut inserts = Inserts::new();
+        let insert = inserts.load(0, 0, info, 48_000).unwrap();
+        let id = insert.id;
+        inserts.park(insert);
+        let saved = inserts.export();
+        assert_eq!(saved.len(), 1);
+        assert_eq!(saved[0].key, plugin_key(info));
+        let state = saved[0].state.clone().expect("the plugin has a state");
+        assert!(!state.is_empty());
+        assert!(
+            inserts.load_state(id, &state),
+            "{format:?} takes its own state"
+        );
+        // Garbage is refused rather than crashing the plugin host.
+        let _ = inserts.load_state(id, &[1, 2, 3]);
+        inserts.clear();
+    }
+}
