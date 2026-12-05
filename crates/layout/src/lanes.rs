@@ -1,0 +1,420 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The lanes above and below the staves that techniques, chords, lyrics and dynamics need,
+//! and what decides how many a score has.
+
+use super::*;
+
+/// Space above the first staff at least: bar numbers and section names.
+pub(super) const TOP_MARGIN: f32 = 5.0;
+/// Above a five-line staff: stems up, beams, ledger lines. Drum staves need more: hi-hats
+/// and cymbals sit above the staff with their stems up. These are minimums: a staff whose
+/// notes reach further gets more (`notation::pitch_reach`), the same in every system.
+pub(super) const ABOVE_STANDARD: f32 = 2.5;
+pub(super) const ABOVE_PERCUSSION: f32 = 5.0;
+/// Above a tab staff, below its technique lanes.
+pub(super) const ABOVE_TAB: f32 = 0.8;
+/// Below a five-line staff: stems, ledger lines.
+pub(super) const BELOW_STANDARD: f32 = 7.5;
+/// Below a tab staff: the rhythm.
+pub(super) const BELOW_TAB: f32 = 6.0;
+/// Below a tab staff without rhythm (the stylesheet hides it under standard notation).
+pub(super) const BELOW_TAB_PLAIN: f32 = 2.5;
+pub(super) const BETWEEN_TRACKS: f32 = 1.5;
+/// Room kept beyond the furthest notehead of a staff: its ledger lines' ends and marks.
+pub(super) const REACH_MARGIN: f32 = 1.5;
+
+/// Heights of the lanes above a staff and above the system, in staff spaces.
+pub(super) const BEND_LANE: f32 = 2.9;
+pub(super) const VIBRATO_LANE: f32 = 1.2;
+/// The whammy bar's curve: room above its resting line and below it.
+pub(super) const WHAMMY_LANE: f32 = 3.0;
+pub(super) const WHAMMY_REST: f32 = 1.0;
+pub(super) const TEXT_LANE: f32 = 1.4;
+pub(super) const VOLTA_LANE: f32 = 2.0;
+pub(super) const DIRECTION_LANE: f32 = 2.6;
+/// Distance between the rows of a lane of directions.
+pub(crate) const DIRECTION_ROW: f32 = 1.4;
+pub(super) const SECTION_LANE: f32 = 2.2;
+/// Tempo marks (♩ = 120) above the system.
+pub(super) const TEMPO_LANE: f32 = 2.8;
+/// The chord names above a staff, and the room of a fretboard diagram (with the x and o row
+/// over its strings); a diagram's name sits in a second name row above it. Fingering, when a
+/// chord has it, takes a row below the grid.
+pub(super) const CHORD_NAME_LANE: f32 = 2.2;
+pub(crate) const CHORD_DIAGRAM_LANE: f32 = 6.2;
+pub(crate) const CHORD_FINGER_LANE: f32 = 1.5;
+/// The kinds of chord a staff shows ([`chord_shape`]): a name only, a diagram, and fingering
+/// under the diagram.
+pub(crate) const CHORD_NAME: u8 = 1;
+pub(crate) const CHORD_DIAGRAM: u8 = 2;
+pub(crate) const CHORD_FINGERING: u8 = 4;
+/// From a lane's top edge to the baseline of its text.
+pub(super) const TEXT_BASELINE: f32 = 1.05;
+/// Lyrics: the height of one line below a staff, and from the top of the room to the
+/// baseline of the first.
+pub(crate) const LYRIC_LINE: f32 = 1.9;
+pub(super) const LYRIC_BASELINE: f32 = 1.5;
+/// Dynamics below a five-line staff: what they keep clear of below the bottom line (stems
+/// down and the notes' own reach, if more), from there to the marks' baseline, and the room
+/// kept below the baseline.
+pub(super) const DYNAMICS_CLEAR: f32 = 2.5;
+pub(super) const DYNAMICS_BASELINE: f32 = 1.2;
+pub(super) const DYNAMICS_DESCENT: f32 = 0.8;
+/// Dynamics below a tab staff without standard notation: from the end of its room (the
+/// rhythm) to the baseline, and the height they add.
+pub(super) const DYNAMICS_TAB_BASELINE: f32 = 1.0;
+pub(super) const DYNAMICS_TAB_LANE: f32 = 2.0;
+
+/// Lanes above the staff that shows a staff's techniques (its tab, or its five-line staff
+/// when it has no tab), one per kind of technique the staff uses anywhere in the song, so
+/// that "P.M.", "let ring", vibrato and bends never overlap (Guitar Pro's effect bands).
+/// Each is a y: the baseline of the lane's text, the centre of the vibrato line, or the
+/// height that bend arrows reach.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Lanes {
+    pub let_ring: Option<f32>,
+    pub palm_mute: Option<f32>,
+    pub harmonic: Option<f32>,
+    pub vibrato: Option<f32>,
+    pub bend: Option<f32>,
+    /// Trills, slap, pop, tap, pick strokes and fades (baseline of the text).
+    pub marks: Option<f32>,
+    /// The whammy bar: y of the line the curve starts from.
+    pub whammy: Option<f32>,
+    /// Dynamics (ppp … fff) and hairpins, below the staff that also has the lyrics, right
+    /// under its notes: the baseline of the marks. `None` when the staff has none to show, or
+    /// the stylesheet hides them ([`Switch::HideDynamics`]).
+    pub dynamics: Option<f32>,
+    /// Lyrics, below the staff (its standard notation when shown, else its tab): the baseline
+    /// of the first line, and how many lines the staff has, one below the other.
+    pub lyrics: Option<f32>,
+    pub lyric_lines: u8,
+    /// Chords of a staff other than the first (those of the first are in [`SystemLanes`]),
+    /// above the staff: like `SystemLanes::chord_name` and `chord_diagram`.
+    pub chord_name: Option<f32>,
+    pub chord_diagram: Option<f32>,
+}
+
+impl Lanes {
+    pub(super) fn shift(&mut self, dy: f32) {
+        for value in [
+            &mut self.let_ring,
+            &mut self.palm_mute,
+            &mut self.harmonic,
+            &mut self.vibrato,
+            &mut self.bend,
+            &mut self.marks,
+            &mut self.whammy,
+            &mut self.dynamics,
+            &mut self.lyrics,
+            &mut self.chord_name,
+            &mut self.chord_diagram,
+        ]
+        .into_iter()
+        .flatten()
+        {
+            *value += dy;
+        }
+    }
+
+    /// The lanes above the staff, without the dynamics and lyrics below it.
+    pub(crate) fn techniques(self) -> Lanes {
+        Lanes {
+            dynamics: None,
+            lyrics: None,
+            lyric_lines: 0,
+            chord_name: None,
+            chord_diagram: None,
+            ..self
+        }
+    }
+}
+
+/// The master bars with a tempo change, in order, each once.
+pub(super) fn tempo_bars(score: &Score) -> Vec<usize> {
+    let mut bars: Vec<usize> = score.tempo_changes.iter().map(|c| c.bar).collect();
+    bars.dedup();
+    bars
+}
+
+/// What is drawn above the first staff: the baselines of bar numbers, directions (Segno,
+/// Coda, D.S., …) and section names, and the line of the volta brackets.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct SystemLanes {
+    pub bar_number: f32,
+    pub volta: Option<f32>,
+    pub direction: Option<f32>,
+    /// How many rows of directions the lane has: 2 when a bar has signs and texts that could
+    /// meet. `direction` is the baseline of the lower row.
+    pub direction_rows: u8,
+    pub section: Option<f32>,
+    /// Tempo marks: their baseline. `None` when the song has no tempo change, or the
+    /// stylesheet hides them ([`Switch::HideTempo`]).
+    pub tempo: Option<f32>,
+    /// Chords of the first staff shown as a name only: the baseline of the name.
+    pub chord_name: Option<f32>,
+    /// Chords shown with a fretboard diagram: y of the top of the diagram's room; its name is
+    /// in the row above.
+    pub chord_diagram: Option<f32>,
+}
+
+/// Which lanes above the first staff a score needs: they depend on the master bars and the
+/// sections only, so this is cheap enough to ask after every edit.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(super) struct SystemShape {
+    pub(super) volta: bool,
+    /// 0 without directions; 2 when a bar has a sign (Segno, Coda) at its start and text
+    /// (Fine, D.S., ×N) at its end, which could meet.
+    pub(super) direction_rows: u8,
+    pub(super) section: bool,
+    pub(super) tempo: bool,
+    /// The shown staves with chords and the kinds they show: see [`chord_shape`].
+    pub(super) chords: Vec<(usize, u8)>,
+}
+
+impl SystemShape {
+    pub(super) fn of(score: &Score, options: &Options) -> SystemShape {
+        let bars = &score.master_bars;
+        let directions = bars.iter().any(|b| {
+            !b.targets.is_empty() || !b.jumps.is_empty() || b.repeat_end.is_some_and(|n| n > 2)
+        });
+        let two_rows = bars.iter().any(|b| {
+            b.targets
+                .iter()
+                .any(|&t| !notation::target_signs(t).0.is_empty())
+                && (!b.jumps.is_empty()
+                    || b.repeat_end.is_some_and(|n| n > 2)
+                    || b.targets
+                        .iter()
+                        .any(|&t| !notation::target_signs(t).1.is_empty()))
+        });
+        SystemShape {
+            volta: bars.iter().any(|b| b.alternate_endings != 0),
+            direction_rows: match (directions, two_rows) {
+                (false, _) => 0,
+                (true, false) => 1,
+                (true, true) => 2,
+            },
+            section: !score.sections.is_empty(),
+            tempo: !score.tempo_changes.is_empty() && !score.stylesheet.switch(Switch::HideTempo),
+            chords: chord_shape(score, options),
+        }
+    }
+
+    /// The kinds of chord the shown staff `model` shows (0 for none).
+    pub(super) fn chord_kinds(&self, model: usize) -> u8 {
+        chord_kinds(&self.chords, model)
+    }
+
+    pub(super) fn of_lanes(lanes: &SystemLanes, chords: &[(usize, u8)]) -> SystemShape {
+        SystemShape {
+            volta: lanes.volta.is_some(),
+            direction_rows: lanes.direction_rows,
+            section: lanes.section.is_some(),
+            tempo: lanes.tempo.is_some(),
+            chords: chords.to_vec(),
+        }
+    }
+}
+
+pub(super) fn chord_kinds(chords: &[(usize, u8)], model: usize) -> u8 {
+    chords
+        .iter()
+        .find(|(m, _)| *m == model)
+        .map_or(0, |&(_, kinds)| kinds)
+}
+
+/// Where the chords of a staff go, stacked upwards from `edge`: the baseline of the names
+/// (if any are written without a diagram), the top of the diagrams' room (their names are in
+/// the row above), and the new top edge.
+pub(super) fn stack_chords(kinds: u8, mut edge: f32) -> (Option<f32>, Option<f32>, f32) {
+    let (mut name, mut diagram) = (None, None);
+    if kinds & CHORD_NAME != 0 {
+        edge -= CHORD_NAME_LANE;
+        name = Some(edge + CHORD_NAME_LANE - 0.5);
+    }
+    if kinds & CHORD_DIAGRAM != 0 {
+        let fingering = if kinds & CHORD_FINGERING != 0 {
+            CHORD_FINGER_LANE
+        } else {
+            0.0
+        };
+        edge -= CHORD_DIAGRAM_LANE + fingering + CHORD_NAME_LANE;
+        diagram = Some(edge + CHORD_NAME_LANE);
+    }
+    (name, diagram, edge)
+}
+
+/// The shown staves whose beats use chords, as their indices among the shown staves, with
+/// which kinds of chord those beats show ([`CHORD_NAME`]: a name only, [`CHORD_DIAGRAM`]: a
+/// diagram, [`CHORD_FINGERING`]: a diagram with fingering). Each staff writes its chords above
+/// its own top staff. Cheap for scores without chords: a staff without a chord list isn't
+/// looked into, and none is allocated for.
+pub(super) fn chord_shape(score: &Score, options: &Options) -> Vec<(usize, u8)> {
+    let mut found = Vec::new();
+    let mut model = 0;
+    for (track_index, track) in score.tracks.iter().enumerate() {
+        if !options.shows_track(track_index, score.tracks.len()) {
+            continue;
+        }
+        for staff in &track.staves {
+            if !staff.chords.is_empty() {
+                let diagrams = !score.stylesheet.switch(Switch::HideChordDiagrams);
+                let shows = |chord: &model::Chord| {
+                    diagrams && chord.show_diagram && chord.diagram.has_shape()
+                };
+                let any_diagram = staff.chords.iter().any(shows);
+                let any_fingering = staff
+                    .chords
+                    .iter()
+                    .any(|c| shows(c) && c.diagram.has_fingering());
+                // What a staff with these chords can show at most.
+                let most = match (any_diagram, any_fingering) {
+                    (false, _) => CHORD_NAME,
+                    (true, false) => CHORD_NAME | CHORD_DIAGRAM,
+                    (true, true) => CHORD_NAME | CHORD_DIAGRAM | CHORD_FINGERING,
+                };
+                let mut kinds = 0u8;
+                for beat in all_bars(staff).flat_map(Bar::beats) {
+                    let Some(chord) = beat
+                        .chord
+                        .and_then(|id| staff.chords.iter().find(|c| c.id == id))
+                    else {
+                        continue;
+                    };
+                    kinds |= if !shows(chord) {
+                        CHORD_NAME
+                    } else if chord.diagram.has_fingering() {
+                        CHORD_DIAGRAM | CHORD_FINGERING
+                    } else {
+                        CHORD_DIAGRAM
+                    };
+                    // Without any diagram in the list the first use settles it.
+                    if kinds == most || !any_diagram {
+                        break;
+                    }
+                }
+                if kinds != 0 {
+                    found.push((model, kinds));
+                }
+            }
+            model += 1;
+        }
+    }
+    found
+}
+
+/// The bars of a staff as they are drawn: its own, and those of its polymeter regions.
+pub(super) fn all_bars(staff: &model::Staff) -> impl Iterator<Item = &Bar> {
+    staff.bars.iter().chain(
+        staff
+            .regions
+            .iter()
+            .flat_map(|r| r.bars.iter().map(|b| &b.bar)),
+    )
+}
+
+/// Which techniques occur on a staff, to give it lanes.
+#[derive(Default)]
+pub(super) struct Uses {
+    pub(super) let_ring: bool,
+    pub(super) palm_mute: bool,
+    pub(super) harmonic: bool,
+    pub(super) vibrato: bool,
+    pub(super) bend: bool,
+    pub(super) marks: bool,
+    pub(super) whammy: bool,
+    /// How many lyric lines the beats use (the highest line with a syllable, plus one).
+    pub(super) lyric_lines: u8,
+    /// A dynamic is drawn somewhere: a beat with notes is not *mf* (the dynamic a staff
+    /// starts with), so it or the beat after it shows one; or a beat has a hairpin.
+    pub(super) dynamics: bool,
+}
+
+impl Uses {
+    pub(super) fn of(staff: &model::Staff) -> Uses {
+        Uses::of_bars(all_bars(staff))
+    }
+
+    pub(super) fn of_bars<'a>(bars: impl Iterator<Item = &'a Bar>) -> Uses {
+        let mut uses = Uses::default();
+        for beat in bars.flat_map(Bar::beats) {
+            uses.marks |= beat.marks.fade.is_some()
+                || beat.marks.slap.is_some()
+                || beat
+                    .stroke
+                    .is_some_and(|s| s.kind == model::StrokeKind::Pick);
+            uses.whammy |= beat.marks.whammy.is_some();
+            uses.lyric_lines = uses.lyric_lines.max(beat.lyrics.len() as u8);
+            uses.dynamics |= (!beat.notes.is_empty() && beat.dynamic != model::Dynamic::MF)
+                || beat.marks.hairpin.is_some();
+            for note in &beat.notes {
+                uses.note(note);
+            }
+        }
+        uses
+    }
+
+    /// Whether a technique used here has no lane in `lanes`.
+    pub(super) fn lacks_lane_in(&self, lanes: &Lanes) -> bool {
+        (self.let_ring && lanes.let_ring.is_none())
+            || (self.palm_mute && lanes.palm_mute.is_none())
+            || (self.harmonic && lanes.harmonic.is_none())
+            || (self.vibrato && lanes.vibrato.is_none())
+            || (self.bend && lanes.bend.is_none())
+            || (self.marks && lanes.marks.is_none())
+            || (self.whammy && lanes.whammy.is_none())
+    }
+
+    /// Whether the lyrics used here need more lines than `lanes` has, or a dynamic is
+    /// drawn and there is no room for it.
+    pub(super) fn lacks_room_below(&self, lanes: &Lanes) -> bool {
+        self.lyric_lines > lanes.lyric_lines || (self.dynamics && lanes.dynamics.is_none())
+    }
+
+    pub(super) fn note(&mut self, note: &model::Note) {
+        let effects = &note.effects;
+        self.marks |= effects.trill.is_some() || effects.tapped;
+        self.let_ring |= effects.let_ring;
+        self.palm_mute |= effects.palm_mute;
+        self.harmonic |= effects.harmonic.is_some();
+        self.vibrato |= effects.vibrato;
+        self.bend |= effects
+            .bend
+            .is_some_and(|b| notation::bend_shape(&b).is_some());
+    }
+
+    /// Stacks the lanes upwards from `edge`; returns them and the new top edge.
+    pub(super) fn stack(&self, mut edge: f32) -> (Lanes, f32) {
+        let mut lanes = Lanes::default();
+        if self.bend {
+            lanes.bend = Some(edge - BEND_LANE + 1.2);
+            edge -= BEND_LANE;
+        }
+        if self.whammy {
+            lanes.whammy = Some(edge - WHAMMY_LANE + WHAMMY_REST);
+            edge -= WHAMMY_LANE;
+        }
+        if self.vibrato {
+            lanes.vibrato = Some(edge - VIBRATO_LANE / 2.0);
+            edge -= VIBRATO_LANE;
+        }
+        let mut text = |used: bool| {
+            used.then(|| {
+                edge -= TEXT_LANE;
+                edge + TEXT_BASELINE
+            })
+        };
+        lanes.harmonic = text(self.harmonic);
+        lanes.palm_mute = text(self.palm_mute);
+        lanes.let_ring = text(self.let_ring);
+        lanes.marks = text(self.marks);
+        (lanes, edge)
+    }
+
+    pub(super) fn height(&self) -> f32 {
+        -self.stack(0.0).1
+    }
+}

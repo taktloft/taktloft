@@ -11,9 +11,9 @@
 use model::{Beat, lyric_line};
 
 use super::Builder;
-use crate::LYRIC_LINE;
 use crate::display::color;
 use crate::glyphs::text_width;
+use crate::lanes::LYRIC_LINE;
 
 const LYRIC_SIZE: f32 = 1.5;
 /// Width of the hyphen drawn after a syllable, with the space around it.
