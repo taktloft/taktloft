@@ -30,6 +30,10 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   RUSTFLAGS: -D warnings
+  # The Linux runner has little free disk (#432): a cold build of the workspace in the dev and
+  # test profiles filled it. Line tables keep file and line in backtraces and drop the rest of
+  # the debug info, most of what `target/` holds. Only here; local builds keep full debug info.
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
   # Has main changed since the last run that tested it? The only job a night without commits
@@ -92,6 +96,14 @@ jobs:
         with:
           # The handbook check reads every commit of the branch (docgen trailers).
           fetch-depth: 0
+      # The runner image ships many GB of tools we don't use (#432): remove them before the
+      # build and the cache restore, which need the room. The step prints what it freed.
+      - name: Free disk space
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /usr/local/.ghcup \
+            /opt/hostedtoolcache/CodeQL /usr/local/share/boost
+          df -h /
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -127,6 +139,12 @@ jobs:
           # Nightly: the commits since the last tested one. By hand: this branch against main.
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
           ./build.sh --ci --base "$BASE" ui fmt clippy test docgen uitest
+      # Even when the build failed: what is left on the disk, and what the build wrote (#432).
+      - name: Disk space
+        if: ${{ !cancelled() }}
+        run: |
+          df -h /
+          du -sh target target/* 2>/dev/null || true
       # Licence policy and security advisories (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@v2
 

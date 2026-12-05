@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-05
 area: tooling
 ---
 
@@ -79,6 +79,23 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
   from GitHub's documentation from memory: **unverified**; the first nightly run after the merge
   of #359 shows it.
 
+**Disk space on the Linux runner (#432)**
+
+- The nightly run of 2026-12-04 (47346636185) failed with `System.IO.IOException: No space left
+  on device`. The jobs API shows that "Build and check" **passed** (10 min) and the runner died
+  as the next step, `cargo-deny-action`, started: no conclusion for it or for the post-job steps
+  (cache save), and the job log was not kept. So the disk filled during or at the end of the
+  build, not in a test. The warm-cache run the day before took 5 min 50 s for the same step; 15
+  commits had landed since, so this was probably a cold or partly cold build. **verified**: own
+  runs, jobs API, 2026-12-05. A local debug `target/` of the workspace is 12 GB (8.6 GB in
+  `deps/`). **verified**: `du`, 2026-12-05. Free disk on a 2-core hosted runner for a private
+  repository: **unverified**, not measured; the CI job now prints `df` before and after the
+  build to find out.
+- Fix tried (not yet seen working): remove dotnet, Android SDK, GHC and CodeQL from the runner
+  before the build, and build with `CARGO_PROFILE_DEV_DEBUG=line-tables-only` in CI only. On a
+  small crate (`sizecheck`) line tables cut `target/` by about a fifth (14 MB to 11 MB); not
+  measured on the whole workspace. **verified**: own build, 2026-12-05.
+
 **`actions/upload-artifact`** (condensed 2026-12-03)
 
 - We use v7 (latest release 7.0.2; it retries downloads on HTTP 429 and uses
@@ -127,3 +144,5 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
   `main` (#359) with how the gate finds the last tested commit and a monthly estimate; spent-budget
   runs have no steps. Reviewed the whole note: summary rewritten, upload-artifact release history
   condensed into two findings, findings grouped.
+- 2026-12-05: the Linux job ran out of disk on 2026-12-04 (#432): what the jobs API shows, the
+  fix tried. Reviewed the whole note: nothing else outdated.
