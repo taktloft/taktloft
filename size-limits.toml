@@ -31,8 +31,6 @@ paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "han
 # does that and removes entries that are no longer needed; it never raises a cap or adds a
 # file). Don't add entries: split the file along a topic instead (#405).
 [baseline]
-"ui/scripts/drumgrid.mjs" = 52150
-"ui/src/drumgrid/drumgrid.tsx" = 107113
 "ui/src/widgets/edit-sections.tsx" = 54360
 "ui/src/main.ts" = 54941
 "ui/src/bridge/transport.ts" = 55657
