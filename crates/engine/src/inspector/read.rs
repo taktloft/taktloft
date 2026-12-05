@@ -1,23 +1,24 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! What the inspector reads: tracks, bars, beats and notes as JSON.
+//! What the inspector reads: tracks, bars, beats and notes (the types of [`crate::api`]).
 
 use model::{
     Beat, Fade, Grace, Hairpin, Id, InstrumentKind, Note, Score, Slap, Stroke, StrokeDirection,
     StrokeKind, Track, articulation, slide,
 };
-use serde_json::{Value, json};
 use timing::Rational;
 
 use crate::api::{
-    FEEL_NAMES, GRID_NAMES, GrooveJson, JUMP_NAMES, TARGET_NAMES, duration_json, dynamic_name, tri,
+    BarJson, BeatsJson, DurationJson, FEEL_NAMES, GRID_NAMES, GrooveJson, GrooveSectionJson,
+    InstrumentJson, JUMP_NAMES, KeyJson, NotationJson, NotesJson, PieceJson, SectionJson,
+    StaffJson, TARGET_NAMES, TempoJson, TrackJson, duration_json, dynamic_name, tri,
 };
 use crate::{Error, techniques};
 
 use super::{color_text, lower_first};
 
-pub(super) fn track_json(score: &Score, index: usize, track: &Track) -> Value {
+pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
     let kind = match track.instrument.kind {
         InstrumentKind::Fretted => "fretted",
         InstrumentKind::Drums => "drums",
@@ -29,44 +30,53 @@ pub(super) fn track_json(score: &Score, index: usize, track: &Track) -> Value {
             .find(|(_, candidate)| *candidate == p)
             .map(|(name, _)| *name)
     });
-    let _ = score;
-    json!({
-        "id": track.id.to_string(),
-        "index": index,
-        "name": track.name,
-        "shortName": track.short_name,
-        "color": color_text(track.color),
-        "instrument": {
-            "kind": kind,
-            "gpType": track.instrument.gp_type,
-            "program": track.instrument.midi_program,
-            "pickup": pickup,
+    TrackJson {
+        id: track.id.to_string(),
+        index,
+        name: track.name.clone(),
+        short_name: track.short_name.clone(),
+        color: color_text(track.color),
+        instrument: InstrumentJson {
+            kind,
+            gp_type: track.instrument.gp_type.clone(),
+            program: track.instrument.midi_program,
+            pickup,
         },
-        "notation": {
-            "standard": track.notation.standard,
-            "tab": track.notation.tab,
+        notation: NotationJson {
+            standard: track.notation.standard,
+            tab: track.notation.tab,
         },
-        "staves": track.staves.iter().map(|s| json!({
-            "id": s.id.to_string(),
-            "tuning": s.tuning,
-            "capo": s.capo_fret,
-        })).collect::<Vec<_>>(),
-        "drumPieces": track.instrument.drum_pieces.iter().enumerate().map(|(k, p)| json!({
-            "index": k,
-            "name": p.name,
-            "midi": p.midi_note,
-            "line": p.staff_line,
-        })).collect::<Vec<_>>(),
-    })
+        staves: track
+            .staves
+            .iter()
+            .map(|s| StaffJson {
+                id: s.id.to_string(),
+                tuning: s.tuning.clone(),
+                capo: s.capo_fret,
+            })
+            .collect(),
+        drum_pieces: track
+            .instrument
+            .drum_pieces
+            .iter()
+            .enumerate()
+            .map(|(k, p)| PieceJson {
+                index: k,
+                name: p.name.clone(),
+                midi: p.midi_note,
+                line: p.staff_line,
+            })
+            .collect(),
+    }
 }
 
-fn groove_json(g: &model::Groove) -> Value {
-    json!({
-        "grid": GRID_NAMES[g.grid as usize],
-        "swingPermille": g.swing_permille(),
-        "template": g.template.map(|t| t.key()),
-        "amount": g.amount,
-    })
+fn groove_json(g: &model::Groove) -> GrooveJson {
+    GrooveJson {
+        grid: GRID_NAMES[g.grid as usize].into(),
+        swing_permille: g.swing_permille(),
+        template: g.template.map(|t| t.key().into()),
+        amount: g.amount,
+    }
 }
 
 pub(super) fn parse_groove(g: &GrooveJson) -> Result<model::Groove, Error> {
@@ -95,7 +105,7 @@ pub(super) fn parse_groove(g: &GrooveJson) -> Result<model::Groove, Error> {
     })
 }
 
-pub(super) fn bar_json(score: &Score, index: usize) -> Value {
+pub(super) fn bar_json(score: &Score, index: usize) -> BarJson {
     let bar = &score.master_bars[index];
     let tempo_at = |change: &model::TempoChange| (change.bar, change.offset);
     let in_effect = score
@@ -110,137 +120,170 @@ pub(super) fn bar_json(score: &Score, index: usize) -> Value {
     let section = score.sections.iter().find(|s| s.first_bar == index);
     // The groove is the one of the section the bar belongs to, which may start earlier.
     let in_section = score.section_at(index);
-    json!({
-        "index": index,
-        "id": bar.id.to_string(),
-        "timeSignature": [bar.time_signature.numerator, bar.time_signature.denominator],
-        "keySignature": {"accidentals": bar.key_signature.accidentals, "minor": bar.key_signature.minor},
-        "tempo": in_effect.map(|c| json!({
-            "beatsPerMinute": c.beats_per_minute,
-            "beatUnit": [c.beat_unit.num(), c.beat_unit.den()],
-            "ramp": c.ramp_to_next,
-            "text": c.text,
-        })),
-        "tempoChangeHere": here.map(|c| c.id.to_string()),
-        "section": section.map(|s| json!({"id": s.id.to_string(), "letter": s.letter, "name": s.name})),
-        "groove": in_section.and_then(|s| s.groove).map(|g| groove_json(&g)),
-        "grooveSection": in_section.map(|s| json!({"id": s.id.to_string(), "firstBar": s.first_bar})),
-        "repeatStart": bar.repeat_start,
-        "repeatEnd": bar.repeat_end,
-        "alternateEndings": bar.alternate_endings,
-        "targets": bar.targets.iter().map(|&t| TARGET_NAMES[t as usize]).collect::<Vec<_>>(),
-        "jumps": bar.jumps.iter().map(|&j| JUMP_NAMES[j as usize]).collect::<Vec<_>>(),
-        "tripletFeel": FEEL_NAMES[bar.triplet_feel as usize],
-        "doubleBar": bar.double_bar,
-    })
-}
-
-fn stroke_name(stroke: Option<Stroke>) -> Value {
-    match stroke {
-        None => Value::Null,
-        Some(s) => json!(match (s.direction, s.kind) {
-            (StrokeDirection::Down, StrokeKind::Arpeggio) => "arpeggioDown",
-            (StrokeDirection::Up, StrokeKind::Arpeggio) => "arpeggioUp",
-            (StrokeDirection::Down, StrokeKind::Brush { .. }) => "brushDown",
-            (StrokeDirection::Up, StrokeKind::Brush { .. }) => "brushUp",
-            (StrokeDirection::Down, StrokeKind::Pick) => "down",
-            (StrokeDirection::Up, StrokeKind::Pick) => "up",
+    BarJson {
+        index,
+        id: bar.id.to_string(),
+        time_signature: [bar.time_signature.numerator, bar.time_signature.denominator],
+        key_signature: KeyJson {
+            accidentals: bar.key_signature.accidentals,
+            minor: bar.key_signature.minor,
+        },
+        tempo: in_effect.map(|c| TempoJson {
+            beats_per_minute: c.beats_per_minute,
+            beat_unit: [c.beat_unit.num(), c.beat_unit.den()],
+            ramp: c.ramp_to_next,
+            text: Some(c.text.clone()),
         }),
+        tempo_change_here: here.map(|c| c.id.to_string()),
+        section: section.map(|s| SectionJson {
+            id: s.id.to_string(),
+            letter: s.letter.clone(),
+            name: s.name.clone(),
+        }),
+        groove: in_section.and_then(|s| s.groove).map(|g| groove_json(&g)),
+        groove_section: in_section.map(|s| GrooveSectionJson {
+            id: s.id.to_string(),
+            first_bar: s.first_bar,
+        }),
+        repeat_start: bar.repeat_start,
+        repeat_end: bar.repeat_end,
+        alternate_endings: bar.alternate_endings,
+        targets: bar
+            .targets
+            .iter()
+            .map(|&t| TARGET_NAMES[t as usize])
+            .collect(),
+        jumps: bar.jumps.iter().map(|&j| JUMP_NAMES[j as usize]).collect(),
+        triplet_feel: FEEL_NAMES[bar.triplet_feel as usize],
+        double_bar: bar.double_bar,
     }
 }
 
+fn stroke_name(stroke: Option<Stroke>) -> Option<&'static str> {
+    stroke.map(|s| match (s.direction, s.kind) {
+        (StrokeDirection::Down, StrokeKind::Arpeggio) => "arpeggioDown",
+        (StrokeDirection::Up, StrokeKind::Arpeggio) => "arpeggioUp",
+        (StrokeDirection::Down, StrokeKind::Brush { .. }) => "brushDown",
+        (StrokeDirection::Up, StrokeKind::Brush { .. }) => "brushUp",
+        (StrokeDirection::Down, StrokeKind::Pick) => "down",
+        (StrokeDirection::Up, StrokeKind::Pick) => "up",
+    })
+}
+
 /// Each value once, in the order first seen.
-fn distinct<I: IntoIterator<Item = Value>>(items: I) -> Value {
-    let mut out: Vec<Value> = Vec::new();
+fn distinct<I: IntoIterator<Item = DurationJson>>(items: I) -> Vec<DurationJson> {
+    let mut out = Vec::new();
     for v in items {
         if !out.contains(&v) {
             out.push(v);
         }
     }
-    Value::Array(out)
+    out
 }
 
-pub(super) fn beats_json(beats: &[Beat]) -> Value {
-    json!({
-        "count": beats.len(),
-        "duration": tri(beats.iter().map(|b| duration_json(b.duration))),
+pub(super) fn beats_json(beats: &[Beat]) -> BeatsJson {
+    BeatsJson {
+        count: beats.len(),
+        ghost: None,
+        duration: tri(beats.iter().map(|b| duration_json(b.duration))),
         // Each duration once, so every tile (value, dot, tuplet) can tell all, none or some
         // apart on its own when the durations differ (issue #315).
-        "durations": distinct(beats.iter().map(|b| duration_json(b.duration))),
-        "dynamic": tri(beats.iter().map(|b| json!(dynamic_name(b.dynamic)))),
-        "rest": tri(beats.iter().map(|b| json!(b.is_rest()))),
-        "tremoloPicking": tri(beats.iter().map(|b| json!(b.marks.tremolo_picking))),
-        "stroke": tri(beats.iter().map(|b| stroke_name(b.stroke))),
-        "fade": tri(beats.iter().map(|b| match b.marks.fade {
-            None => Value::Null,
-            Some(Fade::In) => json!("in"),
-            Some(Fade::Out) => json!("out"),
-            Some(Fade::VolumeSwell) => json!("swell"),
+        durations: distinct(beats.iter().map(|b| duration_json(b.duration))),
+        dynamic: tri(beats.iter().map(|b| dynamic_name(b.dynamic))),
+        rest: tri(beats.iter().map(Beat::is_rest)),
+        tremolo_picking: tri(beats.iter().map(|b| b.marks.tremolo_picking)),
+        stroke: tri(beats.iter().map(|b| stroke_name(b.stroke))),
+        fade: tri(beats.iter().map(|b| {
+            b.marks.fade.map(|f| match f {
+                Fade::In => "in",
+                Fade::Out => "out",
+                Fade::VolumeSwell => "swell",
+            })
         })),
-        "hairpin": tri(beats.iter().map(|b| match b.marks.hairpin {
-            None => Value::Null,
-            Some(Hairpin::Crescendo) => json!("crescendo"),
-            Some(Hairpin::Decrescendo) => json!("decrescendo"),
+        hairpin: tri(beats.iter().map(|b| {
+            b.marks.hairpin.map(|h| match h {
+                Hairpin::Crescendo => "crescendo",
+                Hairpin::Decrescendo => "decrescendo",
+            })
         })),
-        "slap": tri(beats.iter().map(|b| match b.marks.slap {
-            None => Value::Null,
-            Some(Slap::Tap) => json!("tap"),
-            Some(Slap::Slap) => json!("slap"),
-            Some(Slap::Pop) => json!("pop"),
+        slap: tri(beats.iter().map(|b| {
+            b.marks.slap.map(|s| match s {
+                Slap::Tap => "tap",
+                Slap::Slap => "slap",
+                Slap::Pop => "pop",
+            })
         })),
-        "whammy": tri(beats.iter().map(|b| {
-            techniques::preset_json(b.marks.whammy.as_ref(), techniques::whammy_kind)
-        })),
-        "whammyPoints": tri(beats.iter().map(|b| techniques::points_json(b.marks.whammy.as_ref()))),
-        "chord": tri(beats.iter().map(|b| json!(b.chord.map(|c| c.to_string())))),
+        whammy: tri(beats
+            .iter()
+            .map(|b| techniques::preset_json(b.marks.whammy.as_ref(), techniques::whammy_kind))),
+        whammy_points: tri(beats
+            .iter()
+            .map(|b| techniques::points_json(b.marks.whammy.as_ref()))),
+        chord: tri(beats.iter().map(|b| b.chord.map(|c| c.to_string()))),
         // The syllable of each lyric line (always five entries), and whether the beat can
         // carry one (a struck note: no rest, grace beat or tied note).
-        "lyrics": tri(beats.iter().map(|b| {
-            let lines: Vec<&str> = (0..model::MAX_LYRIC_LINES)
-                .map(|line| model::lyric_line(&b.lyrics, line))
-                .collect();
-            json!(lines)
+        lyrics: tri(beats.iter().map(|b| {
+            (0..model::MAX_LYRIC_LINES)
+                .map(|line| model::lyric_line(&b.lyrics, line).to_string())
+                .collect::<Vec<_>>()
         })),
-        "sung": tri(beats.iter().map(|b| json!(b.is_sung()))),
-        "grace": tri(beats.iter().map(|b| match b.grace {
-            None => Value::Null,
-            Some(Grace::BeforeBeat) => json!("before"),
-            Some(Grace::OnBeat) => json!("on"),
+        sung: tri(beats.iter().map(Beat::is_sung)),
+        grace: tri(beats.iter().map(|b| {
+            b.grace.map(|g| match g {
+                Grace::BeforeBeat => "before",
+                Grace::OnBeat => "on",
+            })
         })),
-    })
+    }
 }
 
-pub(super) fn notes_json(notes: &[Note]) -> Value {
-    let flag = |f: fn(&Note) -> bool| tri(notes.iter().map(|n| json!(f(n))));
-    json!({
-        "count": notes.len(),
-        "palmMute": flag(|n| n.effects.palm_mute),
-        "letRing": flag(|n| n.effects.let_ring),
-        "dead": flag(|n| n.effects.dead),
-        "ghost": flag(|n| n.effects.ghost),
-        "vibrato": flag(|n| n.effects.vibrato),
-        "hammerPull": flag(|n| n.effects.hammer_pull),
-        "tapped": flag(|n| n.effects.tapped),
-        "tied": flag(|n| n.tied),
-        "staccato": flag(|n| n.effects.accent_flags & articulation::STACCATO != 0),
-        "tenuto": flag(|n| n.effects.accent_flags & articulation::TENUTO != 0),
-        "accent": tri(notes.iter().map(|n| {
+pub(super) fn notes_json(notes: &[Note]) -> NotesJson {
+    let flag = |f: fn(&Note) -> bool| tri(notes.iter().map(f));
+    NotesJson {
+        count: notes.len(),
+        palm_mute: flag(|n| n.effects.palm_mute),
+        let_ring: flag(|n| n.effects.let_ring),
+        dead: flag(|n| n.effects.dead),
+        ghost: flag(|n| n.effects.ghost),
+        vibrato: flag(|n| n.effects.vibrato),
+        hammer_pull: flag(|n| n.effects.hammer_pull),
+        tapped: flag(|n| n.effects.tapped),
+        tied: flag(|n| n.tied),
+        staccato: flag(|n| n.effects.accent_flags & articulation::STACCATO != 0),
+        tenuto: flag(|n| n.effects.accent_flags & articulation::TENUTO != 0),
+        accent: tri(notes.iter().map(|n| {
             let f = n.effects.accent_flags;
-            json!(if f & articulation::HEAVY_ACCENT != 0 { "heavy" } else if f & articulation::ACCENT != 0 { "accent" } else { "none" })
+            if f & articulation::HEAVY_ACCENT != 0 {
+                "heavy"
+            } else if f & articulation::ACCENT != 0 {
+                "accent"
+            } else {
+                "none"
+            }
         })),
-        "slide": tri(notes.iter().map(|n| {
+        slide: tri(notes.iter().map(|n| {
             let f = n.effects.slide_flags;
-            json!(if f & slide::LEGATO != 0 { "legato" } else if f & slide::SHIFT != 0 { "shift" } else { "none" })
+            if f & slide::LEGATO != 0 {
+                "legato"
+            } else if f & slide::SHIFT != 0 {
+                "shift"
+            } else {
+                "none"
+            }
         })),
-        "harmonic": tri(notes.iter().map(|n| json!(n.effects.harmonic.as_ref().map(|h| lower_first(&h.kind))))),
-        "bend": flag(|n| n.effects.bend.is_some()),
-        "bendPreset": tri(notes.iter().map(|n| {
-            techniques::preset_json(n.effects.bend.as_ref(), techniques::bend_kind)
-        })),
-        "bendPoints": tri(notes.iter().map(|n| techniques::points_json(n.effects.bend.as_ref()))),
-        "trill": tri(notes.iter().map(|n| json!(n.effects.trill))),
-        "dynamic": tri(notes.iter().map(|n| json!(n.effects.dynamic.map(dynamic_name)))),
-    })
+        harmonic: tri(notes
+            .iter()
+            .map(|n| n.effects.harmonic.as_ref().map(|h| lower_first(&h.kind)))),
+        bend: flag(|n| n.effects.bend.is_some()),
+        bend_preset: tri(notes
+            .iter()
+            .map(|n| techniques::preset_json(n.effects.bend.as_ref(), techniques::bend_kind))),
+        bend_points: tri(notes
+            .iter()
+            .map(|n| techniques::points_json(n.effects.bend.as_ref()))),
+        trill: tri(notes.iter().map(|n| n.effects.trill)),
+        dynamic: tri(notes.iter().map(|n| n.effects.dynamic.map(dynamic_name))),
+    }
 }
 
 pub(super) fn track_of(score: &Score, staff: Id) -> Option<(usize, &Track)> {

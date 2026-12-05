@@ -4,7 +4,8 @@
 //! The stylesheet in the editor's JSON (issue #145): the inspection's `"stylesheet"` object
 //! has one entry per [`StyleField`], under its key (`"paper": "a4"`, `"marginTop": 15`,
 //! `"barNumbers": true`, …), and a change (`set.stylesheet`) names the fields it sets, with
-//! `null` for "back to the default". The shapes are mirrored in `ui/src/bridge/api.ts`.
+//! `null` for "back to the default". The UI's types of both are generated from
+//! [`StyleField::all`] (`crate::typescript`).
 
 use document::Op;
 use model::{StyleField, StyleValue, Stylesheet};
@@ -25,12 +26,12 @@ fn value_json(value: StyleValue) -> Value {
 }
 
 /// Every field of a stylesheet, by key.
-pub fn stylesheet_json(style: &Stylesheet) -> Value {
+pub fn stylesheet_json(style: &Stylesheet) -> Map<String, Value> {
     let mut out = Map::new();
     for field in StyleField::all() {
         out.insert(field.key(), value_json(style.get(field)));
     }
-    Value::Object(out)
+    out
 }
 
 /// Reads a stylesheet change: the fields it names and their values (`None`: the default).

@@ -7,14 +7,16 @@
 
 use model::Bend;
 use serde::Deserialize;
-use serde_json::{Value, json};
+use ts_rs::TS;
+
+use crate::api::{CurvePoint, CurvePreset};
 
 /// The amounts of a bend, in hundredths of a whole tone: ¼, ½, 1, 1½, 2 and 3 tones.
 pub const BEND_AMOUNTS: [u32; 6] = [25, 50, 100, 150, 200, 300];
 /// The amounts of the whammy bar's presets: ½ to 2½ tones.
 pub const WHAMMY_AMOUNTS: [u32; 5] = [50, 100, 150, 200, 250];
 
-#[cfg(test)]
+/// The bend presets (also the UI's list, through `crate::typescript`).
 pub const BEND_KINDS: [&str; 5] = [
     "bend",
     "bendRelease",
@@ -22,11 +24,11 @@ pub const BEND_KINDS: [&str; 5] = [
     "preBendRelease",
     "release",
 ];
-#[cfg(test)]
+/// The whammy-bar presets.
 pub const WHAMMY_KINDS: [&str; 4] = ["dive", "dip", "hold", "release"];
 
 /// A preset as the API names it.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct PresetJson {
     pub kind: String,
     /// Hundredths of a whole tone (the size, positive also for the whammy bar's dives).
@@ -188,14 +190,14 @@ pub fn whammy_kind(bend: &Bend) -> Option<(&'static str, u32)> {
 }
 
 /// A curve for the inspector: `null` for none, else its preset and amount, or `custom`.
-pub fn preset_json(curve: Option<&Bend>, kind: fn(&Bend) -> Option<(&'static str, u32)>) -> Value {
-    match curve {
-        None => Value::Null,
-        Some(b) => match kind(b) {
-            Some((kind, amount)) => json!({"kind": kind, "amount": amount}),
-            None => json!({"kind": "custom"}),
-        },
-    }
+pub fn preset_json(
+    curve: Option<&Bend>,
+    kind: fn(&Bend) -> Option<(&'static str, u32)>,
+) -> Option<CurvePreset> {
+    curve.map(|b| match kind(b) {
+        Some((kind, amount)) => CurvePreset::Preset { kind, amount },
+        None => CurvePreset::Custom { kind: "custom" },
+    })
 }
 
 /// The most points a curve holds: Guitar Pro's origin, two middle points and destination.
@@ -218,17 +220,14 @@ pub fn curve_points(curve: &Bend) -> Vec<(f32, f32)> {
 }
 
 /// The points as JSON: `[[offset, value], …]`, rounded to hundredths.
-pub fn points_json(curve: Option<&Bend>) -> Value {
+pub fn points_json(curve: Option<&Bend>) -> Option<Vec<CurvePoint>> {
     let round = |x: f32| (f64::from(x) * 100.0).round() / 100.0;
-    match curve {
-        None => Value::Null,
-        Some(c) => json!(
-            curve_points(c)
-                .into_iter()
-                .map(|(o, v)| [round(o), round(v)])
-                .collect::<Vec<_>>()
-        ),
-    }
+    curve.map(|c| {
+        curve_points(c)
+            .into_iter()
+            .map(|(o, v)| [round(o), round(v)])
+            .collect()
+    })
 }
 
 /// The curve through `points` (percent of the note, hundredths of a whole tone): two to

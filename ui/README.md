@@ -40,6 +40,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/view.ts` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns |
 | `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; its colours come from `theme.ts` |
 | `src/bridge/protocol.ts` | Decoding the engine's binary messages, encoding edit commands (format: `crates/engine/src/protocol.rs`) |
+| `src/bridge/api.ts`, `src/bridge/*.gen.ts` | The engine's JSON API and the protocol's version and flags. `api.gen.ts` and `protocol.gen.ts` are generated from the engine's Rust types and constants (`crates/engine/src/typescript.rs`, #376) and checked in: never edit them; change the Rust side and run `cargo run -p docgen -- write`. `./build.sh check` fails when they are out of date |
 | `src/input.ts` | Keyboard shortcuts that work on every layout (rules at the top of the file) |
 | `src/bridge/transport.ts` | Tauri IPC in the app, HTTP in a browser |
 | `src/latency.ts` | Keystroke latency log |

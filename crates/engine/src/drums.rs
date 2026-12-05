@@ -14,10 +14,9 @@ use model::{
     Beat, BeatProperties, DrumGroup, DrumLane, Duration, Dynamic, Id, Note, NoteEffects, NotePitch,
     Score, Tuplet, articulation,
 };
-use serde_json::{Value, json};
 use timing::Rational;
 
-use crate::api::DrumLaneJson;
+use crate::api::{DrumLaneJson, LaneJson, SectionList, SectionSpan};
 use crate::{Engine, Error};
 
 /// Checks the drum grid's lanes of a track with kit `kit`: every piece in the kit, every sound
@@ -59,10 +58,10 @@ pub(crate) fn parse_groups(names: &[String]) -> Result<Vec<DrumGroup>, Error> {
     Ok(out)
 }
 
-fn lane_json(lane: DrumLane) -> Value {
+fn lane_json(lane: DrumLane) -> LaneJson {
     match lane {
-        DrumLane::Piece(piece) => json!({ "piece": piece }),
-        DrumLane::Sound(midi) => json!({ "midi": midi }),
+        DrumLane::Piece(piece) => LaneJson::Piece { piece },
+        DrumLane::Sound(midi) => LaneJson::Sound { midi },
     }
 }
 
@@ -258,7 +257,7 @@ impl Engine {
     /// "name", "firstBar", "bars"}]}`; a section runs to the next one, or the song's end.
     pub fn sections(&self) -> String {
         let score = self.document.score();
-        let sections: Vec<Value> = score
+        let sections = score
             .sections
             .iter()
             .enumerate()
@@ -267,15 +266,15 @@ impl Engine {
                     .sections
                     .get(k + 1)
                     .map_or(score.master_bars.len(), |n| n.first_bar);
-                json!({
-                    "id": s.id.to_string(),
-                    "letter": s.letter,
-                    "name": s.name,
-                    "firstBar": s.first_bar,
-                    "bars": end.saturating_sub(s.first_bar),
-                })
+                SectionSpan {
+                    id: s.id.to_string(),
+                    letter: s.letter.clone(),
+                    name: s.name.clone(),
+                    first_bar: s.first_bar,
+                    bars: end.saturating_sub(s.first_bar),
+                }
             })
             .collect();
-        json!({ "sections": sections }).to_string()
+        crate::to_json(&SectionList { sections })
     }
 }

@@ -40,6 +40,7 @@ mod session;
 pub mod stylesheet;
 mod techniques;
 mod tracks;
+pub mod typescript;
 mod view;
 
 pub use edit::MAX_FRET;
@@ -202,6 +203,12 @@ pub fn editor_info() -> String {
         widths.join(","),
         GlyphId::from(Smufl::AugmentationDot).0,
     )
+}
+
+/// A read's answer (one of the types of [`api`]) as JSON text.
+fn to_json<T: serde::Serialize>(value: &T) -> String {
+    // The API's types have string keys and no fallible `Serialize`, so this can't fail.
+    serde_json::to_string(value).expect("the API's types serialize to JSON")
 }
 
 /// Text as a JSON string literal.

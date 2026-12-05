@@ -8,18 +8,26 @@
 //! The rule: **reads return JSON; every write returns the binary update** of
 //! [`crate::protocol`], which the UI applies like the answer to an edit. IDs travel as text
 //! (`Id::to_string()`, e.g. `"1f3a.2c"`). A value that differs across a selection is the
-//! string `"mixed"`. The shapes are mirrored in `ui/src/bridge/api.ts`.
+//! string `"mixed"`. The UI's TypeScript types are generated from these types and those of
+//! [`reads`] (`crate::typescript`, written to `ui/src/bridge/api.gen.ts` by `docgen write`,
+//! #376): a field changed here without regenerating fails `./build.sh check`.
+
+mod reads;
 
 use model::{Duration, Dynamic, Id, NoteValue, Tuplet};
-use serde::{Deserialize, Deserializer};
-use serde_json::{Value, json};
+use serde::{Deserialize, Deserializer, Serialize};
+use serde_json::Value;
+use ts_rs::TS;
+
+pub use reads::*;
 
 use crate::Error;
 use crate::edit::{CursorRef, Selection};
 
 /// An ID in its text form.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(transparent)]
+#[ts(type = "string")]
 pub struct IdText(pub String);
 
 impl IdText {
@@ -37,8 +45,9 @@ fn no_string() -> u8 {
     255
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct CursorJson {
     pub staff: IdText,
     pub bar: IdText,
@@ -50,8 +59,9 @@ pub struct CursorJson {
     pub string: u8,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct SelectionJson {
     pub start_bar: IdText,
     #[serde(default)]
@@ -77,7 +87,7 @@ fn all_voices() -> u8 {
 
 /// What a request is about: the cursor, or a selection (externally tagged:
 /// `{"cursor": {…}}` or `{"selection": {…}}`).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Target {
     Cursor(CursorJson),
@@ -138,9 +148,10 @@ impl Target {
 // ---- Changes (the inspector's writes) -------------------------------------------------------
 
 /// `{"value": "quarter", "dots": 0, "tuplet": [3, 2]}`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, PartialEq, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DurationJson {
+    #[ts(type = "NoteValueName")]
     pub value: String,
     #[serde(default)]
     pub dots: u8,
@@ -148,21 +159,21 @@ pub struct DurationJson {
     pub tuplet: Option<[u8; 2]>,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, Deserialize, PartialEq, Eq, TS)]
 #[serde(rename_all = "camelCase")]
 pub enum Scope {
     Bar,
     UntilNextChange,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct SignatureChange<T> {
     pub value: T,
     pub scope: Scope,
 }
 
 /// A change of the meter of the target's staff (polymeter, plan §9; see [`crate::meter`]).
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, TS)]
 #[serde(tag = "op", rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum MeterChange {
     /// Gives the staff its own bars over the selected master bars (else the cursor's bar),
@@ -180,14 +191,14 @@ pub enum MeterChange {
     Fix,
 }
 
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, TS)]
 pub struct KeyJson {
     pub accidentals: i8,
     #[serde(default)]
     pub minor: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct TempoJson {
     pub beats_per_minute: f64,
@@ -199,6 +210,7 @@ pub struct TempoJson {
     /// The text written before the tempo mark ("Allegro"). Left out: a tempo change that
     /// exists keeps its text, a new one has none.
     #[serde(default)]
+    #[ts(optional = nullable)]
     pub text: Option<String>,
 }
 
@@ -206,29 +218,32 @@ fn quarter_unit() -> [i64; 2] {
     [1, 4]
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct SectionTextJson {
     pub letter: String,
     pub name: String,
 }
 
 /// A section's groove in the inspector's JSON.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, Serialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct GrooveJson {
     /// `"eighth"` or `"sixteenth"` ([`GRID_NAMES`]).
+    #[ts(type = "SwingGridName")]
     pub grid: String,
     /// 500 (straight) to 750 (dotted); 666 and 667 are the triplet.
     pub swing_permille: u16,
     /// A template's name ([`model::GrooveTemplate::key`]); `null` for none.
     #[serde(default)]
+    #[ts(type = "GrooveTemplateName | null")]
     pub template: Option<String>,
     /// 0 to 100.
     pub amount: u8,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct PartialNoteFx {
     pub palm_mute: Option<bool>,
     pub let_ring: Option<bool>,
@@ -241,8 +256,10 @@ pub struct PartialNoteFx {
     pub staccato: Option<bool>,
     pub tenuto: Option<bool>,
     /// "none", "accent" or "heavy".
+    #[ts(optional, type = r#""none" | "accent" | "heavy""#)]
     pub accent: Option<String>,
     /// "none", "shift" or "legato".
+    #[ts(optional, type = r#""none" | "shift" | "legato""#)]
     pub slide: Option<String>,
     #[serde(default, deserialize_with = "double_option")]
     pub harmonic: Option<Option<String>>,
@@ -257,11 +274,13 @@ pub struct PartialNoteFx {
     #[serde(default, deserialize_with = "double_option")]
     pub trill: Option<Option<u8>>,
     #[serde(default, deserialize_with = "double_option")]
+    #[ts(optional, type = "DynamicName | null")]
     pub dynamic: Option<Option<String>>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct PartialBeatFx {
     pub tremolo_picking: Option<u8>,
     #[serde(default, deserialize_with = "double_option")]
@@ -286,8 +305,9 @@ pub struct PartialBeatFx {
 
 /// A chord to add or to replace (`id` set). Strings are lowest first, `null` is a string that
 /// isn't played, 0 an open one.
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct ChordJson {
     /// The chord to replace; absent when adding one.
     pub id: Option<IdText>,
@@ -307,7 +327,7 @@ pub struct ChordJson {
     pub fingers: Option<Vec<Option<u8>>>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AddChordJson {
     pub chord: ChordJson,
@@ -316,23 +336,28 @@ pub struct AddChordJson {
     pub set_on_beat: bool,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct PartialBarJson {
     pub repeat_start: Option<bool>,
     #[serde(default, deserialize_with = "double_option")]
     pub repeat_end: Option<Option<u32>>,
     pub alternate_endings: Option<u32>,
     /// Navigation marks ([`TARGET_NAMES`]); replaces the bar's.
+    #[ts(optional, type = "Array<TargetName>")]
     pub targets: Option<Vec<String>>,
     /// Jumps at the end of the bar ([`JUMP_NAMES`]); replaces the bar's.
+    #[ts(optional, type = "Array<JumpName>")]
     pub jumps: Option<Vec<String>>,
+    #[ts(optional, type = "TripletFeel")]
     pub triplet_feel: Option<String>,
     pub double_bar: Option<bool>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct PartialTrackJson {
     /// The track to change; without it, the track of the target.
     pub track: Option<IdText>,
@@ -345,6 +370,7 @@ pub struct PartialTrackJson {
     pub drum_lanes: Option<Option<Vec<DrumLaneJson>>>,
     /// The drum grid's groups shown collapsed (issue #338), by name (`"crash"`, `"hiHat"` …),
     /// saved with the lanes in the same step; without `drumLanes`, with the saved ones.
+    #[ts(optional, type = "Array<DrumGroupId>")]
     pub drum_collapsed: Option<Vec<String>>,
     /// Which notation the track shows (issue #141).
     pub notation: Option<NotationJson>,
@@ -354,7 +380,7 @@ pub struct PartialTrackJson {
 }
 
 /// Which notation a track shows: standard notation, tab or both (issue #141).
-#[derive(Clone, Copy, Debug, Deserialize)]
+#[derive(Clone, Copy, Debug, Deserialize, Serialize, TS)]
 pub struct NotationJson {
     pub standard: bool,
     pub tab: bool,
@@ -362,30 +388,34 @@ pub struct NotationJson {
 
 /// A lane of the drum grid: `{"piece": index}` of the track's kit, or `{"midi": note}` for a
 /// General MIDI sound the kit lacks.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
+#[ts(optional_fields = nullable)]
 pub struct DrumLaneJson {
     pub piece: Option<u16>,
     pub midi: Option<u8>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct TuningChange {
     pub staff: IdText,
     /// MIDI pitch of each open string, lowest first.
     pub strings: Vec<u8>,
     /// "frets": the notes keep their frets; "pitches": they are fingered again.
+    #[ts(type = r#""frets" | "pitches""#)]
     pub keep: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct CapoChange {
     pub staff: IdText,
     pub fret: u8,
+    #[ts(type = r#""frets" | "pitches""#)]
     pub keep: String,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct PartialSongJson {
     pub title: Option<String>,
     pub subtitle: Option<String>,
@@ -399,19 +429,22 @@ pub struct PartialSongJson {
     pub notices: Option<String>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AddTrackJson {
-    /// "electricGuitar", "acousticGuitar", "bass", "drums" or "piano".
+    /// "electricGuitar", "acousticGuitar", "bass", "drums" or "piano" ([`TRACK_PRESETS`]).
+    #[ts(type = "TrackPreset")]
     pub preset: String,
     #[serde(default)]
+    #[ts(optional = nullable)]
     pub after: Option<IdText>,
     /// The track's name (the UI words it; empty: shown as "Track n").
     #[serde(default)]
     pub name: String,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
+#[ts(optional_fields = nullable)]
 pub struct MoveTrackJson {
     pub track: IdText,
     #[serde(default)]
@@ -421,8 +454,9 @@ pub struct MoveTrackJson {
 /// One edit of [`Changes::tempo_edits`]: the tempo change `change`, moved to the bar with ID
 /// `bar` at `offset` (whole notes into it, default the start) with `tempo`, or removed when
 /// `tempo` is `null`.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct TempoEditJson {
     pub change: IdText,
     pub bar: IdText,
@@ -431,10 +465,12 @@ pub struct TempoEditJson {
     pub tempo: Option<TempoJson>,
 }
 
-#[derive(Clone, Debug, Default, Deserialize)]
+#[derive(Clone, Debug, Default, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct Changes {
     pub duration: Option<DurationJson>,
+    #[ts(optional, type = "DynamicName")]
     pub dynamic: Option<String>,
     pub note_effects: Option<PartialNoteFx>,
     pub beat_effects: Option<PartialBeatFx>,
@@ -467,6 +503,7 @@ pub struct Changes {
     pub capo: Option<CapoChange>,
     pub song: Option<PartialSongJson>,
     /// Stylesheet settings by key, `null` for the default (module `crate::stylesheet`).
+    #[ts(optional, type = "StylesheetChange")]
     pub stylesheet: Option<serde_json::Map<String, Value>>,
     pub add_track: Option<AddTrackJson>,
     pub remove_track: Option<IdText>,
@@ -486,7 +523,7 @@ pub struct Changes {
     pub remove_chord: Option<IdText>,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct InspectorSet {
     pub target: Target,
@@ -504,7 +541,7 @@ where
 
 // ---- The drum grid ----------------------------------------------------------------------------
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridRequest {
     pub track: IdText,
@@ -514,15 +551,17 @@ pub struct DrumGridRequest {
     pub step: [u32; 2],
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 pub struct HitSet {
+    #[ts(type = "DynamicName")]
     pub dynamic: String,
     #[serde(default)]
     pub accent: bool,
 }
 
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct DrumGridSet {
     pub track: IdText,
     pub bar: IdText,
@@ -543,7 +582,7 @@ pub struct DrumGridSet {
 }
 
 /// Several hits of the drum grid set or cleared as one undo step (a paste, a cut, Delete).
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct DrumGridWrite {
     pub track: IdText,
@@ -551,13 +590,14 @@ pub struct DrumGridWrite {
     pub hits: Vec<HitWrite>,
     /// Beats divided anew (triplet or straight, issue #338), before the hits are written.
     #[serde(default)]
+    #[ts(as = "Option<Vec<BeatDivision>>", optional)]
     pub beats: Vec<BeatDivision>,
 }
 
 /// A beat (a quarter note) of a bar divided anew: `division` 3 or 6 (eighth or 16th
 /// triplets), or 0 for straight cells of `straight` whole notes. The hits in it move to the
 /// nearest new cell.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct BeatDivision {
     pub bar: IdText,
@@ -572,8 +612,9 @@ fn sixteenth() -> [u32; 2] {
 }
 
 /// One hit of a [`DrumGridWrite`]: as [`DrumGridSet`], without track and step.
-#[derive(Clone, Debug, Deserialize)]
+#[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
+#[ts(optional_fields = nullable)]
 pub struct HitWrite {
     pub bar: IdText,
     pub index: u32,
@@ -644,12 +685,15 @@ pub const FEEL_NAMES: [&str; 7] = [
 /// The names of [`model::SwingGrid`] in the inspector's JSON, in the enum's order.
 pub const GRID_NAMES: [&str; 2] = ["eighth", "sixteenth"];
 
-pub fn duration_json(d: Duration) -> Value {
-    json!({
-        "value": VALUE_NAMES[d.value as usize],
-        "dots": d.dots,
-        "tuplet": d.tuplet.map(|t| [t.actual, t.normal]),
-    })
+/// The presets of a new track ([`AddTrackJson::preset`]).
+pub const TRACK_PRESETS: [&str; 5] = ["electricGuitar", "acousticGuitar", "bass", "drums", "piano"];
+
+pub fn duration_json(d: Duration) -> DurationJson {
+    DurationJson {
+        value: VALUE_NAMES[d.value as usize].into(),
+        dots: d.dots,
+        tuplet: d.tuplet.map(|t| [t.actual, t.normal]),
+    }
 }
 
 pub fn parse_duration(d: &DurationJson) -> Result<Duration, Error> {
@@ -684,17 +728,4 @@ pub fn parse_dynamic(text: &str) -> Result<Dynamic, Error> {
         .position(|n| *n == text)
         .map(|k| crate::edit::DYNAMICS[k])
         .ok_or_else(|| Error::Request(format!("not a dynamic: {text}")))
-}
-
-/// The value if every item is the same, `"mixed"` if not, `null` for none.
-pub fn tri<I: IntoIterator<Item = Value>>(items: I) -> Value {
-    let mut items = items.into_iter();
-    let Some(first) = items.next() else {
-        return Value::Null;
-    };
-    if items.all(|v| v == first) {
-        first
-    } else {
-        json!("mixed")
-    }
 }

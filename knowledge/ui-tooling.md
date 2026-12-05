@@ -16,6 +16,7 @@ test scripts are plain JavaScript modules.
 `ui/scripts/`, `.github/workflows/ci.yml`
 
 **Related:** [tauri-webview](tauri-webview.md) (the app that embeds the UI),
+[rust-typescript-types](rust-typescript-types.md) (the API types generated from Rust),
 [documentation-tooling](documentation-tooling.md) (Starlight, same npm toolchain later),
 [open-source-licences](open-source-licences.md)
 
@@ -86,3 +87,4 @@ test scripts are plain JavaScript modules.
 
 - 2026-11-11: created in spike S2
 - 2026-11-16: Solid vs Svelte with TypeScript 7; Paraglide JS for the message catalog
+- 2026-12-05: linked rust-typescript-types (the UI's generated API types, #376); reviewed, nothing outdated found
