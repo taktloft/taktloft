@@ -1,0 +1,98 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The panel's basic state: what is shown (track, step size, the grid from the engine), the
+// scroll position, the track choice, the session's triplet beats, and the short note in the
+// toolbar.
+
+import { createEffect, createMemo, createSignal, on, onCleanup } from "solid-js";
+import type { DrumGrid as Grid, Inspection } from "../bridge/api";
+import type { PanelProps } from "../shell/registry";
+import { api } from "./api";
+import { type BarLayout, STEPS, STEP_W, TICKS, layoutBar } from "./model";
+
+export function createState(props: PanelProps) {
+  /** The DOM elements the panel's JSX hands back (set by `ref`), for the code that works on them. */
+  const dom = { tripletButton: undefined } as {
+    root: HTMLDivElement;
+    scroller: HTMLDivElement;
+    addButton: HTMLButtonElement;
+    tripletButton: HTMLButtonElement | undefined;
+  };
+
+  const [inspection, setInspection] = createSignal<Inspection | null>(null);
+  const [stepId, setStepId] = createSignal("16");
+  const [grid, setGrid] = createSignal<Grid | null>(null);
+  const [scrollX, setScrollX] = createSignal(0);
+  const [scrollY, setScrollY] = createSignal(0);
+  const [viewWidth, setViewWidth] = createSignal(800);
+  const [cursor, setCursor] = createSignal<{ x: number; own: boolean } | null>(null);
+  /** The cell with the tab stop: lane key, bar (of the grid), step. */
+  const [active, setActive] = createSignal<{ lane: string; bar: number; step: number } | null>(null);
+
+  const [picking, setPicking] = createSignal(false);
+
+  /** The song's drum tracks, with their index as the cursor and the mixer count them. */
+  const drumTracks = () => props.app.state.song.tracks.flatMap((t, index) => (t.instrument === 1 ? [{ index, name: t.name }] : []));
+  const [chosen, setChosen] = createSignal<number | null>(null);
+  /** The track shown: the chosen one while it is still a drum track, else the first. */
+  const shown = (): number | null => {
+    const list = drumTracks();
+    return list.find((t) => t.index === chosen())?.index ?? list[0]?.index ?? null;
+  };
+  const followCursor = () => {
+    const at = api?.cursorAt();
+    if (at && drumTracks().some((t) => t.index === at.track)) setChosen(at.track);
+  };
+  followCursor();
+  function choose(track: number): void {
+    setChosen(track);
+    // The cursor goes along, in the bar it is in (or the first).
+    api?.goTo(track, api.cursorAt()?.bar ?? 0);
+  }
+  const track = () => {
+    const t = inspection()?.track;
+    return t?.instrument.kind === "drums" ? t : null;
+  };
+  const step = () => STEPS.find((s) => s.id === stepId())!.step;
+  /** A position in steps of the grid's step (the engine's `beats`) in ticks. */
+  const toTicks = (steps: number) => (steps * TICKS * step()[0]) / step()[1];
+
+  /** Beats switched in this session (issue #338, point 8): `track|bar|beat` → 0, 3 or 6. An
+   * empty beat switched to a triplet stays one only here, until its first hit writes it. */
+  const [sessionBeats, setSessionBeats] = createSignal(new Map<string, number>());
+  const beatKey = (barId: string, beat: number) => `${track()?.id ?? ""}|${barId}|${beat}`;
+  function setSession(entries: Array<[string, number]>): void {
+    const next = new Map(sessionBeats());
+    for (const [key, division] of entries) next.set(key, division);
+    setSessionBeats(next);
+  }
+  /** Each bar's tiles and beats. */
+  const layouts = createMemo((): BarLayout[] => {
+    const g = grid();
+    if (!g) return [];
+    const map = sessionBeats();
+    return g.bars.map((bar) => layoutBar(bar, step()[1], (q) => map.get(beatKey(bar.id, q))));
+  });
+  /** How wide a quarter note is, in px. */
+  const quarterW = () => (step()[1] / 4) * STEP_W;
+
+  /** A short note in the toolbar: what switching a beat did, or why it didn't. */
+  const [note, setNote] = createSignal<string | null>(null);
+  let noteTimer: ReturnType<typeof setTimeout> | undefined;
+  createEffect(
+    on(note, (text) => {
+      clearTimeout(noteTimer);
+      if (text) noteTimer = setTimeout(() => setNote(null), 12_000);
+    }),
+  );
+  onCleanup(() => clearTimeout(noteTimer));
+
+  return {
+    dom, props, setInspection, stepId, setStepId, setGrid, grid, scrollX, setScrollX, scrollY, setScrollY,
+    viewWidth, setViewWidth, setCursor, cursor, active, setActive, picking, setPicking, drumTracks, shown,
+    followCursor, choose, track, step, toTicks, beatKey, setSession, layouts, quarterW, setNote, note,
+  };
+}
+
+export type StatePart = ReturnType<typeof createState>;
