@@ -1,0 +1,96 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Meter regions.
+
+use super::tables::CLEFS;
+use super::{Reader, Result, Writer};
+use model::{Bar, LocalBar, MeterRegion};
+
+/// A region with its local bars' IDs, time signatures and clefs. The notes of the local bars
+/// are not part of the value: they live in voice lists, like those of every other bar.
+pub fn encode_region(region: &MeterRegion) -> Vec<u8> {
+    let mut w = Writer::new(48 + region.bars.len() * 15);
+    w.id(region.id);
+    w.id(region.first_bar);
+    w.id(region.last_bar);
+    w.u16(region.bars.len() as u16);
+    for local in &region.bars {
+        w.id(local.id);
+        w.time_signature(local.time_signature);
+        w.u8(local.bar.clef as u8);
+    }
+    w.bytes
+}
+
+/// The decoded local bars have no voices yet.
+pub fn decode_region(bytes: &[u8]) -> Result<MeterRegion> {
+    let mut r = Reader::new(bytes, "meter region")?;
+    let id = r.id()?;
+    let first_bar = r.id()?;
+    let last_bar = r.id()?;
+    let count = r.u16()?;
+    let mut bars = Vec::with_capacity(usize::from(count));
+    for _ in 0..count {
+        let id = r.id()?;
+        let time_signature = r.time_signature()?;
+        let clef = r.lookup(&CLEFS)?;
+        bars.push(LocalBar {
+            id,
+            time_signature,
+            bar: Bar {
+                clef,
+                voices: Vec::new(),
+            },
+        });
+    }
+    r.finish()?;
+    Ok(MeterRegion {
+        id,
+        first_bar,
+        last_bar,
+        bars,
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::codec::id;
+    use model::*;
+    use timing::TimeSignature;
+
+    #[test]
+    fn regions_round_trip_without_their_notes() {
+        let region = MeterRegion {
+            id: id(10),
+            first_bar: id(11),
+            last_bar: id(12),
+            bars: vec![
+                LocalBar {
+                    id: id(13),
+                    time_signature: TimeSignature {
+                        numerator: 23,
+                        denominator: 16,
+                    },
+                    bar: Bar {
+                        clef: Clef::Bass,
+                        voices: Vec::new(),
+                    },
+                },
+                LocalBar {
+                    id: id(14),
+                    time_signature: TimeSignature {
+                        numerator: 13,
+                        denominator: 16,
+                    },
+                    bar: Bar {
+                        clef: Clef::Bass,
+                        voices: Vec::new(),
+                    },
+                },
+            ],
+        };
+        assert_eq!(decode_region(&encode_region(&region)), Ok(region));
+    }
+}
