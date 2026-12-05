@@ -1,0 +1,135 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Edits: the queue that sends them to the engine, and typing digits.
+
+import { nextFrame } from "../latency";
+import {
+  decodeUpdate,
+  EditCode,
+  type EditCommand,
+  encodeEdit,
+  type Id,
+  type PasteOptions,
+  sameId,
+} from "../bridge/protocol";
+import { ViewDraw } from "./draw";
+
+/** Two digits typed within this time make one fret number (Guitar Pro does the same). */
+export const DIGIT_WINDOW_MS = 600;
+
+export abstract class ViewEdits extends ViewDraw {
+  /** Resolves when the edits queued so far are applied. */
+  settled(): Promise<void> {
+    return this.edits;
+  }
+
+  /**
+   * Queues an edit. Edits run one after another, each on the state the previous one left,
+   * so fast typing never drops or reorders keys (plan §5.1). `eventTime` is the key event's
+   * timestamp, for the latency log. `after` runs once the engine's answer is applied.
+   */
+  enqueue(
+    make: () => EditCommand | Uint8Array | null,
+    eventTime: number,
+    after?: () => void,
+  ): Promise<void> {
+    this.edits = this.edits.then(async () => {
+      const command = make();
+      if (!command) return;
+      const buffer = await this.transport.edit(command instanceof Uint8Array ? command : encodeEdit(command));
+      const response = performance.now();
+      const update = decodeUpdate(buffer);
+      this.apply(update);
+      after?.();
+      this.drawNow();
+      const drawn = performance.now();
+      const frame = await nextFrame();
+      this.latency.add({
+        response: response - eventTime,
+        drawn: drawn - eventTime,
+        draw: drawn - response,
+        frame: Math.max(frame, drawn) - eventTime,
+        engine: update.timings.total,
+      });
+      this.onStatus();
+    }).catch((error: unknown) => {
+      console.error(error);
+    });
+    return this.edits;
+  }
+
+  /**
+   * Queues an editor command at the cursor as it is when the command runs. `selection`: the
+   * command works on the selected beats if there are any.
+   */
+  edit(
+    code: EditCode,
+    eventTime: number,
+    options: {
+      a?: number;
+      b?: number;
+      c?: number;
+      flags?: number;
+      selection?: boolean;
+      text?: string;
+      paste?: PasteOptions;
+    } = {},
+  ): Promise<void> {
+    // The selection is the one at the time of the call: the caller may clear it at once.
+    const selection = options.selection ? this.selectionRef() : null;
+    return this.enqueue(() => {
+      const cursor = this.cursorRef();
+      if (!cursor) return null;
+      const command: EditCommand = { code, cursor, a: options.a, b: options.b, c: options.c, flags: options.flags };
+      if (selection) command.selection = selection;
+      if (options.text !== undefined) command.text = options.text;
+      if (options.paste) command.paste = options.paste;
+      return command;
+    }, eventTime);
+  }
+
+  /** A digit key: a fret on a fretted staff, a General MIDI drum number on a drum staff. Two
+   * digits typed within `DIGIT_WINDOW_MS` on the same beat and string make one number. */
+  type(digit: number, eventTime: number): Promise<void> {
+    return this.enqueue(
+      () => {
+        const cursor = this.cursorRef();
+        const c = this.cursor;
+        const model = c && this.system?.modelStaves[c.staff];
+        if (!cursor || !c || !model || model.instrument === 2) return null;
+        const max = model.instrument === 1 ? 127 : this.maxFret;
+        const last = this.lastDigit;
+        let value = digit;
+        if (
+          last?.beat &&
+          eventTime - last.time < DIGIT_WINDOW_MS &&
+          c.beat &&
+          sameId(last.beat, c.beat) &&
+          last.string === c.string &&
+          last.value * 10 + digit <= max
+        ) {
+          value = last.value * 10 + digit;
+        }
+        this.lastDigit = { time: eventTime, value, beat: c.beat, string: c.string };
+        if (model.instrument === 0) this.lastFret = value;
+        return { code: EditCode.SetFret, cursor, a: value };
+      },
+      eventTime,
+      // The beat to combine with is the one after the update: at an end slot the first digit
+      // makes it.
+      () => {
+        if (this.lastDigit && this.cursor) this.lastDigit.beat = this.cursor.beat;
+      },
+    );
+  }
+
+  /** Undo or redo (the toolbar buttons and keys). The cursor stays where it is. */
+  history(code: EditCode.Undo | EditCode.Redo, eventTime: number): Promise<void> {
+    return this.enqueue(() => {
+      const none: Id = [0, 0, 0];
+      const cursor = this.cursorRef() ?? { staff: none, bar: none, voice: 0, beat: null, string: 255 };
+      return { code, cursor };
+    }, eventTime);
+  }
+}

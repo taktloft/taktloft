@@ -37,7 +37,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/widgets/` | What several panels use: the fields of the Edit panel (`edit-sections.tsx`), the edit tiles the Note and Bar tabs and the focus layout's edit bar are made of, with what the selection has (pressed, mixed) (`edit-tiles.tsx`, `palette.tsx`), the sound picker, the bend editor, fader and knob, the curve helpers |
 | `src/search/` | The search in the title bar (Ctrl+K, #99): one index of bars, sections, lyrics, commands, settings, preferences, panels and tracks |
 | `src/trackheaders.tsx` | The track names in a column left of the score, sticky while scrolling, and a line per track boundary (#95) |
-| `src/view.ts` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns |
+| `src/view.ts`, `src/view/` | The score view: system, column offsets and columns from the engine, camera, cursor, hit-testing, the queue of edits, background loading of columns. `view.ts` is what other files import; `view/` has one part per topic (`core` state and listeners, `geometry`, `lookup`, `scroll`, `playhead`, `selection`, `cursor`, `updates`, `loading`, `tabs`, `relayout`, `draw`, `edits`), each a class extending the one before it |
 | `src/renderer.ts` | WebGL2: MSDF glyphs and smoothed quads, one buffer pair per column, drawn by staff band; its colours come from `theme.ts` |
 | `src/bridge/protocol.ts` | Decoding the engine's binary messages, encoding edit commands (format: `crates/engine/src/protocol.rs`) |
 | `src/bridge/api.ts`, `src/bridge/*.gen.ts` | The engine's JSON API and the protocol's version and flags. `api.gen.ts` and `protocol.gen.ts` are generated from the engine's Rust types and constants (`crates/engine/src/typescript.rs`, #376) and checked in: never edit them; change the Rust side and run `cargo run -p docgen -- write`. `./build.sh check` fails when they are out of date |
@@ -59,7 +59,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `search/`, `settings/` | the layers below, never another panel |
 | widgets | `widgets/` | shell, core, bridge |
 | shell | `shell/`: the dock, pop-outs, rail, layouts; `registry.ts` is the only part panels and widgets know | core, bridge |
-| core | `app/` (the app store, the settings' state, the Edit panel's tab) and the files flat in `src/` (editor, view, renderer, ...) | bridge |
+| core | `app/` (the app store, the settings' state, the Edit panel's tab), `view/` (the parts of the score view) and the files flat in `src/` (editor, view, renderer, ...) | bridge |
 | bridge | `bridge/`: the transport, the protocol and API types, the automation JSON | base |
 | base | `i18n.ts` and the generated `paraglide/` | nothing |
 
