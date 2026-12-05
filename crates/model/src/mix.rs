@@ -1,0 +1,110 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The mixer: levels, sounds and effect chains per track and the master (plan §9).
+
+use crate::Id;
+
+/// One mixer channel: a track's, or the master's (where only `volume_db` counts).
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct ChannelMix {
+    /// `-60` and below is silence.
+    pub volume_db: f32,
+    /// -1.0 (left) to 1.0 (right).
+    pub pan: f32,
+    pub mute: bool,
+    pub solo: bool,
+}
+
+/// A hash of a blob (plugin state; later audio): SHA-256.
+pub type BlobHash = [u8; 32];
+
+/// One plugin insert on a channel's chain.
+#[derive(Clone, Debug, PartialEq)]
+pub struct InsertSpec {
+    /// The plugin's catalog key (format, id, ...), to find it again.
+    pub plugin_key: String,
+    /// The plugin's name, to say which one is missing.
+    pub name: String,
+    pub bypass: bool,
+    /// The plugin's saved state, as a blob in the file.
+    pub state: Option<BlobHash>,
+    /// The settings of Taktloft's built-in amp, for an insert that is the amp (plugin key
+    /// `builtin:amp`): structured values, not a blob (plan §9, issue #382).
+    pub amp: Option<AmpSpec>,
+}
+
+/// The settings of the built-in amp insert. Dials go from 0 to 10.
+#[derive(Clone, Debug, PartialEq)]
+pub struct AmpSpec {
+    /// `clean`, `crunch`, `high-gain` or `bass`.
+    pub preset: String,
+    pub gain: f32,
+    /// Output level in dB (0: the preset's level).
+    pub volume_db: f32,
+    pub bass: f32,
+    pub middle: f32,
+    pub treble: f32,
+}
+
+/// What a track plays on when the user chose it (not left to the player).
+#[derive(Clone, Debug, PartialEq)]
+pub struct SoundSpec {
+    /// `soundfont`, `guitar` (the DI guitar; its amp is an insert), `kit` or `plugin`; songs
+    /// from before #382 can also say `guitar-clean`, read as `guitar` without the amp.
+    pub kind: String,
+    /// The instrument plugin's catalog key (kind `plugin`).
+    pub plugin_key: String,
+    pub name: String,
+    pub state: Option<BlobHash>,
+}
+
+/// The mixer, plugin inserts and sound choices of a song (plan §9: "Mixer ... own CRDT
+/// container"). Channels are named by track ID, so a removed and restored track keeps its
+/// settings. Every list is sorted by key, so two equal mixers compare equal.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct Mixer {
+    /// `None` is the master. A track without an entry starts from what the file says.
+    pub channels: Vec<(Option<Id>, ChannelMix)>,
+    /// `None` is the master's chain; a channel without an entry has no inserts.
+    pub chains: Vec<(Option<Id>, Vec<InsertSpec>)>,
+    /// Tracks that don't play on automatic.
+    pub sounds: Vec<(Id, SoundSpec)>,
+    /// Chains written before the built-in amp was an insert (entry version 1): their track's
+    /// amp is still implied by its sound (`guitar`, `guitar-clean`, automatic) and gets
+    /// migrated when the song opens (issue #382).
+    pub legacy_chains: Vec<Option<Id>>,
+}
+
+impl Mixer {
+    /// Whether nothing is set.
+    pub fn is_empty(&self) -> bool {
+        self.channels.is_empty() && self.chains.is_empty() && self.sounds.is_empty()
+    }
+
+    pub fn channel(&self, track: Option<Id>) -> Option<&ChannelMix> {
+        self.channels
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map(|(_, c)| c)
+    }
+
+    /// Whether the channel has a chain entry of its own (an empty one counts).
+    pub fn has_chain(&self, track: Option<Id>) -> bool {
+        self.chains.iter().any(|(t, _)| *t == track)
+    }
+
+    pub fn chain(&self, track: Option<Id>) -> &[InsertSpec] {
+        self.chains
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map_or(&[], |(_, c)| c)
+    }
+
+    pub fn sound(&self, track: Id) -> Option<&SoundSpec> {
+        self.sounds
+            .iter()
+            .find(|(t, _)| *t == track)
+            .map(|(_, s)| s)
+    }
+}
