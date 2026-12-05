@@ -1,0 +1,299 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! The timeline: what a play sounds like (the start, the count-in and metronome, speed, loops, meter regions, bends) compiled for the SoundFont.
+
+use super::*;
+
+#[test]
+fn plain_play_follows_the_performance() {
+    let score = score("gp5/repeat-close.gp5");
+    let plan = Plan::new(&score, 0, &soundfont()).unwrap();
+    let t = &plan.timeline;
+    let sequences = plan.sequences(&score, RATE, &[]);
+    assert_eq!(sequences.len(), score.tracks.len() + 1);
+    // Every note of track 0 is cued at its performance time.
+    let mut first = sequences[0].clone();
+    let ons = note_ons(&mut first, 1_000_000);
+    let notes = &t.performance.parts[0].notes;
+    assert_eq!(ons.len(), notes.len());
+    for (on, note) in ons.iter().zip(notes) {
+        assert_eq!(u64::from(on.0), (note.start * RATE).round() as u64);
+    }
+    // The cursor at the start of the second occurrence is in its bar.
+    let second = t.performance.bar_seconds[1];
+    assert_eq!(
+        t.status(second + 0.001),
+        Status::Playing(t.performance.locate(second + 0.001).unwrap())
+    );
+    // No metronome, no count-in: the click track is empty.
+    assert_eq!(sequences.last().unwrap().event_count(), 0);
+}
+
+#[test]
+fn starting_later_skips_earlier_notes_and_shifts_time() {
+    let score = score("gp5/repeat-close.gp5");
+    let plan = Plan::new(&score, 2, &Settings::default()).unwrap();
+    let t = &plan.timeline;
+    // Bar 2 comes after the repeat: its first occurrence is the fifth.
+    assert_eq!(t.from, t.performance.bar_seconds[4]);
+    match t.status(0.0) {
+        Status::Playing(cursor) => assert_eq!(cursor.bar, 2),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn count_in_and_metronome_click() {
+    let score = score("gp/time-signatures.gp");
+    let settings = Settings {
+        count_in: true,
+        metronome: true,
+        ..Settings::default()
+    };
+    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let t = &plan.timeline;
+    assert!(t.count_in > 0.0);
+    assert_eq!(
+        t.status(0.0),
+        Status::CountIn {
+            beat: 1,
+            beats: t.count_in_beats
+        }
+    );
+    let mut clicks = plan.sequences(&score, RATE, &[]).pop().unwrap();
+    let ons = note_ons(&mut clicks, (t.count_in * RATE) as u32 + 10);
+    // The count-in's beats, the first accented, then the first bar's accent at its end.
+    assert_eq!(ons.len() as u32, t.count_in_beats + 1);
+    assert_eq!(ons[0], (0, CLICK_ACCENT));
+    assert_eq!(ons.last().unwrap().1, CLICK_ACCENT);
+    // The music starts after the count-in.
+    match t.status(t.count_in + 0.001) {
+        Status::Playing(cursor) => assert_eq!(cursor.occurrence, 0),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn half_speed_doubles_the_times() {
+    let score = score("gp5/repeat-close.gp5");
+    let normal = Plan::new(&score, 0, &soundfont()).unwrap();
+    let half = Plan::new(
+        &score,
+        0,
+        &Settings {
+            speed: 0.5,
+            ..soundfont()
+        },
+    )
+    .unwrap();
+    let a = note_ons(
+        &mut normal.sequences(&score, RATE, &[])[0].clone(),
+        1_000_000,
+    );
+    let b = note_ons(&mut half.sequences(&score, RATE, &[])[0].clone(), 1_000_000);
+    assert_eq!(a.len(), b.len());
+    for (x, y) in a.iter().zip(&b) {
+        assert!((i64::from(y.0) - 2 * i64::from(x.0)).abs() <= 1);
+    }
+    // The cursor maps back: 2 s at half speed is 1 s of music.
+    assert_eq!(
+        half.timeline.performance_seconds(2.0),
+        normal.timeline.performance_seconds(1.0)
+    );
+}
+
+#[test]
+fn loop_repeats_its_bars() {
+    let score = score("gp5/repeat-close.gp5");
+    let settings = Settings {
+        looping: Some(2..3),
+        ..soundfont()
+    };
+    // Starting before the loop starts at the loop.
+    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let t = &plan.timeline;
+    let (start, end) = t.looping.unwrap();
+    assert_eq!(t.from, start);
+    let length = end - start;
+    for k in 0..3 {
+        let at = f64::from(k) * length + 0.25 * length;
+        match t.status(at) {
+            Status::Playing(cursor) => assert_eq!(cursor.bar, 2),
+            other => panic!("{other:?}"),
+        }
+    }
+    // The sequence wraps: the bar's notes come again one loop later.
+    let mut seq = plan.sequences(&score, RATE, &[])[0].clone();
+    let span = (length * RATE).round() as u32;
+    let ons = note_ons(&mut seq, 3 * span);
+    let per_pass = ons.iter().filter(|o| o.0 < span).count();
+    assert!(per_pass > 0);
+    assert_eq!(ons.len(), 3 * per_pass);
+}
+
+#[test]
+fn the_end_stops() {
+    let score = score("gp5/repeat-close.gp5");
+    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let t = &plan.timeline;
+    assert!(matches!(t.status(t.end - 0.1), Status::Playing(_)));
+    assert_eq!(t.status(t.end + 0.1), Status::Stopped);
+    assert!(Plan::new(&score, 99, &Settings::default()).is_err());
+}
+
+/// The demo's Guitar 2 plays bars 17–23 in 7/8 (a meter region): eight local bars of seven
+/// eighths. Both the SoundFont compiler and the guitar engine play them, in time.
+#[test]
+fn a_meter_region_plays_its_local_bars() {
+    let score = engine::demo::score();
+    let guitar2 = score
+        .tracks
+        .iter()
+        .position(|t| t.name == "Guitar 2")
+        .unwrap();
+    let performance = playback::Performance::compile(&score);
+    let (from, to) = (performance.bar_seconds[16], performance.bar_seconds[23]);
+    let notes: Vec<_> = performance.parts[guitar2]
+        .notes
+        .iter()
+        .filter(|n| n.start >= from - 1e-9 && n.start < to - 1e-9)
+        .collect();
+    // 8 bars × 7 eighths, one note each.
+    assert_eq!(notes.len(), 56);
+    // Evenly spaced eighths across the bar lines of the master bars.
+    let eighth = (to - from) / 56.0;
+    for (k, note) in notes.iter().enumerate() {
+        let expected = from + eighth * k as f64;
+        assert!(
+            (note.start - expected).abs() < 1e-6,
+            "note {k} at {}",
+            note.start
+        );
+    }
+
+    // The guitar engine: the region alone, and the song played through it.
+    let options = ::guitar::score::Options::default();
+    let region = ::guitar::score::compile(&score, guitar2, 16..23, 48_000, &options).unwrap();
+    assert_eq!(region.notes, 56);
+    let whole = ::guitar::score::compile(&score, guitar2, 0..32, 48_000, &options).unwrap();
+    let before = ::guitar::score::compile(&score, guitar2, 0..16, 48_000, &options).unwrap();
+    let after = ::guitar::score::compile(&score, guitar2, 23..32, 48_000, &options).unwrap();
+    assert_eq!(whole.notes, before.notes + 56 + after.notes);
+}
+
+/// The pitch-bend events of a sequence, with the channels of the note-ons.
+fn bend_events(sequence: &mut Sequence) -> (Vec<(u8, f32)>, Vec<u8>) {
+    let mut out = Vec::with_capacity(1 << 20);
+    sequence.seek(0);
+    sequence.collect(0, 100_000_000, &mut out);
+    let mut bends = Vec::new();
+    let mut channels = Vec::new();
+    for e in &out {
+        match e.kind {
+            EventKind::PitchBend { channel, semitones } => bends.push((channel, semitones)),
+            EventKind::NoteOn { channel, .. } => channels.push(channel),
+            _ => {}
+        }
+    }
+    (bends, channels)
+}
+
+#[test]
+fn bends_become_pitch_bend_events_on_effect_channels() {
+    let score = score("gp5/bends.gp5");
+    let plan = Plan::new(&score, 0, &soundfont()).unwrap();
+    let part = &plan.timeline.performance.parts[0];
+    let curved = part.notes.iter().filter(|n| n.curve.is_some()).count();
+    assert!(curved > 0, "the file has bends");
+    let mut sequence = plan.sequences(&score, 2000.0, &[])[0].clone();
+    let (bends, channels) = bend_events(&mut sequence);
+    assert!(
+        bends.iter().any(|&(_, s)| s.abs() > 0.5),
+        "bends reach the sequence"
+    );
+    assert!(bends.iter().all(|&(_, s)| s.abs() <= audio::BEND_RANGE));
+    // Bent notes are on their own channels, the plain ones on the track's.
+    assert!(channels.iter().any(|&c| c != 0));
+    assert!(channels.iter().all(|&c| c != DRUM_CHANNEL));
+    assert!(bends.iter().all(|&(c, _)| c != DRUM_CHANNEL));
+}
+
+#[test]
+fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
+    let score = score("gp5/repeat-close.gp5");
+    let settings = soundfont();
+    let performance = Performance::compile(&score);
+    // A bar that is played more than once (a repeat).
+    let bar = (0..score.master_bars.len())
+        .find(|&b| performance.bars.iter().filter(|o| o.bar == b).count() > 1)
+        .expect("a repeated bar");
+    let first = performance.first_occurrence(bar).unwrap();
+    let length = performance.bars[first].length.to_f64();
+    let start = |from: PlayFrom| {
+        Plan::build(
+            &score,
+            Origin::Start(from),
+            &settings,
+            &Available::default(),
+        )
+        .unwrap()
+        .timeline
+    };
+    let seconds = |occurrence: usize, offset: f64| {
+        let o = &performance.bars[occurrence];
+        performance
+            .tempo
+            .seconds(o.start + Rational::new((offset * 7680.0).round() as i64, 7680))
+    };
+    // At the bar's start, as a play from the bar always did.
+    let t = start(PlayFrom::bar(bar));
+    assert!((t.from - performance.bar_seconds[first]).abs() < 1e-9);
+    assert_eq!(t.occurrences.start, first);
+    // Half a bar in: the first pass of the bar, half-way through.
+    let half = start(PlayFrom {
+        bar,
+        offset: length / 2.0,
+        occurrence: None,
+    });
+    assert_eq!(half.occurrences.start, first);
+    assert!((half.from - seconds(first, length / 2.0)).abs() < 1e-9);
+    assert!(half.from > t.from);
+    // A later pass when asked for; a pass of another bar is not taken.
+    let later = performance.bars.iter().rposition(|o| o.bar == bar).unwrap();
+    let again = start(PlayFrom {
+        bar,
+        offset: 0.0,
+        occurrence: Some(later),
+    });
+    assert_eq!(again.occurrences.start, later);
+    let wrong = (0..performance.bars.len())
+        .find(|&o| performance.bars[o].bar != bar)
+        .unwrap();
+    let fallback = start(PlayFrom {
+        bar,
+        offset: 0.0,
+        occurrence: Some(wrong),
+    });
+    assert_eq!(fallback.occurrences.start, first);
+    // Looping elsewhere: a start outside the loop goes to the loop's start.
+    let elsewhere = if bar == 0 { 1 } else { 0 };
+    let looping = Settings {
+        looping: Some(elsewhere..elsewhere + 1),
+        ..soundfont()
+    };
+    let t = Plan::build(
+        &score,
+        Origin::Start(PlayFrom {
+            bar,
+            offset: length / 2.0,
+            occurrence: None,
+        }),
+        &looping,
+        &Available::default(),
+    )
+    .unwrap()
+    .timeline;
+    let loop_start = performance.first_occurrence(elsewhere).unwrap();
+    assert!((t.from - performance.bar_seconds[loop_start]).abs() < 1e-9);
+}

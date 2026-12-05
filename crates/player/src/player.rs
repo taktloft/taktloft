@@ -1,0 +1,731 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! [`Player`]: plays scores on one output device.
+
+use std::sync::Arc;
+use std::time::Instant;
+
+use audio::{Engine, Graph, Mixer, NewInstrument, Output, OutputRequest};
+use model::Score;
+use synth::SoundFont;
+
+use crate::plan::{Origin, Plan, Recued, build_track, mixer_for, swappable, tracks};
+use crate::sounds::{Available, resolve};
+use crate::timeline::Timeline;
+use crate::{
+    AmpSettings, AudioStats, Error, FALLBACK_RATE, Inserts, MASTER, Meters, MixState, PlayFrom,
+    PlayTimes, Settings, Sound, SoundChoice, Status, initial_mix,
+};
+
+/// Plays scores on one output device.
+pub struct Player {
+    pub(crate) font: Arc<SoundFont>,
+    /// The drum kit drum tracks play on, once it has loaded.
+    pub(crate) kit: Option<Arc<sampler::Kit>>,
+    request: OutputRequest,
+    engine: Option<Engine>,
+    sample_rate: f64,
+    /// What plays each graph track, to know when the graph must be rebuilt.
+    instruments: Vec<Sound>,
+    /// The latency of each instrument in frames (the amps'), to compensate in the sequences.
+    latencies: Vec<usize>,
+    timeline: Option<Timeline>,
+    /// The mixer of the song being played; kept across plays and graph rebuilds.
+    pub(crate) mix: MixState,
+    /// The running graph's controls (its channels: one per score track, then the metronome).
+    mixer: Option<Arc<Mixer>>,
+    /// The plugin inserts of the song; kept across plays and graph rebuilds.
+    pub(crate) inserts: Inserts,
+    /// How the music playing now was started, to cue it again after an edit.
+    active: Option<(PlayFrom, Settings)>,
+    /// A timeline cued ([`Player::recue`]) that takes over when the engine's position reaches
+    /// its frame.
+    next: Option<(Timeline, u64)>,
+    /// Seconds the last re-cue took to compile, to schedule the next one far enough ahead.
+    recue_cost: f64,
+    /// Where the time of the last play went.
+    pub(crate) times: PlayTimes,
+}
+
+impl Player {
+    /// A player that opens the device on the first play.
+    pub fn new(font: Arc<SoundFont>, request: OutputRequest) -> Player {
+        Player {
+            font,
+            kit: None,
+            request,
+            engine: None,
+            sample_rate: 48_000.0,
+            instruments: Vec::new(),
+            latencies: Vec::new(),
+            timeline: None,
+            mix: MixState::default(),
+            mixer: None,
+            inserts: Inserts::new(),
+            active: None,
+            next: None,
+            recue_cost: 0.0,
+            times: PlayTimes::default(),
+        }
+    }
+
+    /// When the first block after the last play is heard (see [`Engine::first_sound`]), and
+    /// the driver's output latency in seconds (0 if it doesn't report one). `None` until the
+    /// audio thread has played that block.
+    pub fn first_sound(&self) -> Option<(Instant, f64)> {
+        let engine = self.engine.as_ref()?;
+        Some((engine.first_sound()?, engine.output_latency()))
+    }
+
+    /// Where the time of the last play went (see [`PlayTimes`]).
+    pub fn play_times(&self) -> PlayTimes {
+        self.times
+    }
+
+    /// What the running graph's tracks play on, as text for reports: e.g. `16 guitar engine
+    /// (8 high-gain, 4 crunch, 4 clean DI), 2 SoundFont`; a guitar is named by the first amp
+    /// insert of its chain. The metronome isn't counted.
+    pub fn instruments_summary(&self) -> String {
+        let mut amps: Vec<(String, usize)> = Vec::new();
+        let (mut guitars, mut soundfont, mut kits, mut plugins) = (0, 0, 0, 0);
+        for (track, sound) in self.instruments.iter().enumerate() {
+            match sound {
+                Sound::Guitar(_) => {
+                    guitars += 1;
+                    let preset = self.inserts.amps(track).first().map(|(_, s)| s.preset);
+                    let name = preset.map_or_else(
+                        || "clean DI".to_string(),
+                        |p| match p {
+                            amp::Preset::Clean => "clean amp".to_string(),
+                            amp::Preset::Crunch => "crunch".to_string(),
+                            amp::Preset::HighGain => "high-gain".to_string(),
+                            amp::Preset::Bass => "bass amp".to_string(),
+                        },
+                    );
+                    match amps.iter_mut().find(|(n, _)| *n == name) {
+                        Some((_, count)) => *count += 1,
+                        None => amps.push((name, 1)),
+                    }
+                }
+                Sound::SoundFont { .. } => soundfont += 1,
+                Sound::Kit => kits += 1,
+                Sound::Plugin { .. } => plugins += 1,
+            }
+        }
+        let amps: Vec<String> = amps.iter().map(|(n, c)| format!("{c} {n}")).collect();
+        let mut text = format!(
+            "{guitars} guitar engine ({}), {soundfont} SoundFont",
+            amps.join(", ")
+        );
+        if kits > 0 {
+            text.push_str(&format!(", {kits} drum kit"));
+        }
+        if plugins > 0 {
+            text.push_str(&format!(", {plugins} instrument plugin"));
+        }
+        text
+    }
+
+    /// Hands the player the drum kit (or none) that drum tracks play on. The next play uses
+    /// it; a graph that is running with another kit is stopped.
+    pub fn set_kit(&mut self, kit: Option<Arc<sampler::Kit>>) {
+        let same = match (&self.kit, &kit) {
+            (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+            (None, None) => true,
+            _ => false,
+        };
+        if !same {
+            self.release_engine();
+            self.kit = kit;
+        }
+    }
+
+    /// What the plans choose from now: the kit's keys and the tracks with an instrument plugin.
+    pub(crate) fn available(&self) -> Available {
+        Available {
+            kit_keys: self.kit.as_ref().map(|kit| kit.keys()),
+            plugin_tracks: self.inserts.instrument_tracks(),
+        }
+    }
+
+    /// How the music playing now was started: where and with which settings (without the
+    /// mixer).
+    pub fn active(&self) -> Option<&(PlayFrom, Settings)> {
+        self.active.as_ref()
+    }
+
+    /// The audio callback's counters so far, the sample rate and the errors the driver
+    /// reported; `None` while no device is open. Subtract an earlier snapshot
+    /// ([`StatsSnapshot::since`]) for an interval.
+    pub fn audio_stats(&self) -> Option<AudioStats> {
+        let engine = self.engine.as_ref()?;
+        Some(AudioStats {
+            snapshot: engine.stats().snapshot(),
+            sample_rate: engine.sample_rate(),
+            errors: engine.reported_errors(),
+        })
+    }
+
+    /// The song's plugin inserts.
+    pub fn inserts(&self) -> &Inserts {
+        &self.inserts
+    }
+
+    /// Takes in the inserts the audio thread has handed back (removed ones, whose plugins
+    /// are shut down here).
+    pub(crate) fn reclaim(&mut self) {
+        if let Some(engine) = &mut self.engine {
+            for insert in engine.take_removed() {
+                self.inserts.returned(insert);
+            }
+        }
+    }
+
+    /// The sample rate plugins have to be activated for: the running engine's, else what the
+    /// device offers.
+    /// The sample rate plugins are loaded at: the device's. Without a device (unplugged, or a
+    /// machine without sound), 48 kHz, so that inserts can still be set up; they are loaded
+    /// again at the device's rate when music plays.
+    pub(crate) fn plugin_rate(&mut self) -> Result<u32, Error> {
+        if self.engine.is_some() {
+            return Ok(self.sample_rate as u32);
+        }
+        Ok(Output::open(&self.request).map_or(FALLBACK_RATE, |o| o.sample_rate()))
+    }
+
+    /// Puts plugin `info` at `index` of the chain of `track` (0-based, or [`audio::MASTER`]),
+    /// one of `tracks` tracks. While the music plays it is heard at once, without the audio
+    /// thread allocating. Returns the insert's id. Loading takes as long as the plugin needs
+    /// (hundreds of milliseconds).
+    pub fn add_insert(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        index: usize,
+        info: &plugins::PluginInfo,
+    ) -> Result<u64, Error> {
+        if track != MASTER && track >= tracks {
+            return Err(Error::Plugin(format!("the song has no track {track}")));
+        }
+        self.reclaim();
+        let rate = self.plugin_rate()?;
+        if self.engine.is_none() && self.inserts.rate().is_some_and(|r| r != rate) {
+            self.inserts.reload(rate);
+        }
+        let insert = self
+            .inserts
+            .load(track, index, info, rate)
+            .map_err(Error::Plugin)?;
+        self.place(track, index, insert)
+    }
+
+    /// Puts the built-in amp with `settings` at `index` of the chain of `track` (as
+    /// [`Player::add_insert`]). Returns the insert's id.
+    pub fn add_amp(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        index: usize,
+        settings: AmpSettings,
+    ) -> Result<u64, Error> {
+        if track != MASTER && track >= tracks {
+            return Err(Error::Plugin(format!("the song has no track {track}")));
+        }
+        self.reclaim();
+        let rate = self.plugin_rate()?;
+        if self.engine.is_none() && self.inserts.rate().is_some_and(|r| r != rate) {
+            self.inserts.reload(rate);
+        }
+        let insert = self
+            .inserts
+            .load_amp(track, index, settings, rate)
+            .map_err(Error::Plugin)?;
+        self.place(track, index, insert)
+    }
+
+    /// Gives the built-in amp `id` new settings: heard at once while the music plays,
+    /// smoothed, without rebuilding anything.
+    pub fn set_amp(&mut self, id: u64, settings: AmpSettings) -> Result<(), Error> {
+        self.reclaim();
+        self.inserts.set_amp(id, settings).map_err(Error::Plugin)
+    }
+
+    /// Puts a loaded insert into the running graph, or parks it.
+    fn place(&mut self, track: usize, index: usize, insert: audio::Insert) -> Result<u64, Error> {
+        let id = insert.id;
+        match &mut self.engine {
+            Some(engine) => {
+                if let Err(back) = engine.add_insert(track, index, insert) {
+                    self.inserts.park(back);
+                    self.inserts.remove(id);
+                    return Err(Error::Plugin("the audio engine is busy, try again".into()));
+                }
+            }
+            None => self.inserts.park(insert),
+        }
+        Ok(id)
+    }
+
+    /// Each track's lead in frames: its instrument's latency and its amps'.
+    fn leads(&self) -> Vec<usize> {
+        self.latencies
+            .iter()
+            .enumerate()
+            .map(|(track, l)| l + self.inserts.latency(track))
+            .collect()
+    }
+
+    /// Takes insert `id` out of the song; its plugin is shut down (when the audio thread has
+    /// let go of it, if the music plays).
+    pub fn remove_insert(&mut self, id: u64) -> bool {
+        self.reclaim();
+        self.inserts.close_editor(id);
+        let Some((track, parked)) = self.inserts.remove(id) else {
+            return false;
+        };
+        if !parked
+            && !self
+                .engine
+                .as_mut()
+                .is_some_and(|engine| engine.remove_insert(track, id))
+        {
+            // No engine to take it back from (or its queue is full): the processor is lost
+            // with the graph, the plugin is shut down without it.
+            self.inserts.returned_lost(id);
+        }
+        true
+    }
+
+    /// Moves insert `id` to position `to` of its chain.
+    pub fn move_insert(&mut self, id: u64, to: usize) -> bool {
+        let Some(track) = self.inserts.reorder(id, to) else {
+            return false;
+        };
+        let to = self.inserts.find(id).map_or(to, |(_, i)| i);
+        if let Some(engine) = &mut self.engine {
+            engine.move_insert(track, id, to);
+        }
+        true
+    }
+
+    pub fn set_insert_bypass(&mut self, id: u64, bypass: bool) -> bool {
+        self.inserts.set_bypass(id, bypass)
+    }
+
+    pub fn open_insert_editor(&mut self, id: u64) -> Result<(), Error> {
+        self.inserts.open_editor(id).map_err(Error::Plugin)
+    }
+
+    pub fn close_insert_editor(&mut self, id: u64) {
+        self.inserts.close_editor(id);
+    }
+
+    /// Makes plugin `info` the instrument of `track` (a track of a song with `tracks` tracks),
+    /// replacing the one it has; `None` unloads it. The audio engine is stopped (the next play
+    /// opens it again with the new instrument) and the plugin loaded at the sample rate the
+    /// device offers, which takes as long as the plugin needs.
+    pub fn set_instrument_plugin(
+        &mut self,
+        tracks: usize,
+        track: usize,
+        info: Option<&plugins::PluginInfo>,
+    ) -> Result<(), Error> {
+        if track >= tracks {
+            return Err(Error::Plugin(format!("the song has no track {track}")));
+        }
+        self.reclaim();
+        self.release_engine();
+        self.inserts.remove_instrument(track);
+        let Some(info) = info else {
+            return Ok(());
+        };
+        let rate = self.plugin_rate()?;
+        if self.inserts.rate().is_some_and(|r| r != rate) {
+            self.inserts.reload(rate);
+        }
+        self.inserts
+            .load_instrument(track, info, rate)
+            .map(|_| ())
+            .map_err(Error::Plugin)
+    }
+
+    /// Another song has been opened: its inserts start empty. Stops the engine (the next
+    /// play opens it again).
+    pub fn reset_inserts(&mut self) {
+        self.release_engine();
+        self.inserts.clear();
+    }
+
+    /// Stops the engine and parks the inserts of its graph.
+    pub(crate) fn release_engine(&mut self) {
+        let Some(engine) = self.engine.take() else {
+            return;
+        };
+        self.mixer = None;
+        match engine.stop_with_removed() {
+            Ok((mut graph, removed)) => {
+                for insert in removed {
+                    self.inserts.returned(insert);
+                }
+                for (_, insert) in graph.take_inserts() {
+                    self.inserts.park(insert);
+                }
+                // Instrument plugins go back to their host; the other instruments are freed.
+                for (track, instrument) in graph.take_instruments() {
+                    if matches!(self.instruments.get(track), Some(Sound::Plugin { .. })) {
+                        self.inserts.park_instrument(track, instrument);
+                    }
+                }
+            }
+            // The audio thread didn't answer: its graph, and the plugins' processors, are
+            // gone.
+            Err(_) => self.inserts.clear(),
+        }
+    }
+
+    /// The levels since the last call (which resets them); `None` while no engine runs. The
+    /// metronome's channel is left out.
+    pub fn meters(&self) -> Option<Meters> {
+        let mixer = self.mixer.as_ref()?;
+        let mut tracks = Vec::with_capacity(mixer.len());
+        let master = mixer.take_peaks(&mut tracks);
+        tracks.pop();
+        Some(Meters { tracks, master })
+    }
+
+    /// Replaces the mixer; takes effect at once (smoothed) if the engine runs, and is what
+    /// the next play starts with otherwise.
+    pub fn set_mix(&mut self, mix: &MixState) {
+        self.mix = mix.clone();
+        if let Some(mixer) = &self.mixer {
+            self.mix.apply_to(mixer);
+        }
+    }
+
+    pub fn mix(&self) -> &MixState {
+        &self.mix
+    }
+
+    /// Gets everything ready that a play of `score` with `settings` needs and that doesn't
+    /// depend on where it starts: the mixer, the instruments and the running (paused) device
+    /// stream. A play right after it only compiles and cues the music. Does nothing when
+    /// the engine already has these instruments.
+    pub fn prepare(&mut self, score: &Score, settings: &Settings) -> Result<(), Error> {
+        // Only the instruments are needed, and what plays a track depends on the track alone:
+        // no need to compile the whole song (it takes a while for a long one, with the
+        // player locked).
+        let available = self.available();
+        let instruments: Vec<Sound> = (0..score.tracks.len())
+            .map(|track| resolve(score, track, settings, &available))
+            .collect();
+        if let Some(mix) = &settings.mix {
+            self.mix = mix.clone();
+        } else if self.mix.tracks.len() != instruments.len() {
+            self.mix = initial_mix(score);
+        }
+        if self.engine.is_none() || instruments != self.instruments {
+            self.start_engine(&instruments)?;
+        }
+        Ok(())
+    }
+
+    /// Starts playing `score` at master bar `from_bar` (its first occurrence).
+    pub fn play(
+        &mut self,
+        score: &Score,
+        from_bar: usize,
+        settings: &Settings,
+    ) -> Result<(), Error> {
+        self.play_from(score, PlayFrom::bar(from_bar), settings)
+    }
+
+    /// Starts playing `score` at `from`: a beat inside a bar plays from that beat on (notes
+    /// that still sound there are picked up), after the count-in if there is one.
+    pub fn play_from(
+        &mut self,
+        score: &Score,
+        from: PlayFrom,
+        settings: &Settings,
+    ) -> Result<(), Error> {
+        self.times = PlayTimes::default();
+        let started = Instant::now();
+        let plan = Plan::build(score, Origin::Start(from), settings, &self.available())?;
+        self.times.compile = started.elapsed();
+        if let Some(mix) = &settings.mix {
+            self.mix = mix.clone();
+        } else if self.mix.tracks.len() != plan.instruments.len() {
+            self.mix = initial_mix(score);
+        }
+        if self.engine.is_none() || plan.instruments != self.instruments {
+            self.start_engine(&plan.instruments)?;
+        }
+        let started = Instant::now();
+        let sequences = plan.sequences(score, self.sample_rate, &self.leads());
+        let automation = plan.automation(self.sample_rate);
+        self.times.sequences = started.elapsed();
+        // A running graph takes the mixer as it is now (a play may come with a new one).
+        if let Some(mixer) = &self.mixer {
+            self.mix.apply_to(mixer);
+        }
+        let engine = self.engine.as_mut().expect("engine started above");
+        engine.pause();
+        engine.cue(sequences, automation, 0);
+        engine.play();
+        self.timeline = Some(plan.timeline);
+        self.next = None;
+        self.active = Some((
+            from,
+            Settings {
+                mix: None,
+                ..settings.clone()
+            },
+        ));
+        Ok(())
+    }
+
+    /// The song was edited while it plays: compiles `score` again and swaps it into the
+    /// running music at the play position, so the edit is heard from there on. Notes that
+    /// are sounding at that moment start again there (the old ones are released), so
+    /// nothing is doubled and nothing falls silent. Does nothing (false) when nothing plays,
+    /// or when the edit changed what the tracks play on (the next play opens the graph
+    /// again). The compile runs on the calling thread, the swap on the audio thread between
+    /// two blocks, at a frame chosen far enough ahead for the compile to be done.
+    pub fn recue(&mut self, score: &Score) -> Result<bool, Error> {
+        let Some((from, settings)) = self.active.clone() else {
+            return Ok(false);
+        };
+        match self.cue_again(score, &settings, false)? {
+            Recued::Yes => Ok(true),
+            Recued::No => Ok(false),
+            // Still in the count-in: nothing is lost by starting from the top.
+            Recued::CountingIn => self.play_from(score, from, &settings).map(|()| true),
+        }
+    }
+
+    /// The sounds of the tracks changed while the music plays (`sounds`, by track: the amp
+    /// switched on or off, the SoundFont chosen instead of the guitar engine, ...): the new
+    /// instruments take over in the running graph at the play position, together with the
+    /// music cued for them, so playback goes on where it is, without a break. False when that
+    /// can't be done: nothing plays, the count-in is still on, or an instrument plugin comes
+    /// or goes (the graph has to be built anew; the caller starts again where the music is).
+    pub fn swap_sounds(&mut self, score: &Score, sounds: &[SoundChoice]) -> Result<bool, Error> {
+        let Some((from, settings)) = self.active.clone() else {
+            return Ok(false);
+        };
+        let settings = Settings {
+            sounds: sounds.to_vec(),
+            ..settings
+        };
+        let swapped = self.cue_again(score, &settings, true)? == Recued::Yes;
+        if swapped {
+            self.active = Some((from, settings));
+        }
+        Ok(swapped)
+    }
+
+    /// Cues `score` with `settings` again at the play position (see [`Player::recue`]).
+    /// With `swap`, tracks whose instrument changes get the new one at the same frame.
+    fn cue_again(
+        &mut self,
+        score: &Score,
+        settings: &Settings,
+        swap: bool,
+    ) -> Result<Recued, Error> {
+        self.reclaim();
+        let available = self.available();
+        let font = self.font.clone();
+        let kit = self.kit.clone();
+        let Some(engine) = &mut self.engine else {
+            return Ok(Recued::No);
+        };
+        let rate = self.sample_rate;
+        let amp_leads: Vec<usize> = (0..self.latencies.len())
+            .map(|track| self.inserts.latency(track))
+            .collect();
+        let started = std::time::Instant::now();
+        let now = engine.position() as f64 / rate;
+        let current = match &self.next {
+            Some((next, at)) if engine.position() >= *at => next,
+            _ => match &self.timeline {
+                Some(timeline) => timeline,
+                None => return Ok(Recued::No),
+            },
+        };
+        if now - current.origin < current.count_in {
+            return Ok(Recued::CountingIn);
+        }
+        // The new instruments and the latencies with them, made once.
+        let mut swapped: Option<(Vec<NewInstrument>, Vec<usize>)> = None;
+        let mut margin = self.recue_cost * 1.5 + 0.03;
+        for attempt in 0..3 {
+            let at = engine.position() + (margin * rate) as u64;
+            let clock = at as f64 / rate;
+            // The timeline in force at `at`: a re-cue that hasn't taken effect yet may be it.
+            let timeline = match &self.next {
+                Some((next, next_at)) if at >= *next_at => next,
+                _ => self.timeline.as_ref().ok_or(Error::NoBar(0))?,
+            };
+            let seconds = timeline.performance_seconds(clock);
+            let Some(cursor) = timeline.performance.locate(seconds) else {
+                return Ok(Recued::No);
+            };
+            let plan = Plan::build(
+                score,
+                Origin::Resume {
+                    occurrence: cursor.occurrence,
+                    bar: cursor.bar,
+                    offset: cursor.offset,
+                    clock,
+                },
+                settings,
+                &available,
+            )?;
+            if plan.instruments != self.instruments && swapped.is_none() {
+                if !swap || !swappable(&self.instruments, &plan.instruments) {
+                    return Ok(Recued::No);
+                }
+                let mut instruments = Vec::new();
+                let mut latencies = self.latencies.clone();
+                let changed = plan.instruments.iter().zip(&self.instruments).enumerate();
+                for (track, (new, _)) in changed.filter(|(_, (new, old))| new != old) {
+                    let name = format!("track {}", track + 1);
+                    let (made, latency) =
+                        build_track(&font, kit.as_ref(), name, new, rate as u32, |_| None)?;
+                    if let Some(l) = latencies.get_mut(track) {
+                        *l = latency;
+                    }
+                    instruments.push(NewInstrument {
+                        track,
+                        instrument: made.instrument,
+                        gain: made.gain,
+                    });
+                }
+                swapped = Some((instruments, latencies));
+            }
+            let latencies = swapped.as_ref().map_or(&self.latencies, |(_, l)| l);
+            let leads: Vec<usize> = latencies
+                .iter()
+                .enumerate()
+                .map(|(i, l)| l + amp_leads.get(i).copied().unwrap_or(0))
+                .collect();
+            let sequences = plan.sequences(score, rate, &leads);
+            let automation = plan.automation(rate);
+            let cost = started.elapsed().as_secs_f64();
+            self.recue_cost = cost.max(0.5 * self.recue_cost + 0.5 * cost);
+            if engine.position() < at || attempt == 2 {
+                let busy = || Error::Plugin("the audio engine is busy, try again".into());
+                match swapped.take() {
+                    Some((instruments, latencies)) => {
+                        engine
+                            .cue_with(sequences, automation, at, instruments)
+                            .map_err(|_| busy())?;
+                        self.instruments = plan.instruments.clone();
+                        self.latencies = latencies;
+                    }
+                    None => {
+                        if !engine.cue_at(sequences, automation, at) {
+                            return Err(busy());
+                        }
+                    }
+                }
+                self.next = Some((plan.timeline, at));
+                return Ok(Recued::Yes);
+            }
+            // The compile took longer than the time allowed for it: look further ahead.
+            margin = cost * 2.0 + 0.05;
+        }
+        Ok(Recued::No)
+    }
+
+    pub fn pause(&mut self) {
+        if let Some(engine) = &mut self.engine {
+            engine.pause();
+        }
+        self.timeline = None;
+        self.next = None;
+        self.active = None;
+    }
+
+    /// Where playback is. Stops the device's graph once the music has ended.
+    pub fn status(&mut self) -> Status {
+        self.reclaim();
+        let Some(engine) = &mut self.engine else {
+            return Status::Stopped;
+        };
+        if self.timeline.is_none() {
+            return Status::Stopped;
+        }
+        let position = engine.position();
+        if let Some((_, at)) = &self.next
+            && position >= *at
+            && let Some((next, _)) = self.next.take()
+        {
+            self.timeline = Some(next);
+        }
+        let Some(timeline) = &self.timeline else {
+            return Status::Stopped;
+        };
+        let t = position as f64 / self.sample_rate - engine.output_latency();
+        if timeline.looping.is_none() && t >= timeline.end {
+            engine.pause();
+            self.timeline = None;
+            self.next = None;
+            self.active = None;
+            return Status::Stopped;
+        }
+        timeline.status(t)
+    }
+
+    fn start_engine(&mut self, instruments: &[Sound]) -> Result<(), Error> {
+        // The old graph's instruments are freed here, on this thread; its inserts are kept.
+        self.release_engine();
+        let started = Instant::now();
+        let output = Output::open(&self.request)?;
+        eprintln!("audio output: {}", output.description());
+        self.times.device = started.elapsed();
+        let started = Instant::now();
+        let sample_rate = output.sample_rate();
+        if self.inserts.rate().is_some_and(|r| r != sample_rate) {
+            self.inserts.reload(sample_rate);
+        }
+        self.inserts.drop_beyond(instruments.len());
+        let mixer = mixer_for(&self.mix, instruments.len());
+        let inserts = &mut self.inserts;
+        let (mut tracks, latencies) = tracks(
+            &self.font,
+            self.kit.as_ref(),
+            instruments,
+            sample_rate,
+            |track| inserts.take_instrument(track),
+        )?;
+        for (i, track) in tracks.iter_mut().enumerate().take(instruments.len()) {
+            track.inserts = self.inserts.take_parked(i);
+        }
+        let master = self.inserts.take_parked(MASTER);
+        let graph = Graph::new_mixed(tracks, master, mixer.clone());
+        self.times.instruments = started.elapsed();
+        let started = Instant::now();
+        self.engine = match Engine::start(&output, graph) {
+            Ok(engine) => Some(engine),
+            Err(e) => {
+                // The graph, with the plugins' processors, went with the failed start.
+                self.inserts.clear();
+                return Err(e.into());
+            }
+        };
+        self.times.stream = started.elapsed();
+        self.mixer = Some(mixer);
+        self.sample_rate = f64::from(sample_rate);
+        self.instruments = instruments.to_vec();
+        self.latencies = latencies;
+        Ok(())
+    }
+}
+
+impl Drop for Player {
+    fn drop(&mut self) {
+        // Plugins are deactivated on this side, with their processors back from the engine.
+        self.release_engine();
+    }
+}
