@@ -4,8 +4,8 @@
 //! Guitar Pro 5 files (`.gp5`, versions 5.00 and 5.10): a binary format, read field by field
 //! straight into the [`model`] types.
 //!
-//! The layout follows alphaTab's reader (`Gp3To5Importer.ts`); what we know about it, with
-//! sources, is in `knowledge/gp-file-format.md`. In short: a version string, the song's
+//! The layout follows alphaTab's reader (`Gp3To5Importer.ts`); what we know, with
+//! sources, is in `knowledge/gp-legacy-formats.md`. In short: a version string, the song's
 //! texts, page setup, tempo, 64 MIDI channels, the bars of navigation marks, then every
 //! master bar, every track, and finally the beats of each bar of each track, two voices per
 //! bar. Values are little-endian. Raw values are converted to what the GPIF importer stores

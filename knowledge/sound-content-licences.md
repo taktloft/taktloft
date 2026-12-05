@@ -28,7 +28,7 @@ time), [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (pl
 SDK licences), [open-source-licences](open-source-licences.md) (Taktloft is GPL-3.0 since
 2026-11-09: content must allow redistribution and commercial use, no NC/ND),
 [nam-inference](nam-inference.md) (NAM inference libraries, CPU cost per architecture),
-[gp-file-format](gp-file-format.md) (RSE amp ids in GP files, to pick clean/crunch/high-gain), [virtual-instruments](virtual-instruments.md) (engines that play these kits)
+[gp-rse-sound](gp-rse-sound.md) (RSE amp ids in GP files, to pick clean/crunch/high-gain), [virtual-instruments](virtual-instruments.md) (engines that play these kits)
 
 ## Findings
 

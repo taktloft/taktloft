@@ -17,6 +17,7 @@ sounding string, 135 KB as WebAssembly.
 
 **Related:** [nam-inference](nam-inference.md) (the amp after the DI), [string-synthesis-research](string-synthesis-research.md) (literature and measured data behind the values),
 [gp-file-format](gp-file-format.md) (how techniques are encoded in the scores we play),
+[gp-rse-sound](gp-rse-sound.md) (the pickup settings and sound banks of GP files),
 [neural-guitar-synthesis](neural-guitar-synthesis.md) (the learned alternative; this engine can render synthetic training pairs)
 
 ## Findings
@@ -90,7 +91,7 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
   **verified**: own measurement, 2026-11-15
 - GP8's tracks of the test excerpts: clean "Strat-Guitar" pickup setting 3; riff and lead
   "Classic-Guitar" setting 2; harmonics "Classic-Guitar" setting 0; bass "Sting-Bass" 2
-  ([gp-file-format](gp-file-format.md)). That the settings count from the neck (so 3 =
+  ([gp-rse-sound](gp-rse-sound.md)). That the settings count from the neck (so 3 =
   bridge + middle, 2 of a 3-way = bridge) is inferred from the listener hearing GP8's riff
   as the bridge pickup and from the fit above. **unverified**
 - Open: the clean excerpt stays 10–17 dB above GP8 at 1–1.6 kHz with every pickup tried;

@@ -10,7 +10,7 @@
 //! other electric guitars ("Classic-Guitar", a Les Paul–style guitar) two humbuckers on a
 //! three-way switch. That the numbers count from the neck is inferred (a listener heard
 //! "Classic-Guitar" setting 2 as the bridge pickup, ADR 0005), not documented:
-//! `knowledge/gp-file-format.md`.
+//! `knowledge/gp-rse-sound.md`.
 
 use model::{GpSound, Pickup};
 
