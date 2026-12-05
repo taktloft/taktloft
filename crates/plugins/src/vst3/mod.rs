@@ -13,57 +13,47 @@
 #![allow(clippy::unnecessary_cast)]
 
 mod com;
+mod module;
+mod processor;
 
 use std::any::Any;
 use std::ffi::{c_char, c_void};
-use std::mem::ManuallyDrop;
-use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use audio::{Event as AudioEvent, EventKind, Processor};
+use audio::Processor;
 use vst3::Steinberg::Vst::BusDirections_::{kInput, kOutput};
 use vst3::Steinberg::Vst::BusTypes_::kMain;
-use vst3::Steinberg::Vst::Event_::EventTypes_::{kNoteOffEvent, kNoteOnEvent};
 use vst3::Steinberg::Vst::MediaTypes_::{kAudio, kEvent};
-use vst3::Steinberg::Vst::ProcessContext_::StatesAndFlags_::{
-    kContTimeValid, kPlaying, kProjectTimeMusicValid, kTempoValid, kTimeSigValid,
-};
 use vst3::Steinberg::Vst::ProcessModes_::kRealtime;
 use vst3::Steinberg::Vst::SpeakerArr::kStereo;
 use vst3::Steinberg::Vst::SymbolicSampleSizes_::kSample32;
 use vst3::Steinberg::Vst::{
-    AudioBusBuffers, AudioBusBuffers__type0, BusInfo, Event as VstEvent, Event__type0,
-    IAudioProcessor, IAudioProcessorTrait, IComponent, IComponentHandler, IComponentTrait,
-    IConnectionPoint, IConnectionPointTrait, IEditController, IEditControllerTrait, IEventList,
-    IMidiMapping, IMidiMappingTrait, IParameterChanges, NoteOffEvent, NoteOnEvent, ParamID,
-    ParamValue, ProcessContext, ProcessData, ProcessSetup, SpeakerArrangement,
+    BusInfo, IAudioProcessor, IAudioProcessorTrait, IComponent, IComponentHandler, IComponentTrait,
+    IConnectionPoint, IConnectionPointTrait, IEditController, IEditControllerTrait, IMidiMapping,
+    IMidiMappingTrait, ParamID, ProcessSetup, SpeakerArrangement,
 };
 use vst3::Steinberg::{
-    FUnknown, IBStream, IPlugFrame, IPlugView, IPlugViewTrait, IPluginBaseTrait, IPluginFactory,
-    IPluginFactory2, IPluginFactory2Trait, IPluginFactory3, IPluginFactory3Trait,
-    IPluginFactoryTrait, PClassInfo, PClassInfo2, PFactoryInfo, TUID, ViewRect, kResultOk,
-    kResultTrue,
+    FUnknown, IBStream, IPlugFrame, IPlugView, IPlugViewTrait, IPluginBaseTrait, IPluginFactory3,
+    IPluginFactory3Trait, IPluginFactoryTrait, TUID, ViewRect, kResultOk, kResultTrue,
 };
 use vst3::{ComPtr, ComWrapper, Interface};
 
 use crate::midi::MidiMap;
 use crate::window::{WindowId, Windows, no_editor};
-use crate::{AudioSetup, Error, Format, HostInfo, Kind, PluginInfo};
+use crate::{AudioSetup, Error, HostInfo, PluginInfo};
 
-use com::{
-    ComponentHandler, EventList, HostApplication, MemoryStream, ParameterChanges, PlugFrame,
-    from_c_chars,
-};
+use com::{ComponentHandler, HostApplication, MemoryStream, PlugFrame};
 
 #[cfg(target_os = "linux")]
 pub(crate) use com::run_loop;
 
+pub(crate) use module::scan;
+use module::{Module, hex_to_cid};
+use processor::Vst3Processor;
+
 fn err(message: impl std::fmt::Display) -> Error {
     Error::Plugin(format!("VST3: {message}"))
 }
-
-/// The category of audio processor classes in a VST3 factory.
-const AUDIO_MODULE_CLASS: &str = "Audio Module Class";
 
 #[cfg(target_os = "linux")]
 const PLATFORM_TYPE: &std::ffi::CStr = c"X11EmbedWindowID";
@@ -71,165 +61,6 @@ const PLATFORM_TYPE: &std::ffi::CStr = c"X11EmbedWindowID";
 const PLATFORM_TYPE: &std::ffi::CStr = c"HWND";
 #[cfg(not(any(target_os = "linux", windows)))]
 const PLATFORM_TYPE: &std::ffi::CStr = c"NSView";
-
-// ---------------------------------------------------------------------------------------
-// Module (the shared library inside a .vst3 bundle)
-
-struct Module {
-    factory: ComPtr<IPluginFactory>,
-    /// Never unloaded: plugins commonly leave threads or atexit handlers behind, and
-    /// unloading them is a classic source of crashes at exit.
-    _library: ManuallyDrop<libloading::Library>,
-}
-
-/// The shared library inside a bundle (or the file itself for a single-file `.vst3`).
-fn binary_path(bundle: &Path) -> PathBuf {
-    if bundle.is_file() {
-        return bundle.to_path_buf();
-    }
-    let stem = bundle
-        .file_stem()
-        .map(|s| s.to_string_lossy().into_owned())
-        .unwrap_or_default();
-    let contents = bundle.join("Contents");
-    if cfg!(target_os = "linux") {
-        contents
-            .join(format!("{}-linux", std::env::consts::ARCH))
-            .join(format!("{stem}.so"))
-    } else if cfg!(windows) {
-        let arch = if cfg!(target_arch = "aarch64") {
-            "arm64-win"
-        } else {
-            "x86_64-win"
-        };
-        contents.join(arch).join(format!("{stem}.vst3"))
-    } else {
-        contents.join("MacOS").join(stem)
-    }
-}
-
-impl Module {
-    fn load(bundle: &Path) -> Result<Module, Error> {
-        let binary = binary_path(bundle);
-        let load_err = |message: String| Error::Load {
-            path: bundle.to_path_buf(),
-            message,
-        };
-        // SAFETY: loading a plugin library runs its initialisers; that is inherent to hosting
-        // and limited to files the user chose. Symbol types follow the VST3 SDK's exports.
-        unsafe {
-            #[cfg(unix)]
-            let library = {
-                use libloading::os::unix::{Library, RTLD_LAZY, RTLD_LOCAL};
-                let lib = Library::open(Some(&binary), RTLD_LAZY | RTLD_LOCAL)
-                    .map_err(|e| load_err(e.to_string()))?;
-                let handle = lib.into_raw();
-                let lib = Library::from_raw(handle);
-                // Linux modules must be initialised with their dlopen handle.
-                if let Ok(entry) =
-                    lib.get::<unsafe extern "C" fn(*mut c_void) -> bool>(b"ModuleEntry\0")
-                    && !entry(handle)
-                {
-                    return Err(load_err("ModuleEntry failed".into()));
-                }
-                libloading::Library::from(lib)
-            };
-            #[cfg(windows)]
-            let library = {
-                let lib = libloading::Library::new(&binary).map_err(|e| load_err(e.to_string()))?;
-                if let Ok(init) = lib.get::<unsafe extern "system" fn() -> bool>(b"InitDll\0")
-                    && !init()
-                {
-                    return Err(load_err("InitDll failed".into()));
-                }
-                lib
-            };
-            let get_factory = library
-                .get::<unsafe extern "system" fn() -> *mut IPluginFactory>(b"GetPluginFactory\0")
-                .map_err(|e| load_err(e.to_string()))?;
-            let factory = ComPtr::from_raw(get_factory())
-                .ok_or_else(|| load_err("GetPluginFactory returned null".into()))?;
-            Ok(Module {
-                factory,
-                _library: ManuallyDrop::new(library),
-            })
-        }
-    }
-}
-
-fn cid_to_hex(cid: &TUID) -> String {
-    cid.iter().map(|b| format!("{:02X}", *b as u8)).collect()
-}
-
-fn hex_to_cid(hex: &str) -> Option<TUID> {
-    if hex.len() != 32 {
-        return None;
-    }
-    let mut cid: TUID = [0; 16];
-    for (i, c) in cid.iter_mut().enumerate() {
-        *c = u8::from_str_radix(hex.get(i * 2..i * 2 + 2)?, 16).ok()? as c_char;
-    }
-    Some(cid)
-}
-
-/// Lists the audio processors in a `.vst3` bundle.
-pub(crate) fn scan(path: &Path) -> Result<Vec<PluginInfo>, Error> {
-    let module = Module::load(path)?;
-    let factory = &module.factory;
-    let mut list = Vec::new();
-    // SAFETY: plain factory queries with out-structs we own.
-    unsafe {
-        let mut factory_info: PFactoryInfo = std::mem::zeroed();
-        factory.getFactoryInfo(&mut factory_info);
-        let factory_vendor = from_c_chars(&factory_info.vendor);
-        let factory2 = factory.cast::<IPluginFactory2>();
-        for i in 0..factory.countClasses() {
-            let mut info: PClassInfo = std::mem::zeroed();
-            if factory.getClassInfo(i, &mut info) != kResultOk
-                || from_c_chars(&info.category) != AUDIO_MODULE_CLASS
-            {
-                continue;
-            }
-            let (categories, vendor, version) = match &factory2 {
-                Some(f2) => {
-                    let mut info2: PClassInfo2 = std::mem::zeroed();
-                    if f2.getClassInfo2(i, &mut info2) == kResultOk {
-                        (
-                            from_c_chars(&info2.subCategories),
-                            from_c_chars(&info2.vendor),
-                            from_c_chars(&info2.version),
-                        )
-                    } else {
-                        Default::default()
-                    }
-                }
-                None => Default::default(),
-            };
-            let kind = if categories.split('|').any(|c| c == "Instrument") {
-                Kind::Instrument
-            } else if categories.split('|').any(|c| c == "Fx") {
-                Kind::Effect
-            } else {
-                Kind::Other
-            };
-            list.push(PluginInfo {
-                format: Format::Vst3,
-                path: path.to_path_buf(),
-                id: cid_to_hex(&info.cid),
-                name: from_c_chars(&info.name),
-                vendor: if vendor.is_empty() {
-                    factory_vendor.clone()
-                } else {
-                    vendor
-                },
-                version,
-                kind,
-                categories,
-            });
-        }
-    }
-    Ok(list)
-}
 
 // ---------------------------------------------------------------------------------------
 // Main-thread side of a loaded plugin
@@ -706,347 +537,9 @@ impl Vst3Plugin {
     }
 }
 
-// ---------------------------------------------------------------------------------------
-// Audio-thread side
-
-struct Vst3Processor {
-    name: String,
-    processor: ComPtr<IAudioProcessor>,
-    /// Bus → channel → samples, each `max_frames` long.
-    in_buffers: Vec<Vec<Vec<f32>>>,
-    out_buffers: Vec<Vec<Vec<f32>>>,
-    /// Bus → channel pointers into the buffers above (what AudioBusBuffers points to).
-    _in_pointers: Vec<Vec<*mut f32>>,
-    _out_pointers: Vec<Vec<*mut f32>>,
-    in_buses: Vec<AudioBusBuffers>,
-    out_buses: Vec<AudioBusBuffers>,
-    main_in: Option<usize>,
-    main_out: Option<usize>,
-    events: Option<ComWrapper<EventList>>,
-    param_in: ComWrapper<ParameterChanges>,
-    param_out: ComWrapper<ParameterChanges>,
-    edits: rtrb::Consumer<(ParamID, ParamValue)>,
-    context: ProcessContext,
-    held: [u128; 16],
-    /// Where the plugin maps pitch bend and expression.
-    midi_map: MidiMap,
-    /// Channels with a bend or expression other than the rest value.
-    bent: u16,
-    processing: bool,
-}
-
-// SAFETY: the raw pointers point into the heap buffers this struct owns (they don't move when
-// the struct moves), and the COM objects are only used by whichever single thread currently
-// owns the processor.
-unsafe impl Send for Vst3Processor {}
-
-impl Vst3Processor {
-    #[allow(clippy::too_many_arguments)]
-    fn new(
-        name: String,
-        processor: ComPtr<IAudioProcessor>,
-        in_channels: &[usize],
-        out_channels: &[usize],
-        main_in: Option<usize>,
-        main_out: Option<usize>,
-        has_event_input: bool,
-        midi_map: MidiMap,
-        edits: rtrb::Consumer<(ParamID, ParamValue)>,
-        setup: AudioSetup,
-    ) -> Vst3Processor {
-        let max = setup.max_frames as usize;
-        let alloc = |counts: &[usize]| -> Vec<Vec<Vec<f32>>> {
-            counts.iter().map(|&n| vec![vec![0.0; max]; n]).collect()
-        };
-        let mut in_buffers = alloc(in_channels);
-        let mut out_buffers = alloc(out_channels);
-        let pointers = |buffers: &mut Vec<Vec<Vec<f32>>>| -> Vec<Vec<*mut f32>> {
-            buffers
-                .iter_mut()
-                .map(|bus| bus.iter_mut().map(|c| c.as_mut_ptr()).collect())
-                .collect()
-        };
-        let mut in_pointers = pointers(&mut in_buffers);
-        let mut out_pointers = pointers(&mut out_buffers);
-        let buses = |pointers: &mut Vec<Vec<*mut f32>>| -> Vec<AudioBusBuffers> {
-            pointers
-                .iter_mut()
-                .map(|p| AudioBusBuffers {
-                    numChannels: p.len() as i32,
-                    silenceFlags: 0,
-                    __field0: AudioBusBuffers__type0 {
-                        channelBuffers32: p.as_mut_ptr(),
-                    },
-                })
-                .collect()
-        };
-        let in_buses = buses(&mut in_pointers);
-        let out_buses = buses(&mut out_pointers);
-        // SAFETY: ProcessContext is plain data; all-zero is a valid (empty) value.
-        let mut context: ProcessContext = unsafe { std::mem::zeroed() };
-        context.sampleRate = setup.sample_rate;
-        context.tempo = 120.0;
-        context.timeSigNumerator = 4;
-        context.timeSigDenominator = 4;
-        context.state =
-            (kPlaying | kTempoValid | kTimeSigValid | kProjectTimeMusicValid | kContTimeValid)
-                as u32;
-        Vst3Processor {
-            name,
-            processor,
-            in_buffers,
-            out_buffers,
-            _in_pointers: in_pointers,
-            _out_pointers: out_pointers,
-            in_buses,
-            out_buses,
-            main_in,
-            main_out,
-            events: has_event_input.then(|| ComWrapper::new(EventList::with_capacity(1024))),
-            param_in: ComWrapper::new(ParameterChanges::input(64)),
-            param_out: ComWrapper::new(ParameterChanges::output()),
-            edits,
-            context,
-            held: [0; 16],
-            midi_map,
-            bent: 0,
-            processing: false,
-        }
-    }
-
-    fn note_event(frame: u32, kind: i32, channel: u8, key: u8, velocity: f32) -> VstEvent {
-        let body = if kind == kNoteOnEvent as i32 {
-            Event__type0 {
-                noteOn: NoteOnEvent {
-                    channel: i16::from(channel),
-                    pitch: i16::from(key),
-                    tuning: 0.0,
-                    velocity,
-                    length: 0,
-                    noteId: -1,
-                },
-            }
-        } else {
-            Event__type0 {
-                noteOff: NoteOffEvent {
-                    channel: i16::from(channel),
-                    pitch: i16::from(key),
-                    velocity,
-                    noteId: -1,
-                    tuning: 0.0,
-                },
-            }
-        };
-        VstEvent {
-            busIndex: 0,
-            sampleOffset: frame as i32,
-            ppqPosition: 0.0,
-            flags: 0,
-            r#type: kind as u16,
-            __field0: body,
-        }
-    }
-
-    fn push_events(&mut self, events: &[AudioEvent]) {
-        if let Some(list) = &self.events {
-            list.clear();
-        }
-        for e in events {
-            if let Some(list) = &self.events {
-                Self::push_note(list, &mut self.held, e);
-            }
-            self.push_controls(e);
-        }
-    }
-
-    /// Pitch bend and expression as parameter points, where the plugin maps them to a
-    /// parameter (its `IMidiMapping`); otherwise they are dropped.
-    fn push_controls(&mut self, e: &AudioEvent) {
-        let frame = e.frame as i32;
-        match e.kind {
-            EventKind::PitchBend { channel, semitones } => {
-                if let Some((id, v)) = self.midi_map.bend(channel, semitones) {
-                    self.bent |= 1 << (channel & 15);
-                    self.param_in.add_point(id, frame, v);
-                }
-            }
-            EventKind::Expression { channel, value } => {
-                if let Some((id, v)) = self.midi_map.expression(channel, value) {
-                    self.bent |= 1 << (channel & 15);
-                    self.param_in.add_point(id, frame, v);
-                }
-            }
-            EventKind::AllNotesOff => {
-                // Notes stopped while bent or faded must not leave the channel that way.
-                let bent = std::mem::take(&mut self.bent);
-                for channel in (0..16u8).filter(|c| bent & (1 << c) != 0) {
-                    if let Some((id, v)) = self.midi_map.bend(channel, 0.0) {
-                        self.param_in.add_point(id, frame, v);
-                    }
-                    if let Some((id, v)) = self.midi_map.expression(channel, 1.0) {
-                        self.param_in.add_point(id, frame, v);
-                    }
-                }
-            }
-            _ => {}
-        }
-    }
-
-    fn push_note(list: &ComWrapper<EventList>, held: &mut [u128; 16], e: &AudioEvent) {
-        {
-            match e.kind {
-                EventKind::NoteOn {
-                    channel,
-                    key,
-                    velocity,
-                } => {
-                    held[usize::from(channel & 15)] |= 1 << (key & 127);
-                    list.push(Self::note_event(
-                        e.frame,
-                        kNoteOnEvent as i32,
-                        channel,
-                        key,
-                        velocity,
-                    ));
-                }
-                EventKind::NoteOff { channel, key } => {
-                    held[usize::from(channel & 15)] &= !(1 << (key & 127));
-                    list.push(Self::note_event(
-                        e.frame,
-                        kNoteOffEvent as i32,
-                        channel,
-                        key,
-                        0.0,
-                    ));
-                }
-                EventKind::AllNotesOff => {
-                    for channel in 0..16u8 {
-                        let mut keys = std::mem::take(&mut held[usize::from(channel)]);
-                        while keys != 0 {
-                            let key = keys.trailing_zeros() as u8;
-                            keys &= keys - 1;
-                            list.push(Self::note_event(
-                                e.frame,
-                                kNoteOffEvent as i32,
-                                channel,
-                                key,
-                                0.0,
-                            ));
-                        }
-                    }
-                }
-                // Built-in instruments' own events, and the controls (`push_controls`).
-                EventKind::Action { .. }
-                | EventKind::PitchBend { .. }
-                | EventKind::Expression { .. } => {}
-            }
-        }
-    }
-}
-
-impl Processor for Vst3Processor {
-    fn name(&self) -> &str {
-        &self.name
-    }
-
-    fn start(&mut self) {
-        if !self.processing {
-            // SAFETY: the component is active; called on the audio thread as documented.
-            unsafe { self.processor.setProcessing(1) };
-            self.processing = true;
-        }
-    }
-
-    fn process(&mut self, events: &[AudioEvent], left: &mut [f32], right: &mut [f32]) {
-        let n = left.len();
-        for (b, bus) in self.in_buffers.iter_mut().enumerate() {
-            for (c, channel) in bus.iter_mut().enumerate() {
-                let buf = &mut channel[..n];
-                match (Some(b) == self.main_in, c) {
-                    (true, 0) => buf.copy_from_slice(left),
-                    (true, 1) => buf.copy_from_slice(right),
-                    _ => buf.fill(0.0),
-                }
-            }
-        }
-        self.param_in.clear();
-        while let Ok((id, value)) = self.edits.pop() {
-            self.param_in.set(id, value);
-        }
-        self.push_events(events);
-        let events_ptr: *mut IEventList = self
-            .events
-            .as_ref()
-            .and_then(|e| e.as_com_ref::<IEventList>())
-            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        let param_in = self
-            .param_in
-            .as_com_ref::<IParameterChanges>()
-            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        let param_out = self
-            .param_out
-            .as_com_ref::<IParameterChanges>()
-            .map_or(std::ptr::null_mut(), |r| r.as_ptr());
-        self.context.projectTimeMusic =
-            self.context.projectTimeSamples as f64 / self.context.sampleRate * self.context.tempo
-                / 60.0;
-        let mut data = ProcessData {
-            processMode: kRealtime as i32,
-            symbolicSampleSize: kSample32 as i32,
-            numSamples: n as i32,
-            numInputs: self.in_buses.len() as i32,
-            numOutputs: self.out_buses.len() as i32,
-            inputs: self.in_buses.as_mut_ptr(),
-            outputs: self.out_buses.as_mut_ptr(),
-            inputParameterChanges: param_in,
-            outputParameterChanges: param_out,
-            inputEvents: events_ptr,
-            outputEvents: std::ptr::null_mut(),
-            processContext: &mut self.context,
-        };
-        // SAFETY: every pointer in `data` points into buffers and objects this struct owns,
-        // sized for `max_frames` ≥ n.
-        let result = unsafe { self.processor.process(&mut data) };
-        self.context.projectTimeSamples += n as i64;
-        self.context.continousTimeSamples += n as i64;
-        let main = self.main_out.and_then(|m| self.out_buffers.get(m));
-        match main {
-            Some(bus) if result == kResultOk && !bus.is_empty() => {
-                left.copy_from_slice(&bus[0][..n]);
-                right.copy_from_slice(&bus[bus.len().min(2) - 1][..n]);
-            }
-            _ => {
-                left.fill(0.0);
-                right.fill(0.0);
-            }
-        }
-    }
-
-    fn stop(&mut self) {
-        if self.processing {
-            // SAFETY: as in `start`.
-            unsafe { self.processor.setProcessing(0) };
-            self.processing = false;
-        }
-    }
-
-    fn into_any(self: Box<Self>) -> Box<dyn Any + Send> {
-        self
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn class_ids_round_trip_through_hex() {
-        let cid: TUID = std::array::from_fn(|i| (i as u8 * 17) as c_char);
-        let hex = cid_to_hex(&cid);
-        assert_eq!(hex.len(), 32);
-        assert_eq!(hex_to_cid(&hex), Some(cid));
-        assert_eq!(hex_to_cid("xyz"), None);
-    }
 
     #[test]
     fn stereo_has_two_channels() {

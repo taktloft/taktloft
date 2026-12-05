@@ -1,0 +1,230 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Notes and their effects.
+
+use crate::{DrumPiece, Id};
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Grace {
+    BeforeBeat,
+    OnBeat,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Dynamic {
+    PPP,
+    PP,
+    P,
+    MP,
+    #[default]
+    MF,
+    F,
+    FF,
+    FFF,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Note {
+    pub id: Id,
+    pub pitch: NotePitch,
+    /// This note continues the previous note on the same string or pitch (tie destination).
+    pub tied: bool,
+    pub effects: NoteEffects,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum NotePitch {
+    /// `string` 0 is the lowest string (first entry of [`Staff::tuning`]).
+    Fretted { string: u8, fret: u8 },
+    /// MIDI note number.
+    Pitched { midi: u8 },
+    /// Index into [`Instrument::drum_pieces`].
+    Drum { piece: u16 },
+}
+
+/// Techniques on a single note. S0 covers the common ones; the importer reports everything
+/// else it skips, so we can see what real files need.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct NoteEffects {
+    pub palm_mute: bool,
+    pub let_ring: bool,
+    /// Dead (muted, "x") note.
+    pub dead: bool,
+    pub ghost: bool,
+    pub vibrato: bool,
+    /// Articulation marks as Guitar Pro's bit flags (staccato, accent, heavy accent, tenuto,
+    /// …). S0 keeps them raw; the meaning of each bit is still to be confirmed.
+    pub accent_flags: u8,
+    /// Hammer-on or pull-off to the next note.
+    pub hammer_pull: bool,
+    pub tapped: bool,
+    /// Slide flags as Guitar Pro stores them (bit set: shift slide, legato slide, slide out
+    /// down/up, slide in from below/above, …). S0 keeps them raw.
+    pub slide_flags: u8,
+    pub harmonic: Option<Harmonic>,
+    pub bend: Option<Bend>,
+    /// A trill: the fret (or MIDI note for pitched instruments, as the file gives it) the
+    /// note alternates with.
+    pub trill: Option<u8>,
+    /// Per-hit loudness (the drum grid's velocity); `None`: the beat's dynamic.
+    pub dynamic: Option<Dynamic>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Harmonic {
+    /// Guitar Pro's harmonic type name, e.g. "Natural", "Artificial", "Pinch".
+    pub kind: String,
+    pub fret: f32,
+}
+
+/// A bend curve with up to four points, as Guitar Pro stores it.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct Bend {
+    /// Points as (offset, value): Guitar Pro's origin, middle (twice) and destination points,
+    /// raw. S0 doesn't interpret the units yet.
+    pub origin: (f32, f32),
+    pub middle1: (f32, f32),
+    pub middle2: (f32, f32),
+    pub destination: (f32, f32),
+}
+
+impl Bend {
+    /// Semitones for a curve value: the values are 50 per semitone, so 100 is a whole tone.
+    pub const VALUE_PER_SEMITONE: f32 = 50.0;
+
+    /// The curve as points (offset, value) with offsets in percent of the note's (or beat's)
+    /// duration, rising: the origin, the middle points that lie between origin and
+    /// destination, and the destination (at 100 % when the file gives none). After the last
+    /// point the curve holds its value. This is how both the guitar engine and the playback
+    /// compiler read a Guitar Pro curve.
+    pub fn points(&self) -> Vec<(f32, f32)> {
+        let mut points = vec![self.origin];
+        if self.middle1.0 > self.origin.0 || self.middle2.0 > self.origin.0 {
+            for m in [self.middle1, self.middle2] {
+                if m.0 > points.last().map_or(0.0, |p| p.0) && m.0 < self.destination.0.max(1.0) {
+                    points.push(m);
+                }
+            }
+        } else if self.middle1.1 != 0.0 {
+            points.push((50.0, self.middle1.1));
+        }
+        let at = if self.destination.0 > 0.0 {
+            self.destination.0
+        } else {
+            100.0
+        };
+        points.push((at, self.destination.1));
+        points
+    }
+
+    /// [`Bend::points`] as (fraction of the duration 0–1, semitones).
+    pub fn semitone_points(&self) -> Vec<(f64, f64)> {
+        self.points()
+            .into_iter()
+            .map(|(o, v)| {
+                (
+                    f64::from(o.clamp(0.0, 100.0)) / 100.0,
+                    f64::from(v / Self::VALUE_PER_SEMITONE),
+                )
+            })
+            .collect()
+    }
+}
+
+/// Guitar Pro's articulation bits (`NoteEffects::accent_flags`; knowledge note
+/// `gp-file-format.md`).
+pub mod articulation {
+    pub const STACCATO: u8 = 0x01;
+    pub const HEAVY_ACCENT: u8 = 0x04;
+    pub const ACCENT: u8 = 0x08;
+    pub const TENUTO: u8 = 0x10;
+}
+
+/// Guitar Pro's slide bits (`NoteEffects::slide_flags`).
+pub mod slide {
+    pub const SHIFT: u8 = 0x01;
+    pub const LEGATO: u8 = 0x02;
+    pub const OUT_DOWN: u8 = 0x04;
+    pub const OUT_UP: u8 = 0x08;
+    pub const IN_FROM_BELOW: u8 = 0x10;
+    pub const IN_FROM_ABOVE: u8 = 0x20;
+}
+
+/// The standard drum kit.
+pub mod drums {
+    use super::DrumPiece;
+
+    /// Guitar Pro 7's default drum kit, one piece per General MIDI note: name, staff line,
+    /// MIDI note. Taken from the kit Guitar Pro 7 writes into a new drum track (alphaTab's
+    /// `drum-tabs.gp` test file).
+    const KIT: &[(&str, i8, u8)] = &[
+        ("Kick (hit)", 8, 35),
+        ("Kick (hit)", 7, 36),
+        ("Snare (side stick)", 3, 37),
+        ("Snare (hit)", 3, 38),
+        ("Hand Clap (hit)", 3, 39),
+        ("Electric Snare (hit)", 3, 40),
+        ("Low Floor Tom (hit)", 5, 41),
+        ("Hi-Hat (closed)", -1, 42),
+        ("Very Low Tom (hit)", 6, 43),
+        ("Pedal Hi-Hat (hit)", 9, 44),
+        ("Low Tom (hit)", 5, 45),
+        ("Hi-Hat (open)", -1, 46),
+        ("Mid Tom (hit)", 4, 47),
+        ("High Tom (hit)", 2, 48),
+        ("Crash high (hit)", -2, 49),
+        ("High Floor Tom (hit)", 1, 50),
+        ("Ride (middle)", 0, 51),
+        ("China (hit)", -3, 52),
+        ("Ride (bell)", 0, 53),
+        ("Tambourine (hit)", 3, 54),
+        ("Splash (hit)", -2, 55),
+        ("Cowbell low (hit)", 1, 56),
+        ("Crash medium (hit)", -1, 57),
+        ("Vibraslap (hit)", 28, 58),
+        ("Ride (edge)", 2, 59),
+        ("Bongo High (hit)", -4, 60),
+        ("Bongo Low (hit)", -7, 61),
+        ("Conga high (mute)", 19, 62),
+        ("Conga high (hit)", 14, 63),
+        ("Conga low (hit)", 17, 64),
+        ("Timbale high (hit)", 9, 65),
+        ("Timbale low (hit)", 10, 66),
+        ("Agogo high (hit)", 11, 67),
+        ("Agogo low (hit)", 12, 68),
+        ("Cabasa (hit)", 23, 69),
+        ("Left Maraca (hit)", -12, 70),
+        ("Whistle high (hit)", -17, 71),
+        ("Whistle low (hit)", -11, 72),
+        ("Guiro (hit)", 38, 73),
+        ("Guiro (scrap-return)", 37, 74),
+        ("Claves (hit)", 20, 75),
+        ("Woodblock high (hit)", -10, 76),
+        ("Woodblock low (hit)", -9, 77),
+        ("Cuica (mute)", 29, 78),
+        ("Cuica (open)", 30, 79),
+        ("Triangle (mute)", 26, 80),
+        ("Triangle (hit)", 27, 81),
+        ("Shaker (hit)", -23, 82),
+        ("Castanets (hit)", 21, 85),
+        ("Surdo (hit)", 36, 86),
+        ("Surdo (mute)", 35, 87),
+    ];
+
+    /// The kit of a new drum track.
+    pub fn gm_kit() -> Vec<DrumPiece> {
+        KIT.iter()
+            .map(|&(name, staff_line, midi_note)| DrumPiece {
+                name: name.to_string(),
+                staff_line,
+                midi_note,
+            })
+            .collect()
+    }
+
+    /// The index in [`gm_kit`] of the first piece that plays `midi`.
+    pub fn gm_piece_for(midi: u8) -> Option<usize> {
+        KIT.iter().position(|&(_, _, note)| note == midi)
+    }
+}

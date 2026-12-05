@@ -1,0 +1,300 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Tracks, their instruments, notation settings and drum lanes.
+
+use crate::{Id, Staff};
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Track {
+    pub id: Id,
+    pub name: String,
+    pub short_name: String,
+    pub color: [u8; 3],
+    pub instrument: Instrument,
+    pub staves: Vec<Staff>,
+    /// The drum grid's lane setup: its lanes in the order the user set (issue #317) and the
+    /// groups shown collapsed (issue #338); `None`: not set, the grid shows the standard kit
+    /// and every sound in use. Empty for tracks that aren't drums.
+    pub drum_lanes: Option<DrumLanes>,
+    /// Which notation the track shows (issue #141).
+    pub notation: Notation,
+}
+
+/// Which notation a track shows: standard notation (five lines), tab, or both (Guitar Pro's
+/// per-track choice, issue #141). Only fretted tracks have tab; the others always show
+/// standard notation (or drum notation). A track shows at least one of them: with neither
+/// set, it shows standard notation.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Notation {
+    pub standard: bool,
+    pub tab: bool,
+}
+
+impl Default for Notation {
+    /// Standard notation above the tab, Guitar Pro's default.
+    fn default() -> Notation {
+        Notation {
+            standard: true,
+            tab: true,
+        }
+    }
+}
+
+impl Notation {
+    pub const TAB_ONLY: Notation = Notation {
+        standard: false,
+        tab: true,
+    };
+    pub const STANDARD_ONLY: Notation = Notation {
+        standard: true,
+        tab: false,
+    };
+
+    /// What a staff shows, given whether it has tab at all (a fretted instrument with
+    /// strings): `(standard notation, tab)`, at least one of them true.
+    pub fn shown(self, fretted: bool) -> (bool, bool) {
+        if !fretted {
+            return (true, false);
+        }
+        (self.standard || !self.tab, self.tab)
+    }
+}
+
+/// The drum grid's lane setup of a track (issues #317, #338).
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct DrumLanes {
+    /// The lanes, top to bottom. The groups stand in the order of their first lane.
+    pub lanes: Vec<DrumLane>,
+    /// The groups shown collapsed, each once.
+    pub collapsed: Vec<DrumGroup>,
+}
+
+impl DrumLanes {
+    /// Lanes without collapsed groups (a setup saved before issue #338).
+    pub fn of(lanes: Vec<DrumLane>) -> Self {
+        DrumLanes {
+            lanes,
+            collapsed: Vec::new(),
+        }
+    }
+}
+
+/// The group of the drum grid a sound belongs to: its drum or cymbal (issue #338).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub enum DrumGroup {
+    Crash,
+    China,
+    Splash,
+    Ride,
+    HiHat,
+    Toms,
+    Snare,
+    Kick,
+    /// Sounds without a drum or cymbal of the set.
+    Percussion,
+}
+
+impl DrumGroup {
+    /// Every group, in the order of a drum set top to bottom (#311): the default order.
+    pub const ALL: [DrumGroup; 9] = [
+        DrumGroup::Crash,
+        DrumGroup::China,
+        DrumGroup::Splash,
+        DrumGroup::Ride,
+        DrumGroup::HiHat,
+        DrumGroup::Toms,
+        DrumGroup::Snare,
+        DrumGroup::Kick,
+        DrumGroup::Percussion,
+    ];
+
+    /// The group's name in the API and the stored code (stable).
+    pub fn name(self) -> &'static str {
+        match self {
+            DrumGroup::Crash => "crash",
+            DrumGroup::China => "china",
+            DrumGroup::Splash => "splash",
+            DrumGroup::Ride => "ride",
+            DrumGroup::HiHat => "hiHat",
+            DrumGroup::Toms => "toms",
+            DrumGroup::Snare => "snare",
+            DrumGroup::Kick => "kick",
+            DrumGroup::Percussion => "percussion",
+        }
+    }
+
+    pub fn from_name(name: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|g| g.name() == name)
+    }
+
+    /// The group of a sound: by its General MIDI note, else by the drum or cymbal its name
+    /// mentions (a Guitar Pro kit has pieces on other notes, e.g. a choked crash), else
+    /// percussion.
+    pub fn of(midi: u8, name: &str) -> Self {
+        match midi {
+            35 | 36 => return DrumGroup::Kick,
+            37 | 38 | 40 => return DrumGroup::Snare,
+            41 | 43 | 45 | 47 | 48 | 50 => return DrumGroup::Toms,
+            42 | 44 | 46 => return DrumGroup::HiHat,
+            49 | 57 => return DrumGroup::Crash,
+            52 => return DrumGroup::China,
+            55 => return DrumGroup::Splash,
+            51 | 53 | 59 => return DrumGroup::Ride,
+            _ => {}
+        }
+        let name = name.to_lowercase();
+        let words: Vec<&str> = name.split(|c: char| !c.is_alphanumeric()).collect();
+        let has = |word: &str| words.contains(&word);
+        if has("china") {
+            DrumGroup::China
+        } else if has("splash") {
+            DrumGroup::Splash
+        } else if has("crash") {
+            DrumGroup::Crash
+        } else if has("ride") {
+            DrumGroup::Ride
+        } else if name.contains("hi-hat") || has("hihat") {
+            DrumGroup::HiHat
+        } else if has("tom") {
+            DrumGroup::Toms
+        } else if has("snare") || has("rimshot") {
+            DrumGroup::Snare
+        } else if has("kick") {
+            DrumGroup::Kick
+        } else {
+            DrumGroup::Percussion
+        }
+    }
+}
+
+/// A lane of the drum grid.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DrumLane {
+    /// A piece of the track's kit (an index into [`Instrument::drum_pieces`]).
+    Piece(u16),
+    /// A sound of the General MIDI kit (its note) that the track's kit doesn't have yet.
+    Sound(u8),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct Instrument {
+    pub kind: InstrumentKind,
+    /// Guitar Pro's instrument type, e.g. "electricGuitar", "drumKit". Kept for display and
+    /// round trips until we have our own instrument list.
+    pub gp_type: String,
+    /// General MIDI program (0–127).
+    pub midi_program: u8,
+    /// For drum kits: the pieces notes refer to by index ([`NotePitch::Drum`]).
+    pub drum_pieces: Vec<DrumPiece>,
+    /// The pickup the built-in guitar engine plays with; `None` leaves it to the engine
+    /// (its default for a guitar or a bass). Importers take it from Guitar Pro's sound.
+    pub pickup: Option<Pickup>,
+    /// The sound Guitar Pro's own engine (RSE) plays the track with, as the file names it.
+    pub gp_sound: GpSound,
+}
+
+/// Which pickup of an electric guitar or bass sounds. The single coils are a
+/// Stratocaster-style set with its five-way switch: three single coils and the two
+/// in-between settings, which sound two neighbouring pickups in parallel.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum Pickup {
+    BridgeHumbucker,
+    NeckHumbucker,
+    BridgeSingleCoil,
+    /// Bridge and middle single coil together.
+    BridgeMiddle,
+    MiddleSingleCoil,
+    /// Middle and neck single coil together.
+    NeckMiddle,
+    NeckSingleCoil,
+}
+
+impl Pickup {
+    /// Every pickup setting with its name (for tools and stored documents).
+    pub const ALL: [(&str, Pickup); 7] = [
+        ("bridge-humbucker", Pickup::BridgeHumbucker),
+        ("neck-humbucker", Pickup::NeckHumbucker),
+        ("bridge-single", Pickup::BridgeSingleCoil),
+        ("bridge-middle", Pickup::BridgeMiddle),
+        ("middle-single", Pickup::MiddleSingleCoil),
+        ("neck-middle", Pickup::NeckMiddle),
+        ("neck-single", Pickup::NeckSingleCoil),
+    ];
+}
+
+/// A track's sound in Guitar Pro's sound engine (RSE), kept as plain data: what the file
+/// names, not what it means to us. The guitar's pickup ([`Instrument::pickup`]) and the amp
+/// (whether the sound is distorted, which amp it uses) are derived from it. Empty strings
+/// and lists where the file has nothing (MIDI-only tracks, files without RSE).
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct GpSound {
+    /// The sampled instrument (sound bank patch), e.g. "Strat-Guitar", "Classic-Guitar",
+    /// "Sting-Bass", "D-Steel". Guitar Pro 6 and later.
+    pub soundbank: String,
+    /// The sound's name: the preset in Guitar Pro 7 and 8 (e.g. "Acoustic Guitar (Steel)"),
+    /// the effect chain in Guitar Pro 6, the effect preset in Guitar Pro 5 (e.g. "British
+    /// Vintage - Screamer Overdrive").
+    pub name: String,
+    /// Where the sound sits in Guitar Pro's sound library: a path in Guitar Pro 7 and 8
+    /// (e.g. "Stringed/Electric Guitars/Distortion Guitar"), the effect preset's category in
+    /// Guitar Pro 5 (e.g. "Amp Tones").
+    pub category: String,
+    /// The pickup selector as Guitar Pro stores it, counted from the neck: 0–4 on a
+    /// guitar with three pickups (neck, neck + middle, middle, middle + bridge, bridge),
+    /// 0–2 on one with two (neck, both, bridge). `None` if the file doesn't say.
+    pub pickup_setting: Option<u8>,
+    /// The effect chain in signal order, as Guitar Pro's effect ids, e.g.
+    /// "E03_OverdriveScreamer", "A06_StackBritishStack", "E30_EqGEq". The first letter is the
+    /// kind: E stomp box, A amp, M studio rack effect. Parameters are not kept.
+    pub effects: Vec<String>,
+    /// The track's mixer fader at the start, in Guitar Pro's scale: 0.0–1.0 (about 0.8 is
+    /// where a new track starts). `None` if the file doesn't say.
+    pub mixer_volume: Option<f32>,
+    /// The track's pan at the start: -1.0 (left) to 1.0 (right). `None` if the file doesn't
+    /// say.
+    pub mixer_pan: Option<f32>,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum InstrumentKind {
+    /// Guitar, bass, …: notes are string + fret; pitch comes from tuning and capo.
+    Fretted,
+    /// Notes are drum pieces.
+    Drums,
+    /// Keyboards, synths, voices, …: notes are pitches.
+    Pitched,
+}
+
+/// One playable sound of a drum kit, e.g. "Snare (side stick)".
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DrumPiece {
+    pub name: String,
+    /// Line or space on the five-line staff (Guitar Pro's numbering).
+    pub staff_line: i8,
+    /// General MIDI percussion note it plays.
+    pub midi_note: u8,
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_sound_belongs_to_its_drum_or_cymbal() {
+        assert_eq!(DrumGroup::of(35, "Kick (hit)"), DrumGroup::Kick);
+        assert_eq!(DrumGroup::of(53, "Ride (bell)"), DrumGroup::Ride);
+        assert_eq!(DrumGroup::of(39, "Hand Clap (hit)"), DrumGroup::Percussion);
+        // Guitar Pro pieces on notes outside the General MIDI kit, by their names.
+        assert_eq!(DrumGroup::of(93, "Ride (choke)"), DrumGroup::Ride);
+        assert_eq!(DrumGroup::of(94, "Crash medium (choke)"), DrumGroup::Crash);
+        assert_eq!(DrumGroup::of(91, "Snare (rim shot)"), DrumGroup::Snare);
+        assert_eq!(DrumGroup::of(92, "Hi-Hat (half)"), DrumGroup::HiHat);
+        assert_eq!(DrumGroup::of(95, "Splash (choke)"), DrumGroup::Splash);
+        assert_eq!(DrumGroup::of(96, "China (choke)"), DrumGroup::China);
+        assert_eq!(DrumGroup::of(97, "Cymbal"), DrumGroup::Percussion);
+        for group in DrumGroup::ALL {
+            assert_eq!(DrumGroup::from_name(group.name()), Some(group));
+        }
+    }
+}

@@ -223,7 +223,7 @@ pub fn run(args: KitArgs) -> Result<()> {
         .collect();
     let pk = peak(&run.left).max(peak(&run.right));
     let loud = if rate == 48_000 {
-        format!(", {:.1} LUFS", crate::loudness(&mono[..frames]))
+        format!(", {:.1} LUFS", crate::report::loudness(&mono[..frames]))
     } else {
         String::new()
     };
@@ -267,7 +267,7 @@ pub fn run(args: KitArgs) -> Result<()> {
             seconds,
             db(peak(&run.left).max(peak(&run.right)))
         );
-        crate::write_wav(path, &interleaved, rate)?;
+        crate::report::write_wav(path, &interleaved, rate)?;
         println!("wrote {}", path.display());
     }
     if let Some(path) = &args.wav {
@@ -277,7 +277,7 @@ pub fn run(args: KitArgs) -> Result<()> {
             .zip(&run.right)
             .flat_map(|(l, r)| [*l, *r])
             .collect();
-        crate::write_wav(path, &interleaved, rate)?;
+        crate::report::write_wav(path, &interleaved, rate)?;
         println!("wrote {}", path.display());
     }
     Ok(())
