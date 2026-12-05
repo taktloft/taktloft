@@ -190,9 +190,12 @@ fn copy(app: &Arc<App>, request: &Request) -> Answer {
     Ok(Reply::JsonText(json))
 }
 
-/// What the editor needs to know about the engine, as JSON.
+/// What the editor needs to know about the engine. A value, not JSON text: the UI takes the
+/// answer as it comes (#431).
 fn editor_info(_: &Arc<App>, _: &Request) -> Answer {
-    Ok(Reply::JsonText(engine::editor_info()))
+    serde_json::from_str(&engine::editor_info())
+        .map(Reply::Value)
+        .map_err(|e| Failure::Invalid(e.to_string()))
 }
 
 /// The song's lyrics per track, bar and line, for the search (`Engine::lyrics_text`).

@@ -32,9 +32,11 @@ const ALT = 1;
 const CTRL = 2;
 const SHIFT = 8;
 
-/** One key press as a layout produces it. */
-async function press(key, code, modifiers = 0, keyCode = 0) {
+/** One key press as a layout produces it. `at` (seconds since the epoch) is the key event's
+ * time stamp; without it the browser stamps the event when it gets it. */
+async function press(key, code, modifiers = 0, keyCode = 0, at = undefined) {
   const base = { key, code, modifiers, windowsVirtualKeyCode: keyCode };
+  if (at !== undefined) base.timestamp = at;
   await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", ...base });
   await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", ...base });
   // Let the edit (if any) reach the engine and come back.
@@ -92,9 +94,13 @@ const original = target.fret;
 const zoom = (await state()).zoom;
 await check("cursor on a note", async () => {}, { fret: original });
 await check("digit 7 (top row)", () => press("7", "Digit7", 0, 55), { fret: 7 });
+// Two digits make one fret when their key events are less than DIGIT_WINDOW_MS (600 ms) apart.
+// The events carry their own time stamps, 50 ms apart: each press waits for the engine, so on
+// a busy machine the real gap between two sends can be longer than the window (#429).
 await check("1 then 2 quickly = 12", async () => {
-  await press("1", "Digit1", 0, 49);
-  await press("2", "Digit2", 0, 50);
+  const at = Date.now() / 1000;
+  await press("1", "Digit1", 0, 49, at);
+  await press("2", "Digit2", 0, 50, at + 0.05);
 }, { fret: 12 });
 await check("QWERTZ Ctrl+Z (physical KeyY) undoes 12 → 1", () => press("z", "KeyY", CTRL, 90), { fret: 1 });
 await check("QWERTZ Ctrl+Z again → 7", () => press("z", "KeyY", CTRL, 90), { fret: 7 });

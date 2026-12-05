@@ -68,6 +68,17 @@ fn every_command_has_one_name() {
     );
 }
 
+/// The UI reads the answer as it comes, so over IPC it must be the value, not its text: as
+/// text, the desktop app knew no highest fret and two digits never made one fret (#431).
+#[test]
+fn editor_info_answers_with_a_value() {
+    let Ok(Reply::Value(info)) = run(&app("editor-info", false), "editor_info", json!({})) else {
+        panic!("editor_info is a value");
+    };
+    assert!(info["maxFret"].as_u64().is_some_and(|fret| fret >= 12));
+    assert!(info["ghostRest"]["rests"].is_array());
+}
+
 #[test]
 fn arguments_come_as_ipc_values_or_as_query_text() {
     let app = app("args", true);

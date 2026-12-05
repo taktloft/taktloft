@@ -23,7 +23,8 @@ function check(what, ok, detail) {
 }
 
 const errors = [];
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
+// The checks read English labels, whatever the system's language (#413).
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, locale: "en-US" });
 const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(e.message));
 
