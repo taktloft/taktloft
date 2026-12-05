@@ -221,7 +221,7 @@ impl Builder<'_, '_> {
             && right - right_width < left_end + 0.4
             && lanes.direction_rows > 1
         {
-            baseline - crate::DIRECTION_ROW
+            baseline - crate::lanes::DIRECTION_ROW
         } else {
             baseline
         };

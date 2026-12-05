@@ -1,0 +1,87 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Hit-testing and cursor data of a column.
+
+use super::*;
+
+impl<'a> Builder<'a, '_> {
+    /// Hit-testing and cursor data: bars, beats and notes of the column.
+    pub(super) fn targets(&self, x: &[f32]) -> (Vec<BarTarget>, Vec<BeatTarget>, Vec<NoteTarget>) {
+        let layout = self.cx.layout;
+        let bars = self
+            .bars
+            .iter()
+            .map(|bar| BarTarget {
+                staff: bar.model as u16,
+                bar: bar.id,
+                local: bar.local,
+                full: bar_full(bar),
+            })
+            .collect();
+        let mut beats = Vec::with_capacity(self.slots.len());
+        let mut notes = Vec::new();
+        // Shapes of each slot (one or two drawn staves).
+        let mut shapes_of: Vec<Vec<usize>> = vec![Vec::new(); self.slots.len()];
+        for (s, shape) in self.shapes.iter().enumerate() {
+            shapes_of[shape.slot].push(s);
+        }
+        for (slot_index, slot) in self.slots.iter().enumerate() {
+            let center = x[slot.event];
+            let mut x0 = center;
+            let mut x1 = center;
+            let mut standard_heads = 0..0;
+            let mut standard_top = 0.0;
+            let mut tab_staff = None;
+            for &s in &shapes_of[slot_index] {
+                let shape = &self.shapes[s];
+                x0 = x0.min(center + shape.left);
+                x1 = x1.max(center + shape.right);
+                let staff = layout.staves[shape.staff];
+                match staff.kind {
+                    StaffKind::Tab => tab_staff = Some(staff),
+                    _ => {
+                        standard_heads = shape.heads.clone();
+                        standard_top = staff.top;
+                    }
+                }
+            }
+            let first_note = notes.len() as u32;
+            for (n, note) in slot.beat.notes.iter().enumerate() {
+                let y_standard = self.heads[standard_heads.clone()]
+                    .iter()
+                    .find(|h| usize::from(h.note) == n)
+                    .map_or(f32::NAN, |h| standard_top + h.position as f32 * 0.5);
+                let (string, fret, y_tab) = match (note.pitch, tab_staff) {
+                    (NotePitch::Fretted { string, fret }, Some(staff)) => {
+                        let lines = i32::from(staff.lines);
+                        let line = lines - 1 - i32::from(string).min(lines - 1);
+                        (string, fret, staff.top + line as f32 * staff.line_spacing)
+                    }
+                    (NotePitch::Fretted { string, fret }, None) => (string, fret, f32::NAN),
+                    _ => (255, 255, f32::NAN),
+                };
+                notes.push(NoteTarget {
+                    note: note.id,
+                    string,
+                    fret,
+                    y_standard,
+                    y_tab,
+                });
+            }
+            beats.push(BeatTarget {
+                beat: slot.beat.id,
+                staff: slot.model as u16,
+                voice: slot.voice,
+                rest: slot.beat.is_rest(),
+                bar: slot.bar as u16,
+                x: center,
+                x0,
+                x1,
+                first_note,
+                note_count: slot.beat.notes.len() as u16,
+            });
+        }
+        (bars, beats, notes)
+    }
+}

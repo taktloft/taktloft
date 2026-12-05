@@ -1,0 +1,121 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Bar lines and the braces of the grand staves.
+
+use super::*;
+
+impl<'a> Builder<'a, '_> {
+    pub(super) fn draw_bar_lines(&mut self, x: &[f32], width: f32, header: &Header) {
+        let layout = self.cx.layout;
+        let score = self.cx.score;
+        let master = &score.master_bars[self.index];
+        let last_column = self.index + 1 == score.master_bars.len();
+        // A local bar running across the master bar line: no line there on this staff.
+        let crosses: Vec<bool> = layout
+            .staves
+            .iter()
+            .map(|staff| {
+                let model = usize::from(staff.model);
+                self.bars
+                    .iter()
+                    .any(|b| b.model == model && b.local && b.start < self.t1 && b.end > self.t1)
+            })
+            .collect();
+        for (k, staff) in layout.staves.iter().enumerate() {
+            let model = usize::from(staff.model);
+            let overfull = self.bars.iter().any(|b| b.model == model && b.overfull);
+            let role = if overfull {
+                color::ERROR
+            } else {
+                color::BAR_LINE
+            };
+            let top = staff.top;
+            // A grand staff's bar lines go on to the next staff (issue #142), unless only
+            // one of them has a line here.
+            let bottom = if crosses.get(k + 1) == Some(&crosses[k]) {
+                layout.bar_line_bottom(k)
+            } else {
+                staff.bottom()
+            };
+            if self.index == 0 && !(master.repeat_start && header.repeat_x == Some(0.0)) {
+                self.display
+                    .line(THIN_BAR / 2.0, top, THIN_BAR / 2.0, bottom, THIN_BAR, role);
+            }
+            if !crosses[k] {
+                if master.repeat_end.is_some() {
+                    self.draw_repeat_end(staff, bottom, width, role);
+                } else if self.next_starts_repeat() {
+                    // The next column's start repeat sign is the bar line.
+                } else if last_column {
+                    let thick = width - THICK_BAR / 2.0;
+                    let thin = width - THICK_BAR - 0.4 - THIN_BAR / 2.0;
+                    self.display.line(thin, top, thin, bottom, THIN_BAR, role);
+                    self.display
+                        .line(thick, top, thick, bottom, THICK_BAR, role);
+                } else if master.double_bar {
+                    let second = width - THIN_BAR / 2.0;
+                    let first = second - 0.4 - THIN_BAR;
+                    self.display.line(first, top, first, bottom, THIN_BAR, role);
+                    self.display
+                        .line(second, top, second, bottom, THIN_BAR, role);
+                } else {
+                    let line = width - THIN_BAR / 2.0;
+                    self.display.line(line, top, line, bottom, THIN_BAR, role);
+                }
+            }
+        }
+        if self.index == 0 {
+            self.draw_braces();
+        }
+
+        // Bar lines of meter regions inside the column, with their time signatures.
+        let local: Vec<(usize, Rational, TimeSignature, bool)> = self
+            .bars
+            .iter()
+            .filter(|b| b.local && b.start > self.t0 && b.start < self.t1)
+            .map(|b| (b.model, b.start, b.time_signature, b.show_time_signature))
+            .collect();
+        for (model, start, time_signature, show) in local {
+            let event = self
+                .events
+                .binary_search(&(start, EVENT_BAR_LINE))
+                .expect("local bar lines are events");
+            for staff_index in self.drawn_staves(model).collect::<Vec<_>>() {
+                let staff = layout.staves[staff_index];
+                let line = x[event];
+                self.display.line(
+                    line,
+                    staff.top,
+                    line,
+                    staff.bottom(),
+                    THIN_BAR,
+                    color::REGION_BAR_LINE,
+                );
+                if show {
+                    let digits_width = time_signature_width(time_signature, MUSIC);
+                    self.draw_time_signature(
+                        &staff,
+                        time_signature,
+                        line + 0.6 + digits_width / 2.0,
+                    );
+                }
+            }
+        }
+    }
+
+    /// The braces of the grand staves, left of the system's opening bar line (in the margin:
+    /// x < 0), at the start of every system.
+    pub(super) fn draw_braces(&mut self) {
+        for &(first, last) in self.cx.layout.braces() {
+            let staves = &self.cx.layout.staves;
+            curves::brace(
+                &mut self.display,
+                -BRACE_GAP,
+                staves[first].top,
+                staves[last].bottom(),
+                color::INK,
+            );
+        }
+    }
+}

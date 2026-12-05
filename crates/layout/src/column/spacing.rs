@@ -1,0 +1,152 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Phase 3, part 1: the header and x for every event.
+
+use super::*;
+
+impl<'a> Builder<'a, '_> {
+    /// What the column shows after its left bar line, and how wide that is.
+    pub(super) fn header(&self) -> Header {
+        let score = self.cx.score;
+        let master = &score.master_bars[self.index];
+        let previous = self.index.checked_sub(1).map(|i| &score.master_bars[i]);
+        let show_clef = self.index == 0;
+        let key = match previous {
+            None if master.key_signature.accidentals != 0 => Some(master.key_signature),
+            Some(p) if p.key_signature != master.key_signature => Some(master.key_signature),
+            _ => None,
+        };
+        let time = match previous {
+            Some(p) if p.time_signature == master.time_signature => None,
+            _ => Some(master.time_signature),
+        };
+        let clef_width = if show_clef { CLEF_WIDTH } else { 0.0 };
+        let key_width = key.map_or(0.0, key_signature_width);
+        // Room for the master time signature, and for the time signature of a meter region's
+        // local bar that starts with this column.
+        let local_width = self
+            .bars
+            .iter()
+            .filter(|b| b.local && b.start == self.t0 && b.show_time_signature)
+            .map(|b| time_signature_width(b.time_signature, MUSIC) + 1.0)
+            .fold(0.0, f32::max);
+        let time_width = time
+            .map_or(0.0, |t| time_signature_width(t, MUSIC) + 1.0)
+            .max(local_width);
+        // A start repeat sign comes after clef, key and time signature at the start of the
+        // song, and right at the bar line elsewhere.
+        let repeat_width = self.repeat_start_width();
+        let (clef_x, repeat_x) = if self.index == 0 {
+            (0.8, 0.8 + clef_width + key_width + time_width)
+        } else {
+            (repeat_width + 0.3, 0.0)
+        };
+        let key_x = clef_x + clef_width;
+        let time_x = key_x + key_width;
+        let width = if self.index == 0 {
+            repeat_x + repeat_width
+        } else if key_width + time_width > 0.0 {
+            time_x + time_width
+        } else {
+            repeat_width
+        };
+        Header {
+            clef_x,
+            key_x,
+            time_x,
+            repeat_x: (repeat_width > 0.0).then_some(repeat_x),
+            width,
+            show_clef,
+            key,
+            time,
+        }
+    }
+
+    /// Phase 3, part 1: x of every event.
+    pub(super) fn space(&self, header: &Header) -> Vec<f32> {
+        let staves = self.cx.layout.staves.len();
+        let events = self.events.len();
+        // Per drawn staff and event: how far its shapes reach left and right; NaN = nothing.
+        let mut lefts = vec![f32::NAN; staves * events];
+        let mut rights = vec![f32::NAN; staves * events];
+        for shape in &self.shapes {
+            let cell = shape.staff * events + self.slots[shape.slot].event;
+            lefts[cell] = max_or(lefts[cell], -shape.left);
+            rights[cell] = max_or(rights[cell], shape.right);
+        }
+        // A chord written above a beat keeps its neighbours at a distance.
+        for (drawn, event, half) in self.chord_reaches() {
+            let cell = drawn * events + event;
+            lefts[cell] = max_or(lefts[cell], half);
+            rights[cell] = max_or(rights[cell], half);
+        }
+        // The syllables under the beats of a staff keep their neighbours at a distance.
+        // So do the dynamics under them.
+        for (drawn, event, half) in self.dynamic_reaches() {
+            let cell = drawn * events + event;
+            lefts[cell] = max_or(lefts[cell], half);
+            rights[cell] = max_or(rights[cell], half);
+        }
+        for (drawn, event, half) in self.lyric_reaches() {
+            let cell = drawn * events + event;
+            lefts[cell] = max_or(lefts[cell], half);
+            rights[cell] = max_or(rights[cell], half);
+        }
+        for bar in &self.bars {
+            if !(bar.local && bar.start > self.t0 && bar.start < self.t1) {
+                continue;
+            }
+            let event = self
+                .events
+                .binary_search(&(bar.start, EVENT_BAR_LINE))
+                .expect("local bar lines are events");
+            let time_width = if bar.show_time_signature {
+                time_signature_width(bar.time_signature, MUSIC) + 0.6
+            } else {
+                0.0
+            };
+            for staff in self.drawn_staves(bar.model) {
+                let cell = staff * events + event;
+                lefts[cell] = max_or(lefts[cell], 0.6);
+                rights[cell] = max_or(rights[cell], THIN_BAR + time_width + 0.6);
+            }
+        }
+
+        let pad_end = PAD_RIGHT
+            + if self.cx.score.master_bars[self.index].repeat_end.is_some() {
+                form::REPEAT_END_EXTRA
+            } else {
+                0.0
+            };
+        let mut x = Vec::with_capacity(events);
+        let mut last_right = vec![header.width; staves];
+        for (e, &(time, kind)) in self.events.iter().enumerate() {
+            let mut position = match e {
+                0 => header.width + PAD_LEFT,
+                _ => x[e - 1] + ideal_space(time - self.events[e - 1].0),
+            };
+            for (staff, &right) in last_right.iter().enumerate() {
+                let left = lefts[staff * events + e];
+                if !left.is_nan() {
+                    position = position.max(right + GAP + left);
+                }
+                if kind == EVENT_END {
+                    position = position.max(right + pad_end);
+                }
+            }
+            if kind == EVENT_END {
+                position = position.max(header.width + self.marks_width());
+                position = position.max(self.tempo_end(&x));
+            }
+            x.push(position);
+            for (staff, right) in last_right.iter_mut().enumerate() {
+                let reach = rights[staff * events + e];
+                if !reach.is_nan() {
+                    *right = position + reach;
+                }
+            }
+        }
+        x
+    }
+}
