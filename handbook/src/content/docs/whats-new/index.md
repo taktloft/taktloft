@@ -8,6 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Two-digit frets in the desktop app**: typing <kbd>1</kbd> and <kbd>2</kbd> in quick
+  succession writes fret 12 again, not 2. The ghost rest at the end of a bar that isn't full is
+  drawn there too.
+
 - **Taktloft starts even when the graphics driver lets it down**: on Linux it starts again by
   itself with software rendering when the driver offers no WebGL2 (often in a virtual machine
   with 3D acceleration on), and if even that fails, the start page, the mixer and the rest still
