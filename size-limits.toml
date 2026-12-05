@@ -34,4 +34,3 @@ paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "han
 "ui/src/widgets/edit-sections.tsx" = 54360
 "ui/src/main.ts" = 54941
 "ui/src/bridge/transport.ts" = 55657
-"ui/src/view.ts" = 93882

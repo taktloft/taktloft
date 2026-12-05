@@ -24,7 +24,7 @@ export const LAYERS = [
   },
   { name: "widgets", paths: ["widgets/"], below: ["shell", "core", "bridge", "base"] }, // parts several panels use
   { name: "shell", paths: ["shell/"], below: ["core", "bridge", "base"] }, // the dock, pop-outs, rail; panels know only shell/registry.ts
-  { name: "core", paths: ["app/"], flat: true, below: ["bridge", "base"] }, // app store, editor, view, renderer, ...
+  { name: "core", paths: ["app/", "view/"], flat: true, below: ["bridge", "base"] }, // app store, editor, view (and its parts in view/), renderer, ...
   { name: "bridge", paths: ["bridge/"], below: ["base"] }, // the engine's side: transport, protocol, api
   { name: "base", paths: ["i18n.ts", "paraglide/"], below: [] },
 ];

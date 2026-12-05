@@ -1,0 +1,368 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The cursor: hit-testing, moving it and scrolling it into view.
+
+import {
+  type Bar,
+  type Beat,
+  type ColumnData,
+  type Id,
+  type Note,
+  sameId,
+  StaffKind,
+} from "../bridge/protocol";
+import type { Cursor, Hit, SelectionState } from "./types";
+import { PAGE_MARGIN } from "./constants";
+import { ViewSelection } from "./selection";
+
+export abstract class ViewCursor extends ViewSelection {
+  /** What is under a point of the canvas (CSS pixels), or null. */
+  hit(cssX: number, cssY: number): Hit | null {
+    const system = this.system;
+    if (!system) return null;
+    let x = this.x + cssX / this.scale;
+    let y = this.y + cssY / this.scale;
+    let columnIndex: number;
+    if (this.isPage) {
+      const k = Math.floor((y - PAGE_MARGIN) / this.pitch);
+      if (k < 0 || k >= this.systems.length) return null;
+      y -= this.systemTop(k);
+      x -= PAGE_MARGIN;
+      // The column whose left edge is the last one before x (the first column takes the start).
+      const info = this.systems[k];
+      columnIndex = info.first;
+      while (columnIndex + 1 < info.end && this.offsets[columnIndex + 1] <= x) columnIndex++;
+    } else {
+      columnIndex = this.columnAt(x);
+    }
+    const drawn = system.staves.findIndex((s) => y >= s.top - 3 && y <= s.top + (s.lines - 1) * s.lineSpacing + 3);
+    if (drawn < 0) return null;
+    const staff = system.staves[drawn];
+    const column = this.columns.get(columnIndex);
+    if (!column) return null;
+    const local = x - this.offsets[columnIndex];
+    if (!this.barOf(column, staff.model)) return null;
+    const halfSpace = Math.round((y - staff.top) / (staff.lineSpacing / 2));
+    const preferred = this.cursor?.voice ?? 0;
+    const model = system.modelStaves[staff.model];
+    // The string an end slot gets: on a tab staff the clicked line (#306); on the standard
+    // staff of a fretted instrument the cursor's string, if the staff has it; else none.
+    const tabString = (): number => {
+      const line = Math.round((y - staff.top) / staff.lineSpacing);
+      return Math.max(0, Math.min(staff.lines - 1, staff.lines - 1 - line));
+    };
+    const slotString = (): number => {
+      if (staff.kind === StaffKind.Tab) return tabString();
+      if (model.instrument !== 0) return 255;
+      const current = this.cursor?.string ?? 255;
+      return current < model.strings ? current : 0;
+    };
+    // The nearest beat of the staff in the column, whichever of its bars it is in: a staff
+    // with its own meter can have several bars in one column.
+    let best: Beat | null = null;
+    for (const beat of column.beats) {
+      if (beat.staff !== staff.model) continue;
+      const nearer = !best || Math.abs(beat.x - local) < Math.abs(best.x - local) - 0.01;
+      const tie = best && Math.abs(Math.abs(beat.x - local) - Math.abs(best.x - local)) <= 0.01;
+      if (nearer || (tie && beat.voice === preferred && best!.voice !== preferred)) best = beat;
+    }
+    if (!best) {
+      const cursor = this.endSlot(column, staff.model, preferred, slotString());
+      return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
+    }
+    const bar = column.bars[best.bar];
+    const voiceBeats = this.beatsOf(column, staff.model, bar.id, best.voice);
+    const last = voiceBeats[voiceBeats.length - 1];
+    // Right of the last beat of the last bar: its end slot (unless the bar is full).
+    const lastBar = this.barOf(column, staff.model, true);
+    if (lastBar && sameId(lastBar.id, bar.id) && local > last.x1 + 0.5 && !(bar.full & (1 << best.voice))) {
+      const cursor = this.endSlot(column, staff.model, best.voice, slotString(), true);
+      return cursor ? { cursor, note: null, drawn, halfSpace, local } : null;
+    }
+    let string = 0;
+    let note: Note | null = null;
+    const notes = this.notesOfBeat(column, best);
+    if (staff.kind === StaffKind.Tab) {
+      string = tabString();
+      note = notes.find((n) => n.string === string && Math.abs(n.yTab - y) < 0.9) ?? null;
+    } else if (model.instrument === 1) {
+      // Drums: the note nearest to the pointer, by its height on the staff.
+      string = notes.length > 0 ? 0 : 255;
+      let nearest = Infinity;
+      notes.forEach((n, k) => {
+        const distance = Math.abs(n.yStandard - y);
+        if (distance < nearest) {
+          nearest = distance;
+          string = k;
+          note = distance < 0.9 ? n : null;
+        }
+      });
+    } else if (model.instrument === 0) {
+      // Standard notation of a fretted instrument: the nearest note's string.
+      let nearest = Infinity;
+      for (const n of notes) {
+        const distance = Math.abs(n.yStandard - y);
+        if (n.string !== 255 && distance < nearest) {
+          nearest = distance;
+          string = n.string;
+          note = distance < 0.9 ? n : null;
+        }
+      }
+    }
+    return { cursor: this.cursorOn(column, best, string), note, drawn, halfSpace, local };
+  }
+
+  /** Puts the cursor on whatever is under a point of the canvas (CSS pixels). */
+  click(cssX: number, cssY: number): Hit | null {
+    const hit = this.hit(cssX, cssY);
+    if (hit) this.setCursor(hit.cursor);
+    this.requestDraw();
+    return hit;
+  }
+
+  setCursor(cursor: Cursor): void {
+    this.cursor = cursor;
+    this.lastDigit = null;
+    this.notifyTarget();
+  }
+
+  /** Moves the cursor like the arrow keys do; `bar`: by bars. Beyond the last beat of a bar
+   * that isn't full comes the end slot, where typing adds a beat. */
+  move(dx: number, dy: number, bar: boolean): void {
+    const system = this.system;
+    const cursor = this.cursor;
+    if (!system || !cursor) return;
+    const column = this.columns.get(cursor.column);
+    if (!column) return;
+    const model = system.modelStaves[cursor.staff];
+    const found = this.cursorBeat();
+    if (dy !== 0) {
+      let moved = false;
+      if (model.tab >= 0) {
+        const strings = system.staves[model.tab].lines;
+        const string = (cursor.string === 255 ? 0 : cursor.string) - dy; // up = higher string
+        if (string >= 0 && string < strings) {
+          this.cursor = { ...cursor, string };
+          moved = true;
+        }
+      } else if (model.instrument === 1 && found) {
+        const count = found.beat.noteCount;
+        const string = cursor.string === 255 ? (dy > 0 ? -1 : count) : cursor.string;
+        if (string + dy >= 0 && string + dy < count) {
+          this.cursor = { ...cursor, string: string + dy };
+          moved = true;
+        }
+      }
+      if (!moved) this.moveToStaff(cursor.staff + dy, this.cursorX(column, cursor), column, dy);
+    } else if (bar) {
+      this.moveByBar(dx);
+    } else {
+      // The beats of the voice in this column, across its bars: a staff with its own meter
+      // can have several bars here.
+      const beats = this.voiceBeats(column, cursor.staff, cursor.voice);
+      const rows = column.bars.filter((b) => b.staff === cursor.staff);
+      let at: number;
+      if (cursor.beat) {
+        at = Math.max(0, beats.findIndex((b) => sameId(b.beat.id, cursor.beat!)));
+      } else {
+        // The end slot comes after the beats of its bar and the bars before it.
+        const upTo = cursor.bar ? rows.findIndex((b) => sameId(b.id, cursor.bar)) : -1;
+        const before = new Set(rows.slice(0, upTo < 0 ? rows.length : upTo + 1).map((b) => b.id.join(",")));
+        at = beats.filter((b) => before.has(b.bar.join(","))).length;
+      }
+      const target = at + dx;
+      const row = (cursor.bar && rows.find((b) => sameId(b.id, cursor.bar))) || null;
+      const leavesBar = dx > 0 && cursor.beat !== null && (target >= beats.length || !cursor.bar || !sameId(beats[target].bar, cursor.bar));
+      if (leavesBar && row && !(row.full & (1 << cursor.voice))) {
+        this.cursor = { ...cursor, beat: null };
+      } else if (target >= 0 && target < beats.length) {
+        this.cursor = this.cursorOn(column, beats[target].beat, cursor.string);
+      } else if (target === beats.length && dx > 0 && cursor.beat) {
+        this.moveToColumn(cursor.column + 1, "first");
+      } else {
+        this.moveToColumn(cursor.column + dx, dx > 0 ? "first" : "last");
+      }
+    }
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** The cursor to the first or last beat of its voice in another bar, or its end slot if
+   * the bar has none (or the first beat of the next bar from a full one). */
+  private moveToColumn(index: number, which: "first" | "last"): void {
+    const cursor = this.cursor;
+    const column = this.columns.get(index);
+    if (!cursor || !column) return;
+    const beats = this.voiceBeats(column, cursor.staff, cursor.voice);
+    const found = which === "first" ? beats[0] : beats[beats.length - 1];
+    if (found) this.cursor = this.cursorOn(column, found.beat, cursor.string);
+    else {
+      const slot = this.endSlot(column, cursor.staff, cursor.voice, cursor.string, which === "last");
+      if (slot) this.cursor = slot;
+    }
+  }
+
+  /** Ctrl+Left and Ctrl+Right: to the first beat (or the end slot) of the next or previous
+   * bar of the cursor's staff. With meter regions a column can hold several bars, and a bar
+   * can run through several columns. */
+  private moveByBar(dx: number): void {
+    const cursor = this.cursor;
+    if (!cursor) return;
+    const bars = (i: number): Bar[] => this.columns.get(i)?.bars.filter((b) => b.staff === cursor.staff) ?? [];
+    let found: { column: number; bar: Bar } | null = null;
+    let i = cursor.column;
+    // Where the cursor's bar is among the bars of its column; the search starts beside it.
+    let k = cursor.bar ? bars(i).findIndex((b) => sameId(b.id, cursor.bar)) : -1;
+    // A cursor that names no bar of its column: go by columns.
+    if (k < 0) return this.moveToColumn(cursor.column + dx, "first");
+    for (let n = 0; n < 1000 && !found; n++) {
+      const list = bars(i);
+      for (let j = k + dx; j >= 0 && j < list.length; j += dx) {
+        if (!sameId(list[j].id, cursor.bar)) {
+          found = { column: i, bar: list[j] };
+          break;
+        }
+      }
+      if (found) break;
+      i += dx;
+      if (!this.columns.has(i)) return;
+      k = dx > 0 ? -1 : bars(i).length;
+    }
+    if (!found) return;
+    // The bar's first column: it may have started before.
+    let column = found.column;
+    while (dx < 0 && bars(column - 1).some((b) => sameId(b.id, found!.bar.id))) column--;
+    const data = this.columns.get(column);
+    if (!data) return;
+    const first = this.beatsOf(data, cursor.staff, found.bar.id, cursor.voice)[0];
+    this.cursor = first
+      ? this.cursorOn(data, first, cursor.string)
+      : { staff: cursor.staff, column, bar: found.bar.id, voice: cursor.voice, beat: null, string: cursor.string };
+  }
+
+  /** Home and End: the first beat or the end slot of the bar; with `song`, of the whole song. */
+  moveToEdge(end: boolean, song: boolean): void {
+    const cursor = this.cursor;
+    if (!cursor) return;
+    if (song) {
+      const count = this.system?.masterBars.length ?? 1;
+      const index = end ? count - 1 : 0;
+      if (!this.columns.has(index)) return;
+      if (end) {
+        const slot = this.endSlot(this.columns.get(index)!, cursor.staff, cursor.voice, cursor.string);
+        if (slot) this.cursor = slot;
+      } else {
+        this.moveToColumn(index, "first");
+      }
+    } else if (end) {
+      this.cursor = { ...cursor, beat: null };
+    } else {
+      this.moveToColumn(cursor.column, "first");
+    }
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Puts the cursor on beat `beat` of its staff and voice in column `index`: else on the
+   * first beat of that voice there, or its end slot. Without a cursor: the first staff. */
+  placeCursor(index: number, beat: Id | null): void {
+    const column = this.columns.get(index);
+    if (!column) return;
+    const staff = this.cursor?.staff ?? 0;
+    const voice = this.cursor?.voice ?? 0;
+    // Without a cursor: the top string, as after a click there.
+    const strings = this.system?.modelStaves[staff]?.strings ?? 1;
+    const string = this.cursor?.string ?? Math.max(strings - 1, 0);
+    const found = beat ? column.beats.find((b) => b.staff === staff && sameId(b.id, beat)) : undefined;
+    const target = found ?? this.voiceBeats(column, staff, voice)[0]?.beat;
+    const next = target ? this.cursorOn(column, target, string) : this.endSlot(column, staff, voice, string);
+    if (!next) return;
+    this.cursor = next;
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Puts back a cursor and a selection taken earlier (where a play started). */
+  restorePlace(cursor: Cursor | null, selection: SelectionState | null): void {
+    this.cursor = cursor ? this.refind(cursor) : null;
+    this.selection = selection;
+    this.lastDigit = null;
+    this.scrollToCursor();
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  /** Edits another voice: the cursor goes to that voice's beat nearest in x, else its end slot. */
+  setVoice(voice: number): void {
+    const cursor = this.cursor;
+    const column = cursor && this.columns.get(cursor.column);
+    if (!cursor || !column || cursor.voice === voice) return;
+    const x = this.cursorX(column, cursor);
+    let best: Beat | null = null;
+    for (const beat of this.beatsOf(column, cursor.staff, cursor.bar, voice)) {
+      if (!best || Math.abs(beat.x - x) < Math.abs(best.x - x)) best = beat;
+    }
+    const next = best ? this.cursorOn(column, best, cursor.string) : this.endSlot(column, cursor.staff, voice, cursor.string);
+    if (next) this.cursor = next;
+    this.lastDigit = null;
+    this.notifyTarget();
+    this.requestDraw();
+  }
+
+  private moveToStaff(staff: number, x: number, column: ColumnData, dy: number): void {
+    const system = this.system;
+    if (!system || staff < 0 || staff >= system.modelStaves.length) return;
+    let best: Beat | null = null;
+    const voice = this.cursor?.voice ?? 0;
+    for (const beat of column.beats) {
+      if (beat.staff !== staff) continue;
+      const better = !best || Math.abs(beat.x - x) < Math.abs(best.x - x) - 0.01;
+      if (better || (best && beat.voice === voice && best.voice !== voice && Math.abs(beat.x - x) <= Math.abs(best.x - x))) best = beat;
+    }
+    const target = system.modelStaves[staff];
+    // Coming from above, the top string; from below, the bottom one.
+    const string = target.tab >= 0 ? (dy > 0 ? system.staves[target.tab].lines - 1 : 0) : target.instrument === 1 ? 0 : 255;
+    if (best) {
+      this.cursor = this.cursorOn(column, best, string);
+    } else {
+      const slot = this.endSlot(column, staff, 0, string);
+      if (slot) this.cursor = slot;
+    }
+  }
+
+  /** Scrolls the cursor into view. A scroll this makes during playback (the cursor keys, an
+   * edit) is the user's: the view stops following the playhead. */
+  scrollToCursor(): void {
+    const [x, y] = [this.x, this.y];
+    this.scrollCursorIntoView();
+    if (this.x !== x || this.y !== y) this.userScrolled();
+  }
+
+  private scrollCursorIntoView(): void {
+    const cursor = this.cursor;
+    const column = cursor && this.columns.get(cursor.column);
+    if (!cursor || !column) return;
+    const found = { column, beat: { x: this.cursorX(column, cursor) } };
+    if (this.isPage) {
+      const top = this.columnY(found.column.index);
+      const height = this.system?.height ?? 0;
+      const visible = this.canvas.clientHeight / this.scale;
+      if (top < this.y || top + height > this.y + visible) {
+        this.y = top - Math.max(0, (visible - height) / 3);
+        this.clampScroll();
+      }
+      return;
+    }
+    const x = this.offsets[found.column.index] + found.beat.x;
+    const width = this.widthInStaffSpaces;
+    if (x < this.x + 3) this.x = x - width / 3;
+    else if (x > this.x + width - 4) this.x = x - (2 * width) / 3;
+  }
+}
