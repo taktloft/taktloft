@@ -111,7 +111,8 @@ pub fn find_bundles(paths: &[PathBuf], format: Format) -> Vec<PathBuf> {
 }
 
 /// Scans the default folders plus `extra` (folders or plugin files) for both formats.
-/// Returns the plugins found and the files that failed to load.
+/// Returns the plugins found and the files that failed to load. Scans on several threads, and
+/// [`crate::Plugin::load`], take turns bundle by bundle.
 pub fn scan(extra: &[PathBuf]) -> (Vec<PluginInfo>, Vec<(PathBuf, Error)>) {
     let mut plugins = Vec::new();
     let mut failures = Vec::new();
@@ -119,6 +120,8 @@ pub fn scan(extra: &[PathBuf]) -> (Vec<PluginInfo>, Vec<(PathBuf, Error)>) {
         let mut paths = default_paths(format);
         paths.extend_from_slice(extra);
         for bundle in find_bundles(&paths, format) {
+            // One bundle per turn, so that loading a plugin doesn't wait for the whole scan.
+            let _turn = crate::loading();
             let result = match format {
                 Format::Clap => clap::scan(&bundle),
                 Format::Vst3 => vst3::scan(&bundle),

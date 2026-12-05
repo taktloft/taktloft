@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-17
+updated: 2026-12-05
 area: plugins, rust, platforms
 ---
 
@@ -165,6 +165,22 @@ All **verified**: own measurement, devserver with the player's inserts, Linux, 2
   the first scan the restore waits for; with the list cached it is the plugins' own load time
   (tens of milliseconds for Dragonfly). **verified**: own measurement, 2026-11-17
 
+### Loading from several threads (#433, 2026-12-05)
+
+All **verified**: own measurement, Windows 11, a temporary program calling `plugins::scan` on
+several threads (34 plugins found), debug build.
+
+- One scan after another never crashed (20 runs of 5 scans). Four scans at once crashed 27 of
+  30 runs (access violation or heap corruption), VST3 bundles alone 28 of 30. Restricted to one
+  vendor's bundles, several crashed on their own (two of them in 70–85 % of 20 runs), so it isn't
+  one bad plugin.
+- With a process-wide lock per bundle: 0 crashes in 60 runs of 4 concurrent scans and 15 runs
+  of 4 × 3. Which step inside loading is unsafe (library load, `InitDll`, factory calls) was not
+  isolated.
+- Windows debugging without installed tools: a temporary vectored exception handler that
+  appends the exception code and thread name to a file named the crashing thread ("plugin
+  scan"); its Rust backtrace showed no symbols.
+
 ## Dead ends
 
 - Running the downloaded plugin binaries (`audiocheck scan --load`) and building clack's
@@ -190,3 +206,5 @@ All **verified**: own measurement, devserver with the player's inserts, Linux, 2
 - 2026-11-13: Windows results (38 plugins with editors, ASIO live chains, spikes per thread)
 - 2026-11-17: plugins as inserts in the app (host thread, scan, live changes, tail measurement)
 - 2026-11-17: saving and restoring plugin state with the song (CLAP state stream, VST3 component state)
+- 2026-12-05: concurrent loading corrupts the heap (#433); reviewed the note, other findings
+  unchanged (not rechecked)
