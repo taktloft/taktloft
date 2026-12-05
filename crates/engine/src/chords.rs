@@ -5,13 +5,11 @@
 //! add, replace and remove chords and put them on beats (`Changes::chord`, `add_chord`,
 //! `chord_from_notes`, `set_chord`, `remove_chord`; see [`crate::api`]).
 
-use document::{BeatRef, Document, Op, VoiceRef};
-use model::{Chord, ChordDiagram, Finger, Id, NotePitch, Score, Staff};
-use serde_json::{Value, json};
-
-use crate::api::{Changes, ChordJson};
+use crate::api::{Changes, ChordInfo, ChordJson};
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::{Error, MAX_FRET};
+use document::{BeatRef, Document, Op, VoiceRef};
+use model::{Chord, ChordDiagram, Finger, Id, NotePitch, Score, Staff};
 
 /// Chord names stop here.
 const MAX_NAME: usize = 40;
@@ -30,24 +28,25 @@ pub(crate) fn staff_of(score: &Score, id: Id) -> Option<&Staff> {
 
 /// The chords of a staff: `[{"id", "name", "showDiagram", "firstFret", "frets": [null|n …],
 /// "fingers": [null|1–4, 0 for the thumb …], "barres": [n …]}]`.
-pub(crate) fn chords_json(staff: &Staff) -> Value {
-    Value::Array(
-        staff
-            .chords
-            .iter()
-            .map(|chord| {
-                json!({
-                    "id": chord.id.to_string(),
-                    "name": chord.name,
-                    "showDiagram": chord.show_diagram,
-                    "firstFret": chord.diagram.first_fret.max(1),
-                    "frets": chord.diagram.frets,
-                    "fingers": chord.diagram.fingers.iter().map(|f| f.map(Finger::digit)).collect::<Vec<_>>(),
-                    "barres": chord.diagram.barres,
-                })
-            })
-            .collect(),
-    )
+pub(crate) fn chords_json(staff: &Staff) -> Vec<ChordInfo> {
+    staff
+        .chords
+        .iter()
+        .map(|chord| ChordInfo {
+            id: chord.id.to_string(),
+            name: chord.name.clone(),
+            show_diagram: chord.show_diagram,
+            first_fret: chord.diagram.first_fret.max(1),
+            frets: chord.diagram.frets.clone(),
+            fingers: chord
+                .diagram
+                .fingers
+                .iter()
+                .map(|f| f.map(Finger::digit))
+                .collect(),
+            barres: chord.diagram.barres.clone(),
+        })
+        .collect()
 }
 
 /// The chord a request describes, for a staff with `strings` strings (0: not a fretted

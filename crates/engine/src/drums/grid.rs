@@ -7,7 +7,6 @@ use std::time::Instant;
 
 use document::{Op, TrackProperty, VoiceRef};
 use model::{DrumGroup, NotePitch, articulation};
-use serde_json::{Value, json};
 use timing::Rational;
 
 use super::cells::{add_sound, clear_span, divide_beat, sound_becomes_piece, write_cell};
@@ -16,9 +15,12 @@ use super::{
     VoiceChoice, drum_staff, lane_json, quotient, step_of, triplets, velocity, voice_beats,
     voice_slots, voice_with_hit,
 };
-use crate::api::{DrumGridRequest, DrumGridSet, DrumGridWrite, dynamic_name, parse, parse_dynamic};
+use crate::api::{
+    DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, GridBar, GridBeat, GridHit, GridPiece,
+    GridSound, dynamic_name, parse, parse_dynamic,
+};
 use crate::protocol::Extras;
-use crate::{Engine, Error, micros};
+use crate::{Engine, Error, micros, to_json};
 
 impl Engine {
     /// The hits of a drum track on a grid, for the bars `first_bar` to `first_bar + bars`:
@@ -62,16 +64,18 @@ impl Engine {
             }
             let length = entry.time_signature.bar_length();
             let k = bars.len();
-            bars.push(json!({
-                "id": entry.id.to_string(),
-                "index": index,
-                "steps": quotient(length, step).unwrap_or_else(|| {
-                    (length.num() * step.den()) / (length.den() * step.num())
-                }),
-                "timeSignature": [entry.time_signature.numerator, entry.time_signature.denominator],
-                "local": entry.region.is_some(),
-                "division": triplets::divisions(entry.bar, &entry.time_signature),
-            }));
+            bars.push(GridBar {
+                id: entry.id.to_string(),
+                index,
+                steps: quotient(length, step)
+                    .unwrap_or_else(|| (length.num() * step.den()) / (length.den() * step.num())),
+                time_signature: [
+                    entry.time_signature.numerator,
+                    entry.time_signature.denominator,
+                ],
+                local: entry.region.is_some(),
+                division: triplets::divisions(entry.bar, &entry.time_signature),
+            });
             for (slot, (onset, beat)) in voice_slots(entry.bar).into_iter().flat_map(|slot| {
                 voice_beats(entry.bar, slot)
                     .into_iter()
@@ -83,13 +87,13 @@ impl Engine {
                 let steps = |at: Rational| {
                     at.num() as f64 * step.den() as f64 / (at.den() as f64 * step.num() as f64)
                 };
-                beat_list.push(json!({
-                    "bar": k,
-                    "voice": slot,
-                    "id": beat.id.to_string(),
-                    "start": steps(onset),
-                    "end": steps(onset + beat.bar_fill()),
-                }));
+                beat_list.push(GridBeat {
+                    bar: k,
+                    voice: slot,
+                    id: beat.id.to_string(),
+                    start: steps(onset),
+                    end: steps(onset + beat.bar_fill()),
+                });
                 for note in &beat.notes {
                     let NotePitch::Drum { piece } = note.pitch else {
                         continue;
@@ -98,39 +102,35 @@ impl Engine {
                         off_grid += 1;
                         continue;
                     }
-                    let mut hit = json!({
-                        "bar": k,
-                        "at": [onset.num(), onset.den()],
-                        "piece": piece,
-                        "voice": slot,
-                        "dynamic": dynamic_name(velocity(&beat, note)),
-                        "accent": note.effects.accent_flags
-                            & (articulation::ACCENT | articulation::HEAVY_ACCENT) != 0,
-                        "note": note.id.to_string(),
+                    hits.push(GridHit {
+                        bar: k,
+                        at: [onset.num(), onset.den()],
+                        step: quotient(onset, step),
+                        piece,
+                        voice: slot,
+                        dynamic: dynamic_name(velocity(&beat, note)),
+                        accent: note.effects.accent_flags
+                            & (articulation::ACCENT | articulation::HEAVY_ACCENT)
+                            != 0,
+                        note: note.id.to_string(),
                     });
-                    if let Some(at) = quotient(onset, step) {
-                        hit["step"] = json!(at);
-                    }
-                    hits.push(hit);
                 }
             }
         }
-        let pieces: Vec<Value> = track
+        let pieces: Vec<GridPiece> = track
             .instrument
             .drum_pieces
             .iter()
             .enumerate()
-            .map(|(k, p)| {
-                json!({
-                    "index": k,
-                    "name": p.name,
-                    "midi": p.midi_note,
-                    "line": p.staff_line,
-                    "group": DrumGroup::of(p.midi_note, &p.name).name(),
-                })
+            .map(|(k, p)| GridPiece {
+                index: k,
+                name: p.name.clone(),
+                midi: p.midi_note,
+                line: p.staff_line,
+                group: DrumGroup::of(p.midi_note, &p.name).name(),
             })
             .collect();
-        let more: Vec<Value> = model::drums::gm_kit()
+        let more: Vec<GridSound> = model::drums::gm_kit()
             .into_iter()
             .filter(|gm| {
                 !track
@@ -139,13 +139,11 @@ impl Engine {
                     .iter()
                     .any(|p| p.midi_note == gm.midi_note)
             })
-            .map(|p| {
-                json!({
-                    "name": p.name,
-                    "midi": p.midi_note,
-                    "line": p.staff_line,
-                    "group": DrumGroup::of(p.midi_note, &p.name).name(),
-                })
+            .map(|p| GridSound {
+                group: DrumGroup::of(p.midi_note, &p.name).name(),
+                name: p.name,
+                midi: p.midi_note,
+                line: p.staff_line,
             })
             .collect();
         let lanes = track.drum_lanes.as_ref().map(|lanes| {
@@ -161,17 +159,16 @@ impl Engine {
             .as_ref()
             .map(|lanes| lanes.collapsed.iter().map(|g| g.name()).collect())
             .unwrap_or_default();
-        Ok(json!({
-            "pieces": pieces,
-            "more": more,
-            "lanes": lanes,
-            "collapsed": collapsed,
-            "bars": bars,
-            "beats": beat_list,
-            "hits": hits,
-            "offGrid": off_grid,
-        })
-        .to_string())
+        Ok(to_json(&DrumGrid {
+            pieces,
+            more,
+            lanes,
+            collapsed,
+            bars,
+            beats: beat_list,
+            hits,
+            off_grid,
+        }))
     }
 
     /// Sets (with its velocity) or clears one hit of the grid and answers with the update.

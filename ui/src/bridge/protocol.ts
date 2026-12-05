@@ -4,27 +4,39 @@
 // Decoding the engine's binary messages (format: crates/engine/src/protocol.rs). Item arrays
 // are views into the received buffer, not copies: they go to the GPU as they are.
 
-export const FLAG_RESET = 1;
-export const FLAG_OFFSETS = 2;
-export const FLAG_CAN_UNDO = 4;
-export const FLAG_CAN_REDO = 8;
-/** Version 4: what follows the columns. */
-export const FLAG_CURSOR = 16;
-export const FLAG_SELECTION = 32;
-export const FLAG_PROBLEM = 64;
-export const FLAG_TITLE = 128;
-/** The document changed since it was last saved. */
-export const FLAG_DIRTY = 256;
+// The format's version, flags and item sizes come from the engine's own constants (#376).
+import {
+  EDIT_MARKER,
+  FLAG_CURSOR,
+  FLAG_OFFSETS,
+  FLAG_PROBLEM,
+  FLAG_RESET,
+  FLAG_SELECTION,
+  FLAG_TITLE,
+  GLYPH_BYTES,
+  QUAD_BYTES,
+  UPDATE_VERSION,
+} from "./protocol.gen";
 
-/** Added to a column index: the start of the system that begins with that column (clefs and
- * key signature in the page view). */
-export const START = 0x80000000;
-
-export const GLYPH_BYTES = 16;
-export const QUAD_BYTES = 24;
-export const BAR_BYTES = 16;
-export const BEAT_BYTES = 36;
-export const NOTE_BYTES = 24;
+export {
+  BAR_BYTES,
+  BEAT_BYTES,
+  EDIT_MARKER,
+  FLAG_CAN_REDO,
+  FLAG_CAN_UNDO,
+  FLAG_CURSOR,
+  FLAG_DIRTY,
+  FLAG_OFFSETS,
+  FLAG_PROBLEM,
+  FLAG_RESET,
+  FLAG_SELECTION,
+  FLAG_TITLE,
+  GLYPH_BYTES,
+  NOTE_BYTES,
+  QUAD_BYTES,
+  START,
+  UPDATE_VERSION,
+} from "./protocol.gen";
 
 /** An element ID as the engine sends it: origin low, origin high, counter. */
 export type Id = [number, number, number];
@@ -249,7 +261,7 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
   const magic = String.fromCharCode(r.u8(), r.u8(), r.u8(), r.u8());
   if (magic !== "TKLU") throw new Error(`not an update message: ${magic}`);
   const version = r.u32();
-  if (version !== 4) throw new Error(`update version ${version} is not supported`);
+  if (version !== UPDATE_VERSION) throw new Error(`update version ${version} is not supported`);
   const flags = r.u32();
   const generation = r.u32();
   const timings = { operation: r.f32(), layout: r.f32(), encoding: r.f32(), total: r.f32() };
@@ -626,7 +638,7 @@ export function encodeEdit(c: EditCommand): Uint8Array {
   }
   const bytes = new Uint8Array(52 + tail.length);
   const view = new DataView(bytes.buffer);
-  view.setUint8(0, 0xe0);
+  view.setUint8(0, EDIT_MARKER);
   view.setUint8(1, c.code);
   view.setUint8(2, flags);
   view.setUint8(3, c.cursor.voice);

@@ -4,7 +4,8 @@
 //! The handbook's generated pages and checks (plan §18.1).
 //!
 //! ```text
-//! docgen write                 # rewrite the generated pages (reference, What's new)
+//! docgen write                 # rewrite the generated pages (reference, What's new) and the
+//!                              # UI's generated TypeScript (engine::typescript, #376)
 //! docgen check [--strict]      # fail if they are out of date or a crate breaks its layer
 //!                              # rules (ADR 0009); list German pages missing or behind
 //! docgen mark PAGE...          # German PAGE follows its English page as of now (`source:`)
@@ -40,7 +41,7 @@ struct Args {
 
 #[derive(Subcommand)]
 enum Cmd {
-    /// Rewrite the generated pages.
+    /// Rewrite the generated pages and the UI's generated TypeScript files.
     Write,
     /// Release a version: move the entries in `handbook/changes/` under its heading on the
     /// What's new page and delete the files.
@@ -51,7 +52,7 @@ enum Cmd {
         #[arg(long)]
         date: Option<String>,
     },
-    /// Fail if a generated page is out of date or a crate breaks the layer rules of ADR 0009.
+    /// Fail if a generated page or TypeScript file is out of date or a crate breaks the layer rules of ADR 0009.
     /// Also list the German handbook pages that are missing or behind their English page, and
     /// the app messages without a German text.
     Check {
@@ -104,6 +105,13 @@ fn main() -> Result<()> {
                     stale.push(page.path);
                 }
             }
+            for (path, text) in engine::typescript::files() {
+                let current =
+                    std::fs::read_to_string(root.join(path)).map(|t| t.replace("\r\n", "\n"));
+                if current.ok().as_deref() != Some(text.as_str()) {
+                    stale.push(path.to_string());
+                }
+            }
             let mut gaps = 0;
             for page in pages::untranslated(&docs)? {
                 println!("not translated into German yet: {page}");
@@ -129,11 +137,11 @@ fn main() -> Result<()> {
             println!("crate layers follow ADR 0009");
             if !stale.is_empty() {
                 bail!(
-                    "generated pages are out of date: {}\nrun `cargo run -p docgen -- write` and commit the result",
+                    "generated files are out of date: {}\nrun `cargo run -p docgen -- write` and commit the result",
                     stale.join(", ")
                 );
             }
-            println!("generated pages are up to date");
+            println!("generated pages and TypeScript files are up to date");
             if strict && gaps > 0 {
                 bail!("{gaps} German translation gaps (listed above); `--strict` fails on them");
             }
@@ -198,6 +206,10 @@ fn write_pages(root: &Path, docs: &Path) -> Result<()> {
         std::fs::create_dir_all(path.parent().unwrap())?;
         std::fs::write(&path, &page.text).with_context(|| format!("writing {}", path.display()))?;
         println!("wrote {}", page.path);
+    }
+    for (path, text) in engine::typescript::files() {
+        std::fs::write(root.join(path), text).with_context(|| format!("writing {path}"))?;
+        println!("wrote {path}");
     }
     Ok(())
 }

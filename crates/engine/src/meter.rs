@@ -17,11 +17,10 @@ use document::{Document, Op, VoiceRef};
 use model::{
     Bar, Beat, BeatMarks, Duration, Dynamic, Id, MeterRegion, RegionProblem, Score, Staff,
 };
-use serde_json::{Value, json};
 use timing::{Rational, TimeSignature};
 
 use crate::Error;
-use crate::api::{MeterChange, Scope};
+use crate::api::{MeterChange, MeterCreate, MeterInfo, MeterProblem, MeterRegionJson, Scope};
 use crate::edit::{self, CursorRef, Problem, Selection};
 
 const NONE_ID: Id = Id {
@@ -44,12 +43,12 @@ fn staff_of(score: &Score, id: Id) -> Option<&Staff> {
         .find(|staff| staff.id == id)
 }
 
-fn text(signature: TimeSignature) -> Value {
-    json!([signature.numerator, signature.denominator])
+fn text(signature: TimeSignature) -> [u8; 2] {
+    [signature.numerator, signature.denominator]
 }
 
-fn length_json(length: Rational) -> Value {
-    json!([length.num(), length.den()])
+fn length_json(length: Rational) -> [i64; 2] {
+    [length.num(), length.den()]
 }
 
 /// The region of the staff that has a local bar with this ID, and the bar's index in it.
@@ -67,19 +66,14 @@ fn range_of(score: &Score, region: &MeterRegion) -> Option<(usize, usize)> {
     (first <= last).then_some((first, last))
 }
 
-/// What the inspector shows about the meter of the cursor's staff: `{"staff", "local"` (the
-/// cursor is in a local bar), `"region"` (`null` or `{"id", "firstBar", "lastBar"` (indices),
-/// `"signatures"`, `"index"` (of the cursor's local bar), `"problem"` (`null`, or
-/// `{"kind", "master", "local"}`), `"fixable"}`), `"create"` (what making a region over the
-/// target would do: `{"firstBar", "lastBar", "problem"` (a problem code or `null`)`}`).
+/// What the inspector shows about the meter of the cursor's staff ([`MeterInfo`]); `None`
+/// without a staff.
 pub(crate) fn meter_json(
     score: &Score,
     cursor: &CursorRef,
     selection: Option<&Selection>,
-) -> Value {
-    let Some(staff) = staff_of(score, cursor.staff) else {
-        return Value::Null;
-    };
+) -> Option<MeterInfo> {
+    let staff = staff_of(score, cursor.staff)?;
     let region = region_of(staff, cursor.bar).and_then(|(region, index)| {
         let (first, last) = range_of(score, region)?;
         let problem = score
@@ -87,37 +81,42 @@ pub(crate) fn meter_json(
             .into_iter()
             .find(|(id, _)| *id == region.id)
             .map(|(_, problem)| match problem {
-                RegionProblem::LengthMismatch { master, local } => json!({
-                    "kind": "lengthMismatch",
-                    "master": length_json(master),
-                    "local": length_json(local),
-                }),
-                RegionProblem::CrossesSection => json!({"kind": "crossesSection"}),
-                RegionProblem::BrokenRange => json!({"kind": "brokenRange"}),
-                RegionProblem::Overlap { .. } => json!({"kind": "overlap"}),
+                RegionProblem::LengthMismatch { master, local } => MeterProblem::LengthMismatch {
+                    master: length_json(master),
+                    local: length_json(local),
+                },
+                RegionProblem::CrossesSection => MeterProblem::CrossesSection,
+                RegionProblem::BrokenRange => MeterProblem::BrokenRange,
+                RegionProblem::Overlap { .. } => MeterProblem::Overlap,
             });
-        let fixable = problem
-            .as_ref()
-            .is_some_and(|p| p["kind"] == "lengthMismatch");
-        Some(json!({
-            "id": region.id.to_string(),
-            "firstBar": first,
-            "lastBar": last,
-            "signatures": region.bars.iter().map(|b| text(b.time_signature)).collect::<Vec<_>>(),
-            "index": index,
-            "problem": problem,
-            "fixable": fixable,
-        }))
+        let fixable = matches!(problem, Some(MeterProblem::LengthMismatch { .. }));
+        Some(MeterRegionJson {
+            id: region.id.to_string(),
+            first_bar: first,
+            last_bar: last,
+            signatures: region.bars.iter().map(|b| text(b.time_signature)).collect(),
+            index,
+            problem,
+            fixable,
+        })
     });
     let create = match target_range(score, staff, cursor, selection) {
-        Ok((first, last)) => json!({"firstBar": first, "lastBar": last, "problem": null}),
-        Err(problem) => json!({"firstBar": null, "lastBar": null, "problem": problem as u32}),
+        Ok((first, last)) => MeterCreate {
+            first_bar: Some(first),
+            last_bar: Some(last),
+            problem: None,
+        },
+        Err(problem) => MeterCreate {
+            first_bar: None,
+            last_bar: None,
+            problem: Some(problem as u32),
+        },
     };
-    json!({
-        "staff": staff.id.to_string(),
-        "local": region_of(staff, cursor.bar).is_some(),
-        "region": region,
-        "create": create,
+    Some(MeterInfo {
+        staff: staff.id.to_string(),
+        local: region_of(staff, cursor.bar).is_some(),
+        region,
+        create,
     })
 }
 

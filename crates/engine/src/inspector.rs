@@ -12,14 +12,14 @@ use std::time::Instant;
 
 use document::Op;
 use model::{Beat, DirectionJump, DirectionTarget, Note, TripletFeel};
-use serde_json::{Map, Value, json};
 
 use crate::api::{
-    FEEL_NAMES, InspectorSet, JUMP_NAMES, TARGET_NAMES, Target, duration_json, parse,
+    BeatsJson, FEEL_NAMES, Inspection, InspectorSet, JUMP_NAMES, LyricText, SongJson, TARGET_NAMES,
+    Target, duration_json, parse,
 };
 use crate::edit::{self, CursorRef, Problem};
 use crate::protocol::Extras;
-use crate::{Engine, Error, chords, meter, micros};
+use crate::{Engine, Error, chords, meter, micros, to_json};
 
 use plan::plan;
 use read::{bar_json, beats_json, notes_json, track_json, track_of};
@@ -91,14 +91,17 @@ impl Engine {
                     }
                     let text = text.trim();
                     if !text.is_empty() {
-                        out.push(
-                            json!({"track": index, "bar": bar_index, "line": line, "text": text}),
-                        );
+                        out.push(LyricText {
+                            track: index,
+                            bar: bar_index,
+                            line,
+                            text: text.to_string(),
+                        });
                     }
                 }
             }
         }
-        Value::Array(out).to_string()
+        to_json(&out)
     }
 
     /// What the inspector shows for a target (`{"cursor": …}` or `{"selection": …}`): the
@@ -109,38 +112,6 @@ impl Engine {
         let (cursor, selection) = target.resolve()?;
         let score = self.document.score();
         let meta = &score.meta;
-        let mut out = Map::new();
-        out.insert(
-            "song".into(),
-            json!({
-                "title": meta.title, "subtitle": meta.subtitle, "artist": meta.artist,
-                "album": meta.album, "words": meta.words, "music": meta.music,
-                "copyright": meta.copyright, "tabber": meta.tabber,
-                "instructions": meta.instructions, "notices": meta.notices,
-            }),
-        );
-        out.insert(
-            "stylesheet".into(),
-            crate::stylesheet::stylesheet_json(&score.stylesheet),
-        );
-        out.insert(
-            "track".into(),
-            track_of(score, cursor.staff).map_or(Value::Null, |(i, t)| track_json(score, i, t)),
-        );
-        out.insert(
-            "meter".into(),
-            meter::meter_json(score, &cursor, selection.as_ref()),
-        );
-        out.insert(
-            "chords".into(),
-            chords::staff_of(score, cursor.staff).map_or(Value::Null, chords::chords_json),
-        );
-        out.insert(
-            "bar".into(),
-            edit::master_index(score, cursor.bar)
-                .filter(|&i| i < score.master_bars.len())
-                .map_or(Value::Null, |i| bar_json(score, i)),
-        );
         let beats: Vec<Beat> = edit::target_beats(score, &cursor, selection.as_ref())
             .into_iter()
             .map(|(_, b)| b)
@@ -152,32 +123,45 @@ impl Engine {
             && selection.is_none()
             && cursor.beat.is_none()
             && edit::master_index(score, cursor.bar).is_some();
-        out.insert(
-            "beats".into(),
-            if ghost {
-                let mut json = beats_json(&[edit::new_beat(entry, Vec::new())]);
-                json["ghost"] = json!(true);
-                json
-            } else if beats.is_empty() {
-                Value::Null
-            } else {
-                beats_json(&beats)
-            },
-        );
+        let beats = if ghost {
+            Some(BeatsJson {
+                ghost: Some(true),
+                ..beats_json(&[edit::new_beat(entry, Vec::new())])
+            })
+        } else if beats.is_empty() {
+            None
+        } else {
+            Some(beats_json(&beats))
+        };
         let notes: Vec<Note> = edit::target_notes(score, &cursor, selection.as_ref())
             .into_iter()
             .map(|(_, n)| n)
             .collect();
-        out.insert(
-            "notes".into(),
-            if notes.is_empty() {
-                Value::Null
-            } else {
-                notes_json(&notes)
+        let inspection = Inspection {
+            song: SongJson {
+                title: meta.title.clone(),
+                subtitle: meta.subtitle.clone(),
+                artist: meta.artist.clone(),
+                album: meta.album.clone(),
+                words: meta.words.clone(),
+                music: meta.music.clone(),
+                copyright: meta.copyright.clone(),
+                tabber: meta.tabber.clone(),
+                instructions: meta.instructions.clone(),
+                notices: meta.notices.clone(),
             },
-        );
-        out.insert("entry".into(), duration_json(entry));
-        Ok(Value::Object(out).to_string())
+            stylesheet: crate::stylesheet::stylesheet_json(&score.stylesheet),
+            track: track_of(score, cursor.staff).map(|(i, t)| track_json(i, t)),
+            meter: meter::meter_json(score, &cursor, selection.as_ref()),
+            chords: chords::staff_of(score, cursor.staff).map(chords::chords_json),
+            bar: edit::master_index(score, cursor.bar)
+                .filter(|&i| i < score.master_bars.len())
+                .map(|i| bar_json(score, i)),
+            beats,
+            notes: (!notes.is_empty()).then(|| notes_json(&notes)),
+            entry: duration_json(entry),
+        };
+        Ok(to_json(&inspection))
     }
 
     /// Applies the changes of a request (`{"target": …, "set": {…}}`) as one undo step and

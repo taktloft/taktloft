@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-04
+updated: 2026-12-05
 area: rust
 ---
 
@@ -21,13 +21,14 @@ compiler and a WebAssembly-only build would export WAV and FLAC only.
 [ADR 0005](../docs/adr/0005-guitar-sound.md) (S4: nam-rs, realfft), `docs/adr/0006` (M2: claxon, hound, flacenc),
 `crates/io-audio` (audio export, #157), `docs/PLAN.md` §8 (licence policy), §19 (crate names),
 `deny.toml` (licence clarifications for the LAME crates; third-party fences, #374),
-[ADR 0009](../docs/adr/0009-architecture-rules.md) (fences)
+[ADR 0009](../docs/adr/0009-architecture-rules.md) (fences), #376 (ts-rs: the UI's API types)
 
 **Related:** [gp-file-format](gp-file-format.md) (what we parse with these crates),
 [plugin-hosting](plugin-hosting.md) and [audio-devices-and-latency](audio-devices-and-latency.md)
 (what the S3 crates do), [soundfont-sf3](soundfont-sf3.md) (rustysynth and SF3),
 [loro-crdt](loro-crdt.md) (the CRDT library: API facts, costs, limits),
 [open-source-licences](open-source-licences.md) (which licences are compatible),
+[rust-typescript-types](rust-typescript-types.md) (ts-rs vs specta for the UI's types),
 [tauri-webview](tauri-webview.md) (Tauri and its crates), [msdf-glyph-atlas](msdf-glyph-atlas.md)
 (fdsm and the atlas build), [nam-inference](nam-inference.md) (nam-rs and alternatives)
 
@@ -246,6 +247,14 @@ versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5)
   rate only); `vorbis-encoder` 0.1.4 (2016) and `lame` 0.1.3 (2017), unmaintained. None is a
   mature pure-Rust MP3 or Vorbis encoder.
 
+### The UI's API types (#376, checked 2026-12-05)
+
+- `ts-rs` 12.0.1 (MIT) derives TypeScript declarations for the engine's API types; with
+  features `serde-compat`, `serde-json-impl`, `no-serde-warnings` (no defaults) it adds about
+  20 crates, all within our licence policy, and is fenced to `engine` in `deny.toml`. Why
+  ts-rs and not specta or our own generator: [rust-typescript-types](rust-typescript-types.md).
+  **verified**: `cargo deny check`, 2026-12-05
+
 ### Measurements
 
 - `roxmltree::Document::parse` on the 1.3 MB benchmark score: ≈ 9 ms (≈ 145 MB/s); on the
@@ -273,6 +282,7 @@ versions in `Cargo.lock` (`aotuv_lancer_vorbis_sys` 0.1.6, `ogg_next_sys` 0.1.5)
 - 2026-11-19: M2 kit sampler: claxon, hound, flacenc (and sha2 for kitbuild)
 - 2026-12-03: cargo-deny `wrappers` to fence a crate to its one workspace user (architecture
   check); changelog put in date order
+- 2026-12-05: ts-rs for the UI's generated API types (#376)
 - 2026-12-04: audio export encoders of #157 (hound, flacenc, mp3lame-encoder, vorbis_rs) and
   the encoders not chosen; reviewed the whole note, nothing outdated found
 - 2026-12-04: cargo-deny fences count third-party parents (clack-extensions, the Tauri
