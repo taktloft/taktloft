@@ -36,22 +36,28 @@
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex};
 
-use loro::event::{ContainerDiff, Diff};
-use loro::{ContainerID, ExportMode, LoroDoc, Subscription, VersionVector};
-use model::{Bar, Clef, Id, IdGen, Score, Section, Staff};
+use loro::{ExportMode, LoroDoc, Subscription, VersionVector};
+use model::{Bar, Id, IdGen, Score, Staff};
 
+mod check;
 pub mod codec;
 mod merge;
 mod mixer;
 mod ops;
+mod refresh;
 mod schema;
+mod store;
 mod style;
 
+pub use check::check_score;
+pub(crate) use check::{check_chord, check_lyrics};
 pub use merge::Override;
 use ops::Action;
 pub use ops::{
     BeatRef, NewStaff, NewTrack, NoteRef, Op, PointAt, SectionText, TrackProperty, VoiceRef,
 };
+use refresh::{Dirty, collect_dirty};
+pub use store::Store;
 
 /// The format level this version of the app writes and the newest it can read (see the
 /// module documentation and `codec.rs`).
@@ -134,25 +140,6 @@ pub enum Change {
         staff: Id,
         bar: Id,
     },
-}
-
-/// A part of the store that changed and has to be read again. The variants are in the order
-/// they must be handled in: tracks before their staves, bars before their voices.
-#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
-enum Dirty {
-    Tracks,
-    Track(Id),
-    MasterBars,
-    Tempo,
-    Automation,
-    Meta,
-    Mixer,
-    Style,
-    StaffProperties(Id),
-    Regions(Id),
-    Chords(Id),
-    Clef { staff: Id, bar: Id },
-    Voice { staff: Id, bar: Id, voice: u8 },
 }
 
 /// One replica of a score.
@@ -523,230 +510,6 @@ impl Document {
         Ok(self.judge(candidates?))
     }
 
-    // ---- Keeping the read model up to date ------------------------------------------------
-
-    /// Re-reads from the store whatever its change events reported since the last call.
-    fn refresh(&mut self) -> Result<(), Error> {
-        let mut dirty = match self.dirty.lock() {
-            Ok(mut dirty) => std::mem::take(&mut *dirty),
-            Err(_) => return Err(Error::Store("the change list is poisoned".to_string())),
-        };
-        // Sorting puts the entries in the order they must be handled in (see `Dirty`).
-        dirty.sort();
-        dirty.dedup();
-        for entry in dirty {
-            match entry {
-                Dirty::Tracks => self.reload_track_list()?,
-                Dirty::Track(track) => self.reload_track(track)?,
-                Dirty::MasterBars => self.reload_master_bars()?,
-                Dirty::Tempo => self.reload_tempo()?,
-                Dirty::Automation => self.reload_automation()?,
-                Dirty::Meta => {
-                    self.score.meta = schema::read_meta(&self.store)?;
-                    self.changes.push(Change::Meta);
-                }
-                Dirty::Mixer => {
-                    self.score.mixer = mixer::read_mixer(&self.store);
-                    self.changes.push(Change::Mixer);
-                }
-                Dirty::Style => {
-                    self.score.stylesheet = style::read_stylesheet(&self.store);
-                    self.changes.push(Change::Style);
-                }
-                Dirty::StaffProperties(staff) => {
-                    let (tuning, capo_fret) = schema::read_staff_properties(&self.store, staff)?;
-                    if let Some(target) = self.staff_mut(staff) {
-                        target.tuning = tuning;
-                        target.capo_fret = capo_fret;
-                        self.changes.push(Change::Staff { staff });
-                    }
-                }
-                Dirty::Regions(staff) => {
-                    let regions = schema::read_regions(&self.store, staff)?;
-                    if let Some(target) = self.staff_mut(staff) {
-                        target.regions = regions;
-                        self.changes.push(Change::Staff { staff });
-                    }
-                }
-                Dirty::Chords(staff) => {
-                    let chords = schema::read_chords(&self.store, staff)?;
-                    if let Some(target) = self.staff_mut(staff) {
-                        target.chords = chords;
-                        self.changes.push(Change::Staff { staff });
-                    }
-                }
-                Dirty::Clef { staff, bar } => {
-                    let clef = schema::read_clef(&self.store, staff, bar)?;
-                    self.update_clef(staff, bar, clef);
-                }
-                Dirty::Voice { staff, bar, voice } => {
-                    let beats = schema::read_voice(&self.store, staff, bar, voice)?;
-                    if let Some(target) = self.bar_mut(staff, bar) {
-                        schema::set_voice(target, voice, beats);
-                        self.changes.push(Change::Bar { staff, bar });
-                    }
-                }
-            }
-        }
-        Ok(())
-    }
-
-    /// The clef of a master-grid bar. Local bars keep their clef in their region, which is
-    /// re-read as a whole.
-    fn update_clef(&mut self, staff: Id, bar: Id, clef: Clef) {
-        let Some(&index) = self.bar_index.get(&bar) else {
-            return;
-        };
-        if let Some(target) = self.staff_mut(staff) {
-            target.bars[index].clef = clef;
-            self.changes.push(Change::Bar { staff, bar });
-        }
-    }
-
-    /// The list of tracks changed: keep the tracks we have, read the new ones.
-    fn reload_track_list(&mut self) -> Result<(), Error> {
-        let ids = schema::read_track_ids(&self.store)?;
-        let mut known: HashMap<Id, model::Track> = std::mem::take(&mut self.score.tracks)
-            .into_iter()
-            .map(|track| (track.id, track))
-            .collect();
-        for id in ids {
-            let track = match known.remove(&id) {
-                Some(track) => track,
-                None => {
-                    schema::read_track(&self.store, id, &self.score.master_bars, &self.bar_index)?
-                }
-            };
-            self.score.tracks.push(track);
-        }
-        self.changes.push(Change::Tracks);
-        // Lanes of removed tracks are hidden, and back with the track (undo).
-        self.reload_automation()
-    }
-
-    /// A track's properties or its list of staves changed.
-    fn reload_track(&mut self, id: Id) -> Result<(), Error> {
-        let Some(position) = self.score.tracks.iter().position(|track| track.id == id) else {
-            // Not in the track list (deleted, or not listed yet): nothing to show.
-            return Ok(());
-        };
-        let (mut track, staff_ids) = schema::read_track_properties(&self.store, id)?;
-        let mut known: HashMap<Id, Staff> = std::mem::take(&mut self.score.tracks[position].staves)
-            .into_iter()
-            .map(|staff| (staff.id, staff))
-            .collect();
-        for staff_id in staff_ids {
-            let staff = match known.remove(&staff_id) {
-                Some(staff) => staff,
-                None => schema::read_staff(
-                    &self.store,
-                    staff_id,
-                    &self.score.master_bars,
-                    &self.bar_index,
-                )?,
-            };
-            track.staves.push(staff);
-        }
-        self.score.tracks[position] = track;
-        self.changes.push(Change::Tracks);
-        Ok(())
-    }
-
-    /// The list of master bars changed. Every staff keeps the bars it has, in the new order,
-    /// and reads the ones that are new (inserted, or back after an undo).
-    fn reload_master_bars(&mut self) -> Result<(), Error> {
-        let (master_bars, sections) = schema::read_master_bars(&self.store)?;
-        let same_bars = master_bars.len() == self.score.master_bars.len()
-            && master_bars
-                .iter()
-                .zip(&self.score.master_bars)
-                .all(|(new, old)| new.id == old.id);
-        if !same_bars {
-            let old_ids: Vec<Id> = self.score.master_bars.iter().map(|bar| bar.id).collect();
-            for track in &mut self.score.tracks {
-                for staff in &mut track.staves {
-                    let mut known: HashMap<Id, Bar> = old_ids
-                        .iter()
-                        .copied()
-                        .zip(std::mem::take(&mut staff.bars))
-                        .collect();
-                    for master in &master_bars {
-                        let bar = match known.remove(&master.id) {
-                            Some(bar) => bar,
-                            None => schema::read_bar(&self.store, staff.id, master.id)?,
-                        };
-                        staff.bars.push(bar);
-                    }
-                }
-            }
-            self.bar_index = schema::index_master_bars(&master_bars);
-        }
-        if same_bars {
-            self.report_master_bar_changes(&master_bars, &sections);
-        } else {
-            self.changes.push(Change::MasterBars);
-        }
-        self.score.master_bars = master_bars;
-        self.score.sections = sections;
-        // Tempo changes and automation points are anchored to master bars by ID; their bar
-        // indices follow.
-        self.reload_tempo()?;
-        self.reload_automation()
-    }
-
-    /// The master bars are the same ones as before: a changed time or key signature moves
-    /// everything ([`Change::MasterBars`]); any other change concerns its own bar only.
-    fn report_master_bar_changes(
-        &mut self,
-        master_bars: &[model::MasterBar],
-        sections: &[Section],
-    ) {
-        let mut reset = false;
-        let mut changed = Vec::new();
-        for (new, old) in master_bars.iter().zip(&self.score.master_bars) {
-            if new.time_signature != old.time_signature || new.key_signature != old.key_signature {
-                reset = true;
-            } else if new != old {
-                changed.push(new.id);
-            }
-        }
-        // A section that differs from the one at the same bar, in either list.
-        for (list, other) in [
-            (sections, &self.score.sections[..]),
-            (&self.score.sections[..], sections),
-        ] {
-            for section in list {
-                if !other.contains(section)
-                    && let Some(bar) = master_bars.get(section.first_bar)
-                {
-                    changed.push(bar.id);
-                }
-            }
-        }
-        if reset {
-            self.changes.push(Change::MasterBars);
-        } else {
-            self.changes
-                .extend(changed.into_iter().map(|bar| Change::MasterBar { bar }));
-        }
-    }
-
-    fn reload_tempo(&mut self) -> Result<(), Error> {
-        self.score.tempo_changes = schema::read_tempo(&self.store, &self.bar_index)?;
-        self.changes.push(Change::Tempo);
-        Ok(())
-    }
-
-    fn reload_automation(&mut self) -> Result<(), Error> {
-        let tracks: Vec<Id> = self.score.tracks.iter().map(|track| track.id).collect();
-        let lanes = schema::read_automation(&self.store, &self.bar_index, &tracks)?;
-        if lanes != self.score.automation {
-            self.score.automation = lanes;
-            self.changes.push(Change::Automation);
-        }
-        Ok(())
-    }
-
     fn staff(&self, id: Id) -> Option<&Staff> {
         self.score
             .tracks
@@ -777,51 +540,6 @@ impl Document {
 /// How many operations can be undone.
 const MAX_UNDO_STEPS: usize = 1000;
 
-/// Translates one change event of the store into the parts of the read model to re-read.
-fn collect_dirty(diff: &ContainerDiff, dirty: &mut Vec<Dirty>) {
-    let ContainerID::Root { name, .. } = diff.target else {
-        return;
-    };
-    let Some(container) = schema::parse_container_name(name) else {
-        return;
-    };
-    match container {
-        schema::Container::Meta => dirty.push(Dirty::Meta),
-        schema::Container::MasterBars => dirty.push(Dirty::MasterBars),
-        schema::Container::Tempo => dirty.push(Dirty::Tempo),
-        schema::Container::Automation => dirty.push(Dirty::Automation),
-        schema::Container::Tracks => dirty.push(Dirty::Tracks),
-        // The format level is read when a document is opened and written by `perform`.
-        schema::Container::Format => {}
-        schema::Container::Mixer => dirty.push(Dirty::Mixer),
-        schema::Container::Style => dirty.push(Dirty::Style),
-        schema::Container::Track(track) => dirty.push(Dirty::Track(track)),
-        schema::Container::Voice { staff, bar, voice } => {
-            dirty.push(Dirty::Voice { staff, bar, voice });
-        }
-        schema::Container::Staff(staff) => {
-            let Diff::Map(delta) = &diff.diff else {
-                return;
-            };
-            for key in delta.updated.keys() {
-                match schema::parse_staff_key(key) {
-                    Some(schema::StaffKey::Tuning | schema::StaffKey::Capo) => {
-                        dirty.push(Dirty::StaffProperties(staff));
-                    }
-                    Some(schema::StaffKey::Bar(bar)) => dirty.push(Dirty::Clef { staff, bar }),
-                    Some(schema::StaffKey::Voice { bar, voice }) => {
-                        dirty.push(Dirty::Voice { staff, bar, voice });
-                    }
-                    Some(schema::StaffKey::Region(_)) => dirty.push(Dirty::Regions(staff)),
-                    Some(schema::StaffKey::Chord(_)) => dirty.push(Dirty::Chords(staff)),
-                    // Written once, when the track is added; no operation changes it.
-                    Some(schema::StaffKey::DefaultClef) | None => {}
-                }
-            }
-        }
-    }
-}
-
 /// Refuses a store that a newer version of the app has written to.
 fn check_level(store: &LoroDoc) -> Result<(), Error> {
     let level = schema::read_format_level(store);
@@ -830,134 +548,6 @@ fn check_level(store: &LoroDoc) -> Result<(), Error> {
     } else {
         Ok(())
     }
-}
-
-/// Checks what [`Document::from_score`] relies on. Importers produce scores that pass; a
-/// failure here is a bug in an importer, reported instead of stored.
-pub fn check_score(score: &Score) -> Result<(), Error> {
-    let invalid = |message: String| Err(Error::InvalidScore(message));
-    let bar_count = score.master_bars.len();
-    for (index, section) in score.sections.iter().enumerate() {
-        if section.first_bar >= bar_count {
-            return invalid(format!("section {index} starts after the last bar"));
-        }
-        if index > 0 && score.sections[index - 1].first_bar >= section.first_bar {
-            return invalid(format!(
-                "section {index} doesn't start after the section before it"
-            ));
-        }
-        if section.groove.is_some_and(|g| !g.is_valid()) {
-            return invalid(format!("the groove of section {index} is out of range"));
-        }
-    }
-    for (index, change) in score.tempo_changes.iter().enumerate() {
-        if change.bar >= bar_count {
-            return invalid(format!("tempo change {index} is after the last bar"));
-        }
-    }
-    for lane in &score.automation {
-        if let Some(track) = lane.target.track()
-            && !score.tracks.iter().any(|t| t.id == track)
-        {
-            return invalid(format!("the automation lane {} is of no track", lane.id));
-        }
-        if score
-            .automation
-            .iter()
-            .any(|other| other.id != lane.id && other.target == lane.target)
-        {
-            return invalid(format!(
-                "two automation lanes have the target of {}",
-                lane.id
-            ));
-        }
-        for point in &lane.points {
-            if point.bar >= bar_count {
-                return invalid(format!("a point of lane {} is after the last bar", lane.id));
-            }
-            if !lane.target.accepts(point.value) {
-                return invalid(format!("a point of lane {} is out of range", lane.id));
-            }
-        }
-    }
-    for (track_index, track) in score.tracks.iter().enumerate() {
-        for staff in &track.staves {
-            if staff.bars.len() != bar_count {
-                return invalid(format!(
-                    "a staff of track {track_index} has {} bars, the score has {bar_count}",
-                    staff.bars.len()
-                ));
-            }
-            for chord in &staff.chords {
-                check_chord(chord)?;
-            }
-            let local_bars = staff
-                .regions
-                .iter()
-                .flat_map(|region| region.bars.iter())
-                .map(|local| &local.bar);
-            for bar in staff.bars.iter().chain(local_bars) {
-                for (index, voice) in bar.voices.iter().enumerate() {
-                    if voice.slot >= schema::VOICES_PER_BAR {
-                        return invalid(format!(
-                            "track {track_index} has a voice {}; a bar has voices 0 to 3",
-                            voice.slot
-                        ));
-                    }
-                    if bar.voices[..index].iter().any(|v| v.slot == voice.slot) {
-                        return invalid(format!(
-                            "track {track_index} has a bar with voice {} twice",
-                            voice.slot
-                        ));
-                    }
-                    if voice
-                        .beats
-                        .iter()
-                        .any(|beat| check_lyrics(&beat.lyrics).is_err())
-                    {
-                        return invalid(format!(
-                            "track {track_index} has a beat with too many lyric lines"
-                        ));
-                    }
-                    if voice.beats.iter().any(|beat| beat.notes.len() > 255) {
-                        return invalid(format!(
-                            "track {track_index} has a beat with more than 255 notes"
-                        ));
-                    }
-                }
-            }
-        }
-    }
-    Ok(())
-}
-
-/// Refuses lyrics the codec can't store: more lines than a beat has.
-pub(crate) fn check_lyrics(lyrics: &[String]) -> Result<(), Error> {
-    if lyrics.len() > model::MAX_LYRIC_LINES {
-        return Err(Error::InvalidScore(format!(
-            "a beat can't have more than {} lyric lines",
-            model::MAX_LYRIC_LINES
-        )));
-    }
-    Ok(())
-}
-
-/// The most strings, fingers and barres a chord diagram can have.
-const MAX_CHORD_STRINGS: usize = 32;
-
-/// Refuses a chord the codec can't store.
-pub(crate) fn check_chord(chord: &model::Chord) -> Result<(), Error> {
-    let d = &chord.diagram;
-    if d.frets.len() > MAX_CHORD_STRINGS
-        || d.fingers.len() > MAX_CHORD_STRINGS
-        || d.barres.len() > MAX_CHORD_STRINGS
-        || d.frets.iter().flatten().any(|&fret| fret == u8::MAX)
-    {
-        return Err(Error::InvalidScore(
-            "a chord diagram has too many strings or frets".to_string(),
-        ));
-    }
-    Ok(())
 }
 
 /// Brings a score into the form the read model always has, so that a document made from a
@@ -979,44 +569,6 @@ fn normalize(score: &mut Score) {
         for bar in staff.bars.iter_mut().chain(local_bars) {
             bar.voices.retain(|voice| !voice.beats.is_empty());
             bar.voices.sort_by_key(|voice| voice.slot);
-        }
-    }
-}
-
-/// A copy of a document's store without a read model: it takes in updates and writes
-/// snapshots. The autosave keeps one on its own thread, so that saving never has to touch
-/// the document that is being edited.
-pub struct Store {
-    store: LoroDoc,
-}
-
-impl Store {
-    /// A store from a snapshot of [`Document::snapshot`].
-    pub fn from_snapshot(snapshot: &[u8]) -> Result<Store, Error> {
-        let store = LoroDoc::from_snapshot(snapshot)?;
-        check_level(&store)?;
-        Ok(Store { store })
-    }
-
-    /// Merges updates from [`Document::take_updates`].
-    pub fn import(&mut self, updates: &[u8]) -> Result<(), Error> {
-        self.store.import(updates)?;
-        Ok(())
-    }
-
-    /// The whole store with its history, like [`Document::snapshot`].
-    pub fn snapshot(&self) -> Result<Vec<u8>, Error> {
-        Ok(self.store.export(ExportMode::Snapshot)?)
-    }
-}
-
-impl Document {
-    /// A handle on this document's store that another thread can export a snapshot from (it
-    /// shares the store: the export waits for a moment where nothing is being written). The
-    /// autosave takes its first snapshot this way, so that opening a song doesn't wait for it.
-    pub fn store_handle(&self) -> Store {
-        Store {
-            store: self.store.clone(),
         }
     }
 }

@@ -1,0 +1,191 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Reading master bars and the master track (tempo, order of the tracks).
+
+use super::parse::{parse_jump, parse_target, parse_time_signature, parse_triplet_feel};
+use super::xml::{child_text, elements, id_list, parse, parse_attr, text};
+use super::{Importer, RawTempo, Result};
+use model::{KeySignature, MasterBar, TempoChange, TripletFeel};
+use roxmltree::Node;
+use timing::{Rational, TimeSignature};
+
+pub(super) fn build_tempo_changes(
+    im: &mut Importer,
+    raw: &[RawTempo],
+    master_bars: &[MasterBar],
+) -> Result<Vec<TempoChange>> {
+    let mut changes = Vec::with_capacity(raw.len());
+    for tempo in raw {
+        let Some(master_bar) = master_bars.get(tempo.bar) else {
+            im.warn("tempo change after the last bar (ignored)");
+            continue;
+        };
+        // Tempo unit codes, from alphaTab's reading of the format (knowledge/gp-file-format.md):
+        // 1 = eighth, 2 = quarter, 3 = dotted quarter, 4 = half, 5 = dotted half.
+        let beat_unit = match tempo.unit {
+            Some(1) => Rational::new(1, 8),
+            Some(2) => Rational::new(1, 4),
+            Some(3) => Rational::new(3, 8),
+            Some(4) => Rational::new(1, 2),
+            Some(5) => Rational::new(3, 4),
+            Some(_) => {
+                im.warn("tempo with an unknown beat unit (read as quarter notes)");
+                Rational::new(1, 4)
+            }
+            None => {
+                im.warn("tempo without a beat unit (read as quarter notes)");
+                Rational::new(1, 4)
+            }
+        };
+        // The position is a fraction of the bar. Round it to a 1/1920 grid of the bar length,
+        // which is finer than any note Guitar Pro can write.
+        let bar_length = master_bar.time_signature.bar_length();
+        let grid = 1920;
+        let steps = (tempo.position.clamp(0.0, 1.0) * f64::from(grid)).round() as i64;
+        let offset = bar_length * Rational::new(steps, grid.into());
+        changes.push(TempoChange {
+            id: im.ids.next_id(),
+            bar: tempo.bar,
+            offset,
+            quarters_per_minute: tempo.beats_per_minute * beat_unit.to_f64() * 4.0,
+            beats_per_minute: tempo.beats_per_minute,
+            beat_unit,
+            ramp_to_next: tempo.linear,
+            text: tempo.text.clone(),
+        });
+    }
+    changes.sort_by_key(|c| (c.bar, c.offset));
+    Ok(changes)
+}
+
+impl Importer {
+    /// Reads a master bar; returns it with its section (letter, name) and its bar IDs.
+    #[allow(clippy::type_complexity)]
+    pub(super) fn read_master_bar(
+        &mut self,
+        node: Node,
+    ) -> Result<(MasterBar, Option<(String, String)>, Vec<i64>)> {
+        let mut bar = MasterBar {
+            id: self.ids.next_id(),
+            time_signature: TimeSignature {
+                numerator: 4,
+                denominator: 4,
+            },
+            key_signature: KeySignature::default(),
+            repeat_start: false,
+            repeat_end: None,
+            alternate_endings: 0,
+            targets: Vec::new(),
+            jumps: Vec::new(),
+            triplet_feel: TripletFeel::None,
+            double_bar: false,
+            free_time: false,
+        };
+        let mut section = None;
+        let mut bar_ids = Vec::new();
+        for child in elements(node) {
+            match child.tag_name().name() {
+                "Time" => bar.time_signature = parse_time_signature(text(child))?,
+                "Key" => {
+                    let accidentals = child_text(child, "AccidentalCount").unwrap_or("0");
+                    bar.key_signature = KeySignature {
+                        accidentals: parse(accidentals)?,
+                        minor: child_text(child, "Mode")
+                            .is_some_and(|m| m.eq_ignore_ascii_case("minor")),
+                    };
+                }
+                "Bars" => bar_ids = id_list(text(child))?,
+                "Section" => {
+                    section = Some((
+                        child_text(child, "Letter").unwrap_or_default().to_string(),
+                        child_text(child, "Text").unwrap_or_default().to_string(),
+                    ));
+                }
+                "Repeat" => {
+                    bar.repeat_start = child.attribute("start") == Some("true");
+                    if child.attribute("end") == Some("true") {
+                        bar.repeat_end = Some(parse_attr(child, "count")?.unwrap_or(2));
+                    }
+                }
+                "AlternateEndings" => {
+                    for ending in id_list(text(child))? {
+                        if (1..=32).contains(&ending) {
+                            bar.alternate_endings |= 1 << (ending - 1);
+                        }
+                    }
+                }
+                "Directions" => {
+                    for direction in elements(child) {
+                        let value = text(direction);
+                        match direction.tag_name().name() {
+                            "Target" => match parse_target(value) {
+                                Some(t) => bar.targets.push(t),
+                                None => self.skip(format!("MasterBar/Directions/Target {value}")),
+                            },
+                            "Jump" => match parse_jump(value) {
+                                Some(j) => bar.jumps.push(j),
+                                None => self.skip(format!("MasterBar/Directions/Jump {value}")),
+                            },
+                            other => self.skip(format!("MasterBar/Directions/{other}")),
+                        }
+                    }
+                }
+                "TripletFeel" => match parse_triplet_feel(text(child)) {
+                    Some(feel) => bar.triplet_feel = feel,
+                    None => self.skip(format!("MasterBar/TripletFeel {}", text(child))),
+                },
+                "DoubleBar" => bar.double_bar = true,
+                "FreeTime" => bar.free_time = true,
+                // Beaming rules and display scale: layout, made by our own layout.
+                "XProperties" => {}
+                other => self.skip(format!("MasterBar/{other}")),
+            }
+        }
+        Ok((bar, section, bar_ids))
+    }
+
+    /// Reads the track order and the tempo automations.
+    pub(super) fn read_master_track(
+        &mut self,
+        node: Node,
+    ) -> Result<(Option<Vec<i64>>, Vec<RawTempo>)> {
+        let mut order = None;
+        let mut tempo = Vec::new();
+        for child in elements(node) {
+            match child.tag_name().name() {
+                "Tracks" => order = Some(id_list(text(child))?),
+                "Automations" => {
+                    for automation in elements(child) {
+                        let kind = child_text(automation, "Type").unwrap_or_default();
+                        if kind != "Tempo" {
+                            self.skip(format!("MasterTrack/Automation {kind}"));
+                            continue;
+                        }
+                        let mut values = child_text(automation, "Value")
+                            .unwrap_or_default()
+                            .split_whitespace();
+                        let bar: i64 = parse(child_text(automation, "Bar").unwrap_or("0"))?;
+                        if bar < 0 {
+                            continue;
+                        }
+                        tempo.push(RawTempo {
+                            bar: bar as usize,
+                            position: parse(child_text(automation, "Position").unwrap_or("0"))?,
+                            beats_per_minute: parse(values.next().unwrap_or_default())?,
+                            unit: values.next().map(parse).transpose()?,
+                            linear: child_text(automation, "Linear") == Some("true"),
+                            text: child_text(automation, "Text")
+                                .unwrap_or_default()
+                                .to_string(),
+                        });
+                    }
+                }
+                // Guitar Pro's master effects.
+                "RSE" => {}
+                other => self.skip(format!("MasterTrack/{other}")),
+            }
+        }
+        Ok((order, tempo))
+    }
+}

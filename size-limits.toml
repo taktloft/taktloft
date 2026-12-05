@@ -31,11 +31,6 @@ paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "han
 # does that and removes entries that are no longer needed; it never raises a cap or adds a
 # file). Don't add entries: split the file along a topic instead (#405).
 [baseline]
-"crates/document/src/codec.rs" = 67097
-"crates/document/src/lib.rs" = 41222
-"crates/document/src/ops.rs" = 74359
-"crates/io-gp/src/gp5.rs" = 52182
-"crates/io-gp/src/gpif.rs" = 75739
 "docs/PLAN.md" = 62271
 "docs/adr/0005-guitar-sound.md" = 49921
 "knowledge/gp-file-format.md" = 41904
