@@ -2,7 +2,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! Which preset a track gets: from the amp in its Guitar Pro RSE effect chain, else from its
-//! General MIDI program (`knowledge/gp-file-format.md`, "RSE effect chain").
+//! General MIDI program (`knowledge/gp-rse-sound.md`, "Effect chain").
 
 use super::Preset;
 
@@ -111,7 +111,7 @@ mod tests {
 
     #[test]
     fn amps_seen_in_guitar_pro_files() {
-        // The presets of alphaTab's test files (knowledge/gp-file-format.md).
+        // The presets of alphaTab's test files (knowledge/gp-rse-sound.md).
         let cases: [(&[&str], u8, Option<Preset>); 6] = [
             (&["A01_ComboTop30"], 27, Some(Preset::Clean)),
             (

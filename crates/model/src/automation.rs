@@ -73,7 +73,7 @@ const GP_UNITY: f32 = 0.8;
 /// Decibels of a Guitar Pro fader position (0.0-1.0): the square-law taper of a MIDI volume
 /// controller, 0 dB at 0.8, held to the range of a volume (`VOLUME_MIN_DB` to
 /// `VOLUME_MAX_DB`). Unverified: Guitar Pro doesn't document its taper. Importers and the
-/// player share it (knowledge/gp-file-format.md, "mixer start values").
+/// player share it (knowledge/gp-rse-sound.md, "Mixer start values").
 pub fn db_from_gp_fader(fader: f32) -> f32 {
     if fader.is_nan() || fader <= 0.0 {
         return VOLUME_MIN_DB;

@@ -4,7 +4,7 @@
 //! The `.gpx` container of Guitar Pro 6: a small file system ("BCFS"), usually compressed
 //! ("BCFZ"), that holds the same GPIF score XML as a `.gp` file, in an older revision.
 //!
-//! What we know about the layout, with sources, is in `knowledge/gp-file-format.md`:
+//! What we know about the layout, with sources, is in `knowledge/gp-legacy-formats.md`:
 //!
 //! - **BCFZ:** the 4-byte magic, then a bit stream. Its first 32 bits are the unpacked length
 //!   (little-endian). Then, until that many bytes are out: one flag bit; `1` is a back

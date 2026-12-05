@@ -60,7 +60,7 @@ pub struct MixUpdate {
 
 /// Decibels of a fader position in Guitar Pro's scale (0.0–1.0): the square-law taper of a
 /// MIDI volume controller, 0 dB at 0.8. Unverified: Guitar Pro doesn't document its taper;
-/// files seem to start between 0.58 and 0.8 (`knowledge/gp-file-format.md`).
+/// files seem to start between 0.58 and 0.8 (`knowledge/gp-rse-sound.md`).
 pub fn volume_db_from_fader(fader: f32) -> f32 {
     model::db_from_gp_fader(fader)
 }

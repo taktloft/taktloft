@@ -108,7 +108,7 @@ change. Lanes are only made when some value differs from the start value after i
   `Linear` true gives `Linear` on that point, else `Step`; `Position` is a fraction of the
   bar, rounded to 1/1920 like tempo. Volume: fader 0-1 to dB with the taper the player
   uses for the start value (`model::db_from_gp_fader`, 40 log10(v / 0.8), moved from the
-  player to model so both agree; unverified, plan note in `knowledge/gp-file-format.md`),
+  player to model so both agree; unverified, note in `knowledge/gp-rse-sound.md`),
   minus the dB of the start fader, so the lane starts at 0 dB and the fader keeps the start
   volume. Pan: `2v - 1`, absolute, the start point being the start pan.
 - GP5: beat mix table changes of volume and balance (0-16, balance 8 = centre) with their
