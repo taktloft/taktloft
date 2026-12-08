@@ -3,7 +3,7 @@
 
 //! Loading a `.vst3` bundle and listing the audio classes in it.
 
-use std::ffi::{c_char, c_void};
+use std::ffi::c_char;
 use std::mem::ManuallyDrop;
 use std::path::{Path, PathBuf};
 
@@ -75,7 +75,7 @@ impl Module {
                 let lib = Library::from_raw(handle);
                 // Linux modules must be initialised with their dlopen handle.
                 if let Ok(entry) =
-                    lib.get::<unsafe extern "C" fn(*mut c_void) -> bool>(b"ModuleEntry\0")
+                    lib.get::<unsafe extern "C" fn(*mut std::ffi::c_void) -> bool>(b"ModuleEntry\0")
                     && !entry(handle)
                 {
                     return Err(load_err("ModuleEntry failed".into()));
