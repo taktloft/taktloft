@@ -1,0 +1,478 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The songs of the window: their tabs and the title, the layout each was left in, the start
+// page, and opening, creating, switching, closing and restoring them.
+
+import { createComponent, createSignal } from "solid-js";
+import { render } from "solid-js/web";
+import { saveScoreSize, setSetting, settingValue } from "../app/settings";
+import type { AppStore } from "../app/store";
+import {
+  type LastSessionSong,
+  OpenFailure,
+  type RecentFile,
+  type SongSource,
+  type SongTabs,
+  sourceName,
+  type Transport,
+  viewZoom,
+} from "../bridge/transport";
+import type { installLayoutMode } from "../focus";
+import { m } from "../i18n";
+import { defaultStylesheetJson } from "../inspector/stylesheet";
+import { Landing } from "../landing";
+import { OpenButtons } from "../open";
+import type { installSession } from "../session";
+import type { createDock } from "../shell/dock";
+import { createLayoutMemory } from "../shell/memory";
+import { ViewMenu } from "../shell/viewmenu";
+import { SongTabStrip } from "../songtabs";
+import type { ScoreView } from "../view";
+import { canvas, dropOverlay, loopButton, pageViewButton, status, titleElement } from "./elements";
+import { problemText } from "./messages";
+
+/** What the songs need from the rest of the window. */
+export interface SongDeps {
+  transport: Transport;
+  view: ScoreView;
+  app: AppStore;
+  dock: ReturnType<typeof createDock>;
+  layout: ReturnType<typeof installLayoutMode>;
+  session: ReturnType<typeof installSession>;
+  showMessage(text: string): void;
+  hideMessage(): void;
+  isPlaying(): boolean;
+  /** The host stopped playback: the window shows it. */
+  stopped(): void;
+  refreshMixer(): Promise<void>;
+  refreshInserts(): Promise<void>;
+  showZoom(): void;
+  /** The zoom that Ctrl+0 goes back to. */
+  setDefaultZoom(zoom: number): void;
+  /** The first page is there. */
+  isReady(): boolean;
+}
+
+export function installSongs(deps: SongDeps) {
+  const {
+    transport,
+    view,
+    app,
+    dock,
+    layout,
+    session,
+    showMessage,
+    hideMessage,
+    isPlaying,
+    stopped,
+    refreshMixer,
+    refreshInserts,
+    showZoom,
+    setDefaultZoom,
+    isReady,
+  } = deps;
+
+  /** Whether the title shows the mark for unsaved changes. */
+  let shownDirty = false;
+
+  /** The view's status changed: the mark follows. */
+  function showDirty(): void {
+    if (view.dirty !== shownDirty) {
+      shownDirty = view.dirty;
+      showTitle();
+    }
+  }
+
+  /** After a save or a new unsaved change: the title again. */
+  function retitle(): void {
+    shownDirty = view.dirty;
+    showTitle();
+  }
+
+  /** Saved under a name: the tab shows it, and the song's layout goes with its file. */
+  function saved(name: string): void {
+    currentFileName = name;
+    void refreshTabs().then(() => memory.saved());
+  }
+
+  /** The file name the title falls back to: the name the host gives the song in front. */
+  let currentFileName: string | null = null;
+
+  /** The songs of the window, one per tab (from the host). */
+  const [songTabs, setSongTabs] = createSignal<SongTabs>({ active: "", songs: [] });
+  /** Whether the start has asked the host for the tabs (until then the start page isn't shown). */
+  const [tabsKnown, setTabsKnown] = createSignal(false);
+  /** No song is open: the window shows the start page (landing.tsx). */
+  const noSong = () => tabsKnown() && songTabs().songs.length === 0;
+  /** What the start page lists: the last session's songs and the recent files. */
+  const [lastSession, setLastSession] = createSignal<LastSessionSong[]>([]);
+  const [recentFiles, setRecentFiles] = createSignal<RecentFile[]>([]);
+
+  async function refreshLanding(): Promise<void> {
+    const [last, recent] = await Promise.all([
+      transport.lastSession().catch(() => []),
+      transport.recentFiles().catch(() => []),
+    ]);
+    setLastSession(last);
+    setRecentFiles(recent);
+  }
+
+  /** The start page comes and goes: what is behind it can't be reached meanwhile. */
+  function landingShown(shown: boolean): void {
+    document.body.dataset.landing = String(shown);
+    for (const id of ["workspace", "transport", "statusbar", "layout-switch"]) {
+      const element = document.getElementById(id);
+      if (element) element.inert = shown;
+    }
+    if (shown) void refreshLanding();
+  }
+
+  /** The focus goes to the score, or to the start page while it is shown. */
+  function focusMain(): void {
+    if (noSong()) document.querySelector<HTMLElement>("#landing .landing-action")?.focus();
+    else canvas.focus();
+  }
+
+  function applyTabs(tabs: SongTabs): void {
+    setSongTabs(tabs);
+    view.forgetClosed(tabs.songs.map((s) => s.id));
+    const front = tabs.songs.find((s) => s.id === tabs.active);
+    currentFileName = front?.name || null;
+  }
+
+  async function refreshTabs(): Promise<void> {
+    try {
+      applyTabs(await transport.songs());
+    } catch {
+      // The tabs stay as they were.
+    }
+  }
+
+  /** The song's title in the toolbar and the window title: its title, else the file name; a
+   * song with unsaved changes is marked. Its tab shows the same mark. */
+  function showTitle(fileName: string | null = currentFileName): void {
+    currentFileName = fileName;
+    // On the start page the placeholder song behind it has no name.
+    const song = noSong() ? "" : view.system?.title || fileName || "";
+    const shown = song && view.dirty ? m.unsavedTitle({ song }) : song;
+    titleElement.textContent = shown;
+    titleElement.dataset.dirty = String(view.dirty);
+    app.set("song", { title: view.system?.title ?? "", fileName });
+    transport.setTitle(song ? m.windowTitle({ song: shown }) : m.title());
+    const tabs = songTabs();
+    setSongTabs({
+      ...tabs,
+      songs: tabs.songs.map((s) =>
+        s.id === tabs.active
+          ? { ...s, dirty: view.dirty, name: s.file || s.imported ? s.name : (view.system?.title ?? s.name) }
+          : s,
+      ),
+    });
+  }
+
+  let switching = false;
+
+  /** The song in front, or null on the start page. */
+  const frontSong = () => songTabs().songs.find((s) => s.id === songTabs().active) ?? null;
+  /** The layout each song was left in (shell/memory.ts, #350). */
+  const memory = createLayoutMemory({
+    dock,
+    front: frontSong,
+    uiSize: () => settingValue<number>("uiSize"),
+    setUiSize: (percent) => setSetting("uiSize", percent),
+    zoom: () => view.zoom,
+    setZoom: (zoom) => view.setZoom(zoom),
+    setStartZoom: (percent) => {
+      setDefaultZoom(percent / 100);
+      saveScoreSize(percent);
+      app.set("ui", "scoreSize", percent);
+    },
+    held: () => switching,
+  });
+  dock.api.onDidLayoutChange(() => memory.changed());
+  // The layout of the song in front is kept when the window goes (the page is hidden or closed).
+  window.addEventListener("pagehide", () => memory.flush(true));
+  render(() => createComponent(ViewMenu, { dock, app, layout, memory }), document.getElementById("view-controls")!);
+
+  /** Runs `change` (which may bring another song to the front) and shows the song in front
+   * afterwards: the view the song was left in (mode, zoom, scroll position, cursor), its mixer
+   * and inserts. Playback stops. False if another change is under way. */
+  async function frontChange(change: () => Promise<SongTabs | void>): Promise<boolean> {
+    if (switching || !isReady()) return false;
+    // The layout the song in front has now is written before another one takes its place.
+    memory.flush(true);
+    switching = true;
+    // The view of the song that goes to the back stays with it.
+    await session.sendView();
+    session.hold(true);
+    try {
+      const before = songTabs().active;
+      const answer = await change();
+      applyTabs(answer ?? (await transport.songs()));
+      if (songTabs().active !== before) await showFront(before);
+      return true;
+    } finally {
+      session.hold(false);
+      switching = false;
+      focusMain();
+    }
+  }
+
+  /** The Note tab always has a beat to show (issue #333): a song without a cursor gets one on
+   * the first beat of the first staff in view. */
+  async function ensureCursor(): Promise<void> {
+    if (view.cursor || !view.system || view.system.modelStaves.length === 0) return;
+    const [first] = view.visibleColumns();
+    await view.ensureColumn(first);
+    view.placeCursor(first, null);
+  }
+
+  /** Shows the song that is now in front; `before` was in front until now. */
+  async function showFront(before: string): Promise<void> {
+    // The host has stopped playback.
+    if (isPlaying()) stopped();
+    hideMessage();
+    loopButton.setAttribute("aria-pressed", "false");
+    const state = await transport.sessionState().catch(() => null);
+    // The layout of this song (the panels, the interface size) before its first page is cut.
+    const front = frontSong();
+    const layoutZoom = front ? memory.enter(front) : null;
+    if (state?.view) {
+      view.mode = state.view.mode;
+      view.zoom = viewZoom(state.view);
+    } else if (layoutZoom !== null) {
+      // A song opened now: it starts at the zoom its layout has.
+      view.zoom = layoutZoom;
+    }
+    showZoom();
+    pageViewButton.setAttribute("aria-pressed", String(view.isPage));
+    const stillOpen = songTabs().songs.some((s) => s.id === before);
+    await view.reopen(stillOpen ? before : null, songTabs().active);
+    if (state?.view) await view.restoreView(state.view);
+    await ensureCursor();
+    view.dirty = state?.song.dirty ?? false;
+    shownDirty = view.dirty;
+    void refreshMixer();
+    void refreshInserts();
+    showTitle();
+  }
+
+  let opening = false;
+
+  /** Opens a song in a new tab (or brings its tab to the front, if it is open); playback stops.
+   * On error the song in front stays. */
+  async function openSong(source: SongSource): Promise<void> {
+    if (opening || !isReady()) return;
+    opening = true;
+    const name = sourceName(source);
+    const before = status.textContent;
+    status.textContent = m.opening({ name });
+    try {
+      await frontChange(() => transport.open(source));
+      status.textContent = m.opened({ name });
+    } catch (error) {
+      status.textContent = before;
+      showMessage(error instanceof OpenFailure ? problemText(error.problem) : m.error({ message: String(error) }));
+    } finally {
+      opening = false;
+      focusMain();
+    }
+  }
+
+  /** A new, empty song in a new tab, with the cursor in its first bar. */
+  async function newSong(): Promise<void> {
+    try {
+      if (!(await frontChange(() => transport.newSong(m.newSongTrack(), defaultStylesheetJson())))) return;
+      // On the top string, as after a click there.
+      const first = view.columns.get(0);
+      const strings = view.system?.modelStaves[0]?.strings ?? 1;
+      const cursor = first ? view.endSlot(first, 0, 0, Math.max(strings - 1, 0)) : null;
+      if (cursor) view.setCursor(cursor);
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    }
+  }
+
+  /** The demo song in a new tab. */
+  async function demoSong(): Promise<void> {
+    try {
+      await frontChange(() => transport.demoSong());
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    }
+  }
+
+  /** The songs of the last session come back in their tabs, with their unsaved changes. */
+  async function restoreSession(): Promise<void> {
+    const unsaved = lastSession()
+      .filter((s) => s.unsaved)
+      .map((s) => s.name || m.untitledSong());
+    let missing: string[] = [];
+    try {
+      const done = await frontChange(async () => {
+        const tabs = await transport.restoreSession();
+        missing = tabs.missing ?? [];
+        return tabs;
+      });
+      if (!done) return;
+      if (missing.length > 0) showMessage(m.restoreMissing({ name: missing.join(", ") }));
+      else if (unsaved.length > 1) showMessage(m.restoredSeveral({ names: unsaved.join(", ") }));
+      else if (unsaved.length === 1) showMessage(m.restored({ name: unsaved[0] }));
+      else status.textContent = m.sessionRestored();
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    }
+    void refreshLanding();
+  }
+
+  async function forgetRecent(path: string): Promise<void> {
+    try {
+      setRecentFiles(await transport.forgetRecent(path));
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    }
+  }
+
+  /** Brings the song `id` to the front. */
+  async function switchSong(id: string): Promise<void> {
+    if (id === songTabs().active) {
+      canvas.focus();
+      return;
+    }
+    try {
+      await frontChange(() => transport.switchSong(id));
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    }
+  }
+
+  /** The next (1) or previous (-1) tab. */
+  function switchStep(step: number): void {
+    const { songs, active } = songTabs();
+    if (songs.length < 2) return;
+    const at = songs.findIndex((s) => s.id === active);
+    void switchSong(songs[(at + step + songs.length) % songs.length].id);
+  }
+
+  let closing = false;
+
+  /** Closes the song `id` (the one in front by default). A song with unsaved changes comes to
+   * the front and the user decides: save, throw them away or keep the tab. */
+  async function closeSong(id: string = songTabs().active): Promise<void> {
+    if (closing) return;
+    closing = true;
+    try {
+      const song = songTabs().songs.find((s) => s.id === id);
+      if (!song) return;
+      if (id !== songTabs().active) {
+        if (!song.dirty) {
+          applyTabs(await transport.closeSong(id, false, m.newSongTrack()));
+          return;
+        }
+        await switchSong(id);
+        if (songTabs().active !== id) return;
+      }
+      if ((await session.confirmUnsaved()) === "cancel") return;
+      await frontChange(() => transport.closeSong(id, true, m.newSongTrack()));
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    } finally {
+      closing = false;
+      focusMain();
+    }
+  }
+
+  /** Before the window closes: the user decides about every song with unsaved changes, the
+   * one in front first. False if they cancelled. */
+  async function confirmAll(): Promise<boolean> {
+    if ((await session.confirmUnsaved()) === "cancel") return false;
+    const tabs = await transport.songs().catch(() => songTabs());
+    for (const song of tabs.songs) {
+      if (!song.dirty || song.id === songTabs().active) continue;
+      await switchSong(song.id);
+      if (songTabs().active !== song.id) return false;
+      if ((await session.confirmUnsaved()) === "cancel") return false;
+    }
+    return true;
+  }
+
+  async function moveSong(id: string, to: number): Promise<void> {
+    try {
+      applyTabs(await transport.moveSong(id, to));
+    } catch (error) {
+      showMessage(m.error({ message: String(error) }));
+    }
+  }
+
+  render(
+    () =>
+      createComponent(SongTabStrip, {
+        tabs: songTabs,
+        onSwitch: (id: string) => void switchSong(id),
+        onClose: (id: string) => void closeSong(id),
+        onNew: () => void newSong(),
+        onMove: (id: string, to: number) => void moveSong(id, to),
+      }),
+    document.getElementById("song-tabs-holder")!,
+  );
+
+  async function chooseSong(): Promise<void> {
+    const source = await transport.chooseSong();
+    if (source) await openSong(source);
+  }
+
+  render(
+    () =>
+      createComponent(Landing, {
+        visible: noSong,
+        lastSession,
+        recent: recentFiles,
+        onShown: landingShown,
+        onNew: () => void newSong(),
+        onOpen: () => void chooseSong(),
+        onDemo: () => void demoSong(),
+        onRestore: () => void restoreSession(),
+        onOpenRecent: (path: string) => void openSong({ path }),
+        onForget: (path: string) => void forgetRecent(path),
+      }),
+    document.getElementById("landing-holder")!,
+  );
+
+  const hasRecent = transport.name === "tauri";
+  render(
+    () =>
+      createComponent(OpenButtons, {
+        onNew: () => void newSong(),
+        onOpen: () => void chooseSong(),
+        recent: hasRecent ? () => transport.recentFiles() : null,
+        onOpenRecent: (path: string) => void openSong({ path }),
+      }),
+    document.getElementById("open-controls")!,
+  );
+
+  transport.onDrop(
+    (source) => void openSong(source),
+    (over) => (dropOverlay.hidden = !over),
+  );
+
+  return {
+    songTabs,
+    setTabsKnown,
+    noSong,
+    frontSong,
+    memory,
+    showDirty,
+    retitle,
+    saved,
+    showTitle,
+    refreshTabs,
+    ensureCursor,
+    openSong,
+    chooseSong,
+    newSong,
+    closeSong,
+    switchStep,
+    confirmAll,
+  };
+}
