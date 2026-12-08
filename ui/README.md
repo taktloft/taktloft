@@ -42,7 +42,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | `src/bridge/protocol.ts` | Decoding the engine's binary messages, encoding edit commands (format: `crates/engine/src/protocol.rs`) |
 | `src/bridge/api.ts`, `src/bridge/*.gen.ts` | The engine's JSON API and the protocol's version and flags. `api.gen.ts` and `protocol.gen.ts` are generated from the engine's Rust types and constants (`crates/engine/src/typescript.rs`, #376) and checked in: never edit them; change the Rust side and run `cargo run -p docgen -- write`. `./build.sh check` fails when they are out of date |
 | `src/input.ts` | Keyboard shortcuts that work on every layout (rules at the top of the file) |
-| `src/bridge/transport.ts` | Tauri IPC in the app, HTTP in a browser |
+| `src/bridge/transport.ts` and its parts | Tauri IPC in the app, HTTP in a browser. `transport.ts` is what other files import; `contract.ts` has the `Transport` interface, `songs.ts` and `sound.ts` what it carries, `tauri.ts` and `http.ts` the two implementations |
 | `src/latency.ts` | Keystroke latency log |
 | `messages/en.json`, `messages/de.json` | The message catalog: English is the source, German follows. No user-visible text outside it (plan §18.1). Paraglide compiles it into `src/paraglide/` (generated, git-ignored) on every build; `npm run i18n` does it alone |
 | `src/i18n.ts` | `m.<message>(…)` for the UI code, and choosing the language from the browser's |
