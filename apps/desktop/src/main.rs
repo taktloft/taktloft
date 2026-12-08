@@ -304,7 +304,7 @@ fn app_not_browser(window: &tauri::WebviewWindow) {
 #[cfg(not(windows))]
 fn app_not_browser(_window: &tauri::WebviewWindow) {}
 
-/// The message the UI sends with the files dropped on the window (`bridge/transport.ts`).
+/// The message the UI sends with the files dropped on the window (`bridge/tauri.ts`).
 #[cfg(windows)]
 const DROP_FILES_MESSAGE: &str = "taktloft:drop-files";
 

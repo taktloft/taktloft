@@ -1,0 +1,440 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The transport of a browser: HTTP to the same engine (tools/devserver).
+
+import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, SectionList, Target } from "./api";
+import { ProblemError } from "./api";
+import { m } from "../i18n";
+import type { AutomationData } from "./automation";
+import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
+import { listenForFileDrops } from "./filedrops";
+import { type Id, idText, parseIdText } from "./protocol";
+import {
+  fixTabs,
+  IMPORT_EXTENSIONS,
+  type LastSessionSong,
+  OpenFailure,
+  type OpenProblem,
+  type RecentFile,
+  type SaveResult,
+  type SessionState,
+  type SongInfo,
+  type SongSource,
+  type SongTabs,
+  type StartFile,
+  type ViewState,
+} from "./songs";
+import {
+  type AudioExportRequest,
+  type AudioExportStatus,
+  type DownloadAnswer,
+  type DownloadState,
+  exportParams,
+  type InsertAction,
+  type InsertState,
+  type MixChange,
+  type MixState,
+  type PlaybackStatus,
+  type PlaySettings,
+  type PluginList,
+  type SoundKind,
+  type SoundState,
+} from "./sound";
+
+export class HttpTransport implements Transport {
+  readonly name = "http";
+  /** From the engine once `editorInfo` has been asked (the editor does at start). */
+  private nativeExtension = "tlft";
+  private async bytes(path: string, body?: Uint8Array): Promise<ArrayBuffer> {
+    const response = await fetch(path, body ? { method: "POST", body: body as BodyInit } : undefined);
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+    return response.arrayBuffer();
+  }
+  async config(): Promise<Config> {
+    const params = new URLSearchParams(location.search);
+    return {
+      benchKeys: Number(params.get("bench") ?? 0),
+      benchIpc: params.has("ipc"),
+      keyboardTest: params.has("keyboard"),
+    };
+  }
+  atlas() {
+    return this.bytes("api/atlas");
+  }
+  view(width: number, page: boolean, keep?: number) {
+    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}${keep === undefined ? "" : `&keep=${keep}`}`);
+  }
+  columns(from: number, to: number) {
+    return this.bytes(`api/columns?from=${from}&to=${to}`);
+  }
+  async showTracks(tracks: number[] | null, width: number, page: boolean) {
+    const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
+    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}${list}`, { method: "POST" });
+    if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
+    return response.arrayBuffer();
+  }
+  async startFile(): Promise<StartFile> {
+    return (await (await fetch("api/start")).json()) as StartFile;
+  }
+  chooseSong(): Promise<SongSource | null> {
+    // A file input stands in for the open dialog; the browser shows its own.
+    return new Promise((resolve) => {
+      const input = document.createElement("input");
+      input.type = "file";
+      input.accept = [`.${this.nativeExtension}`, ...IMPORT_EXTENSIONS].join(",");
+      input.addEventListener("change", () => {
+        const file = input.files?.[0];
+        resolve(file ? { file } : null);
+      });
+      input.addEventListener("cancel", () => resolve(null));
+      input.click();
+    });
+  }
+  private async tabs(path: string, body?: string): Promise<SongTabs> {
+    const response = await fetch(path, path.startsWith("api/songs/") ? { method: "POST", body } : undefined);
+    if (response.status === 409) throw new Error("unsaved");
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+    return fixTabs((await response.json()) as SongTabs);
+  }
+  songs(): Promise<SongTabs> {
+    return this.tabs("api/songs");
+  }
+  newSong(track: string, stylesheet?: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/new?track=${encodeURIComponent(track)}`, stylesheet);
+  }
+  demoSong(): Promise<SongTabs> {
+    return this.tabs("api/songs/demo");
+  }
+  async lastSession(): Promise<LastSessionSong[]> {
+    return ((await (await fetch("api/last-session")).json()) as { songs: LastSessionSong[] }).songs;
+  }
+  restoreSession(): Promise<SongTabs> {
+    return this.tabs("api/songs/restore");
+  }
+  switchSong(id: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/switch?id=${encodeURIComponent(id)}`);
+  }
+  closeSong(id: string, discard: boolean, track: string): Promise<SongTabs> {
+    return this.tabs(`api/songs/close?id=${encodeURIComponent(id)}&discard=${discard ? 1 : 0}&track=${encodeURIComponent(track)}`);
+  }
+  moveSong(id: string, to: number): Promise<SongTabs> {
+    return this.tabs(`api/songs/move?id=${encodeURIComponent(id)}&to=${to}`);
+  }
+  async open(source: SongSource): Promise<void> {
+    if (!("file" in source)) return this.openRecent(source.path);
+    const name = source.file.name;
+    let bytes: ArrayBuffer;
+    try {
+      bytes = await source.file.arrayBuffer();
+    } catch (error) {
+      throw new OpenFailure({ kind: "unreadable", name, detail: String(error) });
+    }
+    const response = await fetch(`api/open?name=${encodeURIComponent(name)}`, {
+      method: "POST",
+      body: bytes,
+    });
+    if (response.ok) return;
+    const problem = (await response.json().catch(() => null)) as Partial<OpenProblem> | null;
+    throw new OpenFailure({
+      kind: problem?.kind ?? "unsupported",
+      name,
+      detail: problem?.detail ?? `${response.status}`,
+    });
+  }
+  async save(asNew: boolean): Promise<SaveResult> {
+    let name: string | null = null;
+    if (asNew) {
+      const info = await this.songInfo();
+      name = window.prompt(m.saveAsPrompt(), info.file ? (info.file.split(/[\\/]/).pop() ?? "") : "");
+      if (name === null) return { status: "cancelled", name: "" };
+    }
+    for (;;) {
+      const query = name === null ? "" : `?name=${encodeURIComponent(name)}`;
+      const response = await fetch(`api/save${query}`, { method: "POST" });
+      if (response.status === 409) {
+        // The song has no file yet: the browser has no save dialog, so it asks for a name.
+        const need = (await response.json()) as { suggest: string };
+        name = window.prompt(m.saveAsPrompt(), need.suggest);
+        if (name === null) return { status: "cancelled", name: "" };
+        continue;
+      }
+      if (!response.ok) {
+        const refusal = (await response.json().catch(() => null)) as { detail?: string } | null;
+        throw new Error(refusal?.detail ?? `${response.status}`);
+      }
+      const saved = decodeURIComponent(response.headers.get("X-Taktloft-Name") ?? name ?? "song");
+      // The browser keeps the file too: a download.
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = saved;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      return { status: "saved", name: saved };
+    }
+  }
+  async songInfo(): Promise<SongInfo> {
+    return (await (await fetch("api/song")).json()) as SongInfo;
+  }
+  async sessionState(): Promise<SessionState> {
+    return (await (await fetch("api/session")).json()) as SessionState;
+  }
+  async setViewState(view: ViewState): Promise<void> {
+    await fetch("api/view-state", { method: "POST", body: JSON.stringify(view) });
+  }
+  onCloseRequested(): void {
+    // A browser asks by itself (`beforeunload`, see session.ts).
+  }
+  async quit(): Promise<void> {}
+  /** A song of the recent list: the devserver reads it by its path (only those). */
+  private async openRecent(path: string): Promise<void> {
+    const response = await fetch(`api/open-recent?path=${encodeURIComponent(path)}`, { method: "POST" });
+    if (response.ok) return;
+    const problem = (await response.json().catch(() => null)) as Partial<OpenProblem> | null;
+    throw new OpenFailure({
+      kind: problem?.kind ?? "unreadable",
+      name: path.split(/[\\/]/).pop() ?? path,
+      detail: problem?.detail ?? `${response.status}`,
+    });
+  }
+  async recentFiles(): Promise<RecentFile[]> {
+    return (await (await fetch("api/recent")).json()) as RecentFile[];
+  }
+  async softwareRendering(): Promise<boolean> {
+    // A browser chooses its own way of drawing.
+    return false;
+  }
+  async forgetRecent(path: string): Promise<RecentFile[]> {
+    return (await (await fetch(`api/recent/forget?path=${encodeURIComponent(path)}`, { method: "POST" })).json()) as RecentFile[];
+  }
+  onDrop(drop: (source: SongSource) => void, hover: (over: boolean) => void): void {
+    listenForFileDrops(window, (files) => drop({ file: files[0] }), hover);
+  }
+  setTitle(title: string): void {
+    document.title = title;
+  }
+  edit(command: Uint8Array) {
+    return this.bytes("api/edit", command);
+  }
+  async play(bar: number, settings: PlaySettings, beat?: Id | null) {
+    const params = new URLSearchParams({
+      bar: String(bar),
+      ...(beat ? { beat: idText(beat) } : {}),
+      speed: String(settings.speed),
+      metronome: settings.metronome ? "1" : "0",
+      countIn: settings.countIn ? "1" : "0",
+    });
+    if (settings.loop) {
+      params.set("loopFrom", String(settings.loop[0]));
+      params.set("loopTo", String(settings.loop[1]));
+    }
+    const response = await fetch(`api/play?${params}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+  }
+  async pause() {
+    await fetch("api/pause", { method: "POST" });
+  }
+  async beatAt(bar: number, offset: number, staff: Id, voice: number): Promise<Id | null> {
+    const params = new URLSearchParams({ bar: String(bar), offset: String(offset), staff: idText(staff), voice: String(voice) });
+    const response = await fetch(`api/beat-at?${params}`);
+    if (!response.ok) return null;
+    const { beat } = (await response.json()) as { beat: string | null };
+    return beat ? parseIdText(beat) : null;
+  }
+  async playback(): Promise<PlaybackStatus> {
+    const response = await fetch("api/playback");
+    return (await response.json()) as PlaybackStatus;
+  }
+  async mixer(): Promise<MixState> {
+    const response = await fetch("api/mixer");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as MixState;
+  }
+  async setMixer(track: number | null, change: MixChange) {
+    const params = new URLSearchParams();
+    if (track !== null) params.set("track", String(track));
+    if (change.volume !== undefined) params.set("volume", String(change.volume));
+    if (change.pan !== undefined) params.set("pan", String(change.pan));
+    if (change.mute !== undefined) params.set("mute", change.mute ? "1" : "0");
+    if (change.solo !== undefined) params.set("solo", change.solo ? "1" : "0");
+    if (change.master !== undefined) params.set("master", String(change.master));
+    if (change.metronome !== undefined) params.set("metronome", String(change.metronome));
+    await fetch(`api/mixer?${params}`, { method: "POST" });
+  }
+  async plugins(): Promise<PluginList> {
+    const response = await fetch("api/plugins");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as PluginList;
+  }
+  async rescanPlugins() {
+    await fetch("api/plugins/scan", { method: "POST" });
+  }
+  async inserts(): Promise<InsertState> {
+    const response = await fetch("api/inserts");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as InsertState;
+  }
+  private async insertRequest(path: string): Promise<InsertState> {
+    const response = await fetch(path, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as InsertState;
+  }
+  async addInsert(track: number | null, plugin: string): Promise<InsertState> {
+    const where = track === null ? "master" : String(track);
+    return this.insertRequest(`api/inserts/add?track=${where}&plugin=${encodeURIComponent(plugin)}`);
+  }
+  async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
+    const extra =
+      change.action === "move"
+        ? `&to=${change.to}`
+        : change.action === "bypass"
+          ? `&on=${change.on ? 1 : 0}`
+          : change.action === "editor"
+            ? `&open=${change.on ? 1 : 0}`
+            : change.action === "amp"
+              ? (change.preset ? `&preset=${change.preset}` : "") +
+                Object.entries(change.knobs ?? {})
+                  .map(([name, value]) => `&${name}=${value}`)
+                  .join("") +
+                `&commit=${change.commit ? 1 : 0}`
+              : "";
+    return this.insertRequest(`api/inserts/${change.action}?id=${id}${extra}`);
+  }
+  async sounds(): Promise<SoundState> {
+    const response = await fetch("api/sounds");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as SoundState;
+  }
+  private async soundRequest(path: string): Promise<SoundState> {
+    const response = await fetch(path, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as SoundState;
+  }
+  async setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState> {
+    const key = plugin === undefined ? "" : `&plugin=${encodeURIComponent(plugin)}`;
+    return this.soundRequest(`api/sounds/set?track=${track}&kind=${kind}${key}`);
+  }
+  async soundEditor(track: number, open: boolean): Promise<SoundState> {
+    return this.soundRequest(`api/sounds/editor?track=${track}&open=${open ? 1 : 0}`);
+  }
+  async restoreSounds(): Promise<SoundState> {
+    return this.soundRequest("api/sounds/restore");
+  }
+  async downloads(): Promise<DownloadState> {
+    const response = await fetch("api/downloads");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as DownloadState;
+  }
+  private async downloadRequest(action: string, id: string, extra = ""): Promise<DownloadState> {
+    const response = await fetch(`api/downloads/${action}?id=${encodeURIComponent(id)}${extra}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as DownloadState;
+  }
+  async downloadStart(id: string): Promise<DownloadState> {
+    return this.downloadRequest("start", id);
+  }
+  async downloadCancel(id: string): Promise<DownloadState> {
+    return this.downloadRequest("cancel", id);
+  }
+  async downloadRemove(id: string): Promise<DownloadState> {
+    return this.downloadRequest("remove", id);
+  }
+  async downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState> {
+    return this.downloadRequest("answer", id, `&answer=${answer}`);
+  }
+  async exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled"> {
+    // The browser has no save dialog: the files are downloaded when they are done.
+    const response = await fetch(`api/export?${new URLSearchParams(exportParams(request))}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+    return "started";
+  }
+  async exportStatus(): Promise<AudioExportStatus> {
+    return (await (await fetch("api/export/status")).json()) as AudioExportStatus;
+  }
+  async exportCancel(): Promise<void> {
+    await fetch("api/export/cancel", { method: "POST" });
+  }
+  async deliverExport(files: string[]): Promise<void> {
+    for (let n = 0; n < files.length; n++) {
+      const response = await fetch(`api/export/file?n=${n}`);
+      if (!response.ok) continue;
+      const name = decodeURIComponent(response.headers.get("X-Taktloft-Name") ?? `export-${n}`);
+      const url = URL.createObjectURL(await response.blob());
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = name;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(url), 10_000);
+    }
+  }
+  async report(kind: string, data: unknown) {
+    await fetch(`api/report?kind=${encodeURIComponent(kind)}`, { method: "POST", body: JSON.stringify(data) });
+  }
+  // Editing (M2)
+  async copy(selection: Uint8Array): Promise<CopyResult> {
+    const response = await fetch("api/copy", { method: "POST", body: selection as BodyInit });
+    if (!response.ok) throw new Error(`api/copy: ${response.status} ${await response.text()}`);
+    return (await response.json()) as CopyResult;
+  }
+  async readClipboard(): Promise<string | undefined> {
+    try {
+      return await navigator.clipboard.readText();
+    } catch {
+      return undefined;
+    }
+  }
+  async editorInfo(): Promise<EditorInfo> {
+    const response = await fetch("api/editor-info");
+    if (!response.ok) throw new Error(`api/editor-info: ${response.status}`);
+    const info = (await response.json()) as EditorInfo;
+    this.nativeExtension = info.nativeExtension;
+    return info;
+  }
+  /** POSTs JSON; a refusal (422) becomes a `ProblemError`. */
+  private async post(path: string, body?: unknown): Promise<Response> {
+    const response = await fetch(path, { method: "POST", body: body === undefined ? undefined : JSON.stringify(body) });
+    if (response.status === 422) {
+      const refusal = (await response.json()) as { problem: number; detail: string };
+      throw new ProblemError(refusal.problem, refusal.detail);
+    }
+    if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
+    return response;
+  }
+  async lyrics(): Promise<LyricText[]> {
+    return (await (await fetch("api/lyrics")).json()) as LyricText[];
+  }
+  async inspect(target: Target): Promise<Inspection> {
+    return (await (await this.post("api/inspect", target)).json()) as Inspection;
+  }
+  async inspectSet(change: InspectorSet): Promise<ArrayBuffer> {
+    return (await this.post("api/inspect/set", change)).arrayBuffer();
+  }
+  async drumGrid(request: DrumGridRequest): Promise<DrumGrid> {
+    return (await (await this.post("api/drums", request)).json()) as DrumGrid;
+  }
+  async drumGridSet(request: DrumGridSet): Promise<ArrayBuffer> {
+    return (await this.post("api/drums/set", request)).arrayBuffer();
+  }
+  async drumGridWrite(request: DrumGridWrite): Promise<ArrayBuffer> {
+    return (await this.post("api/drums/write", request)).arrayBuffer();
+  }
+  async overview(): Promise<Overview> {
+    const response = await fetch("api/overview");
+    if (!response.ok) throw new Error(`api/overview: ${response.status}`);
+    return (await response.json()) as Overview;
+  }
+  async automation(): Promise<AutomationData> {
+    const response = await fetch("api/automation");
+    if (!response.ok) throw new Error(`api/automation: ${response.status}`);
+    return (await response.json()) as AutomationData;
+  }
+  async automationSet(request: AutomationSet): Promise<ArrayBuffer> {
+    return (await this.post("api/automation/set", request)).arrayBuffer();
+  }
+  async sections(): Promise<SectionList> {
+    const response = await fetch("api/sections");
+    if (!response.ok) throw new Error(`api/sections: ${response.status}`);
+    return (await response.json()) as SectionList;
+  }
+}
