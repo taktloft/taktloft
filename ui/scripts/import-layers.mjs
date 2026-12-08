@@ -13,7 +13,7 @@
 export const LAYERS = [
   {
     name: "entry", // composes everything: the start-up and the pieces of the window main.ts wires up
-    paths: ["main.ts", "focus.tsx", "lcd.tsx", "songtabs.tsx", "trackheaders.tsx", "landing.tsx", "open.tsx"],
+    paths: ["main.ts", "focus.tsx", "lcd.tsx", "songtabs.tsx", "trackheaders.tsx", "landing.tsx", "open.tsx", "main/"],
     below: ["panels", "widgets", "shell", "core", "bridge", "base"],
   },
   {

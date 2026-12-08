@@ -26,7 +26,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 
 | File | What |
 |---|---|
-| `src/main.ts` | Start-up (atlas and first page in parallel), the title bar and transport, input, the keystroke and IPC benchmarks, the keyboard test, the `window.taktloft` hooks for test harnesses |
+| `src/main.ts`, `src/main/` | `main.ts` puts the window together: start-up (atlas and first page in parallel), the dock, input, the keystroke and IPC benchmarks, the keyboard test, the `window.taktloft` hooks for test harnesses. `main/` has the parts with their own state: `songs`, `playback`, `mixing`, `messages`, `theme`, `titlesearch`, `cursor`, the labels and the elements of `index.html` |
 | `index.html` | The window's skeleton in the Studio layout (`docs/design/ui-redesign/`): title bar, transport, rail, dock, status bar |
 | `src/theme.ts` | Every colour from the user's accent colour (OKLCH): the CSS tokens, the score renderer's colour roles, the WCAG contrast checks |
 | `src/focus.tsx` | The Studio and focus layouts: the switch, F7, the focus layout's floating track switcher and edit bar |
@@ -55,7 +55,7 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 
 | Layer | Where | May import |
 |---|---|---|
-| entry | `main.ts`, `focus.tsx` and the pieces of the window `main.ts` wires up (`lcd.tsx`, `songtabs.tsx`, `trackheaders.tsx`, `landing.tsx`, `open.tsx`) | everything below |
+| entry | `main.ts`, `main/`, `focus.tsx` and the pieces of the window `main.ts` wires up (`lcd.tsx`, `songtabs.tsx`, `trackheaders.tsx`, `landing.tsx`, `open.tsx`) | everything below |
 | panels | `inspector/`, `mixer/`, `automation/`, `overview/`, `drumgrid/`, `search/`, `settings/` | the layers below, never another panel |
 | widgets | `widgets/` | shell, core, bridge |
 | shell | `shell/`: the dock, pop-outs, rail, layouts; `registry.ts` is the only part panels and widgets know | core, bridge |
