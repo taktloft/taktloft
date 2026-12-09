@@ -10,31 +10,15 @@ and the §9 rules stay in the main file.
 
 ## 7. Architecture overview
 
-```
-┌────────────────────── UI shell (TypeScript, web tech) ───────────────────────┐
-│ panels · menus · Edit panel · mixer   score canvas (WebGL2): draws display   │
-│ arranger · automation lanes · drums   lists; scroll, zoom, hit-testing local │
-└──────────────────────────────────────────────────────────────────────────────┘
-  ▲ display lists  │ edit commands          ▲ position,  │ play, mixer,
-  │ UI state       ▼ (element IDs)          │ meters     ▼ sounds
-┌──────────────── HOST: Tauri app · devserver (browser tests) ─────────────────┐
-│ WORKSPACE (composition root): the open song, save and open, autosave         │
-│ journal, song ⇄ player glue (hands the engine's score to the player)         │
-└──────────────────────────────────────────────────────────────────────────────┘
-  ▲ ▼                                     ▲ ▼
-┌────── ENGINE: native and WASM ──────┐  ┌─────────────── PLAYER ──────────────┐
-│ domain ops ─▶ CRDT store (Loro)     │  │ score ─▶ playback compiler: tempo   │
-│ + undo/redo   │ history · versions  │  │ map, unrolling, techniques ─▶ notes │
-│ sync (M10)    ▼                     │  │ in seconds ─▶ a sequence per track  │
-│ file I/O      read model (score)    │  │ transport · mixer · inserts         │
-│          ─▶ layout ─▶ display lists │  │ saved song state                    │
-└─────────────────────────────────────┘  └─────────────────────────────────────┘
-                                                          ▼ lock-free, swapped
-┌──────────── AUDIO (real-time thread; desktop full, web reduced) ─────────────┐
-│ sample clock ─▶ instruments: guitar engine · SF3 · sampler · VSTi/CLAP       │
-│ + clips ─▶ inserts: amp · NAM · cab IR · VST3/CLAP ─▶ master ─▶ device       │
-└──────────────────────────────────────────────────────────────────────────────┘
-```
+The product's four parts, as one picture of what talks to what: the **UI shell** (TypeScript; WebGL2
+score canvas drawing display lists) sends edit commands and gets display lists and state; the
+**host** (Tauri app, or `tools/devserver` for browser tests) carries them, and its **workspace**
+(composition root) holds the open song, save and open, the autosave journal and the song ⇄ player
+glue; the **engine** (domain ops → CRDT store (Loro) → read model → layout; undo, history, file I/O,
+sync in M10) and the **player** (playback compiler, transport, mixer, inserts) are the two cores;
+the **real-time audio thread** (sample clock → instruments → inserts → master → device) takes the
+player's sequences, swapped in lock-free. The crates, their layers and what each uses:
+[`docs/architecture.md`](../architecture.md), generated from the build's own layer rules (#380).
 
 The cores don't know each other; `workspace` hands the engine's score to the player. Which
 crate may use which is checked by the build ([ADR 0009](../adr/0009-architecture-rules.md)).
@@ -112,39 +96,16 @@ start with; songs that are opened keep their own.
 
 ## 19. Repository layout
 
-```
-taktloft/
-├─ crates/
-│  ├─ workspace/   the open song, save/open, autosave journal, song ⇄ player glue
-│  ├─ engine/      document + layout behind the UI's commands
-│  ├─ player/      transport, sequences, mixer state, inserts, saved song state
-│  ├─ document/    CRDT store (Loro), ops, undo, sync, read model
-│  ├─ io-gp/  io-native/   (io-midi, io-musicxml, io-mscz in M05)
-│  ├─ layout/      engraving, display lists, glyph atlas
-│  ├─ playback/    playback compiler: repeat unrolling, tempo map
-│  ├─ guitar/      guitar and bass engine
-│  ├─ amp/         built-in amp, NAM core, cabinet convolution
-│  ├─ synth/       SoundFont player
-│  ├─ sampler/     SFZ-subset sampler (drums, sound packs)
-│  ├─ plugins/     VST3 / CLAP hosting
-│  ├─ audio/       engine, graph, devices
-│  ├─ io-audio/    audio file writing (export)
-│  ├─ downloads/   free instrument downloads
-│  ├─ model/       domain types, IDs, meter regions
-│  └─ timing/      exact rationals, time signatures
-├─ tools/          gpstat, audiocheck, docbench, layoutbench, docgen, kitbuild, tonecheck,
-│                  testplugin, devserver
-├─ ui/             TypeScript UI + WebGL2 score renderer; scripts/ for Playwright
-├─ apps/desktop/   Tauri shell          (apps/web/ and server/ in M10)
-├─ bench/          benchmarks; bench/corpus/ is private and git-ignored
-├─ handbook/       user handbook (Starlight)
-├─ knowledge/      research vault: sourced, dated facts
-└─ docs/           PLAN.md, adr/, design/
-```
+`crates/` (the libraries), `tools/`, `ui/` (TypeScript UI + WebGL2 score renderer; `scripts/` for
+Playwright), `apps/desktop/` (Tauri shell; `apps/web/` and `server/` in M10), `bench/`
+(`bench/corpus/` is private and git-ignored), `handbook/` (user handbook, Starlight), `knowledge/`
+(research vault: sourced, dated facts) and `docs/` (`PLAN.md`, `adr/`, `design/`). Every crate with
+its layer, one line and what it uses, and the UI's folder layers:
+[`docs/architecture.md`](../architecture.md), generated.
 
 `crates/document` is separate from `crates/model` so importers, layout and playback don't depend
 on the CRDT library; `crates/timing` isn't called `time` to avoid clashing with the crates.io
-crate. Crate names are generic: the product name lives in one constant. Layers: ADR 0009.
+crate. Crate names are generic: the product name lives in one constant.
 
 ## 9. Document model: the tree
 

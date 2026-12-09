@@ -136,7 +136,8 @@ expands shared references ([ADR 0001](adr/0001-gp-import.md)); `gpstat monster` 
 ## 7. Architecture overview
 
 Four layers that don't know each other (the build checks which crate may use which, [ADR
-0009](adr/0009-architecture-rules.md); diagram in [`plan/architecture.md`](plan/architecture.md)):
+0009](adr/0009-architecture-rules.md); the map of crates and layers is generated:
+[`architecture.md`](architecture.md)):
 the **UI shell** (TypeScript; WebGL2 score canvas drawing display lists), the **host** (Tauri,
 `tools/devserver` for browser tests; the workspace hands the engine's score to the player), the
 **engine** (domain ops → CRDT store (Loro) → read model → layout; undo, history, file I/O, sync
@@ -347,9 +348,9 @@ and contents: [`plan/process.md`](plan/process.md).
 ## 19. Repository layout
 
 `crates/`, `tools/`, `ui/`, `apps/desktop/` (Tauri), `bench/` (`bench/corpus/` private),
-`handbook/`, `knowledge/`, `docs/`. The tree with one line per crate:
-[`plan/architecture.md`](plan/architecture.md). Crate names are generic (the product name lives
-in one constant); layers: ADR 0009.
+`handbook/`, `knowledge/`, `docs/`. Every crate with its layer and what it uses, and the UI's
+folder layers: [`architecture.md`](architecture.md), generated from the build's own rules
+(#380). Crate names are generic (the product name lives in one constant).
 
 ## 20. Risks
 

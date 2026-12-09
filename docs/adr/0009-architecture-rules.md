@@ -6,7 +6,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 # ADR 0009: Architecture rules enforced by the build
 
 Status: accepted, 2026-12-04 (M04, #372). The checks follow in #373 (crate layers), #374
-(third-party fences) and #378 (UI imports); the map is generated in #380. Plan §1, §7, §19.
+(third-party fences) and #378 (UI imports); the map is generated in #380: [`docs/architecture.md`](../architecture.md). Plan §1, §7, §19.
 
 ## Context
 
