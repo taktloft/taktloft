@@ -101,7 +101,7 @@ pub fn page(metadata: &Value, ui_layers: &Value) -> String {
         let uses = allowed[layer]
             .iter()
             .filter(|u| *u != layer)
-            .map(|u| format!("{u}"))
+            .map(|u| (*u).to_string())
             .collect::<Vec<_>>();
         let members = crates
             .iter()
