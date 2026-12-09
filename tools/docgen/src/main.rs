@@ -4,8 +4,9 @@
 //! The handbook's generated pages and checks (plan §18.1).
 //!
 //! ```text
-//! docgen write                 # rewrite the generated pages (reference, What's new) and the
-//!                              # UI's generated TypeScript (engine::typescript, #376)
+//! docgen write                 # rewrite the generated pages (reference, What's new), the
+//!                              # UI's generated TypeScript (engine::typescript, #376) and the
+//!                              # architecture map docs/architecture.md (#380)
 //! docgen check [--strict]      # fail if they are out of date or a crate breaks its layer
 //!                              # rules (ADR 0009); list German pages missing or behind
 //! docgen mark PAGE...          # German PAGE follows its English page as of now (`source:`)
@@ -23,6 +24,7 @@ use std::process::Command;
 use anyhow::{Context as _, Result, bail};
 use clap::{Parser, Subcommand};
 
+mod architecture;
 mod layers;
 mod pages;
 mod trailers;
@@ -105,11 +107,12 @@ fn main() -> Result<()> {
                     stale.push(page.path);
                 }
             }
-            for (path, text) in engine::typescript::files() {
+            let metadata = cargo_metadata(&root)?;
+            for (path, text) in repository_files(&root, &metadata)? {
                 let current =
-                    std::fs::read_to_string(root.join(path)).map(|t| t.replace("\r\n", "\n"));
+                    std::fs::read_to_string(root.join(&path)).map(|t| t.replace("\r\n", "\n"));
                 if current.ok().as_deref() != Some(text.as_str()) {
-                    stale.push(path.to_string());
+                    stale.push(path);
                 }
             }
             let mut gaps = 0;
@@ -126,7 +129,7 @@ fn main() -> Result<()> {
                 println!("app message not translated into German yet: {message}");
                 gaps += 1;
             }
-            let layer_problems = layer_problems(&root)?;
+            let layer_problems = layers::check(&metadata);
             if !layer_problems.is_empty() {
                 bail!(
                     "crate layer rules (ADR 0009; layers in each Cargo.toml, rules in the \
@@ -176,8 +179,8 @@ fn main() -> Result<()> {
     Ok(())
 }
 
-/// The layer rule problems of the workspace at `root`, from `cargo metadata`.
-fn layer_problems(root: &Path) -> Result<Vec<String>> {
+/// The workspace at `root` as `cargo metadata` describes it.
+fn cargo_metadata(root: &Path) -> Result<serde_json::Value> {
     // `cargo run` sets CARGO to the cargo that runs us.
     let cargo = std::env::var_os("CARGO").unwrap_or_else(|| "cargo".into());
     let output = Command::new(cargo)
@@ -196,8 +199,41 @@ fn layer_problems(root: &Path) -> Result<Vec<String>> {
             String::from_utf8_lossy(&output.stderr)
         );
     }
-    let metadata = serde_json::from_slice(&output.stdout).context("cargo metadata's JSON")?;
-    Ok(layers::check(&metadata))
+    serde_json::from_slice(&output.stdout).context("cargo metadata's JSON")
+}
+
+/// The UI's folder layers (`LAYERS` in `ui/scripts/import-layers.mjs`, #377), as JSON: the
+/// table is JavaScript, so Node reads it, as it does for the import check.
+fn ui_layers(root: &Path) -> Result<serde_json::Value> {
+    let script = "import { pathToFileURL } from 'node:url';\n\
+                  const { LAYERS } = await import(pathToFileURL(process.argv[1]).href);\n\
+                  console.log(JSON.stringify(LAYERS));";
+    let output = Command::new("node")
+        .args(["--input-type=module", "-e", script])
+        .arg(root.join("ui/scripts/import-layers.mjs"))
+        .output()
+        .context("running node to read ui/scripts/import-layers.mjs (is Node installed?)")?;
+    if !output.status.success() {
+        bail!(
+            "reading ui/scripts/import-layers.mjs: {}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+    }
+    serde_json::from_slice(&output.stdout).context("the UI layers' JSON")
+}
+
+/// The generated files outside the handbook, as (path relative to `root`, text): the UI's
+/// TypeScript (#376) and the architecture map (#380).
+fn repository_files(root: &Path, metadata: &serde_json::Value) -> Result<Vec<(String, String)>> {
+    let mut files: Vec<(String, String)> = engine::typescript::files()
+        .into_iter()
+        .map(|(path, text)| (path.to_string(), text))
+        .collect();
+    files.push((
+        architecture::PATH.to_string(),
+        architecture::page(metadata, &ui_layers(root)?),
+    ));
+    Ok(files)
 }
 
 fn write_pages(root: &Path, docs: &Path) -> Result<()> {
@@ -207,8 +243,8 @@ fn write_pages(root: &Path, docs: &Path) -> Result<()> {
         std::fs::write(&path, &page.text).with_context(|| format!("writing {}", path.display()))?;
         println!("wrote {}", page.path);
     }
-    for (path, text) in engine::typescript::files() {
-        std::fs::write(root.join(path), text).with_context(|| format!("writing {path}"))?;
+    for (path, text) in repository_files(root, &cargo_metadata(root)?)? {
+        std::fs::write(root.join(&path), text).with_context(|| format!("writing {path}"))?;
         println!("wrote {path}");
     }
     Ok(())
