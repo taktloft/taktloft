@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Pasting lyrics past the end of the song is spelled out.** Syllables that don't fit before
+  the last sung note are still left out and counted in the message; unlike a paste of notes, the
+  song doesn't grow, because a new bar has no notes for syllables to sit on
+  ([Lyrics](/how-to/lyrics/#paste-a-whole-text)).
+
 - **<kbd>→</kbd> past the end of the song adds a bar.** At the last beat of the song,
   <kbd>→</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> append an empty bar and the cursor goes into it, so
   you can go on typing; when the last bar isn't full, <kbd>→</kbd> goes to its end slot first.
