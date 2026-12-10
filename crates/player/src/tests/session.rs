@@ -51,6 +51,38 @@ fn a_session_takes_the_mix_from_the_song() {
 }
 
 #[test]
+fn the_metronome_level_is_not_a_change_to_the_song() {
+    let score = score("gp5/repeat-close.gp5");
+    let mut session = Session::new(None, Default::default());
+    session.open_song(&score, None);
+    assert!(session.take_changed().is_none());
+    session.set_mixer(
+        &score,
+        None,
+        &MixUpdate {
+            metronome_db: Some(-6.0),
+            ..MixUpdate::default()
+        },
+    );
+    assert!(session.take_changed().is_none(), "the song stays clean");
+    // The level is kept all the same.
+    assert_eq!(session.mixer(&score).metronome_db, -6.0);
+    // Noting the settings again, as leaving the song does, is no change either.
+    session.save_settings();
+    assert!(session.take_changed().is_none());
+    // A track's mixer values are the song's.
+    session.set_mixer(
+        &score,
+        Some(0),
+        &MixUpdate {
+            volume_db: Some(-3.0),
+            ..MixUpdate::default()
+        },
+    );
+    assert!(session.take_changed().is_some());
+}
+
+#[test]
 fn the_old_settings_file_is_read_and_becomes_a_mixer() {
     let score = score("gp5/repeat-close.gp5");
     let dir = temp_dir("migrate");

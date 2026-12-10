@@ -110,7 +110,11 @@ fn tabs_open_switch_and_refuse_to_close_unsaved_songs() {
     let demo = songs[0]["id"].as_str().unwrap().to_string();
     let tabs = json(run(&app, "switch_song", json!({ "id": demo })).unwrap());
     assert_eq!(tabs["active"], demo.as_str());
-    // The demo has never been saved: closing it needs `discard`.
+    // Opening a song and switching between tabs change nothing (#462).
+    let info = json(run(&app, "song_info", json!({})).unwrap());
+    assert_eq!(info["dirty"], false);
+    // A track's mixer value is the song's: closing the song then needs `discard`.
+    run(&app, "set_mixer", json!({ "track": 0, "volume": -3.0 })).unwrap();
     let info = json(run(&app, "song_info", json!({})).unwrap());
     assert_eq!(info["dirty"], true);
     let close = |discard: Value| {

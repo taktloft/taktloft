@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Pasting lyrics past the end of the song is spelled out.** Syllables that don't fit before
+  the last sung note are still left out and counted in the message; unlike a paste of notes, the
+  song doesn't grow, because a new bar has no notes for syllables to sit on
+  ([Lyrics](/how-to/lyrics/#paste-a-whole-text)).
+
 - **<kbd>→</kbd> past the end of the song adds a bar.** At the last beat of the song,
   <kbd>→</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> append an empty bar and the cursor goes into it, so
   you can go on typing; when the last bar isn't full, <kbd>→</kbd> goes to its end slot first.
@@ -29,6 +34,11 @@ description: Changes in each version of Taktloft.
 - In the **Track overview**, the cursor is now an outline around one tile, its track's bar, not a
   frame through every track, and a double-click on a bar selects that bar on its track
   ([The track overview](/getting-started/panels/#the-track-overview)).
+
+- **A song you only opened no longer counts as changed.** Before, every song got the unsaved mark
+  about a second after it opened, and again after you switched to another tab and back, so closing
+  it asked whether to save. Now a song you haven't touched has no mark and closes without asking.
+  Changing the metronome's level never marks a song: it is your setting, not the song's.
 
 - **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
   on a note turns the beat into a rest, and a second press removes the beat, as
