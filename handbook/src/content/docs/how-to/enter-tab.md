@@ -13,9 +13,16 @@ tiles of the [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) d
 
 Click a beat, or use the arrow keys: <kbd>←</kbd> <kbd>→</kbd> move by a beat,
 <kbd>↑</kbd> <kbd>↓</kbd> by a string and, past the top or bottom string, to the staff above or
-below. <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> move by a bar,
-<kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
+below. <kbd>Ctrl</kbd>+<kbd>→</kbd> goes to the first beat of the next bar.
+<kbd>Ctrl</kbd>+<kbd>←</kbd> goes to the first beat of the bar the cursor is in; when the
+cursor is on that beat already, it goes to the first beat of the previous bar, so pressing
+it twice in the middle of a bar takes you back one bar. (In an empty bar the end slot is its
+first beat.) <kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
 <kbd>Ctrl</kbd> to the start and end of the song.
+
+While the music plays, <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> also move
+the music: it goes on from the bar the cursor went to, as after a click in the score
+([Play](/getting-started/play/)).
 
 At the **end slot**, the place after the last beat of a bar that is not full, a faint
 **ghost rest** is shown in the standard notation and the tab, as in Guitar Pro: the beat that

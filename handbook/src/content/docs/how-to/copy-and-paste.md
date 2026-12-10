@@ -8,8 +8,11 @@ description: Select, copy, cut, paste over, insert or merge, paste special (rhyt
 ## Select
 
 - <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> extend the selection by a beat,
-  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> by a bar,
   <kbd>Shift</kbd>+<kbd>↑</kbd> <kbd>↓</kbd> to the staff above or below.
+- <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> selects from the cursor to the end of its bar
+  and no further. With the cursor on the last beat of the bar, it selects the next bar as well,
+  and each further press adds one more bar. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> is the
+  mirror: it selects back to the first beat of the bar, then adds the previous bar, and so on.
 - Drag a rectangle, or Shift+click ([mouse](/how-to/edit-with-the-mouse/)).
 - <kbd>Alt</kbd>+drag selects only the notes inside the rectangle
   ([single notes](/how-to/edit-with-the-mouse/#select-single-notes)); copying them keeps the
