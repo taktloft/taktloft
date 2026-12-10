@@ -9,7 +9,7 @@
 import { type Action, commandById, digitOf, type Resolved, resolve } from "./input";
 import { m } from "./i18n";
 import { installPasteSpecial } from "./pastespecial";
-import { EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./bridge/protocol";
+import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./bridge/protocol";
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type ScoreView, type SelectedNote } from "./view";
@@ -317,7 +317,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     void view.edit(EditCode.Duplicate, time, { selection: true });
   }
 
-  function perform(action: Resolved, time: number): void {
+  /** `repeat`: the key is held down (an auto-repeated key event). */
+  function perform(action: Resolved, time: number, repeat = false): void {
     switch (action.kind) {
       case "digit":
         // Set by the key event: `digitOf` needs it.
@@ -335,9 +336,17 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         flushDrumDigit();
         const anchor = view.anchorInfo();
         const before = view.cursor;
-        view.move(action.dx, action.dy, action.bar, action.extend);
+        const pastEnd = view.move(action.dx, action.dy, action.bar, action.extend);
         if (action.extend && anchor) view.extendSelection(anchor);
         else if (!view.looping) view.clearSelection();
+        // → or Ctrl+→ past the end of the song appends a bar; the engine puts the cursor at its
+        // end slot (#467). Not from a held key: that would add bars as long as it is held.
+        if (pastEnd && !repeat) {
+          void view.edit(EditCode.InsertBars, time, { a: 1, flags: EDIT_AFTER }).then(() => {
+            if (action.bar) hooks.clickedPlace();
+          });
+          break;
+        }
         // Ctrl+←/→ while playing: the music goes on from the bar the cursor went to, as after
         // a click there.
         const now = view.cursor;
@@ -451,7 +460,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (hooks.noSong?.() && action.kind !== "newSong" && action.kind !== "open") return;
     event.preventDefault();
     if (action.kind === "digit") typeDigit(digitOf(event), event.timeStamp);
-    else perform(action, event.timeStamp);
+    else perform(action, event.timeStamp, event.repeat);
   }
   window.addEventListener("keydown", handleKey);
   popoutKeyHandlers.push(handleKey);
