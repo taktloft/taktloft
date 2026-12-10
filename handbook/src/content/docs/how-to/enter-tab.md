@@ -30,6 +30,14 @@ typing adds there, with the note value it will get. Type a fret to make it a not
 <kbd>Enter</kbd> to keep it as a rest. An empty bar is all end slot. Clicking a string there
 puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
 
+**Past the end of the song** <kbd>→</kbd> adds a bar: at the last beat of the song, when its
+bar is full, <kbd>→</kbd> appends an empty bar (in all tracks, with the time and key signature
+of the last bar) and the cursor goes into it. When the last bar isn't full, <kbd>→</kbd> first
+goes to its end slot and the next <kbd>→</kbd> adds the bar. <kbd>Ctrl</kbd>+<kbd>→</kbd> in
+the last bar adds one at once. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the bar away again. A
+held key, and <kbd>Shift</kbd> with the arrows (selecting), never add a bar, nor do
+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>←</kbd> at the start of the song.
+
 ## Type frets
 
 Type a digit to set the fret of the note on the cursor's string, or to add a note there. At
@@ -169,7 +177,8 @@ too; they still play.
 ## Bars
 
 <kbd>Ctrl</kbd>+<kbd>Insert</kbd> inserts an empty bar before the cursor's bar, in all
-tracks, with the same time and key signature. <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes the
+tracks, with the same time and key signature; <kbd>→</kbd> past the end of the song adds one
+there ([Move the cursor](#move-the-cursor)). <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes the
 cursor's bar or the selected bars, in all tracks; the last bar can't be deleted.
 
 ## Undo and redo

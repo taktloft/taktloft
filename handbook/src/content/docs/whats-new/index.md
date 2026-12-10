@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **<kbd>→</kbd> past the end of the song adds a bar.** At the last beat of the song,
+  <kbd>→</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> append an empty bar and the cursor goes into it, so
+  you can go on typing; when the last bar isn't full, <kbd>→</kbd> goes to its end slot first.
+  One undo takes the bar away. <kbd>←</kbd> at the start of the song never adds a bar
+  ([Move the cursor](/how-to/enter-tab/#move-the-cursor)).
+
 - **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
   on a note turns the beat into a rest, and a second press removes the beat, as
   <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes
