@@ -437,6 +437,25 @@ export abstract class ViewSelection extends ViewPlayhead {
     };
   }
 
+  /** The bars of the selection (else the cursor's bar) as a whole-bar selection of every staff
+   * shown, whichever tracks are selected: what Ctrl+Shift+C copies. Or null. */
+  allTracksRef(): SelectionRef | null {
+    const system = this.system;
+    const bars = this.loopRange();
+    if (!system || !bars || system.modelStaves.length === 0) return null;
+    return {
+      startBar: system.masterBars[bars[0]],
+      startBeat: null,
+      endBar: system.masterBars[bars[1]],
+      endBeat: null,
+      staves: system.modelStaves.map((staff) => staff.id),
+      voices: 15,
+      pieces: null,
+      notes: null,
+      wholeBars: true,
+    };
+  }
+
   /** The earlier end of the selection, or null (where a play starts). */
   selectionStart(): Pos | null {
     return this.selection ? this.selectionOrder(this.selection)[0] : null;

@@ -216,14 +216,14 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   /** What the last copy in this window said about its clip (the paste dialog's lists). */
   let lastCopy: CopyResult | null = null;
 
-  function copy(): Promise<boolean> {
-    const done = copyNow();
+  function copy(allTracks = false): Promise<boolean> {
+    const done = copyNow(allTracks);
     copying = done;
     return done;
   }
 
-  async function copyNow(): Promise<boolean> {
-    const ref = view.selectionRef();
+  async function copyNow(allTracks: boolean): Promise<boolean> {
+    const ref = allTracks ? view.allTracksRef() : view.selectionRef();
     if (!ref) {
       hooks.showMessage(m.problemNothingSelected());
       return false;
@@ -368,7 +368,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         sendEdit(action, time);
         break;
       case "copy":
-        void copy();
+        void copy(action.allTracks);
         break;
       case "cut":
         void copy().then((ok) => {
@@ -683,6 +683,13 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     if (!hit || !system) return;
     const staff = system.staves[hit.drawn];
     view.setCursor(hit.cursor);
+    // On a beat: its bar, on its track, is selected (the same as a double-click in the track
+    // overview). Where there is no beat (the end slot of a bar), it still adds a note (#471).
+    if (hit.cursor.beat) {
+      const track = view.system!.modelStaves[staff.model].track;
+      view.selectTrackBars(hit.cursor.column, hit.cursor.column, track, track);
+      return;
+    }
     const cursor = view.cursorRef();
     if (!cursor) return;
     const time = event.timeStamp;

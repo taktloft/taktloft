@@ -14,6 +14,8 @@ description: Select, copy, cut, paste over, insert or merge, paste special (rhyt
   and each further press adds one more bar. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> is the
   mirror: it selects back to the first beat of the bar, then adds the previous bar, and so on.
 - Drag a rectangle, or Shift+click ([mouse](/how-to/edit-with-the-mouse/)).
+- Double-click a beat to select its bar on that track
+  ([mouse](/how-to/edit-with-the-mouse/#select-a-bar)).
 - <kbd>Alt</kbd>+drag selects only the notes inside the rectangle
   ([single notes](/how-to/edit-with-the-mouse/#select-single-notes)); copying them keeps the
   rhythm of their beats and leaves the other notes out.
@@ -38,6 +40,16 @@ the end of the song and fills them with the rest, so nothing is cut off. A new b
 time signature of the copied bar that goes into it (when you copied whole bars), otherwise the
 time signature of the song's last bar; its key is that of the last bar. Undo takes back the
 paste and the new bars in one step.
+
+### Copy all tracks
+
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copies the bars of the selection on **all
+tracks** of the song, however many tracks the selection covers: select one bar on one track
+(a double-click on a beat does) and you get that bar of the whole band. Without a selection it
+copies the cursor's bar on all tracks. Tracks you have hidden are not copied. A selection that
+starts or ends inside a bar counts as its whole bars. <kbd>Ctrl</kbd>+<kbd>X</kbd> and the
+paste keys work as before: <kbd>Ctrl</kbd>+<kbd>V</kbd> puts the first track on the cursor's
+staff and the others below it.
 
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
 a text. Pasting back into Taktloft uses the exact copy. If you have copied something else
