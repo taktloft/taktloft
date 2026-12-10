@@ -19,6 +19,8 @@ use crate::edit::{CursorRef, EditCommand, Outcome, Problem, Selection};
 use super::merge::merge;
 use super::{Clip, ClipStaff, ClipTarget, INSERT, MERGE, NONE_ID, same_text};
 
+mod grow;
+
 pub(crate) fn paste(
     doc: &mut Document,
     clip: &mut Option<Clip>,
@@ -150,6 +152,20 @@ pub(crate) fn paste(
             clip
         };
         let pairs = &prepared.pairs;
+        // Bars the clip runs past the end of the song are appended first (#469). Insert of
+        // whole bars makes its own bars, and inserted beats push the bar's rest along.
+        let bar_to_bar = !in_place && mode != INSERT && mode != MERGE && prepared.clear.is_none();
+        let reach = if bar_to_bar && clip.whole_bars {
+            Some(grow::Reach::Bars { first: here_index })
+        } else if in_place || mode != INSERT {
+            Some(grow::Reach::Time { t0 })
+        } else {
+            None
+        };
+        if let Some(reach) = reach {
+            let staves: Vec<Id> = pairs.iter().map(|p| p.1).collect();
+            grow::append_missing_bars(doc, clip, &staves, reach)?;
+        }
         if in_place {
             return overwrite(doc, source, pairs, t0, here_index, command);
         }
