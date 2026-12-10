@@ -14,6 +14,10 @@ description: Changes in each version of Taktloft.
   One undo takes the bar away. <kbd>←</kbd> at the start of the song never adds a bar
   ([Move the cursor](/how-to/enter-tab/#move-the-cursor)).
 
+- In the **Track overview**, the cursor is now an outline around one tile, its track's bar, not a
+  frame through every track, and a double-click on a bar selects that bar on its track
+  ([The track overview](/getting-started/panels/#the-track-overview)).
+
 - **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
   on a note turns the beat into a rest, and a second press removes the beat, as
   <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes
