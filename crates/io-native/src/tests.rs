@@ -378,6 +378,7 @@ fn chords_lyrics_and_the_beats_that_show_them_round_trip() {
                     kind: InstrumentKind::Fretted,
                     gp_type: String::new(),
                     midi_program: 25,
+                    midi_bank: 0,
                     drum_pieces: Vec::new(),
                     pickup: None::<Pickup>,
                     gp_sound: GpSound::default(),
@@ -573,4 +574,55 @@ fn automation_lanes_round_trip_through_a_file() {
     let reopened = Document::open(&file.snapshot).unwrap();
     assert_eq!(reopened.score().automation, doc.score().automation);
     assert_eq!(reopened.score().automation[0].points.len(), 2);
+}
+
+/// A track's SoundFont variation and a drum track's kit (#487) are saved and reopen as they
+/// were: Mellow Grand Piano (bank 8, program 0) and the Jazz kit (128:32).
+#[test]
+fn a_tracks_soundfont_bank_and_drum_kit_round_trip() {
+    use document::{NewStaff, NewTrack, Op};
+    use model::{Clef, GpSound, Instrument, InstrumentKind};
+
+    let mut doc = document();
+    for (name, kind, program, bank, tuning) in [
+        ("Piano", InstrumentKind::Pitched, 0, 8, vec![]),
+        ("Drums", InstrumentKind::Drums, 0, 32, vec![]),
+    ] {
+        doc.apply(Op::AddTrack {
+            before: None,
+            track: NewTrack {
+                name: name.into(),
+                short_name: String::new(),
+                color: [1, 2, 3],
+                instrument: Instrument {
+                    kind,
+                    gp_type: String::new(),
+                    midi_program: program,
+                    midi_bank: bank,
+                    drum_pieces: Vec::new(),
+                    pickup: None,
+                    gp_sound: GpSound::default(),
+                },
+                staves: vec![NewStaff {
+                    tuning,
+                    capo_fret: 0,
+                    clef: Clef::Treble,
+                }],
+            },
+        })
+        .unwrap();
+    }
+    let snapshot = doc.snapshot().unwrap();
+    let file = read(&write(&out(&snapshot, &[])).unwrap()).unwrap();
+    // Older builds can't read the bank: they refuse the file instead of dropping it.
+    assert_eq!(file.manifest.level, document::FORMAT_LEVEL);
+    let reopened = Document::open(&file.snapshot).unwrap();
+    let banks: Vec<(u8, u8)> = reopened
+        .score()
+        .tracks
+        .iter()
+        .map(|t| (t.instrument.midi_program, t.instrument.midi_bank))
+        .collect();
+    assert_eq!(banks, [(0, 8), (0, 32)]);
+    assert_eq!(reopened.score(), doc.score());
 }

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-27
+updated: 2026-12-10
 area: sounds, formats
 ---
 
@@ -9,7 +9,9 @@ area: sounds, formats
 SF3 ourselves. MuseScore General SF3 (39.9 MB, MIT) decodes to 107.7 M frames (215 MB) in
 about 1.9 s on 4 cores (0.95 s on 16 threads, ADR 0002), which is too slow to do on every
 open; the app loads it in the background at start. Since 2026-11-16 the installers ship it,
-fetched at build time and checked against a pinned SHA-256.
+fetched at build time and checked against a pinned SHA-256. Its 309 presets include 37 drum
+kits and 52 variations of GM programs; its 92 "Expr." presets need CC 2, which rustysynth
+ignores, so Taktloft hides them (#487).
 
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §12.3, §12.6,
 `apps/desktop/scripts/fetch-sounds.sh` (download and hash for the installers)
@@ -82,6 +84,34 @@ fetched at build time and checked against a pinned SHA-256.
 - All 16 channels exist; channel 9 (index) plays drum kits only when bank 128 is selected.
   **verified**: crate source, 2026-11-10 / 2026-11-20
 
+### Presets by bank (MuseScore General 0.2)
+
+- 309 presets: bank 0 the 128 General MIDI programs; bank 128 37 drum kits (Standard 0–7,
+  Room 8–15, Power 16–19, Electronic 24, TR-808 25, Jazz 32–36, Brush 40–42, Orchestra Kit 48,
+  marching kits 56–59, 95, 96); banks 1–51 144 more. **verified**: `audiocheck soundfont
+  --presets`, 2026-12-10
+- Of banks 1–51, 92 are "… Expr." presets (bank 17: 66, 18: 10, 21: 4, and 3 each in 26, 31, 41
+  and 51); the other 52 are variations of a GM program in the same program slot:
+  bank 8 (29, e.g. Mellow Grand Piano 8:0, 12-String Guitar 8:25, Church Bell 8:14), Mandolin
+  16:25, Temple Blocks 1:115, and the orchestral string articulations in banks 20, 25, 30, 40,
+  50 (Violins/Violins2/Violas/Celli/Basses Tremolo 44, Pizzicato 45, Fast 48, Slow 49).
+  **verified**: same listing, 2026-12-10
+- **"Expr." presets play like their bank-0 program in rustysynth.** Rendered with
+  `audiocheck play --bank 17 --program P --offline` (riff, 6 s) for programs 19, 40, 52, 56,
+  65, 73: sample for sample identical to bank 0; 18:21 identical to 8:21. rustysynth 1.3.8
+  parses a SoundFont's modulator records (`zone_info.rs`) but never applies them, and doesn't
+  handle CC 2, which MuseScore uses to shape these presets (MuseScore's use of CC 2 as reported
+  in #487, not re-checked). So Taktloft hides them (`crates/player/src/presets.rs`, #487).
+  **verified**: own measurement and crate source, 2026-12-10
+- Some variations also render identical to bank 0 for the test riff (20:44 Violins Tremolo =
+  0:44), likely the same samples in that range; Mellow Grand Piano 8:0 differs from 0:0.
+  **verified** for those two pairs, 2026-12-10
+- rustysynth adds 128 to a bank select on channel 10 (index 9), so a drum kit is selected
+  there with CC 0 = 0 and the kit as program; sending 128 selects bank 256, which falls back
+  to Standard (128:0) whatever the program. An unknown melodic bank falls back to the same
+  program in bank 0. **verified**: crate source (`channel.rs` `set_bank`, `synthesizer.rs`
+  note-on lookup) and a test (TR-808 renders unlike Standard), 2026-12-10
+
 ## Dead ends
 
 - `MuseScore_General-License.md` (with a hyphen) does not exist on the mirror; the file is
@@ -98,3 +128,5 @@ fetched at build time and checked against a pinned SHA-256.
 - 2026-11-16: mirror files and SHA-256 for the installers; load time in the installed app
 - 2026-11-20: pitch bend, RPN 0 and expression in rustysynth (M3-1, bends on SoundFonts)
 - 2026-11-27: the download fails with Git for Windows' curl; Schannel works (build scripts)
+- 2026-12-10: presets by bank, "Expr." presets sound like plain ones in rustysynth (hidden), drum bank
+  select on channel 10 (#487)

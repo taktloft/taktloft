@@ -257,7 +257,8 @@ impl Vst3Processor {
                 // Built-in instruments' own events, and the controls (`push_controls`).
                 EventKind::Action { .. }
                 | EventKind::PitchBend { .. }
-                | EventKind::Expression { .. } => {}
+                | EventKind::Expression { .. }
+                | EventKind::Preset { .. } => {}
             }
         }
     }

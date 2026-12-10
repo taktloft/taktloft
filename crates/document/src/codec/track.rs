@@ -8,8 +8,9 @@ use super::{Reader, Result, Writer};
 use model::{Clef, DrumGroup, DrumLane, DrumPiece, GpSound, Id, Instrument};
 
 /// Format version of instruments: version 2 added the pickup and Guitar Pro's sound (version 1
-/// instruments have neither), version 3 the mixer volume and pan.
-const INSTRUMENT_VERSION: u8 = 3;
+/// instruments have neither), version 3 the mixer volume and pan, version 4 the SoundFont bank
+/// or drum kit (#487; older instruments play bank 0, kit 0).
+const INSTRUMENT_VERSION: u8 = 4;
 
 /// Stored for "no pickup chosen" and "the file doesn't say".
 const NONE: u8 = 0xff;
@@ -39,6 +40,7 @@ pub fn encode_instrument(instrument: &Instrument) -> Vec<u8> {
         w.u8(u8::from(value.is_some()));
         w.f32(value.unwrap_or(0.0));
     }
+    w.u8(instrument.midi_bank);
     w.bytes
 }
 
@@ -83,11 +85,13 @@ pub fn decode_instrument(bytes: &[u8]) -> Result<Instrument> {
         }
         [gp_sound.mixer_volume, gp_sound.mixer_pan] = values;
     }
+    let midi_bank = if version >= 4 { r.u8()? } else { 0 };
     r.finish()?;
     Ok(Instrument {
         kind,
         gp_type,
         midi_program,
+        midi_bank,
         drum_pieces,
         pickup,
         gp_sound,
@@ -254,6 +258,8 @@ mod tests {
             kind: InstrumentKind::Drums,
             gp_type: "drumKit".to_string(),
             midi_program: 0,
+            // The Jazz kit.
+            midi_bank: 32,
             drum_pieces: vec![
                 DrumPiece {
                     name: "Snare (side stick)".to_string(),
@@ -274,6 +280,7 @@ mod tests {
             kind: InstrumentKind::Fretted,
             gp_type: "electricGuitar".to_string(),
             midi_program: 30,
+            midi_bank: 8,
             drum_pieces: Vec::new(),
             pickup: Some(Pickup::BridgeMiddle),
             gp_sound: GpSound {
@@ -304,13 +311,21 @@ mod tests {
         // Version 2 instruments (before the mixer values) still load, without them.
         let mut v2 = encode_instrument(&guitar);
         v2[0] = 2;
-        v2.truncate(v2.len() - 10);
+        v2.truncate(v2.len() - 11);
         let v2 = decode_instrument(&v2).unwrap();
         assert_eq!(v2.pickup, Some(Pickup::BridgeMiddle));
         assert_eq!(
             (v2.gp_sound.mixer_volume, v2.gp_sound.mixer_pan),
             (None, None)
         );
+        assert_eq!(v2.midi_bank, 0);
+        // Version 3 instruments (before the bank) load as bank 0, kit 0 (#487).
+        let mut v3 = encode_instrument(&guitar);
+        v3[0] = 3;
+        v3.pop();
+        let v3 = decode_instrument(&v3).unwrap();
+        assert_eq!((v3.midi_program, v3.midi_bank), (30, 0));
+        assert_eq!(v3.gp_sound, guitar.gp_sound);
 
         let ids = vec![id(1), id(2), id(3)];
         assert_eq!(decode_ids(&encode_ids(&ids)), Ok(ids));

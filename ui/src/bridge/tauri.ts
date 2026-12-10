@@ -37,6 +37,7 @@ import {
   type PlaySettings,
   type PluginList,
   type SoundKind,
+  type SoundFontPresets,
   type SoundState,
 } from "./sound";
 
@@ -239,6 +240,9 @@ export class TauriTransport implements Transport {
   }
   async sounds(): Promise<SoundState> {
     return JSON.parse((await this.tauri.core.invoke("sounds")) as string) as SoundState;
+  }
+  async soundFontPresets(): Promise<SoundFontPresets> {
+    return JSON.parse((await this.tauri.core.invoke("soundfont_presets")) as string) as SoundFontPresets;
   }
   async setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState> {
     return JSON.parse(

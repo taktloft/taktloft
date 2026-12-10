@@ -514,6 +514,12 @@ pub fn sounds(app: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::JsonText(lock(&app.player).sounds_json(&score)))
 }
 
+/// The SoundFont's presets that a track can be given, by bank and program, with their names
+/// (#487; the Add Track dialog's variations and kits, #484). Waits for the SoundFont.
+pub fn soundfont_presets(app: &Arc<App>, _: &Request) -> Answer {
+    Ok(Reply::JsonText(lock(&app.player).presets_json()))
+}
+
 /// Makes `track` play `kind` (`soundfont`, `guitar` (the DI guitar; the old `guitar-clean` is
 /// read as it), `kit` or `plugin` with the catalog key `plugin`). There is no `auto` (#482): a
 /// track without a choice plays its default, which the sounds name as its choice. Loading a

@@ -25,6 +25,9 @@ pub(crate) struct PlayArgs {
     /// General MIDI program for the riff's melody on the SoundFont
     #[arg(long, default_value_t = 0)]
     program: u8,
+    /// SoundFont bank of that program (variations of it; bank 17 holds the "Expr." presets)
+    #[arg(long, default_value_t = 0)]
+    bank: u8,
     /// Plugin instrument: name, optionally prefixed with "clap:" or "vst3:"
     #[arg(long)]
     instrument: Option<String>,
@@ -128,7 +131,7 @@ pub(crate) fn play(args: PlayArgs) -> Result<()> {
             let programs = vec![
                 ChannelProgram {
                     channel: 0,
-                    bank: 0,
+                    bank: args.bank,
                     program: args.program,
                 },
                 // Electric bass (finger) under the arpeggio.

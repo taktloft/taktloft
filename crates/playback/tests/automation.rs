@@ -47,6 +47,7 @@ fn track(counter: u32, bars: usize) -> Track {
             kind: InstrumentKind::Fretted,
             gp_type: String::new(),
             midi_program: 29,
+            midi_bank: 0,
             drum_pieces: Vec::new(),
             pickup: None,
             gp_sound: model::GpSound::default(),

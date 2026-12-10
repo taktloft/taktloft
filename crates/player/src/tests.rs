@@ -25,6 +25,7 @@ mod guitar_engine;
 mod inserts;
 mod kit;
 mod mixer;
+mod presets;
 mod recue;
 mod session;
 mod timeline;

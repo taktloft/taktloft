@@ -48,6 +48,7 @@ pub(crate) fn tracks(
     }
     let metronome = Sound::SoundFont {
         program: 0,
+        bank: 0,
         drums: true,
     };
     let none = |_| None;
@@ -72,21 +73,26 @@ pub(crate) fn build_track(
                 Box::new(GuitarInstrument::new(setup, sample_rate)),
                 GUITAR_GAIN,
             ),
-            &Sound::SoundFont { program, drums } => {
+            &Sound::SoundFont {
+                program,
+                bank,
+                drums,
+            } => {
                 // Melodic tracks get their program on the effect channels too, which notes
                 // with bends play on.
+                let (bank, program) = preset(bank, program, drums);
                 let programs: Vec<ChannelProgram> = if drums {
                     vec![ChannelProgram {
                         channel: DRUM_CHANNEL,
-                        bank: 128,
-                        program: 0,
+                        bank,
+                        program,
                     }]
                 } else {
                     std::iter::once(0)
                         .chain(EFFECT_CHANNELS)
                         .map(|channel| ChannelProgram {
                             channel,
-                            bank: 0,
+                            bank,
                             program,
                         })
                         .collect()
@@ -128,6 +134,41 @@ pub(crate) struct Plan {
     pub(crate) instruments: Vec<Sound>,
     /// Count-in and metronome, in performance seconds.
     clicks: Vec<playback::PlayedNote>,
+}
+
+/// The SoundFont preset (bank, program) of a track's [`Sound::SoundFont`]: on a drum track
+/// the kit `bank` in bank 128.
+pub(crate) fn preset(bank: u8, program: u8, drums: bool) -> (u8, u8) {
+    if drums { (128, bank) } else { (bank, program) }
+}
+
+/// The tracks whose sound goes from `old` to `new` only by another SoundFont preset (a
+/// variation or a kit, #487), with the preset each switches to; `None` if any other sound
+/// changes. The running instrument switches ([`audio::EventKind::Preset`]) instead of being
+/// swapped, so the notes that sound end as they would and nothing clicks.
+pub(crate) fn preset_switches(old: &[Sound], new: &[Sound]) -> Option<Vec<(usize, u8, u8)>> {
+    if old.len() != new.len() {
+        return None;
+    }
+    let mut switches = Vec::new();
+    for (track, (o, n)) in old.iter().zip(new).enumerate() {
+        match (o, n) {
+            _ if o == n => {}
+            (
+                Sound::SoundFont { drums: a, .. },
+                &Sound::SoundFont {
+                    program,
+                    bank,
+                    drums,
+                },
+            ) if *a == drums => {
+                let (bank, program) = preset(bank, program, drums);
+                switches.push((track, bank, program));
+            }
+            _ => return None,
+        }
+    }
+    Some(switches)
 }
 
 /// Whether a running graph can go from instruments `old` to `new` by swapping instruments:

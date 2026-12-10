@@ -30,6 +30,7 @@ fn instrument(kind: InstrumentKind, gp_type: &str, program: u8) -> Instrument {
         kind,
         gp_type: gp_type.to_string(),
         midi_program: program,
+        midi_bank: 0,
         drum_pieces: Vec::new(),
         pickup: None,
         gp_sound: model::GpSound::default(),

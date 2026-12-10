@@ -216,6 +216,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
                 kind: InstrumentKind::Fretted,
                 gp_type: String::new(),
                 midi_program: 29,
+                midi_bank: 0,
                 drum_pieces: Vec::new(),
                 pickup: None,
                 gp_sound: model::GpSound::default(),

@@ -514,6 +514,7 @@ fn tracks_can_be_added_removed_moved_and_changed() {
         TrackProperty::Color([1, 2, 3]),
         TrackProperty::Instrument(model::Instrument {
             midi_program: 33,
+            midi_bank: 0,
             ..d_instrument()
         }),
         // A setup from before the groups (issue #317): lanes only.

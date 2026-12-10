@@ -99,6 +99,8 @@ pub struct InstrumentJson {
     pub kind: &'static str,
     pub gp_type: String,
     pub program: u8,
+    /// The SoundFont bank of `program`; on a drum track the kit (the program in bank 128).
+    pub bank: u8,
     pub pickup: Option<&'static str>,
 }
 

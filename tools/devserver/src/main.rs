@@ -111,6 +111,10 @@
 //! POST /api/sounds/set?track=N&kind=K[&plugin=KEY]   K: soundfont, guitar (the DI guitar;
 //!                                  `guitar-clean` is read as it), kit or plugin (no `auto`,
 //!                                  #482); answers with the sounds
+//! GET  /api/sounds/presets         the SoundFont's presets a track can be given: bank, program
+//!                                  and name, without the "… Expr." ones (#487); a track's
+//!                                  variation or kit is set with `/api/inspect/set`
+//!                                  (`{"track":{"bank":N}}`)
 //! POST /api/sounds/editor?track=N&open=0|1   the instrument plugin's own window
 //! POST /api/sounds/restore         loads the song's instrument plugins that weren't installed
 //!                                  when it opened (after a download)
@@ -374,6 +378,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/inserts/", "insert_change"),
     ("GET", "/api/sounds", "sounds"),
     ("POST", "/api/sounds/set", "set_sound"),
+    ("GET", "/api/sounds/presets", "soundfont_presets"),
     ("POST", "/api/sounds/editor", "sound_editor"),
     ("POST", "/api/sounds/restore", "restore_sounds"),
     ("GET", "/api/downloads", "downloads_state"),

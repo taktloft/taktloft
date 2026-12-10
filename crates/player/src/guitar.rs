@@ -160,7 +160,8 @@ impl Processor for GuitarInstrument {
                 // actions on the strings.
                 EventKind::NoteOn { .. }
                 | EventKind::NoteOff { .. }
-                | EventKind::PitchBend { .. } => {}
+                | EventKind::PitchBend { .. }
+                | EventKind::Preset { .. } => {}
             }
         }
         let frames = left.len().min(self.mono.len());

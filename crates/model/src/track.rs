@@ -185,6 +185,12 @@ pub struct Instrument {
     pub gp_type: String,
     /// General MIDI program (0–127).
     pub midi_program: u8,
+    /// Which SoundFont preset plays the track besides its program (#487). On a melodic track
+    /// the bank of [`Instrument::midi_program`]: 0 is the General MIDI set, other banks hold
+    /// variations of the same program (e.g. Mellow Grand Piano, 8:0). On a drum track the kit:
+    /// the program in bank 128 (0 is Standard, 32 Jazz, 40 Brush). Guitar Pro imports and
+    /// songs saved before it have 0.
+    pub midi_bank: u8,
     /// For drum kits: the pieces notes refer to by index ([`NotePitch::Drum`]).
     pub drum_pieces: Vec<DrumPiece>,
     /// The pickup the built-in guitar engine plays with; `None` leaves it to the engine

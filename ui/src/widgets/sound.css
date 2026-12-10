@@ -37,6 +37,18 @@
   overflow-wrap: anywhere;
 }
 
+.sound-preset {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-left: 20px;
+}
+
+.sound-preset select {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
 .sound-plugin {
   display: flex;
   flex-wrap: wrap;

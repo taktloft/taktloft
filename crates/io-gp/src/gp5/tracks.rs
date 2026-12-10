@@ -90,6 +90,7 @@ impl Gp5<'_> {
                     String::new()
                 },
                 midi_program: program,
+                midi_bank: 0,
                 drum_pieces: if drums {
                     default_drum_kit()
                 } else {

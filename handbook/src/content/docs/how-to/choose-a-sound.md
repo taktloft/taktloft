@@ -33,6 +33,29 @@ the track:
   empty, install an instrument first ([Install free instruments](/how-to/install-free-instruments/))
   and press **Scan again**. <kbd>Esc</kbd> closes the search.
 
+## Variations and drum kits of the SoundFont
+
+When a track plays the **SoundFont**, a list under the options names the sound that plays, as
+the SoundFont names it:
+
+- **Variation**, on most tracks: the track's instrument and the variations of it that the
+  SoundFont has, such as *Mellow Grand Piano* next to *Grand Piano*, *12-String Guitar* and
+  *Mandolin* next to the steel-string guitar, or *Violins Tremolo* and *Celli Tremolo* next to
+  the tremolo strings. Many instruments have no variation: the list then names just the one
+  sound.
+- **Kit**, on drum tracks: the SoundFont's 37 drum kits, among them *Standard*, *Room*,
+  *Power*, *Electronic*, *TR-808*, *Jazz*, *Brush*, *Orchestra Kit* and the marching kits.
+  A new or imported drum track plays *Standard*.
+
+Pick another entry to hear it; if the music plays, it goes on, and the notes that already
+sound end as they were. The choice is part of the song: <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it
+back, and it is saved with the song. To give a track another instrument altogether, add a new
+track for now.
+
+The SoundFont also has sounds called "… Expr.", made to be shaped while they play by a
+controller (breath or expression). Taktloft can't shape them yet, so they would sound the same
+as the plain instrument; they aren't in the list.
+
 ## Use your own amp plugin (NAM)
 
 A guitar or bass track plays its plain DI signal into its inserts, and its amp is the first
@@ -62,7 +85,8 @@ its default meanwhile (Taktloft DI, the Rock Kit or the SoundFont); Taktloft kee
 install it again.
 
 If the music plays when you change a sound, it starts again from the bar it was in (the
-instruments are built anew). Without music, the next **Play** uses the new sound.
+instruments are built anew). Without music, the next **Play** uses the new sound. A variation
+or kit of the SoundFont is the exception: it takes over without stopping the music.
 
 ## Drum plugins
 

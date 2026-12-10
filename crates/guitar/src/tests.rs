@@ -773,6 +773,7 @@ fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> mode
                 kind: InstrumentKind::Fretted,
                 gp_type: String::new(),
                 midi_program: 29,
+                midi_bank: 0,
                 drum_pieces: Vec::new(),
                 pickup: None,
                 gp_sound: model::GpSound::default(),

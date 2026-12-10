@@ -91,6 +91,8 @@ export interface TrackInfo {
   strings: number;
   /** General MIDI program (0–127). */
   program: number;
+  /** The SoundFont bank of `program`, or on a drum track its kit (the program in bank 128). */
+  bank: number;
   /** Whether its staves are in the layout. */
   shown: boolean;
   /** Its staves, shown or not: copying and pasting whole tracks takes them all (#471). */
@@ -296,9 +298,14 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       const strings = r.u8();
       const program = r.u8();
       const shown = r.u8() === 1;
+      const bank = r.u8();
+      // Padding: the strings that follow are aligned.
+      r.u8();
+      r.u8();
+      r.u8();
       const staves: Id[] = [];
       for (let k = r.u32(); k > 0; k--) staves.push(r.id());
-      tracks.push({ name: r.string(), instrument, strings, program, shown, staves });
+      tracks.push({ name: r.string(), instrument, strings, program, bank, shown, staves });
     }
     const title = r.string();
     const masterBars: Id[] = [];

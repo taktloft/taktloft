@@ -33,7 +33,8 @@ impl Processor for Gate {
                     EventKind::AllNotesOff => self.held = 0,
                     EventKind::Action { .. }
                     | EventKind::PitchBend { .. }
-                    | EventKind::Expression { .. } => {}
+                    | EventKind::Expression { .. }
+                    | EventKind::Preset { .. } => {}
                 }
                 next += 1;
                 self.events += 1;

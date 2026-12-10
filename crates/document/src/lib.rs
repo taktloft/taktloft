@@ -60,8 +60,9 @@ use refresh::{Dirty, collect_dirty};
 pub use store::Store;
 
 /// The format level this version of the app writes and the newest it can read (see the
-/// module documentation and `codec.rs`).
-pub const FORMAT_LEVEL: u32 = 3;
+/// module documentation and `codec.rs`). Level 4: instruments store their SoundFont bank or
+/// drum kit (#487).
+pub const FORMAT_LEVEL: u32 = 4;
 
 #[derive(Debug, thiserror::Error)]
 pub enum Error {

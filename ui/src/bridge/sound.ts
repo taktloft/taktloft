@@ -21,6 +21,8 @@ export type {
   PlaybackStatus,
   PluginEntry,
   PluginList,
+  SoundFontPreset,
+  SoundFontPresets,
   SoundKind,
   SoundState,
   TrackMix,

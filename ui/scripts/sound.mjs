@@ -3,7 +3,8 @@
 
 // The inspector's Sound section in a real browser (M2, ADR 0006): a drum track offers the
 // kit, the SoundFont and instrument plugins and starts on the kit, its default (there is no
-// "Automatic", #482); choices are taken and kept across a reload; an instrument plugin can be searched, chosen and its window toggled (only when
+// "Automatic", #482); choices are taken and kept across a reload; on the SoundFont a dropdown
+// chooses its kit, e.g. Brush (#487); an instrument plugin can be searched, chosen and its window toggled (only when
 // the devserver found an instrument: start it with TAKTLOFT_PLUGIN_PATH pointing at one). Needs
 // `tools/devserver` with the demo song and `--kit`. With `--shots DIR` it also takes pictures
 // of the inspector in both themes.
@@ -110,8 +111,29 @@ await selectTrack(page, drums);
 await page.waitForSelector("fieldset.sound");
 // The section fills in from the engine a moment after it appears.
 check((await poll(() => radio("soundfont").isChecked(), { timeout: 10000 })) !== null, "the choice is still there after a reload");
+// The SoundFont's drum kits (#487): a dropdown names the kit that plays; Brush is one of them.
+const kitSelect = section.locator(".sound-preset select");
+check((await poll(async () => (await kitSelect.count()) === 1, { timeout: 30000 })) !== null, "the SoundFont offers its kits");
+const kitNames = await kitSelect.locator("option").allInnerTexts();
+check(kitNames.length >= 30 && kitNames.includes("Brush") && kitNames.includes("Jazz"), `the kits are listed (${kitNames.length})`);
+check(!kitNames.some((name) => name.endsWith("Expr.")), "no Expr. presets");
+check((await kitSelect.inputValue()) === "0", "the Standard kit plays at first");
+await kitSelect.selectOption({ label: "Brush" });
+check(await trackSound(drums, (t) => t.bank === 40, 30000), "the track plays the Brush kit (128:40)");
+check((await poll(async () => (await kitSelect.inputValue()) === "40", { timeout: 10000 })) !== null, "the dropdown names Brush");
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+await selectTrack(page, drums);
+await page.waitForSelector("fieldset.sound");
+check((await poll(async () => (await kitSelect.count()) === 1 && (await kitSelect.inputValue()) === "40", { timeout: 15000 })) !== null, "Brush is still the kit after a reload");
+// Undo takes the kit back (it is an edit of the song).
+await page.locator("fieldset.sound").evaluate(() => window.taktloft.app.actions.focusScore());
+await page.keyboard.press("Control+z");
+check(await trackSound(drums, (t) => t.bank === 0, 15000), "undo goes back to the Standard kit");
+check((await poll(async () => (await kitSelect.inputValue()) === "0", { timeout: 10000 })) !== null, "the dropdown follows the undo");
 await radio("kit").check();
 check(await trackSound(drums, (t) => t.choice === "kit" && t.plays === "kit", 30000), "the kit can be chosen again");
+check((await kitSelect.count()) === 0, "the kit dropdown is only there for the SoundFont");
 
 // An impossible choice is refused by the server and reported; so is "auto" (#482).
 const status = (kind) => page.evaluate(async ([t, k]) => (await fetch(`api/sounds/set?track=${t}&kind=${k}`, { method: "POST" })).status, [drums, kind]);

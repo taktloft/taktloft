@@ -543,6 +543,7 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
             kind: InstrumentKind::Pitched,
             gp_type: String::new(),
             midi_program: 0,
+            midi_bank: 0,
             drum_pieces: Vec::new(),
             pickup: None,
             gp_sound: model::GpSound::default(),
