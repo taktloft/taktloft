@@ -47,7 +47,7 @@ fn score(file: &str) -> Score {
 /// that count note-ons.
 fn soundfont() -> Settings {
     Settings {
-        soundfont_tracks: (0..64).collect(),
+        sounds: vec![SoundChoice::SoundFont; 64],
         ..Settings::default()
     }
 }

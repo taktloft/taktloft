@@ -15,7 +15,7 @@ use serde::Serialize;
 use ts_rs::TS;
 
 /// The words for what plays a track ([`crate::SoundChoice::kind`]), as the UI knows them.
-pub const SOUND_KINDS: [&str; 5] = ["auto", "soundfont", "guitar", "kit", "plugin"];
+pub const SOUND_KINDS: [&str; 4] = ["soundfont", "guitar", "kit", "plugin"];
 
 /// `value` rounded to `digits` decimals, as the answers print their levels.
 pub(crate) fn rounded(value: impl Into<f64>, digits: i32) -> f64 {
@@ -192,19 +192,19 @@ pub struct TrackPlugin {
 /// What one track plays on.
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct TrackSound {
-    /// What was chosen: "auto" until the user picks something.
+    /// The sound chosen for the track; until the user picks one, the track's default (the
+    /// DI for guitars and basses, the kit for drums, else the SoundFont; #482).
     #[ts(type = "SoundKind")]
     pub choice: &'static str,
-    /// What plays after settling "auto" and any fallback.
-    #[ts(type = r#"Exclude<SoundKind, "auto">"#)]
+    /// What plays after any fallback (the kit isn't loaded, a plugin isn't installed).
+    #[ts(type = "SoundKind")]
     pub plays: &'static str,
     /// The choices this kind of track allows.
     #[ts(type = "Array<SoundKind>")]
     pub options: Vec<&'static str>,
     /// Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks.
     pub coverage: Option<f64>,
-    /// Name of a saved instrument plugin that isn't installed (the track plays what "auto"
-    /// picks).
+    /// Name of a saved instrument plugin that isn't installed (the track plays its default).
     pub missing: Option<String>,
     pub plugin: Option<TrackPlugin>,
 }

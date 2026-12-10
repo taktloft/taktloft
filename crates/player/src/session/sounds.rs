@@ -7,7 +7,7 @@ use model::Score;
 
 use crate::api;
 use crate::saved::SavedSound;
-use crate::sounds::{Available, resolve};
+use crate::sounds::{Available, default_choice, resolve};
 use crate::{PlayFrom, Settings, Sound, SoundChoice, Status};
 
 use super::{KitState, Session};
@@ -102,7 +102,7 @@ impl Session {
             .map_err(|e| e.to_string())
     }
 
-    /// The choices that aren't automatic, with the instrument plugins' state, and those
+    /// The choices that were made (not the defaults left alone), with the instrument plugins' state, and those
     /// plugins that couldn't be restored.
     pub(super) fn current_sounds(&self) -> Vec<SavedSound> {
         let mut sounds: Vec<SavedSound> = self
@@ -125,8 +125,8 @@ impl Session {
         sounds
     }
 
-    /// What each track of the open song plays on, by track (shorter than the song: the rest
-    /// is automatic).
+    /// What each track of the open song was told to play on, by track (shorter than the song,
+    /// or [`SoundChoice::Auto`]: the track plays its default).
     pub fn sound_choices(&self) -> &[SoundChoice] {
         &self.sounds
     }
@@ -147,6 +147,10 @@ impl Session {
             .tracks
             .get(track)
             .ok_or_else(|| "the song has no such track".to_string())?;
+        if choice == SoundChoice::Auto {
+            // There is no "automatic" to choose (#482): the default is one of the sounds.
+            return Err("choose a sound".into());
+        }
         crate::sounds::validate(t, &choice)?;
         // The old word for the guitar without the amp: the amp is an insert now.
         let choice = match choice {
@@ -165,13 +169,8 @@ impl Session {
                 }
                 _ => None,
             };
-        if choice == SoundChoice::Kit {
-            // Waits for the kit; without one there is nothing to choose.
-            let player = self.player()?;
-            if player.available().kit_keys.is_none() {
-                return Err("the drum kit isn't installed".into());
-            }
-        }
+        // The kit can be chosen while it isn't installed or still loads: the SoundFont plays
+        // until it is there (#482), and the Track tab says so.
         // Where the music plays now, to go on from there.
         let restart = self.player.as_mut().and_then(|p| match p.status() {
             Status::Playing(cursor) => p.active().map(|(_, s)| {
@@ -187,7 +186,7 @@ impl Session {
         });
         let loaded = self.load_instrument(score, track, info.as_ref());
         if let Err(error) = loaded {
-            // The plugin it had is gone.
+            // The plugin it had is gone: the track plays its default.
             if matches!(self.sounds.get(track), Some(SoundChoice::Plugin(_))) {
                 self.set_choice(score, track, SoundChoice::Auto);
             }
@@ -241,15 +240,17 @@ impl Session {
     /// ```text
     /// {"kit":{"state":"ready|loading|missing|failed"},"scanning":false,
     ///  "instruments":[{"key":"…","name":"Surge XT","vendor":"…","format":"CLAP","drum":false}],
-    ///  "tracks":[{"choice":"auto","plays":"guitar","options":["auto","guitar",…],
+    ///  "tracks":[{"choice":"guitar","plays":"guitar","options":["guitar","soundfont","plugin"],
     ///             "coverage":null,"missing":null,
     ///             "plugin":{"key":"…","name":"…","format":"CLAP","editor":true,"editorOpen":false}}]}
     /// ```
     ///
-    /// `plays` is what the track plays after settling "automatic" and any fallback (`guitar`,
-    /// `soundfont`, `kit` or `plugin`); `options` are the choices the track
-    /// allows; `coverage` is the share of a drum track's notes the kit has sounds for (0 to 1).
-    /// Doesn't wait for anything.
+    /// `choice` is the sound chosen for the track, or its default where none was chosen
+    /// ([`default_choice`], #482); `plays` is what plays after any fallback (`guitar`,
+    /// `soundfont`, `kit` or `plugin`: the kit isn't loaded, a plugin isn't installed);
+    /// `options` are the choices the track allows: `guitar` for guitars and basses, `kit` for
+    /// drums (also while the kit isn't there), then `soundfont` and `plugin`; `coverage` is the
+    /// share of a drum track's notes the kit has sounds for (0 to 1). Doesn't wait for anything.
     pub fn sounds_json(&mut self, score: &Score) -> String {
         self.kit_loading();
         let kit_state = match &self.kit {
@@ -287,15 +288,24 @@ impl Session {
                     Sound::Kit => "kit",
                     Sound::Plugin { .. } => "plugin",
                 };
+                let missing = self
+                    .kept_sounds
+                    .iter()
+                    .find(|s| s.track == i)
+                    .map(|s| s.name.clone());
+                // A saved plugin that isn't installed is still the choice (it plays the
+                // default meanwhile, and `missing` says so).
                 let choice = match self.sounds.get(i) {
-                    Some(c) => c.kind(),
-                    None => "auto",
-                };
-                let mut options = vec!["auto"];
+                    _ if missing.is_some() => SoundChoice::Plugin(String::new()),
+                    None | Some(SoundChoice::Auto) => default_choice(track, kit_keys.as_ref()),
+                    Some(SoundChoice::GuitarClean) => SoundChoice::Guitar,
+                    Some(c) => c.clone(),
+                }
+                .kind();
+                let mut options = Vec::with_capacity(3);
                 if ::guitar::score::setup(track).is_some() {
                     options.push("guitar");
-                }
-                if kit_keys.is_some() && track.instrument.kind == model::InstrumentKind::Drums {
+                } else if track.instrument.kind == model::InstrumentKind::Drums {
                     options.push("kit");
                 }
                 options.extend(["soundfont", "plugin"]);
@@ -303,11 +313,6 @@ impl Session {
                     .as_ref()
                     .and_then(|keys| crate::sounds::drum_coverage(track, keys))
                     .map(|c| api::rounded(c, 4));
-                let missing = self
-                    .kept_sounds
-                    .iter()
-                    .find(|s| s.track == i)
-                    .map(|s| s.name.clone());
                 let plugin = self
                     .player
                     .as_ref()

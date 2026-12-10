@@ -1,10 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The inspector's "Sound" section (M2, ADR 0006): what the chosen track plays on. Automatic
-// (the player picks: the guitar engine (its amp is an insert), the Taktloft Rock Kit for drums, else the
-// General MIDI sound), a built-in sound the track allows, or an instrument plugin (VST3 or
-// CLAP) with its own window. The choice is saved with the song by the player.
+// The inspector's "Sound" section (M2, ADR 0006): what the chosen track plays on. Guitars and
+// basses offer Taktloft DI (its amp is an insert), drums the Taktloft Rock Kit, every track the
+// SoundFont and an instrument plugin (VST3 or CLAP) with its own window. A track nobody chose a
+// sound for shows its default as the choice (#482): there is no "Automatic". The choice is
+// saved with the song by the player.
 //
 // Everything is a radio button, a button or a text field, so Tab reaches it all; Enter in the
 // search takes the first match and Escape closes it. Panels can live in pop-out windows, so
@@ -117,7 +118,7 @@ export function controllerFor(app: AppStore): SoundController {
   return controller;
 }
 
-/** What a track plays, in words (the Automatic line). */
+/** What a track plays, in words (while its choice can't be carried out). */
 function playsText(sound: TrackSound): string {
   switch (sound.plays) {
     case "guitar":
@@ -133,14 +134,12 @@ function playsText(sound: TrackSound): string {
 
 function optionText(kind: SoundKind, sound: TrackSound): string {
   switch (kind) {
-    case "auto":
-      return m.soundAuto({ plays: playsText(sound) });
     case "guitar":
       return m.soundOptGuitar();
     case "kit":
-      return m.soundPlaysKit();
+      return m.soundOptKit();
     case "soundfont":
-      return m.soundPlaysSoundFont();
+      return m.soundOptSoundFont();
     default:
       return sound.plugin ? m.soundChosenPlugin({ name: sound.plugin.name }) : m.soundChoosePlugin();
   }
@@ -221,12 +220,11 @@ export function SoundSection(props: { app: AppStore }) {
     else props.app.actions.focusScore();
   }
 
+  // The kit is chosen but isn't there (yet): the SoundFont plays meanwhile.
   const kitProblem = () => {
     const s = sound();
-    if (!s || !isDrums()) return null;
-    const state = ctl.state().kit.state;
-    if (s.options.includes("kit")) return null;
-    return state === "loading" ? m.soundKitLoading() : m.soundKitMissing();
+    if (!s || s.choice !== "kit" || s.plays === "kit") return null;
+    return ctl.state().kit.state === "loading" ? m.soundKitLoading() : m.soundKitMissing();
   };
 
   return (

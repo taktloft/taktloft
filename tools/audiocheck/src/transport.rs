@@ -135,7 +135,7 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
         let copies: Vec<model::Track> = score.tracks[..original].to_vec();
         score.tracks.extend(copies);
     }
-    let soundfont_tracks = if args.soundfont_only {
+    let soundfont_tracks: Vec<usize> = if args.soundfont_only {
         (0..score.tracks.len()).collect()
     } else {
         (0..score.tracks.len())
@@ -216,7 +216,16 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
     );
     // Instrument plugins chosen with --instrument TRACK=NAME.
     let mut plugin_tracks: Vec<(usize, PluginInfo)> = Vec::new();
-    let mut sounds = vec![player::SoundChoice::Auto; score.tracks.len()];
+    // --soundfont-track and --soundfont-only: the SoundFont, as chosen in the Track tab.
+    let mut sounds: Vec<player::SoundChoice> = (0..score.tracks.len())
+        .map(|t| {
+            if soundfont_tracks.contains(&t) {
+                player::SoundChoice::SoundFont
+            } else {
+                player::SoundChoice::Auto
+            }
+        })
+        .collect();
     if !args.instruments.is_empty() {
         let (found, _) = plugins::scan(&args.paths);
         for text in &args.instruments {
@@ -237,7 +246,6 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
         metronome: args.metronome,
         count_in: args.count_in,
         looping,
-        soundfont_tracks,
         no_amp_tracks,
         sounds,
         mix: Some(mix),

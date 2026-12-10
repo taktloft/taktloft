@@ -2,8 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The inspector's Sound section in a real browser (M2, ADR 0006): a drum track offers the
-// kit, the General MIDI sound and instrument plugins; choices are taken, kept across a reload
-// and undone; an instrument plugin can be searched, chosen and its window toggled (only when
+// kit, the SoundFont and instrument plugins and starts on the kit, its default (there is no
+// "Automatic", #482); choices are taken and kept across a reload; an instrument plugin can be searched, chosen and its window toggled (only when
 // the devserver found an instrument: start it with TAKTLOFT_PLUGIN_PATH pointing at one). Needs
 // `tools/devserver` with the demo song and `--kit`. With `--shots DIR` it also takes pictures
 // of the inspector in both themes.
@@ -72,11 +72,15 @@ const api = async (page, path, method = "GET") =>
 
 let page = await open();
 // The demo song's drums.
-const sounds = await api(page, "api/sounds");
-const drums = sounds.tracks.findIndex((t) => t.options.includes("kit") || t.coverage !== null);
+// Drum tracks offer the kit even while it isn't there (#482): wait for it to load.
+const sounds = await poll(async () => {
+  const s = await api(page, "api/sounds");
+  return s.kit.state === "loading" ? null : s;
+}, { timeout: 60000 });
+const drums = sounds?.kit.state === "ready" ? sounds.tracks.findIndex((t) => t.options.includes("kit")) : -1;
 if (drums < 0) {
-  // Without the drum kit no track offers it (`./build.sh sounds` fetches it).
-  console.log("skip sound.mjs: needs `tools/devserver --kit <the drum kit folder>` (`./build.sh sounds` fetches the kit); no track offers the kit here");
+  // Without the drum kit (`./build.sh sounds` fetches it).
+  console.log("skip sound.mjs: needs `tools/devserver --kit <the drum kit folder>` (`./build.sh sounds` fetches the kit); the kit isn't loaded here");
   await browser.close();
   process.exit(0);
 }
@@ -87,15 +91,16 @@ const section = page.locator("fieldset.sound");
 const radio = (kind) => section.locator(`input[value="${kind}"]`);
 
 check((await section.locator("legend").innerText()).length > 0, "the section names the track");
-check(await radio("auto").isChecked(), "a track starts on Automatic");
-check((await section.innerText()).includes("Taktloft Rock Kit"), "Automatic says the drums play the kit");
+check((await radio("auto").count()) === 0, "there is no Automatic");
+check(await radio("kit").isChecked(), "a drum track starts on its default, the kit");
+check((await section.innerText()).includes("Taktloft Rock Kit"), "the kit is named");
 check((await section.innerText()).includes("DrumGizmo.org"), "the kit's credit is shown");
-check((await radio("kit").count()) === 1 && (await radio("soundfont").count()) === 1, "the kit and General MIDI are offered");
+check((await radio("kit").count()) === 1 && (await radio("soundfont").count()) === 1, "the kit and the SoundFont are offered");
 check((await radio("guitar").count()) === 0, "the guitar sounds are not offered on drums");
 
-// General MIDI: chosen, taken by the player, kept across a reload.
+// The SoundFont: chosen, taken by the player, kept across a reload.
 await radio("soundfont").check();
-check(await trackSound(drums, (t) => t.choice === "soundfont", 30000), "the General MIDI sound is taken by the player");
+check(await trackSound(drums, (t) => t.choice === "soundfont" && t.plays === "soundfont", 30000), "the SoundFont is taken by the player");
 // The page hears of the change after the server: wait for it too.
 const creditGone = await poll(async () => !(await section.innerText()).includes("DrumGizmo.org"), { timeout: 10000 });
 check(creditGone !== null, "the credit is gone with the kit");
@@ -106,13 +111,14 @@ await page.waitForSelector("fieldset.sound");
 // The section fills in from the engine a moment after it appears.
 check((await poll(() => radio("soundfont").isChecked(), { timeout: 10000 })) !== null, "the choice is still there after a reload");
 await radio("kit").check();
-check(await trackSound(drums, (t) => t.choice === "kit", 30000), "the kit can be chosen by hand");
-await radio("auto").check();
-check(await trackSound(drums, (t) => t.choice === "auto", 30000), "and Automatic comes back");
+check(await trackSound(drums, (t) => t.choice === "kit" && t.plays === "kit", 30000), "the kit can be chosen again");
 
-// An impossible choice is refused by the server and reported.
-const refused = await page.evaluate(async (t) => (await fetch(`api/sounds/set?track=${t}&kind=guitar`, { method: "POST" })).status, drums);
-check(refused === 400, "the guitar sound on drums is refused");
+// An impossible choice is refused by the server and reported; so is "auto" (#482).
+const status = (kind) => page.evaluate(async ([t, k]) => (await fetch(`api/sounds/set?track=${t}&kind=${k}`, { method: "POST" })).status, [drums, kind]);
+check((await status("guitar")) === 400, "the guitar sound on drums is refused");
+check((await status("auto")) === 400, "there is no auto in the API");
+const guitarTrack = (await api(page, "api/sounds")).tracks.findIndex((t) => t.options.includes("guitar"));
+check(guitarTrack >= 0 && (await api(page, "api/sounds")).tracks[guitarTrack].choice === "guitar", "a guitar starts on its default, Taktloft DI");
 
 // An instrument plugin, if the server found one.
 const state = await api(page, "api/sounds");
@@ -120,7 +126,7 @@ if (state.instruments.length > 0 && !state.scanning) {
   const first = state.instruments[0];
   const keys = state.tracks.findIndex((t, i) => i !== drums && t.options.includes("plugin"));
   // A clean start: the plugin radio only opens the picker when it isn't checked yet.
-  await api(page, `api/sounds/set?track=${keys}&kind=auto`, "POST");
+  await api(page, `api/sounds/set?track=${keys}&kind=soundfont`, "POST");
   await selectTrack(page, keys);
   await page.waitForSelector("fieldset.sound");
   // A click, not `check()`: the radio only opens the picker and is unchecked again until a
@@ -140,7 +146,7 @@ if (state.instruments.length > 0 && !state.scanning) {
   await section.locator(".sound-plugin-name").waitFor();
   check((await section.innerText()).includes(first.name), "the plugin is still the sound after a reload");
   await radio("soundfont").check();
-  check(await trackSound(keys, (t) => t.plugin === null, 30000), "going back to General MIDI unloads the plugin");
+  check(await trackSound(keys, (t) => t.plugin === null, 30000), "going back to the SoundFont unloads the plugin");
 } else {
   console.log("skip no instrument plugin found (set TAKTLOFT_PLUGIN_PATH)");
 }

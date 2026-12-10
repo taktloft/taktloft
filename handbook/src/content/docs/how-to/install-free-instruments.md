@@ -45,7 +45,7 @@ Taktloft always looks for plugins there, besides the standard folders.
   **Surge XT (not installed)** while it isn't there. Choose it: Taktloft downloads it, shows
   the progress (with **Cancel**), and then the track plays Surge XT.
 - **A song that uses it:** a song made with Surge XT on a computer that doesn't have it says
-  so in the **Sound** section (the track plays its automatic sound meanwhile), with a button
+  so in the **Sound** section (the track plays its default sound meanwhile), with a button
   **Download Surge XT**. Once it is in, the song's Surge XT tracks play it again, with the
   patches saved in the song.
 - **Settings:** **Free instruments** shows whether Surge XT is installed, with **Download**

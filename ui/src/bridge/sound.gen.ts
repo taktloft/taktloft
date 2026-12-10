@@ -8,7 +8,7 @@
 // ---- Names (crates/player/src/api.rs and the amp) ----
 
 /** What can play a track. */
-export type SoundKind = "auto" | "soundfont" | "guitar" | "kit" | "plugin";
+export type SoundKind = "soundfont" | "guitar" | "kit" | "plugin";
 
 /** The built-in amp's presets. */
 export type AmpPreset = "clean" | "crunch" | "high-gain" | "bass";
@@ -137,18 +137,18 @@ export type TrackPlugin = {
 
 /** What one track plays on. */
 export type TrackSound = {
-  /** What was chosen: "auto" until the user picks something. */
+  /**
+   * The sound chosen for the track; until the user picks one, the track's default (the
+   * DI for guitars and basses, the kit for drums, else the SoundFont; #482).
+   */
   choice: SoundKind;
-  /** What plays after settling "auto" and any fallback. */
-  plays: Exclude<SoundKind, "auto">;
+  /** What plays after any fallback (the kit isn't loaded, a plugin isn't installed). */
+  plays: SoundKind;
   /** The choices this kind of track allows. */
   options: Array<SoundKind>;
   /** Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks. */
   coverage: number | null;
-  /**
-   * Name of a saved instrument plugin that isn't installed (the track plays what "auto"
-   * picks).
-   */
+  /** Name of a saved instrument plugin that isn't installed (the track plays its default). */
   missing: string | null;
   plugin: TrackPlugin | null;
 };

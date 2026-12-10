@@ -15,7 +15,7 @@ fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settin
         score,
         from,
         &Settings {
-            soundfont_tracks: vec![0],
+            sounds: vec![SoundChoice::SoundFont],
             ..settings.clone()
         },
     )
