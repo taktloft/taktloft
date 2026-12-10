@@ -13,6 +13,9 @@ export default defineConfig({
     starlight({
       title: "Taktloft",
       description: "The Taktloft handbook",
+      // The logo (#496), written by ui/scripts/logo.mjs from ui/src/logo.ts.
+      logo: { src: "./src/assets/logo.svg" },
+      favicon: "/favicon.svg",
       defaultLocale: "root",
       locales: {
         root: { label: "English", lang: "en" },

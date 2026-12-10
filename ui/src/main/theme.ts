@@ -7,6 +7,7 @@ import { onSetting, setSetting, settingValue, type ThemeSetting } from "../app/s
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { setIconButton } from "../icon";
+import { logoSvg } from "../logo";
 import type { scoreRenderer } from "../nowebgl";
 import type { createDock } from "../shell/dock";
 import { syncWindows } from "../shell/popout";
@@ -21,16 +22,26 @@ function loadTheme(): "light" | "dark" {
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
+/** The browser tab's icon: the logo in the accent colour (#496). */
+function setFavicon(svg: string): void {
+  const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
+  if (link) link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
 export function installTheme(
   app: AppStore,
   view: ScoreView,
   renderer: ReturnType<typeof scoreRenderer>,
   dock: ReturnType<typeof createDock>,
 ): void {
+  // The title bar's mark: the logo, its colours follow the theme's CSS variables.
+  const mark = document.getElementById("app-mark");
+  if (mark) mark.innerHTML = logoSvg("var(--primary)", "var(--on-primary)", "app-mark-logo");
   let accent: Accent = settingValue<Accent>("accent");
   const media = window.matchMedia("(prefers-color-scheme: dark)");
   function applyTheme(name: ThemeName): void {
     const tokens = applyColours(document.documentElement, accent, name);
+    setFavicon(logoSvg(tokens.primary, tokens.onPrimary, "favicon-logo"));
     renderer.theme = scoreTheme(tokens, name);
     // The button offers the other theme.
     setIconButton(themeButton, name === "dark" ? "sun" : "moon", name === "dark" ? m.themeLight() : m.themeDark());
