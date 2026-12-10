@@ -14,6 +14,11 @@ description: Changes in each version of Taktloft.
   One undo takes the bar away. <kbd>←</kbd> at the start of the song never adds a bar
   ([Move the cursor](/how-to/enter-tab/#move-the-cursor)).
 
+- **Pasting near the end of the song adds the bars it needs.** A copy that is longer than the
+  song is from the cursor on no longer gets cut off: the missing bars are added at the end and
+  filled with the rest, in one undo step
+  ([Copy, cut and paste](/how-to/copy-and-paste/#copy-cut-and-paste)).
+
 - In the **Track overview**, the cursor is now an outline around one tile, its track's bar, not a
   frame through every track, and a double-click on a bar selects that bar on its track
   ([The track overview](/getting-started/panels/#the-track-overview)).

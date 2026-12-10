@@ -179,3 +179,113 @@ fn fan_out_gives_the_nth_clip_staff_to_the_nth_target() {
         strip(beats(&engine, 0, 0, 0))
     );
 }
+
+// ---- Past the end of the song (#469) ---------------------------------------------------------
+
+#[test]
+fn whole_bars_past_the_end_append_bars_and_are_one_undo_step() {
+    let mut engine = engine();
+    let wanted = selection(&engine, &[0], 0, 2, 1);
+    copy(&mut engine, &wanted);
+    assert_eq!(engine.clipboard.as_ref().unwrap().master.len(), 3);
+    let before = score(&engine).clone();
+    let bars = before.master_bars.len();
+    // Three bars on the second-to-last bar: one is missing.
+    let at = cursor(&engine, 0, bars - 2, 0, Some(0), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 0;
+    let outcome = run(&mut engine, &paste);
+    assert_eq!(score(&engine).master_bars.len(), bars + 1);
+    for track in &score(&engine).tracks {
+        assert_eq!(track.staves[0].bars.len(), bars + 1);
+    }
+    for offset in 0..3 {
+        assert_eq!(
+            strip(beats(&engine, 0, bars - 2 + offset, 0)),
+            strip(beats(&engine, 0, offset, 0)),
+            "bar {}",
+            bars - 2 + offset
+        );
+    }
+    // The new bar takes the meter of the clip bar it receives, the key of the last bar.
+    let new = &score(&engine).master_bars[bars];
+    assert_eq!(new.time_signature, before.master_bars[2].time_signature);
+    assert_eq!(
+        new.key_signature,
+        before.master_bars[bars - 1].key_signature
+    );
+    assert_eq!(outcome.selection.unwrap().end_bar, bar(&engine, bars));
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+}
+
+#[test]
+fn beats_that_spill_over_the_last_bar_line_go_into_a_new_bar() {
+    let mut engine = engine();
+    // Four eighths of the bass, pasted on the last bar's second-to-last eighth.
+    let mut wanted = selection(&engine, &[2], 0, 0, 1);
+    wanted.whole_bars = false;
+    wanted.start_beat = Some(beat_id(&engine, 2, 0, 0, 0));
+    wanted.end_beat = Some(beat_id(&engine, 2, 0, 0, 3));
+    copy(&mut engine, &wanted);
+    let before = score(&engine).clone();
+    let bars = before.master_bars.len();
+    let last = beats(&engine, 2, bars - 1, 0).to_vec();
+    let at = cursor(&engine, 2, bars - 1, 0, Some(last.len() - 2), 0);
+    let mut paste = EditCommand::new(EditCode::Paste, at);
+    paste.a = 0;
+    run(&mut engine, &paste);
+    assert_eq!(score(&engine).master_bars.len(), bars + 1);
+    let source = beats(&engine, 2, 0, 0)[..4].to_vec();
+    let end = beats(&engine, 2, bars - 1, 0);
+    assert_eq!(
+        strip(&end[..last.len() - 2]),
+        strip(&last[..last.len() - 2])
+    );
+    assert_eq!(strip(&end[last.len() - 2..]), strip(&source[..2]));
+    assert_eq!(strip(&beats(&engine, 2, bars, 0)[..2]), strip(&source[2..]));
+    // The new bar has the last bar's meter.
+    assert_eq!(
+        score(&engine).master_bars[bars].time_signature,
+        before.master_bars[bars - 1].time_signature
+    );
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(score(&engine), &before);
+    // Merge appends the same way.
+    paste.a = 2;
+    run(&mut engine, &paste);
+    assert_eq!(score(&engine).master_bars.len(), bars + 1);
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    // A paste that fits changes no bar count.
+    let fits = cursor(&engine, 2, bars - 1, 0, Some(0), 0);
+    paste.cursor = fits;
+    paste.a = 0;
+    run(&mut engine, &paste);
+    assert_eq!(score(&engine).master_bars.len(), bars);
+}
+
+#[test]
+fn filling_past_the_end_appends_the_bars_asked_for() {
+    let mut engine = special_engine();
+    let mut wanted = selection(&engine, &[0], 0, 0, 1);
+    wanted.whole_bars = false;
+    wanted.start_beat = Some(beat_id(&engine, 0, 0, 0, 0));
+    wanted.end_beat = Some(beat_id(&engine, 0, 0, 0, 1));
+    copy(&mut engine, &wanted);
+    let bars = score(&engine).master_bars.len();
+    let at = cursor(&engine, 0, bars - 1, 0, Some(0), 0);
+    paste_with(
+        &mut engine,
+        at,
+        0,
+        PasteOptions {
+            fill_bars: 3,
+            ..options()
+        },
+    );
+    assert_eq!(score(&engine).master_bars.len(), bars + 2);
+    assert_eq!(
+        frets(beats(&engine, 0, bars + 1, 0)),
+        frets(beats(&engine, 0, bars - 1, 0))
+    );
+}

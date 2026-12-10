@@ -33,6 +33,12 @@ differs; notes on a string the target doesn't have, say string 5 pasted onto a f
 bass, are left out, and Taktloft says how many. A fretted staff and a keyboard staff convert
 by pitch. [Paste special](#paste-special) can keep the pitch instead.
 
+If the copy is longer than the song is from the cursor on, Taktloft adds the bars it needs at
+the end of the song and fills them with the rest, so nothing is cut off. A new bar takes the
+time signature of the copied bar that goes into it (when you copied whole bars), otherwise the
+time signature of the song's last bar; its key is that of the last bar. Undo takes back the
+paste and the new bars in one step.
+
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
 a text. Pasting back into Taktloft uses the exact copy. If you have copied something else
 since (a text in another program), the clipboard holds that, and
@@ -88,7 +94,8 @@ chose until you close the window.
   **Fill this many bars** repeats the clip until that many bars are filled, starting at the
   cursor's bar, and cuts it at the end: a two-bar clip filling five bars ends after its first
   bar. With insert, a clip of whole bars inserts exactly that many bars. A clip that is only
-  part of a bar is repeated until the end of the last bar.
+  part of a bar is repeated until the end of the last bar. Bars past the end of the song are
+  added, as for any paste.
 - **Paste into these tracks:** the checked tracks, in order. By default these are the cursor's
   track and as many after it as the clip has staves, as with a plain paste. A clip with one
   staff goes into every checked track at once (fan-out); a clip with several gives its first
