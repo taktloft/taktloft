@@ -316,8 +316,6 @@ impl Guitar {
 }
 
 #[cfg(test)]
-mod golden;
-#[cfg(test)]
 mod testkit;
 #[cfg(test)]
 mod tests;

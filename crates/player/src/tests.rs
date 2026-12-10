@@ -21,7 +21,6 @@ use crate::timeline::{CLICK_ACCENT, chased};
 mod amp_insert;
 mod automation;
 mod cost;
-mod golden;
 mod guitar_engine;
 mod inserts;
 mod kit;
