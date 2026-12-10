@@ -28,7 +28,7 @@ pub use request::{Failure, OpenError, Reply, Request};
 pub use table::{COMMANDS, Command, call, command};
 
 /// The extension of Taktloft's own songs, without the dot (for the hosts' dialogs).
-pub const NATIVE_EXTENSION: &str = io_native::EXTENSION;
+pub const NATIVE_EXTENSION: &str = engine::native::EXTENSION;
 
 /// What only the host can do.
 pub trait Host: Send + Sync {

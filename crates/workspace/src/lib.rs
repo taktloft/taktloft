@@ -8,7 +8,7 @@
 //! ```text
 //! <session folder>/session.json         {"version":1,"active":"<id>","songs":[{id, file,
 //!                                        imported, demo, blank, title, view}]}
-//! <session folder>/songs/<id>/journal.tkj   the song's autosave journal (io_native::journal)
+//! <session folder>/songs/<id>/journal.tkj   the song's autosave journal (engine::native::journal)
 //! ```
 //!
 //! A song comes from a Taktloft file ([`Source::Native`]), a Guitar Pro file that was
@@ -29,9 +29,8 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, channel};
 use std::sync::{Arc, Mutex};
 
-use document::Document;
+use engine::native::{self, journal};
 use engine::{Engine, JournalEvent, Opened};
-use io_native::journal;
 use serde::{Deserialize, Serialize};
 
 pub mod app;
@@ -50,7 +49,7 @@ pub enum Error {
     #[error(transparent)]
     Engine(#[from] engine::Error),
     #[error(transparent)]
-    Native(#[from] io_native::Error),
+    Native(#[from] native::Error),
     #[error(transparent)]
     Io(#[from] std::io::Error),
     #[error(transparent)]
@@ -209,7 +208,7 @@ impl SessionDir {
     /// user: it returns the error for the caller to log.
     pub fn write(&self, index: &SessionIndex) -> Result<(), Error> {
         std::fs::create_dir_all(&self.dir)?;
-        io_native::write_atomic(&self.index_path(), &serde_json::to_vec_pretty(index)?)?;
+        native::write_atomic(&self.index_path(), &serde_json::to_vec_pretty(index)?)?;
         Ok(())
     }
 
@@ -349,7 +348,7 @@ fn sniff_native(path: &Path) -> bool {
     match std::fs::File::open(path).and_then(|mut f| f.read(&mut head)) {
         Ok(n) => {
             head.truncate(n);
-            io_native::is_native(&head)
+            native::is_native(&head)
         }
         Err(_) => false,
     }
@@ -361,11 +360,11 @@ pub fn native_path(path: &Path) -> PathBuf {
     let has = path
         .extension()
         .and_then(|e| e.to_str())
-        .is_some_and(|e| e.eq_ignore_ascii_case(io_native::EXTENSION));
+        .is_some_and(|e| e.eq_ignore_ascii_case(native::EXTENSION));
     if has {
         path.to_path_buf()
     } else {
-        path.with_extension(io_native::EXTENSION)
+        path.with_extension(native::EXTENSION)
     }
 }
 
@@ -597,7 +596,7 @@ impl Workspace {
         let job = SaveJob {
             path: target,
             title: self.engine.document().score().meta.title.clone(),
-            level: document::FORMAT_LEVEL,
+            level: native::FORMAT_LEVEL,
             blobs: self.engine.referenced_blobs(),
             extra_manifest: extras.manifest.clone(),
             extra_entries: extras.entries.clone(),
@@ -714,49 +713,39 @@ fn restore_song(session: &SessionDir, song: &SessionSong) -> Option<Restored> {
     let native = song.file.as_ref().map(PathBuf::from);
     let imported = song.imported.as_ref().map(PathBuf::from);
     if let Some(recovered) = recovered.filter(|r| !r.clean)
-        && let Ok(mut document) = Document::open(&recovered.base)
+        && let Some(mut engine) = Engine::from_recovered(&recovered.base, &recovered.updates)
     {
-        let applied = recovered
-            .updates
-            .iter()
-            .all(|updates| document.apply_updates(updates).is_ok());
-        if applied {
-            let mut engine = Engine::from_document(document);
-            engine.restore_blobs(recovered.blobs.clone());
-            engine.mark_changed_quiet();
-            let source = match (&native, &imported) {
-                (Some(path), _) => Source::Native(path.clone()),
-                (None, Some(path)) => Source::Imported(path.clone()),
-                (None, None) if song.blank => Source::New,
-                (None, None) => Source::Demo,
-            };
-            // The old journal is replaced by one that starts from the recovered state.
-            let mut workspace = Workspace::start(
-                engine,
-                source,
-                Some(session),
-                Some(song.id.clone()),
-                false,
-                recovered.blobs,
-            );
-            workspace.view = song.view.clone();
-            workspace.write_index();
-            return Some(Restored {
-                workspace,
-                from_journal: true,
-                active: false,
-            });
-        }
+        engine.restore_blobs(recovered.blobs.clone());
+        engine.mark_changed_quiet();
+        let source = match (&native, &imported) {
+            (Some(path), _) => Source::Native(path.clone()),
+            (None, Some(path)) => Source::Imported(path.clone()),
+            (None, None) if song.blank => Source::New,
+            (None, None) => Source::Demo,
+        };
+        // The old journal is replaced by one that starts from the recovered state.
+        let mut workspace = Workspace::start(
+            engine,
+            source,
+            Some(session),
+            Some(song.id.clone()),
+            false,
+            recovered.blobs,
+        );
+        workspace.view = song.view.clone();
+        workspace.write_index();
+        return Some(Restored {
+            workspace,
+            from_journal: true,
+            active: false,
+        });
     }
     // A new song without changes: its journal holds it (there is no file).
     if song.blank {
         let recovered = journal::recover(&journal_path).ok()?;
-        let mut document = Document::open(&recovered.base).ok()?;
-        for updates in &recovered.updates {
-            document.apply_updates(updates).ok()?;
-        }
+        let engine = Engine::from_recovered(&recovered.base, &recovered.updates)?;
         let mut workspace = Workspace::start(
-            Engine::from_document(document),
+            engine,
             Source::New,
             Some(session),
             Some(song.id.clone()),

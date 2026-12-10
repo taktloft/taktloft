@@ -15,8 +15,8 @@ use std::sync::mpsc::{Receiver, RecvTimeoutError, Sender, channel};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use document::Store;
-use io_native::journal::Journal;
+use engine::native::journal::Journal;
+use engine::native::{self, NativeOut, Store};
 use model::BlobHash;
 
 /// How often the journal is flushed to the disk at most.
@@ -249,7 +249,7 @@ fn drain(rx: Receiver<Msg>) {
 
 fn save(shadow: &Store, job: &SaveJob) -> Result<u64, String> {
     let snapshot = shadow.snapshot().map_err(|e| e.to_string())?;
-    let bytes = io_native::write(&io_native::NativeOut {
+    let bytes = native::write(&NativeOut {
         title: &job.title,
         level: job.level,
         snapshot: &snapshot,
@@ -258,6 +258,6 @@ fn save(shadow: &Store, job: &SaveJob) -> Result<u64, String> {
         extra_entries: &job.extra_entries,
     })
     .map_err(|e| e.to_string())?;
-    io_native::write_atomic(&job.path, &bytes).map_err(|e| e.to_string())?;
+    native::write_atomic(&job.path, &bytes).map_err(|e| e.to_string())?;
     Ok(bytes.len() as u64)
 }

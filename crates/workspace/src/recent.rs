@@ -147,7 +147,7 @@ impl RecentFiles {
             std::fs::create_dir_all(dir)?;
         }
         let index = RecentIndex { version: 1, files };
-        io_native::write_atomic(&self.file, &serde_json::to_vec_pretty(&index)?)?;
+        engine::native::write_atomic(&self.file, &serde_json::to_vec_pretty(&index)?)?;
         Ok(())
     }
 }

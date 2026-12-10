@@ -58,9 +58,7 @@ score and foundation use nothing else.
   bar feel, repeats and harmonics that `playback` computes.
 
 Temporary ones name the issue that removes them, and the issue removes the exception (an
-exception that no dependency uses any more fails the check):
-
-- `workspace → document`, `workspace → io-native`: see decision 4; #414.
+exception that no dependency uses any more fails the check). There are none at the moment.
 
 The hosts skipped the composition layer until #375 (they used `engine`, `player`, `layout`
 and `io-native` directly, #371); since then every UI command is in one table in `workspace`
@@ -69,8 +67,8 @@ and `io-native` directly, #371); since then every UI command is in one table in 
 
 **4. `workspace` uses `document` and `io-native` only through `engine`** (owner,
 2026-12-04, #372). The composition root glues the song to the player and to files; how a
-song is stored is the engine's business. The code still reaches both directly; #414 moves it
-behind `engine`.
+song is stored is the engine's business. Since #414 it does: `engine::native` offers the file,
+the journal and the shadow store, and `workspace` lists neither crate.
 
 **5. Third-party fences.** Each heavy third-party crate has exactly one of our crates as its
 direct user, enforced by `cargo deny check bans` with `wrappers` (#374): Loro only in
