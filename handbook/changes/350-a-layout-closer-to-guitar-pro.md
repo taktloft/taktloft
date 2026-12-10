@@ -5,7 +5,7 @@ issue: 350
 added: 2026-12-03T01:46
 ---
 
-**A layout closer to Guitar Pro.** The Edit panel is on the left, the track overview along
+**A new default layout.** The Edit panel is on the left, the track overview along
 the bottom with the mixer as its second tab. The interface and the score start a little
 smaller: what was 90 % is now the interface's 100 % and what was 80 % is now the score's
 100 %; sizes you had chosen are converted and look as before. Save your own arrangement, size

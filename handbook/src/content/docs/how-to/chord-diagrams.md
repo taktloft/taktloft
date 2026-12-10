@@ -53,7 +53,7 @@ With a chord on the beat, the **Chord** row shows its editor under the **Chord**
   string that is not played.
 - **Fingers:** one choice per string, the lowest string first: none, *T* (thumb) or 1 to 4
   (index to pinky). A chord with fingers shows them as small numbers under its diagram, under
-  the strings they press, the way Guitar Pro does; only a chord with fingers takes the extra
+  the strings they press; only a chord with fingers takes the extra
   room under its diagram.
 - **Show the diagram:** without it only the name is written.
 - **Delete this chord** removes it from the list and from every beat that showed it; undo brings

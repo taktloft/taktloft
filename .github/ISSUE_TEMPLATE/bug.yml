@@ -1,0 +1,34 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Bug report
+description: Something doesn't work the way it should.
+type: Bug
+labels: ["bug"]
+body:
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happens instead?
+      description: Error messages, a screenshot of the demo song, or a short description.
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: How can we see it?
+      description: Steps, starting from the start page or a new song. If a file triggers it, attach a minimal one that you may share.
+  - type: input
+    id: version
+    attributes:
+      label: Version and system
+      description: Taktloft version or commit, operating system (Windows, Linux), graphics card if it is about drawing, audio device if it is about sound.
+  - type: markdown
+    attributes:
+      value: Please don't attach songs, recordings or screenshots you don't have the right to share.

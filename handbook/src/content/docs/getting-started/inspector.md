@@ -7,7 +7,7 @@ sidebar:
   order: 5
 ---
 
-The **Edit** panel (**View** menu, or <kbd>F6</kbd>) is on the left of the score, as in Guitar Pro. It has
+The **Edit** panel (**View** menu, or <kbd>F6</kbd>) is on the left of the score. It has
 everything you can set: what the selected notes have, the bar's signatures and repeats, the
 track's sound and tuning, and the song's information. It used to be two panels, the edit
 palette and the inspector; now there is one place for each setting.
@@ -131,7 +131,7 @@ it); Taktloft remembers which ones are open.
   (drums), the SoundFont (with its variation or drum kit) or an instrument plugin with its own window ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins.
 - **Notation** (not for drums): for guitars and basses, whether the track shows **Standard
-  notation**, **Tab** or both (standard notation above the tab), as in Guitar Pro; the last one
+  notation**, **Tab** or both (standard notation above the tab); the last one
   ticked can't be unticked. For a piano or another track without strings, **Staves**: **Single
   staff** or **Grand staff**. Grand staff adds a second, empty staff with a bass clef below the
   first, joined to it by a brace and by the bar lines (move notes between the two with

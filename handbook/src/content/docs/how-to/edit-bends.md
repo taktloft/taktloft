@@ -7,7 +7,7 @@ description: Shape a bend or the whammy bar point by point in the bend editor.
 
 The <kbd>B</kbd> key and the **Bend** list in the Edit panel's Note tab give a note one of the common bends. For
 any other shape, a bend that goes up, comes back and goes up again, a slow quarter-tone bend at
-the end of a long note, use the **bend editor**. It works like Guitar Pro's Bend window.
+the end of a long note, use the **bend editor**. It shows the bend as a curve you can drag.
 
 ## Open the editor
 
@@ -29,7 +29,7 @@ The curve shows how far the string is bent while the note sounds:
 - **Up:** the pitch in quarter tones, from 0 (not bent) to 3 tones: ¼, ½, ¾, **full** (a whole
   tone), 1¼, 1½ and so on, the labels the score writes over the bend arrow.
 
-A curve has 2 to 4 points, as in Guitar Pro (a start, up to two points in the middle, an end).
+A curve has 2 to 4 points (a start, up to two points in the middle, an end).
 Before its first point the note holds the first point's pitch, after its last point it holds the
 last one (the dashed line).
 

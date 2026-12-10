@@ -58,7 +58,7 @@ description: Changes in each version of Taktloft.
   <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes
   only the note on the cursor's string, and with a selection it only clears the selected notes.
 
-- **Bar-wise keys work like Guitar Pro's.** <kbd>Ctrl</kbd>+<kbd>←</kbd> goes to the first beat
+- **Bar-wise keys.** <kbd>Ctrl</kbd>+<kbd>←</kbd> goes to the first beat
   of the bar the cursor is in, and only from that beat on to the previous bar. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>
   selects up to the end of the bar and no further; on the last beat it adds the next bar, and
   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> does the same backwards. While the music plays,
@@ -81,29 +81,29 @@ description: Changes in each version of Taktloft.
 - **Whammy bars from Guitar Pro 6.** `.gpx` files now bring their whammy bar dives and dips;
   they were skipped before ([Bends and whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
 
-- **Audio export**, as in Guitar Pro: **Export audio** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>)
+- **Audio export:** **Export audio** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>)
   saves the song as WAV, FLAC, MP3 or Ogg Vorbis, rendered faster than it plays with the mixer,
   sounds, amps, plugins and automation. Export the whole song, the selected bars or the loop,
   as the mix or one file per track, with or without the metronome and the count-in; a progress
   bar shows how far it is, and **Cancel** stops it ([Export audio](/how-to/export-audio/)).
 
-- **Grand staff with a brace**, as in Guitar Pro: a piano's two staves are joined by a brace at
+- **Grand staff with a brace:** a piano's two staves are joined by a brace at
   the start of every system and by their bar lines.
   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↓</kbd>
   move notes to the staff above or below; Guitar Pro files keep the staff of every note
   ([Move notes to the other staff](/how-to/enter-tab/#move-notes-to-the-other-staff)).
 
-- **Notation per track**, as in Guitar Pro: a guitar or bass shows standard notation, tab or
+- **Notation per track:** a guitar or bass shows standard notation, tab or
   both, and a piano a single or a grand staff. Choose it in the Track tab's **Notation**
   section; Guitar Pro 5–8 files bring each track's choice
   ([The Track tab](/getting-started/inspector/#the-track-tab)).
 
-- **Crescendo and decrescendo**, as in Guitar Pro: hairpins over several beats, drawn under the
+- **Crescendo and decrescendo:** hairpins over several beats, drawn under the
   staff next to the dynamics and played as a ramp to the dynamic after them. Set them with the
   Note tab's **Crescendo** and **Decrescendo** tiles; Guitar Pro 6–8 files bring theirs
   ([Crescendo and decrescendo](/how-to/enter-tab/#crescendo-and-decrescendo)).
 
-- **Strokes in the score**, as in Guitar Pro: strums (brushes) and arpeggios are arrows left of
+- **Strokes in the score:** strums (brushes) and arpeggios are arrows left of
   the chord, on the standard notation and the tab; pick strokes are down-bow and up-bow signs
   above the tab. The Note tab's **Strum** group sets all six
   ([Strokes](/how-to/enter-tab/#strokes)).
@@ -152,24 +152,24 @@ description: Changes in each version of Taktloft.
   until the next hit**: four kicks on the quarters are four quarter notes, not sixteenths with
   rests between ([Enter drums](/how-to/enter-drums/)).
 
-- **Tempo marks in the score**, as in Guitar Pro: every tempo change is written above the
+- **Tempo marks in the score:** every tempo change is written above the
   system at its bar or beat (♩ = 120), with its text ("Moderate") and **accel.** or **rit.** for
   gradual changes. The text is imported from Guitar Pro 5 to 8 files and edited in the Bar tab;
   the stylesheet's **Hide tempo** hides the marks
   ([Tempo marks in the score](/how-to/automation/#tempo-marks-in-the-score)).
 
-- **Dynamics in the score**, as in Guitar Pro: *ppp* to *fff* under the standard notation (or
+- **Dynamics in the score:** *ppp* to *fff* under the standard notation (or
   the tab, or the drum staff) wherever the dynamic changes. <kbd>Alt</kbd>+<kbd>Page up</kbd>
   and <kbd>Alt</kbd>+<kbd>Page down</kbd> make the beats one step louder or softer; the
   stylesheet's **Hide dynamics** hides them ([Dynamics](/how-to/enter-tab/#dynamics)).
 
-- **A stylesheet per song**, as in Guitar Pro: paper, margins, staff size, header and footer
+- **A stylesheet per song:** paper, margins, staff size, header and footer
   with fields like `%TITLE%` and `%PAGE%`, and notation switches: hide the rhythm in tab under
   standard notation, hide chord diagrams, show bar numbers. It is saved with the song; **Save
   as my default** gives it to every new song. It is in the Edit panel's Song tab
   ([The stylesheet](/how-to/stylesheet/)).
 
-- **A layout closer to Guitar Pro.** The Edit panel is on the left, the track overview along
+- **A new default layout.** The Edit panel is on the left, the track overview along
   the bottom with the mixer as its second tab. The interface and the score start a little
   smaller: what was 90 % is now the interface's 100 % and what was 80 % is now the score's
   100 %; sizes you had chosen are converted and look as before. Save your own arrangement, size
@@ -178,7 +178,7 @@ description: Changes in each version of Taktloft.
   has a saved layout keeps it: **View** → **Reset layout** shows the new default
   ([Your own default](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)).
 
-- **A ghost rest at the end slot**, as in Guitar Pro: after the last beat of a bar that isn't
+- **A ghost rest at the end slot:** after the last beat of a bar that isn't
   full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
   and the tab. Type a fret to make it a note, or press <kbd>Enter</kbd> to keep it as a rest.
   The Edit panel's Note tab shows it, and an open song always has a cursor, so the tab never
@@ -301,13 +301,13 @@ description: Changes in each version of Taktloft.
 - A **New** button next to the open button starts a new song, like <kbd>Ctrl</kbd>+<kbd>N</kbd>
   and the **+** after the tabs ([several songs](/how-to/several-songs/#start-a-new-song)).
 
-- Moving and transposing notes as in Guitar Pro: <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> move
+- Moving and transposing notes: <kbd>Alt</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd> move
   a note to the string above or below at the same pitch, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd>/<kbd>↓</kbd>
   transpose by a semitone and <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd>/<kbd>Page down</kbd>
   by an octave, for the cursor's note or the selection; also in the palette's new **Pitch**
   group ([enter tab](/how-to/enter-tab/#move-and-transpose-notes)).
 
-- <kbd>+</kbd> and <kbd>-</kbd> are swapped to match Guitar Pro: <kbd>+</kbd> makes the note
+- <kbd>+</kbd> and <kbd>-</kbd> change the note value: <kbd>+</kbd> makes the note
   value shorter, <kbd>-</kbd> longer ([note values](/how-to/enter-tab/#note-values-and-dots)).
 
 - The desktop app is no longer a browser: right-clicking the score no longer opens the
@@ -454,7 +454,7 @@ description: Changes in each version of Taktloft.
 - The **Drum grid** panel: set, clear and shade drum hits on a grid of steps, with a velocity
   per hit ([Enter drums](/how-to/enter-drums/#the-drum-grid)).
 
-- Editing in the score, Guitar Pro style: type frets, note values, dots, triplets, rests, ties,
+- Editing in the score: type frets, note values, dots, triplets, rests, ties,
   voices and effects on the keyboard, add and delete bars, click, drag and rubber-band with the
   mouse, copy, cut and paste (overwrite, insert or merge), and duplicate bars. The edit palette
   has all of it as buttons. See [Enter tab](/how-to/enter-tab/),
@@ -483,7 +483,7 @@ description: Changes in each version of Taktloft.
   small sliders in the track list. While the song plays, every strip has a level meter with
   peak hold and a clip light.
 
-- Panels like Guitar Pro's: an edit palette on the left (empty until editing arrives), an
+- Panels: an edit palette on the left (empty until editing arrives), an
   inspector on the right with the song, its tracks and the chosen track, and the mixer at the
   bottom. Show and hide them (**View** menu, <kbd>F2</kbd>, <kbd>F6</kbd>, <kbd>F8</kbd>), drag
   them to any side of the score, tab them, float them above the score or open them in their own

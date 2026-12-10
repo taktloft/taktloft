@@ -75,7 +75,7 @@ for a bar, which only reaches the start of a bar; the lane also reaches into a b
 
 ## Tempo marks in the score
 
-Every tempo change is written above the system at its bar or beat, as in Guitar Pro: the beat
+Every tempo change is written above the system at its bar or beat: the beat
 as a note and how many per minute (♩ = 120, ♩. = 80 for dotted quarters), after the tempo's
 text if it has one ("Moderate ♩ = 120"). A gradual change says **accel.** when the next tempo
 is faster and **rit.** when it is slower.

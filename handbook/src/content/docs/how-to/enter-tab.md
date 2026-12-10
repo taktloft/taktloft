@@ -5,7 +5,7 @@ title: Enter tab with the keyboard
 description: Type notes, note values, rests, ties, voices and effects, and add bars.
 ---
 
-Taktloft works like Guitar Pro: you put the cursor where you want a note and type. Every
+To write a note, put the cursor where you want it and type. Every
 shortcut on this page is in the [shortcut reference](/reference/keyboard-shortcuts/); the
 tiles of the [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) do the same.
 
@@ -25,7 +25,7 @@ the music: it goes on from the bar the cursor went to, as after a click in the s
 ([Play](/getting-started/play/)).
 
 At the **end slot**, the place after the last beat of a bar that is not full, a faint
-**ghost rest** is shown in the standard notation and the tab, as in Guitar Pro: the beat that
+**ghost rest** is shown in the standard notation and the tab: the beat that
 typing adds there, with the note value it will get. Type a fret to make it a note, or press
 <kbd>Enter</kbd> to keep it as a rest. An empty bar is all end slot. Clicking a string there
 puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
@@ -54,8 +54,7 @@ value only once. On a drum staff, the digits are the General MIDI drum number; s
 
 ## Note values and dots
 
-<kbd>+</kbd> makes the note value one step shorter and <kbd>-</kbd> one step longer, as in
-Guitar Pro; the <kbd>+</kbd> and <kbd>-</kbd> of the number pad work too. The Note tab has a
+<kbd>+</kbd> makes the note value one step shorter and <kbd>-</kbd> one step longer; the <kbd>+</kbd> and <kbd>-</kbd> of the number pad work too. The Note tab has a
 tile for every value from whole to sixty-fourth. <kbd>.</kbd> adds a dot, and pressing it
 again takes it away; the Note tab also has a double dot. Chosen at the end slot before you type, the value
 is used for the next beat, and the ghost rest shows it. With a selection, the value changes for every selected beat.
@@ -95,7 +94,7 @@ string to the string above or below and keep its pitch: the fret follows from th
 transpose it a semitone up or down, <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page up</kbd> and
 <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>Page down</kbd> an octave. A transposed note stays on its
 string while the fret fits (0 to 30); otherwise it moves to the nearest free string that can
-play it. The keys are the same as in Guitar Pro.
+play it.
 
 On a string without a note, the keys work on every note of the beat; with a selection, on every
 selected note, as one undo step. If a note can't go where it should (there is no string, the
@@ -116,7 +115,7 @@ In the other staff, a note goes into the beat that starts at its time with the s
 (a rest, or a chord without that pitch), in its own voice if it can, else in another one. If
 there is none, it goes into an empty voice, which takes the rhythm of the note's voice as rests.
 If neither is possible, nothing changes and a message names the bar. A beat whose notes all
-moved away becomes a rest. Guitar Pro and Taktloft files keep the staff of every note.
+moved away becomes a rest. Songs keep the staff of every note, also in a saved file.
 
 ## Effects
 
@@ -132,7 +131,7 @@ whammy bar are in the [Note tab's details](/getting-started/inspector/#bends-and
 
 ## Strokes
 
-A beat can say how its strings are struck, as in Guitar Pro. Set it in the Note tab's
+A beat can say how its strings are struck. Set it in the Note tab's
 **Strum** group, or with <kbd>D</kbd> and <kbd>U</kbd> for a pick stroke:
 
 - **Pick stroke** down or up (<kbd>D</kbd>, <kbd>U</kbd>): the down-bow sign (⊓) or the
@@ -149,7 +148,7 @@ A click on the pressed tile takes the stroke away. Rests have no stroke to show.
 
 Every beat has a dynamic, from *ppp* to *fff*; a new song starts at *mf*. It sets how loud the
 beat plays, and the score shows it where it changes: under the standard notation (under the tab
-when a track shows tab only, under the drum staff for drums), as in Guitar Pro. Rests have no
+when a track shows tab only, under the drum staff for drums). Rests have no
 dynamic: the next note shows whether it changed.
 
 <kbd>Alt</kbd>+<kbd>Page up</kbd> makes the beat under the cursor, or every selected beat, one

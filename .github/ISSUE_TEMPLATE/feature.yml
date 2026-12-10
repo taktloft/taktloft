@@ -1,0 +1,31 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+name: Feature request
+description: Something Taktloft should do.
+type: Feature
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: goal
+    attributes:
+      label: What are you trying to do?
+      description: The situation first (writing a song, rehearsing, recording a demo), not the solution.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would you like to see?
+    validations:
+      required: true
+  - type: textarea
+    id: done
+    attributes:
+      label: When is it done?
+      description: How would you know it works?
+  - type: textarea
+    id: others
+    attributes:
+      label: How do other programs do it?
+      description: Optional. Names and screenshots of how you solve it today help.

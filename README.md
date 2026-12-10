@@ -5,9 +5,9 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # Taktloft
 
-**A tab-first notation editor for bands, in the spirit of Guitar Pro: write it, hear it, share it.**
-It opens big songs at once, answers every keystroke without lag, plays through real plugins
-and is meant to keep a whole band's songs in one place.
+**Taktloft goes with a band from the first note of a new song to a finished demo recording.**
+It is a tab-first notation editor that opens big songs at once, answers every keystroke without
+lag, plays through real plugins and is meant to keep a whole band's songs in one place.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme-dark.png">
@@ -25,21 +25,22 @@ GitHub theme). The screenshots are made by [`ui/scripts/screenshots.mjs`](ui/scr
 
 ## Why Taktloft
 
-Bands write songs together, and the tools for it are split up: a tab editor for the
-notes (Guitar Pro is the standard), a DAW for the sound, chat and file shares to pass
-versions around. Guitar Pro is also slow where it hurts: on a large song it takes seconds to open and a note
-edit takes noticeable time. Taktloft's goal is **Guitar Pro for bands**:
+A song starts as a riff on a guitar and ends, if all goes well, as a demo the whole band can
+hear. On the way it usually passes through several tools: a tab editor for the notes, a DAW for
+the sound, chat and file shares to pass versions around. Taktloft's goal is to be the one place
+for that whole way, written for bands:
 
-- **Fast.** One Rust engine and a WebGL score canvas. On a large real-world song (about 25,000
+- **From the first note.** Typing a riff as tab has to feel instant, so the engine is built for
+  speed: one Rust engine and a WebGL score canvas. On a large real-world song (about 25,000
   notes) Taktloft shows the first page in about 0.1 s and a keystroke reaches the screen in a few
-  milliseconds; Guitar Pro 8 needs about 3.5 s to open it and about a second per edit (measured
-  on the author's machines, numbers and method in [plan §16](docs/PLAN.md)).
+  milliseconds (measured on the author's machines; numbers and method in [plan §16](docs/PLAN.md)).
 - **Made for bands.** Drums and bass are first-class tracks, sections can be rearranged across
   all tracks, and every track can have its own meter (polymeter). Tracks that belong to band
   members and extended-range instruments are planned.
 - **Real sound.** Songs play with built-in instruments (a SoundFont, a sampled drum kit, a
   physically modelled guitar and bass, a neural-amp-model amp chain) or any **VST3 and CLAP**
-  plugin you have.
+  plugin you have, and a song can be exported as audio. Replacing a synthesized part with a
+  recording is planned.
 - **Shared.** Planned: a hosted service where a band keeps its songs with comments and
   versions, plus a free viewer for band mates who only want to read and listen. The code is open
   source; people pay for the hosting, not for features.
@@ -47,8 +48,8 @@ edit takes noticeable time. Taktloft's goal is **Guitar Pro for bands**:
   changes the original ([coming from Guitar Pro](handbook/src/content/docs/coming-from-guitar-pro/index.md)).
   Songs are saved in Taktloft's own format, `.tlft`.
 
-Windows comes first, then Linux; macOS later. The first release waits until Taktloft can replace
-Guitar Pro for the band's own songs (the "parity gate", see the milestones).
+Windows comes first, then Linux; macOS later. The first release waits until Taktloft can take
+over a band's existing songs and sounds (the "parity gate", see the milestones).
 
 *Taktloft is an independent project. Guitar Pro is a trademark of Arobas Music; Taktloft is not
 affiliated with or endorsed by them, and the name is used only to say what Taktloft opens.*
@@ -61,10 +62,10 @@ affiliated with or endorsed by them, and the name is used only to say what Taktl
   budgets; [`docs/adr/`](docs/adr/README.md) the architecture decision records;
   [`knowledge/`](knowledge/README.md) the research behind them.
 - **Build it:** below.
-- **Take part:** planning happens in GitHub issues and milestones, not in Markdown files; start
-  with [`CLAUDE.md`](CLAUDE.md) for how work, branches and pull requests are handled here.
-  Contributions will need a DCO sign-off (plan §4.2); the contributor process is still being set
-  up ([#254](https://github.com/strassan/taktloft/issues/254)).
+- **Take part:** planning happens in GitHub issues and milestones, not in Markdown files.
+  [`CONTRIBUTING.md`](CONTRIBUTING.md) says how to start (issue first, checks, DCO sign-off);
+  [`CLAUDE.md`](CLAUDE.md) holds the rules the maintainer's AI sessions follow.
+  Vulnerabilities: [`SECURITY.md`](SECURITY.md).
 - **How it is made:** by the owner with Claude (Anthropic's AI) writing the code and the owner reviewing it
   (plan §1). Plain, reviewable code is a rule for that reason (plan §8).
 - Windows test session (all spikes, step by step): [`docs/windows-test-session.md`](docs/windows-test-session.md)
@@ -141,8 +142,14 @@ start the devserver with `--soundfont apps/desktop/sounds/MuseScore_General.sf3`
 
 ## Licence
 
-GPL-3.0-or-later (plan §4.2); full text in [`LICENSES/`](LICENSES/GPL-3.0-or-later.txt).
-The handbook and the format specification are CC-BY-4.0. The fonts in `crates/layout/fonts/`
+GPL-3.0-or-later (plan §4.2); full text in [`LICENSE`](LICENSE) (and, with the other licences
+used, in [`LICENSES/`](LICENSES/GPL-3.0-or-later.txt)). The handbook and the format specification are CC-BY-4.0. The fonts in `crates/layout/fonts/`
 (Bravura, Noto Sans) are under the SIL Open Font License 1.1
 ([`LICENSES/OFL-1.1.txt`](LICENSES/OFL-1.1.txt)), with their own licence files. Bundled sounds
 and third-party code keep their own licences: [`apps/desktop/licenses/NOTICES.md`](apps/desktop/licenses/NOTICES.md).
+
+**Plugin clarification** (as in Ardour's `COPYING`; plan §4.2). Taktloft loads plugins (VST3,
+CLAP) and sounds (SoundFonts, amp models) through third-party interfaces and file formats. It is
+the authors' understanding that these are separate works that have no derivative relationship
+with Taktloft, so plugins and sounds of any licence may be loaded. This is a statement of that
+understanding, not an extra permission or condition of the GPL.

@@ -1,0 +1,8 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/strassan/taktloft/security/advisories/new
+    about: Please report vulnerabilities privately, not as a public issue.
