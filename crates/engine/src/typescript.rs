@@ -17,10 +17,15 @@ use std::fmt::Write as _;
 use layout::display::{
     BAR_TARGET_BYTES, BEAT_TARGET_BYTES, GLYPH_ITEM_BYTES, NOTE_TARGET_BYTES, QUAD_ITEM_BYTES,
 };
-use model::{DrumGroup, GrooveTemplate, Paper, StyleField, StyleValue, Stylesheet};
+use model::{CurveShape, DrumGroup, GrooveTemplate, Paper, StyleField, StyleValue, Stylesheet};
 use ts_rs::{Config, TS};
 
 use crate::api::*;
+use crate::automation::{
+    AutomationData, AutomationLaneJson, LanePointJson, TARGET_NAMES as AUTOMATION_TARGETS,
+    TempoPointJson,
+};
+use crate::overview::{Overview, OverviewSection, OverviewTrack};
 use crate::{edit, protocol, techniques};
 
 /// The generated files: their paths from the repository's root, and their text.
@@ -203,7 +208,7 @@ fn split_fields(body: &str) -> Vec<&str> {
 fn api() -> String {
     let cfg = Config::new().with_large_int("number");
     let mut out = String::from(HEADER);
-    out.push_str("\n// ---- Names (crates/engine/src/api.rs, techniques.rs and the model) ----\n");
+    out.push_str("\n// ---- Names (crates/engine/src/api.rs, automation.rs, techniques.rs and the model) ----\n");
     union(&mut out, "A note value.", "NoteValueName", VALUE_NAMES);
     list(
         &mut out,
@@ -251,6 +256,19 @@ fn api() -> String {
         "The presets of a new track.",
         "TrackPreset",
         TRACK_PRESETS,
+    );
+    let shapes: Vec<&str> = CurveShape::ALL.iter().map(|(name, _)| *name).collect();
+    union(
+        &mut out,
+        "The shape of the curve between two automation points.",
+        "CurveShapeName",
+        shapes,
+    );
+    union(
+        &mut out,
+        "What an automation lane controls.",
+        "AutomationTargetName",
+        AUTOMATION_TARGETS,
     );
     list(
         &mut out,
@@ -353,6 +371,15 @@ fn api() -> String {
     decl::<GridBeat>(&mut out, &cfg);
     decl::<GridHit>(&mut out, &cfg);
     decl::<DrumGrid>(&mut out, &cfg);
+
+    out.push_str("\n// ---- Answers (crates/engine/src/automation.rs and overview.rs) ----\n");
+    decl::<AutomationData>(&mut out, &cfg);
+    decl::<AutomationLaneJson>(&mut out, &cfg);
+    decl::<LanePointJson>(&mut out, &cfg);
+    decl::<TempoPointJson>(&mut out, &cfg);
+    decl::<Overview>(&mut out, &cfg);
+    decl::<OverviewSection>(&mut out, &cfg);
+    decl::<OverviewTrack>(&mut out, &cfg);
     out
 }
 

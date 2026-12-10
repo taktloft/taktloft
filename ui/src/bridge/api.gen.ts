@@ -5,7 +5,7 @@
 // Don't edit: change the Rust side and write it again. `./build.sh check` fails when this file
 // is out of date.
 
-// ---- Names (crates/engine/src/api.rs, techniques.rs and the model) ----
+// ---- Names (crates/engine/src/api.rs, automation.rs, techniques.rs and the model) ----
 
 /** A note value. */
 export type NoteValueName = "long" | "doubleWhole" | "whole" | "half" | "quarter" | "eighth" | "sixteenth" | "thirtySecond" | "sixtyFourth" | "oneHundredTwentyEighth" | "twoHundredFiftySixth";
@@ -35,6 +35,12 @@ export type DrumGroupId = "crash" | "china" | "splash" | "ride" | "hiHat" | "tom
 
 /** The presets of a new track. */
 export type TrackPreset = "electricGuitar" | "acousticGuitar" | "bass" | "drums" | "piano";
+
+/** The shape of the curve between two automation points. */
+export type CurveShapeName = "step" | "linear" | "exponential" | "sCurve";
+
+/** What an automation lane controls. */
+export type AutomationTargetName = "masterVolume" | "trackVolume" | "trackPan";
 
 /** The bend presets. */
 export const BEND_KINDS = ["bend", "bendRelease", "preBend", "preBendRelease", "release"] as const;
@@ -789,4 +795,86 @@ export type DrumGrid = {
   hits: Array<GridHit>;
   /** Notes of tuplets other than triplets (5, 7 …): not on any cell. */
   offGrid: number;
+};
+
+// ---- Answers (crates/engine/src/automation.rs and overview.rs) ----
+
+/** All automation lanes and what the lane panel draws them on (`Engine::automation`). */
+export type AutomationData = {
+  /** The length of each master bar in whole notes. */
+  bars: Array<[number, number]>;
+  barIds: Array<string>;
+  /** The track IDs, by index. */
+  tracks: Array<string>;
+  /** Each master bar's time signature: the denominator is the beat. */
+  signatures: Array<[number, number]>;
+  /** The tempo changes in order. The tempo is not a lane (it is `Score::tempo_changes`). */
+  tempo: Array<TempoPointJson>;
+  lanes: Array<AutomationLaneJson>;
+};
+
+/** An automation lane with its points. */
+export type AutomationLaneJson = {
+  id: string;
+  target: AutomationTargetName;
+  /** The track's ID, null for the master. */
+  track: string | null;
+  trackIndex: number | null;
+  unit: "dB" | "pan";
+  min: number;
+  max: number;
+  /** Ordered by position. */
+  points: Array<LanePointJson>;
+};
+
+/** A point of a lane, as the lane panel reads it. */
+export type LanePointJson = {
+  id: string;
+  /** The master bar's index. */
+  bar: number;
+  barId: string;
+  /** Whole notes into the bar: `[numerator, denominator]`. */
+  offset: [number, number];
+  value: number;
+  shape: CurveShapeName;
+};
+
+/** A tempo change, as the lane panel draws the tempo track. */
+export type TempoPointJson = {
+  id: string;
+  /** The master bar's index. */
+  bar: number;
+  /** Whole notes into the bar: `[numerator, denominator]`. */
+  offset: [number, number];
+  beatsPerMinute: number;
+  quartersPerMinute: number;
+  beatUnit: [number, number];
+  /** The tempo moves to the next change's over the bars between. */
+  ramp: boolean;
+};
+
+/** The track overview: where each track plays, and the sections (`Engine::overview`). */
+export type Overview = {
+  /** The number of master bars. */
+  bars: number;
+  sections: Array<OverviewSection>;
+  tracks: Array<OverviewTrack>;
+};
+
+/** A section as the overview draws it above the bars. */
+export type OverviewSection = {
+  letter: string;
+  name: string;
+  firstBar: number;
+  /** How many master bars it covers. */
+  bars: number;
+};
+
+/** A track's row of the overview. */
+export type OverviewTrack = {
+  name: string;
+  /** Red, green and blue. */
+  color: [number, number, number];
+  /** One character per master bar: `"1"` where the track has notes, else `"0"`. */
+  filled: string;
 };
