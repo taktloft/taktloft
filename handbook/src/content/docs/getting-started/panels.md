@@ -22,7 +22,7 @@ Taktloft's window has two layouts: **Studio**, with every panel around the score
   still reach every panel.
 - The score is in the middle, with the **panels** around it. By default:
 
-- The **Edit** panel is on the left, as in Guitar Pro (<kbd>F6</kbd>, or <kbd>F2</kbd> for its Note tab): what the
+- The **Edit** panel is on the left (<kbd>F6</kbd>, or <kbd>F2</kbd> for its Note tab): what the
   selected notes have, the bar, the chosen track and the song, in four tabs
   ([the Edit panel](/getting-started/inspector/)), including the track list. The track names are
   at the left of the score ([Track names](/getting-started/views/#track-names)).
@@ -38,7 +38,7 @@ song](#your-own-default-and-a-layout-for-each-song).
 
 ## The track overview
 
-Like the track panel of Guitar Pro, the **Track overview** lists every track in a row, with a
+The **Track overview** lists every track in a row, with a
 grid of the song's bars: a bar is a tile in the track's colour where the track plays, and a
 plain grey tile where it rests. The grid stretches to the width of the panel. The sections
 (Intro, Verse, …) are named above it, with the bar numbers. The cursor is an outline around

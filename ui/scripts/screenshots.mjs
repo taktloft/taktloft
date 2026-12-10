@@ -53,6 +53,9 @@ await shot("layout-light", { theme: "light", column: 0, zoom: 1, width: 1280, he
 await shot("layout-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, height: 800 });
 await shot("mixer-light", { theme: "light", column: 0, zoom: 1, width: 1280, height: 800, panel: "mixer" });
 await shot("mixer-dark", { theme: "dark", column: 0, zoom: 1, width: 1280, height: 800, panel: "mixer" });
+// The pictures in the repository's README (docs/images/): a wide window, the default layout.
+await shot("readme-light", { theme: "light", column: 0, zoom: 1, width: 1600, height: 900 });
+await shot("readme-dark", { theme: "dark", column: 0, zoom: 1, width: 1600, height: 900 });
 await browser.close();
 
 /** The demo song opens at start (`?demo`) instead of the start page. */

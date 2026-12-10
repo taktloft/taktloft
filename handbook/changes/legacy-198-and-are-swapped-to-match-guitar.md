@@ -4,5 +4,5 @@
 added: 2026-11-26T16:30
 ---
 
-<kbd>+</kbd> and <kbd>-</kbd> are swapped to match Guitar Pro: <kbd>+</kbd> makes the note
+<kbd>+</kbd> and <kbd>-</kbd> change the note value: <kbd>+</kbd> makes the note
 value shorter, <kbd>-</kbd> longer ([note values](/how-to/enter-tab/#note-values-and-dots)).

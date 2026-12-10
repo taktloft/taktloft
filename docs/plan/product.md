@@ -16,7 +16,7 @@ instruments as full citizens. Playback through built-in instruments or any VST3/
 instrument, shaped by any VST3/CLAP effect. Bands share songs, discuss them, keep versions,
 and add demo recordings.
 
-**Positioning:** *"Guitar Pro for bands: write it, hear it, discuss it, demo it, together."*
+**Positioning:** *"From the first riff to a finished demo, with the band: write it, hear it, discuss it, demo it."* Taktloft accompanies a band from the first note of a song, while it is written, to a finished demo recording. The vision and the handbook describe Taktloft in its own terms and don't compare it with Guitar Pro (owner, 2026-12-10, #494); the handbook's "Coming from Guitar Pro" section stays, and the measured comparisons below and in §16 are facts, not the pitch.
 
 **What "for bands" means:**
 - **Each member owns tracks** (in the benchmark song every track is named after its player).

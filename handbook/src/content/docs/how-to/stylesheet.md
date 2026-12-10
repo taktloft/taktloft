@@ -5,7 +5,7 @@ title: The stylesheet
 description: Paper, margins, staff size, header and footer, and which notation the score shows; saved with the song, with your own default.
 ---
 
-Every song has a **stylesheet**, like Guitar Pro's (File → Stylesheet there): how the song
+Every song has a **stylesheet**: how the song
 looks on paper and which notation the score shows. It is saved with the song, so everyone who
 opens it sees the same score. A new song starts with Taktloft's defaults, or with
 [your own](#your-default).
@@ -33,7 +33,7 @@ width of the window, whatever the paper.
 ## Header and footer
 
 Each page has a header and a footer with a text on the left, in the centre and on the right.
-A text can hold fields that are filled in for each page, written as in Guitar Pro:
+A text can hold fields that are filled in for each page:
 
 | Field | Becomes |
 |---|---|
@@ -56,7 +56,7 @@ header is empty. Like the page settings, header and footer show on paper pages a
 
 The switches change the score at once, in both views.
 
-The rest of Guitar Pro's stylesheet
+The rest of the stylesheet
 (systems and staff spacing, fonts, the other switches) follows in
 [#146](https://github.com/strassan/taktloft/issues/146).
 

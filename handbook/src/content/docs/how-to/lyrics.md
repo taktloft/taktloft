@@ -6,8 +6,7 @@ description: Write the words of a song under the notes, one syllable per note.
 ---
 
 A beat can carry a **syllable** of the song's words. Syllables are written under the staff, each
-one centred under its note. Up to five **lines** of lyrics are possible (Guitar Pro's five
-lines), for example the verses, one line each; they are written one below the other.
+one centred under its note. Up to five **lines** of lyrics are possible, for example the verses, one line each; they are written one below the other.
 
 A syllable can only sit on a beat that is *sung*: a beat with a struck note. Rests, grace notes
 and notes that only hold a tie have none. When you type or paste lyrics, Taktloft skips these
@@ -41,7 +40,7 @@ and press <kbd>Space</kbd> to take a syllable away. Every syllable is one undo s
 
 Two special syllables: a lone `_` means that the previous syllable is held over this note (a
 melisma): a line is drawn from this note to the next. A `+` inside a syllable stands for a space
-("a+b" is written "a b"), as in Guitar Pro.
+("a+b" is written "a b").
 
 ## Paste a whole text
 
@@ -52,7 +51,7 @@ Typing syllable by syllable is slow for a long verse. Instead, paste the text:
    notes**. (The [Edit panel](/getting-started/inspector/#chord-and-lyrics) has the same: **Text for the line** and
    **Spread from this beat**.)
 
-The text is cut into syllables like Guitar Pro does it:
+The text is cut into syllables like this:
 
 - A space or a line break ends a syllable.
 - A hyphen ends a syllable too and stays on it: "Hel-lo wor-ld" becomes *Hel-*, *lo*, *wor-*,

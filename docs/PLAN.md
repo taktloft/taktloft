@@ -17,7 +17,7 @@ here each keeps a heading and its conclusions: [`product.md`](plan/product.md) (
 
 ## 0. TL;DR
 
-- **Product:** *Guitar Pro for bands.* A tab-first notation editor, the fastest in its class at
+- **Product:** *from a band's first riff to a finished demo.* A tab-first notation editor, fast at
   **opening files and responding to input**; hosts **real plugins (VST3 + CLAP)**; bands share
   songs with comments and versions and replace a synthesized part with a demo recording.
 - **Measured gap:** on the benchmark song GP8 needs **3.5 s to open**, **~1 s per note edit**;
@@ -72,9 +72,9 @@ The decisions in force. Superseded ones are in git history.
 
 ## 2. Vision & positioning
 
-*"Guitar Pro for bands: write it, hear it, discuss it, demo it, together."* A tab-first editor
-with drums, bass, keys and others as full citizens, playing through built-in instruments or any
-VST3/CLAP plugin. "For bands": members **own tracks**; the **arranger** moves sections across all
+*"From the first riff to a finished demo, with the band."* A tab-first editor with drums,
+bass, keys and others as full citizens, playing through built-in instruments or any VST3/CLAP
+plugin. "For bands": members **own tracks**; the **arranger** moves sections across all
 tracks; **drums** first-class; **extended range** instruments; **changing meters**; a free **web
 viewer**; **demos**. Collaboration alone is no moat; the **combination** is. Competitors and
 differentiators: [`plan/product.md`](plan/product.md).
