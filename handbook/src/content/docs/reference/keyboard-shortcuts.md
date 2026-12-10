@@ -20,7 +20,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>→</kbd> | Next beat; after the last beat of a bar that is not full, the end slot where typing adds a beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>↑</kbd> | String above, then the staff above ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>↓</kbd> | String below, then the staff below ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>←</kbd> | Previous bar ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> | Start of the bar, then the previous bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>→</kbd> | Next bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Home</kbd> | First beat of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>End</kbd> | End slot of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -30,8 +30,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Shift</kbd>+<kbd>→</kbd> | Extend the selection by a beat to the right ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Shift</kbd>+<kbd>↑</kbd> | Extend the selection to the staff above ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Shift</kbd>+<kbd>↓</kbd> | Extend the selection to the staff below ([More](/how-to/copy-and-paste/#select)) |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Extend the selection by a bar to the left ([More](/how-to/copy-and-paste/#select)) |
-| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> | Extend the selection by a bar to the right ([More](/how-to/copy-and-paste/#select)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> | Extend the selection to the start of the bar, then by a bar to the left ([More](/how-to/copy-and-paste/#select)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> | Extend the selection to the end of the bar, then by a bar to the right ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole song, all staves ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Esc</kbd> | Clear the selection ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |

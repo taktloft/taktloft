@@ -20,7 +20,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>→</kbd> | Nächster Schlag; nach dem letzten Schlag eines nicht vollen Takts der Endplatz, an dem Tippen einen Schlag anfügt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>↑</kbd> | Saite darüber, dann das Notensystem darüber ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>↓</kbd> | Saite darunter, dann das Notensystem darunter ([Mehr](/de/how-to/enter-tab/)) |
-| <kbd>Strg</kbd>+<kbd>←</kbd> | Voriger Takt ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Strg</kbd>+<kbd>←</kbd> | Taktanfang, dann voriger Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>→</kbd> | Nächster Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Pos1</kbd> | Erster Schlag des Takts ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Ende</kbd> | Endplatz des Takts ([Mehr](/de/how-to/enter-tab/)) |
@@ -30,8 +30,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl um einen Schlag nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Umschalt</kbd>+<kbd>↑</kbd> | Auswahl auf das Notensystem darüber erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Umschalt</kbd>+<kbd>↓</kbd> | Auswahl auf das Notensystem darunter erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> | Auswahl um einen Takt nach links erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl um einen Takt nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>←</kbd> | Auswahl bis zum Taktanfang, dann um einen Takt nach links erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
+| <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl bis zum Taktende, dann um einen Takt nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |

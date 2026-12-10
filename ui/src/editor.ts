@@ -20,8 +20,8 @@ export interface EditorHooks {
   togglePlay(): void;
   /** Ctrl+Space: plays from the start of the song, or stops (back to where the play started). */
   playOrStop(): void;
-  /** A click put the cursor on a place of the score: while playing, the music goes on from
-   * there. */
+  /** A click, or Ctrl+←/→, put the cursor on a place of the score: while playing, the music
+   * goes on from there. */
   clickedPlace(): void;
   toggleLoop(): void;
   toggleView(): void;
@@ -334,9 +334,15 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "move": {
         flushDrumDigit();
         const anchor = view.anchorInfo();
-        view.move(action.dx, action.dy, action.bar);
+        const before = view.cursor;
+        view.move(action.dx, action.dy, action.bar, action.extend);
         if (action.extend && anchor) view.extendSelection(anchor);
         else if (!view.looping) view.clearSelection();
+        // Ctrl+←/→ while playing: the music goes on from the bar the cursor went to, as after
+        // a click there.
+        const now = view.cursor;
+        const moved = now && (!before || now.column !== before.column || !(now.beat && before.beat ? sameId(now.beat, before.beat) : now.beat === before.beat));
+        if (action.bar && !action.extend && moved) hooks.clickedPlace();
         break;
       }
       case "home":
