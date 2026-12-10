@@ -16,6 +16,10 @@ description: Changes in each version of Taktloft.
   *Crunch*, *High gain*, *Bass* or *No amp*. The new track and its amp are one undo step
   ([Add a track](/how-to/add-a-track/)).
 
+- **New logo:** a guitar pick with a treble clef cut out of it. It is the app's icon and sits in the title bar,
+  on the start page and in the handbook; in the app and in a browser tab it takes your
+  [accent colour](/getting-started/settings/#accent-colour).
+
 - **The SoundFont's variations and drum kits.** When a track plays the SoundFont, the Sound
   section names the sound that plays and offers the SoundFont's variations of it, such as
   *Mellow Grand Piano*, and on drum tracks its 37 kits, such as *Jazz*, *Brush* and *TR-808*.

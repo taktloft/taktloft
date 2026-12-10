@@ -10,6 +10,7 @@
 import { createEffect, For, type JSX, Show } from "solid-js";
 import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
+import { logoSvg } from "./logo";
 import { shortcutLabel } from "./shortcuts";
 import { getLocale } from "./paraglide/runtime.js";
 import type { LastSessionSong, RecentFile } from "./bridge/transport";
@@ -132,9 +133,7 @@ export function Landing(props: LandingProps) {
     >
       <div class="landing-inner">
         <header class="landing-head">
-          <span class="landing-mark" aria-hidden="true">
-            T
-          </span>
+          <span class="landing-mark" aria-hidden="true" innerHTML={logoSvg("var(--primary)", "var(--on-primary)", "landing-logo")} />
           <div>
             <h1>{m.landingHeading()}</h1>
             <p>{m.landingIntro()}</p>
