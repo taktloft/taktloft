@@ -1,0 +1,233 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! What the player's reads answer, as typed structs: the playback status, the audio export's
+//! status, the mixer, the plugin list, the inserts and the tracks' sounds. They are serialized
+//! to JSON (the hosts pass the text on), and their TypeScript types are generated from them
+//! into `ui/src/bridge/sound.gen.ts` (`crate::typescript`, #444), so the UI can't drift from
+//! them.
+//!
+//! A field whose TypeScript type is narrower than its Rust type (a name out of a fixed list)
+//! says so with `#[ts(type = "…")]`; the named unions are written by `crate::typescript` from
+//! the same lists the player uses.
+
+use serde::Serialize;
+use ts_rs::TS;
+
+/// The words for what plays a track ([`crate::SoundChoice::kind`]), as the UI knows them.
+pub const SOUND_KINDS: [&str; 5] = ["auto", "soundfont", "guitar", "kit", "plugin"];
+
+/// `value` rounded to `digits` decimals, as the answers print their levels.
+pub(crate) fn rounded(value: impl Into<f64>, digits: i32) -> f64 {
+    let scale = 10f64.powi(digits);
+    (value.into() * scale).round() / scale
+}
+
+/// The peak levels since the last poll (linear; 1.0 is full scale).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MeterFrame {
+    /// Linear peak per track since the last poll (0..; above 1 clips).
+    pub tracks: Vec<f64>,
+    pub master: [f64; 2],
+}
+
+/// Where playback is; `x` is in staff spaces from the system start (null where the bar has
+/// none). While playing or counting in, `meters` (if the player reports any) adds the levels.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum PlaybackStatus {
+    Stopped,
+    CountIn {
+        beat: u32,
+        beats: u32,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        meters: Option<MeterFrame>,
+    },
+    Playing {
+        bar: usize,
+        offset: f64,
+        x: Option<f64>,
+        #[serde(skip_serializing_if = "Option::is_none")]
+        #[ts(optional)]
+        meters: Option<MeterFrame>,
+    },
+}
+
+/// How the audio export goes.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(tag = "state", rename_all = "camelCase")]
+pub enum AudioExportStatus {
+    /// No export has run.
+    Idle,
+    Running {
+        progress: f64,
+    },
+    Done {
+        files: Vec<String>,
+    },
+    Failed {
+        error: String,
+    },
+    Cancelled,
+}
+
+/// One track's mixer settings.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct TrackMix {
+    /// Decibels: MIN_DB (-60) is silence.
+    pub volume: f64,
+    /// -1 (left) to 1 (right).
+    pub pan: f64,
+    pub mute: bool,
+    pub solo: bool,
+}
+
+/// The mixer of the open song: one entry per track, and the master volume (decibels).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct MixState {
+    pub master: f64,
+    /// The metronome's clicks (a preference, not saved with the song).
+    pub metronome: f64,
+    pub tracks: Vec<TrackMix>,
+}
+
+/// An installed plugin that can be an insert.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct PluginEntry {
+    /// What to pass to `addInsert`.
+    pub key: String,
+    pub name: String,
+    pub vendor: String,
+    /// "built-in": Taktloft's own (the amp).
+    #[ts(type = r#""CLAP" | "VST3" | "built-in""#)]
+    pub format: &'static str,
+    #[ts(type = r#""effect" | "other""#)]
+    pub kind: &'static str,
+}
+
+/// The installed plugins; `scanning` while the first scan or a rescan is running.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct PluginList {
+    pub scanning: bool,
+    /// Plugin files that failed to load in the last scan.
+    pub failed: usize,
+    pub plugins: Vec<PluginEntry>,
+}
+
+/// The built-in amp's knobs: dials 0 to 10, `volume` in dB (-24 to +12).
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct AmpKnobs {
+    pub gain: f32,
+    pub volume: f32,
+    pub bass: f32,
+    pub middle: f32,
+    pub treble: f32,
+}
+
+/// The settings of a built-in amp insert.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, TS)]
+pub struct AmpSettings {
+    #[ts(type = "AmpPreset")]
+    pub preset: &'static str,
+    #[serde(flatten)]
+    pub knobs: AmpKnobs,
+    /// The preset's own knobs (what a double-click goes back to).
+    pub defaults: AmpKnobs,
+}
+
+/// One insert on a track or the master: a plugin or the built-in amp ("built-in", with its
+/// settings in `amp`).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct InsertInfo {
+    pub id: u64,
+    pub name: String,
+    #[ts(type = r#""CLAP" | "VST3" | "built-in""#)]
+    pub format: &'static str,
+    pub amp: Option<AmpSettings>,
+    pub bypass: bool,
+    /// The plugin's reported latency in frames.
+    pub latency: u32,
+    /// The plugin has a window of its own.
+    pub editor: bool,
+    pub editor_open: bool,
+}
+
+/// The inserts of the open song: per track and on the master, in processing order.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct InsertState {
+    /// How many inserts a track has room for.
+    pub max: usize,
+    /// Plugins saved with the song that are no longer installed (left out).
+    pub missing: Vec<String>,
+    pub master: Vec<InsertInfo>,
+    pub tracks: Vec<Vec<InsertInfo>>,
+}
+
+/// An installed instrument plugin to choose as a track's sound.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct InstrumentPlugin {
+    pub key: String,
+    pub name: String,
+    pub vendor: String,
+    #[ts(type = r#""CLAP" | "VST3""#)]
+    pub format: &'static str,
+    /// Its categories say it is a drum instrument.
+    pub drum: bool,
+}
+
+/// The instrument plugin a track plays on.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TrackPlugin {
+    pub key: String,
+    pub name: String,
+    #[ts(type = r#""CLAP" | "VST3""#)]
+    pub format: &'static str,
+    pub editor: bool,
+    pub editor_open: bool,
+}
+
+/// What one track plays on.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct TrackSound {
+    /// What was chosen: "auto" until the user picks something.
+    #[ts(type = "SoundKind")]
+    pub choice: &'static str,
+    /// What plays after settling "auto" and any fallback.
+    #[ts(type = r#"Exclude<SoundKind, "auto">"#)]
+    pub plays: &'static str,
+    /// The choices this kind of track allows.
+    #[ts(type = "Array<SoundKind>")]
+    pub options: Vec<&'static str>,
+    /// Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks.
+    pub coverage: Option<f64>,
+    /// Name of a saved instrument plugin that isn't installed (the track plays what "auto"
+    /// picks).
+    pub missing: Option<String>,
+    pub plugin: Option<TrackPlugin>,
+}
+
+/// Whether the drum kit is there.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct KitInfo {
+    #[ts(type = r#""ready" | "loading" | "missing" | "failed""#)]
+    pub state: &'static str,
+}
+
+/// The sounds of the open song's tracks, and what could play them.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SoundState {
+    pub kit: KitInfo,
+    /// A plugin scan is running.
+    pub scanning: bool,
+    pub instruments: Vec<InstrumentPlugin>,
+    pub tracks: Vec<TrackSound>,
+}
+
+/// An answer as JSON text.
+pub(crate) fn to_json<T: Serialize>(value: &T) -> String {
+    // The answers' types have string keys and no fallible `Serialize`, so this can't fail.
+    serde_json::to_string(value).expect("the player's answers serialize to JSON")
+}

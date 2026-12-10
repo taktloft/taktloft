@@ -88,9 +88,10 @@ deny = [
     { crate = "tauri-plugin-dialog", wrappers = ["taktloft-desktop"] },
     { crate = "tauri-plugin-fs", wrappers = ["tauri-plugin-dialog"] },
     { crate = "tauri-plugin-single-instance", wrappers = ["taktloft-desktop"] },
-    # The TypeScript types of the JSON API are derived in the engine only (#376); the UI's
-    # file is written by docgen from the engine's `api::typescript`.
-    { crate = "ts-rs", wrappers = ["engine"] },
+    # The TypeScript types of the JSON reads are derived in the engine (#376) and the player
+    # (#444) only; the UI's files are written by docgen from `engine::typescript` and
+    # `player::typescript`.
+    { crate = "ts-rs", wrappers = ["engine", "player"] },
 ]
 
 [sources]

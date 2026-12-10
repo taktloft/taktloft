@@ -18,6 +18,8 @@ use std::sync::{Arc, Mutex};
 
 use plugins::{Format, Kind, PluginInfo};
 
+use crate::api;
+
 /// Environment variable with extra plugin folders (separated like `PATH`).
 pub const PATH_VARIABLE: &str = "TAKTLOFT_PLUGIN_PATH";
 
@@ -202,33 +204,33 @@ impl Catalog {
     /// The list for the UI: `{"scanning":false,"failed":0,"plugins":[{"key":…,"name":…,
     /// "vendor":…,"format":"CLAP","kind":"effect"}]}`. Only what can be an insert: effects
     /// (and plugins that don't say what they are), not instruments.
-    pub fn to_json(&self) -> String {
+    pub fn list(&self) -> api::PluginList {
         let state = self.state.lock().unwrap();
-        let list: Vec<String> = state
-            .plugins
-            .iter()
-            .filter(|p| p.kind != Kind::Instrument)
-            .map(|p| {
-                format!(
-                    r#"{{"key":{},"name":{},"vendor":{},"format":"{}","kind":"{}"}}"#,
-                    crate::json_string(&key(p)),
-                    crate::json_string(&p.name),
-                    crate::json_string(&p.vendor),
-                    p.format.name(),
-                    if p.kind == Kind::Effect {
+        api::PluginList {
+            scanning: state.scanning,
+            failed: state.failed,
+            plugins: state
+                .plugins
+                .iter()
+                .filter(|p| p.kind != Kind::Instrument)
+                .map(|p| api::PluginEntry {
+                    key: key(p),
+                    name: p.name.clone(),
+                    vendor: p.vendor.clone(),
+                    format: p.format.name(),
+                    kind: if p.kind == Kind::Effect {
                         "effect"
                     } else {
                         "other"
-                    }
-                )
-            })
-            .collect();
-        format!(
-            r#"{{"scanning":{},"failed":{},"plugins":[{}]}}"#,
-            state.scanning,
-            state.failed,
-            list.join(",")
-        )
+                    },
+                })
+                .collect(),
+        }
+    }
+
+    /// [`Catalog::list`] as JSON.
+    pub fn to_json(&self) -> String {
+        api::to_json(&self.list())
     }
 }
 

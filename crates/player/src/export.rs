@@ -26,6 +26,7 @@ use std::sync::atomic::{AtomicBool, AtomicU64, Ordering::Relaxed};
 use audio::{Cue, Graph, MASTER};
 use model::Score;
 
+use crate::api::{AudioExportStatus, rounded, to_json};
 use crate::plan::{Origin, Plan, mixer_for, tracks};
 use crate::{Error, PlayFrom, Player, Settings, Sound};
 
@@ -472,29 +473,21 @@ impl Job {
             .and_then(|o| o.as_ref().and_then(|r| r.as_ref().ok().cloned()))
     }
 
-    /// How it goes, as JSON for the UI: `{"state":"running","progress":0.42}`,
+    /// How it goes, as JSON for the UI (an [`AudioExportStatus`]): `{"state":"running","progress":0.42}`,
     /// `{"state":"done","files":["/music/Song.wav"]}`, `{"state":"failed","error":"…"}` or
     /// `{"state":"cancelled"}`.
     pub fn status_json(&self) -> String {
         let outcome = self.outcome.lock().ok().and_then(|o| o.clone());
-        match outcome {
-            None => format!(
-                r#"{{"state":"running","progress":{:.4}}}"#,
-                self.progress.fraction()
-            ),
-            Some(Ok(files)) => {
-                let files: Vec<String> = files
-                    .iter()
-                    .map(|f| crate::json_string(&f.display().to_string()))
-                    .collect();
-                format!(r#"{{"state":"done","files":[{}]}}"#, files.join(","))
-            }
-            Some(Err(error)) if error.is_empty() => r#"{"state":"cancelled"}"#.to_string(),
-            Some(Err(error)) => format!(
-                r#"{{"state":"failed","error":{}}}"#,
-                crate::json_string(&error)
-            ),
-        }
+        to_json(&match outcome {
+            None => AudioExportStatus::Running {
+                progress: rounded(self.progress.fraction(), 4),
+            },
+            Some(Ok(files)) => AudioExportStatus::Done {
+                files: files.iter().map(|f| f.display().to_string()).collect(),
+            },
+            Some(Err(error)) if error.is_empty() => AudioExportStatus::Cancelled,
+            Some(Err(error)) => AudioExportStatus::Failed { error },
+        })
     }
 }
 

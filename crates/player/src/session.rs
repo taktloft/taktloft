@@ -12,7 +12,7 @@ mod kit;
 mod mixer;
 mod sounds;
 
-pub use json::{json_string, settings_from, status_json};
+pub use json::{settings_from, status_json};
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;

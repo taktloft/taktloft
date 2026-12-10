@@ -3,7 +3,7 @@
 
 // Playing, pausing, stopping and looping, the buttons for it, and following the playhead.
 
-import type { AppStore, MeterFrame } from "../app/store";
+import type { AppStore } from "../app/store";
 import type { Id } from "../bridge/protocol";
 import type { PlaybackStatus, Transport } from "../bridge/transport";
 import { m } from "../i18n";
@@ -89,7 +89,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
       app.set("playback", "status", state);
       // The engine reports the peak levels since the last poll while playing (an older one
       // doesn't: then there are no meters).
-      const meters = (state as { meters?: MeterFrame }).meters;
+      const meters = state.meters;
       if (meters) {
         clearTimeout(meterReset);
         app.set("meters", meters);

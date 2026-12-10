@@ -12,9 +12,10 @@ use audio::MASTER;
 use crate::Catalog;
 use crate::InsertView;
 use crate::ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
+use crate::api;
 use crate::saved::SavedInsert;
 
-use super::{Session, json_string};
+use super::Session;
 
 impl Session {
     /// Loads the saved inserts again; those that can't be loaded are remembered by name.
@@ -120,20 +121,21 @@ impl Session {
         })
     }
 
-    /// The installed plugins that can be inserts, as JSON (see [`Catalog::to_json`]), with
+    /// The installed plugins that can be inserts, as JSON (see [`Catalog::list`]), with
     /// the built-in amp first (`"format":"built-in"`, vendor Taktloft).
     pub fn plugins_json(&mut self) -> String {
-        let json = self.catalog().to_json();
-        let amp = format!(
-            r#"{{"key":"{AMP_KEY}","name":"{AMP_NAME}","vendor":"Taktloft","format":"{AMP_FORMAT}","kind":"effect"}}"#
+        let mut list = self.catalog().list();
+        list.plugins.insert(
+            0,
+            api::PluginEntry {
+                key: AMP_KEY.to_string(),
+                name: AMP_NAME.to_string(),
+                vendor: "Taktloft".to_string(),
+                format: AMP_FORMAT,
+                kind: "effect",
+            },
         );
-        match json.split_once(r#""plugins":["#) {
-            Some((head, rest)) => {
-                let comma = if rest.starts_with(']') { "" } else { "," };
-                format!(r#"{head}"plugins":[{amp}{comma}{rest}"#)
-            }
-            None => json,
-        }
+        api::to_json(&list)
     }
 
     /// Scans for plugins again, in the background.
@@ -141,49 +143,41 @@ impl Session {
         self.catalog().rescan();
     }
 
-    /// The plugin inserts of `score` as JSON:
+    /// The plugin inserts of `score` as JSON (an [`api::InsertState`]):
     /// `{"max":8,"missing":["name"…],"master":[insert…],"tracks":[[insert…],…]}` (`missing`:
     /// plugins saved with the song that are no longer installed), an insert being
     /// `{"id":1,"name":"…","format":"CLAP","bypass":false,"latency":0,"editor":true,
     /// "editorOpen":false,"amp":null}`; the built-in amp has `"format":"built-in"` and its
     /// settings in `amp` ([`AmpSettings::to_json`]).
     pub fn inserts_json(&mut self, score: &Score) -> String {
-        let views = |track: usize, open: &[u64]| -> String {
+        let views = |track: usize, open: &[u64]| -> Vec<api::InsertInfo> {
             let list: Vec<InsertView> = self
                 .player
                 .as_ref()
                 .map_or_else(Vec::new, |p| p.inserts().view(track, open));
-            let json: Vec<String> = list
-                .iter()
-                .map(|v| {
-                    format!(
-                        r#"{{"id":{},"name":{},"format":"{}","bypass":{},"latency":{},"editor":{},"editorOpen":{},"amp":{}}}"#,
-                        v.id,
-                        json_string(&v.name),
-                        v.format,
-                        v.bypass,
-                        v.latency,
-                        v.has_editor,
-                        v.editor_open,
-                        v.amp.map_or("null".to_string(), |a| a.to_json())
-                    )
+            list.iter()
+                .map(|v| api::InsertInfo {
+                    id: v.id,
+                    name: v.name.clone(),
+                    format: v.format,
+                    amp: v.amp.map(|a| a.view()),
+                    bypass: v.bypass,
+                    latency: v.latency,
+                    editor: v.has_editor,
+                    editor_open: v.editor_open,
                 })
-                .collect();
-            format!("[{}]", json.join(","))
+                .collect()
         };
         let open = self
             .player
             .as_ref()
             .map_or_else(Vec::new, |p| p.inserts().open_editors());
-        let tracks: Vec<String> = (0..score.tracks.len()).map(|t| views(t, &open)).collect();
-        let missing: Vec<String> = self.missing.iter().map(|n| json_string(n)).collect();
-        format!(
-            r#"{{"max":{},"missing":[{}],"master":{},"tracks":[{}]}}"#,
-            audio::MAX_INSERTS,
-            missing.join(","),
-            views(MASTER, &open),
-            tracks.join(",")
-        )
+        api::to_json(&api::InsertState {
+            max: audio::MAX_INSERTS,
+            missing: self.missing.clone(),
+            master: views(MASTER, &open),
+            tracks: (0..score.tracks.len()).map(|t| views(t, &open)).collect(),
+        })
     }
 
     /// Puts the plugin with catalog key `key` on `track` of `score` (`None`: the master) at

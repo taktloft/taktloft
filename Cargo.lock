@@ -1382,6 +1382,7 @@ dependencies = [
  "engine",
  "io-gp",
  "io-native",
+ "player",
  "serde_json",
 ]
 
@@ -4309,10 +4310,13 @@ dependencies = [
  "plugins",
  "rtrb",
  "sampler",
+ "serde",
+ "serde_json",
  "sha2",
  "synth",
  "thiserror 2.0.21",
  "timing",
+ "ts-rs",
  "zip",
 ]
 

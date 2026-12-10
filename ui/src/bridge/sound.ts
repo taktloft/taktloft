@@ -2,7 +2,32 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // What the transport carries about sound (contract.ts): playback, the audio export, the mixer,
-// plugins and inserts, the tracks' sounds and the free instruments to download.
+// plugins and inserts, the tracks' sounds and the free instruments to download. The answers'
+// types are generated from the player's Rust types into sound.gen.ts (#444): change them there
+// and run `cargo run -p docgen -- write`; this file adds only what is the UI's own.
+
+import type { TrackMix } from "./sound.gen";
+
+export type {
+  AmpKnobs,
+  AmpPreset,
+  AmpSettings,
+  AudioExportStatus,
+  InsertInfo,
+  InsertState,
+  InstrumentPlugin,
+  MeterFrame,
+  MixState,
+  PlaybackStatus,
+  PluginEntry,
+  PluginList,
+  SoundKind,
+  SoundState,
+  TrackMix,
+  TrackPlugin,
+  TrackSound,
+} from "./sound.gen";
+import type { AmpKnobs, AmpPreset } from "./sound.gen";
 
 /** How to play (the player's settings). */
 export interface PlaySettings {
@@ -12,12 +37,6 @@ export interface PlaySettings {
   /** Loop these master bars, first and last (0-based). */
   loop?: [number, number];
 }
-
-/** Where playback is (`player::status_json`); `x` in staff spaces from the system start. */
-export type PlaybackStatus =
-  | { state: "stopped" }
-  | { state: "countIn"; beat: number; beats: number }
-  | { state: "playing"; bar: number; offset: number; x: number | null };
 
 /** The file formats of the audio export. */
 export type AudioFormat = "wav" | "flac" | "mp3" | "ogg";
@@ -44,14 +63,6 @@ export interface AudioExportRequest {
   name: string;
 }
 
-/** How the audio export goes (`player::export::Job::status_json`). */
-export type AudioExportStatus =
-  | { state: "idle" }
-  | { state: "running"; progress: number }
-  | { state: "done"; files: string[] }
-  | { state: "failed"; error: string }
-  | { state: "cancelled" };
-
 /** The request as the host's parameters: text for every value. */
 export function exportParams(request: AudioExportRequest): Record<string, string> {
   const flag = (b: boolean) => (b ? "1" : "0");
@@ -71,127 +82,8 @@ export function exportParams(request: AudioExportRequest): Record<string, string
   return params;
 }
 
-/** One track's mixer settings (`player::MixState::to_json`). */
-export interface TrackMix {
-  /** Decibels: MIN_DB (-60) is silence. */
-  volume: number;
-  /** -1 (left) to 1 (right). */
-  pan: number;
-  mute: boolean;
-  solo: boolean;
-}
-
-/** The mixer of the open song: one entry per track, and the master volume (decibels). */
-export interface MixState {
-  master: number;
-  /** The metronome's clicks (a preference, not saved with the song). */
-  metronome: number;
-  tracks: TrackMix[];
-}
-
 /** A change to one track (`track`), the master (`master`) or the metronome (`metronome`), in decibels. */
 export type MixChange = Partial<TrackMix> & { master?: number; metronome?: number };
-
-/** An installed plugin that can be an insert (`player::Catalog::to_json`). */
-export interface PluginEntry {
-  /** What to pass to `addInsert`. */
-  key: string;
-  name: string;
-  vendor: string;
-  /** "built-in": Taktloft's own (the amp). */
-  format: "CLAP" | "VST3" | "built-in";
-  kind: "effect" | "other";
-}
-
-/** The installed plugins; `scanning` while the first scan or a rescan is running. */
-export interface PluginList {
-  scanning: boolean;
-  /** Plugin files that failed to load in the last scan. */
-  failed: number;
-  plugins: PluginEntry[];
-}
-
-/** The built-in amp's presets (`amp::Preset`). */
-export type AmpPreset = "clean" | "crunch" | "high-gain" | "bass";
-
-/** The built-in amp's knobs: dials 0 to 10, `volume` in dB (-24 to +12). */
-export interface AmpKnobs {
-  gain: number;
-  volume: number;
-  bass: number;
-  middle: number;
-  treble: number;
-}
-
-/** The settings of a built-in amp insert (`player::AmpSettings::to_json`). */
-export interface AmpSettings extends AmpKnobs {
-  preset: AmpPreset;
-  /** The preset's own knobs (what a double-click goes back to). */
-  defaults: AmpKnobs;
-}
-
-/** One insert on a track or the master (`player::Session::inserts_json`): a plugin or the
- *  built-in amp ("built-in", with its settings in `amp`). */
-export interface InsertInfo {
-  id: number;
-  name: string;
-  format: "CLAP" | "VST3" | "built-in";
-  amp: AmpSettings | null;
-  bypass: boolean;
-  /** The plugin's reported latency in frames. */
-  latency: number;
-  /** The plugin has a window of its own. */
-  editor: boolean;
-  editorOpen: boolean;
-}
-
-/** The inserts of the open song: per track and on the master, in processing order. */
-export interface InsertState {
-  /** How many inserts a track has room for. */
-  max: number;
-  /** Plugins saved with the song that are no longer installed (left out). */
-  missing: string[];
-  master: InsertInfo[];
-  tracks: InsertInfo[][];
-}
-
-// Sounds and instruments (M2)
-
-/** What can play a track (`player::SoundChoice`). */
-export type SoundKind = "auto" | "soundfont" | "guitar" | "kit" | "plugin";
-
-/** An installed instrument plugin to choose as a track's sound. */
-export interface InstrumentPlugin {
-  key: string;
-  name: string;
-  vendor: string;
-  format: "CLAP" | "VST3";
-  /** Its categories say it is a drum instrument. */
-  drum: boolean;
-}
-
-/** What one track plays on (`player::Session::sounds_json`). */
-export interface TrackSound {
-  /** What was chosen: "auto" until the user picks something. */
-  choice: SoundKind;
-  /** What plays after settling "auto" and any fallback. */
-  plays: Exclude<SoundKind, "auto">;
-  /** The choices this kind of track allows. */
-  options: SoundKind[];
-  /** Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks. */
-  coverage: number | null;
-  /** Name of a saved instrument plugin that isn't installed (the track plays what "auto" picks). */
-  missing: string | null;
-  plugin: { key: string; name: string; format: "CLAP" | "VST3"; editor: boolean; editorOpen: boolean } | null;
-}
-
-export interface SoundState {
-  kit: { state: "ready" | "loading" | "missing" | "failed" };
-  /** A plugin scan is running. */
-  scanning: boolean;
-  instruments: InstrumentPlugin[];
-  tracks: TrackSound[];
-}
 
 // Free instruments downloaded into Taktloft's own plugin folder (#383)
 
