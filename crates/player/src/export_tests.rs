@@ -347,15 +347,17 @@ fn a_job_reports_how_it_goes() {
     assert!(job.is_running());
     job.progress.total.store(200, Relaxed);
     job.progress.done.store(50, Relaxed);
-    assert_eq!(
-        job.status_json(),
-        r#"{"state":"running","progress":0.2500}"#
-    );
+    assert_eq!(job.status_json(), r#"{"state":"running","progress":0.25}"#);
     job.finish(Ok(vec![PathBuf::from("a \"b\".wav")]));
     assert!(!job.is_running());
     assert_eq!(
         job.status_json(),
         r#"{"state":"done","files":["a \"b\".wav"]}"#
+    );
+    // The idle answer the hosts send without a job is the same type's.
+    assert_eq!(
+        IDLE_JSON,
+        crate::api::to_json(&crate::api::AudioExportStatus::Idle)
     );
     let cancelled = Job::new();
     cancelled.finish(Err(Error::Cancelled));

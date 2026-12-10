@@ -42,6 +42,7 @@
 //! live through [`Player::set_mix`], and survives every re-compile and graph rebuild.
 
 mod ampinsert;
+pub mod api;
 mod catalog;
 pub mod export;
 pub mod guitar;
@@ -54,6 +55,7 @@ pub mod saved;
 mod session;
 mod sounds;
 mod timeline;
+pub mod typescript;
 
 pub use ampinsert::{AMP_FORMAT, AMP_KEY, AMP_NAME, AmpSettings};
 pub use catalog::{Catalog, PATH_VARIABLE, key as plugin_key};
@@ -69,7 +71,7 @@ pub use player::Player;
 pub use saved::{SavedInsert, SavedSong, SavedSound, SongKey, hash_bytes, migrate_old_settings};
 pub use session::{
     FONT_FILE, FONT_VARIABLE, KIT_FILE, KIT_VARIABLE, Session, find_kit, find_soundfont,
-    json_string, settings_from, status_json,
+    settings_from, status_json,
 };
 pub use sounds::{KIT_COVERAGE, SoundChoice};
 

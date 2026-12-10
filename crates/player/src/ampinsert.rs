@@ -27,6 +27,8 @@ use std::sync::atomic::{AtomicU32, AtomicU64, Ordering::Relaxed};
 use amp::{BuiltinAmp, Controls, Preset};
 use audio::{Event, MAX_BLOCK, Processor};
 
+use crate::api;
+
 /// The amp's catalog key, in saved chains and in the "+" picker.
 pub const AMP_KEY: &str = "builtin:amp";
 /// The amp's name in the rack.
@@ -118,21 +120,26 @@ impl AmpSettings {
         Ok(next)
     }
 
-    /// As JSON for the UI: `{"preset":"crunch","gain":6,"volume":0,"bass":5,"middle":6,
-    /// "treble":6,"defaults":{…the preset's own knobs…}}`.
-    pub fn to_json(&self) -> String {
-        let knobs = |c: &Controls| {
-            format!(
-                r#""gain":{},"volume":{},"bass":{},"middle":{},"treble":{}"#,
-                c.gain, c.volume_db, c.bass, c.middle, c.treble
-            )
+    /// The settings as the UI reads them.
+    pub fn view(&self) -> api::AmpSettings {
+        let knobs = |c: &Controls| api::AmpKnobs {
+            gain: c.gain,
+            volume: c.volume_db,
+            bass: c.bass,
+            middle: c.middle,
+            treble: c.treble,
         };
-        format!(
-            r#"{{"preset":"{}",{},"defaults":{{{}}}}}"#,
-            self.preset.name(),
-            knobs(&self.controls),
-            knobs(&self.preset.controls())
-        )
+        api::AmpSettings {
+            preset: self.preset.name(),
+            knobs: knobs(&self.controls),
+            defaults: knobs(&self.preset.controls()),
+        }
+    }
+
+    /// As JSON for the UI (an [`api::AmpSettings`]): `{"preset":"crunch","gain":6,"volume":0,
+    /// "bass":5,"middle":6,"treble":6,"defaults":{…the preset's own knobs…}}`.
+    pub fn to_json(&self) -> String {
+        api::to_json(&self.view())
     }
 }
 
@@ -463,5 +470,19 @@ mod tests {
                 .to_json()
                 .starts_with(r#"{"preset":"bass","gain":3.5,"#)
         );
+        let json: serde_json::Value = serde_json::from_str(&settings.to_json()).unwrap();
+        let keys: Vec<&str> = json
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        assert_eq!(
+            keys,
+            [
+                "bass", "defaults", "gain", "middle", "preset", "treble", "volume"
+            ]
+        );
+        assert_eq!(json["defaults"]["gain"], Preset::Bass.controls().gain);
     }
 }

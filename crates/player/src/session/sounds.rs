@@ -5,11 +5,12 @@
 
 use model::Score;
 
+use crate::api;
 use crate::saved::SavedSound;
 use crate::sounds::{Available, resolve};
 use crate::{PlayFrom, Settings, Sound, SoundChoice, Status};
 
-use super::{KitState, Session, json_string};
+use super::{KitState, Session};
 
 impl Session {
     /// Takes the saved sounds of the tracks back; instrument plugins are loaded again with
@@ -276,7 +277,7 @@ impl Session {
             sounds: self.sounds.clone(),
             ..Settings::default()
         };
-        let tracks: Vec<String> = (0..score.tracks.len())
+        let tracks: Vec<api::TrackSound> = (0..score.tracks.len())
             .map(|i| {
                 let track = &score.tracks[i];
                 let sound = resolve(score, i, &settings, &available);
@@ -298,56 +299,53 @@ impl Session {
                     options.push("kit");
                 }
                 options.extend(["soundfont", "plugin"]);
-                let options: Vec<String> = options.iter().map(|o| json_string(o)).collect();
                 let coverage = kit_keys
                     .as_ref()
                     .and_then(|keys| crate::sounds::drum_coverage(track, keys))
-                    .map_or("null".to_string(), |c| format!("{c:.4}"));
+                    .map(|c| api::rounded(c, 4));
                 let missing = self
                     .kept_sounds
                     .iter()
                     .find(|s| s.track == i)
-                    .map_or("null".to_string(), |s| json_string(&s.name));
+                    .map(|s| s.name.clone());
                 let plugin = self
                     .player
                     .as_ref()
                     .and_then(|p| p.inserts().instrument(i, &open))
-                    .map_or("null".to_string(), |v| {
-                        format!(
-                            r#"{{"key":{},"name":{},"format":"{}","editor":{},"editorOpen":{}}}"#,
-                            json_string(&v.key),
-                            json_string(&v.name),
-                            v.format.name(),
-                            v.has_editor,
-                            v.editor_open
-                        )
+                    .map(|v| api::TrackPlugin {
+                        key: v.key,
+                        name: v.name,
+                        format: v.format.name(),
+                        editor: v.has_editor,
+                        editor_open: v.editor_open,
                     });
-                format!(
-                    r#"{{"choice":"{choice}","plays":"{plays}","options":[{}],"coverage":{coverage},"missing":{missing},"plugin":{plugin}}}"#,
-                    options.join(","),
-                )
+                api::TrackSound {
+                    choice,
+                    plays,
+                    options,
+                    coverage,
+                    missing,
+                    plugin,
+                }
             })
             .collect();
         let catalog = self.catalog();
-        let instruments: Vec<String> = catalog
+        let instruments = catalog
             .instruments()
             .iter()
-            .map(|p| {
-                format!(
-                    r#"{{"key":{},"name":{},"vendor":{},"format":"{}","drum":{}}}"#,
-                    json_string(&crate::plugin_key(p)),
-                    json_string(&p.name),
-                    json_string(&p.vendor),
-                    p.format.name(),
-                    crate::catalog::is_drum(p)
-                )
+            .map(|p| api::InstrumentPlugin {
+                key: crate::plugin_key(p),
+                name: p.name.clone(),
+                vendor: p.vendor.clone(),
+                format: p.format.name(),
+                drum: crate::catalog::is_drum(p),
             })
             .collect();
-        format!(
-            r#"{{"kit":{{"state":"{kit_state}"}},"scanning":{},"instruments":[{}],"tracks":[{}]}}"#,
-            catalog.is_scanning(),
-            instruments.join(","),
-            tracks.join(",")
-        )
+        api::to_json(&api::SoundState {
+            kit: api::KitInfo { state: kit_state },
+            scanning: catalog.is_scanning(),
+            instruments,
+            tracks,
+        })
     }
 }

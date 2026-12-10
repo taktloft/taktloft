@@ -13,6 +13,8 @@
 use audio::{MIN_DB, Mixer, db_to_gain};
 use model::Score;
 
+use crate::api;
+
 /// The loudest a fader goes (a little headroom for quiet tracks).
 pub const MAX_DB: f32 = 6.0;
 
@@ -128,26 +130,24 @@ impl MixState {
         }
     }
 
-    /// The state as JSON for the UI:
+    /// The state as JSON for the UI (an [`api::MixState`]):
     /// `{"master":0,"metronome":0,"tracks":[{"volume":-1.7,"pan":0,"mute":false,"solo":false},…]}`
     /// (volume, master and metronome in decibels).
     pub fn to_json(&self) -> String {
-        let tracks: Vec<String> = self
-            .tracks
-            .iter()
-            .map(|t| {
-                format!(
-                    r#"{{"volume":{:.2},"pan":{:.3},"mute":{},"solo":{}}}"#,
-                    t.volume_db, t.pan, t.mute, t.solo
-                )
-            })
-            .collect();
-        format!(
-            r#"{{"master":{:.2},"metronome":{:.2},"tracks":[{}]}}"#,
-            self.master_db,
-            self.metronome_db,
-            tracks.join(",")
-        )
+        api::to_json(&api::MixState {
+            master: api::rounded(self.master_db, 2),
+            metronome: api::rounded(self.metronome_db, 2),
+            tracks: self
+                .tracks
+                .iter()
+                .map(|t| api::TrackMix {
+                    volume: api::rounded(t.volume_db, 2),
+                    pan: api::rounded(t.pan, 3),
+                    mute: t.mute,
+                    solo: t.solo,
+                })
+                .collect(),
+        })
     }
 }
 
@@ -266,7 +266,7 @@ mod tests {
         };
         assert_eq!(
             mix.to_json(),
-            r#"{"master":-3.00,"metronome":-6.00,"tracks":[{"volume":-1.50,"pan":0.250,"mute":false,"solo":true}]}"#
+            r#"{"master":-3.0,"metronome":-6.0,"tracks":[{"volume":-1.5,"pan":0.25,"mute":false,"solo":true}]}"#
         );
     }
 }
