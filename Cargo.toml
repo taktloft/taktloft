@@ -153,12 +153,12 @@ tool = ["composition", "core", "score", "sound", "infrastructure", "foundation"]
 # which use nothing else.
 engine = ["score", "foundation"]
 
-# Named exceptions. A temporary one names the issue that removes it; an exception no
-# dependency uses any more fails the check.
-[[workspace.metadata.taktloft.exception]]
-from = "guitar"
-to = "playback"
-why = "the guitar engine performs the score: tempo map, bar feel, repeats, harmonics"
+# Named exceptions: none (ADR 0009 §3). A temporary one would name the issue that removes
+# it; an exception no dependency uses any more fails the check. Entry format:
+#   [[workspace.metadata.taktloft.exception]]
+#   from = "crate"
+#   to = "crate"
+#   why = "..."
 
 [workspace.lints.rust]
 # Plan §8: `unsafe` only in the plugin and audio-device crates, which allow it themselves.

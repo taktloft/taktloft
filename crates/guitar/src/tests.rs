@@ -3,8 +3,9 @@
 
 use std::f64::consts::PI;
 
-use crate::score::{Options, Performance, compile, harmonic_number};
+use crate::score::{Options, Performance, harmonic_number};
 use crate::string::StringVoice;
+use crate::testkit::compile;
 use crate::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch, etude};
 
 const FS: u32 = 48000;

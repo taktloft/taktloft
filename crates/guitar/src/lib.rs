@@ -15,8 +15,8 @@
 //!
 //! - [`string`]: one string, a waveguide with loss, dispersion and pickup comb;
 //! - [`Guitar`]: the strings of one instrument, the pickup's tone and event dispatch;
-//! - [`score`]: a score track turned into [`Event`]s (the spike's stand-in for the playback
-//!   compiler, plan §12.2).
+//! - [`score`]: a score track turned into [`Event`]s, on a timeline the player hands over
+//!   ([`score::compile_slots`]; the engine doesn't depend on the playback compiler, #465).
 
 pub mod dsp;
 pub mod etude;
@@ -317,5 +317,7 @@ impl Guitar {
 
 #[cfg(test)]
 mod golden;
+#[cfg(test)]
+mod testkit;
 #[cfg(test)]
 mod tests;

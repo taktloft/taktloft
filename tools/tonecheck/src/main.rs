@@ -26,9 +26,10 @@ use std::time::{Duration, Instant};
 use amp::{BuiltinAmp, Chain, Convolver, Engine, NamAmp, Preset};
 use anyhow::{Context, Result, bail};
 use clap::{Args, Parser, Subcommand};
-use guitar::score::{Options, Performance, compile};
+use guitar::score::{Options, Performance};
 use guitar::string::StringVoice;
 use guitar::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch};
+use player::guitar_score::compile_once as compile;
 
 #[global_allocator]
 static ALLOCATOR: audio::CountingAllocator = audio::CountingAllocator;

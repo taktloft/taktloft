@@ -24,8 +24,12 @@ thiserror.workspace = true
 [dev-dependencies]
 # Its allocation counter checks that processing doesn't allocate.
 audio.workspace = true
-# Its étude is the realistic test signal for the presets' tone.
+# Its étude is the realistic test signal for the presets' tone, put on the playback
+# compiler's timeline (builtin/etude.rs; not through `player`, which depends on `amp`).
 guitar.workspace = true
+model.workspace = true
+playback.workspace = true
+timing.workspace = true
 
 [build-dependencies]
 cc.workspace = true

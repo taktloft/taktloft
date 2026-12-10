@@ -74,9 +74,12 @@ dependencies = [
  "audio",
  "cc",
  "guitar",
+ "model",
  "nam-rs",
+ "playback",
  "realfft",
  "thiserror 2.0.21",
+ "timing",
 ]
 
 [[package]]
@@ -2339,6 +2342,7 @@ version = "0.0.0"
 dependencies = [
  "model",
  "playback",
+ "technique",
  "timing",
 ]
 
@@ -6279,6 +6283,7 @@ dependencies = [
  "guitar",
  "io-gp",
  "model",
+ "player",
  "realfft",
 ]
 

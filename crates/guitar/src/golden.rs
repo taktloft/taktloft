@@ -16,7 +16,8 @@ use model::{Score, TempoChange, TripletFeel};
 use timing::Rational;
 
 use crate::etude;
-use crate::score::{Options, Performance, compile};
+use crate::score::{Options, Performance};
+use crate::testkit::compile;
 use crate::tests::{fretted, quarter, section_score};
 
 const FS: u32 = 48_000;
