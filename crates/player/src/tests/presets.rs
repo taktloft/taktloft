@@ -115,7 +115,10 @@ fn another_preset_switches_the_running_instrument() {
     );
     assert_eq!(preset_switches(&old, &old), Some(Vec::new()));
     // Any other change swaps the instrument.
-    assert_eq!(preset_switches(&[piano(0)], &[guitar.clone()]), None);
+    assert_eq!(
+        preset_switches(&[piano(0)], std::slice::from_ref(&guitar)),
+        None
+    );
     assert_eq!(preset_switches(&[piano(0)], &[kit(0)]), None);
     assert_eq!(preset_switches(&[piano(0)], &[piano(0), piano(0)]), None);
 
