@@ -7,11 +7,10 @@
 //
 //   node scripts/inspector.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -154,7 +153,7 @@ await key("Control+z");
   const name = beatsSection.locator(".chord-editor input[type=text]").first();
   await name.fill("Am7");
   await name.press("Enter");
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).name === "Am7"), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).name === "Am7")), { timeout: 5000 });
   chords = await chordsOf();
   check("the editor names it", chords.at(-1).name === "Am7", chords.at(-1));
   const frets = beatsSection.locator(".chord-fret");
@@ -165,24 +164,24 @@ await key("Control+z");
     await box.press("Enter");
   }
   // The saves run one after the other; wait for the last one.
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).frets.join() === ",0,2,0,1,0"), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).frets.join() === ",0,2,0,1,0")), { timeout: 5000 });
   chords = await chordsOf();
   check("a fret per string, x for the lowest", chords.at(-1).frets.join() === ",0,2,0,1,0", chords.at(-1).frets);
   await beatsSection.locator(".chord-editor .edit-check input").check();
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).showDiagram), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).showDiagram)), { timeout: 5000 });
   check("the diagram is shown", (await chordsOf()).at(-1).showDiagram === true);
   // Fingers per string: index on the fourth string, thumb on the highest.
   const fingers = beatsSection.locator(".chord-finger");
   check("a finger selector per string", (await fingers.count()) === 6, await fingers.count());
   await fingers.nth(4).selectOption("1");
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[4] === 1), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[4] === 1)), { timeout: 5000 });
   await fingers.nth(5).selectOption("0");
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[5] === 0), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[5] === 0)), { timeout: 5000 });
   chords = await chordsOf();
   check("a finger per string, T for the thumb", chords.at(-1).fingers.join() === ",,,,1,0", chords.at(-1).fingers);
   check("the fingers keep the frets", chords.at(-1).frets.join() === ",0,2,0,1,0");
   await fingers.nth(4).selectOption("");
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[4] == null), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect().then((i) => i.chords.at(-1).fingers[4] == null)), { timeout: 5000 });
   check("none takes a finger off", (await chordsOf()).at(-1).fingers.join() === ",,,,,0");
   await page.evaluate(() => window.taktloft.view.settled());
   await beatsSection.locator(".chord-delete").click();
@@ -208,13 +207,13 @@ await key("Control+z");
   check("a beat with a note has no syllable yet", (await lyricsOf()).join("") === "", await lyricsOf());
   await syllable.fill("Hi-");
   await syllable.press("Enter");
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "Hi-"), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "Hi-")), { timeout: 5000 });
   check("typing in the inspector sets the syllable", (await lyricsOf())[0] === "Hi-");
   await beatsSection.locator(".lyric-text").fill("lo there");
   await beatsSection.locator(".lyrics-spread").click();
   await settle();
   // The cursor ends on the last beat that got a syllable.
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "there"), null, { timeout: 5000 });
+  await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[0] === "there")), { timeout: 5000 });
   check("a pasted text starts on this beat and the cursor ends on its last syllable", (await lyricsOf())[0] === "there");
   await page.evaluate(() => document.getElementById("score").focus());
   await key("ArrowLeft");
@@ -244,8 +243,10 @@ await key("Control+z");
 await page.locator('[data-section="bar.fields"]').waitFor({ timeout: 3000 }).catch(() => {});
 check("selected bars show the Edit panel's Bar tab", (await page.locator('.inspector-group[data-group="bar"]').count()) === 1);
 check("with the bar's fields", (await page.locator('[data-section="bar.fields"]').count()) === 1);
-check("and the bar actions", (await page.locator('[data-section="bar.actions"] .palette-button').count()) === 3);
-check("the time signature has presets", (await page.locator('select[data-field="time-presets"]').count()) === 1);
+// The other sections fill in a moment after the fields.
+const countIs = async (selector, n) => (await poll(async () => (await page.locator(selector).count()) === n, { timeout: 5000 })) !== null;
+check("and the bar actions", await countIs('[data-section="bar.actions"] .palette-button', 3));
+check("the time signature has presets", await countIs('select[data-field="time-presets"]', 1));
 
 // Repeats, endings, navigation marks and jumps through the bar section's controls.
 {
@@ -369,30 +370,38 @@ await page.waitForSelector(".drumgrid-cell", { timeout: 10000 }).catch(async (e)
 });
 check("the drum grid comes up on a drum staff", (await page.locator('.tl-panel[data-panel="drumgrid"]').count()) === 1);
 const cell = page.locator('.drumgrid-cell[aria-pressed="false"][data-bar="0"][data-step="5"]').first();
-const piece = await cell.getAttribute("data-piece");
+const lane = await cell.getAttribute("data-lane");
 const countBeats = () => page.evaluate((staff) => window.taktloft.view.columns.get(0).beats.filter((b) => b.staff === staff).reduce((n, b) => n + b.noteCount, 0), staff);
 const beatsBefore = await countBeats();
-await cell.click();
+// The first click on a tile focuses it, the next one sets the hit (#338).
+const clickTile = async (tile) => {
+  await tile.click();
+  await tile.evaluate((e) => new Promise((done) => (function wait() { e === document.activeElement ? done() : requestAnimationFrame(wait); })()));
+  await tile.click();
+};
+await clickTile(cell);
 await settle();
-await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "true", piece, { timeout: 5000 });
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "true", lane, { timeout: 5000 });
 check("clicking a cell sets a hit: the staff has one more note", (await countBeats()) === beatsBefore + 1, [beatsBefore, await countBeats()]);
-const hit = page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-step="5"]`);
-check("at mf", (await hit.getAttribute("title")) === "mf");
+const hit = page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`);
+// A hit's title reads "<lane>: <dynamic>", with " >" after it for an accent.
+const dynamicOf = (title) => title?.replace(/^.*?: /, "").replace(/ >$/, "");
+check("at mf", dynamicOf(await hit.getAttribute("title")) === "mf");
 await hit.click({ modifiers: ["Shift"] });
-await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("data-accent") === "true", piece, { timeout: 5000 });
-check("shift+click: loud with accent", (await hit.getAttribute("title")) === "f");
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("data-accent") === "true", lane, { timeout: 5000 });
+check("shift+click: loud with accent", dynamicOf(await hit.getAttribute("title")) === "f" && (await hit.getAttribute("data-accent")) === "true");
 await hit.focus();
 await page.keyboard.press("PageUp");
-await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("title") === "ff", piece, { timeout: 5000 });
-check("PageUp makes it louder", (await hit.getAttribute("title")) === "ff");
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("title")?.replace(/^.*?: /, "").replace(/ >$/, "") === "ff", lane, { timeout: 5000 });
+check("PageUp makes it louder", dynamicOf(await hit.getAttribute("title")) === "ff");
 await key("Control+z").catch(() => undefined);
-await page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-step="5"]`).focus();
+await page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`).focus();
 await page.keyboard.press("ArrowRight");
 check("arrow keys move between cells", (await page.evaluate(() => document.activeElement?.getAttribute("data-step"))) === "6");
 await page.keyboard.press("Escape");
 check("Escape goes back to the score", await page.evaluate(() => document.activeElement?.id === "score"));
-await page.locator(`.drumgrid-cell[data-piece="${piece}"][data-bar="0"][data-step="5"]`).click();
-await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-piece="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "false", piece, { timeout: 5000 });
+await clickTile(page.locator(`.drumgrid-cell[data-lane="${lane}"][data-bar="0"][data-step="5"]`));
+await page.waitForFunction((p) => document.querySelector(`.drumgrid-cell[data-lane="${p}"][data-step="5"]`)?.getAttribute("aria-pressed") === "false", lane, { timeout: 5000 });
 check("clicking a set cell clears it", true);
 
 // Polymeter: an own meter for a track (plan §9, M3-5). A new empty track, 7/8 over two 4/4 bars.

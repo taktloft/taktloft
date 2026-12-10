@@ -10,11 +10,10 @@
 //
 //   node scripts/stylesheet.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -56,11 +55,21 @@ await page.waitForFunction(() => {
   return fold?.open === true;
 }, null, { timeout: 5000 });
 const section = page.locator('details[data-section="song.stylesheet"]');
+/** Ticks or unticks an option. After a change the box may show its old state for a moment
+ * (#474), and a click then does nothing: wait until it shows the other state first. */
+const setOption = async (label, on) => {
+  const box = section.getByLabel(label);
+  await poll(async () => (await box.isChecked()) !== on, { timeout: 5000 });
+  await box.setChecked(on);
+};
 await section.locator("select").first().waitFor({ timeout: 5000 });
 
 // Dynamics: drawn where they change, set from the keyboard, hidden by the stylesheet. The
 // items of a column live on the GPU; their count stays: a drawn dynamic adds one.
-const glyphCount = () => page.evaluate(() => window.taktloft.view.columns.get(0)?.glyphCount ?? -1);
+// After an edit the first column is gone until the engine's update has drawn it again (the
+// issue's -1): wait for it, don't read it at once.
+const glyphCount = async () =>
+  (await poll(() => page.evaluate(() => window.taktloft.view.columns.get(0)?.glyphCount || 0), { timeout: 10000 })) ?? -1;
 const beatDynamic = async () => (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.beats?.dynamic;
 const plain = await glyphCount();
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
@@ -74,23 +83,23 @@ await page.keyboard.press("Alt+PageDown");
 await page.keyboard.press("Alt+PageDown");
 await settle();
 check("Alt+Page down makes it softer", (await beatDynamic()) === "mp", await beatDynamic());
-await section.getByLabel("Hide dynamics").check();
+await setOption("Hide dynamics", true);
 s = await until((x) => x.hideDynamics);
 await settle();
 check("Hide dynamics hides them", s.hideDynamics === true && (await glyphCount()) === plain, await glyphCount());
-await section.getByLabel("Hide dynamics").uncheck();
+await setOption("Hide dynamics", false);
 s = await until((x) => !x.hideDynamics);
 await settle();
 check("and shows them again", (await glyphCount()) > plain, await glyphCount());
 
 // Tempo marks: the demo song's tempo is drawn above bar 1; its text comes from the Bar tab.
 const withTempo = await glyphCount();
-await section.getByLabel("Hide tempo").check();
+await setOption("Hide tempo", true);
 s = await until((x) => x.hideTempo);
 await settle();
 const noTempo = await glyphCount();
 check("Hide tempo hides the tempo mark", s.hideTempo === true && noTempo < withTempo, { withTempo, noTempo });
-await section.getByLabel("Hide tempo").uncheck();
+await setOption("Hide tempo", false);
 s = await until((x) => !x.hideTempo);
 await settle();
 check("and shows it again", (await glyphCount()) === withTempo, await glyphCount());
@@ -100,9 +109,7 @@ const tempoText = page.locator('[data-section="bar.fields"]').getByLabel("Tempo 
 await tempoText.waitFor({ timeout: 5000 });
 await tempoText.fill("Allegro");
 await tempoText.press("Enter");
-await page
-  .waitForFunction(async () => (await window.taktloft.editorApi.inspect())?.bar?.tempo?.text === "Allegro", null, { timeout: 5000 })
-  .catch(() => undefined);
+await poll(async () => (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.bar?.tempo?.text === "Allegro", { timeout: 5000 });
 await settle();
 const bar = (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.bar;
 check("the tempo text is set at the bar", bar?.tempo?.text === "Allegro" && bar.tempoChangeHere !== null, bar?.tempo);
@@ -116,7 +123,7 @@ await page.keyboard.press("Shift+F4");
 await section.locator("select").first().waitFor({ timeout: 5000 });
 
 const generation = await page.evaluate(() => window.taktloft.view.generation);
-await section.getByLabel("Hide rhythm in tab under standard notation").check();
+await setOption("Hide rhythm in tab under standard notation", true);
 s = await until((x) => x.hideTabRhythm);
 check("a switch in the section changes the song", s.hideTabRhythm === true, s);
 await settle();

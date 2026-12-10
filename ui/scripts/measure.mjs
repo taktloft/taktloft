@@ -9,7 +9,7 @@
 //
 // Screenshots only of the demo song: corpus songs are private.
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -23,8 +23,7 @@ const dpr = Number(option("--dpr", "1"));
 // Without a GPU (CI, virtual machines) Chromium draws WebGL with SwiftShader on the CPU.
 const launchArgs = args.includes("--gpu") ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"];
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   headless: !args.includes("--headed"),
   args: launchArgs,
 });

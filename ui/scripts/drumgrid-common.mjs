@@ -8,13 +8,12 @@
 // all). Needs `tools/devserver` with the demo song. Any topic that changes the song undoes it
 // again.
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 /** Starts the browser on the demo song with the drum grid open; `finish()` ends the script. */
 export async function startDrumGrid() {
   const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-  const browser = await chromium.launch({
-    executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+  const browser = await launchBrowser({
     args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
   });
   const page = await browser.newPage({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: process.env.SHOT ? 2 : 1 });

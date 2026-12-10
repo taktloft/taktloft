@@ -8,13 +8,12 @@
 //
 //   node scripts/pageview.mjs [URL] [--shots DIR]
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8326/";
 const shotsAt = process.argv.indexOf("--shots");
 const shots = shotsAt > 0 ? process.argv[shotsAt + 1] : null;
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader", "--autoplay-policy=no-user-gesture-required"],
 });
 const page = await browser.newPage({ viewport: { width: 1200, height: 800 } });
@@ -181,7 +180,9 @@ if (play) {
   const seen = new Set();
   let moved = 0;
   let previous = -1;
-  for (let k = 0; k < 60; k++) {
+  // Up to 24 s: a cold audio device (a PulseAudio sink that sat idle) can take a few seconds
+  // to start, and the song only has to get through a second system.
+  for (let k = 0; k < 160 && !(seen.size > 1 && moved > 3 && (!shots || k > 20)); k++) {
     await page.waitForTimeout(150);
     const at = await view(() => {
       const v = window.taktloft.view;

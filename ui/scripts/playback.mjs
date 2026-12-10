@@ -9,11 +9,10 @@
 //
 //   node scripts/playback.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser, needPlayer, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -53,6 +52,8 @@ check(Math.abs((await api("api/mixer")).metronome) < 0.01, "the engine is back a
 
 // ---- An edit while the song plays ----------------------------------------------------------
 
+await needPlayer(url, browser, failures);
+
 const cdp = await page.context().newCDPSession(page);
 async function press(key, code, keyCode) {
   const base = { key, code, modifiers: 0, windowsVirtualKeyCode: keyCode };
@@ -91,9 +92,8 @@ const cursorFret = () =>
 const original = await cursorFret();
 
 await page.locator("#play").click();
-await page.waitForFunction(async () => (await (await fetch("api/playback")).json()).state === "playing", null, {
-  timeout: 15000,
-});
+// The count-in comes first.
+await poll(async () => (await api("api/playback")).state === "playing", { timeout: 15000 });
 await sleep(600);
 // The engine reports peak levels while playing; the UI keeps the latest in its store.
 const sawLevel = await page

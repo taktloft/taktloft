@@ -6,13 +6,12 @@
 // question at the first start (Download with progress and Cancel, Not now, Don't ask again),
 // the instrument picker's "Surge XT (not installed)", and the settings' Download and Remove.
 //
-//   node scripts/downloads.mjs [URL]
+//   node scripts/downloads.mjs [URL]     (without the flag the devserver offers nothing: it skips)
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8327/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -23,8 +22,7 @@ function check(what, ok, detail) {
 }
 
 const errors = [];
-// The checks read English labels, whatever the system's language (#413).
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "en-US" });
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(e.message));
 
@@ -55,6 +53,12 @@ async function open() {
 
 await open();
 const first = await offer();
+if (first === undefined) {
+  // Without the flag the devserver offers nothing to download.
+  console.log("skip downloads.mjs: needs `tools/devserver --demo --fake-downloads` (the download is pretended); this server offers none");
+  await browser.close();
+  process.exit(0);
+}
 check("the devserver offers Surge XT", first !== undefined && !first.installed && first.ask, first);
 const dialog = page.locator("dialog#download-offer");
 await dialog.waitFor({ state: "visible", timeout: 10000 }).catch(() => undefined);

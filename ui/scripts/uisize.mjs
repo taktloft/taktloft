@@ -14,7 +14,7 @@
 //
 // On Windows, CHROMIUM can name Edge (msedge.exe), the engine of WebView2.
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shotsAt = process.argv.indexOf("--shots");
@@ -24,8 +24,7 @@ const BASE = 0.9;
 const SIZES = [80, 90, 100, 110, 125, 150, 175, 200];
 const WIDTH = 1200;
 const HEIGHT = 800;
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -45,7 +44,7 @@ const errors = [];
 
 /** A fresh page (nothing remembered but the interface size `percent`) in the Studio layout. */
 async function open(percent) {
-  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT }, locale: "en-US" });
+  const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT } });
   // A clean start on the first load only; a reload keeps what the page saved.
   await context.addInitScript((p) => {
     if (!sessionStorage.getItem("uisize-test")) {

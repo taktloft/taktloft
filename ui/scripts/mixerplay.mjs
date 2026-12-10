@@ -10,11 +10,10 @@
 //
 //   node scripts/mixerplay.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser, needPlayer } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -30,11 +29,14 @@ const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+await needPlayer(url, browser);
 const api = async (path) => await (await page.request.get(new URL(path, url).href)).json();
 const settle = () => page.evaluate(() => window.taktloft.view.settled());
 
-// The default layout (the mixer at the bottom), the cursor in the first bar.
+// The default layout (the mixer is one of the tabs at the bottom; bring it to the front), the
+// cursor in the first bar.
 await page.evaluate(() => window.taktloft.dock.reset());
+await page.evaluate(() => window.taktloft.dock.show("mixer"));
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await settle();
 const tracksBefore = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);

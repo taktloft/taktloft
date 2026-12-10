@@ -5,20 +5,20 @@
 // rack) of the first track, adds
 // plugins through the search, bypasses, moves and removes them with the mouse and the
 // keyboard, and checks the engine's list after each step. Needs `tools/devserver` with
-// at least one effect plugin installed (a CLAP or VST3 effect in the standard folders, or in
-// a folder named by TAKTLOFT_PLUGIN_PATH).
+// the effect plugins "Dragonfly Room Reverb" and "Airwindows Consolidated" installed (CLAP or
+// VST3, in the standard folders or in a folder named by TAKTLOFT_PLUGIN_PATH); without them
+// it says so and skips.
 //
 //   node scripts/inserts.mjs [URL] [SCREENSHOT_DIR]
 //
 // With a directory, it also saves screenshots of the open list in both themes (use them only
 // with the demo song or a test fixture, never with a private corpus song).
 
-import { chromium } from "playwright-core";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shots = process.argv.slice(2).find((a) => !a.startsWith("http"));
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -33,6 +33,16 @@ await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 
 const api = async (path) => (await (await page.request.get(new URL(path, url).href)).json());
+// The steps add two real plugins by name; without them there is nothing to try.
+const wanted = ["Dragonfly Room Reverb", "Airwindows Consolidated"];
+const scanned = await poll(async () => ((await api("api/plugins")).scanning ? null : await api("api/plugins")), { timeout: 120000, every: 500 });
+const missing = wanted.filter((name) => !scanned?.plugins.some((plugin) => plugin.name === name));
+if (missing.length > 0) {
+  console.log(`skip inserts.mjs: needs the plugins ${missing.join(" and ")} (installed in the standard plugin folders, or in TAKTLOFT_PLUGIN_PATH)`);
+  await browser.close();
+  process.exit(0);
+}
+
 const engineIds = async () => (await api("api/inserts")).tracks[0].map((i) => i.id);
 const engineNames = async () => (await api("api/inserts")).tracks[0].map((i) => i.name);
 const popover = page.locator(".insert-popover");
@@ -79,7 +89,7 @@ await page.waitForFunction(() => document.querySelectorAll(".insert").length ===
 check((await engineNames()).join() === "Dragonfly Room Reverb,Airwindows Consolidated", "a second plugin follows the first");
 
 // Bypass, move, remove.
-await page.getByRole("button", { name: "Bypass Dragonfly Room Reverb" }).click();
+await popover.getByRole("button", { name: "Bypass Dragonfly Room Reverb" }).click();
 await page.waitForFunction(
   () => document.querySelector(".insert-toggle")?.getAttribute("aria-pressed") === "true",
   null,
@@ -87,13 +97,13 @@ await page.waitForFunction(
 );
 check((await api("api/inserts")).tracks[0][0].bypass === true, "bypass reaches the engine");
 if (shots) await page.screenshot({ path: `${shots}/inserts-light.png`, clip: { x: 0, y: 0, width: 1280, height: 800 } });
-await page.getByRole("button", { name: "Move Dragonfly Room Reverb down" }).click();
+await popover.getByRole("button", { name: "Move Dragonfly Room Reverb down" }).click();
 await page.waitForFunction(() => document.querySelector(".insert-name")?.textContent?.startsWith("Airwindows"), null, {
   timeout: 5000,
 });
 check((await engineNames()).join() === "Airwindows Consolidated,Dragonfly Room Reverb", "moving down reorders the chain");
 check((await api("api/inserts")).tracks[0][1].bypass === true, "the bypass stays with its plugin");
-await page.getByRole("button", { name: "Remove Airwindows Consolidated" }).click();
+await popover.getByRole("button", { name: "Remove Airwindows Consolidated" }).click();
 await page.waitForFunction(() => document.querySelectorAll(".insert").length === 1, null, { timeout: 5000 });
 check((await engineNames()).join() === "Dragonfly Room Reverb", "remove takes the plugin out of the engine");
 

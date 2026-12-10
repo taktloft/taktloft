@@ -10,37 +10,40 @@
 //
 //   cargo build -p testplugin && node scripts/mixer.mjs [PORT]
 //
-// Environment: DEVSERVER (default ../target/release/devserver), TESTPLUGIN (default
-// ../target/debug/libtestplugin.so), TAKTLOFT_SOUNDFONT, CHROMIUM.
+// Environment: DEVSERVER (default: the newer of target/release and target/debug), TESTPLUGIN (default
+// ../target/debug/libtestplugin.so, testplugin.dll on Windows, libtestplugin.dylib on macOS),
+// TAKTLOFT_SOUNDFONT, CHROMIUM.
 
 import { spawn } from "node:child_process";
-import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { devserverBinary, launchBrowser, poll } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8438);
 const root = resolve(import.meta.dirname, "../..");
-const devserver = process.env.DEVSERVER ?? join(root, "target/release/devserver");
-const plugin = process.env.TESTPLUGIN ?? join(root, "target/debug/libtestplugin.so");
+const devserver = devserverBinary(root);
+const pluginFile = { win32: "testplugin.dll", darwin: "libtestplugin.dylib" }[process.platform] ?? "libtestplugin.so";
+const plugin = process.env.TESTPLUGIN ?? join(root, "target/debug", pluginFile);
 const work = mkdtempSync(join(tmpdir(), "taktloft-mixer-"));
 const clap = join(work, "clap");
 mkdirSync(clap);
 copyFileSync(plugin, join(clap, "Taktloft Test Gain.clap"));
 const url = `http://127.0.0.1:${port}/`;
 
-const server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist")], {
+// The amp insert exists only with a player, and the player needs a SoundFont: the one
+// `build.sh` uses, if the sounds were fetched (else TAKTLOFT_SOUNDFONT or the devserver's own search).
+const soundfont = join(root, "apps/desktop/sounds/MuseScore_General.sf3");
+const server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), ...(existsSync(soundfont) ? ["--soundfont", soundfont] : [])], {
   cwd: root,
   stdio: "ignore",
   env: { ...process.env, CLAP_PATH: clap, TAKTLOFT_PLUGIN_PATH: "" },
 });
-for (let i = 0; i < 100; i++) {
-  try {
-    if ((await fetch(`${url}api/song`)).ok) break;
-  } catch {
-    // not yet
-  }
-  await new Promise((r) => setTimeout(r, 100));
+// However the script ends, the devserver it started doesn't stay behind on its port.
+process.on("exit", () => server.kill("SIGKILL"));
+// The devserver loads the SoundFont before it answers.
+if (!(await poll(async () => fetch(`${url}api/song`).then((r) => r.ok, () => false), { timeout: 60000 }))) {
+  throw new Error("the devserver didn't start");
 }
 
 const results = [];
@@ -49,14 +52,17 @@ function check(name, ok, detail) {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
 }
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });
 const errors = [];
 page.on("pageerror", (e) => errors.push(e.message));
 await page.goto(demoUrl(url));
+await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
+// A page that starts with `?demo` has the mixer of the empty song it found first (#463); the
+// reload starts it on the demo that the server now has.
+await page.goto(url);
 await page.waitForFunction(() => window.taktloft?.ready && window.taktloft.view.allColumnsAt > 0, null, { timeout: 60000 });
 await page.waitForTimeout(500);
 // The mixer is the second tab under the track overview: bring it to the front.
@@ -90,14 +96,14 @@ const ampOf = async () => (await json("api/inserts")).tracks[0][0].amp;
 const gain = (await ampOf()).gain;
 await gainKnob.focus();
 await gainKnob.press("ArrowUp");
-await page.waitForFunction((g) => fetch("api/inserts").then((r) => r.json()).then((s) => s.tracks[0][0].amp.gain !== g), gain).catch(() => {});
+await poll(async () => (await json("api/inserts")).tracks[0][0].amp.gain !== gain, { timeout: 5000 });
 check("an arrow key turns Gain up", (await ampOf()).gain === gain + 0.5, await ampOf());
 check("the knob shows its value", (await page.locator('.amp-panel [data-knob="gain"] .amp-knob-value').textContent()) === (gain + 0.5).toFixed(1));
 await gainKnob.press("End");
 await page.waitForTimeout(300);
 check("End turns it all the way up", (await ampOf()).gain === 10);
 await page.evaluate(() => window.taktloft.editorApi.run("undo"));
-await page.waitForFunction((g) => fetch("api/inserts").then((r) => r.json()).then((s) => s.tracks[0][0].amp.gain === g), gain + 0.5).catch(() => {});
+await poll(async () => (await json("api/inserts")).tracks[0][0].amp.gain === gain + 0.5, { timeout: 5000 });
 check("undo takes one step back", (await ampOf()).gain === gain + 0.5, await ampOf());
 await page.waitForFunction((g) => document.querySelector('.amp-panel [data-knob="gain"] .amp-knob-value')?.textContent === g, (gain + 0.5).toFixed(1)).catch(() => {});
 check("and the panel follows", (await page.locator('.amp-panel [data-knob="gain"] .amp-knob-value').textContent()) === (gain + 0.5).toFixed(1));
@@ -202,7 +208,7 @@ const at = await page.evaluate(() => window.taktloft.editorApi.cursorAt());
 check("a click puts the cursor on that track and bar", at?.track === 3 && at?.bar === 9, at);
 check("the cursor's bar is outlined", (await page.locator(".ov-cursor").count()) === 1);
 await page.locator('.ov-track[data-track="1"] .mix-toggle.mute').click();
-await page.waitForFunction(() => fetch("api/mixer").then((r) => r.json()).then((m) => m.tracks[1].mute), null, { timeout: 3000 }).catch(() => {});
+await poll(async () => (await json("api/mixer")).tracks[1].mute, { timeout: 5000 });
 let mixer = await json("api/mixer");
 check("M mutes the track", mixer.tracks[1].mute === true, { mixer: mixer.tracks[1], pressed: await page.locator('.ov-track[data-track="1"] .mix-toggle.mute').getAttribute("aria-pressed") });
 check("a click on a drum bar leaves the overview in front", await page.locator(".overview .ov-track").first().isVisible());

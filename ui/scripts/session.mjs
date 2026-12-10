@@ -6,17 +6,17 @@
 //
 //   node scripts/session.mjs [PORT]
 //
-// Environment: DEVSERVER (default ../target/release/devserver), CHROMIUM.
+// Environment: DEVSERVER (default: the newer of target/release and target/debug), CHROMIUM.
 
 import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, readdirSync, copyFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { devserverBinary, launchBrowser } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8436);
 const root = resolve(import.meta.dirname, "../..");
-const devserver = process.env.DEVSERVER ?? join(root, "target/release/devserver");
+const devserver = devserverBinary(root);
 const work = mkdtempSync(join(tmpdir(), "taktloft-session-"));
 const sessionDir = join(work, "session");
 const saveDir = join(work, "saved");
@@ -24,6 +24,8 @@ const fixture = join(root, "crates/io-gp/tests/alphatab/gp/drum-tabs.gp");
 const url = `http://127.0.0.1:${port}/`;
 
 let server;
+// However the script ends, the devserver it started doesn't stay behind on its port.
+process.on("exit", () => server?.kill("SIGKILL"));
 function start() {
   server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir, "--save-dir", saveDir], {
     cwd: root,
@@ -54,8 +56,7 @@ function check(name, ok, detail) {
 
 start();
 await waitForServer();
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true });
