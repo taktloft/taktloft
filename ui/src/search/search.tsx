@@ -54,6 +54,8 @@ export interface SearchHooks {
   showPanel(id: string): void;
   /** Shows the Edit panel (keeping the focus where it is). */
   showEditPanel(): void;
+  /** Opens the Add Track dialog (#484). */
+  addTrack(): void;
   /** The element of a panel, to find a setting's control in. */
   panelElement(id: string): HTMLElement | undefined;
   /** Opens the preferences at a setting (settings/settings.tsx's `focusSetting`). */
@@ -101,6 +103,8 @@ interface EditSetting {
   section?: string;
   /** The control to focus; without it, the row labelled `label`, else the section. */
   selector?: string;
+  /** Does something else than showing the setting: opens a dialog. */
+  run?: (hooks: SearchHooks) => void;
 }
 
 const EDIT_SETTINGS: EditSetting[] = [
@@ -134,7 +138,7 @@ const EDIT_SETTINGS: EditSetting[] = [
   { id: "songTitle", label: () => m.inspectorSongTitle(), synonyms: () => m.searchSynonymsSongInfo(), tab: "song", section: "song.info" },
   { id: "artist", label: () => m.inspectorSongArtist(), tab: "song", section: "song.info" },
   { id: "tracks", label: () => m.inspectorTracks(), tab: "song", section: "song.tracks" },
-  { id: "addTrack", label: () => m.inspectorAddTrack(), synonyms: () => m.searchSynonymsAddTrack(), tab: "song", section: "song.addTrack" },
+  { id: "addTrack", label: () => m.inspectorAddTrack(), synonyms: () => m.searchSynonymsAddTrack(), tab: "song", section: "song.addTrack", run: (hooks) => hooks.addTrack() },
   { id: "master", label: () => m.inspectorMasterInserts(), tab: "song", section: "song.master" },
 ];
 
@@ -206,7 +210,7 @@ function settingResults(hooks: SearchHooks): SearchResult[] {
       label: s.label(),
       detail,
       terms: lower(`${s.label()} ${s.synonyms?.() ?? ""} ${detail}`),
-      run: () => openEditSetting(hooks, s),
+      run: () => (s.run ? s.run(hooks) : openEditSetting(hooks, s)),
     };
   });
   const preferences = SETTINGS.map((s) => {

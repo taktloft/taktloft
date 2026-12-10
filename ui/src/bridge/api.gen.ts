@@ -347,6 +347,12 @@ export type AddTrackJson = {
   after?: IdText | null;
   /** The track's name (the UI words it; empty: shown as "Track n"). */
   name: string;
+  /**
+   * The SoundFont bank the track starts with, 0 to 127 (#484): a variation of the
+   * instrument's program from the SoundFont's other banks, or on the drum kit the kit
+   * (`model::Instrument::midi_bank`). Part of the same undo step as the track. Default: 0.
+   */
+  bank?: number | null;
 };
 
 export type MoveTrackJson = {

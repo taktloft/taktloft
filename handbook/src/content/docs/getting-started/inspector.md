@@ -156,7 +156,9 @@ it); Taktloft remembers which ones are open.
   and <kbd>Shift</kbd>+click add more. See [Choose which tracks to
   show](/getting-started/first-song/#choose-which-tracks-to-show). The track you click is also
   the one the **Track** tab shows.
-- **Add track:** a new guitar, bass, drum or piano track.
+- **Add track…:** opens a dialog to add a track of any General MIDI instrument or drum kit,
+  with the SoundFont's variation and, for guitars and basses, the amp's preset ([Add a
+  track](/how-to/add-a-track/)).
 - **Master effects:** the plugins on the master ([Add plugins](/getting-started/play/#add-plugins-effects)).
 
 ## With the keyboard

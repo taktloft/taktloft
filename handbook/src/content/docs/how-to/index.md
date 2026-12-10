@@ -20,6 +20,7 @@ Each guide here explains one task from start to finish.
 - [Swing and grooves](/how-to/swing-and-grooves/)
 - [Different meters per track (polymeter)](/how-to/polymeter/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
+- [Add a track](/how-to/add-a-track/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Save and restore](/how-to/save-and-restore/)
 - [Export audio](/how-to/export-audio/)

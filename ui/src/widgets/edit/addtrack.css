@@ -1,0 +1,122 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The Add Track dialog (addtrack.tsx, #484), styled like the audio export dialog: a modal
+   <dialog> with the theme's variables. */
+
+.add-track {
+  width: min(44em, calc(100vw - 32px));
+  max-height: calc(100vh - 32px);
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--panel);
+  color: var(--text);
+}
+
+.add-track[open] {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.add-track::backdrop {
+  background: rgb(0 0 0 / 40%);
+}
+
+.add-track h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.add-track input[type="search"] {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.add-track-lists {
+  display: grid;
+  grid-template-columns: minmax(9em, 1fr) minmax(12em, 2fr);
+  gap: 8px;
+  min-height: 0;
+}
+
+.add-track-list {
+  margin: 0;
+  padding: 2px;
+  height: 16em;
+  overflow-y: auto;
+  list-style: none;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg2);
+}
+
+.add-track-list:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 1px;
+}
+
+.add-track-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 8px;
+  border-radius: 4px;
+  cursor: pointer;
+}
+
+.add-track-item[aria-selected="true"] {
+  background: var(--pressed);
+  color: var(--primary-text);
+}
+
+.add-track-item:hover:not([aria-selected="true"]) {
+  background: var(--bg3);
+}
+
+.add-track-item-detail {
+  color: var(--muted);
+  font-size: 11px;
+  align-self: center;
+  text-align: right;
+}
+
+/* While a search is on, the families aren't what picks the instruments. */
+.add-track-families[data-searching="true"] {
+  opacity: 0.6;
+}
+
+.add-track-none {
+  margin: 0;
+  padding: 6px 8px;
+  color: var(--muted);
+}
+
+.add-track-options {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  align-items: center;
+  gap: 6px 10px;
+}
+
+.add-track-row {
+  display: contents;
+}
+
+.add-track-options select,
+.add-track-options input {
+  min-width: 0;
+}
+
+.add-track-help {
+  margin: 0;
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.add-track-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

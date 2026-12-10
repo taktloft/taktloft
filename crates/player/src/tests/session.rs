@@ -176,3 +176,16 @@ fn a_plugins_state_is_saved_and_restored_in_both_formats() {
         inserts.clear();
     }
 }
+
+/// The Add Track dialog names the amp's preset (#484): one the amp doesn't have is refused,
+/// before anything is added.
+#[test]
+fn a_new_amp_insert_needs_a_preset_the_amp_has() {
+    let score = score("gp/notes.gp");
+    let mut session = Session::new(None, Default::default());
+    session.open_song(&score, None);
+    let error = session
+        .add_insert(&score, Some(0), None, crate::AMP_KEY, Some("fuzz"))
+        .unwrap_err();
+    assert!(error.contains("no amp preset"), "{error}");
+}

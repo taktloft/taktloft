@@ -170,6 +170,46 @@ fn an_instrument_that_is_not_in_the_catalogue_is_refused() {
     assert_eq!(score(&engine), before);
 }
 
+/// The Add Track dialog's variation or kit (#484): the new track starts on that bank, in the
+/// same undo step as the track itself.
+#[test]
+fn a_new_track_can_start_on_a_variation_or_a_kit() {
+    let mut engine = Engine::demo();
+    let before = score(&engine);
+    let target = cursor_on(&engine, 0);
+    for (instrument, bank) in [("violin", 20), ("drum-kit", 32)] {
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"addTrack": {"instrument": instrument, "name": "New", "bank": bank}}),
+        )
+        .unwrap();
+        let track = score(&engine).tracks.into_iter().last().unwrap();
+        assert_eq!(track.instrument.midi_bank, bank, "{instrument}");
+    }
+    // Without a bank it is the SoundFont's bank 0 (Standard kit).
+    assert_eq!(added("violin").instrument.midi_bank, 0);
+    // One undo takes back the last track, with its bank: the track list is as after the first.
+    undo(&mut engine);
+    assert_eq!(score(&engine).tracks.len(), before.tracks.len() + 1);
+    undo(&mut engine);
+    assert_eq!(score(&engine), before);
+}
+
+#[test]
+fn a_bank_beyond_127_is_refused() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    let before = score(&engine);
+    let result = set(
+        &mut engine,
+        target,
+        json!({"addTrack": {"instrument": "violin", "name": "New", "bank": 200}}),
+    );
+    assert!(result.is_err());
+    assert_eq!(score(&engine), before);
+}
+
 /// The UI words every entry and family from its message catalog: its keys can't drift from the
 /// catalogue, and no `gm…` key is left over for an entry that is gone.
 #[test]
