@@ -210,6 +210,26 @@ function OverviewPanel(props: PanelProps) {
 
   let stopDrag: (() => void) | undefined;
   onCleanup(() => stopDrag?.());
+  /** The cursor move the last press started: a double-click selects once it has landed. */
+  let placing: Promise<boolean> = Promise.resolve(false);
+
+  /** The cursor's cell, unless there is no cursor or its track is hidden in the score. */
+  const cursorCell = () => {
+    const at = cursor();
+    return at && app.state.song.tracks[at.track]?.shown ? at : null;
+  };
+
+  /** A double-click on a bar: that bar on that track is selected (what a drag over the one
+   * cell gives), after the clicks have put the cursor there. */
+  function pick(event: MouseEvent): void {
+    if (event.button !== 0 || event.shiftKey || event.ctrlKey || event.metaKey) return;
+    const at = cellAt(event.clientX, event.clientY);
+    if (!at) return;
+    event.preventDefault();
+    void placing.then(() => {
+      if (editorApi().selectTrackBars(at.bar, at.bar, at.track, at.track)) app.actions.focusScore();
+    });
+  }
 
   /** A press on a bar: the cursor goes there; dragging selects the bars and tracks between
    * there and the pointer; with Shift, from the cursor to the bar. */
@@ -226,6 +246,7 @@ function OverviewPanel(props: PanelProps) {
       return;
     }
     const going = goToTrack(app, from.track, from.bar);
+    placing = going;
     let dragged = false;
     const move = (e: PointerEvent) => {
       const at = cellAt(e.clientX, e.clientY);
@@ -305,6 +326,7 @@ function OverviewPanel(props: PanelProps) {
                     })}
                     style={{ "--track-color": rgb(track().color) }}
                     onPointerDown={press}
+                    onDblClick={pick}
                   >
                     <Index each={[...track().filled]}>
                       {(on, bar) => (
@@ -334,8 +356,8 @@ function OverviewPanel(props: PanelProps) {
                 />
               )}
             </Show>
-            <Show when={cursor()}>
-              {(at) => <div class="ov-marker ov-cursor" style={{ "--at": at().bar }} />}
+            <Show when={cursorCell()}>
+              {(at) => <div class="ov-marker ov-cursor" style={{ "--at": at().bar, "--first": at().track }} />}
             </Show>
             <Show when={playingBar() !== null}>
               <div class="ov-marker ov-playing" style={{ "--at": playingBar() ?? 0 }} />

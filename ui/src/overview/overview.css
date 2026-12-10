@@ -288,11 +288,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
   z-index: 1;
 }
 
-/* The cursor's outline reaches 2 px into the gaps beside its bar: 3.5 px stay clear between
-   it and its tile, 1.5 px between it and the neighbouring tiles. */
+/* The cursor's outline surrounds the one cell of its track and bar (--first is the track's row,
+   as for the selection below). It reaches 2 px into the gaps beside the bar: 3.5 px stay clear
+   between it and its tile, 1.5 px between it and the neighbouring tiles; 3 px above and below
+   (the row's last pixel is its border). */
 .ov-cursor {
-  top: 39px;
-  bottom: 5px;
+  top: calc(40px + var(--first) * var(--row));
+  bottom: auto;
+  height: calc(var(--row) - 1px);
   margin-left: -2px;
   width: calc((100% - var(--head) - 12px) / var(--bars) + 4px);
   border-radius: 5px;

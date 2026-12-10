@@ -4,8 +4,9 @@
 // The track overview panel: a click on a bar goes to that track's staff in that bar and scrolls
 // the score there (horizontal and page view, #92), a click on the track's name goes to it in the
 // cursor's bar, dragging or Shift+click selects bars across tracks, the same selection the score
-// uses (#94), and the eye shows or hides a track in the score (#108). Needs `tools/devserver`
-// with the demo song.
+// uses (#94), a double-click on a bar selects that bar on that track (#470), the cursor's marker
+// is the box of its own track and bar (#470), and the eye shows or hides a track in the score
+// (#108). Needs `tools/devserver` with the demo song.
 //
 //   node scripts/overview.mjs [URL]
 
@@ -51,6 +52,27 @@ const box = async (track, bar) => {
   const b = await cell(track, bar).boundingBox();
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 };
 };
+/** The cursor marker's box against the cell and the row of its track and bar. */
+const markerBox = (track, bar) =>
+  page.evaluate(
+    ([t, b]) => {
+      const marker = document.querySelector(".ov-cursor")?.getBoundingClientRect();
+      const row = document.querySelector(`.ov-track[data-track="${t}"]`).getBoundingClientRect();
+      const cell = document.querySelectorAll(`.ov-track[data-track="${t}"] .ov-cell`)[b].getBoundingClientRect();
+      if (!marker) return null;
+      return {
+        top: marker.top - row.top,
+        bottom: row.bottom - marker.bottom,
+        height: marker.height,
+        row: row.height,
+        left: cell.left - marker.left,
+        right: marker.right - cell.right,
+      };
+    },
+    [track, bar],
+  );
+const markerInCell = (m) =>
+  m !== null && m.top >= -0.5 && m.bottom >= -0.5 && m.height <= m.row && Math.abs(m.left - 2) < 1 && Math.abs(m.right - 2) < 1;
 async function drag(from, to) {
   const a = await box(...from);
   const b = await box(...to);
@@ -66,6 +88,12 @@ async function drag(from, to) {
 await page.evaluate(() => window.taktloft.view.setZoom(2.5));
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();
 await page.waitForSelector(".overview .ov-track");
+// The panel first shows what it loaded before the song's tracks were all there: wait for them.
+await page.waitForFunction(
+  () => document.querySelectorAll(".overview .ov-track").length === window.taktloft.app.state.song.tracks.length,
+  null,
+  { timeout: 10000 },
+);
 const rows = await page.locator(".overview .ov-track").count();
 check("the overview has a row per track", rows === 4, rows);
 const tall = await page.evaluate(() => {
@@ -82,8 +110,10 @@ check("... and its staff is in view", (await staffInView()).ok, await staffInVie
 // A click on a drum track's bar offers the drum grid as a tab, but the overview stays in front.
 const drumTrack = await page.evaluate(() => window.taktloft.view.system.modelStaves.find((s) => s.instrument === 1)?.track ?? -1);
 check("the demo song has a drum track", drumTrack >= 0, drumTrack);
+check("the cursor's marker: one, in its cell's row and column", (await page.locator(".ov-cursor").count()) === 1 && markerInCell(await markerBox(0, 2)), await markerBox(0, 2));
 await cell(drumTrack, 3).click();
 await settle();
+check("... on a drum track's bar too", markerInCell(await markerBox(drumTrack, 3)), await markerBox(drumTrack, 3));
 const drumGrid = await page.evaluate(() => {
   const p = window.taktloft.dock.api.getPanel("drumgrid");
   return { there: p !== undefined, front: p?.api.isVisible ?? false };
@@ -93,6 +123,7 @@ check("... the overview stays in front", await page.locator(".overview .ov-track
 await cell(3, 9).click();
 await settle();
 check("a click on the last track's bar: cursor there", JSON.stringify(await cursorAt()) === '{"track":3,"bar":9}', await cursorAt());
+check("... and its marker moved to that cell", markerInCell(await markerBox(3, 9)), await markerBox(3, 9));
 check("... and the score scrolled down to its staff", (await staffInView()).ok, await staffInView());
 await cell(1, 4).click();
 await settle();
@@ -195,6 +226,70 @@ await cell(0, 8).click({ modifiers: ["Shift"] });
 await settle();
 sel = await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars());
 check("another Shift+click extends from the same place", JSON.stringify(sel) === '{"bars":[8,10],"tracks":[0,1]}', sel);
+
+// ---- #470: a double-click selects the bar on its track ---------------------------------------
+await cell(0, 0).click();
+await settle();
+const viewY = () => page.evaluate(() => window.taktloft.view.y);
+await cell(2, 7).click();
+await settle();
+const yAfterClick = await viewY();
+check("a click is still a click: cursor there, nothing selected", JSON.stringify(await cursorAt()) === '{"track":2,"bar":7}' && (await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars())) === null, await cursorAt());
+await cell(3, 12).dblclick();
+await settle();
+sel = await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars());
+check("a double-click selects that bar on that track only", JSON.stringify(sel) === '{"bars":[12,12],"tracks":[3,3]}', sel);
+check("... the cursor is there", JSON.stringify(await cursorAt()) === '{"track":3,"bar":12}', await cursorAt());
+check("... one selection box, the size of one cell", await page.evaluate(() => {
+  const s = document.querySelector(".ov-selection").getBoundingClientRect();
+  const c = document.querySelector('.ov-track[data-track="3"] .ov-cell:nth-child(13)').getBoundingClientRect();
+  return document.querySelectorAll(".ov-selection").length === 1 && Math.abs(s.width - c.width) < 2 && Math.abs(s.height - c.height) < 2 && Math.abs(s.top - c.top) < 2;
+}));
+const ref2 = await page.evaluate(() => {
+  const r = window.taktloft.view.selectionRef();
+  return { staves: r.staves.length, whole: r.wholeBars };
+});
+check("... it is the score's selection of that track's staff", ref2.whole && ref2.staves === 1, ref2);
+check("... the staff is in view", (await staffInView()).ok, await staffInView());
+// The same cell again, and a track that is already in view: the second press must not scroll on.
+await cell(3, 12).click();
+await settle();
+const yBefore = await viewY();
+await cell(3, 12).dblclick();
+await settle();
+check("a double-click doesn't scroll again", (await viewY()) === yBefore, [yBefore, await viewY()]);
+// A double-click on another cell replaces the selection; after a drag too.
+await drag([0, 2], [2, 5]);
+await cell(1, 3).dblclick();
+await settle();
+sel = await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars());
+check("a double-click after a drag replaces the selection", JSON.stringify(sel) === '{"bars":[3,3],"tracks":[1,1]}', sel);
+// Shift+double-click isn't a bar pick: Shift+click extends.
+await cell(1, 3).click();
+await settle();
+await cell(1, 6).dblclick({ modifiers: ["Shift"] });
+await settle();
+sel = await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars());
+check("Shift+double-click extends, doesn't pick one bar", sel !== null && sel.bars[0] === 3 && sel.bars[1] === 6 && sel.tracks[0] === 1 && sel.tracks[1] === 1, sel);
+// A track the score doesn't show carries no cursor marker; a double-click on its bar shows the
+// track and selects the bar.
+await cell(2, 4).click();
+await settle();
+await eye(2).click();
+await waitShown([true, true, false, true]);
+await settle();
+const inHiddenRow = await page.evaluate(() => {
+  const m = document.querySelector(".ov-cursor")?.getBoundingClientRect();
+  const r = document.querySelector('.ov-track[data-track="2"]').getBoundingClientRect();
+  return m !== undefined && m.bottom > r.top && m.top < r.bottom;
+});
+check("a hidden track has no cursor marker", !inHiddenRow);
+await cell(2, 9).dblclick();
+await waitShown([true, true, true, true]);
+await settle();
+sel = await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars());
+check("a double-click on a hidden track's bar shows it and selects the bar", JSON.stringify(sel) === '{"bars":[9,9],"tracks":[2,2]}' && (await shownTracks())[2], [sel, await shownTracks()]);
+check("... and its marker is in that cell", markerInCell(await markerBox(2, 9)), await markerBox(2, 9));
 
 // Copy and paste what the overview selected: the clipboard holds those bars.
 await page.keyboard.press("Control+c");
