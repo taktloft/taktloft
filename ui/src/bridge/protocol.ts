@@ -93,6 +93,8 @@ export interface TrackInfo {
   program: number;
   /** Whether its staves are in the layout. */
   shown: boolean;
+  /** Its staves, shown or not: copying and pasting whole tracks takes them all (#471). */
+  staves: Id[];
 }
 
 /** A section of the song: it starts at master bar `firstBar`. */
@@ -294,7 +296,9 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
       const strings = r.u8();
       const program = r.u8();
       const shown = r.u8() === 1;
-      tracks.push({ name: r.string(), instrument, strings, program, shown });
+      const staves: Id[] = [];
+      for (let k = r.u32(); k > 0; k--) staves.push(r.id());
+      tracks.push({ name: r.string(), instrument, strings, program, shown, staves });
     }
     const title = r.string();
     const masterBars: Id[] = [];
@@ -418,6 +422,7 @@ function decodeSelection(r: Reader): SelectionRef {
     pieces: pieceCount > 0 ? pieces : null,
     notes: noteCount > 0 ? notes : null,
     wholeBars: (bits & 1) !== 0,
+    wholeTracks: (bits & 2) !== 0,
   };
 }
 
@@ -527,6 +532,12 @@ export interface SelectionRef {
   /** Only these notes (Alt+drag selects single notes); null: every note of the beats. */
   notes?: Id[] | null;
   wholeBars: boolean;
+  /**
+   * `staves` are all staves of a range of tracks, hidden ones too, chosen as whole tracks (copy
+   * all tracks, a selection in the track overview): a clip copied from them pastes track for
+   * track, onto hidden tracks too (#471).
+   */
+  wholeTracks?: boolean;
 }
 
 export interface EditCommand {
@@ -600,7 +611,7 @@ export function encodeSelection(s: SelectionRef): Uint8Array {
   putId(out, s.startBeat);
   putId(out, s.endBar);
   putId(out, s.endBeat);
-  out.push(s.voices & 0xff, s.wholeBars ? 1 : 0);
+  out.push(s.voices & 0xff, (s.wholeBars ? 1 : 0) | (s.wholeTracks ? 2 : 0));
   putU16(out, s.staves.length);
   putU16(out, s.pieces?.length ?? 0);
   putU16(out, s.notes?.length ?? 0);

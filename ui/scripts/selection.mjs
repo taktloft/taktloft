@@ -3,8 +3,10 @@
 
 // Selecting with the mouse (issue #104): a drag that starts on a note selects (the note stays),
 // the rubber band covers the whole height of the staves it selects, Alt+drag selects only the
-// notes inside the rectangle, and a note effect (P) then changes only those notes. Needs
-// `tools/devserver` with the demo song.
+// notes inside the rectangle, and a note effect (P) then changes only those notes. A double-click
+// on a beat selects its bar on its track, and Ctrl+Shift+C copies the bars on all tracks, hidden
+// ones too, as does Ctrl+C on a selection dragged in the track overview (#471).
+// Needs `tools/devserver` with the demo song.
 //
 //   node scripts/selection.mjs [URL]
 //   SHOTS=<dir> node scripts/selection.mjs [URL]   (also writes the screenshots of the issue)
@@ -18,7 +20,11 @@ const shots = process.env.SHOTS;
 const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
-const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, deviceScaleFactor: shots ? 2 : 1 });
+const context = await browser.newContext({
+  viewport: { width: 1500, height: 950 },
+  deviceScaleFactor: shots ? 2 : 1,
+  permissions: ["clipboard-read", "clipboard-write"],
+});
 const page = await context.newPage();
 page.on("console", (msg) => msg.type() === "error" && console.log("console error:", msg.text()));
 page.on("pageerror", (e) => console.log("page error:", e.message));
@@ -250,6 +256,213 @@ await page.waitForTimeout(300);
 const kept = await page.evaluate(() => window.taktloft.view.x);
 await page.mouse.up();
 check("a drag back towards the left edge, not beyond where it started, does not scroll", Math.abs(kept - 40) < 0.01, kept);
+
+// ---- Double-click selects the bar; Ctrl+Shift+C copies all tracks (#471) -------------------------
+await page.keyboard.press("Escape");
+await page.evaluate(() => window.taktloft.view.scrollTo(-2, 0));
+await settle();
+const [firstVisible, lastVisible2] = await page.evaluate(() => window.taktloft.view.visibleColumns());
+const src = firstVisible + 1;
+const dst = firstVisible + 3;
+check("two bars to copy between are in view", dst <= lastVisible2, { firstVisible, lastVisible2 });
+
+/** What every model staff has in a bar: its beats (voice, rest, notes) as text. */
+const barContent = (column) =>
+  page.evaluate((column) => {
+    const v = window.taktloft.view;
+    const c = v.columns.get(column);
+    return v.system.modelStaves.map((_, staff) =>
+      c.beats
+        .filter((b) => b.staff === staff)
+        .sort((a, b) => a.voice - b.voice || a.x - b.x)
+        .map((b) => {
+          const notes = Array.from({ length: b.noteCount }, (_, k) => `${c.notes[b.firstNote + k].string}:${c.notes[b.firstNote + k].fret}`);
+          return `${b.voice}${b.rest ? "r" : ""}[${notes.sort().join(",")}]`;
+        })
+        .join(" "),
+    );
+  }, column);
+/** The page place of a bar's first beat on a model staff (the middle of its notation staff;
+ * the tab of the bass is below the canvas). */
+const firstBeat = (column, staff) =>
+  page.evaluate(
+    ([column, staff]) => {
+      const v = window.taktloft.view;
+      const model = v.system.modelStaves[staff];
+      const drawn = v.system.staves[model.standard >= 0 ? model.standard : model.tab];
+      const beat = v.columns.get(column).beats.filter((b) => b.staff === staff && b.voice === 0).sort((a, b) => a.x - b.x)[0];
+      return { x: (v.offsets[column] + beat.x - v.x) * v.scale, y: (drawn.top + ((drawn.lines - 1) / 2) * drawn.lineSpacing - v.y) * v.scale };
+    },
+    [column, staff],
+  );
+const dblclickBeat = async (column, staff) => {
+  const spot = await firstBeat(column, staff);
+  await page.mouse.dblclick(...(await at(spot.x, spot.y)));
+  await settle();
+};
+const clickBeat = async (column, staff) => {
+  const spot = await firstBeat(column, staff);
+  await page.mouse.click(...(await at(spot.x, spot.y)));
+  await settle();
+};
+const pasteAt = async (column) => {
+  await clickBeat(column, 0);
+  await page.keyboard.press("Control+v");
+  await page.waitForTimeout(400);
+  await settle();
+};
+const copied = () => page.waitForFunction(() => /copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 });
+
+// The target bars are cleared first, so that every track of the source differs from them.
+await page.evaluate(([a, b]) => window.taktloft.view.selectTrackBars(a, b, 0, 3), [dst, dst + 1]);
+await page.keyboard.press("Delete");
+await settle();
+const sourceBar = await barContent(src);
+const targetBar = await barContent(dst);
+check("the target bar is empty on every track, the source is not", sourceBar.every((text, staff) => text !== targetBar[staff]), { sourceBar, targetBar });
+
+await dblclickBeat(src, 1);
+let chosen = await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const s = v.selection;
+  return { bars: v.selectedTrackBars(), wholeBars: s?.wholeBars, notes: s?.notes ?? null };
+});
+check(
+  "double-click on a beat selects its bar on its track (the second guitar)",
+  chosen.bars?.bars[0] === src && chosen.bars.bars[1] === src && chosen.bars.tracks[0] === 1 && chosen.bars.tracks[1] === 1 && chosen.wholeBars && chosen.notes === null,
+  chosen,
+);
+check("the double-click added no note", JSON.stringify(await barContent(src)) === JSON.stringify(sourceBar));
+await page.waitForTimeout(100);
+await shot("double-click-bar", { x: 0, y: 0, width: 1400, height: 520 });
+
+// Ctrl+Shift+C: all tracks, although only one is selected.
+await page.keyboard.press("Control+Shift+C");
+await copied();
+check("Ctrl+Shift+C says it copied the bar", /1 bar/.test(await page.locator("#message-text").textContent()), await page.locator("#message-text").textContent());
+await pasteAt(dst);
+let pasted = await barContent(dst);
+check("pasted at the first staff, the bar has every track's content", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
+await page.keyboard.press("Control+z");
+await settle();
+check("undo takes the paste back on every track", JSON.stringify(await barContent(dst)) === JSON.stringify(targetBar));
+
+// Ctrl+C with the same selection copies one track only.
+await dblclickBeat(src, 1);
+await page.keyboard.press("Control+c");
+await copied();
+await pasteAt(dst);
+pasted = await barContent(dst);
+check(
+  "Ctrl+C on the same selection pastes the one track only",
+  pasted[0] === sourceBar[1] && pasted[1] === targetBar[1] && pasted[2] === targetBar[2] && pasted[3] === targetBar[3],
+  { pasted, targetBar },
+);
+await page.keyboard.press("Control+z");
+await settle();
+
+// Without a selection: the cursor's bar on all tracks.
+await page.keyboard.press("Escape");
+await clickBeat(src, 2);
+check("a click leaves no selection", (await page.evaluate(() => window.taktloft.view.selection)) === null);
+await page.keyboard.press("Control+Shift+C");
+await copied();
+await pasteAt(dst);
+pasted = await barContent(dst);
+check("with no selection Ctrl+Shift+C copies the cursor's bar on all tracks", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
+await page.keyboard.press("Control+z");
+await settle();
+
+// Several bars selected on two tracks: the bars of the selection, on all tracks.
+await page.evaluate(([a, b]) => window.taktloft.view.selectTrackBars(a, b, 0, 1), [src, src + 1]);
+await page.keyboard.press("Control+Shift+C");
+await page.waitForFunction(() => /2 bars copied/.test(document.getElementById("message-text")?.textContent ?? ""), null, { timeout: 10000 }).then(
+  () => check("two selected bars are copied as two bars", true),
+  () => check("two selected bars are copied as two bars", false, "no '2 bars copied' message"),
+);
+await pasteAt(dst);
+const pastedTwo = [...(await barContent(dst)), ...(await barContent(dst + 1))];
+const expectedTwo = [...sourceBar, ...(await barContent(src + 1))];
+check("all four tracks of both bars come back", JSON.stringify(pastedTwo) === JSON.stringify(expectedTwo), { pastedTwo, expectedTwo });
+await page.keyboard.press("Control+z");
+await settle();
+await page.keyboard.press("Control+z");
+await settle();
+await page.keyboard.press("Escape");
+
+// ---- Hidden tracks are copied, cut and pasted too (#471) ----------------------------------------
+const hide = async (tracks) => {
+  await page.evaluate((list) => window.taktloft.view.showTracks(list), tracks);
+  await settle();
+  await page.waitForFunction(([a, b]) => window.taktloft.view.columns.has(a) && window.taktloft.view.columns.has(b), [src, dst + 1], { timeout: 10000 });
+  await settle();
+};
+const dragOverview = (bar, first, last) => page.evaluate(([bar, first, last]) => window.taktloft.editorApi.selectTrackBars(bar, bar, first, last), [bar, first, last]);
+// The target bar starts empty on every track, so that a paste shows on each.
+await page.evaluate(([a, b]) => window.taktloft.view.selectTrackBars(a, b, 0, 3), [dst, dst + 1]);
+await page.keyboard.press("Delete");
+await settle();
+
+// A drag in the track overview over tracks 0 to 3, with only the first two shown: Ctrl+C takes all
+// four, Ctrl+V puts them on all four, shown or not.
+await hide([0, 1]);
+await dragOverview(src, 0, 3);
+let picked = await page.evaluate(() => ({ staves: window.taktloft.view.selection?.staves, tracks: window.taktloft.view.selectedTrackBars()?.tracks }));
+check(
+  "the overview drag highlights the two shown staves, and counts all four tracks",
+  picked.staves?.join() === "0,1" && picked.tracks?.join() === "0,3",
+  picked,
+);
+// The selection names the tracks' staves by ID, so a new layout (here the bass shown as well)
+// keeps it whole.
+await hide([0, 1, 2]);
+picked = await page.evaluate(() => ({ staves: window.taktloft.view.selection?.staves, tracks: window.taktloft.view.selectedTrackBars()?.tracks }));
+check("after the bass is shown too, the selection still covers all four tracks", picked.tracks?.join() === "0,3", picked);
+await page.keyboard.press("Control+c");
+await page.waitForTimeout(400);
+await pasteAt(dst);
+await hide(null);
+pasted = await barContent(dst);
+check("Ctrl+C on an overview selection copies the hidden tracks too, Ctrl+V pastes them", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
+await page.keyboard.press("Control+z");
+await settle();
+check("one undo takes the paste back on all four", JSON.stringify(await barContent(dst)) === JSON.stringify(targetBar));
+
+// Ctrl+Shift+C with only the first track shown.
+await hide([0]);
+await dblclickBeat(src, 0);
+await page.keyboard.press("Control+Shift+C");
+await page.waitForTimeout(400);
+await pasteAt(dst);
+await hide(null);
+pasted = await barContent(dst);
+check("Ctrl+Shift+C copies the hidden tracks, Ctrl+V pastes them", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
+await page.keyboard.press("Control+z");
+await settle();
+
+// Ctrl+X on an overview selection cuts the hidden tracks too.
+const cutBar = src + 1;
+const cutContent = await barContent(cutBar);
+await hide([0, 1]);
+await dragOverview(cutBar, 0, 3);
+await page.keyboard.press("Control+x");
+await page.waitForTimeout(500);
+await settle();
+await hide(null);
+const afterCut = await barContent(cutBar);
+check("Ctrl+X clears all four tracks of the bar, the hidden ones too", afterCut.every((text) => !text.includes(":")), afterCut);
+await hide([0, 1]);
+await pasteAt(dst);
+await hide(null);
+pasted = await barContent(dst);
+check("and what it cut pastes onto all four tracks", JSON.stringify(pasted) === JSON.stringify(cutContent), { pasted, cutContent });
+await page.keyboard.press("Control+z");
+await page.keyboard.press("Control+z");
+await settle();
+check("two undos bring the cut bar back", JSON.stringify(await barContent(cutBar)) === JSON.stringify(cutContent));
+await page.keyboard.press("Control+z");
+await settle();
+await page.keyboard.press("Escape");
 
 const failed = results.filter((r) => !r.ok).length;
 console.log(`${results.length - failed}/${results.length} passed`);

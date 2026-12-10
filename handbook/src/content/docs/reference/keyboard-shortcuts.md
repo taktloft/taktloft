@@ -92,6 +92,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Alt</kbd>+<kbd>Page up</kbd> | Dynamic one step louder (p to mp, mf to f, …) ([More](/how-to/enter-tab/#dynamics)) |
 | <kbd>Alt</kbd>+<kbd>Page down</kbd> | Dynamic one step softer (f to mf, mp to p, …) ([More](/how-to/enter-tab/#dynamics)) |
 | <kbd>Ctrl</kbd>+<kbd>C</kbd> | Copy the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |
+| <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> | Copy the selected bars on all tracks ([More](/how-to/copy-and-paste/#copy-all-tracks)) |
 | <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selection ([More](/how-to/copy-and-paste/#copy-cut-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste over what is there (overwrite) ([More](/how-to/copy-and-paste/#paste-modes)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>V</kbd> | Paste and push what is there to the right (insert) ([More](/how-to/copy-and-paste/#paste-modes)) |

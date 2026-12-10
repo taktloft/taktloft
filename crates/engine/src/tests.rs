@@ -237,6 +237,16 @@ fn hidden_tracks_leave_the_layout_but_not_the_document() {
     assert_eq!(engine.document().score().tracks.len(), tracks);
     // The playhead still finds its beats.
     assert!(engine.playhead_x(0, 0.0).is_some());
+    // The update still names every track's staves, so the UI can copy and paste hidden tracks.
+    let message = engine.view(200.0, crate::ViewMode::Horizontal);
+    for track in &engine.document().score().tracks {
+        let staff = track.staves[0].id;
+        let mut id = Vec::new();
+        id.extend_from_slice(&(staff.origin as u32).to_le_bytes());
+        id.extend_from_slice(&((staff.origin >> 32) as u32).to_le_bytes());
+        id.extend_from_slice(&staff.counter.to_le_bytes());
+        assert!(message.windows(12).any(|w| w == id), "track {}", track.name);
+    }
     engine.show_tracks(None);
     assert_eq!(engine.layout().model_staves().len(), all);
 }

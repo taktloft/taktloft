@@ -358,6 +358,7 @@ impl Clip {
             staves,
             pieces: Vec::new(),
             text: String::new(),
+            whole_tracks: false,
         };
         clip.text = ascii_tab(&clip);
         Some(clip)

@@ -52,7 +52,8 @@ export type Action =
   | { kind: "switchSong"; step: number }
   | { kind: "edit"; code: string; a?: number; b?: number; c?: number; flags?: number }
   | { kind: "voice"; voice: number }
-  | { kind: "copy" }
+  /** `allTracks`: the bars of the selection (or the cursor's bar) on every track, not only the selected staves. */
+  | { kind: "copy"; allTracks?: boolean }
   | { kind: "cut" }
   | { kind: "paste"; mode: number }
   | { kind: "selectAll" }

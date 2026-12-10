@@ -63,6 +63,10 @@ export interface SelectionState {
   /** Only these notes (Alt+drag, issue #104); null: every note of the beats. */
   notes: SelectedNote[] | null;
   wholeBars: boolean;
+  /** A selection of whole tracks (dragged in the track overview, or left by pasting whole
+   * tracks): all staves of those tracks, hidden ones too, in the song's order. Copy and cut
+   * take these instead of `staves` (#471). */
+  trackStaves?: Id[];
 }
 
 /** A note of a selection of single notes: its ID, and where its beat is. */

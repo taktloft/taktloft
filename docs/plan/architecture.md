@@ -129,6 +129,17 @@ Score
 └─ Comments        threads anchored to element IDs              (M10)
 ```
 
+**Hidden tracks** (#471). Hiding a track is a view option, not a document change: the layout
+leaves its staves out, so it does no work for tracks nobody sees, but the document, the edit
+commands and the clipboard see every staff, and the update names every track's staves by ID
+(protocol version 5). A selection is always a list of staff IDs (rule 1: IDs, never positions).
+One marked *whole tracks* (copy all tracks, a drag in the track overview, what pasting whole
+tracks leaves selected) takes hidden tracks too, and its clip pastes track for track in the
+song's order, hidden tracks included; any other clip pastes onto the staves the UI shows.
+Rejected: laying out hidden tracks and hiding them in the UI (layout work for every hidden
+track on every relayout), and naming the tracks of a selection by index (stale once tracks
+are added, removed or reordered).
+
 ## 13. File formats
 
 | Format | Read | Write | Milestone / issue |

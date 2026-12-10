@@ -24,6 +24,13 @@ description: Changes in each version of Taktloft.
   filled with the rest, in one undo step
   ([Copy, cut and paste](/how-to/copy-and-paste/#copy-cut-and-paste)).
 
+- A **double-click on a beat** selects its bar on that track, as in the track overview (a
+  double-click at the end of a bar still adds a note), and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>
+  copies the selected bars on **all tracks**, hidden ones too; so does <kbd>Ctrl</kbd>+<kbd>C</kbd>
+  on bars you dragged over several tracks in the track overview, and <kbd>Ctrl</kbd>+<kbd>V</kbd>
+  pastes the hidden tracks as well
+  ([Copy all tracks](/how-to/copy-and-paste/#copy-all-tracks)).
+
 - In the **Track overview**, the cursor is now an outline around one tile, its track's bar, not a
   frame through every track, and a double-click on a bar selects that bar on its track
   ([The track overview](/getting-started/panels/#the-track-overview)).

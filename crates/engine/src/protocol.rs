@@ -11,14 +11,16 @@
 //! **Update** (engine → UI), the answer to every request:
 //!
 //! ```text
-//! "TKLU"  u32 version (4)  u32 flags  u32 view generation
+//! "TKLU"  u32 version (5)  u32 flags  u32 view generation
 //! f32 × 4 timings in µs: operation, layout, encoding, total
 //! if flags & RESET:   f32 system height
 //!                     u32 n, n × staff:  f32 top, f32 line spacing, u8 lines, u8 kind, u16 model staff
 //!                     u32 n, n × model staff:  id, u16 track, u8 instrument kind, u8 strings,
 //!                                              i16 standard staff, i16 tab staff
 //!                     u32 n, n × track:  u8 instrument kind, u8 strings, u8 MIDI program,
-//!                                        u8 shown (1) or hidden (0), string name
+//!                                        u8 shown (1) or hidden (0), u32 m, m × id: its
+//!                                        staves (hidden tracks too: the UI copies and
+//!                                        pastes whole tracks by them), string name
 //!                     string: title
 //!                     u32 n, n × id: master bars, in order
 //!                     u32 m, m × section:  u32 first bar, id, string letter, string name
@@ -64,7 +66,7 @@ use model::{Id, InstrumentKind, Score};
 /// The update format's version: 2 added each track's instrument and whether it is shown; 3
 /// the systems of the page view; 4 the master bars and sections in a reset, and the cursor,
 /// selection, problem, title and dirty sections.
-pub const VERSION: u32 = 4;
+pub const VERSION: u32 = 5;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;
@@ -175,6 +177,10 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
             out.push(strings.min(255) as u8);
             out.push(track.instrument.midi_program);
             out.push(u8::from(layout.options().shows_track(index, count)));
+            put_u32(&mut out, track.staves.len() as u32);
+            for staff in &track.staves {
+                put_id(&mut out, staff.id);
+            }
             put_string(&mut out, &track.name);
         }
         put_string(&mut out, &update.score.meta.title);

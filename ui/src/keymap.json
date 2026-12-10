@@ -79,6 +79,7 @@
   {"id": "dynamicLouder", "context": "score", "keys": ["Alt+PageUp"], "action": {"kind": "edit", "code": "SetDynamic", "b": 1}, "docs": "/how-to/enter-tab/#dynamics"},
   {"id": "dynamicSofter", "context": "score", "keys": ["Alt+PageDown"], "action": {"kind": "edit", "code": "SetDynamic", "b": 2}, "docs": "/how-to/enter-tab/#dynamics"},
   {"id": "copy", "context": "score", "keys": ["Ctrl+C"], "action": {"kind": "copy"}, "docs": "/how-to/copy-and-paste/#copy-cut-and-paste"},
+  {"id": "copyAll", "context": "score", "keys": ["Ctrl+Shift+C"], "action": {"kind": "copy", "allTracks": true}, "docs": "/how-to/copy-and-paste/#copy-all-tracks"},
   {"id": "cut", "context": "score", "keys": ["Ctrl+X"], "action": {"kind": "cut"}, "docs": "/how-to/copy-and-paste/#copy-cut-and-paste"},
   {"id": "paste", "context": "score", "keys": ["Ctrl+V"], "action": {"kind": "paste", "mode": 0}, "docs": "/how-to/copy-and-paste/#paste-modes"},
   {"id": "pasteInsert", "context": "score", "keys": ["Ctrl+Shift+V"], "action": {"kind": "paste", "mode": 1}, "docs": "/how-to/copy-and-paste/#paste-modes"},
