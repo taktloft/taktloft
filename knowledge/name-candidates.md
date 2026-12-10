@@ -147,8 +147,8 @@ EU and German registers were **not** searched, see dead ends)
   20: audio hardware and software for controlling audio devices. Also **klang.io GmbH**
   (Munich, founded 2018), an AI music software company (we believe audio-to-sheet-music/tab
   transcription: **unverified**). Both relevant to Klangtakt. **reported**: [Justia: KLANG](https://trademark.justia.com/793/22/klang-79322995.html), [Markinton](https://markinton.com/trademark/klang-79322995), [klang.io press page](https://klang-io.hummingbirdmedia.com/), checked 2026-11-09
-- **Notenloft**: a rehearsal-studio business in Zurich (run by Cosima Bigger and Brigitte Nanz,
-  rented practice rooms to musicians, 2021); Notenloft AG has been in liquidation since
+- **Notenloft**: a rehearsal-studio business in Zurich (rented practice rooms to musicians,
+  2021); Notenloft AG has been in liquidation since
   2022-09-21. Same name, music-adjacent, but a dissolved Swiss business, not software. The
   earlier product search missed it. **reported**: [Moneyhouse](https://www.moneyhouse.ch/en/company/notenloft-ag-in-liquidation-19544288481), [Music Traveler blog](https://www.musictraveler.com/blog/post/200/Notenloft-Zurich), checked 2026-11-09
 - Dead end: TMview blocks automated access (direct API calls return "Request Rejected"; in a
@@ -193,3 +193,5 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
   and "Pro" are Arobas trademarks; added the two legal questions; combined the TMview searches
 - 2026-11-20: the file extension `.tlft` checked (no program found using it); summary corrected
   (a US register screen was done)
+- 2026-12-10: removed the names of two private individuals behind the Notenloft rooms (not needed for
+  the finding; the repository is being prepared to go public, #254)
