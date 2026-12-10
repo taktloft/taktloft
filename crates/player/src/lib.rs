@@ -48,6 +48,7 @@ pub mod export;
 pub mod guitar;
 pub mod guitar_score;
 mod inserts;
+pub mod instruments;
 mod mix;
 mod offline;
 mod plan;

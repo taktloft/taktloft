@@ -79,6 +79,27 @@ fn editor_info_answers_with_a_value() {
     assert!(info["ghostRest"]["rests"].is_array());
 }
 
+/// The Add Track dialog's list (#483): a value like `editor_info`, needing no song, with every
+/// program, the drum kit and what the sound crates make of each.
+#[test]
+fn instruments_lists_the_general_midi_catalogue_as_a_value() {
+    let Ok(Reply::Value(list)) = run(&app("instruments", false), "instruments", json!({})) else {
+        panic!("instruments is a value");
+    };
+    let list = list.as_array().unwrap();
+    assert_eq!(list.len(), 129);
+    assert_eq!(
+        list[29],
+        json!({"id": "overdriven-guitar", "family": "guitar", "program": 29, "di": true, "amp": "crunch"})
+    );
+    assert_eq!(
+        list[0],
+        json!({"id": "acoustic-grand-piano", "family": "piano", "program": 0, "di": false, "amp": null})
+    );
+    assert_eq!(list[128]["id"], "drum-kit");
+    assert!(command("instruments").is_some_and(|c| c.quick));
+}
+
 #[test]
 fn arguments_come_as_ipc_values_or_as_query_text() {
     let app = app("args", true);

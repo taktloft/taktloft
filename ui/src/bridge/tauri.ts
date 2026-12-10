@@ -31,6 +31,7 @@ import {
   exportParams,
   type InsertAction,
   type InsertState,
+  type InstrumentEntry,
   type MixChange,
   type MixState,
   type PlaybackStatus,
@@ -296,6 +297,9 @@ export class TauriTransport implements Transport {
   }
   async editorInfo(): Promise<EditorInfo> {
     return (await this.tauri.core.invoke("editor_info")) as EditorInfo;
+  }
+  async instruments(): Promise<InstrumentEntry[]> {
+    return (await this.tauri.core.invoke("instruments")) as InstrumentEntry[];
   }
   /** A command's error: the engine's refusal is JSON with a problem code. */
   private async call(command: string, args?: unknown): Promise<unknown> {

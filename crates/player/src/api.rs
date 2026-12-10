@@ -249,6 +249,27 @@ pub struct SoundState {
     pub tracks: Vec<TrackSound>,
 }
 
+/// One instrument of the General MIDI catalogue (`model::instruments`, #483) that a new track
+/// can have. The names are the UI's: they go with the keys of the message catalog.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct InstrumentEntry {
+    /// The stable id, what `addTrack` takes (`InstrumentId` of the engine's types).
+    pub id: &'static str,
+    /// The family's id (`InstrumentFamilyId` of the engine's types): the 16 of General MIDI,
+    /// and "drums".
+    pub family: &'static str,
+    /// The General MIDI program, 0 to 127 (0 for the drum kit).
+    pub program: u8,
+    /// Whether the Taktloft DI plays a track of it (guitars and basses): its sound choice is
+    /// then "guitar" first.
+    pub di: bool,
+    /// The built-in amp's preset a new track of it starts with (the one `amp::preset_for`
+    /// picks for the program); null: no amp (acoustic and nylon guitars, acoustic bass, and
+    /// everything the DI doesn't play).
+    #[ts(type = "AmpPreset | null")]
+    pub amp: Option<&'static str>,
+}
+
 /// An answer as JSON text.
 pub(crate) fn to_json<T: Serialize>(value: &T) -> String {
     // The answers' types have string keys and no fallible `Serialize`, so this can't fail.

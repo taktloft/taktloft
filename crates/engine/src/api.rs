@@ -436,9 +436,13 @@ pub struct PartialSongJson {
 #[derive(Clone, Debug, Deserialize, TS)]
 #[serde(rename_all = "camelCase")]
 pub struct AddTrackJson {
-    /// "electricGuitar", "acousticGuitar", "bass", "drums" or "piano" ([`TRACK_PRESETS`]).
-    #[ts(type = "TrackPreset")]
-    pub preset: String,
+    /// The instrument of the new track: an id of the General MIDI catalogue
+    /// (`model::instruments`, #483; the UI lists it with the `instruments` read of the player).
+    /// The words of the five first presets ("electricGuitar", "acousticGuitar", "bass", "drums"
+    /// and "piano"), also under the old name `preset`, still work (`crate::tracks`).
+    #[serde(alias = "preset")]
+    #[ts(type = "InstrumentId")]
+    pub instrument: String,
     #[serde(default)]
     #[ts(optional = nullable)]
     pub after: Option<IdText>,
@@ -688,9 +692,6 @@ pub const FEEL_NAMES: [&str; 7] = [
 
 /// The names of [`model::SwingGrid`] in the inspector's JSON, in the enum's order.
 pub const GRID_NAMES: [&str; 2] = ["eighth", "sixteenth"];
-
-/// The presets of a new track ([`AddTrackJson::preset`]).
-pub const TRACK_PRESETS: [&str; 5] = ["electricGuitar", "acousticGuitar", "bass", "drums", "piano"];
 
 pub fn duration_json(d: Duration) -> DurationJson {
     DurationJson {

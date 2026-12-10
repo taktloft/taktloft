@@ -33,8 +33,11 @@ export type GrooveTemplateName = (typeof GROOVE_TEMPLATES)[number];
 /** The drum grid's groups: a drum or cymbal of the set, or percussion (issue #338). */
 export type DrumGroupId = "crash" | "china" | "splash" | "ride" | "hiHat" | "toms" | "snare" | "kick" | "percussion";
 
-/** The presets of a new track. */
-export type TrackPreset = "electricGuitar" | "acousticGuitar" | "bass" | "drums" | "piano";
+/** The General MIDI instruments of the catalogue: the 128 programs and the drum kit. */
+export type InstrumentId = "acoustic-grand-piano" | "bright-acoustic-piano" | "electric-grand-piano" | "honky-tonk-piano" | "electric-piano-1" | "electric-piano-2" | "harpsichord" | "clavinet" | "celesta" | "glockenspiel" | "music-box" | "vibraphone" | "marimba" | "xylophone" | "tubular-bells" | "dulcimer" | "drawbar-organ" | "percussive-organ" | "rock-organ" | "church-organ" | "reed-organ" | "accordion" | "harmonica" | "tango-accordion" | "nylon-guitar" | "steel-guitar" | "jazz-guitar" | "clean-guitar" | "muted-guitar" | "overdriven-guitar" | "distortion-guitar" | "guitar-harmonics" | "acoustic-bass" | "finger-bass" | "pick-bass" | "fretless-bass" | "slap-bass-1" | "slap-bass-2" | "synth-bass-1" | "synth-bass-2" | "violin" | "viola" | "cello" | "contrabass" | "tremolo-strings" | "pizzicato-strings" | "orchestral-harp" | "timpani" | "string-ensemble-1" | "string-ensemble-2" | "synth-strings-1" | "synth-strings-2" | "choir-aahs" | "voice-oohs" | "synth-voice" | "orchestra-hit" | "trumpet" | "trombone" | "tuba" | "muted-trumpet" | "french-horn" | "brass-section" | "synth-brass-1" | "synth-brass-2" | "soprano-sax" | "alto-sax" | "tenor-sax" | "baritone-sax" | "oboe" | "english-horn" | "bassoon" | "clarinet" | "piccolo" | "flute" | "recorder" | "pan-flute" | "blown-bottle" | "shakuhachi" | "whistle" | "ocarina" | "lead-1-square" | "lead-2-sawtooth" | "lead-3-calliope" | "lead-4-chiff" | "lead-5-charang" | "lead-6-voice" | "lead-7-fifths" | "lead-8-bass-and-lead" | "pad-1-new-age" | "pad-2-warm" | "pad-3-polysynth" | "pad-4-choir" | "pad-5-bowed" | "pad-6-metallic" | "pad-7-halo" | "pad-8-sweep" | "fx-1-rain" | "fx-2-soundtrack" | "fx-3-crystal" | "fx-4-atmosphere" | "fx-5-brightness" | "fx-6-goblins" | "fx-7-echoes" | "fx-8-sci-fi" | "sitar" | "banjo" | "shamisen" | "koto" | "kalimba" | "bagpipe" | "fiddle" | "shanai" | "tinkle-bell" | "agogo" | "steel-drums" | "woodblock" | "taiko-drum" | "melodic-tom" | "synth-drum" | "reverse-cymbal" | "guitar-fret-noise" | "breath-noise" | "seashore" | "bird-tweet" | "telephone-ring" | "helicopter" | "applause" | "gunshot" | "drum-kit";
+
+/** The families of the instrument catalogue: the 16 of General MIDI, and the drums. */
+export type InstrumentFamilyId = "piano" | "chromatic-percussion" | "organ" | "guitar" | "bass" | "strings" | "ensemble" | "brass" | "reed" | "pipe" | "synth-lead" | "synth-pad" | "synth-effects" | "ethnic" | "percussive" | "sound-effects" | "drums";
 
 /** The shape of the curve between two automation points. */
 export type CurveShapeName = "step" | "linear" | "exponential" | "sCurve";
@@ -334,8 +337,13 @@ export type PartialSongJson = {
 };
 
 export type AddTrackJson = {
-  /** "electricGuitar", "acousticGuitar", "bass", "drums" or "piano" (`TRACK_PRESETS`). */
-  preset: TrackPreset;
+  /**
+   * The instrument of the new track: an id of the General MIDI catalogue
+   * (`model::instruments`, #483; the UI lists it with the `instruments` read of the player).
+   * The words of the five first presets ("electricGuitar", "acousticGuitar", "bass", "drums"
+   * and "piano"), also under the old name `preset`, still work (`crate::tracks`).
+   */
+  instrument: InstrumentId;
   after?: IdText | null;
   /** The track's name (the UI words it; empty: shown as "Track n"). */
   name: string;

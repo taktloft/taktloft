@@ -15,6 +15,7 @@ import type {
   DownloadState,
   InsertAction,
   InsertState,
+  InstrumentEntry,
   MixChange,
   MixState,
   PlaybackStatus,
@@ -178,6 +179,9 @@ export interface Transport {
   readClipboard(): Promise<string | undefined>;
   /** What the editor needs to know about the engine. */
   editorInfo(): Promise<EditorInfo>;
+  /** The General MIDI instruments a new track can have: id, family, program, and the DI and
+   * amp preset it starts with. The same for every song; the names are the UI's own. */
+  instruments(): Promise<InstrumentEntry[]>;
   /** What the inspector shows for the cursor or the selection. */
   inspect(target: Target): Promise<Inspection>;
   /** The song's lyrics per track, bar and line (the search finds bars by them). */

@@ -195,3 +195,30 @@ export type SoundState = {
   instruments: Array<InstrumentPlugin>;
   tracks: Array<TrackSound>;
 };
+
+/**
+ * One instrument of the General MIDI catalogue (`model::instruments`, #483) that a new track
+ * can have. The names are the UI's: they go with the keys of the message catalog.
+ */
+export type InstrumentEntry = {
+  /** The stable id, what `addTrack` takes (`InstrumentId` of the engine's types). */
+  id: string;
+  /**
+   * The family's id (`InstrumentFamilyId` of the engine's types): the 16 of General MIDI,
+   * and "drums".
+   */
+  family: string;
+  /** The General MIDI program, 0 to 127 (0 for the drum kit). */
+  program: number;
+  /**
+   * Whether the Taktloft DI plays a track of it (guitars and basses): its sound choice is
+   * then "guitar" first.
+   */
+  di: boolean;
+  /**
+   * The built-in amp's preset a new track of it starts with (the one `amp::preset_for`
+   * picks for the program); null: no amp (acoustic and nylon guitars, acoustic bass, and
+   * everything the DI doesn't play).
+   */
+  amp: AmpPreset | null;
+};

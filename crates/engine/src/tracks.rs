@@ -1,11 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The presets for a new track (the inspector's "add track"; the engine knows no names: the
-//! UI words the track), and a track's staff setup: single or grand staff (issue #141).
+//! A new track from the instrument catalogue (`model::instruments`, #483), and a track's staff
+//! setup: single or grand staff (issue #141).
 
 use document::{NewStaff, NewTrack, Op, VoiceRef};
-use model::{Bar, Beat, Clef, Instrument, InstrumentKind, NotePitch, Score, Track, Voice};
+use model::{Bar, Beat, Clef, InstrumentKind, NotePitch, Score, Track, Voice};
 
 use crate::Error;
 use crate::edit::Problem;
@@ -20,81 +20,46 @@ const COLORS: [[u8; 3]; 6] = [
     [0xc2, 0x4d, 0x4d],
 ];
 
-/// E2 A2 D3 G3 B3 E4.
-const GUITAR: [u8; 6] = [40, 45, 50, 55, 59, 64];
-/// E1 A1 D2 G2.
-const BASS: [u8; 4] = [28, 33, 38, 43];
+/// The ids the five presets of the first Add Track dropdown stand for. Anything that still
+/// sends one of these words (scripts, older clients) gets the instrument it always did.
+const PRESET_ALIASES: [(&str, &str); 5] = [
+    ("electricGuitar", "clean-guitar"),
+    ("acousticGuitar", "steel-guitar"),
+    ("bass", "finger-bass"),
+    ("drums", model::instruments::DRUM_KIT),
+    ("piano", "acoustic-grand-piano"),
+];
 
-fn instrument(kind: InstrumentKind, gp_type: &str, program: u8) -> Instrument {
-    Instrument {
-        kind,
-        gp_type: gp_type.to_string(),
-        midi_program: program,
-        midi_bank: 0,
-        drum_pieces: Vec::new(),
-        pickup: None,
-        gp_sound: model::GpSound::default(),
-    }
+/// The catalogue entry for `id`: an id of `model::instruments`, or one of the old preset words
+/// ([`PRESET_ALIASES`]).
+pub fn instrument_entry(id: &str) -> Result<model::instruments::Entry, Error> {
+    let id = PRESET_ALIASES
+        .iter()
+        .find_map(|&(word, alias)| (word == id).then_some(alias))
+        .unwrap_or(id);
+    model::instruments::find(id)
+        .ok_or_else(|| Error::Request(format!("not an instrument of the catalogue: {id}")))
 }
 
-/// A new track of a preset: "electricGuitar", "acousticGuitar", "bass", "drums" or "piano".
-/// `index` (the number of tracks so far) picks its colour.
-pub fn new_track(preset: &str, name: String, index: usize) -> Result<NewTrack, Error> {
-    let strings = |tuning: &[u8]| NewStaff {
-        tuning: tuning.to_vec(),
-        capo_fret: 0,
-        clef: Clef::Treble,
-    };
-    let (instrument, staves) = match preset {
-        "electricGuitar" => (
-            instrument(InstrumentKind::Fretted, "electricGuitar", 27),
-            vec![strings(&GUITAR)],
-        ),
-        "acousticGuitar" => (
-            instrument(InstrumentKind::Fretted, "acousticGuitar", 25),
-            vec![strings(&GUITAR)],
-        ),
-        "bass" => (
-            instrument(InstrumentKind::Fretted, "electricBass", 33),
-            vec![NewStaff {
-                clef: Clef::Bass,
-                ..strings(&BASS)
-            }],
-        ),
-        "drums" => {
-            let mut drums = instrument(InstrumentKind::Drums, "drumKit", 0);
-            drums.drum_pieces = model::drums::gm_kit();
-            (
-                drums,
-                vec![NewStaff {
-                    tuning: Vec::new(),
-                    capo_fret: 0,
-                    clef: Clef::Neutral,
-                }],
-            )
-        }
-        "piano" => (
-            instrument(InstrumentKind::Pitched, "piano", 0),
-            vec![
-                NewStaff {
-                    tuning: Vec::new(),
-                    capo_fret: 0,
-                    clef: Clef::Treble,
-                },
-                NewStaff {
-                    tuning: Vec::new(),
-                    capo_fret: 0,
-                    clef: Clef::Bass,
-                },
-            ],
-        ),
-        other => return Err(Error::Request(format!("not a track preset: {other}"))),
-    };
+/// A new track of the catalogue entry `instrument` (an id, see [`instrument_entry`]). `index`
+/// (the number of tracks so far) picks its colour; the engine knows no names: the UI words
+/// the track.
+pub fn new_track(instrument: &str, name: String, index: usize) -> Result<NewTrack, Error> {
+    let entry = instrument_entry(instrument)?;
+    let staves = entry
+        .staves()
+        .iter()
+        .map(|staff| NewStaff {
+            tuning: staff.tuning.to_vec(),
+            capo_fret: 0,
+            clef: staff.clef,
+        })
+        .collect();
     Ok(NewTrack {
         short_name: name.chars().take(4).collect(),
         name,
         color: COLORS[index % COLORS.len()],
-        instrument,
+        instrument: entry.instrument(),
         staves,
     })
 }

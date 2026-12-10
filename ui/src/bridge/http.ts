@@ -33,6 +33,7 @@ import {
   exportParams,
   type InsertAction,
   type InsertState,
+  type InstrumentEntry,
   type MixChange,
   type MixState,
   type PlaybackStatus,
@@ -396,6 +397,11 @@ export class HttpTransport implements Transport {
     const info = (await response.json()) as EditorInfo;
     this.nativeExtension = info.nativeExtension;
     return info;
+  }
+  async instruments(): Promise<InstrumentEntry[]> {
+    const response = await fetch("api/instruments");
+    if (!response.ok) throw new Error(`api/instruments: ${response.status}`);
+    return (await response.json()) as InstrumentEntry[];
   }
   /** POSTs JSON; a refusal (422) becomes a `ProblemError`. */
   private async post(path: string, body?: unknown): Promise<Response> {
