@@ -15,6 +15,7 @@ publish = false
 [workspace.dependencies]
 # Our crates
 timing = { path = "crates/timing" }
+technique = { path = "crates/technique" }
 model = { path = "crates/model" }
 io-gp = { path = "crates/io-gp" }
 io-native = { path = "crates/io-native" }

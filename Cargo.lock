@@ -4290,6 +4290,7 @@ version = "0.0.0"
 dependencies = [
  "io-gp",
  "model",
+ "technique",
  "timing",
 ]
 
@@ -5998,6 +5999,13 @@ dependencies = [
  "dunce",
  "embed-resource",
  "toml 1.2.1+spec-1.1.0",
+]
+
+[[package]]
+name = "technique"
+version = "0.0.0"
+dependencies = [
+ "timing",
 ]
 
 [[package]]

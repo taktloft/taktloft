@@ -1,0 +1,21 @@
+# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+[package]
+name = "technique"
+description = "Pure helpers of guitar techniques: trill and tremolo slices, note curves, harmonic partials"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+
+[dependencies]
+timing.workspace = true
+
+[lints]
+workspace = true
+
+# Architecture layer (ADR 0009); the rules are in the workspace Cargo.toml.
+[package.metadata.taktloft]
+layer = "foundation"
