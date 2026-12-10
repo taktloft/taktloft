@@ -576,16 +576,20 @@ fn drum_pieces(staff: &mut ClipStaff, options: &PasteOptions, drop_empty: bool) 
 // ---- Repeat and fill ------------------------------------------------------------------------
 
 /// How long the fill is, in whole notes from `t0`: to the end of the `bars`-th bar from the
-/// cursor's bar (shorter if the song ends first). `None` without a fill.
+/// cursor's bar; bars past the song's end count in its last bar's meter, as the paste appends
+/// them (#469). `None` without a fill.
 fn fill_window(score: &Score, cursor: &CursorRef, t0: Rational, bars: u16) -> Option<Rational> {
     if bars == 0 {
         return None;
     }
     let here = locate(score, cursor.staff, cursor.bar)?;
     let timeline = score.staff_timeline(here.staff);
-    let last = timeline
-        .get((here.index + usize::from(bars.min(MAX_REPEAT)) - 1).min(timeline.len() - 1))?;
-    Some(last.start + last.time_signature.bar_length() - t0)
+    let want = here.index + usize::from(bars.min(MAX_REPEAT));
+    let end = timeline.last()?;
+    let bar = timeline.get(want - 1).unwrap_or(end);
+    let missing = Rational::integer(want.saturating_sub(timeline.len()) as i64);
+    let length = |b: &model::TimelineBar| b.time_signature.bar_length();
+    Some(bar.start + length(bar) + length(end) * missing - t0)
 }
 
 /// The clip laid out `repeat` times one after the other, or over `window` (a fill). A clip of

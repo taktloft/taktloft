@@ -14,6 +14,11 @@ description: Changes in each version of Taktloft.
   One undo takes the bar away. <kbd>←</kbd> at the start of the song never adds a bar
   ([Move the cursor](/how-to/enter-tab/#move-the-cursor)).
 
+- **Pasting near the end of the song adds the bars it needs.** A copy that is longer than the
+  song is from the cursor on no longer gets cut off: the missing bars are added at the end and
+  filled with the rest, in one undo step
+  ([Copy, cut and paste](/how-to/copy-and-paste/#copy-cut-and-paste)).
+
 - **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
   on a note turns the beat into a rest, and a second press removes the beat, as
   <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes
