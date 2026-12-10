@@ -123,3 +123,128 @@ fn copying_single_notes_keeps_the_rhythm_and_only_those_notes() {
     );
     assert_eq!(voice.iter().map(|(_, b)| b.notes.len()).sum::<usize>(), 1);
 }
+
+/// Bar 0 of track 0: the index of the first beat that holds exactly one note, and its string.
+fn single_note_beat(engine: &Engine) -> (usize, u8) {
+    beats(engine, 0, 0, 0)
+        .iter()
+        .enumerate()
+        .find_map(|(i, b)| match b.notes.as_slice() {
+            [n] => match n.pitch {
+                NotePitch::Fretted { string, .. } => Some((i, string)),
+                _ => None,
+            },
+            _ => None,
+        })
+        .expect("a beat with one note")
+}
+
+/// Del on a note turns the beat into a rest, a second Del deletes the beat; each is one undo step.
+#[test]
+fn del_on_a_rest_deletes_the_beat() {
+    let mut engine = engine();
+    let (index, string) = single_note_beat(&engine);
+    let on = cursor(&engine, 0, 0, 0, Some(index), string);
+    let del = EditCommand::new(EditCode::RemoveNote, on);
+    let count = beats(&engine, 0, 0, 0).len();
+    let with_note = score(&engine).clone();
+
+    run(&mut engine, &del);
+    assert_eq!(beats(&engine, 0, 0, 0).len(), count, "the beat stays");
+    assert!(beats(&engine, 0, 0, 0)[index].is_rest(), "as a rest");
+    let as_rest = score(&engine).clone();
+
+    let next = beats(&engine, 0, 0, 0).get(index + 1).map(|b| b.id);
+    let outcome = run(&mut engine, &del);
+    assert_eq!(beats(&engine, 0, 0, 0).len(), count - 1, "the beat is gone");
+    assert!(
+        beats(&engine, 0, 0, 0)
+            .iter()
+            .all(|b| Some(b.id) != on.beat)
+    );
+    assert_eq!(
+        outcome.cursor.unwrap().beat,
+        next,
+        "the cursor lands on the next beat, as after Shift+Del"
+    );
+
+    let undo = EditCommand::new(EditCode::Undo, on);
+    run(&mut engine, &undo);
+    assert_eq!(score(&engine), &as_rest, "one undo brings the rest back");
+    run(&mut engine, &undo);
+    assert_eq!(score(&engine), &with_note, "one more brings the note back");
+}
+
+/// The last beat of a bar: the cursor lands on the end slot, like after Shift+Del.
+#[test]
+fn del_on_the_last_rest_of_a_bar_leaves_the_cursor_on_the_end_slot() {
+    let mut engine = engine();
+    let last = beats(&engine, 0, 0, 0).len() - 1;
+    let on = cursor(&engine, 0, 0, 0, Some(last), 0);
+    run(&mut engine, &EditCommand::new(EditCode::ToggleRest, on));
+    assert!(beats(&engine, 0, 0, 0)[last].is_rest());
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::RemoveNote, on));
+    assert_eq!(beats(&engine, 0, 0, 0).len(), last);
+    assert_eq!(outcome.cursor.unwrap().beat, None);
+}
+
+/// On a chord Del removes only the note on the cursor's string; a string without a note, while
+/// other strings have one, is still a note beat and nothing happens.
+#[test]
+fn del_on_a_beat_with_notes_never_deletes_the_beat() {
+    let mut engine = engine();
+    // The chord of guitar 1, bar 0, beat 0: strings 0, 1 and 2.
+    let count = beats(&engine, 0, 0, 0).len();
+    for string in [0, 1, 2] {
+        let on = cursor(&engine, 0, 0, 0, Some(0), string);
+        run(&mut engine, &EditCommand::new(EditCode::RemoveNote, on));
+        assert_eq!(beats(&engine, 0, 0, 0).len(), count);
+    }
+    assert!(beats(&engine, 0, 0, 0)[0].is_rest(), "the last note went");
+
+    let mut engine = self::engine();
+    let chord = score(&engine).clone();
+    let empty = cursor(&engine, 0, 0, 0, Some(0), 5);
+    run(&mut engine, &EditCommand::new(EditCode::RemoveNote, empty));
+    assert_eq!(score(&engine), &chord, "no note on that string: nothing");
+    assert!(!engine.document().can_undo(), "and no undo step");
+}
+
+/// With a selection Del clears the selection's notes and never deletes a beat, rest or not.
+#[test]
+fn del_on_a_rest_with_a_selection_keeps_the_beat() {
+    let mut engine = engine();
+    let on = cursor(&engine, 0, 0, 0, Some(0), 0);
+    run(&mut engine, &EditCommand::new(EditCode::ToggleRest, on));
+    let rest = beats(&engine, 0, 0, 0)[0].id;
+    let before = score(&engine).clone();
+    let mut del = EditCommand::new(EditCode::RemoveNote, on);
+    del.selection = Some(Selection {
+        start_beat: Some(rest),
+        end_beat: Some(rest),
+        whole_bars: false,
+        ..selection(&engine, &[0], 0, 0, 1)
+    });
+    run(&mut engine, &del);
+    assert_eq!(score(&engine), &before, "the selected rest stays");
+}
+
+/// Drums: Del takes the pieces one by one (the cursor row counts from the top); a beat without
+/// pieces is a rest, and the next Del deletes it.
+#[test]
+fn del_on_a_drum_rest_deletes_the_beat() {
+    let mut engine = engine();
+    let count = beats(&engine, 3, 0, 0).len();
+    let pieces = beats(&engine, 3, 0, 0)[1].notes.len();
+    assert!(pieces > 0);
+    let on = cursor(&engine, 3, 0, 0, Some(1), 0);
+    let del = EditCommand::new(EditCode::RemoveNote, on);
+    for left in (0..pieces).rev() {
+        run(&mut engine, &del);
+        assert_eq!(beats(&engine, 3, 0, 0).len(), count);
+        assert_eq!(beats(&engine, 3, 0, 0)[1].notes.len(), left);
+    }
+    assert!(beats(&engine, 3, 0, 0)[1].is_rest());
+    run(&mut engine, &del);
+    assert_eq!(beats(&engine, 3, 0, 0).len(), count - 1);
+}

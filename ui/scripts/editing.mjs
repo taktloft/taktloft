@@ -154,6 +154,36 @@ await key("Control+1");
 await key("Control+z");
 await key("Control+z");
 
+// ---- Delete on a rest deletes the beat (#468) ----------------------------------------------------
+// A note, Delete: a rest; Delete again: the beat is gone. Backspace shares the binding. Each is one
+// undo step.
+for (const del of ["Delete", "Backspace"]) {
+  await page.waitForTimeout(700);
+  await key("End");
+  const before = (await beats(0)).length;
+  await page.keyboard.press("9");
+  await settle();
+  list = await beats(0);
+  check(`${del}: typing 9 at the end slot adds a note beat`, list?.length === before + 1 && list.at(-1).notes[0]?.fret === 9, list);
+  await page.waitForTimeout(700);
+  await key(del);
+  list = await beats(0);
+  check(`${del} on a note makes the beat a rest`, list?.length === before + 1 && list.at(-1).rest === true, list);
+  await key(del);
+  list = await beats(0);
+  check(`${del} on the rest deletes the beat`, list?.length === before, list);
+  c = await cursor();
+  check(`${del}: the cursor is on the end slot, as after Shift+Delete`, c?.endSlot === true, c);
+  await key("Control+z");
+  list = await beats(0);
+  check(`${del}: one undo brings the rest back`, list?.length === before + 1 && list.at(-1).rest === true, list);
+  await key("Control+z");
+  list = await beats(0);
+  check(`${del}: one more brings the note back`, list?.length === before + 1 && list.at(-1).notes[0]?.fret === 9, list);
+  await key("Control+z");
+  check(`${del}: and one more removes the typed beat`, (await beats(0))?.length === before);
+}
+
 // ---- Selection, copy and paste --------------------------------------------------------------------
 const start = await where(0, 0, first.string);
 await page.mouse.click(...(await at(start.x, start.y)));

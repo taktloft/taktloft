@@ -44,7 +44,9 @@ Type a digit to set the fret of the note on the cursor's string, or to add a not
 the end slot the digit adds a new beat. Two digits typed within about half a second make a
 two-digit fret (<kbd>1</kbd> <kbd>2</kbd> is fret 12); frets go up to 30. A fret the
 instrument can't play (the string doesn't exist) is refused with a message.
-<kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the note, or the notes of the selection.
+<kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the note on the cursor's string, or the notes
+of the selection. On a [rest](#rests-and-ties) it deletes the beat, so pressing it twice on a
+note first makes a rest and then removes the beat.
 
 The new beat gets the note value of the one before it, so a run of eighth notes needs the
 value only once. On a drum staff, the digits are the General MIDI drum number; see
@@ -71,7 +73,12 @@ the ghost rest, and the cursor goes on to the next end slot; on a beat, <kbd>Ent
 nothing. <kbd>T</kbd> ties the note to the one before it on the
 same string; on an empty string it copies that note and ties it. <kbd>Insert</kbd> inserts a
 rest before the cursor and <kbd>Shift</kbd>+<kbd>Delete</kbd> deletes the beat and closes the
-gap.
+gap. <kbd>Delete</kbd> or <kbd>Backspace</kbd> on a rest does the same, and the cursor lands in
+the same place, on the next beat. Only a beat without any note counts: on a chord,
+<kbd>Delete</kbd> removes just the note on the cursor's string, and on a string without a
+note it does nothing. With a selection, <kbd>Delete</kbd> clears the selected notes and keeps the
+beats. On a drum staff the same holds: <kbd>Delete</kbd> removes the piece on the cursor's row,
+and once a beat has no piece left, the next <kbd>Delete</kbd> deletes the beat.
 
 ## Voices
 

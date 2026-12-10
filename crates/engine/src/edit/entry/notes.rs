@@ -118,7 +118,8 @@ pub(super) fn set_fret(
 }
 
 /// Removes the note on the cursor's string, or the selected notes; `ClearSelection` turns
-/// the selected beats into rests.
+/// the selected beats into rests. With no selection, on a rest (a beat without notes) it
+/// deletes the beat instead (`delete_beats`).
 pub(super) fn remove(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
     let cursor = command.cursor;
     let score = doc.score();
@@ -173,6 +174,10 @@ pub(super) fn remove(doc: &mut Document, command: &EditCommand) -> Result<Outcom
             note: note.id,
         };
         doc.apply(Op::RemoveNote { note })?;
+    } else if beat.is_rest() {
+        // A rest has no note to remove: Del deletes the beat, like Shift+Del (#468). A beat
+        // with notes on other strings is no rest, and nothing happens.
+        return delete_beats(doc, command);
     }
     Ok(Outcome::at(cursor))
 }
