@@ -239,6 +239,7 @@ pub(crate) fn prepare(
         staves,
         pieces: Vec::new(),
         text: String::new(),
+        whole_tracks: source.whole_tracks,
     };
     let window = fill_window(score, cursor, t0, options.fill_bars);
     clip = expand(clip, options, window);

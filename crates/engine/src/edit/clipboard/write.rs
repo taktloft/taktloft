@@ -48,6 +48,20 @@ pub(crate) fn paste(
     let mode = command.a;
     let options = command.paste.clone().unwrap_or_default();
     let mut outcome = Outcome::default();
+    // A clip of whole tracks goes onto the score's staves in their order, the hidden tracks'
+    // too; any other onto the staves the UI shows.
+    let every_staff: Vec<Id>;
+    let staff_order = if source.whole_tracks {
+        every_staff = doc
+            .score()
+            .tracks
+            .iter()
+            .flat_map(|track| track.staves.iter().map(|staff| staff.id))
+            .collect();
+        &every_staff[..]
+    } else {
+        staff_order
+    };
     // The staves the clip's staves go to: the chosen ones (the clip's only staff into each;
     // with several, the n-th into the n-th), else from the cursor's staff on.
     let first = staff_order
@@ -199,7 +213,12 @@ pub(crate) fn paste(
         }
     }
     let voice = cursor.voice;
-    outcome.selection = selection_for(score, &staves, voice, voices.max(1), start, end, whole_bars);
+    // What a clip of whole tracks pasted is whole tracks again: copying it takes them all.
+    outcome.selection = selection_for(score, &staves, voice, voices.max(1), start, end, whole_bars)
+        .map(|selection| Selection {
+            whole_tracks: source.whole_tracks,
+            ..selection
+        });
     outcome.cursor = outcome
         .selection
         .as_ref()
@@ -310,6 +329,7 @@ fn selection_for(
         pieces: None,
         notes: None,
         whole_bars,
+        whole_tracks: false,
     })
 }
 

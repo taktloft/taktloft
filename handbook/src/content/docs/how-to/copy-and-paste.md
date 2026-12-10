@@ -46,10 +46,19 @@ paste and the new bars in one step.
 <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> copies the bars of the selection on **all
 tracks** of the song, however many tracks the selection covers: select one bar on one track
 (a double-click on a beat does) and you get that bar of the whole band. Without a selection it
-copies the cursor's bar on all tracks. Tracks you have hidden are not copied. A selection that
-starts or ends inside a bar counts as its whole bars. <kbd>Ctrl</kbd>+<kbd>X</kbd> and the
-paste keys work as before: <kbd>Ctrl</kbd>+<kbd>V</kbd> puts the first track on the cursor's
-staff and the others below it.
+copies the cursor's bar on all tracks. **Hidden tracks are copied too**, and
+<kbd>Ctrl</kbd>+<kbd>V</kbd> pastes them even though you don't see them: the first track goes on
+the cursor's track and the others on the tracks after it, in the order of the song, shown or
+hidden. A selection that starts or ends inside a bar counts as its whole bars.
+
+The same goes for a selection you drag over several tracks in the
+[track overview](/getting-started/panels/#the-track-overview): <kbd>Ctrl</kbd>+<kbd>C</kbd> and
+<kbd>Ctrl</kbd>+<kbd>X</kbd> take every track from the first to the last you dragged over, the
+hidden ones in between included (the overview highlights all of them, the score the ones it
+shows), and <kbd>Ctrl</kbd>+<kbd>V</kbd> pastes them all, track for track. After such a paste the
+pasted bars are selected on all those tracks, so you can copy them on at once. A selection you
+make in the score itself, with the keys or the mouse, copies the staves it shows, and a paste
+of it goes onto the staves you see below the cursor.
 
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
 a text. Pasting back into Taktloft uses the exact copy. If you have copied something else

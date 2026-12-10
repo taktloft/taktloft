@@ -30,7 +30,8 @@
 //!
 //! Selection (also in updates and in `copy`): `id start bar, id start beat (FF = bar start),
 //! id end bar, id end beat (FF = bar end; inclusive), u8 voices mask, u8 flags (1 = whole
-//! bars), u16 staff count, u16 piece count (0 = all), u16 note count (0 = all), staff count ×
+//! bars, 2 = whole tracks: the staves are all staves of a range of tracks, hidden ones too, and
+//! a clip copied from them pastes track for track), u16 staff count, u16 piece count (0 = all), u16 note count (0 = all), staff count ×
 //! id, piece count × u16, note count × id, zero padding to a multiple of four`. With notes, only
 //! those notes are selected (a selection of single notes, issue #104): note commands change only
 //! them, beat commands the beats that hold them.
@@ -213,6 +214,10 @@ pub struct Selection {
     /// on the beats that hold one of them.
     pub notes: Option<Vec<Id>>,
     pub whole_bars: bool,
+    /// `staves` are every staff of a range of tracks, chosen as whole tracks (copy all
+    /// tracks, a selection in the track overview), hidden tracks included. A clip copied from
+    /// it pastes track for track ([`Clip::whole_tracks`]).
+    pub whole_tracks: bool,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -462,7 +467,7 @@ pub fn encode_selection(selection: &Selection, out: &mut Vec<u8>) {
     put_id(out, Some(selection.end_bar));
     put_id(out, selection.end_beat);
     out.push(selection.voices);
-    out.push(u8::from(selection.whole_bars));
+    out.push(u8::from(selection.whole_bars) | (u8::from(selection.whole_tracks) << 1));
     out.extend_from_slice(&(selection.staves.len() as u16).to_le_bytes());
     let pieces = selection.pieces.as_deref().unwrap_or(&[]);
     out.extend_from_slice(&(pieces.len() as u16).to_le_bytes());
@@ -518,6 +523,7 @@ fn read_selection(r: &mut Reader) -> Option<Selection> {
         pieces: (piece_count > 0).then_some(pieces),
         notes: (note_count > 0).then_some(notes),
         whole_bars: flags & 1 != 0,
+        whole_tracks: flags & 2 != 0,
     })
 }
 

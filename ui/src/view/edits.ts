@@ -72,12 +72,14 @@ export abstract class ViewEdits extends ViewDraw {
       c?: number;
       flags?: number;
       selection?: boolean;
+      /** With `selection`: all staves of a selection of whole tracks, hidden ones too. */
+      wholeTracks?: boolean;
       text?: string;
       paste?: PasteOptions;
     } = {},
   ): Promise<void> {
     // The selection is the one at the time of the call: the caller may clear it at once.
-    const selection = options.selection ? this.selectionRef() : null;
+    const selection = options.selection ? this.selectionRef(options.wholeTracks) : null;
     return this.enqueue(() => {
       const cursor = this.cursorRef();
       if (!cursor) return null;

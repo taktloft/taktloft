@@ -223,7 +223,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   }
 
   async function copyNow(allTracks: boolean): Promise<boolean> {
-    const ref = allTracks ? view.allTracksRef() : view.selectionRef();
+    const ref = allTracks ? view.allTracksRef() : view.selectionRef(true);
     if (!ref) {
       hooks.showMessage(m.problemNothingSelected());
       return false;
@@ -372,7 +372,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         break;
       case "cut":
         void copy().then((ok) => {
-          if (ok) void view.edit(EditCode.ClearSelection, time, { selection: true });
+          if (ok) void view.edit(EditCode.ClearSelection, time, { selection: true, wholeTracks: true });
         });
         break;
       case "paste":

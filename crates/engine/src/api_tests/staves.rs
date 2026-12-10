@@ -506,6 +506,7 @@ fn moving_to_the_other_staff_needs_room_and_a_staff_there() {
         pieces: None,
         notes: None,
         whole_bars: true,
+        whole_tracks: false,
     });
     let outcome = engine.edit_v2_outcome(&command).unwrap().1;
     assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);

@@ -49,6 +49,11 @@ pub struct Clip {
     pub pieces: Vec<(u16, String)>,
     /// The ASCII tab sent to the system clipboard.
     pub text: String,
+    /// Copied as whole tracks ([`Selection::whole_tracks`]): a paste puts its staves on the
+    /// score's staves one after the other from the cursor's staff, hidden tracks too, so each
+    /// track lands on a track. Any other clip goes onto the staves the UI shows. Only for a
+    /// clip copied in this window (the text form doesn't carry it).
+    pub whole_tracks: bool,
 }
 
 /// Which lane a clip's automation points belong to.
@@ -197,6 +202,7 @@ pub(crate) fn copy(score: &Score, selection: &Selection) -> Result<Clip, Problem
         staves,
         pieces: Vec::new(),
         text: String::new(),
+        whole_tracks: selection.whole_tracks,
     };
     if clip.whole_bars && start != resolved.start {
         // Rounded outwards to whole bars: the onsets move with the start.

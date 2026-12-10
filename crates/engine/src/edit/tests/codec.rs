@@ -146,7 +146,10 @@ fn a_v2_update_carries_the_cursor_and_the_dirty_mark() {
     let at = cursor(&engine, 0, 3, 0, Some(1), 0);
     let (message, outcome) = engine.edit_v2_outcome(&fret_command(at, 7)).unwrap();
     let flags = u32::from_le_bytes(message[8..12].try_into().unwrap());
-    assert_eq!(u32::from_le_bytes(message[4..8].try_into().unwrap()), 4);
+    assert_eq!(
+        u32::from_le_bytes(message[4..8].try_into().unwrap()),
+        crate::protocol::VERSION
+    );
     assert_eq!(flags & FLAG_CURSOR, FLAG_CURSOR);
     assert_eq!(flags & FLAG_DIRTY, FLAG_DIRTY);
     assert_eq!(flags & (FLAG_PROBLEM | FLAG_SELECTION), 0);

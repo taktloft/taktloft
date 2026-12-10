@@ -4,7 +4,8 @@
 // Selecting with the mouse (issue #104): a drag that starts on a note selects (the note stays),
 // the rubber band covers the whole height of the staves it selects, Alt+drag selects only the
 // notes inside the rectangle, and a note effect (P) then changes only those notes. A double-click
-// on a beat selects its bar on its track, and Ctrl+Shift+C copies the bars on all tracks (#471).
+// on a beat selects its bar on its track, and Ctrl+Shift+C copies the bars on all tracks, hidden
+// ones too, as does Ctrl+C on a selection dragged in the track overview (#471).
 // Needs `tools/devserver` with the demo song.
 //
 //   node scripts/selection.mjs [URL]
@@ -385,6 +386,80 @@ const expectedTwo = [...sourceBar, ...(await barContent(src + 1))];
 check("all four tracks of both bars come back", JSON.stringify(pastedTwo) === JSON.stringify(expectedTwo), { pastedTwo, expectedTwo });
 await page.keyboard.press("Control+z");
 await settle();
+await page.keyboard.press("Control+z");
+await settle();
+await page.keyboard.press("Escape");
+
+// ---- Hidden tracks are copied, cut and pasted too (#471) ----------------------------------------
+const hide = async (tracks) => {
+  await page.evaluate((list) => window.taktloft.view.showTracks(list), tracks);
+  await settle();
+  await page.waitForFunction(([a, b]) => window.taktloft.view.columns.has(a) && window.taktloft.view.columns.has(b), [src, dst + 1], { timeout: 10000 });
+  await settle();
+};
+const dragOverview = (bar, first, last) => page.evaluate(([bar, first, last]) => window.taktloft.editorApi.selectTrackBars(bar, bar, first, last), [bar, first, last]);
+// The target bar starts empty on every track, so that a paste shows on each.
+await page.evaluate(([a, b]) => window.taktloft.view.selectTrackBars(a, b, 0, 3), [dst, dst + 1]);
+await page.keyboard.press("Delete");
+await settle();
+
+// A drag in the track overview over tracks 0 to 3, with only the first two shown: Ctrl+C takes all
+// four, Ctrl+V puts them on all four, shown or not.
+await hide([0, 1]);
+await dragOverview(src, 0, 3);
+let picked = await page.evaluate(() => ({ staves: window.taktloft.view.selection?.staves, tracks: window.taktloft.view.selectedTrackBars()?.tracks }));
+check(
+  "the overview drag highlights the two shown staves, and counts all four tracks",
+  picked.staves?.join() === "0,1" && picked.tracks?.join() === "0,3",
+  picked,
+);
+// The selection names the tracks' staves by ID, so a new layout (here the bass shown as well)
+// keeps it whole.
+await hide([0, 1, 2]);
+picked = await page.evaluate(() => ({ staves: window.taktloft.view.selection?.staves, tracks: window.taktloft.view.selectedTrackBars()?.tracks }));
+check("after the bass is shown too, the selection still covers all four tracks", picked.tracks?.join() === "0,3", picked);
+await page.keyboard.press("Control+c");
+await page.waitForTimeout(400);
+await pasteAt(dst);
+await hide(null);
+pasted = await barContent(dst);
+check("Ctrl+C on an overview selection copies the hidden tracks too, Ctrl+V pastes them", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
+await page.keyboard.press("Control+z");
+await settle();
+check("one undo takes the paste back on all four", JSON.stringify(await barContent(dst)) === JSON.stringify(targetBar));
+
+// Ctrl+Shift+C with only the first track shown.
+await hide([0]);
+await dblclickBeat(src, 0);
+await page.keyboard.press("Control+Shift+C");
+await page.waitForTimeout(400);
+await pasteAt(dst);
+await hide(null);
+pasted = await barContent(dst);
+check("Ctrl+Shift+C copies the hidden tracks, Ctrl+V pastes them", JSON.stringify(pasted) === JSON.stringify(sourceBar), { pasted, sourceBar });
+await page.keyboard.press("Control+z");
+await settle();
+
+// Ctrl+X on an overview selection cuts the hidden tracks too.
+const cutBar = src + 1;
+const cutContent = await barContent(cutBar);
+await hide([0, 1]);
+await dragOverview(cutBar, 0, 3);
+await page.keyboard.press("Control+x");
+await page.waitForTimeout(500);
+await settle();
+await hide(null);
+const afterCut = await barContent(cutBar);
+check("Ctrl+X clears all four tracks of the bar, the hidden ones too", afterCut.every((text) => !text.includes(":")), afterCut);
+await hide([0, 1]);
+await pasteAt(dst);
+await hide(null);
+pasted = await barContent(dst);
+check("and what it cut pastes onto all four tracks", JSON.stringify(pasted) === JSON.stringify(cutContent), { pasted, cutContent });
+await page.keyboard.press("Control+z");
+await page.keyboard.press("Control+z");
+await settle();
+check("two undos bring the cut bar back", JSON.stringify(await barContent(cutBar)) === JSON.stringify(cutContent));
 await page.keyboard.press("Control+z");
 await settle();
 await page.keyboard.press("Escape");
