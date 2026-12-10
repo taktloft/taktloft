@@ -159,16 +159,6 @@ from = "guitar"
 to = "playback"
 why = "the guitar engine performs the score: tempo map, bar feel, repeats, harmonics"
 
-[[workspace.metadata.taktloft.exception]]
-from = "workspace"
-to = "document"
-why = "temporary: workspace goes through engine (#414)"
-
-[[workspace.metadata.taktloft.exception]]
-from = "workspace"
-to = "io-native"
-why = "temporary: workspace goes through engine (#414)"
-
 [workspace.lints.rust]
 # Plan §8: `unsafe` only in the plugin and audio-device crates, which allow it themselves.
 unsafe_code = "deny"

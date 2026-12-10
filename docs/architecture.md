@@ -55,7 +55,7 @@ Every crate with the crates of ours that it uses. † marks a named exception to
 
 | Crate | What it is | Uses |
 |---|---|---|
-| [`workspace`](../crates/workspace) | The open song of a window: save, open, the autosave journal on its own thread, and session restore (ADR 0007) | `document`†, `downloads`, `engine`, `io-native`†, `model`, `player` |
+| [`workspace`](../crates/workspace) | The open song of a window: save, open, the autosave journal on its own thread, and session restore (ADR 0007) | `downloads`, `engine`, `model`, `player` |
 
 ### core
 
@@ -102,8 +102,6 @@ Every crate with the crates of ours that it uses. † marks a named exception to
 ### Exceptions
 
 - `guitar` → `playback`: the guitar engine performs the score: tempo map, bar feel, repeats, harmonics
-- `workspace` → `document`: temporary: workspace goes through engine (#414)
-- `workspace` → `io-native`: temporary: workspace goes through engine (#414)
 
 ## UI folders
 

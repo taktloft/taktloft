@@ -44,7 +44,7 @@ fn type_fret(engine: &mut Engine, fret: u8) {
 
 fn a_mixer(score: &model::Score) -> (Mixer, Vec<(model::BlobHash, Vec<u8>)>) {
     let state = vec![5u8, 6, 7, 8];
-    let hash = io_native::hash_blob(&state);
+    let hash = native::hash_blob(&state);
     let track = score.tracks[0].id;
     let mixer = Mixer {
         channels: vec![
@@ -179,19 +179,7 @@ fn a_guitar_pro_import_is_never_overwritten() {
 #[test]
 fn a_newer_file_is_refused_with_a_clear_error() {
     let mut ws = Workspace::demo(None);
-    let snapshot = {
-        let mut doc = Document::open(&ws.engine.document().snapshot().unwrap()).unwrap();
-        doc.write_format_level_for_tests(document::FORMAT_LEVEL + 1)
-            .unwrap();
-        doc.snapshot().unwrap()
-    };
-    let bytes = io_native::write(&io_native::NativeOut {
-        title: "x",
-        level: document::FORMAT_LEVEL,
-        snapshot: &snapshot,
-        ..Default::default()
-    })
-    .unwrap();
+    let bytes = ws.engine.newer_format_file_for_tests();
     let error = Workspace::open(&bytes, Path::new("x.tlft"), None)
         .err()
         .unwrap();
