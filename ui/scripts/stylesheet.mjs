@@ -10,11 +10,10 @@
 //
 //   node scripts/stylesheet.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1500, height: 950 } });
@@ -60,7 +59,10 @@ await section.locator("select").first().waitFor({ timeout: 5000 });
 
 // Dynamics: drawn where they change, set from the keyboard, hidden by the stylesheet. The
 // items of a column live on the GPU; their count stays: a drawn dynamic adds one.
-const glyphCount = () => page.evaluate(() => window.taktloft.view.columns.get(0)?.glyphCount ?? -1);
+// After an edit the first column is gone until the engine's update has drawn it again (the
+// issue's -1): wait for it, don't read it at once.
+const glyphCount = async () =>
+  (await poll(() => page.evaluate(() => window.taktloft.view.columns.get(0)?.glyphCount || 0), { timeout: 10000 })) ?? -1;
 const beatDynamic = async () => (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.beats?.dynamic;
 const plain = await glyphCount();
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
@@ -100,9 +102,7 @@ const tempoText = page.locator('[data-section="bar.fields"]').getByLabel("Tempo 
 await tempoText.waitFor({ timeout: 5000 });
 await tempoText.fill("Allegro");
 await tempoText.press("Enter");
-await page
-  .waitForFunction(async () => (await window.taktloft.editorApi.inspect())?.bar?.tempo?.text === "Allegro", null, { timeout: 5000 })
-  .catch(() => undefined);
+await poll(async () => (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.bar?.tempo?.text === "Allegro", { timeout: 5000 });
 await settle();
 const bar = (await page.evaluate(() => window.taktloft.editorApi.inspect()))?.bar;
 check("the tempo text is set at the bar", bar?.tempo?.text === "Allegro" && bar.tempoChangeHere !== null, bar?.tempo);

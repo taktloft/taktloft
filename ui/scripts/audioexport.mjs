@@ -8,11 +8,10 @@
 //
 //   node scripts/audioexport.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8328/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -23,8 +22,7 @@ function check(what, ok, detail) {
 }
 
 const errors = [];
-// The checks read English labels, whatever the system's language (#413).
-const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true, locale: "en-US" });
+const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, acceptDownloads: true });
 const page = await context.newPage();
 page.on("pageerror", (e) => errors.push(e.message));
 

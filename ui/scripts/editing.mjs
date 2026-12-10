@@ -9,11 +9,10 @@
 // Real key events and mouse input go through Chromium (Playwright), the same pipeline the
 // app's users have.
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const context = await browser.newContext({

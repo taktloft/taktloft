@@ -7,12 +7,11 @@
 //
 //   node scripts/frames.mjs [URL] [--gpu]
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const args = process.argv.slice(2);
 const url = args.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: args.includes("--gpu") ? [] : ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1600, height: 900 } });

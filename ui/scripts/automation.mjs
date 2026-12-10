@@ -10,7 +10,7 @@
 //   node scripts/automation.mjs [URL]
 
 import { readFileSync } from "node:fs";
-import { chromium } from "playwright-core";
+import { launchBrowser, playerProblem, poll } from "./browser.mjs";
 import { ease } from "../src/widgets/curve.ts";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
@@ -28,8 +28,7 @@ check(
   `the TypeScript curves agree with the model's on ${fixture.length} values`,
 );
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const context = await browser.newContext({ viewport: { width: 1400, height: 900 } });
@@ -273,34 +272,39 @@ let trackId;
 
 // ---- Play with the lanes ------------------------------------------------------------------
 
-await page.locator("#play").click();
-await page.waitForFunction(async () => (await (await fetch("api/playback")).json()).state === "playing", null, { timeout: 10000 }).catch(() => {});
-await settle(1500);
-const playing = await api("api/playback");
-check(playing.state === "playing", "the song plays with automation lanes");
-{
-  // The volume lane falls over four bars: the shown level falls while the song plays.
-  await page.evaluate(() => window.taktloft.dock.show("mixer"));
-  await settle(300);
-  const first = dbOf(await readout());
-  await page.waitForFunction(
-    ([from]) => {
-      const text = document.querySelector('.track-strip[data-track="0"] .db-readout')?.textContent ?? "";
-      const db = text.includes("∞") ? -60 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, ""));
-      return db < from - 0.5;
-    },
-    [first],
-    { timeout: 10000 },
-  ).then(
-    () => check(true, "the fader's level follows the lane while playing"),
-    () => check(false, "the fader's level follows the lane while playing"),
-  );
-  await page.evaluate(() => window.taktloft.dock.show("automation"));
-  await settle(300);
+const noPlayer = await playerProblem(url);
+if (noPlayer) console.log(`skip playing with the lanes: ${noPlayer}`);
+else {
+  await page.locator("#play").click();
+  // The count-in comes first.
+  await poll(async () => (await api("api/playback")).state === "playing", { timeout: 10000 });
+  await settle(1500);
+  const playing = await api("api/playback");
+  check(playing.state === "playing", "the song plays with automation lanes");
+  {
+    // The volume lane falls over four bars: the shown level falls while the song plays.
+    await page.evaluate(() => window.taktloft.dock.show("mixer"));
+    await settle(300);
+    const first = dbOf(await readout());
+    await page.waitForFunction(
+      ([from]) => {
+        const text = document.querySelector('.track-strip[data-track="0"] .db-readout')?.textContent ?? "";
+        const db = text.includes("∞") ? -60 : Number(text.replace("−", "-").replace(/[^0-9.+-]/g, ""));
+        return db < from - 0.5;
+      },
+      [first],
+      { timeout: 10000 },
+    ).then(
+      () => check(true, "the fader's level follows the lane while playing"),
+      () => check(false, "the fader's level follows the lane while playing"),
+    );
+    await page.evaluate(() => window.taktloft.dock.show("automation"));
+    await settle(300);
+  }
+  check((await page.locator(".au-playing").count()) === 1, "the playhead is marked in the panel");
+  await page.locator("#play").click();
+  await settle(500);
 }
-check((await page.locator(".au-playing").count()) === 1, "the playhead is marked in the panel");
-await page.locator("#play").click();
-await settle(500);
 
 // ---- Escape goes back to the score ---------------------------------------------------------
 

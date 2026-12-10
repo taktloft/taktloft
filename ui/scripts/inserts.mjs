@@ -13,12 +13,11 @@
 // With a directory, it also saves screenshots of the open list in both themes (use them only
 // with the demo song or a test fixture, never with a private corpus song).
 
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const shots = process.argv.slice(2).find((a) => !a.startsWith("http"));
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 

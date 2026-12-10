@@ -8,23 +8,25 @@
 //
 //   node scripts/tabs.mjs [PORT]
 //
-// Environment: DEVSERVER (default ../target/release/devserver), CHROMIUM.
+// Environment: DEVSERVER (default: the newer of target/release and target/debug), CHROMIUM.
 
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { devserverBinary, launchBrowser } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8437);
 const root = resolve(import.meta.dirname, "../..");
-const devserver = process.env.DEVSERVER ?? join(root, "target/release/devserver");
+const devserver = devserverBinary(root);
 const work = mkdtempSync(join(tmpdir(), "taktloft-tabs-"));
 const sessionDir = join(work, "session");
 const fixture = join(root, "crates/io-gp/tests/alphatab/gp/drum-tabs.gp");
 const url = `http://127.0.0.1:${port}/`;
 
 let server;
+// However the script ends, the devserver it started doesn't stay behind on its port.
+process.on("exit", () => server?.kill("SIGKILL"));
 function start() {
   server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/dist"), "--session-dir", sessionDir], {
     cwd: root,
@@ -55,8 +57,7 @@ function check(name, ok, detail) {
 
 start();
 await waitForServer();
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const context = await browser.newContext({ viewport: { width: 1500, height: 950 } });
@@ -119,9 +120,11 @@ async function typeInFirstBar(fret) {
   await page.keyboard.press(String(fret));
   await settle();
 }
-/** Whether the inspector shows "Demo" as the song's title (within 3 s). */
-const inspectorShowsDemo = (wanted) =>
-  page
+/** Whether the inspector shows "Demo" as the song's title (within 3 s). The title is an input
+ * on the Edit panel's Song tab; the other tabs have none, so the Song tab comes first. */
+async function inspectorShowsDemo(wanted) {
+  await page.locator('.edit-tabs [data-tab="song"]').click();
+  return page
     .waitForFunction(
       (wanted) =>
         [...(document.querySelector('.tl-panel[data-panel="inspector"]')?.querySelectorAll("input") ?? [])].some((i) => i.value === "Demo") === wanted,
@@ -130,6 +133,7 @@ const inspectorShowsDemo = (wanted) =>
     )
     .then(() => true)
     .catch(() => false);
+}
 const mixerVolume = async () => (await (await fetch(`${url}api/mixer`)).json()).tracks[0].volume;
 
 // ---- One tab at start; New song ------------------------------------------------------------------
@@ -245,8 +249,12 @@ list = await tabs();
 await inFront(list.find((t) => t.active).id);
 check("discarding closes it; the tab on its left comes to the front", (await active()).id === demo, list);
 await page.locator(`#song-tabs [data-song="${imported}"] .song-tab-close`).click();
-await page.waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 1);
-check("a clean tab in the back closes without asking", !(await page.$("#unsaved")) && (await active()).id === demo);
+// Fails while a song that was only opened already counts as changed and asks (#462).
+const closed = await page
+  .waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 1, null, { timeout: 5000 })
+  .then(() => true)
+  .catch(() => false);
+check("a clean tab in the back closes without asking", closed && !(await page.$("#unsaved")) && (await active()).id === demo);
 
 // ---- Keyboard: Ctrl+N, Ctrl+W ------------------------------------------------------------------------
 await page.keyboard.press("Control+n");

@@ -10,11 +10,10 @@
 //
 //   node scripts/transport.mjs [URL]
 
-import { chromium } from "playwright-core";
+import { launchBrowser, needPlayer } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -27,6 +26,7 @@ function check(ok, what) {
 const page = await browser.newPage({ viewport: { width: 1400, height: 900 } });
 await page.goto(demoUrl(url));
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+await needPlayer(url, browser);
 const api = async (path) => await (await page.request.get(new URL(path, url).href)).json();
 const post = (path) => page.request.post(new URL(path, url).href);
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));

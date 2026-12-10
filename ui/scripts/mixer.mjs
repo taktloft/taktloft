@@ -10,18 +10,18 @@
 //
 //   cargo build -p testplugin && node scripts/mixer.mjs [PORT]
 //
-// Environment: DEVSERVER (default ../target/release/devserver), TESTPLUGIN (default
+// Environment: DEVSERVER (default: the newer of target/release and target/debug), TESTPLUGIN (default
 // ../target/debug/libtestplugin.so), TAKTLOFT_SOUNDFONT, CHROMIUM.
 
 import { spawn } from "node:child_process";
 import { copyFileSync, mkdirSync, mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { devserverBinary, launchBrowser } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8438);
 const root = resolve(import.meta.dirname, "../..");
-const devserver = process.env.DEVSERVER ?? join(root, "target/release/devserver");
+const devserver = devserverBinary(root);
 const plugin = process.env.TESTPLUGIN ?? join(root, "target/debug/libtestplugin.so");
 const work = mkdtempSync(join(tmpdir(), "taktloft-mixer-"));
 const clap = join(work, "clap");
@@ -34,6 +34,8 @@ const server = spawn(devserver, ["--port", String(port), "--ui", join(root, "ui/
   stdio: "ignore",
   env: { ...process.env, CLAP_PATH: clap, TAKTLOFT_PLUGIN_PATH: "" },
 });
+// However the script ends, the devserver it started doesn't stay behind on its port.
+process.on("exit", () => server.kill("SIGKILL"));
 for (let i = 0; i < 100; i++) {
   try {
     if ((await fetch(`${url}api/song`)).ok) break;
@@ -49,8 +51,7 @@ function check(name, ok, detail) {
   console.log(`${ok ? "ok  " : "FAIL"} ${name}${ok || detail === undefined ? "" : ` (${JSON.stringify(detail)})`}`);
 }
 
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 const page = await browser.newPage({ viewport: { width: 1500, height: 1000 } });

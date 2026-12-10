@@ -17,12 +17,11 @@
 // On Windows, CHROMIUM can name Edge (msedge.exe), the engine of WebView2.
 
 import { resolve } from "node:path";
-import { chromium } from "playwright-core";
+import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const fixture = resolve(import.meta.dirname, "../../crates/io-gp/tests/alphatab/gp/drum-tabs.gp");
-const browser = await chromium.launch({
-  executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium",
+const browser = await launchBrowser({
   args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"],
 });
 
@@ -36,7 +35,7 @@ const errors = [];
 
 /** A fresh browser profile, `seed` in its localStorage on the first load only. */
 async function open(seed = {}, query = "?demo") {
-  const context = await browser.newContext({ viewport: { width: 1500, height: 950 }, locale: "en-US" });
+  const context = await browser.newContext({ viewport: { width: 1500, height: 950 } });
   await context.addInitScript((seed) => {
     if (!sessionStorage.getItem("layouts-test")) {
       localStorage.clear();
