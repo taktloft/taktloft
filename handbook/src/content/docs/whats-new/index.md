@@ -23,6 +23,11 @@ description: Changes in each version of Taktloft.
   frame through every track, and a double-click on a bar selects that bar on its track
   ([The track overview](/getting-started/panels/#the-track-overview)).
 
+- **A song you only opened no longer counts as changed.** Before, every song got the unsaved mark
+  about a second after it opened, and again after you switched to another tab and back, so closing
+  it asked whether to save. Now a song you haven't touched has no mark and closes without asking.
+  Changing the metronome's level never marks a song: it is your setting, not the song's.
+
 - **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
   on a note turns the beat into a rest, and a second press removes the beat, as
   <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes

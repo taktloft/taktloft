@@ -217,6 +217,11 @@ const imported = (await active()).id;
 await inFront(imported);
 list = await tabs();
 check("an opened file gets a tab after the one in front", list[2].id === imported && list[2].name === "drum-tabs.gp", list);
+// The UI sends the metronome's level to the engine a moment after a song opens; that is the
+// user's setting, not an edit of the song (#462).
+await page.waitForTimeout(2000);
+const openedSong = await (await fetch(`${url}api/song`)).json();
+check("an opened file that was not touched has no unsaved mark", !(await active()).dirty && openedSong.dirty === false, { tab: await active(), dirty: openedSong.dirty });
 await page.keyboard.press("Control+PageUp");
 await inFront(blank);
 const again = page.waitForEvent("filechooser");
@@ -249,7 +254,6 @@ list = await tabs();
 await inFront(list.find((t) => t.active).id);
 check("discarding closes it; the tab on its left comes to the front", (await active()).id === demo, list);
 await page.locator(`#song-tabs [data-song="${imported}"] .song-tab-close`).click();
-// Fails while a song that was only opened already counts as changed and asks (#462).
 const closed = await page
   .waitForFunction(() => document.querySelectorAll("#song-tabs [role=tab]").length === 1, null, { timeout: 5000 })
   .then(() => true)

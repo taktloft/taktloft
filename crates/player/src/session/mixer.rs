@@ -32,6 +32,10 @@ impl Session {
 
     /// Changes the mixer of `score` (see [`MixState::update`]); heard at once if playing, and
     /// kept for every later play. Doesn't wait for the SoundFont.
+    ///
+    /// The metronome's level is the user's, not the song's: changing only that is heard and
+    /// kept, but the song's settings don't change (the UI sets it after every song opens, and
+    /// the song must stay clean for it, #462).
     pub fn set_mixer(&mut self, score: &Score, track: Option<usize>, update: &MixUpdate) {
         let mut mix = self.mixer(score).clone();
         mix.update(track, update);
@@ -39,7 +43,6 @@ impl Session {
             player.set_mix(&mix);
         }
         self.mix = Some(mix);
-        // The metronome's level is the user's, not the song's.
         if update.volume_db.is_some()
             || update.pan.is_some()
             || update.mute.is_some()
@@ -47,7 +50,7 @@ impl Session {
             || update.master_db.is_some()
         {
             self.mix_set = true;
+            self.write_settings();
         }
-        self.write_settings();
     }
 }

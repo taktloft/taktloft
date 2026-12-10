@@ -334,6 +334,44 @@ fn a_migration_is_quiet_and_happens_once() {
 }
 
 #[test]
+fn a_song_that_was_only_opened_stays_clean() {
+    // #462: the UI sets the metronome's level after a song opens, and leaving a song or
+    // closing its tab notes the player's settings; neither is an edit.
+    let gp = gp_fixture();
+    let mut ws = Workspace::open(&std::fs::read(&gp).unwrap(), &gp, None).unwrap();
+    let mut session = player::Session::new(None, Default::default());
+    ws.open_in_player(&mut session, None, None);
+    assert!(!ws.engine.is_dirty());
+    let score = ws.engine.document().score().clone();
+    session.set_mixer(
+        &score,
+        None,
+        &player::MixUpdate {
+            metronome_db: Some(-6.0),
+            ..Default::default()
+        },
+    );
+    session.pause();
+    session.save_settings();
+    if let Some(changed) = session.take_changed() {
+        ws.take_player_changes(&changed);
+    }
+    assert!(!ws.engine.is_dirty(), "nothing was changed");
+    // A track's mixer values are the song's.
+    session.set_mixer(
+        &score,
+        Some(0),
+        &player::MixUpdate {
+            volume_db: Some(-4.0),
+            ..Default::default()
+        },
+    );
+    let changed = session.take_changed().expect("the mixer changed");
+    assert!(ws.take_player_changes(&changed));
+    assert!(ws.engine.is_dirty());
+}
+
+#[test]
 fn mixer_changes_are_not_undo_steps() {
     let mut ws = Workspace::demo(None);
     type_fret(&mut ws.engine, 3);
