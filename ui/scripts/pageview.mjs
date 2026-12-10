@@ -180,7 +180,9 @@ if (play) {
   const seen = new Set();
   let moved = 0;
   let previous = -1;
-  for (let k = 0; k < 60; k++) {
+  // Up to 24 s: a cold audio device (a PulseAudio sink that sat idle) can take a few seconds
+  // to start, and the song only has to get through a second system.
+  for (let k = 0; k < 160 && !(seen.size > 1 && moved > 3 && (!shots || k > 20)); k++) {
     await page.waitForTimeout(150);
     const at = await view(() => {
       const v = window.taktloft.view;
