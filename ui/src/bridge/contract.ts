@@ -9,6 +9,7 @@ import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
 import type { LastSessionSong, RecentFile, SaveResult, SessionState, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
 import type {
+  AmpPreset,
   AudioExportRequest,
   AudioExportStatus,
   DownloadAnswer,
@@ -132,8 +133,10 @@ export interface Transport {
   rescanPlugins(): Promise<void>;
   /** The plugin inserts of the open song (empty after opening another song). */
   inserts(): Promise<InsertState>;
-  /** Puts a plugin (by its `key`) at the end of a track's inserts (`track` null: the master). */
-  addInsert(track: number | null, plugin: string): Promise<InsertState>;
+  /** Puts a plugin (by its `key`) at the end of a track's inserts (`track` null: the master).
+   * The built-in amp starts with `preset` if given (else the one its track's sound calls for),
+   * without a second undo step (the Add Track dialog, #484). */
+  addInsert(track: number | null, plugin: string, preset?: AmpPreset): Promise<InsertState>;
   /** Removes, moves, bypasses an insert or opens its window; throws with the reason. */
   changeInsert(id: number, change: InsertAction): Promise<InsertState>;
   /** What each track plays on, and what there is to choose from. */

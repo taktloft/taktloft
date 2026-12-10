@@ -27,6 +27,7 @@ import {
 } from "./songs";
 import {
   type AudioExportRequest,
+  type AmpPreset,
   type AudioExportStatus,
   type DownloadAnswer,
   type DownloadState,
@@ -282,9 +283,10 @@ export class HttpTransport implements Transport {
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as InsertState;
   }
-  async addInsert(track: number | null, plugin: string): Promise<InsertState> {
+  async addInsert(track: number | null, plugin: string, preset?: AmpPreset): Promise<InsertState> {
     const where = track === null ? "master" : String(track);
-    return this.insertRequest(`api/inserts/add?track=${where}&plugin=${encodeURIComponent(plugin)}`);
+    const start = preset ? `&preset=${preset}` : "";
+    return this.insertRequest(`api/inserts/add?track=${where}&plugin=${encodeURIComponent(plugin)}${start}`);
   }
   async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
     const extra =

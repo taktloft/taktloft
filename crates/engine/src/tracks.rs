@@ -41,11 +41,20 @@ pub fn instrument_entry(id: &str) -> Result<model::instruments::Entry, Error> {
         .ok_or_else(|| Error::Request(format!("not an instrument of the catalogue: {id}")))
 }
 
-/// A new track of the catalogue entry `instrument` (an id, see [`instrument_entry`]). `index`
-/// (the number of tracks so far) picks its colour; the engine knows no names: the UI words
-/// the track.
-pub fn new_track(instrument: &str, name: String, index: usize) -> Result<NewTrack, Error> {
+/// A new track of the catalogue entry `instrument` (an id, see [`instrument_entry`]) that
+/// starts on the SoundFont's bank (or drum kit) `bank` (0 if `None`). `index` (the number of
+/// tracks so far) picks its colour; the engine knows no names: the UI words the track.
+pub fn new_track(
+    instrument: &str,
+    name: String,
+    index: usize,
+    bank: Option<u8>,
+) -> Result<NewTrack, Error> {
     let entry = instrument_entry(instrument)?;
+    let bank = bank.unwrap_or(0);
+    if bank > 127 {
+        return Err(Error::Request(format!("no bank or kit {bank}: 0–127")));
+    }
     let staves = entry
         .staves()
         .iter()
@@ -59,7 +68,10 @@ pub fn new_track(instrument: &str, name: String, index: usize) -> Result<NewTrac
         short_name: name.chars().take(4).collect(),
         name,
         color: COLORS[index % COLORS.len()],
-        instrument: entry.instrument(),
+        instrument: model::Instrument {
+            midi_bank: bank,
+            ..entry.instrument()
+        },
         staves,
     })
 }

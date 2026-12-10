@@ -25,6 +25,7 @@ import {
 } from "./songs";
 import {
   type AudioExportRequest,
+  type AmpPreset,
   type AudioExportStatus,
   type DownloadAnswer,
   type DownloadState,
@@ -227,8 +228,8 @@ export class TauriTransport implements Transport {
   async inserts(): Promise<InsertState> {
     return JSON.parse((await this.tauri.core.invoke("inserts")) as string) as InsertState;
   }
-  async addInsert(track: number | null, plugin: string): Promise<InsertState> {
-    return JSON.parse((await this.tauri.core.invoke("insert_add", { track, plugin })) as string) as InsertState;
+  async addInsert(track: number | null, plugin: string, preset?: AmpPreset): Promise<InsertState> {
+    return JSON.parse((await this.tauri.core.invoke("insert_add", { track, plugin, preset: preset ?? null })) as string) as InsertState;
   }
   async changeInsert(id: number, change: InsertAction): Promise<InsertState> {
     const to = change.action === "move" ? change.to : null;

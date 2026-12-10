@@ -181,20 +181,28 @@ impl Session {
     }
 
     /// Puts the plugin with catalog key `key` on `track` of `score` (`None`: the master) at
-    /// `index` (default: the end). Returns the new insert's id.
+    /// `index` (default: the end). Returns the new insert's id. The built-in amp starts with
+    /// the preset named `preset` (`clean`, `crunch`, `high-gain`, `bass`; the Add Track
+    /// dialog's choice, #484), by default the one the track's sound calls for.
     pub fn add_insert(
         &mut self,
         score: &Score,
         track: Option<usize>,
         index: Option<usize>,
         key: &str,
+        preset: Option<&str>,
     ) -> Result<u64, String> {
         if key == AMP_KEY {
-            // The preset the track's sound calls for; clean where it calls for none.
-            let preset = track
-                .and_then(|t| score.tracks.get(t))
-                .and_then(crate::sounds::default_amp)
-                .unwrap_or(amp::Preset::Clean);
+            let preset = match preset {
+                Some(name) => {
+                    amp::Preset::from_name(name).ok_or_else(|| format!("no amp preset {name:?}"))?
+                }
+                // The preset the track's sound calls for; clean where it calls for none.
+                None => track
+                    .and_then(|t| score.tracks.get(t))
+                    .and_then(crate::sounds::default_amp)
+                    .unwrap_or(amp::Preset::Clean),
+            };
             let tracks = score.tracks.len();
             let id = self
                 .player()?

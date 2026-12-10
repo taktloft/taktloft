@@ -8,6 +8,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **An Add track dialog with every General MIDI instrument.** *Add track…* in the Edit panel's
+  Song tab (or <kbd>Ctrl</kbd>+<kbd>K</kbd>, *add track*) opens a dialog with the 16 instrument
+  families and the drums, a search over all names, and the track's name. The SoundFont's
+  variations (*Violins Pizzicato*, *Slow Violin*) and its 37 drum kits (*Jazz*, *Brush*) are
+  offered next to the default sound, and guitars and basses get a picker for the amp: *Clean*,
+  *Crunch*, *High gain*, *Bass* or *No amp*. The new track and its amp are one undo step
+  ([Add a track](/how-to/add-a-track/)).
+
 - **New logo:** a guitar pick with a treble clef cut out of it. It is the app's icon and sits in the title bar,
   on the start page and in the handbook; in the app and in a browser tab it takes your
   [accent colour](/getting-started/settings/#accent-colour).

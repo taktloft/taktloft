@@ -15,7 +15,7 @@ import "./inserts.css";
 import { createMemo, createSignal, For, onCleanup, Show } from "solid-js";
 import { m } from "./i18n";
 import { watchPluginWindows } from "./pluginwindows";
-import type { InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./bridge/transport";
+import type { AmpPreset, InsertAction, InsertInfo, InsertState, PluginList, Transport } from "./bridge/transport";
 
 const NO_INSERTS: InsertState = { max: 8, missing: [], master: [], tracks: [] };
 const NO_PLUGINS: PluginList = { scanning: false, failed: 0, plugins: [] };
@@ -33,7 +33,8 @@ export interface InsertsController {
   /** Loads the plugin list (and keeps asking while a scan runs). */
   loadPlugins: () => Promise<void>;
   rescan: () => Promise<void>;
-  add: (track: number | null, key: string, name: string) => Promise<void>;
+  /** `preset`: the built-in amp starts with it (else with the one its track calls for). */
+  add: (track: number | null, key: string, name: string, preset?: AmpPreset) => Promise<void>;
   change: (id: number, change: InsertAction) => Promise<void>;
 }
 
@@ -93,10 +94,10 @@ export function createInsertsController(transport: Transport): InsertsController
       await transport.rescanPlugins();
       await loadPlugins();
     },
-    add: async (track, key, name) => {
+    add: async (track, key, name, preset) => {
       setLoading(name);
       try {
-        await run(() => transport.addInsert(track, key));
+        await run(() => transport.addInsert(track, key, preset));
       } finally {
         setLoading(null);
       }

@@ -112,7 +112,8 @@ drop-down lists them by name. It starts on the cursor's track if that is a drum
 track, else on the first one. Choosing a track moves the score's cursor to it, in the bar the
 cursor is in, and scrolls the score there. When the cursor moves onto another drum track in the
 score, the drop-down follows it. A song without a drum track shows a hint instead: add one with
-**Add track** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab).
+**Add track…** in the [Edit panel's Song tab](/getting-started/inspector/#the-song-tab), and
+choose *Drums* ([Add a track](/how-to/add-a-track/)).
 
 - **Click** a tile to focus it: it gets a ring, and the score's cursor goes to that beat.
   **Click the focused tile** to set a hit (at mf), or to clear the hit it has. A quick

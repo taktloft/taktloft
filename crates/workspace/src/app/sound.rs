@@ -417,15 +417,21 @@ pub fn inserts(app: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::JsonText(lock(&app.player).inserts_json(&score)))
 }
 
-/// Puts the plugin with catalog key `plugin` (`builtin:amp`: the built-in amp) on `track`
-/// (none or `master`: the master) at `index` (default: the end), heard at once while playing.
-/// Loading takes as long as the plugin needs. Answers with the inserts.
+/// Puts the plugin with catalog key `plugin` (`builtin:amp`: the built-in amp, with the
+/// amp `preset` if one is named) on `track` (none or `master`: the master) at `index`
+/// (default: the end), heard at once while playing. Loading takes as long as the plugin needs.
+/// Answers with the inserts.
 pub fn insert_add(app: &Arc<App>, request: &Request) -> Answer {
     let track = request.number("track").map(|t| t as usize);
     let index = request.number("index").map(|i| i as usize);
     let plugin = request.text("plugin").unwrap_or_default();
+    let preset = request.text("preset");
     app.player_change(
-        |session, score| session.add_insert(score, track, index, &plugin).map(|_| ()),
+        |session, score| {
+            session
+                .add_insert(score, track, index, &plugin, preset.as_deref())
+                .map(|_| ())
+        },
         |session, score| session.inserts_json(score),
     )
 }
