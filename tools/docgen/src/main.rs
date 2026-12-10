@@ -6,7 +6,8 @@
 //! ```text
 //! docgen write                 # rewrite the generated pages (reference, What's new), the
 //!                              # UI's generated TypeScript (engine::typescript, #376) and the
-//!                              # architecture map docs/architecture.md (#380)
+//!                              # architecture map docs/architecture.md (#380) and the diagram of
+//!                              # the developers page (#456)
 //! docgen check [--strict]      # fail if they are out of date or a crate breaks its layer
 //!                              # rules (ADR 0009); list German pages missing or behind
 //! docgen mark PAGE...          # German PAGE follows its English page as of now (`source:`)
@@ -25,6 +26,7 @@ use anyhow::{Context as _, Result, bail};
 use clap::{Parser, Subcommand};
 
 mod architecture;
+mod diagram;
 mod layers;
 mod pages;
 mod trailers;
@@ -223,16 +225,19 @@ fn ui_layers(root: &Path) -> Result<serde_json::Value> {
 }
 
 /// The generated files outside the handbook, as (path relative to `root`, text): the UI's
-/// TypeScript (#376) and the architecture map (#380).
+/// TypeScript (#376), the architecture map (#380) and its diagram for the developers page (#456).
 fn repository_files(root: &Path, metadata: &serde_json::Value) -> Result<Vec<(String, String)>> {
     let mut files: Vec<(String, String)> = engine::typescript::files()
         .into_iter()
         .map(|(path, text)| (path.to_string(), text))
         .collect();
+    let ui_layers = ui_layers(root)?;
     files.push((
         architecture::PATH.to_string(),
-        architecture::page(metadata, &ui_layers(root)?),
+        architecture::page(metadata, &ui_layers),
     ));
+    let (crates, ui) = architecture::bands(metadata, &ui_layers);
+    files.push((diagram::PATH.to_string(), diagram::svg(&crates, &ui)));
     Ok(files)
 }
 

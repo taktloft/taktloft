@@ -12,6 +12,16 @@ Everything about how Taktloft is built lives next to its source code:
   GitHub milestones and issues.
 - `docs/adr/`: one architecture decision record per technical decision.
 
+## Architecture
+
+![The crate layers and the UI's folder layers, highest first: each layer's name, the layers it
+may use and what is in it.](./architecture.svg)
+
+Taktloft's code is built in layers, and the build fails when a crate or a UI folder uses a layer
+it may not. The diagram is generated from those rules, so it is always current. The map with every
+crate, what it is for and what it uses is `docs/architecture.md`; the reasons are in
+`docs/adr/0009-architecture-rules.md`.
+
 ## The drum kit
 
 The drum sounds come from the *Taktloft Rock Kit*, which `tools/kitbuild` builds from the

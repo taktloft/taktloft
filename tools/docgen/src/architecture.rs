@@ -232,6 +232,68 @@ pub fn page(metadata: &Value, ui_layers: &Value) -> String {
     out
 }
 
+/// One layer of a diagram: its name, what is in it and the layers it may use.
+pub struct Band {
+    pub name: String,
+    pub members: Vec<String>,
+    pub uses: Vec<String>,
+}
+
+/// The crate layers (highest first) and the UI's folder layers (as declared, highest first),
+/// for the diagram of the developers page (#456).
+pub fn bands(metadata: &Value, ui_layers: &Value) -> (Vec<Band>, Vec<Band>) {
+    let rules = &metadata["metadata"]["taktloft"];
+    let allowed: BTreeMap<&str, Vec<&str>> = rules["layers"]
+        .as_object()
+        .map(|layers| {
+            layers
+                .iter()
+                .map(|(l, u)| (l.as_str(), strings(u)))
+                .collect()
+        })
+        .unwrap_or_default();
+    let mut members: BTreeMap<&str, Vec<String>> = BTreeMap::new();
+    for package in array(&metadata["packages"]) {
+        if let (Some(name), Some(layer)) = (
+            package["name"].as_str(),
+            package["metadata"]["taktloft"]["layer"].as_str(),
+        ) {
+            members.entry(layer).or_default().push(name.to_string());
+        }
+    }
+    let crate_bands = layer_order(&allowed)
+        .into_iter()
+        .map(|layer| {
+            let mut crates = members.remove(layer).unwrap_or_default();
+            crates.sort();
+            Band {
+                name: layer.to_string(),
+                members: crates,
+                uses: allowed[layer]
+                    .iter()
+                    .filter(|u| **u != layer)
+                    .map(|u| u.to_string())
+                    .collect(),
+            }
+        })
+        .collect();
+    let ui_bands = array(ui_layers)
+        .iter()
+        .map(|layer| Band {
+            name: layer["name"].as_str().unwrap_or("?").to_string(),
+            members: strings(&layer["paths"])
+                .iter()
+                .map(|p| p.to_string())
+                .collect(),
+            uses: strings(&layer["below"])
+                .iter()
+                .map(|b| b.to_string())
+                .collect(),
+        })
+        .collect();
+    (crate_bands, ui_bands)
+}
+
 struct Krate<'a> {
     name: &'a str,
     layer: &'a str,
