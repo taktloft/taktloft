@@ -73,5 +73,6 @@ pub fn parts() -> Vec<Part> {
     decl::<TrackSound>(p, &cfg);
     decl::<KitInfo>(p, &cfg);
     decl::<SoundState>(p, &cfg);
+    decl::<InstrumentEntry>(p, &cfg);
     parts
 }

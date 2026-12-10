@@ -271,11 +271,22 @@ fn api() -> String {
         "DrumGroupId",
         groups,
     );
+    let instruments: Vec<&str> = model::instruments::entries().map(|e| e.id).collect();
     union(
         &mut out,
-        "The presets of a new track.",
-        "TrackPreset",
-        TRACK_PRESETS,
+        "The General MIDI instruments of the catalogue: the 128 programs and the drum kit.",
+        "InstrumentId",
+        instruments,
+    );
+    let families: Vec<&str> = model::instruments::Family::ALL
+        .iter()
+        .map(|f| f.id())
+        .collect();
+    union(
+        &mut out,
+        "The families of the instrument catalogue: the 16 of General MIDI, and the drums.",
+        "InstrumentFamilyId",
+        families,
     );
     let shapes: Vec<&str> = CurveShape::ALL.iter().map(|(name, _)| *name).collect();
     union(

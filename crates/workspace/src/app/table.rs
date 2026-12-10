@@ -67,6 +67,7 @@ pub const COMMANDS: &[Command] = &[
     quick("edit", edit),
     quick("copy", copy),
     quick("editor_info", editor_info),
+    quick("instruments", instruments),
     quick("lyrics_text", lyrics_text),
     quick("inspect", inspect),
     quick("inspect_set", inspect_set),
@@ -194,6 +195,15 @@ fn copy(app: &Arc<App>, request: &Request) -> Answer {
 /// answer as it comes (#431).
 fn editor_info(_: &Arc<App>, _: &Request) -> Answer {
     serde_json::from_str(&engine::editor_info())
+        .map(Reply::Value)
+        .map_err(|e| Failure::Invalid(e.to_string()))
+}
+
+/// The General MIDI instrument catalogue for the Add Track dialog (`player::instruments`,
+/// #483): id, family, program, and whether the DI plays it and with which amp preset. The
+/// same for every song; no player session is needed.
+fn instruments(_: &Arc<App>, _: &Request) -> Answer {
+    serde_json::to_value(player::instruments::catalogue())
         .map(Reply::Value)
         .map_err(|e| Failure::Invalid(e.to_string()))
 }

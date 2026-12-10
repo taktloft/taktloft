@@ -15,6 +15,7 @@ export type {
   AudioExportStatus,
   InsertInfo,
   InsertState,
+  InstrumentEntry,
   InstrumentPlugin,
   MeterFrame,
   MixState,

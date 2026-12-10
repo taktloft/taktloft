@@ -6,7 +6,7 @@
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
-import type { TrackPreset } from "../../bridge/api";
+import type { InstrumentId } from "../../bridge/api";
 import { m } from "../../i18n";
 import { Check, Row, SelectField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
@@ -31,22 +31,24 @@ export function SongFields(props: { app: AppStore }) {
 }
 
 export function AddTrack(props: { app: AppStore }) {
-  const [preset, setPreset] = createSignal<TrackPreset>("electricGuitar");
-  const names: Array<[TrackPreset, string]> = [
-    ["electricGuitar", m.trackPresetElectricGuitar()],
-    ["acousticGuitar", m.trackPresetAcousticGuitar()],
-    ["bass", m.trackPresetBass()],
-    ["drums", m.trackPresetDrums()],
-    ["piano", m.trackPresetPiano()],
+  // The five first instruments of the catalogue (`model::instruments`, #483); the Add Track
+  // dialog (#484) lists them all.
+  const [preset, setPreset] = createSignal<InstrumentId>("clean-guitar");
+  const names: Array<[InstrumentId, string]> = [
+    ["clean-guitar", m.trackPresetElectricGuitar()],
+    ["steel-guitar", m.trackPresetAcousticGuitar()],
+    ["finger-bass", m.trackPresetBass()],
+    ["drum-kit", m.trackPresetDrums()],
+    ["acoustic-grand-piano", m.trackPresetPiano()],
   ];
   return (
     <div class="edit-fields">
-      <SelectField label={m.inspectorAddTrackKind()} value={preset()} options={names} onCommit={(v) => setPreset(v as TrackPreset)} />
+      <SelectField label={m.inspectorAddTrackKind()} value={preset()} options={names} onCommit={(v) => setPreset(v as InstrumentId)} />
       <button
         type="button"
         onClick={() => {
           void change(props.app, {
-            addTrack: { preset: preset(), name: names.find(([id]) => id === preset())?.[1] ?? "" },
+            addTrack: { instrument: preset(), name: names.find(([id]) => id === preset())?.[1] ?? "" },
           }, true);
         }}
       >

@@ -38,6 +38,7 @@ mod chord;
 mod duration;
 mod groove;
 mod ids;
+pub mod instruments;
 mod lyrics;
 mod master;
 mod meta;

@@ -351,6 +351,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("POST", "/api/edit", "edit"),
     ("POST", "/api/copy", "copy"),
     ("GET", "/api/editor-info", "editor_info"),
+    ("GET", "/api/instruments", "instruments"),
     ("GET", "/api/lyrics", "lyrics_text"),
     ("POST", "/api/inspect", "inspect"),
     ("POST", "/api/inspect/set", "inspect_set"),
