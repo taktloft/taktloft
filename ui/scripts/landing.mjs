@@ -14,7 +14,7 @@ import { spawn } from "node:child_process";
 import { existsSync, mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { devserverBinary, launchBrowser } from "./browser.mjs";
+import { devserverBinary, launchBrowser, poll } from "./browser.mjs";
 
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8438);
 const root = resolve(import.meta.dirname, "../..");
@@ -248,7 +248,9 @@ await restore.click();
 await waitSong();
 check("Restore brings the song back in its tab", (await tabNames()).join() === "Demo", await tabNames());
 check("with its unsaved changes", await page.evaluate(() => document.querySelector("#song-tabs [role=tab]").dataset.dirty === "true"));
-check("the user is told", await page.evaluate(() => !document.getElementById("message").hidden && document.getElementById("message-text").textContent.length > 0));
+// The message follows the song a moment later.
+const told = await poll(() => page.evaluate(() => !document.getElementById("message").hidden && document.getElementById("message-text").textContent.length > 0), { timeout: 5000 });
+check("the user is told", told === true);
 await closeFront();
 await waitLanding();
 check("once restored, there is nothing left to restore", (await page.locator("#landing-restore").count()) === 0);

@@ -9,7 +9,7 @@
 // Real key events and mouse input go through Chromium (Playwright), the same pipeline the
 // app's users have.
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -287,8 +287,9 @@ check("undo brings it back", (await bars()) === n);
   await page.locator("#lyrics-paste-text").fill("la-la-la oh yeah");
   await page.locator("#lyrics-spread").click();
   await settle();
-  await page.waitForFunction(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[1] === "la-"), null, { timeout: 5000 });
-  check("pasted text is spread from the cursor on", true);
+  // The cursor ends on the beat that got the last syllable.
+  const spread = await poll(() => page.evaluate(() => window.taktloft.editorApi.inspect(true).then((i) => i.beats.lyrics[1] === "yeah")), { timeout: 5000 });
+  check("pasted text is spread from the cursor on", spread === true, (await lyricsAt()).lyrics);
   await input.press("Escape");
   check("Escape leaves", !(await entry.isVisible()));
   await page.evaluate(() => document.getElementById("score").focus());

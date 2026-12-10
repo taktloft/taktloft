@@ -11,7 +11,8 @@
 //   cargo build -p testplugin && node scripts/mixer.mjs [PORT]
 //
 // Environment: DEVSERVER (default: the newer of target/release and target/debug), TESTPLUGIN (default
-// ../target/debug/libtestplugin.so), TAKTLOFT_SOUNDFONT, CHROMIUM.
+// ../target/debug/libtestplugin.so, testplugin.dll on Windows, libtestplugin.dylib on macOS),
+// TAKTLOFT_SOUNDFONT, CHROMIUM.
 
 import { spawn } from "node:child_process";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync } from "node:fs";
@@ -22,7 +23,8 @@ import { devserverBinary, launchBrowser, poll } from "./browser.mjs";
 const port = Number(process.argv.find((a) => /^\d+$/.test(a)) ?? 8438);
 const root = resolve(import.meta.dirname, "../..");
 const devserver = devserverBinary(root);
-const plugin = process.env.TESTPLUGIN ?? join(root, "target/debug/libtestplugin.so");
+const pluginFile = { win32: "testplugin.dll", darwin: "libtestplugin.dylib" }[process.platform] ?? "libtestplugin.so";
+const plugin = process.env.TESTPLUGIN ?? join(root, "target/debug", pluginFile);
 const work = mkdtempSync(join(tmpdir(), "taktloft-mixer-"));
 const clap = join(work, "clap");
 mkdirSync(clap);

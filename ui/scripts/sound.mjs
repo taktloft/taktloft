@@ -36,14 +36,19 @@ async function open(theme = "light") {
   return page;
 }
 const errors = [];
-/** Selects a track and shows the Edit panel's Track tab, which has the Sound section. After a
- * reload the app restores the cursor a moment later and may take the selection back, so it
- * selects again until the section is the track's. */
+/** Selects a track and shows the Edit panel's Track tab, which has the Sound section. The
+ * selection follows the score's cursor, so the cursor goes to the track too: selecting the track
+ * alone was taken back by the next cursor update (after a reload: when the columns arrive). After
+ * a reload the app also restores the cursor a moment later, so it tries again until the section is
+ * the track's. */
 const selectTrack = async (p, track) => {
   await p.locator('.edit-tabs [data-tab="track"]').click();
   const shown = await poll(
     async () => {
-      await p.evaluate((track) => window.taktloft.app.actions.selectTrack(track), track);
+      await p.evaluate((track) => {
+        window.taktloft.editorApi.goTo(track, 0);
+        window.taktloft.app.actions.selectTrack(track);
+      }, track);
       return p.evaluate(
         (track) => document.querySelector("fieldset.sound legend")?.textContent?.includes(window.taktloft.app.state.song.tracks[track].name),
         track,
@@ -91,7 +96,9 @@ check((await radio("guitar").count()) === 0, "the guitar sounds are not offered 
 // General MIDI: chosen, taken by the player, kept across a reload.
 await radio("soundfont").check();
 check(await trackSound(drums, (t) => t.choice === "soundfont", 30000), "the General MIDI sound is taken by the player");
-check(!(await section.innerText()).includes("DrumGizmo.org"), "the credit is gone with the kit");
+// The page hears of the change after the server: wait for it too.
+const creditGone = await poll(async () => !(await section.innerText()).includes("DrumGizmo.org"), { timeout: 10000 });
+check(creditGone !== null, "the credit is gone with the kit");
 await page.reload();
 await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
 await selectTrack(page, drums);
@@ -116,7 +123,9 @@ if (state.instruments.length > 0 && !state.scanning) {
   await api(page, `api/sounds/set?track=${keys}&kind=auto`, "POST");
   await selectTrack(page, keys);
   await page.waitForSelector("fieldset.sound");
-  await radio("plugin").check();
+  // A click, not `check()`: the radio only opens the picker and is unchecked again until a
+  // plugin is chosen.
+  await radio("plugin").click();
   await page.waitForSelector(".sound-picker .picker-search");
   await page.keyboard.type(first.name.slice(0, 4));
   await page.keyboard.press("Enter");

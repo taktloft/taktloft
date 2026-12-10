@@ -89,7 +89,7 @@ await page.waitForFunction(() => document.querySelectorAll(".insert").length ===
 check((await engineNames()).join() === "Dragonfly Room Reverb,Airwindows Consolidated", "a second plugin follows the first");
 
 // Bypass, move, remove.
-await page.getByRole("button", { name: "Bypass Dragonfly Room Reverb" }).click();
+await popover.getByRole("button", { name: "Bypass Dragonfly Room Reverb" }).click();
 await page.waitForFunction(
   () => document.querySelector(".insert-toggle")?.getAttribute("aria-pressed") === "true",
   null,
@@ -97,13 +97,13 @@ await page.waitForFunction(
 );
 check((await api("api/inserts")).tracks[0][0].bypass === true, "bypass reaches the engine");
 if (shots) await page.screenshot({ path: `${shots}/inserts-light.png`, clip: { x: 0, y: 0, width: 1280, height: 800 } });
-await page.getByRole("button", { name: "Move Dragonfly Room Reverb down" }).click();
+await popover.getByRole("button", { name: "Move Dragonfly Room Reverb down" }).click();
 await page.waitForFunction(() => document.querySelector(".insert-name")?.textContent?.startsWith("Airwindows"), null, {
   timeout: 5000,
 });
 check((await engineNames()).join() === "Airwindows Consolidated,Dragonfly Room Reverb", "moving down reorders the chain");
 check((await api("api/inserts")).tracks[0][1].bypass === true, "the bypass stays with its plugin");
-await page.getByRole("button", { name: "Remove Airwindows Consolidated" }).click();
+await popover.getByRole("button", { name: "Remove Airwindows Consolidated" }).click();
 await page.waitForFunction(() => document.querySelectorAll(".insert").length === 1, null, { timeout: 5000 });
 check((await engineNames()).join() === "Dragonfly Room Reverb", "remove takes the plugin out of the engine");
 
