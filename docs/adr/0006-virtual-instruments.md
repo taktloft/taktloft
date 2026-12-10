@@ -126,6 +126,13 @@ the music plays restarts it at the current bar. API: `Session::sounds_json`, `se
 `set_sound_editor`; `sounds`, `set_sound`, `sound_editor` in the desktop app and
 `/api/sounds*` in the devserver.
 
+**No "automatic" in the UI (#482, 2026-12-10).** A track without a stored choice plays its
+default (`player::sounds::default_choice`): Taktloft DI for guitars and basses, the kit for drums
+(the SoundFont where the loaded kit covers less than `KIT_COVERAGE`), else the SoundFont. The
+default is judged whenever the sounds are asked for, not stored, so old songs and imports play
+as before and opening a song doesn't change it; `sounds_json` reports it as the `choice`. The
+saved format still reads `auto` as "no choice"; the API no longer takes it.
+
 **The inspector (step 5).** `ui/src/widgets/sound.tsx` replaces the placeholder "Sound"
 section; handbook how-tos "Choose a sound for a track" and "Install free instruments".
 

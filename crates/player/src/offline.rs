@@ -109,7 +109,8 @@ pub fn render(
         .filter(|s| matches!(s, Sound::Guitar(..)))
         .count();
     // Guitars play through the built-in amp insert, as a song without saved chains does in
-    // the player (issue #382), unless told otherwise.
+    // the player (issue #382), unless told otherwise: those without a stored choice (their
+    // default is the DI, #482) and those on the DI, like `saved::migrate_amps`.
     let mut amps = Vec::new();
     for (i, sound) in plan.instruments.iter().enumerate() {
         let choice = settings.sounds.get(i).unwrap_or(&SoundChoice::Auto);

@@ -92,13 +92,6 @@ fn explicit_choices_override_and_impossible_ones_are_ignored() {
     choices[drums] = SoundChoice::SoundFont;
     let plan = Plan::with(&tabs, 0, &choosing(&choices), &with_kit()).unwrap();
     assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
-    // `--soundfont-track` applies to drums too.
-    let settings = Settings {
-        soundfont_tracks: vec![drums],
-        ..Settings::default()
-    };
-    let plan = Plan::with(&tabs, 0, &settings, &with_kit()).unwrap();
-    assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
 
     // A kit on a guitar is ignored: the guitar engine plays it.
     let riff = score("gp5/repeat-close.gp5");
@@ -172,7 +165,7 @@ fn a_plugin_is_the_sound_only_while_the_track_has_one() {
     let mut choices = vec![SoundChoice::Auto; tabs.tracks.len()];
     choices[drums] = SoundChoice::Plugin("clap:x:1".into());
     let settings = choosing(&choices);
-    // Chosen but not loaded: automatic.
+    // Chosen but not loaded: the default.
     let plan = Plan::with(&tabs, 0, &settings, &with_kit()).unwrap();
     assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
     // Loaded: it plays, drums on channel 10 with General MIDI keys and no chokes.
@@ -253,19 +246,23 @@ fn the_sound_of_a_track_is_saved_with_the_song() {
     let mut again = Session::new(None, Default::default());
     again.open_song(&song, saved::from_mixer(&song, &|_| None));
     assert_eq!(again.sound_choices()[drums], SoundChoice::SoundFont);
-    // Back to automatic: nothing is saved for it.
+    // There is no "automatic" to go back to (#482).
+    assert!(
+        session
+            .set_track_sound(&score, drums, SoundChoice::Auto)
+            .is_err()
+    );
+    // The kit can be chosen while it isn't installed: the SoundFont plays meanwhile.
     session
-        .set_track_sound(&score, drums, SoundChoice::Auto)
+        .set_track_sound(&score, drums, SoundChoice::Kit)
         .unwrap();
     let song = with_settings(&score, &session.take_changed().expect("changed"));
     let mut third = Session::new(None, Default::default());
     third.open_song(&song, saved::from_mixer(&song, &|_| None));
-    assert!(
-        third
-            .sound_choices()
-            .iter()
-            .all(|c| *c == SoundChoice::Auto)
-    );
+    assert_eq!(third.sound_choices()[drums], SoundChoice::Kit);
+    let json = third.sounds_json(&song);
+    let own = json.split(r#"{"choice":"#).nth(drums + 1).unwrap();
+    assert!(own.starts_with(r#""kit","plays":"soundfont""#), "{own}");
     let _ = std::fs::remove_dir_all(&dir);
 }
 
@@ -276,22 +273,24 @@ fn sounds_json_lists_what_each_track_can_play() {
     let json = session.sounds_json(&tabs);
     assert!(json.contains(r#""kit":{"state":"missing"}"#), "{json}");
     assert!(json.contains(r#""scanning":"#));
-    // Without a kit a drum track plays the SoundFont and offers no kit.
+    // Without a kit a drum track still has the kit as its choice and offers it, but plays
+    // the SoundFont (#482).
     let drums = drum_track(&tabs);
     let tracks: Vec<&str> = json.split(r#"{"choice":"#).skip(1).collect();
     assert_eq!(tracks.len(), tabs.tracks.len());
     let own = tracks[drums];
     assert!(
-        own.starts_with(r#""auto","plays":"soundfont","options":["auto","soundfont","plugin"]"#),
+        own.starts_with(r#""kit","plays":"soundfont","options":["kit","soundfont","plugin"]"#),
         "{own}"
     );
     assert!(own.contains(r#""coverage":null"#) && own.contains(r#""plugin":null"#));
-    // A guitar offers the guitar (its amp is an insert, #382).
+    assert!(!json.contains(r#""auto""#), "{json}");
+    // A guitar offers the guitar (its amp is an insert, #382) and plays it.
     let riff = score("gp/pick-slide.gp");
     let json = session.sounds_json(&riff);
     assert!(
         json.contains(
-            r#""plays":"guitar","options":["auto","guitar","soundfont","plugin"],"coverage""#
+            r#"{"choice":"guitar","plays":"guitar","options":["guitar","soundfont","plugin"],"coverage""#
         ),
         "{json}"
     );
@@ -303,14 +302,20 @@ fn sounds_json_lists_what_each_track_can_play() {
     assert!(json.contains(r#""kit":{"state":"ready"}"#));
     let own = json.split(r#"{"choice":"#).nth(drums + 1).unwrap();
     assert!(
-        own.contains(r#""options":["auto","kit","soundfont","plugin"]"#),
+        own.contains(r#""options":["kit","soundfont","plugin"]"#),
         "{own}"
     );
     assert!(own.contains(r#""coverage":0."#), "{own}");
+    // The fixture uses every percussion piece: this kit covers too little, so the default is
+    // the SoundFont, shown as the choice.
+    assert!(
+        own.starts_with(r#""soundfont","plays":"soundfont""#),
+        "{own}"
+    );
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// A bass left on Automatic plays Taktloft's own simulated bass, with the bass amp as its
+/// A bass without a chosen sound plays Taktloft's own simulated bass, with the bass amp as its
 /// default insert (owner, 2026-11-20; #382); a bass the user puts on an instrument plugin
 /// plays the plugin, and the old word for DI plays the simulated bass.
 #[test]
@@ -338,7 +343,7 @@ fn a_bass_plays_the_simulated_bass_unless_the_user_chooses_another_sound() {
                 Some(amp::Preset::Bass)
             );
         }
-        other => panic!("Automatic plays {other:?}"),
+        other => panic!("the default plays {other:?}"),
     }
     // The user's plugin, once it is loaded on the track, is what plays.
     let plugin_loaded = crate::sounds::Available {
@@ -385,4 +390,131 @@ fn the_guitar_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
     assert!(!can(&[&plugin], &[&di]));
     assert!(can(&[&plugin, &amp], &[&plugin, &di]));
     assert!(!can(&[&amp], &[&di, &font]));
+}
+
+/// A song with every kind of track: the demo's guitar, bass and drums, and a piano.
+fn every_kind() -> (Score, [usize; 4]) {
+    let mut score = engine::demo::score();
+    let find = |s: &Score, name: &str| s.tracks.iter().position(|t| t.name == name).unwrap();
+    let (guitar, bass, drums) = (
+        find(&score, "Guitar 1"),
+        find(&score, "Bass"),
+        drum_track(&score),
+    );
+    let mut piano = score.tracks[guitar].clone();
+    piano.id = model::Id {
+        origin: u64::MAX,
+        counter: 1,
+    };
+    piano.name = "Piano".into();
+    piano.instrument.kind = model::InstrumentKind::Pitched;
+    piano.instrument.midi_program = 0;
+    score.tracks.push(piano);
+    let piano = score.tracks.len() - 1;
+    (score, [guitar, bass, drums, piano])
+}
+
+/// The defaults that replace "automatic" (#482): what a track without a chosen sound shows
+/// as its choice, and that it plays exactly what it played before.
+#[test]
+fn every_track_defaults_to_one_of_its_sounds() {
+    let (score, [guitar, bass, drums, piano]) = every_kind();
+    let full = rock_kit_keys();
+    let mut one = [false; 128];
+    one[36] = true;
+    let default = |track: usize, keys: Option<&[bool; 128]>| {
+        sounds::default_choice(&score.tracks[track], keys)
+    };
+    for keys in [None, Some(&full), Some(&one)] {
+        assert_eq!(default(guitar, keys), SoundChoice::Guitar);
+        assert_eq!(default(bass, keys), SoundChoice::Guitar);
+        assert_eq!(default(piano, keys), SoundChoice::SoundFont);
+    }
+    // Drums: the kit while it is missing (nothing to judge) and when it covers the track,
+    // the SoundFont when it covers too little.
+    assert_eq!(default(drums, None), SoundChoice::Kit);
+    assert_eq!(default(drums, Some(&full)), SoundChoice::Kit);
+    assert_eq!(default(drums, Some(&one)), SoundChoice::SoundFont);
+    let percussion = score_with_drums();
+    let low = drum_track(&percussion);
+    assert_eq!(
+        sounds::default_choice(&percussion.tracks[low], Some(&full)),
+        SoundChoice::SoundFont
+    );
+
+    // What plays: no choice, a stored `auto` and the default chosen by hand play alike.
+    let thin = Available {
+        kit_keys: Some(one),
+        plugin_tracks: Vec::new(),
+    };
+    let auto = choosing(&vec![SoundChoice::Auto; score.tracks.len()]);
+    for available in [Available::default(), with_kit(), thin] {
+        for track in [guitar, bass, drums, piano] {
+            let none = sounds::resolve(&score, track, &Settings::default(), &available);
+            let stored = sounds::resolve(&score, track, &auto, &available);
+            assert_eq!(none, stored, "track {track}");
+            let mut chosen = vec![SoundChoice::Auto; score.tracks.len()];
+            chosen[track] =
+                sounds::default_choice(&score.tracks[track], available.kit_keys.as_ref());
+            let by_hand = sounds::resolve(&score, track, &choosing(&chosen), &available);
+            assert_eq!(none, by_hand, "track {track}");
+        }
+        // The old rules hold: the guitar engine for guitar and bass, the SoundFont for the
+        // piano, the kit for drums only when it is loaded and covers them.
+        let plan = Plan::with(&score, 0, &Settings::default(), &available).unwrap();
+        assert!(matches!(plan.instruments[guitar], Sound::Guitar(_)));
+        assert!(matches!(plan.instruments[bass], Sound::Guitar(_)));
+        assert_eq!(
+            plan.instruments[piano],
+            Sound::SoundFont {
+                program: 0,
+                drums: false
+            }
+        );
+        let covered = available.kit_keys.is_some_and(|k| k == full);
+        assert_eq!(plan.instruments[drums] == Sound::Kit, covered);
+    }
+}
+
+/// Songs saved before #482 hold no choice or the word `auto`: they open on the defaults, the
+/// song isn't changed by it, and the Track tab names the default as the choice.
+#[test]
+fn old_songs_with_auto_or_without_a_choice_open_on_the_defaults() {
+    let (mut score, [guitar, bass, drums, piano]) = every_kind();
+    let auto = |id| {
+        (
+            id,
+            model::SoundSpec {
+                kind: "auto".into(),
+                plugin_key: String::new(),
+                name: String::new(),
+                state: None,
+            },
+        )
+    };
+    score.mixer.sounds = vec![auto(score.tracks[guitar].id), auto(score.tracks[drums].id)];
+    score.mixer.sounds.sort_by_key(|e| e.0);
+    let song = saved::from_mixer(&score, &|_| None).expect("a saved song");
+    assert_eq!(song.sounds.len(), 2);
+    let mut session = Session::new(None, Default::default());
+    session.open_song(&score, Some(song));
+    assert!(
+        session
+            .sound_choices()
+            .iter()
+            .all(|c| *c == SoundChoice::Auto)
+    );
+    assert!(session.take_changed().is_none());
+    let json = session.sounds_json(&score);
+    let tracks: Vec<&str> = json.split(r#"{"choice":"#).skip(1).collect();
+    assert!(tracks[guitar].starts_with(r#""guitar","plays":"guitar""#));
+    assert!(tracks[bass].starts_with(r#""guitar","plays":"guitar""#));
+    assert!(tracks[drums].starts_with(r#""kit","plays":"soundfont""#));
+    assert!(
+        tracks[piano]
+            .starts_with(r#""soundfont","plays":"soundfont","options":["soundfont","plugin"]"#),
+        "{}",
+        tracks[piano]
+    );
+    assert!(!json.contains(r#""auto""#), "{json}");
 }

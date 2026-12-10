@@ -514,14 +514,18 @@ pub fn sounds(app: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::JsonText(lock(&app.player).sounds_json(&score)))
 }
 
-/// Makes `track` play `kind` (`auto`, `soundfont`, `guitar` (the DI guitar; the old
-/// `guitar-clean` is read as it), `kit` or `plugin` with the catalog key `plugin`). Loading a
+/// Makes `track` play `kind` (`soundfont`, `guitar` (the DI guitar; the old `guitar-clean` is
+/// read as it), `kit` or `plugin` with the catalog key `plugin`). There is no `auto` (#482): a
+/// track without a choice plays its default, which the sounds name as its choice. Loading a
 /// plugin takes as long as the plugin needs; if the music plays it goes on from the current
 /// bar. Answers with the sounds.
 pub fn set_sound(app: &Arc<App>, request: &Request) -> Answer {
     let track = request.number("track").unwrap_or(0.0) as usize;
-    let kind = request.text("kind").unwrap_or_else(|| "auto".into());
+    let kind = request
+        .text("kind")
+        .ok_or_else(|| Failure::Invalid("which sound? (kind)".into()))?;
     let choice = player::SoundChoice::parse(&kind, request.text("plugin").as_deref())
+        .filter(|c| *c != player::SoundChoice::Auto)
         .ok_or_else(|| Failure::Invalid(format!("unknown sound {kind:?}")))?;
     app.player_change(
         |session, score| session.set_track_sound(score, track, choice),

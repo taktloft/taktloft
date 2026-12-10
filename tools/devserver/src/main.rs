@@ -108,9 +108,9 @@
 //!                                  `commit=0` (a preview while a knob is dragged)
 //! GET  /api/sounds                 what each track plays on, with the kit's state and the
 //!                                  instrument plugins to choose from (`Session::sounds_json`)
-//! POST /api/sounds/set?track=N&kind=K[&plugin=KEY]   K: auto, soundfont, guitar (the DI
-//!                                  guitar; `guitar-clean` is read as it), kit or plugin;
-//!                                  answers with the sounds
+//! POST /api/sounds/set?track=N&kind=K[&plugin=KEY]   K: soundfont, guitar (the DI guitar;
+//!                                  `guitar-clean` is read as it), kit or plugin (no `auto`,
+//!                                  #482); answers with the sounds
 //! POST /api/sounds/editor?track=N&open=0|1   the instrument plugin's own window
 //! POST /api/sounds/restore         loads the song's instrument plugins that weren't installed
 //!                                  when it opened (after a download)

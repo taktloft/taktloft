@@ -5,8 +5,8 @@ title: Choose a sound for a track
 description: Play a track with Taktloft's own sounds or with an instrument plugin, and open the plugin's window.
 ---
 
-Every track has a sound. Taktloft picks one when you open a song, and you can change it for
-any track.
+Every track has a sound, and you can change it for any track. Until you do, a track plays its
+default, and the **Sound** section shows that default as the chosen option.
 
 ## Where
 
@@ -15,17 +15,18 @@ name tape in the [mixer](/getting-started/play/#mix-the-tracks)), open the **Sou
 in the Edit panel's **Track** tab, and pick one of the options. Which options you see depends on
 the track:
 
-- **Automatic** (the default) shows what it plays now. A guitar or bass plays Taktloft's own
-  simulated guitar or bass, as from a DI box, into its amp, **Taktloft Amp**, the first of its
-  inserts in the mixer ([The amp](/getting-started/play/#the-amp)). A drum track plays the *Taktloft Rock Kit*
-  when the kit has the drums the track uses; percussion with congas, cowbells and the like
-  stays on the General MIDI sound. Everything else plays the General MIDI sound.
-- **Taktloft guitar (DI)**, for guitars and basses: the same simulated instrument. Its sound
-  comes from the inserts after it, usually the amp.
-- **Taktloft Rock Kit**, for drum tracks. If the kit lacks some of the track's drums, the
-  section says how many it has; the others are silent.
-- **General MIDI sound (MuseScore General)**, for every track: the way back if you prefer it
-  or if another sound doesn't suit a track.
+- **Taktloft DI**, for guitars and basses, and their default: Taktloft's own simulated guitar
+  or bass, as from a DI box, into its amp, **Taktloft Amp**, the first of its inserts in the
+  mixer ([The amp](/getting-started/play/#the-amp)). Its sound comes from the inserts after
+  it, usually the amp.
+- **Taktloft Rock Kit**, for drum tracks, and their default. If the kit lacks some of the
+  track's drums, the section says how many it has; the others are silent. A drum track whose
+  drums the kit mostly lacks (percussion with congas, cowbells and the like) defaults to the
+  **SoundFont** instead. While the kit is still loading or isn't installed, the section says so
+  and the track plays the SoundFont until it is there.
+- **SoundFont**, for every track, and the default of every track that is neither a guitar,
+  a bass nor drums: the track's General MIDI sound from the SoundFont that comes with
+  Taktloft (MuseScore General). It is also the way back if another sound doesn't suit a track.
 - **Instrument plugin…** opens a search over the VST3 and CLAP instruments on your computer.
   Type part of a name and press <kbd>Enter</kbd> for the first match, or pick one with the
   arrow keys or the mouse. On a drum track, drum plugins are listed first. If the list is
@@ -52,11 +53,12 @@ another app).
 ## What Taktloft remembers
 
 The choice is saved in the song, like the mixer: open the saved song again and every
-track plays what you chose. The plugin's own settings (the patch you made) are saved as well,
+track plays what you chose. A track you left on its default isn't saved with a choice, so
+Guitar Pro files and songs from older versions of Taktloft sound as they did. The plugin's own settings (the patch you made) are saved as well,
 when you save the song ([save and restore](/how-to/save-and-restore/)).
 
 If a song uses a plugin that is no longer installed, the section says so and the track plays
-what Automatic would pick; Taktloft keeps the plugin's settings, so they are back when you
+its default meanwhile (Taktloft DI, the Rock Kit or the SoundFont); Taktloft keeps the plugin's settings, so they are back when you
 install it again.
 
 If the music plays when you change a sound, it starts again from the bar it was in (the

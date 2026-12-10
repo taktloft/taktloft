@@ -127,8 +127,8 @@ it); Taktloft remembers which ones are open.
   brings it back). The instrument is shown.
 - **Level and pan:** a fader, a pan knob, mute and solo for the track, the same controls as on
   its mixer strip.
-- **Sound:** what the track plays on: Automatic, a built-in sound or an instrument plugin
-  with its own window ([Choose a sound for a track](/how-to/choose-a-sound/)).
+- **Sound:** what the track plays on: Taktloft DI (guitars and basses), the Taktloft Rock Kit
+  (drums), the SoundFont or an instrument plugin with its own window ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins.
 - **Notation** (not for drums): for guitars and basses, whether the track shows **Standard
   notation**, **Tab** or both (standard notation above the tab), as in Guitar Pro; the last one

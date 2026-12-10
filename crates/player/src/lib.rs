@@ -156,14 +156,11 @@ pub struct Settings {
     pub count_in: bool,
     /// Repeat these master bars (first..=last as a range of indices) until stopped.
     pub looping: Option<Range<usize>>,
-    /// Tracks (indices into the score's tracks) that play on the SoundFont although they are
-    /// guitars or basses: the way back if the guitar engine doesn't suit a track.
-    pub soundfont_tracks: Vec<usize>,
     /// Guitar and bass tracks that an offline render ([`render`]) plays without the built-in
     /// amp insert (the player's own tracks have the amps their chains have).
     pub no_amp_tracks: Vec<usize>,
     /// What each track plays on, by track; tracks beyond the list (or left at
-    /// [`SoundChoice::Auto`]) get what the player picks.
+    /// [`SoundChoice::Auto`]) play their default (`sounds::default_choice`, #482).
     pub sounds: Vec<SoundChoice>,
     /// The mixer to play with; `None` keeps the player's (which starts from the file).
     pub mix: Option<MixState>,
@@ -176,7 +173,6 @@ impl Default for Settings {
             metronome: false,
             count_in: false,
             looping: None,
-            soundfont_tracks: Vec::new(),
             no_amp_tracks: Vec::new(),
             sounds: Vec::new(),
             mix: None,

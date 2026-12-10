@@ -5,11 +5,13 @@
 //! song) and how the player turns it into a [`Sound`] for a track, given what it has
 //! ([`Available`]: a loaded drum kit, instrument plugins).
 //!
-//! Left to the player ("automatic"), a guitar or bass plays on the guitar engine (its DI; the
-//! amp is an insert of the track, issue #382), drums play on the Taktloft Rock Kit when it is loaded and has the
-//! sounds the track uses, and everything else plays on the SoundFont. A choice that can't be
-//! carried out (a kit on a guitar, a plugin that isn't loaded) is ignored: the track plays what
-//! automatic would pick.
+//! A track without a stored choice plays its default ([`default_choice`], #482): a guitar or
+//! bass the guitar engine (Taktloft DI; the amp is an insert of the track, issue #382), drums
+//! the Taktloft Rock Kit unless the loaded kit lacks too many of the track's sounds, and
+//! everything else the SoundFont. The UI shows that default as the track's choice; there is no
+//! "automatic" for it to pick. A choice that can't be carried out (a kit that isn't loaded, a
+//! plugin that isn't installed, a kit on a guitar from a hand-edited file) plays the default,
+//! and where that can't be carried out either (no kit), the SoundFont.
 
 use model::{InstrumentKind, NotePitch, Score, Track};
 
@@ -18,7 +20,8 @@ use crate::{Settings, Sound};
 /// The sounds a track can be told to play.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub enum SoundChoice {
-    /// Whatever the player picks for the track.
+    /// No choice stored: the track plays its default ([`default_choice`]). Songs saved before
+    /// #482 may hold it as `auto`; the UI never sees it, it sees the default.
     #[default]
     Auto,
     /// The General MIDI sound of the SoundFont, whatever the track is.
@@ -63,7 +66,7 @@ impl SoundChoice {
     }
 }
 
-/// How much of a drum track's notes the kit must have a sound for to play it automatically.
+/// How much of a drum track's notes the loaded kit must have a sound for to be its default.
 pub const KIT_COVERAGE: f64 = 0.9;
 
 /// What the player has for a plan to choose from.
@@ -138,6 +141,28 @@ pub(crate) fn default_amp(track: &Track) -> Option<amp::Preset> {
     )
 }
 
+/// The sound `track` plays when nothing is chosen for it (#482): [`SoundChoice::Guitar`] for a
+/// guitar or bass, [`SoundChoice::Kit`] for drums, [`SoundChoice::SoundFont`] for the rest. A
+/// drum track that the loaded kit (`kit_keys`) covers below [`KIT_COVERAGE`] defaults to the
+/// SoundFont. It is judged whenever it is asked for, not stored: without a loaded kit there is
+/// no coverage to judge, so drums show the kit (and play the SoundFont until it is loaded).
+pub(crate) fn default_choice(track: &Track, kit_keys: Option<&[bool; 128]>) -> SoundChoice {
+    if ::guitar::score::setup(track).is_some() {
+        return SoundChoice::Guitar;
+    }
+    if track.instrument.kind != InstrumentKind::Drums {
+        return SoundChoice::SoundFont;
+    }
+    let thin = kit_keys
+        .and_then(|keys| drum_coverage(track, keys))
+        .is_some_and(|coverage| coverage < KIT_COVERAGE);
+    if thin {
+        SoundChoice::SoundFont
+    } else {
+        SoundChoice::Kit
+    }
+}
+
 /// What plays track `track` of `score` with `settings`, given what is `available`.
 pub(crate) fn resolve(
     score: &Score,
@@ -156,32 +181,23 @@ pub(crate) fn resolve(
         program: t.instrument.midi_program,
         drums,
     };
-    let guitar = || ::guitar::score::setup(t).map(Sound::Guitar);
-    let explicit = match settings.sounds.get(track).unwrap_or(&SoundChoice::Auto) {
+    // What `choice` plays on this track now, if it can be carried out.
+    let carry_out = |choice: &SoundChoice| match choice {
         SoundChoice::Auto => None,
         SoundChoice::SoundFont => Some(font.clone()),
-        SoundChoice::Guitar | SoundChoice::GuitarClean => guitar(),
+        SoundChoice::Guitar | SoundChoice::GuitarClean => {
+            ::guitar::score::setup(t).map(Sound::Guitar)
+        }
         SoundChoice::Kit => (drums && available.kit_keys.is_some()).then_some(Sound::Kit),
         SoundChoice::Plugin(_) => available
             .plugin_tracks
             .contains(&track)
             .then_some(Sound::Plugin { track }),
     };
-    if let Some(sound) = explicit {
+    if let Some(sound) = settings.sounds.get(track).and_then(carry_out) {
         return sound;
     }
-    if settings.soundfont_tracks.contains(&track) {
-        return font;
-    }
-    if let Some(sound) = guitar() {
-        return sound;
-    }
-    let kit_fits = available
-        .kit_keys
-        .as_ref()
-        .and_then(|keys| drum_coverage(t, keys))
-        .is_some_and(|coverage| coverage >= KIT_COVERAGE);
-    if kit_fits { Sound::Kit } else { font }
+    carry_out(&default_choice(t, available.kit_keys.as_ref())).unwrap_or(font)
 }
 
 #[cfg(test)]
