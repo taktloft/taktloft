@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-27
+updated: 2026-12-10
 area: sounds, formats
 ---
 
@@ -64,6 +64,15 @@ fetched at build time and checked against a pinned SHA-256.
   machine fully busy** (load average ≈ 12 from parallel builds), so an upper bound; not
   comparable to the idle 1.9 s on 4 vCPUs. A debug build takes ~11 s (our crates
   unoptimized). **verified**: own measurement, 2026-11-16
+- Presets by bank (`audiocheck soundfont --presets`): bank 0 has all 128 GM programs;
+  variation banks 1 (1), 8 (29, e.g. Mellow Grand Piano, Detuned EPs, Church Bell), 16 (1,
+  Mandolin on program 25), 17 (66, "… Expr." presets), 18 (10), 20/21/25/30/31 (violin
+  articulations: Tremolo, Pizzicato, Fast, Slow, and their Expr. forms), 26, 40/41 (celli),
+  50/51 (basses); bank 128 has 37 drum kits (Standard 0–7, Room 8–15, Power 16–19,
+  Electronic 24, TR-808 25, Jazz 32–36, Brush 40–42, Orchestra Kit 48, Marching 56–59, 95,
+  96). 309 presets in all. The "Expr." presets are meant to be shaped by a controller
+  (MuseScore uses CC 2); whether they sound right in rustysynth was not checked. Used by #487.
+  **verified**: own listing, 2026-12-10
 
 ### Pitch bend and expression in rustysynth
 
@@ -98,3 +107,4 @@ fetched at build time and checked against a pinned SHA-256.
 - 2026-11-16: mirror files and SHA-256 for the installers; load time in the installed app
 - 2026-11-20: pitch bend, RPN 0 and expression in rustysynth (M3-1, bends on SoundFonts)
 - 2026-11-27: the download fails with Git for Windows' curl; Schannel works (build scripts)
+- 2026-12-10: presets by bank and the 37 drum kits (for #487)
