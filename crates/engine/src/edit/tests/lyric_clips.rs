@@ -122,6 +122,48 @@ fn pasted_lyrics_skip_rests_and_ties_and_are_one_undo_step() {
 }
 
 #[test]
+fn lyrics_past_the_end_of_the_song_add_no_bars_and_say_how_many_were_left_out() {
+    // Bars appended at the end (#469) hold only rests, and a syllable needs a struck note, so
+    // pasting lyrics doesn't grow the song: what doesn't fit is reported (#477).
+    let mut e = engine();
+    let before = score(&e).clone();
+    let bars = before.master_bars.len();
+    let sung_in_song = (0..bars)
+        .flat_map(|b| beats(&e, 0, b, 0))
+        .filter(|b| b.is_sung())
+        .count();
+    assert!(sung_in_song > 0);
+    let extra = 3;
+    let text = "la ".repeat(sung_in_song + extra);
+    let first = cursor(&e, 0, 0, 0, Some(0), 255);
+    let out = run(
+        &mut e,
+        &lyric_command(first, EditCode::PasteLyrics, 0, Some(&text), 0),
+    );
+
+    assert_eq!(score(&e).master_bars.len(), bars, "no bars were added");
+    assert_eq!(
+        out.problems,
+        [(Problem::LyricsCut, extra.to_string())],
+        "says how many syllables were left out"
+    );
+    // Every sung beat of the song got its syllable.
+    let lyrics = track_lyrics(&e, 0, bars);
+    assert!(lyrics.iter().flatten().all(|l| l == &["la"]));
+    // The cursor ends on the last sung beat.
+    let last = out.cursor.unwrap();
+    let on_last = (0..bars)
+        .flat_map(|b| beats(&e, 0, b, 0))
+        .rfind(|b| b.is_sung())
+        .unwrap();
+    assert_eq!(Some(on_last.id), last.beat);
+
+    // One undo step brings the song back.
+    run(&mut e, &EditCommand::new(EditCode::Undo, first));
+    assert_eq!(score(&e), &before);
+}
+
+#[test]
 fn copied_lyrics_travel_with_the_beats_and_a_merge_keeps_both_sets() {
     let mut e = engine();
     let from = cursor(&e, 0, 0, 0, Some(0), 255);

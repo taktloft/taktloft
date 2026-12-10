@@ -62,8 +62,10 @@ The text is cut into syllables like Guitar Pro does it:
 - Trailing underscores are cut off ("You___" is "You").
 
 The syllables go onto the sung notes from the cursor on, across the bars. Syllables that don't
-fit before the end of the song are dropped; Taktloft tells you how many. The whole paste is one
-undo step.
+fit before the end of the song are dropped; Taktloft tells you how many. Unlike a
+[paste of notes](/how-to/copy-and-paste/#copy-cut-and-paste), this doesn't add bars at the end
+of the song: a new bar is empty, and a syllable needs a note to sit on. Write the notes first,
+then paste the rest of the text. The whole paste is one undo step.
 
 ## In the Edit panel
 
