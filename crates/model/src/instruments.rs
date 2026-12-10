@@ -370,6 +370,9 @@ impl Entry {
             kind: self.kind(),
             gp_type: self.gp_type().to_string(),
             midi_program: self.program,
+            // The SoundFont's bank 0 (or its Standard kit); variations and other kits are
+            // chosen in the Track tab (#487).
+            midi_bank: 0,
             drum_pieces: if self.is_drum_kit() {
                 gm_kit()
             } else {

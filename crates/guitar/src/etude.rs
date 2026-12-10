@@ -222,6 +222,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
             }
             .into(),
             midi_program: if bass { 33 } else { 29 },
+            midi_bank: 0,
             drum_pieces: Vec::new(),
             pickup: None,
             gp_sound: model::GpSound::default(),

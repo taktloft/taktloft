@@ -40,6 +40,7 @@ pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
             kind,
             gp_type: track.instrument.gp_type.clone(),
             program: track.instrument.midi_program,
+            bank: track.instrument.midi_bank,
             pickup,
         },
         notation: NotationJson {

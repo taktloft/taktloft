@@ -160,6 +160,7 @@ impl Sequence {
             // Before the note-ons of the same frame: a bent note starts bent.
             EventKind::PitchBend { .. } | EventKind::Expression { .. } => 1,
             EventKind::NoteOn { .. } | EventKind::Action { .. } => 2,
+            EventKind::Preset { .. } => 1,
         };
         events.sort_by_key(|(frame, kind)| (*frame, rank(kind)));
         if !controls.is_empty() {
@@ -212,6 +213,18 @@ impl Sequence {
         );
         // Stable: at equal frames the actions stay ahead of the level.
         self.events.sort_by_key(|e| e.0);
+        self
+    }
+
+    /// Adds `kind` at play position `position` (frames since the sequence started, as in
+    /// [`Sequence::seek`]), ahead of the other events of its frame: a sound switched while the
+    /// music plays ([`EventKind::Preset`]). Nothing is added where a sequence played once has
+    /// already ended.
+    pub fn with_event_at(mut self, position: u64, kind: EventKind) -> Sequence {
+        if let Some(frame) = self.local(position) {
+            let at = self.events.partition_point(|(f, _)| *f < frame);
+            self.events.insert(at, (frame, kind));
+        }
         self
     }
 

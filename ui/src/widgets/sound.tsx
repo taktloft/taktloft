@@ -5,7 +5,9 @@
 // basses offer Taktloft DI (its amp is an insert), drums the Taktloft Rock Kit, every track the
 // SoundFont and an instrument plugin (VST3 or CLAP) with its own window. A track nobody chose a
 // sound for shows its default as the choice (#482): there is no "Automatic". The choice is
-// saved with the song by the player.
+// saved with the song by the player. Where the SoundFont plays, a dropdown chooses its preset
+// (#487): a variation of the track's program from the SoundFont's other banks, or on a drum
+// track its kit. That is part of the song (the track's bank), an edit like any other.
 //
 // Everything is a radio button, a button or a text field, so Tab reaches it all; Enter in the
 // search takes the first match and Escape closes it. Panels can live in pop-out windows, so
@@ -20,6 +22,8 @@ import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
 import type { SoundKind, SoundState, TrackSound, Transport } from "../bridge/transport";
 import { registerSection } from "../shell/registry";
+import { editorApi } from "../editor-api";
+import { change } from "./edit/inspection";
 
 const NO_SOUNDS: SoundState = { kit: { state: "missing" }, scanning: false, instruments: [], tracks: [] };
 
@@ -220,6 +224,18 @@ export function SoundSection(props: { app: AppStore }) {
     else props.app.actions.focusScore();
   }
 
+  // The SoundFont preset that plays: the track's bank, or on drums its kit. The song's track
+  // list follows undo and redo; the sounds' copy is there before the first update.
+  const presetValue = () => info()?.bank ?? sound()?.bank ?? 0;
+  async function choosePreset(value: number): Promise<void> {
+    const index = track();
+    // The track by its ID: the selected track needn't be the cursor's.
+    const found = await editorApi().inspectTrackBar(index, 0);
+    const id = found?.track?.id;
+    await change(props.app, { track: { ...(id === undefined ? {} : { track: id }), bank: value } }, true);
+    void ctl.refresh();
+  }
+
   // The kit is chosen but isn't there (yet): the SoundFont plays meanwhile.
   const kitProblem = () => {
     const s = sound();
@@ -247,6 +263,25 @@ export function SoundSection(props: { app: AppStore }) {
               </label>
             )}
           </For>
+          <Show when={current().choice === "soundfont" && current().presets.length > 0}>
+            <label class="sound-preset">
+              <span>{isDrums() ? m.soundPresetKit() : m.soundPresetVariation()}</span>
+              <select
+                value={String(presetValue())}
+                disabled={busy()}
+                title={m.soundPresetHint()}
+                onChange={(event) => void choosePreset(Number(event.currentTarget.value))}
+              >
+                <For each={current().presets}>
+                  {(preset) => (
+                    <option value={String(isDrums() ? preset.program : preset.bank)} selected={(isDrums() ? preset.program : preset.bank) === presetValue()}>
+                      {preset.name}
+                    </option>
+                  )}
+                </For>
+              </select>
+            </label>
+          </Show>
           <Show when={current().plays === "guitar"}>
             <p class="sound-note">{m.soundGuitarAmpHint()}</p>
           </Show>

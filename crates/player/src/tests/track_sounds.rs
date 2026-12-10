@@ -377,6 +377,7 @@ fn the_guitar_swaps_instruments_but_a_plugin_rebuilds_the_graph() {
     ));
     let font = Sound::SoundFont {
         program: 0,
+        bank: 0,
         drums: false,
     };
     let plugin = Sound::Plugin { track: 0 };
@@ -468,6 +469,7 @@ fn every_track_defaults_to_one_of_its_sounds() {
             plan.instruments[piano],
             Sound::SoundFont {
                 program: 0,
+                bank: 0,
                 drums: false
             }
         );

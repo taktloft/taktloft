@@ -287,6 +287,11 @@ export type PartialTrackJson = {
    * the other staves move onto the first). Issue #141.
    */
   grandStaff?: boolean | null;
+  /**
+   * The SoundFont bank of the track's program, or on a drum track its kit (the program in
+   * bank 128); see `model::Instrument::midi_bank`. Issue #487.
+   */
+  bank?: number | null;
 };
 
 /** Which notation a track shows: standard notation, tab or both (issue #141). */
@@ -546,6 +551,8 @@ export type InstrumentJson = {
   kind: "fretted" | "drums" | "pitched";
   gpType: string;
   program: number;
+  /** The SoundFont bank of `program`; on a drum track the kit (the program in bank 128). */
+  bank: number;
   pickup: string | null;
 };
 

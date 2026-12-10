@@ -53,6 +53,14 @@ pub enum EventKind {
     Action {
         index: u32,
     },
+    /// A General MIDI instrument switches to another sound on every channel it plays (bank
+    /// select and program change; #487): notes that sound keep theirs and end as they would,
+    /// the next ones play the new one, so the switch doesn't click. On the drum channel
+    /// `bank` is 128 and `program` the kit. Other instruments ignore it.
+    Preset {
+        bank: u8,
+        program: u8,
+    },
 }
 
 /// A processing node: a built-in instrument, a plugin, an effect.

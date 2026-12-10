@@ -40,6 +40,7 @@ import {
   type PlaySettings,
   type PluginList,
   type SoundKind,
+  type SoundFontPresets,
   type SoundState,
 } from "./sound";
 
@@ -306,6 +307,11 @@ export class HttpTransport implements Transport {
     const response = await fetch("api/sounds");
     if (!response.ok) throw new Error(await response.text());
     return (await response.json()) as SoundState;
+  }
+  async soundFontPresets(): Promise<SoundFontPresets> {
+    const response = await fetch("api/sounds/presets");
+    if (!response.ok) throw new Error(await response.text());
+    return (await response.json()) as SoundFontPresets;
   }
   private async soundRequest(path: string): Promise<SoundState> {
     const response = await fetch(path, { method: "POST" });

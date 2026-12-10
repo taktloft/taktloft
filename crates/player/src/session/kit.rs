@@ -102,6 +102,35 @@ impl Session {
     }
 
     /// Waits until the SoundFont has loaded; the error says why it didn't.
+    /// The SoundFont if it has loaded; doesn't wait.
+    pub(super) fn font_now(&mut self) -> Option<Arc<synth::SoundFont>> {
+        if let Font::Loading(receive) = &self.font {
+            self.font = match receive.try_recv() {
+                Ok(Ok(loaded)) => self.ready(loaded),
+                Ok(Err(error)) => Font::Failed(error),
+                Err(std::sync::mpsc::TryRecvError::Empty) => return None,
+                Err(_) => Font::Failed("loading the SoundFont failed".into()),
+            };
+        }
+        match &self.font {
+            Font::Ready(font) => Some(font.clone()),
+            _ => None,
+        }
+    }
+
+    /// The SoundFont's presets as JSON ([`crate::api::SoundFontPresets`]): every preset a
+    /// track can be given (the Add Track dialog's variations and kits, #484). Waits for the
+    /// SoundFont; none if it failed to load.
+    pub fn presets_json(&mut self) -> String {
+        let presets = match self.wait_for_font() {
+            Ok(()) => self
+                .font_now()
+                .map_or_else(Vec::new, |f| crate::presets::list(&f)),
+            Err(_) => Vec::new(),
+        };
+        crate::api::to_json(&crate::api::SoundFontPresets { presets })
+    }
+
     pub fn wait_for_font(&mut self) -> Result<(), String> {
         if let Font::Loading(receive) = &self.font {
             self.font = match receive.recv() {

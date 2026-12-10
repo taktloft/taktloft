@@ -124,6 +124,31 @@ fn a_track_shows_the_notation_chosen_for_it() {
     assert_eq!(engine.layout().staves().len(), staves);
 }
 
+/// Issue #487: a track's SoundFont variation (its bank) is set in one undo step.
+#[test]
+fn a_tracks_soundfont_bank_is_one_undo_step() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    assert_eq!(
+        inspect(&engine, target.clone())["track"]["instrument"]["bank"],
+        0
+    );
+    let program = score(&engine).tracks[0].instrument.midi_program;
+    set(&mut engine, target.clone(), json!({"track": {"bank": 8}})).unwrap();
+    let instrument = &score(&engine).tracks[0].instrument;
+    assert_eq!(
+        (instrument.midi_program, instrument.midi_bank),
+        (program, 8)
+    );
+    assert_eq!(
+        inspect(&engine, target.clone())["track"]["instrument"]["bank"],
+        8
+    );
+    assert!(set(&mut engine, target.clone(), json!({"track": {"bank": 200}})).is_err());
+    undo(&mut engine);
+    assert_eq!(score(&engine).tracks[0].instrument.midi_bank, 0);
+}
+
 /// Issue #141: a grand staff is split off and merged back.
 #[test]
 fn a_grand_staff_can_be_merged_into_one_and_split_again() {

@@ -241,7 +241,8 @@ impl Session {
     /// {"kit":{"state":"ready|loading|missing|failed"},"scanning":false,
     ///  "instruments":[{"key":"…","name":"Surge XT","vendor":"…","format":"CLAP","drum":false}],
     ///  "tracks":[{"choice":"guitar","plays":"guitar","options":["guitar","soundfont","plugin"],
-    ///             "coverage":null,"missing":null,
+    ///             "coverage":null,"missing":null,"bank":0,
+    ///             "presets":[{"bank":0,"program":29,"name":"Overdrive Guitar"}],
     ///             "plugin":{"key":"…","name":"…","format":"CLAP","editor":true,"editorOpen":false}}]}
     /// ```
     ///
@@ -278,6 +279,9 @@ impl Session {
             sounds: self.sounds.clone(),
             ..Settings::default()
         };
+        let presets = self
+            .font_now()
+            .map_or_else(Vec::new, |font| crate::presets::list(&font));
         let tracks: Vec<api::TrackSound> = (0..score.tracks.len())
             .map(|i| {
                 let track = &score.tracks[i];
@@ -331,6 +335,8 @@ impl Session {
                     coverage,
                     missing,
                     plugin,
+                    presets: crate::presets::for_track(&presets, track),
+                    bank: track.instrument.midi_bank,
                 }
             })
             .collect();

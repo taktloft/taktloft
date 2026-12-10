@@ -231,6 +231,7 @@ fn fretted_track<const N: usize>(ids: &mut IdGen, name: &str, tuning: [u8; N]) -
                 "electricGuitar".into()
             },
             midi_program: if N == 4 { 33 } else { 29 },
+            midi_bank: 0,
             drum_pieces: Vec::new(),
             pickup: None,
             gp_sound: model::GpSound::default(),
@@ -263,6 +264,7 @@ fn drum_track(ids: &mut IdGen) -> Track {
             kind: InstrumentKind::Drums,
             gp_type: "drumKit".into(),
             midi_program: 0,
+            midi_bank: 0,
             drum_pieces: vec![
                 piece("Kick", 8, 35),
                 piece("Snare", 3, 38),

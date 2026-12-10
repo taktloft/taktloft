@@ -173,12 +173,14 @@ pub(crate) fn resolve(
     let Some(t) = score.tracks.get(track) else {
         return Sound::SoundFont {
             program: 0,
+            bank: 0,
             drums: false,
         };
     };
     let drums = t.instrument.kind == InstrumentKind::Drums;
     let font = Sound::SoundFont {
         program: t.instrument.midi_program,
+        bank: t.instrument.midi_bank,
         drums,
     };
     // What `choice` plays on this track now, if it can be carried out.

@@ -177,6 +177,7 @@ pub fn fixture() -> Score {
             kind: InstrumentKind::Fretted,
             gp_type: "electricGuitar".to_string(),
             midi_program: 30,
+            midi_bank: 0,
             drum_pieces: Vec::new(),
             pickup: None,
             gp_sound: model::GpSound::default(),
@@ -219,6 +220,7 @@ pub fn fixture() -> Score {
             kind: InstrumentKind::Drums,
             gp_type: "drumKit".to_string(),
             midi_program: 0,
+            midi_bank: 0,
             drum_pieces: vec![
                 DrumPiece {
                     name: "Kick".to_string(),

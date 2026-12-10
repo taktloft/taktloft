@@ -135,6 +135,24 @@ export type TrackPlugin = {
   editorOpen: boolean;
 };
 
+/**
+ * A preset of the SoundFont, by its bank and program, with the SoundFont's own name for it
+ * (data, shown as it is; #487).
+ */
+export type SoundFontPreset = {
+  bank: number;
+  program: number;
+  name: string;
+};
+
+/**
+ * Every preset of the SoundFont that can be offered (the "… Expr." ones are left out,
+ * `crate::presets`), sorted by bank and program; empty if it didn't load.
+ */
+export type SoundFontPresets = {
+  presets: Array<SoundFontPreset>;
+};
+
 /** What one track plays on. */
 export type TrackSound = {
   /**
@@ -151,6 +169,17 @@ export type TrackSound = {
   /** Name of a saved instrument plugin that isn't installed (the track plays its default). */
   missing: string | null;
   plugin: TrackPlugin | null;
+  /**
+   * The SoundFont presets the track can play while `choice` is `soundfont` (#487): its
+   * program in bank 0 and that program's variations in other banks, or on a drum track the
+   * kits (bank 128). Empty while the SoundFont loads.
+   */
+  presets: Array<SoundFontPreset>;
+  /**
+   * The bank of the preset that plays (`model::Instrument::midi_bank`); on a drum track the
+   * kit, which is the preset's program (its bank is 128).
+   */
+  bank: number;
 };
 
 /** Whether the drum kit is there. */

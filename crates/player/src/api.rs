@@ -207,6 +207,29 @@ pub struct TrackSound {
     /// Name of a saved instrument plugin that isn't installed (the track plays its default).
     pub missing: Option<String>,
     pub plugin: Option<TrackPlugin>,
+    /// The SoundFont presets the track can play while `choice` is `soundfont` (#487): its
+    /// program in bank 0 and that program's variations in other banks, or on a drum track the
+    /// kits (bank 128). Empty while the SoundFont loads.
+    pub presets: Vec<SoundFontPreset>,
+    /// The bank of the preset that plays (`model::Instrument::midi_bank`); on a drum track the
+    /// kit, which is the preset's program (its bank is 128).
+    pub bank: u8,
+}
+
+/// A preset of the SoundFont, by its bank and program, with the SoundFont's own name for it
+/// (data, shown as it is; #487).
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SoundFontPreset {
+    pub bank: u8,
+    pub program: u8,
+    pub name: String,
+}
+
+/// Every preset of the SoundFont that can be offered (the "… Expr." ones are left out,
+/// `crate::presets`), sorted by bank and program; empty if it didn't load.
+#[derive(Clone, Debug, PartialEq, Serialize, TS)]
+pub struct SoundFontPresets {
+    pub presets: Vec<SoundFontPreset>,
 }
 
 /// Whether the drum kit is there.

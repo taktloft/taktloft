@@ -240,6 +240,8 @@ fn instruments() {
 
     assert_eq!(guitar.instrument.kind, InstrumentKind::Fretted);
     assert_eq!(guitar.instrument.midi_program, 29);
+    // Imports play bank 0 and kit 0, as before #487.
+    assert!(score.tracks.iter().all(|t| t.instrument.midi_bank == 0));
     assert_eq!(guitar.color, [255, 0, 0]);
     assert_eq!(guitar.staves.len(), 1);
     assert_eq!(guitar.staves[0].tuning, [40, 45, 50, 55, 59, 64]);
@@ -726,4 +728,20 @@ fn later_volume_and_pan_automations_become_lanes_relative_to_the_start() {
     assert_eq!(pan_points, [(0, 0.0), (2, 1.0)]);
     // Tracks without later automations have no lanes.
     assert!(fixture().automation.is_empty());
+}
+
+/// Guitar Pro's bank select (`MIDI/MSB`, `LSB`) isn't read: an import keeps bank 0, so it
+/// sounds as it did before the bank existed (#487). What the numbers mean for MuseScore
+/// General's banks is unchecked.
+#[test]
+fn a_gp_bank_select_leaves_the_soundfont_bank_at_0() {
+    let anchor = "<MIDI><LSB>0</LSB><MSB>0</MSB><Program>29</Program></MIDI>";
+    assert!(FIXTURE.contains(anchor));
+    let xml = FIXTURE.replace(
+        anchor,
+        "<MIDI><LSB>3</LSB><MSB>8</MSB><Program>29</Program></MIDI>",
+    );
+    let score = import_gpif(&xml).unwrap().score;
+    assert_eq!(score.tracks[0].instrument.midi_program, 29);
+    assert_eq!(score.tracks[0].instrument.midi_bank, 0);
 }

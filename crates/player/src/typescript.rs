@@ -70,6 +70,8 @@ pub fn parts() -> Vec<Part> {
     decl::<InsertState>(p, &cfg);
     decl::<InstrumentPlugin>(p, &cfg);
     decl::<TrackPlugin>(p, &cfg);
+    decl::<SoundFontPreset>(p, &cfg);
+    decl::<SoundFontPresets>(p, &cfg);
     decl::<TrackSound>(p, &cfg);
     decl::<KitInfo>(p, &cfg);
     decl::<SoundState>(p, &cfg);

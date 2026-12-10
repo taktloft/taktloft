@@ -280,6 +280,7 @@ mod tests {
                 kind: InstrumentKind::Fretted,
                 gp_type: "electricGuitar".to_string(),
                 midi_program: 30,
+                midi_bank: 0,
                 drum_pieces: Vec::new(),
                 pickup: None,
                 gp_sound: crate::GpSound::default(),

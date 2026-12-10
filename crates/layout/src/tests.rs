@@ -111,6 +111,7 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
             kind,
             gp_type: String::new(),
             midi_program: 0,
+            midi_bank: 0,
             drum_pieces: vec![
                 DrumPiece {
                     name: "Snare".into(),

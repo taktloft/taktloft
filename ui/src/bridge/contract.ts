@@ -21,6 +21,7 @@ import type {
   PlaybackStatus,
   PlaySettings,
   PluginList,
+  SoundFontPresets,
   SoundKind,
   SoundState,
 } from "./sound";
@@ -137,6 +138,10 @@ export interface Transport {
   changeInsert(id: number, change: InsertAction): Promise<InsertState>;
   /** What each track plays on, and what there is to choose from. */
   sounds(): Promise<SoundState>;
+  /** The SoundFont's presets a track can be given (bank, program, name; #487), for the Add
+   * Track dialog's variations and kits. Waits for the SoundFont. A track's own variation or
+   * kit is an edit: `{ track: { bank } }`. */
+  soundFontPresets(): Promise<SoundFontPresets>;
   /** Makes a track play `kind` (`plugin` is the instrument's `key`); throws with the reason.
    * Loading a plugin takes as long as it needs; music that plays goes on from the current bar. */
   setSound(track: number, kind: SoundKind, plugin?: string): Promise<SoundState>;

@@ -82,6 +82,7 @@ mod tests {
                 kind: model::InstrumentKind::Fretted,
                 gp_type: String::new(),
                 midi_program: 0,
+                midi_bank: 0,
                 drum_pieces: Vec::new(),
                 pickup: None,
                 gp_sound: model::GpSound::default(),

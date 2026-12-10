@@ -10,7 +10,9 @@ use audio::{Engine, Graph, Mixer, NewInstrument, Output, OutputRequest};
 use model::Score;
 use synth::SoundFont;
 
-use crate::plan::{Origin, Plan, Recued, build_track, mixer_for, swappable, tracks};
+use crate::plan::{
+    Origin, Plan, Recued, build_track, mixer_for, preset_switches, swappable, tracks,
+};
 use crate::sounds::{Available, resolve};
 use crate::timeline::Timeline;
 use crate::{
@@ -489,7 +491,8 @@ impl Player {
     /// are sounding at that moment start again there (the old ones are released), so
     /// nothing is doubled and nothing falls silent. Does nothing (false) when nothing plays,
     /// or when the edit changed what the tracks play on (the next play opens the graph
-    /// again). The compile runs on the calling thread, the swap on the audio thread between
+    /// again); another SoundFont preset of a track (a variation or a kit, #487) is no such
+    /// change: the running instrument switches to it there. The compile runs on the calling thread, the swap on the audio thread between
     /// two blocks, at a frame chosen far enough ahead for the compile to be done.
     pub fn recue(&mut self, score: &Score) -> Result<bool, Error> {
         let Some((from, settings)) = self.active.clone() else {
@@ -581,7 +584,9 @@ impl Player {
                 settings,
                 &available,
             )?;
-            if plan.instruments != self.instruments && swapped.is_none() {
+            // Tracks that only switch to another SoundFont preset keep their instrument.
+            let switches = preset_switches(&self.instruments, &plan.instruments);
+            if plan.instruments != self.instruments && swapped.is_none() && switches.is_none() {
                 if !swap || !swappable(&self.instruments, &plan.instruments) {
                     return Ok(Recued::No);
                 }
@@ -609,7 +614,15 @@ impl Player {
                 .enumerate()
                 .map(|(i, l)| l + amp_leads.get(i).copied().unwrap_or(0))
                 .collect();
-            let sequences = plan.sequences(score, rate, &leads);
+            let mut sequences = plan.sequences(score, rate, &leads);
+            if swapped.is_none() {
+                for &(track, bank, program) in switches.iter().flatten() {
+                    if let Some(sequence) = sequences.get_mut(track) {
+                        let preset = audio::EventKind::Preset { bank, program };
+                        *sequence = std::mem::take(sequence).with_event_at(at, preset);
+                    }
+                }
+            }
             let automation = plan.automation(rate);
             let cost = started.elapsed().as_secs_f64();
             self.recue_cost = cost.max(0.5 * self.recue_cost + 0.5 * cost);
@@ -627,6 +640,7 @@ impl Player {
                         if !engine.cue_at(sequences, automation, at) {
                             return Err(busy());
                         }
+                        self.instruments = plan.instruments.clone();
                     }
                 }
                 self.next = Some((plan.timeline, at));

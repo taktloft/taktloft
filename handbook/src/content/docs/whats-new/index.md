@@ -8,6 +8,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The SoundFont's variations and drum kits.** When a track plays the SoundFont, the Sound
+  section names the sound that plays and offers the SoundFont's variations of it, such as
+  *Mellow Grand Piano*, and on drum tracks its 37 kits, such as *Jazz*, *Brush* and *TR-808*.
+  The choice is saved with the song, can be undone, and takes over without stopping the music
+  ([Choose a sound for a track](/how-to/choose-a-sound/#variations-and-drum-kits-of-the-soundfont)).
+  Older songs and Guitar Pro files sound as before.
+
 - **The Sound section shows what a track plays: no more "Automatic".** Guitars and basses offer
   **Taktloft DI**, drums the **Taktloft Rock Kit**, and every track the **SoundFont** and
   **Instrument plugin…**; a track you haven't changed shows its default as the chosen option.

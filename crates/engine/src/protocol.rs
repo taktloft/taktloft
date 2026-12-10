@@ -18,7 +18,8 @@
 //!                     u32 n, n × model staff:  id, u16 track, u8 instrument kind, u8 strings,
 //!                                              i16 standard staff, i16 tab staff
 //!                     u32 n, n × track:  u8 instrument kind, u8 strings, u8 MIDI program,
-//!                                        u8 shown (1) or hidden (0), u32 m, m × id: its
+//!                                        u8 shown (1) or hidden (0), u8 bank, 3 × u8 0
+//!                                        (the next fields stay aligned), u32 m, m × id: its
 //!                                        staves (hidden tracks too: the UI copies and
 //!                                        pastes whole tracks by them), string name
 //!                     string: title
@@ -65,8 +66,9 @@ use model::{Id, InstrumentKind, Score};
 
 /// The update format's version: 2 added each track's instrument and whether it is shown; 3
 /// the systems of the page view; 4 the master bars and sections in a reset, and the cursor,
-/// selection, problem, title and dirty sections.
-pub const VERSION: u32 = 5;
+/// selection, problem, title and dirty sections; 6 each track's SoundFont bank or drum kit
+/// (#487).
+pub const VERSION: u32 = 6;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;
@@ -177,6 +179,7 @@ pub(crate) fn encode_update(update: &Update) -> Vec<u8> {
             out.push(strings.min(255) as u8);
             out.push(track.instrument.midi_program);
             out.push(u8::from(layout.options().shows_track(index, count)));
+            out.extend_from_slice(&[track.instrument.midi_bank, 0, 0, 0]);
             put_u32(&mut out, track.staves.len() as u32);
             for staff in &track.staves {
                 put_id(&mut out, staff.id);

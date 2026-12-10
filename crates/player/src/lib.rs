@@ -53,6 +53,7 @@ mod mix;
 mod offline;
 mod plan;
 mod player;
+pub mod presets;
 pub mod saved;
 mod session;
 mod sounds;
@@ -185,18 +186,15 @@ impl Default for Settings {
 #[derive(Clone, Debug, PartialEq)]
 #[allow(clippy::enum_variant_names)]
 enum Sound {
-    SoundFont {
-        program: u8,
-        drums: bool,
-    },
+    /// The SoundFont's preset `bank`:`program`; on a drum track the kit `bank` (the program in
+    /// bank 128, see `model::Instrument::midi_bank`) and `program` is unused.
+    SoundFont { program: u8, bank: u8, drums: bool },
     /// The guitar engine's DI, for guitars and basses (the amp is an insert).
     Guitar(::guitar::Setup),
     /// The Taktloft Rock Kit ([`sampler::KitInstrument`]), for drum tracks; kit keys.
     Kit,
     /// The instrument plugin loaded for the track ([`Inserts::load_instrument`]).
-    Plugin {
-        track: usize,
-    },
+    Plugin { track: usize },
 }
 
 /// Where a play starts: `offset` whole notes into master bar `bar`, in pass `occurrence`

@@ -69,7 +69,8 @@ impl KitInstrument {
             }
             EventKind::Action { .. }
             | EventKind::PitchBend { .. }
-            | EventKind::Expression { .. } => {}
+            | EventKind::Expression { .. }
+            | EventKind::Preset { .. } => {}
         }
     }
 

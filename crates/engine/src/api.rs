@@ -378,6 +378,9 @@ pub struct PartialTrackJson {
     /// `true`: a grand staff (a second staff is added), `false`: a single staff (the notes of
     /// the other staves move onto the first). Issue #141.
     pub grand_staff: Option<bool>,
+    /// The SoundFont bank of the track's program, or on a drum track its kit (the program in
+    /// bank 128); see `model::Instrument::midi_bank`. Issue #487.
+    pub bank: Option<u8>,
 }
 
 /// Which notation a track shows: standard notation, tab or both (issue #141).

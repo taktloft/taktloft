@@ -359,6 +359,23 @@ pub(super) fn plan(
                 property: TrackProperty::DrumLanes(lanes),
             });
         }
+        if let Some(bank) = track.bank {
+            let current = score
+                .tracks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))?;
+            if bank > 127 {
+                return Err(Error::Request(format!("no bank or kit {bank}: 0–127")));
+            }
+            ops.push(Op::SetTrackProperty {
+                track: id,
+                property: TrackProperty::Instrument(model::Instrument {
+                    midi_bank: bank,
+                    ..current.instrument.clone()
+                }),
+            });
+        }
         if let Some(notation) = track.notation {
             ops.push(Op::SetTrackProperty {
                 track: id,

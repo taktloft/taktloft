@@ -75,7 +75,12 @@ pub struct ChannelProgram {
 pub struct SoundFontInstrument {
     name: String,
     synth: Synthesizer,
+    /// The channels it was given a program for, which [`EventKind::Preset`] switches.
+    channels: [bool; 16],
 }
+
+/// The MIDI channel (index) General MIDI plays drum kits on.
+const DRUM_CHANNEL: i32 = 9;
 
 impl SoundFontInstrument {
     pub fn new(
@@ -99,16 +104,25 @@ impl SoundFontInstrument {
             synth.process_midi_message(channel, 0xB0, 0x65, 127);
             synth.process_midi_message(channel, 0xB0, 0x64, 127);
         }
+        let mut channels = [false; 16];
         for p in programs {
-            let channel = i32::from(p.channel);
-            // Bank select (CC 0), then program change.
-            synth.process_midi_message(channel, 0xB0, 0x00, i32::from(p.bank));
-            synth.process_midi_message(channel, 0xC0, i32::from(p.program), 0);
+            select(&mut synth, i32::from(p.channel), p.bank, p.program);
+            if let Some(used) = channels.get_mut(usize::from(p.channel)) {
+                *used = true;
+            }
         }
         Ok(SoundFontInstrument {
             name: name.to_string(),
             synth,
+            channels,
         })
+    }
+
+    /// Switches every channel it plays to `bank` and `program` ([`EventKind::Preset`]).
+    fn switch(&mut self, bank: u8, program: u8) {
+        for (channel, _) in self.channels.iter().enumerate().filter(|(_, used)| **used) {
+            select(&mut self.synth, channel as i32, bank, program);
+        }
     }
 
     /// Sets the pitch bend of `channel` to `semitones` (14 bits over ±[`BEND_RANGE`]).
@@ -152,10 +166,25 @@ impl SoundFontInstrument {
                 self.synth
                     .process_midi_message(i32::from(channel), 0xB0, 0x0B, cc);
             }
+            EventKind::Preset { bank, program } => self.switch(bank, program),
             // Another instrument's own events.
             EventKind::Action { .. } => {}
         }
     }
+}
+
+/// Selects `bank` and `program` on `channel`: bank select (CC 0), then program change. On the
+/// drum channel rustysynth adds 128 to the bank it is sent (a drum kit is bank 128 there), so
+/// a kit's bank goes as 0: sent as 128 it would look for bank 256 and fall back to the
+/// Standard kit whatever the program.
+fn select(synth: &mut Synthesizer, channel: i32, bank: u8, program: u8) {
+    let bank = if channel == DRUM_CHANNEL {
+        bank.saturating_sub(128)
+    } else {
+        bank
+    };
+    synth.process_midi_message(channel, 0xB0, 0x00, i32::from(bank));
+    synth.process_midi_message(channel, 0xC0, i32::from(program), 0);
 }
 
 impl Processor for SoundFontInstrument {
@@ -308,5 +337,98 @@ mod tests {
         );
         let ratio = energy(&reset) / energy(&plain);
         assert!((ratio - 1.0).abs() < 0.05, "{ratio}");
+    }
+
+    /// Half a second of drum key 38 (snare) on the drum channel of kit `kit`, switched to
+    /// `switch` first if given.
+    fn snare(font: &Arc<SoundFont>, kit: u8, switch: Option<u8>) -> Vec<f32> {
+        let programs = [ChannelProgram {
+            channel: 9,
+            bank: 128,
+            program: kit,
+        }];
+        let mut synth = SoundFontInstrument::new("kit", font, 44100, &programs).unwrap();
+        let mut events = Vec::new();
+        if let Some(program) = switch {
+            events.push(Event {
+                frame: 0,
+                kind: EventKind::Preset { bank: 128, program },
+            });
+        }
+        events.push(Event {
+            frame: 0,
+            kind: EventKind::NoteOn {
+                channel: 9,
+                key: 38,
+                velocity: 0.8,
+            },
+        });
+        let mut left = vec![0.0; 22050];
+        let mut right = vec![0.0; 22050];
+        synth.process(&events, &mut left, &mut right);
+        left
+    }
+
+    #[test]
+    fn drum_kits_and_preset_switches_change_the_sound() {
+        let Some(font) = font() else {
+            eprintln!("no SoundFont here; skipped");
+            return;
+        };
+        let standard = snare(&font, 0, None);
+        let tr808 = snare(&font, 25, None);
+        let difference: f32 = standard
+            .iter()
+            .zip(&tr808)
+            .map(|(a, b)| (a - b).abs())
+            .sum();
+        assert!(difference > 1.0, "kit 25 sounds like kit 0 ({difference})");
+        // Switching a running instrument to kit 25 sounds like starting on it.
+        assert_eq!(snare(&font, 0, Some(25)), tr808);
+        assert_eq!(snare(&font, 25, Some(0)), standard);
+    }
+
+    /// A switch while a note sounds doesn't touch it (no click): the note plays on as it was,
+    /// and only the next note has the new sound.
+    #[test]
+    fn a_preset_switch_leaves_sounding_notes_alone() {
+        let Some(font) = font() else {
+            eprintln!("no SoundFont here; skipped");
+            return;
+        };
+        let note = |frame, key| Event {
+            frame,
+            kind: EventKind::NoteOn {
+                channel: 0,
+                key,
+                velocity: 0.8,
+            },
+        };
+        let play = |switch: bool| {
+            let programs = [ChannelProgram {
+                channel: 0,
+                bank: 0,
+                program: 0,
+            }];
+            let mut synth = SoundFontInstrument::new("piano", &font, 44100, &programs).unwrap();
+            let mut events = vec![note(0, 60)];
+            if switch {
+                events.push(Event {
+                    frame: 10_000,
+                    kind: EventKind::Preset {
+                        bank: 8,
+                        program: 0,
+                    },
+                });
+            }
+            events.push(note(20_000, 64));
+            let mut left = vec![0.0; 30_000];
+            let mut right = vec![0.0; 30_000];
+            synth.process(&events, &mut left, &mut right);
+            left
+        };
+        let (plain, switched) = (play(false), play(true));
+        assert_eq!(plain[..20_000], switched[..20_000]);
+        assert_ne!(plain[20_000..], switched[20_000..]);
     }
 }

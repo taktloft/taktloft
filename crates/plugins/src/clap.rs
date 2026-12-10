@@ -836,7 +836,7 @@ impl ClapProcessor {
                 }
             }
             // Built-in instruments' own events.
-            EventKind::Action { .. } => {}
+            EventKind::Action { .. } | EventKind::Preset { .. } => {}
         }
     }
 
