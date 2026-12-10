@@ -20,7 +20,7 @@ Highest layer first. A crate's normal and build dependencies on our own crates m
 | sound | infrastructure, foundation | `amp`, `guitar`, `plugins`, `sampler`, `synth` |
 | infrastructure | foundation | `audio`, `downloads`, `io-audio` |
 | score | foundation (and itself) | `document`, `io-gp`, `io-native`, `layout`, `playback` |
-| foundation | nothing (and itself) | `model`, `timing` |
+| foundation | nothing (and itself) | `model`, `technique`, `timing` |
 
 Narrower rules, for single crates:
 
@@ -28,7 +28,7 @@ Narrower rules, for single crates:
 
 ## Crates
 
-Every crate with the crates of ours that it uses. † marks a named exception to the layer rules, listed below.
+Every crate with the crates of ours that it uses.
 
 ### host
 
@@ -49,7 +49,7 @@ Every crate with the crates of ours that it uses. † marks a named exception to
 | [`layoutbench`](../tools/layoutbench) | Times layout and the engine on Guitar Pro files: first view, full layout, edits (spike S2) | `engine`, `layout`, `model` |
 | [`sizecheck`](../tools/sizecheck) | Checks the file size limits in size-limits.toml, with a baseline that only shrinks (#404) | – |
 | [`testplugin`](../tools/testplugin) | A CLAP gain effect for tests: the browser and player tests need a plugin to insert | – |
-| [`tonecheck`](../tools/tonecheck) | Guitar sound checks: renders, amp models, CPU and the blind listening test (spike S4) | `amp`, `audio`, `guitar`, `io-gp`, `model` |
+| [`tonecheck`](../tools/tonecheck) | Guitar sound checks: renders, amp models, CPU and the blind listening test (spike S4) | `amp`, `audio`, `guitar`, `io-gp`, `model`, `player` |
 
 ### composition
 
@@ -69,7 +69,7 @@ Every crate with the crates of ours that it uses. † marks a named exception to
 | Crate | What it is | Uses |
 |---|---|---|
 | [`amp`](../crates/amp) | Built-in amp chain: our DSP amp with cabinets, NAM amp models (NAM core or nam-rs) and cabinet convolution | – |
-| [`guitar`](../crates/guitar) | Built-in guitar and bass DI engine: a physical string model (spike S4) | `model`, `playback`†, `timing` |
+| [`guitar`](../crates/guitar) | Built-in guitar and bass DI engine: a physical string model (spike S4) | `model`, `technique`, `timing` |
 | [`plugins`](../crates/plugins) | Hosting of CLAP and VST3 plugins and their editor windows (spike S3) | `audio` |
 | [`sampler`](../crates/sampler) | Built-in sample player for drum kits: an SFZ subset, FLAC and WAV (ADR 0006) | `audio` |
 | [`synth`](../crates/synth) | Built-in sound sources: SoundFont (SF2/SF3) player (spike S3) | `audio` |
@@ -90,18 +90,15 @@ Every crate with the crates of ours that it uses. † marks a named exception to
 | [`io-gp`](../crates/io-gp) | Reads Guitar Pro 5-8 files (.gp5, .gpx, .gp) into the model types | `model`, `timing` |
 | [`io-native`](../crates/io-native) | Taktloft's own file format: the container (ZIP with manifest, snapshot and blobs) and the autosave journal | `document`, `model` |
 | [`layout`](../crates/layout) | Horizontal score layout with time-aligned spacing, display lists and the glyph atlas (spike S2) | `model`, `timing` |
-| [`playback`](../crates/playback) | The playback compiler: score to timed notes, with repeats, jumps and the tempo map | `model`, `timing` |
+| [`playback`](../crates/playback) | The playback compiler: score to timed notes, with repeats, jumps and the tempo map | `model`, `technique`, `timing` |
 
 ### foundation
 
 | Crate | What it is | Uses |
 |---|---|---|
 | [`model`](../crates/model) | Domain types of a score: master bars, tracks, staves, bars, voices, beats, notes | `timing` |
+| [`technique`](../crates/technique) | Pure helpers of guitar techniques: trill and tremolo slices, note curves, harmonic partials | `timing` |
 | [`timing`](../crates/timing) | Exact musical time: rationals and time signatures | – |
-
-### Exceptions
-
-- `guitar` → `playback`: the guitar engine performs the score: tempo map, bar feel, repeats, harmonics
 
 ## UI folders
 

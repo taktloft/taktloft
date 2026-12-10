@@ -40,21 +40,13 @@ fn strums(seconds: f64, fs: u32) -> Vec<f32> {
 
 /// Phrases of the guitar engine's étude, rendered as DI at 48 kHz.
 fn etude(names: &[&str]) -> Vec<f32> {
-    use guitar::score::{Options, compile};
     let score = guitar::etude::score();
     let mut all = Vec::new();
     for phrase in guitar::etude::phrases() {
         if !names.contains(&phrase.name) {
             continue;
         }
-        let perf = compile(
-            &score,
-            phrase.track,
-            phrase.bars,
-            48_000,
-            &Options::default(),
-        )
-        .expect("the étude compiles");
+        let perf = super::etude::compile(&score, phrase.track, phrase.bars);
         let mut guitar = guitar::Guitar::new(&perf.setup, 48_000);
         let mut out = vec![0.0f32; perf.frames as usize];
         let (mut cursor, mut scratch) = (0, Vec::new());

@@ -18,6 +18,7 @@ clap.workspace = true
 guitar.workspace = true
 io-gp.workspace = true
 model.workspace = true
+player.workspace = true
 realfft.workspace = true
 
 [lints]

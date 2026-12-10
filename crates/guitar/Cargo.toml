@@ -12,8 +12,13 @@ publish.workspace = true
 
 [dependencies]
 model.workspace = true
-playback.workspace = true
+technique.workspace = true
 timing.workspace = true
+
+[dev-dependencies]
+# The tests play bars on the playback compiler's timeline (tests.rs, testkit.rs); the engine
+# itself doesn't know it (ADR 0009, #465).
+playback.workspace = true
 
 [lints]
 workspace = true

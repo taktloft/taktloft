@@ -46,6 +46,7 @@ pub mod api;
 mod catalog;
 pub mod export;
 pub mod guitar;
+pub mod guitar_score;
 mod inserts;
 mod mix;
 mod offline;

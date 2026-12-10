@@ -749,4 +749,6 @@ impl BuiltinAmp {
 }
 
 #[cfg(test)]
+mod etude;
+#[cfg(test)]
 mod tests;

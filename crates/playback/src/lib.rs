@@ -31,12 +31,10 @@
 
 pub mod automation;
 mod compile;
-pub mod curve;
 pub mod drums;
 pub mod groove;
 mod hairpin;
-pub mod harmonic;
-pub mod repeat;
+mod once;
 pub mod staff;
 pub mod swing;
 pub mod tempo;
@@ -45,5 +43,8 @@ pub mod unroll;
 pub use compile::{BeatTime, Click, Cursor, Part, Performance, PlayedNote, beat_times};
 pub use curve::NoteCurve;
 pub use groove::BarFeel;
+pub use once::{Once, bars_once};
 pub use tempo::{TempoMap, TempoPoint};
 pub use unroll::{Occurrence, unroll};
+// Moved to `technique` (#465), which the guitar engine shares; kept here for the callers.
+pub use technique::{curve, harmonic, repeat};
