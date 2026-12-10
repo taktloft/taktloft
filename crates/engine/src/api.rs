@@ -131,6 +131,7 @@ impl Target {
                         .map(|notes| notes.iter().map(IdText::id).collect::<Result<Vec<_>, _>>())
                         .transpose()?,
                     whole_bars: s.whole_bars,
+                    whole_tracks: false,
                 };
                 let cursor = CursorRef {
                     staff: first,

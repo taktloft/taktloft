@@ -182,16 +182,25 @@ export abstract class ViewSelection extends ViewPlayhead {
       voices: 15,
       pieces: null,
       wholeBars: true,
+      trackStaves: system.tracks.slice(Math.max(0, t0), t1 + 1).flatMap((track) => track.staves),
     };
     this.notifyTarget();
     this.requestDraw();
     return true;
   }
 
-  /** What the selection covers as bars and tracks (all 0-based, inclusive), or null. */
+  /** What the selection covers as bars and tracks (all 0-based, inclusive), or null. Whole
+   * tracks count with their hidden ones (what copy takes). */
   selectedTrackBars(): { bars: [number, number]; tracks: [number, number] } | null {
     const s = this.selection;
     const bars = this.selectedBars();
+    const tracks = this.system?.tracks;
+    if (bars && s?.trackStaves && tracks) {
+      const trackOf = (id: Id) => tracks.findIndex((track) => track.staves.some((staff) => sameId(staff, id)));
+      const first = trackOf(s.trackStaves[0]);
+      const last = trackOf(s.trackStaves[s.trackStaves.length - 1]);
+      if (first >= 0 && last >= 0) return { bars, tracks: [first, last] };
+    }
     const staves = this.system?.modelStaves;
     const first = s && staves?.[s.staves[0]];
     const last = s && staves?.[s.staves[1]];
@@ -414,14 +423,16 @@ export abstract class ViewSelection extends ViewPlayhead {
     this.requestDraw();
   }
 
-  /** The selection in the binary form commands use, or null. */
-  selectionRef(): SelectionRef | null {
+  /** The selection in the binary form commands use, or null. `wholeTracks`: for copy and cut,
+   * which take every staff of a selection of whole tracks, hidden ones too. */
+  selectionRef(wholeTracks = false): SelectionRef | null {
     const s = this.selection;
     const system = this.system;
     if (!s || !system) return null;
     const [a, b] = this.selectionOrder(s);
-    const staves: Id[] = [];
-    for (let k = s.staves[0]; k <= s.staves[1]; k++) {
+    const tracks = wholeTracks && !s.notes && s.trackStaves?.length ? s.trackStaves : null;
+    const staves: Id[] = tracks ? [...tracks] : [];
+    for (let k = s.staves[0]; !tracks && k <= s.staves[1]; k++) {
       if (system.modelStaves[k]) staves.push(system.modelStaves[k].id);
     }
     return {
@@ -434,6 +445,29 @@ export abstract class ViewSelection extends ViewPlayhead {
       pieces: s.pieces,
       notes: s.notes?.map((n) => n.id) ?? null,
       wholeBars: s.wholeBars,
+      wholeTracks: tracks !== null,
+    };
+  }
+
+  /** The bars of the selection (else the cursor's bar) as a whole-bar selection of every track
+   * of the song, hidden ones too, whichever tracks are selected: what Ctrl+Shift+C copies. Or
+   * null. */
+  allTracksRef(): SelectionRef | null {
+    const system = this.system;
+    const bars = this.loopRange();
+    const staves = system?.tracks.flatMap((track) => track.staves) ?? [];
+    if (!system || !bars || staves.length === 0) return null;
+    return {
+      startBar: system.masterBars[bars[0]],
+      startBeat: null,
+      endBar: system.masterBars[bars[1]],
+      endBeat: null,
+      staves,
+      voices: 15,
+      pieces: null,
+      notes: null,
+      wholeBars: true,
+      wholeTracks: true,
     };
   }
 

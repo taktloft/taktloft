@@ -215,11 +215,43 @@ await key("Control+z");
 check("Ctrl+Z restores the bar", JSON.stringify(await beats(1)) === JSON.stringify(original));
 
 // ---- Mouse: double click and drag ---------------------------------------------------------------
-const spot = await where(0, 1, 5 > first.string ? first.string + 1 : first.string - 1);
+const string = 5 > first.string ? first.string + 1 : first.string - 1;
+const spot = await where(0, 1, string);
 await page.mouse.dblclick(...(await at(spot.x, spot.y)));
 await settle();
 list = await beats(0);
-check("double click on a string adds a note", list?.[1]?.notes.length === 2, list?.[1]);
+const barPick = await page.evaluate(() => {
+  const v = window.taktloft.view;
+  const s = v.selection;
+  return s && { bars: v.selectedTrackBars(), whole: s.wholeBars };
+});
+check(
+  "double click on a beat selects its bar on its track (#471)",
+  barPick?.whole && barPick.bars.bars.join() === "0,0" && barPick.bars.tracks.join() === "0,0",
+  barPick,
+);
+check("and adds no note", list?.length === 4 && list[1].notes.length === 1, list);
+await key("Escape");
+// In an empty bar (the end slot), a double click still adds a note.
+await key("Control+Insert");
+const empty = await page.evaluate(
+  ([string]) => {
+    const v = window.taktloft.view;
+    const system = v.system;
+    const tab = system.staves[system.modelStaves[0].tab];
+    return { x: (v.offsets[0] + (v.offsets[1] - v.offsets[0]) / 2 - v.x) * v.scale, y: (tab.top + (tab.lines - 1 - string) * tab.lineSpacing - v.y) * v.scale };
+  },
+  [string],
+);
+check("Ctrl+Insert made an empty bar", (await beats(0))?.length === 0);
+await page.mouse.dblclick(...(await at(empty.x, empty.y)));
+await settle();
+list = await beats(0);
+check("double click in an empty bar adds a note", list?.length === 1 && list[0].notes.length === 1 && list[0].notes[0].string === string, list);
+await key("Control+z");
+await key("Control+z");
+check("two undos take the note and the bar away", (await bars()) === barsBefore + 1 && (await beats(0))?.length === 4);
+list = await beats(0);
 const note = list[3].notes[0];
 const other = note.string === 0 ? 1 : note.string - 1;
 const from = await where(0, 3, note.string);

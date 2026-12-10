@@ -141,6 +141,7 @@ fn selection(
         pieces: None,
         notes: None,
         whole_bars: true,
+        whole_tracks: false,
     }
 }
 
@@ -164,5 +165,6 @@ fn sample_selection() -> Selection {
         pieces: Some(vec![1, 3, 7]),
         notes: Some(vec![sample_id(8), sample_id(9)]),
         whole_bars: true,
+        whole_tracks: true,
     }
 }

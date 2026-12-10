@@ -109,8 +109,11 @@ export abstract class ViewUpdates extends ViewCursor {
         const notes = selection.notes
           ?.map((n) => ({ ...n, pos: pos(n.pos), staff: staffIndex(n.staff) }))
           .filter((n) => n.staff >= 0);
+        // Whole tracks keep the staves that are still in the song.
+        const trackStaves = selection.trackStaves?.filter((id) => next.tracks.some((t) => t.staves.some((s) => sameId(s, id))));
         this.selection = {
           ...selection,
+          trackStaves: trackStaves?.length ? trackStaves : undefined,
           notes: notes ?? null,
           anchor: pos(selection.anchor),
           focus: pos(selection.focus),
@@ -155,6 +158,7 @@ export abstract class ViewUpdates extends ViewCursor {
       pieces: ref.pieces,
       notes: null,
       wholeBars: ref.wholeBars,
+      trackStaves: ref.wholeTracks ? ref.staves : undefined,
     };
   }
 }

@@ -469,6 +469,7 @@ fn copy_and_paste_work_in_time_across_regions() {
         pieces: None,
         notes: None,
         whole_bars: true,
+        whole_tracks: false,
     };
     let mut bytes = Vec::new();
     crate::edit::encode_selection(&selection, &mut bytes);

@@ -53,7 +53,9 @@ the song plays, a click on a bar goes on playing from there
 To select bars, double-click a bar to select it on its track, drag over bars, across tracks too,
 or click a bar and then <kbd>Shift</kbd>+click another. The selection is the one the score uses
 (it is drawn there as well), so <kbd>L</kbd> loops it, <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it and
-so on. A click without <kbd>Shift</kbd> clears it.
+so on. A click without <kbd>Shift</kbd> clears it. Copy and cut take every track you dragged
+over, hidden ones too, and a paste puts them back track for track
+([Copy all tracks](/how-to/copy-and-paste/#copy-all-tracks)).
 
 The eye at the left of each row shows or hides the track in the score, like the track list in
 the Edit panel. At least one track stays visible. Hidden tracks are dimmed in the overview.

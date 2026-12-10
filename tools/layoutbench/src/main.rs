@@ -234,6 +234,7 @@ fn editor_commands(engine: &mut Engine) -> Result<()> {
         pieces: None,
         notes: None,
         whole_bars: true,
+        whole_tracks: true,
     };
     let mut bytes = Vec::new();
     encode_selection(&selection, &mut bytes);

@@ -262,6 +262,7 @@
   "cmdDynamicLouder": "Dynamik eine Stufe lauter (p zu mp, mf zu f, …)",
   "cmdDynamicSofter": "Dynamik eine Stufe leiser (f zu mf, mp zu p, …)",
   "cmdCopy": "Auswahl kopieren",
+  "cmdCopyAll": "Die ausgewählten Takte auf allen Spuren kopieren",
   "cmdCut": "Auswahl ausschneiden",
   "cmdPaste": "Einfügen und überschreiben, was dort ist",
   "cmdPasteInsert": "Einfügen und das Vorhandene nach rechts schieben",

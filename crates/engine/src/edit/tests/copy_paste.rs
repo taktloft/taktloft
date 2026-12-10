@@ -412,3 +412,83 @@ fn a_clip_as_text_carries_its_chords() {
     assert_eq!(clip.staves[0].chords.len(), 1);
     assert_eq!(clip.staves, engine.clipboard.as_ref().unwrap().staves);
 }
+
+#[test]
+fn whole_tracks_are_copied_and_pasted_hidden_tracks_too() {
+    let mut engine = engine();
+    // Only guitar 1 and the drums are shown: guitar 2 and the bass are hidden.
+    engine.show_tracks(Some(vec![0, 3]));
+    let shown: Vec<_> = engine
+        .layout()
+        .model_staves()
+        .iter()
+        .map(|s| s.track)
+        .collect();
+    assert_eq!(shown, [0, 3]);
+    // A bar of the song where guitar 2 differs from bar 0: the paste has to change it.
+    let target = (1..32)
+        .find(|&k| strip(beats(&engine, 1, k, 0)) != strip(beats(&engine, 1, 0, 0)))
+        .unwrap();
+    let before = strip(beats(&engine, 1, target, 0));
+
+    // The shown staves, not as whole tracks: the paste goes onto the shown staves, as before.
+    let mut wanted = selection(&engine, &[0, 3], 0, 0, 15);
+    copy(&mut engine, &wanted);
+    let plain = engine.clipboard.as_ref().unwrap();
+    assert_eq!(plain.staves.len(), 2);
+    assert!(!plain.whole_tracks);
+
+    // All four tracks as whole tracks: the hidden ones are copied too.
+    wanted.staves = (0..4).map(|t| staff(&engine, t)).collect();
+    wanted.whole_tracks = true;
+    let json = copy(&mut engine, &wanted);
+    assert!(json.contains("\"staves\":4"), "{json}");
+    assert!(engine.clipboard.as_ref().unwrap().whole_tracks);
+
+    // Pasted at the first guitar, it goes onto all four tracks, the hidden ones too.
+    let at = cursor(&engine, 0, target, 0, Some(0), 0);
+    let outcome = run(&mut engine, &EditCommand::new(EditCode::Paste, at));
+    assert!(outcome.problems.is_empty(), "{:?}", outcome.problems);
+    for track in 0..4 {
+        assert_eq!(
+            strip(beats(&engine, track, target, 0)),
+            strip(beats(&engine, track, 0, 0)),
+            "track {track}"
+        );
+    }
+    assert_ne!(
+        strip(beats(&engine, 1, target, 0)),
+        before,
+        "the hidden guitar changed"
+    );
+    // What it pasted is selected as whole tracks, so copying it takes them all again.
+    let pasted = outcome.selection.unwrap();
+    assert!(pasted.whole_tracks);
+    assert_eq!(pasted.staves, wanted.staves);
+    // One undo takes it all back.
+    run(&mut engine, &EditCommand::new(EditCode::Undo, at));
+    assert_eq!(strip(beats(&engine, 1, target, 0)), before);
+}
+
+#[test]
+fn a_selection_may_name_hidden_staves_clearing_clears_them() {
+    // Cutting from the track overview clears the hidden tracks it copied.
+    let mut engine = engine();
+    engine.show_tracks(Some(vec![0]));
+    let mut wanted = selection(&engine, &[0, 1], 0, 0, 15);
+    wanted.whole_tracks = true;
+    let at = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let mut clear = EditCommand::new(EditCode::ClearSelection, at);
+    clear.selection = Some(wanted);
+    assert!(
+        beats(&engine, 1, 0, 0).iter().any(|b| !b.notes.is_empty()),
+        "guitar 2 has notes in bar 0"
+    );
+    run(&mut engine, &clear);
+    assert!(beats(&engine, 0, 0, 0).iter().all(|b| b.notes.is_empty()));
+    assert!(beats(&engine, 1, 0, 0).iter().all(|b| b.notes.is_empty()));
+    assert!(
+        beats(&engine, 2, 0, 0).iter().any(|b| !b.notes.is_empty()),
+        "the bass was not selected"
+    );
+}

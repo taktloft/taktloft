@@ -262,6 +262,7 @@
   "cmdDynamicLouder": "Dynamic one step louder (p to mp, mf to f, …)",
   "cmdDynamicSofter": "Dynamic one step softer (f to mf, mp to p, …)",
   "cmdCopy": "Copy the selection",
+  "cmdCopyAll": "Copy the selected bars on all tracks",
   "cmdCut": "Cut the selection",
   "cmdPaste": "Paste over what is there (overwrite)",
   "cmdPasteInsert": "Paste and push what is there to the right (insert)",
