@@ -19,6 +19,10 @@ description: Changes in each version of Taktloft.
   filled with the rest, in one undo step
   ([Copy, cut and paste](/how-to/copy-and-paste/#copy-cut-and-paste)).
 
+- In the **Track overview**, the cursor is now an outline around one tile, its track's bar, not a
+  frame through every track, and a double-click on a bar selects that bar on its track
+  ([The track overview](/getting-started/panels/#the-track-overview)).
+
 - **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
   on a note turns the beat into a rest, and a second press removes the beat, as
   <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes
