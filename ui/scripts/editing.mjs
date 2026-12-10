@@ -2,7 +2,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // Editing in the score (plan M2 editor core): keyboard entry, mouse, selection, clipboard,
-// bars, undo, and the keystroke latency. Needs `tools/devserver` with the demo song.
+// bars (→ past the end of the song appends one, #467), undo, and the keystroke latency. Needs
+// `tools/devserver` with the demo song.
 //
 //   node scripts/editing.mjs [URL]
 //
@@ -151,6 +152,36 @@ check("typing in voice 2 starts it", list?.length === 1 && list[0].notes[0]?.fre
 await key("Control+1");
 await key("Control+z");
 await key("Control+z");
+
+// ---- Delete on a rest deletes the beat (#468) ----------------------------------------------------
+// A note, Delete: a rest; Delete again: the beat is gone. Backspace shares the binding. Each is one
+// undo step.
+for (const del of ["Delete", "Backspace"]) {
+  await page.waitForTimeout(700);
+  await key("End");
+  const before = (await beats(0)).length;
+  await page.keyboard.press("9");
+  await settle();
+  list = await beats(0);
+  check(`${del}: typing 9 at the end slot adds a note beat`, list?.length === before + 1 && list.at(-1).notes[0]?.fret === 9, list);
+  await page.waitForTimeout(700);
+  await key(del);
+  list = await beats(0);
+  check(`${del} on a note makes the beat a rest`, list?.length === before + 1 && list.at(-1).rest === true, list);
+  await key(del);
+  list = await beats(0);
+  check(`${del} on the rest deletes the beat`, list?.length === before, list);
+  c = await cursor();
+  check(`${del}: the cursor is on the end slot, as after Shift+Delete`, c?.endSlot === true, c);
+  await key("Control+z");
+  list = await beats(0);
+  check(`${del}: one undo brings the rest back`, list?.length === before + 1 && list.at(-1).rest === true, list);
+  await key("Control+z");
+  list = await beats(0);
+  check(`${del}: one more brings the note back`, list?.length === before + 1 && list.at(-1).notes[0]?.fret === 9, list);
+  await key("Control+z");
+  check(`${del}: and one more removes the typed beat`, (await beats(0))?.length === before);
+}
 
 // ---- Selection, copy and paste --------------------------------------------------------------------
 const start = await where(0, 0, first.string);
@@ -423,6 +454,78 @@ check("undo brings it back", (await bars()) === n);
     await key("Escape");
     return shown;
   })());
+}
+
+// ---- → past the end of the song appends a bar (#467) ---------------------------------------------
+{
+  await page.evaluate(() => document.getElementById("score").focus());
+  /** The cursor (no selection) on beat `index` of the first guitar's voice 1 in the last bar
+   * (-1: its last beat) or the song's first bar. The demo's last bar is full. */
+  const place = (last, index) =>
+    page.evaluate(
+      async ([last, index]) => {
+        const v = window.taktloft.view;
+        const column = last ? v.system.masterBars.length - 1 : 0;
+        await v.ensureColumn(column);
+        const c = v.columns.get(column);
+        const list = v.voiceBeats(c, 0, 0);
+        v.clearSelection();
+        v.setCursor(v.cursorOn(c, list.at(index).beat, v.cursor?.string ?? 0));
+      },
+      [last, index],
+    );
+  const count = await bars();
+  const appended = async (name, n = count + 1) => {
+    const c = await cursor();
+    check(name, (await bars()) === n && c?.column === n - 1 && c.endSlot, { bars: await bars(), count, cursor: c });
+  };
+  await place(true, -1);
+  await key("ArrowRight");
+  await appended("→ at the last beat of a full last bar appends a bar; the cursor at its end slot");
+  await key("Control+z");
+  check("one undo removes the appended bar", (await bars()) === count);
+  await place(true, -1);
+  await key("Control+ArrowRight");
+  await appended("Ctrl+→ at the last beat appends a bar");
+  await key("Control+z");
+  await place(true, 0);
+  await key("Control+ArrowRight");
+  await appended("Ctrl+→ elsewhere in the last bar appends a bar too");
+  await key("Control+z");
+  for (const combo of ["Shift+ArrowRight", "Control+Shift+ArrowRight"]) {
+    await place(true, -1);
+    await key(combo);
+    check(`${combo.replace("Control", "Ctrl").replace("ArrowRight", "→")} at the last beat adds no bar`, (await bars()) === count);
+  }
+  // A held key (auto-repeated key events) adds no bar.
+  await place(true, -1);
+  const cdp = await page.context().newCDPSession(page);
+  await cdp.send("Input.dispatchKeyEvent", { type: "rawKeyDown", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39, autoRepeat: true });
+  await cdp.send("Input.dispatchKeyEvent", { type: "keyUp", key: "ArrowRight", code: "ArrowRight", windowsVirtualKeyCode: 39 });
+  await settle();
+  check("a held → adds no bar", (await bars()) === count);
+  // A last bar that isn't full: → goes to its end slot first, the next → appends.
+  await place(true, -1);
+  await key("ArrowRight");
+  await page.keyboard.press("5");
+  await settle();
+  await key("ArrowRight");
+  let c = await cursor();
+  check("→ from the last beat of a last bar that isn't full: its end slot, no bar", (await bars()) === count + 1 && c?.column === count && c.endSlot, c);
+  await key("ArrowRight");
+  await appended("a second → at that end slot appends a bar", count + 2);
+  await key("Control+z");
+  await place(true, 0);
+  await key("Control+ArrowRight");
+  await appended("Ctrl+→ in a last bar that isn't full appends a bar", count + 2);
+  for (let k = 0; k < 3; k++) await key("Control+z");
+  check("undo takes the bars and the beat back", (await bars()) === count, await bars());
+  for (const combo of ["ArrowLeft", "Control+ArrowLeft"]) {
+    await place(false, 0);
+    await key(combo);
+    c = await cursor();
+    check(`${combo.replace("Control", "Ctrl").replace("ArrowLeft", "←")} at the first beat of the song adds no bar`, (await bars()) === count && c?.column === 0, c);
+  }
 }
 
 // ---- Keystroke latency ----------------------------------------------------------------------------

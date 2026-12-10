@@ -38,7 +38,9 @@ and key there.
 While the song plays, click a note or a beat in the score, or a bar in the
 [track overview](/getting-started/panels/#the-track-overview): the music goes on from there, without stopping. That
 place is also where **Stop** (<kbd>Ctrl</kbd>+<kbd>Space</kbd>) now takes the cursor back to.
-Dragging to select doesn't jump.
+Dragging to select doesn't jump. <kbd>Ctrl</kbd>+<kbd>→</kbd> jumps to the next bar, and
+<kbd>Ctrl</kbd>+<kbd>←</kbd> to the start of the bar the cursor is in; pressed again on that
+beat, to the previous bar ([move the cursor](/how-to/enter-tab/#move-the-cursor)).
 
 ### Scroll while it plays
 

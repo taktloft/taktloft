@@ -8,6 +8,24 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **<kbd>→</kbd> past the end of the song adds a bar.** At the last beat of the song,
+  <kbd>→</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> append an empty bar and the cursor goes into it, so
+  you can go on typing; when the last bar isn't full, <kbd>→</kbd> goes to its end slot first.
+  One undo takes the bar away. <kbd>←</kbd> at the start of the song never adds a bar
+  ([Move the cursor](/how-to/enter-tab/#move-the-cursor)).
+
+- **<kbd>Delete</kbd> on a rest deletes the beat.** <kbd>Delete</kbd> (or <kbd>Backspace</kbd>)
+  on a note turns the beat into a rest, and a second press removes the beat, as
+  <kbd>Shift</kbd>+<kbd>Delete</kbd> does; each press is one undo step. On a chord it still removes
+  only the note on the cursor's string, and with a selection it only clears the selected notes.
+
+- **Bar-wise keys work like Guitar Pro's.** <kbd>Ctrl</kbd>+<kbd>←</kbd> goes to the first beat
+  of the bar the cursor is in, and only from that beat on to the previous bar. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd>
+  selects up to the end of the bar and no further; on the last beat it adds the next bar, and
+  <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>←</kbd> does the same backwards. While the music plays,
+  <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> also move the music to that bar
+  ([Move the cursor](/how-to/enter-tab/#move-the-cursor), [Select](/how-to/copy-and-paste/#select)).
+
 - **A crash while Taktloft looks for plugins is fixed**: loading a plugin while the search for
   installed plugins was still running could take Taktloft down. They now take turns.
 

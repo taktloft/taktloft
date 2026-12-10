@@ -15,8 +15,8 @@ use playback::automation::{Target as AutomationTarget, window};
 use playback::{Click, Cursor, Performance};
 use timing::Rational;
 
-use crate::guitar;
 use crate::{CONTROL_STEP, EFFECT_CHANNELS, EFFECT_RELEASE, Status};
+use crate::{guitar, guitar_score};
 
 /// A note on the timeline with where it came from.
 struct Placed {
@@ -413,10 +413,11 @@ impl Timeline {
             seed: track as u32 + 1,
             tail: 0.0,
         };
-        let compiled = ::guitar::score::compile_occurrences(
+        let slots = guitar_score::bar_slots(score, track, p.bars.get(back..occurrences.end)?);
+        let compiled = ::guitar::score::compile_slots(
             score,
             track,
-            p.bars.get(back..occurrences.end)?,
+            &slots,
             &clock,
             sample_rate as u32,
             &options,

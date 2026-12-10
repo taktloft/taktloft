@@ -127,14 +127,20 @@ export abstract class ViewCursor extends ViewSelection {
     this.notifyTarget();
   }
 
-  /** Moves the cursor like the arrow keys do; `bar`: by bars. Beyond the last beat of a bar
-   * that isn't full comes the end slot, where typing adds a beat. */
-  move(dx: number, dy: number, bar: boolean): void {
+  /** Moves the cursor like the arrow keys do; `bar`: by bars; `extend`: for growing a
+   * selection (Ctrl+Shift+→ then goes to the end of the bar, not the next one's start). Beyond
+   * the last beat of a bar that isn't full comes the end slot, where typing adds a beat.
+   * Returns true when → or Ctrl+→ (not selecting) found no place after the cursor because it
+   * is in the last bar of the song: the caller appends a bar there (#467). */
+  move(dx: number, dy: number, bar: boolean, extend = false): boolean {
     const system = this.system;
     const cursor = this.cursor;
-    if (!system || !cursor) return;
+    if (!system || !cursor) return false;
     const column = this.columns.get(cursor.column);
-    if (!column) return;
+    if (!column) return false;
+    // The cursor is in the song's last bar (or bars, with a staff's own meter).
+    const inLastBar = dx > 0 && !extend && cursor.column >= system.masterBars.length - 1;
+    let pastEnd = false;
     const model = system.modelStaves[cursor.staff];
     const found = this.cursorBeat();
     if (dy !== 0) {
@@ -156,7 +162,7 @@ export abstract class ViewCursor extends ViewSelection {
       }
       if (!moved) this.moveToStaff(cursor.staff + dy, this.cursorX(column, cursor), column, dy);
     } else if (bar) {
-      this.moveByBar(dx);
+      pastEnd = !this.moveByBar(dx, extend) && inLastBar;
     } else {
       // The beats of the voice in this column, across its bars: a staff with its own meter
       // can have several bars here.
@@ -179,23 +185,25 @@ export abstract class ViewCursor extends ViewSelection {
       } else if (target >= 0 && target < beats.length) {
         this.cursor = this.cursorOn(column, beats[target].beat, cursor.string);
       } else if (target === beats.length && dx > 0 && cursor.beat) {
-        this.moveToColumn(cursor.column + 1, "first");
+        pastEnd = !this.moveToColumn(cursor.column + 1, "first") && inLastBar;
       } else {
-        this.moveToColumn(cursor.column + dx, dx > 0 ? "first" : "last");
+        pastEnd = !this.moveToColumn(cursor.column + dx, dx > 0 ? "first" : "last") && inLastBar;
       }
     }
     this.lastDigit = null;
     this.scrollToCursor();
     this.notifyTarget();
     this.requestDraw();
+    return pastEnd;
   }
 
   /** The cursor to the first or last beat of its voice in another bar, or its end slot if
-   * the bar has none (or the first beat of the next bar from a full one). */
-  private moveToColumn(index: number, which: "first" | "last"): void {
+   * the bar has none (or the first beat of the next bar from a full one). False if there is
+   * no such column. */
+  private moveToColumn(index: number, which: "first" | "last"): boolean {
     const cursor = this.cursor;
     const column = this.columns.get(index);
-    if (!cursor || !column) return;
+    if (!cursor || !column) return false;
     const beats = this.voiceBeats(column, cursor.staff, cursor.voice);
     const found = which === "first" ? beats[0] : beats[beats.length - 1];
     if (found) this.cursor = this.cursorOn(column, found.beat, cursor.string);
@@ -203,14 +211,42 @@ export abstract class ViewCursor extends ViewSelection {
       const slot = this.endSlot(column, cursor.staff, cursor.voice, cursor.string, which === "last");
       if (slot) this.cursor = slot;
     }
+    return true;
   }
 
-  /** Ctrl+Left and Ctrl+Right: to the first beat (or the end slot) of the next or previous
-   * bar of the cursor's staff. With meter regions a column can hold several bars, and a bar
-   * can run through several columns. */
-  private moveByBar(dx: number): void {
+  /** The first and last column a bar of a staff runs through, going by the column the cursor
+   * is in: with meter regions a bar can run through several columns. */
+  private barSpan(staff: number, bar: Id, column: number): { first: number; last: number } {
+    const has = (i: number): boolean => this.columns.get(i)?.bars.some((b) => b.staff === staff && sameId(b.id, bar)) ?? false;
+    let [first, last] = [column, column];
+    while (has(first - 1)) first--;
+    while (has(last + 1)) last++;
+    return { first, last };
+  }
+
+  /** The first or last beat of a voice in a bar, or the bar's end slot if the voice has none
+   * (an empty bar's only place: it is both its first and its last). */
+  private barPlace(staff: number, bar: Id, voice: number, string: number, span: { first: number; last: number }, which: "first" | "last"): Cursor | null {
+    const first = which === "first";
+    for (let i = first ? span.first : span.last; first ? i <= span.last : i >= span.first; i += first ? 1 : -1) {
+      const data = this.columns.get(i);
+      const beats = data ? this.beatsOf(data, staff, bar, voice) : [];
+      const beat = first ? beats[0] : beats[beats.length - 1];
+      if (data && beat) return this.cursorOn(data, beat, string);
+    }
+    const column = first ? span.first : span.last;
+    return this.columns.has(column) ? { staff, column, bar, voice, beat: null, string } : null;
+  }
+
+  /** Ctrl+Left and Ctrl+Right: Ctrl+Left goes to the first beat of the cursor's bar, and from
+   * there to the first beat of the previous bar; Ctrl+Right to the first beat of the next bar
+   * (the end slot where a bar has no beat). With `extend` (growing a selection), Right goes to
+   * the last beat of the bar, and from there to the last beat of the next one. With meter
+   * regions a column can hold several bars, and a bar can run through several columns. False
+   * if there is no bar to go to. */
+  private moveByBar(dx: number, extend: boolean): boolean {
     const cursor = this.cursor;
-    if (!cursor) return;
+    if (!cursor) return false;
     const bars = (i: number): Bar[] => this.columns.get(i)?.bars.filter((b) => b.staff === cursor.staff) ?? [];
     let found: { column: number; bar: Bar } | null = null;
     let i = cursor.column;
@@ -218,6 +254,19 @@ export abstract class ViewCursor extends ViewSelection {
     let k = cursor.bar ? bars(i).findIndex((b) => sameId(b.id, cursor.bar)) : -1;
     // A cursor that names no bar of its column: go by columns.
     if (k < 0) return this.moveToColumn(cursor.column + dx, "first");
+    const here = this.barSpan(cursor.staff, cursor.bar, cursor.column);
+    // Not on the bar's first beat (Left) or past its last (Right, selecting): to that beat.
+    const edge = dx < 0 ? "first" : "last";
+    if (dx < 0 || extend) {
+      const place = this.barPlace(cursor.staff, cursor.bar, cursor.voice, cursor.string, here, edge);
+      // The end slot is the end of the bar, wherever the voice's last beat is.
+      const sameBeat = cursor.beat && place?.beat ? sameId(cursor.beat, place.beat) : cursor.beat === place?.beat;
+      const on = (edge === "last" && cursor.beat === null) || (place !== null && cursor.column === place.column && sameBeat);
+      if (place && !on) {
+        this.cursor = place;
+        return true;
+      }
+    }
     for (let n = 0; n < 1000 && !found; n++) {
       const list = bars(i);
       for (let j = k + dx; j >= 0 && j < list.length; j += dx) {
@@ -228,19 +277,13 @@ export abstract class ViewCursor extends ViewSelection {
       }
       if (found) break;
       i += dx;
-      if (!this.columns.has(i)) return;
+      if (!this.columns.has(i)) return false;
       k = dx > 0 ? -1 : bars(i).length;
     }
-    if (!found) return;
-    // The bar's first column: it may have started before.
-    let column = found.column;
-    while (dx < 0 && bars(column - 1).some((b) => sameId(b.id, found!.bar.id))) column--;
-    const data = this.columns.get(column);
-    if (!data) return;
-    const first = this.beatsOf(data, cursor.staff, found.bar.id, cursor.voice)[0];
-    this.cursor = first
-      ? this.cursorOn(data, first, cursor.string)
-      : { staff: cursor.staff, column, bar: found.bar.id, voice: cursor.voice, beat: null, string: cursor.string };
+    if (!found) return false;
+    const span = this.barSpan(cursor.staff, found.bar.id, found.column);
+    this.cursor = this.barPlace(cursor.staff, found.bar.id, cursor.voice, cursor.string, span, dx > 0 && extend ? "last" : "first") ?? cursor;
+    return true;
   }
 
   /** Home and End: the first beat or the end slot of the bar; with `song`, of the whole song. */

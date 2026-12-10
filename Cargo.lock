@@ -74,9 +74,12 @@ dependencies = [
  "audio",
  "cc",
  "guitar",
+ "model",
  "nam-rs",
+ "playback",
  "realfft",
  "thiserror 2.0.21",
+ "timing",
 ]
 
 [[package]]
@@ -2339,6 +2342,7 @@ version = "0.0.0"
 dependencies = [
  "model",
  "playback",
+ "technique",
  "timing",
 ]
 
@@ -4290,6 +4294,7 @@ version = "0.0.0"
 dependencies = [
  "io-gp",
  "model",
+ "technique",
  "timing",
 ]
 
@@ -6001,6 +6006,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "technique"
+version = "0.0.0"
+dependencies = [
+ "timing",
+]
+
+[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -6271,6 +6283,7 @@ dependencies = [
  "guitar",
  "io-gp",
  "model",
+ "player",
  "realfft",
 ]
 

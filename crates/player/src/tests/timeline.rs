@@ -174,11 +174,15 @@ fn a_meter_region_plays_its_local_bars() {
 
     // The guitar engine: the region alone, and the song played through it.
     let options = ::guitar::score::Options::default();
-    let region = ::guitar::score::compile(&score, guitar2, 16..23, 48_000, &options).unwrap();
+    let region =
+        crate::guitar_score::compile_once(&score, guitar2, 16..23, 48_000, &options).unwrap();
     assert_eq!(region.notes, 56);
-    let whole = ::guitar::score::compile(&score, guitar2, 0..32, 48_000, &options).unwrap();
-    let before = ::guitar::score::compile(&score, guitar2, 0..16, 48_000, &options).unwrap();
-    let after = ::guitar::score::compile(&score, guitar2, 23..32, 48_000, &options).unwrap();
+    let whole =
+        crate::guitar_score::compile_once(&score, guitar2, 0..32, 48_000, &options).unwrap();
+    let before =
+        crate::guitar_score::compile_once(&score, guitar2, 0..16, 48_000, &options).unwrap();
+    let after =
+        crate::guitar_score::compile_once(&score, guitar2, 23..32, 48_000, &options).unwrap();
     assert_eq!(whole.notes, before.notes + 56 + after.notes);
 }
 

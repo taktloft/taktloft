@@ -31,7 +31,7 @@ top to bottom:
 | score | `document`, `io-gp`, `io-native`, `layout`, `playback` | score services: the CRDT store, file formats, engraving, score → performance |
 | sound | `guitar`, `amp`, `synth`, `sampler`, `plugins` | sound sources and effects |
 | infrastructure | `audio`, `io-audio`, `downloads` | audio graph and devices, audio file writing, downloads of free instruments |
-| foundation | `model`, `timing` | the score's types, rationals, time signatures |
+| foundation | `model`, `timing`, `technique` | the score's types, rationals, time signatures, and the technique helpers the playback compiler and the guitar engine share |
 | tool | every other crate in `tools/` | developer tools, leaves |
 
 **2. Allowed dependencies.** A crate's normal and build dependencies on our own crates may
@@ -52,13 +52,20 @@ So the two cores never use each other (`engine → player: core may not depend o
 `engine`'s whole tree stays in score and foundation, which keeps it buildable for WASM:
 score and foundation use nothing else.
 
-**3. Named exceptions.** Lasting ones are part of the architecture:
+**3. Named exceptions.** There are no lasting exceptions: an exception is a placement
+choice to be undone, not part of the architecture. The one that stood here, `guitar →
+playback` (decided in #372: "the guitar engine performs the score, so it needs the tempo
+map, bar feel, repeats and harmonics"), was removed in #465 (owner, 2026-12-10). It held only
+because the score compiler (`guitar::score`) lived in the sound crate. The engine now takes a
+timeline the player hands over (`guitar::score::compile_slots` with `BarSlots` and `Slot`,
+built in `player::guitar_score` from `playback`'s bar feel, staff bars and beat times); the
+three pure helpers both sides used (trill and tremolo slices, note curves, harmonic
+partials) moved from `playback` to the foundation crate `technique`. `timing` is "rationals
+and time signatures", which they are not.
 
-- `guitar → playback`: the guitar engine performs the score, so it needs the tempo map, the
-  bar feel, repeats and harmonics that `playback` computes.
-
-Temporary ones name the issue that removes them, and the issue removes the exception (an
-exception that no dependency uses any more fails the check). There are none at the moment.
+A temporary exception names the issue that removes it, and that issue removes the exception
+(an exception that no dependency uses any more fails the check). There are none at the
+moment.
 
 The hosts skipped the composition layer until #375 (they used `engine`, `player`, `layout`
 and `io-native` directly, #371); since then every UI command is in one table in `workspace`

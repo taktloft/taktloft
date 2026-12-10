@@ -3,8 +3,9 @@
 
 use std::f64::consts::PI;
 
-use crate::score::{Options, Performance, compile, harmonic_number};
+use crate::score::{Options, Performance, harmonic_number};
 use crate::string::StringVoice;
+use crate::testkit::compile;
 use crate::{Action, Attack, Event, Guitar, Kind, Mute, Pickup, Setup, Touch, etude};
 
 const FS: u32 = 48000;
@@ -722,12 +723,22 @@ fn bar_of(beats: Vec<model::Beat>) -> Performance {
 
 /// [`bar_of`] with the bar in a section that has `groove`.
 fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Performance {
+    let score = section_score(beats, groove);
+    let options = Options {
+        humanize: false,
+        ..Options::default()
+    };
+    compile(&score, 0, 0..1, FS, &options).unwrap()
+}
+
+/// One bar of 4/4 with `beats` on a standard-tuned guitar, in a section that has `groove`.
+fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> model::Score {
     use model::{
         Bar, Clef, Instrument, InstrumentKind, KeySignature, MasterBar, Staff, Track, TripletFeel,
         Voice,
     };
     let mut ids = model::IdGen::default();
-    let score = model::Score {
+    model::Score {
         master_bars: vec![MasterBar {
             id: ids.next_id(),
             time_signature: timing::TimeSignature {
@@ -779,12 +790,7 @@ fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Per
             }],
         }],
         ..model::Score::default()
-    };
-    let options = Options {
-        humanize: false,
-        ..Options::default()
-    };
-    compile(&score, 0, 0..1, FS, &options).unwrap()
+    }
 }
 
 fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {

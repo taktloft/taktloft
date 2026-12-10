@@ -3,7 +3,7 @@
 
 // Playback polish (plan §10.3, M1 step 15): an edit made while the song plays is cued into
 // the music without stopping it, and the metronome's volume slider is remembered. A click on
-// a note while it plays goes on playing from there (#304). Needs
+// a note while it plays goes on playing from there (#304), and so do Ctrl+←/→ (#466). Needs
 // `tools/devserver` with a song (the demo song will do) and an audio device (a null sink is
 // fine).
 //
@@ -172,6 +172,53 @@ if (spot) {
   await page.mouse.click(box.x + target.x, box.y + target.y);
   await sleep(300);
   check((await api("api/playback")).state === "stopped", "a click while stopped doesn't start playback");
+}
+
+// ---- Ctrl+←/→ while the song plays: the music goes to the bar the cursor goes to (#466) -----
+
+if (spot) {
+  // Start from the clicked note's bar, then step on by bars with the keys.
+  await page.mouse.click(box.x + spot.x, box.y + spot.y);
+  await page.locator("#play").click();
+  await sleep(400);
+  const cursorColumn = () => page.evaluate(() => window.taktloft.view.cursor?.column);
+  const afterKey = async (key) => {
+    await page.keyboard.press(key);
+    await sleep(250);
+    return [await cursorColumn(), await playingBar()];
+  };
+  check((await playingBar()) !== null, "playing again from the clicked note");
+  let [column, bar] = await afterKey("Control+ArrowRight");
+  check(column === jumpBar + 1 && bar !== null && bar >= column && bar <= column + 1, `Ctrl+→ while playing: the next bar (cursor bar ${column}, playing bar ${bar})`);
+  // Into the middle of the bar, with the music two bars ahead of the cursor: Ctrl+← goes to
+  // the start of this bar (not the previous one), and the music comes back there.
+  for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowRight");
+  let ahead = false;
+  for (let i = 0; i < 75 && !ahead; i++) {
+    const now = await playingBar();
+    ahead = now !== null && now >= column + 2;
+    if (!ahead) await sleep(200);
+  }
+  check(ahead, "the music runs on ahead of the cursor");
+  [column, bar] = await afterKey("Control+ArrowLeft");
+  check(column === jumpBar + 1 && bar !== null && bar >= column && bar <= column + 1, `Ctrl+← from the middle of a bar: back to its start (cursor bar ${column}, playing bar ${bar})`);
+  [column, bar] = await afterKey("Control+ArrowLeft");
+  check(column === jumpBar && bar !== null && bar >= column && bar <= column + 1, `Ctrl+← again: the previous bar (cursor bar ${column}, playing bar ${bar})`);
+  // The selecting keys move the cursor and select, but don't touch the music.
+  const before = await playingBar();
+  await page.keyboard.press("Control+Shift+ArrowRight");
+  await sleep(250);
+  const sel = await page.evaluate(() => window.taktloft.view.selection !== null);
+  const during = await playingBar();
+  check(sel && during !== null && during >= before && during <= before + 1, `Ctrl+Shift+→ selects and the music goes on (playing bar ${before} -> ${during})`);
+  await page.locator("#stop").click().catch(() => undefined);
+  await sleep(300);
+  check((await api("api/playback")).state === "stopped", "Stop stops");
+  // Not playing, Ctrl+→ only moves the cursor.
+  await page.locator("#score").focus();
+  await page.keyboard.press("Control+ArrowRight");
+  await sleep(300);
+  check((await api("api/playback")).state === "stopped", "Ctrl+→ while stopped doesn't start playback");
 }
 
 await post("api/pause");

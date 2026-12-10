@@ -7,7 +7,8 @@
 // the note value (#114), the Alt keys that move and transpose notes, never from AltGr (#115),
 // the browser keys and context menu the app blocks (#101), typing on the clicked string
 // of an empty bar in a new song (#306), the ghost rest at the end slot that Enter adds (#333),
-// and Ctrl+Shift+↑/↓ moving a note between the staves of a grand staff (#142).
+// Ctrl+Shift+↑/↓ moving a note between the staves of a grand staff (#142), and Ctrl+←/→ and
+// Ctrl+Shift+←/→ by bar: the first beat of the bar first, bar-wise selecting (#466).
 //
 //   node scripts/keyboard.mjs [URL]
 //
@@ -228,6 +229,79 @@ async function opens(name, key, code) {
 await page.waitForTimeout(1000);
 await opens("Ctrl+O shows the open dialog", "o", "KeyO");
 await opens("Russian Ctrl+Щ (physical KeyO) shows the open dialog", "щ", "KeyO");
+
+// #466: Ctrl+←/→ by bar (first beat of the bar first), Ctrl+Shift+←/→ select bar-wise.
+const LEFT = [37, "ArrowLeft"];
+const RIGHT = [39, "ArrowRight"];
+const barKey = (arrow, modifiers) => press(arrow[1], arrow[1], modifiers, arrow[0]);
+/** Puts the cursor (no selection) on beat `index` of `voice` (0-based) of `staff` in bar `column`; null: its end slot. */
+const putCursor = (staff, column, index, voice = 0) =>
+  page.evaluate(
+    async ([staff, column, index, voice]) => {
+      const v = window.taktloft.view;
+      await v.ensureColumn(column);
+      const bar = v.columns.get(column).bars.find((b) => b.staff === staff).id;
+      const beat = index === null ? null : v.beatsOf(v.columns.get(column), staff, bar, voice)[index].id;
+      v.clearSelection();
+      v.setCursor({ staff, column, bar, voice, beat, string: v.cursor?.string ?? 255 });
+    },
+    [staff, column, index, voice],
+  );
+/** Where the cursor, the selection's anchor and its focus are: bar and beat number (or "end"). */
+const barState = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    const where = (pos) => {
+      if (!pos) return null;
+      const beats = v.beatsOf(v.columns.get(pos.column), v.cursor.staff, pos.bar, v.cursor.voice);
+      return { column: pos.column, beat: pos.beat ? beats.findIndex((b) => b.id.join(",") === pos.beat.join(",")) : "end" };
+    };
+    return { cursor: where(v.cursor), anchor: where(v.selection?.anchor), focus: where(v.selection?.focus) };
+  });
+const is = (a, column, beat) => a !== null && a.column === column && a.beat === beat;
+async function bars(name, staff, column, index, keys, expect) {
+  await putCursor(staff, column, index);
+  for (const [arrow, modifiers] of keys) await barKey(arrow, modifiers);
+  const now = await barState();
+  results.push({ name, ok: expect(now), now });
+}
+await page.evaluate(() => document.getElementById("score").focus());
+// The demo guitar: bars 3 to 5 (columns 2 to 4) have eight beats each, bar 4 has five.
+await bars("Ctrl+← in the middle of a bar: its first beat", 0, 2, 3, [[LEFT, CTRL]], (n) => is(n.cursor, 2, 0));
+await bars("Ctrl+← twice: the previous bar", 0, 2, 3, [[LEFT, CTRL], [LEFT, CTRL]], (n) => is(n.cursor, 1, 0));
+await bars("Ctrl+← on the first beat: the previous bar", 0, 2, 0, [[LEFT, CTRL]], (n) => is(n.cursor, 1, 0));
+await bars("Ctrl+← at the end slot: the first beat of its bar", 0, 3, null, [[LEFT, CTRL]], (n) => is(n.cursor, 3, 0));
+await bars("Ctrl+← on the first beat of the song stays", 0, 0, 0, [[LEFT, CTRL]], (n) => is(n.cursor, 0, 0));
+await bars("Ctrl+→ in the middle of a bar: the next bar", 0, 2, 3, [[RIGHT, CTRL]], (n) => is(n.cursor, 3, 0));
+await bars("Ctrl+→ then Ctrl+← (no Shift) make no selection", 0, 2, 3, [[RIGHT, CTRL], [LEFT, CTRL]], (n) => is(n.cursor, 2, 0) && n.anchor === null);
+
+await bars("Ctrl+Shift+→ in the middle of a bar: selects to its last beat, no further", 0, 2, 3, [[RIGHT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 3) && is(n.focus, 2, 7) && is(n.cursor, 2, 7));
+await bars("Ctrl+Shift+→ on the first beat: the whole bar", 0, 2, 0, [[RIGHT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 0) && is(n.focus, 2, 7));
+await bars("Ctrl+Shift+→ on the last beat: the next bar too, to its last beat", 0, 2, 7, [[RIGHT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 7) && is(n.focus, 3, 4));
+await bars("each further Ctrl+Shift+→ adds a bar", 0, 2, 3, [[RIGHT, CTRL | SHIFT], [RIGHT, CTRL | SHIFT], [RIGHT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 3) && is(n.focus, 4, 7));
+await bars("Ctrl+Shift+← in the middle of a bar: selects back to its first beat", 0, 2, 3, [[LEFT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 3) && is(n.focus, 2, 0) && is(n.cursor, 2, 0));
+await bars("Ctrl+Shift+← on the first beat: the previous bar too", 0, 2, 0, [[LEFT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 0) && is(n.focus, 1, 0));
+await bars("each further Ctrl+Shift+← adds a bar", 0, 2, 3, [[LEFT, CTRL | SHIFT], [LEFT, CTRL | SHIFT], [LEFT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 3) && is(n.focus, 0, 0));
+await bars("Ctrl+Shift+→ then Ctrl+Shift+←: the selection shrinks again", 0, 2, 3, [[RIGHT, CTRL | SHIFT], [LEFT, CTRL | SHIFT]], (n) => is(n.anchor, 2, 3) && is(n.focus, 2, 0));
+await bars("Shift+→ still adds one beat", 0, 2, 3, [[RIGHT, SHIFT]], (n) => is(n.anchor, 2, 3) && is(n.focus, 2, 4));
+
+// An empty bar's only place is its end slot, which counts as its first beat: voice 2 of the demo
+// guitar has no beats in these bars.
+const emptyBars = [];
+await putCursor(0, 3, null, 1);
+await barKey(LEFT, CTRL);
+emptyBars.push(await barState());
+await barKey(RIGHT, CTRL);
+emptyBars.push(await barState());
+results.push({
+  name: "in empty bars Ctrl+←/→ go from bar to bar (the end slot is the first beat)",
+  ok: is(emptyBars[0].cursor, 2, "end") && is(emptyBars[1].cursor, 3, "end"),
+  now: emptyBars,
+});
+await putCursor(0, 3, null, 1);
+await barKey(RIGHT, CTRL | SHIFT);
+const emptySelect = await barState();
+results.push({ name: "Ctrl+Shift+→ in an empty bar selects the next bar", ok: is(emptySelect.anchor, 3, "end") && is(emptySelect.focus, 4, "end"), now: emptySelect });
 
 // A new song: a click on a string of an empty bar puts the cursor on that string, and a fret
 // typed there lands on it (#306; it used to be refused as outside the instrument's range).

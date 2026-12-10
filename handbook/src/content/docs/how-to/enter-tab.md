@@ -13,9 +13,16 @@ tiles of the [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) d
 
 Click a beat, or use the arrow keys: <kbd>←</kbd> <kbd>→</kbd> move by a beat,
 <kbd>↑</kbd> <kbd>↓</kbd> by a string and, past the top or bottom string, to the staff above or
-below. <kbd>Ctrl</kbd>+<kbd>←</kbd> <kbd>Ctrl</kbd>+<kbd>→</kbd> move by a bar,
-<kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
+below. <kbd>Ctrl</kbd>+<kbd>→</kbd> goes to the first beat of the next bar.
+<kbd>Ctrl</kbd>+<kbd>←</kbd> goes to the first beat of the bar the cursor is in; when the
+cursor is on that beat already, it goes to the first beat of the previous bar, so pressing
+it twice in the middle of a bar takes you back one bar. (In an empty bar the end slot is its
+first beat.) <kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
 <kbd>Ctrl</kbd> to the start and end of the song.
+
+While the music plays, <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> also move
+the music: it goes on from the bar the cursor went to, as after a click in the score
+([Play](/getting-started/play/)).
 
 At the **end slot**, the place after the last beat of a bar that is not full, a faint
 **ghost rest** is shown in the standard notation and the tab, as in Guitar Pro: the beat that
@@ -23,13 +30,23 @@ typing adds there, with the note value it will get. Type a fret to make it a not
 <kbd>Enter</kbd> to keep it as a rest. An empty bar is all end slot. Clicking a string there
 puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
 
+**Past the end of the song** <kbd>→</kbd> adds a bar: at the last beat of the song, when its
+bar is full, <kbd>→</kbd> appends an empty bar (in all tracks, with the time and key signature
+of the last bar) and the cursor goes into it. When the last bar isn't full, <kbd>→</kbd> first
+goes to its end slot and the next <kbd>→</kbd> adds the bar. <kbd>Ctrl</kbd>+<kbd>→</kbd> in
+the last bar adds one at once. One <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the bar away again. A
+held key, and <kbd>Shift</kbd> with the arrows (selecting), never add a bar, nor do
+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>←</kbd> at the start of the song.
+
 ## Type frets
 
 Type a digit to set the fret of the note on the cursor's string, or to add a note there. At
 the end slot the digit adds a new beat. Two digits typed within about half a second make a
 two-digit fret (<kbd>1</kbd> <kbd>2</kbd> is fret 12); frets go up to 30. A fret the
 instrument can't play (the string doesn't exist) is refused with a message.
-<kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the note, or the notes of the selection.
+<kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the note on the cursor's string, or the notes
+of the selection. On a [rest](#rests-and-ties) it deletes the beat, so pressing it twice on a
+note first makes a rest and then removes the beat.
 
 The new beat gets the note value of the one before it, so a run of eighth notes needs the
 value only once. On a drum staff, the digits are the General MIDI drum number; see
@@ -56,7 +73,12 @@ the ghost rest, and the cursor goes on to the next end slot; on a beat, <kbd>Ent
 nothing. <kbd>T</kbd> ties the note to the one before it on the
 same string; on an empty string it copies that note and ties it. <kbd>Insert</kbd> inserts a
 rest before the cursor and <kbd>Shift</kbd>+<kbd>Delete</kbd> deletes the beat and closes the
-gap.
+gap. <kbd>Delete</kbd> or <kbd>Backspace</kbd> on a rest does the same, and the cursor lands in
+the same place, on the next beat. Only a beat without any note counts: on a chord,
+<kbd>Delete</kbd> removes just the note on the cursor's string, and on a string without a
+note it does nothing. With a selection, <kbd>Delete</kbd> clears the selected notes and keeps the
+beats. On a drum staff the same holds: <kbd>Delete</kbd> removes the piece on the cursor's row,
+and once a beat has no piece left, the next <kbd>Delete</kbd> deletes the beat.
 
 ## Voices
 
@@ -155,7 +177,8 @@ too; they still play.
 ## Bars
 
 <kbd>Ctrl</kbd>+<kbd>Insert</kbd> inserts an empty bar before the cursor's bar, in all
-tracks, with the same time and key signature. <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes the
+tracks, with the same time and key signature; <kbd>→</kbd> past the end of the song adds one
+there ([Move the cursor](#move-the-cursor)). <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes the
 cursor's bar or the selected bars, in all tracks; the last bar can't be deleted.
 
 ## Undo and redo
