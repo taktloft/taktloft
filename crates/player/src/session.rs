@@ -120,6 +120,9 @@ pub struct Session {
     /// The settings as of the last change, for the host to write into the song
     /// ([`Session::take_changed`]).
     changed: Option<SavedSong>,
+    /// The settings the song last got from the player, or opened with: a note of the same
+    /// settings is no change (leaving a song nobody touched mustn't mark it as changed, #462).
+    written: SavedSong,
     /// Saved inserts that couldn't be restored (plugin not installed, or not loadable):
     /// kept in the saved settings so they come back when the plugin does.
     kept: Vec<SavedInsert>,
@@ -176,6 +179,7 @@ impl Session {
             own_plugins: None,
             catalog: None,
             changed: None,
+            written: SavedSong::default(),
             kept: Vec::new(),
             missing: Vec::new(),
             saved_inserts: Vec::new(),
@@ -231,6 +235,9 @@ impl Session {
         self.restore_sounds(score, sounds);
         self.saved_inserts = self.current_inserts();
         self.saved_sounds = self.current_sounds();
+        // What the song says now (and what the amps of a song without settings are migrated
+        // to) isn't news to it: only a difference from this is a change.
+        self.written = self.settings();
     }
 
     /// The settings, if they changed since the last call: for the host to write into the
@@ -249,14 +256,24 @@ impl Session {
         self.write_settings();
     }
 
-    /// Notes the settings with the inserts of the last full save.
-    fn write_settings(&mut self) {
-        self.changed = Some(SavedSong {
+    /// The settings as they stand, with the inserts of the last full save.
+    fn settings(&self) -> SavedSong {
+        SavedSong {
             mix: if self.mix_set { self.mix.clone() } else { None },
             inserts: self.saved_inserts.clone(),
             sounds: self.saved_sounds.clone(),
             amp_chains: (0..self.tracks).chain([MASTER]).collect(),
-        });
+        }
+    }
+
+    /// Notes the settings with the inserts of the last full save, unless they are what the
+    /// song has already (#462).
+    fn write_settings(&mut self) {
+        let settings = self.settings();
+        if settings != self.written {
+            self.written = settings.clone();
+            self.changed = Some(settings);
+        }
     }
 
     /// What the tracks play on (see [`Player::instruments_summary`]).
