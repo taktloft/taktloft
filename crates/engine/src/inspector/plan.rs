@@ -455,7 +455,8 @@ pub(super) fn plan(
 
     // The track list.
     if let Some(add) = &ch.add_track {
-        let new: NewTrack = tracks::new_track(&add.preset, add.name.clone(), score.tracks.len())?;
+        let new: NewTrack =
+            tracks::new_track(&add.instrument, add.name.clone(), score.tracks.len())?;
         let before = match &add.after {
             Some(after) => {
                 let after = after.id()?;

@@ -9,6 +9,7 @@ mod chords;
 mod drum_grid;
 mod effects;
 mod inspect;
+mod instruments;
 mod lyrics;
 mod staves;
 mod stylesheet;
