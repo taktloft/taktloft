@@ -6,7 +6,8 @@
 //! the region covers.
 
 use model::{Bar, Score, Track};
-use serde_json::{Value, json};
+use serde::Serialize;
+use ts_rs::TS;
 
 use crate::Engine;
 
@@ -41,13 +42,41 @@ fn filled(score: &Score, track: &Track) -> String {
     bars.iter().map(|&b| if b { '1' } else { '0' }).collect()
 }
 
+/// A section as the overview draws it above the bars.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct OverviewSection {
+    pub letter: String,
+    pub name: String,
+    pub first_bar: usize,
+    /// How many master bars it covers.
+    pub bars: usize,
+}
+
+/// A track's row of the overview.
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct OverviewTrack {
+    pub name: String,
+    /// Red, green and blue.
+    pub color: [u8; 3],
+    /// One character per master bar: `"1"` where the track has notes, else `"0"`.
+    pub filled: String,
+}
+
+/// The track overview: where each track plays, and the sections (`Engine::overview`).
+#[derive(Clone, Debug, Serialize, TS)]
+pub struct Overview {
+    /// The number of master bars.
+    pub bars: usize,
+    pub sections: Vec<OverviewSection>,
+    pub tracks: Vec<OverviewTrack>,
+}
+
 impl Engine {
-    /// The overview as JSON: `{"bars": n, "sections": [{"letter","name","firstBar","bars"}],
-    /// "tracks": [{"name","color":[r,g,b],"filled":"0110…"}]}`, `filled` with one character
-    /// per master bar.
+    /// The overview as [`Overview`] JSON.
     pub fn overview(&self) -> String {
         let score = self.document().score();
-        let sections: Vec<Value> = score
+        let sections = score
             .sections
             .iter()
             .enumerate()
@@ -56,21 +85,28 @@ impl Engine {
                     .sections
                     .get(k + 1)
                     .map_or(score.master_bars.len(), |n| n.first_bar);
-                json!({
-                    "letter": s.letter,
-                    "name": s.name,
-                    "firstBar": s.first_bar,
-                    "bars": end.saturating_sub(s.first_bar),
-                })
+                OverviewSection {
+                    letter: s.letter.clone(),
+                    name: s.name.clone(),
+                    first_bar: s.first_bar,
+                    bars: end.saturating_sub(s.first_bar),
+                }
             })
             .collect();
-        let tracks: Vec<Value> = score
+        let tracks = score
             .tracks
             .iter()
-            .map(|t| json!({ "name": t.name, "color": t.color, "filled": filled(score, t) }))
+            .map(|t| OverviewTrack {
+                name: t.name.clone(),
+                color: t.color,
+                filled: filled(score, t),
+            })
             .collect();
-        json!({ "bars": score.master_bars.len(), "sections": sections, "tracks": tracks })
-            .to_string()
+        crate::to_json(&Overview {
+            bars: score.master_bars.len(),
+            sections,
+            tracks,
+        })
     }
 }
 
@@ -96,6 +132,19 @@ mod tests {
         assert_eq!(filled[0], "1".repeat(32));
         assert_eq!(&filled[1][16..23], "1111111");
         assert_eq!(filled[1].len(), 32);
+
+        // The names of the fields are what the overview panel reads (`Overview`, generated
+        // into ui/src/bridge/api.gen.ts).
+        let keys = |value: &serde_json::Value| -> Vec<String> {
+            value.as_object().unwrap().keys().cloned().collect()
+        };
+        assert_eq!(keys(&json), ["bars", "sections", "tracks"]);
+        assert_eq!(
+            keys(&json["sections"][0]),
+            ["bars", "firstBar", "letter", "name"]
+        );
+        assert_eq!(keys(&json["tracks"][0]), ["color", "filled", "name"]);
+        assert_eq!(json["tracks"][0]["color"].as_array().unwrap().len(), 3);
 
         let blank = Engine::blank("Guitar");
         let json: serde_json::Value = serde_json::from_str(&blank.overview()).unwrap();

@@ -9,9 +9,9 @@ use std::time::Instant;
 
 use document::{Op, PointAt};
 use model::{AutomationLane, AutomationTarget, CurveShape, Id};
-use serde::Deserialize;
-use serde_json::{Value, json};
+use serde::{Deserialize, Serialize};
 use timing::Rational;
+use ts_rs::TS;
 
 use crate::api::{IdText, parse};
 use crate::protocol::Extras;
@@ -21,6 +21,9 @@ use crate::{Engine, Error, micros};
 const MASTER: &str = "masterVolume";
 const TRACK_VOLUME: &str = "trackVolume";
 const TRACK_PAN: &str = "trackPan";
+
+/// The names of the targets, for the TypeScript union (`crate::typescript`).
+pub const TARGET_NAMES: [&str; 3] = [MASTER, TRACK_VOLUME, TRACK_PAN];
 
 /// A point in a request. `bar` is the index of the master bar.
 #[derive(Clone, Debug, Deserialize)]
@@ -94,26 +97,95 @@ fn target_name(target: AutomationTarget) -> &'static str {
     }
 }
 
-fn lane_json(lane: &AutomationLane, score: &model::Score) -> Value {
+/// A point of a lane, as the lane panel reads it.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct LanePointJson {
+    pub id: String,
+    /// The master bar's index.
+    pub bar: usize,
+    pub bar_id: String,
+    /// Whole notes into the bar: `[numerator, denominator]`.
+    pub offset: [i64; 2],
+    pub value: f64,
+    #[ts(type = "CurveShapeName")]
+    pub shape: &'static str,
+}
+
+/// An automation lane with its points.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AutomationLaneJson {
+    pub id: String,
+    #[ts(type = "AutomationTargetName")]
+    pub target: &'static str,
+    /// The track's ID, null for the master.
+    pub track: Option<String>,
+    pub track_index: Option<usize>,
+    #[ts(type = r#""dB" | "pan""#)]
+    pub unit: &'static str,
+    pub min: f64,
+    pub max: f64,
+    /// Ordered by position.
+    pub points: Vec<LanePointJson>,
+}
+
+/// A tempo change, as the lane panel draws the tempo track.
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TempoPointJson {
+    pub id: String,
+    /// The master bar's index.
+    pub bar: usize,
+    /// Whole notes into the bar: `[numerator, denominator]`.
+    pub offset: [i64; 2],
+    pub beats_per_minute: f64,
+    pub quarters_per_minute: f64,
+    pub beat_unit: [i64; 2],
+    /// The tempo moves to the next change's over the bars between.
+    pub ramp: bool,
+}
+
+/// All automation lanes and what the lane panel draws them on (`Engine::automation`).
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct AutomationData {
+    /// The length of each master bar in whole notes.
+    pub bars: Vec<[i64; 2]>,
+    pub bar_ids: Vec<String>,
+    /// The track IDs, by index.
+    pub tracks: Vec<String>,
+    /// Each master bar's time signature: the denominator is the beat.
+    pub signatures: Vec<[u8; 2]>,
+    /// The tempo changes in order. The tempo is not a lane (it is `Score::tempo_changes`).
+    pub tempo: Vec<TempoPointJson>,
+    pub lanes: Vec<AutomationLaneJson>,
+}
+
+fn lane_json(lane: &AutomationLane, score: &model::Score) -> AutomationLaneJson {
     let (min, max) = lane.target.range();
     let track = lane.target.track();
-    json!({
-        "id": lane.id.to_string(),
-        "target": target_name(lane.target),
-        "track": track.map(|t| t.to_string()),
-        "trackIndex": track.and_then(|t| score.tracks.iter().position(|x| x.id == t)),
-        "unit": if lane.target.is_volume() { "dB" } else { "pan" },
-        "min": min,
-        "max": max,
-        "points": lane.points.iter().map(|p| json!({
-            "id": p.id.to_string(),
-            "bar": p.bar,
-            "barId": score.master_bars[p.bar].id.to_string(),
-            "offset": [p.offset.num(), p.offset.den()],
-            "value": p.value,
-            "shape": p.shape.name(),
-        })).collect::<Vec<_>>(),
-    })
+    AutomationLaneJson {
+        id: lane.id.to_string(),
+        target: target_name(lane.target),
+        track: track.map(|t| t.to_string()),
+        track_index: track.and_then(|t| score.tracks.iter().position(|x| x.id == t)),
+        unit: if lane.target.is_volume() { "dB" } else { "pan" },
+        min: f64::from(min),
+        max: f64::from(max),
+        points: lane
+            .points
+            .iter()
+            .map(|p| LanePointJson {
+                id: p.id.to_string(),
+                bar: p.bar,
+                bar_id: score.master_bars[p.bar].id.to_string(),
+                offset: [p.offset.num(), p.offset.den()],
+                value: f64::from(p.value),
+                shape: p.shape.name(),
+            })
+            .collect(),
+    }
 }
 
 fn points(score: &model::Score, json: &[PointJson]) -> Result<Vec<PointAt>, Error> {
@@ -141,40 +213,48 @@ fn points(score: &model::Score, json: &[PointJson]) -> Result<Vec<PointAt>, Erro
 }
 
 impl Engine {
-    /// All automation lanes and what the lane panel draws them on: `{"bars": [[n, d], ...]
-    /// (each master bar's length in whole notes), "barIds", "tracks" (the track IDs), "signatures": [[n, d], ...] (its time
-    /// signature), "tempo": [{"id", "bar", "offset": [n, d],
-    /// "beatsPerMinute", "quartersPerMinute", "beatUnit": [n, d], "ramp"}] (the tempo
-    /// changes in order), "lanes": [{"id", "target", "track", "trackIndex", "unit",
-    /// "min", "max", "points": [{"id", "bar", "barId", "offset": [n, d], "value",
-    /// "shape"}]}]}`. `target` is `"masterVolume"`, `"trackVolume"` or `"trackPan"`; volumes
-    /// are in dB (-60 to 6, the lane adds to the fader), pans -1 to 1 (the lane replaces the
-    /// fader's). Points are ordered by position. The tempo is not a lane here (it is
-    /// `Score::tempo_changes`).
+    /// All automation lanes and what the lane panel draws them on, as [`AutomationData`]
+    /// JSON. `target` is `"masterVolume"`, `"trackVolume"` or `"trackPan"`; volumes are in dB
+    /// (-60 to 6, the lane adds to the fader), pans -1 to 1 (the lane replaces the fader's).
+    /// Points are ordered by position.
     pub fn automation(&self) -> String {
         let score = self.document.score();
-        json!({
-            "lanes": score.automation.iter().map(|l| lane_json(l, score)).collect::<Vec<_>>(),
-            "bars": score.master_bars.iter().map(|b| {
-                let length = b.time_signature.bar_length();
-                json!([length.num(), length.den()])
-            }).collect::<Vec<_>>(),
-            "tracks": score.tracks.iter().map(|t| t.id.to_string()).collect::<Vec<_>>(),
-            "barIds": score.master_bars.iter().map(|b| b.id.to_string()).collect::<Vec<_>>(),
-            "signatures": score.master_bars.iter().map(|b| {
-                json!([b.time_signature.numerator, b.time_signature.denominator])
-            }).collect::<Vec<_>>(),
-            "tempo": score.tempo_changes.iter().map(|c| json!({
-                "id": c.id.to_string(),
-                "bar": c.bar,
-                "offset": [c.offset.num(), c.offset.den()],
-                "beatsPerMinute": c.beats_per_minute,
-                "quartersPerMinute": c.quarters_per_minute,
-                "beatUnit": [c.beat_unit.num(), c.beat_unit.den()],
-                "ramp": c.ramp_to_next,
-            })).collect::<Vec<_>>(),
-        })
-        .to_string()
+        let data = AutomationData {
+            lanes: score
+                .automation
+                .iter()
+                .map(|l| lane_json(l, score))
+                .collect(),
+            bars: score
+                .master_bars
+                .iter()
+                .map(|b| {
+                    let length = b.time_signature.bar_length();
+                    [length.num(), length.den()]
+                })
+                .collect(),
+            tracks: score.tracks.iter().map(|t| t.id.to_string()).collect(),
+            bar_ids: score.master_bars.iter().map(|b| b.id.to_string()).collect(),
+            signatures: score
+                .master_bars
+                .iter()
+                .map(|b| [b.time_signature.numerator, b.time_signature.denominator])
+                .collect(),
+            tempo: score
+                .tempo_changes
+                .iter()
+                .map(|c| TempoPointJson {
+                    id: c.id.to_string(),
+                    bar: c.bar,
+                    offset: [c.offset.num(), c.offset.den()],
+                    beats_per_minute: c.beats_per_minute,
+                    quarters_per_minute: c.quarters_per_minute,
+                    beat_unit: [c.beat_unit.num(), c.beat_unit.den()],
+                    ramp: c.ramp_to_next,
+                })
+                .collect(),
+        };
+        crate::to_json(&data)
     }
 
     /// Changes a lane as one undo step and answers with the update. Refusals (a value out of
@@ -235,6 +315,92 @@ impl Engine {
 #[cfg(test)]
 mod tests {
     use model::CurveShape;
+    use serde_json::{Value, json};
+
+    use crate::Engine;
+
+    fn keys(value: &Value) -> Vec<&str> {
+        let mut keys: Vec<&str> = value
+            .as_object()
+            .unwrap()
+            .keys()
+            .map(String::as_str)
+            .collect();
+        keys.sort_unstable();
+        keys
+    }
+
+    /// The names of the fields are what the lane panel reads (`AutomationData` and its parts,
+    /// generated into ui/src/bridge/api.gen.ts).
+    #[test]
+    fn the_read_has_the_fields_and_values_the_lane_panel_reads() {
+        let mut engine = Engine::demo();
+        let put = json!({"op": "put", "target": "masterVolume", "points": [
+            {"bar": 1, "offset": [1, 4], "value": -3.5, "shape": "sCurve"}]});
+        engine.automation_set(&put.to_string()).unwrap();
+        let read: Value = serde_json::from_str(&engine.automation()).unwrap();
+        assert_eq!(
+            keys(&read),
+            ["barIds", "bars", "lanes", "signatures", "tempo", "tracks"]
+        );
+        assert_eq!(read["bars"][0], json!([1, 1]));
+        assert_eq!(read["signatures"][0], json!([4, 4]));
+        assert_eq!(
+            keys(&read["tempo"][0]),
+            [
+                "bar",
+                "beatUnit",
+                "beatsPerMinute",
+                "id",
+                "offset",
+                "quartersPerMinute",
+                "ramp"
+            ]
+        );
+        let lane = &read["lanes"][0];
+        assert_eq!(
+            keys(lane),
+            [
+                "id",
+                "max",
+                "min",
+                "points",
+                "target",
+                "track",
+                "trackIndex",
+                "unit"
+            ]
+        );
+        assert_eq!(
+            (
+                &lane["target"],
+                &lane["track"],
+                &lane["trackIndex"],
+                &lane["unit"]
+            ),
+            (
+                &json!("masterVolume"),
+                &Value::Null,
+                &Value::Null,
+                &json!("dB")
+            )
+        );
+        assert_eq!((&lane["min"], &lane["max"]), (&json!(-60.0), &json!(6.0)));
+        let point = &lane["points"][0];
+        assert_eq!(
+            keys(point),
+            ["bar", "barId", "id", "offset", "shape", "value"]
+        );
+        assert_eq!(
+            (
+                &point["bar"],
+                &point["offset"],
+                &point["value"],
+                &point["shape"]
+            ),
+            (&json!(1), &json!([1, 4]), &json!(-3.5), &json!("sCurve"))
+        );
+    }
 
     /// The panel draws curves with its own copy of `CurveShape::ease` (ui/src/widgets/
     /// curve.ts); both are checked against this table of values.
