@@ -722,12 +722,25 @@ fn bar_of(beats: Vec<model::Beat>) -> Performance {
 
 /// [`bar_of`] with the bar in a section that has `groove`.
 fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Performance {
+    let score = section_score(beats, groove);
+    let options = Options {
+        humanize: false,
+        ..Options::default()
+    };
+    compile(&score, 0, 0..1, FS, &options).unwrap()
+}
+
+/// One bar of 4/4 with `beats` on a standard-tuned guitar, in a section that has `groove`.
+pub(crate) fn section_score(
+    beats: Vec<model::Beat>,
+    groove: Option<model::Groove>,
+) -> model::Score {
     use model::{
         Bar, Clef, Instrument, InstrumentKind, KeySignature, MasterBar, Staff, Track, TripletFeel,
         Voice,
     };
     let mut ids = model::IdGen::default();
-    let score = model::Score {
+    model::Score {
         master_bars: vec![MasterBar {
             id: ids.next_id(),
             time_signature: timing::TimeSignature {
@@ -779,15 +792,10 @@ fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Per
             }],
         }],
         ..model::Score::default()
-    };
-    let options = Options {
-        humanize: false,
-        ..Options::default()
-    };
-    compile(&score, 0, 0..1, FS, &options).unwrap()
+    }
 }
 
-fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
+pub(crate) fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
     model::Beat {
         id: model::Id {
             origin: 9,
@@ -808,7 +816,7 @@ fn quarter(marks: model::BeatMarks, notes: Vec<model::Note>) -> model::Beat {
     }
 }
 
-fn fretted(string: u8, fret: u8, effects: model::NoteEffects) -> model::Note {
+pub(crate) fn fretted(string: u8, fret: u8, effects: model::NoteEffects) -> model::Note {
     model::Note {
         id: model::Id {
             origin: 9,
