@@ -41,8 +41,10 @@ fn the_amp_follows_the_sound_the_file_names() {
         presets(&score("gp/lyrics-null.gp"), &none),
         [Some(Preset::Bass)]
     );
-    // A steel-string guitar with only an equalizer stays unamped.
-    assert_eq!(presets(&score("gp/notes.gp"), &none), [None]);
+    // A steel-string guitar plays the SoundFont (#512); put on the DI, with only an
+    // equalizer, it stays unamped.
+    assert!(presets(&score("gp/notes.gp"), &none).is_empty());
+    assert_eq!(presets(&score("gp/notes.gp"), &di()), [None]);
     // The distortion program without effects in the file: high gain.
     let mut distorted = score("gp/notes.gp");
     distorted.tracks[0].instrument.midi_program = 30;
@@ -187,7 +189,7 @@ fn compensated_guitar_loops_keep_the_first_events_of_every_pass() {
     let score = score("gp5/repeat-close.gp5");
     let settings = Settings {
         looping: Some(2..3),
-        ..Settings::default()
+        ..di()
     };
     let plan = Plan::new(&score, 0, &settings).unwrap();
     let t = &plan.timeline;

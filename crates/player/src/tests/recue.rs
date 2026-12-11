@@ -262,7 +262,7 @@ fn a_scheduled_cue_swaps_at_its_frame_without_allocating() {
     let score = score("gp5/repeat-close.gp5");
     let edited = silenced(&score, 0);
     let rate = 48_000u32;
-    let settings = Settings::default();
+    let settings = di();
     let plan = Plan::new(&score, 0, &settings).unwrap();
     let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
