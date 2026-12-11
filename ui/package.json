@@ -35,6 +35,7 @@
     "test:layout": "node scripts/layout.mjs",
     "test:settings": "node scripts/settings.mjs",
     "test:docking": "node scripts/docking.mjs",
+    "test:areas": "node scripts/areas.mjs",
     "test:sound": "node scripts/sound.mjs",
     "test:playback": "node scripts/playback.mjs",
     "test:automation": "node scripts/automation.mjs",

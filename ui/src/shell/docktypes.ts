@@ -4,7 +4,8 @@
 // What the dock offers the rest of the shell and the app (dock.ts builds it). Its own file so
 // pop-out.ts and the others can name the type without importing the dock, which imports them.
 
-import type { DockviewApi, SerializedDockview } from "dockview-core";
+import type { DockviewApi } from "dockview-core";
+import type { DockLayout } from "./layout";
 import type { DockEdge } from "./registry";
 
 export type Place = DockEdge | "float";
@@ -22,14 +23,20 @@ export interface Dock {
   windows(): Array<{ id: string; title: string }>;
   /** Moves a panel into a separate window that is open (`id` from `windows()`), as a tab. */
   moveToWindow(id: string, window: string): void;
+  /** Whether the area at `edge` uses the whole width (top, bottom) or height (left, right) of
+   *  the dock, and so runs past the areas that cross it (areas.ts). */
+  areaWhole(edge: DockEdge): boolean;
+  /** Sets it; off, the area goes back to the default nesting. */
+  setAreaWhole(edge: DockEdge, whole: boolean): void;
   reset(): void;
   /** The arrangement of the panels as dockview writes it, for the layouts Taktloft remembers
-   *  (layouts.ts). In the focus layout the hidden panels count as shown. */
-  layout(): SerializedDockview;
+   *  (layouts.ts), with how the areas nest. In the focus layout the hidden panels count as
+   *  shown. */
+  layout(): DockLayout;
   /** Puts a layout from `layout()` in place of the present one: the panels are rebuilt. A
    *  layout that can't be used builds the default one. Windows of their own that are open
    *  close, their panels float. The focus layout stays on, unless `endFocus`. */
-  applyLayout(layout: SerializedDockview, endFocus?: boolean): void;
+  applyLayout(layout: DockLayout, endFocus?: boolean): void;
   /** Called when panels were shown, hidden or moved. Returns the function that stops it. */
   onChange(fn: () => void): () => void;
   /** The panel that had the focus last (never the score); null if none. */
