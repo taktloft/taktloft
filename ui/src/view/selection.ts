@@ -21,7 +21,7 @@ const noteKey = (id: Id): string => id.join(",");
 export abstract class ViewSelection extends ViewPlayhead {
   /** The x ranges of the selection: per system in view (the horizontal view has one), from
    * the first selected beat's left edge to the last one's right edge. */
-  private selectionSegments(selection: SelectionState): { system: number; x0: number; x1: number }[] {
+  protected selectionSegments(selection: SelectionState): { system: number; x0: number; x1: number }[] {
     const [a, b] = this.selectionOrder(selection);
     const left = (pos: Pos): number => {
       const column = this.columns.get(pos.column);
@@ -106,7 +106,7 @@ export abstract class ViewSelection extends ViewPlayhead {
   }
 
   /** The anchor and the focus, the earlier one first. */
-  private selectionOrder(selection: SelectionState): [Pos, Pos] {
+  protected selectionOrder(selection: SelectionState): [Pos, Pos] {
     const { anchor, focus } = selection;
     return this.comparePos(anchor, focus) <= 0 ? [anchor, focus] : [focus, anchor];
   }
