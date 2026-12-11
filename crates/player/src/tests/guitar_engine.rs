@@ -65,7 +65,7 @@ fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settin
 #[test]
 fn guitar_tracks_play_on_the_guitar_engine() {
     let score = score("gp5/repeat-close.gp5");
-    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let plan = Plan::new(&score, 0, &di()).unwrap();
     assert!(matches!(plan.instruments[0], Sound::Guitar(..)));
     // The fallback puts it back on the SoundFont.
     let plan = Plan::new(&score, 0, &soundfont()).unwrap();
@@ -91,7 +91,7 @@ fn guitar_tracks_play_on_the_guitar_engine() {
 #[test]
 fn guitar_follows_repeats_speed_and_count_in() {
     let score = score("gp5/repeat-close.gp5");
-    assert_guitar_follows_soundfont(&score, 0, &Settings::default());
+    assert_guitar_follows_soundfont(&score, 0, &di());
     assert_guitar_follows_soundfont(
         &score,
         2,
@@ -99,7 +99,7 @@ fn guitar_follows_repeats_speed_and_count_in() {
             speed: 0.7,
             count_in: true,
             metronome: true,
-            ..Settings::default()
+            ..di()
         },
     );
 }
@@ -117,7 +117,7 @@ fn guitar_follows_tempo_ramps_and_grace_notes() {
         text: String::new(),
         ..first
     });
-    assert_guitar_follows_soundfont(&score, 0, &Settings::default());
+    assert_guitar_follows_soundfont(&score, 0, &di());
 }
 
 #[test]
@@ -126,7 +126,7 @@ fn guitar_loops_with_the_other_tracks() {
     let settings = Settings {
         looping: Some(2..3),
         count_in: true,
-        ..Settings::default()
+        ..di()
     };
     let plan = Plan::new(&score, 0, &settings).unwrap();
     let t = &plan.timeline;
@@ -160,7 +160,7 @@ fn the_guitar_instrument_sounds_without_allocating() {
     use audio::{Cue, Graph};
 
     let score = score("gp5/repeat-close.gp5");
-    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let plan = Plan::new(&score, 0, &di()).unwrap();
     let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };

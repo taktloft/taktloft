@@ -353,7 +353,8 @@ export class GlRenderer {
       stencil: false,
       premultipliedAlpha: true,
       preserveDrawingBuffer: false,
-      desynchronized: true,
+      // Not `desynchronized`: with it the display can show the buffer while it is cleared
+      // between frames, and the score flashed white while it played (#516).
     });
     if (!gl) throw new Error("WebGL2 is not available");
     this.gl = gl;

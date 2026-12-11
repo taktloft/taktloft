@@ -33,7 +33,9 @@ Under the lists:
   instruments it offers the SoundFont's own sound and its variations, such as *Slow Violin* next
   to the violin or *Mellow Grand Piano* next to the grand piano. Drums offer **Taktloft Rock
   Kit**, the default, and the SoundFont's 37 kits, such as *Jazz*, *Brush* and *TR-808*.
-  Guitars and basses offer **Taktloft DI**, the default, and the SoundFont's sounds. A track
+  Electric guitars and basses offer **Taktloft DI**, the default, and the SoundFont's sounds;
+  acoustic guitars and the acoustic bass start on the SoundFont (the DI can be chosen in the
+  track's Sound section later). A track
   that plays the SoundFont can be changed later in its
   [Sound section](/how-to/choose-a-sound/#variations-and-drum-kits-of-the-soundfont).
 - **Amp**, for guitars and basses that play the Taktloft DI: **Clean**, **Crunch**,

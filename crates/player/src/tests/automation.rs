@@ -289,7 +289,7 @@ fn render_guitar(score: &Score, plan: &Plan, seconds: f64) -> Vec<f32> {
 #[test]
 fn a_fade_in_on_a_guitar_track_ramps_the_level_up() {
     let score = score("gp/effects.gp");
-    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let plan = Plan::new(&score, 0, &di()).unwrap();
     let part = &plan.timeline.performance.parts[0];
     // The first note of a beat with a fade-in.
     let note = part
@@ -305,7 +305,7 @@ fn a_fade_in_on_a_guitar_track_ramps_the_level_up() {
     let seconds = note.start + note.length + 0.2;
     let faded = render_guitar(&score, &plan, seconds);
     // The same track without the fades.
-    let mut plain_plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let mut plain_plan = Plan::new(&score, 0, &di()).unwrap();
     plain_plan.timeline.performance.parts[0].curves.clear();
     let plain = render_guitar(&score, &plain_plan, seconds);
     let rms = |x: &[f32], from: f64, to: f64| {

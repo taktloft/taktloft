@@ -21,6 +21,7 @@ use crate::timeline::{CLICK_ACCENT, chased};
 mod amp_insert;
 mod automation;
 mod cost;
+mod gp_sounds;
 mod guitar_engine;
 mod inserts;
 mod kit;
@@ -49,6 +50,15 @@ fn score(file: &str) -> Score {
 fn soundfont() -> Settings {
     Settings {
         sounds: vec![SoundChoice::SoundFont; 64],
+        ..Settings::default()
+    }
+}
+
+/// Every track that can on the guitar engine (Taktloft DI). The guitar fixtures are mostly
+/// Guitar Pro's default steel-string guitars, which default to the SoundFont (#512).
+fn di() -> Settings {
+    Settings {
+        sounds: vec![SoundChoice::Guitar; 64],
         ..Settings::default()
     }
 }

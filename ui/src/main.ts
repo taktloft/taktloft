@@ -188,6 +188,9 @@ const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
 installTrackHeaders(view, {
   onSelect: (track) => {
+    // The cursor moves to that track, in the bar it is in now (as in the track overview);
+    // the Track tab and edits follow the cursor, not only the selected track (#511).
+    editorApi().goTo(track, editorApi().cursorAt()?.bar ?? 0);
     app.actions.selectTrack(track);
     showEditTab("track");
     canvas.focus();

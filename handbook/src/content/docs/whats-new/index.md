@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The Edit panel's tabs (**Note**, **Bar**, **Track**, **Song**) stay at the top of the panel
+  when you scroll down a long tab, so you always see and can switch what you are editing
+  ([The Edit panel](/getting-started/inspector/)).
+
+- **Windows icon:** the program's icon on Windows (taskbar, title bar and the file in Explorer) is the new logo; it could still show the old "T" after an update.
+
 - **The uninstaller can remove the plugins Taktloft downloaded.** Because Surge XT now lives in
   your plugin folder, the Windows uninstaller keeps it by default. If Taktloft installed any
   plugins, a page lists them, with a box **Also remove the plugins Taktloft downloaded**
@@ -29,6 +35,10 @@ description: Changes in each version of Taktloft.
   differ: in the settings, in the question at the first start, in the instrument picker and in
   the Windows installer ([Install free instruments](/how-to/install-free-instruments/)).
 
+- A click on a track name beside the score now moves the cursor to that track, in the bar it was
+  in. The Edit panel's **Track** tab shows the name of that track, and what you change there
+  changes it ([Track names](/getting-started/views/#track-names)).
+
 - A selection of bars or beats has **handles** at its start and end that you can drag to change
   it, and a **triple-click** on a beat selects the whole track
   ([Edit with the mouse](/how-to/edit-with-the-mouse/#select-a-whole-track)).
@@ -39,6 +49,12 @@ description: Changes in each version of Taktloft.
   them: how a harder touch opens up the sound and how long a note rings. It reads that now, so
   the pianos sit at the level of the other instruments and get brighter the harder they are
   played. The other instruments change by a few dB at most.
+
+- **Pianos, strings and synths from Guitar Pro files play the SoundFont.** Guitar Pro gives them
+  a tab staff, and Taktloft took that for a guitar and played them on **Taktloft DI**. Now only
+  guitars and basses offer the DI, and only electric ones start on it: acoustic and
+  nylon-string guitars and the acoustic bass start on the SoundFont, and can be switched to the
+  DI ([Choose a sound for a track](/how-to/choose-a-sound/)).
 
 - **An Add track dialog with every General MIDI instrument.** *Add track…* in the Edit panel's
   Song tab (or <kbd>Ctrl</kbd>+<kbd>K</kbd>, *add track*) opens a dialog with the 16 instrument

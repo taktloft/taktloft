@@ -18,6 +18,11 @@ export abstract class ViewRelayout extends ViewTabs {
     if (this.canvas.width !== width || this.canvas.height !== height) {
       this.canvas.width = width;
       this.canvas.height = height;
+      // A new size clears the canvas: drawing now, not on the next frame, keeps the frame in
+      // between from showing an empty score (#516).
+      this.scheduleRelayout();
+      this.drawNow();
+      return;
     }
     this.scheduleRelayout();
     this.requestDraw();

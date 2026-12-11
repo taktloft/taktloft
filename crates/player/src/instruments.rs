@@ -9,8 +9,9 @@
 use model::instruments::{self, Entry};
 use model::{Id, Notation, Staff, Track};
 
+use crate::SoundChoice;
 use crate::api::InstrumentEntry;
-use crate::sounds::default_amp;
+use crate::sounds::{default_amp, default_choice};
 
 /// The track a new track of `entry` is, with what the sound crates look at.
 fn sample_track(entry: Entry) -> Track {
@@ -50,7 +51,7 @@ pub fn catalogue() -> Vec<InstrumentEntry> {
                 id: entry.id,
                 family: entry.family.id(),
                 program: entry.program,
-                di: ::guitar::score::setup(&track).is_some(),
+                di: default_choice(&track, None) == SoundChoice::Guitar,
                 amp: default_amp(&track).map(amp::Preset::name),
             }
         })
@@ -75,7 +76,7 @@ mod tests {
     }
 
     #[test]
-    fn guitars_and_basses_are_played_by_the_di_and_get_the_amp_that_preset_for_picks() {
+    fn electric_guitars_and_basses_are_played_by_the_di_and_get_the_amp_that_preset_for_picks() {
         let amp = |id| entry(id).amp;
         assert_eq!(amp("clean-guitar"), Some("clean"));
         assert_eq!(amp("jazz-guitar"), Some("clean"));
@@ -84,9 +85,10 @@ mod tests {
         assert_eq!(amp("distortion-guitar"), Some("high-gain"));
         assert_eq!(amp("finger-bass"), Some("bass"));
         assert_eq!(amp("slap-bass-2"), Some("bass"));
-        // Played by the DI, but acoustic: no amp.
+        // Acoustic: the DI can play them, but they start on the SoundFont, without an amp
+        // (#512).
         for id in ["nylon-guitar", "steel-guitar", "acoustic-bass"] {
-            assert!(entry(id).di, "{id}");
+            assert!(!entry(id).di, "{id}");
             assert_eq!(amp(id), None, "{id}");
         }
     }
@@ -95,7 +97,8 @@ mod tests {
     fn everything_else_plays_the_soundfont_or_the_kit() {
         for e in catalogue() {
             let strings = (24..=39).contains(&e.program) && e.family != "drums";
-            assert_eq!(e.di, strings, "{}", e.id);
+            let acoustic = [24, 25, 32].contains(&e.program);
+            assert_eq!(e.di, strings && !acoustic, "{}", e.id);
             if !strings {
                 assert_eq!(e.amp, None, "{}", e.id);
             }

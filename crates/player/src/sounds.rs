@@ -5,8 +5,9 @@
 //! song) and how the player turns it into a [`Sound`] for a track, given what it has
 //! ([`Available`]: a loaded drum kit, instrument plugins).
 //!
-//! A track without a stored choice plays its default ([`default_choice`], #482): a guitar or
-//! bass the guitar engine (Taktloft DI; the amp is an insert of the track, issue #382), drums
+//! A track without a stored choice plays its default ([`default_choice`], #482): an electric
+//! guitar or bass the guitar engine (Taktloft DI; the amp is an insert of the track, issue
+//! #382), acoustic guitars and the acoustic bass the SoundFont (#512), drums
 //! the Taktloft Rock Kit unless the loaded kit lacks too many of the track's sounds, and
 //! everything else the SoundFont. The UI shows that default as the track's choice; there is no
 //! "automatic" for it to pick. A choice that can't be carried out (a kit that isn't loaded, a
@@ -115,12 +116,26 @@ pub(crate) fn drum_coverage(track: &Track, keys: &[bool; 128]) -> Option<f64> {
     })
 }
 
+/// The guitar engine's setup for `track` if it is a guitar or bass, the tracks the Taktloft DI
+/// can play: General MIDI programs 24–39, as in the instrument catalogue (#512). Having strings
+/// isn't enough: Guitar Pro gives a tuning to pianos, violins and synths too.
+pub(crate) fn guitar_setup(track: &Track) -> Option<::guitar::Setup> {
+    if !(24..=39).contains(&track.instrument.midi_program) {
+        return None;
+    }
+    ::guitar::score::setup(track)
+}
+
+/// Acoustic guitars (nylon and steel strings) and the acoustic bass: the DI can play them, but
+/// the SoundFont is their default (#512); the DI is the signal of an electric pickup.
+fn acoustic(track: &Track) -> bool {
+    matches!(track.instrument.midi_program, 24 | 25 | 32)
+}
+
 /// Whether `track` can play `choice` (the kit's being installed isn't checked here).
 pub(crate) fn validate(track: &Track, choice: &SoundChoice) -> Result<(), String> {
     match choice {
-        SoundChoice::Guitar | SoundChoice::GuitarClean
-            if ::guitar::score::setup(track).is_none() =>
-        {
+        SoundChoice::Guitar | SoundChoice::GuitarClean if guitar_setup(track).is_none() => {
             Err("only guitars and basses can play the guitar sound".into())
         }
         SoundChoice::Kit if track.instrument.kind != InstrumentKind::Drums => {
@@ -134,20 +149,21 @@ pub(crate) fn validate(track: &Track, choice: &SoundChoice) -> Result<(), String
 /// [`amp::preset_for`] picks from its Guitar Pro effect chain and program; `None` for
 /// acoustic and nylon guitars and for tracks the guitar engine doesn't play.
 pub(crate) fn default_amp(track: &Track) -> Option<amp::Preset> {
-    ::guitar::score::setup(track)?;
+    guitar_setup(track)?;
     amp::preset_for(
         track.instrument.gp_sound.effects.iter().map(String::as_str),
         track.instrument.midi_program,
     )
 }
 
-/// The sound `track` plays when nothing is chosen for it (#482): [`SoundChoice::Guitar`] for a
-/// guitar or bass, [`SoundChoice::Kit`] for drums, [`SoundChoice::SoundFont`] for the rest. A
+/// The sound `track` plays when nothing is chosen for it (#482): [`SoundChoice::Guitar`] for an
+/// electric guitar or bass, [`SoundChoice::Kit`] for drums, [`SoundChoice::SoundFont`] for the
+/// rest, acoustic guitars and the acoustic bass included (#512). A
 /// drum track that the loaded kit (`kit_keys`) covers below [`KIT_COVERAGE`] defaults to the
 /// SoundFont. It is judged whenever it is asked for, not stored: without a loaded kit there is
 /// no coverage to judge, so drums show the kit (and play the SoundFont until it is loaded).
 pub(crate) fn default_choice(track: &Track, kit_keys: Option<&[bool; 128]>) -> SoundChoice {
-    if ::guitar::score::setup(track).is_some() {
+    if guitar_setup(track).is_some() && !acoustic(track) {
         return SoundChoice::Guitar;
     }
     if track.instrument.kind != InstrumentKind::Drums {
@@ -187,9 +203,7 @@ pub(crate) fn resolve(
     let carry_out = |choice: &SoundChoice| match choice {
         SoundChoice::Auto => None,
         SoundChoice::SoundFont => Some(font.clone()),
-        SoundChoice::Guitar | SoundChoice::GuitarClean => {
-            ::guitar::score::setup(t).map(Sound::Guitar)
-        }
+        SoundChoice::Guitar | SoundChoice::GuitarClean => guitar_setup(t).map(Sound::Guitar),
         SoundChoice::Kit => (drums && available.kit_keys.is_some()).then_some(Sound::Kit),
         SoundChoice::Plugin(_) => available
             .plugin_tracks

@@ -238,10 +238,10 @@ Taktloft, or set `CLAP_PATH` for CLAP.
 
 ## The amp
 
-A guitar or bass track plays Taktloft's simulated instrument as a plain DI signal, as from a
+An electric guitar or bass track plays Taktloft's simulated instrument as a plain DI signal, as from a
 DI box, into its **Inserts**, and the first insert is its amp: **Taktloft Amp**, Taktloft's
 amp and cabinet simulation, with the preset the track's Guitar Pro sound calls for (clean,
-crunch, high gain or bass). Acoustic and nylon-string guitars have none. The amp is an insert
+crunch, high gain or bass). Acoustic and nylon-string guitars switched to the DI have none. The amp is an insert
 like any plugin: the power button turns it off, **×** removes it, you can drag it to another
 place, and **+** adds it again (it is first in the list, under the vendor *Taktloft*), also to
 other tracks or the master. It counts toward the eight inserts of a track.
@@ -268,13 +268,14 @@ the guitar with amp gets **Taktloft Amp**, one that played the clean guitar gets
 
 ## Sound
 
-Guitar and bass tracks play with Taktloft's own guitar sound: every string is modelled, and
-the pickup follows the one stored in the Guitar Pro file. Electric guitars and basses then
-play through a built-in amp with a speaker cabinet, **Taktloft Amp** ([The amp](#the-amp)), set
+Electric guitar and bass tracks play with Taktloft's own guitar sound: every string is
+modelled, and the pickup follows the one stored in the Guitar Pro file. They then play
+through a built-in amp with a speaker cabinet, **Taktloft Amp** ([The amp](#the-amp)), set
 from the sound stored in the file (its amp and pedals, or else the instrument): clean, crunch,
 high gain or bass. A distorted
 part therefore sounds distorted, and a clean one stays clean. Acoustic and nylon-string
-guitars play without an amp. Drum tracks play the *Taktloft Rock Kit*, a sampled acoustic rock
+guitars and the acoustic bass play the SoundFont (Taktloft's guitar sound is an electric
+pickup's), but you can switch them to it. Drum tracks play the *Taktloft Rock Kit*, a sampled acoustic rock
 kit with several strengths and alternating hits for each drum, so a fast roll doesn't repeat
 the same sample. It knows half-open hi-hats, rim shots and cymbal chokes
 ([The drum kit](/reference/drum-kit/)). Percussion tracks with congas, cowbells and the like,
