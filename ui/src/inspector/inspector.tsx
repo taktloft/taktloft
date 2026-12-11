@@ -137,41 +137,43 @@ function InspectorPanel(props: PanelProps) {
         }
       }}
     >
-      <div
-        class="edit-tabs"
-        role="tablist"
-        aria-label={m.panelInspector()}
-        ref={tabs}
-        onKeyDown={(event) => {
-          const at = EDIT_TABS.indexOf(tab());
-          let next = -1;
-          if (event.key === "ArrowRight") next = (at + 1) % EDIT_TABS.length;
-          else if (event.key === "ArrowLeft") next = (at - 1 + EDIT_TABS.length) % EDIT_TABS.length;
-          else if (event.key === "Home") next = 0;
-          else if (event.key === "End") next = EDIT_TABS.length - 1;
-          else return;
-          event.preventDefault();
-          showEditTab(EDIT_TABS[next]);
-          focusTab(EDIT_TABS[next]);
-        }}
-      >
-        <For each={EDIT_TABS}>
-          {(id) => (
-            <button
-              type="button"
-              role="tab"
-              id={`edit-tab-${id}`}
-              data-tab={id}
-              aria-selected={tab() === id}
-              aria-controls="edit-tabpanel"
-              tabindex={tab() === id ? 0 : -1}
-              title={tooltip(id)}
-              onClick={() => showEditTab(id)}
-            >
-              {label(id)}
-            </button>
-          )}
-        </For>
+      <div class="edit-tabs-bar">
+        <div
+          class="edit-tabs"
+          role="tablist"
+          aria-label={m.panelInspector()}
+          ref={tabs}
+          onKeyDown={(event) => {
+            const at = EDIT_TABS.indexOf(tab());
+            let next = -1;
+            if (event.key === "ArrowRight") next = (at + 1) % EDIT_TABS.length;
+            else if (event.key === "ArrowLeft") next = (at - 1 + EDIT_TABS.length) % EDIT_TABS.length;
+            else if (event.key === "Home") next = 0;
+            else if (event.key === "End") next = EDIT_TABS.length - 1;
+            else return;
+            event.preventDefault();
+            showEditTab(EDIT_TABS[next]);
+            focusTab(EDIT_TABS[next]);
+          }}
+        >
+          <For each={EDIT_TABS}>
+            {(id) => (
+              <button
+                type="button"
+                role="tab"
+                id={`edit-tab-${id}`}
+                data-tab={id}
+                aria-selected={tab() === id}
+                aria-controls="edit-tabpanel"
+                tabindex={tab() === id ? 0 : -1}
+                title={tooltip(id)}
+                onClick={() => showEditTab(id)}
+              >
+                {label(id)}
+              </button>
+            )}
+          </For>
+        </div>
       </div>
       <For each={EDIT_TABS}>
         {(id) => (

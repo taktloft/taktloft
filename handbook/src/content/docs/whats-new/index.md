@@ -8,6 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The Edit panel's tabs (**Note**, **Bar**, **Track**, **Song**) stay at the top of the panel
+  when you scroll down a long tab, so you always see and can switch what you are editing
+  ([The Edit panel](/getting-started/inspector/)).
+
 - **Guitar Pro's keys for beats, bars and tracks:** <kbd>Ctrl</kbd>+<kbd>↑</kbd> and
   <kbd>Ctrl</kbd>+<kbd>↓</kbd> go to the previous and next track, and
   <kbd>Alt</kbd>+<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> insert a
