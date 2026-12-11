@@ -35,7 +35,8 @@ and tab staves of one track are easy to tell from the next.
 - In the page view every line has its own names.
 - In the [focus layout](/getting-started/panels/#the-focus-layout) the column shows only the
   icons; point at one to see the name.
-- Click a name to choose that track (the Edit panel's **Track** tab shows it).
+- Click a name to go to that track: the cursor moves there, in the bar it was in, and the Edit
+  panel's **Track** tab shows and changes that track.
 
 To hide the column, untick **Track names** in the **View** menu, or turn off **Track names
 beside the score** in the [settings](/getting-started/settings/#track-names-beside-the-score).
