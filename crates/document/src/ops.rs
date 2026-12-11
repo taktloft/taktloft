@@ -340,6 +340,12 @@ pub enum Op {
         staff: Id,
         fret: u8,
     },
+    /// Gives every bar of a staff the clef `clef` (and the bars that others insert later):
+    /// the track's instrument changed (#523). The bars of meter regions keep theirs.
+    SetClef {
+        staff: Id,
+        clef: Clef,
+    },
     /// Adds a chord to a staff's list. Creates the chord; the `id` of `chord` is ignored.
     AddChord {
         staff: Id,
@@ -484,6 +490,14 @@ pub(crate) enum Action {
         track: Id,
         staff: Id,
         position: usize,
+    },
+    /// Sets the clefs of a staff exactly: the one bars without an entry of their own and
+    /// bars inserted later start from (`default`) and the clef of each listed bar. The
+    /// inverse is the same action with what it replaced (#523).
+    PutClefs {
+        staff: Id,
+        default: Clef,
+        bars: Vec<(Id, Clef)>,
     },
     /// Several actions in one: each is performed, those whose target no longer exists are
     /// skipped, and the inverse is the several inverses in the opposite order.
@@ -713,6 +727,27 @@ impl Document {
                     .insert("staves", codec::encode_ids(&staves))?;
                 Ok((None, Action::Op(Op::RemoveStaff { track, staff })))
             }
+            Action::PutClefs {
+                staff,
+                default,
+                bars,
+            } => {
+                self.staff(staff).ok_or(Error::NotFound("staff", staff))?;
+                let map = self.staff_map(staff);
+                let undo = Action::PutClefs {
+                    staff,
+                    default: schema::read_default_clef(&map)?,
+                    bars: bars
+                        .iter()
+                        .map(|&(bar, _)| Ok((bar, schema::read_clef(&self.store, staff, bar)?)))
+                        .collect::<Result<_, Error>>()?,
+                };
+                map.insert(schema::CLEF_KEY, codec::encode_bar_properties(default))?;
+                for (bar, clef) in bars {
+                    map.insert(&schema::bar_key(bar), codec::encode_bar_properties(clef))?;
+                }
+                Ok((None, undo))
+            }
             Action::Several(actions) => {
                 let mut inverse = Vec::with_capacity(actions.len());
                 for action in actions {
@@ -772,6 +807,7 @@ impl Document {
             | Op::RemoveStaff { .. }
             | Op::SetTuning { .. }
             | Op::SetCapo { .. }
+            | Op::SetClef { .. }
             | Op::AddChord { .. }
             | Op::SetChord { .. }
             | Op::RemoveChord { .. }) => self.perform_staves(op),

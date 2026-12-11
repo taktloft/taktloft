@@ -7,7 +7,7 @@
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { m } from "../../i18n";
-import { openAddTrack } from "./addtrack";
+import { openAddTrack, openChangeInstrument } from "./addtrack";
 import { Check, Row, SelectField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
 
@@ -57,6 +57,9 @@ export function TrackFields(props: { app: AppStore }) {
           <Row label={m.inspectorTrackColor()}>
             <input type="color" value={t().color} onChange={(event) => void change(props.app, { track: { color: event.currentTarget.value } }, true)} />
           </Row>
+          <button type="button" id="change-instrument-open" onClick={() => void openChangeInstrument(props.app)} title={m.inspectorChangeInstrumentTooltip()}>
+            {m.inspectorChangeInstrument()}
+          </button>
           <button
             type="button"
             onClick={() => void change(props.app, { removeTrack: t().id }, true)}

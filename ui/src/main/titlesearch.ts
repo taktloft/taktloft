@@ -18,7 +18,7 @@ import { focusCycle } from "../shell/commands";
 import type { createDock } from "../shell/dock";
 import { panelDefinitions } from "../shell/registry";
 import type { ScoreView } from "../view";
-import { openAddTrack } from "../widgets/edit/addtrack";
+import { openAddTrack, openChangeInstrument } from "../widgets/edit/addtrack";
 import { canvas } from "./elements";
 
 export function installTitleSearch(
@@ -56,6 +56,7 @@ export function installTitleSearch(
       if (!dock.isVisible("inspector")) dock.show("inspector", false);
     },
     addTrack: () => openAddTrack(app),
+    changeInstrument: () => void openChangeInstrument(app),
     panelElement: (id) => dock.elementOf(id),
     focusPreference: (id) => focusSetting(id),
     goTo: (track, bar) => {

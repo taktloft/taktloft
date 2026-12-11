@@ -25,6 +25,7 @@ use layout::Layout;
 
 pub mod api;
 mod automation;
+mod change_instrument;
 mod chords;
 mod commands;
 pub mod demo;

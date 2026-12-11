@@ -55,6 +55,7 @@ mod automation;
 mod clipboard;
 mod cursor;
 mod entry;
+pub(crate) mod fingering;
 mod lyrics;
 mod paste;
 mod selection;
@@ -337,6 +338,9 @@ pub enum Problem {
     /// Notes can't move to the other staff: the detail is the bar (from 1) where it has no
     /// beat at their time and no free voice; empty when a staff has a meter of its own.
     StaffHasNoRoom = 31,
+    /// A track with notes can't change between drums and a melodic instrument (#523): drum
+    /// notes are pieces of a kit, not pitches.
+    DrumsLocked = 32,
 }
 
 /// What a command did.

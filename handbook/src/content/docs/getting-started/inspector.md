@@ -124,8 +124,10 @@ in the **Song** tab's list, its name at the left of the score
 cursor. Its sections fold open or closed (click a section's name, or press <kbd>Enter</kbd> on
 it); Taktloft remembers which ones are open.
 
-- **Track:** the track's name, short name and colour, and a button to remove the track (undo
-  brings it back). The instrument is shown.
+- **Track:** the track's name, short name and colour, **Change instrument…** (another
+  instrument and sound for the track, its notes stay: [Change the instrument of a
+  track](/how-to/add-a-track/#change-the-instrument-of-a-track)) and a button to remove the
+  track (undo brings it back). The instrument is shown.
 - **Level and pan:** a fader, a pan knob, mute and solo for the track, the same controls as on
   its mixer strip.
 - **Sound:** what the track plays on: Taktloft DI (guitars and basses), the Taktloft Rock Kit

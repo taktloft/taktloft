@@ -5,6 +5,7 @@
 
 mod automation;
 mod bars;
+mod change_instrument;
 mod chords;
 mod drum_grid;
 mod effects;

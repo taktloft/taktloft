@@ -52,8 +52,10 @@ the SoundFont names it:
 
 Pick another entry to hear it; if the music plays, it goes on, and the notes that already
 sound end as they were. The choice is part of the song: <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it
-back, and it is saved with the song. To give a track another instrument altogether, add a new
-track ([Add a track](/how-to/add-a-track/)); the instrument of a track can't be changed later.
+back, and it is saved with the song. To give a track another instrument altogether, such as a
+piano for a synthesizer, use **Change instrument…** in the Track tab; its notes stay ([Change the
+instrument of a
+track](/how-to/add-a-track/#change-the-instrument-of-a-track)).
 
 The SoundFont also has sounds called "… Expr.", made to be shaped while they play by a
 controller (breath or expression). Taktloft can't shape them yet, so they would sound the same

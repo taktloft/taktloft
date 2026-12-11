@@ -3,7 +3,7 @@
 
 //! Operations on staves: adding and removing them, tuning, capo and chords.
 
-use model::Id;
+use model::{Clef, Id};
 
 use super::{Action, Op};
 use crate::codec::{self};
@@ -65,6 +65,20 @@ impl Document {
                     .capo_fret;
                 self.staff_map(staff).insert("capo", i64::from(fret))?;
                 Ok((None, Action::Op(Op::SetCapo { staff, fret: old })))
+            }
+            Op::SetClef { staff, clef } => {
+                let bars: Vec<(Id, Clef)> = self
+                    .score
+                    .master_bars
+                    .iter()
+                    .map(|bar| (bar.id, clef))
+                    .collect();
+                // The same as taking the old clefs back, with the new ones.
+                self.perform(Action::PutClefs {
+                    staff,
+                    default: clef,
+                    bars,
+                })
             }
             Op::AddChord { staff, mut chord } => {
                 self.staff(staff).ok_or(Error::NotFound("staff", staff))?;

@@ -11,6 +11,7 @@ use timing::{Rational, TimeSignature};
 use crate::api::{
     self, Changes, DurationJson, MAX_REPEAT, Scope, TempoJson, parse_duration, parse_dynamic,
 };
+use crate::change_instrument::change_instrument;
 use crate::edit::{self, CursorRef, Problem, Selection};
 use crate::{Error, MAX_FRET, tracks};
 
@@ -359,7 +360,16 @@ pub(super) fn plan(
                 property: TrackProperty::DrumLanes(lanes),
             });
         }
-        if let Some(bank) = track.bank {
+        if let Some(instrument) = &track.instrument {
+            let current = score
+                .tracks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))?;
+            ops.extend(change_instrument(
+                score, current, instrument, track.bank, notices,
+            )?);
+        } else if let Some(bank) = track.bank {
             let current = score
                 .tracks
                 .iter()

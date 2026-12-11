@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Add a track
-description: Add a track of any General MIDI instrument or drum kit, with the SoundFont's variation and, for guitars and basses, the amp.
+description: Add a track of any General MIDI instrument or drum kit, with the SoundFont's variation and, for guitars and basses, the amp; or give a track that exists another instrument and keep its notes.
 ---
 
 A new track starts from an instrument. Taktloft knows all 128 General MIDI instruments and the
@@ -63,5 +63,50 @@ the buttons. What you type in the dialog never reaches the score: a space doesn'
 Adding a track is one change: <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes the track away, with its amp,
 and <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> brings both back with the preset you chose.
 
-A track can't change its instrument later; to play another one, add a new track and move the
-notes (or remove the old track).
+## Change the instrument of a track
+
+A track can be given another instrument later, say a synthesizer that becomes a piano, a guitar
+that becomes a bass, or a piano that becomes a violin. Choose the track (click one of its notes
+or its name), open the Edit panel's **Track** tab and press **Change instrument…**, or press
+<kbd>Ctrl</kbd>+<kbd>K</kbd>, type *change instrument* and press <kbd>Enter</kbd>.
+
+It is the same dialog as above, titled **Change instrument**, and it starts on the instrument,
+the variation and the name the track has now. Choose an instrument, and the variation or kit and
+the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel** or
+<kbd>Esc</kbd> changes nothing.
+
+- **The notes stay.** They keep their pitch.
+  - Becoming a guitar or a bass, each note gets a string and a fret, chords on different strings
+    and close together. A note the strings can't reach (a guitar's high notes on a bass, a
+    bass's low notes on a guitar) moves by whole octaves into the instrument's range. A note
+    that finds no free string, such as one of ten notes of a piano chord on a four-string
+    bass, is left out. Taktloft tells you how many notes were left out, or else how many were
+    moved.
+  - Becoming a piano, a violin or any other instrument without strings, string and fret become
+    the sounding pitch, and the tab goes.
+  - A guitar that becomes another guitar keeps its tuning, its capo and every fret as they
+    are. A guitar and a bass have different strings, so the instrument you change to brings
+    its own: six strings in standard tuning for a guitar, four for a bass.
+- **Staves and clefs follow the instrument**, as for a new track of it: a piano has a grand
+  staff, a violin one staff, a cello or a trombone a bass clef. Going from a grand staff to
+  one staff moves the second staff's notes onto the first, as **Single staff** in the
+  [Notation section](/getting-started/inspector/#the-track-tab) does; if a bar has no voice
+  left for them, a track without strings keeps both staves, and a track that becomes a guitar
+  or a bass says which bar and changes nothing.
+- **The sound follows too.** A variation or kit chosen in the dialog makes the track play the
+  SoundFont. Otherwise it plays the new instrument's own sound: Taktloft DI for an electric
+  guitar or bass, the Taktloft Rock Kit for drums, the SoundFont for everything else. A track
+  that gets the DI and has no amp gets one, with the preset you choose; a track that keeps its
+  amp keeps its settings. A track that no longer plays the DI loses the Taktloft amp. Its other
+  inserts stay, and so does an instrument plugin the track plays
+  ([Choose a sound for a track](/how-to/choose-a-sound/)).
+- **The name** changes with the instrument if it was still the old instrument's name; a name
+  you chose stays, unless you type another in the dialog.
+- **Drums are different.** Drum notes are the pieces of a kit, not pitches, so a track with
+  notes can't change between drums and another instrument; Taktloft says so and changes
+  nothing. A track without notes can become anything.
+
+Changing the instrument is one change: <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the instrument,
+the notes, the staves, the strings and the name together. The sound and the amp are settings of
+the song that undo leaves as they are: if the amp is gone, add it again in the track's
+**Effects** section.
