@@ -44,7 +44,10 @@ export abstract class ViewLoading extends ViewUpdates {
     if (generation !== this.generation || update.generation !== generation) return;
     this.apply(update);
     if (this.isPage && this.allColumnsAt === 0) this.allColumnsAt = performance.now();
-    if (draw) this.requestDraw();
+    // A background batch that holds columns now in view is drawn at once, not at the end of
+    // the whole background load (issue #502).
+    const [first, last] = this.isPage ? this.visibleColumns(1) : this.visibleColumns();
+    if (draw || (from <= last && to > first)) this.requestDraw();
   }
 
   /** Everything else, in the background, one batch at a time, edits first. */

@@ -65,6 +65,7 @@ export abstract class ViewTabs extends ViewLoading {
     this.shown = null;
     this.x = -2;
     this.y = 0;
+    this.cursorFollowed = false;
     const update = decodeUpdate(answer);
     this.pageWidth = this.requestWidth();
     if (kept && !(update.flags & FLAG_RESET) && update.generation === kept.generation) this.unpark(kept);
@@ -192,6 +193,7 @@ export abstract class ViewTabs extends ViewLoading {
     }
     this.x = state.x;
     this.y = state.y;
+    this.cursorFollowed = false;
     const system = this.system;
     const wanted = state.cursor;
     if (system && wanted) {
