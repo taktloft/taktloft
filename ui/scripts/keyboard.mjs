@@ -15,7 +15,7 @@
 // Key events are what the layout produces: `key` is the character, `code` the physical key
 // (named after its US QWERTY position). E.g. the key labelled Z on QWERTZ is `code` KeyY.
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -316,54 +316,46 @@ const rests = (column) =>
 const barCount = () => page.evaluate(() => window.taktloft.view.system.masterBars.length);
 const undo = () => press("z", "KeyZ", CTRL, 90);
 await page.evaluate(() => document.getElementById("score").focus());
+/** Measures until `ok` holds (the edit has come back and its columns are loaded), then returns
+ * that measurement; if it never does, the last one, for the failure message. */
+async function settled(measure, ok) {
+  const read = () => measure().catch((error) => ({ error: String(error) }));
+  const hit = await poll(async () => {
+    const now = await read();
+    return ok(now) ? now : null;
+  }, { timeout: 5000, every: 50 });
+  return hit ?? (await read());
+}
 const beatsBefore = await rests(2);
-await putCursor(0, 2, 3);
-await barKey(INSERT, 0);
-let inserted = { rests: await rests(2), at: (await barState()).cursor };
-results.push({
-  name: "Insert puts a rest before the cursor's beat, the cursor on it",
-  ok: inserted.rests.length === beatsBefore.length + 1 && inserted.rests[3] === true && is(inserted.at, 2, 3),
-  now: inserted,
-});
-await undo();
-await putCursor(0, 2, 3);
-await barKey(INSERT, ALT);
-inserted = { rests: await rests(2), at: (await barState()).cursor };
-results.push({
-  name: "Alt+Insert puts a rest after the cursor's beat, the cursor on it",
-  ok: inserted.rests.length === beatsBefore.length + 1 && inserted.rests[3] === beatsBefore[3] && inserted.rests[4] === true && is(inserted.at, 2, 4),
-  now: inserted,
-});
-await undo();
-await putCursor(0, 2, 7);
-await barKey(INSERT, ALT);
-inserted = { rests: await rests(2), at: (await barState()).cursor };
-results.push({
-  name: "Alt+Insert on the last beat of a bar adds the rest at its end",
-  ok: inserted.rests.length === beatsBefore.length + 1 && inserted.rests[8] === true && is(inserted.at, 2, 8),
-  now: inserted,
-});
-await undo();
-
 const barsBefore334 = await barCount();
-await putCursor(0, 2, 3);
-await barKey(INSERT, CTRL);
-let inserted334 = { bars: await barCount(), at: (await barState()).cursor, next: (await rests(3)).length, here: (await rests(2)).length };
-results.push({
-  name: "Ctrl+Insert puts an empty bar before the cursor's bar",
-  ok: inserted334.bars === barsBefore334 + 1 && is(inserted334.at, 2, "end") && inserted334.here === 0 && inserted334.next === beatsBefore.length,
-  now: inserted334,
-});
-await undo();
-await putCursor(0, 2, 3);
-await barKey(INSERT, CTRL | ALT);
-inserted334 = { bars: await barCount(), at: (await barState()).cursor, here: (await rests(2)).length, next: (await rests(3)).length };
-results.push({
-  name: "Ctrl+Alt+Insert puts an empty bar after the cursor's bar",
-  ok: inserted334.bars === barsBefore334 + 1 && is(inserted334.at, 3, "end") && inserted334.here === beatsBefore.length && inserted334.next === 0,
-  now: inserted334,
-});
-await undo();
+const restMeasure = () => rests(2).then(async (list) => ({ rests: list, at: (await barState()).cursor }));
+async function restTest(name, index, modifiers, expectIndex) {
+  await putCursor(0, 2, index);
+  await barKey(INSERT, modifiers);
+  const now = await settled(restMeasure, (n) => n.rests?.length === beatsBefore.length + 1 && n.at);
+  results.push({
+    name,
+    ok: now.rests?.length === beatsBefore.length + 1 && now.rests[expectIndex] === true && is(now.at, 2, expectIndex) && (index === 3 && modifiers === ALT ? now.rests[3] === beatsBefore[3] : true),
+    now,
+  });
+  await undo();
+  await settled(() => rests(2), (list) => list.length === beatsBefore.length);
+}
+await restTest("Insert puts a rest before the cursor's beat, the cursor on it", 3, 0, 3);
+await restTest("Alt+Insert puts a rest after the cursor's beat, the cursor on it", 3, ALT, 4);
+await restTest("Alt+Insert on the last beat of a bar adds the rest at its end", 7, ALT, 8);
+
+const barMeasure = async () => ({ bars: await barCount(), at: (await barState()).cursor, here: (await rests(2)).length, next: (await rests(3)).length });
+async function barTest(name, modifiers, expectColumn, expectHere, expectNext) {
+  await putCursor(0, 2, 3);
+  await barKey(INSERT, modifiers);
+  const now = await settled(barMeasure, (n) => n.bars === barsBefore334 + 1 && n.here === expectHere && n.next === expectNext);
+  results.push({ name, ok: now.bars === barsBefore334 + 1 && is(now.at, expectColumn, "end") && now.here === expectHere && now.next === expectNext, now });
+  await undo();
+  await settled(barCount, (count) => count === barsBefore334);
+}
+await barTest("Ctrl+Insert puts an empty bar before the cursor's bar", CTRL, 2, 0, beatsBefore.length);
+await barTest("Ctrl+Alt+Insert puts an empty bar after the cursor's bar", CTRL | ALT, 3, beatsBefore.length, 0);
 
 const trackNow = () =>
   page.evaluate(() => {
