@@ -8,6 +8,13 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The SoundFont's pianos are as loud and as bright as they should be.** The *Grand Piano*, the
+  *Bright Piano* and the *Honky-tonk Piano* played about 28 dB quieter than every other
+  instrument and sounded damp, because Taktloft ignored part of what the SoundFont says about
+  them: how a harder touch opens up the sound and how long a note rings. It reads that now, so
+  the pianos sit at the level of the other instruments and get brighter the harder they are
+  played. The other instruments change by a few dB at most.
+
 - **An Add track dialog with every General MIDI instrument.** *Add track…* in the Edit panel's
   Song tab (or <kbd>Ctrl</kbd>+<kbd>K</kbd>, *add track*) opens a dialog with the 16 instrument
   families and the drums, a search over all names, and the track's name. The SoundFont's
