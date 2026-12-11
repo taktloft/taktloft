@@ -19,15 +19,23 @@ Run the setup program (`Taktloft_…_x64-setup.exe`). It installs Taktloft for y
 account only, so it doesn't ask for administrator rights, and adds Taktloft to the Start menu.
 If the WebView2 runtime is missing (it is part of Windows 10 and 11), the setup program
 downloads it. Its welcome page has a box **Download Surge XT (synthesizer, about 300 MB)**,
-ticked: the free synthesizer Surge XT is then downloaded into Taktloft's own plugin folder at
-the end of the installation. Untick it to skip it ([Install free
-instruments](/how-to/install-free-instruments/)).
+ticked: the free synthesizer Surge XT is then installed into your plugin folder at the end of
+the installation (or moved there, if an older Taktloft downloaded it before). If another Surge
+XT is already on the computer, the setup program says so and leaves it as it is. Untick the box
+to skip it ([Install free instruments](/how-to/install-free-instruments/)).
 
 The installers aren't signed yet, so Windows may warn that it "protected your PC". Click
 **More info**, then **Run anyway**. To remove Taktloft, use **Settings → Apps → Installed
 apps**. The uninstaller asks whether to delete the application data as well: your recent
-files, what Taktloft remembers for each song (mixer, plugins and their settings) and the
-instruments it downloaded (Surge XT). Leave it unticked to keep them for a later installation.
+files and what Taktloft remembers for each song (mixer, plugins and their settings). Leave it
+unticked to keep them for a later installation.
+
+Plugins that Taktloft downloaded stay in your plugin folder by default, because other music
+programs may use them. If Taktloft installed any, the uninstaller first shows a page that lists
+them, with the box **Also remove the plugins Taktloft downloaded** (unticked) and a list in
+which you can select or clear each plugin; only the ones you select are removed, and nothing is
+removed if you cancel the uninstallation. A Surge XT you installed yourself is never on the
+list. Updates don't show the page.
 
 ## Linux
 
@@ -44,7 +52,7 @@ The package also makes Taktloft the app for `.tlft` files, so double-clicking a 
 file manager opens it. `sudo apt remove taktloft` removes it again.
 
 At its first start, Taktloft asks whether to download the free synthesizer Surge XT (about
-350 MB) into its own plugin folder: **Download**, **Not now** or **Don't ask again** ([Install
+350 MB) into your plugin folder: **Download**, **Not now** or **Don't ask again** ([Install
 free instruments](/how-to/install-free-instruments/)). The AppImage asks the same.
 
 **Other distributions:** the AppImage runs without installing. Make it executable and start

@@ -191,9 +191,9 @@ struct Args {
     /// before the native format); read once when such a file is opened (default: nowhere)
     #[arg(long)]
     settings_dir: Option<PathBuf>,
-    /// Taktloft's own plugin folder: scanned besides the standard folders, and where free
-    /// instruments are downloaded to (#383). Without it (and `--fake-downloads`), nothing is
-    /// offered
+    /// The plugin folder free instruments are downloaded into (#383, #510; the app uses the
+    /// user's standard plugin folder), scanned besides the standard folders. Without it (and
+    /// `--fake-downloads`), nothing is offered
     #[arg(long)]
     plugin_dir: Option<PathBuf>,
     /// Pretend to download (browser tests): progress over three seconds, then the instrument
@@ -300,7 +300,7 @@ fn main() -> Result<()> {
             answers,
         ),
         (Some(dir), false) => {
-            app.set_own_plugin_folder(dir.clone());
+            app.set_plugin_folders(vec![dir.clone()]);
             downloads::Downloads::new(dir.clone(), answers)
         }
         (None, false) => downloads::Downloads::none(),

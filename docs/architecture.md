@@ -79,7 +79,7 @@ Every crate with the crates of ours that it uses.
 | Crate | What it is | Uses |
 |---|---|---|
 | [`audio`](../crates/audio) | Audio engine: device output, processing graph, transport (spike S3) | – |
-| [`downloads`](../crates/downloads) | Free instruments downloaded for the user into Taktloft's own plugin folder (#383) | – |
+| [`downloads`](../crates/downloads) | Free instruments downloaded for the user into the standard plugin folder (#383, #510) | – |
 | [`io-audio`](../crates/io-audio) | Writing audio files: WAV, FLAC, MP3 and Ogg Vorbis (audio export, issue #157) | – |
 
 ### score

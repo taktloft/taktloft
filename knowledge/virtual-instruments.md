@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-03
+updated: 2026-12-11
 area: sounds, plugins
 ---
 
@@ -14,8 +14,9 @@ CLAP on Windows and Linux) is the strongest open choice. Its factory-content lic
 use of its name in a bundle are not stated anywhere we read (as of 2026-11-19). It is not
 bundled: the owner listened to it playing the demo bass and found it doesn't sound good for
 bass (2026-11-20); bass stays on our guitar engine. Since 2026-11-29 (#339, #383) it is
-**downloaded for the user** from the Surge team's release into Taktloft's own plugin folder,
-with its factory data beside it (facts below, 2026-12-03).
+**downloaded for the user** from the Surge team's release, with its factory data beside it
+(facts below, 2026-12-03). Into Taktloft's own plugin folder first; since 2026-12-11 (#510,
+owner's decision) into the user's standard plugin folder, as all downloaded plugins will be.
 
 **Used by:** `docs/PLAN.md` §12.3, §12.6, §1 (virtual instruments in M2, 2026-11-19)
 
@@ -178,7 +179,9 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
   github.com/surge-synthesizer/releases-xt/releases/download/1.3.4/. It holds `Surge XT.clap`,
   `Surge XT.vst3`, `Surge XT.lv2` and the same for `Surge XT Effects`, as bundles to copy to
   `~/.clap` and `~/.vst3` (verified by extracting it, 2026-11-20).
-- **Surge XT download for a private plugin folder** (#383; checked 2026-12-03):
+- **Surge XT download** (#383; checked 2026-12-03; first for a private plugin folder, since #510
+  for the user's standard one: the data lookup below works the same there, because the
+  `SurgeXTData` folder stays beside the plugin in `Surge XT/`):
   - **1.3.4 is still the latest stable** (published 2024-08-11; GitHub API `releases/latest`
     of surge-synthesizer/releases-xt). Verified.
   - The API gives no SHA-256 for the assets (`digest: null`); there is only an MD5 list. So the
@@ -246,3 +249,6 @@ All numbers **verified** (own measurements, release build, 48 kHz, blocks of 128
 - 2026-12-03: Surge XT download facts for #383: Windows asset, factory data, data-path lookup,
   hashes. The open question on its licence is corrected: Surge XT is now downloaded, not
   "not relevant"
+- 2026-12-11: the download goes into the user's standard plugin folder instead of Taktloft's
+  own (#510, owner's decision; reverses #383). Summary and the heading of the download facts
+  updated; no new outside facts.

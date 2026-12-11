@@ -14,12 +14,26 @@ description: Changes in each version of Taktloft.
 
 - **Windows icon:** the program's icon on Windows (taskbar, title bar and the file in Explorer) is the new logo; it could still show the old "T" after an update.
 
+- **The uninstaller can remove the plugins Taktloft downloaded.** Because Surge XT now lives in
+  your plugin folder, the Windows uninstaller keeps it by default. If Taktloft installed any
+  plugins, a page lists them, with a box **Also remove the plugins Taktloft downloaded**
+  (unticked) and a list where you can select each one on its own. A plugin you installed
+  yourself is never listed or removed ([Install](/getting-started/install/)).
+
 - **Guitar Pro's keys for beats, bars and tracks:** <kbd>Ctrl</kbd>+<kbd>↑</kbd> and
   <kbd>Ctrl</kbd>+<kbd>↓</kbd> go to the previous and next track, and
   <kbd>Alt</kbd>+<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> insert a
   rest and an empty bar *after* the cursor (<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Insert</kbd>
   insert them before it, as in Guitar Pro). <kbd>Ctrl</kbd>+<kbd>Alt</kbd> can now be part of a
   shortcut with <kbd>Insert</kbd> or the arrows ([Enter tab](/how-to/enter-tab/#move-the-cursor)).
+
+- **Surge XT goes into your plugin folder.** Taktloft now installs Surge XT into your standard
+  plugin folder (`~/.clap` on Linux, `%LOCALAPPDATA%\Programs\Common\CLAP` on Windows), where
+  your other music programs find it too, instead of a folder of its own. If an earlier Taktloft
+  downloaded it already, it moves over without downloading it again. If another Surge XT is on
+  the computer, Taktloft leaves it as it is and says where it is, because its version may
+  differ: in the settings, in the question at the first start, in the instrument picker and in
+  the Windows installer ([Install free instruments](/how-to/install-free-instruments/)).
 
 - A click on a track name beside the score now moves the cursor to that track, in the bar it was
   in. The Edit panel's **Track** tab shows the name of that track, and what you change there

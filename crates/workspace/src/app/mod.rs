@@ -115,7 +115,7 @@ pub struct App {
     session: OnceLock<SessionDir>,
     /// Where the old per-song settings files are (read once for Guitar Pro songs).
     settings: OnceLock<PathBuf>,
-    /// Free instruments for Taktloft's own plugin folder (#383).
+    /// Free instruments downloaded into the standard plugin folder (#383, #510).
     downloads: OnceLock<downloads::Downloads>,
     /// The songs of the last session the start page offers, until they are restored.
     last: Mutex<LastSession>,
@@ -228,9 +228,10 @@ impl App {
         lock(&self.player).set_plugin_cache(path);
     }
 
-    /// Taktloft's own plugin folder, scanned besides the standard ones (#383).
-    pub fn set_own_plugin_folder(&self, dir: PathBuf) {
-        lock(&self.player).set_own_plugin_folder(dir);
+    /// Plugin folders scanned besides the standard ones: Taktloft's old own folder (#383) and
+    /// a `--plugin-dir` that isn't a standard one.
+    pub fn set_plugin_folders(&self, folders: Vec<PathBuf>) {
+        lock(&self.player).set_plugin_folders(folders);
     }
 
     /// Whether `path` is in the recent files list.

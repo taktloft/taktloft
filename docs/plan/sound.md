@@ -101,10 +101,18 @@ licence file before shipping. Sources:
 - **Recommended free plugins** (handbook how-to): Neural Amp Modeler, AIDA-X, Surge XT,
   Dragonfly Reverb, Airwindows Consolidated.
 - **Fetched for the user** (owner, 2026-11-29, #339, #383): **Surge XT only**, for synths. It is
-  downloaded from the Surge team's own release (pinned by SHA-256) into **Taktloft's own plugin
-  folder**, never into the system's VST3/CLAP folders; on Windows by the installer unless the
-  user opts out, on Linux on the first start; when missing, it is offered on first use. Other
-  instruments are researched within their sound issues. Facts:
+  downloaded from the Surge team's own release (pinned by SHA-256); on Windows by the installer
+  unless the user opts out, on Linux on the first start; when missing, it is offered on first
+  use. Other instruments are researched within their sound issues. **Where it goes (owner,
+  2026-12-11, #510; this reverses the own-folder rule of #383, an intermediate decision):**
+  the **user's standard plugin folder** (`~/.clap`, on Windows
+  `%LOCALAPPDATA%\Programs\Common\CLAP`), as all plugins downloaded for the user from now
+  on, so other hosts see it too. An install in Taktloft's old own folder moves over without a
+  download. Another copy of the plugin on the computer is never changed or removed: the user
+  is warned that the versions may differ; a folder Taktloft didn't create is never replaced.
+  The marker file in a package's folder records that Taktloft installed it; the Windows
+  uninstaller lists such packages, with an option (off) to remove each one (owner, #518).
+  Facts:
   [`virtual-instruments`](../../knowledge/virtual-instruments.md).
 
 **Plugin test sets:** **A**, shippable (NAM, Surge XT as VST3 and CLAP, Airwindows, Dragonfly):

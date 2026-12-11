@@ -1,8 +1,11 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Free instruments Taktloft downloads for the user (#383): Surge XT, into Taktloft's own plugin
-// folder. Offered in four places: the instrument picker lists it as "not installed"
+// Free instruments Taktloft downloads for the user (#383): Surge XT, into the user's standard
+// plugin folder (#510), where other music programs find it too. If another copy of the plugin
+// is installed, which Taktloft leaves as it is, a warning says the versions may differ
+// (`OtherCopies`: in the settings, in the question at the first start and in the picker).
+// Offered in four places: the instrument picker lists it as "not installed"
 // (`DownloadEntries`), a song that uses it but opens without it gets a download button
 // (`MissingDownload`), the first start asks once (`offerAtStart`: Download, Not now, Don't ask
 // again), and the settings show it as installed or not with Download and Remove
@@ -123,6 +126,26 @@ function progressText(offer: DownloadOffer): string {
   return m.downloadProgress({ name: offer.name, percent: percentOf(offer), done: mb(offer.done), total: mb(offer.total) });
 }
 
+/** What to tell the user when another copy of the plugin is installed: where, and that its
+ *  version may differ. Nothing when there is none. */
+export function otherCopiesText(offer: DownloadOffer): string | null {
+  return offer.others.length > 0
+    ? m.downloadOtherCopies({ name: offer.name, version: offer.version, paths: offer.others.join(", ") })
+    : null;
+}
+
+function OtherCopies(props: { offer: DownloadOffer }): JSX.Element {
+  return (
+    <Show when={otherCopiesText(props.offer)}>
+      {(text) => (
+        <p class="download-text download-warning" role="status" data-download-warning={props.offer.id}>
+          {text()}
+        </p>
+      )}
+    </Show>
+  );
+}
+
 /** A running download's bar with Cancel; a failure says why; a cancel says nothing was kept. */
 export function DownloadProgress(props: { ctl: DownloadController; id: string }): JSX.Element {
   const offer = () => props.ctl.offer(props.id);
@@ -182,16 +205,21 @@ export function DownloadEntries(props: { query: string; onInstalled: (plugin: { 
   if (!ctl) return null;
   void ctl.refresh();
   const [notFound, setNotFound] = createSignal<string | null>(null);
+  const [otherCopies, setOtherCopies] = createSignal<string | null>(null);
   const shown = () => pickerOffers(ctl, props.query);
   async function choose(offer: DownloadOffer): Promise<void> {
     setNotFound(null);
+    setOtherCopies(null);
     if (offer.state !== "running") await ctl!.start(offer.id);
     const key = await ctl!.finished(offer.id);
+    const now = ctl!.offer(offer.id);
+    if (now) setOtherCopies(otherCopiesText(now));
     if (key !== null) props.onInstalled({ key, name: offer.name });
-    else if (ctl!.offer(offer.id)?.state === "done") setNotFound(m.downloadNotFound({ name: offer.name }));
+    else if (now?.state === "done") setNotFound(m.downloadNotFound({ name: offer.name }));
   }
   return (
-    <For each={shown()}>
+    <>
+      <For each={shown()}>
       {(offer) => (
         <li class="download-entry">
           <button
@@ -208,7 +236,17 @@ export function DownloadEntries(props: { query: string; onInstalled: (plugin: { 
           <Show when={notFound()}>{(text) => <p class="download-text">{text()}</p>}</Show>
         </li>
       )}
-    </For>
+      </For>
+      <Show when={otherCopies()}>
+        {(text) => (
+          <li class="download-entry">
+            <p class="download-text download-warning" role="status">
+              {text()}
+            </p>
+          </li>
+        )}
+      </Show>
+    </>
   );
 }
 
@@ -276,6 +314,7 @@ export function InstrumentDownloads(): JSX.Element {
               </button>
             </Show>
             <DownloadProgress ctl={ctl} id={offer.id} />
+            <OtherCopies offer={offer} />
           </div>
         )}
       </For>
@@ -367,6 +406,7 @@ function showOffer(ctl: DownloadController, first: DownloadOffer): void {
               </p>
             )}
           </Show>
+          <Show when={ctl.offer(first.id)}>{(now) => <OtherCopies offer={now()} />}</Show>
           <div class="dialog-buttons">
             <button
               type="button"

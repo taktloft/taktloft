@@ -9,9 +9,9 @@
 //! tab-separated file in the app's config folder; the list is available at once from it.
 //!
 //! Where it looks: the standard CLAP and VST3 folders of the platform
-//! ([`plugins::default_paths`]), Taktloft's own plugin folder (where it downloads free
-//! instruments for the user, #383; [`Catalog::with_folders`]) and the folders in
-//! `TAKTLOFT_PLUGIN_PATH`.
+//! ([`plugins::default_paths`], where Taktloft downloads free instruments for the user, #383,
+//! #510), the extra folders given to [`Catalog::with_folders`] (Taktloft's old own plugin
+//! folder) and the folders in `TAKTLOFT_PLUGIN_PATH`.
 
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -38,7 +38,7 @@ struct State {
 pub struct Catalog {
     state: Arc<Mutex<State>>,
     cache: Option<PathBuf>,
-    /// Folders scanned besides the standard ones (Taktloft's own plugin folder).
+    /// Folders scanned besides the standard ones (Taktloft's old own plugin folder).
     folders: Vec<PathBuf>,
 }
 

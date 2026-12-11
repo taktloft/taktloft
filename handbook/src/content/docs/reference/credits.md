@@ -35,7 +35,7 @@ credits again (`CREDITS.md`) and a list of which key plays what (`KEYMAP.md`).
 
 ## Downloaded for you, not included
 
-Taktloft can download this instrument into its own plugin folder ([Install free
+Taktloft can download this instrument into your plugin folder ([Install free
 instruments](/how-to/install-free-instruments/)). It is not part of the installers: it comes
 from its makers' own release, unchanged.
 
