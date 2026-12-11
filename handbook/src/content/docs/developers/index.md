@@ -14,13 +14,23 @@ Everything about how Taktloft is built lives next to its source code:
 
 ## Architecture
 
-![The crate layers and the UI's folder layers, highest first: each layer's name, the layers it
-may use and what is in it.](./architecture.svg)
+![The crate layers and the UI's folder layers as floors, highest first, with what is in each. Layers
+that don't use each other stand side by side. An arrow points from a floor to a floor it may use;
+where there is no arrow, it may not. Crates are coloured by whether they depend on the foundation
+directly, only through other crates, or not at all.](./architecture.svg)
 
 Taktloft's code is built in layers, and the build fails when a crate or a UI folder uses a layer
-it may not. The diagram is generated from those rules, so it is always current. The map with every
-crate, what it is for and what it uses is `docs/architecture.md`; the reasons are in
-`docs/adr/0009-architecture-rules.md`.
+it may not. In the diagram each layer is a floor, the highest first, and layers that don't use
+each other stand side by side, so the stack branches out where the rules do. An arrow points from
+a floor to a floor it may use; where there is no arrow, it may not. An arrow down the side skips
+the floors between, and "and every floor below" means the floor may use all of them.
+
+The crates are coloured by their real dependencies, read from `cargo metadata`: green for a crate
+that depends on a foundation crate (`model`, `timing`, `technique`) directly, dashed light green
+for one that reaches the foundation only through other crates, and plain grey for one that has no
+path to it. The diagram is generated from the layer rules and the crates' manifests, so it is
+always current. The map with every crate, what it is for and what it uses is
+`docs/architecture.md`; the reasons are in `docs/adr/0009-architecture-rules.md`.
 
 ## The drum kit
 
