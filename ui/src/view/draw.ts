@@ -65,6 +65,7 @@ export abstract class ViewDraw extends ViewRelayout {
     this.overlay.clear();
     this.overlayGlyphs.clear();
     this.drawSelection();
+    this.drawEdgeHandles();
     this.drawGestures();
     this.drawCursor();
     this.drawPlayhead();

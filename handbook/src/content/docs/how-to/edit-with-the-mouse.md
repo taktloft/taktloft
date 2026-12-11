@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Edit with the mouse
-description: Click, drag, double-click and select with the mouse.
+description: Click, drag, double-click, triple-click and select with the mouse.
 ---
 
 The mouse and the [keyboard](/how-to/enter-tab/) edit the same cursor and selection.
@@ -32,6 +32,24 @@ the same as a double-click on the bar in the
 [track overview](/getting-started/panels/#the-track-overview). Copy it with
 <kbd>Ctrl</kbd>+<kbd>C</kbd>, or with <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd> on all
 tracks ([Copy all tracks](/how-to/copy-and-paste/#copy-all-tracks)).
+
+### Select a whole track
+
+**Triple-click** a beat to select the whole track it is on: every bar, notation and tab. It is
+the same as dragging over the whole track in the track overview. Triple-click on a beat, not on
+the end slot of a bar: the double-click that comes first adds a note there (<kbd>Ctrl</kbd>+<kbd>Z</kbd>
+takes it back).
+
+### Change a selection with its edges
+
+A selection of beats or bars has a handle at each end: a line the height of its staves with a
+grip in the middle. Point at it and the pointer turns into a double arrow; **drag** it to
+move that end. With bars selected, the bar under the pointer becomes the first or last bar;
+with beats, the beat nearest to the pointer does. Drag an edge past the other end and the
+selection grows on the other side instead. The score scrolls along at its edge as it does
+when you draw a rectangle. <kbd>Shift</kbd>+click and the keyboard still extend a selection as
+before, and a click anywhere else clears it. Single notes
+([below](#select-single-notes)) and a selection that is being looped have no handles.
 
 ### Select single notes
 

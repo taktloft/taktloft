@@ -8,6 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A selection of bars or beats has **handles** at its start and end that you can drag to change
+  it, and a **triple-click** on a beat selects the whole track
+  ([Edit with the mouse](/how-to/edit-with-the-mouse/#select-a-whole-track)).
+
 - **The SoundFont's pianos are as loud and as bright as they should be.** The *Grand Piano*, the
   *Bright Piano* and the *Honky-tonk Piano* played about 28 dB quieter than every other
   instrument and sounded damp, because Taktloft ignored part of what the SoundFont says about
