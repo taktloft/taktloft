@@ -238,10 +238,10 @@ fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -
         for &(_, to) in edges.iter().filter(|&&(f, t)| f == from && in_lane(f, t)) {
             let ty = floors[to].0 + 12 + slot_of(from, to) * LANE;
             last = last.max(ty);
-            let _ = write!(
+            let _ = writeln!(
                 ticks,
                 "<path d=\"M{lx},{ty} H{right}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\" \
-                 marker-end=\"url(#use)\"><title>{} may use {}</title></path>\n",
+                 marker-end=\"url(#use)\"><title>{} may use {}</title></path>",
                 escape(&bands[from].name),
                 escape(&bands[to].name)
             );
