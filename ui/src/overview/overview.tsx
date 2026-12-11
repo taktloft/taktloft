@@ -14,6 +14,7 @@
 
 import "./overview.css";
 import { createEffect, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
+import { showEditTab } from "../app/edit-tab";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
@@ -94,7 +95,12 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         class="ov-name"
         title={m.overviewSelectTrack()}
         onClick={() => {
-          void goToTrack(app, props.track, editorApi().cursorAt()?.bar ?? 0).then(() => app.actions.focusScore());
+          // As a click on a track name beside the score: the cursor goes to the track and the
+          // Edit panel shows its Track tab (#526).
+          void goToTrack(app, props.track, editorApi().cursorAt()?.bar ?? 0).then(() => {
+            showEditTab("track");
+            app.actions.focusScore();
+          });
         }}
       >
         <Show when={info()}>{(track) => <Icon type={instrumentType(track())} />}</Show>

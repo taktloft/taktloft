@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A click on a track in the track overview now switches the Edit panel's **Track** tab to that
+  track completely. Its name and colour no longer stay on the old track for a moment while the
+  title and sound are already on the new one. A click on the track's name also opens the **Track**
+  tab ([The track overview](/getting-started/panels/#the-track-overview)).
+
 - **Change the instrument of a track:** the Track tab's **Change instrument…** (or the search's
   *change instrument*) opens the Add Track dialog on the track's own instrument. A synthesizer can
   become a piano, a guitar a bass, a piano a violin. The notes stay: they keep their pitch,
