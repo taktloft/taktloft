@@ -14,9 +14,9 @@ import {
 } from "../bridge/protocol";
 import type { Cursor, Hit, SelectionState } from "./types";
 import { PAGE_MARGIN } from "./constants";
-import { ViewSelection } from "./selection";
+import { ViewSelectionEdges } from "./edges";
 
-export abstract class ViewCursor extends ViewSelection {
+export abstract class ViewCursor extends ViewSelectionEdges {
   /** What is under a point of the canvas (CSS pixels), or null. */
   hit(cssX: number, cssY: number): Hit | null {
     const system = this.system;

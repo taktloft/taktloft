@@ -12,7 +12,7 @@ import { installPasteSpecial } from "./pastespecial";
 import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOptions, sameId } from "./bridge/protocol";
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
-import { DIGIT_WINDOW_MS, type ScoreView, type SelectedNote } from "./view";
+import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
 import { wheelDeltaY } from "./wheel";
 
 export interface EditorHooks {
@@ -517,7 +517,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   type Gesture =
     | (DragStart & { kind: "note"; hit: HitResult })
     /** `free`: Alt, only the notes in the rectangle; `add`: Shift+Alt, to the notes selected. */
-    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null });
+    | (DragStart & { kind: "band"; free: boolean; add: boolean; hit: HitResult | null })
+    /** A handle at the start or end of the selection (#196); `fixed`: the end that stays. */
+    | (DragStart & { kind: "edge"; fixed: Pos });
   let gesture: Gesture | null = null;
 
   const point = (event: MouseEvent): [number, number] => {
@@ -546,12 +548,27 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       if (anchor) view.extendSelection(anchor);
       return;
     }
+    if (event.detail >= 3 && !free && hit) {
+      // Triple-click: the whole track (the double-click before it selected the bar).
+      view.setCursor(hit.cursor);
+      const track = view.system?.modelStaves[view.system.staves[hit.drawn].model].track;
+      if (track !== undefined) view.selectTrackBars(0, (view.system?.masterBars.length ?? 1) - 1, track, track);
+      return;
+    }
+    const start: DragStart = { x, y, wx: view.x + x / view.scale, wy: view.y + y / view.scale, px: x, py: y, dragging: false };
+    // A handle at an edge of the selection: a drag moves the edge, the selection stays.
+    const edge = free ? null : view.edgeAt(x, y);
+    const fixed = edge && view.edgeFixedEnd(edge);
+    if (fixed) {
+      gesture = { ...start, kind: "edge", fixed };
+      canvas.style.cursor = EDGE_CURSOR;
+      return;
+    }
     const add = free && event.shiftKey;
     if (hit) view.setCursor(hit.cursor);
     if (!view.looping && !add) view.clearSelection();
     view.requestDraw();
     // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
-    const start: DragStart = { x, y, wx: view.x + x / view.scale, wy: view.y + y / view.scale, px: x, py: y, dragging: false };
     gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit };
   });
 
@@ -562,6 +579,8 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   function showDrag(drag: Gesture): void {
     if (drag.kind === "note") {
       view.ghost = { x: drag.px, y: drag.py };
+    } else if (drag.kind === "edge") {
+      view.dragEdge(drag.fixed, drag.px, drag.py);
     } else {
       const [x0, y0] = dragAnchor(drag);
       view.band = { x0, y0, x1: drag.px, y1: drag.py, free: drag.free };
@@ -570,7 +589,14 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
   }
 
   window.addEventListener("mousemove", (event) => {
-    if (!gesture) return;
+    if (!gesture) {
+      // The pointer over a handle of the selection shows it can be dragged.
+      if (event.target === canvas) {
+        const [px, py] = point(event);
+        canvas.style.cursor = view.edgeAt(px, py) ? EDGE_CURSOR : "";
+      }
+      return;
+    }
     const [x, y] = point(event);
     gesture.px = x;
     gesture.py = y;
@@ -621,6 +647,15 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     gesture = null;
     view.ghost = null;
     view.band = null;
+    if (current?.kind === "edge") {
+      if (current.dragging) {
+        const [x, y] = point(event);
+        view.dragEdge(current.fixed, x, y);
+      }
+      canvas.style.cursor = "";
+      view.requestDraw();
+      return;
+    }
     if (!current?.dragging) {
       // Alt+click on a note selects it; Shift+Alt+click adds it or takes it out.
       const note = current?.kind === "band" && current.free && current.hit ? selectedNote(current.hit) : null;
@@ -741,6 +776,9 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     },
   };
 }
+
+/** The mouse pointer over a handle of the selection (#196). */
+const EDGE_CURSOR = "ew-resize";
 
 /** Within this many CSS pixels of an edge of the view, a drag scrolls it. */
 const EDGE_PIXELS = 32;
