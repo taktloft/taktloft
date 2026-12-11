@@ -21,7 +21,8 @@ use timing::Rational;
 
 use super::clipboard::{Clip, ClipLane, ClipStaff, ClipTarget, target_voice};
 use super::cursor::{locate, staff_of};
-use super::{CursorRef, MAX_FRET, Problem, Reader, put_id};
+use super::fingering::{Refinger, Stats};
+use super::{CursorRef, Problem, Reader, put_id};
 
 /// The most copies a paste makes (and the most bars it fills).
 const MAX_REPEAT: u16 = 999;
@@ -165,12 +166,6 @@ pub(crate) struct Prepared {
     pub problems: Vec<(Problem, String)>,
 }
 
-#[derive(Default)]
-struct Stats {
-    dropped: usize,
-    shifted: usize,
-}
-
 /// Makes the clip ready for the targets. `t0` is where it starts in the song (the start of the
 /// cursor's bar for whole bars when `what` is not everything).
 pub(crate) fn prepare(
@@ -267,137 +262,6 @@ pub(crate) fn prepare(
 
 // ---- Across instruments ---------------------------------------------------------------------
 
-/// The MIDI pitch a note sounds on a staff.
-fn midi_of(tuning: &[u8], capo: u8, pitch: NotePitch) -> Option<i32> {
-    match pitch {
-        NotePitch::Fretted { string, fret } => tuning
-            .get(usize::from(string))
-            .map(|&open| i32::from(open) + i32::from(capo) + i32::from(fret)),
-        NotePitch::Pitched { midi } => Some(i32::from(midi)),
-        NotePitch::Drum { .. } => None,
-    }
-}
-
-/// The strings of a target staff: where a pitch can be played.
-struct Fretboard<'a> {
-    tuning: &'a [u8],
-    capo: i32,
-}
-
-impl Fretboard<'_> {
-    /// Every (string, fret) that sounds `midi`, strings counted from the lowest.
-    fn places(&self, midi: i32) -> Vec<(u8, u8)> {
-        self.tuning
-            .iter()
-            .enumerate()
-            .filter_map(|(string, &open)| {
-                let fret = midi - i32::from(open) - self.capo;
-                (0..=i32::from(MAX_FRET))
-                    .contains(&fret)
-                    .then_some((string as u8, fret as u8))
-            })
-            .collect()
-    }
-
-    /// The pitch moved by octaves into the range of the strings, and whether it moved; `None`
-    /// for a staff without strings.
-    fn fit(&self, midi: i32) -> Option<(i32, bool)> {
-        let low = i32::from(*self.tuning.iter().min()?) + self.capo;
-        let high = i32::from(*self.tuning.iter().max()?) + self.capo + i32::from(MAX_FRET);
-        let mut fitted = midi;
-        while fitted < low {
-            fitted += 12;
-        }
-        while fitted > high {
-            fitted -= 12;
-        }
-        (!self.places(fitted).is_empty()).then_some((fitted, fitted != midi))
-    }
-}
-
-/// How well strings and frets suit a hand at `hand` (lower is better): few frets apart, low
-/// frets, close to where the hand was; a note left out costs more than any of that.
-fn cost(chosen: &[Option<(u8, u8)>], hand: Option<f32>) -> f32 {
-    let left_out = chosen.iter().filter(|c| c.is_none()).count() as f32 * 1000.0;
-    let frets: Vec<f32> = chosen
-        .iter()
-        .flatten()
-        .filter(|c| c.1 > 0)
-        .map(|c| f32::from(c.1))
-        .collect();
-    let span = match (
-        frets.iter().copied().reduce(f32::max),
-        frets.iter().copied().reduce(f32::min),
-    ) {
-        (Some(high), Some(low)) => high - low,
-        _ => 0.0,
-    };
-    let height: f32 = frets.iter().sum();
-    let away: f32 = hand.map_or(0.0, |h| frets.iter().map(|f| (f - h).abs()).sum());
-    left_out + 3.0 * span + 0.2 * height + away
-}
-
-/// A string and a fret.
-type Place = (u8, u8);
-
-/// The most notes of a beat that are tried in every combination.
-const EXHAUSTIVE: usize = 5;
-
-/// A string for every note (its places in `options`), no string twice; `None` for a note
-/// that finds none.
-fn assign(options: &[Vec<(u8, u8)>], hand: Option<f32>) -> Vec<Option<(u8, u8)>> {
-    fn search(
-        options: &[Vec<(u8, u8)>],
-        hand: Option<f32>,
-        chosen: &mut Vec<Option<(u8, u8)>>,
-        used: u32,
-        best: &mut Option<(f32, Vec<Option<Place>>)>,
-    ) {
-        let Some(places) = options.get(chosen.len()) else {
-            let c = cost(chosen, hand);
-            if best.as_ref().is_none_or(|(b, _)| c < *b) {
-                *best = Some((c, chosen.clone()));
-            }
-            return;
-        };
-        for &(string, fret) in places {
-            if used & (1 << string) == 0 {
-                chosen.push(Some((string, fret)));
-                search(options, hand, chosen, used | (1 << string), best);
-                chosen.pop();
-            }
-        }
-        chosen.push(None);
-        search(options, hand, chosen, used, best);
-        chosen.pop();
-    }
-    if options.len() <= EXHAUSTIVE {
-        let mut best = None;
-        search(options, hand, &mut Vec::new(), 0, &mut best);
-        return best.map_or_else(|| vec![None; options.len()], |(_, chosen)| chosen);
-    }
-    // A big chord: one note after the other, each on its best free string.
-    let mut used = 0u32;
-    options
-        .iter()
-        .map(|places| {
-            let pick = places
-                .iter()
-                .filter(|p| used & (1 << p.0) == 0)
-                .min_by(|a, b| {
-                    cost(&[Some(**a)], hand)
-                        .partial_cmp(&cost(&[Some(**b)], hand))
-                        .unwrap_or(std::cmp::Ordering::Equal)
-                })
-                .copied();
-            if let Some((string, _)) = pick {
-                used |= 1 << string;
-            }
-            pick
-        })
-        .collect()
-}
-
 /// The clip staff as it sounds on `target`. Notes are re-fingered to keep their pitch
 /// (octaves added first), or, with `keep_frets`, keep string index and fret.
 fn convert(
@@ -438,95 +302,18 @@ fn convert(
         }
         return out;
     }
-    let board = Fretboard {
-        tuning: &target.tuning,
-        capo: i32::from(target.capo_fret),
-    };
-    let shift = 12 * i32::from(octaves);
-    let mut hand: Option<f32> = None;
+    let mut refinger = Refinger::new(
+        &src.tuning,
+        src.capo,
+        kind,
+        &target.tuning,
+        target.capo_fret,
+        octaves,
+    );
     for voice in &mut out.voices {
-        // What the beat before sounded on, to keep a tied note on its string.
-        let mut previous: Vec<(i32, (u8, u8))> = Vec::new();
+        refinger.start_voice();
         for (_, beat) in voice.iter_mut() {
-            if beat.notes.is_empty() {
-                continue;
-            }
-            // (index of the note, the pitch it gets)
-            let mut pitches: Vec<(usize, i32)> = Vec::new();
-            let mut gone = Vec::new();
-            for (i, note) in beat.notes.iter().enumerate() {
-                match midi_of(&src.tuning, src.capo, note.pitch) {
-                    Some(midi) => {
-                        let wanted = midi + shift;
-                        let fitted = match kind {
-                            InstrumentKind::Fretted => board.fit(wanted),
-                            _ => {
-                                let mut m = wanted;
-                                while m < 0 {
-                                    m += 12;
-                                }
-                                while m > 127 {
-                                    m -= 12;
-                                }
-                                Some((m, m != wanted))
-                            }
-                        };
-                        match fitted {
-                            Some((m, moved)) => {
-                                stats.shifted += usize::from(moved);
-                                pitches.push((i, m));
-                            }
-                            None => gone.push(i),
-                        }
-                    }
-                    None => gone.push(i),
-                }
-            }
-            if kind == InstrumentKind::Pitched {
-                for &(i, midi) in &pitches {
-                    beat.notes[i].pitch = NotePitch::Pitched { midi: midi as u8 };
-                }
-            } else {
-                let options: Vec<Vec<(u8, u8)>> = pitches
-                    .iter()
-                    .map(|&(i, midi)| {
-                        let tied = beat.notes[i].tied;
-                        match previous.iter().find(|p| tied && p.0 == midi) {
-                            Some(&(_, place)) => vec![place],
-                            None => board.places(midi),
-                        }
-                    })
-                    .collect();
-                let chosen = assign(&options, hand);
-                let frets: Vec<f32> = chosen
-                    .iter()
-                    .flatten()
-                    .filter(|c| c.1 > 0)
-                    .map(|c| f32::from(c.1))
-                    .collect();
-                if !frets.is_empty() {
-                    hand = Some(frets.iter().sum::<f32>() / frets.len() as f32);
-                }
-                previous.clear();
-                for (&(i, midi), place) in pitches.iter().zip(&chosen) {
-                    match place {
-                        Some((string, fret)) => {
-                            beat.notes[i].pitch = NotePitch::Fretted {
-                                string: *string,
-                                fret: *fret,
-                            };
-                            previous.push((midi, (*string, *fret)));
-                        }
-                        None => gone.push(i),
-                    }
-                }
-            }
-            stats.dropped += gone.len();
-            let mut index = 0;
-            beat.notes.retain(|_| {
-                index += 1;
-                !gone.contains(&(index - 1))
-            });
+            refinger.beat(beat, stats);
         }
     }
     out

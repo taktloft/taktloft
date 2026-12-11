@@ -153,6 +153,9 @@ export interface Transport {
   /** Loads the song's instrument plugins that weren't installed when it opened (after a
    * download); the music stops. */
   restoreSounds(): Promise<SoundState>;
+  /** While on, the sound and amp changes join the undo step of the next edit, so one undo
+   * takes them back with it. Turn it on, make the edit, change the sound and amp, turn it off. */
+  joinMixer(on: boolean): Promise<void>;
   /** The free instruments on offer, and how their downloads go. */
   downloads(): Promise<DownloadState>;
   /** Starts downloading one in the background; the plugins are scanned again once it is in. */

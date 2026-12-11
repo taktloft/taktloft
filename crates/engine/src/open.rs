@@ -88,6 +88,7 @@ impl Engine {
             dirty: false,
             revision: 0,
             mixer_changed: false,
+            join_after: None,
             journal: None,
             blobs: std::collections::BTreeMap::new(),
             extras: NativeExtras::default(),

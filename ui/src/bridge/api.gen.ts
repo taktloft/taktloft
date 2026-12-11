@@ -289,9 +289,17 @@ export type PartialTrackJson = {
   grandStaff?: boolean | null;
   /**
    * The SoundFont bank of the track's program, or on a drum track its kit (the program in
-   * bank 128); see `model::Instrument::midi_bank`. Issue #487.
+   * bank 128); see `model::Instrument::midi_bank`. Issue #487. With `instrument`, the bank
+   * the new instrument starts with (default 0).
    */
   bank?: number | null;
+  /**
+   * Another instrument for the track: an id of the General MIDI catalogue, as for a new
+   * track (`AddTrackJson::instrument`). The track gets the instrument's staves, clefs and
+   * strings, and keeps its notes: they keep their pitch, moved by octaves where the new
+   * strings can't reach them (#523). One undo step.
+   */
+  instrument?: InstrumentId;
 };
 
 /** Which notation a track shows: standard notation, tab or both (issue #141). */

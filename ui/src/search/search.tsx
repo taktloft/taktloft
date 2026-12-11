@@ -56,6 +56,8 @@ export interface SearchHooks {
   showEditPanel(): void;
   /** Opens the Add Track dialog (#484). */
   addTrack(): void;
+  /** Opens the Change Instrument dialog on the track at the cursor (#523). */
+  changeInstrument(): void;
   /** The element of a panel, to find a setting's control in. */
   panelElement(id: string): HTMLElement | undefined;
   /** Opens the preferences at a setting (settings/settings.tsx's `focusSetting`). */
@@ -130,6 +132,7 @@ const EDIT_SETTINGS: EditSetting[] = [
   { id: "meter", label: () => m.inspectorMeterTitle(), synonyms: () => m.searchSynonymsMeter(), tab: "bar", section: "bar.meter" },
   { id: "trackName", label: () => m.inspectorTrackName(), tab: "track", section: "track.info" },
   { id: "trackColor", label: () => m.inspectorTrackColor(), tab: "track", section: "track.info" },
+  { id: "changeInstrument", label: () => m.inspectorChangeInstrument(), synonyms: () => m.searchSynonymsChangeInstrument(), tab: "track", section: "track.info", run: (hooks) => hooks.changeInstrument() },
   { id: "trackMix", label: () => m.inspectorTrackMix(), synonyms: () => m.searchSynonymsMix(), tab: "track", section: "track.mix" },
   { id: "sound", label: () => m.inspectorSound(), synonyms: () => m.searchSynonymsSound(), tab: "track", section: "track.sound" },
   { id: "inserts", label: () => m.inspectorInserts(), synonyms: () => m.searchSynonymsInserts(), tab: "track", section: "track.inserts" },

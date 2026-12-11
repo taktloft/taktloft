@@ -15,6 +15,7 @@
     "test:audioexport": "node scripts/audioexport.mjs",
     "test:editing": "node scripts/editing.mjs",
     "test:addtrack": "node scripts/addtrack.mjs",
+    "test:changeinstrument": "node scripts/changeinstrument.mjs",
     "test:selection": "node scripts/selection.mjs",
     "test:selection-edges": "node scripts/selection-edges.mjs",
     "test:session": "node scripts/session.mjs",

@@ -559,6 +559,44 @@ fn tracks_can_be_added_removed_moved_and_changed() {
     round_trip(&mut d, Op::SetCapo { staff, fret: 4 });
 }
 
+/// #523: the clef of a whole staff changes in one step, also for bars inserted later.
+#[test]
+fn the_clef_of_a_staff_is_set_for_every_bar_and_undone() {
+    let mut d = document();
+    let staff = d.score().tracks[0].staves[0].id;
+    let was = d.score().tracks[0].staves[0].bars[0].clef;
+    let clef = if was == Clef::Bass {
+        Clef::Treble
+    } else {
+        Clef::Bass
+    };
+    let (changes, score) = round_trip(&mut d, Op::SetClef { staff, clef });
+    assert!(
+        changes
+            .iter()
+            .all(|change| matches!(change, Change::Bar { .. }))
+    );
+    assert!(
+        score.tracks[0].staves[0]
+            .bars
+            .iter()
+            .all(|b| b.clef == clef)
+    );
+    // Another staff keeps its clef.
+    let other = &score.tracks[1].staves[0];
+    assert!(other.bars.iter().all(|b| b.clef == other.bars[0].clef));
+    // A bar inserted after the change starts with the new clef.
+    d.apply(Op::InsertMasterBar {
+        before: None,
+        time_signature: score.master_bars[0].time_signature,
+    })
+    .unwrap();
+    assert_eq!(
+        d.score().tracks[0].staves[0].bars.last().unwrap().clef,
+        clef
+    );
+}
+
 #[test]
 fn a_staff_can_be_added_to_a_track_and_removed_again() {
     let mut d = document();

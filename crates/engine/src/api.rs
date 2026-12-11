@@ -379,8 +379,15 @@ pub struct PartialTrackJson {
     /// the other staves move onto the first). Issue #141.
     pub grand_staff: Option<bool>,
     /// The SoundFont bank of the track's program, or on a drum track its kit (the program in
-    /// bank 128); see `model::Instrument::midi_bank`. Issue #487.
+    /// bank 128); see `model::Instrument::midi_bank`. Issue #487. With `instrument`, the bank
+    /// the new instrument starts with (default 0).
     pub bank: Option<u8>,
+    /// Another instrument for the track: an id of the General MIDI catalogue, as for a new
+    /// track (`AddTrackJson::instrument`). The track gets the instrument's staves, clefs and
+    /// strings, and keeps its notes: they keep their pitch, moved by octaves where the new
+    /// strings can't reach them (#523). One undo step.
+    #[ts(optional, type = "InstrumentId")]
+    pub instrument: Option<String>,
 }
 
 /// Which notation a track shows: standard notation, tab or both (issue #141).

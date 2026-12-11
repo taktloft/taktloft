@@ -6,7 +6,7 @@
 use super::*;
 
 /// Quarter beats with one pitched note each (`None`: a rest).
-fn quarters(pitches: &[Option<u8>]) -> Vec<model::Beat> {
+pub(super) fn quarters(pitches: &[Option<u8>]) -> Vec<model::Beat> {
     let id = model::Id {
         origin: 0,
         counter: 0,
@@ -43,7 +43,7 @@ fn quarters(pitches: &[Option<u8>]) -> Vec<model::Beat> {
         .collect()
 }
 
-fn fill_voice(
+pub(super) fn fill_voice(
     engine: &mut Engine,
     track: usize,
     staff: usize,

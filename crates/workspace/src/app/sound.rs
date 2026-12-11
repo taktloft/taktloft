@@ -545,6 +545,24 @@ pub fn set_sound(app: &Arc<App>, request: &Request) -> Answer {
     )
 }
 
+/// Starts (`on`) or ends joining the sound and amp changes to the undo step of the next edit
+/// (#523: changing a track's instrument, its sound and its amp is one step). The caller turns
+/// it on, makes the edit, changes the sound and amp, and turns it off. Turning it on first
+/// writes everything the player has into the song, turning it off what it changed since.
+pub fn join_mixer(app: &Arc<App>, request: &Request) -> Answer {
+    let on = request.flag("on").unwrap_or(false);
+    if on {
+        // The song learns everything the player has (also the amps a track got when the song
+        // opened), so the step has the old sound and amp to go back to.
+        let state = lock(&app.player).full_state();
+        app.with_song(|song| song.take_player_changes(&state))?;
+    } else {
+        app.sync_song();
+    }
+    app.with_engine(|engine| engine.join_mixer_to_next_step(on))?;
+    Ok(Reply::JsonText("{}".into()))
+}
+
 /// Opens or closes (`open`) the window of the instrument plugin of `track`. Answers with the
 /// sounds.
 pub fn sound_editor(app: &Arc<App>, request: &Request) -> Answer {

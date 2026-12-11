@@ -143,15 +143,28 @@ impl Session {
         track: usize,
         choice: SoundChoice,
     ) -> Result<(), String> {
-        let t = score
-            .tracks
-            .get(track)
-            .ok_or_else(|| "the song has no such track".to_string())?;
         if choice == SoundChoice::Auto {
             // There is no "automatic" to choose (#482): the default is one of the sounds.
             return Err("choose a sound".into());
         }
-        crate::sounds::validate(t, &choice)?;
+        self.change_sound(score, track, choice)
+    }
+
+    /// [`Session::set_track_sound`], which also takes [`SoundChoice::Auto`] (the track plays
+    /// its default again), for an undo that takes a choice back.
+    fn change_sound(
+        &mut self,
+        score: &Score,
+        track: usize,
+        choice: SoundChoice,
+    ) -> Result<(), String> {
+        let t = score
+            .tracks
+            .get(track)
+            .ok_or_else(|| "the song has no such track".to_string())?;
+        if choice != SoundChoice::Auto {
+            crate::sounds::validate(t, &choice)?;
+        }
         // The old word for the guitar without the amp: the amp is an insert now.
         let choice = match choice {
             SoundChoice::GuitarClean => SoundChoice::Guitar,
@@ -219,6 +232,51 @@ impl Session {
             None => {}
         }
         Ok(())
+    }
+
+    /// Gives the tracks the sounds the song's mixer has (after an undo or redo; a change of
+    /// instrument takes the sound with it, #523): a track the song has no choice for plays
+    /// its default. An instrument plugin the song chose comes back with its state; one
+    /// that is loaded and no longer chosen is unloaded. Returns whether any track changed.
+    pub fn sync_sounds(
+        &mut self,
+        score: &Score,
+        blob: &dyn Fn(&model::BlobHash) -> Option<Vec<u8>>,
+    ) -> bool {
+        let wanted = crate::saved::from_mixer(score, blob)
+            .map(|saved| saved.sounds)
+            .unwrap_or_default();
+        let mut changed = false;
+        for track in 0..score.tracks.len() {
+            let want = wanted.iter().find(|s| s.track == track);
+            let now = self.sounds.get(track).cloned().unwrap_or_default();
+            let now = if now == SoundChoice::GuitarClean {
+                SoundChoice::Guitar
+            } else {
+                now
+            };
+            let target = want.map_or(SoundChoice::Auto, |s| match &s.choice {
+                SoundChoice::GuitarClean => SoundChoice::Guitar,
+                other => other.clone(),
+            });
+            if now == target {
+                continue;
+            }
+            let done = match want {
+                // Plugins come back with their saved state (the blob of the song's mixer).
+                Some(sound) if matches!(sound.choice, SoundChoice::Plugin(_)) => {
+                    self.pause();
+                    self.restore_sounds(score, vec![sound.clone()]);
+                    true
+                }
+                _ => self.change_sound(score, track, target).is_ok(),
+            };
+            changed |= done;
+        }
+        if changed {
+            self.save_settings();
+        }
+        changed
     }
 
     /// Opens (or closes) the window of the instrument plugin of `track`.

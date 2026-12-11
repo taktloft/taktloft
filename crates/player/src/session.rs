@@ -256,6 +256,18 @@ impl Session {
         self.write_settings();
     }
 
+    /// The song's settings as they are now, all of them: also what the song has never been
+    /// told (the amps its tracks got when it opened, #382). For the host to write into the
+    /// song before an edit that an undo is to take back with the sound and the amp (#523),
+    /// so the step has the old values to go back to.
+    pub fn full_state(&mut self) -> SavedSong {
+        self.save_settings();
+        let state = self.settings();
+        self.written = state.clone();
+        self.changed = None;
+        state
+    }
+
     /// The settings as they stand, with the inserts of the last full save.
     fn settings(&self) -> SavedSong {
         SavedSong {

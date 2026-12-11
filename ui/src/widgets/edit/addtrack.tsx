@@ -6,6 +6,11 @@
 // too), the name of the new track, the SoundFont's variation of the instrument or on drums its
 // kit, and for guitars and basses the Taktloft DI plays, the amp's preset.
 //
+// The same dialog changes the instrument of a track that exists (#523, "Change instrument…"):
+// it starts on the track's own instrument, and choosing one gives the track the instrument's
+// staves and strings and keeps its notes (the engine's `track.instrument`), then its sound and
+// amp.
+//
 // A modal <dialog>, like the audio export's: the search has the focus when it opens, the arrow
 // keys choose, Enter adds, Esc closes. Every key stays inside it, so typing never reaches the
 // score's shortcuts. The new track is one edit of the song (with the bank of its variation); its
@@ -15,8 +20,9 @@ import "./addtrack.css";
 import { batch, createEffect, createMemo, createSignal, For, on, onMount, Show } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../../app/store";
+import { idText } from "../../bridge/protocol";
 import { type Changes, type InstrumentId, ProblemError } from "../../bridge/api";
-import type { AmpPreset, InstrumentEntry, SoundFontPreset } from "../../bridge/transport";
+import type { AmpPreset, InstrumentEntry, SoundFontPreset, SoundKind } from "../../bridge/transport";
 import { problemText } from "../../editor";
 import { editorApi } from "../../editor-api";
 import { m } from "../../i18n";
@@ -71,8 +77,26 @@ function catalogue(app: AppStore): Promise<InstrumentEntry[]> {
   return loaded;
 }
 
-function AddTrackDialog(props: { app: AppStore; close: () => void }) {
+/** The track a dialog changes the instrument of (#523): its place in the song, its ID, and
+ *  the short name it has now. */
+export interface ChangeTarget {
+  index: number;
+  id: string;
+  shortName: string;
+}
+
+/** The catalogue entry a track has now: its program, or the drum kit. */
+function entryOf(list: InstrumentEntry[], track: { instrument: number; program: number }): InstrumentEntry | undefined {
+  return list.find((e) => (track.instrument === 1 ? isDrums(e) : !isDrums(e) && e.program === track.program));
+}
+
+/** The sound a track of `entry` plays when nothing else is asked for. */
+const defaultKind = (entry: InstrumentEntry): SoundKind => (isDrums(entry) ? "kit" : entry.di ? "guitar" : "soundfont");
+
+function AddTrackDialog(props: { app: AppStore; close: () => void; change?: ChangeTarget }) {
   const app = props.app;
+  const change = props.change;
+  const old = () => (change ? app.state.song.tracks[change.index] : undefined);
   const [entries, setEntries] = createSignal<InstrumentEntry[]>([]);
   const [presets, setPresets] = createSignal<SoundFontPreset[]>([]);
   const [family, setFamily] = createSignal("guitar");
@@ -81,20 +105,32 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
   // "default" (the DI, the Rock Kit), or "sf:N": the SoundFont's bank or kit N.
   const [variation, setVariation] = createSignal("default");
   const [amp, setAmp] = createSignal<AmpPreset | "none">("clean");
-  const [name, setName] = createSignal("");
+  const [name, setName] = createSignal(old()?.name ?? "");
   const [nameEdited, setNameEdited] = createSignal(false);
+  // The entry the track to change has now; the dialog starts on it.
+  const [own, setOwn] = createSignal<InstrumentEntry | undefined>(undefined);
   const [busy, setBusy] = createSignal(false);
   let dialog!: HTMLDialogElement;
   let search!: HTMLInputElement;
   let familyList!: HTMLUListElement;
   let instrumentList!: HTMLUListElement;
 
-  void catalogue(app).then((list) => {
-    setEntries(list);
-    // As before: an electric guitar is what a new track is until another is chosen.
-    const clean = list.findIndex((e) => e.id === "clean-guitar");
-    setActive(Math.max(0, items().findIndex((i) => i.entry.id === list[clean]?.id)));
-  });
+  void catalogue(app).then((list) =>
+    batch(() => {
+      setEntries(list);
+      const track = old();
+      const mine = track ? entryOf(list, track) : undefined;
+      setOwn(mine);
+      // A name the user chose stays; a track still named after its instrument is renamed
+      // after the one chosen.
+      if (mine) setNameEdited(track?.name !== instrumentName(mine));
+      // A new track is an electric guitar until another is chosen; a track starts on its own.
+      const first = mine ?? list.find((e) => e.id === "clean-guitar");
+      if (first) setFamily(first.family);
+      setActive(Math.max(0, items().findIndex((i) => i.entry.id === first?.id)));
+    }),
+  );
+  if (change) void app.inserts.refresh();
   // The SoundFont may take a while to load; the dialog is usable before.
   void app.transport.soundFontPresets().then((list) => setPresets(list.presets)).catch(() => undefined);
 
@@ -141,7 +177,10 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
   });
   /** The SoundFont's bank (a kit on drums) the new track plays, or null for the DI and the Rock Kit. */
   const bank = (): number | null => (variation().startsWith("sf:") ? Number(variation().slice(3)) : null);
-  const showAmp = () => entry()?.amp != null && bank() === null;
+  /** A track that has the Taktloft amp keeps it (and its settings): the picker is for a track
+   *  that gets one. */
+  const hasAmp = () => change !== undefined && app.inserts.of(change.index).some((insert) => insert.amp !== null);
+  const showAmp = () => entry()?.amp != null && bank() === null && !hasAmp();
 
   // A new instrument (or a search hit that is one of its variations) resets what depends on it.
   createEffect(
@@ -151,7 +190,18 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
         const item = current();
         if (!item) return;
         batch(() => {
-          setVariation(item.preset ? `sf:${presetValue(item.entry, item.preset)}` : defaultSound(item.entry) === null ? "sf:0" : "default");
+          // The track to change starts on the variation it plays.
+          const bank = old()?.bank ?? 0;
+          const current = item.entry.id === own()?.id && !item.preset && bank !== 0;
+          setVariation(
+            item.preset
+              ? `sf:${presetValue(item.entry, item.preset)}`
+              : current
+                ? `sf:${bank}`
+                : defaultSound(item.entry) === null
+                  ? "sf:0"
+                  : "default",
+          );
           setAmp(item.entry.amp ?? "clean");
           if (!nameEdited()) setName(instrumentName(item.entry));
         });
@@ -186,21 +236,27 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
     if (count > 0) setActive(Math.min(Math.max(to, 0), count - 1));
   }
 
+  /** Shows what went wrong with an edit of the song; true if it worked. */
+  async function edit(changes: Changes): Promise<boolean> {
+    try {
+      await editorApi().set(changes, true);
+      return true;
+    } catch (error) {
+      app.actions.showMessage(error instanceof ProblemError ? problemText(error.problem, error.detail) : m.error({ message: String(error) }));
+      setBusy(false);
+      return false;
+    }
+  }
+
   async function add(): Promise<void> {
     const item = current();
     if (!item || busy()) return;
     setBusy(true);
     const chosen = bank();
     const before = app.state.song.tracks.length;
-    try {
-      const addTrack: NonNullable<Changes["addTrack"]> = { instrument: item.entry.id as InstrumentId, name: name().trim() };
-      if (chosen !== null) addTrack.bank = chosen;
-      await editorApi().set({ addTrack }, true);
-    } catch (error) {
-      app.actions.showMessage(error instanceof ProblemError ? problemText(error.problem, error.detail) : m.error({ message: String(error) }));
-      setBusy(false);
-      return;
-    }
+    const addTrack: NonNullable<Changes["addTrack"]> = { instrument: item.entry.id as InstrumentId, name: name().trim() };
+    if (chosen !== null) addTrack.bank = chosen;
+    if (!(await edit({ addTrack }))) return;
     // The new track is the last one. The cursor goes onto it, and the track the Edit panel
     // shows follows the cursor; a track that isn't shown can't hold it, so it is selected alone.
     const index = before;
@@ -217,6 +273,56 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
     props.close();
     app.actions.focusScore();
   }
+
+  /** Gives the track the chosen instrument (#523): the notes, staves and strings are one
+   *  edit; then its sound and amp follow the instrument. All of it is one undo step: while the
+   *  mixer is joined, the sound and the amp go into the step the edit makes. */
+  async function changeInstrument(target: ChangeTarget): Promise<void> {
+    const item = current();
+    if (!item || busy()) return;
+    setBusy(true);
+    const chosen = bank();
+    const track: NonNullable<Changes["track"]> = { track: target.id, instrument: item.entry.id as InstrumentId };
+    if (chosen !== null) track.bank = chosen;
+    const was = old()?.name ?? "";
+    const named = name().trim();
+    if (named !== "" && named !== was) {
+      track.name = named;
+      // The short name follows a name that was only its start.
+      if (target.shortName === Array.from(was).slice(0, 4).join("")) track.shortName = Array.from(named).slice(0, 4).join("");
+    }
+    // Without the join (the song is gone, say) the sound and amp still change; undo then
+    // leaves them as they are.
+    await app.transport.joinMixer(true).catch(() => undefined);
+    if (!(await edit({ track }))) {
+      await app.transport.joinMixer(false).catch(() => undefined);
+      return;
+    }
+    try {
+      await app.inserts.refresh();
+      const now = (await app.transport.sounds()).tracks[target.index];
+      // An instrument plugin the track has stays, with whatever is in its chain.
+      if (now && !(now.choice === "plugin" && chosen === null)) {
+        const kind: SoundKind = chosen !== null ? "soundfont" : defaultKind(item.entry);
+        if (now.choice !== kind) await app.transport.setSound(target.index, kind);
+        // The Taktloft amp belongs to the DI: a guitar or bass that plays it gets one if it
+        // has none, and a track that doesn't play it loses it.
+        const amps = app.inserts.of(target.index).filter((insert) => insert.amp !== null);
+        if (kind !== "guitar" || item.entry.amp == null) {
+          for (const insert of amps) await app.inserts.change(insert.id, { action: "remove" });
+        } else if (amps.length === 0 && amp() !== "none") {
+          await app.inserts.add(target.index, AMP_KEY, m.ampTitle(), amp() as AmpPreset);
+        }
+      }
+    } catch (error) {
+      app.actions.showMessage(m.changeInstrumentFailed({ message: error instanceof Error ? error.message : String(error) }));
+    }
+    await app.transport.joinMixer(false).catch(() => undefined);
+    props.close();
+    app.actions.focusScore();
+  }
+
+  const submit = (): Promise<void> => (change ? changeInstrument(change) : add());
 
   function keydown(event: KeyboardEvent): void {
     // Nothing typed here is a shortcut of the score or the window.
@@ -259,7 +365,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
       case "Enter":
         // A select or a button keeps its own Enter; anywhere else it adds.
         if (target instanceof HTMLSelectElement || target instanceof HTMLButtonElement) return;
-        void add();
+        void submit();
         break;
       default:
         return;
@@ -289,7 +395,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
         if (event.target === dialog) dialog.close();
       }}
     >
-      <h2 id="add-track-title">{m.inspectorAddTrack()}</h2>
+      <h2 id="add-track-title">{change ? m.changeInstrumentTitle() : m.inspectorAddTrack()}</h2>
       <input
         ref={search}
         id="add-track-search"
@@ -352,7 +458,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
                 data-instrument={item.entry.id}
                 aria-selected={active() === index()}
                 onClick={() => setActive(index())}
-                onDblClick={() => void add()}
+                onDblClick={() => void submit()}
               >
                 <span>{instrumentName(item.entry)}</span>
                 <Show when={item.preset ?? query().trim() !== ""}>
@@ -399,13 +505,13 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
           />
         </label>
       </div>
-      <p class="add-track-help">{m.addTrackHelp()}</p>
+      <p class="add-track-help">{change ? m.changeInstrumentHelp() : m.addTrackHelp()}</p>
       <div class="add-track-buttons">
         <button type="button" id="add-track-cancel" onClick={() => dialog.close()}>
           {m.cancel()}
         </button>
-        <button type="button" id="add-track-add" class="primary" disabled={busy() || !current()} onClick={() => void add()}>
-          {m.addTrackAdd()}
+        <button type="button" id="add-track-add" class="primary" disabled={busy() || !current()} onClick={() => void submit()}>
+          {change ? m.changeInstrumentChange() : m.addTrackAdd()}
         </button>
       </div>
     </dialog>
@@ -414,8 +520,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void }) {
 
 let host: HTMLElement | null = null;
 
-/** Opens the Add Track dialog (the Edit panel's button and the search use it). */
-export function openAddTrack(app: AppStore): void {
+function open(app: AppStore, change?: ChangeTarget): void {
   if (host) return;
   const mount = document.createElement("div");
   mount.id = "add-track-host";
@@ -425,6 +530,7 @@ export function openAddTrack(app: AppStore): void {
     () => (
       <AddTrackDialog
         app={app}
+        change={change}
         close={() => {
           if (host !== mount) return;
           host = null;
@@ -435,4 +541,21 @@ export function openAddTrack(app: AppStore): void {
     ),
     mount,
   );
+}
+
+/** Opens the Add Track dialog (the Edit panel's button and the search use it). */
+export function openAddTrack(app: AppStore): void {
+  open(app);
+}
+
+/** Opens the dialog on the track at the cursor, to give it another instrument (#523). */
+export async function openChangeInstrument(app: AppStore): Promise<void> {
+  const track = (await editorApi().inspect(true))?.track;
+  const first = track?.staves[0]?.id;
+  const index = first === undefined ? -1 : app.state.song.tracks.findIndex((t) => t.staves.some((staff) => idText(staff) === first));
+  if (!track || index < 0) {
+    app.actions.showMessage(m.inspectorNoTarget());
+    return;
+  }
+  open(app, { index, id: track.id, shortName: track.shortName });
 }

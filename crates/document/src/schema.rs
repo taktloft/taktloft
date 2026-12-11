@@ -701,7 +701,7 @@ pub(crate) fn read_staff_properties(doc: &LoroDoc, id: Id) -> Result<(Vec<u8>, u
 }
 
 /// The staff's default clef, for bars that store none; treble if the staff names none.
-fn read_default_clef(map: &LoroMap) -> Result<Clef, Error> {
+pub(crate) fn read_default_clef(map: &LoroMap) -> Result<Clef, Error> {
     match map.get(CLEF_KEY) {
         Some(value) => Ok(codec::decode_bar_properties(binary(&value, "clef")?)?),
         None => Ok(Clef::default()),

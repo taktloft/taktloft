@@ -178,6 +178,8 @@ export function problemText(code: number, detail: string): string {
       return m.problemNoOtherStaff();
     case 31:
       return detail ? m.problemStaffHasNoRoom({ detail }) : m.problemStaffHasNoRoomMeter();
+    case 32:
+      return m.problemDrumsLocked();
     default:
       return m.problemUnknown({ code: String(code) });
   }

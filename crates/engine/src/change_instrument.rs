@@ -1,0 +1,216 @@
+// SPDX-FileCopyrightText: 2026 Andreas Strasser
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+//! Another instrument for a track that exists (#523): the operations that give it the
+//! instrument of a catalogue entry (`model::instruments`) and keep its notes.
+//!
+//! What follows from the entry, as for a new track of it (`crate::tracks::new_track`):
+//!
+//! - **Staves and clefs.** The staves are the entry's: a second staff is added for a grand
+//!   staff, the staves of a grand staff are merged for an instrument with one (a pitched
+//!   track that can't be merged keeps them), and every staff gets the entry's clef.
+//! - **Strings.** A fretted instrument with as many strings as the old one keeps the old
+//!   tuning and capo (a guitar in drop D stays so); any other gets the entry's tuning.
+//! - **Notes.** They keep their sounding pitch. A fretted target fingers them again on its
+//!   strings (`edit::fingering`), by octaves where a pitch is out of reach, and leaves out
+//!   notes that find no free string; a pitched target gets the pitches. Drum notes are pieces
+//!   of a kit, not pitches: a track with notes can't change between drums and a melodic
+//!   instrument ([`Problem::DrumsLocked`]), an empty one can.
+//!
+//! Everything is the operations of one undo step.
+
+use std::collections::HashMap;
+
+use document::{NewStaff, Op, TrackProperty, VoiceRef};
+use model::instruments::StaffSetup;
+use model::{Beat, Id, Instrument, InstrumentKind, Score, Track};
+
+use crate::edit::Problem;
+use crate::edit::fingering::{Refinger, Stats};
+use crate::{Error, tracks};
+
+/// A bar has at most this many voices.
+const VOICES: u8 = 4;
+
+/// Whether any staff of `track` has a note.
+fn has_notes(score: &Score, track: &Track) -> bool {
+    track.staves.iter().any(|staff| {
+        score.staff_timeline(staff).iter().any(|entry| {
+            entry
+                .bar
+                .voices
+                .iter()
+                .any(|voice| voice.beats.iter().any(|beat| !beat.notes.is_empty()))
+        })
+    })
+}
+
+/// The tuning and capo `staff` has after the change to `setup`.
+fn strings_after(old: (&[u8], u8), setup: &StaffSetup) -> (Vec<u8>, u8) {
+    if !setup.tuning.is_empty() && old.0.len() == setup.tuning.len() {
+        (old.0.to_vec(), old.1)
+    } else {
+        (setup.tuning.to_vec(), 0)
+    }
+}
+
+/// The operations that make track `track` of `score` an `instrument` of the catalogue (an id
+/// or an old preset word, see [`tracks::instrument_entry`]) on the SoundFont bank (or drum
+/// kit) `bank`, 0 if `None`. Notes that were left out or moved by octaves go into `notices`.
+pub fn change_instrument(
+    score: &Score,
+    track: &Track,
+    instrument: &str,
+    bank: Option<u8>,
+    notices: &mut Vec<(Problem, String)>,
+) -> Result<Vec<Op>, Error> {
+    let entry = tracks::instrument_entry(instrument)?;
+    let bank = bank.unwrap_or(0);
+    if bank > 127 {
+        return Err(Error::Request(format!("no bank or kit {bank}: 0–127")));
+    }
+    let old_kind = track.instrument.kind;
+    let kind = entry.kind();
+    let drums = (
+        old_kind == InstrumentKind::Drums,
+        kind == InstrumentKind::Drums,
+    );
+    if drums.0 != drums.1 && has_notes(score, track) {
+        return Err(Error::Rejected(Problem::DrumsLocked, String::new()));
+    }
+    let setups = entry.staves();
+    let mut ops = Vec::new();
+
+    // The staves. A grand staff becomes a single one by merging; a pitched track whose
+    // staves can't be merged keeps them, a fretted one has no use for a staff without strings.
+    let mut merged: HashMap<(Id, u8), Vec<Beat>> = HashMap::new();
+    let mut staves = track.staves.len();
+    if track.staves.len() > setups.len() {
+        match tracks::merge_staves(score, track) {
+            Ok(merge) => {
+                staves = setups.len();
+                for op in merge {
+                    match op {
+                        Op::SetVoice { voice, beats } => {
+                            merged.insert((voice.bar, voice.voice), beats);
+                        }
+                        other => ops.push(other),
+                    }
+                }
+            }
+            Err(Error::Rejected(Problem::CannotMerge, _)) if kind == InstrumentKind::Pitched => {}
+            Err(error) => return Err(error),
+        }
+    }
+    for setup in setups.iter().skip(track.staves.len()) {
+        ops.push(Op::AddStaff {
+            track: track.id,
+            staff: NewStaff {
+                tuning: setup.tuning.to_vec(),
+                capo_fret: 0,
+                clef: setup.clef,
+            },
+        });
+    }
+
+    // Strings, clefs and notes of the staves there were (and stay).
+    let mut stats = Stats::default();
+    for (index, staff) in track.staves.iter().take(staves).enumerate() {
+        let setup = setups.get(index).copied().unwrap_or(StaffSetup {
+            clef: staff.bars.first().map_or_else(Default::default, |b| b.clef),
+            tuning: &[],
+        });
+        let (tuning, capo) = strings_after((&staff.tuning, staff.capo_fret), &setup);
+        if tuning != staff.tuning {
+            ops.push(Op::SetTuning {
+                staff: staff.id,
+                tuning: tuning.clone(),
+            });
+        }
+        if capo != staff.capo_fret {
+            ops.push(Op::SetCapo {
+                staff: staff.id,
+                fret: capo,
+            });
+        }
+        if staff.bars.iter().any(|bar| bar.clef != setup.clef) {
+            ops.push(Op::SetClef {
+                staff: staff.id,
+                clef: setup.clef,
+            });
+        }
+        // The notes: untouched where the strings are the same (or nobody has any), else
+        // fingered anew.
+        let same_strings = old_kind == kind && tuning == staff.tuning && capo == staff.capo_fret;
+        let melodic = !drums.0 && !drums.1;
+        let convert = melodic
+            && (kind == InstrumentKind::Fretted && !same_strings
+                || old_kind == InstrumentKind::Fretted && kind == InstrumentKind::Pitched);
+        let first = index == 0;
+        if !convert && !(first && !merged.is_empty()) {
+            continue;
+        }
+        let mut refinger = Refinger::new(&staff.tuning, staff.capo_fret, kind, &tuning, capo, 0);
+        for slot in 0..VOICES {
+            refinger.start_voice();
+            for entry in score.staff_timeline(staff) {
+                let original = entry.bar.voices.iter().find(|v| v.slot == slot);
+                let taken = first.then(|| merged.remove(&(entry.id, slot))).flatten();
+                let Some(mut beats) = taken.clone().or_else(|| original.map(|v| v.beats.clone()))
+                else {
+                    continue;
+                };
+                if convert {
+                    for beat in &mut beats {
+                        refinger.beat(beat, &mut stats);
+                    }
+                }
+                if taken.is_some() || original.is_none_or(|v| v.beats != beats) {
+                    ops.push(Op::SetVoice {
+                        voice: VoiceRef {
+                            staff: staff.id,
+                            bar: entry.id,
+                            voice: slot,
+                        },
+                        beats,
+                    });
+                }
+            }
+        }
+    }
+    if stats.dropped > 0 {
+        notices.push((Problem::NotesDropped, stats.dropped.to_string()));
+    }
+    if stats.shifted > 0 {
+        notices.push((Problem::NotesShifted, stats.shifted.to_string()));
+    }
+
+    // The instrument itself. Drum notes refer to the kit's pieces: a drum track stays on the
+    // kit it has. The guitar's pickup stays for a guitar that is another one.
+    let current = &track.instrument;
+    ops.push(Op::SetTrackProperty {
+        track: track.id,
+        property: TrackProperty::Instrument(Instrument {
+            midi_bank: bank,
+            drum_pieces: if drums.0 && drums.1 {
+                current.drum_pieces.clone()
+            } else {
+                entry.instrument().drum_pieces
+            },
+            pickup: if old_kind == InstrumentKind::Fretted && kind == InstrumentKind::Fretted {
+                current.pickup
+            } else {
+                None
+            },
+            ..entry.instrument()
+        }),
+    });
+    // The lanes of a drum grid belong to the kit.
+    if drums.0 != drums.1 && track.drum_lanes.is_some() {
+        ops.push(Op::SetTrackProperty {
+            track: track.id,
+            property: TrackProperty::DrumLanes(None),
+        });
+    }
+    Ok(ops)
+}

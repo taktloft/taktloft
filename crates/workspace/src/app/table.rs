@@ -95,6 +95,7 @@ pub const COMMANDS: &[Command] = &[
     worker("soundfont_presets", sound::soundfont_presets),
     worker("sound_editor", sound::sound_editor),
     worker("restore_sounds", sound::restore_sounds),
+    worker("join_mixer", sound::join_mixer),
     // Free instruments
     worker("downloads_state", sound::downloads_state),
     worker("download_start", sound::download_start),
