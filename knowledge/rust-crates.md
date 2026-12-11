@@ -68,7 +68,7 @@ compiler and a WebAssembly-only build would export WAV and FLAC only.
 |---|---|---|---|
 | cpal | 0.18.2 | Apache-2.0 | audio output; ALSA on Linux (via `alsa` 0.11, `alsa-sys` 0.4: MIT/Apache), WASAPI/ASIO on Windows |
 | rtrb | 0.4.1 | MIT OR Apache-2.0 | wait-free single-producer queues between main and audio thread |
-| rustysynth | 1.3.8 | MIT | SoundFont synthesizer (SF2 only) |
+| rustysynth | 1.3.8 | MIT | SoundFont synthesizer (SF2 only); vendored in `crates/synth/vendor` with a patch that applies velocity- and key-driven modulators (#505, ADR 0010) |
 | lewton | 0.10.2 | MIT OR Apache-2.0 | Ogg Vorbis decoding for SF3 (pulls `ogg` 0.8, BSD-3-Clause) |
 | clack-host, clack-extensions | 0.2.0 | MIT OR Apache-2.0 | CLAP hosting (on `clap-sys` 0.5, MIT/Apache) |
 | vst3 | 0.3.0 | MIT OR Apache-2.0 | VST3 bindings (on `com-scrape-types` 0.1.1) |

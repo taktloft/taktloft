@@ -16,6 +16,9 @@ use rustysynth::{Synthesizer, SynthesizerSettings};
 
 pub mod sf3;
 
+#[cfg(test)]
+mod modulator_tests;
+
 pub use rustysynth::SoundFont;
 pub use sf3::Conversion;
 
