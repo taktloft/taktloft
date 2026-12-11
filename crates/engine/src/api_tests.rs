@@ -77,6 +77,18 @@ fn undo(engine: &mut Engine) {
     engine.edit(&encode_edit(&command)).unwrap();
 }
 
+fn redo(engine: &mut Engine) {
+    let cursor = crate::edit::CursorRef {
+        staff: engine.document().score().tracks[0].staves[0].id,
+        bar: engine.document().score().master_bars[0].id,
+        voice: 0,
+        beat: None,
+        string: 255,
+    };
+    let command = EditCommand::new(EditCode::Redo, cursor);
+    engine.edit(&encode_edit(&command)).unwrap();
+}
+
 fn flags(update: &[u8]) -> u32 {
     u32::from_le_bytes(update[8..12].try_into().unwrap())
 }

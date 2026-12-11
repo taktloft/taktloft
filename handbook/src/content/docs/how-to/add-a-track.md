@@ -107,6 +107,7 @@ the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel
   nothing. A track without notes can become anything.
 
 Changing the instrument is one change: <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back the instrument,
-the notes, the staves, the strings and the name together. The sound and the amp are settings of
-the song that undo leaves as they are: if the amp is gone, add it again in the track's
-**Effects** section.
+the notes, the staves, the strings, the name, the sound and the amp together, and
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> does it all again. An amp that the change took
+away comes back with its settings. An instrument plugin the track plays is not touched by the
+change, so undo leaves it as it is too.

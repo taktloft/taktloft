@@ -189,3 +189,94 @@ fn a_new_amp_insert_needs_a_preset_the_amp_has() {
         .unwrap_err();
     assert!(error.contains("no amp preset"), "{error}");
 }
+
+/// An undo that takes back a change of instrument gives the song's sound and amp back to the
+/// player (#523): the amp that was removed comes back with its settings, and the sound the
+/// song chose is chosen again. Redo takes them away again.
+#[test]
+fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() {
+    let mut score = score("gp/notes.gp");
+    let track = score.tracks[0].id;
+    let amp = model::AmpSpec {
+        preset: "crunch".into(),
+        gain: 7.0,
+        volume_db: 0.0,
+        bass: 5.0,
+        middle: 5.0,
+        treble: 5.0,
+    };
+    let with_amp = model::Mixer {
+        chains: vec![(
+            Some(track),
+            vec![model::InsertSpec {
+                plugin_key: crate::AMP_KEY.into(),
+                name: "Taktloft Amp".into(),
+                bypass: false,
+                state: None,
+                amp: Some(amp.clone()),
+            }],
+        )],
+        sounds: vec![(
+            track,
+            model::SoundSpec {
+                kind: "soundfont".into(),
+                plugin_key: String::new(),
+                name: String::new(),
+                state: None,
+            },
+        )],
+        ..model::Mixer::default()
+    };
+    let without = model::Mixer {
+        chains: vec![(Some(track), Vec::new())],
+        ..model::Mixer::default()
+    };
+    // The amps on the track, as the Effects tab lists them.
+    let amps = |session: &mut Session, score: &model::Score| -> Vec<serde_json::Value> {
+        let json: serde_json::Value = serde_json::from_str(&session.inserts_json(score)).unwrap();
+        json["tracks"][0]
+            .as_array()
+            .unwrap()
+            .iter()
+            .filter(|i| !i["amp"].is_null())
+            .map(|i| i["amp"].clone())
+            .collect()
+    };
+
+    // The song has the amp and the sound; the session opens on them.
+    score.mixer = with_amp.clone();
+    // The amp is part of the audio graph, which needs the SoundFont.
+    let font = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../apps/desktop/sounds/MuseScore_General.sf3");
+    if !font.exists() {
+        eprintln!("skipped: no SoundFont at {}", font.display());
+        return;
+    }
+    let mut session = Session::new(Some(font), Default::default());
+    session.open_song(&score, crate::saved::from_mixer(&score, &|_| None));
+    assert_eq!(amps(&mut session, &score).len(), 1);
+    assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
+
+    // The change of instrument took both away; the player followed (redo).
+    score.mixer = without;
+    assert!(session.sync_sounds(&score, &|_| None));
+    assert!(session.sync_amps(&score));
+    assert!(amps(&mut session, &score).is_empty());
+    assert_eq!(
+        session.sound_choices().first().cloned().unwrap_or_default(),
+        SoundChoice::Auto
+    );
+
+    // Undo: both are back, the amp with its knobs.
+    score.mixer = with_amp;
+    assert!(session.sync_sounds(&score, &|_| None));
+    assert!(session.sync_amps(&score));
+    let back = amps(&mut session, &score);
+    assert_eq!(back.len(), 1);
+    assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
+    assert_eq!(back[0]["preset"], "crunch");
+    assert_eq!(back[0]["gain"].as_f64().unwrap(), 7.0);
+    // Nothing differs now: nothing to do.
+    assert!(!session.sync_sounds(&score, &|_| None));
+    assert!(!session.sync_amps(&score));
+}

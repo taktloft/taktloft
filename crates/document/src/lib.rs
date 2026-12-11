@@ -153,6 +153,9 @@ pub struct Document {
     /// What takes back this replica's operations, oldest first. A step is one operation or
     /// one group; its actions are stored in the order they must be performed in.
     undo_steps: Vec<Vec<Action>>,
+    /// How many undo steps were ever recorded: tells whether a step is the one a caller
+    /// expects to be the latest ([`Document::apply_to_latest_step`]).
+    steps_recorded: u64,
     /// What brings back the steps that were undone; emptied by every new operation.
     redo_steps: Vec<Vec<Action>>,
     /// Filled by the store's change events, emptied by `refresh`.
@@ -233,6 +236,7 @@ impl Document {
             store,
             score,
             undo_steps: Vec::new(),
+            steps_recorded: 0,
             redo_steps: Vec::new(),
             dirty,
             changes: Vec::new(),
@@ -438,6 +442,7 @@ impl Document {
     fn push_undo_step(&mut self, step: Vec<Action>) {
         self.redo_steps.clear();
         self.undo_steps.push(step);
+        self.steps_recorded += 1;
         if self.undo_steps.len() > MAX_UNDO_STEPS {
             self.undo_steps.remove(0);
         }
@@ -453,6 +458,35 @@ impl Document {
     pub fn compact_snapshot(&self) -> Result<Vec<u8>, Error> {
         let now = self.store.oplog_frontiers();
         Ok(self.store.export(ExportMode::shallow_snapshot(&now))?)
+    }
+
+    /// How many undo steps this document has recorded so far. Compare it before and after an
+    /// edit to learn whether the edit made a step ([`Document::apply_to_latest_step`]).
+    pub fn steps_recorded(&self) -> u64 {
+        self.steps_recorded
+    }
+
+    /// Writes a mixer setting (`SetChannel`, `SetChain`, `SetSound`) into the latest undo step,
+    /// when that is the `step`-th one recorded ([`Document::steps_recorded`] after it was
+    /// made): undo and redo then take it back together with the edit that made the step.
+    /// A mixer setting is otherwise not an undo step ([`Document::apply_untracked`]).
+    /// Returns `false`, and writes nothing, if a later step exists or the step is gone.
+    pub fn apply_to_latest_step(&mut self, step: u64, op: Op) -> Result<bool, Error> {
+        if !op.is_mixer() {
+            return Err(Error::InvalidScore(
+                "only mixer settings can be added to an undo step".into(),
+            ));
+        }
+        if self.steps_recorded != step || self.undo_steps.is_empty() {
+            return Ok(false);
+        }
+        self.last_created.clear();
+        let (_, undo) = self.perform_and_refresh(Action::Op(op))?;
+        // The step is taken back in order, newest change first.
+        if let Some(latest) = self.undo_steps.last_mut() {
+            latest.insert(0, undo);
+        }
+        Ok(true)
     }
 
     /// Writes a mixer setting (`SetChannel`, `SetChain`, `SetSound`) that is not an undo step:

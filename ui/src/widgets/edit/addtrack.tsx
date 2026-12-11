@@ -275,7 +275,8 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
   }
 
   /** Gives the track the chosen instrument (#523): the notes, staves and strings are one
-   *  edit, one undo step; then its sound and amp follow the instrument. */
+   *  edit; then its sound and amp follow the instrument. All of it is one undo step: while the
+   *  mixer is joined, the sound and the amp go into the step the edit makes. */
   async function changeInstrument(target: ChangeTarget): Promise<void> {
     const item = current();
     if (!item || busy()) return;
@@ -290,7 +291,13 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
       // The short name follows a name that was only its start.
       if (target.shortName === Array.from(was).slice(0, 4).join("")) track.shortName = Array.from(named).slice(0, 4).join("");
     }
-    if (!(await edit({ track }))) return;
+    // Without the join (the song is gone, say) the sound and amp still change; undo then
+    // leaves them as they are.
+    await app.transport.joinMixer(true).catch(() => undefined);
+    if (!(await edit({ track }))) {
+      await app.transport.joinMixer(false).catch(() => undefined);
+      return;
+    }
     try {
       await app.inserts.refresh();
       const now = (await app.transport.sounds()).tracks[target.index];
@@ -310,6 +317,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     } catch (error) {
       app.actions.showMessage(m.changeInstrumentFailed({ message: error instanceof Error ? error.message : String(error) }));
     }
+    await app.transport.joinMixer(false).catch(() => undefined);
     props.close();
     app.actions.focusScore();
   }

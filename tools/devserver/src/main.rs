@@ -383,6 +383,7 @@ const ROUTES: &[(&str, &str, &str)] = &[
     ("GET", "/api/sounds/presets", "soundfont_presets"),
     ("POST", "/api/sounds/editor", "sound_editor"),
     ("POST", "/api/sounds/restore", "restore_sounds"),
+    ("POST", "/api/mixer/join", "join_mixer"),
     ("GET", "/api/downloads", "downloads_state"),
     ("POST", "/api/downloads/start", "download_start"),
     ("POST", "/api/downloads/cancel", "download_cancel"),

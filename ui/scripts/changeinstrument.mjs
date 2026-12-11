@@ -5,7 +5,8 @@
 // and the search's command open the Add Track dialog in its change mode. Changes the demo
 // song's guitar track to a piano, a bass and a violin and back to a guitar, checks the dialog
 // (it starts on the track's own instrument and name), the track's staves, tuning and program,
-// that its notes stay, its sound and amp, and that one Undo takes a change back. Also: a track
+// that its notes stay, its sound and amp, and that one Undo takes a change back, with the sound
+// and the amp, and one Redo does it again. Also: a track
 // that has a name of its own keeps it, a drum track with notes can't become a piano, and an
 // instrument plugin isn't touched (not tried here: it needs a plugin). Needs `tools/devserver`
 // with the demo song and a SoundFont (`--soundfont`); without it it says so and skips. Start a
@@ -97,6 +98,11 @@ const undo = async () => {
   await page.keyboard.press("Control+z");
   await settle();
 };
+const redo = async () => {
+  await focusScore();
+  await page.keyboard.press("Control+Shift+z");
+  await settle();
+};
 
 const start = await tracks();
 const guitar = start[0];
@@ -104,6 +110,7 @@ check(guitar.kind === 0 && guitar.staves === 1, "the demo's first track is a gui
 const notes = await noteCount(0);
 check(notes > 0, `it has notes (${notes})`);
 const before = JSON.stringify(await inspect(0));
+const soundBefore = await engine(0);
 
 // ---- The dialog starts on the track's own instrument -----------------------------------------
 
@@ -126,25 +133,36 @@ await finish();
 let now = await tracks();
 check(now[0].kind === 2 && now[0].program === 0 && now[0].staves === 2, "the track is a piano on a grand staff", now[0]);
 check(now.length === start.length, "no track was added");
-check((await noteCount(0)) === notes, "all its notes are still there", await noteCount(0));
+check((await poll(async () => (await noteCount(0)) === notes, { timeout: 5000 })) !== null, "all its notes are still there", await noteCount(0));
 let inspected = await inspect(0);
 check(inspected.instrument.kind === "pitched" && inspected.staves.every((s) => s.tuning.length === 0), "no strings any more");
 check(inspected.name === guitar.name, "a name of its own stays", inspected.name);
 let sound = await engine(0);
 check(sound.choice === "soundfont" && sound.plays === "soundfont" && sound.inserts.length === 0, "it plays the SoundFont, and the guitar's amp is gone", sound);
 
-// One undo takes the whole change back.
+// One undo takes the whole change back, the sound and the amp with it (#523).
 await undo();
 now = await tracks();
 check(now[0].kind === 0 && now[0].staves === 1, "Undo: a guitar on one staff again", now[0]);
 check(JSON.stringify(await inspect(0)) === before, "and the track is as it was");
 check((await poll(async () => (await noteCount(0)) === notes, { timeout: 5000 })) !== null, "with its notes", await noteCount(0));
+check(JSON.stringify(await engine(0)) === JSON.stringify(soundBefore), "and its sound and its amp are back", [await engine(0), soundBefore]);
+check(soundBefore.inserts.length > 0, "(the guitar had an amp to bring back)", soundBefore);
+// One redo does it all again.
+await redo();
+now = await tracks();
+check(now[0].kind === 2 && now[0].staves === 2, "Redo: the piano again", now[0]);
+sound = await engine(0);
+check(sound.choice === "soundfont" && sound.inserts.length === 0, "without the amp, on the SoundFont", sound);
+await undo();
+check(JSON.stringify(await engine(0)) === JSON.stringify(soundBefore), "a second Undo brings the sound and the amp back again");
 
 // ---- A guitar becomes a bass: strings, octaves and the amp ----------------------------------
 
 await open();
 await find("finger", "Finger bassBass");
-check((await page.locator("#add-track-amp").inputValue()) === "bass", "a bass's amp picker starts on Bass");
+// The guitar has its amp back (Undo): it stays, so there is nothing to pick.
+check((await page.locator("#add-track-amp").count()) === 0, "a track that has an amp keeps it, so no amp picker");
 await finish();
 now = await tracks();
 inspected = await inspect(0);

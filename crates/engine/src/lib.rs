@@ -156,6 +156,10 @@ pub struct Engine {
     /// An edit (an undo or redo of an amp's settings) changed the mixer since the last
     /// [`Engine::take_mixer_changed`]: the host hands it to the player.
     mixer_changed: bool,
+    /// While set ([`Engine::join_mixer_to_next_step`]): the number of undo steps recorded when
+    /// it was set. The sound and amp the player writes into the song then go into the one
+    /// step made after that, so undo takes them back with the edit.
+    join_after: Option<u64>,
     /// Where the journal is fed (the autosave); none without one.
     journal: Option<Box<dyn FnMut(JournalEvent) + Send>>,
     /// The blobs the mixer names (plugin states), by hash.

@@ -352,16 +352,34 @@ impl App {
         let _ = self.with_song(|song| song.take_player_changes(&changed));
     }
 
-    /// An undo or redo changed the song's mixer (an amp's settings, #382): the player's amps
-    /// take the song's settings.
+    /// An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp of
+    /// a track whose instrument changed, #523): the player takes the song's sounds and amps.
     fn sync_amps(&self) {
-        let score = self.with_engine(|engine| {
-            engine
-                .take_mixer_changed()
-                .then(|| engine.document().score().clone())
+        let changed = self.with_song(|song| {
+            let engine = &mut song.engine;
+            engine.take_mixer_changed().then(|| {
+                let blobs: Vec<_> = engine
+                    .document()
+                    .score()
+                    .mixer
+                    .sounds
+                    .iter()
+                    .filter_map(|(_, s)| s.state)
+                    .filter_map(|hash| engine.blob(&hash).map(|b| (hash, b.as_ref().clone())))
+                    .collect();
+                (engine.document().score().clone(), blobs)
+            })
         });
-        if let Ok(Some(score)) = score {
-            lock(&self.player).sync_amps(&score);
+        if let Ok(Some((score, blobs))) = changed {
+            let blob = |hash: &model::BlobHash| {
+                blobs
+                    .iter()
+                    .find(|(h, _)| h == hash)
+                    .map(|(_, b)| b.clone())
+            };
+            let mut player = lock(&self.player);
+            player.sync_sounds(&score, &blob);
+            player.sync_amps(&score);
         }
         self.sync_song();
     }

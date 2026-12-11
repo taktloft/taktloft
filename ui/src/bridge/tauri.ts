@@ -257,6 +257,9 @@ export class TauriTransport implements Transport {
   async restoreSounds(): Promise<SoundState> {
     return JSON.parse((await this.tauri.core.invoke("restore_sounds")) as string) as SoundState;
   }
+  async joinMixer(on: boolean): Promise<void> {
+    await this.tauri.core.invoke("join_mixer", { on });
+  }
   private async downloadCommand(command: string, args?: Record<string, unknown>): Promise<DownloadState> {
     return JSON.parse((await this.tauri.core.invoke(command, args)) as string) as DownloadState;
   }

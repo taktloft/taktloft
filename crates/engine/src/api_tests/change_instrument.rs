@@ -381,3 +381,149 @@ fn the_bank_goes_with_the_new_instrument_and_names_stay_the_uis_business() {
     assert_eq!(score(&engine).tracks[0].instrument.midi_bank, 0);
     assert!(change(&mut engine, 0, "not-an-instrument").is_err());
 }
+
+/// The track's sound and amp, as the player writes them into the song.
+fn mixer_of(track: model::Id, sound: Option<&str>, amp: bool) -> model::Mixer {
+    let chain = if amp {
+        vec![model::InsertSpec {
+            plugin_key: "builtin:amp".into(),
+            name: "Taktloft Amp".into(),
+            bypass: false,
+            state: None,
+            amp: Some(model::AmpSpec {
+                preset: "clean".into(),
+                gain: 3.0,
+                volume_db: 0.0,
+                bass: 5.0,
+                middle: 5.0,
+                treble: 5.0,
+            }),
+        }]
+    } else {
+        Vec::new()
+    };
+    model::Mixer {
+        chains: vec![(Some(track), chain)],
+        sounds: sound
+            .map(|kind| {
+                (
+                    track,
+                    model::SoundSpec {
+                        kind: kind.into(),
+                        plugin_key: String::new(),
+                        name: String::new(),
+                        state: None,
+                    },
+                )
+            })
+            .into_iter()
+            .collect(),
+        ..model::Mixer::default()
+    }
+}
+
+/// With the mixer joined, the sound and the amp the player writes after the change go into
+/// its undo step: one undo takes back the instrument, the sound and the amp; one redo brings
+/// them back (#523).
+#[test]
+fn the_sound_and_the_amp_are_part_of_the_undo_step() {
+    let mut engine = Engine::demo();
+    let track = engine.document().score().tracks[0].id;
+    // The guitar plays the DI through the amp.
+    engine
+        .set_song_state(&mixer_of(track, Some("guitar"), true), Vec::new(), false)
+        .unwrap();
+    let before = engine.document().score().clone();
+    engine.join_mixer_to_next_step(true);
+    change(&mut engine, 0, "acoustic-grand-piano").unwrap();
+    // The player: the piano plays the SoundFont and has no amp.
+    engine
+        .set_song_state(
+            &mixer_of(track, Some("soundfont"), false),
+            Vec::new(),
+            false,
+        )
+        .unwrap();
+    engine.join_mixer_to_next_step(false);
+    let after = engine.document().score().clone();
+    assert!(after.mixer.chain(Some(track)).is_empty());
+    assert_eq!(after.mixer.sound(track).unwrap().kind, "soundfont");
+
+    undo(&mut engine);
+    assert!(
+        engine.take_mixer_changed(),
+        "the host hands it to the player"
+    );
+    let undone = engine.document().score();
+    assert_eq!(undone.mixer, before.mixer);
+    assert_eq!(undone.tracks[0].instrument, before.tracks[0].instrument);
+    assert_eq!(undone.mixer.chain(Some(track)).len(), 1);
+    assert_eq!(undone.mixer.sound(track).unwrap().kind, "guitar");
+
+    redo(&mut engine);
+    assert!(engine.take_mixer_changed());
+    assert_eq!(engine.document().score().mixer, after.mixer);
+    assert_eq!(
+        engine.document().score().tracks[0].instrument,
+        after.tracks[0].instrument
+    );
+}
+
+/// Without the join, the sound and the amp stay out of the step, as before: undo takes back
+/// the instrument and leaves the mixer.
+#[test]
+fn without_the_join_undo_leaves_the_mixer() {
+    let mut engine = Engine::demo();
+    let track = engine.document().score().tracks[0].id;
+    engine
+        .set_song_state(&mixer_of(track, Some("guitar"), true), Vec::new(), false)
+        .unwrap();
+    change(&mut engine, 0, "acoustic-grand-piano").unwrap();
+    engine
+        .set_song_state(
+            &mixer_of(track, Some("soundfont"), false),
+            Vec::new(),
+            false,
+        )
+        .unwrap();
+    undo(&mut engine);
+    assert_eq!(
+        engine.document().score().mixer.sound(track).unwrap().kind,
+        "soundfont"
+    );
+}
+
+/// When another edit follows the one the join is for, the mixer is written outside any
+/// step: the step it would join is no longer the latest.
+#[test]
+fn the_mixer_joins_only_the_step_right_after() {
+    let mut engine = Engine::demo();
+    let track = engine.document().score().tracks[0].id;
+    engine
+        .set_song_state(&mixer_of(track, Some("guitar"), true), Vec::new(), false)
+        .unwrap();
+    engine.join_mixer_to_next_step(true);
+    change(&mut engine, 0, "acoustic-grand-piano").unwrap();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target,
+        json!({"track": {"track": track.to_string(), "name": "Keys"}}),
+    )
+    .unwrap();
+    engine
+        .set_song_state(
+            &mixer_of(track, Some("soundfont"), false),
+            Vec::new(),
+            false,
+        )
+        .unwrap();
+    engine.join_mixer_to_next_step(false);
+    undo(&mut engine);
+    assert_eq!(
+        engine.document().score().mixer.sound(track).unwrap().kind,
+        "soundfont",
+        "the sound was written outside any step"
+    );
+    assert_ne!(engine.document().score().tracks[0].name, "Keys");
+}

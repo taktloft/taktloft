@@ -13,7 +13,7 @@ description: Changes in each version of Taktloft.
   become a piano, a guitar a bass, a piano a violin. The notes stay: they keep their pitch,
   get strings and frets or lose them, and move by octaves where the new instrument can't reach
   them. The staves, clefs, strings, sound and amp follow the instrument; one undo takes the
-  instrument, notes and staves back ([Change the instrument of a
+  instrument, notes, staves, sound and amp back ([Change the instrument of a
   track](/how-to/add-a-track/#change-the-instrument-of-a-track)).
 
 - The Edit panel's tabs (**Note**, **Bar**, **Track**, **Song**) stay at the top of the panel

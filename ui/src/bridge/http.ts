@@ -330,6 +330,10 @@ export class HttpTransport implements Transport {
   async restoreSounds(): Promise<SoundState> {
     return this.soundRequest("api/sounds/restore");
   }
+  async joinMixer(on: boolean): Promise<void> {
+    const response = await fetch(`api/mixer/join?on=${on ? 1 : 0}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+  }
   async downloads(): Promise<DownloadState> {
     const response = await fetch("api/downloads");
     if (!response.ok) throw new Error(await response.text());

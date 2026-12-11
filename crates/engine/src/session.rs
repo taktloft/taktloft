@@ -171,7 +171,14 @@ impl Engine {
             return Ok(false);
         }
         for op in ops {
-            self.document.apply_untracked(op)?;
+            let step = self.join_after.map(|after| after + 1);
+            let joined = match step {
+                Some(step) => self.document.apply_to_latest_step(step, op.clone())?,
+                None => false,
+            };
+            if !joined {
+                self.document.apply_untracked(op)?;
+            }
         }
         self.document.take_changes();
         if quiet {
@@ -180,6 +187,16 @@ impl Engine {
             self.changed();
         }
         Ok(true)
+    }
+
+    /// Starts (`true`) or ends (`false`) joining the song's mixer settings to the next undo
+    /// step: while it is on, what [`Engine::set_song_state`] writes (the track's sound, the
+    /// amp insert) goes into the undo step the next edit makes, so one undo takes both back
+    /// (#523). If that edit makes no step, or another follows it, the settings are written
+    /// without one, as always. The host turns it on, makes the edit, lets the player change
+    /// the sound and amp, and turns it off.
+    pub fn join_mixer_to_next_step(&mut self, on: bool) {
+        self.join_after = on.then(|| self.document.steps_recorded());
     }
 
     /// Whether an edit (an undo or a redo) changed the mixer since the last call: the host
