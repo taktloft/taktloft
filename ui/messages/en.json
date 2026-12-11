@@ -836,6 +836,8 @@
   "overviewHideTrack": "Hide this track in the score",
   "overviewShowTrack": "Show this track in the score",
   "overviewVolumeReset": "double-click: 0 dB",
+  "overviewResizeHead": "Resize the track column",
+  "overviewResizeHeadTooltip": "Drag to change the width of the track column (double-click: default width)",
   "overviewLoading": "Reading the song…",
   "overviewSections": "Sections",
   "overviewTrackBars": "{track}: plays in {count} of {bars} bars",

@@ -9,7 +9,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
    with a line in the accent; the cursor's bar outlined, a playhead line with a marker. */
 
 .overview {
-  --head: 268px;
+  /* The width of the head column: set by the panel (the user drags it, #529). */
+  --head: 380px;
   --row: 34px;
   height: 100%;
   overflow: auto;
@@ -60,7 +61,43 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 
 .ov-corner {
+  /* Above the other heads: the resize handle reaches over their edge. */
+  z-index: 3;
   box-shadow: none;
+}
+
+/* The handle at the head column's right edge, as tall as the rows: a thin line in the accent
+   while hovered, dragged or focused. 3 px reach into the head, 4 px into the grid. */
+.ov-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 7px;
+  height: calc(40px + var(--tracks, 0) * var(--row));
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 3;
+}
+
+.ov-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  background: transparent;
+  transition: background-color 0.12s;
+}
+
+.ov-resize:hover::after,
+.ov-resize:active::after,
+.ov-resize:focus-visible::after {
+  background: var(--primary);
+}
+
+.ov-resize:focus-visible {
+  outline: none;
 }
 
 .ov-track .ov-head {
@@ -76,7 +113,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  flex: 1;
+  flex: 2 1 0;
   min-width: 0;
   height: 28px;
   padding: 0 4px;
@@ -135,8 +172,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /* The volume: a thin track filled in the accent up to the level, a round thumb. */
 .ov-volume {
-  flex: none;
-  width: 84px;
+  /* Grows with the head column, but not without end. */
+  flex: 1 1 84px;
+  min-width: 48px;
+  max-width: 160px;
   height: 16px;
   margin: 0;
   background: transparent;
@@ -185,6 +224,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
   outline: 2px solid var(--primary-text);
   outline-offset: 2px;
   border-radius: 4px;
+}
+
+/* The pan knob: the mixer's knob, small, to the right of the volume. */
+.ov-head .knob {
+  flex: none;
+  width: 26px;
+  height: 26px;
 }
 
 /* The level meter: green, amber, red from the bottom, lit up to the level. */

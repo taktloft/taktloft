@@ -690,6 +690,8 @@
   "overviewHideTrack": "Diese Spur in den Noten ausblenden",
   "overviewShowTrack": "Diese Spur in den Noten zeigen",
   "overviewVolumeReset": "Doppelklick: 0 dB",
+  "overviewResizeHead": "Breite der Spurspalte ändern",
+  "overviewResizeHeadTooltip": "Ziehen, um die Spurspalte breiter oder schmaler zu machen (Doppelklick: Standardbreite)",
   "overviewLoading": "Song wird gelesen …",
   "overviewSections": "Abschnitte",
   "overviewTrackBars": "{track}: spielt in {count} von {bars} Takten",

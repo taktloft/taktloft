@@ -62,8 +62,15 @@ The eye at the left of each row shows or hides the track in the score, like the 
 the Edit panel. At least one track stays visible. Hidden tracks are dimmed in the overview.
 
 Each row also has a small mixer: **M** (mute), **S** (solo), a volume slider (a double-click
-sets it to 0 dB) and, while the song plays, a level meter (green, amber at loud levels, red near
-clipping). They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
+sets it to 0 dB), a pan knob (drag it up or down, or use the arrow keys; a double-click centres
+it) and, while the song plays, a level meter (green, amber at loud levels, red near clipping).
+They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
+
+The column left of the grid, with the track names and these controls, is wide enough to read
+a track's name. To give it more room or less, drag its right edge (the pointer turns into a
+double arrow); a double-click on the edge brings back the standard width. With the keyboard,
+<kbd>Tab</kbd> to the edge and press <kbd>←</kbd> or <kbd>→</kbd> (with <kbd>Shift</kbd> in
+smaller steps). Taktloft remembers the width for every song.
 
 ## Show and hide
 
