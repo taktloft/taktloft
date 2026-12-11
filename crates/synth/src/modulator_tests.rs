@@ -120,7 +120,7 @@ fn sound_font(
     for (sample_name, end) in [("sine", FRAMES as u32), ("EOS", 0)] {
         shdr.extend(name(sample_name));
         for field in [0, end, 0, end, 44100] {
-            shdr.extend(u32::from(field).to_le_bytes());
+            shdr.extend(field.to_le_bytes());
         }
         // Original pitch A4 (the sine has 441 Hz), no correction, mono.
         shdr.extend([69, 0, 0, 0, 1, 0]);
