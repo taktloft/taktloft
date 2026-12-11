@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! The high-level architecture diagram of the handbook's developers page (#456): an SVG of
-//! the crate layers and the UI's folder layers, drawn from the same declarations as the
+//! The high-level architecture diagram of the handbook's developers page (#456, #499): an SVG
+//! of the crate layers and the UI's folder layers, drawn from the same declarations as the
 //! architecture map (`architecture::bands`), so it can't drift from the code.
 //!
-//! Each layer is a band: its name, the layers it may use (as tags in those layers' colours)
-//! and what is in it. Layers stand highest first. The card has its own light background, so
-//! it reads the same in the handbook's light and dark themes.
+//! Each layer is a floor of its own, highest first, with a gap between floors and what is in
+//! it as chips. An arrow points from a floor to every floor it may use: to the next floor
+//! straight down through the gap, to floors further down along a lane beside the stack (one
+//! lane per floor, so no arrow crosses another floor). No arrow means not allowed. The card
+//! has its own light background, so it reads the same in the handbook's light and dark themes.
 
 use std::fmt::Write as _;
 
@@ -17,20 +19,32 @@ use crate::architecture::Band;
 pub const PATH: &str = "handbook/src/content/docs/developers/architecture.svg";
 
 const MARGIN: usize = 16;
+/// Between the two panels.
 const GAP: usize = 24;
+/// Between two floors: room for the arrow.
+const FLOOR_GAP: usize = 30;
 const PAD: usize = 12;
-/// Estimated widths of one character at 12 px, in the proportional and the monospace font.
-const SANS: usize = 7;
+/// The column of a floor's name.
+const LABEL_W: usize = 118;
+/// Estimated width of one character at 12 px in the monospace font.
 const MONO: usize = 8;
 const CHIP_H: usize = 20;
 const ROW_GAP: usize = 6;
+/// Distance between two lanes, and between two arrows ending on one floor.
+const LANE: usize = 8;
+
+const INK: &str = "#1b1f2a";
+const MUTED: &str = "#5b6270";
+const FLOOR: &str = "#f1f3f2";
+/// The lowest floor, which uses nothing: the ground everything stands on.
+const GROUND: &str = "#b8f5d0";
 
 /// The SVG text for the crate layers and the UI layers.
 pub fn svg(crates: &[Band], ui: &[Band]) -> String {
-    let (crates_svg, crates_h) = panel("Crates", "crates/, tools/, apps/", crates, MARGIN, 640);
-    let (ui_svg, ui_h) = panel("UI", "ui/src", ui, MARGIN + 640 + GAP, 440);
-    let width = MARGIN * 2 + 640 + GAP + 440;
-    let height = MARGIN * 2 + 20 + crates_h.max(ui_h);
+    let left = panel("Crates", "crates/, tools/, apps/", crates, MARGIN, 540);
+    let right = panel("UI", "ui/src", ui, MARGIN + left.width + GAP, 360);
+    let width = MARGIN * 2 + left.width + GAP + right.width;
+    let height = MARGIN * 2 + 20 + left.height.max(right.height);
     let mut out = String::new();
     let _ = write!(
         out,
@@ -41,145 +55,207 @@ pub fn svg(crates: &[Band], ui: &[Band]) -> String {
          height=\"{height}\" role=\"img\" aria-labelledby=\"title desc\" \
          font-family=\"system-ui, -apple-system, 'Segoe UI', sans-serif\" font-size=\"12\">\n\
          <title id=\"title\">Taktloft architecture: crate layers and UI layers</title>\n\
-         <desc id=\"desc\">Each layer lists the layers it may use and the crates or UI folders in it; \
-         the highest layer comes first.</desc>\n\
+         <desc id=\"desc\">Layers as floors, the highest first, each with the crates or UI folders in it. \
+         An arrow points from a floor to a floor it may use; without an arrow it may not. \
+         A floor marked \"and every floor below\" may use all floors beneath it.</desc>\n\
+         <defs><marker id=\"use\" viewBox=\"0 0 8 8\" refX=\"7\" refY=\"4\" markerWidth=\"7\" markerHeight=\"7\" \
+         orient=\"auto\"><path d=\"M0,0 L8,4 L0,8 z\" fill=\"{INK}\"/></marker></defs>\n\
          <rect width=\"{width}\" height=\"{height}\" rx=\"10\" fill=\"#ffffff\" stroke=\"#c9ced8\"/>\n\
-         <text x=\"{MARGIN}\" y=\"{}\" font-size=\"11\" fill=\"#5b6270\">Highest layer first. A layer may use \
-         only the layers named in its row.</text>\n",
+         <text x=\"{MARGIN}\" y=\"{}\" font-size=\"11\" fill=\"{MUTED}\">Highest floor first. An arrow points to a floor \
+         that may be used; where there is no arrow, it may not.</text>\n",
         MARGIN + 12
     );
-    out.push_str(&crates_svg);
-    out.push_str(&ui_svg);
+    out.push_str(&left.svg);
+    out.push_str(&right.svg);
     out.push_str("</svg>\n");
     out
 }
 
-/// One panel's SVG at `x` and its height.
-fn panel(title: &str, folders: &str, bands: &[Band], x: usize, width: usize) -> (String, usize) {
+/// A drawn panel: its SVG, and its size.
+struct Panel {
+    svg: String,
+    width: usize,
+    height: usize,
+}
+
+/// Where the chips of a floor go: (row, x offset, width) for each, wrapped inside `avail`; and
+/// the number of rows.
+fn place_chips(members: &[String], avail: usize) -> (Vec<(usize, usize, usize)>, usize) {
+    let mut placed = Vec::new();
+    let (mut row, mut cursor) = (0, 0);
+    for member in members {
+        let w = member.len() * MONO + 12;
+        if cursor + w > avail && cursor > 0 {
+            row += 1;
+            cursor = 0;
+        }
+        placed.push((row, cursor, w));
+        cursor += w + 6;
+    }
+    (placed, if members.is_empty() { 1 } else { row + 1 })
+}
+
+/// One panel at `x`: the floors of `bands` (highest first) in a column `floor_w` wide, with the
+/// arrows for what each may use.
+fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -> Panel {
     let top = MARGIN + 28;
+    let index = |name: &str| bands.iter().position(|b| b.name == name);
+    // What each floor may use that lies below it: (from, to) as indices. Anything else (itself,
+    // a floor above, an unknown name) isn't an arrow.
+    let mut edges: Vec<(usize, usize)> = Vec::new();
+    for (from, band) in bands.iter().enumerate() {
+        for used in &band.uses {
+            if let Some(to) = index(used).filter(|to| *to > from) {
+                edges.push((from, to));
+            }
+        }
+    }
+    edges.sort_unstable();
+    edges.dedup();
+    let next_floor = |from: usize, to: usize| to == from + 1;
+    // A floor that may use every floor below it, with at least one floor between: one arrow in
+    // the gap says so, labelled, instead of an arrow to each floor.
+    let all_below: Vec<bool> = (0..bands.len())
+        .map(|f| f + 2 < bands.len() && (f + 1..bands.len()).all(|t| edges.contains(&(f, t))))
+        .collect();
+    // The arrows to floors further down run in lanes beside the stack: one lane per floor, the
+    // highest floor outermost.
+    let in_lane = |from: usize, to: usize| !next_floor(from, to) && !all_below[from];
+    let lane_floors: Vec<usize> = (0..bands.len())
+        .filter(|f| {
+            edges
+                .iter()
+                .any(|&(from, to)| from == *f && in_lane(from, to))
+        })
+        .collect();
+    let gutter = if lane_floors.is_empty() {
+        0
+    } else {
+        16 + lane_floors.len() * LANE
+    };
+    // The arrows ending on a floor from a lane take one slot each, down its right edge.
+    let slot_of = |from: usize, to: usize| {
+        edges
+            .iter()
+            .filter(|&&(f, t)| t == to && in_lane(f, t) && f < from)
+            .count()
+    };
+    let arrivals = |floor: usize| {
+        edges
+            .iter()
+            .filter(|&&(f, t)| t == floor && in_lane(f, t))
+            .count()
+    };
+
+    // Floors: heights first, so the arrows know where to go.
+    let avail = floor_w - LABEL_W - PAD;
+    let mut floors: Vec<(usize, usize)> = Vec::new(); // (y, height)
+    let mut y = top + 20;
+    for (i, band) in bands.iter().enumerate() {
+        let (_, rows) = place_chips(&band.members, avail);
+        let content = PAD * 2 + rows * CHIP_H + (rows - 1) * ROW_GAP;
+        let lane_out = lane_floors.contains(&i);
+        let arrows = 12 + arrivals(i) * LANE + if lane_out { 22 } else { 8 };
+        let height = content.max(arrows);
+        floors.push((y, height));
+        y += height + FLOOR_GAP;
+    }
+    let bottom = y.saturating_sub(FLOOR_GAP);
+
     let mut out = String::new();
     let _ = writeln!(
         out,
-        "<text x=\"{x}\" y=\"{}\" font-size=\"15\" font-weight=\"700\" fill=\"#1b1f2a\">{} \
-         <tspan font-size=\"11\" font-weight=\"400\" fill=\"#5b6270\">{}</tspan></text>",
+        "<text x=\"{x}\" y=\"{}\" font-size=\"15\" font-weight=\"700\" fill=\"{INK}\">{} \
+         <tspan font-size=\"11\" font-weight=\"400\" fill=\"{MUTED}\">{}</tspan></text>",
         top + 10,
         escape(title),
         escape(folders)
     );
-    let mut y = top + 20;
     for (i, band) in bands.iter().enumerate() {
-        let (fragment, height) = band_svg(band, bands, i, x, y, width);
-        out.push_str(&fragment);
-        y += height + 8;
-    }
-    (out, y - top)
-}
-
-/// A band at (`x`, `y`) and its height.
-fn band_svg(
-    band: &Band,
-    bands: &[Band],
-    index: usize,
-    x: usize,
-    y: usize,
-    width: usize,
-) -> (String, usize) {
-    let inner = width - PAD * 2;
-    let mut body = String::new();
-    let _ = writeln!(
-        body,
-        "<text x=\"{}\" y=\"{}\" font-size=\"13\" font-weight=\"700\" fill=\"#1b1f2a\">{}</text>",
-        x + PAD,
-        y + 22,
-        escape(&band.name)
-    );
-    // What it may use: tags in the used layers' colours.
-    let mut row_y = y + 34;
-    let label = if band.uses.is_empty() {
-        "may use nothing"
-    } else {
-        "may use"
-    };
-    let mut cursor = label.len() * SANS + 8;
-    let _ = writeln!(
-        body,
-        "<text x=\"{}\" y=\"{}\" font-size=\"11\" fill=\"#5b6270\">{label}</text>",
-        x + PAD,
-        row_y + 14
-    );
-    for used in &band.uses {
-        let w = used.len() * SANS + 14;
-        if cursor + w > inner {
-            cursor = 0;
-            row_y += CHIP_H + ROW_GAP - 2;
-        }
-        let colour = bands
-            .iter()
-            .position(|b| &b.name == used)
-            .map_or_else(Palette::grey, |i| Palette::of(i, bands.len()));
+        let (fy, height) = floors[i];
+        let ground = band.uses.is_empty() && i + 1 == bands.len();
         let _ = writeln!(
-            body,
-            "<rect x=\"{}\" y=\"{row_y}\" width=\"{w}\" height=\"18\" rx=\"9\" fill=\"{}\" stroke=\"{}\"/>\n\
-             <text x=\"{}\" y=\"{}\" fill=\"#1b1f2a\">{}</text>",
-            x + PAD + cursor,
-            colour.tint,
-            colour.line,
-            x + PAD + cursor + 7,
-            row_y + 13,
-            escape(used)
+            out,
+            "<rect x=\"{x}\" y=\"{fy}\" width=\"{floor_w}\" height=\"{height}\" rx=\"4\" fill=\"{}\" \
+             stroke=\"{INK}\" stroke-width=\"1.5\"/>\n\
+             <text x=\"{}\" y=\"{}\" font-size=\"13\" font-weight=\"700\" fill=\"{INK}\">{}</text>",
+            if ground { GROUND } else { FLOOR },
+            x + PAD,
+            fy + PAD + 14,
+            escape(&band.name)
         );
-        cursor += w + 6;
-    }
-    // What is in it: chips.
-    row_y += 18 + ROW_GAP + 2;
-    cursor = 0;
-    for member in &band.members {
-        let w = member.len() * MONO + 12;
-        if cursor + w > inner && cursor > 0 {
-            cursor = 0;
-            row_y += CHIP_H + ROW_GAP;
+        let (placed, _) = place_chips(&band.members, avail);
+        for (member, (row, dx, w)) in band.members.iter().zip(placed) {
+            let cy = fy + PAD + row * (CHIP_H + ROW_GAP);
+            let cx = x + LABEL_W + dx;
+            let _ = writeln!(
+                out,
+                "<rect x=\"{cx}\" y=\"{cy}\" width=\"{w}\" height=\"{CHIP_H}\" rx=\"3\" fill=\"#ffffff\" stroke=\"{INK}\"/>\n\
+                 <text x=\"{}\" y=\"{}\" font-family=\"ui-monospace, Consolas, monospace\" fill=\"{INK}\">{}</text>",
+                cx + 6,
+                cy + 14,
+                escape(member)
+            );
         }
+    }
+
+    // Arrows to the next floor: straight down through the gap.
+    let ax = x + PAD + 16;
+    for &(from, to) in edges.iter().filter(|&&(f, t)| next_floor(f, t)) {
+        let (y1, h1) = floors[from];
+        let y2 = floors[to].0;
+        let what = if all_below[from] {
+            "every floor below".to_string()
+        } else {
+            escape(&bands[to].name)
+        };
         let _ = writeln!(
-            body,
-            "<rect x=\"{}\" y=\"{row_y}\" width=\"{w}\" height=\"{CHIP_H}\" rx=\"4\" fill=\"#ffffff\" stroke=\"#aeb5c2\"/>\n\
-             <text x=\"{}\" y=\"{}\" font-family=\"ui-monospace, Consolas, monospace\" fill=\"#1b1f2a\">{}</text>",
-            x + PAD + cursor,
-            x + PAD + cursor + 6,
-            row_y + 14,
-            escape(member)
+            out,
+            "<path d=\"M{ax},{} V{}\" stroke=\"{INK}\" stroke-width=\"2\" fill=\"none\" marker-end=\"url(#use)\">\
+             <title>{} may use {what}</title></path>",
+            y1 + h1,
+            y2,
+            escape(&bands[from].name)
         );
-        cursor += w + 6;
-    }
-    let height = row_y + CHIP_H + PAD - y;
-    let colour = Palette::of(index, bands.len());
-    let mut out = format!(
-        "<rect x=\"{x}\" y=\"{y}\" width=\"{width}\" height=\"{height}\" rx=\"8\" fill=\"{}\" stroke=\"{}\"/>\n",
-        colour.tint, colour.line
-    );
-    out.push_str(&body);
-    (out, height)
-}
-
-struct Palette {
-    tint: String,
-    line: String,
-}
-
-impl Palette {
-    fn grey() -> Palette {
-        Palette {
-            tint: "#eceef2".to_string(),
-            line: "#aeb5c2".to_string(),
+        if all_below[from] {
+            let _ = writeln!(
+                out,
+                "<text x=\"{}\" y=\"{}\" font-size=\"11\" font-style=\"italic\" fill=\"{MUTED}\">and every floor below</text>",
+                ax + 14,
+                y1 + h1 + FLOOR_GAP / 2 + 4
+            );
         }
     }
-
-    /// The colour of band `index` of `count`: hues spread round the wheel, light tints.
-    fn of(index: usize, count: usize) -> Palette {
-        let hue = 210 + index * 360 / count.max(1);
-        Palette {
-            tint: format!("hsl({}, 70%, 93%)", hue % 360),
-            line: format!("hsl({}, 40%, 60%)", hue % 360),
+    // Arrows to floors further down: out of the floor's right edge, down its lane, and into the
+    // right edge of each floor it may use.
+    let right = x + floor_w;
+    for (lane, &from) in lane_floors.iter().enumerate() {
+        let lx = right + 8 + (lane_floors.len() - 1 - lane) * LANE;
+        let (fy, fh) = floors[from];
+        let start = fy + fh - 12;
+        let mut last = start;
+        let mut ticks = String::new();
+        for &(_, to) in edges.iter().filter(|&&(f, t)| f == from && in_lane(f, t)) {
+            let ty = floors[to].0 + 12 + slot_of(from, to) * LANE;
+            last = last.max(ty);
+            let _ = write!(
+                ticks,
+                "<path d=\"M{lx},{ty} H{right}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\" \
+                 marker-end=\"url(#use)\"><title>{} may use {}</title></path>\n",
+                escape(&bands[from].name),
+                escape(&bands[to].name)
+            );
         }
+        let _ = write!(
+            out,
+            "<path d=\"M{right},{start} H{lx} V{last}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\"/>\n\
+             <circle cx=\"{right}\" cy=\"{start}\" r=\"2.5\" fill=\"{INK}\"/>\n{ticks}"
+        );
+    }
+    Panel {
+        svg: out,
+        width: floor_w + gutter,
+        height: bottom.saturating_sub(top),
     }
 }
 
@@ -203,7 +279,7 @@ mod tests {
     }
 
     #[test]
-    fn the_diagram_shows_every_layer_with_its_members_and_uses() {
+    fn the_diagram_shows_every_layer_with_its_members() {
         let crates = [
             band("core", &["engine", "player"], &["foundation"]),
             band("foundation", &["model"], &[]),
@@ -216,7 +292,6 @@ mod tests {
             ">engine</text>",
             ">player</text>",
             ">foundation</text>",
-            ">may use nothing</text>",
             ">mixer/</text>",
             ">a&amp;b.ts</text>",
             ">panels</text>",
@@ -225,6 +300,85 @@ mod tests {
         }
         assert!(text.trim_end().ends_with("</svg>"));
         assert_eq!(text, svg(&crates, &ui), "the output is deterministic");
+    }
+
+    fn arrows(text: &str) -> Vec<&str> {
+        text.split("<title>")
+            .skip(1)
+            .filter_map(|t| t.split("</title>").next())
+            .filter(|t| t.contains(" may use "))
+            .collect()
+    }
+
+    #[test]
+    fn an_arrow_runs_to_each_floor_a_floor_may_use_and_to_no_other() {
+        let bands = [
+            band("host", &["app"], &["core", "base"]),
+            band("core", &["engine"], &["base"]),
+            band("tool", &["gpstat"], &["nothing-of-ours"]),
+            band("base", &["model"], &[]),
+        ];
+        let text = svg(&bands, &[]);
+        let found = arrows(&text);
+        // host → core is the next floor, host → base and core → base skip floors; tool uses
+        // no floor, and an unknown name is no arrow.
+        assert_eq!(
+            found,
+            [
+                "host may use core",
+                "host may use base",
+                "core may use base"
+            ]
+        );
+    }
+
+    #[test]
+    fn a_floor_that_may_use_everything_below_gets_one_labelled_arrow() {
+        let bands = [
+            band("a", &["x"], &["b", "c"]),
+            band("b", &["y"], &["c"]),
+            band("c", &["z"], &[]),
+        ];
+        let text = svg(&bands, &[]);
+        assert_eq!(
+            arrows(&text),
+            ["a may use every floor below", "b may use c"]
+        );
+        assert!(text.contains("and every floor below"));
+    }
+
+    #[test]
+    fn a_floor_never_points_up_or_at_itself() {
+        let bands = [
+            band("high", &["a"], &["high", "low"]),
+            band("low", &["b"], &["high", "low"]),
+        ];
+        assert_eq!(arrows(&svg(&bands, &[])), ["high may use low"]);
+    }
+
+    #[test]
+    fn floors_are_apart_and_the_ground_has_its_own_colour() {
+        let bands = [band("top", &["a"], &["base"]), band("base", &["b"], &[])];
+        let text = svg(&bands, &[]);
+        let ys: Vec<usize> = text
+            .split("<rect x=\"16\" y=\"")
+            .skip(1)
+            .map(|r| r.split('"').next().unwrap().parse().unwrap())
+            .collect();
+        let heights: Vec<usize> = text
+            .split("<rect x=\"16\" y=\"")
+            .skip(1)
+            .map(|r| {
+                let at = r.find("height=\"").unwrap() + 8;
+                r[at..].split('"').next().unwrap().parse().unwrap()
+            })
+            .collect();
+        assert_eq!(ys.len(), 2);
+        assert!(
+            ys[1] >= ys[0] + heights[0] + FLOOR_GAP,
+            "{ys:?} {heights:?}"
+        );
+        assert!(text.contains(GROUND));
     }
 
     #[test]

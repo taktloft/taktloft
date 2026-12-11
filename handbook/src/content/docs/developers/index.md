@@ -14,11 +14,14 @@ Everything about how Taktloft is built lives next to its source code:
 
 ## Architecture
 
-![The crate layers and the UI's folder layers, highest first: each layer's name, the layers it
-may use and what is in it.](./architecture.svg)
+![The crate layers and the UI's folder layers as floors, highest first, each with what is in it.
+An arrow points from a floor to a floor it may use; where there is no arrow, it may not.](./architecture.svg)
 
 Taktloft's code is built in layers, and the build fails when a crate or a UI folder uses a layer
-it may not. The diagram is generated from those rules, so it is always current. The map with every
+it may not. In the diagram each layer is a floor, the highest first; an arrow points from a floor
+to a floor it may use, and where there is no arrow it may not. An arrow down the side skips the
+floors between; "and every floor below" means the floor may use all of them. The diagram is
+generated from those rules, so it is always current. The map with every
 crate, what it is for and what it uses is `docs/architecture.md`; the reasons are in
 `docs/adr/0009-architecture-rules.md`.
 
