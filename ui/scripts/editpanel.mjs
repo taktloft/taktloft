@@ -55,6 +55,29 @@ const shows = (label, state) =>
 check((await page.locator(".dv-tab", { hasText: "Edit" }).count()) === 1, "the Edit panel is docked");
 check((await page.locator('.edit-tabs [role="tab"]').count()) === 4, "with four tabs");
 check(!(await page.evaluate(() => window.taktloft.dock.api.getPanel("palette"))), "and no edit palette beside it");
+
+// The tabs stay at the panel's top while its content scrolls (#513). A spacer makes sure there is
+// something to scroll, whatever the window size.
+for (const id of ["note", "bar", "track", "song"]) {
+  await page.click(`.edit-tabs [data-tab="${id}"]`);
+  const pinned = await page.evaluate(async () => {
+    const panel = document.querySelector(".inspector");
+    const spacer = document.createElement("div");
+    spacer.style.cssText = "height: 3000px; flex: none";
+    panel.append(spacer);
+    panel.scrollTop = panel.scrollHeight;
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    const tabs = document.querySelector(".edit-tabs").getBoundingClientRect();
+    const top = panel.getBoundingClientRect().top;
+    const scrolled = panel.scrollTop;
+    const hit = document.elementFromPoint(tabs.left + tabs.width / 2, tabs.top + tabs.height / 2);
+    spacer.remove();
+    panel.scrollTop = 0;
+    return { scrolled, gap: Math.round(tabs.top - top), onTop: !!hit?.closest(".edit-tabs") };
+  });
+  check(pinned.scrolled > 500 && pinned.gap >= 0 && pinned.gap <= 8 && pinned.onTop, `the ${id} tab's tab bar stays at the top of the scrolled panel`, pinned);
+}
+await page.click('.edit-tabs [data-tab="note"]');
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 });
 check((await tab()) === "note", "a note under the cursor: the Note tab");

@@ -14,7 +14,8 @@ palette and the inspector; now there is one place for each setting.
 
 ## The four tabs
 
-The tabs at the top split the panel by level:
+The tabs at the top split the panel by level. They stay in view when you scroll down a long
+tab, so you can always see (and switch) what you are editing:
 
 | Tab | What it shows | Key |
 |---|---|---|
