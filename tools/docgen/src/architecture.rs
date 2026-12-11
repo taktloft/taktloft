@@ -54,14 +54,7 @@ pub fn page(metadata: &Value, ui_layers: &Value) -> String {
             .trim_end_matches("Cargo.toml")
             .trim_end_matches('/')
             .to_string();
-        let mut uses: Vec<&str> = array(&package["dependencies"])
-            .iter()
-            .filter(|dep| dep["kind"].as_str() != Some("dev"))
-            .filter_map(|dep| dep["name"].as_str())
-            .filter(|dep| ours.contains(dep))
-            .collect();
-        uses.sort_unstable();
-        uses.dedup();
+        let uses = our_dependencies(package, &ours);
         crates.push(Krate {
             name,
             layer,
@@ -232,10 +225,25 @@ pub fn page(metadata: &Value, ui_layers: &Value) -> String {
     out
 }
 
-/// One layer of a diagram: its name, what is in it and the layers it may use.
+/// How a crate stands to the lowest layer (the ground, which uses nothing).
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+pub enum Reach {
+    /// Not told (the UI's folders), or a crate of the ground layer itself.
+    Plain,
+    /// Depends on a crate of the ground layer itself.
+    Direct,
+    /// Reaches the ground only through other crates.
+    Indirect,
+    /// Has no path to the ground.
+    Apart,
+}
+
+/// One layer of a diagram: its name, what is in it (and how each member reaches the ground) and
+/// the layers it may use.
 pub struct Band {
     pub name: String,
     pub members: Vec<String>,
+    pub reach: Vec<Reach>,
     pub uses: Vec<String>,
 }
 
@@ -252,15 +260,54 @@ pub fn bands(metadata: &Value, ui_layers: &Value) -> (Vec<Band>, Vec<Band>) {
                 .collect()
         })
         .unwrap_or_default();
+    let packages = array(&metadata["packages"]);
+    let ours: Vec<&str> = packages.iter().filter_map(|p| p["name"].as_str()).collect();
+    // Layer and normal and build dependencies on our own crates, for each crate with a layer.
+    let mut layer_of: BTreeMap<&str, &str> = BTreeMap::new();
+    let mut depends: BTreeMap<&str, Vec<&str>> = BTreeMap::new();
     let mut members: BTreeMap<&str, Vec<String>> = BTreeMap::new();
-    for package in array(&metadata["packages"]) {
+    for package in packages {
         if let (Some(name), Some(layer)) = (
             package["name"].as_str(),
             package["metadata"]["taktloft"]["layer"].as_str(),
         ) {
             members.entry(layer).or_default().push(name.to_string());
+            layer_of.insert(name, layer);
+            depends.insert(name, our_dependencies(package, &ours));
         }
     }
+    let ground = |layer: &str| {
+        allowed
+            .get(layer)
+            .is_some_and(|uses| uses.iter().all(|u| *u == layer))
+    };
+    let reach = |name: &str| -> Reach {
+        if layer_of.get(name).is_some_and(|l| ground(l)) {
+            return Reach::Plain;
+        }
+        let directly = |n: &str| {
+            depends[n]
+                .iter()
+                .any(|d| layer_of.get(d).is_some_and(|l| ground(l)))
+        };
+        if directly(name) {
+            return Reach::Direct;
+        }
+        let mut seen = vec![name];
+        let mut todo = vec![name];
+        while let Some(n) = todo.pop() {
+            for d in depends.get(n).into_iter().flatten() {
+                if !seen.contains(d) {
+                    if directly(d) {
+                        return Reach::Indirect;
+                    }
+                    seen.push(d);
+                    todo.push(d);
+                }
+            }
+        }
+        Reach::Apart
+    };
     let crate_bands = layer_order(&allowed)
         .into_iter()
         .map(|layer| {
@@ -268,6 +315,7 @@ pub fn bands(metadata: &Value, ui_layers: &Value) -> (Vec<Band>, Vec<Band>) {
             crates.sort();
             Band {
                 name: layer.to_string(),
+                reach: crates.iter().map(|c| reach(c)).collect(),
                 members: crates,
                 uses: allowed[layer]
                     .iter()
@@ -285,6 +333,7 @@ pub fn bands(metadata: &Value, ui_layers: &Value) -> (Vec<Band>, Vec<Band>) {
                 .iter()
                 .map(|p| p.to_string())
                 .collect(),
+            reach: vec![Reach::Plain; strings(&layer["paths"]).len()],
             uses: strings(&layer["below"])
                 .iter()
                 .map(|b| b.to_string())
@@ -292,6 +341,19 @@ pub fn bands(metadata: &Value, ui_layers: &Value) -> (Vec<Band>, Vec<Band>) {
         })
         .collect();
     (crate_bands, ui_bands)
+}
+
+/// The crates of ours that a package depends on (normal and build dependencies), sorted.
+fn our_dependencies<'a>(package: &'a Value, ours: &[&str]) -> Vec<&'a str> {
+    let mut uses: Vec<&str> = array(&package["dependencies"])
+        .iter()
+        .filter(|dep| dep["kind"].as_str() != Some("dev"))
+        .filter_map(|dep| dep["name"].as_str())
+        .filter(|dep| ours.contains(dep))
+        .collect();
+    uses.sort_unstable();
+    uses.dedup();
+    uses
 }
 
 struct Krate<'a> {
@@ -421,6 +483,44 @@ mod tests {
         assert!(text.contains("| core | `app/` | nothing |"));
         assert!(text.contains("The folders of panels stay apart"));
         assert!(text.contains("belongs to core;"));
+    }
+
+    #[test]
+    fn crates_reach_the_ground_directly_indirectly_or_not_at_all() {
+        let metadata = json!({
+            "workspace_root": "/repo",
+            "packages": [
+                package("model", "foundation", &[]),
+                package("loader", "score", &[("model", "")]),
+                package("engine", "core", &[("loader", ""), ("serde", "")]),
+                package("player", "core", &[("model", "build"), ("loader", "")]),
+                package("alone", "core", &[("model", "dev")]),
+            ],
+            "metadata": { "taktloft": { "layers": {
+                "core": ["score", "foundation"],
+                "score": ["score", "foundation"],
+                "foundation": ["foundation"],
+            }}},
+        });
+        let (crates, _) = bands(&metadata, &json!([]));
+        let reach = |layer: &str, name: &str| {
+            let band = crates.iter().find(|b| b.name == layer).unwrap();
+            let at = band.members.iter().position(|m| m == name).unwrap();
+            band.reach[at]
+        };
+        assert_eq!(reach("foundation", "model"), Reach::Plain);
+        assert_eq!(reach("score", "loader"), Reach::Direct);
+        assert_eq!(reach("core", "engine"), Reach::Indirect);
+        assert_eq!(
+            reach("core", "player"),
+            Reach::Direct,
+            "a build dependency counts"
+        );
+        assert_eq!(
+            reach("core", "alone"),
+            Reach::Apart,
+            "a dev dependency doesn't"
+        );
     }
 
     #[test]
