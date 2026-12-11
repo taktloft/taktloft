@@ -8,6 +8,8 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Windows icon:** the program's icon on Windows (taskbar, title bar and the file in Explorer) is the new logo; it could still show the old "T" after an update.
+
 - **Guitar Pro's keys for beats, bars and tracks:** <kbd>Ctrl</kbd>+<kbd>↑</kbd> and
   <kbd>Ctrl</kbd>+<kbd>↓</kbd> go to the previous and next track, and
   <kbd>Alt</kbd>+<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> insert a
