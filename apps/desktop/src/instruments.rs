@@ -318,7 +318,7 @@ mod tests {
         if let Some(standard) = downloads::standard_folder() {
             assert_eq!(
                 extra_scan_folders(&standard, Some(&legacy)),
-                [legacy.clone()]
+                vec![legacy.clone()]
             );
         }
         let elsewhere = PathBuf::from("/tmp/p");
