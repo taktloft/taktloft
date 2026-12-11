@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-10
+updated: 2026-12-11
 area: sounds, formats
 ---
 
@@ -11,7 +11,8 @@ about 1.9 s on 4 cores (0.95 s on 16 threads, ADR 0002), which is too slow to do
 open; the app loads it in the background at start. Since 2026-11-16 the installers ship it,
 fetched at build time and checked against a pinned SHA-256. Its 309 presets include 37 drum
 kits and 52 variations of GM programs; its 92 "Expr." presets need CC 2, which rustysynth
-ignores, so Taktloft hides them (#487).
+ignores, so Taktloft hides them (#487). rustysynth 1.3.8 also discarded the font's modulators,
+which the pianos need; Taktloft ships a patched copy (#505, ADR 0010).
 
 **Used by:** [ADR 0002](../docs/adr/0002-audio-and-plugins.md), `docs/PLAN.md` §8, §12.3, §12.6,
 `apps/desktop/scripts/fetch-sounds.sh` (download and hash for the installers)
@@ -99,9 +100,11 @@ ignores, so Taktloft hides them (#487).
 - **"Expr." presets play like their bank-0 program in rustysynth.** Rendered with
   `audiocheck play --bank 17 --program P --offline` (riff, 6 s) for programs 19, 40, 52, 56,
   65, 73: sample for sample identical to bank 0; 18:21 identical to 8:21. rustysynth 1.3.8
-  parses a SoundFont's modulator records (`zone_info.rs`) but never applies them, and doesn't
+  reads only the zone indexes of the modulator chunks and discards the modulators themselves
+  (`soundfont_parameters.rs`; corrected 2026-12-11, this note said it parsed them), and doesn't
   handle CC 2, which MuseScore uses to shape these presets (MuseScore's use of CC 2 as reported
-  in #487, not re-checked). So Taktloft hides them (`crates/player/src/presets.rs`, #487).
+  in #487, not re-checked). Measured before the modulator patch (#505); controller-driven
+  modulators such as CC 2 are still not applied, so the result should stand, unchecked since. So Taktloft hides them (`crates/player/src/presets.rs`, #487).
   **verified**: own measurement and crate source, 2026-12-10
 - Some variations also render identical to bank 0 for the test riff (20:44 Violins Tremolo =
   0:44), likely the same samples in that range; Mellow Grand Piano 8:0 differs from 0:0.
@@ -112,12 +115,49 @@ ignores, so Taktloft hides them (#487).
   program in bank 0. **verified**: crate source (`channel.rs` `set_bank`, `synthesizer.rs`
   note-on lookup) and a test (TR-808 renders unlike Standard), 2026-12-10
 
+### Modulators: the grand piano (#505)
+
+- **MuseScore General builds its pianos on modulators.** Preset 0:0 "Grand Piano" has 15
+  preset zones. The instrument (`Piano MF-low` and its siblings) sets `initialFilterFc` to 6237
+  cents (300 Hz); preset zones add `modEnvToFilterFc` of -2350 cents (the 75–107 velocity layer,
+  i.e. about 77 Hz) or +900; modulators (note-on velocity, linear or convex, to
+  `modEnvToFilterFc`, +6500…+12000 cents), (key number, amount from velocity, to
+  `releaseModEnv` and `releaseVolEnv`, +1900…+2500 cents), (key number, bipolar, to
+  `initialFilterFc`, ±1929 cents) and a velocity-to-attenuation curve of 700–800 cB (concave)
+  open the sound again; the instrument's global zone replaces the default velocity-to-filter
+  modulator (-2400 cents) with amount 0. **verified**: own parse of the `pdta` chunks of
+  `MuseScore_General.sf3` (`pmod` 752 records, `imod` 1,004), 2026-12-11
+- **Effect of ignoring them** (`synth` crate, key 60, no reverb): peak -35 dBFS at velocity 70,
+  -51 at 80 (the layer with the 77 Hz filter), -25 at 110; a C major chord at velocity 0.65
+  (mf): grand piano -47 dBFS, the other programs -18…-23; Electric Grand and Honky-tonk
+  (0:2, 0:3) also affected. **verified**: own measurement, 2026-12-11
+- **With the modulators applied** (patched rustysynth, ADR 0010): the chord peaks at -17.9
+  (grand piano), -17.1 (bright), -17.4 (honky-tonk); median of all 128 programs -17.8, range
+  -25…-10. Only 4 of 128 programs change by more than 3 dB (0, 1, 3 up by 23–30 dB; lead 87
+  down by 3.5 dB). The grand piano's peak by velocity (key 60) rises from -57 at 10 to -15 at
+  127 with one 2 dB step down at the 60/70 layer change. **verified**: own measurement,
+  2026-12-11
+- **What the spec says** (SF2.04 §8, from memory and checked against FluidSynth's behaviour as
+  remembered, not re-read): a preset modulator adds to an identical instrument modulator and
+  is added as new when there is none; a modulator in the instrument zone with the same source
+  and destination as a default one replaces it; the concave curve is `-40/96 log10((127 - i) /
+  127)`, which makes the default velocity-to-attenuation (960 cB) equal to rustysynth's
+  built-in `40 log10(127 / v)` dB. **reported**
+- rustysynth scales the attenuation generators by 0.4 ("Polyphone's implementation", also
+  FluidSynth's "alternate attenuation scale"); the patch adds the attenuation *modulators*
+  unscaled, as I understand FluidSynth does. **unverified** against FluidSynth
+
 ## Dead ends
 
 - `MuseScore_General-License.md` (with a hyphen) does not exist on the mirror; the file is
   `MuseScore_General_License.md` (2026-11-10)
 
 ## Open questions
+
+- Should Taktloft apply the SF2 default modulator "velocity to filter cutoff" (-2400 cents)?
+  FluidSynth does, rustysynth doesn't; MuseScore General's pianos switch it off, other
+  instruments in it might rely on it. Not judged by ear.
+- An upstream pull request for the patch (would let us drop the vendored copy).
 
 - How fast is decoding only the presets one song uses (7 programs for the benchmark song)?
 - How long does loading the SF2 (~200 MB, no decoding) take, from disk?
@@ -128,5 +168,7 @@ ignores, so Taktloft hides them (#487).
 - 2026-11-16: mirror files and SHA-256 for the installers; load time in the installed app
 - 2026-11-20: pitch bend, RPN 0 and expression in rustysynth (M3-1, bends on SoundFonts)
 - 2026-11-27: the download fails with Git for Windows' curl; Schannel works (build scripts)
+- 2026-12-11: modulators and the grand piano (#505): cause, measurements before and after, the
+  patch (ADR 0010); corrected the claim that rustysynth parses modulators
 - 2026-12-10: presets by bank, "Expr." presets sound like plain ones in rustysynth (hidden), drum bank
   select on channel 10 (#487)

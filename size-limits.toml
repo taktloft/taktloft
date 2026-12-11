@@ -24,7 +24,7 @@ messages = ["ui/messages/"]
 # Files that don't count: vendored code, generated files, licence texts. A path ending in `/`
 # is a folder.
 [exempt]
-paths = ["crates/amp/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "handbook/src/content/docs/whats-new/index.md"]
+paths = ["crates/amp/vendor/", "crates/synth/vendor/", "ui/src/paraglide/", "LICENSES/", "target/", "handbook/src/content/docs/whats-new/index.md"]
 
 # Every file that is over its limit, with its size as its own cap. A file here may shrink and
 # never grow; when it shrinks, lower its cap (`cargo run -q -p sizecheck -- --update-baseline`
