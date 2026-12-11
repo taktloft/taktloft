@@ -584,7 +584,7 @@ fn other_copies_of_the_plugin_are_found_and_left_alone() {
     );
     assert!(installed(&package, &ours).is_some());
     // With nothing else installed, there is nothing to warn about.
-    assert!(others(&package, &ours, &[ours.clone()]).is_empty());
+    assert!(others(&package, &ours, std::slice::from_ref(&ours)).is_empty());
     let _ = std::fs::remove_dir_all(&root);
 }
 
