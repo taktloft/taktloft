@@ -15,17 +15,20 @@ name tape in the [mixer](/getting-started/play/#mix-the-tracks)), open the **Sou
 in the Edit panel's **Track** tab, and pick one of the options. Which options you see depends on
 the track:
 
-- **Taktloft DI**, for guitars and basses, and their default: Taktloft's own simulated guitar
-  or bass, as from a DI box, into its amp, **Taktloft Amp**, the first of its inserts in the
-  mixer ([The amp](/getting-started/play/#the-amp)). Its sound comes from the inserts after
-  it, usually the amp.
+- **Taktloft DI**, for guitars and basses, and the default of electric ones: Taktloft's own
+  simulated guitar or bass, as from a DI box, into its amp, **Taktloft Amp**, the first of its
+  inserts in the mixer ([The amp](/getting-started/play/#the-amp)). Its sound comes from the
+  inserts after it, usually the amp. Acoustic and nylon-string guitars and the acoustic bass
+  can play it too, but start on the SoundFont. What counts is the instrument, not the staff:
+  Guitar Pro gives pianos, strings and synths a tab staff too, and they still play the
+  SoundFont and don't offer the DI.
 - **Taktloft Rock Kit**, for drum tracks, and their default. If the kit lacks some of the
   track's drums, the section says how many it has; the others are silent. A drum track whose
   drums the kit mostly lacks (percussion with congas, cowbells and the like) defaults to the
   **SoundFont** instead. While the kit is still loading or isn't installed, the section says so
   and the track plays the SoundFont until it is there.
-- **SoundFont**, for every track, and the default of every track that is neither a guitar,
-  a bass nor drums: the track's General MIDI sound from the SoundFont that comes with
+- **SoundFont**, for every track, and the default of every track that is neither an
+  electric guitar, an electric bass nor drums: the track's General MIDI sound from the SoundFont that comes with
   Taktloft (MuseScore General). It is also the way back if another sound doesn't suit a track.
 - **Instrument plugin…** opens a search over the VST3 and CLAP instruments on your computer.
   Type part of a name and press <kbd>Enter</kbd> for the first match, or pick one with the

@@ -154,9 +154,10 @@ fn print_stats(path: &Path, repeat: usize, names: bool) -> Result<()> {
             String::new()
         };
         println!(
-            "    {:>2} {:<17} {:<34} {:>8} notes {:>7} beats{name}",
+            "    {:>2} {:<17} GM {:>3}  {:<34} {:>8} notes {:>7} beats{name}",
             index + 1,
             track.instrument.gp_type,
+            track.instrument.midi_program,
             kind,
             format_count(notes),
             format_count(beats),

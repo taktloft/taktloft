@@ -443,7 +443,7 @@ impl Timeline {
         let Some(strings) = score
             .tracks
             .get(track)
-            .and_then(::guitar::score::setup)
+            .and_then(crate::sounds::guitar_setup)
             .map(|s| s.tuning.len() as u8)
         else {
             return Sequence::default();

@@ -12,12 +12,18 @@ description: Changes in each version of Taktloft.
   when you scroll down a long tab, so you always see and can switch what you are editing
   ([The Edit panel](/getting-started/inspector/)).
 
+- **Windows icon:** the program's icon on Windows (taskbar, title bar and the file in Explorer) is the new logo; it could still show the old "T" after an update.
+
 - **Guitar Pro's keys for beats, bars and tracks:** <kbd>Ctrl</kbd>+<kbd>↑</kbd> and
   <kbd>Ctrl</kbd>+<kbd>↓</kbd> go to the previous and next track, and
   <kbd>Alt</kbd>+<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> insert a
   rest and an empty bar *after* the cursor (<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Insert</kbd>
   insert them before it, as in Guitar Pro). <kbd>Ctrl</kbd>+<kbd>Alt</kbd> can now be part of a
   shortcut with <kbd>Insert</kbd> or the arrows ([Enter tab](/how-to/enter-tab/#move-the-cursor)).
+
+- A click on a track name beside the score now moves the cursor to that track, in the bar it was
+  in. The Edit panel's **Track** tab shows the name of that track, and what you change there
+  changes it ([Track names](/getting-started/views/#track-names)).
 
 - A selection of bars or beats has **handles** at its start and end that you can drag to change
   it, and a **triple-click** on a beat selects the whole track
@@ -29,6 +35,12 @@ description: Changes in each version of Taktloft.
   them: how a harder touch opens up the sound and how long a note rings. It reads that now, so
   the pianos sit at the level of the other instruments and get brighter the harder they are
   played. The other instruments change by a few dB at most.
+
+- **Pianos, strings and synths from Guitar Pro files play the SoundFont.** Guitar Pro gives them
+  a tab staff, and Taktloft took that for a guitar and played them on **Taktloft DI**. Now only
+  guitars and basses offer the DI, and only electric ones start on it: acoustic and
+  nylon-string guitars and the acoustic bass start on the SoundFont, and can be switched to the
+  DI ([Choose a sound for a track](/how-to/choose-a-sound/)).
 
 - **An Add track dialog with every General MIDI instrument.** *Add track…* in the Edit panel's
   Song tab (or <kbd>Ctrl</kbd>+<kbd>K</kbd>, *add track*) opens a dialog with the 16 instrument

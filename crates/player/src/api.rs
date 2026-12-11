@@ -260,8 +260,9 @@ pub struct InstrumentEntry {
     pub family: &'static str,
     /// The General MIDI program, 0 to 127 (0 for the drum kit).
     pub program: u8,
-    /// Whether the Taktloft DI plays a track of it (guitars and basses): its sound choice is
-    /// then "guitar" first.
+    /// Whether a new track of it plays the Taktloft DI (electric guitars and basses): its sound
+    /// choice is then "guitar" first. Acoustic guitars and the acoustic bass can play the DI
+    /// but start on the SoundFont (#512).
     pub di: bool,
     /// The built-in amp's preset a new track of it starts with (the one `amp::preset_for`
     /// picks for the program); null: no amp (acoustic and nylon guitars, acoustic bass, and

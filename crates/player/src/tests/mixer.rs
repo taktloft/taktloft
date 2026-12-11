@@ -29,7 +29,7 @@ fn mixer_changes_are_heard_without_allocating() {
     use std::sync::Arc;
 
     let score = score("gp5/repeat-close.gp5");
-    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let plan = Plan::new(&score, 0, &di()).unwrap();
     let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };

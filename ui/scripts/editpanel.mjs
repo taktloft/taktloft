@@ -83,6 +83,24 @@ await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 }
 check((await tab()) === "note", "a note under the cursor: the Note tab");
 check((await page.locator(".edit-crumbs").textContent()).startsWith("Guitar 1"), "the breadcrumb names the track", await page.locator(".edit-crumbs").textContent());
 
+// A click on a track name beside the score moves the cursor there (#511): the Track tab,
+// its breadcrumb and the next edit are about the clicked track.
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+await page.waitForFunction(() => document.querySelectorAll(".track-header").length >= 2, null, { timeout: 5000 });
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 1));
+await page.locator(".track-header[data-track='1'] .track-header-name").first().click();
+await page.waitForFunction(() => window.taktloft.editorApi.cursorAt()?.track === 1, null, { timeout: 4000 }).catch(() => undefined);
+check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 1, "a click on a track name moves the cursor to that track", await page.evaluate(() => window.taktloft.editorApi.cursorAt()));
+check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.bar === 1, "in the bar it was in");
+check((await tab()) === "track", "and opens the Track tab");
+const trackName = () => page.evaluate(() => document.querySelector(".edit-fields input[type=text], .edit-fields input:not([type])")?.value);
+await page.waitForFunction(() => (document.querySelector(".edit-fields input")?.value ?? "") === "Guitar 2", null, { timeout: 4000 }).catch(() => undefined);
+check((await trackName()) === "Guitar 2", "the Track tab shows the clicked track's name", await trackName());
+check((await inspect()).track?.name === "Guitar 2", "and an edit would go to it", (await inspect()).track?.name);
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await page.locator('.edit-tabs [data-tab="note"]').click();
+await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 });
+
 // ---- What the note has ----------------------------------------------------------------------
 
 const info = await inspect();
