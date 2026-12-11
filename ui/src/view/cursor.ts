@@ -388,7 +388,7 @@ export abstract class ViewCursor extends ViewSelection {
     if (this.x !== x || this.y !== y) this.userScrolled();
   }
 
-  private scrollCursorIntoView(): void {
+  protected scrollCursorIntoView(): void {
     const cursor = this.cursor;
     const column = cursor && this.columns.get(cursor.column);
     if (!cursor || !column) return;
@@ -407,5 +407,6 @@ export abstract class ViewCursor extends ViewSelection {
     const width = this.widthInStaffSpaces;
     if (x < this.x + 3) this.x = x - width / 3;
     else if (x > this.x + width - 4) this.x = x - (2 * width) / 3;
+    this.cursorFollowed = true;
   }
 }

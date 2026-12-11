@@ -11,6 +11,7 @@
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
+    "test:blankscore": "node scripts/blankscore.mjs",
     "test:audioexport": "node scripts/audioexport.mjs",
     "test:editing": "node scripts/editing.mjs",
     "test:addtrack": "node scripts/addtrack.mjs",

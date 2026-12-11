@@ -77,6 +77,13 @@ export abstract class ViewCore {
   /** Where a note being dragged would land (CSS pixels of the canvas). */
   ghost: { x: number; y: number } | null = null;
   protected drawScheduled = false;
+  /**
+   * The horizontal camera was last placed to keep the cursor in view (not by the user, the
+   * playhead or a restored position). The engine's offsets are estimates for columns not laid
+   * out yet, so they change when the columns arrive; while this is set, the camera is placed
+   * again then (`followOffsets`, issue #502).
+   */
+  protected cursorFollowed = false;
   protected readonly background = new QuadBatch();
   protected readonly overlay = new QuadBatch();
   protected readonly overlayGlyphs = new GlyphBatch();

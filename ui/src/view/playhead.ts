@@ -56,6 +56,7 @@ export abstract class ViewPlayhead extends ViewScroll {
       this.clampScroll();
     } else {
       this.x = this.playhead - this.widthInStaffSpaces * 0.2;
+      this.cursorFollowed = false;
     }
     this.requestDraw();
   }
@@ -109,6 +110,7 @@ export abstract class ViewPlayhead extends ViewScroll {
     const width = this.widthInStaffSpaces;
     if (this.playhead > this.x + width * 0.85 || this.playhead < this.x) {
       this.x = this.playhead - width * 0.2;
+      this.cursorFollowed = false;
     }
   }
 }

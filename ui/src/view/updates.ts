@@ -26,6 +26,7 @@ const EMPTY_BANDS = new Uint32Array(0);
 export abstract class ViewUpdates extends ViewCursor {
   apply(update: Update): void {
     const titleBefore = this.system?.title;
+    const offsetsBefore = this.offsets;
     if (update.flags & FLAG_RESET && update.system) {
       this.keepTargetAcross(update.system);
       this.system = update.system;
@@ -73,10 +74,36 @@ export abstract class ViewUpdates extends ViewCursor {
     if (update.cursor) this.takeCursor(update.cursor);
     else if (this.cursor) this.cursor = this.refind(this.cursor);
     if (update.selection) this.takeSelection(update.selection);
+    if (update.offsets) this.followOffsets(offsetsBefore);
     if (update.problem) this.onProblem(update.problem.code, update.problem.detail);
     this.onStatus();
     for (const listener of this.updateListeners) listener(update);
     if (update.cursor || update.selection || update.flags & FLAG_RESET) this.notifyTarget();
+  }
+
+  /**
+   * New offsets came in (horizontal view). The engine counts columns it hasn't laid out yet
+   * with an estimated width and answers with the real ones as they are laid out, so the same
+   * bar can move a long way between two updates (issue #502: after a bar was added, the song's
+   * end went from 560 to 300 staff spaces). What was on screen is drawn again; if the camera
+   * was placed to keep the cursor in view it is placed again (unless the playhead is
+   * leading); and it never stays past the end of the song, where nothing is drawn.
+   */
+  private followOffsets(before: Float32Array | number[]): void {
+    if (this.isPage) return;
+    const offsets = this.offsets;
+    // What is in view moved, the cursor's bar moved (it may be far out of view), or the end did.
+    let moved = before.length !== offsets.length || offsets[offsets.length - 1] !== before[before.length - 1];
+    const cursor = this.cursor;
+    if (cursor && offsets[cursor.column] !== before[cursor.column]) moved = true;
+    const last = Math.min(this.visibleColumns()[1] + 1, offsets.length - 1);
+    for (let i = 0; i <= last && !moved; i++) moved = offsets[i] !== before[i];
+    if (!moved) return;
+    if (this.cursorFollowed && this.playhead === null) this.scrollCursorIntoView();
+    const end = offsets[offsets.length - 1] ?? 0;
+    const limit = end - this.widthInStaffSpaces / 2;
+    if (this.x > limit) this.x = Math.max(-4, limit);
+    this.requestDraw();
   }
 
   /** A new view (bars or tracks were added, removed or moved): the cursor and the selection

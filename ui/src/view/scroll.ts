@@ -41,6 +41,7 @@ export abstract class ViewScroll extends ViewLookup {
     } else {
       const end = this.offsets[this.offsets.length - 1] ?? 0;
       this.x = Math.max(-4, Math.min(end - this.widthInStaffSpaces / 2, this.x + dx));
+      if (dx !== 0) this.cursorFollowed = false;
     }
     this.clampScroll();
     this.requestDraw();
