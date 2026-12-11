@@ -116,8 +116,8 @@ the panel you used last:
 - **Window with *panels***, one for each separate window that is open, moves it into that
   window as a tab.
 
-Right-click a panel's tab for the same choices, **Use whole width** or **Use whole height**
-(see below) and **Hide**.
+Right-click a panel's tab, or the empty part of its tab strip, for the same choices, **Use whole
+width** or **Use whole height** (see below) and **Hide**.
 
 ## Where the areas meet
 
@@ -128,7 +128,7 @@ whichever panels are open and in whatever order you opened or closed them. By de
 - the **left** and **right** areas take the rest of the height, above it,
 - the **top** area counts least: it sits above the score, between the left and the right area.
 
-Each area can take the whole room in its direction instead. Right-click a panel's tab in that
+Each area can take the whole room in its direction instead. Right-click a panel's tab (or the empty part of its tab strip) in that
 area and choose **Use whole height** (left and right areas) or **Use whole width** (top and
 bottom areas): the area then runs past the others to the edge of the window. For example, with
 **Use whole height** on the Edit panel at the left, it reaches down to the bottom of the window

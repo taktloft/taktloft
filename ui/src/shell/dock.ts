@@ -457,6 +457,27 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     arrangeAreas({ api, groupsAt: (edge) => areaGroups(rules, edge), keepingSizes }, order);
   }
 
+  /**
+   * dockview offers a right-click menu on tabs only. The empty part of a tab strip gets the
+   * menu of the group's front tab: the event is handed to that tab, which opens its menu there.
+   */
+  function attachStripMenu(root: HTMLElement): void {
+    root.addEventListener("contextmenu", (event) => {
+      const target = event.target as Element | null;
+      if (!event.isTrusted || !target?.closest(".dv-void-container")) return;
+      const group = api.groups.find((g) => g.element.contains(target));
+      if (!group || group === scoreGroup()) return;
+      const tab =
+        group.element.querySelector<HTMLElement>(".dv-tab.dv-active-tab") ?? group.element.querySelector<HTMLElement>(".dv-tab");
+      if (!tab) return;
+      event.preventDefault();
+      const View = (tab.ownerDocument.defaultView ?? window) as typeof window;
+      tab.dispatchEvent(
+        new View.MouseEvent("contextmenu", { bubbles: true, cancelable: true, clientX: event.clientX, clientY: event.clientY, view: View }),
+      );
+    });
+  }
+
   // ---- The dock ----------------------------------------------------------------------------
 
   function focusFirst(id: string): void {
@@ -691,7 +712,11 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   // The score had been in a hidden holder; the dock owns it now.
   holder?.remove();
   attachCorners(api, host);
-  api.onDidAddPopoutGroup(({ window: popup }) => attachCorners(api, popup.document.body));
+  attachStripMenu(host);
+  api.onDidAddPopoutGroup(({ window: popup }) => {
+    attachCorners(api, popup.document.body);
+    attachStripMenu(popup.document.body);
+  });
   saveLayout = saveLayoutOnChange(api, rememberPlaces, () => ({ ...api.toJSON(), areas: [...order] }));
   watchPopouts(dock);
   notify();

@@ -230,6 +230,28 @@ for (const edge of EDGES) await open(edge);
   check(await whole("bottom"), "and back");
 }
 
+// The empty part of a tab strip has the menu too.
+{
+  await page.evaluate(() => window.taktloft.dock.reset());
+  await settle(400);
+  await closeAll();
+  for (const edge of EDGES) await open(edge);
+  const void_ = await page.evaluate(() => {
+    const g = window.taktloft.dock.api.getPanel("inspector").group.element.querySelector(".dv-void-container");
+    const r = g.getBoundingClientRect();
+    return { x: r.x + r.width - 8, y: r.y + r.height / 2 };
+  });
+  await page.mouse.click(void_.x, void_.y, { button: "right" });
+  await settle(200);
+  const items = await page.evaluate(() => [...document.querySelectorAll(".dv-context-menu-item, .dv-context-menu [role=menuitem]")].map((e) => e.textContent.trim()));
+  check(items.includes("Use whole height"), `right-click on the empty tab strip opens the menu (${items.join(" | ")})`);
+  await choose("Use whole height");
+  const a = await areas();
+  check(near(a.left.t, a.host.t) && near(a.left.b, a.host.b), "and its entry works");
+  await page.evaluate(() => window.taktloft.dock.setAreaWhole("left", false));
+  await settle(300);
+}
+
 // ---- The View menu ----------------------------------------------------------------------------
 
 await page.evaluate(() => window.taktloft.dock.reset());
