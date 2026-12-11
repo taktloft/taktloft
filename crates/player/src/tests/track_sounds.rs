@@ -93,8 +93,8 @@ fn explicit_choices_override_and_impossible_ones_are_ignored() {
     let plan = Plan::with(&tabs, 0, &choosing(&choices), &with_kit()).unwrap();
     assert!(matches!(plan.instruments[drums], Sound::SoundFont { .. }));
 
-    // A kit on a guitar is ignored: the guitar engine plays it.
-    let riff = score("gp5/repeat-close.gp5");
+    // A kit on an electric guitar is ignored: the guitar engine plays it.
+    let riff = score("gp/pick-slide.gp");
     let plan = Plan::with(&riff, 0, &choosing(&[SoundChoice::Kit]), &with_kit()).unwrap();
     assert!(matches!(plan.instruments[0], Sound::Guitar(..)));
     // The old word for the clean guitar plays the guitar (its amp is an insert); a guitar

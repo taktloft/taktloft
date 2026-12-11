@@ -249,7 +249,8 @@ impl Session {
     /// `choice` is the sound chosen for the track, or its default where none was chosen
     /// ([`default_choice`], #482); `plays` is what plays after any fallback (`guitar`,
     /// `soundfont`, `kit` or `plugin`: the kit isn't loaded, a plugin isn't installed);
-    /// `options` are the choices the track allows: `guitar` for guitars and basses, `kit` for
+    /// `options` are the choices the track allows: `guitar` for guitars and basses (General
+    /// MIDI programs 24–39, #512), `kit` for
     /// drums (also while the kit isn't there), then `soundfont` and `plugin`; `coverage` is the
     /// share of a drum track's notes the kit has sounds for (0 to 1). Doesn't wait for anything.
     pub fn sounds_json(&mut self, score: &Score) -> String {
@@ -298,16 +299,20 @@ impl Session {
                     .find(|s| s.track == i)
                     .map(|s| s.name.clone());
                 // A saved plugin that isn't installed is still the choice (it plays the
-                // default meanwhile, and `missing` says so).
+                // default meanwhile, and `missing` says so). A choice the track can't play
+                // (the DI on a piano from an older song, #512) isn't: it plays the default.
                 let choice = match self.sounds.get(i) {
                     _ if missing.is_some() => SoundChoice::Plugin(String::new()),
                     None | Some(SoundChoice::Auto) => default_choice(track, kit_keys.as_ref()),
+                    Some(c) if crate::sounds::validate(track, c).is_err() => {
+                        default_choice(track, kit_keys.as_ref())
+                    }
                     Some(SoundChoice::GuitarClean) => SoundChoice::Guitar,
                     Some(c) => c.clone(),
                 }
                 .kind();
                 let mut options = Vec::with_capacity(3);
-                if ::guitar::score::setup(track).is_some() {
+                if crate::sounds::guitar_setup(track).is_some() {
                     options.push("guitar");
                 } else if track.instrument.kind == model::InstrumentKind::Drums {
                     options.push("kit");

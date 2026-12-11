@@ -27,7 +27,7 @@ fn inserts_change_while_playing_without_allocating() {
     use audio::{Cue, Graph, Insert, InsertChange};
 
     let score = score("gp5/repeat-close.gp5");
-    let plan = Plan::new(&score, 0, &Settings::default()).unwrap();
+    let plan = Plan::new(&score, 0, &di()).unwrap();
     let Sound::Guitar(setup) = &plan.instruments[0] else {
         panic!("not a guitar");
     };

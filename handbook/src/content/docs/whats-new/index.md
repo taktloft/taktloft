@@ -26,6 +26,12 @@ description: Changes in each version of Taktloft.
   the pianos sit at the level of the other instruments and get brighter the harder they are
   played. The other instruments change by a few dB at most.
 
+- **Pianos, strings and synths from Guitar Pro files play the SoundFont.** Guitar Pro gives them
+  a tab staff, and Taktloft took that for a guitar and played them on **Taktloft DI**. Now only
+  guitars and basses offer the DI, and only electric ones start on it: acoustic and
+  nylon-string guitars and the acoustic bass start on the SoundFont, and can be switched to the
+  DI ([Choose a sound for a track](/how-to/choose-a-sound/)).
+
 - **An Add track dialog with every General MIDI instrument.** *Add track…* in the Edit panel's
   Song tab (or <kbd>Ctrl</kbd>+<kbd>K</kbd>, *add track*) opens a dialog with the 16 instrument
   families and the drums, a search over all names, and the track's name. The SoundFont's

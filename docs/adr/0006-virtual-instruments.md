@@ -133,6 +133,15 @@ default is judged whenever the sounds are asked for, not stored, so old songs an
 as before and opening a song doesn't change it; `sounds_json` reports it as the `choice`. The
 saved format still reads `auto` as "no choice"; the API no longer takes it.
 
+**The DI is for guitars and basses by instrument, not by staff (#512, 2026-12-11).** Guitar Pro
+gives pianos, strings, synths and voices a string tuning, so "has strings" (the importer's
+`Fretted`) doesn't make a guitar. `player::sounds::guitar_setup` allows the DI only for General
+MIDI programs 24–39, as the instrument catalogue (#483) does; the other tracks neither offer
+nor play it, and a stored `guitar` on them plays and shows their default. Acoustic guitars and
+the acoustic bass (programs 24, 25, 32) can play the DI but default to the SoundFont (owner,
+#512), which also makes Guitar Pro's default steel-string tracks play the SoundFont, as in
+Guitar Pro.
+
 **The inspector (step 5).** `ui/src/widgets/sound.tsx` replaces the placeholder "Sound"
 section; handbook how-tos "Choose a sound for a track" and "Install free instruments".
 
