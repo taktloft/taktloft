@@ -63,6 +63,16 @@ const aligned = () =>
     return { markerLeft: cell.left - marker.left, gridGap: first.left - head.right };
   });
 
+// ---- The tiles -----------------------------------------------------------------------------
+const tile = () => page.evaluate(() => document.querySelector(".ov-track .ov-cell").offsetWidth);
+const tileWide = await tile();
+check("a bar is a fixed 20 px wide", tileWide === 20, tileWide);
+await page.setViewportSize({ width: 900, height: 900 });
+await page.waitForTimeout(300);
+check("... and stays so in a narrower window", (await tile()) === 20, await tile());
+await page.setViewportSize({ width: 1500, height: 900 });
+await page.waitForTimeout(300);
+
 // ---- The name ------------------------------------------------------------------------------
 const names = await page.evaluate(() =>
   [...document.querySelectorAll(".ov-track .ov-name span")].map((s) => ({ text: s.textContent, cut: s.scrollWidth > s.clientWidth, width: s.clientWidth })),

@@ -10,7 +10,7 @@
 // bars across tracks: the same selection the score uses.
 //
 // Drawn as in the Studio mockup (docs/design/ui-redesign): the grid fills the panel's width
-// (bars never narrower than CELL), each bar a rounded tile in the track's own colour, empty
+// (every bar CELL wide, so a long song scrolls and a short one leaves room), each bar a rounded tile in the track's own colour, empty
 // bars as quiet tiles, a level meter beside each track's volume while the song plays.
 
 import "./overview.css";
@@ -27,8 +27,8 @@ import { Knob } from "../widgets/knob";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
 
-/** The narrowest a bar gets in the grid, in CSS px; wider panels stretch the bars. */
-const CELL = 16;
+/** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
+const CELL = 20;
 const MIN_DB = -60;
 const MAX_DB = 6;
 
