@@ -12,12 +12,11 @@
 // A layout is the arrangement of the panels (dockview's own JSON, see layout.ts), the interface
 // size (percent, as in the settings) and the score zoom (a factor, 1 = 100 %).
 
-import type { SerializedDockview } from "dockview-core";
-import { LAYOUT_VERSION } from "./layout";
+import { type DockLayout, LAYOUT_VERSION } from "./layout";
 
 export interface Layout {
   /** The panels; absent when only the focus layout (every panel out of sight) has been seen. */
-  dock?: SerializedDockview;
+  dock?: DockLayout;
   uiSize: number;
   zoom: number;
 }

@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- The **panel areas** around the score now fit together the same way whichever panels are open:
+  the bottom area runs across the whole width, the left and right areas take the rest of the
+  height, and the top area sits above the score. Right-click a panel's tab and choose **Use whole
+  width** or **Use whole height** to let its area run past the others
+  ([Where the areas meet](/getting-started/panels/#where-the-areas-meet)).
+
 - The Edit panel's tabs (**Note**, **Bar**, **Track**, **Song**) stay at the top of the panel
   when you scroll down a long tab, so you always see and can switch what you are editing
   ([The Edit panel](/getting-started/inspector/)).

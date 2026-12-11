@@ -116,7 +116,30 @@ the panel you used last:
 - **Window with *panels***, one for each separate window that is open, moves it into that
   window as a tab.
 
-Right-click a panel's tab for the same choices and **Hide**.
+Right-click a panel's tab for the same choices, **Use whole width** or **Use whole height**
+(see below) and **Hide**.
+
+## Where the areas meet
+
+The four areas around the score (left, right, top and bottom) fit together the same way
+whichever panels are open and in whatever order you opened or closed them. By default:
+
+- the **bottom** area runs across the whole width of the window,
+- the **left** and **right** areas take the rest of the height, above it,
+- the **top** area counts least: it sits above the score, between the left and the right area.
+
+Each area can take the whole room in its direction instead. Right-click a panel's tab in that
+area and choose **Use whole height** (left and right areas) or **Use whole width** (top and
+bottom areas): the area then runs past the others to the edge of the window. For example, with
+**Use whole height** on the Edit panel at the left, it reaches down to the bottom of the window
+and the track overview starts beside it. A check mark shows that it is on (the bottom area has
+it by default); choose it again to go back to the default. When two areas ask for the same
+corner of the window, the one you chose last gets it.
+
+With the keyboard, **View** → **Use whole width** / **Use whole height** below **Move *panel* to**
+does the same for the area of the panel you used last. The choice is part of the layout:
+Taktloft remembers it, [keeps one for each song](#your-own-default-and-a-layout-for-each-song) and
+saves it in your default layout.
 
 ## Separate windows
 

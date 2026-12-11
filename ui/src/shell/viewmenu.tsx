@@ -10,6 +10,7 @@ import { createSignal, For, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { Icon } from "../icon";
 import { m } from "../i18n";
+import { isSide } from "./areas";
 import type { Dock, Place } from "./dock";
 import type { LayoutControl } from "./layoutmode";
 import type { LayoutMemory } from "./memory";
@@ -17,7 +18,7 @@ import { setSetting, settingValue } from "../app/settings";
 import { menuPosition } from "../menuposition";
 import { shortcutLabel } from "../shortcuts";
 import { canPopout } from "./popout";
-import { panelDefinition, panelDefinitions } from "./registry";
+import { type DockEdge, panelDefinition, panelDefinitions } from "./registry";
 
 export interface ViewMenuProps {
   dock: Dock;
@@ -140,6 +141,18 @@ export function ViewMenu(props: ViewMenuProps) {
     const id = target();
     close(false);
     if (id) props.dock.moveToWindow(id, win);
+  }
+
+  /** The area of the panel "Move to" applies to, if it is docked beside the score. */
+  const areaEdge = (): DockEdge | null => {
+    const id = target();
+    const place = id ? props.dock.placeOf(id) : null;
+    return place === "left" || place === "right" || place === "top" || place === "bottom" ? place : null;
+  };
+
+  function toggleWhole(edge: DockEdge): void {
+    close(false);
+    props.dock.setAreaWhole(edge, !props.dock.areaWhole(edge));
   }
 
   function toggleLayout(): void {
@@ -284,6 +297,22 @@ export function ViewMenu(props: ViewMenuProps) {
                 </li>
               )}
             </For>
+            <Show when={areaEdge()}>
+              {(edge) => (
+                <li
+                  role="menuitemcheckbox"
+                  aria-checked={props.dock.areaWhole(edge())}
+                  tabindex="-1"
+                  data-action="area-whole"
+                  onClick={() => toggleWhole(edge())}
+                >
+                  <span class="menu-check" aria-hidden="true">
+                    {props.dock.areaWhole(edge()) ? "✓" : ""}
+                  </span>
+                  <span class="menu-label">{isSide(edge()) ? m.areaWholeHeight() : m.areaWholeWidth()}</span>
+                </li>
+              )}
+            </Show>
             <li role="separator" />
           </Show>
           <li role="menuitem" tabindex="-1" data-action="reset" onClick={reset}>

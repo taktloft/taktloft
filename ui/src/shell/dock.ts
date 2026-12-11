@@ -29,10 +29,13 @@ import { createComponent } from "solid-js";
 import { render } from "solid-js/web";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
+import { type AreaOrder, DEFAULT_ORDER, isSide, isWhole, normalizeOrder, withWhole } from "./areas";
+import { arrangeAreas } from "./arrange";
 import { attachCorners } from "./corners";
 import { areaGroups, type DropRules, type DropSource, dropAllowed, watchDragOut } from "./dockdrop";
 import {
   clearSavedLayout,
+  type DockLayout,
   restoreFrom,
   restoreLayout,
   savedLayoutOutdated,
@@ -88,6 +91,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   let last: string | null = null;
   let api!: DockviewApi;
   let focusLayout = false;
+  /** How the areas around the score nest, the outermost first (areas.ts, #522). */
+  let order: AreaOrder = DEFAULT_ORDER;
+  let saveLayout: () => void = () => undefined;
   const leaveFocus = new Set<() => void>();
 
   /** Hides (focus layout) or shows every docked group but the score's. */
@@ -184,6 +190,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     for (const win of dock.windows()) {
       if (panel.group.api.location.type === "popout" && windowOf(panel.group) === win.id) continue;
       items.push({ label: m.panelMoveToWindow({ panels: win.title }), action: () => dock.moveToWindow(panel.id, win.id) });
+    }
+    const edge = edgeOf(panel.group);
+    if (edge) {
+      const whole = dock.areaWhole(edge);
+      const label = isSide(edge) ? m.areaWholeHeight() : m.areaWholeWidth();
+      items.push("separator", { label: whole ? `✓ ${label}` : label, action: () => dock.setAreaWhole(edge, !whole) });
     }
     items.push("separator", { label: m.panelHide({ panel: panel.title ?? panel.id }), action: () => dock.hide(panel.id) });
     return items;
@@ -284,10 +296,15 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   function defaultLayout(hidden: readonly string[] = []): void {
     api.clear();
     places.clear();
+    order = DEFAULT_ORDER;
     api.addPanel({ id: SCORE_ID, component: SCORE_ID, title: m.panelScore(), renderer: "always" });
     const byEdge = new Map<DockEdge, DockviewGroupPanel>();
-    for (const def of panelDefinitions()) {
-      if (!def.defaultVisible || hidden.includes(def.id)) continue;
+    // A panel added beside the score lands inside the areas that are there: the outermost
+    // area goes first.
+    const defs = panelDefinitions()
+      .filter((def) => def.defaultVisible && !hidden.includes(def.id))
+      .sort((a, b) => order.indexOf(a.defaultEdge) - order.indexOf(b.defaultEdge));
+    for (const def of defs) {
       const first = !byEdge.has(def.defaultEdge);
       const panel = addAt(def, def.defaultEdge, byEdge);
       if (first) byEdge.set(def.defaultEdge, panel.group);
@@ -366,6 +383,13 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     }
   }
 
+  /** A layout was put in place and dockview has measured it: the areas keep their shape and
+   *  nest by their order. */
+  function settleAreas(): void {
+    enforceAreas();
+    nestAreas();
+  }
+
   // ---- The areas keep their size -------------------------------------------------------------
 
   type AreaSizes = Map<string, { edge: DockEdge; width: number; height: number }>;
@@ -422,6 +446,17 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     keepAreaSizes(before);
   }
 
+  // ---- The areas nest by their order ---------------------------------------------------------
+
+  /** Moves the areas that don't nest as `order` says (areas.ts, arrange.ts). Not in the focus
+   *  layout (the groups are out of sight; they come back as they were) and not before dockview
+   *  has measured the dock. */
+  function nestAreas(): void {
+    const score = scoreGroup();
+    if (focusLayout || !score || score.element.getBoundingClientRect().width === 0) return;
+    arrangeAreas({ api, groupsAt: (edge) => areaGroups(rules, edge), keepingSizes }, order);
+  }
+
   // ---- The dock ----------------------------------------------------------------------------
 
   function focusFirst(id: string): void {
@@ -455,6 +490,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
         const def = panelDefinition(id);
         if (!def) return;
         addAt(def, places.get(id) ?? (def.float ? "float" : def.defaultEdge));
+        nestAreas();
       }
       if (focus) dock.focusPanel(id);
     },
@@ -477,6 +513,7 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
           if (existing) panel.api.moveTo({ group: existing, position: "center" });
           else panel.api.moveTo({ group: score, position: place });
         });
+        nestAreas();
       }
       places.set(id, place);
       panel.api.setActive();
@@ -511,8 +548,16 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       defaultLayout();
       app.actions.showMessage(m.layoutResetDone());
     },
+    areaWhole: (edge) => isWhole(order, edge),
+    setAreaWhole(edge, whole) {
+      if (isWhole(order, edge) === whole) return;
+      order = withWhole(order, edge, whole);
+      nestAreas();
+      saveLayout();
+      notify();
+    },
     layout() {
-      const json = api.toJSON();
+      const json: DockLayout = { ...api.toJSON(), areas: [...order] };
       if (focusLayout) showPanelGroups(json);
       return json;
     },
@@ -522,11 +567,12 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
       if (!restoreFrom(api, layout, knownPanel, unavailable)) {
         defaultLayout();
       } else {
+        order = normalizeOrder(layout.areas);
         configureScore();
         rememberPlaces();
         scorePanel()?.api.setActive();
         // Once dockview has measured the new layout.
-        requestAnimationFrame(() => requestAnimationFrame(enforceAreas));
+        requestAnimationFrame(() => requestAnimationFrame(settleAreas));
       }
       // The new groups are shown; the focus layout hides them again.
       if (wasFocus) applyFocusLayout();
@@ -545,6 +591,8 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     setFocusLayout(on) {
       focusLayout = on;
       applyFocusLayout();
+      // An area may have been set to use the whole width or height meanwhile.
+      if (!on) nestAreas();
       notify();
     },
     isFocusLayout: () => focusLayout,
@@ -581,7 +629,10 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     }
     // dockview moves the panel right after this, in the same event.
     const before = areaSizes();
-    queueMicrotask(() => keepAreaSizes(before));
+    queueMicrotask(() => {
+      keepAreaSizes(before);
+      nestAreas();
+    });
     // An edge of the score: into the area that is there already, as a tab (as "Move to").
     if (!source || source.viewId !== api.id || event.group !== scoreGroup() || event.position === "center") return;
     const edge = event.position as DockEdge;
@@ -626,19 +677,22 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   // ---- Start: the saved layout, or the default one -----------------------------------------
 
   const outdated = savedLayoutOutdated();
-  if (!restoreLayout(api, knownPanel, unavailable)) {
+  const restored = restoreLayout(api, knownPanel, unavailable);
+  if (restored) {
+    order = normalizeOrder(restored.areas);
+  } else {
     defaultLayout(options.initiallyHidden);
     // Said once the app is up (the message bar needs the score view).
     if (outdated) setTimeout(() => app.actions.showMessage(m.layoutUpgraded()), 0);
   }
   configureScore();
   // Once dockview has measured the restored layout.
-  requestAnimationFrame(() => requestAnimationFrame(enforceAreas));
+  requestAnimationFrame(() => requestAnimationFrame(settleAreas));
   // The score had been in a hidden holder; the dock owns it now.
   holder?.remove();
   attachCorners(api, host);
   api.onDidAddPopoutGroup(({ window: popup }) => attachCorners(api, popup.document.body));
-  saveLayoutOnChange(api, rememberPlaces);
+  saveLayout = saveLayoutOnChange(api, rememberPlaces, () => ({ ...api.toJSON(), areas: [...order] }));
   watchPopouts(dock);
   notify();
   return dock;
