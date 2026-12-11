@@ -15,7 +15,7 @@
 // Key events are what the layout produces: `key` is the character, `code` the physical key
 // (named after its US QWERTY position). E.g. the key labelled Z on QWERTZ is `code` KeyY.
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, poll } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -302,6 +302,87 @@ await putCursor(0, 3, null, 1);
 await barKey(RIGHT, CTRL | SHIFT);
 const emptySelect = await barState();
 results.push({ name: "Ctrl+Shift+→ in an empty bar selects the next bar", ok: is(emptySelect.anchor, 3, "end") && is(emptySelect.focus, 4, "end"), now: emptySelect });
+
+// #334, as in Guitar Pro 8: Insert and Ctrl+Insert put a rest and an empty bar before the
+// cursor, Alt+Insert and Ctrl+Alt+Insert after it; Ctrl+↑/↓ go to the previous and next track.
+const INSERT = [45, "Insert"];
+const UP = [38, "ArrowUp"];
+const DOWN = [40, "ArrowDown"];
+const rests = (column) =>
+  page.evaluate((column) => {
+    const c = window.taktloft.view.columns.get(column);
+    return c.beats.filter((b) => b.staff === 0 && b.voice === 0).sort((a, b) => a.x - b.x).map((b) => b.rest);
+  }, column);
+const barCount = () => page.evaluate(() => window.taktloft.view.system.masterBars.length);
+const undo = () => press("z", "KeyZ", CTRL, 90);
+await page.evaluate(() => document.getElementById("score").focus());
+/** Measures until `ok` holds (the edit has come back and its columns are loaded), then returns
+ * that measurement; if it never does, the last one, for the failure message. */
+async function settled(measure, ok) {
+  const read = () => measure().catch((error) => ({ error: String(error) }));
+  const hit = await poll(async () => {
+    const now = await read();
+    return ok(now) ? now : null;
+  }, { timeout: 5000, every: 50 });
+  return hit ?? (await read());
+}
+const beatsBefore = await rests(2);
+const barsBefore334 = await barCount();
+const restMeasure = () => rests(2).then(async (list) => ({ rests: list, at: (await barState()).cursor }));
+async function restTest(name, index, modifiers, expectIndex) {
+  await putCursor(0, 2, index);
+  await barKey(INSERT, modifiers);
+  const now = await settled(restMeasure, (n) => n.rests?.length === beatsBefore.length + 1 && n.at);
+  results.push({
+    name,
+    ok: now.rests?.length === beatsBefore.length + 1 && now.rests[expectIndex] === true && is(now.at, 2, expectIndex) && (index === 3 && modifiers === ALT ? now.rests[3] === beatsBefore[3] : true),
+    now,
+  });
+  await undo();
+  await settled(() => rests(2), (list) => list.length === beatsBefore.length);
+}
+await restTest("Insert puts a rest before the cursor's beat, the cursor on it", 3, 0, 3);
+await restTest("Alt+Insert puts a rest after the cursor's beat, the cursor on it", 3, ALT, 4);
+await restTest("Alt+Insert on the last beat of a bar adds the rest at its end", 7, ALT, 8);
+
+const barMeasure = async () => ({ bars: await barCount(), at: (await barState()).cursor, here: (await rests(2)).length, next: (await rests(3)).length });
+async function barTest(name, modifiers, expectColumn, expectHere, expectNext) {
+  await putCursor(0, 2, 3);
+  await barKey(INSERT, modifiers);
+  const now = await settled(barMeasure, (n) => n.bars === barsBefore334 + 1 && n.here === expectHere && n.next === expectNext);
+  results.push({ name, ok: now.bars === barsBefore334 + 1 && is(now.at, expectColumn, "end") && now.here === expectHere && now.next === expectNext, now });
+  await undo();
+  await settled(barCount, (count) => count === barsBefore334);
+}
+await barTest("Ctrl+Insert puts an empty bar before the cursor's bar", CTRL, 2, 0, beatsBefore.length);
+await barTest("Ctrl+Alt+Insert puts an empty bar after the cursor's bar", CTRL | ALT, 3, beatsBefore.length, 0);
+
+const trackNow = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    return { track: v.system.modelStaves[v.cursor.staff].track, column: v.cursor.column, selected: v.selection !== null };
+  });
+const tracks = await page.evaluate(() => new Set(window.taktloft.view.system.modelStaves.map((s) => s.track)).size);
+await putCursor(0, 2, 3);
+const walk = [await trackNow()];
+await barKey(UP, CTRL);
+walk.push(await trackNow());
+await barKey(DOWN, CTRL);
+walk.push(await trackNow());
+await barKey(DOWN, CTRL);
+walk.push(await trackNow());
+await barKey(UP, CTRL);
+walk.push(await trackNow());
+results.push({
+  name: "Ctrl+↑ at the first track stays; Ctrl+↓ goes to the next track and Ctrl+↑ back, in the same bar",
+  ok: tracks > 1 && walk.map((w) => w.track).join() === "0,0,1,2,1" && walk.every((w) => w.column === 2 && !w.selected),
+  now: { tracks, walk },
+});
+// Not on the last track either, and a selection goes away like with the other cursor keys.
+await page.evaluate((last) => window.taktloft.editorApi.goTo(last, 2), tracks - 1);
+await barKey(DOWN, CTRL);
+const lastTrack = await trackNow();
+results.push({ name: "Ctrl+↓ at the last track stays", ok: lastTrack.track === tracks - 1 && lastTrack.column === 2, now: lastTrack });
 
 // A new song: a click on a string of an empty bar puts the cursor on that string, and a fret
 // typed there lands on it (#306; it used to be refused as outside the instrument's range).

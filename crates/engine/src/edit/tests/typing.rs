@@ -325,6 +325,72 @@ fn effects_toggle_on_the_cursor_note_or_the_selection() {
 }
 
 #[test]
+fn a_rest_goes_before_or_after_the_cursor_beat() {
+    let mut engine = engine();
+    let count = beats(&engine, 0, 0, 0).len();
+    assert!(count >= 2, "the test song's first bar has several beats");
+    let first_id = beats(&engine, 0, 0, 0)[0].id;
+    let second_id = beats(&engine, 0, 0, 0)[1].id;
+    let after = |code, at| EditCommand {
+        flags: FLAG_AFTER,
+        ..EditCommand::new(code, at)
+    };
+
+    // After the first beat: between it and the second, with the first beat's duration; the
+    // cursor is on the new rest.
+    let first = cursor(&engine, 0, 0, 0, Some(0), 0);
+    let outcome = run(&mut engine, &after(EditCode::InsertBeat, first));
+    let list = beats(&engine, 0, 0, 0);
+    assert_eq!(list.len(), count + 1);
+    assert_eq!((list[0].id, list[2].id), (first_id, second_id));
+    assert!(list[1].is_rest());
+    assert_eq!(list[1].duration, list[0].duration);
+    assert_eq!(outcome.cursor.unwrap().beat, Some(list[1].id));
+
+    // After the last beat: the voice grows at its end.
+    let last = cursor(&engine, 0, 0, 0, Some(count), 0);
+    let last_id = beats(&engine, 0, 0, 0)[count].id;
+    let outcome = run(&mut engine, &after(EditCode::InsertBeat, last));
+    let list = beats(&engine, 0, 0, 0);
+    assert_eq!(list.len(), count + 2);
+    assert_eq!(list[count].id, last_id);
+    assert!(list[count + 1].is_rest());
+    assert_eq!(outcome.cursor.unwrap().beat, Some(list[count + 1].id));
+
+    // At the end slot "before" and "after" are the same place.
+    let end = cursor(&engine, 0, 0, 0, None, 0);
+    run(&mut engine, &after(EditCode::InsertBeat, end));
+    assert_eq!(beats(&engine, 0, 0, 0).len(), count + 3);
+    assert!(beats(&engine, 0, 0, 0)[count + 2].is_rest());
+}
+
+#[test]
+fn a_bar_goes_before_or_after_the_cursor_bar() {
+    let mut engine = engine();
+    let at = cursor(&engine, 0, 2, 0, Some(0), 0);
+    let (second, third, fourth) = (bar(&engine, 1), bar(&engine, 2), bar(&engine, 3));
+    let after = EditCommand {
+        flags: FLAG_AFTER,
+        ..EditCommand::new(EditCode::InsertBars, at)
+    };
+    let outcome = run(&mut engine, &after);
+    let ids: Vec<_> = score(&engine).master_bars.iter().map(|b| b.id).collect();
+    assert_eq!(ids.len(), 33);
+    // Bar 2 stays where it is; the new bar follows it, then the old bar 3.
+    assert_eq!((ids[1], ids[2]), (second, third));
+    assert_ne!(ids[3], fourth);
+    assert_eq!(ids[4], fourth);
+    assert_eq!(outcome.cursor.unwrap().bar, ids[3]);
+
+    // Without the flag it goes before.
+    let before = EditCommand::new(EditCode::InsertBars, at);
+    run(&mut engine, &before);
+    let ids: Vec<_> = score(&engine).master_bars.iter().map(|b| b.id).collect();
+    assert_eq!(ids.len(), 34);
+    assert_eq!(ids[3], third);
+}
+
+#[test]
 fn bars_are_inserted_and_deleted_for_all_tracks() {
     let mut engine = engine();
     let tracks = score(&engine).tracks.len();

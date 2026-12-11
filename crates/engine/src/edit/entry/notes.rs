@@ -9,7 +9,9 @@ use model::{Duration, Id, InstrumentKind, NotePitch, NoteValue, Score, Tuplet};
 
 use crate::edit::cursor::{beat_ref, entry_duration, locate, previous_note_on_string, voice_ref};
 use crate::edit::selection::{self};
-use crate::edit::{CursorRef, EditCode, EditCommand, EntryState, MAX_FRET, Outcome, Problem};
+use crate::edit::{
+    CursorRef, EditCode, EditCommand, EntryState, FLAG_AFTER, MAX_FRET, Outcome, Problem,
+};
 
 use super::{
     DYNAMICS, NOTE_VALUES, find_beat, missing, new_beat, new_note, note_at, nothing_selected,
@@ -363,9 +365,22 @@ pub(super) fn insert_beat(
         }
         None => entry_duration(score, entry, &cursor),
     };
+    // Before the cursor's beat; with `FLAG_AFTER` before the one that follows it (none: at the
+    // end of the voice). At the end slot both are the same place.
+    let before = match cursor.beat {
+        Some(id) if command.flags & FLAG_AFTER != 0 => {
+            let here = locate(score, cursor.staff, cursor.bar).ok_or_else(|| missing(command))?;
+            let list = here.beats(cursor.voice);
+            let index = here
+                .index_of(cursor.voice, id)
+                .ok_or(Error::NotFound("beat", id))?;
+            list.get(index + 1).map(|b| b.id)
+        }
+        other => other,
+    };
     doc.apply(Op::InsertBeats {
         voice: voice_ref(&cursor),
-        before: cursor.beat,
+        before,
         beats: vec![new_beat(duration, Vec::new())],
     })?;
     entry.pending = None;

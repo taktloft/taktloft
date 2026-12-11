@@ -4,8 +4,8 @@
 // Key specs ("Ctrl+Shift+Z", "Alt+ArrowUp", "Ctrl+Digit1", "L"): reading them, matching them
 // against key events, recording them from key events, and showing them. The rules are those of
 // input.ts (plan §5.5, ADR 0004): shortcuts are matched on the character a key types, AltGr
-// (Ctrl+Alt on Windows) is never a shortcut, Alt only goes with named keys, Shift only counts
-// for letters and named keys, and `Digit<N>` is the physical digit key.
+// (Ctrl+Alt on Windows) is never a shortcut with a character, Alt only goes with named keys,
+// Shift only counts for letters and named keys, and `Digit<N>` is the physical digit key.
 
 import { getLocale } from "./paraglide/runtime.js";
 
@@ -45,12 +45,14 @@ export function shiftMatters(token: string): boolean {
   return token.length > 1 ? !token.startsWith("Digit") : token >= "a" && token <= "z";
 }
 
-/** Why a spec can't be a shortcut, or null. Ctrl+Alt is AltGr on Windows, and Alt with a
- *  character types text (on a Mac, and on some layouts). */
+/** Why a spec can't be a shortcut, or null. Ctrl+Alt is AltGr on Windows, so it can't go with
+ *  a character (it types text); with a named key (Insert, the arrows) it can. Alt with a
+ *  character types text too (on a Mac, and on some layouts). */
 export function keyProblem(spec: string): "altGr" | "altCharacter" | null {
   const { ctrl, alt, token } = parseKey(spec);
-  if (alt && ctrl) return "altGr";
-  if (alt && (token.length === 1 || token.startsWith("Digit"))) return "altCharacter";
+  const character = token.length === 1 || token.startsWith("Digit");
+  if (alt && ctrl && character) return "altGr";
+  if (alt && character) return "altCharacter";
   return null;
 }
 
@@ -76,11 +78,17 @@ export function shortcutKey(event: KeyboardEvent): string {
   return lower;
 }
 
+/** Ctrl+Alt with a character or digit: AltGr on Windows, so the event is text, never a shortcut.
+ *  A named key (Insert, the arrows) types nothing under AltGr, so it can be one (#334). */
+export function altGrText(event: KeyboardEvent): boolean {
+  if (!event.altKey || !(event.ctrlKey || event.metaKey)) return false;
+  return shortcutKey(event).length === 1 || /^(?:Digit|Numpad)[0-9]$/.test(event.code);
+}
+
 /** Whether a key event is the shortcut `spec`, as input.ts's resolver matches it. */
 export function matchesKey(event: KeyboardEvent, spec: string): boolean {
-  if (event.getModifierState("AltGraph")) return false;
+  if (event.getModifierState("AltGraph") || altGrText(event)) return false;
   const command = event.ctrlKey || event.metaKey;
-  if (event.altKey && command) return false;
   const parsed = parseKey(spec);
   if (parsed.ctrl !== command || parsed.alt !== event.altKey) return false;
   if (shiftMatters(parsed.token) && parsed.shift !== event.shiftKey) return false;
@@ -104,12 +112,14 @@ const MODIFIERS = new Set(["Control", "Shift", "Alt", "Meta", "AltGraph", "OS", 
 export function recordKey(event: KeyboardEvent): Recorded {
   if (MODIFIERS.has(event.key)) return { pending: true };
   const ctrl = event.ctrlKey || event.metaKey;
-  if (event.getModifierState("AltGraph") || (event.altKey && ctrl)) return { problem: "altGr" };
+  if (event.getModifierState("AltGraph")) return { problem: "altGr" };
   if (event.key === "Dead" || event.key === "Unidentified" || event.key === "Process" || event.key === "") return { problem: "unknown" };
   let token = shortcutKey(event);
   const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
   if (digit && ctrl) token = `Digit${digit[1]}`;
-  if (event.altKey && (token.length === 1 || token.startsWith("Digit"))) return { problem: "altCharacter" };
+  const character = token.length === 1 || token.startsWith("Digit");
+  if (event.altKey && ctrl && character) return { problem: "altGr" };
+  if (event.altKey && character) return { problem: "altCharacter" };
   // Tab moves the focus; with Ctrl it is free (Ctrl+Tab switches songs).
   if (token === "Tab" && !ctrl) return { problem: "tab" };
   const shift = event.shiftKey && shiftMatters(token);

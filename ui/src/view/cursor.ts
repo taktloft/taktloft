@@ -197,6 +197,30 @@ export abstract class ViewCursor extends ViewSelectionEdges {
     return pastEnd;
   }
 
+  /** The cursor to the previous (`step` < 0) or next (`step` > 0) track shown, in the same bar
+   * and at about the same place, on its first staff (#334). Stays at the first and last track.
+   * False if it didn't move. */
+  moveByTrack(step: number): boolean {
+    const system = this.system;
+    const cursor = this.cursor;
+    const column = cursor && this.columns.get(cursor.column);
+    if (!system || !cursor || !column || step === 0) return false;
+    const staves = system.modelStaves;
+    const here = staves[cursor.staff]?.track;
+    if (here === undefined) return false;
+    // The staves are in track order: the first staff of the nearest track in that direction.
+    const tracks = staves.map((s) => s.track).filter((t) => (step > 0 ? t > here : t < here));
+    if (tracks.length === 0) return false;
+    const track = step > 0 ? Math.min(...tracks) : Math.max(...tracks);
+    this.moveToStaff(staves.findIndex((s) => s.track === track), this.cursorX(column, cursor), column, step);
+    this.lastDigit = null;
+    this.scrollToCursor();
+    if (this.cursor) this.scrollToStaff(this.cursor.staff);
+    this.notifyTarget();
+    this.requestDraw();
+    return true;
+  }
+
   /** The cursor to the first or last beat of its voice in another bar, or its end slot if
    * the bar has none (or the first beat of the next bar from a full one). False if there is
    * no such column. */

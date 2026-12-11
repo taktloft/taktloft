@@ -10,8 +10,10 @@
 //   the key labelled Y.
 // - Layouts that don't produce Latin letters (Cyrillic, Greek, …) fall back to the physical
 //   key, as US QWERTY would label it, so Ctrl+Z still works there.
-// - **AltGr is never part of a shortcut.** On Windows, AltGr arrives as Ctrl+Alt; on German
-//   QWERTZ it types @ € { [ ] } \ ~ |. Any key pressed with Ctrl+Alt is text.
+// - **AltGr is never part of a shortcut with a character.** On Windows, AltGr can arrive as
+//   Ctrl+Alt; on German QWERTZ it types @ € { [ ] } \ ~ |. A character or digit pressed with
+//   Ctrl+Alt is text. Named keys (Insert, the arrows) type nothing under AltGr on any layout,
+//   so Ctrl+Alt+Insert can be a shortcut (#334).
 // - Alt (without Ctrl) only goes with named keys (Alt+↑, Alt+Shift+Page Up; #115), never with
 //   a character: Alt+letter types characters on a Mac and on some layouts.
 // - Symbols are matched as characters too: "+" is its own key on QWERTZ and Shift+"=" on
@@ -25,7 +27,7 @@
 // the bindings here are rebuilt whenever they change. Reading and matching key specs: keys.ts.
 
 import keymap from "./keymap.json";
-import { keyProblem, parseKey, shiftMatters, shortcutKey } from "./keys";
+import { altGrText, keyProblem, parseKey, shiftMatters, shortcutKey } from "./keys";
 import { isRecording, keysOf, onShortcutsChanged } from "./shortcuts";
 
 export { shortcutKey };
@@ -34,6 +36,8 @@ export type Action =
   | { kind: "digit" }
   | { kind: "move"; dx: number; dy: number; bar: boolean; extend: boolean }
   | { kind: "delete" }
+  /** The cursor to the previous (-1) or next (1) shown track, in the same bar and about the same place (#334). */
+  | { kind: "track"; step: number }
   | { kind: "undo" }
   | { kind: "redo" }
   | { kind: "zoom"; factor: number }
@@ -124,8 +128,8 @@ export function resolve(event: KeyboardEvent): Resolved | null {
   // While the settings record a key, it runs nothing.
   if (isRecording() || event.getModifierState("AltGraph")) return null;
   const command = event.ctrlKey || event.metaKey;
-  // Ctrl+Alt is AltGr on Windows: always text.
-  if (event.altKey && command) return null;
+  // Ctrl+Alt is AltGr on Windows: with a character or digit always text (keys.ts).
+  if (altGrText(event)) return null;
   const key = shortcutKey(event);
   const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code);
   const candidates = [...(bindings.get(key) ?? []), ...(digit ? (bindings.get(`Digit${digit[1]}`) ?? []) : [])];

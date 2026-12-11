@@ -124,8 +124,9 @@ Shortcuts follow the same rules as Taktloft's own (see
 types, so a shortcut on <kbd>Z</kbd> is the key labelled Z on any keyboard layout. Some keys
 can't be shortcuts, and Taktloft tells you why when you press them:
 
-- <kbd>Ctrl</kbd>+<kbd>Alt</kbd> with anything: on many keyboards that is <kbd>AltGr</kbd>,
-  which types characters such as @ and €.
+- <kbd>Ctrl</kbd>+<kbd>Alt</kbd> with a letter, digit or sign: on many keyboards that is
+  <kbd>AltGr</kbd>, which types characters such as @ and €. <kbd>Ctrl</kbd>+<kbd>Alt</kbd>
+  with <kbd>Insert</kbd>, the arrows and similar keys works.
 - <kbd>Alt</kbd> with a letter, digit or sign (it types characters on a Mac and on some
   layouts). <kbd>Alt</kbd> with the arrows, <kbd>Page up</kbd> and similar keys works.
 - <kbd>Tab</kbd> without <kbd>Ctrl</kbd>, which moves between controls.

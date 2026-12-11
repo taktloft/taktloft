@@ -354,6 +354,11 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         if (action.bar && !action.extend && moved) hooks.clickedPlace();
         break;
       }
+      case "track":
+        // Ctrl+↑/↓: the previous or next track. During playback the music goes on where it is.
+        flushDrumDigit();
+        if (view.moveByTrack(action.step) && !view.looping) view.clearSelection();
+        break;
       case "home":
       case "end":
         flushDrumDigit();

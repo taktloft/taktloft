@@ -17,7 +17,9 @@ below. <kbd>Ctrl</kbd>+<kbd>→</kbd> goes to the first beat of the next bar.
 <kbd>Ctrl</kbd>+<kbd>←</kbd> goes to the first beat of the bar the cursor is in; when the
 cursor is on that beat already, it goes to the first beat of the previous bar, so pressing
 it twice in the middle of a bar takes you back one bar. (In an empty bar the end slot is its
-first beat.) <kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
+first beat.) <kbd>Ctrl</kbd>+<kbd>↑</kbd> and <kbd>Ctrl</kbd>+<kbd>↓</kbd> go to the previous
+and next track, in the same bar and at about the same place; at the first and last track they
+stay. <kbd>Home</kbd> and <kbd>End</kbd> go to the start and end of the bar, with
 <kbd>Ctrl</kbd> to the start and end of the song.
 
 While the music plays, <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> also move
@@ -71,8 +73,9 @@ repeatedly fills the bar with rests. <kbd>Enter</kbd> at the end slot does the s
 the ghost rest, and the cursor goes on to the next end slot; on a beat, <kbd>Enter</kbd> does
 nothing. <kbd>T</kbd> ties the note to the one before it on the
 same string; on an empty string it copies that note and ties it. <kbd>Insert</kbd> inserts a
-rest before the cursor and <kbd>Shift</kbd>+<kbd>Delete</kbd> deletes the beat and closes the
-gap. <kbd>Delete</kbd> or <kbd>Backspace</kbd> on a rest does the same, and the cursor lands in
+rest before the cursor, <kbd>Alt</kbd>+<kbd>Insert</kbd> after it (with the note value of the
+beat at the cursor, the cursor on the new rest), and <kbd>Shift</kbd>+<kbd>Delete</kbd> deletes
+the beat and closes the gap. <kbd>Delete</kbd> or <kbd>Backspace</kbd> on a rest does the same, and the cursor lands in
 the same place, on the next beat. Only a beat without any note counts: on a chord,
 <kbd>Delete</kbd> removes just the note on the cursor's string, and on a string without a
 note it does nothing. With a selection, <kbd>Delete</kbd> clears the selected notes and keeps the
@@ -175,8 +178,9 @@ too; they still play.
 
 ## Bars
 
-<kbd>Ctrl</kbd>+<kbd>Insert</kbd> inserts an empty bar before the cursor's bar, in all
-tracks, with the same time and key signature; <kbd>→</kbd> past the end of the song adds one
+<kbd>Ctrl</kbd>+<kbd>Insert</kbd> inserts an empty bar before the cursor's bar and
+<kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> after it, in all tracks, with the same time
+and key signature; <kbd>→</kbd> past the end of the song adds one
 there ([Move the cursor](#move-the-cursor)). <kbd>Ctrl</kbd>+<kbd>Delete</kbd> deletes the
 cursor's bar or the selected bars, in all tracks; the last bar can't be deleted.
 
