@@ -69,13 +69,18 @@ system is set up with (the `HTTPS_PROXY` variable, or the Windows proxy setting)
 ### Remove it
 
 **Settings** → **Free instruments** → **Remove** deletes the `Surge XT` folder that Taktloft
-installed, and nothing else. Uninstalling Taktloft leaves it, because your other music programs
-may use it: remove it first if you don't want it. From a terminal (with the AppImage, put the
-options after its name):
+installed, and nothing else. Taktloft knows which one that is from a small file
+(`taktloft-download.txt`) it leaves in the folder; a Surge XT you installed yourself has none
+and is never removed by Taktloft. Uninstalling Taktloft on Windows leaves the plugins it
+downloaded, because your other music programs may use them, unless you tick **Also remove the
+plugins Taktloft downloaded** on the uninstaller's plugin page, where you can also select each
+plugin on its own ([Install](/getting-started/install/)). From a terminal (with the AppImage,
+put the options after its name):
 
 ```sh
 taktloft-desktop --fetch-instrument surge-xt    # download it, with the progress
 taktloft-desktop --remove-instrument surge-xt   # remove it
+taktloft-desktop --list-instruments -           # list what Taktloft installed
 ```
 
 Both print what they do and quit without opening a window; Taktloft scans for plugins again

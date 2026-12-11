@@ -649,3 +649,20 @@ fn the_standard_folders_are_the_ones_the_plugin_scan_reads() {
         assert!(ours.contains(&folder));
     }
 }
+
+#[test]
+fn the_marker_records_what_taktloft_installed() {
+    let (package, _) = fixture(false, "/plugins");
+    let dir = temporary("marker");
+    // The user's own install of the same plugin: no marker, so it isn't ours.
+    write(&dir.join("Surge XT/Surge XT.clap"), "theirs");
+    assert_eq!(installed_version(&package, &dir), None);
+    let _ = std::fs::remove_dir_all(&dir);
+    // Ours: the marker names the id and the version.
+    install_by_hand(&package, &dir);
+    assert_eq!(installed_version(&package, &dir), Some("1.3.4".into()));
+    // A marker of another package, or one without its plugin file, doesn't count.
+    write(&dir.join("Surge XT/taktloft-download.txt"), "other\n1.0\n");
+    assert_eq!(installed_version(&package, &dir), None);
+    let _ = std::fs::remove_dir_all(&dir);
+}

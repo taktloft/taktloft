@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The uninstaller can remove the plugins Taktloft downloaded.** Because Surge XT now lives in
+  your plugin folder, the Windows uninstaller keeps it by default. If Taktloft installed any
+  plugins, a page lists them, with a box **Also remove the plugins Taktloft downloaded**
+  (unticked) and a list where you can select each one on its own. A plugin you installed
+  yourself is never listed or removed ([Install](/getting-started/install/)).
+
 - **Guitar Pro's keys for beats, bars and tracks:** <kbd>Ctrl</kbd>+<kbd>↑</kbd> and
   <kbd>Ctrl</kbd>+<kbd>↓</kbd> go to the previous and next track, and
   <kbd>Alt</kbd>+<kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> insert a

@@ -12,6 +12,7 @@
 //!                  [--keyboard-test] [--report FILE] [--check-sounds] [--test-inserts PLUGINS]
 //!                  [--plugin-dir DIR]
 //! taktloft-desktop --fetch-instrument ID | --remove-instrument ID | --decline-instrument ID
+//!                  | --list-instruments FILE
 //! ```
 //!
 //! Without a file it shows the start page (the UI's), which offers a new song, the open dialog,
@@ -627,6 +628,9 @@ fn parse_args(args: impl IntoIterator<Item = String>) -> Options {
             }
             "--decline-instrument" => {
                 options.instrument = args.next().map(instruments::Command::Decline);
+            }
+            "--list-instruments" => {
+                options.instrument = args.next().map(instruments::Command::List);
             }
             "--test-inserts" => {
                 options.test_inserts = args

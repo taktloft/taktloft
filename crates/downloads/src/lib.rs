@@ -112,7 +112,8 @@ impl Package {
 }
 
 /// The file in a package's folder that says what was installed (written last, so a folder
-/// without it is no finished install).
+/// without it is no finished install). It is also the record that Taktloft installed the
+/// package: a folder without it is the user's, and is never listed, replaced or removed.
 const MARKER: &str = "taktloft-download.txt";
 
 const RELEASE: &str = "https://github.com/surge-synthesizer/releases-xt/releases/download/1.3.4";
@@ -174,6 +175,18 @@ pub fn installed(package: &Package, plugin_dir: &Path) -> Option<PathBuf> {
     let folder = package.folder_in(plugin_dir);
     let plugin = folder.join(&package.plugin);
     (folder.join(MARKER).is_file() && plugin.exists()).then_some(plugin)
+}
+
+/// The version of `package` that Taktloft installed in `plugin_dir`, from the marker file it
+/// wrote (`None` if Taktloft didn't install it there: a plugin the user installed has no
+/// marker). The marker is the record of who installed what (#518).
+pub fn installed_version(package: &Package, plugin_dir: &Path) -> Option<String> {
+    installed(package, plugin_dir)?;
+    let text = std::fs::read_to_string(package.folder_in(plugin_dir).join(MARKER)).ok()?;
+    let mut lines = text.lines();
+    (lines.next() == Some(package.id.as_str()))
+        .then(|| lines.next().map(str::to_string))
+        .flatten()
 }
 
 /// Whether what is installed is exactly this package (same version and files).

@@ -28,8 +28,14 @@ The installers aren't signed yet, so Windows may warn that it "protected your PC
 **More info**, then **Run anyway**. To remove Taktloft, use **Settings → Apps → Installed
 apps**. The uninstaller asks whether to delete the application data as well: your recent
 files and what Taktloft remembers for each song (mixer, plugins and their settings). Leave it
-unticked to keep them for a later installation. Surge XT stays in your plugin folder (other
-music programs may use it); remove it in the settings first if you don't want it.
+unticked to keep them for a later installation.
+
+Plugins that Taktloft downloaded stay in your plugin folder by default, because other music
+programs may use them. If Taktloft installed any, the uninstaller first shows a page that lists
+them, with the box **Also remove the plugins Taktloft downloaded** (unticked) and a list in
+which you can select or clear each plugin; only the ones you select are removed, and nothing is
+removed if you cancel the uninstallation. A Surge XT you installed yourself is never on the
+list. Updates don't show the page.
 
 ## Linux
 

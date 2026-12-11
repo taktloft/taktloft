@@ -14,6 +14,7 @@
 //! taktloft-desktop --fetch-instrument surge-xt [--plugin-dir DIR]   download and install
 //! taktloft-desktop --remove-instrument surge-xt [--plugin-dir DIR]  take it away again
 //! taktloft-desktop --decline-instrument surge-xt                    don't offer it at start
+//! taktloft-desktop --list-instruments FILE|-                        what Taktloft installed
 //! ```
 //!
 //! The commands print their progress and exit (status 1 on failure, saying why; status 2 when
@@ -34,6 +35,9 @@ pub enum Command {
     Fetch(String),
     Remove(String),
     Decline(String),
+    /// The packages Taktloft installed (the marker file is there), for the uninstaller (#518):
+    /// written to this file as UTF-16, or to stdout for `-`.
+    List(String),
 }
 
 /// The file that remembers "Don't ask again", in the app's config folder.
@@ -144,6 +148,7 @@ pub fn run(command: &Command, identifier: &str, explicit: Option<&Path>) -> Exit
     let legacy = legacy_folder(data.as_deref());
     let id = match command {
         Command::Fetch(id) | Command::Remove(id) | Command::Decline(id) => id,
+        Command::List(file) => return list(file, &dir, legacy.as_deref()),
     };
     let Some(package) = downloads::find(id) else {
         // Also where the installer asks on a system without a build: nothing to do.
@@ -156,6 +161,7 @@ pub fn run(command: &Command, identifier: &str, explicit: Option<&Path>) -> Exit
         }
     };
     match command {
+        Command::List(_) => unreachable!("answered above"),
         Command::Decline(_) => {
             match downloads(dir, None, config.as_deref()).answer(id, Answer::Never) {
                 Ok(()) => {
@@ -250,6 +256,57 @@ pub fn run(command: &Command, identifier: &str, explicit: Option<&Path>) -> Exit
     }
 }
 
+/// What Taktloft installed: each package's id and a description for people (name, version and
+/// folder). Only what carries the marker file counts, in the plugin folder and in the old own
+/// folder: a plugin the user installed is never listed.
+pub fn installed_packages(dir: &Path, legacy: Option<&Path>) -> Vec<(String, String)> {
+    let mut lines = Vec::new();
+    for package in downloads::offered() {
+        for folder in std::iter::once(dir).chain(legacy) {
+            if let Some(version) = downloads::installed_version(&package, folder) {
+                lines.push((
+                    package.id.clone(),
+                    format!(
+                        "{} {} ({})",
+                        package.name,
+                        version,
+                        package.folder_in(folder).display()
+                    ),
+                ));
+                break;
+            }
+        }
+    }
+    lines
+}
+
+/// `--list-instruments`: to stdout for `-` (the id, a tab and the description per line), else
+/// to `file` for the Windows uninstaller (#518): two lines per package, the id and then the
+/// description, as UTF-16 with a byte-order mark and CR LF, which the installer language
+/// reads whatever the user's name is.
+fn list(file: &str, dir: &Path, legacy: Option<&Path>) -> ExitCode {
+    let packages = installed_packages(dir, legacy);
+    if file == "-" {
+        packages
+            .iter()
+            .for_each(|(id, text)| println!("{id}\t{text}"));
+        return ExitCode::SUCCESS;
+    }
+    let text: String = packages
+        .iter()
+        .map(|(id, text)| format!("{id}\r\n{text}\r\n"))
+        .collect();
+    let mut bytes = vec![0xFF, 0xFE];
+    bytes.extend(text.encode_utf16().flat_map(u16::to_le_bytes));
+    match std::fs::write(file, bytes) {
+        Ok(()) => ExitCode::SUCCESS,
+        Err(error) => {
+            eprintln!("error: {file}: {error}");
+            ExitCode::FAILURE
+        }
+    }
+}
+
 /// The end of a successful `--fetch-instrument`: warns about other copies of the plugin
 /// (they are left as they are) and picks the exit status.
 fn finish(package: &Package, dir: &Path) -> ExitCode {
@@ -299,6 +356,56 @@ mod tests {
         assert!(lines[1].contains("/usr/lib/vst3"));
         assert!(lines[2].contains("1.3.4") && lines[2].contains("left yours as it is"));
         assert!(lines[2].contains("versions"));
+    }
+
+    /// What Taktloft installed is what carries its marker file; nothing else is listed.
+    #[test]
+    fn only_what_taktloft_installed_is_listed() {
+        let Some(package) = downloads::surge_xt() else {
+            return; // no Surge XT build for this system
+        };
+        let root = std::env::temp_dir().join(format!("taktloft-list-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        let (dir, legacy) = (root.join("standard"), root.join("own"));
+        // The user's own Surge XT: the same folder name, no marker.
+        std::fs::create_dir_all(dir.join("Surge XT")).unwrap();
+        std::fs::write(dir.join("Surge XT/Surge XT.clap"), "theirs").unwrap();
+        assert!(installed_packages(&dir, Some(&legacy)).is_empty());
+        // Ours, in the old folder.
+        std::fs::create_dir_all(legacy.join("Surge XT")).unwrap();
+        std::fs::write(legacy.join("Surge XT/Surge XT.clap"), "ours").unwrap();
+        std::fs::write(
+            legacy.join("Surge XT/taktloft-download.txt"),
+            "surge-xt\n1.2.0\nabc\n",
+        )
+        .unwrap();
+        let packages = installed_packages(&dir, Some(&legacy));
+        let folder = package.folder_in(&legacy);
+        assert_eq!(
+            packages,
+            [(
+                "surge-xt".to_string(),
+                format!("Surge XT 1.2.0 ({})", folder.display())
+            )]
+        );
+        // The list file: id and description on lines of their own, UTF-16 with a byte-order
+        // mark and CR LF.
+        let file = root.join("list.txt");
+        assert_eq!(
+            list(file.to_str().unwrap(), &dir, Some(&legacy)),
+            ExitCode::SUCCESS
+        );
+        let bytes = std::fs::read(&file).unwrap();
+        assert_eq!(&bytes[..2], [0xFF, 0xFE]);
+        let units: Vec<u16> = bytes[2..]
+            .chunks(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        assert_eq!(
+            String::from_utf16(&units).unwrap(),
+            format!("surge-xt\r\n{}\r\n", packages[0].1)
+        );
+        let _ = std::fs::remove_dir_all(&root);
     }
 
     #[test]

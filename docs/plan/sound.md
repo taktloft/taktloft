@@ -110,6 +110,8 @@ licence file before shipping. Sources:
   on, so other hosts see it too. An install in Taktloft's old own folder moves over without a
   download. Another copy of the plugin on the computer is never changed or removed: the user
   is warned that the versions may differ; a folder Taktloft didn't create is never replaced.
+  The marker file in a package's folder records that Taktloft installed it; the Windows
+  uninstaller lists such packages, with an option (off) to remove each one (owner, #518).
   Facts:
   [`virtual-instruments`](../../knowledge/virtual-instruments.md).
 
