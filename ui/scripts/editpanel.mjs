@@ -101,6 +101,50 @@ await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await page.locator('.edit-tabs [data-tab="note"]').click();
 await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 });
 
+// A click on a track in the track overview switches the Edit panel completely (#526): the cursor,
+// the Track tab's title and its fields (name, colour) are on the clicked track, the fields
+// without waiting for typing to pause. The name opens the Track tab; a bar keeps the tab.
+await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
+await page.locator(".ov-track").nth(1).waitFor({ timeout: 5000 });
+const fieldName = () => page.evaluate(() => document.querySelector(".edit-fields input")?.value ?? "");
+const trackTip = () => page.evaluate(() => document.querySelector('.edit-tabs [data-tab="track"]')?.title ?? "");
+/** Waits (at most `ms`) until the Track tab's name field shows a name; how long it took, or null. */
+const fieldShows = (name, ms) =>
+  page
+    .evaluate(
+      ([wanted, limit]) =>
+        new Promise((resolve) => {
+          const t0 = performance.now();
+          const look = () => {
+            if (document.querySelector(".edit-fields input")?.value === wanted) resolve(performance.now() - t0);
+            else if (performance.now() - t0 > limit) resolve(null);
+            else requestAnimationFrame(look);
+          };
+          look();
+        }),
+      [name, ms],
+    );
+await page.locator('.edit-tabs [data-tab="track"]').click();
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 2));
+check((await fieldShows("Guitar 1", 4000)) !== null, "the Track tab starts on the first track");
+await page.locator(".ov-track").nth(1).locator(".ov-cell").nth(3).click();
+const cellMs = await fieldShows("Guitar 2", 4000);
+check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 1, "a click on a bar of another track in the overview moves the cursor there");
+check(cellMs !== null && cellMs < 100, "and the Track tab's name field follows at once, not when typing pauses", cellMs);
+check((await trackTip()) === "Track: Guitar 2", "with its title on the same track", await trackTip());
+check((await tab()) === "track", "a click on a bar leaves the Edit panel's tab alone");
+await page.locator('.edit-tabs [data-tab="note"]').click();
+await page.locator(".ov-head .ov-name").nth(2).click();
+const nameMs = await fieldShows("Bass", 4000);
+check((await tab()) === "track", "a click on a track's name in the overview opens the Track tab", await tab());
+check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 2, "and moves the cursor to that track");
+check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.bar === 3, "in the bar it was in");
+check(nameMs !== null && nameMs < 100, "the Track tab's name field is on that track at once", nameMs);
+check((await trackTip()) === "Track: Bass" && (await fieldName()) === "Bass", "title and fields agree", [await trackTip(), await fieldName()]);
+await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
+await page.locator('.edit-tabs [data-tab="note"]').click();
+await page.locator(".note-tab .palette-group").first().waitFor({ timeout: 5000 });
+
 // ---- What the note has ----------------------------------------------------------------------
 
 const info = await inspect();

@@ -45,8 +45,9 @@ plain grey tile where it rests. The grid stretches to the width of the panel. Th
 one tile: its track's bar. While the song plays an amber line marks the bar that sounds.
 
 Click a bar to put the cursor there, on that track: the score scrolls to that bar and that
-track's staff. Click a track's name to go to that track in the bar the cursor is in, and to show
-its settings in the Edit panel. If the track is hidden in the score, it is shown again. While
+track's staff. Click a track's name to go to that track in the bar the cursor is in, and to open
+the Edit panel's **Track** tab for it. Either click moves the cursor completely: the tab's title
+and all its fields are on that track at once. If the track is hidden in the score, it is shown again. While
 the song plays, a click on a bar goes on playing from there
 ([Jump while it plays](/getting-started/play/#jump-while-it-plays)).
 

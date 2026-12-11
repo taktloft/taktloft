@@ -51,13 +51,14 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
       const [data, setData] = createSignal<Inspection | null>(null);
       let cancel: (() => void) | undefined;
       let generation = 0;
-      const reload = async () => {
+      const reload = async (now = false) => {
         const mine = ++generation;
         try {
           const found = await editorApi().inspect(cursorOnly);
-          // Re-rendering the sections is work on the UI thread: also only when idle.
+          // Re-rendering the sections is work on the UI thread: also only when idle, unless the
+          // cursor went to another track (see below).
           const apply = () => mine === generation && setData(found);
-          if (typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: 500 });
+          if (!now && typeof requestIdleCallback === "function") requestIdleCallback(apply, { timeout: 500 });
           else apply();
         } catch {
           if (mine === generation) setData(null);
@@ -68,7 +69,18 @@ export function useInspection(cursorOnly = false): () => Inspection | null {
         cancel = whenIdle(() => void reload());
       };
       const api = editorApi();
-      const offTarget = api.onTargetChange(later);
+      // A cursor that goes to another track (a click on a track) is no typing: the sections show
+      // that track at once. Waiting for the pause left the Track tab half switched, its title
+      // and sound on the new track and its name and colour on the old one (#526).
+      let track = api.cursorAt()?.track ?? null;
+      const onTarget = () => {
+        const now = api.cursorAt()?.track ?? null;
+        if (now === null || now === track) return later();
+        track = now;
+        cancel?.();
+        void reload(true);
+      };
+      const offTarget = api.onTargetChange(onTarget);
       const offChange = api.onChange(later);
       void reload();
       return {
