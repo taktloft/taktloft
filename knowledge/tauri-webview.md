@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-04
+updated: 2026-12-11
 area: platforms, rust, tooling
 ---
 
@@ -241,6 +241,21 @@ CI release build of `taktloft-desktop`. All **verified**: own measurement
   monster (renderer 36 / 61 MB, GPU process 33 / 59 MB, the rest ≈ 35 MB). Other programs'
   `msedgewebview2.exe` processes must be excluded by parent process when adding them up.
 
+### The `desynchronized` canvas hint (#516, 2026-12-11)
+
+- `getContext(…, { desynchronized: true })` makes the canvas skip the usual DOM update path
+  (low latency, meant for pen input). Chromium clears a WebGL canvas between frames
+  (`preserveDrawingBuffer: false`), so the display can show the buffer while it is empty and
+  the canvas flickers. Google's example pairs the hint with `preserveDrawingBuffer: true`.
+  **reported**: [Low-latency rendering with the desynchronized hint](https://developer.chrome.com/blog/desynchronized),
+  read 2026-12-11
+- The score canvas had the hint since spike S2. In the Windows desktop app (WebView2 158) the
+  score went white for a frame or two now and then during playback, the only time it is drawn
+  every frame. The hint is gone (#516). Edge 158 with the GPU (ANGLE D3D11), against
+  `tools/devserver`, did **not** show it: 0 white frames in 712 and 814 screen captures at
+  ~50 fps (GDI `CopyFromScreen`). So the browser isn't a stand-in for this one; check in the
+  app. **verified**: own test, 2026-12-11
+
 ### Browser keys and the page context menu (#101, 2026-11-26)
 
 - wry 0.57.2 has `WebViewBuilderExtWindows::with_browser_accelerator_keys` and
@@ -323,3 +338,4 @@ wasn't available.
 - 2026-12-04: VM with 3D on: no WebGL2 from Mesa's `svga` driver, which killed the UI (#423);
   which Mesa variables bring software rendering back (the 2026-11-28 finding about
   `LIBGL_ALWAYS_SOFTWARE` holds only without 3D); summary updated
+- 2026-12-11: the `desynchronized` canvas hint and the playback flicker in WebView2 (#516)
