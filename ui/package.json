@@ -16,6 +16,7 @@
     "test:editing": "node scripts/editing.mjs",
     "test:addtrack": "node scripts/addtrack.mjs",
     "test:selection": "node scripts/selection.mjs",
+    "test:selection-edges": "node scripts/selection-edges.mjs",
     "test:session": "node scripts/session.mjs",
     "test:drumgrid": "npm run test:drumgrid-song && npm run test:drumgrid-addlane && npm run test:drumgrid-groups && npm run test:drumgrid-selection && npm run test:drumgrid-triplets && npm run test:drumgrid-tracks",
     "test:drumgrid-song": "node scripts/drumgrid-song.mjs",
