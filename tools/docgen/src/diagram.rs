@@ -24,6 +24,10 @@ const GAP: usize = 24;
 /// Between two floors: room for the arrow.
 const FLOOR_GAP: usize = 30;
 const PAD: usize = 12;
+/// The width of the highest floor, in percent of the lowest.
+const TOP_PERCENT: usize = 55;
+/// A floor is widened until its chips fit in this many rows.
+const MAX_ROWS: usize = 3;
 /// The column of a floor's name.
 const LABEL_W: usize = 118;
 /// Estimated width of one character at 12 px in the monospace font.
@@ -41,8 +45,8 @@ const GROUND: &str = "#b8f5d0";
 
 /// The SVG text for the crate layers and the UI layers.
 pub fn svg(crates: &[Band], ui: &[Band]) -> String {
-    let left = panel("Crates", "crates/, tools/, apps/", crates, MARGIN, 540);
-    let right = panel("UI", "ui/src", ui, MARGIN + left.width + GAP, 360);
+    let left = panel("Crates", "crates/, tools/, apps/", crates, MARGIN, 600);
+    let right = panel("UI", "ui/src", ui, MARGIN + left.width + GAP, 560);
     let width = MARGIN * 2 + left.width + GAP + right.width;
     let height = MARGIN * 2 + 20 + left.height.max(right.height);
     let mut out = String::new();
@@ -148,11 +152,36 @@ fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -
     };
 
     // Floors: heights first, so the arrows know where to go.
-    let avail = floor_w - LABEL_W - PAD;
+    // The floors step out towards the ground, like a building in section: the highest is the
+    // narrowest, centred above the wider ones, but never narrower than its widest chip needs.
+    let mut widths: Vec<usize> = bands
+        .iter()
+        .enumerate()
+        .map(|(i, band)| {
+            let steps = bands.len().saturating_sub(1).max(1);
+            let stepped = floor_w * (TOP_PERCENT * steps + (100 - TOP_PERCENT) * i) / (100 * steps);
+            let chips: Vec<usize> = band.members.iter().map(|m| m.len() * MONO + 12).collect();
+            let widest = chips.iter().copied().max().unwrap_or(0);
+            let in_rows = chips
+                .iter()
+                .map(|w| w + 6)
+                .sum::<usize>()
+                .div_ceil(MAX_ROWS);
+            stepped
+                .max(LABEL_W + widest.max(in_rows) + PAD)
+                .min(floor_w)
+        })
+        .collect();
+    // Never narrower than the floor above: the stack only widens.
+    for i in 1..widths.len() {
+        widths[i] = widths[i].max(widths[i - 1]);
+    }
+    let lefts: Vec<usize> = widths.iter().map(|w| x + (floor_w - w) / 2).collect();
+    let mid = x + floor_w / 2;
     let mut floors: Vec<(usize, usize)> = Vec::new(); // (y, height)
     let mut y = top + 20;
     for (i, band) in bands.iter().enumerate() {
-        let (_, rows) = place_chips(&band.members, avail);
+        let (_, rows) = place_chips(&band.members, widths[i] - LABEL_W - PAD);
         let content = PAD * 2 + rows * CHIP_H + (rows - 1) * ROW_GAP;
         let lane_out = lane_floors.contains(&i);
         let arrows = 12 + arrivals(i) * LANE + if lane_out { 22 } else { 8 };
@@ -174,20 +203,21 @@ fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -
     for (i, band) in bands.iter().enumerate() {
         let (fy, height) = floors[i];
         let ground = band.uses.is_empty() && i + 1 == bands.len();
+        let (fx, fw) = (lefts[i], widths[i]);
         let _ = writeln!(
             out,
-            "<rect x=\"{x}\" y=\"{fy}\" width=\"{floor_w}\" height=\"{height}\" rx=\"4\" fill=\"{}\" \
+            "<rect x=\"{fx}\" y=\"{fy}\" width=\"{fw}\" height=\"{height}\" rx=\"4\" fill=\"{}\" \
              stroke=\"{INK}\" stroke-width=\"1.5\"/>\n\
              <text x=\"{}\" y=\"{}\" font-size=\"13\" font-weight=\"700\" fill=\"{INK}\">{}</text>",
             if ground { GROUND } else { FLOOR },
-            x + PAD,
+            fx + PAD,
             fy + PAD + 14,
             escape(&band.name)
         );
-        let (placed, _) = place_chips(&band.members, avail);
+        let (placed, _) = place_chips(&band.members, fw - LABEL_W - PAD);
         for (member, (row, dx, w)) in band.members.iter().zip(placed) {
             let cy = fy + PAD + row * (CHIP_H + ROW_GAP);
-            let cx = x + LABEL_W + dx;
+            let cx = fx + LABEL_W + dx;
             let _ = writeln!(
                 out,
                 "<rect x=\"{cx}\" y=\"{cy}\" width=\"{w}\" height=\"{CHIP_H}\" rx=\"3\" fill=\"#ffffff\" stroke=\"{INK}\"/>\n\
@@ -200,7 +230,7 @@ fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -
     }
 
     // Arrows to the next floor: straight down through the gap.
-    let ax = x + PAD + 16;
+    let ax = mid - 40;
     for &(from, to) in edges.iter().filter(|&&(f, t)| next_floor(f, t)) {
         let (y1, h1) = floors[from];
         let y2 = floors[to].0;
@@ -228,19 +258,21 @@ fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -
     }
     // Arrows to floors further down: out of the floor's right edge, down its lane, and into the
     // right edge of each floor it may use.
+    let edge = |floor: usize| lefts[floor] + widths[floor];
     let right = x + floor_w;
     for (lane, &from) in lane_floors.iter().enumerate() {
         let lx = right + 8 + (lane_floors.len() - 1 - lane) * LANE;
         let (fy, fh) = floors[from];
-        let start = fy + fh - 12;
+        let (start, out_x) = (fy + fh - 12, edge(from));
         let mut last = start;
         let mut ticks = String::new();
         for &(_, to) in edges.iter().filter(|&&(f, t)| f == from && in_lane(f, t)) {
             let ty = floors[to].0 + 12 + slot_of(from, to) * LANE;
+            let in_x = edge(to);
             last = last.max(ty);
             let _ = writeln!(
                 ticks,
-                "<path d=\"M{lx},{ty} H{right}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\" \
+                "<path d=\"M{lx},{ty} H{in_x}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\" \
                  marker-end=\"url(#use)\"><title>{} may use {}</title></path>",
                 escape(&bands[from].name),
                 escape(&bands[to].name)
@@ -248,8 +280,8 @@ fn panel(title: &str, folders: &str, bands: &[Band], x: usize, floor_w: usize) -
         }
         let _ = write!(
             out,
-            "<path d=\"M{right},{start} H{lx} V{last}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\"/>\n\
-             <circle cx=\"{right}\" cy=\"{start}\" r=\"2.5\" fill=\"{INK}\"/>\n{ticks}"
+            "<path d=\"M{out_x},{start} H{lx} V{last}\" stroke=\"{INK}\" stroke-width=\"1.4\" fill=\"none\"/>\n\
+             <circle cx=\"{out_x}\" cy=\"{start}\" r=\"2.5\" fill=\"{INK}\"/>\n{ticks}"
         );
     }
     Panel {
@@ -348,6 +380,27 @@ mod tests {
     }
 
     #[test]
+    fn floors_step_out_towards_the_ground() {
+        let bands = [
+            band("top", &["a"], &["mid", "base"]),
+            band("mid", &["b"], &["base"]),
+            band("base", &["c"], &[]),
+        ];
+        let text = svg(&bands, &[]);
+        let widths: Vec<usize> = text
+            .split("<rect x=\"")
+            .skip(1)
+            .map(|r| {
+                let at = r.find("width=\"").unwrap() + 7;
+                r[at..].split('"').next().unwrap().parse().unwrap()
+            })
+            .collect();
+        assert_eq!(widths.len(), 6, "three floors and three chips: {widths:?}");
+        let floors = [widths[0], widths[2], widths[4]];
+        assert!(floors[0] < floors[1] && floors[1] < floors[2], "{floors:?}");
+    }
+
+    #[test]
     fn a_floor_never_points_up_or_at_itself() {
         let bands = [
             band("high", &["a"], &["high", "low"]),
@@ -360,23 +413,19 @@ mod tests {
     fn floors_are_apart_and_the_ground_has_its_own_colour() {
         let bands = [band("top", &["a"], &["base"]), band("base", &["b"], &[])];
         let text = svg(&bands, &[]);
-        let ys: Vec<usize> = text
-            .split("<rect x=\"16\" y=\"")
-            .skip(1)
-            .map(|r| r.split('"').next().unwrap().parse().unwrap())
+        let number = |rect: &str, name: &str| -> usize {
+            let at = rect.find(&format!(" {name}=\"")).unwrap() + name.len() + 3;
+            rect[at..].split('"').next().unwrap().parse().unwrap()
+        };
+        let floors: Vec<(usize, usize)> = text
+            .split("<rect ")
+            .filter(|r| r.contains("rx=\"4\""))
+            .map(|r| (number(r, "y"), number(r, "height")))
             .collect();
-        let heights: Vec<usize> = text
-            .split("<rect x=\"16\" y=\"")
-            .skip(1)
-            .map(|r| {
-                let at = r.find("height=\"").unwrap() + 8;
-                r[at..].split('"').next().unwrap().parse().unwrap()
-            })
-            .collect();
-        assert_eq!(ys.len(), 2);
+        assert_eq!(floors.len(), 2);
         assert!(
-            ys[1] >= ys[0] + heights[0] + FLOOR_GAP,
-            "{ys:?} {heights:?}"
+            floors[1].0 >= floors[0].0 + floors[0].1 + FLOOR_GAP,
+            "{floors:?}"
         );
         assert!(text.contains(GROUND));
     }
