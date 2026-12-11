@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-26
+updated: 2026-12-11
 area: tooling, platforms
 ---
 
@@ -186,6 +186,25 @@ HTML5 drag to land (see "Windows" below).
   - Playwright with Chromium: the first mouse moves of an HTML5 drag only start it; a short
     extra move over the target is needed before the overlay appears.
 
+- **How the areas nest (#522), read in the installed 8.9.1 source and checked in Chromium
+  (`ui/scripts/areas.mjs`), verified 2026-12-11:**
+  - The dock is a tree of splits; `addPanel({ position: { referenceGroup: score, direction } })`
+    splits the score's own cell, so **the area opened last is the innermost** (smallest): the
+    nesting follows the history of opening and closing, which is what looked arbitrary.
+    Adding the areas outermost first gives any nesting wanted (`defaultLayout`).
+  - `api.addGroup({ direction })` **without a reference** goes to the outer edge of the whole
+    dock (`orthogonalize`: wraps the root in a split of the other orientation if needed, then adds
+    at the first or last place). `group.api.moveTo({ group: target, position: "center" })`
+    moves all panels (active tab kept, panel components not re-created) into it and removes the
+    old group; `moveTo({ group: other, position: "bottom" | "right" })` moves the group itself
+    (same object) beside another. Together: an area can be moved outside all others without
+    `fromJSON` (which re-creates every panel). `ui/src/shell/arrange.ts` re-docks the wrong
+    areas innermost first, so the outermost ends up outside.
+  - Which area is outside which can be read from the boxes on screen, without touching the
+    tree: of a side area and a top or bottom one, the outer one's box covers the other's extent
+    (`areas.ts`, `misplaced`). The order (outermost first, default bottom, left, right, top) is
+    saved with the layout as `areas` beside dockview's JSON; `fromJSON` ignores the extra key.
+
 ## Dead ends
 
 - `dockview.dev/docs/licensing`: 404 (2026-11-19)
@@ -197,6 +216,7 @@ HTML5 drag to land (see "Windows" below).
 
 ## Changelog
 
+- 2026-12-11: how the areas nest and how to move an area to the outer edge (#522)
 - 2026-11-26: Windows (#105): Tauri's drop handler blocks HTML5 drags, file paths through
   WebView2 messages, `dropEffect` and detached-tab pitfalls; pop-outs and cross-window drags
   verified in WebView2 (open questions on WebView2 answered)

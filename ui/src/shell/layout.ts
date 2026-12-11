@@ -10,13 +10,17 @@
 
 import type { DockviewApi, SerializedDockview, SerializedGridObject } from "dockview-core";
 
+/** dockview's layout and, beside it, how the areas around the score nest (areas.ts, #522);
+ *  a layout written before that has no `areas`: the default nesting. */
+export type DockLayout = SerializedDockview & { areas?: readonly string[] };
+
 export const LAYOUT_KEY = "layout";
 /** Raised when the default layout changes in a way a saved one must not survive. */
 export const LAYOUT_VERSION = 4;
 
 interface SavedLayout {
   version: number;
-  dock: SerializedDockview;
+  dock: DockLayout;
 }
 
 const FLOATING_FALLBACK = { left: 80, top: 80, width: 360, height: 420 };
@@ -39,22 +43,28 @@ export function clearSavedLayout(): void {
   }
 }
 
-/** Writes the layout 300 ms after the last change. `before` runs just before each write. */
-export function saveLayoutOnChange(api: DockviewApi, before: () => void): void {
+/**
+ * Writes the layout 300 ms after the last change. `before` runs just before each write; `layout`
+ * is what is written. Returns the function that asks for a write (for a change dockview doesn't
+ * report, such as the nesting of the areas).
+ */
+export function saveLayoutOnChange(api: DockviewApi, before: () => void, layout: () => DockLayout): () => void {
   let timer: ReturnType<typeof setTimeout> | undefined;
   const write = () => {
     before();
     try {
-      const saved: SavedLayout = { version: LAYOUT_VERSION, dock: api.toJSON() };
+      const saved: SavedLayout = { version: LAYOUT_VERSION, dock: layout() };
       localStorage.setItem(LAYOUT_KEY, JSON.stringify(saved));
     } catch {
       // Only a preference.
     }
   };
-  api.onDidLayoutChange(() => {
+  const later = () => {
     clearTimeout(timer);
     timer = setTimeout(write, 300);
-  });
+  };
+  api.onDidLayoutChange(later);
+  return later;
 }
 
 type GridNode = SerializedGridObject<{ id: string; views: string[]; activeView?: string }>;
@@ -129,7 +139,7 @@ function returnPopouts(data: SerializedDockview): SerializedDockview {
 }
 
 /** The saved layout of the window, or null if there is none or it can't be used. */
-function loadSaved(): SerializedDockview | null {
+function loadSaved(): DockLayout | null {
   try {
     const text = localStorage.getItem(LAYOUT_KEY);
     if (!text) return null;
@@ -166,19 +176,19 @@ export function restoreFrom(
 }
 
 /**
- * Loads the saved layout. Returns false when there is none or it can't be used; the caller
- * builds the default layout then.
+ * Loads the saved layout and returns it. Returns null when there is none or it can't be used;
+ * the caller builds the default layout then.
  */
 export function restoreLayout(
   api: DockviewApi,
   known: (id: string) => boolean,
   placeholders: Set<string>,
-): boolean {
+): DockLayout | null {
   const saved = loadSaved();
-  if (!saved) return false;
-  if (restoreFrom(api, saved, known, placeholders)) return true;
+  if (!saved) return null;
+  if (restoreFrom(api, saved, known, placeholders)) return saved;
   clearSavedLayout();
-  return false;
+  return null;
 }
 
 /**
@@ -186,7 +196,7 @@ export function restoreLayout(
  * grid splits, and the floating groups. Two layouts with the same structure look alike but for
  * the widths and heights, so switching between them needs no rebuilding.
  */
-export function layoutStructure(dock: SerializedDockview): string {
+export function layoutStructure(dock: DockLayout): string {
   const walk = (node: GridNode): unknown => {
     if (node.type === "leaf") {
       const group = node.data as GroupData;
@@ -195,6 +205,7 @@ export function layoutStructure(dock: SerializedDockview): string {
     return ["b", (node.data as GridNode[]).map(walk)];
   };
   return JSON.stringify([
+    dock.areas ?? null,
     dock.grid.orientation,
     walk(dock.grid.root as GridNode),
     (dock.floatingGroups ?? []).map((g) => g.data?.views ?? []),

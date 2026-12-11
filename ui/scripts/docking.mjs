@@ -265,8 +265,9 @@ await ensureLeft();
 // ---- Splits at the side: two stacked at most ---------------------------------------------------
 
 {
-  // The inspector below the left panel.
-  const target = await pointIn("drumgrid", 0.5, 0.95);
+  // The inspector below the left panel. (Not at the very bottom: the left panel ends above the
+  // bottom area now, and there the drum grid's lanes reach it.)
+  const target = await pointIn("drumgrid", 0.5, 0.9);
   const shown = await dragTab("inspector", target, async () => {
     const box = await overlay();
     await shot("105/drop-split-below", { x: 0, y: 60, width: 700, height: 740 });
