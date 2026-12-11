@@ -22,6 +22,8 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>↓</kbd> | Saite darunter, dann das Notensystem darunter ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>←</kbd> | Taktanfang, dann voriger Takt ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>→</kbd> | Nächster Takt ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Strg</kbd>+<kbd>↑</kbd> | Vorige Spur, an derselben Stelle ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Strg</kbd>+<kbd>↓</kbd> | Nächste Spur, an derselben Stelle ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Pos1</kbd> | Erster Schlag des Takts ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Ende</kbd> | Endplatz des Takts ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Pos1</kbd> | Anfang des Songs ([Mehr](/de/how-to/enter-tab/)) |
@@ -58,8 +60,10 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>R</kbd> | Den Schlag zur Pause machen, oder am Endplatz eine Pause anfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Eingabe</kbd> | Am Endplatz die dort angezeigte Geisterpause einfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Einfg</kbd> | Eine Pause vor dem Cursor einfügen ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Alt</kbd>+<kbd>Einfg</kbd> | Eine Pause nach dem Cursor einfügen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Umschalt</kbd>+<kbd>Entf</kbd> | Den Schlag oder die ausgewählten Schläge löschen und die Lücke schließen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Einfg</kbd> | Einen leeren Takt vor dem Takt des Cursors einfügen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
+| <kbd>Strg</kbd>+<kbd>Alt</kbd>+<kbd>Einfg</kbd> | Einen leeren Takt nach dem Takt des Cursors einfügen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Entf</kbd> | Den Takt des Cursors oder die ausgewählten Takte löschen, in allen Spuren ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd> | Note auf die Saite darüber legen, gleiche Tonhöhe ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Alt</kbd>+<kbd>↓</kbd> | Note auf die Saite darunter legen, gleiche Tonhöhe ([Mehr](/de/how-to/enter-tab/)) |

@@ -35,9 +35,14 @@ imported as [automation lanes](/how-to/automation/): you can see, edit and play 
   <kbd>Ctrl</kbd>+<kbd>1</kbd> to <kbd>Ctrl</kbd>+<kbd>4</kbd>, and pasting has three modes:
   overwrite, insert and merge ([copy and paste](/how-to/copy-and-paste/#paste-modes)). Typing
   at the **end slot** after the last beat of a bar adds a beat; a ghost rest shows it, and
-  <kbd>Enter</kbd> keeps it as a rest ([enter tab](/how-to/enter-tab/)). Guitar Pro's
-  <kbd>Insert</kbd> and <kbd>Ctrl</kbd>+<kbd>Insert</kbd> are the other way round (bar and
-  beat), and its <kbd>Ctrl</kbd>+arrows rewind and change track; here they move by a bar.
+  <kbd>Enter</kbd> keeps it as a rest ([enter tab](/how-to/enter-tab/)).
+- **The keys for beats, bars and tracks are Guitar Pro's.** <kbd>Insert</kbd> inserts a rest
+  before the cursor and <kbd>Ctrl</kbd>+<kbd>Insert</kbd> an empty bar before the cursor's
+  bar; <kbd>Ctrl</kbd>+<kbd>←</kbd> and <kbd>Ctrl</kbd>+<kbd>→</kbd> move the cursor by a bar,
+  also while the music plays, and <kbd>Ctrl</kbd>+<kbd>↑</kbd> and <kbd>Ctrl</kbd>+<kbd>↓</kbd>
+  go to the previous and next track. Taktloft adds <kbd>Alt</kbd>+<kbd>Insert</kbd> and
+  <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd>, which insert the rest and the bar *after*
+  the cursor. Every shortcut can be changed ([settings](/getting-started/settings/)).
 - **The stylesheet is part of the Edit panel**, not a window of its own (Guitar Pro's
   File → Stylesheet, <kbd>F7</kbd>): the folded **Stylesheet** section of the Song tab. It has
   the page, header and footer and the switches used most so far ([the

@@ -118,9 +118,12 @@ Facts used here, with sources: [`knowledge/tauri-webview.md`](../../knowledge/ta
 
 11. **Shortcuts on the character, not the key position.** A shortcut matches
     `KeyboardEvent.key`, so Ctrl+Z is the key labelled Z on QWERTY, QWERTZ and AZERTY; layouts
-    without Latin letters fall back to `code`. Ctrl+Alt is never a shortcut: on Windows that
-    is how AltGr is commonly reported, and AltGr types @ € { [ ] } \ ~ | on QWERTZ (WebView2
-    reports it as its own AltGraph key, after a synthetic Ctrl keydown; checked 2026-11-13). Symbols match as characters ("+" is
+    without Latin letters fall back to `code`. Ctrl+Alt is never a shortcut with a character
+    or digit: on Windows that is how AltGr is commonly reported, and AltGr types @ € { [ ] } \ ~ |
+    on QWERTZ (WebView2 reports it as its own AltGraph key, after a synthetic Ctrl keydown;
+    checked 2026-11-13). With a named key (Insert, the arrows) it is allowed, because AltGr
+    types nothing there on any layout: Ctrl+Alt+Insert inserts a bar after the cursor, as the
+    owner decided for Guitar Pro parity (#334, 2026-12-01). Symbols match as characters ("+" is
     its own key on QWERTZ, Shift+= on QWERTY). Two digits within 600 ms make one fret number,
     as in Guitar Pro. Edits are queued and run one after another, each on the state the
     previous one left, so fast typing never drops or reorders keys (plan §5.1).

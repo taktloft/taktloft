@@ -22,6 +22,8 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>↓</kbd> | String below, then the staff below ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>←</kbd> | Start of the bar, then the previous bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>→</kbd> | Next bar ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>↑</kbd> | Previous track, at the same place ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Next track, at the same place ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Home</kbd> | First beat of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>End</kbd> | End slot of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>Home</kbd> | Start of the song ([More](/how-to/enter-tab/#move-the-cursor)) |
@@ -58,8 +60,10 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>R</kbd> | Make the beat a rest, or add a rest at the end slot ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Enter</kbd> | At the end slot, add the ghost rest shown there ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Insert</kbd> | Insert a rest before the cursor ([More](/how-to/enter-tab/#rests-and-ties)) |
+| <kbd>Alt</kbd>+<kbd>Insert</kbd> | Insert a rest after the cursor ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Shift</kbd>+<kbd>Delete</kbd> | Delete the beat, or the selected beats, and close the gap ([More](/how-to/enter-tab/#rests-and-ties)) |
 | <kbd>Ctrl</kbd>+<kbd>Insert</kbd> | Insert an empty bar before the cursor's bar, in all tracks ([More](/how-to/enter-tab/#bars)) |
+| <kbd>Ctrl</kbd>+<kbd>Alt</kbd>+<kbd>Insert</kbd> | Insert an empty bar after the cursor's bar, in all tracks ([More](/how-to/enter-tab/#bars)) |
 | <kbd>Ctrl</kbd>+<kbd>Delete</kbd> | Delete the cursor's bar, or the selected bars, in all tracks ([More](/how-to/enter-tab/#bars)) |
 | <kbd>Alt</kbd>+<kbd>↑</kbd> | Move the note to the string above, keeping its pitch ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
 | <kbd>Alt</kbd>+<kbd>↓</kbd> | Move the note to the string below, keeping its pitch ([More](/how-to/enter-tab/#move-and-transpose-notes)) |
