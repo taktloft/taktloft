@@ -400,3 +400,252 @@ fn the_fake_download_reports_progress_and_can_be_cancelled() {
     downloads.remove("surge-xt").unwrap();
     assert!(!downloads.is_installed(&package));
 }
+
+// ---- The standard folder, the move from the old folder and other copies (#510) -----------
+
+fn write(path: &Path, text: &str) {
+    std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+    std::fs::write(path, text).unwrap();
+}
+
+/// What an earlier Taktloft left in its own folder: the package as installed, made by hand.
+fn install_by_hand(package: &Package, dir: &Path) {
+    let folder = package.folder_in(dir);
+    write(&folder.join(&package.plugin), "clap");
+    write(&folder.join("SurgeXTData/patches/a.fxp"), "patch");
+    write(&folder.join(MARKER), &package.stamp());
+}
+
+#[test]
+fn a_folder_that_isnt_ours_is_never_replaced_or_removed() {
+    let (package, _) = fixture(false, "/plugins");
+    // Nothing is served: if it tried to download, the error would be an HTTP one.
+    let package = with_base(package, "http://127.0.0.1:9");
+    let dir = temporary("foreign");
+    write(&dir.join("Surge XT/Surge XT.clap"), "the user's own");
+    let error = Installer::direct()
+        .install(&package, &dir, &AtomicBool::new(false), &mut |_| {})
+        .unwrap_err();
+    assert!(matches!(error, Error::Foreign(_)), "{error}");
+    assert!(error.to_string().contains("left as it is"));
+    assert!(matches!(remove(&package, &dir), Err(Error::Foreign(_))));
+    assert_eq!(files(&dir), ["Surge XT/Surge XT.clap"]);
+    assert_eq!(
+        std::fs::read_to_string(dir.join("Surge XT/Surge XT.clap")).unwrap(),
+        "the user's own"
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn an_install_in_the_old_folder_moves_over_without_a_download() {
+    let (package, _) = fixture(false, "/plugins");
+    let root = temporary("move");
+    let (old, new) = (root.join("own"), root.join("standard"));
+    install_by_hand(&package, &old);
+    assert_eq!(
+        migrate(&package, &old, &new).unwrap(),
+        Migrated::Moved(new.join("Surge XT/Surge XT.clap"))
+    );
+    assert!(up_to_date(&package, &new), "the marker moved with it");
+    assert_eq!(
+        files(&new),
+        [
+            "Surge XT/Surge XT.clap",
+            "Surge XT/SurgeXTData/patches/a.fxp",
+            "Surge XT/taktloft-download.txt"
+        ]
+    );
+    assert!(!old.exists(), "the old folder is empty and goes away");
+    // A second start finds nothing to move.
+    assert_eq!(migrate(&package, &old, &new).unwrap(), Migrated::Nothing);
+    // The same folder is no move.
+    assert_eq!(migrate(&package, &new, &new).unwrap(), Migrated::Nothing);
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_old_folder_keeps_what_isnt_ours() {
+    let (package, _) = fixture(false, "/plugins");
+    let root = temporary("move-keeps");
+    let (old, new) = (root.join("own"), root.join("standard"));
+    install_by_hand(&package, &old);
+    write(&old.join("Other Synth/Other.clap"), "not ours");
+    write(
+        &old.join(".download-surge-xt/0.part"),
+        "left by a failed install",
+    );
+    migrate(&package, &old, &new).unwrap();
+    assert_eq!(files(&old), ["Other Synth/Other.clap"]);
+    assert!(installed(&package, &new).is_some());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn a_move_never_touches_a_foreign_folder_in_the_new_place() {
+    let (package, _) = fixture(false, "/plugins");
+    let root = temporary("move-foreign");
+    let (old, new) = (root.join("own"), root.join("standard"));
+    install_by_hand(&package, &old);
+    write(&new.join("Surge XT/Surge XT.clap"), "the user's own");
+    assert!(matches!(
+        migrate(&package, &old, &new),
+        Err(Error::Foreign(_))
+    ));
+    assert!(installed(&package, &old).is_some(), "the old install stays");
+    assert_eq!(
+        std::fs::read_to_string(new.join("Surge XT/Surge XT.clap")).unwrap(),
+        "the user's own"
+    );
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn if_both_places_hold_our_install_the_new_one_stays() {
+    let (package, _) = fixture(false, "/plugins");
+    let root = temporary("move-both");
+    let (old, new) = (root.join("own"), root.join("standard"));
+    install_by_hand(&package, &old);
+    install_by_hand(&package, &new);
+    write(&new.join("Surge XT/newer.txt"), "newer");
+    assert!(matches!(
+        migrate(&package, &old, &new).unwrap(),
+        Migrated::Moved(_)
+    ));
+    assert!(!package.folder_in(&old).exists());
+    assert!(new.join("Surge XT/newer.txt").exists());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_app_moves_an_old_install_at_start() {
+    let Some(package) = surge_xt() else { return };
+    let root = temporary("move-app");
+    let (old, new) = (root.join("own"), root.join("standard"));
+    install_by_hand(&package, &old);
+    let downloads = Downloads::new(new.clone(), None)
+        .with_legacy_folder(old.clone())
+        .with_search_folders(Vec::new());
+    assert!(!downloads.is_installed(&package));
+    let moved = downloads.migrate_legacy();
+    assert_eq!(moved.len(), 1);
+    assert_eq!(moved[0].0, "Surge XT");
+    assert!(downloads.is_installed(&package));
+    assert!(up_to_date(&package, &new));
+    assert!(
+        downloads.migrate_legacy().is_empty(),
+        "nothing the second time"
+    );
+    // Remove takes away what is ours, here and in the old place.
+    downloads.remove("surge-xt").unwrap();
+    assert!(!downloads.is_installed(&package));
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn other_copies_of_the_plugin_are_found_and_left_alone() {
+    let (package, _) = fixture(false, "/plugins");
+    let root = temporary("others");
+    let (ours, system, vst3) = (
+        root.join("standard"),
+        root.join("common"),
+        root.join("vst3"),
+    );
+    install_by_hand(&package, &ours);
+    // Another version, installed by the user: flat, in a sub-folder, and a VST3 bundle.
+    write(&system.join("Surge XT.clap"), "1.2.0");
+    write(&system.join("Vendor/surge xt.CLAP"), "1.1.0");
+    write(
+        &vst3.join("Surge XT.vst3/Contents/x86_64-linux/Surge XT.so"),
+        "vst3",
+    );
+    // Not copies: another plugin of the same family, a hidden folder, our own install.
+    write(&system.join("Surge XT Effects.clap"), "fx");
+    write(&system.join(".hidden/Surge XT.clap"), "hidden");
+    let folders = vec![
+        ours.clone(),
+        system.clone(),
+        vst3.clone(),
+        root.join("missing"),
+    ];
+    let found = others(&package, &ours, &folders);
+    assert_eq!(
+        found,
+        [
+            system.join("Surge XT.clap"),
+            system.join("Vendor/surge xt.CLAP"),
+            vst3.join("Surge XT.vst3"),
+        ]
+    );
+    // Nothing is changed.
+    assert_eq!(
+        std::fs::read_to_string(system.join("Surge XT.clap")).unwrap(),
+        "1.2.0"
+    );
+    assert!(installed(&package, &ours).is_some());
+    // With nothing else installed, there is nothing to warn about.
+    assert!(others(&package, &ours, &[ours.clone()]).is_empty());
+    let _ = std::fs::remove_dir_all(&root);
+}
+
+#[test]
+fn the_offers_name_other_copies_once_the_plugin_is_installed() {
+    let dir = temporary("others-json");
+    let downloads = Downloads::fake(dir.clone(), None);
+    let Some(package) = downloads.packages().first().cloned() else {
+        return; // no Surge XT build for this system
+    };
+    write(&dir.join("Elsewhere/Surge XT.clap"), "1.2.0");
+    // Not installed: nothing to warn about yet.
+    assert!(
+        downloads
+            .to_json(false, |_, _| None)
+            .contains(r#""others":[]"#)
+    );
+    let (send, receive) = std::sync::mpsc::channel();
+    downloads
+        .start("surge-xt", move || send.send(()).unwrap())
+        .unwrap();
+    receive
+        .recv_timeout(std::time::Duration::from_secs(10))
+        .unwrap();
+    std::thread::sleep(std::time::Duration::from_millis(50));
+    assert!(downloads.is_installed(&package));
+    let json = downloads.to_json(false, |_, _| None);
+    let expected = dir.join("Elsewhere/Surge XT.clap");
+    assert!(
+        json.contains(&format!(
+            r#""others":["{}"]"#,
+            expected.to_string_lossy().replace('\\', "\\\\")
+        )),
+        "{json}"
+    );
+    downloads.remove("surge-xt").unwrap();
+    assert!(
+        downloads
+            .to_json(false, |_, _| None)
+            .contains(r#""others":[]"#)
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+#[test]
+fn the_standard_folders_are_the_ones_the_plugin_scan_reads() {
+    // This crate may not use `plugins` (ADR 0009), so it names the folders itself.
+    let ours = standard_folders();
+    for format in [plugins::Format::Clap, plugins::Format::Vst3] {
+        for path in plugins::default_paths(format) {
+            // `CLAP_PATH` is the user's own addition.
+            let from_env = std::env::var_os("CLAP_PATH")
+                .is_some_and(|v| std::env::split_paths(&v).any(|p| p == path));
+            assert!(
+                from_env || ours.contains(&path),
+                "{path:?} is not in {ours:?}"
+            );
+        }
+    }
+    // The folder downloads go into is one of them, and the CLAP one.
+    if let Some(folder) = standard_folder() {
+        assert!(ours.contains(&folder));
+    }
+}

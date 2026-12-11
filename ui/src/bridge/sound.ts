@@ -88,7 +88,7 @@ export function exportParams(request: AudioExportRequest): Record<string, string
 /** A change to one track (`track`), the master (`master`) or the metronome (`metronome`), in decibels. */
 export type MixChange = Partial<TrackMix> & { master?: number; metronome?: number };
 
-// Free instruments downloaded into Taktloft's own plugin folder (#383)
+// Free instruments downloaded into the user's standard plugin folder (#383, #510)
 
 /** A free instrument Taktloft can download (`downloads::Downloads::to_json`). */
 export interface DownloadOffer {
@@ -98,7 +98,7 @@ export interface DownloadOffer {
   /** Bytes to download, and the same rounded for people. */
   size: number;
   megabytes: number;
-  /** In Taktloft's own plugin folder. */
+  /** Installed by Taktloft, in the user's standard plugin folder. */
   installed: boolean;
   /** Its catalog key once the plugin scan found it (also if the user installed it). */
   key: string | null;
@@ -110,6 +110,9 @@ export interface DownloadOffer {
   total: number;
   cancelling: boolean;
   error: string | null;
+  /** Paths of other copies of the plugin that Taktloft didn't install and left as they are: its
+   *  version may differ. Empty unless it is installed. */
+  others: string[];
 }
 
 export interface DownloadState {

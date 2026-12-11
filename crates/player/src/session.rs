@@ -113,8 +113,8 @@ pub struct Session {
     mix_set: bool,
     /// Where the list of installed plugins is cached.
     plugin_cache: Option<PathBuf>,
-    /// Taktloft's own plugin folder (free instruments downloaded for the user, #383).
-    own_plugins: Option<PathBuf>,
+    /// Plugin folders scanned besides the standard ones (Taktloft's old own folder, #383).
+    plugin_folders: Vec<PathBuf>,
     /// The installed plugins; scanned the first time they are asked for.
     catalog: Option<Catalog>,
     /// The settings as of the last change, for the host to write into the song
@@ -176,7 +176,7 @@ impl Session {
             mix: None,
             mix_set: false,
             plugin_cache: None,
-            own_plugins: None,
+            plugin_folders: Vec::new(),
             catalog: None,
             changed: None,
             written: SavedSong::default(),

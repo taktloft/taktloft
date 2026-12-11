@@ -56,7 +56,15 @@ pub struct Fake {
 
 /// The packages this system is offered, their downloads and the user's answers.
 pub struct Downloads {
+    /// Where packages are installed: the user's standard plugin folder.
     plugin_dir: PathBuf,
+    /// Taktloft's own plugin folder before #510: an install there is moved to `plugin_dir`.
+    legacy_dir: Option<PathBuf>,
+    /// Where other copies of a plugin are looked for.
+    search: Vec<PathBuf>,
+    /// Other copies found for each installed package (the walk reads folders, so it isn't
+    /// repeated while the UI polls); cleared when an install starts, ends or is removed.
+    others: Arc<Mutex<HashMap<String, Vec<PathBuf>>>>,
     answers_file: Option<PathBuf>,
     packages: Vec<Package>,
     jobs: Arc<Mutex<HashMap<String, Job>>>,
@@ -69,10 +77,15 @@ pub struct Downloads {
 const ANSWERS_HEADER: &str = "taktloft-download-answers 1";
 
 impl Downloads {
-    /// Installs into `plugin_dir`; remembers answers in `answers_file`.
+    /// Installs into `plugin_dir` (the user's standard plugin folder, [`crate::standard_folder`]);
+    /// remembers answers in `answers_file`. Warns about copies of a plugin in the standard
+    /// folders of this system.
     pub fn new(plugin_dir: PathBuf, answers_file: Option<PathBuf>) -> Downloads {
         Downloads {
             plugin_dir,
+            legacy_dir: None,
+            search: crate::standard_folders(),
+            others: Arc::default(),
             answers_file,
             packages: crate::offered(),
             jobs: Arc::default(),
@@ -87,8 +100,54 @@ impl Downloads {
         Downloads {
             packages: crate::surge_xt().into_iter().collect(),
             fake: Some(Arc::default()),
+            // Only the fake folder: a browser test can put "another copy" there.
+            search: vec![plugin_dir.clone()],
             ..Downloads::new(plugin_dir, answers_file)
         }
+    }
+
+    /// Also looks in Taktloft's own plugin folder from before #510 (`dir`): an install there is
+    /// moved by [`Downloads::migrate_legacy`], and removed with the package.
+    pub fn with_legacy_folder(mut self, dir: PathBuf) -> Downloads {
+        self.legacy_dir = Some(dir);
+        self
+    }
+
+    /// Looks for other copies of a plugin in `folders` instead of the system's standard ones
+    /// (tests).
+    pub fn with_search_folders(mut self, folders: Vec<PathBuf>) -> Downloads {
+        self.search = folders;
+        self
+    }
+
+    /// Moves what an earlier version put into Taktloft's own plugin folder into the standard
+    /// one, without downloading it again ([`crate::migrate`]). Returns, for each package that
+    /// had something to move or failed to, its name and the result. Does nothing for fake
+    /// downloads. Run it before the plugins are scanned.
+    pub fn migrate_legacy(&self) -> Vec<(String, Result<crate::Migrated, crate::Error>)> {
+        let Some(legacy) = self.legacy_dir.as_deref().filter(|_| self.fake.is_none()) else {
+            return Vec::new();
+        };
+        self.others.lock().unwrap().clear();
+        self.packages
+            .iter()
+            .map(|p| (p.name.clone(), crate::migrate(p, legacy, &self.plugin_dir)))
+            .filter(|(_, r)| !matches!(r, Ok(crate::Migrated::Nothing)))
+            .collect()
+    }
+
+    /// Other copies of `package`'s plugin on this system, which Taktloft didn't install:
+    /// where to warn that a version may differ ([`crate::others`]). Empty unless it is
+    /// installed.
+    pub fn others(&self, package: &Package) -> Vec<PathBuf> {
+        if !self.is_installed(package) {
+            return Vec::new();
+        }
+        let mut cache = self.others.lock().unwrap();
+        cache
+            .entry(package.id.clone())
+            .or_insert_with(|| crate::others(package, &self.plugin_dir, &self.search))
+            .clone()
     }
 
     /// Offers nothing (the devserver without `--plugin-dir`).
@@ -155,7 +214,9 @@ impl Downloads {
                 },
             );
         }
+        self.others.lock().unwrap().remove(id);
         let jobs = Arc::clone(&self.jobs);
+        let others = Arc::clone(&self.others);
         let dir = self.plugin_dir.clone();
         let fake = self.fake.clone();
         std::thread::Builder::new()
@@ -175,6 +236,7 @@ impl Downloads {
                         .map(|_| ())
                         .map_err(|e| e.to_string()),
                 };
+                others.lock().unwrap().remove(&package.id);
                 let job = match result {
                     Ok(()) => {
                         installed();
@@ -203,12 +265,20 @@ impl Downloads {
             return Err("it is being downloaded".into());
         }
         self.jobs.lock().unwrap().remove(id);
+        self.others.lock().unwrap().remove(id);
         match &self.fake {
             Some(fake) => {
                 fake.installed.lock().unwrap().remove(id);
                 Ok(())
             }
-            None => crate::remove(&package, &self.plugin_dir).map_err(|e| e.to_string()),
+            None => {
+                // A copy still in Taktloft's old folder (its move failed) goes too; it is
+                // ours, so nothing the user installed is touched.
+                if let Some(legacy) = &self.legacy_dir {
+                    let _ = crate::remove(&package, legacy);
+                }
+                crate::remove(&package, &self.plugin_dir).map_err(|e| e.to_string())
+            }
         }
     }
 
@@ -279,12 +349,14 @@ impl Downloads {
     /// ```text
     /// {"scanning":false,"offers":[{"id":"surge-xt","name":"Surge XT","version":"1.3.4","size":302000000,
     ///   "megabytes":300,"installed":false,"key":null,"ask":true,"state":"idle",
-    ///   "stage":null,"done":0,"total":0,"cancelling":false,"error":null}]}
+    ///   "stage":null,"done":0,"total":0,"cancelling":false,"error":null,"others":[]}]}
     /// ```
     ///
     /// `key` is the plugin's catalog key once the scan has found it (from `key`, which the
     /// host answers from its catalog); `state` is `idle`, `running`, `done`, `cancelled` or
-    /// `failed` (with `error`); `scanning` (from the host) says a plugin scan runs.
+    /// `failed` (with `error`); `scanning` (from the host) says a plugin scan runs. `others`
+    /// lists the paths of copies of the plugin that Taktloft didn't install (see
+    /// [`Downloads::others`]), for a version warning; empty unless it is installed.
     pub fn to_json(
         &self,
         scanning: bool,
@@ -313,7 +385,7 @@ impl Downloads {
                     Some(Job::Failed(e)) => ("failed", None, 0, 0, false, Some(e.as_str())),
                 };
                 format!(
-                    r#"{{"id":{},"name":{},"version":{},"size":{},"megabytes":{},"installed":{},"key":{},"ask":{},"state":"{state}","stage":{},"done":{done},"total":{total},"cancelling":{cancelling},"error":{}}}"#,
+                    r#"{{"id":{},"name":{},"version":{},"size":{},"megabytes":{},"installed":{},"key":{},"ask":{},"state":"{state}","stage":{},"done":{done},"total":{total},"cancelling":{cancelling},"error":{},"others":[{}]}}"#,
                     json(&p.id),
                     json(&p.name),
                     json(&p.version),
@@ -324,6 +396,11 @@ impl Downloads {
                     self.ask(&p.id),
                     stage.map_or("null".into(), json),
                     error.map_or("null".into(), json),
+                    self.others(p)
+                        .iter()
+                        .map(|path| json(&path.to_string_lossy()))
+                        .collect::<Vec<_>>()
+                        .join(","),
                 )
             })
             .collect();

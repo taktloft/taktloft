@@ -69,10 +69,14 @@ dpkg's triggers update the MIME and desktop databases. Check after installing:
 The setup program offers Surge XT (#383): `windows/installer-hooks.nsh` (Tauri's
 `installerHooks`) adds a ticked box "Download Surge XT" to the welcome page and, after the
 files are copied, runs the app with `--fetch-instrument surge-xt` (or `--decline-instrument
-surge-xt` when the box was unticked); its progress lines go into the installer's details. A
-failed download doesn't fail the installation. Passive and silent installs skip it. Nothing
-of Surge XT is in the installers; the app downloads it from the Surge team's release, pinned
-by size and SHA-256 (`crates/downloads`).
+surge-xt` when the box was unticked); its progress lines go into the installer's details. It
+installs into the user's standard plugin folder (`%LOCALAPPDATA%\Programs\Common\CLAP`, #510),
+or moves an install over from Taktloft's old own folder without downloading. When the app
+exits with status 2 (installed, but another Surge XT is on the computer, left as it is) the
+installer shows a note that the versions may differ. A failed download doesn't fail the
+installation. Passive and silent installs skip it. Nothing of Surge XT is in the installers;
+the app downloads it from the Surge team's release, pinned by size and SHA-256
+(`crates/downloads`).
 
 Why NSIS and not MSI: NSIS installs per user without administrator rights, builds without
 the WiX toolset and can install WebView2 when it's missing; MSI mainly helps company-wide
@@ -104,8 +108,8 @@ taktloft-desktop --fetch-instrument ID | --remove-instrument ID | --decline-inst
 | `--soundfont FILE` | Plays with this SoundFont instead of the bundled one |
 | `--kit FILE` | Loads this drum kit (a zip, .sfz or folder) instead of the bundled `Taktloft_Rock_Kit.zip` |
 | `--check-sounds` | Loads the SoundFont and the drum kit without opening a window, prints which files and how long loading took, and quits (exit code 1 if either is not usable) |
-| `--plugin-dir DIR` | Taktloft's own plugin folder, where free instruments are downloaded and which is always scanned (default: `plugins` in the app's data folder: `%APPDATA%\de.strassan.taktloft`, `~/.local/share/de.strassan.taktloft`) |
-| `--fetch-instrument ID` | Downloads a free instrument (`surge-xt`) into the plugin folder with its progress, checks its size and SHA-256, and quits (exit code 1 on failure, with the reason). Does nothing if that version is installed. Deletes the cached plugin list so the next start scans again. The Windows installer runs it |
+| `--plugin-dir DIR` | The folder where free instruments are downloaded, which is always scanned (default: the user's standard plugin folder, `~/.clap` or `%LOCALAPPDATA%\Programs\Common\CLAP`, which other music programs scan too). An install in Taktloft's old own folder (`plugins` in the app's data folder, before #510) is moved into it without downloading |
+| `--fetch-instrument ID` | Downloads a free instrument (`surge-xt`) into the plugin folder with its progress, checks its size and SHA-256, and quits (exit code 1 on failure, with the reason). Does nothing if that version is installed, and moves an install out of the old own folder instead of downloading it. Exit code 2: installed, but another copy of the plugin is on the computer, which is left as it is (the warning is printed). Deletes the cached plugin list so the next start scans again. The Windows installer runs it |
 | `--remove-instrument ID` | Removes a downloaded instrument, and quits |
 | `--decline-instrument ID` | Remembers "Don't ask again" for it (the installer's unticked box), and quits |
 | `--test-inserts PLUGINS` | For load tests: puts this plugin chain (comma-separated, part of each name, `clap:` or `vst3:` first where both exist, e.g. `"ProEQ,clap:DragonflyRoomReverb"`) on every track of the song opened at start. Skipped when the song already has inserts (they are saved like any others, so use a copy of the song) |

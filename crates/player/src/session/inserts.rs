@@ -95,10 +95,11 @@ impl Session {
         self.plugin_cache = Some(file);
     }
 
-    /// Scans `folder` (Taktloft's own plugin folder) too, always. Set it before the plugins
-    /// are first asked for.
-    pub fn set_own_plugin_folder(&mut self, folder: PathBuf) {
-        self.own_plugins = Some(folder);
+    /// Scans `folders` too, always, besides the standard plugin folders (Taktloft's old own
+    /// folder, or a `--plugin-dir` somewhere else). Set them before the plugins are first
+    /// asked for.
+    pub fn set_plugin_folders(&mut self, folders: Vec<PathBuf>) {
+        self.plugin_folders = folders;
     }
 
     /// The catalog key of the instrument plugin in `folder`, else of an instrument called
@@ -115,10 +116,9 @@ impl Session {
     /// The installed plugins; the first call starts scanning if there is no cache yet.
     pub(super) fn catalog(&mut self) -> &Catalog {
         let cache = &self.plugin_cache;
-        let own = &self.own_plugins;
-        self.catalog.get_or_insert_with(|| {
-            Catalog::with_folders(cache.clone(), own.iter().cloned().collect())
-        })
+        let folders = &self.plugin_folders;
+        self.catalog
+            .get_or_insert_with(|| Catalog::with_folders(cache.clone(), folders.clone()))
     }
 
     /// The installed plugins that can be inserts, as JSON (see [`Catalog::list`]), with

@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Install free instruments
-description: Let Taktloft download Surge XT into its own plugin folder, install other free synthesizers, and use drum plugins with Taktloft.
+description: Let Taktloft download Surge XT into your plugin folder, install other free synthesizers, and use drum plugins with Taktloft.
 ---
 
 Taktloft plays drums with its own kit and everything else with General MIDI sounds. For
@@ -21,14 +21,25 @@ CLAP plugin and its factory patches and wavetables, from the Surge team's own re
 GitHub (about 300 MB on Windows and 350 MB on Linux; it takes about 410 MB on disk). Every file
 is checked against the size and checksum Taktloft knows for it before anything is unpacked.
 
-It goes into **Taktloft's own plugin folder**, not into the system's plugin folders, so other
-music programs don't see it and your own installation of Surge XT, if you have one, stays as it
-is:
+It goes into your **standard plugin folder**, the one other music programs scan too, in a folder
+of its own with its data beside the plugin (no administrator rights needed):
 
-- **Windows:** `%APPDATA%\de.strassan.taktloft\plugins\Surge XT`
-- **Linux:** `~/.local/share/de.strassan.taktloft/plugins/Surge XT`
+- **Windows:** `%LOCALAPPDATA%\Programs\Common\CLAP\Surge XT`
+- **Linux:** `~/.clap/Surge XT`
 
-Taktloft always looks for plugins there, besides the standard folders.
+So your other music programs find it after their next plugin scan.
+
+**An older Taktloft put it elsewhere?** Versions before this change downloaded Surge XT into
+Taktloft's own folder (`%APPDATA%\de.strassan.taktloft\plugins` on Windows,
+`~/.local/share/de.strassan.taktloft/plugins` on Linux). Taktloft moves that install into the
+standard folder when it starts (or when the installer runs), without downloading it again.
+
+**Taktloft never changes or removes a Surge XT you installed yourself.** If you have another
+Surge XT on the computer (in a standard plugin folder, as CLAP or VST3) and Taktloft installs
+its own as well, a note names where the other one is: two versions can sound different, and
+presets saved with one may not load in the other. Both stay installed; decide yourself which
+one to keep. The same goes for other plugins Taktloft may download later. A folder named
+`Surge XT` that Taktloft didn't create is left as it is, and Taktloft installs nothing there.
 
 ### When it is offered
 
@@ -49,7 +60,7 @@ Taktloft always looks for plugins there, besides the standard folders.
   **Download Surge XT**. Once it is in, the song's Surge XT tracks play it again, with the
   patches saved in the song.
 - **Settings:** **Free instruments** shows whether Surge XT is installed, with **Download**
-  and **Remove**.
+  and **Remove**, and the note about another Surge XT on the computer, if there is one.
 
 A cancelled or failed download leaves nothing behind, and the message says what went wrong
 (no connection, or a file that isn't the expected one). Downloads go through the proxy your
@@ -57,9 +68,10 @@ system is set up with (the `HTTPS_PROXY` variable, or the Windows proxy setting)
 
 ### Remove it
 
-**Settings** → **Free instruments** → **Remove** deletes the folder. On Windows, the
-uninstaller removes it too when you tick "delete the application data". From a terminal (with
-the AppImage, put the options after its name):
+**Settings** → **Free instruments** → **Remove** deletes the `Surge XT` folder that Taktloft
+installed, and nothing else. Uninstalling Taktloft leaves it, because your other music programs
+may use it: remove it first if you don't want it. From a terminal (with the AppImage, put the
+options after its name):
 
 ```sh
 taktloft-desktop --fetch-instrument surge-xt    # download it, with the progress
@@ -67,7 +79,9 @@ taktloft-desktop --remove-instrument surge-xt   # remove it
 ```
 
 Both print what they do and quit without opening a window; Taktloft scans for plugins again
-at its next start. On Windows, Taktloft has no console window to print to, so use Settings.
+at its next start. `--fetch-instrument` ends with status 2 when it installed Surge XT but found
+another one on the computer (it prints where). On Windows, Taktloft has no console window to
+print to, so use Settings.
 
 ### Use it
 
@@ -91,7 +105,9 @@ page on GitHub:
 Then press **Scan again** in the instrument picker. Taktloft finds plugins in these standard
 folders; to look elsewhere, list the folders in the environment variable
 `TAKTLOFT_PLUGIN_PATH` (see [Add plugins](/getting-started/play/#add-plugins-effects)). A Surge
-XT you installed yourself counts: Taktloft doesn't offer the download then.
+XT you installed yourself counts: Taktloft doesn't offer the download then. If you download it
+anyway (**Download** in the settings, or the installer's box), it installs its own copy next
+to yours, as described above.
 
 ## Other free instruments
 

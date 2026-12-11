@@ -97,9 +97,11 @@ and Taktloft starts with the values from the settings again next time.
 
 ## Free instruments
 
-Whether Surge XT, the free synthesizer Taktloft can download into its own plugin folder, is
+Whether Surge XT, the free synthesizer Taktloft can download into your plugin folder, is
 installed (and which version), with **Download** (with a progress bar and **Cancel**) or
-**Remove** ([Install free instruments](/how-to/install-free-instruments/)).
+**Remove**, which removes only what Taktloft installed. If another Surge XT is on the computer,
+a note says where, because its version may differ ([Install free
+instruments](/how-to/install-free-instruments/)).
 
 ## Keyboard shortcuts
 

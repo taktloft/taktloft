@@ -32,9 +32,9 @@
 //! `--bench-ipc` times IPC round trips of different sizes; `--keyboard-test` puts the cursor
 //! on the first note and reports every key pressed and what it did; `--report`
 //! also appends every measurement to a file (handy on Windows, where the app has no console).
-//! `--plugin-dir` names Taktloft's own plugin folder (default: `plugins` in the app's data
-//! folder), where free instruments are downloaded; `--fetch-instrument` and the others
-//! download, remove or decline one without opening a window (`instruments.rs`, #383).
+//! `--plugin-dir` names the folder where free instruments are downloaded (default: the user's
+//! standard plugin folder, #510); `--fetch-instrument` and the others download, remove or
+//! decline one without opening a window (`instruments.rs`, #383).
 
 // No console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -85,7 +85,7 @@ struct Options {
     check_sounds: bool,
     /// Plugins to put on every track of the song opened at start (load tests).
     test_inserts: Vec<String>,
-    /// Taktloft's own plugin folder, if not the default.
+    /// Where free instruments are downloaded, if not the user's standard plugin folder.
     plugin_dir: Option<PathBuf>,
     /// Download, remove or decline a free instrument, then quit.
     instrument: Option<instruments::Command>,
@@ -506,15 +506,19 @@ fn main() -> ExitCode {
                 workspace::app::set_plugin_window_owner(hwnd.0 as usize as u64);
             }
             let state = app.state::<AppState>();
-            // Taktloft's own plugin folder, scanned besides the standard ones (#383).
+            // Free instruments go into the user's standard plugin folder (#510). What an
+            // earlier version put into Taktloft's own folder moves over now, before the
+            // plugins are scanned; what can't move stays scanned where it is.
             let (data, config) = instruments::app_dirs(&app.config().identifier);
-            let own =
-                instruments::plugin_folder(state.options.plugin_dir.as_deref(), data.as_deref());
-            if let Some(own) = own {
-                state.app.set_own_plugin_folder(own.clone());
+            let legacy = instruments::legacy_folder(data.as_deref());
+            if let Some(dir) = instruments::plugin_folder(state.options.plugin_dir.as_deref()) {
+                let downloads =
+                    instruments::downloads(dir.clone(), legacy.clone(), config.as_deref());
+                instruments::move_old_installs(&downloads, config.as_deref());
                 state
                     .app
-                    .set_downloads(instruments::downloads(own, config.as_deref()));
+                    .set_plugin_folders(instruments::extra_scan_folders(&dir, legacy.as_deref()));
+                state.app.set_downloads(downloads);
             }
             if let Ok(dir) = app.path().app_config_dir() {
                 // `recent.txt` was the list before it remembered when a song was opened.

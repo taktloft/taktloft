@@ -34,6 +34,13 @@
   color: var(--danger);
 }
 
+/* Another copy of the plugin is installed: a note, not an error. */
+.download-text.download-warning {
+  color: var(--text);
+  border-left: 3px solid var(--primary);
+  padding-left: 6px;
+}
+
 .download-entry {
   display: flex;
   flex-direction: column;

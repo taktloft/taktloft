@@ -4,10 +4,14 @@
 // Free instruments to download (#383) in a real browser, against `tools/devserver
 // --fake-downloads` (the download is pretended: three seconds of progress, no files): the
 // question at the first start (Download with progress and Cancel, Not now, Don't ask again),
-// the instrument picker's "Surge XT (not installed)", and the settings' Download and Remove.
+// the instrument picker's "Surge XT (not installed)", and the settings' Download and Remove,
+// with the warning when another copy of the plugin is installed (#510).
 //
 //   node scripts/downloads.mjs [URL]     (without the flag the devserver offers nothing: it skips)
 
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { dirname, join } from "node:path";
 import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8327/";
@@ -138,11 +142,26 @@ check("Surge XT installed, with its version", /Installed \(version 1\.3\.4\)/.te
 await row.locator(".download-remove").click();
 check("Remove takes it away", await waitFor(async () => !(await offer()).installed));
 check("and the row says so", await waitFor(async () => /Not installed/.test(await row.innerText())));
+check("no warning while it is not installed", (await row.locator("[data-download-warning]").count()) === 0);
+// Another copy of the plugin, which the user installed (#510): in the fake download folder,
+// outside Surge XT's own folder in it.
+const other = join(tmpdir(), "taktloft-fake-plugins", "Elsewhere", "Surge XT.clap");
+mkdirSync(dirname(other), { recursive: true });
+writeFileSync(other, "another version");
 await row.locator(".download-start").click();
 check("Download in the settings shows the progress", await waitFor(() => row.locator("progress").isVisible()));
 check("and installs it", await waitFor(async () => (await offer()).installed, 10000));
+const warning = row.locator("[data-download-warning]");
+check("another copy gets a warning", await waitFor(async () => (await warning.count()) === 1));
+const warned = await warning.innerText().catch(() => "");
+check("it names the other copy and says the versions may differ", warned.includes("Elsewhere") && /versions differ/.test(warned) && /left yours as it is/.test(warned), warned);
+check("the offers list it", ((await offer()).others ?? []).length === 1, await offer());
+check("and the other copy is untouched", readFileSync(other, "utf8") === "another version");
 await row.locator(".download-remove").click();
 await waitFor(async () => !(await offer()).installed);
+check("Remove leaves the other copy alone", existsSync(other));
+check("and the warning goes with the install", await waitFor(async () => (await warning.count()) === 0));
+rmSync(dirname(other), { recursive: true, force: true });
 await page.click("#settings");
 
 // ---- Don't ask again --------------------------------------------------------------------------

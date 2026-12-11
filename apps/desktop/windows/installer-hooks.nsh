@@ -13,11 +13,15 @@
 ;    page macro after them, which is Tauri's MUI_PAGE_WELCOME (Tauri sets only _PRE there).
 ;    If a later Tauri sets _SHOW or _LEAVE for that page too, makensis stops with "already
 ;    defined": then this has to move.
-; 2. After the files are copied: checked, the app downloads Surge XT into its own plugin
-;    folder (`--fetch-instrument surge-xt`; its progress lines go into the installer's
-;    details). Unchecked, the app is told not to offer it at its first start
-;    (`--decline-instrument surge-xt`). A failed download doesn't fail the installation: the
-;    app offers it again at its first start.
+; 2. After the files are copied: checked, the app installs Surge XT into the user's standard
+;    plugin folder (`%LOCALAPPDATA%\Programs\Common\CLAP`, #510), where other music programs
+;    find it too: it downloads it, or moves an install over from Taktloft's old own folder
+;    (`--fetch-instrument surge-xt`; its progress lines go into the installer's details).
+;    Exit status 2 means: installed, but another Surge XT is on the computer, which was left
+;    as it is; a note says the versions may differ (the paths are in the details). Unchecked,
+;    the app is told not to offer it at its first start (`--decline-instrument surge-xt`). A
+;    failed download doesn't fail the installation: the app offers it again at its first
+;    start.
 ; Passive and silent installs (updates) skip both; the app then asks at its first start,
 ; unless Surge XT is installed or was declined.
 ;
@@ -72,7 +76,13 @@ FunctionEnd
       ${EndIf}
       nsExec::ExecToLog '"$INSTDIR\${MAINBINARYNAME}.exe" --fetch-instrument surge-xt'
       Pop $1
-      ${If} $1 != 0
+      ${If} $1 = 2
+        ${If} $LANGUAGE = 1031
+          MessageBox MB_OK|MB_ICONINFORMATION "Auf diesem Computer ist schon ein anderes Surge XT installiert. Taktloft hat sein eigenes daneben installiert und das andere nicht veraendert. Sind die Versionen verschieden, koennen Songs anders klingen und gespeicherte Presets sich nicht in beiden laden lassen. Wo das andere liegt, steht in den Details der Installation." /SD IDOK
+        ${Else}
+          MessageBox MB_OK|MB_ICONINFORMATION "Another Surge XT is already installed on this computer. Taktloft installed its own next to it and left the other one as it is. If the versions differ, songs can sound different, and presets saved with one may not load in the other. The installation details say where the other one is." /SD IDOK
+        ${EndIf}
+      ${ElseIf} $1 != 0
         ${If} $LANGUAGE = 1031
           DetailPrint "Surge XT wurde nicht installiert. Taktloft bietet es beim ersten Start noch einmal an."
         ${Else}

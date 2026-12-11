@@ -1,15 +1,21 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-//! Free instruments that Taktloft downloads for the user into its own plugin folder (#383).
+//! Free instruments that Taktloft downloads for the user into the user's standard plugin folder
+//! (#383, #510).
 //!
 //! Only Surge XT for now (owner, #339): its plugin and its factory data, from the Surge
 //! team's own release on GitHub, pinned by size and SHA-256 per OS (Windows x64, Linux x64;
 //! `knowledge/virtual-instruments.md`). Other systems get no offer ([`offered`] is empty).
 //!
-//! The plugin folder is Taktloft's own (`<app data>/plugins`), never a system folder that
-//! other hosts scan. A package goes into a folder of its own there (`plugins/Surge XT/`),
-//! with the plugin file and the data it finds beside itself (`SurgeXTData/`).
+//! The plugin folder is the user's standard one ([`standard_folder`]: `~/.clap`, on Windows
+//! `%LOCALAPPDATA%\Programs\Common\CLAP`), which other music programs scan too. A package
+//! goes into a folder of its own there (`Surge XT/`), with the plugin file and the data it
+//! finds beside itself (`SurgeXTData/`). Before #510 it went into Taktloft's own folder in the
+//! app's data directory; [`migrate`] moves such an install over without downloading it again.
+//! Taktloft never changes or removes what it didn't install: a folder without the marker file
+//! is foreign ([`Error::Foreign`]), and [`others`] finds other copies of the plugin so the user
+//! can be warned that versions may differ.
 //!
 //! [`Installer::install`] streams each archive into a temporary folder inside the plugin
 //! folder, checks its size and SHA-256, unpacks only the files the package needs, and renames
@@ -26,9 +32,11 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use sha2::{Digest, Sha256};
 
+mod folders;
 mod manager;
 mod unpack;
 
+pub use folders::{Migrated, migrate, others, standard_folder, standard_folders};
 pub use manager::{Answer, Downloads, Fake, Job};
 
 /// The archive formats a release comes in.
@@ -175,15 +183,19 @@ pub fn up_to_date(package: &Package, plugin_dir: &Path) -> bool {
             .is_ok_and(|text| text == package.stamp())
 }
 
-/// Takes an installed package out of `plugin_dir` (and anything a failed install left).
+/// Takes an installed package out of `plugin_dir` (and anything a failed install left). A
+/// folder of that name that Taktloft didn't install stays ([`Error::Foreign`]).
 pub fn remove(package: &Package, plugin_dir: &Path) -> Result<(), Error> {
+    let folder = package.folder_in(plugin_dir);
+    if folder.exists() && !folder.join(MARKER).is_file() {
+        return Err(Error::Foreign(folder));
+    }
     for dir in [
         staging_dir(package, plugin_dir),
         old_dir(package, plugin_dir),
     ] {
         let _ = std::fs::remove_dir_all(dir);
     }
-    let folder = package.folder_in(plugin_dir);
     match std::fs::remove_dir_all(&folder) {
         Ok(()) => Ok(()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(()),
@@ -242,6 +254,8 @@ pub enum Error {
     Archive { url: String, detail: String },
     #[error("{path}: {source}", path = .0.display(), source = .1)]
     Io(PathBuf, std::io::Error),
+    #[error("{path} exists and wasn't installed by Taktloft, so it is left as it is", path = .0.display())]
+    Foreign(PathBuf),
 }
 
 /// Downloads and installs packages.
@@ -295,6 +309,11 @@ impl Installer {
         cancel: &AtomicBool,
         progress: &mut dyn FnMut(Progress),
     ) -> Result<PathBuf, Error> {
+        // Before the download: a folder of this name that isn't ours is never replaced.
+        let folder = package.folder_in(plugin_dir);
+        if folder.exists() && !folder.join(MARKER).is_file() {
+            return Err(Error::Foreign(folder));
+        }
         std::fs::create_dir_all(plugin_dir).map_err(|e| Error::Io(plugin_dir.into(), e))?;
         let staging = staging_dir(package, plugin_dir);
         let _ = std::fs::remove_dir_all(&staging);

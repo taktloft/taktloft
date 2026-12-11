@@ -263,7 +263,7 @@ file. In the installer: **MuseScore General SF3** (MIT), the **Taktloft Rock Kit
 MuldjordKit 3, CC-BY-4.0, built by `tools/kitbuild`), our **DSP amp** (presets from the file's
 RSE amp) with a CC0 4x12 and Guitarix cabinets, NAM's C++ core. Other kits and packs are
 downloads; amp captures can't be bundled (TONE3000 terms). **Fetched for the user:** Surge XT
-only (#339, #383), into Taktloft's own plugin folder, pinned by SHA-256. Content policy and the
+only (#339, #383), into the user's standard plugin folder (#510), pinned by SHA-256. Content policy and the
 plugin test sets (A shippable: passed; B the band's 38 plugins: load): [`plan/sound.md`](plan/sound.md).
 Facts: [`sound-content-licences`](../knowledge/sound-content-licences.md),
 [`virtual-instruments`](../knowledge/virtual-instruments.md).

@@ -15,6 +15,14 @@ description: Changes in each version of Taktloft.
   insert them before it, as in Guitar Pro). <kbd>Ctrl</kbd>+<kbd>Alt</kbd> can now be part of a
   shortcut with <kbd>Insert</kbd> or the arrows ([Enter tab](/how-to/enter-tab/#move-the-cursor)).
 
+- **Surge XT goes into your plugin folder.** Taktloft now installs Surge XT into your standard
+  plugin folder (`~/.clap` on Linux, `%LOCALAPPDATA%\Programs\Common\CLAP` on Windows), where
+  your other music programs find it too, instead of a folder of its own. If an earlier Taktloft
+  downloaded it already, it moves over without downloading it again. If another Surge XT is on
+  the computer, Taktloft leaves it as it is and says where it is, because its version may
+  differ: in the settings, in the question at the first start, in the instrument picker and in
+  the Windows installer ([Install free instruments](/how-to/install-free-instruments/)).
+
 - A selection of bars or beats has **handles** at its start and end that you can drag to change
   it, and a **triple-click** on a beat selects the whole track
   ([Edit with the mouse](/how-to/edit-with-the-mouse/#select-a-whole-track)).
