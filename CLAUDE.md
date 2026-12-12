@@ -149,7 +149,16 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
 ## Knowledge vault: update it whenever you do research
 
 `knowledge/` is the project's research memory. Its conventions and index are in
-`knowledge/README.md`. A hook (`.claude/hooks/vault-reminder.sh`) adds a reminder after every
+`knowledge/README.md`.
+
+**The repository goes public (#254), so the vault is public too: never add sensitive information
+to it** (owner, 2026-12-12, #546). That is: no business strategy or figures (pricing, costs,
+revenue), no legal assessments (trademark analysis, naming candidates), no personal data, nothing
+derived from private songs, recordings or training data, no credentials or local paths. Research
+that needs any of that stays outside the repository; the plan records the decision only. When in
+doubt, leave it out and ask.
+
+A hook (`.claude/hooks/vault-reminder.sh`) adds a reminder after every
 web search, web fetch and research subagent; act on it, don't ignore it.
 
 **Research** means learning anything from outside this repository: web searches, reading web

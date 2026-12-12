@@ -15,7 +15,7 @@ and tab and audio must be aligned tightly. GuitarFlow blames its single-note art
 misalignment.
 
 **Used by:** `docs/PLAN.md` §12.3 (learned DI model, explored 2026-11-14); `ml/README.md` on
-branch `neural-sound` (how the band's recordings are prepared for training)
+branch `neural-sound` (how recordings are prepared for training)
 
 **Related:** [guitar-physical-model](guitar-physical-model.md) (the waveguide engine, which can
 render synthetic pairs), [string-synthesis-research](string-synthesis-research.md) (physics
@@ -130,37 +130,11 @@ literature), [gp-file-format](gp-file-format.md) (where the note fields come fro
 - Prepare a synthetic rendering of the same tab (our waveguide engine) as an optional second
   input or a pre-training set, following GuitarFlow and Kim et al.
 
-### Our own data (own measurement, 2026-11-14)
-
-- The band's edited album stems with their GP tabs, after alignment and verification by
-  `ml/dataprep` (`ml/README.md`). Electric DI: 2.9 h of verified segments (3.8 h with
-  context), about 79,000 notes, two players, mostly double- or quad-tracked rhythm parts.
-  Bass DI: 0.8 h. Acoustic (two mics): 0.54 h. Validation is one held-out song per instrument
-  (8–10 %). So the electric set is about half of GOAT's size, and the bass and acoustic sets
-  are small. **verified**: own measurement, `verify.py` report, 2026-11-14
-- Of the bars where a take plays, about 76 % pass verification (pitch profile, contrast
-  against ±1–2 semitones, onset F1, coverage). The rest are passages played differently from
-  the tab, or tab tracks that no take plays. **verified**: own measurement, 2026-11-14
-- Lessons from aligning tabs with real recordings: the tab is not the clock. Tabs were edited
-  after recording (tempo changes, ramps), so use the recording session's tempo map. Projects
-  start bars before the tab, and parts sit whole bars away from where the tab has them, even
-  between two players of one song. Medleys need a different bar shift per section. Wrong
-  transpositions and wrong bar shifts both fit repetitive riffs surprisingly well, so every
-  bar has to be verified on its own. **verified**: own measurement, 2026-11-14
+Statistics and lessons from preparing our own recordings are not kept here: they derive from
+private training data (CLAUDE.md, "Neural sound experiment") and live with the code on branch
+`neural-sound` (`ml/README.md`).
 
 ## Dead ends
-
-- Aligning tab bars to audio with one global offset per song failed on half the songs
-  (see above); per-take whole-bar shifts with a Viterbi path over the bars worked
-  (2026-11-14).
-- Finding where recordings start relative to the tab from their on/off pattern (level
-  above the noise floor against where the tab has notes) got three of nine songs wrong (by up
-  to 34 s): repetitive songs and clips that play throughout don't have a distinctive pattern.
-  Matching every take's semitone profile against the written notes at every offset, with the
-  curves of all takes summed, found all nine; it also places 30 s clips at the right point in a
-  song (2026-11-14).
-- A pitch-class (chroma) profile from a 4096-point FFT could not tell bass notes apart; a
-  semitone profile from a 16384-point FFT, with harmonics weighted 1/√h, could (2026-11-14).
 
 - arxiv.org/pdf/2309.07658 via the fetch tool returned the raw PDF stream; the HTML version
   works (2026-11-14).
@@ -171,11 +145,11 @@ literature), [gp-file-format](gp-file-format.md) (where the note fields come fro
 
 - Does GuitarFlow's code release include GOAT's tab→token conversion? It might be reusable
   under its licence (unchecked).
-- The model size that fits our data (5–10 h of takes) and an RTX 2070 with 8 GB: to measure
+- The model size that fits a small paired set (5–10 h) and a GPU with 8 GB: to measure
   in the training spike.
 
 ## Changelog
 
-- 2026-11-14: created. Researched for preparing the band's album recordings as training
-  data for a learned DI model; added our own data's size and the alignment lessons, and how
-  to find a song's start (pitch, not activity).
+- 2026-11-14: created: research for a learned DI model and what it means for data preparation
+- 2026-12-12: removed our own data's statistics and alignment lessons (private training data,
+  they stay with the code on `neural-sound`; #546)

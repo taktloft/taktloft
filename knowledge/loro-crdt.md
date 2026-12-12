@@ -17,8 +17,7 @@ at once; root containers addressed by name merge.
 §9 (rules 1, 5, 6, 8), §16 (measurements), §20 (Loro dependency risk), `deny.toml`
 (advisory exceptions)
 
-**Related:** [rust-crates](rust-crates.md) (version, licence, dependency footprint),
-[aws-hosting-costs](aws-hosting-costs.md) (document size per song)
+**Related:** [rust-crates](rust-crates.md) (version, licence, dependency footprint)
 
 ## Findings
 

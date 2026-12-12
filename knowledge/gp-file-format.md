@@ -20,7 +20,6 @@ mixer data of all versions in [gp-rse-sound](gp-rse-sound.md).
 `crates/io-gp/src/parts.rs`)
 
 **Related:** [gp-legacy-formats](gp-legacy-formats.md), [gp-rse-sound](gp-rse-sound.md),
-[trademark-gp-abbreviation](trademark-gp-abbreviation.md) (the `.gp` extension),
 [open-source-licences](open-source-licences.md) (alphaTab's licence),
 [playback-order](playback-order.md) (repeats, endings, jumps, triplet feel),
 [rust-crates](rust-crates.md) (XML and ZIP crates), [music-fonts](music-fonts.md) (drum

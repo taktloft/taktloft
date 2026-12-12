@@ -1,6 +1,6 @@
 ---
 updated: YYYY-MM-DD
-area: competitors | users | formats | audio | plugins | sounds | notation | collaboration | legal | naming | platforms | rust | tooling
+area: competitors | users | formats | audio | plugins | sounds | notation | collaboration | legal | platforms | rust | tooling
 ---
 
 # Topic

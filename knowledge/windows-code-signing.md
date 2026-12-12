@@ -7,8 +7,8 @@ area: platforms, legal
 
 **Summary:** Signing tells Windows who published an installer; SmartScreen warnings fade only
 as the certificate gains reputation (EV no longer skips that since 2024). No free CA exists (no
-Let's Encrypt equivalent), and prices are per year, not per signature. For an individual in
-Germany (as of 2026-12-12): Microsoft's Artifact Signing is closed (individuals US/Canada only);
+Let's Encrypt equivalent), and prices are per year, not per signature. For an individual
+developer in the EU (as of 2026-12-12): Microsoft's Artifact Signing is closed (individuals US/Canada only);
 SignPath Foundation needs a project with an established reputation; the cheapest route is
 **Certum's Open Source Code Signing in the cloud, €49/year** (individuals, public project, no
 commercial distribution; CI use unclear). The **Microsoft Store** signs MSIX packages for free.
@@ -17,9 +17,7 @@ Otherwise a standard individual OV certificate costs about €130–210/year.
 **Used by:** #251 (Windows code signing), #250 (Release workflow)
 
 **Related:** [tauri-webview](tauri-webview.md) (installers, NSIS), [github-actions](github-actions.md)
-(Release workflow), [aws-hosting-costs](aws-hosting-costs.md) (code signing in the fixed costs),
-[open-source-hosted-business](open-source-hosted-business.md) (paid hosting may count as
-"commercial" for Certum's open-source certificate)
+(Release workflow)
 
 ## Findings
 
@@ -40,7 +38,7 @@ Otherwise a standard individual OV certificate costs about €130–210/year.
 - Why it is expensive: the price pays for manual identity validation and the HSM, charged per
   year; signature counts don't matter except for Artifact Signing. (Our reading of the above.)
 
-### Options for an individual in Germany
+### Options for an individual developer in the EU
 
 - **Certum Open Source Code Signing in the cloud (SimplySign):** €49 gross on the shop page
   (certum.eu's offer page says "from €25"; conflict unresolved), 1 year. Individuals only; the
@@ -85,8 +83,8 @@ Otherwise a standard individual OV certificate costs about €130–210/year.
 
 ## Open questions
 
-- Does paid hosting (a server subscription) make the free desktop app "commercially
-  distributed" for Certum? Ask Certum before buying the €49 certificate.
+- What exactly counts as "software distributed commercially" for Certum's open-source
+  certificate? Ask Certum before buying it.
 - Can SimplySign sign in CI without a phone, or is signing a manual step on the owner's machine
   (fine at a few releases a month)? The "Signtool and Jarsigner" support article may say.
 - Can Tauri produce an MSIX for the Store, and would the Store route fit the SoundFont bundle?
@@ -94,6 +92,7 @@ Otherwise a standard individual OV certificate costs about €130–210/year.
 ## Changelog
 
 - 2026-12-12: created from web searches while explaining #251
-- 2026-12-12: added options for an individual in Germany (Certum open source and standard,
+- 2026-12-12: added options for an individual developer in the EU (Certum open source and standard,
   Microsoft Store MSIX), confirmed Artifact Signing is closed to EU individuals, SignPath ruled
   out by the owner; restructured
+- 2026-12-12: removed links to notes deleted in #547 (vault is public, #546)

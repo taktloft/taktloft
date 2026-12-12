@@ -99,24 +99,13 @@ Short form; the reasoning is in git history (v0.3).
 
 All code open source; income from a **per-band subscription** for the hosted collaboration
 service. Alternatives considered (closed app with one-time price, source-available) are in
-git history and [`knowledge/open-source-hosted-business.md`](../../knowledge/open-source-hosted-business.md).
+git history.
 
 **Principle:** don't rent out the editor. Charge recurring money only for things that cost
 recurring money (hosting, storage, sync) and keep a free viewer (§5.5).
 
-**Pricing sketch** (sources: [`aws-hosting-costs`](../../knowledge/aws-hosting-costs.md),
-[`competitor-subscription-prices`](../../knowledge/competitor-subscription-prices.md)); final
-prices and free-tier limits are open (#271):
+Prices, tiers and free-tier limits are open (#271). Server choices that follow from the model:
 
-| 100 bands | Costs per month | Break-even per band |
-|---|---|---|
-| Scores only (M10), AWS Lightsail Frankfurt | ≈ €35 AWS + ≈ €60 other fixed | ≈ €1.75/month, incl. VAT and fees |
-| With audio | + ≈ €110 storage and traffic | ≈ €3.10/month |
-
-- Reaching 100 paying bands is the problem, not infrastructure. Comparable services charge
-  $5–8 **per person**; €5–6 **per band** is cheap.
-- Proposed tiers: **free** (app, read-only share links, small quota); **Band** ≈ €5/month or
-  €50/year; **Band + Audio** ≈ €9/month with a storage cap. Encourage yearly billing.
 - Audio traffic is the cost that can run away: cap storage per tier, serve compressed copies.
 - Lightsail rather than EC2 + RDS; the server stays Postgres + S3-compatible so moving is cheap.
 
@@ -156,9 +145,7 @@ auto-update (#251); no app stores.
 ### 4.5 Name: Taktloft (decided 2026-11-09)
 
 *Takt* (German for bar and beat) + *loft*: the room where the band writes its bars. Works in
-English and German, isn't tied to one instrument. Checks, runners-up and registers:
-[`knowledge/name-candidates.md`](../../knowledge/name-candidates.md); no "GP", "Guitar" or "Pro"
-([`trademark-gp-abbreviation`](../../knowledge/trademark-gp-abbreviation.md)).
+English and German, isn't tied to one instrument. Checks, runners-up and registers: #252 and #253; no "GP", "Guitar" or "Pro".
 
 - **Spelling:** Taktloft, one word, capital T only; code constant, bundle ID and settings folder
   `taktloft`. Crate names are generic; the name lives in one constant.
