@@ -24,8 +24,7 @@ test files and alphaTab.
 [dsp-amp-modelling](dsp-amp-modelling.md)
 
 Split out of `gp-file-format` on 2026-12-05 (#405). Sources: "own analysis" = the 49 GP7 test
-files of alphaTab, 2026-11-16, and, aggregated only, ~1,350 track sounds of the owner's private
-files; "alphaTab" = its `GpifParser.ts` (`_parseSound`, `_parseRSE`), develop branch,
+files of alphaTab, 2026-11-16; "alphaTab" = its `GpifParser.ts` (`_parseSound`, `_parseRSE`), develop branch,
 2026-11-16.
 
 ## GP7/8 (`.gp`)
@@ -55,11 +54,8 @@ files; "alphaTab" = its `GpifParser.ts` (`_parseSound`, `_parseRSE`), develop br
   (jazz), `A05_StackBritishVintage` (with `E03_OverdriveScreamer`: "Overdrive Guitar" preset),
   `A06_StackBritishStack` (with `E03`: "Distortion Guitar"), `A10_StackClassic` (bass); stomps
   `E03_OverdriveScreamer`, `E15_ChorusEnsemble`, `E30_EqGEq`, `E31_EqBEq` (bass EQ); studio
-  `M01`–`M09`, `M13`. More in the private files (counts only): amps `A08_StackModern`,
-  `A12_SpeakerRotary`; stomps `E05_OverdriveBOverdrive`, `E08_DistortionDistoPlus`,
-  `E10_DistortionMetal`, `E17_ChorusBChorus`, `E25_ReverbSpring`, `E27_CompressorSorr`,
-  `E29_PitchWham`; studio `M11_DelayTapeDelay`, `M12_DelayDigitalDelay`. The commonest guitar
-  chain: `E03`, `A06`, `E30`; basses `E05`, `E31`, `M06_DynamicAnalogDynamic`, `A10`.
+  `M01`–`M09`, `M13`. The commonest guitar chain there: `E03`, `A06`, `E30`; basses `E31`,
+  `M06_DynamicAnalogDynamic`, `A10`.
   **verified**
 - **Telling clean, crunch and high gain:** the preset `Path`
   (`Stringed/Electric Guitars/{Clean,Overdrive,Distortion,Jazz} Guitar`, GM programs 27, 29, 30,
