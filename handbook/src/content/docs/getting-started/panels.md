@@ -66,6 +66,12 @@ sets it to 0 dB), a pan knob (drag it up or down, or use the arrow keys; a doubl
 it) and, while the song plays, a level meter (green, amber at loud levels, red near clipping).
 They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
 
+To set the volume or the pan exactly, right-click the slider or the knob (or focus it and press
+the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>). A small window opens with the current
+value: type a level in dB (`-6.5`, `-inf` for silence; −60 to +6) or a pan position (`30 L`,
+`45 R`, `0` or `centre`), then press <kbd>Enter</kbd> to apply it or <kbd>Esc</kbd> to leave
+it as it was. A text that isn't a value is marked and nothing changes.
+
 The column left of the grid, with the track names and these controls, is wide enough to read
 a track's name. To give it more room or less, drag its right edge (the pointer turns into a
 double arrow); a double-click on the edge brings back the standard width. With the keyboard,

@@ -10,3 +10,5 @@ The track overview shows each track's name in full and has a pan knob beside the
 like Guitar Pro's track panel. Drag the right edge of the track column to make it wider or
 narrower; Taktloft remembers the width. The bars of the grid have a fixed size now, so a
 long song scrolls sideways instead of squeezing its bars.
+A right-click on a track's volume slider or pan knob opens a small window to type an exact dB
+or left/right value.

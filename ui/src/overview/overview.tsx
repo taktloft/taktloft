@@ -24,6 +24,8 @@ import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { Icon as Glyph } from "../icon";
 import { dbText, Icon, instrumentType, panText } from "../tracks";
 import { Knob } from "../widgets/knob";
+import { ValueEditor } from "../widgets/valueeditor";
+import { panValueText, parsePan, parseVolume, volumeText } from "../widgets/valueparse";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
 
@@ -74,6 +76,16 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
     return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
   };
   const set = (change: Parameters<typeof app.actions.setMix>[1]) => app.actions.setMix(props.track, change);
+  /** The window to type an exact volume or pan (a right-click on the slider or the knob). */
+  const [editing, setEditing] = createSignal<{ what: "volume" | "pan"; anchor: HTMLElement } | null>(null);
+  const edit = (what: "volume" | "pan") => (event: MouseEvent) => {
+    event.preventDefault();
+    setEditing({ what, anchor: event.currentTarget as HTMLElement });
+  };
+  const closeEditor = (keyed?: boolean) => {
+    setEditing(null);
+    if (keyed) app.actions.focusScore();
+  };
   return (
     <div
       class="ov-head"
@@ -139,7 +151,8 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         value={volume()}
         aria-label={m.mixFader()}
         aria-valuetext={dbText(volume())}
-        title={`${m.mixFader()}: ${dbText(volume())} (${m.overviewVolumeReset()})`}
+        title={`${m.mixFader()}: ${dbText(volume())} (${m.overviewVolumeReset()}; ${m.overviewEditValueTooltip()})`}
+        onContextMenu={edit("volume")}
         onInput={(event) => set({ volume: Number(event.currentTarget.value) })}
         onDblClick={() => set({ volume: 0 })}
         onKeyDown={(event) => {
@@ -156,7 +169,36 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         valueText={panText(mix()?.pan ?? 0)}
         onChange={(pan) => set({ pan })}
         onLeave={app.actions.focusScore}
+        onContextMenu={edit("pan")}
       />
+      <Show when={editing()}>
+        {(at) => (
+          <Show
+            when={at().what === "volume"}
+            fallback={
+              <ValueEditor
+                anchor={at().anchor}
+                title={m.overviewEditPan({ track: name() })}
+                text={panValueText(mix()?.pan ?? 0)}
+                hint={m.overviewEditPanHint()}
+                parse={parsePan}
+                onCommit={(pan) => set({ pan })}
+                onClose={closeEditor}
+              />
+            }
+          >
+            <ValueEditor
+              anchor={at().anchor}
+              title={m.overviewEditVolume({ track: name() })}
+              text={volumeText(volume())}
+              hint={m.overviewEditVolumeHint()}
+              parse={parseVolume}
+              onCommit={(volume) => set({ volume })}
+              onClose={closeEditor}
+            />
+          </Show>
+        )}
+      </Show>
       <span class="ov-meter" aria-hidden="true" style={{ "--level": `${level() * 100}%` }} />
     </div>
   );

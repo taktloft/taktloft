@@ -107,6 +107,69 @@ check("the mixer's knob follows", (await strip.getAttribute("aria-valuenow")) ==
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();
 await page.waitForSelector(".overview .ov-track");
 
+// ---- Typing an exact value (right-click) ---------------------------------------------------
+const level = (track) => page.evaluate((t) => window.taktloft.app.state.mixer.tracks[t].volume, track);
+const editor = page.locator(".value-editor");
+const field = editor.locator("input");
+async function typeValue(text) {
+  await field.fill(text);
+  await field.press("Enter");
+}
+const slider = page.locator('.ov-track[data-track="1"] .ov-volume');
+await slider.click({ button: "right" });
+check("a right-click on the volume slider opens a small window", await editor.isVisible());
+check("... with the volume in dB, selected", (await field.inputValue()) === String(await level(1)) && (await field.evaluate((e) => document.activeElement === e)));
+check("... and the track in its title", (await editor.getAttribute("aria-label")).includes("Guitar 2"), await editor.getAttribute("aria-label"));
+await typeValue("-6,5");
+check("Enter applies it (a comma is fine)", (await level(1)) === -6.5 && !(await editor.count()), await level(1));
+check("the slider shows it", Math.abs(Number(await slider.inputValue()) + 6.5) < 0.01, await slider.inputValue());
+await slider.click({ button: "right" });
+check("it opens again on the new value", (await field.inputValue()) === "-6.5", await field.inputValue());
+await typeValue("+2 dB");
+check("a unit and a plus sign are fine", (await level(1)) === 2, await level(1));
+await slider.click({ button: "right" });
+await typeValue("40");
+check("a value over the range is brought to the top", (await level(1)) === 6, await level(1));
+await slider.click({ button: "right" });
+await typeValue("-inf");
+check("-inf is silence", (await level(1)) === -60, await level(1));
+await slider.click({ button: "right" });
+await typeValue("hello");
+check("a text that isn't a value is flagged and the window stays", (await field.getAttribute("aria-invalid")) === "true" && (await editor.isVisible()) && (await level(1)) === -60);
+await field.press("Escape");
+check("Escape closes it unchanged", !(await editor.count()) && (await level(1)) === -60);
+await slider.click({ button: "right" });
+await field.fill("-3");
+await page.mouse.click(5, 5);
+check("a click elsewhere closes it unchanged", !(await editor.count()) && (await level(1)) === -60);
+await slider.click({ button: "right" });
+await field.fill("0");
+await field.press("Enter");
+await knob.dblclick();
+await knob.click({ button: "right" });
+check("a right-click on the pan knob opens it, and doesn't turn the knob", (await editor.isVisible()) && (await pan(1)) === 0 && (await field.inputValue()) === "0");
+await typeValue("30 L");
+check("30 L pans 30 % left", Math.abs((await pan(1)) + 0.3) < 0.001, await pan(1));
+await knob.click({ button: "right" });
+check("it shows the pan as typed", (await field.inputValue()) === "30 L", await field.inputValue());
+await typeValue("R45");
+check("R45 pans 45 % right", Math.abs((await pan(1)) - 0.45) < 0.001, await pan(1));
+await knob.click({ button: "right" });
+await typeValue("-20");
+check("-20 is 20 left", Math.abs((await pan(1)) + 0.2) < 0.001, await pan(1));
+await knob.click({ button: "right" });
+await typeValue("centre");
+check("centre is 0", (await pan(1)) === 0, await pan(1));
+await knob.click({ button: "right" });
+await typeValue("250 right");
+check("past the end is the end", (await pan(1)) === 1, await pan(1));
+await knob.click({ button: "right" });
+await typeValue("left");
+check("a word without a number is flagged", (await field.getAttribute("aria-invalid")) === "true" && (await pan(1)) === 1);
+await field.press("Escape");
+await knob.dblclick();
+await page.locator('.ov-track[data-track="1"] .ov-volume').fill("0");
+
 // ---- Resizing ------------------------------------------------------------------------------
 await page.locator('.ov-track[data-track="2"] .ov-cell').nth(5).click();
 await page.waitForTimeout(300);
