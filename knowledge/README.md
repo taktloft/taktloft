@@ -2,7 +2,15 @@
 
 What we have learned from research, kept so it never has to be looked up twice: facts about
 Guitar Pro and other competitors, file formats, audio and plugin standards, libraries,
-licences, trademarks, prices, and our own measurements.
+licences, and our own measurements.
+
+**The repository goes public (#254), so the vault is public too: never add sensitive information to it.**
+That means business strategy and figures (pricing, costs, revenue, competitor pricing), legal
+assessments (trademark or copyright analysis, naming candidates), personal data (names or
+addresses of private individuals), anything derived from private songs, recordings or training
+data (`bench/corpus/`, the neural-sound dataset), credentials, and local paths. If a decision
+needs such research, the plan records the decision, not the research; keep the research
+outside the repository (#546). When in doubt, leave it out and ask the owner.
 
 **Facts here, decisions in [`docs/PLAN.md`](../docs/PLAN.md), planned work in GitHub issues.** A
 note says what is true and where we learned it. The plan says what we decided and links to the
@@ -31,8 +39,8 @@ note; the issues say what is still to do.
   conclusions, figures, sources and dead ends (git history keeps the rest). Decide this
   yourself; note a condensing in the changelog.
 - **Summarize, don't copy.** Short quotes are fine; no pasting of whole articles, docs or code
-  from other projects (licences, §4.2 of the plan). Nothing private either: no content from
-  `bench/corpus/` songs, no credentials.
+  from other projects (licences, §4.2 of the plan). Nothing sensitive either (see the top of this
+  page): no content from `bench/corpus/` songs, no credentials.
 - **Link related notes both ways.** When a note touches another note's topic, add it to the
   "Related" line of both. If two notes state the same fact, keep it, with its sources, in the
   note whose topic it is, and link to it from the other.
@@ -42,8 +50,6 @@ note; the issues say what is still to do.
 
 | Note | Area | Summary | Updated |
 |---|---|---|---|
-| [trademark-gp-abbreviation](trademark-gp-abbreviation.md) | legal, naming | "GP" alone still risks a confusion claim from Arobas; private codename is fine | 2026-11-09 |
-| [name-candidates](name-candidates.md) | naming, legal | **Chosen: Taktloft** (2026-11-09). Six shortlisted names, domains free (except Riffwerk .com); EUIPO fees; Taktile ruled out (Taktile GmbH mark, Korg taktile); Takt-name screen (Taktella, Taktpad, Taktfeld, Taktbox, Bandtakt clean); round 3: Sonara/Notora/Inkwell out, Notenloft/Bandklang/Taktloft/Klangtakt clean; TM screen: Taktella collides with TAKTELL (Wittner); WIPO search 2026-12-12: no Taktloft, trademark search 2026-12-12 (WIPO, DPMA): no Taktloft, no conflict; crowded Takt- field; closest EU "takt" marks cover physical media of a pressing plant; file extension `.tlft` unused as far as found | 2026-12-12 |
 | [guitar-pro-user-complaints](guitar-pro-user-complaints.md) | users, competitors | 16 recurring complaints from ~120 reviews; sounds and mouse editing top the list; speed rarely mentioned | 2026-11-09 |
 | [guitar-pro-8-baseline](guitar-pro-8-baseline.md) | competitors | GP8 on the benchmark song: ~3.5 s to open, ~1 s per note edit | 2026-11-19 |
 | [gp-file-format](gp-file-format.md) | formats | `.gp` = ZIP + GPIF XML (flat ID-linked lists, shared beats/notes, one bar per staff); notation per track (`PartConfiguration`); how each notation feature is stored (tuning, drums, bends, slides, marks, strokes, chord diagrams, lyrics, tempo text, hairpins (GP6–8 only; alphaTab doesn't play them)); how alphaTab draws strokes and tempo marks; test files: alphaTab's (MPL-2.0); Ultimate Guitar's terms forbid it as a source | 2026-12-05 |
@@ -69,9 +75,6 @@ note; the issues say what is still to do.
 | [guitar-physical-model](guitar-physical-model.md) | sounds, audio | The string model's assumed values (decay, inharmonicity, pick and pickup positions, pickup resonance, DI level: guesses to tune by ear); measured: in tune to 0.02 cents, ~0.12 % of a block per string, 135 KB wasm; BS.1770 loudness check; listening tests 12 → 31 (amped, vs GP8 54 → 51); values recalibrated 2026-11-13 (decays per Paté et al., tone vs a sampled DI): contact width, palm damper, harmonic touch; string motion = ideal plucked string (correlation ≥ 0.98); humanizing values (judgement); pickups and brightness: Strat-style pickups, resonance from L and C (Elliott), clean part's darkness = neck humbucker vs GP8's Strat bridge + middle; fourth test: humanizing inaudible ; in the player: level 0.78 vs SoundFont, 16 tracks 3 % median of a block | 2026-11-16 |
 | [string-synthesis-research](string-synthesis-research.md) | sounds, audio | Literature for the guitar model: solid-body string decay (open G3 T60 ≈ 15 s, Q 1.8k–3.4k, pickup adds no damping, 95 % energy < 2.5 kHz; Paté 2014), palm muting (Biral 2014), flageolet as a damper at the node (Pakarinen), two polarizations (PASP), pick findings; Guitar AG is noncommercial-licensed; Helmholtz motion / d'Alembert; pluck angle; no measured strum timing found; PDFs via the Read tool | 2026-11-15 |
 | [neural-guitar-synthesis](neural-guitar-synthesis.md) | sounds | Learned guitar synthesis from tabs/string-wise MIDI: Jonason (DDSP, GuitarSet, 8 s excerpts, split by performance), Kim et al. (guitarroll + diffusion, synthetic pre-training), GuitarFlow (rendered tab → real DI, flow matching, 5.75 h GOAT, misalignment hurts), GOAT dataset format; consequences for our data prep | 2026-11-14 |
-| [aws-hosting-costs](aws-hosting-costs.md) | business | AWS Frankfurt list prices (Lightsail, S3, egress, SES), Paddle fees; 100 bands ≈ $40/month scores-only, audio traffic is the cost risk; a song as a document is ~0.7 MB with history (measured) | 2026-11-10 |
-| [competitor-subscription-prices](competitor-subscription-prices.md) | competitors, business | Soundslice/Noteflight/mySongBook charge $5–8 per person per month; BandLab free | 2026-11-09 |
-| [open-source-hosted-business](open-source-hosted-business.md) | business | Plausible funds itself only from its hosted cloud; ~$3.1M ARR reported 2024 | 2026-11-09 |
 | [open-source-licences](open-source-licences.md) | legal | GPLv3 absorbs MIT/Apache/MPL; GPLv3§13 allows GPL+AGPL; MuseScore GPL-3.0-only, TuxGuitar LGPL, alphaTab MPL-2.0, VST3/CLAP/NAM MIT, ASIO GPLv3 option; Ardour plugin clarification; CLA vs DCO | 2026-11-11 |
 | [github-actions](github-actions.md) | tooling | Free plan = $12/month of compute for private repos (Linux $0.006/min; public repos and self-hosted runners free); the November allowance ran out on 2026-11-17 (spent-budget jobs fail in 2 s with no steps), December's is back; CI is nightly on `main` and only when `main` changed (#359), gate via the runs and jobs APIs, ≈ $1.60/month estimated; upload-artifact v7 needs no changes, artifact outage 2026-11-11 fixed by re-running; the Linux job ran out of disk on 2026-12-04 at the end of a passing build (#432) | 2026-12-05 |
 | [claude-code-file-delivery](claude-code-file-delivery.md) | tooling | `SendUserFile` to the phone app works only in a Claude Code project thread (beta, Pro/Max/Ultra); plain sessions refuse; files land in the project Library | 2026-11-15 |
@@ -86,8 +89,8 @@ note; the issues say what is still to do.
 | [ui-design-and-colour](ui-design-and-colour.md) | users, tooling | 2026 trend = restraint and accessibility; Nielsen heuristics, 60-30-10, dark-theme rules, WCAG 2.2 AA (4.5:1 text, 3:1 UI); palettes from one colour in OKLCH/LCH/HCT (Linear, Material 3, Radix steps); our engine (ui/src/theme.ts) passes AA over the whole colour space (38,880 checks) | 2026-11-20 |
 | [german-music-terminology](german-music-terminology.md) | notation | Agreed German glossary for UI and handbook (Dead Note not "Tote Note", Haltebogen, Volta, Punktierung, N-tole, Notensystem, Partitur); German Wikipedia/LilyPond as sources | 2026-11-25 |
 
-Areas: business, competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
-naming, platforms, rust, tooling.
+Areas: competitors, users, formats, audio, plugins, sounds, notation, collaboration, legal,
+platforms, rust, tooling.
 
 ## Reminder hook
 

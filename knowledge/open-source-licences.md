@@ -17,7 +17,6 @@ criticism (Element 2023); a DCO is the low-friction alternative.
 
 **Related:** [plugin-formats-and-free-plugins](plugin-formats-and-free-plugins.md) (plugin and SDK
 licences), [sound-content-licences](sound-content-licences.md) (content licences),
-[open-source-hosted-business](open-source-hosted-business.md) (why the server licence matters),
 [documentation-tooling](documentation-tooling.md) (docs licence CC-BY-4.0, tool licences),
 [rust-crates](rust-crates.md) (licences of the crates in use), [gp-file-format](gp-file-format.md)
 (alphaTab as the format reference),

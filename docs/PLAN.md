@@ -105,7 +105,6 @@ Detail and pricing sketch: [`plan/product.md`](plan/product.md).
   direct downloads with auto-update (#251), no app stores.
 - **4.5 Name** (2026-11-09): **Taktloft**, capital T only; extension **`.tlft`**
   (`application/x-taktloft`); register the word alone; no "GP", "Guitar", "Pro"; #252.
-  [`name-candidates`](../knowledge/name-candidates.md).
 
 ## 5. Requirements from Guitar Pro 8's annoyances
 

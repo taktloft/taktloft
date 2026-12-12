@@ -83,7 +83,7 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
   ([diy-fever](https://diy-fever.com/software/pickup-resonant-peak-calculator/), illustrative,
   **reported**, 2026-11-15)
 - Own measurement (clean excerpt of the S4 tests, DI vs GP8's DI, third-octave bands,
-  loudness-matched; lab in `/work/data/Listening/bright-lab`, private): neck humbucker at the
+  loudness-matched; files kept on the owner's machine): neck humbucker at the
   old resonance −12.6 dB at 3–6 kHz and −23.4 dB at 6–12 kHz; the same humbucker at 4.5 kHz
   −7.0 / −16.5; Strat bridge + middle at 8.5 kHz −0.5 / +1.4. Partials 3–6 of low notes were
   15–24 dB weaker with the neck humbucker (its comb notch near the 4th partial); GP8's fall
@@ -154,7 +154,7 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
 
 ### First listening test (own, 2026-11-13; ADR 0005)
 
-- One listener, five 8-bar excerpts from the band's songs, blind against GP8: mean realism
+- One listener, five 8-bar excerpts, blind against GP8: mean realism
   12 (amped) and 4 (DI) out of 100 for the model, 54–55 and 37 for GP8. Notes: many notes
   "almost produce no sound", palm mutes inaudible, harmonics "super fake". **verified**: the
   listener's results file, 2026-11-13
