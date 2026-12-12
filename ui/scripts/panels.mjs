@@ -490,6 +490,42 @@ await page.click('.edit-tabs [data-tab="track"]');
   }
 }
 
+// A panel in a window of its own leaves an empty, hidden place in the grid; the focus layout
+// must not show it when it ends (#531).
+{
+  await page.evaluate(() => window.taktloft.dock.reset());
+  await settle(400);
+  const emptyShown = () =>
+    page.evaluate(
+      () =>
+        [...document.querySelectorAll(".dv-groupview")].filter((g) => {
+          const r = g.getBoundingClientRect();
+          return r.width > 0 && r.height > 0 && g.querySelectorAll(".dv-tab").length === 0;
+        }).length,
+    );
+  const wait = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
+  await page.evaluate(() => window.taktloft.dock.popout("inspector"));
+  const popup = await wait;
+  check(popup !== null, "the Edit panel opens in a window");
+  if (popup) {
+    await settle(500);
+    check((await emptyShown()) === 0, "its old place is not shown while it is in the window");
+    await page.locator("#score").focus();
+    await page.keyboard.press("F7");
+    await settle(400);
+    await page.keyboard.press("F7");
+    await settle(600);
+    check((await emptyShown()) === 0, "back from the focus layout, no empty panel area appears (#531)");
+    check((await page.locator('.tl-panel[data-panel="overview"]').isVisible()), "the panels that are docked come back");
+    await popup.close();
+    await settle(600);
+    check(
+      (await page.locator('.tl-panel[data-panel="inspector"]').isVisible()) && (await emptyShown()) === 0,
+      "closing the window docks the Edit panel back into its place",
+    );
+  }
+}
+
 // ---- 7. A pop-out window --------------------------------------------------------------------
 
 {
