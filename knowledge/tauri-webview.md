@@ -27,7 +27,7 @@ Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (20
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
 §18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
-**Related:** [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
+**Related:** [windows-code-signing](windows-code-signing.md) (signing the installers), [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
 [keyboard-layouts](keyboard-layouts.md) (key events in the webviews),
 [msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md),
 [soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md), [audio-devices-and-latency](audio-devices-and-latency.md), [docking-layout-and-windows](docking-layout-and-windows.md) (extra windows and pop-out panels)
@@ -314,7 +314,8 @@ wasn't available.
 
 
 - Code signing: the installers are unsigned, so Windows SmartScreen warns. Options and costs
-  (certificate, Azure Trusted Signing, Tauri's `signCommand`) not researched yet.
+  are in [windows-code-signing](windows-code-signing.md) (2026-12-12); Tauri's `signCommand`
+  there is still unverified.
 
 - Whether WebKitGTK's 2 ms edit round trip can be lowered (transport; or moving edits to a
   channel). Not needed for the budget so far.

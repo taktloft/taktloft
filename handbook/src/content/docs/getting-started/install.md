@@ -13,6 +13,21 @@ The sounds come with it: every installer contains the *MuseScore General* SoundF
 the installers are only handed out for testing. You can always
 [build Taktloft from source](#build-from-source).
 
+Each installer comes with a checksum file of the same name ending in `.sha256`. It lets you
+check that your download is complete and is the file that was built, which matters as long as
+the Windows installer isn't signed. On Windows, with both files in the same folder, this
+PowerShell line prints `True` if they match:
+
+```powershell
+(Get-FileHash .\Taktloft_…_x64-setup.exe).Hash -eq (Get-Content .\Taktloft_…_x64-setup.exe.sha256).Split(' ')[0]
+```
+
+On Linux, with both files in the same folder, `sha256sum -c` prints `OK` if they match:
+
+```sh
+sha256sum -c Taktloft_…_amd64.deb.sha256
+```
+
 ## Windows
 
 Run the setup program (`Taktloft_…_x64-setup.exe`). It installs Taktloft for your user
