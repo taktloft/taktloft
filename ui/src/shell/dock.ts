@@ -96,12 +96,15 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
   let saveLayout: () => void = () => undefined;
   const leaveFocus = new Set<() => void>();
 
-  /** Hides (focus layout) or shows every docked group but the score's. */
+  /** Hides (focus layout) or shows every docked group but the score's. A group without a panel
+   *  stays hidden: dockview keeps the old place of a panel that is in a window of its own as
+   *  an empty, hidden group (#531). */
   function applyFocusLayout(): void {
     const score = scoreGroup();
     for (const group of api.groups) {
       if (group === score || group.api.location.type !== "grid") continue;
-      if (group.api.isVisible === focusLayout) group.api.setVisible(!focusLayout);
+      const show = !focusLayout && group.panels.length > 0;
+      if (group.api.isVisible !== show) group.api.setVisible(show);
     }
   }
 
