@@ -16,6 +16,7 @@ export default defineConfig({
       // The logo (#496), written by ui/scripts/logo.mjs from ui/src/logo.ts.
       logo: { src: "./src/assets/logo.svg" },
       favicon: "/favicon.svg",
+      customCss: ["./src/styles/theme.css"],
       defaultLocale: "root",
       locales: {
         root: { label: "English", lang: "en" },

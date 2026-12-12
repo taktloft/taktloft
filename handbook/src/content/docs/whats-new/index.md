@@ -8,6 +8,8 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Red by default:** Taktloft's [accent colour](/getting-started/settings/#accent-colour) is now red until you pick another one, and the logo is red too: the app's icon (taskbar, desktop shortcut, the file in Explorer), the handbook and the browser tab's icon. If you already chose an accent colour, it stays.
+
 - The layout with every panel around the score is now called the **Desk** (it was **Studio**),
   and the title bar's switch reads **Focus | Desk | Studio**. **Studio** is dimmed for now: the
   name is kept for recording your own playing onto the tracks, which comes later. <kbd>F7</kbd>

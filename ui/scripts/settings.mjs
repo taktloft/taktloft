@@ -91,11 +91,11 @@ check("and float again", (await floating()) === "float");
 // ---- Appearance ---------------------------------------------------------------------------
 
 const root = (name) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
-const blue = await root("--primary");
-await page.click('[data-accent="red"]');
-check("the accent colour still works", (await root("--primary")) !== blue);
-check("and is remembered", (await page.evaluate(() => localStorage.getItem("accent"))) === "red");
+const red = await root("--primary");
 await page.click('[data-accent="blue"]');
+check("the accent colour still works", (await root("--primary")) !== red);
+check("and is remembered", (await page.evaluate(() => localStorage.getItem("accent"))) === "blue");
+await page.click('[data-accent="red"]');
 await page.selectOption("#setting-theme", "dark");
 check("the theme: dark", (await page.evaluate(() => window.taktloft.app.state.ui.theme)) === "dark");
 check("remembered", (await page.evaluate(() => localStorage.getItem("theme"))) === "dark");

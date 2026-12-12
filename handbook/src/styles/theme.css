@@ -1,0 +1,15 @@
+/* SPDX-FileCopyrightText: 2026 Andreas Strasser */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* The handbook's accent is the app's default, red (#539), in Starlight's own three steps
+   (low, mid, high) for each theme: the hue of Starlight's blue swapped for red. */
+:root {
+  --sl-color-accent-low: hsl(2, 54%, 20%);
+  --sl-color-accent: hsl(2, 72%, 50%);
+  --sl-color-accent-high: hsl(2, 100%, 86%);
+}
+:root[data-theme="light"] {
+  --sl-color-accent-high: hsl(2, 80%, 30%);
+  --sl-color-accent: hsl(2, 70%, 45%);
+  --sl-color-accent-low: hsl(2, 88%, 92%);
+}

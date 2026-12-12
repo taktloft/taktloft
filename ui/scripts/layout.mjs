@@ -176,15 +176,15 @@ await page.keyboard.press("F9");
 // ---- Accent colour and theme -----------------------------------------------------------------
 
 const root = (name) => page.evaluate((n) => document.documentElement.style.getPropertyValue(n), name);
-const blue = await root("--primary");
-check(blue !== "", "the accent is applied on start");
+const red = await root("--primary");
+check(red !== "", "the accent is applied on start");
 await page.click("#settings");
-check((await page.locator('[data-accent="blue"]').getAttribute("aria-checked")) === "true", "blue is the default accent");
-await page.click('[data-accent="red"]');
-check((await root("--primary")) !== blue, "red changes the colours at once");
-check((await page.evaluate(() => localStorage.getItem("accent"))) === "red", "and is remembered");
+check((await page.locator('[data-accent="red"]').getAttribute("aria-checked")) === "true", "red is the default accent");
+await page.click('[data-accent="blue"]');
+check((await root("--primary")) !== red, "blue changes the colours at once");
+check((await page.evaluate(() => localStorage.getItem("accent"))) === "blue", "and is remembered");
 await page.keyboard.press("ArrowRight");
-check((await page.evaluate(() => localStorage.getItem("accent"))) === "green", "the arrow keys move between the presets");
+check((await page.evaluate(() => localStorage.getItem("accent"))) === "purple", "the arrow keys move between the presets");
 for (const pick of ["#ffe14d", "#00e5ff", "#808080", "#000000", "#ffffff"]) {
   await page.locator("#accent-picker").evaluate((el, v) => {
     el.value = v;

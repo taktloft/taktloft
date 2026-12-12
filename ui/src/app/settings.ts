@@ -13,7 +13,7 @@
 import { createSignal } from "solid-js";
 import { languageSetting, m, systemLanguage } from "../i18n";
 import { shortcutLabel } from "../shortcuts";
-import { type Accent, loadAccent, saveAccent } from "../theme";
+import { type Accent, DEFAULT_ACCENT, loadAccent, saveAccent } from "../theme";
 
 // ---- Storage --------------------------------------------------------------------------------
 
@@ -181,7 +181,7 @@ export const SETTINGS: readonly SettingDefinition[] = [
     type: "accent",
     label: () => m.settingsAccent(),
     description: () => m.settingsAccentHint(),
-    default: "blue",
+    default: DEFAULT_ACCENT,
     load: loadAccent,
     save: saveAccent,
   },
