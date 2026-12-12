@@ -8,6 +8,8 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Red by default:** Taktloft's [accent colour](/getting-started/settings/#accent-colour) is now red until you pick another one, and the logo is red too: the app's icon (taskbar, desktop shortcut, the file in Explorer), the handbook and the browser tab's icon. If you already chose an accent colour, it stays.
+
 - A click on a track in the track overview now switches the Edit panel's **Track** tab to that
   track completely. Its name and colour no longer stay on the old track for a moment while the
   title and sound are already on the new one. A click on the track's name also opens the **Track**
