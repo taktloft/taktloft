@@ -17,8 +17,9 @@ description: Changes in each version of Taktloft.
   like Guitar Pro's track panel. Drag the right edge of the track column to make it wider or
   narrower; Taktloft remembers the width. The bars of the grid have a fixed size now, so a
   long song scrolls sideways instead of squeezing its bars.
-  A right-click on a track's volume slider or pan knob opens a small window to type an exact dB
-  or left/right value.
+  A right-click on a volume slider, fader or pan knob (in the track overview, the mixer and the Edit
+  panel's Track tab) opens a small window to type an exact dB or left/right value; a double-click
+  resets it to 0.
 
 - **Change the instrument of a track:** the Track tab's **Change instrument…** (or the search's
   *change instrument*) opens the Add Track dialog on the track's own instrument. A synthesizer can
