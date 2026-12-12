@@ -41,6 +41,7 @@
     "test:playback": "node scripts/playback.mjs",
     "test:automation": "node scripts/automation.mjs",
     "test:overview": "node scripts/overview.mjs",
+    "test:overviewhead": "node scripts/overviewhead.mjs",
     "test:mixerplay": "node scripts/mixerplay.mjs",
     "test:scroll": "node scripts/scroll.mjs",
     "test:uisize": "node scripts/uisize.mjs",

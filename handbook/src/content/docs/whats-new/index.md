@@ -13,6 +13,14 @@ description: Changes in each version of Taktloft.
   title and sound are already on the new one. A click on the track's name also opens the **Track**
   tab ([The track overview](/getting-started/panels/#the-track-overview)).
 
+- The track overview shows each track's name in full and has a pan knob beside the volume slider,
+  like Guitar Pro's track panel. Drag the right edge of the track column to make it wider or
+  narrower; Taktloft remembers the width. The bars of the grid have a fixed size now, so a
+  long song scrolls sideways instead of squeezing its bars.
+  A right-click on a volume slider, fader or pan knob (in the track overview, the mixer and the Edit
+  panel's Track tab) opens a small window to type an exact dB or left/right value; a double-click
+  resets it to 0.
+
 - **Change the instrument of a track:** the Track tab's **Change instrument…** (or the search's
   *change instrument*) opens the Add Track dialog on the track's own instrument. A synthesizer can
   become a piano, a guitar a bass, a piano a violin. The notes stay: they keep their pitch,

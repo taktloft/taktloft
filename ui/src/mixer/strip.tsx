@@ -16,6 +16,7 @@ import { Fader, MAX_DB, MIN_DB } from "../widgets/fader";
 import { AmpPanel } from "./amppanel";
 import { InsertPopover } from "./insertpopover";
 import { Knob } from "../widgets/knob";
+import { createMixEditor } from "../widgets/mixeditor";
 import { Meter } from "./meter";
 
 /**
@@ -266,6 +267,15 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
   // Memos, so a value that does not change (most frames) updates nothing.
   const shownVolume = createMemo(() => props.followed.volume(props.track, mix()?.volume ?? 0));
   const shownPan = createMemo(() => props.followed.pan(props.track));
+  // A right-click on the fader or the knob: type an exact volume or pan.
+  const editor = createMixEditor({
+    name,
+    volume: () => mix()?.volume ?? 0,
+    pan: () => mix()?.pan ?? 0,
+    onVolume: (volume) => change(props.track, { volume }),
+    onPan: (pan) => change(props.track, { pan }),
+    onLeave: app.actions.focusScore,
+  });
 
   return (
     <Strip class="track-strip" track={props.track} label={m.mixerStripOf({ track: name() })} selected={selected()}>
@@ -281,6 +291,7 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
           display={shownPan()}
           onChange={(pan) => change(props.track, { pan })}
           onLeave={app.actions.focusScore}
+          onContextMenu={editor.open("pan")}
         />
         <AutoBadge on={shownPan() !== null} pan />
       </div>
@@ -313,6 +324,7 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
           display={shownVolume()}
           onChange={(volume) => change(props.track, { volume })}
           onLeave={app.actions.focusScore}
+          onContextMenu={editor.open("volume")}
         />
         <Show when={app.state.meters}>
           <Meter level={() => app.state.meters?.tracks[props.track] ?? 0} />
@@ -335,6 +347,7 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
         <Show when={info()}>{(track) => <Icon type={instrumentType(track())} />}</Show>
         <span class="scribble-name">{name()}</span>
       </button>
+      {editor.view()}
     </Strip>
   );
 }
@@ -342,6 +355,12 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
 export function MasterStrip(props: { app: AppStore; followed: Followed }) {
   const app = props.app;
   const shownVolume = createMemo(() => props.followed.volume(null, app.state.mixer.master));
+  const editor = createMixEditor({
+    name: () => m.mixMasterStrip(),
+    volume: () => app.state.mixer.master,
+    onVolume: (master) => app.actions.setMix(null, { master }),
+    onLeave: app.actions.focusScore,
+  });
   return (
     <Strip class="master-strip" label={m.mixMasterStrip()}>
       <InsertRack app={app} track={null} label={m.insertsMaster()} />
@@ -354,6 +373,7 @@ export function MasterStrip(props: { app: AppStore; followed: Followed }) {
           display={shownVolume()}
           onChange={(master) => app.actions.setMix(null, { master })}
           onLeave={app.actions.focusScore}
+          onContextMenu={editor.open("volume")}
         />
         <Show when={app.state.meters}>
           <Meter level={() => app.state.meters?.master ?? [0, 0]} />
@@ -369,6 +389,7 @@ export function MasterStrip(props: { app: AppStore; followed: Followed }) {
       <div class="scribble master-label">
         <span class="scribble-name">{m.mixMasterStrip()}</span>
       </div>
+      {editor.view()}
     </Strip>
   );
 }

@@ -40,7 +40,7 @@ song](#your-own-default-and-a-layout-for-each-song).
 
 The **Track overview** lists every track in a row, with a
 grid of the song's bars: a bar is a tile in the track's colour where the track plays, and a
-plain grey tile where it rests. The grid stretches to the width of the panel. The sections
+plain grey tile where it rests. Every bar has the same size, whatever the song's length or the panel's width: a long song scrolls sideways. The sections
 (Intro, Verse, …) are named above it, with the bar numbers. The cursor is an outline around
 one tile: its track's bar. While the song plays an amber line marks the bar that sounds.
 
@@ -62,8 +62,23 @@ The eye at the left of each row shows or hides the track in the score, like the 
 the Edit panel. At least one track stays visible. Hidden tracks are dimmed in the overview.
 
 Each row also has a small mixer: **M** (mute), **S** (solo), a volume slider (a double-click
-sets it to 0 dB) and, while the song plays, a level meter (green, amber at loud levels, red near
-clipping). They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
+sets it to 0 dB), a pan knob (drag it up or down, or use the arrow keys; a double-click centres
+it) and, while the song plays, a level meter (green, amber at loud levels, red near clipping).
+They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
+
+To set the volume or the pan exactly, right-click the slider or the knob (or focus it and press
+the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>). A small window opens with the current
+value: type a level in dB (`-6.5`, `-inf` for silence; −60 to +6) or a pan position (`30 L`,
+`45 R`, `0` or `centre`), then press <kbd>Enter</kbd> to apply it or <kbd>Esc</kbd> to leave
+it as it was. A text that isn't a value is marked and nothing changes.
+A double-click on the slider or the knob sets it back to 0 dB or to the centre. The mixer's
+fader and pan knob and the Edit panel's Track tab work the same way.
+
+The column left of the grid, with the track names and these controls, is wide enough to read
+a track's name. To give it more room or less, drag its right edge (the pointer turns into a
+double arrow); a double-click on the edge brings back the standard width. With the keyboard,
+<kbd>Tab</kbd> to the edge and press <kbd>←</kbd> or <kbd>→</kbd> (with <kbd>Shift</kbd> in
+smaller steps). Taktloft remembers the width for every song.
 
 ## Show and hide
 

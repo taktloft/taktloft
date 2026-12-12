@@ -15,6 +15,7 @@ import { InsertPanel } from "../inserts";
 import { m } from "../i18n";
 import { Fader } from "../widgets/fader";
 import { Knob } from "../widgets/knob";
+import { createMixEditor } from "../widgets/mixeditor";
 import { instrumentType, dbText, panText, TrackList } from "../tracks";
 import { registerSection } from "../shell/registry";
 import { registerSoundSection } from "../widgets/sound";
@@ -71,6 +72,15 @@ function TrackMix(props: { app: AppStore }) {
   const track = () => current(props.app);
   const mix = () => props.app.state.mixer.tracks[track()];
   const change = props.app.actions.setMix;
+  // A right-click on the fader or the knob: type an exact volume or pan.
+  const editor = createMixEditor({
+    name: () => props.app.state.song.tracks[track()]?.name || m.trackUnnamed({ number: track() + 1 }),
+    volume: () => mix()?.volume ?? 0,
+    pan: () => mix()?.pan ?? 0,
+    onVolume: (volume) => change(track(), { volume }),
+    onPan: (pan) => change(track(), { pan }),
+    onLeave: props.app.actions.focusScore,
+  });
   return (
     <div class="compact-mix">
       <div class="compact-controls">
@@ -80,6 +90,7 @@ function TrackMix(props: { app: AppStore }) {
           valueText={panText(mix()?.pan ?? 0)}
           onChange={(pan) => change(track(), { pan })}
           onLeave={props.app.actions.focusScore}
+          onContextMenu={editor.open("pan")}
         />
         <button
           type="button"
@@ -109,8 +120,10 @@ function TrackMix(props: { app: AppStore }) {
           label={m.mixFader()}
           onChange={(volume) => change(track(), { volume })}
           onLeave={props.app.actions.focusScore}
+          onContextMenu={editor.open("volume")}
         />
       </div>
+      {editor.view()}
     </div>
   );
 }

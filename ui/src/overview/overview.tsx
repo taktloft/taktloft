@@ -3,13 +3,14 @@
 
 // The track overview, like the track panel at the bottom of Guitar Pro: every track in a row,
 // with a grid of the song's bars coloured where the track plays, the sections above it, the
-// cursor's bar and the bar that plays marked. Each row has a little mixer: mute, solo and a
-// volume slider and an eye that shows or hides the track in the score. A click on a bar puts
+// cursor's bar and the bar that plays marked. Each row has a little mixer: mute, solo, a
+// volume slider, a pan knob and an eye that shows or hides the track in the score. The column
+// of these heads (left of the grid) is as wide as the user drags it (#529). A click on a bar puts
 // the cursor there, on that track (the score scrolls to it); dragging, or a Shift+click, selects
 // bars across tracks: the same selection the score uses.
 //
 // Drawn as in the Studio mockup (docs/design/ui-redesign): the grid fills the panel's width
-// (bars never narrower than CELL), each bar a rounded tile in the track's own colour, empty
+// (every bar CELL wide, so a long song scrolls and a short one leaves room), each bar a rounded tile in the track's own colour, empty
 // bars as quiet tiles, a level meter beside each track's volume while the song plays.
 
 import "./overview.css";
@@ -21,11 +22,14 @@ import { m } from "../i18n";
 import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { Icon as Glyph } from "../icon";
-import { dbText, Icon, instrumentType } from "../tracks";
+import { dbText, Icon, instrumentType, panText } from "../tracks";
+import { Knob } from "../widgets/knob";
+import { createMixEditor } from "../widgets/mixeditor";
 import type { Overview } from "../bridge/transport";
+import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
 
-/** The narrowest a bar gets in the grid, in CSS px; wider panels stretch the bars. */
-const CELL = 16;
+/** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
+const CELL = 20;
 const MIN_DB = -60;
 const MAX_DB = 6;
 
@@ -71,6 +75,15 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
     return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
   };
   const set = (change: Parameters<typeof app.actions.setMix>[1]) => app.actions.setMix(props.track, change);
+  /** The window to type an exact volume or pan (a right-click on the slider or the knob). */
+  const editor = createMixEditor({
+    name,
+    volume,
+    pan: () => mix()?.pan ?? 0,
+    onVolume: (volume) => set({ volume }),
+    onPan: (pan) => set({ pan }),
+    onLeave: app.actions.focusScore,
+  });
   return (
     <div
       class="ov-head"
@@ -93,7 +106,7 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
       <button
         type="button"
         class="ov-name"
-        title={m.overviewSelectTrack()}
+        title={`${name()}: ${m.overviewSelectTrack()}`}
         onClick={() => {
           // As a click on a track name beside the score: the cursor goes to the track and the
           // Edit panel shows its Track tab (#526).
@@ -136,7 +149,8 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         value={volume()}
         aria-label={m.mixFader()}
         aria-valuetext={dbText(volume())}
-        title={`${m.mixFader()}: ${dbText(volume())} (${m.overviewVolumeReset()})`}
+        title={`${m.mixFader()}: ${dbText(volume())} (${m.overviewVolumeReset()}; ${m.overviewEditValueTooltip()})`}
+        onContextMenu={editor.open("volume")}
         onInput={(event) => set({ volume: Number(event.currentTarget.value) })}
         onDblClick={() => set({ volume: 0 })}
         onKeyDown={(event) => {
@@ -147,8 +161,85 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
           }
         }}
       />
+      <Knob
+        value={mix()?.pan ?? 0}
+        label={m.mixPanKnob()}
+        valueText={panText(mix()?.pan ?? 0)}
+        onChange={(pan) => set({ pan })}
+        onLeave={app.actions.focusScore}
+        onContextMenu={editor.open("pan")}
+      />
+      {editor.view()}
       <span class="ov-meter" aria-hidden="true" style={{ "--level": `${level() * 100}%` }} />
     </div>
+  );
+}
+
+/** The handle at the head column's right edge: drag it, or focus it and use the arrow keys. A
+ * double-click brings back the default width. */
+function HeadResizer(props: { app: AppStore }) {
+  const step = (event: KeyboardEvent) => (event.shiftKey ? 4 : 16);
+  function press(event: PointerEvent): void {
+    if (event.button !== 0) return;
+    event.preventDefault();
+    const handle = event.currentTarget as HTMLElement;
+    const head = handle.parentElement as HTMLElement;
+    handle.focus();
+    handle.setPointerCapture(event.pointerId);
+    // The width is in CSS px, the pointer in screen px: the interface zoom lies between.
+    const zoom = head.offsetWidth > 0 ? head.getBoundingClientRect().width / head.offsetWidth : 1;
+    const startX = event.clientX;
+    const start = headWidth();
+    const move = (e: PointerEvent) => setHeadWidth(start + (e.clientX - startX) / (zoom || 1));
+    const end = () => {
+      handle.removeEventListener("pointermove", move);
+      handle.removeEventListener("pointerup", end);
+      handle.removeEventListener("pointercancel", end);
+    };
+    handle.addEventListener("pointermove", move);
+    handle.addEventListener("pointerup", end);
+    handle.addEventListener("pointercancel", end);
+  }
+  return (
+    <div
+      class="ov-resize"
+      role="separator"
+      aria-orientation="vertical"
+      aria-label={m.overviewResizeHead()}
+      aria-valuemin={HEAD_MIN}
+      aria-valuemax={HEAD_MAX}
+      aria-valuenow={headWidth()}
+      title={m.overviewResizeHeadTooltip()}
+      tabindex="0"
+      onPointerDown={press}
+      onDblClick={() => setHeadWidth(HEAD_DEFAULT)}
+      onKeyDown={(event) => {
+        switch (event.key) {
+          case "ArrowLeft":
+            setHeadWidth(headWidth() - step(event));
+            break;
+          case "ArrowRight":
+            setHeadWidth(headWidth() + step(event));
+            break;
+          case "Home":
+            setHeadWidth(HEAD_MIN);
+            break;
+          case "End":
+            setHeadWidth(HEAD_MAX);
+            break;
+          case "Delete":
+            setHeadWidth(HEAD_DEFAULT);
+            break;
+          case "Escape":
+            props.app.actions.focusScore();
+            break;
+          default:
+            return;
+        }
+        event.preventDefault();
+        event.stopPropagation();
+      }}
+    />
   );
 }
 
@@ -281,6 +372,7 @@ function OverviewPanel(props: PanelProps) {
   return (
     <div
       class="overview"
+      style={{ "--head": `${headWidth()}px` }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && (event.target as Element).tagName !== "INPUT") {
           event.preventDefault();
@@ -290,9 +382,15 @@ function OverviewPanel(props: PanelProps) {
     >
       <Show when={data()} fallback={<p class="ov-empty">{m.overviewLoading()}</p>}>
         {(overview) => (
-          <div ref={table} class="ov-table" style={{ "--cell": `${CELL}px`, "--bars": overview().bars }}>
+          <div
+            ref={table}
+            class="ov-table"
+            style={{ "--cell": `${CELL}px`, "--bars": overview().bars, "--tracks": overview().tracks.length }}
+          >
             <div class="ov-row ov-sections">
-              <div class="ov-head ov-corner" />
+              <div class="ov-head ov-corner">
+                <HeadResizer app={app} />
+              </div>
               <div class="ov-cells" aria-label={m.overviewSections()}>
                 <For each={overview().sections}>
                   {(section) => (

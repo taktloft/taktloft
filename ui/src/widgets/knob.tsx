@@ -15,6 +15,8 @@ export interface KnobProps {
   /** The value for people: "centre", "30 left". */
   valueText: string;
   onLeave?: () => void;
+  /** A right-click (or the context-menu key) on the knob. */
+  onContextMenu?: (event: MouseEvent) => void;
   /** What an automation lane makes the knob show now; `value` is what the user sets. While
    *  the knob is held or being keyed, it shows `value`. */
   display?: number | null;
@@ -81,6 +83,8 @@ export function Knob(props: KnobProps) {
   }
 
   function pointerdown(event: PointerEvent): void {
+    // Only the main button turns the knob (a right-click opens what `onContextMenu` shows).
+    if (event.button !== 0) return;
     event.preventDefault();
     hold();
     const element = event.currentTarget as HTMLElement;
@@ -118,6 +122,7 @@ export function Knob(props: KnobProps) {
       title={`${props.label}: ${text()}`}
       onKeyDown={keydown}
       onPointerDown={pointerdown}
+      onContextMenu={(event) => props.onContextMenu?.(event)}
       onDblClick={() => props.onChange(0)}
     >
       <svg viewBox="0 0 36 36" aria-hidden="true">

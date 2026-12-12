@@ -153,6 +153,12 @@ console of a DAW such as Studio One. From top to bottom, a strip has:
   A double-click returns it to 0 dB.
 - The level as a number. **Click it and type** an exact value in decibels (for example
   <kbd>-3.5</kbd>), then press <kbd>Enter</kbd>; <kbd>Esc</kbd> cancels.
+- To **type an exact value** for the fader (in dB) or the pan knob (`30 L`, `45 R`, `0`), you
+  can also right-click it, or focus it and press the context-menu key or
+  <kbd>Shift</kbd>+<kbd>F10</kbd>. A small window opens; <kbd>Enter</kbd> applies the value,
+  <kbd>Esc</kbd> leaves it as it was. The same works on the Master fader, in the track
+  overview's rows and in the Edit panel's Track tab. A double-click on any of these controls
+  sets it back to 0 dB, or to the centre for a pan knob.
 - The **name tape** at the foot shows the track's icon and name. Click it to choose the track
   for the [Edit panel's Track tab](/getting-started/inspector/#the-track-tab).
 

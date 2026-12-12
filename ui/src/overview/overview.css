@@ -5,11 +5,12 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /* The track overview, as in the Studio mockup (docs/design/ui-redesign): quiet track heads
    with M, S, a volume slider and a level meter; the bars as rounded tiles in each track's own
-   colour (--track-color, from the song), stretched to the panel's width; the sections above
+   colour (--track-color, from the song), a fixed width each; the sections above
    with a line in the accent; the cursor's bar outlined, a playhead line with a marker. */
 
 .overview {
-  --head: 268px;
+  /* The width of the head column: set by the panel (the user drags it, #529). */
+  --head: 380px;
   --row: 34px;
   height: 100%;
   overflow: auto;
@@ -60,7 +61,43 @@ SPDX-License-Identifier: GPL-3.0-or-later
 }
 
 .ov-corner {
+  /* Above the other heads: the resize handle reaches over their edge. */
+  z-index: 3;
   box-shadow: none;
+}
+
+/* The handle at the head column's right edge, as tall as the rows: a thin line in the accent
+   while hovered, dragged or focused. 3 px reach into the head, 4 px into the grid. */
+.ov-resize {
+  position: absolute;
+  top: 0;
+  right: -4px;
+  width: 7px;
+  height: calc(40px + var(--tracks, 0) * var(--row));
+  cursor: col-resize;
+  touch-action: none;
+  z-index: 3;
+}
+
+.ov-resize::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 2px;
+  width: 3px;
+  background: transparent;
+  transition: background-color 0.12s;
+}
+
+.ov-resize:hover::after,
+.ov-resize:active::after,
+.ov-resize:focus-visible::after {
+  background: var(--primary);
+}
+
+.ov-resize:focus-visible {
+  outline: none;
 }
 
 .ov-track .ov-head {
@@ -76,7 +113,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   align-items: center;
   justify-content: flex-start;
   gap: 8px;
-  flex: 1;
+  flex: 2 1 0;
   min-width: 0;
   height: 28px;
   padding: 0 4px;
@@ -135,8 +172,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 /* The volume: a thin track filled in the accent up to the level, a round thumb. */
 .ov-volume {
-  flex: none;
-  width: 84px;
+  /* Grows with the head column, but not without end. */
+  flex: 1 1 84px;
+  min-width: 48px;
+  max-width: 160px;
   height: 16px;
   margin: 0;
   background: transparent;
@@ -187,6 +226,13 @@ SPDX-License-Identifier: GPL-3.0-or-later
   border-radius: 4px;
 }
 
+/* The pan knob: the mixer's knob, small, to the right of the volume. */
+.ov-head .knob {
+  flex: none;
+  width: 26px;
+  height: 26px;
+}
+
 /* The level meter: green, amber, red from the bottom, lit up to the level. */
 .ov-meter {
   flex: none;
@@ -203,8 +249,10 @@ SPDX-License-Identifier: GPL-3.0-or-later
 .ov-cells {
   position: relative;
   display: grid;
-  grid-template-columns: repeat(var(--bars), minmax(0, 1fr));
-  flex: 1 0 calc(var(--bars) * var(--cell));
+  grid-template-columns: repeat(var(--bars), var(--cell));
+  /* A fixed size per bar (plus the padding): the panel scrolls, the tiles don't stretch. */
+  flex: none;
+  width: calc(var(--bars) * var(--cell) + 12px);
   padding: 0 8px 0 4px;
   cursor: pointer;
 }
@@ -255,6 +303,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 .ov-sections .ov-cells {
   margin: 0 8px 0 4px;
   padding: 0;
+  width: calc(var(--bars) * var(--cell));
 }
 
 .ov-section {
@@ -276,14 +325,14 @@ SPDX-License-Identifier: GPL-3.0-or-later
   font-weight: 600;
 }
 
-/* ---- Cursor and playhead: placed by bar over the grid (head + 4 px … 8 px from the end) --- */
+/* ---- Cursor and playhead: placed by bar over the grid (head + 4 px, a cell per bar) --- */
 
 .ov-marker {
   position: absolute;
   top: 40px;
   bottom: 6px;
-  left: calc(var(--head) + 4px + (100% - var(--head) - 12px) * var(--at) / var(--bars));
-  width: calc((100% - var(--head) - 12px) / var(--bars));
+  left: calc(var(--head) + 4px + var(--cell) * var(--at));
+  width: var(--cell);
   pointer-events: none;
   z-index: 1;
 }
@@ -297,7 +346,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   bottom: auto;
   height: calc(var(--row) - 1px);
   margin-left: -2px;
-  width: calc((100% - var(--head) - 12px) / var(--bars) + 4px);
+  width: calc(var(--cell) + 4px);
   border-radius: 5px;
   box-shadow: inset 0 0 0 2px var(--primary-text);
 }
@@ -368,7 +417,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
   top: calc(40px + var(--first) * var(--row));
   bottom: auto;
   height: calc(var(--rows) * var(--row));
-  width: calc((100% - var(--head) - 12px) * var(--span) / var(--bars));
+  width: calc(var(--cell) * var(--span));
   border-radius: 5px;
   background: color-mix(in oklab, var(--primary) 22%, transparent);
   box-shadow: inset 0 0 0 1.5px var(--primary-line);

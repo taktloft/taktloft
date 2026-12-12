@@ -1,0 +1,59 @@
+/*
+SPDX-FileCopyrightText: 2026 Andreas Strasser
+SPDX-License-Identifier: GPL-3.0-or-later
+*/
+
+/* The small window to type an exact value (valueeditor.tsx), next to the control it belongs to. */
+
+.value-editor {
+  position: fixed;
+  z-index: 30;
+  zoom: var(--ui-zoom, 1);
+  width: 220px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg1);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
+  font-size: 12px;
+}
+
+.value-editor label {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.value-editor input {
+  width: 100%;
+  padding: 4px 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--bg2);
+  color: var(--text);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.value-editor input:focus-visible {
+  outline: 2px solid var(--primary-text);
+  outline-offset: 1px;
+}
+
+.value-editor input[aria-invalid="true"] {
+  border-color: var(--danger);
+}
+
+.value-editor .value-hint {
+  color: var(--muted);
+  font-size: 11px;
+}
+
+.value-editor input[aria-invalid="true"] ~ .value-hint {
+  color: var(--danger);
+}
