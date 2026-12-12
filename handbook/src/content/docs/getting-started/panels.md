@@ -7,12 +7,14 @@ sidebar:
   order: 4
 ---
 
-Taktloft's window has two layouts: **Studio**, with every panel around the score, and
-**Focus**, with only the score (see [the focus layout](#the-focus-layout) below). In Studio:
+Taktloft's window has two layouts: the **Desk**, with every panel around the score for writing
+and editing, and **Focus**, with only the score (see [the focus layout](#the-focus-layout)
+below). A third button, **Studio**, is already in the title bar but dimmed: that name is kept
+for recording your own playing onto the tracks, which comes later. In the Desk:
 
 - The **title bar** at the top holds the tabs of your open songs, the song's name (also the
   [search field](/getting-started/search/), <kbd>Ctrl</kbd>+<kbd>K</kbd>), the
-  **Studio | Focus** switch, the theme button (sun or moon) and the settings (gear).
+  **Focus | Desk | Studio** switch, the theme button (sun or moon) and the settings (gear).
 - The **transport** below it: open and save, undo and redo, the round **Play** button, a
   display with the bar, tempo, time signature and key at the cursor, **Loop**, **Metronome**,
   **Count-in** and the speed, and on the right the **View** menu, **Page view** and the zoom.
@@ -164,7 +166,7 @@ the main window instead, as described above.
 
 ## The focus layout
 
-For practising and quick edits, switch to **Focus**: the **Studio | Focus** switch in the title
+For practising and quick edits, switch to **Focus**: the **Focus | Desk | Studio** switch in the title
 bar, **View** → **Focus layout**, or <kbd>F7</kbd>. The score fills the window and the
 transport keeps what practising needs: play, the display, **Loop**, **Metronome**,
 **Count-in**, the speed, undo, the view and the zoom. Two small bars float over the score:
@@ -176,9 +178,9 @@ transport keeps what practising needs: play, the display, **Loop**, **Metronome*
   and the keys keep working in the score. **More…** opens the whole Note tab over the score;
   <kbd>Esc</kbd> closes it.
 
-The panels keep their places. Press <kbd>F7</kbd> or choose **Studio** to bring them back.
+The panels keep their places. Press <kbd>F7</kbd> or choose **Desk** to bring them back.
 Showing a panel (its key, such as <kbd>F8</kbd> for the mixer, or the View menu) goes back to
-Studio by itself. Taktloft remembers the layout for the next time.
+the Desk by itself. Taktloft remembers the layout for the next time.
 
 ## Your own default, and a layout for each song
 

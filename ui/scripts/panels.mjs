@@ -192,7 +192,7 @@ for (const edge of ["left", "bottom", "top", "right"]) {
   await pickFromMenu(`[data-move="${edge}"]`);
   check(await relative(edge), `the View menu moves the panel to the ${edge}`);
   score = await panelBox("score");
-  // 120 px: at 1280 × 800 with the Edit panel (300 px) on top and the mixer below, the Studio
+  // 120 px: at 1280 × 800 with the Edit panel (300 px) on top and the mixer below, the Desk
   // layout's two-row header (title bar and transport, 79 px) leaves the score about 137 px.
   check(score.width > 300 && score.height > 120, `the score keeps its size with the panel at the ${edge} (${score.width.toFixed(0)} × ${score.height.toFixed(0)})`);
 }

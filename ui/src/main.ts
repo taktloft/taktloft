@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The app's window: the Studio layout (title bar with the song tabs, transport row, icon rail,
+// The app's window: the Desk layout (title bar with the song tabs, transport row, icon rail,
 // the dock with the score and the panels, status bar) or the focus layout (focus.tsx);
 // the score, its input, playback, the songs, the theme from the accent colour (theme.ts), and
 // latency measurements (ADR 0004).
@@ -183,7 +183,7 @@ const { showMessage, hideMessage } = installMessages(view);
 // Scrollbars over the score and the "Follow playback" button.
 installScoreScrolling(view);
 
-// Studio or focus layout (focus.tsx), and the rail of panel buttons.
+// Desk or focus layout (focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
 installTrackHeaders(view, {
