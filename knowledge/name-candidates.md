@@ -1,13 +1,15 @@
 ---
-updated: 2026-11-20
+updated: 2026-12-12
 area: naming, legal
 ---
 
 # Product name candidates
 
 **Summary:** Six names passed a domain and product check on 2026-11-08. All but Riffwerk have
-.com, .app, .io and .de free, and no music product with these names was found. Only a screen
-of US register mirrors has been done, no full trademark search (TMview by hand is still open).
+.com, .app, .io and .de free, and no music product with these names was found. A US register
+screen (2026-11-09) and a WIPO Global Brand Database search for "Takt" (2026-12-12) found no
+"Taktloft"; the closest conflict is two EU "takt" marks of a Polish company (classes 9, 16,
+41, 42). Searches for the compound and the German register are still open.
 Domain availability changes, so check again before registering.
 
 **Decision (2026-11-09):** the owner chose **Taktloft** (`docs/PLAN.md` §4.5). The other names
@@ -155,6 +157,27 @@ EU and German registers were **not** searched, see dead ends)
   headless browser the app loads but runs no search). Don't try to get around this; search
   TMview, EUIPO eSearch and DPMAregister by hand. (2026-11-09)
 
+**WIPO Global Brand Database search, 2026-12-12** (run by the owner, export reviewed here;
+query: brand name contains the *word* "Takt" AND Nice classes 9 **and** 42; 21 records)
+
+- **No record for "Taktloft".** The query matches the separate word "Takt", so compounds such
+  as Taktloft may not show up; a search for "Taktloft" and the prefix "takt*" in classes 9,
+  41 or 42 (any of, not all of) is still to do. **reported**: WIPO GBD export, 2026-12-12
+- **Closest conflict: two live EU marks "takt"** (figurative, stylised word), owner Takt
+  Spółka z o.o. (Poland), classes 9, 16, 41, 42: EUTM 004777934 (registered 2010, renewed to
+  2035) and EUTM 019246548 (registered 2026-02-11). They cover Germany, so they could support
+  an opposition to an EU or German "Taktloft" filing. What the company does is not checked.
+  **reported**: WIPO GBD export, 2026-12-12
+- Why the risk looks moderate to low: the shared part "Takt" means bar/beat in German (and a
+  musical bar in Polish), so for music software it is descriptive and weak; the other mark
+  is figurative; and "-loft" changes the whole. Courts give a weak shared element little
+  weight in the confusion test. **unverified**: our own assessment, no lawyer
+- Other live marks, all in other fields or other countries: TAKT BY MANEX AI (EU, Manex AI
+  GmbH, 9/35/42, AI software, registered 2026-10-18); TAKT (Switzerland, Tamedia, publishing);
+  Takt (France, classes incl. 10 and 44, medical); Takt London and Takt Studio (UK, Sophie
+  Palmer Ltd, 9/35/42); several Japanese marks (incl. J-TAKT, JASRAC). The rest are expired
+  or ended. **reported**: WIPO GBD export, 2026-12-12
+
 **The file extension `.tlft`** (chosen by the owner 2026-11-20, replacing the working default
 `.taktloft`): a web search for ".tlft" file extension found no program that uses it; the
 aggregator sites list only the similar `.tlf` (OpenGL Stonehenge data, Gear track lists),
@@ -175,6 +198,10 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
 
 ## Open questions
 
+- What does Takt Spółka z o.o. (EU marks "takt", see the WIPO search above) sell? A music or
+  education product would raise the risk; anything else lowers it.
+- WIPO GBD search for "Taktloft" and "takt*" with classes 9, 41 or 42 (any of); DPMAregister
+  for German national marks (the GBD may not hold all of them).
 - TMview search for **Taktloft** first (the chosen name), then Taktpad and the runners-up in classes 9, 41 and 42, for the EU,
   Germany, the UK and the US. In the same session, search by owner "Arobas Music" for any
   "GP" mark (open question in [trademark-gp-abbreviation](trademark-gp-abbreviation.md)).
@@ -195,3 +222,5 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
   (a US register screen was done)
 - 2026-12-10: removed the names of two private individuals behind the Notenloft rooms (not needed for
   the finding; the repository is being prepared to go public, #254)
+- 2026-12-12: WIPO Global Brand Database search for "Takt" (classes 9 and 42): no Taktloft; two
+  EU "takt" marks of Takt Sp. z o.o. are the closest conflict; summary updated
