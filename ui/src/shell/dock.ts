@@ -689,6 +689,9 @@ export function createDock(host: HTMLElement, app: AppStore, options: DockOption
     watchDragOut(event.nativeEvent, { panelId: null, groupId: event.group.id }, () => dropped, tearOff);
   });
   api.onDidLayoutChange(() => {
+    // A panel that comes back from its window (the window was closed) docks into a hidden
+    // group and shows it: in the focus layout it stays out of sight (#533).
+    if (focusLayout) applyFocusLayout();
     notify();
   });
   api.onDidAddPanel(notify);
