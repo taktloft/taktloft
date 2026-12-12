@@ -27,9 +27,9 @@ Needs Node ≥ 22.12 (Vite 8). The packages and their licences:
 | File | What |
 |---|---|
 | `src/main.ts`, `src/main/` | `main.ts` puts the window together: start-up (atlas and first page in parallel), the dock, input, the keystroke and IPC benchmarks, the keyboard test, the `window.taktloft` hooks for test harnesses. `main/` has the parts with their own state: `songs`, `playback`, `mixing`, `messages`, `theme`, `titlesearch`, `cursor`, the labels and the elements of `index.html` |
-| `index.html` | The window's skeleton in the Studio layout (`docs/design/ui-redesign/`): title bar, transport, rail, dock, status bar |
+| `index.html` | The window's skeleton in the Desk layout (`docs/design/ui-redesign/`): title bar, transport, rail, dock, status bar |
 | `src/theme.ts` | Every colour from the user's accent colour (OKLCH): the CSS tokens, the score renderer's colour roles, the WCAG contrast checks |
-| `src/focus.tsx` | The Studio and focus layouts: the switch, F7, the focus layout's floating track switcher and edit bar |
+| `src/focus.tsx` | The Desk and focus layouts (and the disabled Studio button): the switch, F7, the focus layout's floating track switcher and edit bar |
 | `src/shell/rail.tsx` | The icon rail: one button per panel |
 | `src/lcd.tsx` | The transport's display: bar, tempo, time signature, key |
 | `src/icon.tsx`, `src/lucide.ts` | Icons: Lucide's (ISC, `LICENSES/ISC.txt`; only the icons used, copied from `lucide-static` 0.460.0) and our own |
@@ -90,7 +90,7 @@ Run `tools/devserver` first (the demo song unless a file is given). They use the
 | `npm run frames` | Frame times while scrolling |
 | `npm run test:edit` | The Edit panel: tabs, F2 and Shift+F1…F4, the Note tab's state and mixed tiles, More/Less, the tab following the cursor, the focus layout's More… popover |
 | `npm run test:search` | The search (Ctrl+K): bars, sections and lyrics, commands with keys, settings and preferences, tracks, prefixes, Tab between groups, Esc, the recent list |
-| `npm run test:layout` | The Studio and focus layouts (switch, F7, panel keys, View menu, remembered), the focus layout's bars, the rail, the accent colours with a contrast sweep over the whole colour space, the theme button, the display |
+| `npm run test:layout` | The Desk and focus layouts (switch, F7, panel keys, View menu, remembered), the focus layout's bars, the rail, the accent colours with a contrast sweep over the whole colour space, the theme button, the display |
 | `node scripts/screenshots.mjs DIR` | Screenshots of the demo song for documentation (refuses other songs: corpus songs are private) |
 | `node scripts/tabs.mjs` | Several songs in tabs: New, switching, copy between songs, moving and closing tabs, restore after a restart (starts its own devserver) |
 | `cargo build -p testplugin && node scripts/mixer.mjs` | The mixer's insert rack, DI/Amp, the track overview; with the CLAP test plugin (`tools/testplugin`) and its own devserver. Needs a SoundFont (`TAKTLOFT_SOUNDFONT`) |

@@ -3,7 +3,7 @@ SPDX-FileCopyrightText: 2026 Andreas Strasser
 SPDX-License-Identifier: GPL-3.0-or-later
 */
 
-/* The Studio layout (docs/design/ui-redesign): title bar, transport row, icon rail, panels,
+/* The Desk layout (docs/design/ui-redesign): title bar, transport row, icon rail, panels,
    status bar. Every colour is a token that theme.ts derives from the user's accent colour and
    sets on the root element (--bg0 … --primary-soft, plus the older names --background,
    --panel, --button, --pressed, --pressed-border the panels use). The values below are only
@@ -455,7 +455,7 @@ button:disabled {
   color: var(--primary-text);
 }
 
-/* Studio / Focus. */
+/* Focus / Desk / Studio. */
 .segmented {
   display: inline-flex;
   padding: 2px;
@@ -475,6 +475,12 @@ button:disabled {
 #toolbar .segmented button[aria-checked="true"] {
   background: var(--bg3);
   color: var(--text);
+}
+
+/* A button for a mode that doesn't exist yet (Studio, #537): visible, but dimmed and inert. */
+#toolbar .segmented button[aria-disabled="true"] {
+  opacity: 0.45;
+  cursor: default;
 }
 
 button:focus-visible,

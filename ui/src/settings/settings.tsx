@@ -32,7 +32,7 @@ import { m, runningLanguage, systemLanguage } from "../i18n";
 import { ShortcutEditor } from "../shortcut-editor";
 import type { PanelDefinition } from "../shell/registry";
 import { shortcutLabel } from "../shortcuts";
-import { ACCENT_PRESETS, type Accent, type AccentPreset, isPreset, oklchHex } from "../theme";
+import { ACCENT_PRESETS, type Accent, type AccentPreset, DEFAULT_ACCENT, isPreset, oklchHex } from "../theme";
 
 // ---- The view ---------------------------------------------------------------------------------
 
@@ -79,9 +79,9 @@ function AccentControl(props: { def: SettingDefinition & { type: "accent" } }): 
             role="radio"
             class="accent-swatch"
             data-accent={preset}
-            data-setting-control={accent() === preset || (!isPreset(accent()) && preset === "blue") ? props.def.id : undefined}
+            data-setting-control={accent() === preset || (!isPreset(accent()) && preset === DEFAULT_ACCENT) ? props.def.id : undefined}
             aria-checked={accent() === preset}
-            tabindex={accent() === preset || (!isPreset(accent()) && preset === "blue") ? 0 : -1}
+            tabindex={accent() === preset || (!isPreset(accent()) && preset === DEFAULT_ACCENT) ? 0 : -1}
             aria-label={PRESET_NAMES[preset]()}
             title={PRESET_NAMES[preset]()}
             style={{ background: swatch(preset) }}

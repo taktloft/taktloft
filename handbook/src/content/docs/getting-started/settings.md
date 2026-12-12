@@ -40,11 +40,11 @@ dark too, and the settings show what it chose.
 ## Accent colour
 
 The colour of the play button, of what is switched on or selected, and of the section names
-and the cursor in the score. Choose **red**, **green**, **blue** (the default) or **purple**,
+and the cursor in the score. Choose **red** (the default), **green**, **blue** or **purple**,
 or click the rainbow swatch to pick any colour. Taktloft builds all its colours from this one:
 the greys get a trace of it, so the window looks of one piece, in the light and the dark theme.
 The logo in the title bar and on the start page, and the tab's icon when Taktloft runs in a
-browser, take the colour too. The installed app's icon stays blue.
+browser, take the colour too. The installed app's icon (taskbar, shortcuts, the file in Explorer) is always red, whatever you choose.
 
 Any colour works. Taktloft keeps its hue and strength and sets the brightness itself, so that
 text on it and next to it stays readable (it checks the contrast the accessibility guidelines,

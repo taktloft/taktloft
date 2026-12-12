@@ -42,7 +42,7 @@ function demoUrl(address) {
 
 const errors = [];
 
-/** A fresh page (nothing remembered but the interface size `percent`) in the Studio layout. */
+/** A fresh page (nothing remembered but the interface size `percent`) in the Desk layout. */
 async function open(percent) {
   const context = await browser.newContext({ viewport: { width: WIDTH, height: HEIGHT } });
   // A clean start on the first load only; a reload keeps what the page saved.

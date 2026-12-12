@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Writes the logo's files from ui/src/logo.ts (#496), in the default accent colour (blue, light
+// Writes the logo's files from ui/src/logo.ts (#496), in the default accent colour (red, light
 // theme): the desktop app's icon source (apps/desktop/icons/icon.svg) and the handbook's logo and
 // favicon. With --raster it also makes apps/desktop/icons/icon.png and icon.ico with the Tauri
 // CLI (`npm ci` in apps/desktop first). Run it after changing the logo:
@@ -17,10 +17,10 @@ import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { logoSvg } from "../src/logo.ts";
-import { tokens } from "../src/theme.ts";
+import { DEFAULT_ACCENT, tokens } from "../src/theme.ts";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const { primary, onPrimary } = tokens("blue", "light");
+const { primary, onPrimary } = tokens(DEFAULT_ACCENT, "light");
 
 const header =
   "<!-- SPDX-FileCopyrightText: 2026 Andreas Strasser -->\n" +

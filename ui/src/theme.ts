@@ -32,7 +32,8 @@ export const ACCENT_PRESETS = {
 export type AccentPreset = keyof typeof ACCENT_PRESETS;
 /** A preset's name, or "#rrggbb" from the colour picker. */
 export type Accent = AccentPreset | `#${string}`;
-export const DEFAULT_ACCENT: Accent = "blue";
+/** The accent until the user picks one. Red, to stay clear of Guitar Pro's blue (#539). */
+export const DEFAULT_ACCENT: Accent = "red";
 
 export function isPreset(accent: string): accent is AccentPreset {
   return Object.hasOwn(ACCENT_PRESETS, accent);
