@@ -15,6 +15,9 @@ description: Changes in each version of Taktloft.
   name is kept for recording your own playing onto the tracks, which comes later. <kbd>F7</kbd>
   still switches between Focus and the Desk ([The focus layout](/getting-started/panels/#the-focus-layout)).
 
+- Every installer comes with a `.sha256` checksum file, so you can check your download
+  ([Install Taktloft](/getting-started/install/)).
+
 - A click on a track in the track overview now switches the Edit panel's **Track** tab to that
   track completely. Its name and colour no longer stay on the old track for a moment while the
   title and sound are already on the new one. A click on the track's name also opens the **Track**
