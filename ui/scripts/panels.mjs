@@ -526,6 +526,32 @@ await page.click('.edit-tabs [data-tab="track"]');
   }
 }
 
+// Closing a window while the focus layout is on keeps the panel out of sight (#533).
+{
+  await page.evaluate(() => window.taktloft.dock.reset());
+  await settle(400);
+  const wait = page.waitForEvent("popup", { timeout: 10000 }).catch(() => null);
+  await page.evaluate(() => window.taktloft.dock.popout("inspector"));
+  const popup = await wait;
+  check(popup !== null, "the Edit panel opens in a window again");
+  if (popup) {
+    await settle(500);
+    await page.locator("#score").focus();
+    await page.keyboard.press("F7");
+    await settle(400);
+    await popup.close();
+    await settle(700);
+    const inspector = page.locator('.tl-panel[data-panel="inspector"]');
+    check(
+      (await page.evaluate(() => document.body.dataset.layout)) === "focus" && !(await inspector.isVisible()),
+      "closing the window in the focus layout leaves the panel out of sight (#533)",
+    );
+    await page.keyboard.press("F7");
+    await settle(600);
+    check(await inspector.isVisible(), "back in the studio layout it is in its old place");
+  }
+}
+
 // ---- 7. A pop-out window --------------------------------------------------------------------
 
 {
