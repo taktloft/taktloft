@@ -88,12 +88,11 @@ pay for the **hosted service**, and the server enforces access.
 
 ## 4. Business model, licence and name
 
-Detail and pricing sketch: [`plan/product.md`](plan/product.md).
+Detail: [`plan/product.md`](plan/product.md).
 
 - **4.1 Business model** (2026-11-09): all code open source; a **per-band subscription** for
   hosted collaboration, because only hosting, storage and sync cost recurring money; a free
-  viewer. Break-even ≈ €1.75 per band and month (scores only) or ≈ €3.10 (with audio), 100
-  bands; tiers free / Band ≈ €5 / Band + Audio ≈ €9, final prices #271.
+  viewer. Prices and tiers: #271.
 - **4.2 Licences** (2026-11-09): app, engine, UI, viewer **GPL-3.0-or-later**; server
   **AGPL-3.0-or-later**; spec and docs **CC-BY-4.0**; bundled content under its own
   redistributable licence (never NC/ND, not CC-BY-SA for samples); name and logo are

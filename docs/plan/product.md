@@ -104,18 +104,8 @@ git history.
 **Principle:** don't rent out the editor. Charge recurring money only for things that cost
 recurring money (hosting, storage, sync) and keep a free viewer (§5.5).
 
-**Pricing sketch** (the research behind it is in git history); final prices and free-tier limits
-are open (#271):
+Prices, tiers and free-tier limits are open (#271). Server choices that follow from the model:
 
-| 100 bands | Costs per month | Break-even per band |
-|---|---|---|
-| Scores only (M10), AWS Lightsail Frankfurt | ≈ €35 AWS + ≈ €60 other fixed | ≈ €1.75/month, incl. VAT and fees |
-| With audio | + ≈ €110 storage and traffic | ≈ €3.10/month |
-
-- Reaching 100 paying bands is the problem, not infrastructure. Comparable services charge
-  $5–8 **per person**; €5–6 **per band** is cheap.
-- Proposed tiers: **free** (app, read-only share links, small quota); **Band** ≈ €5/month or
-  €50/year; **Band + Audio** ≈ €9/month with a storage cap. Encourage yearly billing.
 - Audio traffic is the cost that can run away: cap storage per tier, serve compressed copies.
 - Lightsail rather than EC2 + RDS; the server stays Postgres + S3-compatible so moving is cheap.
 
