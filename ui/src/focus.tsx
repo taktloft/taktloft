@@ -1,13 +1,15 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// Two layouts of the window (owner, 2026-11-20): Studio, the full workspace with the rail and
-// every panel, and Focus, for practising and basic editing: the score fills the window, the
+// Two layouts of the window (owner, 2026-11-20; "Studio" renamed Desk, 2026-12-12, #537): Desk, the
+// full workspace with the rail and every panel, for writing and editing, and Focus, for practising and basic editing: the score fills the window, the
 // transport keeps what practising needs (play, loop, click, count-in, speed), and two small
 // floating bars offer the rest: the tracks to show, and the common note values and techniques
 // (More… opens the Edit panel's Note tab over the score).
 // Switch with the title bar's switch, the View menu or F7; Taktloft remembers the choice.
-// Showing a panel (its key, the View menu) goes back to Studio, so nothing is ever out of reach.
+// Showing a panel (its key, the View menu) goes back to the Desk, so nothing is ever out of reach.
+// The switch also shows Studio, disabled: the name is kept for the recording mode that comes with
+// audio recorded per track (#280). It is not a LayoutMode until that mode exists.
 
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
 import type { AppStore } from "./app/store";
@@ -22,9 +24,9 @@ import type { LayoutControl, LayoutMode } from "./shell/layoutmode";
 
 function load(): LayoutMode {
   try {
-    return localStorage.getItem("layoutMode") === "focus" ? "focus" : "studio";
+    return localStorage.getItem("layoutMode") === "focus" ? "focus" : "desk"; // "studio" (before #537) opens the Desk
   } catch {
-    return "studio";
+    return "desk";
   }
 }
 
@@ -50,9 +52,9 @@ export function installLayoutMode(dock: Dock, resize: () => void): LayoutControl
       }
       apply();
     },
-    toggle: () => control.set(mode() === "focus" ? "studio" : "focus"),
+    toggle: () => control.set(mode() === "focus" ? "desk" : "focus"),
   };
-  dock.onLeaveFocus(() => control.set("studio"));
+  dock.onLeaveFocus(() => control.set("desk"));
   apply();
   window.addEventListener("keydown", (event) => {
     if (document.body.dataset.landing === "true") return;
@@ -63,7 +65,7 @@ export function installLayoutMode(dock: Dock, resize: () => void): LayoutControl
   return control;
 }
 
-/** Studio | Focus, in the title bar. */
+/** Focus | Desk | Studio (disabled, for later), in the title bar. */
 export function LayoutSwitch(props: { layout: LayoutControl; onChange?: () => void }) {
   const option = (value: LayoutMode, label: string, tooltip: string): JSX.Element => (
     <button
@@ -95,8 +97,21 @@ export function LayoutSwitch(props: { layout: LayoutControl; onChange?: () => vo
         );
       }}
     >
-      {option("studio", m.layoutStudio(), m.layoutStudioTooltip())}
       {option("focus", m.layoutFocus(), m.layoutFocusTooltip())}
+      {option("desk", m.layoutDesk(), m.layoutDeskTooltip())}
+      {/* Reserved for the recording mode (#280): shown, but nothing to switch to yet. aria-disabled
+          instead of disabled, so the tooltip with the hint still shows. */}
+      <button
+        type="button"
+        role="radio"
+        data-layout="studio"
+        aria-checked="false"
+        aria-disabled="true"
+        tabindex={-1}
+        title={m.layoutStudioTooltip()}
+      >
+        {m.layoutStudio()}
+      </button>
     </div>
   );
 }
