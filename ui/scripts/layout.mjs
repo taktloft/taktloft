@@ -1,7 +1,7 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Studio and focus layouts, the track overview and the accent colour in a real browser: the layout switch,
+// The Desk and focus layouts, the track overview and the accent colour in a real browser: the layout switch,
 // F7, the View menu entry, a panel key leaving the focus layout, the choice surviving a
 // reload, the focus layout's track switcher and edit bar, the icon rail, the accent presets
 // and a custom colour (with the WCAG checks of theme.ts), the theme button and the transport's
@@ -45,9 +45,21 @@ const shownTracks = () =>
 
 // ---- The layouts ----------------------------------------------------------------------------
 
-check((await layout()) === "studio", "starts in the Studio layout");
-const studioGroups = await visibleGroups();
-check(studioGroups > 1, `Studio shows the panels (${studioGroups} groups)`);
+check((await layout()) === "desk", "starts in the Desk layout");
+const deskGroups = await visibleGroups();
+check(deskGroups > 1, `the Desk shows the panels (${deskGroups} groups)`);
+
+// Focus | Desk | Studio; Studio is reserved for the recording mode (#537) and does nothing yet.
+check(
+  (await page.locator("#layout-switch button").evaluateAll((b) => b.map((e) => e.dataset.layout).join())) === "focus,desk,studio",
+  "the switch shows Focus, Desk and Studio, in that order",
+);
+const studioButton = page.locator('#layout-switch [data-layout="studio"]');
+check((await studioButton.getAttribute("aria-disabled")) === "true", "Studio is disabled");
+check(/later/i.test((await studioButton.getAttribute("title")) ?? ""), "its tooltip hints at the future");
+await studioButton.click({ force: true });
+check((await layout()) === "desk", "clicking Studio changes nothing");
+check((await studioButton.getAttribute("aria-checked")) === "false", "and doesn't select it");
 await page.click('#layout-switch [data-layout="focus"]');
 check((await layout()) === "focus", "the switch turns on the focus layout");
 check((await visibleGroups()) === 1, "only the score is left");
@@ -59,12 +71,12 @@ check(!(await page.locator("#save").isVisible()), "saving steps aside");
 
 await page.locator("#score").focus();
 await page.keyboard.press("F7");
-check((await layout()) === "studio", "F7 goes back to Studio");
-check((await visibleGroups()) === studioGroups, "every panel is back where it was");
+check((await layout()) === "desk", "F7 goes back to the Desk");
+check((await visibleGroups()) === deskGroups, "every panel is back where it was");
 await page.keyboard.press("F7");
 check((await layout()) === "focus", "F7 turns on the focus layout");
 await page.keyboard.press("F8");
-check((await layout()) === "studio", "a panel key (F8) goes back to Studio");
+check((await layout()) === "desk", "a panel key (F8) goes back to the Desk");
 check(await page.evaluate(() => window.taktloft.dock.isVisible("mixer")), "and shows its panel");
 
 await page.click('#layout-switch [data-layout="focus"]');
@@ -74,10 +86,18 @@ await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 
 check((await layout()) === "focus", "the focus layout is remembered");
 check((await visibleGroups()) === 1, "and the panels stay aside after a reload");
 
+// Before #537 the full layout was saved as "studio": it opens as the Desk.
+await page.evaluate(() => localStorage.setItem("layoutMode", "studio"));
+await page.reload();
+await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+check((await layout()) === "desk", 'a remembered "studio" opens the Desk');
+await page.click('#layout-switch [data-layout="focus"]');
+await page.waitForTimeout(400);
+
 await page.click("#view-menu-button");
 check((await page.locator('[data-action="focus-layout"]').getAttribute("aria-checked")) === "true", "the View menu ticks the focus layout");
 await page.click('[data-action="focus-layout"]');
-check((await layout()) === "studio", "the View menu goes back to Studio");
+check((await layout()) === "desk", "the View menu goes back to the Desk");
 
 // ---- The focus layout's floating bars --------------------------------------------------------
 
@@ -219,7 +239,7 @@ check(/minor|major/.test(await page.locator(".lcd-key b").textContent()), "and t
 
 // ---- The track names beside the score (#95) --------------------------------------------------
 
-await page.click('#layout-switch [data-layout="studio"]');
+await page.click('#layout-switch [data-layout="desk"]');
 await page.evaluate(() => window.taktloft.app.actions.showTracks(null));
 await page.waitForTimeout(500);
 await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(v.x, 0); v.requestDraw(); });

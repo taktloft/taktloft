@@ -366,7 +366,7 @@ check((await page.evaluate(() => document.body.dataset.layout)) === "focus", "wi
 await page.locator(".focus-note .palette-toolbar").first().focus();
 await page.keyboard.press("Escape");
 check((await page.locator(".focus-note").count()) === 0, "Esc closes it");
-await page.click('#layout-switch [data-layout="studio"]');
+await page.click('#layout-switch [data-layout="desk"]');
 
 check(errors.length === 0, `no errors on the page${errors.length ? `: ${errors.join("; ")}` : ""}`);
 await browser.close();

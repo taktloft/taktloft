@@ -23,7 +23,7 @@ import { onSetting, settingValue } from "./app/settings";
 import { instrumentType } from "./tracks";
 import type { ScoreView } from "./view";
 
-/** Width of the column in CSS px (Studio layout, focus layout). */
+/** Width of the column in CSS px (Desk layout, focus layout). */
 export const HEADER_WIDTH = 132;
 export const HEADER_WIDTH_NARROW = 44;
 /** The colours tracks take in turn (CSS tokens --track-0 … in trackheaders.css). */

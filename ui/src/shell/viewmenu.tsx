@@ -112,8 +112,8 @@ export function ViewMenu(props: ViewMenuProps) {
 
   function toggle(id: string): void {
     close(false);
-    // In the focus layout every panel is out of sight: choosing one brings Studio back with it.
-    if (props.dock.api.getPanel(id) && props.layout.mode() === "studio") {
+    // In the focus layout every panel is out of sight: choosing one brings the Desk back with it.
+    if (props.dock.api.getPanel(id) && props.layout.mode() === "desk") {
       props.dock.hide(id);
       props.app.actions.focusScore();
     } else {
@@ -261,13 +261,13 @@ export function ViewMenu(props: ViewMenuProps) {
             {(def) => (
               <li
                 role="menuitemcheckbox"
-                aria-checked={checked(def.id) && props.layout.mode() === "studio"}
+                aria-checked={checked(def.id) && props.layout.mode() === "desk"}
                 tabindex="-1"
                 data-panel={def.id}
                 onClick={() => toggle(def.id)}
               >
                 <span class="menu-check" aria-hidden="true">
-                  {checked(def.id) && props.layout.mode() === "studio" ? "✓" : ""}
+                  {checked(def.id) && props.layout.mode() === "desk" ? "✓" : ""}
                 </span>
                 <span class="menu-label">{def.title()}</span>
                 <Show when={def.shortcut && shortcutLabel(def.shortcut)}>
