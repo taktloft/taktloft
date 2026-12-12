@@ -171,7 +171,31 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
 - An EU trademark (EUIPO, whole EU) costs €850 for one class when filed online, +€50 for the
   second class. A German-only trademark (DPMA) is cheaper. **reported**: from plan v0.3, source
   not recorded; check the EUIPO and DPMA fee pages before filing
-- Domains (.com, .app, .de) cost a few tens of euros a year. **reported**: from plan v0.3
+- Domains: see "Domain prices for Taktloft" below.
+
+**Domain prices for Taktloft** (.com, .de, .app; USD, first year / renewal; checked 2026-12-12)
+
+- Cheapest registrar for all three: **Dynadot** at 11.62 / 11.62 (.com), 3.81 / 3.81 (.de) and
+  5.60 / 14.50 (.app): 21.03 in year 1, 29.93 a year after. Both comparison pages agree on its
+  figures (.de 3.81 vs 3.83). **reported**: [CostGoat](https://costgoat.com/compare/domains)
+  (updated 2026-12-01), [best-domain-registrars.com](https://www.best-domain-registrars.com/tld-price-list/)
+  (updated 2026-12-08)
+- Runner-up, one registrar: **Porkbun** 11.81 / 11.81, 2.90 / 4.07 (.de), 8.75 / 14.93 (.app):
+  23.46 in year 1, 30.81 after. **verified**: [Porkbun price table](https://porkbun.com/products/domains),
+  read 2026-12-12 (its prices include ICANN fees; VAT not stated)
+- Cheapest per TLD, mixing registrars: .com Spaceship 9.68 / 10.88 (only on one comparison
+  page, **unverified**; Cloudflare 11.17 / 11.17 on both); .de Porkbun 2.90 / 4.07;
+  .app Dynadot 5.60 first year, Cloudflare 14.20 renewal. Mixing saves about 3 USD in year 1 and
+  under 1 USD a year after, so it is not worth three accounts.
+- Cheap-looking offers to skip: Hostinger .com 0.01 (only with a 3-year purchase, renews 19.99),
+  IONOS .com 1.00 (renews 20.00), Namecheap .app 7.68 (renews 23.18), GoDaddy .com 22.99.
+- Cloudflare: at cost, but .de not offered (CostGoat); needs Cloudflare nameservers.
+- Neither page states VAT; add German VAT (19 %) as a private buyer in the EU. **unverified**
+- Availability 2026-12-12: RDAP lookups for taktloft.com (Verisign), .de (DENIC) and .app
+  (Google registry) all returned 404, i.e. not registered. **reported**: `curl` from a cloud
+  session, answered through the agent proxy. Re-check at the registrar's checkout.
+- Dead ends: INWX price list (404), Spaceship (403 for automated fetch), Hetzner (redirect
+  loop); `dig` and `whois` are not installed in cloud sessions, use RDAP with `curl`.
 
 ## Open questions
 
@@ -195,3 +219,4 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
   (a US register screen was done)
 - 2026-12-10: removed the names of two private individuals behind the Notenloft rooms (not needed for
   the finding; the repository is being prepared to go public, #254)
+- 2026-12-12: domain prices for taktloft .com/.de/.app compared; availability re-checked (free)
