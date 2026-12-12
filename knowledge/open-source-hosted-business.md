@@ -12,7 +12,7 @@ who are more price-sensitive. No source found on what share of users self-host.
 
 **Used by:** `docs/PLAN.md` §3.10, §4.1
 
-**Related:** [aws-hosting-costs](aws-hosting-costs.md), [competitor-subscription-prices](competitor-subscription-prices.md),
+**Related:** [windows-code-signing](windows-code-signing.md) (Certum's free-software certificate forbids commercial distribution), [aws-hosting-costs](aws-hosting-costs.md), [competitor-subscription-prices](competitor-subscription-prices.md),
 [open-source-licences](open-source-licences.md) (licences chosen for the app and server)
 
 ## Findings

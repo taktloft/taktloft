@@ -5,75 +5,95 @@ area: platforms, legal
 
 # Windows code signing
 
-**Summary:** Signing the installer with a certificate from a certificate authority (CA) tells
-Windows who published it; SmartScreen warnings fade only as the signed file gains reputation
-(since March 2024 EV certificates no longer skip that). There is no free CA for this (no Let's
-Encrypt equivalent). Cheapest routes: Microsoft's Artifact Signing (formerly Trusted Signing),
-about $9.99/month, but individuals only in the US and Canada; a commercial OV certificate with
-cloud signing, roughly $130-510/year; SignPath Foundation (free, for OSI-licensed public
-projects, but the publisher then reads "SignPath Foundation").
+**Summary:** Signing tells Windows who published an installer; SmartScreen warnings fade only
+as the certificate gains reputation (EV no longer skips that since 2024). No free CA exists (no
+Let's Encrypt equivalent), and prices are per year, not per signature. For an individual in
+Germany (as of 2026-12-12): Microsoft's Artifact Signing is closed (individuals US/Canada only);
+SignPath Foundation needs a project with an established reputation; the cheapest route is
+**Certum's Open Source Code Signing in the cloud, €49/year** (individuals, public project, no
+commercial distribution; CI use unclear). The **Microsoft Store** signs MSIX packages for free.
+Otherwise a standard individual OV certificate costs about €130–210/year.
 
 **Used by:** #251 (Windows code signing), #250 (Release workflow)
 
 **Related:** [tauri-webview](tauri-webview.md) (installers, NSIS), [github-actions](github-actions.md)
-(Release workflow runs on GitHub runners), [aws-hosting-costs](aws-hosting-costs.md) (code signing
-was a placeholder in the fixed costs)
+(Release workflow), [aws-hosting-costs](aws-hosting-costs.md) (code signing in the fixed costs),
+[open-source-hosted-business](open-source-hosted-business.md) (paid hosting may count as
+"commercial" for Certum's open-source certificate)
 
 ## Findings
 
-- **How it works:** the publisher signs the file with a private key; the certificate (issued
-  after the CA checked the publisher's identity) is embedded with a timestamp. Windows shows
-  the verified publisher name instead of "Unknown publisher". Standard X.509/Authenticode
-  mechanism. **reported**: [Microsoft: code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), checked 2026-12-12
-- **SmartScreen:** reputation is built by real-world downloads of the signed file; EV certificates
-  are "same as OV since 2024" (the instant bypass is gone, dated March 2024 by SSL.com). A signed
-  but new file can still warn for a while. **reported**: [Microsoft: code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options); [SSL.com EV](https://www.ssl.com/products/software-integrity/code-signing/ev/), checked 2026-12-12.
-  This means #251's "fresh machine installs without a SmartScreen block" may not hold on day one
-  for any certificate type.
-- **Private key storage:** since June 2023 the CA/Browser Forum requires OV/EV keys on a hardware
-  token or HSM; a cloud HSM (e.g. SSL.com eSigner) satisfies it, so CI can sign without a USB
-  token. **reported**: same Microsoft page, checked 2026-12-12
-- **Prices of certificates:** OV about $150-300/year, EV $400+/year (Microsoft's range);
-  SSL.com EV $349/year; comparison sites put OV with cloud signer for an individual outside
-  the US/Canada at about $310-510. **reported**: Microsoft page; SSL.com; [shattered.io comparison](https://shattered.io/code-signing-certificate-azure-artifact-signing-vs-ssl-com-digicert-sectigo-2026/), checked 2026-12-12
-- **Artifact Signing (formerly Trusted Signing, Azure):** Basic $9.99/month (5,000 signatures,
-  one certificate profile per type), Premium $99.99/month (100,000 signatures); overage $0.005 per
-  signature; billing starts when the account is created, not pro rata. The official pricing page
-  rendered without figures in the search tool, so the numbers come from several third-party
-  guides. **reported**: [innFactory](https://innfactory.de/en/cloud/azure/products/artifact-signing/), [gdgsoft](https://www.gdgsoft.com/faq/azure-trusted-signing-cost-effective-exe-code-signing), [Azure pricing page](https://azure.microsoft.com/en-us/pricing/details/artifact-signing/), checked 2026-12-12
-- **Artifact Signing eligibility:** organizations in the US, Canada, EU, UK (one guide: needs a
-  verifiable history of 3+ years); **individual developers only in the US and Canada** (Microsoft
-  quickstart as quoted by third parties). The owner is an individual in Germany, so the individual
-  route is probably closed; an organization route would need a registered business.
-  **reported**, country lists vary between sources, checked 2026-12-12
-- **SignPath Foundation:** free certificate for open-source projects: OSI-approved licence (one
-  guide: no dual licensing), public repository, signed artifacts built in GitHub Actions,
-  MFA for all members, a published code-signing policy with the wording "Free code signing
-  provided by SignPath.io, certificate by SignPath Foundation". The certificate belongs to the
-  Foundation, so it is the displayed publisher. No liability for signed software.
-  **reported**: [SignPath open source](https://about.signpath.io/product/open-source), example policies of other projects, checked 2026-12-12
-- **Taktloft is GPL-3.0-or-later** (CLAUDE.md), which is OSI-approved, but the repository is
-  private for now; SignPath needs it public.
-- **Tauri:** a custom `signCommand` for the Windows bundle exists in Tauri's config (so signing
-  with any cloud tool can run during the build). **unverified**: from memory of Tauri docs, not
-  re-read for this note. `nsExec` (used by our NSIS hooks) isn't on Tauri's list of signed NSIS
-  plugins ([tauri-webview](tauri-webview.md)); check what that means for a signed installer.
+### How it works and why it costs money
+
+- The publisher signs the file with a private key; the certificate (issued after the CA checked
+  the publisher's identity) and a timestamp are embedded. Windows shows the verified publisher
+  instead of "Unknown publisher". **reported**: [Microsoft: code signing options](https://learn.microsoft.com/en-us/windows/apps/package-and-deploy/code-signing-options), checked 2026-12-12
+- **SmartScreen:** reputation is built by real-world downloads; EV is "same as OV since 2024"
+  (instant bypass gone, March 2024 per SSL.com). A newly signed file can still warn for a while,
+  so #251's "no SmartScreen block on a fresh machine" may not hold on day one. A certificate
+  carries reputation across releases; an unsigned file's reputation is per file hash and starts
+  over with every release (the latter **unverified**, widely stated). **reported**: Microsoft page above; [SSL.com EV](https://www.ssl.com/products/software-integrity/code-signing/ev/), checked 2026-12-12
+- **Key storage:** since June 2023 the CA/Browser Forum requires keys on a hardware token or HSM
+  (a cloud HSM counts), so a key file in a repository secret is not allowed. **reported**: Microsoft page above, checked 2026-12-12
+- **Validity:** since 2026-02-27 a code-signing certificate is valid at most 459 days; 2–3-year
+  products need (free) reissues. **reported**: [Certum shop](https://shop.certum.eu/standard-code-signing-in-the-cloud.html), checked 2026-12-12
+- Why it is expensive: the price pays for manual identity validation and the HSM, charged per
+  year; signature counts don't matter except for Artifact Signing. (Our reading of the above.)
+
+### Options for an individual in Germany
+
+- **Certum Open Source Code Signing in the cloud (SimplySign):** €49 gross on the shop page
+  (certum.eu's offer page says "from €25"; conflict unresolved), 1 year. Individuals only; the
+  project "must be publicly available" and show the subscriber's relationship to it; a utility
+  bill and an ID check are required. Publisher shows the person's name with "Open Source
+  Developer". **Revoked if Certum finds it signs "software distributed commercially".**
+  5,000 signatures/month. Signing needs the SimplySign desktop app and an access code from the
+  phone app; non-interactive CI use is not documented. **verified**: [shop page](https://shop.certum.eu/open-source-code-signing-on-simplysign.html), [required documents](https://support.certum.eu/en/code-signing-required-documents/), [offer page](https://www.certum.eu/en/cert_offer_code_signing/), checked 2026-12-12
+- **Certum Standard Code Signing in the cloud:** from €209 gross (offer page: "from €139"),
+  individuals or organizations, no project or commercial restriction. **verified**: [shop page](https://shop.certum.eu/standard-code-signing-in-the-cloud.html), checked 2026-12-12
+- **Other OV certificates:** about $150–300/year (Microsoft's range); an individual outside the
+  US/Canada with a cloud signer about $310–510 at SSL.com. **reported**: Microsoft page; [shattered.io comparison](https://shattered.io/code-signing-certificate-azure-artifact-signing-vs-ssl-com-digicert-sectigo-2026/), checked 2026-12-12
+- **EV:** $349+/year, no SmartScreen advantage any more; only needed for kernel drivers.
+  **reported**: SSL.com, Microsoft page, checked 2026-12-12
+- **Microsoft Store:** registration is free for individual developers (blog 2025-09-10; an older
+  page still names a one-time ~$19). The Store re-signs **MSIX** packages with a Microsoft
+  certificate, so no own certificate is needed; **EXE/MSI** installers submitted to the Store
+  must be signed by us. Outside the Store an MSIX needs a trusted signature too. Whether Tauri
+  can build an MSIX (it builds NSIS and MSI) is not checked. **verified**: [free registration](https://blogs.windows.com/windowsdeveloper/2025/09/10/free-developer-registration-for-individual-developers-on-microsoft-store/), [Store FAQ](https://learn.microsoft.com/en-us/windows/apps/publish/faq/get-started-with-the-microsoft-store), [Win32 via Store](https://learn.microsoft.com/en-us/windows/apps/distribute-through-store/how-to-distribute-your-win32-app-through-microsoft-store), checked 2026-12-12 (from search summaries of these pages)
+
+### Not available
+
+- **Artifact Signing (formerly Trusted Signing, Azure):** Basic $9.99/month (5,000 signatures),
+  Premium $99.99/month; public-trust certificates for organizations in the US, Canada, EU, UK,
+  but **individuals only in the US and Canada**; a March 2026 Q&A confirms a French individual was
+  refused. GA January 2026 hints at "new region availability", no date. **reported**: [quickstart](https://learn.microsoft.com/azure/artifact-signing/quickstart), [Q&A](https://learn.microsoft.com/en-us/answers/questions/5810735/cant-create-a-new-trusted-signing-individual-ident), [GA blog](https://techcommunity.microsoft.com/blog/microsoft-security-blog/simplifying-code-signing-for-windows-apps-artifact-signing-ga/4482789); prices from [innFactory](https://innfactory.de/en/cloud/azure/products/artifact-signing/), checked 2026-12-12
+- **SignPath Foundation:** free for OSI-licensed public projects, but the owner found (2026-12-12)
+  that it expects proof of an established project reputation, which Taktloft doesn't have yet;
+  the publisher would also read "SignPath Foundation". [SignPath open source](https://about.signpath.io/product/open-source)
+
+### Tauri
+
+- Tauri's Windows bundle has a custom `signCommand` that can call any signing tool during the
+  build. **unverified** (from memory of Tauri docs). `nsExec`, used by our NSIS hooks, isn't on
+  Tauri's list of signed NSIS plugins ([tauri-webview](tauri-webview.md)).
 
 ## Dead ends
 
-- WebSearch returned no dollar figures from the official Azure pricing page (rendered blank);
-  prices are from third-party guides (2026-12-12). Open the page in a browser to confirm.
-- No vendor's own terms were read in full; SignPath's terms page is marked partly draft.
+- WebSearch showed the Azure pricing page without figures; Artifact Signing prices are from
+  third-party guides (2026-12-12).
+- SignPath Foundation: ruled out for now by the owner (reputation requirement), 2026-12-12.
 
 ## Open questions
 
-- Is the owner (individual in Germany) eligible for any Artifact Signing route, or does it need
-  a registered business? Check Microsoft's current quickstart.
-- Does SignPath accept a project that is private today; do we publish the repository first?
-- Which route fits the Release workflow's $12/month runner budget ([github-actions](github-actions.md)):
-  all of them sign in seconds, so signing adds negligible minutes.
+- Does paid hosting (a server subscription) make the free desktop app "commercially
+  distributed" for Certum? Ask Certum before buying the €49 certificate.
+- Can SimplySign sign in CI without a phone, or is signing a manual step on the owner's machine
+  (fine at a few releases a month)? The "Signtool and Jarsigner" support article may say.
+- Can Tauri produce an MSIX for the Store, and would the Store route fit the SoundFont bundle?
 
 ## Changelog
 
-- 2026-12-12: created from web searches while explaining #251 (no vault note on signing existed;
-  [tauri-webview](tauri-webview.md) listed it as not researched)
+- 2026-12-12: created from web searches while explaining #251
+- 2026-12-12: added options for an individual in Germany (Certum open source and standard,
+  Microsoft Store MSIX), confirmed Artifact Signing is closed to EU individuals, SignPath ruled
+  out by the owner; restructured
