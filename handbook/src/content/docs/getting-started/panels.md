@@ -71,6 +71,8 @@ the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>). A small window opens w
 value: type a level in dB (`-6.5`, `-inf` for silence; −60 to +6) or a pan position (`30 L`,
 `45 R`, `0` or `centre`), then press <kbd>Enter</kbd> to apply it or <kbd>Esc</kbd> to leave
 it as it was. A text that isn't a value is marked and nothing changes.
+A double-click on the slider or the knob sets it back to 0 dB or to the centre. The mixer's
+fader and pan knob and the Edit panel's Track tab work the same way.
 
 The column left of the grid, with the track names and these controls, is wide enough to read
 a track's name. To give it more room or less, drag its right edge (the pointer turns into a

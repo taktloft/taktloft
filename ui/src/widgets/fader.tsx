@@ -74,6 +74,8 @@ export interface FaderProps {
   label: string;
   /** Escape: back to the score. */
   onLeave?: () => void;
+  /** A right-click (or the context-menu key) on the fader. */
+  onContextMenu?: (event: MouseEvent) => void;
   /** What an automation lane makes the fader show now (decibels); `value` is what the user
    *  sets (the trim). While the fader is held or being keyed, it shows `value`. */
   display?: number | null;
@@ -190,6 +192,7 @@ export function Fader(props: FaderProps) {
         style={{ "--p": String(dbToPos(shown())) }}
         onKeyDown={keydown}
         onPointerDown={pointerdown}
+        onContextMenu={(event) => props.onContextMenu?.(event)}
         onDblClick={() => set(0)}
       >
         <div class="fader-slot" />

@@ -170,6 +170,39 @@ await field.press("Escape");
 await knob.dblclick();
 await page.locator('.ov-track[data-track="1"] .ov-volume').fill("0");
 
+// ---- Double-click resets, and the same window in the mixer and the Edit panel --------------
+await slider.fill("-12");
+check("(the slider was moved)", (await level(1)) === -12, await level(1));
+await slider.dblclick();
+check("a double-click on the overview's volume slider sets 0 dB", (await level(1)) === 0, await level(1));
+await knob.click({ button: "right" });
+await typeValue("20 R");
+await knob.dblclick();
+check("... and on its pan knob centres it", (await pan(1)) === 0, await pan(1));
+
+/** Right-click `control`, type `text`: the value it applied; and a double-click back to 0. */
+async function viaWindow(where, control, text, read, want) {
+  await control.click({ button: "right" });
+  await field.waitFor();
+  await typeValue(text);
+  check(`${where}: the window applies ${text}`, Math.abs((await read()) - want) < 0.001, await read());
+  await control.dblclick();
+  check(`${where}: a double-click resets to 0`, (await read()) === 0, await read());
+}
+await page.locator(".dv-tab", { hasText: "Mixer" }).click();
+const strip1 = page.locator(".track-strip").nth(1);
+await viaWindow("mixer fader", strip1.locator(".fader-input"), "-9", () => level(1), -9);
+await viaWindow("mixer knob", strip1.locator(".knob"), "35 L", () => pan(1), -0.35);
+const master = () => page.evaluate(() => window.taktloft.app.state.mixer.master);
+await viaWindow("master fader", page.locator(".master-strip .fader-input"), "-4", master, -4);
+await page.locator(".dv-tab", { hasText: "Track overview" }).click();
+await page.waitForSelector(".overview .ov-track");
+
+await page.locator('.ov-track[data-track="1"] .ov-name').click();
+await page.waitForSelector(".compact-mix .fader-input");
+await viaWindow("Edit panel fader", page.locator(".compact-mix .fader-input"), "-7,5", () => level(1), -7.5);
+await viaWindow("Edit panel knob", page.locator(".compact-mix .knob"), "R60", () => pan(1), 0.6);
+
 // ---- Resizing ------------------------------------------------------------------------------
 await page.locator('.ov-track[data-track="2"] .ov-cell').nth(5).click();
 await page.waitForTimeout(300);
