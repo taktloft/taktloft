@@ -8,8 +8,8 @@ area: naming, legal
 **Summary:** Six names passed a domain and product check on 2026-11-08. All but Riffwerk have
 .com, .app, .io and .de free, and no music product with these names was found. A US register
 screen (2026-11-09) and a WIPO Global Brand Database search for "Takt" (2026-12-12) found no
-"Taktloft"; the closest conflict is two EU "takt" marks of a Polish company (classes 9, 16,
-41, 42). Searches for the compound and the German register are still open.
+"Taktloft"; the closest conflict is two EU "takt" marks of a Polish printing and vinyl/CD
+pressing plant (classes 9, 16, 41, 42), low risk. Searches for the compound and the German register are still open.
 Domain availability changes, so check again before registering.
 
 **Decision (2026-11-09):** the owner chose **Taktloft** (`docs/PLAN.md` §4.5). The other names
@@ -166,8 +166,18 @@ query: brand name contains the *word* "Takt" AND Nice classes 9 **and** 42; 21 r
 - **Closest conflict: two live EU marks "takt"** (figurative, stylised word), owner Takt
   Spółka z o.o. (Poland), classes 9, 16, 41, 42: EUTM 004777934 (registered 2010, renewed to
   2035) and EUTM 019246548 (registered 2026-02-11). They cover Germany, so they could support
-  an opposition to an EU or German "Taktloft" filing. What the company does is not checked.
-  **reported**: WIPO GBD export, 2026-12-12
+  an opposition to an EU or German "Taktloft" filing. **reported**: WIPO GBD export, 2026-12-12
+- **Takt Sp. z o.o. is a printing house and CD/DVD/vinyl pressing plant** in Bolesław
+  (Małopolskie), takt.eu, described as the largest pressing plant in Poland; it ships to the
+  US. Classes 9/16/41/42 fit that (recorded media, printed matter). That the mark owner is
+  this Bolesław company is inferred from name and fit; the address on the EUTM record is not
+  checked. Not to be confused with Takt 24 Sp. z o.o. (Warsaw). **reported**:
+  [Aleo](https://aleo.com/int/company/takt-boleslaw), [vinyl-pressing-plants.com](https://vinyl-pressing-plants.com/takt-sp-z-oo),
+  [EMIS](https://www.emis.cn/php/company-profile/PL/Takt_Sp_z_oo_en_2434869.html),
+  [Panjiva](https://panjiva.com/Takt-Sp-Z-O-O/47931465), checked 2026-12-12
+- So the risk from these marks looks **low**: a pressing plant, not software, and a
+  physical-media customer base. It would rise only if the marks' class 9 goods list names
+  software. **unverified**: our assessment; the goods lists in EUIPO eSearch not read
 - Why the risk looks moderate to low: the shared part "Takt" means bar/beat in German (and a
   musical bar in Polish), so for music software it is descriptive and weak; the other mark
   is figurative; and "-loft" changes the whole. Courts give a weak shared element little
@@ -198,8 +208,8 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
 
 ## Open questions
 
-- What does Takt Spółka z o.o. (EU marks "takt", see the WIPO search above) sell? A music or
-  education product would raise the risk; anything else lowers it.
+- Do the class 9 goods of EUTM 004777934 and 019246548 ("takt") name software, or only
+  recorded media? Read them in EUIPO eSearch plus; that also shows the owner's address.
 - WIPO GBD search for "Taktloft" and "takt*" with classes 9, 41 or 42 (any of); DPMAregister
   for German national marks (the GBD may not hold all of them).
 - TMview search for **Taktloft** first (the chosen name), then Taktpad and the runners-up in classes 9, 41 and 42, for the EU,
@@ -224,3 +234,4 @@ only shows that no widely known format uses it. **reported**: web search, 2026-1
   the finding; the repository is being prepared to go public, #254)
 - 2026-12-12: WIPO Global Brand Database search for "Takt" (classes 9 and 42): no Taktloft; two
   EU "takt" marks of Takt Sp. z o.o. are the closest conflict; summary updated
+- 2026-12-12: Takt Sp. z o.o. looked up: printing house and vinyl/CD pressing plant; risk low
