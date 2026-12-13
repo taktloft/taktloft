@@ -21,6 +21,17 @@
           }
         ]
       }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "[ -z \"${CLAUDE_CODE_REMOTE:-}\" ] || { command -v reuse >/dev/null && command -v cargo-deny >/dev/null; } || bash \"$CLAUDE_PROJECT_DIR/scripts/cloud-setup.sh\" tools >&2 || echo 'cloud-setup: could not install reuse or cargo-deny; see scripts/cloud-setup.sh tools' >&2",
+            "timeout": 300
+          }
+        ]
+      }
     ]
   }
 }
