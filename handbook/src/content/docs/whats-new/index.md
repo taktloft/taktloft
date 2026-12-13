@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Search and shortcut texts that stand on their own:** commands and settings in the
+  <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
+  without saying what they act on. Every command name now says what it does, for example "Show the
+  mixer and focus it, or hide it if it has the focus", and the interface size and the count-in have
+  a short description in the settings ([Search](/getting-started/search/)).
+
 - **Strings and tab for every instrument:** as in Guitar Pro, a new piano, violin, trumpet or
   synthesizer track has strings and shows tab, so its notes can be typed as frets. Most
   instruments get six strings in guitar tuning, the low ones four in bass tuning, string

@@ -16,18 +16,18 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>Space</kbd> | Play from the start of the song; while playing: stop, back to where playback started ([More](/getting-started/play/)) |
 | <kbd>0</kbd> … <kbd>9</kbd> | Set the fret of the note under the cursor, or add a note there. Two digits typed quickly make a two-digit fret. On a drum staff the digits are the General MIDI drum number ([More](/how-to/enter-tab/#type-frets)) |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Remove the note under the cursor, or the notes of the selection ([More](/how-to/enter-tab/#type-frets)) |
-| <kbd>←</kbd> | Previous beat ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>→</kbd> | Next beat; after the last beat of a bar that is not full, the end slot where typing adds a beat ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>↑</kbd> | String above, then the staff above ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>↓</kbd> | String below, then the staff below ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>←</kbd> | Start of the bar, then the previous bar ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>→</kbd> | Next bar ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>↑</kbd> | Previous track, at the same place ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Next track, at the same place ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Home</kbd> | First beat of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>End</kbd> | End slot of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>Home</kbd> | Start of the song ([More](/how-to/enter-tab/#move-the-cursor)) |
-| <kbd>Ctrl</kbd>+<kbd>End</kbd> | End of the song ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>←</kbd> | Move the cursor to the previous beat ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>→</kbd> | Move the cursor to the next beat; after the last beat of a bar that is not full, to the end slot where typing adds a beat ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>↑</kbd> | Move the cursor to the string above, then to the staff above ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>↓</kbd> | Move the cursor to the string below, then to the staff below ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>←</kbd> | Move the cursor to the start of the bar, then to the previous bar ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>→</kbd> | Move the cursor to the next bar ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>↑</kbd> | Move the cursor to the previous track, at the same bar and beat ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Move the cursor to the next track, at the same bar and beat ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Home</kbd> | Move the cursor to the first beat of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>End</kbd> | Move the cursor to the end slot of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>Home</kbd> | Move the cursor to the start of the song ([More](/how-to/enter-tab/#move-the-cursor)) |
+| <kbd>Ctrl</kbd>+<kbd>End</kbd> | Move the cursor to the end of the song ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Shift</kbd>+<kbd>←</kbd> | Extend the selection by a beat to the left ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Shift</kbd>+<kbd>→</kbd> | Extend the selection by a beat to the right ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Shift</kbd>+<kbd>↑</kbd> | Extend the selection to the staff above ([More](/how-to/copy-and-paste/#select)) |
@@ -51,7 +51,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>Y</kbd>, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> | Redo ([More](/how-to/enter-tab/#undo-and-redo)) |
 | <kbd>Ctrl</kbd>+<kbd>+</kbd> | Zoom in ([More](/getting-started/settings/)) |
 | <kbd>Ctrl</kbd>+<kbd>-</kbd> | Zoom out ([More](/getting-started/settings/)) |
-| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Back to the default score size ([More](/getting-started/settings/)) |
+| <kbd>Ctrl</kbd>+<kbd>0</kbd> | Reset the score to its default size ([More](/getting-started/settings/)) |
 | <kbd>+</kbd> | Make the note value one step shorter ([More](/how-to/enter-tab/#note-values-and-dots)) |
 | <kbd>-</kbd> | Make the note value one step longer ([More](/how-to/enter-tab/#note-values-and-dots)) |
 | <kbd>.</kbd> | Dot the note value (again: remove the dot) ([More](/how-to/enter-tab/#note-values-and-dots)) |
@@ -113,7 +113,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Enter</kbd> | Show only this track ([More](/getting-started/inspector/#the-song-tab)) |
 | <kbd>Ctrl</kbd>+<kbd>Enter</kbd> | Add or remove this track ([More](/getting-started/inspector/#the-song-tab)) |
 | <kbd>Shift</kbd>+<kbd>Enter</kbd> | Add the tracks from the last chosen one ([More](/getting-started/inspector/#the-song-tab)) |
-| <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#the-song-tab)) |
+| <kbd>Esc</kbd> | Leave the track list and go back to the score ([More](/getting-started/inspector/#the-song-tab)) |
 
 ## In the mixer
 
@@ -126,36 +126,36 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Enter</kbd> | On the level number: type a level in decibels; Enter applies it, Esc cancels ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>←</kbd>, <kbd>→</kbd> | On the pan knob: 5 % left or right (Shift: 1 %); Delete centres it ([More](/getting-started/play/#mix-the-tracks)) |
 | <kbd>Enter</kbd> | On the M and S buttons: mute, solo ([More](/getting-started/play/#mix-the-tracks)) |
-| <kbd>Esc</kbd> | Back to the score ([More](/getting-started/play/#mix-the-tracks)) |
+| <kbd>Esc</kbd> | Leave the mixer and go back to the score ([More](/getting-started/play/#mix-the-tracks)) |
 
 ## Panels
 
 | Keys | What it does |
 |---|---|
-| <kbd>F2</kbd> | Show the Edit panel on its Note tab and focus it; hide it if it has the focus there ([More](/getting-started/panels/)) |
-| <kbd>F6</kbd> | Show the Edit panel and focus it; focus it if shown; hide it if it has the focus ([More](/getting-started/panels/)) |
-| <kbd>F8</kbd> | The same for the mixer ([More](/getting-started/panels/)) |
-| <kbd>F9</kbd> | The same for the track overview ([More](/getting-started/panels/)) |
-| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them; hide them if they have the focus ([More](/getting-started/settings/)) |
-| <kbd>F4</kbd> | The same for the automation lanes ([More](/how-to/automation/)) |
-| <kbd>Shift</kbd>+<kbd>F1</kbd> | Edit panel: the Note tab ([More](/getting-started/inspector/#the-four-tabs)) |
-| <kbd>Shift</kbd>+<kbd>F2</kbd> | Edit panel: the Bar tab ([More](/getting-started/inspector/#the-four-tabs)) |
-| <kbd>Shift</kbd>+<kbd>F3</kbd> | Edit panel: the Track tab ([More](/getting-started/inspector/#the-four-tabs)) |
-| <kbd>Shift</kbd>+<kbd>F4</kbd> | Edit panel: the Song tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>F2</kbd> | Show the Edit panel on its Note tab and focus it, or hide it if it has the focus there ([More](/getting-started/panels/)) |
+| <kbd>F6</kbd> | Show the Edit panel and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
+| <kbd>F8</kbd> | Show the mixer and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
+| <kbd>F9</kbd> | Show the track overview and focus it, or hide it if it has the focus ([More](/getting-started/panels/)) |
+| <kbd>Ctrl</kbd>+<kbd>,</kbd> | Show the settings and focus them, or hide them if they have the focus ([More](/getting-started/settings/)) |
+| <kbd>F4</kbd> | Show the automation lanes and focus them, or hide them if they have the focus ([More](/how-to/automation/)) |
+| <kbd>Shift</kbd>+<kbd>F1</kbd> | Show the Edit panel's Note tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Shift</kbd>+<kbd>F2</kbd> | Show the Edit panel's Bar tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Shift</kbd>+<kbd>F3</kbd> | Show the Edit panel's Track tab ([More](/getting-started/inspector/#the-four-tabs)) |
+| <kbd>Shift</kbd>+<kbd>F4</kbd> | Show the Edit panel's Song tab ([More](/getting-started/inspector/#the-four-tabs)) |
 | <kbd>Ctrl</kbd>+<kbd>K</kbd> | Search commands, settings, bars, sections, tracks and lyrics ([More](/getting-started/search/)) |
 | <kbd>F7</kbd> | Switch between the Desk layout and the focus layout ([More](/getting-started/panels/#the-focus-layout)) |
 | <kbd>Ctrl</kbd>+<kbd>F6</kbd> | Move the focus to the next panel, the score included ([More](/getting-started/panels/)) |
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> | Move the focus to the previous panel ([More](/getting-started/panels/)) |
-| <kbd>Esc</kbd> | In a panel: back to the score ([More](/getting-started/panels/)) |
+| <kbd>Esc</kbd> | Leave the panel the focus is in and go back to the score ([More](/getting-started/panels/)) |
 
 ## In the tiles of the Edit panel
 
 | Keys | What it does |
 |---|---|
-| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Next or previous group of buttons ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>Tab</kbd>, <kbd>Shift</kbd>+<kbd>Tab</kbd> | Move to the next or previous group of buttons ([More](/getting-started/inspector/#the-note-tab)) |
 | <kbd>←</kbd>, <kbd>→</kbd>, <kbd>↑</kbd>, <kbd>↓</kbd>, <kbd>Home</kbd>, <kbd>End</kbd> | Move between the buttons of a group ([More](/getting-started/inspector/#the-note-tab)) |
-| <kbd>Enter</kbd> | Press the button ([More](/getting-started/inspector/#the-note-tab)) |
-| <kbd>Esc</kbd> | Back to the score ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>Enter</kbd> | Press the focused button ([More](/getting-started/inspector/#the-note-tab)) |
+| <kbd>Esc</kbd> | Leave the Edit panel's buttons and go back to the score ([More](/getting-started/inspector/#the-note-tab)) |
 
 ## In the drum grid
 
@@ -171,5 +171,5 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>X</kbd> | Cut the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Ctrl</kbd>+<kbd>V</kbd> | Paste hits at the focused cell ([More](/how-to/enter-drums/#select-copy-and-paste)) |
 | <kbd>Delete</kbd>, <kbd>Backspace</kbd> | Clear the selected hits ([More](/how-to/enter-drums/#select-copy-and-paste)) |
-| <kbd>Esc</kbd> | Back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |
+| <kbd>Esc</kbd> | Leave the drum grid and go back to the score ([More](/how-to/enter-drums/#the-drum-grid)) |
 | <kbd>T</kbd> | Divide the focused or selected beats in eighth triplets, or back to straight ([More](/how-to/enter-drums/#triplet-beats)) |
