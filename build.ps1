@@ -350,7 +350,8 @@ function Invoke-Target([string]$t) {
             else { Invoke-Native 'cargo' @('fmt', '--all') }
         }
         'clippy' { Invoke-Native 'cargo' @('clippy', '--workspace', '--all-targets', '--', '-D', 'warnings') }
-        'test' { Invoke-Native 'cargo' @('test', '--workspace') }
+        # --no-fail-fast: one run lists every failing test, not just those of the first binary.
+        'test' { Invoke-Native 'cargo' @('test', '--workspace', '--no-fail-fast') }
         'docgen' {
             Invoke-Native 'cargo' @('run', '-q', '-p', 'docgen', '--', 'check')
             Invoke-Native 'cargo' @('run', '-q', '-p', 'docgen', '--', 'trailers', $base, 'HEAD')

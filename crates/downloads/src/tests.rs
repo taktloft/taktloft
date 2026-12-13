@@ -612,7 +612,8 @@ fn the_offers_name_other_copies_once_the_plugin_is_installed() {
     std::thread::sleep(std::time::Duration::from_millis(50));
     assert!(downloads.is_installed(&package));
     let json = downloads.to_json(false, |_, _| None);
-    let expected = dir.join("Elsewhere/Surge XT.clap");
+    // From its parts: on Windows a `/` inside a join stays a `/`, and the scan reports `\`.
+    let expected = dir.join("Elsewhere").join("Surge XT.clap");
     assert!(
         json.contains(&format!(
             r#""others":["{}"]"#,
