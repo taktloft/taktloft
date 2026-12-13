@@ -36,6 +36,10 @@ description: Changes in each version of Taktloft.
   gives the track the new instrument's strings the same way. Drums stay in the drum grid
   ([Strings and tab for every instrument](/how-to/add-a-track/#strings-and-tab-for-every-instrument)).
 
+- Two guitar tracks playing the same part no longer sound phasey: every track on **Taktloft DI** is
+  its own guitar and its own guitarist, and keeps that sound in every playback and export
+  ([Choose a sound](/how-to/choose-a-sound/)).
+
 - **Red by default:** Taktloft's [accent colour](/getting-started/settings/#accent-colour) is now red until you pick another one, and the logo is red too: the app's icon (taskbar, desktop shortcut, the file in Explorer), the handbook and the browser tab's icon. If you already chose an accent colour, it stays.
 
 - The layout with every panel around the score is now called the **Desk** (it was **Studio**),
