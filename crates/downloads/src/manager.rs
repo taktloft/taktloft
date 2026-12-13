@@ -69,6 +69,10 @@ pub struct Downloads {
     packages: Vec<Package>,
     jobs: Arc<Mutex<HashMap<String, Job>>>,
     later: Mutex<HashSet<String>>,
+    /// The ids of the packages the app asks about at its start ([`crate::OFFER_AT_START`]).
+    /// Every other package is only offered where the user looks for it: the instrument
+    /// picker, a song that needs it, the settings.
+    start_offers: HashSet<String>,
     /// "Don't ask again" without a file to keep it in: only while the app runs.
     never_here: Mutex<HashSet<String>>,
     fake: Option<Arc<Fake>>,
@@ -90,15 +94,29 @@ impl Downloads {
             packages: crate::offered(),
             jobs: Arc::default(),
             later: Mutex::default(),
+            start_offers: crate::OFFER_AT_START
+                .iter()
+                .map(|id| id.to_string())
+                .collect(),
             never_here: Mutex::default(),
             fake: None,
         }
     }
 
-    /// Fakes the downloads (devserver, browser tests): see [`Fake`].
+    /// Asks about these packages at the start instead of [`crate::OFFER_AT_START`]'s.
+    pub fn with_start_offers(mut self, ids: &[&str]) -> Downloads {
+        self.start_offers = ids.iter().map(|id| id.to_string()).collect();
+        self
+    }
+
+    /// Fakes the downloads (devserver, browser tests): see [`Fake`]. Unlike the app, it asks
+    /// about its package at the start, so that the browser tests cover the question
+    /// (`with_start_offers` changes that).
     pub fn fake(plugin_dir: PathBuf, answers_file: Option<PathBuf>) -> Downloads {
+        let packages: Vec<Package> = crate::surge_xt().into_iter().collect();
         Downloads {
-            packages: crate::surge_xt().into_iter().collect(),
+            start_offers: packages.iter().map(|p| p.id.clone()).collect(),
+            packages,
             fake: Some(Arc::default()),
             // Only the fake folder: a browser test can put "another copy" there.
             search: vec![plugin_dir.clone()],
@@ -304,9 +322,12 @@ impl Downloads {
         Ok(())
     }
 
-    /// Whether the user wants to be asked about `id` now.
+    /// Whether the app asks about `id` at its start now: it is one of the packages asked about
+    /// at the start, and the user hasn't said "Not now" in this run or "Don't ask again".
     pub fn ask(&self, id: &str) -> bool {
-        !self.later.lock().unwrap().contains(id) && !self.never().contains(id)
+        self.start_offers.contains(id)
+            && !self.later.lock().unwrap().contains(id)
+            && !self.never().contains(id)
     }
 
     fn never(&self) -> HashSet<String> {

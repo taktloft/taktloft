@@ -66,21 +66,18 @@ The `.deb` registers `.tlft` files: `linux/taktloft-mime.xml` (installed into
 dpkg's triggers update the MIME and desktop databases. Check after installing:
 `xdg-mime query filetype song.tlft` and `xdg-open song.tlft`.
 
-The setup program offers Surge XT (#383): `windows/installer-hooks.nsh` (Tauri's
-`installerHooks`) adds a ticked box "Download Surge XT" to the welcome page and, after the
-files are copied, runs the app with `--fetch-instrument surge-xt` (or `--decline-instrument
-surge-xt` when the box was unticked); its progress lines go into the installer's details. It
-installs into the user's standard plugin folder (`%LOCALAPPDATA%\Programs\Common\CLAP`, #510),
-or moves an install over from Taktloft's old own folder without downloading. When the app
-exits with status 2 (installed, but another Surge XT is on the computer, left as it is) the
-installer shows a note that the versions may differ. A failed download doesn't fail the
-installation. The uninstaller (#518) has a page before Tauri's confirmation page that lists
-what Taktloft installed (`--list-instruments`) with the option "Also remove the plugins Taktloft
-downloaded" (off) and a list to select each one; `NSIS_HOOK_PREUNINSTALL` then runs
-`--remove-instrument` for the selected ones. No page for silent, `/P` and `/UPDATE`
-uninstalls. Passive and silent installs skip it. Nothing of Surge XT is in the installers;
-the app downloads it from the Surge team's release, pinned by size and SHA-256
-(`crates/downloads`).
+The setup program downloads nothing (#583; it offered Surge XT with a box on the welcome
+page and a download at the end of the installation until then, #383, #510). Until the Surge
+team has said whether that is fine with them, `windows/installer-hooks.nsh` (Tauri's
+`installerHooks`) has only the uninstaller's part: a page before Tauri's confirmation page
+(#518) that lists what Taktloft installed (`--list-instruments`) with the option "Also remove
+the plugins Taktloft downloaded" (off) and a list to select each one; `NSIS_HOOK_PREUNINSTALL`
+then runs `--remove-instrument` for the selected ones. No page for silent, `/P` and `/UPDATE`
+uninstalls. A Surge XT that an earlier setup program installed stays through updates and
+reinstalls. The app downloads Surge XT only when the user asks (instrument picker, song that
+needs it, settings), from the Surge team's release, pinned by size and SHA-256
+(`crates/downloads`); `downloads::OFFER_AT_START` says which packages it also asks about at
+its start (none). The commands below stay for the installer to use again.
 
 Why NSIS and not MSI: NSIS installs per user without administrator rights, builds without
 the WiX toolset and can install WebView2 when it's missing; MSI mainly helps company-wide
@@ -113,10 +110,10 @@ taktloft-desktop --fetch-instrument ID | --remove-instrument ID | --decline-inst
 | `--kit FILE` | Loads this drum kit (a zip, .sfz or folder) instead of the bundled `Taktloft_Rock_Kit.zip` |
 | `--check-sounds` | Loads the SoundFont and the drum kit without opening a window, prints which files and how long loading took, and quits (exit code 1 if either is not usable) |
 | `--plugin-dir DIR` | The folder where free instruments are downloaded, which is always scanned (default: the user's standard plugin folder, `~/.clap` or `%LOCALAPPDATA%\Programs\Common\CLAP`, which other music programs scan too). An install in Taktloft's old own folder (`plugins` in the app's data folder, before #510) is moved into it without downloading |
-| `--fetch-instrument ID` | Downloads a free instrument (`surge-xt`) into the plugin folder with its progress, checks its size and SHA-256, and quits (exit code 1 on failure, with the reason). Does nothing if that version is installed, and moves an install out of the old own folder instead of downloading it. Exit code 2: installed, but another copy of the plugin is on the computer, which is left as it is (the warning is printed). Deletes the cached plugin list so the next start scans again. The Windows installer runs it |
+| `--fetch-instrument ID` | Downloads a free instrument (`surge-xt`) into the plugin folder with its progress, checks its size and SHA-256, and quits (exit code 1 on failure, with the reason). Does nothing if that version is installed, and moves an install out of the old own folder instead of downloading it. Exit code 2: installed, but another copy of the plugin is on the computer, which is left as it is (the warning is printed). Deletes the cached plugin list so the next start scans again. No installer runs it for now (#583) |
 | `--remove-instrument ID` | Removes a downloaded instrument, and quits |
 | `--list-instruments FILE` | Lists what Taktloft installed (the plugin folders' marker files say so; a plugin the user installed is never listed): two lines per plugin, its id and a description, written to FILE as UTF-16, or `id`, a tab and the description on stdout for `-`. The Windows uninstaller runs it (#518) |
-| `--decline-instrument ID` | Remembers "Don't ask again" for it (the installer's unticked box), and quits |
+| `--decline-instrument ID` | Remembers "Don't ask again" for it (what the installer's unticked box did, until #583), and quits |
 | `--test-inserts PLUGINS` | For load tests: puts this plugin chain (comma-separated, part of each name, `clap:` or `vst3:` first where both exist, e.g. `"ProEQ,clap:DragonflyRoomReverb"`) on every track of the song opened at start. Skipped when the song already has inserts (they are saved like any others, so use a copy of the song) |
 
 Every run prints when the song was opened and when the first page was drawn, counted from

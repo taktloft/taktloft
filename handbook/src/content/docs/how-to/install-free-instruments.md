@@ -16,7 +16,7 @@ made for them, so keep it for guitar and bass parts and use plugins for synth pa
 ## Surge XT: downloaded by Taktloft
 
 *Surge XT* is a free, open-source synthesizer (GPL-3.0) by the Surge Synth Team, with a large
-library of patches. On Windows and Linux, Taktloft downloads it for you: version 1.3.4, the
+library of patches. On Windows and Linux, Taktloft downloads it for you when you ask: version 1.3.4, the
 CLAP plugin and its factory patches and wavetables, from the Surge team's own release on
 GitHub (about 300 MB on Windows and 350 MB on Linux; it takes about 410 MB on disk). Every file
 is checked against the size and checksum Taktloft knows for it before anything is unpacked.
@@ -32,7 +32,7 @@ So your other music programs find it after their next plugin scan.
 **An older Taktloft put it elsewhere?** Versions before this change downloaded Surge XT into
 Taktloft's own folder (`%APPDATA%\de.strassan.taktloft\plugins` on Windows,
 `~/.local/share/de.strassan.taktloft/plugins` on Linux). Taktloft moves that install into the
-standard folder when it starts (or when the installer runs), without downloading it again.
+standard folder when it starts, without downloading it again.
 
 **Taktloft never changes or removes a Surge XT you installed yourself.** If you have another
 Surge XT on the computer (in a standard plugin folder, as CLAP or VST3) and Taktloft installs
@@ -43,15 +43,10 @@ one to keep. The same goes for other plugins Taktloft may download later. A fold
 
 ### When it is offered
 
-- **Windows installer:** the welcome page has a box **Download Surge XT (synthesizer, about
-  300 MB)**, ticked. Leave it ticked and the installer downloads Surge XT at the end of the
-  installation (the details list shows the progress). Untick it and Taktloft won't ask about it
-  again. If the download fails, the installation still finishes, and Taktloft asks at its
-  first start.
-- **First start** (Linux, and Windows when the installer couldn't download it): Taktloft asks
-  once: **Download Surge XT, a free synthesizer (about 350 MB)?** **Download** starts it, with
-  a progress bar and **Cancel**. **Not now** asks again the next time Taktloft starts; **Don't
-  ask again** never asks again.
+Taktloft downloads Surge XT only when you ask for it: the installers don't download it, and
+Taktloft doesn't ask about it when it starts. A Surge XT that an earlier Taktloft installed
+stays where it is.
+
 - **The instrument picker:** in the **Sound** section of a track, **Instrument plugin…** lists
   **Surge XT (not installed)** while it isn't there. Choose it: Taktloft downloads it, shows
   the progress (with **Cancel**), and then the track plays Surge XT.
@@ -111,7 +106,7 @@ Then press **Scan again** in the instrument picker. Taktloft finds plugins in th
 folders; to look elsewhere, list the folders in the environment variable
 `TAKTLOFT_PLUGIN_PATH` (see [Add plugins](/getting-started/play/#add-plugins-effects)). A Surge
 XT you installed yourself counts: Taktloft doesn't offer the download then. If you download it
-anyway (**Download** in the settings, or the installer's box), it installs its own copy next
+anyway (**Download** in the settings), it installs its own copy next
 to yours, as described above.
 
 ## Other free instruments
@@ -146,6 +141,6 @@ What to check:
 
 :::note
 Taktloft doesn't bundle these instruments: their licences, names and sound libraries are the
-makers' to give. Surge XT isn't in the installers either: Taktloft downloads it for you from the
-Surge team's own release.
+makers' to give. Surge XT isn't in the installers either: when you ask, Taktloft downloads it
+from the Surge team's own release.
 :::
