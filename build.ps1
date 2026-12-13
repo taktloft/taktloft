@@ -303,6 +303,7 @@ function Invoke-Target([string]$t) {
         'handbook' {
             Install-NpmDeps 'handbook'
             Invoke-NativeIn 'handbook' 'npm.cmd' @('run', 'build')
+            Write-Note 'To view it locally, run: npm --prefix handbook run preview (do not open handbook/dist/index.html directly)'
         }
         'sounds' {
             $fetchArgs = @('apps/desktop/scripts/fetch-sounds.sh')
