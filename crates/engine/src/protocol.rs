@@ -67,8 +67,8 @@ use model::{Id, InstrumentKind, Score};
 /// The update format's version: 2 added each track's instrument and whether it is shown; 3
 /// the systems of the page view; 4 the master bars and sections in a reset, and the cursor,
 /// selection, problem, title and dirty sections; 6 each track's SoundFont bank or drum kit
-/// (#487).
-pub const VERSION: u32 = 6;
+/// (#487); 7 where each bar's content starts, for the cursor in an empty bar.
+pub const VERSION: u32 = 7;
 
 /// Added to a column index to name the start of the system that begins with that column.
 pub const START: u32 = 0x8000_0000;

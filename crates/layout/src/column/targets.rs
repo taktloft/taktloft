@@ -6,17 +6,35 @@
 use super::*;
 
 impl<'a> Builder<'a, '_> {
+    /// Where a bar's content starts, which is where the cursor of an empty bar sits (#560):
+    /// the x of the bar's first beat if any voice has one; else, for a bar that opens the
+    /// column, where a first beat would go (after the clef, key and time signature); else,
+    /// for a local bar inside the column, after its bar line and time signature.
+    fn bar_content_x(&self, index: usize, bar: &ColumnBar, x: &[f32]) -> f32 {
+        if let Some(slot) = self.slots.iter().find(|s| s.bar == index && s.first_in_bar) {
+            return x[slot.event];
+        }
+        match self.events.binary_search(&(bar.start, EVENT_BAR_LINE)) {
+            Ok(event) if bar.start > self.t0 => {
+                x[event] + local_bar_reach(bar) + GAP + EMPTY_BAR_HALF_WIDTH
+            }
+            _ => x[0],
+        }
+    }
+
     /// Hit-testing and cursor data: bars, beats and notes of the column.
     pub(super) fn targets(&self, x: &[f32]) -> (Vec<BarTarget>, Vec<BeatTarget>, Vec<NoteTarget>) {
         let layout = self.cx.layout;
         let bars = self
             .bars
             .iter()
-            .map(|bar| BarTarget {
+            .enumerate()
+            .map(|(index, bar)| BarTarget {
                 staff: bar.model as u16,
                 bar: bar.id,
                 local: bar.local,
                 full: bar_full(bar),
+                start: self.bar_content_x(index, bar, x),
             })
             .collect();
         let mut beats = Vec::with_capacity(self.slots.len());
