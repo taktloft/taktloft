@@ -20,7 +20,7 @@ import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
 import type { System, TrackInfo } from "./bridge/protocol";
 import { onSetting, settingValue } from "./app/settings";
-import { instrumentType } from "./tracks";
+import { instrumentText, instrumentType } from "./tracks";
 import type { ScoreView } from "./view";
 
 /** Width of the column in CSS px (Desk layout, focus layout). */
@@ -69,20 +69,8 @@ export function stickyTop(top: number, bottom: number, height = LABEL_HEIGHT): n
 }
 
 function iconOf(track: TrackInfo): IconName {
-  return instrumentType(track) === "drums" ? "drum" : track.instrument === 2 ? "music" : "guitar";
-}
-
-function kindOf(track: TrackInfo): string {
   const type = instrumentType(track);
-  const name = {
-    guitar: m.instrumentGuitar(),
-    bass: m.instrumentBass(),
-    drums: m.instrumentDrums(),
-    keys: m.instrumentKeys(),
-    voice: m.instrumentVoice(),
-    other: m.instrumentOther(),
-  }[type];
-  return track.instrument === 0 && track.strings > 0 ? m.instrumentWithStrings({ instrument: name, strings: track.strings }) : name;
+  return type === "drums" ? "drum" : type === "guitar" || type === "bass" ? "guitar" : "music";
 }
 
 interface Cell {
@@ -179,7 +167,7 @@ function TrackHeaders(props: { view: ScoreView; options: TrackHeaderOptions }): 
                 <Show when={!props.options.narrow()}>
                   <span class="track-header-text">
                     <span class="track-header-name">{name(cell.track)}</span>
-                    <span class="track-header-kind">{track(cell.track) ? kindOf(track(cell.track)!) : ""}</span>
+                    <span class="track-header-kind">{track(cell.track) ? instrumentText(track(cell.track)!) : ""}</span>
                   </span>
                 </Show>
               </button>

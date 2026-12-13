@@ -26,15 +26,24 @@ export function panText(pan: number): string {
 
 export type InstrumentType = "guitar" | "bass" | "drums" | "keys" | "voice" | "other";
 
-/** What kind of instrument a track is, from its kind and General MIDI program. */
+/** What kind of instrument a track is, from its kind and General MIDI program. Not from its
+ *  strings: every instrument but the drums has them (#553), a piano too. */
 export function instrumentType(track: TrackInfo): InstrumentType {
   const program = track.program;
   if (track.instrument === 1) return "drums";
   if (program >= 32 && program <= 39) return "bass";
-  if (track.instrument === 0 || (program >= 24 && program <= 31)) return "guitar";
+  if (program >= 24 && program <= 31) return "guitar";
   if (program <= 7 || (program >= 16 && program <= 23)) return "keys";
   if (program >= 52 && program <= 54) return "voice";
   return "other";
+}
+
+/** The kind of instrument in words, with the strings of a guitar or a bass ("Bass, 5 strings"). */
+export function instrumentText(track: TrackInfo): string {
+  const type = instrumentType(track);
+  const name = typeLabel(type);
+  const stringed = (type === "guitar" || type === "bass") && track.instrument === 0 && track.strings > 0;
+  return stringed ? m.instrumentWithStrings({ instrument: name, strings: track.strings }) : name;
 }
 
 function typeLabel(type: InstrumentType): string {
@@ -235,11 +244,7 @@ export function TrackList(props: TrackListProps) {
                   <Icon type={type()} />
                   <span class="track-text">
                     <span class="track-name">{track.name || m.trackUnnamed({ number: index() + 1 })}</span>
-                    <span class="track-type">
-                      {track.instrument === 0 && track.strings > 0
-                        ? m.instrumentWithStrings({ instrument: typeLabel(type()), strings: track.strings })
-                        : typeLabel(type())}
-                    </span>
+                    <span class="track-type">{instrumentText(track)}</span>
                   </span>
                 </div>
               </li>

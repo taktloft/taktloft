@@ -25,7 +25,8 @@ While the song plays you can scroll freely; see [Scroll while it plays](/getting
 ## Track names
 
 A column at the left edge of the score names the track of every staff: its instrument icon,
-its name and its kind (for example "Guitar, 6 strings"), with a stripe in the track's colour.
+its name and its kind (for example "Guitar, 6 strings", or "Keys" for a piano: strings are
+named only for guitars and basses), with a stripe in the track's colour.
 A thin line in the same colour runs across the score where a track begins, so the notation
 and tab staves of one track are easy to tell from the next.
 
