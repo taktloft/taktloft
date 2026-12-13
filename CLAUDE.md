@@ -59,8 +59,10 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   (`tools/sizecheck`) and a hook warns after each edit (#404). Split a file, don't raise a cap.
 - Screenshots and measurements of corpus songs stay on this machine: never commit or share
   them (`ui/scripts/screenshots.mjs` only takes the demo song).
-- Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
-  Strasser`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2.
+- Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: <year> <person>`,
+  `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2. `<person>` is the person operating
+  the agent, named as for commits (see "Who the person is" under "Git"), not a name taken from
+  this file or from other files' headers.
 
 ## Git: branches and pull requests, never `main`
 
@@ -86,10 +88,11 @@ so GitHub can't tell your pushes from the owner's.
   (`CONTRIBUTING.md`, "Sign your commits (DCO)"). **The commit's author and the sign-off carry
   the name of the person operating the agent** (owner, 2026-12-11), never the agent's: the DCO
   is that person's certification. The agent stays visible in the `Co-Authored-By` trailer.
-  - **Who the person is:** take name and email from their own git history or their GitHub
-    account (`gh api user`: `<id>+<login>@users.noreply.github.com` is their no-reply address
-    if they have no other public one); never use a private address. If you don't know who
-    that is, ask.
+  - **Who the person is:** the GitHub user the session's API token belongs to (`gh api user`).
+    Name: its `name` (their natural name) if set, otherwise its `login`. Email: its public
+    `email` if set, otherwise `<id>+<login>@users.noreply.github.com`; never use a private
+    address. This also names them in the copyright line of new files. If `gh api user` gives
+    no answer, ask.
   - **On the person's own machine** (their git identity is theirs): plain `git commit -s`.
   - **In a cloud session** (git identity `Claude <noreply@anthropic.com>`, commits signed with
     the session's key): leave the committer as it is, because the signature is only
