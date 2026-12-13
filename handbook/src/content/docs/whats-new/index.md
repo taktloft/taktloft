@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **The cursor of an empty bar is where its first note will appear:** in an empty first bar it
+  used to sit over the clef and the "TAB" letters at the far left of the track, and the note jumped
+  to the right of the time signature once you typed it. Now the cursor and the ghost rest
+  start right after the clef, key and time signature, also for a bar with its own meter in the
+  middle of a system ([Enter tab](/how-to/enter-tab/)).
+
 - **The logo brings back the start page:** click the logo at the top left of the window to see
   the start page again, even with songs open. They stay open in their tabs; click a tab, or open
   or start a song, to go back.

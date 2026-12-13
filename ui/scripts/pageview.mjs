@@ -201,6 +201,36 @@ if (play) {
   console.log("skip playback (no player in this server)");
 }
 
+// #560: the cursor of an empty bar is where its first note appears, also in the bar that opens a
+// system. The first system's bar has the clef and time signature in front of it. The first note
+// goes a little right of the cursor when it needs room on its left (the lowest string's note
+// has ledger lines: 0.3 staff spaces), as the empty bar can't know it; it never goes left.
+await page.locator("#new-song").click();
+await page.waitForFunction(() => window.taktloft.view.isPage && window.taktloft.view.systems.length > 1 && window.taktloft.view.columns.get(0), null, { timeout: 15000 });
+await settle();
+await page.evaluate(() => document.getElementById("score").focus());
+for (const k of [0, 1]) {
+  const column = await view((k) => window.taktloft.view.systems[k].first, k);
+  await view((k) => window.taktloft.view.scrollTo(0, k * window.taktloft.view.pitch), k);
+  await settle();
+  await view((column) => {
+    const v = window.taktloft.view;
+    v.setCursor(v.endSlot(v.columns.get(column), 0, 0, 0));
+  }, column);
+  await settle();
+  const empty = await view((column) => {
+    const v = window.taktloft.view;
+    const c = v.columns.get(column);
+    return { x: v.cursorX(c, v.cursor), start: c.bars[0].start, beat: v.cursor.beat, column: v.cursor.column };
+  }, column);
+  const header = k === 0 ? 4 : 1;
+  check(empty.beat === null && empty.column === column && empty.x === empty.start && empty.x > header, `an empty bar at the start of system ${k} has its cursor after what stands in front of it (${empty.x.toFixed(2)})`);
+  await page.keyboard.press("Digit0");
+  await settle();
+  const note = await view(() => window.taktloft.view.cursorBeat()?.beat.x ?? null);
+  check(note !== null && note >= empty.x - 0.01 && note - empty.x < 0.4, `the first note of system ${k} appears where the cursor was (${note?.toFixed(2)} for ${empty.x.toFixed(2)})`);
+}
+
 await browser.close();
 process.exit(failed ? 1 : 0);
 

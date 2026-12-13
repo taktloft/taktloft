@@ -411,6 +411,21 @@ const typedOn = () =>
     const notes = found ? Array.from({ length: found.beat.noteCount }, (_, k) => found.column.notes[found.beat.firstNote + k]) : [];
     return { string: v.cursor?.string ?? null, notes: notes.map((n) => [n.string, n.fret]) };
   });
+// #560: the cursor of the empty first bar is right of the clef and time signature, where the
+// first note appears once it is typed.
+const emptyCursor = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    const column = v.columns.get(0);
+    return { x: v.cursorX(column, v.cursor), beat: v.cursor.beat, start: column.bars[0].start };
+  });
+const emptyAt = await emptyCursor();
+results.push({ name: "new song: the cursor of the empty first bar is after the clef and time signature", ok: emptyAt.beat === null && emptyAt.x === emptyAt.start && emptyAt.x > 4, now: emptyAt });
+await page.evaluate(() => document.getElementById("score").focus());
+await press("0", "Digit0", 0, 48);
+const firstNoteX = await page.evaluate(() => window.taktloft.view.cursorBeat()?.beat.x ?? null);
+results.push({ name: "new song: the first note appears where the cursor of the empty first bar was", ok: firstNoteX !== null && Math.abs(firstNoteX - emptyAt.x) < 0.01, now: { emptyAt, firstNoteX } });
+await press("z", "KeyZ", CTRL, 90);
 await clickString(0, 0);
 results.push({ name: "new song: a click on the lowest string of an empty bar is on that string", ok: (await typedOn()).string === 0, now: await typedOn() });
 await press("0", "Digit0", 0, 48);
