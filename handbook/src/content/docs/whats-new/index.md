@@ -33,6 +33,11 @@ description: Changes in each version of Taktloft.
   mixer and focus it, or hide it if it has the focus", and the interface size and the count-in have
   a short description in the settings ([Search](/getting-started/search/)).
 
+- **A short name in the Add track dialog.** Next to the name, the dialog has a *Short name*. It
+  starts with the usual abbreviation of the instrument (*Vln.*, *Vc.*, *Tpt.*, *E.Gtr.*, *Pno.*)
+  instead of the first four letters of its name, and follows the instrument you choose until you
+  type your own. *Change instrument…* shows it too ([Add a track](/how-to/add-a-track/)).
+
 - **Strings and tab for every instrument:** as in Guitar Pro, a new piano, violin, trumpet or
   synthesizer track has strings and shows tab, so its notes can be typed as frets. Most
   instruments get six strings in guitar tuning, the low ones four in bass tuning, string

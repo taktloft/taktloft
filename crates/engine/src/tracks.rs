@@ -44,10 +44,13 @@ pub fn instrument_entry(id: &str) -> Result<model::instruments::Entry, Error> {
 
 /// A new track of the catalogue entry `instrument` (an id, see [`instrument_entry`]) that
 /// starts on the SoundFont's bank (or drum kit) `bank` (0 if `None`). `index` (the number of
-/// tracks so far) picks its colour; the engine knows no names: the UI words the track.
+/// tracks so far) picks its colour; the engine knows no names: the UI words the track and its
+/// abbreviation `short_name` (#573). Without one (a script that sends none) the short name is
+/// the first four characters of the name.
 pub fn new_track(
     instrument: &str,
     name: String,
+    short_name: Option<String>,
     index: usize,
     bank: Option<u8>,
 ) -> Result<NewTrack, Error> {
@@ -66,7 +69,7 @@ pub fn new_track(
         })
         .collect();
     Ok(NewTrack {
-        short_name: name.chars().take(4).collect(),
+        short_name: short_name.unwrap_or_else(|| name.chars().take(4).collect()),
         name,
         color: COLORS[index % COLORS.len()],
         instrument: model::Instrument {

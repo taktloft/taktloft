@@ -120,6 +120,8 @@ check((await page.locator("#add-track-add").textContent()) === "Change", "its bu
 const own = await page.locator('.add-track-instruments [aria-selected="true"]').textContent();
 check(own !== null && own.length > 0, "an instrument of the track's own family is selected", own);
 check((await page.locator("#add-track-name").inputValue()) === guitar.name, "the name field has the track's name", await page.locator("#add-track-name").inputValue());
+const shortBefore = (await inspect(0)).shortName;
+check((await page.locator("#add-track-short-name").inputValue()) === shortBefore, "the short name field has the track's short name", shortBefore);
 await page.keyboard.press("Escape");
 await dialog.waitFor({ state: "detached", timeout: 5000 });
 check(JSON.stringify(await tracks()) === JSON.stringify(start), "closing it changes nothing");
@@ -138,6 +140,7 @@ let inspected = await inspect(0);
 check(inspected.staves[0].tuning.join() === "40,45,50,55,59,64" && inspected.staves[1].tuning.join() === "28,33,38,43", "guitar strings above, bass strings below", inspected.staves);
 check(inspected.notation.tab, "tab is shown", inspected.notation);
 check(inspected.name === guitar.name, "a name of its own stays", inspected.name);
+check(inspected.shortName === shortBefore, "and so does a short name of its own", inspected.shortName);
 let sound = await engine(0);
 check(sound.choice === "soundfont" && sound.plays === "soundfont" && sound.inserts.length === 0, "it plays the SoundFont, and the guitar's amp is gone", sound);
 
@@ -178,10 +181,12 @@ check(sound.inserts.length === 1 || sound.inserts.length === 2, "and has an amp"
 await open();
 await find("violins pizz", "Pizzicato stringsViolins Pizzicato");
 await page.locator("#add-track-name").fill("Plucked");
+await page.locator("#add-track-short-name").fill("Plk.");
 await finish();
 now = await tracks();
 check(now[0].program === 45 && now[0].bank === 20 && now[0].staves === 1 && now[0].name === "Plucked", "the track is Pizzicato strings, bank 20, named Plucked", now[0]);
 inspected = await inspect(0);
+check(inspected.shortName === "Plk.", "a short name typed in the dialog is the track's", inspected.shortName);
 check(inspected.staves[0].tuning.join() === "40,45,50,55,59,64", "on guitar strings, not the bass's (#553)", inspected.staves[0].tuning);
 check((await noteCount(0)) === notes, "its notes are still all there", await noteCount(0));
 sound = await engine(0);

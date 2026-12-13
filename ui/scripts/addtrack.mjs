@@ -115,6 +115,7 @@ check(await dialog.evaluate((d) => d.open && d.matches(":modal")), "Ctrl+K, Add 
 check(await page.evaluate(() => document.activeElement?.id === "add-track-search"), "the search field has the focus");
 check((await page.locator("#add-track-name").inputValue()) === "Clean guitar", "the name is prefilled with the instrument's: an electric guitar to start with");
 check((await page.locator("#add-track-amp").inputValue()) === "clean", "the amp picker starts on the instrument's preset");
+check((await page.locator("#add-track-short-name").inputValue()) === "E.Gtr.", "the short name is the instrument's abbreviation, not the name's first letters (#573)");
 
 // Typing here is not the score's keys: a space doesn't play, and nothing else happens.
 await page.keyboard.type("x z 1 p");
@@ -150,8 +151,11 @@ await page.keyboard.press("Escape");
 await openFromPanel();
 await find("violin", "ViolinStrings");
 check((await page.locator("#add-track-name").inputValue()) === "Violin", "the name follows the instrument");
+check((await page.locator("#add-track-short-name").inputValue()) === "Vln.", "the short name follows it too");
 check((await page.locator("#add-track-amp").count()) === 0, "a violin has no amp picker");
 const violin = await finish("Violin");
+const shortNameOf = async (track) => (await page.evaluate(async (t) => (await window.taktloft.editorApi.inspectTrackBar(t, 0))?.track?.shortName, track));
+check((await shortNameOf(violin)) === "Vln.", "the new track has the short name Vln.", await shortNameOf(violin));
 // The Edit panel's track follows the cursor, which the dialog put on the new track; the store
 // catches up when typing pauses.
 check((await poll(async () => (await selected()) === violin, { timeout: 5000 })) !== null, "the new track is selected");
@@ -180,8 +184,10 @@ const ampOptions = await page.locator("#add-track-amp option").allTextContents()
 check(ampOptions.join() === "Clean,Crunch,High gain,Bass,No amp", "the amp picker offers the four presets and No amp", ampOptions);
 await page.locator("#add-track-amp").selectOption("high-gain");
 await page.locator("#add-track-name").fill("Lead");
+await page.locator("#add-track-short-name").fill("Ld.");
 const lead = await finish("Lead");
 const leadSound = await engine(lead);
+check((await shortNameOf(lead)) === "Ld.", "a short name typed in the dialog is the track's", await shortNameOf(lead));
 check(leadSound.choice === "guitar" && leadSound.plays === "guitar" && leadSound.bank === 0, "it plays Taktloft's DI guitar", leadSound);
 check(leadSound.inserts.join() === "high-gain", "its first insert is the amp on High gain", leadSound.inserts);
 const leadUi = await soundSection("Lead");
