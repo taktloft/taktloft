@@ -28,9 +28,13 @@ description: Changes in each version of Taktloft.
   the start page again, even with songs open. They stay open in their tabs; click a tab, or open
   or start a song, to go back.
 
+- A track keeps its volume, pan, mute, solo, sound, amp and plugins when you move it, add a track above it or remove one above it, and undo gives them back. The music stops when the order of the tracks changes.
+
 - **Mixer:** a click on a track's name at the foot of its strip puts the cursor on that track and
   shows its Track tab in the Edit panel. The strips stay in line however many effects a track
   has, and every track's name stays in view in a short panel.
+
+- The track overview has a **+ Add track** button, and a right-click on a track's name opens a menu: add a track below or above it, move it up or down, change its instrument or remove it. The search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds the same actions, and a bar in the overview shows its number when you rest the pointer on it.
 
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"

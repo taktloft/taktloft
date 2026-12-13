@@ -87,6 +87,14 @@ export interface ChangeTarget {
   shortName: string;
 }
 
+/** Where the new track goes (#575): above or below the track `id`, which is track `index` now.
+ *  Without it the track is added at the end. */
+export interface AddPlace {
+  id: string;
+  index: number;
+  place: "above" | "below";
+}
+
 /** The catalogue entry a track has now: its program, or the drum kit. */
 function entryOf(list: InstrumentEntry[], track: { instrument: number; program: number }): InstrumentEntry | undefined {
   return list.find((e) => (track.instrument === 1 ? isDrums(e) : !isDrums(e) && e.program === track.program));
@@ -95,7 +103,7 @@ function entryOf(list: InstrumentEntry[], track: { instrument: number; program: 
 /** The sound a track of `entry` plays when nothing else is asked for. */
 const defaultKind = (entry: InstrumentEntry): SoundKind => (isDrums(entry) ? "kit" : entry.di ? "guitar" : "soundfont");
 
-function AddTrackDialog(props: { app: AppStore; close: () => void; change?: ChangeTarget }) {
+function AddTrackDialog(props: { app: AppStore; close: () => void; change?: ChangeTarget; place?: AddPlace }) {
   const app = props.app;
   const change = props.change;
   const old = () => (change ? app.state.song.tracks[change.index] : undefined);
@@ -264,14 +272,17 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     if (!item || busy()) return;
     setBusy(true);
     const chosen = bank();
-    const before = app.state.song.tracks.length;
+    const count = app.state.song.tracks.length;
+    const placed = props.place;
     const addTrack: NonNullable<Changes["addTrack"]> = { instrument: item.entry.id as InstrumentId, name: name().trim() };
     if (shortName().trim() !== "") addTrack.shortName = shortName().trim();
     if (chosen !== null) addTrack.bank = chosen;
+    if (placed) addTrack[placed.place === "above" ? "before" : "after"] = placed.id;
     if (!(await edit({ addTrack }))) return;
-    // The new track is the last one. The cursor goes onto it, and the track the Edit panel
-    // shows follows the cursor; a track that isn't shown can't hold it, so it is selected alone.
-    const index = before;
+    // The new track is the last one, or where `place` put it. The cursor goes onto it, and the
+    // track the Edit panel shows follows the cursor; a track that isn't shown can't hold it, so
+    // it is selected alone.
+    const index = placed ? placed.index + (placed.place === "above" ? 0 : 1) : count;
     const bar = editorApi().cursorAt()?.bar ?? 0;
     if (!editorApi().goTo(index, bar)) app.actions.selectTrack(index);
     try {
@@ -543,7 +554,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
 
 let host: HTMLElement | null = null;
 
-function open(app: AppStore, change?: ChangeTarget): void {
+function open(app: AppStore, change?: ChangeTarget, place?: AddPlace): void {
   if (host) return;
   const mount = document.createElement("div");
   mount.id = "add-track-host";
@@ -554,6 +565,7 @@ function open(app: AppStore, change?: ChangeTarget): void {
       <AddTrackDialog
         app={app}
         change={change}
+        place={place}
         close={() => {
           if (host !== mount) return;
           host = null;
@@ -566,9 +578,10 @@ function open(app: AppStore, change?: ChangeTarget): void {
   );
 }
 
-/** Opens the Add Track dialog (the Edit panel's button and the search use it). */
-export function openAddTrack(app: AppStore): void {
-  open(app);
+/** Opens the Add Track dialog (the Edit panel's button, the track overview and the search use
+ *  it); with `place`, the track is added above or below another one (#575). */
+export function openAddTrack(app: AppStore, place?: AddPlace): void {
+  open(app, undefined, place);
 }
 
 /** Opens the dialog on the track at the cursor, to give it another instrument (#523). */

@@ -863,6 +863,40 @@ impl Inserts {
         self.host.send(Request::CloseEditor { id });
     }
 
+    /// The tracks changed places (a track was added above, moved or removed, #579): track `i`
+    /// of the song is track `map[i]` now, or gone (`None`; its inserts and instrument plugin
+    /// shut down). The master stays. Everything must be parked, as after
+    /// [`crate::Player::release_engine`].
+    pub(crate) fn remap_tracks(&mut self, map: &[Option<usize>]) {
+        let target = |track: usize| {
+            if track == MASTER {
+                Some(MASTER)
+            } else {
+                map.get(track).copied().flatten()
+            }
+        };
+        for (track, chain) in std::mem::take(&mut self.chains) {
+            match target(track) {
+                Some(to) => {
+                    self.chains.insert(to, chain);
+                }
+                None => {
+                    for entry in chain {
+                        self.release(entry.id, entry.parked);
+                    }
+                }
+            }
+        }
+        for (track, entry) in std::mem::take(&mut self.instruments) {
+            match target(track) {
+                Some(to) => {
+                    self.instruments.insert(to, entry);
+                }
+                None => self.host.unload(entry.id, entry.parked),
+            }
+        }
+    }
+
     /// Every insert whose plugin can't stay: those on tracks `0..tracks` (and the master) stay.
     pub(crate) fn drop_beyond(&mut self, tracks: usize) {
         let gone: Vec<u64> = self

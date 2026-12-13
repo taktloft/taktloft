@@ -7,7 +7,9 @@
 // as under the track names beside the score): mute, solo, a volume slider, a pan knob and an eye that shows or hides the track in the score. The column
 // of these heads (left of the grid) is as wide as the user drags it (#529). A click on a bar puts
 // the cursor there, on that track (the score scrolls to it); dragging, or a Shift+click, selects
-// bars across tracks: the same selection the score uses.
+// bars across tracks: the same selection the score uses. A bar says its number when the pointer
+// rests on it. The button in the corner above the heads adds a track, and a right-click on a
+// track's name opens a menu of what can be done to the track (#575).
 //
 // Drawn as in the Studio mockup (docs/design/ui-redesign): the grid fills the panel's width
 // (every bar CELL wide, so a long song scrolls and a short one leaves room), each bar a rounded tile in the track's own colour, empty
@@ -24,9 +26,12 @@ import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { Icon as Glyph } from "../icon";
 import { Icon, instrumentType } from "../tracks";
+import { openAddTrack } from "../widgets/edit/addtrack";
+import { runTrackAction, type TrackAction } from "../widgets/edit/trackactions";
 import { TrackMix } from "../widgets/trackmix";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
+import { TrackMenu } from "./trackmenu";
 
 /** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
 const CELL = 20;
@@ -47,6 +52,8 @@ function toggleShown(app: AppStore, track: number): void {
 
 function TrackHead(props: { app: AppStore; track: number; color: [number, number, number] }) {
   const app = props.app;
+  /** Where the context menu of the track's name is open (px of the window), if it is. */
+  const [menuAt, setMenuAt] = createSignal<{ x: number; y: number; doc: Document } | null>(null);
   const info = () => app.state.song.tracks[props.track];
   const name = () => info()?.name || m.trackUnnamed({ number: props.track + 1 });
   const shown = () => info()?.shown ?? true;
@@ -74,6 +81,18 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         type="button"
         class="ov-name"
         title={`${name()}: ${m.overviewSelectTrack()}`}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          // From the keyboard (the menu key, Shift+F10) the event has no pointer: the menu opens
+          // under the name.
+          const keyboard = !event.clientX && !event.clientY;
+          setMenuAt({
+            x: keyboard ? box.left : event.clientX,
+            y: keyboard ? box.bottom : event.clientY,
+            doc: event.currentTarget.ownerDocument,
+          });
+        }}
         onClick={() => {
           // As a click on a track name beside the score: the cursor goes to the track and the
           // Edit panel shows its Track tab (#526).
@@ -87,6 +106,23 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         <span>{name()}</span>
       </button>
       <TrackMix app={app} track={props.track} />
+      <Show when={menuAt()} keyed>
+        {(at) => (
+          <TrackMenu
+            doc={at.doc}
+            at={at}
+            track={props.track}
+            count={app.state.song.tracks.length}
+            name={name()}
+            onClose={() => setMenuAt(null)}
+            onPick={(action: TrackAction) => {
+              setMenuAt(null);
+              // The actions work on the track at the cursor: put it there first.
+              void goToTrack(app, props.track).then(() => runTrackAction(app, action));
+            }}
+          />
+        )}
+      </Show>
     </div>
   );
 }
@@ -305,6 +341,9 @@ function OverviewPanel(props: PanelProps) {
           >
             <div class="ov-row ov-sections">
               <div class="ov-head ov-corner">
+                <button type="button" class="ov-add-track" title={m.overviewAddTrackTooltip()} onClick={() => openAddTrack(app)}>
+                  {m.overviewAddTrack()}
+                </button>
                 <HeadResizer app={app} />
               </div>
               <div class="ov-cells" aria-label={m.overviewSections()}>
@@ -352,6 +391,7 @@ function OverviewPanel(props: PanelProps) {
                       {(on, bar) => (
                         <span
                           class="ov-cell"
+                          title={m.overviewBarTooltip({ n: bar + 1 })}
                           classList={{
                             filled: on() === "1",
                             "section-start": overview().sections.some((s) => s.firstBar === bar),
