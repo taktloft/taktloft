@@ -263,6 +263,32 @@ await load();
 await waitSong();
 check("a file given at start opens without the start page", (await tabNames()).join() === "drum-tabs.gp", await tabNames());
 
+// ---- The logo brings the start page back over the open songs (#556) ---------------------------------
+await page.locator("#app-mark").click();
+await waitLanding();
+check("the logo shows the start page with a song open", (await landingShown()) && (await tabCount()) === 1);
+check("the song stays open in its tab", (await tabNames()).join() === "drum-tabs.gp", await tabNames());
+check("no tab is in front meanwhile", await page.evaluate(() => !document.querySelector('#song-tabs [role=tab][aria-selected="true"]')));
+check("the logo has a label", (await page.locator("#app-mark").getAttribute("aria-label")) === "Show the start page");
+await page.waitForFunction(() => document.activeElement?.id === "landing-new", null, { timeout: 3000 }).catch(() => undefined);
+check("the focus is on New song", (await focused()) === "landing-new", await focused());
+await page.keyboard.press("5");
+await page.keyboard.press("Delete");
+check("editing keys do nothing meanwhile", (await landingShown()) && (await tabCount()) === 1);
+await page.locator("#song-tabs [role=tab]").first().click();
+await waitSong();
+check("a click on the tab goes back to the song", !(await landingShown()) && (await tabNames()).join() === "drum-tabs.gp");
+await page.locator("#app-mark").click();
+await waitLanding();
+await page.locator("#landing-new").click();
+await waitSong(2);
+check("New song from the start page opens a second tab", (await tabCount()) === 2 && !(await landingShown()), await tabNames());
+await page.locator("#app-mark").click();
+await waitLanding();
+await page.locator("#landing-demo").click();
+await waitSong(3);
+check("Demo song from the start page opens it too", !(await landingShown()) && (await tabNames()).includes("Demo"), await tabNames());
+
 await browser.close();
 await kill();
 if (existsSync(work)) rmSync(work, { recursive: true, force: true });

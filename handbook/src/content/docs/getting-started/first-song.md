@@ -9,7 +9,7 @@ sidebar:
 
 ## The start page
 
-When Taktloft starts, and whenever you have closed the last song, it shows its start page:
+When Taktloft starts, whenever you have closed the last song, and whenever you click the logo, it shows its start page:
 
 - **New song** (<kbd>Ctrl</kbd>+<kbd>N</kbd>) starts an empty song with one guitar track
   ([work on several songs](/how-to/several-songs/#start-a-new-song)).
@@ -25,6 +25,9 @@ When Taktloft starts, and whenever you have closed the last song, it shows its s
 Everything works with the keyboard: <kbd>Tab</kbd> and the arrow keys move between the buttons,
 <kbd>Enter</kbd> chooses, and <kbd>Delete</kbd> takes the recent song that has the focus out of
 the list.
+
+You can also call the start page up while songs are open: click the logo at the top left of the
+window. Your songs stay open in their tabs; click a tab, or open or start a song, to go back.
 
 ## Open a song
 

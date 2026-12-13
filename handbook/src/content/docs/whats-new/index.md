@@ -14,6 +14,10 @@ description: Changes in each version of Taktloft.
   start right after the clef, key and time signature, also for a bar with its own meter in the
   middle of a system ([Enter tab](/how-to/enter-tab/)).
 
+- **The logo brings back the start page:** click the logo at the top left of the window to see
+  the start page again, even with songs open. They stay open in their tabs; click a tab, or open
+  or start a song, to go back.
+
 - **Mixer:** a click on a track's name at the foot of its strip puts the cursor on that track and
   shows its Track tab in the Edit panel. The strips stay in line however many effects a track
   has, and every track's name stays in view in a short panel.
