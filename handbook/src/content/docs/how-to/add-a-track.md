@@ -2,7 +2,7 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Add a track
-description: Add a track of any General MIDI instrument or drum kit, with the SoundFont's variation and, for guitars and basses, the amp; or give a track that exists another instrument and keep its notes.
+description: Add a track of any General MIDI instrument or drum kit, with strings and tab to enter its notes, the SoundFont's variation and, for guitars and basses, the amp; or give a track that exists another instrument and keep its notes.
 ---
 
 A new track starts from an instrument. Taktloft knows all 128 General MIDI instruments and the
@@ -49,6 +49,28 @@ Under the lists:
 **Add** (or <kbd>Enter</kbd>) adds the track at the end of the song, puts the cursor on it and
 shows it in the Edit panel. **Cancel** or <kbd>Esc</kbd> closes the dialog and changes nothing.
 
+## Strings and tab for every instrument
+
+Notes are entered as frets on tab ([Enter tab](/how-to/enter-tab/)), so every instrument but
+the drums gets strings and shows tab, with standard notation above it, as in Guitar Pro. A
+piano, a trumpet or a synthesizer is written like a guitar:
+
+- **Six strings in guitar tuning** (E A D G B E) for most instruments.
+- **Four strings in bass tuning** (E A D G, an octave lower) for the low ones: timpani,
+  trombone, tuba, baritone saxophone and bassoon.
+- **Their own strings** for string instruments: violin and fiddle G D A E, viola C G D A, cello
+  C G D A (an octave below the viola), contrabass like a bass, and the banjo in open G with its
+  short fifth string.
+- **A piano's grand staff** (and an organ's or a harp's) has two tab staves: the right hand on
+  guitar strings, the left hand on bass strings.
+
+The strings only help to enter notes: the sound is still the instrument's, and only electric
+guitars and basses play the Taktloft DI. The tuning can be changed in the
+[Track tab](/getting-started/inspector/#the-track-tab), and its **Notation** can hide the tab or
+the standard notation. Drums have no strings: they are written in the
+[drum grid](/how-to/enter-drums/). Entering notes on a staff without tab, by their pitch, isn't
+possible yet.
+
 ## With the keyboard
 
 Everything works without the mouse. The search field has the focus at first: <kbd>↑</kbd> and
@@ -76,23 +98,23 @@ the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel
 <kbd>Esc</kbd> changes nothing.
 
 - **The notes stay.** They keep their pitch.
-  - Becoming a guitar or a bass, each note gets a string and a fret, chords on different strings
-    and close together. A note the strings can't reach (a guitar's high notes on a bass, a
-    bass's low notes on a guitar) moves by whole octaves into the instrument's range. A note
-    that finds no free string, such as one of ten notes of a piano chord on a four-string
-    bass, is left out. Taktloft tells you how many notes were left out, or else how many were
-    moved.
-  - Becoming a piano, a violin or any other instrument without strings, string and fret become
-    the sounding pitch, and the tab goes.
-  - A guitar that becomes another guitar keeps its tuning, its capo and every fret as they
-    are. A guitar and a bass have different strings, so the instrument you change to brings
-    its own: six strings in standard tuning for a guitar, four for a bass.
+  - Every instrument but the drums has strings ([Strings and tab for every
+    instrument](#strings-and-tab-for-every-instrument)), so each note gets a string and a fret,
+    chords on different strings and close together. A note the strings can't reach (a guitar's
+    high notes on a bass, a bass's low notes on a violin) moves by whole octaves into the
+    instrument's range. A note that finds no free string, such as one of ten notes of a piano
+    chord on a four-string bass, is left out. Taktloft tells you how many notes were left out,
+    or else how many were moved.
+  - A track keeps its tuning, its capo and every fret where the new instrument has the same
+    strings as the old one: a guitar in drop D that becomes another guitar or a piano stays in
+    drop D. Otherwise the instrument you change to brings its own strings: a bass that becomes a
+    violin gets a violin's.
+  - A track that showed no tab (a piano from a file, say) shows it now.
 - **Staves and clefs follow the instrument**, as for a new track of it: a piano has a grand
   staff, a violin one staff, a cello or a trombone a bass clef. Going from a grand staff to
   one staff moves the second staff's notes onto the first, as **Single staff** in the
   [Notation section](/getting-started/inspector/#the-track-tab) does; if a bar has no voice
-  left for them, a track without strings keeps both staves, and a track that becomes a guitar
-  or a bass says which bar and changes nothing.
+  left for them, Taktloft says which bar and changes nothing.
 - **The sound follows too.** A variation or kit chosen in the dialog makes the track play the
   SoundFont. Otherwise it plays the new instrument's own sound: Taktloft DI for an electric
   guitar or bass, the Taktloft Rock Kit for drums, the SoundFont for everything else. A track

@@ -15,7 +15,7 @@ impl<'a> Builder<'a, '_> {
             .iter()
             .find(|b| b.model == model)
             .map_or(model::Clef::Treble, |b| b.bar.clef);
-        let fretted = layout.model_staves[model].kind == InstrumentKind::Fretted;
+        let octave_up = layout.model_staves[model].octave_up;
         if header.show_clef {
             match staff.kind {
                 StaffKind::Tab => {
@@ -37,7 +37,7 @@ impl<'a> Builder<'a, '_> {
                     color::INK,
                 ),
                 StaffKind::Standard => {
-                    let info = clef_info(clef, fretted);
+                    let info = clef_info(clef, octave_up);
                     self.display.glyph(
                         info.glyph,
                         header.clef_x,
@@ -51,7 +51,7 @@ impl<'a> Builder<'a, '_> {
         if let Some(key) = header.key
             && staff.kind == StaffKind::Standard
         {
-            let offset = clef_info(clef, fretted).key_offset;
+            let offset = clef_info(clef, octave_up).key_offset;
             let (glyph, positions) = key_signature_positions(key);
             for (k, position) in positions.iter().enumerate() {
                 self.display.glyph(

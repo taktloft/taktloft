@@ -16,7 +16,7 @@ import { m } from "../i18n";
 import { Fader } from "../widgets/fader";
 import { Knob } from "../widgets/knob";
 import { createMixEditor } from "../widgets/mixeditor";
-import { instrumentType, dbText, panText, TrackList } from "../tracks";
+import { instrumentText, dbText, panText, TrackList } from "../tracks";
 import { registerSection } from "../shell/registry";
 import { registerSoundSection } from "../widgets/sound";
 
@@ -26,17 +26,7 @@ const hasTrack = (app: AppStore) => app.state.song.tracks[current(app)] !== unde
 
 function typeName(app: AppStore): string {
   const info = app.state.song.tracks[current(app)];
-  if (!info) return "";
-  const type = instrumentType(info);
-  const name = {
-    guitar: m.instrumentGuitar(),
-    bass: m.instrumentBass(),
-    drums: m.instrumentDrums(),
-    keys: m.instrumentKeys(),
-    voice: m.instrumentVoice(),
-    other: m.instrumentOther(),
-  }[type];
-  return info.instrument === 0 && info.strings > 0 ? m.instrumentWithStrings({ instrument: name, strings: info.strings }) : name;
+  return info ? instrumentText(info) : "";
 }
 
 function SongInfo(props: { app: AppStore }) {

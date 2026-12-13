@@ -192,3 +192,33 @@ fn unbeamed_tuplets_get_a_bracket() {
         .count();
     assert_eq!(pieces, 4);
 }
+
+/// #553: every instrument has strings, but only guitars and basses are written an octave above
+/// their sound: a piano with tab has a plain treble clef.
+#[test]
+fn only_guitars_and_basses_are_written_an_octave_up() {
+    let mut ids = IdGen::default();
+    let master_bars = vec![master_bar(&mut ids, ts(4, 4))];
+    let notes = bar(vec![beat(&mut ids, NoteValue::Whole, &[fretted(5, 0)])]);
+    let mut score = Score {
+        master_bars,
+        tracks: vec![track(&mut ids, InstrumentKind::Fretted, vec![notes])],
+        ..Score::default()
+    };
+    let guitar = all_columns(&score);
+    let column = guitar.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::GClef8vb), 1);
+    assert_eq!(glyph_count(column, Smufl::GClef), 0);
+
+    score.tracks[0].instrument.midi_program = 0;
+    score.tracks[0].instrument.gp_type = "piano".into();
+    let piano = all_columns(&score);
+    let column = piano.column(0).unwrap();
+    assert_eq!(glyph_count(column, Smufl::GClef8vb), 0);
+    assert_eq!(glyph_count(column, Smufl::GClef), 1);
+
+    // Guitar Pro's type says guitar even on another program.
+    score.tracks[0].instrument.gp_type = "electricGuitar".into();
+    let typed = all_columns(&score);
+    assert_eq!(glyph_count(typed.column(0).unwrap(), Smufl::GClef8vb), 1);
+}

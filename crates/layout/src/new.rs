@@ -69,6 +69,7 @@ impl Layout {
                     standard: None,
                     tab: None,
                     has_regions: !staff.regions.is_empty(),
+                    octave_up: track.instrument.written_octave_up(),
                 };
                 let fretted = kind == InstrumentKind::Fretted && !staff.tuning.is_empty();
                 // The track's choice of notation (issue #141); only fretted staves have tab.
@@ -97,7 +98,7 @@ impl Layout {
                             all_bars(staff),
                             &staff.tuning,
                             staff.capo_fret,
-                            fretted,
+                            entry.octave_up,
                         )
                     };
                     let above = if kind == InstrumentKind::Drums {

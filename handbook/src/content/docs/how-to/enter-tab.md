@@ -5,7 +5,9 @@ title: Enter tab with the keyboard
 description: Type notes, note values, rests, ties, voices and effects, and add bars.
 ---
 
-To write a note, put the cursor where you want it and type. Every
+To write a note, put the cursor where you want it and type. Every instrument but the drums has
+strings, so a piano or a violin is written in tab as well
+([Strings and tab for every instrument](/how-to/add-a-track/#strings-and-tab-for-every-instrument)). Every
 shortcut on this page is in the [shortcut reference](/reference/keyboard-shortcuts/); the
 tiles of the [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) do the same.
 
@@ -117,6 +119,8 @@ note, as one undo step. The cursor goes along.
 In the other staff, a note goes into the beat that starts at its time with the same note value
 (a rest, or a chord without that pitch), in its own voice if it can, else in another one. If
 there is none, it goes into an empty voice, which takes the rhythm of the note's voice as rests.
+On a piano's two tab staves a note keeps its pitch and gets a free string of the other staff;
+a pitch those strings can't reach, or a beat without a free string for it, counts as no room.
 If neither is possible, nothing changes and a message names the bar. A beat whose notes all
 moved away becomes a rest. Songs keep the staff of every note, also in a saved file.
 

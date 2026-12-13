@@ -556,7 +556,7 @@
   "inspectorStaves": "Notensysteme",
   "inspectorStavesSingle": "Ein System",
   "inspectorStavesGrand": "Klaviersystem",
-  "inspectorStavesHint": "Klaviersystem fügt ein zweites System mit Bassschlüssel hinzu. Ein System schiebt dessen Noten ins erste System und entfernt es.",
+  "inspectorStavesHint": "Klaviersystem fügt ein zweites System mit Bassschlüssel hinzu (mit Bass-Saiten, wenn die Spur Saiten hat). Ein System schiebt dessen Noten ins erste System und entfernt es.",
   "inspectorStyle": "Spielweise",
   "paletteEmpty": "Notenwerte, Effekte und Taktsymbole erscheinen hier, sobald das Bearbeiten kommt.",
   "paletteDurations": "Notenwerte",

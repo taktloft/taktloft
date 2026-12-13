@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-04
+updated: 2026-12-13
 area: competitors, notation, sounds
 ---
 
@@ -154,8 +154,7 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   (v1 since #145, see below), design mode, page setup and headers/footers (stored since #145,
   used once paper pages and print exist), scale/transposition/tuner/capture/line-in tools,
   speed trainer, command palette, file protection, audio track, MIDI input, instrument views
-  (fretboard, keyboard), track-type presets beyond five (electric, acoustic, bass, drums,
-  piano), sound-change automation, per-element drum mix, playing-style settings.
+  (fretboard, keyboard), sound-change automation, per-element drum mix, playing-style settings.
 - Sound: tracks play GM (MuseScore General, 128 programs), the guitar/bass engine, the Rock
   Kit or any CLAP/VST3 instrument. GP's *Orchestra* and keyboard families therefore play, but
   with General MIDI quality.
@@ -170,12 +169,16 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
   crescendo and decrescendo hairpins (#136): imported from GP6–8 files (GP3–5 have none), drawn
   under the staff, set from the Note tab and played as a velocity ramp to the next dynamic,
   but held notes don't swell (#390); notation per track (#141): standard notation, tab or both
-  for each fretted track, single or grand staff (split and merge) for tracks without strings,
-  imported from GP5–8, set in the Track tab; a piano's two staves joined by a brace and shared
+  for each fretted track, single or grand staff (split and merge) for any instrument but drums,
+  guitars and basses, imported from GP5–8, set in the Track tab; a piano's two staves joined by a brace and shared
   bar lines, notes moved between them (#142). Audio export (#157): WAV, FLAC, MP3 and Ogg
   Vorbis (GP's "OGG" is Vorbis), of the song, the selection or the loop, as the mix or one file
   per track, with or without metronome and count-in. Still missing against GP8: choosing the
   sample rate (#396) and AIFF (#397). Encoder crates: [rust-crates](rust-crates.md).
+  2026-12-10/13: Add Track lists all 128 General MIDI instruments and the kit (#483, #484), and
+  every instrument but the drums gets strings and tab, as in GP, so a piano or violin is
+  entered as frets; a grand staff has guitar strings above and bass strings below (#553).
+  Entering notes by pitch on a staff without tab is still missing (#552).
 
 ## Dead ends
 
@@ -212,3 +215,6 @@ read 2026-11-25 through a summarizing fetcher (pages named below).
 - 2026-12-04: audio export done (#157), with sample rate (#396) and AIFF (#397) still open;
   grand staff brace (#142) added; summary and the "No" list corrected. Rest reviewed, still
   current
+- 2026-12-13: "Where Taktloft stands" corrected for the instrument catalogue (#483, #484: the
+  five track presets were outdated) and strings for every instrument (#553, owner's decision
+  to follow GP); entry by pitch linked (#552). Rest reviewed, still current

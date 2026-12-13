@@ -222,13 +222,14 @@ impl<'a> Builder<'a, '_> {
         let model = &self.cx.layout.model_staves[model];
         let staff = &score.tracks[model.track].staves[model.staff];
         let key = score.master_bars[self.index].key_signature;
-        let fretted = model.kind == InstrumentKind::Fretted;
-        let clef = clef_info(self.bars[bar].bar.clef, fretted);
+        let clef = clef_info(self.bars[bar].bar.clef, model.octave_up);
         let midi = match pitch {
             NotePitch::Fretted { string, fret } => {
                 let open = staff.tuning.get(usize::from(string)).copied().unwrap_or(40);
-                // Guitars and basses are written an octave higher than they sound.
-                i32::from(open) + i32::from(staff.capo_fret) + i32::from(fret) + 12
+                // Guitars and basses are written an octave higher than they sound; other
+                // instruments with strings as they sound (#553).
+                let octave = if model.octave_up { 12 } else { 0 };
+                i32::from(open) + i32::from(staff.capo_fret) + i32::from(fret) + octave
             }
             NotePitch::Pitched { midi } => i32::from(midi),
             NotePitch::Drum { .. } => return None,
