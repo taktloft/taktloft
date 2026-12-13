@@ -2,23 +2,28 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # The installers, with the SoundFont (plan §12.6): Windows (NSIS setup .exe) and Linux (.deb
-# and AppImage), uploaded as artifacts. Runs only when started by hand (Actions → Release → Run
-# workflow) or for a version tag (v1.2.3), never on pull requests: Windows minutes cost double
-# and the Free plan's budget is $12 a month (knowledge/github-actions.md). Nothing is signed
-# (#251) or published as a GitHub release yet; each installer gets a SHA-256 checksum file (#549).
+# and AppImage). Publishing a release in the GitHub web interface (also a pre-release) starts
+# this workflow; it builds the installers from the release's tag and attaches them, with a
+# SHA-256 checksum file each (#549), to that release (#585). The tag is the version: v1.2.3
+# builds version 1.2.3. Started by hand (Actions → Release → Run workflow) it only builds the
+# installers as workflow artifacts, to try the build without a release. Nothing is signed yet
+# (#251). Pull requests build the programs to try, not installers (ci.yml, #584).
+#
+# No `push: tags` trigger: a release made in the web interface also creates its tag, and that
+# would build twice.
 
 name: Release
 
 on:
+  release:
+    types: [published]
   workflow_dispatch:
-  push:
-    tags: ["v*"]
 
 permissions:
   contents: read
 
 concurrency:
-  group: release-${{ github.ref }}
+  group: release-${{ github.event.release.tag_name || github.ref }}
   cancel-in-progress: false
 
 env:
@@ -55,6 +60,19 @@ jobs:
       run:
         shell: bash
     steps:
+      # The version of a release is its tag without the leading v. Fail now, not after an
+      # hour of building, when the tag is not a version number.
+      - name: Version
+        id: version
+        if: github.event_name == 'release'
+        env:
+          TAG: ${{ github.event.release.tag_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v?[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::The tag '$TAG' is not a version number (v1.2.3 or v1.2.3-beta.1): the installers' version comes from it."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
       - uses: Swatinem/rust-cache@v2
@@ -83,10 +101,11 @@ jobs:
       - name: Installers
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.version.outputs.version }}
         run: |
           version=()
-          if [ "${{ github.ref_type }}" = tag ]; then
-            version=(--version "${GITHUB_REF_NAME#v}")
+          if [ -n "$VERSION" ]; then
+            version=(--version "$VERSION")
           fi
           if [ "${{ runner.os }}" = Windows ]; then
             pwsh -File build.ps1 --ci "${version[@]}" --bundles ${{ matrix.bundles }} installer
@@ -119,3 +138,29 @@ jobs:
           path: ${{ matrix.path }}
           # Already compressed.
           compression-level: 0
+
+  # The only job that may write to the repository: it adds the files to the release. The
+  # build jobs above run the repository's build scripts and npm packages with a read-only
+  # token. `--clobber` replaces a file of the same name, so re-running a failed run is safe.
+  # (A release created by a workflow with GITHUB_TOKEN would not start this workflow at all;
+  # a person publishing it in the web interface does.)
+  attach:
+    name: Attach to the release
+    needs: installers
+    if: github.event_name == 'release'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - name: Download the installers of this run
+        run: gh run download "$GITHUB_RUN_ID" --dir installers
+      - name: Attach them to the release
+        run: |
+          find installers -type f | sort
+          find installers -type f -print0 | xargs -0 gh release upload "$TAG" --clobber

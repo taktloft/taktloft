@@ -54,5 +54,5 @@ the same path. Some reference pages are **generated** from the code by `tools/do
 say so at the top): change the code's metadata and run `cargo run -p docgen -- write`, never
 the page itself. `./build.sh check` fails when a generated page is out of date, when a link is
 broken, or when a change to the app comes without a handbook change or a `Docs:` commit
-trailer. Pull requests start no CI run; the same checks run again nightly on `main`, and only
-on nights when `main` has changed.
+trailer. CI runs these checks on every pull request, and again nightly on `main`, on nights when
+`main` has changed.

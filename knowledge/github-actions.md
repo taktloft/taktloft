@@ -1,16 +1,19 @@
 ---
-updated: 2026-12-05
+updated: 2026-12-13
 area: tooling
 ---
 
 # GitHub Actions (CI)
 
-**Summary:** the Free plan gives a private repository $12 of runner time a month (Linux
-$0.006/min, so ≈ 2,000 Linux minutes). November's allowance ran out on 2026-11-17 (`ci.yml` ran
-the Linux job on every commit of a pull request and again on every push to `main`). December's
-is available, and on 2026-12-03 the owner decided: testing stays local, **CI runs only on `main`,
-nightly, and only if `main` changed** since the last run that tested it (#359; plan §18). We use
-`actions/upload-artifact` v7 with no workflow changes needed.
+**Summary:** the repository is **public since 2026-12-12** (#254), so standard GitHub-hosted
+runners are free and the budget rules below no longer apply to it. On 2026-12-13 the owner
+decided: **CI runs on every pull request** (Linux and Windows checks, plus a Windows exe and a
+Linux AppImage to try, no installers; #536, #584), the **nightly run on `main` stays**, and a
+**release published in the web interface builds the installers and attaches them** (#585).
+Until then (private repository, Free plan: $12 of runner time a month, Linux $0.006/min) CI ran
+only nightly on `main`, and only if `main` changed (#359); November's allowance had run out on
+2026-11-17 (`ci.yml` ran the Linux job on every commit of a pull request and again on every push
+to `main`). We use `actions/upload-artifact` v7.
 
 **Related:** [documentation-tooling](documentation-tooling.md) (GitHub Pages, also GitHub-hosted)
 
@@ -21,9 +24,11 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
 - Billing model: each plan includes a monthly dollar amount of compute: Free (personal and
   organizations) $12, Pro and Team $18, Enterprise Cloud $300. Standard hosted runners on private
   repositories draw from it; standard runners on public repositories and self-hosted runners are
-  free. **verified**: [product usage included](https://docs.github.com/en/billing/reference/product-usage-included),
+  free ("The use of standard GitHub-hosted runners is free: In public repositories"; larger
+  runners are billed even there). **verified**:
   [Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions),
-  via search summary of the docs, 2026-11-16
+  read 2026-12-13; [product usage included](https://docs.github.com/en/billing/reference/product-usage-included),
+  via search summary, 2026-11-16
 - Standard Linux 2-core: $0.006/min ($300 ≈ 50,000 Linux minutes). Windows and macOS have their
   own higher per-minute rates; the old 2× / 10× multipliers are no longer the unit. **verified**:
   same docs, 2026-11-16
@@ -33,7 +38,9 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
   GitHub's own rate table
 - Storage: artifacts 500 MB on Free (1 GB on Pro); cache 10 GB per repository on all plans;
   overage $0.25/GB-month (artifacts) and $0.07/GB-month (cache). **verified**: Actions billing
-  docs, 2026-11-16
+  docs, 2026-11-16 and 2026-12-13. The page frames the artifact quota around private
+  repositories and doesn't say whether a public repository's artifacts count: **unverified**
+  (we keep pull-request artifacts 14 days anyway)
 - Hosted-runner prices were cut by up to 39% from 2026-01-01; the planned $0.002/min platform
   charge for self-hosted runners (originally 2026-03-01) was postponed. **verified**:
   [GitHub changelog 2025-12-16](https://github.blog/changelog/2025-12-16-coming-soon-simpler-pricing-and-a-better-experience-for-github-actions/)
@@ -56,28 +63,72 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
 - **The allowance was available again in December**: the runs on `main` of 2026-12-02 ran their
   steps and passed (e.g. 46994871561). **verified**: own runs, 2026-12-03
 
-**Staying within it (#359, decided 2026-12-03)**
+**Nightly-only CI while the repository was private (#359, 2026-12-03; superseded 2026-12-13)**
 
-- `ci.yml` runs on a nightly `schedule` and by hand, never on `push` or `pull_request`. A
-  `changes` job (no checkout, a few API calls) decides whether the Linux job runs: it looks for
-  the newest finished run of the workflow on `main` whose `linux` job passed or failed **and has
-  steps** (workflow runs API, `branch=main&status=completed`, then the jobs API per run) and
-  compares that run's `head_sha` with the commit being tested. The same sha means skip; otherwise
-  the Docs-trailer check covers the commits since that sha. The job needs `actions: read`.
-  **verified**: ran the gate script against our own run history on 2026-12-03 (same sha: skip;
-  other sha: test, base = last tested commit; by hand: always test).
-- **Dead end:** a run's own conclusion doesn't say whether it tested anything: a night without
-  changes concludes `success` with the Linux job skipped, and a run with the budget spent
-  concludes `failure` with no steps. Hence the check on the job's steps.
-- Estimate for a month (**unverified**, to check against real usage after the first month, summing
-  job times as on 2026-11-16, since the billing API is closed to us): at most 31 nightly Linux
-  runs of ≈ 8 min ≈ $1.45; the gate job runs every night and bills one rounded-up minute
-  (≈ $0.19 a month); one manual Windows run of ≈ 18 min ≈ $0.18 at the reported rate. The
-  weekly link check (`links.yml`) adds about $0.02. Against $12 that leaves room for manual runs
-  and the Release workflow.
-- A scheduled workflow starts from the default branch (`main`) and tests its latest commit. Taken
-  from GitHub's documentation from memory: **unverified**; the first nightly run after the merge
-  of #359 shows it.
+- `ci.yml` ran on a nightly `schedule` and by hand. A `changes` job (no checkout, a few API
+  calls) looked for the newest finished run on `main` whose `linux` job passed or failed **and
+  has steps** (runs API `branch=main&status=completed`, then the jobs API per run) and compared
+  its `head_sha` with the commit being tested: same sha, skip. It stays in `ci.yml` for the
+  nightly run; the job needs `actions: read`. **verified**: ran against our own run history on
+  2026-12-03.
+- **Dead end:** a run's own conclusion doesn't say whether it tested anything (a quiet night
+  concludes `success` with the Linux job skipped; a spent budget concludes `failure` with no
+  steps). Hence the check on the job's steps.
+- Cost then (**unverified** estimate): ≈ $1.60 a month, later measured nearer $4 (one manual
+  run took 20 min Linux and 44 min Windows, #359). Irrelevant now.
+- The first scheduled run did not happen on 2026-12-04 (#359 comment): GitHub gives no
+  guarantee for scheduled runs. Whether it was delayed or dropped was not settled in this note.
+
+**Public repository (#536, #584, #585; decided 2026-12-13)**
+
+- Pull requests: `on: pull_request`, never `pull_request_target`. For a fork's pull request
+  "The GITHUB_TOKEN has read-only permissions" and, apart from the token, secrets are not
+  passed to the runner. Dependabot pull requests count as fork pull requests. **verified**:
+  [events that trigger workflows](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows),
+  read 2026-12-13
+- Approval of a first run: the setting "Approval for running fork pull request workflows from
+  contributors" has the options "Require approval for first-time contributors who are new to
+  GitHub", "Require approval for first-time contributors" (the default) and "Require approval
+  for all external contributors" (the one the owner wanted, #254). A maintainer with write
+  access approves with "Approve workflows to run" in the pull request; a run waiting more than
+  30 days expires. `pull_request_target` runs regardless of the setting. **verified**:
+  [repository Actions settings](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository),
+  [approving runs from forks](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/approve-runs-from-forks),
+  read 2026-12-13. The settings aren't readable with our token (the Actions API paths are
+  refused by the session's proxy): whether the owner set it is **unchecked**
+- `on: release` types: `published`, `unpublished`, `created`, `edited`, `deleted`,
+  `prereleased`, `released`. `created`, `edited` and `deleted` don't fire for draft releases;
+  `prereleased` doesn't fire for a pre-release published from a draft, `published` does; to
+  catch stable and pre-releases subscribe to `published`. `GITHUB_SHA` is the last commit in the
+  tagged release, `GITHUB_REF` is `refs/tags/<tag_name>`. We use `published` (`release.yml`).
+  **verified**: events page, read 2026-12-13. The page doesn't name the type fired when a
+  non-pre-release draft is published; `published` is what it says to use, not yet seen working
+  here
+- Events created with `GITHUB_TOKEN` start no workflow run (except `workflow_dispatch` and
+  `repository_dispatch`), so a release made by a workflow wouldn't start `release.yml`; one a
+  person publishes in the web interface does. **verified**: events page, 2026-12-13
+- Attaching files: `gh release upload TAG FILES --clobber` (replaces assets of the same name).
+  The default `GITHUB_TOKEN` of a personal account's repository has read-only `contents`, so
+  the `attach` job sets `permissions: contents: write` itself and the build jobs keep the
+  read-only token. That `gh release upload` needs `contents: write` is **unverified** (not
+  stated in the gh manual or the pages read). `gh run download $GITHUB_RUN_ID` fetches the
+  run's artifacts and needs `actions: read`; used instead of `actions/download-artifact`
+  because its major version matching upload-artifact v7 couldn't be read from this session
+  (see dead ends). **unverified**: not run yet
+- Artifacts are kept 90 days by default; `retention-days` takes 1 to 90 (the repository setting
+  can lower the cap). We use 14 for pull-request builds. **verified**:
+  [upload-artifact README and action.yml](https://github.com/actions/upload-artifact), 2026-12-13
+- Cache: 10 GB per repository, oldest evicted first. A cache saved by a pull request is
+  readable only by that pull request; caches saved on the default branch are readable by all.
+  The Linux debug build's `target/` is about 12 GB (below), so each pull request saving its own
+  would push main's out. Hence `Swatinem/rust-cache` has `save-if: event is not pull_request`
+  and the nightly run builds every job (checks and both packages) to keep main's caches warm.
+  The scope rule is **unverified** (from memory of the docs, not read); the effect is **unverified**
+  until a few pull requests have run
+- Concurrency: a push to a pull request cancels its running checks
+  (`cancel-in-progress` only for `pull_request`); nightly and by-hand runs aren't cancelled.
+- The self-hosted runner (#173) must not be attached to a public repository: any pull request
+  could run code on it (#173, #254).
 
 **Disk space on the Linux runner (#432)**
 
@@ -119,6 +170,12 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
 
 ## Dead ends
 
+- The workflow-syntax and usage-limits pages: `usage-limits-billing-and-administration` was a
+  404 on 2026-12-13, so the maximum artifact retention a public repository may set is unknown.
+- `actions/download-artifact`: its release list can't be read from this session (GitHub access
+  is scoped to this repository), so the major version that pairs with upload-artifact v7 is
+  not known; `gh run download` is used instead (2026-12-13).
+
 - The GitHub MCP tools can't list releases of `actions/upload-artifact`: this session is scoped
   to `strassan/taktloft`. The release pages were read on the web instead (2026-11-12).
 
@@ -146,3 +203,8 @@ nightly, and only if `main` changed** since the last run that tested it (#359; p
   condensed into two findings, findings grouped.
 - 2026-12-05: the Linux job ran out of disk on 2026-12-04 (#432): what the jobs API shows, the
   fix tried. Reviewed the whole note: nothing else outdated.
+- 2026-12-13: the repository is public; CI on pull requests, packages to try, release
+  attachments (#536, #584, #585) with the facts they rest on (fork rules, approval setting,
+  release event types, retention, cache scope). Reviewed the whole note: the budget sections
+  are marked as the private-repository era, the nightly-only section condensed to what is
+  still used (the gate) and its dead end, the cost estimate dropped as obsolete.

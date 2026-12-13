@@ -26,16 +26,33 @@ By hand: `cd ui && npm ci && npm run build && cd ..`, then
 Linux needs WebKitGTK and GTK 3 development packages (Debian, Ubuntu, Kali:
 `libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`, plus `libasound2-dev
 libdbus-1-dev` for the workspace's audio engine). Windows needs the MSVC build tools and the WebView2 runtime, which comes with
-Windows 10 and 11. CI builds the Windows app when the CI workflow is started by hand (Actions →
-CI → Run workflow; artifact `windows-test-tools`, together with `layoutbench`, `docbench`,
-`gpstat` and `tonecheck`).
+Windows 10 and 11.
+
+## Programs to try, from CI
+
+Every pull request's CI run (`.github/workflows/ci.yml`) builds the app without an installer,
+so a change can be tried without building it (#584). On the run's page, under **Artifacts**:
+
+- `taktloft-windows-exe`: a folder with `taktloft-desktop.exe`, the sounds and the licences.
+  Unpack all of it and start the exe; the sounds must stay in `sounds/` next to it. Not signed:
+  Windows asks once ("More info", "Run anyway"). A `README.txt` in the folder says the same
+  and names the commit.
+- `taktloft-linux-appimage`: `chmod +x` it and start it.
+
+They are kept for 14 days. `scripts/stage-portable.mjs` puts the folder together from the
+program and the resources of `tauri.bundle.json`. Started by hand (Actions → CI → Run
+workflow), the CI run also builds `windows-test-tools` (the app with `layoutbench`, `docbench`,
+`gpstat` and `tonecheck`) and `audiocheck`, for the Windows test session.
 
 ## Installers
 
-The Release workflow (`.github/workflows/release.yml`: Actions → Release → Run workflow, or a
-`v*` tag) builds the Windows setup program (NSIS) and the Linux `.deb` and AppImage, with the
-SoundFont, as the artifacts `taktloft-windows` and `taktloft-linux`, with the same build
-script. They aren't signed yet. Locally:
+Publishing a release in GitHub's web interface (a pre-release too) starts the Release workflow
+(`.github/workflows/release.yml`, #585). It builds the Windows setup program (NSIS) and the
+Linux `.deb` and AppImage, with the SoundFont, from the release's tag with the same build
+script, and attaches them, each with a `.sha256` file, to the release. The tag is the version:
+`v1.2.3` builds version 1.2.3, and a tag that isn't a version number fails the run at once.
+Run by hand (Actions → Release → Run workflow), it only keeps the installers as the artifacts
+`taktloft-windows` and `taktloft-linux`. They aren't signed yet. Locally:
 
 ```sh
 ./build.sh installer      # Linux: .deb and AppImage; --bundles deb for one
@@ -50,7 +67,7 @@ Tauri CLI; `--version 1.2.3` sets the installers' version, `--no-kit` leaves out
 (~38 MB) into `sounds/` (git-ignored, never committed) and checks its pinned SHA-256; pass a
 local copy as its argument to skip the download. It also fetches the drum kit
 `Taktloft_Rock_Kit.zip` (~16 MB, built by `tools/kitbuild`, ADR 0006) from the release asset
-named in the script with `gh` (needs `GH_TOKEN` for a private repository), or copies the file
+named in the script with `gh` (logged in, or with `GH_TOKEN`; any token reads this public repository), or copies the file
 named in `TAKTLOFT_KIT_SOURCE`, and checks its pinned SHA-256; `--no-kit` skips it. Then it runs the Tauri CLI with
 `tauri.bundle.json` merged into `tauri.conf.json`. The bundle settings live in that extra file
 so that a plain `cargo build` doesn't need the SoundFont: `tauri-build` refuses to build when a

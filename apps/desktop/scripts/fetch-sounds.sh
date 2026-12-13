@@ -18,7 +18,7 @@
 # With LOCAL_FONT_COPY, that file is copied instead of downloading the SoundFont (same hash).
 # The kit comes from, in this order: the file in sounds/, the file named in
 # TAKTLOFT_KIT_SOURCE (e.g. the output of kitbuild, same hash), the release asset
-# $kit_tag of $kit_repo (needs the GitHub CLI `gh`, and GH_TOKEN for a private repository).
+# $kit_tag of $kit_repo (needs the GitHub CLI `gh`, logged in or with GH_TOKEN; any token reads this public repository).
 # --no-kit skips the kit with a warning (the app then has no drum sounds of its own).
 # Works in Git Bash on Windows too (curl, gh and sha256sum come with it or are installed).
 

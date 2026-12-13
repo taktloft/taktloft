@@ -94,13 +94,14 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
   WebKitGTK 4.1 and GTK 3 development packages, and Node for the UI. WebKitGTK meets the
   keystroke budget even drawing in software; its webview takes about 0.8 s to start.
 - **macOS (later):** no Mac available; the code stays portable (#291).
-- **CI with a private repository:** GitHub's free plan gives $12 of runner time a month
-  ([`github-actions`](../../knowledge/github-actions.md)), so testing is local
-  (`./build.sh check`) and CI is a safety net (#359): the Linux build, tests, clippy and licence
-  check run on `main` only, nightly, and only when `main` has changed since the last run that
-  tested it. Pull requests and pushes start nothing; Windows and macOS only by hand. A
-  self-hosted runner on the Windows test machine is #173 (safe only while the repository is
-  private).
+- **CI (public repository, #536):** GitHub-hosted runners are free for public repositories
+  ([`github-actions`](../../knowledge/github-actions.md)), so CI is the gate. Every pull request
+  runs the checks on Linux (`./build.sh check`'s steps) and on Windows (clippy, tests, browser
+  tests), and builds a Windows exe (sounds in the folder) and a Linux AppImage, no installers,
+  to try the change (#584). The same runs happen nightly on `main`, when it has changed since
+  the last run that tested it. Publishing a release in the web interface builds the installers
+  and attaches them to it (#585). macOS later. A self-hosted runner (#173) isn't used: on a
+  public repository anyone's pull request could run code on it.
 - **Tests:** Rust unit and property tests; the corpus import test; Playwright suites through
   `tools/devserver` (keyboard layouts, editing, panels, page view, sounds, sessions, UI size);
   `docbench`, `layoutbench`, `ui/scripts/measure.mjs` for budgets.

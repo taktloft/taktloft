@@ -1,11 +1,17 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# Plan §18, #359: the Free plan gives a private repository $12 of runner time a month
-# (knowledge/github-actions.md), so testing is local (`./build.sh check`, CLAUDE.md) and CI is
-# a safety net, not a gate: it runs on main only, nightly, and only when main has changed since
-# the last run that tested it. Pull requests and pushes start nothing. Windows costs most, so it
-# runs only when started by hand.
+# Plan §18, #536: the repository is public, so GitHub-hosted runners are free and CI is the
+# gate for every change. Every pull request runs the checks on Linux and on Windows and builds
+# the programs to try it with: a Windows exe in a folder with its sounds and an AppImage, no
+# installer (#584; the installers are built when a release is published, release.yml, #585).
+# The same runs happen every night on main, when main has changed since the last run that
+# tested it (the gate below); the nightly run also keeps the build cache of main warm, which
+# the pull requests restore (they don't save one: it would push main's out of the 10 GB).
+#
+# `pull_request`, never `pull_request_target`: a run for a fork's pull request has a read-only
+# token and no secrets, and the repository's setting "Approval for running fork pull request
+# workflows" holds the first runs of new contributors back until the owner approves them.
 #
 # The desktop app embeds the built UI (ui/dist), so the UI is built before anything that
 # compiles the workspace (ADR 0004). build.sh and build.ps1 know that order; the jobs call them.
@@ -13,19 +19,21 @@
 name: CI
 
 on:
+  pull_request:
   schedule:
     # Every night at 02:43 UTC. Scheduled workflows always run on the default branch, i.e. main.
     - cron: "43 2 * * *"
-  # Actions → CI → Run workflow, on main or on a branch: always tests (Linux), and runs Windows.
+  # Actions → CI → Run workflow, on main or on a branch: always tests. Also builds the Windows
+  # test tools (windows-test-tools, audiocheck) that docs/windows-test-session.md uses.
   workflow_dispatch:
 
 permissions:
   contents: read
 
-# Runs never overlap on a ref and none is cancelled: the nightly run on main finishes.
+# A new push to a pull request cancels its running checks; the other runs finish.
 concurrency:
-  group: ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: false
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   CARGO_TERM_COLOR: always
@@ -36,8 +44,8 @@ env:
   CARGO_PROFILE_DEV_DEBUG: line-tables-only
 
 jobs:
-  # Has main changed since the last run that tested it? The only job a night without commits
-  # pays for: no checkout, a few API calls. A run started by hand always tests.
+  # Has main changed since the last run that tested it? Saves the nightly runs of a quiet main
+  # (no checkout, a few API calls). A pull request and a run started by hand always test.
   changes:
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -52,9 +60,14 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
         run: |
           set -euo pipefail
-          if [ "$EVENT" != schedule ]; then
+          if [ "$EVENT" = pull_request ]; then
+            echo "Pull request: test, against its base $PR_BASE."
+            { echo changed=true; echo "base=$PR_BASE"; } >> "$GITHUB_OUTPUT"
+            exit 0
+          elif [ "$EVENT" != schedule ]; then
             echo "Started by hand: test."
             { echo changed=true; echo base=origin/main; } >> "$GITHUB_OUTPUT"
             exit 0
@@ -89,7 +102,7 @@ jobs:
     # Also when the gate itself failed (an API hiccup): better one run too many than none.
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: ubuntu-latest
-    # The longest run so far took 35 minutes; a hung job must not eat the month's budget.
+    # The longest run so far took 35 minutes; a hung job must not run for hours.
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
@@ -108,6 +121,8 @@ jobs:
         with:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
       # cpal always links ALSA on Linux (ADR 0002); Tauri needs WebKitGTK and GTK 3
       # (ADR 0004, Tauri's list of Linux prerequisites). scripts/cloud-setup.sh installs the same.
       - run: >-
@@ -128,17 +143,20 @@ jobs:
         with:
           name: handbook
           path: handbook/dist
-      # build.sh builds the UI first (the workspace embeds it), then: cargo fmt, clippy and
-      # test; the generated handbook pages are current (check 2), untranslated pages reported
-      # (check 6), app changes come with handbook changes or a Docs: trailer (check 4); and the
-      # browser tests against tools/devserver (keyboard layouts, page view; ui/scripts).
+          retention-days: 14
+      # build.sh builds the UI first (the workspace embeds it), then: cargo fmt, the file size
+      # limits, clippy and test; the generated handbook pages are current (check 2), untranslated
+      # pages reported (check 6), app changes come with handbook changes or a Docs: trailer
+      # (check 4); and the browser tests against tools/devserver (keyboard layouts, page view;
+      # ui/scripts). With the two actions below, this is `./build.sh check`.
       - name: Build and check
         env:
           BASE: ${{ needs.changes.outputs.base }}
         run: |
-          # Nightly: the commits since the last tested one. By hand: this branch against main.
+          # A pull request: its commits since its base. Nightly: the commits since the last
+          # tested one. By hand: this branch against main.
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
-          ./build.sh --ci --base "$BASE" ui fmt clippy test docgen uitest
+          ./build.sh --ci --base "$BASE" ui fmt sizecheck clippy test docgen uitest
       # Even when the build failed: what is left on the disk, and what the build wrote (#432).
       - name: Disk space
         if: ${{ !cancelled() }}
@@ -150,29 +168,38 @@ jobs:
       # Every file has a copyright and a licence (REUSE.toml, plan §4.2, #254): `reuse lint`.
       - uses: fsfe/reuse-action@v5
 
+  # The same checks on Windows, where the code differs most: the audio drivers, the C++ build
+  # of crates/amp, the webview. What doesn't depend on the system (formatting, file sizes,
+  # the handbook, licences) is checked once, on Linux.
   windows:
-    # Only when started by hand (Actions → CI → Run workflow, on main or a branch): before a
-    # Windows test session, or to try a change that touches Windows, e.g. the C++ build of
-    # crates/amp or the audio code.
-    if: github.event_name == 'workflow_dispatch'
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
     runs-on: windows-latest
-    # The longest run so far took 57 minutes.
+    # The longest run so far took 57 minutes, with the extra tools of a manual run.
     timeout-minutes: 90
     steps:
       - uses: actions/checkout@v5
       - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
       - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.event_name != 'pull_request' }}
       - uses: actions/setup-node@v5
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
-      - name: UI, then the tests
-        run: ./build.ps1 --ci test
-      # For the Windows test session (docs/windows-test-session.md): the desktop app (needs
-      # the WebView2 runtime, part of Windows 10 and 11) and the measuring tools of S0–S4.
-      - run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat -p tonecheck
+      - name: UI, then clippy, the tests and the browser tests
+        run: ./build.ps1 --ci clippy test uitest
+      # Only for a manual run: the programs of the Windows test session
+      # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of
+      # Windows 10 and 11) and the measuring tools of S0–S4.
+      - name: Build the test tools
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo build --release -p taktloft-desktop -p layoutbench -p docbench -p gpstat -p tonecheck
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: windows-test-tools
           path: |
@@ -184,18 +211,125 @@ jobs:
       # audiocheck for the Windows test machine (ADR 0002): WASAPI, and ASIO for the
       # 128-frame test. The ASIO build downloads Steinberg's SDK and needs LLVM (bindgen);
       # it may fail without failing CI until it has been seen working.
-      - run: cargo build --release -p audiocheck
+      - name: Build audiocheck
+        if: github.event_name == 'workflow_dispatch'
+        run: cargo build --release -p audiocheck
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         with:
           name: audiocheck-windows
           path: target/release/audiocheck.exe
       - name: Build audiocheck with ASIO
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         env:
           LIBCLANG_PATH: C:\Program Files\LLVM\bin
         run: cargo build --release -p audiocheck --features asio --target-dir target/asio
       - uses: actions/upload-artifact@v7
+        if: github.event_name == 'workflow_dispatch'
         continue-on-error: true
         with:
           name: audiocheck-windows-asio
           path: target/asio/release/audiocheck.exe
+
+  # The Windows program to try a change with (#584): no installer, unpack the folder and start
+  # taktloft-desktop.exe. The sounds sit next to it, where the app looks for them
+  # (apps/desktop/README.md). Not signed: Windows asks once (README.txt in the folder).
+  windows-exe:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    env:
+      # Smaller program, as in the installers (release.yml): no debug info, no symbols.
+      CARGO_PROFILE_RELEASE_DEBUG: "false"
+      CARGO_PROFILE_RELEASE_STRIP: "symbols"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: exe
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      # MuseScore General (~38 MB) and the drum kit, cached so they are downloaded once
+      # (the kit is a release asset of this repository: gh needs the token).
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/sounds
+          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
+      # The UI, the sounds (checked against the SHA-256 pinned in fetch-sounds.sh), then the app.
+      - name: Build the app
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./build.ps1 --ci desktop
+      - name: Put the app and its sounds in one folder
+        shell: bash
+        env:
+          COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: node scripts/stage-portable.mjs target/release dist/Taktloft --commit "$COMMIT"
+      # The app finds the SoundFont and the drum kit next to it (no window needed). Windows'
+      # release app has no console, so it writes its report to a file.
+      - name: Check the folder
+        shell: bash
+        run: |
+          status=0
+          dist/Taktloft/taktloft-desktop.exe --check-sounds --report check-sounds.txt || status=$?
+          if [ -f check-sounds.txt ]; then cat check-sounds.txt; fi
+          exit "$status"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: taktloft-windows-exe
+          path: dist/Taktloft
+          # A pull request's build is for trying it, not for keeping.
+          retention-days: 14
+          # Already compressed.
+          compression-level: 0
+
+  # The Linux program to try a change with (#584): the AppImage, no .deb. Built on the oldest
+  # Ubuntu runner, so it runs on older distributions too (as in release.yml). Make it
+  # executable and start it (`chmod +x Taktloft*.AppImage`).
+  appimage:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 60
+    env:
+      CARGO_PROFILE_RELEASE_DEBUG: "false"
+      CARGO_PROFILE_RELEASE_STRIP: "symbols"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: appimage
+          save-if: ${{ github.event_name != 'pull_request' }}
+      - run: >-
+          sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+          libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            ui/package-lock.json
+            apps/desktop/package-lock.json
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/sounds
+          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
+      # The UI and sounds, then the AppImage with the sounds inside.
+      - name: Build the AppImage
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: ./build.sh --ci --bundles appimage installer
+      - uses: actions/upload-artifact@v7
+        with:
+          name: taktloft-linux-appimage
+          path: target/release/bundle/appimage/*.AppImage
+          retention-days: 14
+          compression-level: 0

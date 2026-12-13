@@ -42,14 +42,17 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
 
 - Rust workspace: `crates/*`, `tools/*`. Conventions in `docs/PLAN.md` §8; spike results as
   ADRs in `docs/adr/`.
-- Before calling a change done: `./build.sh check` (Windows: `.\build.ps1 check`). It builds
+- **CI runs the checks on every pull request** (see "Git" below), so you don't have to run all
+  of them locally before pushing: build and test what you change while you work, push, and let
+  CI run the rest. `./build.sh check` (Windows: `.\build.ps1 check`) is the same set, to
+  reproduce a CI failure or when you want the answer sooner. It builds
   and type-checks the UI first (the desktop app embeds it) and checks its import rules
   (`ui/scripts/importrules.mjs`), then runs `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
   imports every file in `bench/corpus/`), the docgen checks (also the crate layer rules of
   ADR 0009), `cargo deny check` and the browser tests against `tools/devserver`
-  (`keyboard.mjs`, `pageview.mjs`; ADR 0004). The nightly CI run on `main` runs the same through the same scripts; keep `build.sh` and
-  `build.ps1` in step.
+  (`keyboard.mjs`, `pageview.mjs`; ADR 0004). CI runs the same through the same scripts; keep
+  `build.sh` and `build.ps1` in step.
 - `build.sh` prints one line per step; each step's full output is in `target/check/<step>.log`.
   When a step fails it prints the lines that matter (errors, failed tests, the failing browser
   test) and the log's path: read that summary, then the log if you need more (`grep`, `tail`);
@@ -69,21 +72,29 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
 
 ## Git: branches and pull requests, never `main`
 
-GitHub doesn't enforce branch rules on this private repository (they need GitHub Pro), so
-these rules hold only because you follow them. Agent sessions push with the owner's token,
-so GitHub can't tell your pushes from the owner's.
+The repository is public (owner, 2026-12-12, #254). The ruleset "Protect main" makes GitHub
+enforce part of these rules: changes reach `main` only through a pull request, merged by
+squash (the only allowed method), and `main` can't be force-pushed or deleted. The rest holds
+because you follow it. Agent sessions push with the owner's token, so GitHub can't tell your
+pushes from the owner's.
 
 - Never commit to or push to `main`. Work on a branch, push it and open a pull request; once
   checks pass, it is merged (see the next rule).
-- You may merge your own pull requests (owner, 2026-11-16), but only when the checks under
-  "Code" pass locally (`build.sh check` includes the browser tests) and the change does what it
-  should (tried, not assumed). Otherwise leave it open and say why. Pull requests into
-  `neural-sound` follow the same rule.
-  **CI doesn't run on pull requests** (owner, 2026-12-03, #359): GitHub's allowance for a
-  private repository is $12 of runner time a month, so testing is local. CI (`ci.yml`) runs
-  only on `main`, nightly, and only if `main` has changed since the last run that tested it
-  (the Windows job and the Release workflow stay manual). Say in the pull request which checks
-  you ran locally. A self-hosted runner (#173) would make CI free.
+- You may merge your own pull requests (owner, 2026-11-16), but only when CI on the pull
+  request has passed (below) and the change does what it should (tried, not assumed).
+  Otherwise leave it open and say why. Pull requests into `neural-sound` follow the same rule.
+- **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
+  repository, so it replaces the local check of the private-repository time, #359).
+  `ci.yml` runs the checks on Linux (`./build.sh check`'s steps) and on Windows (clippy, tests,
+  browser tests), and builds a **Windows exe** (a folder with the sounds, artifact
+  `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
+  for trying the change (#584). The nightly run on `main` stays, and runs the same when `main`
+  has changed since the last run that tested it. Say in the pull request what you tried by
+  hand, and point at the artifacts for what the owner can try. A push to a pull request
+  cancels its running checks.
+- **Releases are made by the owner** in GitHub's web interface: publishing one (the tag is
+  its version, `v1.2.3`) builds the installers and attaches them (`release.yml`, #585).
+  Don't publish a release or push a version tag unless asked.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
 - **Sign off every commit** (DCO, owner 2026-12-11, #501): a `Signed-off-by` trailer. This
@@ -110,10 +121,11 @@ so GitHub can't tell your pushes from the owner's.
     author. Don't override `user.name`/`user.email` for the committer either.
   - If an unpushed commit lacks the sign-off, amend it (`git commit --amend`, with the
     options above in a cloud session); never rewrite pushed history for it.
-- Before opening a pull request, the checks under "Code" pass locally. No CI run follows it;
-  at the start of a session look at the latest nightly run on `main` (`gh run list --workflow
-  ci.yml --branch main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any
-  other change (or file an issue if it is more than a small fix).
+- After opening a pull request, wait for its CI run and fix what fails with a new commit
+  (never skip or weaken a check to get green). At the start of a session look at the latest
+  nightly run on `main` (`gh run list --workflow ci.yml --branch main --limit 3`, `gh run
+  view`) and, if it failed, fix it on a branch like any other change (or file an issue if it
+  is more than a small fix).
 
 ## Neural sound experiment: branch `neural-sound`, not `main`
 
@@ -170,7 +182,7 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
 `knowledge/` is the project's research memory. Its conventions and index are in
 `knowledge/README.md`.
 
-**The repository goes public (#254), so the vault is public too: never add sensitive information
+**The repository is public (#254), so the vault is public too: never add sensitive information
 to it** (owner, 2026-12-12, #546). That is: no business strategy or figures (pricing, costs,
 revenue), no legal assessments (trademark analysis, naming candidates), no personal data, nothing
 derived from private songs, recordings or training data, no credentials or local paths. Research
