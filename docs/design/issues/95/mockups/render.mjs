@@ -21,7 +21,9 @@ const server = http.createServer((req, res) => {
 });
 await new Promise((r) => server.listen(8431, r));
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM ?? "/usr/bin/chromium" });
+// REUSE-IgnoreStart
 const license = "SPDX-FileCopyrightText: 2026 Andreas Strasser\nSPDX-License-Identifier: GPL-3.0-or-later\n";
+// REUSE-IgnoreEnd
 for (const opt of [1, 2, 3]) {
   for (const mode of ["screen", "page"]) {
     for (const state of ["top", "scrolled"]) {
