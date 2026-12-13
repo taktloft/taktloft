@@ -32,6 +32,13 @@ description: Changes in each version of Taktloft.
   shows its Track tab in the Edit panel. The strips stay in line however many effects a track
   has, and every track's name stays in view in a short panel.
 
+- **Surge XT is downloaded only when you ask.** The Windows setup program no longer has the box
+  **Download Surge XT**, and Taktloft no longer asks about it at its first start, until the Surge
+  team has said they are fine with it. You can still download it from the instrument picker, from
+  the song's **Download Surge XT** button or in **Settings** → **Free instruments**. A Surge XT
+  that an earlier Taktloft installed stays where it is ([Install free
+  instruments](/how-to/install-free-instruments/)).
+
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
   without saying what they act on. Every command name now says what it does, for example "Show the
