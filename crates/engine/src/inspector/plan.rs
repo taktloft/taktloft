@@ -401,11 +401,13 @@ pub(super) fn plan(
                 .iter()
                 .find(|t| t.id == id)
                 .ok_or(crate::not_found("track", id))?;
-            ops.extend(if grand {
-                tracks::split_staff(current)?
+            if grand {
+                ops.extend(tracks::split_staff(current)?);
             } else {
-                tracks::merge_staves(score, current)?
-            });
+                let mut stats = crate::edit::fingering::Stats::default();
+                ops.extend(tracks::merge_staves(score, current, &mut stats)?);
+                stats.notices(notices);
+            }
         }
     }
     if let Some(tuning) = &ch.tuning {

@@ -8,6 +8,14 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Strings and tab for every instrument:** as in Guitar Pro, a new piano, violin, trumpet or
+  synthesizer track has strings and shows tab, so its notes can be typed as frets. Most
+  instruments get six strings in guitar tuning, the low ones four in bass tuning, string
+  instruments their own (violin, viola, cello, contrabass, banjo), and a piano's grand staff
+  guitar strings for the right hand and bass strings for the left. **Change instrument…**
+  gives the track the new instrument's strings the same way. Drums stay in the drum grid
+  ([Strings and tab for every instrument](/how-to/add-a-track/#strings-and-tab-for-every-instrument)).
+
 - **Red by default:** Taktloft's [accent colour](/getting-started/settings/#accent-colour) is now red until you pick another one, and the logo is red too: the app's icon (taskbar, desktop shortcut, the file in Explorer), the handbook and the browser tab's icon. If you already chose an accent colour, it stays.
 
 - The layout with every panel around the score is now called the **Desk** (it was **Studio**),

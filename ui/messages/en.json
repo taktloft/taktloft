@@ -701,7 +701,7 @@
   "inspectorStaves": "Staves",
   "inspectorStavesSingle": "Single staff",
   "inspectorStavesGrand": "Grand staff",
-  "inspectorStavesHint": "Grand staff adds a second staff with a bass clef. Single staff moves its notes onto the first staff and removes it.",
+  "inspectorStavesHint": "Grand staff adds a second staff with a bass clef (on bass strings, if the track has strings). Single staff moves its notes onto the first staff and removes it.",
   "inspectorStyle": "Playing style",
   "paletteEmpty": "Note values, effects and bar symbols will appear here as editing arrives.",
   "paletteDurations": "Note values",

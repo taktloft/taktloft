@@ -200,6 +200,22 @@ pub struct Instrument {
     pub gp_sound: GpSound,
 }
 
+impl Instrument {
+    /// Whether its standard notation is written an octave above the sound, with an "8" under
+    /// the clef: guitars and basses, by General MIDI program (24–39) or Guitar Pro's type.
+    /// Every other instrument with strings (a piano or a violin with tab, #553) is written as
+    /// it sounds.
+    pub fn written_octave_up(&self) -> bool {
+        if self.kind != InstrumentKind::Fretted {
+            return false;
+        }
+        let gp_type = self.gp_type.to_ascii_lowercase();
+        (24..=39).contains(&self.midi_program)
+            || gp_type.contains("guitar")
+            || gp_type.contains("bass")
+    }
+}
+
 /// Which pickup of an electric guitar or bass sounds. The single coils are a
 /// Stratocaster-style set with its five-way switch: three single coils and the two
 /// in-between settings, which sound two neighbouring pickups in parallel.

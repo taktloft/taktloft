@@ -14,6 +14,9 @@
 //!    note's own voice as rests first;
 //! 3. else nothing changes and [`Problem::StaffHasNoRoom`] names the bar.
 //!
+//! On staves with strings (a piano's two tab staves, #553) a note keeps its pitch and gets a
+//! free string of the beat it goes into; where it finds none, that beat has no room for it.
+//!
 //! A beat whose notes all moved away becomes a rest. Notes of a track with one staff, or
 //! already on the outer staff, have nowhere to go ([`Problem::NoOtherStaff`]). Staves with a
 //! meter of their own are left alone ([`Problem::StaffHasNoRoom`] without a bar).
@@ -21,11 +24,12 @@
 use std::collections::HashMap;
 
 use document::{BeatRef, Document, Error, NoteRef, Op, VoiceRef};
-use model::{Bar, Beat, Id, InstrumentKind, Note, Score, Voice};
+use model::{Bar, Beat, Id, InstrumentKind, Note, NotePitch, Score, Voice};
 use timing::Rational;
 
 use super::cursor::locate;
 use super::entry::new_beat;
+use super::fingering::{Fretboard, assign, midi_of};
 use super::targets;
 use super::{CursorRef, EditCommand, Outcome, Problem};
 
@@ -72,7 +76,7 @@ pub(super) fn perform(doc: &mut Document, command: &EditCommand) -> Result<Outco
             continue;
         };
         let track = here.track;
-        if track.instrument.kind != InstrumentKind::Pitched {
+        if track.instrument.kind == InstrumentKind::Drums {
             continue;
         }
         let Some(position) = track.staves.iter().position(|s| s.id == here.staff.id) else {
@@ -125,13 +129,18 @@ pub(super) fn perform(doc: &mut Document, command: &EditCommand) -> Result<Outco
         let target_copy = bars
             .entry((target.id, index))
             .or_insert_with(|| target_bar.clone());
-        let Some((slot, at, filled)) = place(
+        let strings = Strings {
+            from: (&here.staff.tuning, here.staff.capo_fret),
+            to: (&target.tuning, target.capo_fret),
+        };
+        let Some((slot, at, filled, moving)) = place(
             target_copy,
             source.voice.voice,
             onset,
             &rhythm,
             beat_index,
             &moving,
+            &strings,
         ) else {
             return Ok(Outcome::stopped(
                 Problem::StaffHasNoRoom,
@@ -204,9 +213,16 @@ pub(super) fn perform(doc: &mut Document, command: &EditCommand) -> Result<Outco
     if command.selection.is_none()
         && let Some((to, note)) = last
     {
+        // On strings the cursor names the note's string, else its place in the beat.
         let string = super::entry::find_beat(doc.score(), to)
-            .and_then(|b| b.notes.iter().position(|n| n.id == note))
-            .map_or(255, |k| k as u8);
+            .and_then(|b| {
+                let k = b.notes.iter().position(|n| n.id == note)?;
+                Some(match b.notes[k].pitch {
+                    NotePitch::Fretted { string, .. } => string,
+                    _ => k as u8,
+                })
+            })
+            .unwrap_or(255);
         moved = CursorRef {
             staff: to.voice.staff,
             bar: to.voice.bar,
@@ -241,9 +257,84 @@ fn beat_at(score: &Score, place: Place) -> Option<BeatRef> {
     })
 }
 
+/// The strings (tuning and capo) of the staff the notes come from and of the one they go to;
+/// a staff without strings has none.
+struct Strings<'a> {
+    from: (&'a [u8], u8),
+    to: (&'a [u8], u8),
+}
+
+impl Strings<'_> {
+    /// `notes` as they go into a beat that has `there`: with their pitch, on a free string
+    /// where the target has strings; `None` if one of them meets a note there (the same
+    /// pitch) or finds no free string.
+    fn fit(&self, notes: &[Note], there: &[Note]) -> Option<Vec<Note>> {
+        if self.from == self.to {
+            let meets = there
+                .iter()
+                .any(|n| notes.iter().any(|m| m.pitch == n.pitch));
+            return (!meets).then(|| notes.to_vec());
+        }
+        let sounding = |n: &Note, (tuning, capo): (&[u8], u8)| midi_of(tuning, capo, n.pitch);
+        let taken: Vec<i32> = there.iter().filter_map(|n| sounding(n, self.to)).collect();
+        let pitches: Vec<i32> = notes
+            .iter()
+            .map(|n| sounding(n, self.from))
+            .collect::<Option<_>>()?;
+        if pitches.iter().any(|p| taken.contains(p)) {
+            return None;
+        }
+        let (tuning, capo) = self.to;
+        if tuning.is_empty() {
+            return notes
+                .iter()
+                .zip(&pitches)
+                .map(|(n, &midi)| {
+                    let midi = u8::try_from(midi).ok()?;
+                    Some(Note {
+                        pitch: NotePitch::Pitched { midi },
+                        ..n.clone()
+                    })
+                })
+                .collect();
+        }
+        let used: Vec<u8> = there
+            .iter()
+            .filter_map(|n| match n.pitch {
+                NotePitch::Fretted { string, .. } => Some(string),
+                _ => None,
+            })
+            .collect();
+        let board = Fretboard {
+            tuning,
+            capo: i32::from(capo),
+        };
+        let options: Vec<Vec<(u8, u8)>> = pitches
+            .iter()
+            .map(|&midi| {
+                let mut places = board.places(midi);
+                places.retain(|(string, _)| !used.contains(string));
+                places
+            })
+            .collect();
+        notes
+            .iter()
+            .zip(assign(&options, None))
+            .map(|(n, place)| {
+                let (string, fret) = place?;
+                Some(Note {
+                    pitch: NotePitch::Fretted { string, fret },
+                    ..n.clone()
+                })
+            })
+            .collect()
+    }
+}
+
 /// Puts `notes` into `bar` at `onset`, as beat `beat` of the voice whose beats are `rhythm`
-/// is: preferably in voice `preferred`. Returns the voice, the beat's index, and whether the
-/// voice was filled with the rhythm; `None` if there is no room.
+/// is: preferably in voice `preferred`. Returns the voice, the beat's index, whether the
+/// voice was filled with the rhythm, and the notes as they went in (on the target's
+/// strings); `None` if there is no room.
 fn place(
     bar: &mut Bar,
     preferred: u8,
@@ -251,19 +342,21 @@ fn place(
     rhythm: &[Beat],
     beat: usize,
     notes: &[Note],
-) -> Option<(u8, usize, bool)> {
+    strings: &Strings,
+) -> Option<(u8, usize, bool, Vec<Note>)> {
     let model = &rhythm[beat];
     let slots = std::iter::once(preferred).chain((0..VOICES).filter(|&s| s != preferred));
     for slot in slots {
         let Some(voice) = bar.voices.iter_mut().find(|v| v.slot == slot) else {
+            let fitted = strings.fit(notes, &[])?;
             let mut voice = Voice {
                 slot,
                 beats: rests(rhythm, beat),
             };
-            voice.beats[beat].notes.extend(notes.iter().cloned());
+            voice.beats[beat].notes.extend(fitted.iter().cloned());
             let at = bar.voices.partition_point(|v| v.slot < slot);
             bar.voices.insert(at, voice);
-            return Some((slot, beat, true));
+            return Some((slot, beat, true, fitted));
         };
         let mut at = Rational::ZERO;
         let mut found = None;
@@ -271,24 +364,22 @@ fn place(
             if at == onset
                 && candidate.duration == model.duration
                 && candidate.grace == model.grace
-                && !candidate
-                    .notes
-                    .iter()
-                    .any(|n| notes.iter().any(|m| m.pitch == n.pitch))
+                && let Some(fitted) = strings.fit(notes, &candidate.notes)
             {
-                found = Some(k);
+                found = Some((k, fitted));
                 break;
             }
             at += candidate.bar_fill();
         }
-        if let Some(k) = found {
-            voice.beats[k].notes.extend(notes.iter().cloned());
-            return Some((slot, k, false));
+        if let Some((k, fitted)) = found {
+            voice.beats[k].notes.extend(fitted.iter().cloned());
+            return Some((slot, k, false, fitted));
         }
         if voice.beats.iter().all(Beat::is_rest) {
+            let fitted = strings.fit(notes, &[])?;
             voice.beats = rests(rhythm, beat);
-            voice.beats[beat].notes.extend(notes.iter().cloned());
-            return Some((slot, beat, true));
+            voice.beats[beat].notes.extend(fitted.iter().cloned());
+            return Some((slot, beat, true, fitted));
         }
     }
     None

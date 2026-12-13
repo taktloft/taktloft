@@ -7,10 +7,12 @@
 //! What follows from the entry, as for a new track of it (`crate::tracks::new_track`):
 //!
 //! - **Staves and clefs.** The staves are the entry's: a second staff is added for a grand
-//!   staff, the staves of a grand staff are merged for an instrument with one (a pitched
-//!   track that can't be merged keeps them), and every staff gets the entry's clef.
-//! - **Strings.** A fretted instrument with as many strings as the old one keeps the old
-//!   tuning and capo (a guitar in drop D stays so); any other gets the entry's tuning.
+//!   staff, the staves of a grand staff are merged for an instrument with one (where a bar
+//!   has no room for them, nothing changes), and every staff gets the entry's clef.
+//! - **Strings.** Every instrument but the drums has strings (#553). A staff keeps its tuning
+//!   and capo where the old instrument has the same strings by default (a guitar in drop D
+//!   stays so as another guitar or a piano); any other gets the entry's tuning. A track
+//!   that had no tab shows it now.
 //! - **Notes.** They keep their sounding pitch. A fretted target fingers them again on its
 //!   strings (`edit::fingering`), by octaves where a pitch is out of reach, and leaves out
 //!   notes that find no free string; a pitched target gets the pitches. Drum notes are pieces
@@ -23,7 +25,7 @@ use std::collections::HashMap;
 
 use document::{NewStaff, Op, TrackProperty, VoiceRef};
 use model::instruments::StaffSetup;
-use model::{Beat, Id, Instrument, InstrumentKind, Score, Track};
+use model::{Beat, Id, Instrument, InstrumentKind, Notation, Score, Track};
 
 use crate::edit::Problem;
 use crate::edit::fingering::{Refinger, Stats};
@@ -45,9 +47,10 @@ fn has_notes(score: &Score, track: &Track) -> bool {
     })
 }
 
-/// The tuning and capo `staff` has after the change to `setup`.
-fn strings_after(old: (&[u8], u8), setup: &StaffSetup) -> (Vec<u8>, u8) {
-    if !setup.tuning.is_empty() && old.0.len() == setup.tuning.len() {
+/// The tuning and capo `staff` has after the change to `setup`; `default` is the tuning the
+/// old instrument has by default on that staff.
+fn strings_after(old: (&[u8], u8), default: &[u8], setup: &StaffSetup) -> (Vec<u8>, u8) {
+    if !setup.tuning.is_empty() && old.0.len() == setup.tuning.len() && default == setup.tuning {
         (old.0.to_vec(), old.1)
     } else {
         (setup.tuning.to_vec(), 0)
@@ -79,14 +82,23 @@ pub fn change_instrument(
         return Err(Error::Rejected(Problem::DrumsLocked, String::new()));
     }
     let setups = entry.staves();
+    // The strings the old instrument has by default, staff by staff.
+    let defaults: &[StaffSetup] = if drums.0 {
+        &[]
+    } else {
+        model::instruments::entries()
+            .nth(usize::from(track.instrument.midi_program))
+            .map_or(&[], |old| old.staves())
+    };
     let mut ops = Vec::new();
+    let mut stats = Stats::default();
 
     // The staves. A grand staff becomes a single one by merging; a pitched track whose
-    // staves can't be merged keeps them, a fretted one has no use for a staff without strings.
+    // staves can't be merged keeps them, one with strings has no use for a staff without.
     let mut merged: HashMap<(Id, u8), Vec<Beat>> = HashMap::new();
     let mut staves = track.staves.len();
     if track.staves.len() > setups.len() {
-        match tracks::merge_staves(score, track) {
+        match tracks::merge_staves(score, track, &mut stats) {
             Ok(merge) => {
                 staves = setups.len();
                 for op in merge {
@@ -114,13 +126,13 @@ pub fn change_instrument(
     }
 
     // Strings, clefs and notes of the staves there were (and stay).
-    let mut stats = Stats::default();
     for (index, staff) in track.staves.iter().take(staves).enumerate() {
         let setup = setups.get(index).copied().unwrap_or(StaffSetup {
             clef: staff.bars.first().map_or_else(Default::default, |b| b.clef),
             tuning: &[],
         });
-        let (tuning, capo) = strings_after((&staff.tuning, staff.capo_fret), &setup);
+        let default = defaults.get(index).map_or(&[][..], |d| d.tuning);
+        let (tuning, capo) = strings_after((&staff.tuning, staff.capo_fret), default, &setup);
         if tuning != staff.tuning {
             ops.push(Op::SetTuning {
                 staff: staff.id,
@@ -178,11 +190,19 @@ pub fn change_instrument(
             }
         }
     }
-    if stats.dropped > 0 {
-        notices.push((Problem::NotesDropped, stats.dropped.to_string()));
-    }
-    if stats.shifted > 0 {
-        notices.push((Problem::NotesShifted, stats.shifted.to_string()));
+    stats.notices(notices);
+
+    // A track that had no tab shows it: without it, its notes can't be entered (#553).
+    let had_strings = old_kind == InstrumentKind::Fretted
+        && track.staves.first().is_some_and(|s| !s.tuning.is_empty());
+    if kind == InstrumentKind::Fretted && !had_strings && !track.notation.tab {
+        ops.push(Op::SetTrackProperty {
+            track: track.id,
+            property: TrackProperty::Notation(Notation {
+                tab: true,
+                ..track.notation
+            }),
+        });
     }
 
     // The instrument itself. Drum notes refer to the kit's pieces: a drum track stays on the

@@ -19,6 +19,18 @@ pub(crate) struct Stats {
     pub shifted: usize,
 }
 
+impl Stats {
+    /// Tells of the notes that were left out or moved by octaves.
+    pub(crate) fn notices(&self, notices: &mut Vec<(super::Problem, String)>) {
+        if self.dropped > 0 {
+            notices.push((super::Problem::NotesDropped, self.dropped.to_string()));
+        }
+        if self.shifted > 0 {
+            notices.push((super::Problem::NotesShifted, self.shifted.to_string()));
+        }
+    }
+}
+
 /// The MIDI pitch a note sounds on a staff.
 pub(crate) fn midi_of(tuning: &[u8], capo: u8, pitch: NotePitch) -> Option<i32> {
     match pitch {

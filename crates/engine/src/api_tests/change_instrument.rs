@@ -5,7 +5,7 @@
 
 use model::{Staff, Track};
 
-use super::staves::fill_voice;
+use super::staves::{fill_voice, without_strings};
 use super::*;
 
 /// The pitch a note sounds on `staff`.
@@ -59,8 +59,9 @@ fn change(engine: &mut Engine, track: usize, instrument: &str) -> Result<Vec<u8>
     )
 }
 
-/// The demo song plus a piano track (the last one), with quarter notes in bar 1: a C major
-/// chord on the treble staff and a low C on the bass staff.
+/// The demo song plus a piano track without strings (the last one, as a file can bring it),
+/// with quarter notes in bar 1: a C major chord on the treble staff and a low C on the bass
+/// staff.
 fn with_piano() -> (Engine, usize) {
     let mut engine = Engine::demo();
     let target = cursor_on(&engine, 0);
@@ -71,6 +72,7 @@ fn with_piano() -> (Engine, usize) {
     )
     .unwrap();
     let track = engine.document().score().tracks.len() - 1;
+    without_strings(&mut engine, track);
     fill_voice(
         &mut engine,
         track,
@@ -103,15 +105,19 @@ fn a_guitar_becomes_a_piano_with_the_same_notes_and_one_undo_step() {
         "nothing to tell"
     );
     let track = &score(&engine).tracks[0];
-    assert_eq!(track.instrument.kind, InstrumentKind::Pitched);
+    assert_eq!(track.instrument.kind, InstrumentKind::Fretted);
     assert_eq!(track.instrument.midi_program, 0);
     assert_eq!(track.instrument.gp_type, "piano");
-    // A grand staff now; strings are gone, the notes are pitches.
+    // A grand staff now, with strings (#553): the guitar's own above (a piano and a guitar
+    // have the same strings by default, so the notes keep their frets), bass strings below.
     assert_eq!(track.staves.len(), 2);
-    assert!(track.staves.iter().all(|s| s.tuning.is_empty()));
+    assert_eq!(track.staves[0].tuning, before.tracks[0].staves[0].tuning);
+    assert_eq!(track.staves[0].bars, before.tracks[0].staves[0].bars);
+    assert_eq!(track.staves[1].tuning, vec![28, 33, 38, 43]);
     assert_eq!(track.staves[0].bars[0].clef, Clef::Treble);
     assert_eq!(track.staves[1].bars[0].clef, Clef::Bass);
     assert_eq!(notes(track), sounding);
+    assert_eq!(track.notation, model::Notation::default());
     undo(&mut engine);
     assert_eq!(score(&engine), before);
 }
@@ -174,21 +180,41 @@ fn a_piano_becomes_a_violin_and_its_two_staves_one() {
     assert_eq!(violin.staves.len(), 1);
     assert_eq!(violin.instrument.midi_program, 40);
     assert_eq!(violin.staves[0].bars[0].clef, Clef::Treble);
-    // The notes of both hands are there.
-    assert_eq!(pitches(violin), pitches(&before.tracks[track]));
+    // Violin strings, and the tab the track had not shown (#553).
+    assert_eq!(violin.instrument.kind, InstrumentKind::Fretted);
+    assert_eq!(violin.staves[0].tuning, vec![55, 62, 69, 76]);
+    assert!(violin.notation.tab);
+    // The notes of both hands are there, the low ones moved up by octaves onto the strings.
+    let (was, is) = (pitches(&before.tracks[track]), pitches(violin));
+    assert_eq!(was.len(), is.len());
+    let mut moved: Vec<i32> = was
+        .iter()
+        .map(|&p| {
+            if p < 55 {
+                p + 12 * ((55 - p + 11) / 12)
+            } else {
+                p
+            }
+        })
+        .collect();
+    moved.sort_unstable();
+    assert_eq!(is, moved);
     undo(&mut engine);
     assert_eq!(score(&engine), before);
 }
 
 #[test]
-fn a_piano_becomes_a_cello_with_a_bass_clef_and_a_grand_staff_stays_when_it_cant_merge() {
+fn a_piano_becomes_a_cello_with_a_bass_clef_and_nothing_changes_when_it_cant_merge() {
     let (mut engine, track) = with_piano();
     change(&mut engine, track, "cello").unwrap();
     let cello = &score(&engine).tracks[track];
     assert_eq!(cello.staves.len(), 1);
     assert_eq!(cello.staves[0].bars[0].clef, Clef::Bass);
 
-    // Four voices on each hand don't fit into one staff: the staves stay.
+    assert_eq!(cello.staves[0].tuning, vec![36, 43, 50, 57]);
+
+    // Four voices on each hand don't fit into one staff: nothing changes, and the bar is
+    // named (an instrument with strings has no use for a second staff without them).
     let (mut engine, track) = with_piano();
     for voice in 0..4 {
         fill_voice(
@@ -210,11 +236,12 @@ fn a_piano_becomes_a_cello_with_a_bass_clef_and_a_grand_staff_stays_when_it_cant
         );
     }
     let before = score(&engine);
-    change(&mut engine, track, "violin").unwrap();
-    let violin = &score(&engine).tracks[track];
-    assert_eq!(violin.instrument.midi_program, 40);
-    assert_eq!(violin.staves.len(), 2);
-    assert_eq!(pitches(violin), pitches(&before.tracks[track]));
+    let result = change(&mut engine, track, "violin");
+    assert!(
+        matches!(&result, Err(Error::Rejected(crate::edit::Problem::CannotMerge, bar)) if bar == "2"),
+        "{result:?}"
+    );
+    assert_eq!(score(&engine), before);
 }
 
 #[test]
@@ -354,7 +381,8 @@ fn a_track_with_drum_notes_cannot_become_melodic_and_an_empty_one_can_be_anythin
     assert_eq!(kit.staves[0].bars[0].clef, Clef::Neutral);
     change(&mut engine, flute, "tuba").unwrap();
     let tuba = &score(&engine).tracks[flute];
-    assert_eq!(tuba.instrument.kind, InstrumentKind::Pitched);
+    assert_eq!(tuba.instrument.kind, InstrumentKind::Fretted);
+    assert_eq!(tuba.staves[0].tuning, vec![28, 33, 38, 43]);
     assert!(tuba.instrument.drum_pieces.is_empty());
     assert_eq!(tuba.staves[0].bars[0].clef, Clef::Bass);
     undo(&mut engine);

@@ -133,18 +133,22 @@ it); Taktloft remembers which ones are open.
 - **Sound:** what the track plays on: Taktloft DI (guitars and basses), the Taktloft Rock Kit
   (drums), the SoundFont (with its variation or drum kit) or an instrument plugin with its own window ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **Effects (inserts):** the track's plugins.
-- **Notation** (not for drums): for guitars and basses, whether the track shows **Standard
-  notation**, **Tab** or both (standard notation above the tab); the last one
-  ticked can't be unticked. For a piano or another track without strings, **Staves**: **Single
-  staff** or **Grand staff**. Grand staff adds a second, empty staff with a bass clef below the
-  first, joined to it by a brace and by the bar lines (move notes between the two with
+- **Notation** (not for drums): whether the track shows **Standard notation**, **Tab** or both
+  (standard notation above the tab); the last one ticked can't be unticked. Every instrument but
+  the drums has strings and tab ([Strings and tab for every
+  instrument](/how-to/add-a-track/#strings-and-tab-for-every-instrument)); only a track from a
+  file can come without them, and then shows standard notation only. For any instrument but a
+  guitar or a bass, also **Staves**: **Single staff** or **Grand staff**. Grand staff adds a
+  second, empty staff with a bass clef below the first, on bass strings, joined to it by a brace
+  and by the bar lines (move notes between the two with
   <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>↑</kbd> and <kbd>↓</kbd>:
   [Move notes to the other staff](/how-to/enter-tab/#move-notes-to-the-other-staff)); Single
-  staff moves the second staff's notes onto the first and removes it. Each
+  staff moves the second staff's notes onto the first and removes it; on strings, they keep
+  their pitch and get the first staff's strings (moved by octaves where they can't reach). Each
   change is one undo step. Bar by bar, the second staff's notes join the first staff's beats
   when both have the same rhythm, else they get a voice of their own; if a bar has no voice
   left, Taktloft says which bar and changes nothing. Guitar Pro files bring each track's choice.
-- **Tuning** (guitars and basses): the pitch of every string with buttons for a semitone up or
+- **Tuning** (every track with strings; of a grand staff, the upper staff's): the pitch of every string with buttons for a semitone up or
   down, add or remove the highest string, and the capo. Choose whether the notes keep their
   **frets** or their **pitches** (they are fingered again; if a note can't be played on the new
   tuning, nothing changes). Notes on a removed string are deleted.

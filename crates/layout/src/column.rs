@@ -18,9 +18,7 @@
 
 use std::ops::Range;
 
-use model::{
-    Bar, Beat, Id, InstrumentKind, KeySignature, NotePitch, RegionProblem, Score, TimelineBar,
-};
+use model::{Bar, Beat, Id, KeySignature, NotePitch, RegionProblem, Score, TimelineBar};
 use timing::{Rational, TimeSignature};
 
 use crate::display::{BarTarget, BeatTarget, DisplayList, NoteTarget, color};

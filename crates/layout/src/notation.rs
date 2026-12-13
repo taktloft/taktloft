@@ -149,16 +149,17 @@ pub fn pitch_reach<'a>(
     bars: impl Iterator<Item = &'a Bar>,
     tuning: &[u8],
     capo: u8,
-    fretted: bool,
+    octave_up: bool,
 ) -> (f32, f32) {
     let (mut top, mut bottom) = (0i32, 8i32);
+    let octave = if octave_up { 12 } else { 0 };
     for bar in bars {
-        let clef = clef_info(bar.clef, fretted);
+        let clef = clef_info(bar.clef, octave_up);
         for note in bar.beats().flat_map(|beat| &beat.notes) {
             let midi = match note.pitch {
                 model::NotePitch::Fretted { string, fret } => {
                     let open = tuning.get(usize::from(string)).copied().unwrap_or(40);
-                    i32::from(open) + i32::from(capo) + i32::from(fret) + 12
+                    i32::from(open) + i32::from(capo) + i32::from(fret) + octave
                 }
                 model::NotePitch::Pitched { midi } => i32::from(midi),
                 model::NotePitch::Drum { .. } => continue,

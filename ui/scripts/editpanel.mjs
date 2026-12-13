@@ -307,13 +307,15 @@ check((await more.getAttribute("aria-expanded")) === "false", "Less… closes th
   const select = page.locator('.edit-row:has-text("Staves") select');
   await select.waitFor({ timeout: 4000 }).catch(() => undefined);
   check((await select.count()) === 1 && (await select.inputValue()) === "grand", "a piano has a grand staff", await select.count());
-  check((await standard.count()) === 0, "and no tab to choose");
+  check((await standard.count()) === 1, "and standard notation and tab to choose, like a guitar (#553)", await standard.count());
   const grand = await staves();
   await select.selectOption("single");
   check(await changed(grand), "Single staff merges it into one", [grand, await staves()]);
+  const single = await staves();
   await page.waitForFunction(() => document.querySelector(".edit-row select")?.value !== "grand", null, { timeout: 4000 }).catch(() => undefined);
   await select.selectOption("grand");
-  check(await changed(grand - 1), "Grand staff splits it again");
+  check(await changed(single), "Grand staff splits it again");
+  check((await staves()) === grand, "with a five-line and a tab staff for each hand again", [grand, await staves()]);
   for (let k = 0; k < 3; k++) {
     await page.evaluate(() => document.getElementById("score").focus());
     await page.keyboard.press("Control+z");

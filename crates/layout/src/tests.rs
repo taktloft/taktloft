@@ -110,7 +110,12 @@ fn track(ids: &mut IdGen, kind: InstrumentKind, bars: Vec<Bar>) -> Track {
         instrument: Instrument {
             kind,
             gp_type: String::new(),
-            midi_program: 0,
+            // A fretted track is a guitar (written an octave up); see `written_octave_up`.
+            midi_program: if kind == InstrumentKind::Fretted {
+                27
+            } else {
+                0
+            },
             midi_bank: 0,
             drum_pieces: vec![
                 DrumPiece {

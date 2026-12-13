@@ -12,16 +12,22 @@
 //! the sound crates make of an entry (whether the Taktloft DI plays it and with which amp
 //! preset) is decided there, from the track an entry makes: `player::instruments`.
 //!
-//! Layout of the staves (the choices behind the rules are in issue #483):
+//! Layout of the staves (the choices behind the rules are in issues #483 and #553):
 //!
-//! - guitars (24–31): six strings in standard tuning, treble clef, tab;
-//! - basses (32–39): four strings in standard tuning, bass clef, tab;
-//! - keyboards played with two hands (pianos 0–7, organs 16–20, harp 46): a grand staff;
-//! - low instruments (cello, contrabass, timpani, trombone, tuba, baritone saxophone,
-//!   bassoon): one staff with the bass clef;
-//! - everything else, the ethnic plucked strings (sitar, banjo, shamisen, koto) included: one
-//!   staff with the treble clef. They are *not* fretted entries: a fretted track plays the
-//!   guitar sound by default, and a banjo isn't a guitar.
+//! - every instrument but the drum kit has strings and tab, like in Guitar Pro, so that its
+//!   notes can be entered as frets (#553; entry by pitch on a staff without tab is #552);
+//! - guitars (24–31): six strings in standard tuning, treble clef;
+//! - basses (32–39): four strings in standard tuning, bass clef;
+//! - the bowed strings, the fiddle and the banjo: their own strings and tuning;
+//! - keyboards played with two hands (pianos 0–7, organs 16–20, harp 46): a grand staff, the
+//!   upper staff on guitar strings, the lower one on bass strings;
+//! - low instruments (timpani, trombone, tuba, baritone saxophone, bassoon): one staff with
+//!   the bass clef, on bass strings;
+//! - everything else (the sitar, shamisen and koto included): one staff with the treble clef,
+//!   on guitar strings.
+//!
+//! Strings don't make an instrument a guitar: what plays it (the Taktloft DI or the
+//! SoundFont) follows its program, not its strings (`player::sounds`).
 //!
 //! Notes are written as they sound: transposing instruments (#212) come later.
 
@@ -266,20 +272,32 @@ pub struct StaffSetup {
     pub tuning: &'static [u8],
 }
 
-/// E2 A2 D3 G3 B3 E4.
-const GUITAR: [u8; 6] = [40, 45, 50, 55, 59, 64];
-/// E1 A1 D2 G2.
-const BASS: [u8; 4] = [28, 33, 38, 43];
+/// E2 A2 D3 G3 B3 E4: the strings of a guitar, and of most instruments (#553).
+pub const GUITAR: [u8; 6] = [40, 45, 50, 55, 59, 64];
+/// E1 A1 D2 G2: the strings of a bass, a contrabass and the low instruments.
+pub const BASS: [u8; 4] = [28, 33, 38, 43];
+/// G3 D4 A4 E5.
+const VIOLIN: [u8; 4] = [55, 62, 69, 76];
+/// C3 G3 D4 A4.
+const VIOLA: [u8; 4] = [48, 55, 62, 69];
+/// C2 G2 D3 A3.
+const CELLO: [u8; 4] = [36, 43, 50, 57];
+/// Open G, as Guitar Pro has it: the short fifth string (g4) first, then D3 G3 B3 D4.
+const BANJO: [u8; 5] = [67, 50, 55, 59, 62];
 
 const fn staff(clef: Clef, tuning: &'static [u8]) -> StaffSetup {
     StaffSetup { clef, tuning }
 }
 
-const TREBLE: [StaffSetup; 1] = [staff(Clef::Treble, &[])];
-const LOW: [StaffSetup; 1] = [staff(Clef::Bass, &[])];
-const GRAND: [StaffSetup; 2] = [staff(Clef::Treble, &[]), staff(Clef::Bass, &[])];
+const TREBLE: [StaffSetup; 1] = [staff(Clef::Treble, &GUITAR)];
+const LOW: [StaffSetup; 1] = [staff(Clef::Bass, &BASS)];
+const GRAND: [StaffSetup; 2] = [staff(Clef::Treble, &GUITAR), staff(Clef::Bass, &BASS)];
 const GUITAR_STAFF: [StaffSetup; 1] = [staff(Clef::Treble, &GUITAR)];
 const BASS_STAFF: [StaffSetup; 1] = [staff(Clef::Bass, &BASS)];
+const VIOLIN_STAFF: [StaffSetup; 1] = [staff(Clef::Treble, &VIOLIN)];
+const VIOLA_STAFF: [StaffSetup; 1] = [staff(Clef::Treble, &VIOLA)];
+const CELLO_STAFF: [StaffSetup; 1] = [staff(Clef::Bass, &CELLO)];
+const BANJO_STAFF: [StaffSetup; 1] = [staff(Clef::Treble, &BANJO)];
 const DRUM_STAFF: [StaffSetup; 1] = [staff(Clef::Neutral, &[])];
 
 /// One instrument a new track can have.
@@ -314,12 +332,12 @@ impl Entry {
         self.family == Family::Drums
     }
 
-    /// What its notes are: string and fret (guitars and basses), drum pieces, or pitches.
+    /// What its notes are: drum pieces, or string and fret (every other instrument, #553).
     pub fn kind(self) -> InstrumentKind {
-        match self.program {
-            _ if self.is_drum_kit() => InstrumentKind::Drums,
-            24..=39 => InstrumentKind::Fretted,
-            _ => InstrumentKind::Pitched,
+        if self.is_drum_kit() {
+            InstrumentKind::Drums
+        } else {
+            InstrumentKind::Fretted
         }
     }
 
@@ -329,10 +347,16 @@ impl Entry {
             _ if self.is_drum_kit() => &DRUM_STAFF,
             24..=31 => &GUITAR_STAFF,
             32..=39 => &BASS_STAFF,
+            // Violin and fiddle, viola, cello, contrabass, banjo.
+            40 | 110 => &VIOLIN_STAFF,
+            41 => &VIOLA_STAFF,
+            42 => &CELLO_STAFF,
+            43 => &BASS_STAFF,
+            105 => &BANJO_STAFF,
             // Pianos, organs (not the accordions and the harmonica) and the harp.
             0..=7 | 16..=20 | 46 => &GRAND,
-            // Cello, contrabass, timpani, trombone, tuba, baritone saxophone, bassoon.
-            42 | 43 | 47 | 57 | 58 | 67 | 70 => &LOW,
+            // Timpani, trombone, tuba, baritone saxophone, bassoon.
+            47 | 57 | 58 | 67 | 70 => &LOW,
             _ => &TREBLE,
         }
     }
@@ -502,26 +526,31 @@ mod tests {
         ] {
             assert_eq!(clefs(id), [Clef::Bass], "{id}");
         }
-        for id in [
-            "violin",
-            "flute",
-            "accordion",
-            "sitar",
-            "banjo",
-            "shamisen",
-            "koto",
-        ] {
+        for id in ["flute", "accordion", "sitar", "shamisen", "koto", "trumpet"] {
             assert_eq!(clefs(id), [Clef::Treble], "{id}");
-            assert_eq!(find(id).unwrap().kind(), InstrumentKind::Pitched, "{id}");
+            assert_eq!(staves(id)[0].tuning, GUITAR, "{id}");
         }
+        for id in ["trombone", "tuba", "bassoon", "timpani", "contrabass"] {
+            assert_eq!(staves(id)[0].tuning, BASS, "{id}");
+        }
+        // A grand staff: guitar strings above, bass strings below.
+        assert_eq!(staves("acoustic-grand-piano")[0].tuning, GUITAR);
+        assert_eq!(staves("acoustic-grand-piano")[1].tuning, BASS);
+        // String instruments have their own.
+        assert_eq!(staves("violin")[0].tuning, VIOLIN);
+        assert_eq!(staves("fiddle")[0].tuning, VIOLIN);
+        assert_eq!(staves("viola")[0].tuning, VIOLA);
+        assert_eq!(staves("cello")[0].tuning, CELLO);
+        assert_eq!(staves("banjo")[0].tuning, BANJO);
         assert_eq!(Entry::drum_kit().kind(), InstrumentKind::Drums);
         assert_eq!(Entry::drum_kit().staves(), &DRUM_STAFF);
-        // Only fretted entries have strings.
+        // Every instrument but the drum kit has strings on every staff (#553).
         for entry in entries() {
-            let strings = entry.staves().iter().any(|s| !s.tuning.is_empty());
+            let strings = entry.staves().iter().all(|s| !s.tuning.is_empty());
+            assert_eq!(strings, !entry.is_drum_kit(), "{}", entry.id);
             assert_eq!(
-                strings,
                 entry.kind() == InstrumentKind::Fretted,
+                !entry.is_drum_kit(),
                 "{}",
                 entry.id
             );

@@ -73,8 +73,9 @@ export function TrackFields(props: { app: AppStore }) {
   );
 }
 
-/** The track's notation and staves (issue #141): standard notation and tab for fretted
- *  tracks, single or grand staff for the others. */
+/** The track's notation and staves (issue #141): standard notation and tab for tracks with
+ *  strings, single or grand staff for any but drums, guitars and basses (#553; the engine's
+ *  `tracks::takes_grand_staff`). */
 export function NotationFields(props: { app: AppStore }) {
   const data = useInspection(true);
   const track = () => data()?.track ?? null;
@@ -85,6 +86,8 @@ export function NotationFields(props: { app: AppStore }) {
         const setNotation = (standard: boolean, tab: boolean) => {
           if (standard || tab) void change(props.app, { track: { track: t().id, notation: { standard, tab } } }, true);
         };
+        const guitarOrBass = () => t().instrument.program >= 24 && t().instrument.program <= 39;
+        const grandStaff = () => t().instrument.kind === "pitched" || (t().instrument.kind === "fretted" && !guitarOrBass());
         // Neither ticked shows standard notation; the last one ticked can't be cleared.
         const standard = () => t().notation.standard || !t().notation.tab;
         return (
@@ -105,7 +108,7 @@ export function NotationFields(props: { app: AppStore }) {
                 onCommit={(on) => setNotation(standard(), on)}
               />
             </Show>
-            <Show when={t().instrument.kind === "pitched" || t().staves.length > 1}>
+            <Show when={grandStaff() || t().staves.length > 1}>
               <SelectField
                 label={m.inspectorStaves()}
                 value={t().staves.length > 1 ? "grand" : "single"}

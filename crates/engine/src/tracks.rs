@@ -2,13 +2,14 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 //! A new track from the instrument catalogue (`model::instruments`, #483), and a track's staff
-//! setup: single or grand staff (issue #141).
+//! setup: single or grand staff (issue #141; with strings on both staves since #553).
 
 use document::{NewStaff, NewTrack, Op, VoiceRef};
-use model::{Bar, Beat, Clef, InstrumentKind, NotePitch, Score, Track, Voice};
+use model::{Bar, Beat, Clef, Instrument, InstrumentKind, NotePitch, Score, Track, Voice};
 
 use crate::Error;
 use crate::edit::Problem;
+use crate::edit::fingering::{Refinger, Stats};
 
 /// Colours new tracks cycle through.
 const COLORS: [[u8; 3]; 6] = [
@@ -76,21 +77,37 @@ pub fn new_track(
     })
 }
 
-/// Makes a single staff a grand staff: a second, empty staff with a bass clef below it.
-/// Only for instruments without strings or drums (a piano, a synth): their notes are pitches.
+/// Whether a track of `instrument` can have a grand staff: any instrument but the drums and
+/// the guitars and basses (General MIDI 24–39), whose notes belong on one staff.
+pub fn takes_grand_staff(instrument: &Instrument) -> bool {
+    match instrument.kind {
+        InstrumentKind::Drums => false,
+        InstrumentKind::Pitched => true,
+        InstrumentKind::Fretted => !(24..=39).contains(&instrument.midi_program),
+    }
+}
+
+/// Makes a single staff a grand staff: a second, empty staff with a bass clef below it, on
+/// bass strings where the track has strings (#553). Not for drums, guitars and basses
+/// ([`takes_grand_staff`]).
 pub fn split_staff(track: &Track) -> Result<Vec<Op>, Error> {
     if track.staves.len() != 1 {
         return Ok(Vec::new());
     }
-    if track.instrument.kind != InstrumentKind::Pitched {
+    if !takes_grand_staff(&track.instrument) {
         return Err(Error::Request(
-            "only a track without strings or drums gets a grand staff".into(),
+            "drums, guitars and basses don't get a grand staff".into(),
         ));
     }
+    let tuning = if track.instrument.kind == InstrumentKind::Fretted {
+        model::instruments::BASS.to_vec()
+    } else {
+        Vec::new()
+    };
     Ok(vec![Op::AddStaff {
         track: track.id,
         staff: NewStaff {
-            tuning: Vec::new(),
+            tuning,
             capo_fret: 0,
             clef: Clef::Bass,
         },
@@ -99,13 +116,15 @@ pub fn split_staff(track: &Track) -> Result<Vec<Op>, Error> {
 
 /// Makes a grand staff (or any track with several staves) a single staff: the notes of the
 /// other staves move onto the first, and the others are removed (undo brings them back).
+/// Notes from a staff with other strings keep their pitch and are fingered again on the
+/// first staff's strings (moved by octaves, or left out, as `stats` counts).
 ///
 /// Bar by bar, a voice of another staff goes into the same voice of the first staff if that
 /// one is empty; if both have the same rhythm, its notes join the first staff's beats; else
 /// it takes a free voice. When a bar has no voice left for it, nothing changes and
 /// [`Problem::CannotMerge`] names the bar (1-based). Staves with a meter of their own aren't
 /// merged ([`Problem::CannotMerge`] without a bar).
-pub fn merge_staves(score: &Score, track: &Track) -> Result<Vec<Op>, Error> {
+pub fn merge_staves(score: &Score, track: &Track, stats: &mut Stats) -> Result<Vec<Op>, Error> {
     let Some((first, others)) = track.staves.split_first() else {
         return Ok(Vec::new());
     };
@@ -115,6 +134,12 @@ pub fn merge_staves(score: &Score, track: &Track) -> Result<Vec<Op>, Error> {
     if track.staves.iter().any(|staff| !staff.regions.is_empty()) {
         return Err(Error::Rejected(Problem::CannotMerge, String::new()));
     }
+    // Where the strings differ, a note keeps its pitch and gets a place on the first staff's.
+    let target_kind = if first.tuning.is_empty() {
+        InstrumentKind::Pitched
+    } else {
+        InstrumentKind::Fretted
+    };
     let mut ops = Vec::new();
     for (index, master) in score.master_bars.iter().enumerate() {
         let Some(original) = first.bars.get(index) else {
@@ -125,8 +150,22 @@ pub fn merge_staves(score: &Score, track: &Track) -> Result<Vec<Op>, Error> {
             let Some(bar) = other.bars.get(index) else {
                 continue;
             };
+            let convert = (&other.tuning, other.capo_fret) != (&first.tuning, first.capo_fret);
             for voice in &bar.voices {
                 let mut voice = voice.clone();
+                if convert {
+                    let mut refinger = Refinger::new(
+                        &other.tuning,
+                        other.capo_fret,
+                        target_kind,
+                        &first.tuning,
+                        first.capo_fret,
+                        0,
+                    );
+                    for beat in &mut voice.beats {
+                        refinger.beat(beat, stats);
+                    }
+                }
                 // Chords belong to a staff: those of another staff aren't the first one's.
                 for beat in &mut voice.beats {
                     if beat

@@ -67,6 +67,32 @@ pub(super) fn fill_voice(
     let _ = engine.relayout();
 }
 
+/// Makes track `track` one without strings, as a Guitar Pro or MusicXML file can bring a
+/// piano (a new one has strings since #553): its notes are pitches.
+pub(super) fn without_strings(engine: &mut Engine, track: usize) {
+    let current = engine.document().score().tracks[track].clone();
+    for staff in &current.staves {
+        engine
+            .document
+            .apply(document::Op::SetTuning {
+                staff: staff.id,
+                tuning: Vec::new(),
+            })
+            .unwrap();
+    }
+    engine
+        .document
+        .apply(document::Op::SetTrackProperty {
+            track: current.id,
+            property: document::TrackProperty::Instrument(model::Instrument {
+                kind: InstrumentKind::Pitched,
+                ..current.instrument
+            }),
+        })
+        .unwrap();
+    let _ = engine.relayout();
+}
+
 /// The pitches of each voice of a bar of a staff: (slot, pitches per beat).
 fn voices_of(score: &Score, track: usize, staff: usize, bar: usize) -> Vec<(u8, Vec<Vec<u8>>)> {
     score.tracks[track].staves[staff].bars[bar]
@@ -161,6 +187,7 @@ fn a_grand_staff_can_be_merged_into_one_and_split_again() {
     )
     .unwrap();
     let piano = score(&engine).tracks.len() - 1;
+    without_strings(&mut engine, piano);
     let id = score(&engine).tracks[piano].id.to_string();
     // Bar 1: the right hand in voice 1, the left hand in voice 1 with the same rhythm.
     fill_voice(
@@ -295,6 +322,7 @@ fn staves_that_dont_fit_into_four_voices_are_not_merged() {
     )
     .unwrap();
     let piano = score(&engine).tracks.len() - 1;
+    without_strings(&mut engine, piano);
     let id = score(&engine).tracks[piano].id.to_string();
     for voice in 0..3 {
         fill_voice(
@@ -342,6 +370,7 @@ fn grand_staff() -> (Engine, usize) {
     )
     .unwrap();
     let piano = score(&engine).tracks.len() - 1;
+    without_strings(&mut engine, piano);
     fill_voice(
         &mut engine,
         piano,
@@ -374,7 +403,7 @@ fn grand_staff() -> (Engine, usize) {
 
 /// A cursor on beat `beat` of voice 1 in bar `bar` of staff `staff` of a track; `note`: the
 /// k-th note of the beat (255: the whole beat).
-fn staff_cursor(
+pub(super) fn staff_cursor(
     engine: &Engine,
     track: usize,
     staff: usize,
@@ -393,7 +422,11 @@ fn staff_cursor(
     }
 }
 
-fn to_staff(engine: &mut Engine, at: crate::edit::CursorRef, down: bool) -> crate::edit::Outcome {
+pub(super) fn to_staff(
+    engine: &mut Engine,
+    at: crate::edit::CursorRef,
+    down: bool,
+) -> crate::edit::Outcome {
     let command = EditCommand {
         b: u8::from(down),
         ..EditCommand::new(EditCode::MoveToStaff, at)

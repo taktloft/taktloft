@@ -455,13 +455,14 @@ ghost = await ghostNow();
 results.push({ name: "Enter on a beat adds nothing", ok: ghost.beats === 2, now: ghost });
 
 // #142: Ctrl+Shift+↑/↓ move a note between the staves of a piano's grand staff.
+// Since #553 a piano has strings on both staves: the note keeps its pitch on the other strings.
 const trackCount = await page.evaluate(() => window.taktloft.app.state.song.tracks.length);
 await page.evaluate(() => window.taktloft.editorApi.set({ addTrack: { preset: "piano", name: "Keys" } }));
 await page.waitForFunction((n) => window.taktloft.app.state.song.tracks.length > n, trackCount, { timeout: 4000 }).catch(() => undefined);
 const piano = await page.evaluate(() => window.taktloft.app.state.song.tracks.length - 1);
 await page.evaluate((t) => window.taktloft.editorApi.goTo(t, 0), piano);
 await page.evaluate(() => document.getElementById("score").focus());
-await page.evaluate(() => window.taktloft.editor.edit("SetFret", { a: 72 }));
+await page.evaluate(() => window.taktloft.editor.edit("SetFret", { a: 5 }));
 await page.evaluate(() => window.taktloft.view.enqueue(() => null, 0));
 if (await page.evaluate(() => window.taktloft.view.cursor.beat === null)) await press("ArrowLeft", "ArrowLeft", 0, 37);
 const grandState = () =>

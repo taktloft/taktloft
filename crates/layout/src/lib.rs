@@ -108,6 +108,9 @@ pub struct ModelStaff {
     pub standard: Option<usize>,
     pub tab: Option<usize>,
     pub has_regions: bool,
+    /// Its standard notation is written an octave above the sound (guitars and basses,
+    /// `model::Instrument::written_octave_up`).
+    pub octave_up: bool,
 }
 
 #[derive(Clone, PartialEq, Eq, Debug, Default)]
