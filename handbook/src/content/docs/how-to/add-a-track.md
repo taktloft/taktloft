@@ -28,6 +28,10 @@ another instrument (**Change instrument…**, see [below](#change-the-instrument
 removes it (**Remove track**; the last track of a song stays). Each is one change that
 <kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back.
 
+A track keeps its volume, pan, mute and solo, its sound, its amp and its plugins when it moves,
+and when tracks are added above it or removed above it; undo gives them back too. The music
+stops when the order of the tracks changes: press <kbd>Space</kbd> to play it again.
+
 All of them are also in the search (<kbd>Ctrl</kbd>+<kbd>K</kbd>): type *add track below*, *move
 track up*, *remove track* and press <kbd>Enter</kbd>. There they act on the track at the cursor.
 They have no key of their own, but you can give each one in the

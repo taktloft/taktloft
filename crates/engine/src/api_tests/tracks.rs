@@ -196,3 +196,62 @@ fn a_bad_request_is_an_error_not_a_panic() {
     let result = set(&mut engine, target, json!({"duration": {"value": "nope"}}));
     assert!(matches!(result, Err(Error::Request(_))));
 }
+
+/// The document keeps a removed track's settings, so that undoing the removal gives them
+/// back; what the player writes afterwards doesn't clear them (#579).
+#[test]
+fn a_removed_tracks_settings_stay_in_the_song() {
+    let mut engine = Engine::demo();
+    let kept = engine.document().score().tracks[0].id;
+    let removed = engine.document().score().tracks[1].id;
+    let chain = || {
+        vec![model::InsertSpec {
+            plugin_key: "builtin:amp".into(),
+            name: "Taktloft Amp".into(),
+            bypass: false,
+            state: None,
+            amp: None,
+        }]
+    };
+    let sound = model::SoundSpec {
+        kind: "soundfont".into(),
+        plugin_key: String::new(),
+        name: String::new(),
+        state: None,
+    };
+    let full = model::Mixer {
+        chains: vec![(Some(kept), chain()), (Some(removed), chain())],
+        sounds: vec![(removed, sound)],
+        ..model::Mixer::default()
+    };
+    engine.set_song_state(&full, Vec::new(), false).unwrap();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target,
+        json!({"removeTrack": removed.to_string()}),
+    )
+    .unwrap();
+    // The player has nothing for the track that is gone, and writes what it has.
+    let without = model::Mixer {
+        chains: vec![(Some(kept), chain())],
+        ..model::Mixer::default()
+    };
+    engine.set_song_state(&without, Vec::new(), false).unwrap();
+    let mixer = &engine.document().score().mixer;
+    assert_eq!(mixer.chain(Some(removed)).len(), 1, "its chain stays");
+    assert!(mixer.sound(removed).is_some(), "and its sound");
+    // Undo brings the track back with both.
+    undo(&mut engine);
+    assert!(
+        engine
+            .document()
+            .score()
+            .tracks
+            .iter()
+            .any(|t| t.id == removed)
+    );
+    let mixer = &engine.document().score().mixer;
+    assert_eq!(mixer.chain(Some(removed)).len(), 1);
+    assert!(mixer.sound(removed).is_some());
+}

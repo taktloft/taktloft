@@ -22,6 +22,7 @@ import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
 import type { SoundKind, SoundState, TrackSound, Transport } from "../bridge/transport";
 import { registerSection } from "../shell/registry";
+import { idText } from "../bridge/protocol";
 import { editorApi } from "../editor-api";
 import { change } from "./edit/inspection";
 
@@ -163,7 +164,13 @@ export function SoundSection(props: { app: AppStore }) {
 
   // The state is read when the section appears, when another song is open and after what the
   // other panels may have changed.
-  createEffect(on(() => [props.app.state.song.title, props.app.state.song.tracks.length], () => void ctl.refresh()));
+  createEffect(
+    on(
+      // Also when the tracks change places: each keeps its sound with it (#579).
+      () => [props.app.state.song.title, props.app.state.song.tracks.map((t) => (t.staves[0] ? idText(t.staves[0]) : "")).join(",")],
+      () => void ctl.refresh(),
+    ),
+  );
   onCleanup(ctl.dispose);
   // Another track: the picker is for the one it was opened on.
   createEffect(on(track, () => setPicking(false), { defer: true }));

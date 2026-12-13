@@ -248,6 +248,72 @@ now = await names();
 check(now.length === start.length + 1 && JSON.stringify(now.slice(1)) === JSON.stringify(start), "Ctrl+K, Add track above adds above the track at the cursor", now);
 await undo();
 
+// ---- A track keeps its mixer settings when tracks change places (#579) --------------------------------
+
+const get = async (path) => (await fetch(new URL(path, url))).json();
+const volumes = async () => (await get("api/mixer")).tracks.map((t) => t.volume);
+const uiVolumes = () => page.evaluate(() => window.taktloft.app.state.mixer.tracks.map((t) => t.volume));
+const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+const becomes = async (want, read = volumes) => {
+  await poll(async () => same(await read(), want), { timeout: 10000 }).catch(() => undefined);
+  return read();
+};
+await page.evaluate(() => {
+  window.taktloft.app.actions.setMix(0, { volume: -12 });
+  window.taktloft.app.actions.setMix(2, { volume: -6 });
+});
+const base = start.map((_, i) => (i === 0 ? -12 : i === 2 ? -6 : 0));
+check(same(await becomes(base), base), "the first track is at -12 dB and the third at -6 dB", await volumes());
+
+await overviewRows(start.length);
+await openMenu(0);
+await choose("moveDown");
+const moved = [base[1], base[0], ...base.slice(2)];
+check(same(await becomes(moved), moved), "Move track down: the volume goes with the track", await volumes());
+check(same(await becomes(moved, uiVolumes), moved), "and the mixer strips show it", await uiVolumes());
+await undo();
+check(same(await becomes(base), base), "Undo gives each track its volume back", await volumes());
+
+await openMenu(1);
+await choose("addAbove");
+await addInDialog();
+// The new track is track 1: the first keeps its volume, the ones that were below move down.
+const above = [base[0], 0, ...base.slice(1)];
+check(same(await becomes(above), above), "Add track above the second: the tracks keep their volumes", await volumes());
+await undo();
+check(same(await becomes(base), base), "Undo takes the new track away and leaves the others as they were", await volumes());
+
+await overviewRows(start.length);
+await openMenu(0);
+await choose("remove");
+const without = base.slice(1);
+check(same(await becomes(without), without), "Remove track from the front: the others keep theirs", await volumes());
+await undo();
+check(same(await becomes(base), base), "Undo brings the track back with its volume", await volumes());
+
+// With the SoundFont the demo's tracks have amps (crunch, crunch, bass) and sounds: they go with
+// their tracks too.
+const loaded = (await get("api/sounds/presets").catch(() => ({ presets: [] }))).presets ?? [];
+if (loaded.length === 0) {
+  console.log("skip the amps: needs `tools/devserver --soundfont <MuseScore_General.sf3>`");
+} else {
+  const amps = async () => (await get("api/inserts")).tracks.map((t) => t.map((i) => i.amp?.preset ?? i.name).join());
+  const sounds = async () => (await get("api/sounds")).tracks.map((t) => t.choice);
+  await overviewRows(start.length);
+  const ampsBefore = await amps();
+  const soundsBefore = await sounds();
+  const bass = ampsBefore.indexOf("bass");
+  check(bass > 0, "a track has the bass amp", ampsBefore);
+  await openMenu(bass);
+  await choose("moveUp");
+  const swapped = [...ampsBefore];
+  [swapped[bass - 1], swapped[bass]] = [swapped[bass], swapped[bass - 1]];
+  check(same(await becomes(swapped, amps), swapped), "Move track up: the amp goes with the track", await amps());
+  check(same(await sounds(), soundsBefore), "the sounds stay the ones the tracks had", await sounds());
+  await undo();
+  check(same(await becomes(ampsBefore, amps), ampsBefore), "Undo gives the amps back", await amps());
+}
+
 check(errors.length === 0, "no script errors", errors);
 await browser.close();
 if (failed > 0) {

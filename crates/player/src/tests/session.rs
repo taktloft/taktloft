@@ -280,3 +280,133 @@ fn the_player_follows_the_song_when_an_undo_brings_back_the_sound_and_the_amp() 
     assert!(!session.sync_sounds(&score, &|_| None));
     assert!(!session.sync_amps(&score));
 }
+
+// ---- Tracks that change places keep their settings (#579) ------------------------------------
+
+/// A song of four tracks (the one the other tests use for a mix), with distinct settings on
+/// each: volumes -3, -6, -9, -12, and the SoundFont chosen for the third.
+fn four_tracks() -> (Session, Score) {
+    let mut score = score("gp5/repeat-close.gp5");
+    while score.tracks.len() < 4 {
+        let mut copy = score.tracks[0].clone();
+        copy.id = model::Id {
+            origin: 9,
+            counter: 1000 + score.tracks.len() as u32,
+        };
+        for staff in &mut copy.staves {
+            staff.id = model::Id {
+                origin: 9,
+                counter: 2000 + score.tracks.len() as u32,
+            };
+            staff.bars.clear();
+        }
+        score.tracks.push(copy);
+    }
+    let mut session = Session::new(None, Default::default());
+    session.open_song(&score, None);
+    for track in 0..4 {
+        session.set_mixer(
+            &score,
+            Some(track),
+            &MixUpdate {
+                volume_db: Some(-3.0 * (track as f32 + 1.0)),
+                ..MixUpdate::default()
+            },
+        );
+    }
+    session
+        .set_track_sound(&score, 2, SoundChoice::SoundFont)
+        .unwrap();
+    (session, score)
+}
+
+fn volumes(session: &mut Session, score: &Score) -> Vec<f32> {
+    session
+        .mixer(score)
+        .tracks
+        .iter()
+        .map(|t| t.volume_db)
+        .collect()
+}
+
+#[test]
+fn a_moved_track_keeps_its_mix_and_sound() {
+    let (mut session, score) = four_tracks();
+    let mut moved = score.clone();
+    moved.tracks.swap(0, 1);
+    assert!(session.tracks_changed(&moved.tracks.iter().map(|t| t.id).collect::<Vec<_>>()));
+    assert!(session.follow_tracks(&moved, None));
+    assert_eq!(volumes(&mut session, &moved), [-6.0, -3.0, -9.0, -12.0]);
+    assert_eq!(session.sound_choices()[2], SoundChoice::SoundFont);
+    // Moving the track with the sound: the sound goes with it.
+    let mut again = moved.clone();
+    again.tracks.swap(2, 0);
+    assert!(session.follow_tracks(&again, None));
+    assert_eq!(volumes(&mut session, &again), [-9.0, -3.0, -6.0, -12.0]);
+    assert_eq!(session.sound_choices()[0], SoundChoice::SoundFont);
+    assert!(
+        session.sound_choices()[1..]
+            .iter()
+            .all(|c| *c == SoundChoice::Auto)
+    );
+    // Nothing moved: nothing to do.
+    assert!(!session.follow_tracks(&again, None));
+    // What the song is to hold is in the new order: the document gets it by ID.
+    let changed = session.take_changed().expect("the settings changed");
+    let song = with_settings(&again, &changed);
+    let saved = saved::from_mixer(&song, &|_| None).unwrap();
+    assert_eq!(
+        saved
+            .mix
+            .unwrap()
+            .tracks
+            .iter()
+            .map(|t| t.volume_db)
+            .collect::<Vec<_>>(),
+        [-9.0, -3.0, -6.0, -12.0]
+    );
+    assert_eq!(saved.sounds.len(), 1);
+    assert_eq!(saved.sounds[0].track, 0);
+}
+
+#[test]
+fn a_track_added_above_others_leaves_theirs_where_they_are() {
+    let (mut session, score) = four_tracks();
+    let mut above = score.clone();
+    let mut new = score.tracks[0].clone();
+    new.id = model::Id {
+        origin: 9,
+        counter: 5000,
+    };
+    for staff in &mut new.staves {
+        staff.id = model::Id {
+            origin: 9,
+            counter: 5001,
+        };
+    }
+    above.tracks.insert(0, new);
+    assert!(session.follow_tracks(&above, None));
+    let volumes = volumes(&mut session, &above);
+    assert_eq!(volumes.len(), 5);
+    // The new track starts from its file; the others keep theirs.
+    assert_eq!(volumes[1..], [-3.0, -6.0, -9.0, -12.0]);
+    assert_eq!(session.sound_choices()[3], SoundChoice::SoundFont);
+    assert_eq!(session.sound_choices()[2], SoundChoice::Auto);
+}
+
+#[test]
+fn a_removed_track_comes_back_with_what_the_song_holds_for_it() {
+    let (mut session, score) = four_tracks();
+    // The song holds what the player has so far (the host writes it after each change).
+    let changed = session.take_changed().expect("the settings changed");
+    let song = with_settings(&score, &changed);
+    let mut fewer = song.clone();
+    fewer.tracks.remove(1);
+    assert!(session.follow_tracks(&fewer, saved::from_mixer(&fewer, &|_| None)));
+    assert_eq!(volumes(&mut session, &fewer), [-3.0, -9.0, -12.0]);
+    assert_eq!(session.sound_choices()[1], SoundChoice::SoundFont);
+    // Undo: the track is back at its place, with its volume from the document.
+    assert!(session.follow_tracks(&song, saved::from_mixer(&song, &|_| None)));
+    assert_eq!(volumes(&mut session, &song), [-3.0, -6.0, -9.0, -12.0]);
+    assert_eq!(session.sound_choices()[2], SoundChoice::SoundFont);
+}

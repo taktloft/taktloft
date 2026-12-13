@@ -179,6 +179,7 @@ fn edit(app: &Arc<App>, request: &Request) -> Answer {
     let update = app
         .with_engine(|engine| engine.edit(request.body()))?
         .map_err(|e| Failure::Invalid(e.to_string()))?;
+    app.follow_tracks();
     app.sync_amps();
     app.after_write();
     Ok(Reply::Bytes(update))
@@ -234,6 +235,7 @@ fn api_write(
 ) -> Answer {
     let json = request.json_text("request");
     let update = app.with_engine(|e| write(e, &json))??;
+    app.follow_tracks();
     app.after_write();
     Ok(Reply::Bytes(update))
 }
