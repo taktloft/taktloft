@@ -487,6 +487,7 @@ pub(super) fn plan(
         let new: NewTrack = tracks::new_track(
             &add.instrument,
             add.name.clone(),
+            add.short_name.clone(),
             score.tracks.len(),
             add.bank,
         )?;

@@ -45,6 +45,11 @@ Under the lists:
   plays the SoundFont, so the picker isn't there for them. The amp is the track's first insert
   ([The amp](/getting-started/play/#the-amp)); you can change it any time in the mixer.
 - **Name** starts with the instrument's name; type another.
+- **Short name** starts with the usual abbreviation of the instrument, as a score prints it:
+  *Vln.* for the violin, *Vc.* for the cello, *Cb.* for the contrabass, *Tpt.* for the trumpet,
+  *E.Gtr.* for the electric guitars, *Bs.* for the basses, *Pno.* for the pianos, *Dr.* for the
+  drum kit. It follows the instrument you choose until you type your own. The short name of a
+  track can also be changed in the [Track tab](/getting-started/inspector/#the-track-tab).
 
 **Add** (or <kbd>Enter</kbd>) adds the track at the end of the song, puts the cursor on it and
 shows it in the Edit panel. **Cancel** or <kbd>Esc</kbd> closes the dialog and changes nothing.
@@ -77,7 +82,7 @@ Everything works without the mouse. The search field has the focus at first: <kb
 <kbd>↓</kbd> choose an instrument of the list (<kbd>Page&nbsp;up</kbd> and
 <kbd>Page&nbsp;down</kbd> jump by eight), <kbd>Enter</kbd> adds it, <kbd>Esc</kbd> closes the
 dialog. <kbd>Tab</kbd> goes on to the families (<kbd>↑</kbd> and <kbd>↓</kbd> choose a family,
-<kbd>→</kbd> goes to its instruments), the instruments, the variation, the amp, the name and
+<kbd>→</kbd> goes to its instruments), the instruments, the variation, the amp, the name, the short name and
 the buttons. What you type in the dialog never reaches the score: a space doesn't play.
 
 ## Undo
@@ -93,7 +98,7 @@ or its name), open the Edit panel's **Track** tab and press **Change instrument�
 <kbd>Ctrl</kbd>+<kbd>K</kbd>, type *change instrument* and press <kbd>Enter</kbd>.
 
 It is the same dialog as above, titled **Change instrument**, and it starts on the instrument,
-the variation and the name the track has now. Choose an instrument, and the variation or kit and
+the variation, the name and the short name the track has now. Choose an instrument, and the variation or kit and
 the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel** or
 <kbd>Esc</kbd> changes nothing.
 
@@ -123,7 +128,9 @@ the amp as for a new track, and press **Change** (or <kbd>Enter</kbd>). **Cancel
   inserts stay, and so does an instrument plugin the track plays
   ([Choose a sound for a track](/how-to/choose-a-sound/)).
 - **The name** changes with the instrument if it was still the old instrument's name; a name
-  you chose stays, unless you type another in the dialog.
+  you chose stays, unless you type another in the dialog. The **short name** works the same
+  way: it changes to the new instrument's abbreviation if it was still the old one's (or the
+  first letters of the name, as tracks added before had), and a short name you chose stays.
 - **Drums are different.** Drum notes are the pieces of a kit, not pitches, so a track with
   notes can't change between drums and another instrument; Taktloft says so and changes
   nothing. A track without notes can become anything.
