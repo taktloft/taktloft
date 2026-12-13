@@ -22,6 +22,11 @@ description: Changes in each version of Taktloft.
   shows its Track tab in the Edit panel. The strips stay in line however many effects a track
   has, and every track's name stays in view in a short panel.
 
+- Guitar and bass tracks on **Taktloft DI** play looser, like separate players: each sits a few
+  milliseconds off the beat, so doubled parts are about 5 ms apart. The new **Humanize** slider in
+  the **Song** tab's information sets how much, from 100 % down to 0 % (exact), and the song's
+  file keeps it ([Choose a sound](/how-to/choose-a-sound/)).
+
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
   without saying what they act on. Every command name now says what it does, for example "Show the

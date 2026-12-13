@@ -195,7 +195,7 @@ impl Hand {
     /// How sharp, in semitones, the fretting finger pulls a note on `string` fretted at
     /// `seconds`: pressing a string onto the fret stretches it, more when pressed harder,
     /// and no two presses are alike (0–4 cents, 2 on average, at the full amount). It is keyed to the note's time
-    /// rather than drawn in order, so a passage sounds the same wherever playback starts.
+    /// rather than drawn in order, so it doesn't depend on the order notes are compiled in.
     pub fn pressure(&self, seconds: f64, string: u8) -> f64 {
         if !self.humanizes() {
             return 0.0;

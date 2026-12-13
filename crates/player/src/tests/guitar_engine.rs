@@ -7,8 +7,12 @@ use super::*;
 
 /// Compares the guitar's onsets of track 0 with the SoundFont's note-ons of the same track
 /// under the same settings: every SoundFont note has a guitar note on its string within
-/// `tolerance` seconds (strums and humanizing move them a little), and most are much closer.
+/// 30 ms (strums move them), and most are much closer. Played without humanizing: the
+/// players' own timing (several milliseconds, #586) is not what this checks.
 fn assert_guitar_follows_soundfont(score: &Score, from: usize, settings: &Settings) {
+    let mut exact = score.clone();
+    exact.meta.humanize = model::Humanize::NONE;
+    let score = &exact;
     let guitar_plan = Plan::new(score, from, settings).unwrap();
     assert!(matches!(guitar_plan.instruments[0], Sound::Guitar(..)));
     let font_plan = Plan::new(
