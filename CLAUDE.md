@@ -62,7 +62,9 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
 <!-- REUSE-IgnoreStart -->
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: <year> Taktloft
   contributors`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2, #558. Never a
-  personal name in the copyright line, and don't copy one from other files' headers.
+  personal name in the copyright line of a new file, and don't copy one from other files'
+  headers. Existing files that carry one stay as they are (owner, 2026-12-13); don't change
+  them.
 <!-- REUSE-IgnoreEnd -->
 
 ## Git: branches and pull requests, never `main`
