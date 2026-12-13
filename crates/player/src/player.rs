@@ -359,6 +359,22 @@ impl Player {
         self.inserts.clear();
     }
 
+    /// The tracks of the song changed places (#579): track `i` is track `map[i]` now, or gone.
+    /// The music stops and the engine is released (the next play builds the graph again, with
+    /// the instruments of the new order); the inserts and instrument plugins go with their
+    /// tracks, and the mixer is `mix`.
+    pub fn remap_tracks(&mut self, map: &[Option<usize>], mix: &MixState) {
+        self.pause();
+        self.release_engine();
+        self.inserts.remap_tracks(map);
+        self.instruments.clear();
+        self.latencies.clear();
+        self.timeline = None;
+        self.active = None;
+        self.next = None;
+        self.mix = mix.clone();
+    }
+
     /// Stops the engine and parks the inserts of its graph.
     pub(crate) fn release_engine(&mut self) {
         let Some(engine) = self.engine.take() else {

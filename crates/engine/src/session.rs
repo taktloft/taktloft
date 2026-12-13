@@ -119,6 +119,11 @@ impl Engine {
             }
         }
         let current = self.document.score().mixer.clone();
+        // The document keeps the settings of a track that was removed, so that undoing its
+        // removal gives them back (#579); `mixer` has none for it, which is no change.
+        let live = |track: &Option<model::Id>| {
+            track.is_none_or(|id| self.document.score().tracks.iter().any(|t| t.id == id))
+        };
         let mut ops = Vec::new();
         for (track, mix) in &mixer.channels {
             if current.channel(*track) != Some(mix) {
@@ -144,7 +149,7 @@ impl Engine {
         }
         // A chain that was emptied.
         for (track, chain) in &current.chains {
-            if !chain.is_empty() && mixer.chain(*track).is_empty() {
+            if live(track) && !chain.is_empty() && mixer.chain(*track).is_empty() {
                 ops.push(Op::SetChain {
                     track: *track,
                     inserts: Vec::new(),
@@ -160,7 +165,7 @@ impl Engine {
             }
         }
         for (track, _) in &current.sounds {
-            if mixer.sound(*track).is_none() {
+            if live(&Some(*track)) && mixer.sound(*track).is_none() {
                 ops.push(Op::SetSound {
                     track: *track,
                     sound: None,

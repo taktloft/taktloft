@@ -11,6 +11,7 @@ mod json;
 mod kit;
 mod mixer;
 mod sounds;
+mod tracks;
 
 pub use json::{settings_from, status_json};
 
@@ -140,6 +141,8 @@ pub struct Session {
     /// How many tracks the open song has: every one of their chains is saved, empty ones
     /// too (an empty chain says "no amp", issue #382).
     tracks: usize,
+    /// The IDs of those tracks in order: what tells that they changed places (#579).
+    track_ids: Vec<model::Id>,
     /// Amps being previewed (a knob being dragged), with their settings from before.
     previews: Vec<(u64, AmpSettings)>,
 }
@@ -187,6 +190,7 @@ impl Session {
             kept_sounds: Vec::new(),
             saved_sounds: Vec::new(),
             tracks: 0,
+            track_ids: Vec::new(),
             previews: Vec::new(),
         }
     }
@@ -214,6 +218,7 @@ impl Session {
         self.kept_sounds.clear();
         self.saved_sounds.clear();
         self.tracks = score.tracks.len();
+        self.track_ids = score.tracks.iter().map(|t| t.id).collect();
         let mut song = saved.unwrap_or_default();
         crate::saved::migrate_amps(score, &mut song);
         if let Some(mix) = song.mix.filter(|m| m.tracks.len() == score.tracks.len()) {

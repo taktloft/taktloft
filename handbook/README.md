@@ -45,11 +45,14 @@ This writes the finished static site to `dist/`, which git ignores. The build fa
 broken internal link or anchor (`starlight-links-validator`), so a successful build also means
 the links are valid. Every CI run (each pull request, and nightly on `main`) does the same build and uploads `dist/` as the `handbook` artifact.
 
-To look at the built site exactly as it will be served:
+Don't open `dist/index.html` directly: browsers block the site's JavaScript modules when loaded
+from `file://`. Serve the built site over HTTP instead:
 
 ```sh
 npm run preview   # serves dist/ at http://localhost:4321/
 ```
+
+From the repository root, you can run `npm --prefix handbook run preview`.
 
 ## Where things are
 

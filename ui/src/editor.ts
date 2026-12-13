@@ -46,6 +46,9 @@ export interface EditorHooks {
   editBend(): void;
   /** Opens the audio export dialog. */
   exportAudio(): void;
+  /** Does an action to the track at the cursor: add a track above or below it, move it, remove
+   * it (#575); `id` is the keymap command (`TRACK_COMMANDS`). */
+  trackCommand(id: string): void;
   /** Whether the start page is shown (no song open, or asked for, #556): only the keys for a
    * new song and the open dialog do something then. */
   startShown?(): boolean;
@@ -449,6 +452,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         else if (action.id === "editBend") hooks.editBend();
         else if (action.id === "pasteSpecial") void copying.then(() => pasteSpecial.open());
         else if (action.id === "exportAudio") hooks.exportAudio();
+        else hooks.trackCommand(action.id);
         break;
     }
   }
