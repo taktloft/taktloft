@@ -18,6 +18,8 @@ description: Changes in each version of Taktloft.
   the start page again, even with songs open. They stay open in their tabs; click a tab, or open
   or start a song, to go back.
 
+- A track keeps its volume, pan, mute, solo, sound, amp and plugins when you move it, add a track above it or remove one above it, and undo gives them back. The music stops when the order of the tracks changes.
+
 - **Mixer:** a click on a track's name at the foot of its strip puts the cursor on that track and
   shows its Track tab in the Edit panel. The strips stay in line however many effects a track
   has, and every track's name stays in view in a short panel.
