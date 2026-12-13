@@ -676,7 +676,7 @@
   "mixMeter": "Level meter",
   "mixClip": "Clipped: click to clear",
   "mixMasterStrip": "Master",
-  "mixSelectTrack": "Show this track in the inspector",
+  "mixSelectTrack": "Go to this track in the score and show its Track tab in the Edit panel",
   "layoutUpgraded": "The panel layout was reset because Taktloft gained new panels.",
   "panelInspector": "Edit",
   "panelPalette": "Edit",

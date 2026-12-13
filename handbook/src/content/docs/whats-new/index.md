@@ -8,6 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Mixer:** a click on a track's name at the foot of its strip puts the cursor on that track and
+  shows its Track tab in the Edit panel. The strips stay in line however many effects a track
+  has, and every track's name stays in view in a short panel.
+
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
   without saying what they act on. Every command name now says what it does, for example "Show the

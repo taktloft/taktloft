@@ -5,9 +5,12 @@
 // insert rack (a guitar's amp is its first insert), (a place for an EQ), pan knob, mute and
 // solo, the fader with its scale and level meter, the level as a number (click to type one)
 // and, at the foot, the scribble strip with the track's icon and name. The master has the same
-// strip without pan, mute and solo.
+// strip without pan, mute and solo. The level field and the scribble strip stay visible at any
+// panel height: the part above them (`.strip-body`) gives up height, the fader first (#561).
 
 import { createMemo, createSignal, For, type JSX, Show } from "solid-js";
+import { showEditTab } from "../app/edit-tab";
+import { goToTrack } from "../app/go-to-track";
 import type { AppStore } from "../app/store";
 import { m } from "../i18n";
 import { Icon, instrumentType, dbText, panText } from "../tracks";
@@ -279,57 +282,59 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
 
   return (
     <Strip class="track-strip" track={props.track} label={m.mixerStripOf({ track: name() })} selected={selected()}>
-      <InsertRack app={app} track={props.track} label={name()} />
-      <div class="eq-slot" hidden>
-        {/* 3-band EQ: later (extension point) */}
-      </div>
-      <div class="pan-row">
-        <Knob
-          value={mix()?.pan ?? 0}
-          label={m.mixPanKnob()}
-          valueText={panText(mix()?.pan ?? 0)}
-          display={shownPan()}
-          onChange={(pan) => change(props.track, { pan })}
-          onLeave={app.actions.focusScore}
-          onContextMenu={editor.open("pan")}
-        />
-        <AutoBadge on={shownPan() !== null} pan />
-      </div>
-      <div class="mute-solo">
-        <button
-          type="button"
-          class="mix-toggle mute"
-          aria-pressed={mix()?.mute ?? false}
-          aria-label={m.mixMute()}
-          title={m.mixMuteTooltip()}
-          onClick={() => change(props.track, { mute: !mix()?.mute })}
-        >
-          {m.mixMuteShort()}
-        </button>
-        <button
-          type="button"
-          class="mix-toggle solo"
-          aria-pressed={mix()?.solo ?? false}
-          aria-label={m.mixSolo()}
-          title={m.mixSoloTooltip()}
-          onClick={() => change(props.track, { solo: !mix()?.solo })}
-        >
-          {m.mixSoloShort()}
-        </button>
-      </div>
-      <div class="fader-row">
-        <Fader
-          value={mix()?.volume ?? 0}
-          label={m.mixFader()}
-          display={shownVolume()}
-          onChange={(volume) => change(props.track, { volume })}
-          onLeave={app.actions.focusScore}
-          onContextMenu={editor.open("volume")}
-        />
-        <Show when={app.state.meters}>
-          <Meter level={() => app.state.meters?.tracks[props.track] ?? 0} />
-        </Show>
-        <AutoBadge on={shownVolume() !== null} />
+      <div class="strip-body">
+        <InsertRack app={app} track={props.track} label={name()} />
+        <div class="eq-slot" hidden>
+          {/* 3-band EQ: later (extension point) */}
+        </div>
+        <div class="pan-row">
+          <Knob
+            value={mix()?.pan ?? 0}
+            label={m.mixPanKnob()}
+            valueText={panText(mix()?.pan ?? 0)}
+            display={shownPan()}
+            onChange={(pan) => change(props.track, { pan })}
+            onLeave={app.actions.focusScore}
+            onContextMenu={editor.open("pan")}
+          />
+          <AutoBadge on={shownPan() !== null} pan />
+        </div>
+        <div class="mute-solo">
+          <button
+            type="button"
+            class="mix-toggle mute"
+            aria-pressed={mix()?.mute ?? false}
+            aria-label={m.mixMute()}
+            title={m.mixMuteTooltip()}
+            onClick={() => change(props.track, { mute: !mix()?.mute })}
+          >
+            {m.mixMuteShort()}
+          </button>
+          <button
+            type="button"
+            class="mix-toggle solo"
+            aria-pressed={mix()?.solo ?? false}
+            aria-label={m.mixSolo()}
+            title={m.mixSoloTooltip()}
+            onClick={() => change(props.track, { solo: !mix()?.solo })}
+          >
+            {m.mixSoloShort()}
+          </button>
+        </div>
+        <div class="fader-row">
+          <Fader
+            value={mix()?.volume ?? 0}
+            label={m.mixFader()}
+            display={shownVolume()}
+            onChange={(volume) => change(props.track, { volume })}
+            onLeave={app.actions.focusScore}
+            onContextMenu={editor.open("volume")}
+          />
+          <Show when={app.state.meters}>
+            <Meter level={() => app.state.meters?.tracks[props.track] ?? 0} />
+          </Show>
+          <AutoBadge on={shownVolume() !== null} />
+        </div>
       </div>
       <DbField
         value={mix()?.volume ?? 0}
@@ -342,7 +347,14 @@ export function ChannelStrip(props: { track: number; app: AppStore; followed: Fo
         class="scribble"
         aria-current={selected() ? "true" : undefined}
         title={m.mixSelectTrack()}
-        onClick={() => app.actions.selectTrack(props.track)}
+        onClick={() => {
+          // As a click on a track name beside the score or in the track overview: the cursor
+          // goes to the track and the Edit panel shows its Track tab (#527).
+          void goToTrack(app, props.track).then(() => {
+            showEditTab("track");
+            app.actions.focusScore();
+          });
+        }}
       >
         <Show when={info()}>{(track) => <Icon type={instrumentType(track())} />}</Show>
         <span class="scribble-name">{name()}</span>
@@ -363,22 +375,24 @@ export function MasterStrip(props: { app: AppStore; followed: Followed }) {
   });
   return (
     <Strip class="master-strip" label={m.mixMasterStrip()}>
-      <InsertRack app={app} track={null} label={m.insertsMaster()} />
-      <div class="pan-row" />
-      <div class="mute-solo" />
-      <div class="fader-row">
-        <Fader
-          value={app.state.mixer.master}
-          label={m.mixMaster()}
-          display={shownVolume()}
-          onChange={(master) => app.actions.setMix(null, { master })}
-          onLeave={app.actions.focusScore}
-          onContextMenu={editor.open("volume")}
-        />
-        <Show when={app.state.meters}>
-          <Meter level={() => app.state.meters?.master ?? [0, 0]} />
-        </Show>
-        <AutoBadge on={shownVolume() !== null} />
+      <div class="strip-body">
+        <InsertRack app={app} track={null} label={m.insertsMaster()} />
+        <div class="pan-row" />
+        <div class="mute-solo" />
+        <div class="fader-row">
+          <Fader
+            value={app.state.mixer.master}
+            label={m.mixMaster()}
+            display={shownVolume()}
+            onChange={(master) => app.actions.setMix(null, { master })}
+            onLeave={app.actions.focusScore}
+            onContextMenu={editor.open("volume")}
+          />
+          <Show when={app.state.meters}>
+            <Meter level={() => app.state.meters?.master ?? [0, 0]} />
+          </Show>
+          <AutoBadge on={shownVolume() !== null} />
+        </div>
       </div>
       <DbField
         value={app.state.mixer.master}

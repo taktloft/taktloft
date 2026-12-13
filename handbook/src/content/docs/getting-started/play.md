@@ -159,8 +159,15 @@ console of a DAW such as Studio One. From top to bottom, a strip has:
   <kbd>Esc</kbd> leaves it as it was. The same works on the Master fader, in the track
   overview's rows and in the Edit panel's Track tab. A double-click on any of these controls
   sets it back to 0 dB, or to the centre for a pan knob.
-- The **name tape** at the foot shows the track's icon and name. Click it to choose the track
-  for the [Edit panel's Track tab](/getting-started/inspector/#the-track-tab).
+- The **name tape** at the foot shows the track's icon and name. Click it to go to the track:
+  the cursor moves to it, in the bar it is in now, and the Edit panel shows its
+  [Track tab](/getting-started/inspector/#the-track-tab), as a click on a name beside the score
+  does.
+
+The strips stay in line: every insert rack is as tall as the one with the most effects (past
+about seven a rack scrolls), so the knobs, buttons and faders of all tracks sit at the same
+height. In a short panel the faders get shorter, and the level and the name tape always stay
+in view.
 
 While the song plays, each strip also shows a **level meter** beside its fader, lined up with
 the fader's scale: green up to −18 dB (below full scale), yellow up to −3 dB and red above. The

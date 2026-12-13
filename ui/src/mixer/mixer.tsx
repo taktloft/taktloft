@@ -16,9 +16,14 @@ import { ChannelStrip, MasterStrip } from "./strip";
 function MixerPanel(props: PanelProps) {
   const app = props.app;
   const followed = createFollowed(app);
+  // Every insert rack is as tall as the one with the most inserts, so that the knobs, buttons
+  // and faders of all strips stay in line (#561).
+  const rackRows = () =>
+    Math.max(app.inserts.of(null).length, ...app.state.mixer.tracks.map((_, track) => app.inserts.of(track).length));
   return (
     <div
       class="console"
+      style={{ "--rack-rows": rackRows() }}
       onKeyDown={(event) => {
         // Escape from a button or knob leaves the panel; the fields handle their own.
         if (event.key === "Escape" && (event.target as Element).tagName !== "INPUT") {

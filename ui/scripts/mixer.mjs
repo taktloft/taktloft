@@ -3,8 +3,9 @@
 
 // The mixer's insert rack (add with +, bypass with the power button, remove, move by
 // dragging), the built-in amp as the guitar's first insert and its settings panel, and the
-// track overview panel
-// (where tracks play, a click moves the cursor, mute and volume). Starts its own
+// strips' layout (in line with inserts, names shown in a small panel) and a click on a track's
+// name, and the track overview panel (where tracks play, a click moves the cursor, mute and
+// volume). Starts its own
 // `tools/devserver` with the CLAP test plugin (`tools/testplugin`) in a plugin folder of its
 // own. Needs a SoundFont (the player loads plugins only with one).
 //
@@ -187,6 +188,59 @@ check("× removes it", (await json("api/inserts")).tracks[0].length === 1);
 check("the master has a rack too", (await page.locator(".master-strip .insert-rack .rack-add").count()) === 1);
 check("the song now has unsaved changes", (await json("api/song")).dirty === true);
 void slots;
+
+// ---- One line across the strips, names always shown, a click on a name (#561, #527) -----------
+// Track 1 gets a second insert, so the strips have 2, 1, 0 and 0: the knobs, buttons, faders,
+// level fields and names still line up, at the default height and at the panel's smallest.
+await rack.locator(".rack-add").click();
+await page.waitForFunction(() => document.querySelector(".insert-popover .picker-item") !== null, null, { timeout: 15000 });
+await page.locator(".insert-popover .picker-search").fill("test gain");
+await page.locator(".insert-popover .picker-search").press("Enter");
+await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 2, null, { timeout: 15000 });
+await page.waitForTimeout(200);
+/** The top of each part in every strip (the master too), and whether each name is fully shown. */
+const layout = () =>
+  page.evaluate(() => {
+    const parts = [".pan-row", ".mute-solo", ".fader-row", ".db-readout", ".scribble"];
+    const console_ = document.querySelector(".console").getBoundingClientRect();
+    const strips = [...document.querySelectorAll(".channel-strip")];
+    const tops = Object.fromEntries(parts.map((p) => [p, strips.map((s) => Math.round(s.querySelector(p).getBoundingClientRect().top))]));
+    const names = strips.map((s) => {
+      const r = s.querySelector(".scribble").getBoundingClientRect();
+      const strip = s.getBoundingClientRect();
+      return r.height >= 20 && r.bottom <= Math.min(strip.bottom, console_.bottom) + 0.5;
+    });
+    return { tops, names, height: Math.round(console_.height) };
+  });
+const inLine = (l) => Object.values(l.tops).every((tops) => tops.every((t) => Math.abs(t - tops[0]) <= 1));
+let lines = await layout();
+check("strips with 2, 1 and no inserts are in line", inLine(lines), lines.tops);
+check("... and every name is shown", lines.names.every(Boolean), lines.names);
+const mixerHeight = await page.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.height);
+await page.evaluate(() => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height: 180 }));
+await page.waitForTimeout(300);
+lines = await layout();
+check("in the smallest panel the strips are still in line", inLine(lines), lines);
+check("... and every name is still shown", lines.names.every(Boolean), lines);
+await page.evaluate((height) => window.taktloft.dock.api.getPanel("mixer").group.api.setSize({ height }), mixerHeight);
+await rack.locator(".rack-slot").nth(1).hover();
+await rack.locator(".rack-remove").nth(1).click();
+await page.waitForFunction(() => document.querySelectorAll('.channel-strip[data-track="0"] .rack-slot').length === 1);
+
+// A click on a track's name: the cursor goes to that track and the Edit panel shows its Track tab.
+await page.evaluate(() => (window.taktloft.dock.show("inspector"), window.taktloft.dock.show("mixer")));
+await page.locator('.edit-tabs [id="edit-tab-note"]').click();
+await strip(2).locator(".scribble").click();
+await page.waitForTimeout(400);
+const named = await page.evaluate(() => ({
+  cursor: window.taktloft.editorApi.cursorAt()?.track,
+  tab: document.querySelector('[id="edit-tab-track"]')?.getAttribute("aria-selected"),
+}));
+check("a click on a strip's name puts the cursor on its track", named.cursor === 2, named);
+check("... and shows the Edit panel's Track tab", named.tab === "true", named);
+check("... and marks the strip", (await strip(2).locator(".scribble").getAttribute("aria-current")) === "true");
+await strip(0).locator(".scribble").click();
+await page.waitForTimeout(300);
 
 // ---- The track overview ----------------------------------------------------------------------
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();
