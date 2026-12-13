@@ -288,9 +288,11 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             if keys.is_empty() {
                 keys.push("–".to_string());
             }
-            // German headings have German anchors: the German links go to the page.
-            let link = if lang == Lang::De {
-                format!("/de{}", docs.split('#').next().unwrap_or(docs))
+            // German headings have German anchors: the German links go to the page. A page
+            // that isn't translated yet is linked in English, not as a dead link.
+            let page = docs.split('#').next().unwrap_or(docs);
+            let link = if lang == Lang::De && german_page_exists(page) {
+                format!("/de{page}")
             } else {
                 docs.to_string()
             };
@@ -306,6 +308,16 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
         path: format!("{}reference/keyboard-shortcuts.md", lang.prefix()),
         text,
     }
+}
+
+/// Whether the handbook has a German page at this site path (`/how-to/enter-tab/`).
+fn german_page_exists(page: &str) -> bool {
+    let docs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../handbook/src/content/docs/de");
+    let page = page.trim_matches('/');
+    ["md", "mdx"].iter().any(|ext| {
+        docs.join(format!("{page}.{ext}")).exists()
+            || docs.join(page).join(format!("index.{ext}")).exists()
+    })
 }
 
 /// The German pages that people translate, as paths relative to the docs folder (starting with
@@ -370,6 +382,21 @@ pub fn untranslated_messages(ui: &Path) -> Result<Vec<String>> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn german_shortcut_links_go_to_translated_pages_only() {
+        assert!(german_page_exists("/how-to/enter-tab/"));
+        assert!(german_page_exists("/getting-started/settings/"));
+        assert!(!german_page_exists("/how-to/no-such-page/"));
+        let page = keyboard_shortcuts(Lang::De).text;
+        assert!(!page.contains("](/de/how-to/no-such-page/)"));
+        // Every German link of the page leads to a page that exists.
+        for link in page.split("](/de").skip(1) {
+            let target = link.split(')').next().unwrap();
+            let target = target.split('#').next().unwrap();
+            assert!(german_page_exists(target), "dead link /de{target}");
+        }
+    }
 
     #[test]
     fn file_format_page_lists_the_native_format_first() {

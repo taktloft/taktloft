@@ -24,11 +24,11 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>→</kbd> | Den Cursor zum nächsten Takt bewegen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>↑</kbd> | Den Cursor zur vorigen Spur bewegen, im selben Takt und am selben Schlag ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>↓</kbd> | Den Cursor zur nächsten Spur bewegen, im selben Takt und am selben Schlag ([Mehr](/de/how-to/enter-tab/)) |
-| – | Spur unter der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/de/how-to/add-a-track/)) |
-| – | Spur über der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/de/how-to/add-a-track/)) |
-| – | Die Spur am Cursor um einen Platz nach oben verschieben ([Mehr](/de/how-to/add-a-track/)) |
-| – | Die Spur am Cursor um einen Platz nach unten verschieben ([Mehr](/de/how-to/add-a-track/)) |
-| – | Die Spur am Cursor entfernen (Rückgängig holt sie zurück) ([Mehr](/de/how-to/add-a-track/)) |
+| – | Spur unter der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Spur über der Spur am Cursor hinzufügen: öffnet den Dialog „Spur hinzufügen“ ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Die Spur am Cursor um einen Platz nach oben verschieben ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Die Spur am Cursor um einen Platz nach unten verschieben ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Die Spur am Cursor entfernen (Rückgängig holt sie zurück) ([Mehr](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
 | <kbd>Pos1</kbd> | Den Cursor zum ersten Schlag des Takts bewegen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Ende</kbd> | Den Cursor zum Endplatz des Takts bewegen ([Mehr](/de/how-to/enter-tab/)) |
 | <kbd>Strg</kbd>+<kbd>Pos1</kbd> | Den Cursor zum Anfang des Songs bewegen ([Mehr](/de/how-to/enter-tab/)) |
