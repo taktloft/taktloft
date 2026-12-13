@@ -62,7 +62,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-27 | Roadmap | **Roadmap on GitHub** milestones and issues; the plan keeps decisions and architecture | §17 |
 | 11-28 | Planning | **Issues are the ground truth**; Markdown links to them. Every bug fix or feature asked for in chat starts as an issue; its pull request closes it | CLAUDE.md; #309 |
 | 11-28 | Audio track | **No single GP8-style audio track before M10** (owner, #172): audio tracks come with M11 (#245); M08 is the parity gate alone. A free release after M05 is undecided | §5.4, §12.5 |
-| 11-29 | Instruments ([#339](https://github.com/strassan/taktloft/issues/339)) | **One interface and catalog** for built-in and hosted instruments; a track plays the SoundFont or an instrument; built-ins stay Rust and WASM-capable; the amp is an **insert**; **Surge XT** is the one third-party instrument we fetch | §12.3, §12.6; #382–#385 |
+| 11-29 | Instruments ([#339](https://github.com/taktloft/taktloft/issues/339)) | **One interface and catalog** for built-in and hosted instruments; a track plays the SoundFont or an instrument; built-ins stay Rust and WASM-capable; the amp is an **insert**; **Surge XT** is the one third-party instrument we fetch | §12.3, §12.6; #382–#385 |
 | 12-02 | Layout and sizes | Edit panel **left**, track overview and mixer as bottom tabs; **100 % interface = 0.9, 100 % score = 0.8** of the old unscaled sizes; a personal default and one layout per song in localStorage, never in the song file | #350 |
 | 12-03 | CI | **Testing is local; CI runs only on `main`, nightly, if `main` changed** since its last tested run; pull requests start no CI | §18; CLAUDE.md; #359 |
 | 12-03 | Architecture | **Clean architecture before more features**: M04 inserted (old M04–M12 are M05–M13); dependencies flow one way, enforced by `./build.sh check` | §17; ADR 0009; #371 |
@@ -98,7 +98,9 @@ Detail: [`plan/product.md`](plan/product.md).
   redistributable licence (never NC/ND, not CC-BY-SA for samples); name and logo are
   trademarks ([`TRADEMARKS.md`](../TRADEMARKS.md)). Dependencies GPL-3.0-compatible only
   (`cargo-deny`, npm check); SPDX header in every file, checked by `reuse lint`
-  ([`REUSE.toml`](../REUSE.toml)); the plugin clarification is in [`COPYING`](../COPYING);
+  ([`REUSE.toml`](../REUSE.toml)), copyright line `Taktloft contributors` for new files
+  ([#558](https://github.com/taktloft/taktloft/issues/558)); the plugin clarification is in
+  [`COPYING`](../COPYING);
   **DCO, no CLA**. Facts: [`open-source-licences`](../knowledge/open-source-licences.md).
 - **4.3 Free and paid:** free: the app, the self-hostable server, read-only share links. Paid
   per band: hosted cloud songs, comments, versions, audio storage.

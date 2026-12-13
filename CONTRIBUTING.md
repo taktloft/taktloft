@@ -11,7 +11,7 @@ review. [`README.md`](README.md) says what the project is; this file says how to
 ## Start with an issue
 
 Planning lives in GitHub **issues and milestones**, not in Markdown files. Before you write
-code, search the [issues](https://github.com/strassan/taktloft/issues) for your topic; if there
+code, search the [issues](https://github.com/taktloft/taktloft/issues) for your topic; if there
 is none, open one (the forms ask what you expect, what happens now and when it is done) and say
 that you would like to work on it. That avoids two people building the same thing, or
 something that doesn't fit the plan ([`docs/PLAN.md`](docs/PLAN.md), decisions in
@@ -47,13 +47,20 @@ request which checks you ran.
 Taktloft uses the [Developer Certificate of Origin](https://developercertificate.org/), not a
 CLA. Add a `Signed-off-by` line to every commit with `git commit -s`; it says you wrote the
 change or have the right to submit it under the project's licence.
+If your tool commits for you in an environment that signs commits with its own identity (for
+example a cloud coding session), keep that committer, but make yourself the author and add the
+line yourself: `git commit --author="Name <email>" --trailer "Signed-off-by=Name <email>"`.
 
 ## What a change needs
 
+<!-- REUSE-IgnoreStart -->
 - **Licence header.** Every new source file starts with SPDX lines:
-  `SPDX-FileCopyrightText: 2026 <your name>` and `SPDX-License-Identifier: GPL-3.0-or-later`
-  (the handbook is `CC-BY-4.0`). Code you copy from elsewhere keeps its own licence and notice;
+  `SPDX-FileCopyrightText: 2026 Taktloft contributors` (use the year you create the file) and
+  `SPDX-License-Identifier: GPL-3.0-or-later` (the handbook is `CC-BY-4.0`). You keep the
+  copyright in your contribution; the shared line just means no one has to name individuals in
+  every file. Code you copy from elsewhere keeps its own licence and notice;
   only GPL-compatible code and content (no non-commercial or no-derivatives licences).
+<!-- REUSE-IgnoreEnd -->
 - **Handbook.** A change users can see or feel (a command, shortcut, setting, behaviour, file
   format) is not done until the English handbook (`handbook/`) describes it, and it adds a
   small file `handbook/changes/<issue>-<slug>.md` for the What's new page; see

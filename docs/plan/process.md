@@ -18,7 +18,7 @@ board and here). M01–M03 are done; there are no "phases" any more. Each milest
 tracking issue, labelled `epic`, whose sub-issues are its work items and show its progress.
 
 The milestones, their goals, tracking issues and progress are on GitHub
-([milestones](https://github.com/strassan/taktloft/milestones?sort=title&direction=asc)); this
+([milestones](https://github.com/taktloft/taktloft/milestones?sort=title&direction=asc)); this
 file doesn't list them.
 
 A new milestone between two others takes the next free number and the others move up, so the

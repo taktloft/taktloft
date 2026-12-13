@@ -9,7 +9,7 @@ SPDX-License-Identifier: GPL-3.0-or-later
 - **Code:** `crates/synth/vendor/rustysynth` ([what the patch changes](../../crates/synth/vendor/rustysynth/TAKTLOFT.md)),
   `crates/synth/src/modulator_tests.rs`
 - **Vault:** [soundfont-sf3](../../knowledge/soundfont-sf3.md)
-- **Issue:** [#505](https://github.com/strassan/taktloft/issues/505)
+- **Issue:** [#505](https://github.com/taktloft/taktloft/issues/505)
 - **Builds on:** [ADR 0002](0002-audio-and-plugins.md) (rustysynth plays the SoundFont)
 
 ## Context

@@ -25,11 +25,12 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   in build order, so sorting by name gives the order; no "phases". New planned issues become
   sub-issues of their milestone's tracking issue (`epic`).
 - **Every request in chat to fix a bug or build a feature starts as an issue.** Before writing
-  code: search for an existing issue (`gh api -X GET search/issues -f q='repo:strassan/taktloft
-  <terms>'`); if there is none, create one (type Bug, Feature or Task; labels and milestone as
-  above) that says what is expected, what happens now and when it is done. Then implement it on
-  a branch and open a pull request whose description says `Closes #n`, so merging the pull
-  request closes the issue. One pull request may close several issues; name each.
+  code: search for an existing issue (`gh api -X GET search/issues -f q='repo:taktloft/taktloft
+  is:issue <terms>'`); if there is none, create one (type Bug, Feature or Task; labels and
+  milestone as above) that says what is expected, what happens now and when it is done. Then
+  implement it on a branch and open a pull request whose description says `Closes #n`, so
+  merging the pull request closes the issue. One pull request may close several issues; name
+  each.
 - **Read the whole issue before you start: its body and every comment.** Comments hold the
   owner's later decisions (a chosen mock-up, changed scope, a bug that is no longer one), and
   they overrule the body. Also follow the issues and branches the comments point to.
@@ -59,8 +60,9 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
 - Screenshots and measurements of corpus songs stay on this machine: never commit or share
   them (`ui/scripts/screenshots.mjs` only takes the demo song).
 <!-- REUSE-IgnoreStart -->
-- Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: 2026 Andreas
-  Strasser`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2.
+- Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: <year> Taktloft
+  contributors`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2, #558. Never a
+  personal name in the copyright line, and don't copy one from other files' headers.
 <!-- REUSE-IgnoreEnd -->
 
 ## Git: branches and pull requests, never `main`
@@ -82,17 +84,30 @@ so GitHub can't tell your pushes from the owner's.
   you ran locally. A self-hosted runner (#173) would make CI free.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
-- **Sign off every commit** (DCO, owner 2026-12-11, #501): a `Signed-off-by` trailer, as
-  `git commit -s` writes it. This holds for agent sessions too, and it is what the pull
-  request template's checklist asserts (`CONTRIBUTING.md`, "Sign your commits (DCO)").
-  **The sign-off and the commit's author carry the name of the person operating the agent**
-  (owner, 2026-12-11), never the agent's: the DCO is that person's certification. If the
-  session's git identity is the agent's, commit as the person
-  (`git -c user.name=… -c user.email=… commit -s`), taking name and email from their own git
-  history (for the owner: `Andreas Strasser <62120554+strassan@users.noreply.github.com>`);
-  never use a private address. If you don't know who that is, ask. The agent stays visible in
-  the `Co-Authored-By` trailer. If an unpushed commit lacks the sign-off,
-  `git commit --amend -s`; never rewrite pushed history for it.
+- **Sign off every commit** (DCO, owner 2026-12-11, #501): a `Signed-off-by` trailer. This
+  holds for agent sessions too, and it is what the pull request template's checklist asserts
+  (`CONTRIBUTING.md`, "Sign your commits (DCO)"). **The commit's author and the sign-off carry
+  the name of the person operating the agent** (owner, 2026-12-11), never the agent's: the DCO
+  is that person's certification. The agent stays visible in the `Co-Authored-By` trailer.
+  - **Who the person is:** the GitHub user the session's API token belongs to (`gh api user`).
+    Name: its `name` (their natural name) if set, otherwise its `login`. Email: its public
+    `email` if set, otherwise `<id>+<login>@users.noreply.github.com`; never use a private
+    address. If `gh api user` gives no answer, ask.
+  - **On the person's own machine** (their git identity is theirs): plain `git commit -s`.
+  - **In a cloud session** (git identity `Claude <noreply@anthropic.com>`, commits signed with
+    the session's key): leave the committer as it is, because the signature is only
+    "Verified" on GitHub, and the session's stop hook only accepts it, for that committer
+    email. Set the author and add the sign-off by hand; `-s` would write the *committer*
+    (the agent) as the signer:
+
+    ```bash
+    git commit --author="Name <email>" --trailer "Signed-off-by=Name <email>" -m "…"
+    ```
+
+    Don't follow the stop hook's `--reset-author` advice for this: it would make the agent the
+    author. Don't override `user.name`/`user.email` for the committer either.
+  - If an unpushed commit lacks the sign-off, amend it (`git commit --amend`, with the
+    options above in a cloud session); never rewrite pushed history for it.
 - Before opening a pull request, the checks under "Code" pass locally. No CI run follows it;
   at the start of a session look at the latest nightly run on `main` (`gh run list --workflow
   ci.yml --branch main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any

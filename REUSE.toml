@@ -1,4 +1,4 @@
-# SPDX-FileCopyrightText: 2026 Andreas Strasser
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Licences for files that cannot carry an SPDX header (binaries, lock files, JSON) and for
@@ -32,7 +32,7 @@ path = [
   "knowledge/**/*.md",
 ]
 precedence = "closest"
-SPDX-FileCopyrightText = "2026 Andreas Strasser"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
 # The logo (generated from ui/src/logo.ts; the SVG has its header), screenshots of the app and
@@ -46,7 +46,7 @@ path = [
   "docs/design/issues/**/*.png",
 ]
 precedence = "closest"
-SPDX-FileCopyrightText = "2026 Andreas Strasser"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
 
 # --- Third-party files, unchanged: their own licences -------------------------------------------
@@ -154,7 +154,7 @@ precedence = "override"
 SPDX-FileCopyrightText = [
   "2021 Nobuaki Tanaka (MeltySynth)",
   "2022 Nobuaki Tanaka (RustySynth)",
-  "2026 Andreas Strasser",
+  "2026 Taktloft contributors",
 ]
 SPDX-License-Identifier = "MIT"
 

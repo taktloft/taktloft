@@ -103,8 +103,11 @@ export function installSongs(deps: SongDeps) {
   const [songTabs, setSongTabs] = createSignal<SongTabs>({ active: "", songs: [] });
   /** Whether the start has asked the host for the tabs (until then the start page isn't shown). */
   const [tabsKnown, setTabsKnown] = createSignal(false);
-  /** No song is open: the window shows the start page (landing.tsx). */
-  const noSong = () => tabsKnown() && songTabs().songs.length === 0;
+  /** The user asked for the start page with songs open (the logo, #556); any change of the
+   * songs, or a click on a tab, takes them back. */
+  const [startAsked, setStartAsked] = createSignal(false);
+  /** The window shows the start page (landing.tsx): no song is open, or the logo asked for it. */
+  const startShown = () => tabsKnown() && (songTabs().songs.length === 0 || startAsked());
   /** What the start page lists: the last session's songs and the recent files. */
   const [lastSession, setLastSession] = createSignal<LastSessionSong[]>([]);
   const [recentFiles, setRecentFiles] = createSignal<RecentFile[]>([]);
@@ -130,7 +133,7 @@ export function installSongs(deps: SongDeps) {
 
   /** The focus goes to the score, or to the start page while it is shown. */
   function focusMain(): void {
-    if (noSong()) document.querySelector<HTMLElement>("#landing .landing-action")?.focus();
+    if (startShown()) document.querySelector<HTMLElement>("#landing .landing-action")?.focus();
     else canvas.focus();
   }
 
@@ -154,7 +157,7 @@ export function installSongs(deps: SongDeps) {
   function showTitle(fileName: string | null = currentFileName): void {
     currentFileName = fileName;
     // On the start page the placeholder song behind it has no name.
-    const song = noSong() ? "" : view.system?.title || fileName || "";
+    const song = startShown() ? "" : view.system?.title || fileName || "";
     const shown = song && view.dirty ? m.unsavedTitle({ song }) : song;
     titleElement.textContent = shown;
     titleElement.dataset.dirty = String(view.dirty);
@@ -210,6 +213,8 @@ export function installSongs(deps: SongDeps) {
       const before = songTabs().active;
       const answer = await change();
       applyTabs(answer ?? (await transport.songs()));
+      // Whatever changed (a song opened, a tab clicked), the songs are back in front.
+      setStartAsked(false);
       if (songTabs().active !== before) await showFront(before);
       return true;
     } finally {
@@ -337,7 +342,8 @@ export function installSongs(deps: SongDeps) {
   /** Brings the song `id` to the front. */
   async function switchSong(id: string): Promise<void> {
     if (id === songTabs().active) {
-      canvas.focus();
+      setStartAsked(false);
+      focusMain();
       return;
     }
     try {
@@ -408,7 +414,8 @@ export function installSongs(deps: SongDeps) {
   render(
     () =>
       createComponent(SongTabStrip, {
-        tabs: songTabs,
+        // While the start page covers the songs, no tab is in front.
+        tabs: () => (startAsked() ? { ...songTabs(), active: "" } : songTabs()),
         onSwitch: (id: string) => void switchSong(id),
         onClose: (id: string) => void closeSong(id),
         onNew: () => void newSong(),
@@ -425,7 +432,7 @@ export function installSongs(deps: SongDeps) {
   render(
     () =>
       createComponent(Landing, {
-        visible: noSong,
+        visible: startShown,
         lastSession,
         recent: recentFiles,
         onShown: landingShown,
@@ -438,6 +445,16 @@ export function installSongs(deps: SongDeps) {
       }),
     document.getElementById("landing-holder")!,
   );
+
+  // The logo in the title bar brings the start page back over the open songs (#556).
+  const mark = document.getElementById("app-mark")!;
+  mark.title = m.landingShow();
+  mark.setAttribute("aria-label", m.landingShow());
+  mark.addEventListener("click", () => {
+    if (!tabsKnown() || startShown()) return;
+    memory.flush(true);
+    setStartAsked(true);
+  });
 
   const hasRecent = transport.name === "tauri";
   render(
@@ -459,7 +476,9 @@ export function installSongs(deps: SongDeps) {
   return {
     songTabs,
     setTabsKnown,
-    noSong,
+    startShown,
+    startAsked,
+    setStartAsked,
     frontSong,
     memory,
     showDirty,

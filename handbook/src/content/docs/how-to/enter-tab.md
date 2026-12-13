@@ -31,8 +31,9 @@ the music: it goes on from the bar the cursor went to, as after a click in the s
 At the **end slot**, the place after the last beat of a bar that is not full, a faint
 **ghost rest** is shown in the standard notation and the tab: the beat that
 typing adds there, with the note value it will get. Type a fret to make it a note, or press
-<kbd>Enter</kbd> to keep it as a rest. An empty bar is all end slot. Clicking a string there
-puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
+<kbd>Enter</kbd> to keep it as a rest. An empty bar is all end slot: the cursor and the ghost
+rest are where the first note will appear, to the right of the clef, key and time signature in
+the first bar of a track. Clicking a string there puts the cursor on that string. Moving right from the last beat of a full bar goes on to the next bar.
 
 **Past the end of the song** <kbd>→</kbd> adds a bar: at the last beat of the song, when its
 bar is full, <kbd>→</kbd> appends an empty bar (in all tracks, with the time and key signature

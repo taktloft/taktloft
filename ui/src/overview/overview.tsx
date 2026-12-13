@@ -16,6 +16,7 @@
 import "./overview.css";
 import { createEffect, createSignal, For, Index, on, onCleanup, onMount, Show } from "solid-js";
 import { showEditTab } from "../app/edit-tab";
+import { goToTrack } from "../app/go-to-track";
 import type { AppStore } from "../app/store";
 import { editorApi } from "../editor-api";
 import { m } from "../i18n";
@@ -35,18 +36,6 @@ const MAX_DB = 6;
 
 function rgb(color: [number, number, number], alpha = 1): string {
   return `rgb(${color[0]} ${color[1]} ${color[2]} / ${alpha})`;
-}
-
-/** Puts the cursor on a track in a bar and scrolls the score there. A track that is hidden
- * in the score is shown first (the others stay as they are). */
-async function goToTrack(app: AppStore, track: number, bar: number): Promise<boolean> {
-  const tracks = app.state.song.tracks;
-  if (tracks[track] && !tracks[track].shown) {
-    const shown = tracks.flatMap((t, i) => (t.shown || i === track ? [i] : []));
-    await app.actions.showTracks(shown.length === tracks.length ? null : shown);
-  }
-  app.actions.selectTrack(track);
-  return editorApi().goTo(track, bar);
 }
 
 /** Shows or hides a track in the score, like the track list in the inspector; one stays. */
@@ -110,7 +99,7 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         onClick={() => {
           // As a click on a track name beside the score: the cursor goes to the track and the
           // Edit panel shows its Track tab (#526).
-          void goToTrack(app, props.track, editorApi().cursorAt()?.bar ?? 0).then(() => {
+          void goToTrack(app, props.track).then(() => {
             showEditTab("track");
             app.actions.focusScore();
           });

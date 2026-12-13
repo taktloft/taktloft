@@ -27,7 +27,7 @@ set -euo pipefail
 url=https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/MuseScore_General.sf3
 sha256=5b85b6c2c61d10b2b91cddd41efcce7b25cd31c8271d511c73afafbef20b6fa3
 
-kit_repo=strassan/taktloft
+kit_repo=taktloft/taktloft
 kit_tag=kit-rock-1
 kit_file=Taktloft_Rock_Kit.zip
 kit_sha256=668b5cfc0de1f2d0bbf2f2be6853e1412ccebfbb8513f24136f05c07e71134ef

@@ -113,7 +113,7 @@ fn host_info() -> HostInfo {
     HostInfo {
         name: "Taktloft".into(),
         vendor: "Taktloft".into(),
-        url: "https://github.com/strassan/taktloft".into(),
+        url: "https://github.com/taktloft/taktloft".into(),
         version: env!("CARGO_PKG_VERSION").into(),
     }
 }

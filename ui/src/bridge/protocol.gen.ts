@@ -6,7 +6,7 @@
 // is out of date.
 
 /** The version of the update the engine sends (crates/engine/src/protocol.rs); the decoder refuses any other. */
-export const UPDATE_VERSION = 6;
+export const UPDATE_VERSION = 7;
 
 /** The first byte of an editor command (crates/engine/src/edit/mod.rs). */
 export const EDIT_MARKER = 0xe0;
@@ -48,7 +48,7 @@ export const GLYPH_BYTES = 16;
 export const QUAD_BYTES = 24;
 
 /** Bytes per bar hit target item (crates/layout/src/display.rs). */
-export const BAR_BYTES = 16;
+export const BAR_BYTES = 20;
 
 /** Bytes per beat hit target item (crates/layout/src/display.rs). */
 export const BEAT_BYTES = 36;
