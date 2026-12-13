@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Sound** (Track tab): what there is to know about the chosen option now stands directly under
+  that option, not below the last one: the SoundFont's variation or drum kit list under
+  **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button
+  under **Instrument plugin** ([Choose a sound for a track](/how-to/choose-a-sound/)).
+
 - **The cursor of an empty bar is where its first note will appear:** in an empty first bar it
   used to sit over the clef and the "TAB" letters at the far left of the track, and the note jumped
   to the right of the time signature once you typed it. Now the cursor and the ghost rest
