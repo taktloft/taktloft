@@ -47,7 +47,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-08 | Plugins | Prefer **free plugins that may be shipped**; test with the band's too | Built-in sound is redistributable only (§12.6) |
 | 11-09 | Business model | **Open source + paid hosting**, per band | §4.1 |
 | 11-09 | Licences | App **GPL-3.0-or-later**, server **AGPL-3.0-or-later**, format spec and docs **CC-BY-4.0**; **DCO**, no CLA | GPL code usable with notices; no App Store app (§4.2) |
-| 11-09 | Repository | **Private** until the name was cleared; **public since 12-12** | #253, #254 |
+| 11-09 | Repository | **Private** until the name was cleared; **public 12-12** | #253, #254 |
 | 11-09 | Name | **Taktloft**; extension **`.tlft`** (11-20) | §4.5; #252 |
 | 11-09 | Documentation | **Extensive handbook, always current**; no feature without its docs | §18.1 |
 | 11-09 | Languages | English first; **1.0 ships in English and German** | Message catalog from M01; #255 |
@@ -64,7 +64,7 @@ The decisions in force. Superseded ones are in git history.
 | 11-28 | Audio track | **No single GP8-style audio track before M10** (owner, #172): audio tracks come with M11 (#245); M08 is the parity gate alone. A free release after M05 is undecided | §5.4, §12.5 |
 | 11-29 | Instruments ([#339](https://github.com/taktloft/taktloft/issues/339)) | **One interface and catalog** for built-in and hosted instruments; a track plays the SoundFont or an instrument; built-ins stay Rust and WASM-capable; the amp is an **insert**; **Surge XT** is the one third-party instrument we fetch | §12.3, §12.6; #382–#385 |
 | 12-02 | Layout and sizes | Edit panel **left**, track overview and mixer as bottom tabs; **100 % interface = 0.9, 100 % score = 0.8** of the old unscaled sizes; a personal default and one layout per song in localStorage, never in the song file | #350 |
-| 12-03 | CI | Private: local tests, CI nightly only (#359). **12-13, public: CI on every pull request** (Linux, Windows, exe and AppImage to try), nightly stays; **a published release attaches the installers** | §18; #536, #584, #585 |
+| 12-03 | CI | Private: CI nightly only (#359). **12-13, public: CI on every pull request** (Linux, Windows, exe and AppImage to try), nightly stays; **a release attaches the installers** | §18; #536, #584, #585 |
 | 12-03 | Architecture | **Clean architecture before more features**: M04 inserted (old M04–M12 are M05–M13); dependencies flow one way, enforced by `./build.sh check` | §17; ADR 0009; #371 |
 | 12-05 | File size | Markdown over 25 KB and source over 40 KB are split by topic; the plan's long sections live in `docs/plan/` under their numbers | #404, #405 |
 
@@ -334,8 +334,8 @@ says `Closes #n`. Label rules, earlier milestone names, the board:
 ## 18. Platforms, CI, testing and documentation
 
 **Windows** first (manual sessions on the test machine; signing #250), **Linux** the dev machine,
-**macOS** later (#291). **CI runs on every pull request** (Linux and Windows checks; exe and
-AppImage to try) and nightly on `main` (#536).
+**macOS** later (#291). **CI runs on every pull request** (Linux checks, Windows tests; exe and
+AppImage to try), nightly on `main` (#536).
 
 ### 18.1 Documentation (decided 2026-11-09)
 **A user-facing change is not done until the handbook describes it**, in the same commit or pull
