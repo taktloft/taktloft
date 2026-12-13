@@ -11,8 +11,8 @@ use document::{
     Change, Document, Error, NewStaff, NewTrack, NoteRef, Op, SectionText, TrackProperty,
 };
 use model::{
-    Align, Beat, BeatMarks, Clef, Dynamic, Fade, Id, MasterBarProperties, MetaField, NoteEffects,
-    NotePitch, NoteValue, Score, StyleField, StyleValue, Switch, Tempo, TripletFeel,
+    Align, Beat, BeatMarks, Clef, Dynamic, Fade, Humanize, Id, MasterBarProperties, MetaField,
+    NoteEffects, NotePitch, NoteValue, Score, StyleField, StyleValue, Switch, Tempo, TripletFeel,
 };
 use timing::Rational;
 
@@ -393,6 +393,35 @@ fn tempo_changes_and_song_information() {
     );
     assert_eq!(d.score().meta.title, "");
     assert_read_model_is_current(&d);
+}
+
+#[test]
+fn humanize_amount() {
+    let mut d = document();
+    assert_eq!(d.score().meta.humanize, Humanize::FULL);
+    let (changes, score) = round_trip(
+        &mut d,
+        Op::SetHumanize {
+            humanize: Humanize::new(40),
+        },
+    );
+    assert_eq!(changes, vec![Change::Meta]);
+    assert_eq!(score.meta.humanize.percent(), 40);
+    // Saved and opened again; a song that doesn't say plays at the full amount.
+    let opened = Document::open(&d.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score().meta.humanize.percent(), 40);
+    let mut fresh = fixture();
+    fresh.meta.humanize = Humanize::NONE;
+    let written = Document::from_score(fresh).unwrap();
+    let opened = Document::open(&written.snapshot().unwrap()).unwrap();
+    assert_eq!(opened.score().meta.humanize, Humanize::NONE);
+    round_trip(
+        &mut d,
+        Op::SetHumanize {
+            humanize: Humanize::FULL,
+        },
+    );
+    assert_eq!(d.score().meta.humanize, Humanize::FULL);
 }
 
 #[test]

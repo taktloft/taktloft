@@ -342,6 +342,8 @@ export type PartialSongJson = {
   tabber?: string | null;
   instructions?: string | null;
   notices?: string | null;
+  /** How much the players humanize, in percent, 0 to 100 (#586). */
+  humanize?: number | null;
 };
 
 export type AddTrackJson = {
@@ -557,6 +559,8 @@ export type SongJson = {
   tabber: string;
   instructions: string;
   notices: string;
+  /** How much the players humanize, in percent, 0 to 100 (#586). */
+  humanize: number;
 };
 
 export type TrackJson = {

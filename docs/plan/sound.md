@@ -101,9 +101,12 @@ licence file before shipping. Sources:
 - **Recommended free plugins** (handbook how-to): Neural Amp Modeler, AIDA-X, Surge XT,
   Dragonfly Reverb, Airwindows Consolidated.
 - **Fetched for the user** (owner, 2026-11-29, #339, #383): **Surge XT only**, for synths. It is
-  downloaded from the Surge team's own release (pinned by SHA-256); on Windows by the installer
-  unless the user opts out, on Linux on the first start; when missing, it is offered on first
-  use. Other instruments are researched within their sound issues. **Where it goes (owner,
+  downloaded from the Surge team's own release (pinned by SHA-256) when the user asks: when it is
+  missing, it is offered in the instrument picker, for a song that uses it and in the settings.
+  **Not at installation and not at the first start** (owner, 2026-12-13, #583): the owner wants
+  the Surge team's agreement before the installer or the first start offers the download;
+  until then those two offers are off, and the code for them stays (`downloads::OFFER_AT_START`,
+  the installer hook's history). Other instruments are researched within their sound issues. **Where it goes (owner,
   2026-12-11, #510; this reverses the own-folder rule of #383, an intermediate decision):**
   the **user's standard plugin folder** (`~/.clap`, on Windows
   `%LOCALAPPDATA%\Programs\Common\CLAP`), as all plugins downloaded for the user from now

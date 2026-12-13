@@ -35,7 +35,7 @@ licence (CC BY 4.0); its own `CREDITS.md` and `KEYMAP.md` are inside the zip.
 Taktloft can download the synthesizer **Surge XT** 1.3.4 by the Surge Synth Team
 (https://surge-synthesizer.github.io/) into the user's standard plugin folder, from the Surge team's own
 release (https://github.com/surge-synthesizer/releases-xt/releases), when the user asks for it
-(the installer's box, the question at the first start, the instrument picker or the settings).
+(the instrument picker, a song that needs it, or the settings).
 It is free software under the GNU General Public License, version 3 (`GPL-3.0-or-later.txt`
 in this folder); its source code is at https://github.com/surge-synthesizer/surge. Taktloft
 keeps only the CLAP plugin and its factory data (patches, wavetables, skins, tunings),

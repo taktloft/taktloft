@@ -520,7 +520,8 @@ async function start(): Promise<void> {
   });
   view.fetchMissing();
   view.onStatus();
-  // The first start asks once whether to download Surge XT (not during benchmarks and tests).
+  // Asks once whether to download what the host asks about at the start: nothing for now (#583).
+  // Not during benchmarks and tests.
   if (!config.benchIpc && config.benchKeys === 0 && !config.keyboardTest) void offerAtStart(transport);
   if (config.benchIpc || config.benchKeys > 0) {
     // Benchmarks measure the steady state, after every column has arrived.

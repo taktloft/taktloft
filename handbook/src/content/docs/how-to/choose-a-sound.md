@@ -20,7 +20,17 @@ the track:
 - **Taktloft DI**, for guitars and basses, and the default of electric ones: Taktloft's own
   simulated guitar or bass, as from a DI box, into its amp, **Taktloft Amp**, the first of its
   inserts in the mixer ([The amp](/getting-started/play/#the-amp)). Its sound comes from the
-  inserts after it, usually the amp. Acoustic and nylon-string guitars and the acoustic bass
+  inserts after it, usually the amp. Every track is its own guitar, played by its own
+  guitarist: its strings are tuned a few cents apart and ring a little differently from any
+  other track's, and the fretting hand presses each note a little differently. Each guitarist
+  also has their own timing: a few milliseconds ahead of or behind the beat for the whole song,
+  and a little early or late from note to note, with strength, pick and palm varying too. So
+  two tracks that play the same part sound like a part recorded twice, about 5 ms apart, not
+  like one guitar copied. The song's **Humanize** amount, in the **Song** tab's information,
+  scales all of the player's variation, down to 0 % for a machine-exact performance; each
+  track's guitar stays its own. What
+  makes a track different stays with the track: it sounds the same every time it plays, in
+  every export, and when other tracks are added, removed or moved. Acoustic and nylon-string guitars and the acoustic bass
   can play it too, but start on the SoundFont. What counts is the instrument, not the staff:
   Guitar Pro gives pianos, strings and synths a tab staff too, and they still play the
   SoundFont and don't offer the DI.

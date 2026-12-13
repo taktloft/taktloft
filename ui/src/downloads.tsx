@@ -335,11 +335,12 @@ export function hasDownloadOffers(): boolean {
 }
 
 /**
- * The first start (and any start until it is answered): asks once whether to download each
- * instrument that isn't installed, in a dialog with Download (the default), Not now (asked
- * again on the next start) and Don't ask again. On Windows the installer asked already: if
- * the box was unchecked it said "Don't ask again", if the download worked there is nothing to
- * ask, and if it failed this asks.
+ * The start (and any start until it is answered): asks once whether to download each
+ * instrument that isn't installed *and that the host asks about at the start* (`ask`), in a
+ * dialog with Download (the default), Not now (asked again on the next start) and Don't ask
+ * again. The app asks about none for now (#583: the Surge team hasn't agreed to an offer at
+ * installation yet; `downloads::OFFER_AT_START`), so this shows nothing there; the fake
+ * downloads of the devserver ask, for the browser tests.
  */
 export async function offerAtStart(transport: Transport): Promise<void> {
   const ctl = initDownloads(transport);

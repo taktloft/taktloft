@@ -33,11 +33,9 @@ sha256sum -c Taktloft_…_amd64.deb.sha256
 Run the setup program (`Taktloft_…_x64-setup.exe`). It installs Taktloft for your user
 account only, so it doesn't ask for administrator rights, and adds Taktloft to the Start menu.
 If the WebView2 runtime is missing (it is part of Windows 10 and 11), the setup program
-downloads it. Its welcome page has a box **Download Surge XT (synthesizer, about 300 MB)**,
-ticked: the free synthesizer Surge XT is then installed into your plugin folder at the end of
-the installation (or moved there, if an older Taktloft downloaded it before). If another Surge
-XT is already on the computer, the setup program says so and leaves it as it is. Untick the box
-to skip it ([Install free instruments](/how-to/install-free-instruments/)).
+downloads it. The setup program downloads nothing else. A Surge XT that an earlier setup
+program or Taktloft downloaded into your plugin folder stays where it is, whether you install
+a new version over it or not ([Install free instruments](/how-to/install-free-instruments/)).
 
 The installers aren't signed yet, so Windows may warn that it "protected your PC". Click
 **More info**, then **Run anyway**. To remove Taktloft, use **Settings → Apps → Installed
@@ -66,9 +64,10 @@ opens on its [start page](/getting-started/first-song/#the-start-page).
 The package also makes Taktloft the app for `.tlft` files, so double-clicking a song in your
 file manager opens it. `sudo apt remove taktloft` removes it again.
 
-At its first start, Taktloft asks whether to download the free synthesizer Surge XT (about
-350 MB) into your plugin folder: **Download**, **Not now** or **Don't ask again** ([Install
-free instruments](/how-to/install-free-instruments/)). The AppImage asks the same.
+Neither the package nor the AppImage downloads anything, and Taktloft doesn't ask about it
+when it starts. If you want the free synthesizer Surge XT, Taktloft downloads it when you ask
+(the instrument picker or **Settings**, [Install free
+instruments](/how-to/install-free-instruments/)).
 
 **Other distributions:** the AppImage runs without installing. Make it executable and start
 it:

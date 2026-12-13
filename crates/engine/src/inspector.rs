@@ -149,6 +149,7 @@ impl Engine {
                 tabber: meta.tabber.clone(),
                 instructions: meta.instructions.clone(),
                 notices: meta.notices.clone(),
+                humanize: meta.humanize.percent(),
             },
             stylesheet: crate::stylesheet::stylesheet_json(&score.stylesheet),
             track: track_of(score, cursor.staff).map(|(i, t)| track_json(i, t)),

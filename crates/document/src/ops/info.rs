@@ -41,6 +41,21 @@ impl Document {
                 }
                 Ok((None, Action::Op(Op::SetMeta { field, text: old })))
             }
+            Op::SetHumanize { humanize } => {
+                let map = self.store.get_map(schema::META);
+                let old = match map.get(schema::HUMANIZE) {
+                    Some(value) => schema::humanize(&value)?,
+                    None => model::Humanize::FULL,
+                };
+                if humanize == model::Humanize::FULL {
+                    if map.get(schema::HUMANIZE).is_some() {
+                        map.delete(schema::HUMANIZE)?;
+                    }
+                } else {
+                    map.insert(schema::HUMANIZE, i64::from(humanize.percent()))?;
+                }
+                Ok((None, Action::Op(Op::SetHumanize { humanize: old })))
+            }
             _ => unreachable!("`perform_op` sends only info operations here"),
         }
     }
