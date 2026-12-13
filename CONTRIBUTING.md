@@ -47,6 +47,9 @@ request which checks you ran.
 Taktloft uses the [Developer Certificate of Origin](https://developercertificate.org/), not a
 CLA. Add a `Signed-off-by` line to every commit with `git commit -s`; it says you wrote the
 change or have the right to submit it under the project's licence.
+If your tool commits for you in an environment that signs commits with its own identity (for
+example a cloud coding session), keep that committer, but make yourself the author and add the
+line yourself: `git commit --author="Name <email>" --trailer "Signed-off-by=Name <email>"`.
 
 ## What a change needs
 

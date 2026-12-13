@@ -80,17 +80,30 @@ so GitHub can't tell your pushes from the owner's.
   you ran locally. A self-hosted runner (#173) would make CI free.
 - Never force-push, rewrite pushed history or delete remote branches. To fix a pushed commit,
   add a new commit.
-- **Sign off every commit** (DCO, owner 2026-12-11, #501): a `Signed-off-by` trailer, as
-  `git commit -s` writes it. This holds for agent sessions too, and it is what the pull
-  request template's checklist asserts (`CONTRIBUTING.md`, "Sign your commits (DCO)").
-  **The sign-off and the commit's author carry the name of the person operating the agent**
-  (owner, 2026-12-11), never the agent's: the DCO is that person's certification. If the
-  session's git identity is the agent's, commit as the person
-  (`git -c user.name=… -c user.email=… commit -s`), taking name and email from their own git
-  history (for the owner: `Andreas Strasser <62120554+strassan@users.noreply.github.com>`);
-  never use a private address. If you don't know who that is, ask. The agent stays visible in
-  the `Co-Authored-By` trailer. If an unpushed commit lacks the sign-off,
-  `git commit --amend -s`; never rewrite pushed history for it.
+- **Sign off every commit** (DCO, owner 2026-12-11, #501): a `Signed-off-by` trailer. This
+  holds for agent sessions too, and it is what the pull request template's checklist asserts
+  (`CONTRIBUTING.md`, "Sign your commits (DCO)"). **The commit's author and the sign-off carry
+  the name of the person operating the agent** (owner, 2026-12-11), never the agent's: the DCO
+  is that person's certification. The agent stays visible in the `Co-Authored-By` trailer.
+  - **Who the person is:** take name and email from their own git history or their GitHub
+    account (`gh api user`: `<id>+<login>@users.noreply.github.com` is their no-reply address
+    if they have no other public one); never use a private address. If you don't know who
+    that is, ask.
+  - **On the person's own machine** (their git identity is theirs): plain `git commit -s`.
+  - **In a cloud session** (git identity `Claude <noreply@anthropic.com>`, commits signed with
+    the session's key): leave the committer as it is, because the signature is only
+    "Verified" on GitHub, and the session's stop hook only accepts it, for that committer
+    email. Set the author and add the sign-off by hand; `-s` would write the *committer*
+    (the agent) as the signer:
+
+    ```bash
+    git commit --author="Name <email>" --trailer "Signed-off-by=Name <email>" -m "…"
+    ```
+
+    Don't follow the stop hook's `--reset-author` advice for this: it would make the agent the
+    author. Don't override `user.name`/`user.email` for the committer either.
+  - If an unpushed commit lacks the sign-off, amend it (`git commit --amend`, with the
+    options above in a cloud session); never rewrite pushed history for it.
 - Before opening a pull request, the checks under "Code" pass locally. No CI run follows it;
   at the start of a session look at the latest nightly run on `main` (`gh run list --workflow
   ci.yml --branch main --limit 3`, `gh run view`) and, if it failed, fix it on a branch like any
