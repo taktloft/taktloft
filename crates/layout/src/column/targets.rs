@@ -6,6 +6,17 @@
 use super::*;
 
 impl<'a> Builder<'a, '_> {
+    /// Where a bar's content starts: the first event of the column for a bar that opens it
+    /// (after the clef, key and time signature), the bar line's event for a local bar inside.
+    fn bar_content_x(&self, bar: &ColumnBar, x: &[f32]) -> f32 {
+        let event = if bar.start > self.t0 {
+            self.events.binary_search(&(bar.start, EVENT_BAR_LINE)).unwrap_or(0)
+        } else {
+            0
+        };
+        x[event]
+    }
+
     /// Hit-testing and cursor data: bars, beats and notes of the column.
     pub(super) fn targets(&self, x: &[f32]) -> (Vec<BarTarget>, Vec<BeatTarget>, Vec<NoteTarget>) {
         let layout = self.cx.layout;
@@ -17,6 +28,7 @@ impl<'a> Builder<'a, '_> {
                 bar: bar.id,
                 local: bar.local,
                 full: bar_full(bar),
+                start: self.bar_content_x(bar, x),
             })
             .collect();
         let mut beats = Vec::with_capacity(self.slots.len());
