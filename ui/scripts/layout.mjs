@@ -166,7 +166,7 @@ await page.evaluate(() => {
   window.taktloft.app.set("meters", { tracks: [0.5, 0.3, 0.7, 0.9], master: [0.6, 0.6] });
 });
 check((await page.locator(".ov-playing").count()) === 1, "a line marks the bar that plays");
-check((await page.locator(".ov-meter").first().getAttribute("style")).includes("--level"), "each track has a level meter");
+check((await page.locator(".ov-head .track-meter").first().getAttribute("style")).includes("--level"), "each track has a level meter");
 await page.evaluate(() => {
   window.taktloft.app.set("playback", "status", { state: "stopped" });
   window.taktloft.app.set("meters", null);
@@ -272,7 +272,55 @@ for (const y of [20, 30, 40, 50, 60, 75, 90]) {
   if (cut) break;
 }
 check(cut !== undefined && Math.abs(cut.label - scoreTop - 6) <= 1, `a track whose top is scrolled out keeps its name at the top (${cut?.name})`);
-check(scrolled.every((h) => h.label <= h.bottom - 44), "no name leaves its track");
+check(scrolled.every((h) => h.label <= h.bottom - 66), "no name leaves its track");
+// Under each name the track's mixer, as in the track overview (#571).
+check((await page.locator(".track-header .track-header-mix .mix-toggle.mute").count()) === (await page.locator(".track-header").count()), "every name has its controls");
+await page.locator(".track-header[data-track='0'] .mix-toggle.mute").first().click();
+await page.waitForTimeout(300);
+check(await page.evaluate(() => window.taktloft.app.state.mixer.tracks[0]?.mute === true), "M under a name mutes the track");
+check((await page.locator('.ov-track[data-track="0"] .mix-toggle.mute').getAttribute("aria-pressed")) === "true", "and the track overview shows it");
+await page.locator(".track-header[data-track='0'] .mix-toggle.mute").first().click();
+await page.waitForTimeout(300);
+await page.locator(".track-header[data-track='0'] .track-volume").first().dblclick();
+await page.waitForTimeout(200);
+check(await page.evaluate(() => window.taktloft.app.state.mixer.tracks[0]?.volume === 0), "a double-click on the volume sets 0 dB");
+await page.locator(".track-header[data-track='0'] .track-volume").first().click({ button: "right" });
+await page.waitForTimeout(200);
+check((await page.locator(".value-editor").count()) === 1, "a right-click on the volume opens the window to type it");
+await page.keyboard.press("Escape");
+await page.waitForTimeout(200);
+// The wheel over the names scrolls the score: down in the page view, sideways in the horizontal one.
+const wheelOver = async () => {
+  const box = await page.locator(".track-headers").boundingBox();
+  await page.mouse.move(box.x + 20, box.y + box.height / 2);
+  const before = await page.evaluate(() => [window.taktloft.view.x, window.taktloft.view.y]);
+  await page.mouse.wheel(0, 300);
+  await page.waitForTimeout(300);
+  const after = await page.evaluate(() => [window.taktloft.view.x, window.taktloft.view.y]);
+  return [after[0] - before[0], after[1] - before[1]];
+};
+await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(0, 0); v.requestDraw(); });
+const [sideways] = await wheelOver();
+check(sideways > 0, `the wheel over the names scrolls the horizontal view (${sideways})`);
+await page.evaluate(() => window.taktloft.view.setMode("page"));
+await page.waitForTimeout(600);
+const [, down] = await wheelOver();
+check(down > 0, `and the page view down (${down})`);
+await page.evaluate(() => window.taktloft.view.setMode("horizontal"));
+await page.waitForTimeout(600);
+// A track too short for its name and controls gets room below it, at any zoom.
+await page.evaluate(() => window.taktloft.view.setZoom(0.5));
+await page.waitForTimeout(800);
+const zoomedOut = await headers();
+check(zoomedOut.length >= 2 && zoomedOut.every((h) => h.bottom - h.top >= 66 + 12 - 1), `zoomed out, every track has room for its controls (${zoomedOut.map((h) => Math.round(h.bottom - h.top)).join(", ")})`);
+await page.evaluate(() => window.taktloft.view.setZoom(1));
+await page.waitForTimeout(800);
+// The focus layout shows the same column: names and controls.
+await page.click('#layout-switch [data-layout="focus"]');
+await page.waitForTimeout(500);
+check((await page.locator(".track-header-name").first().isVisible()) && (await page.locator(".track-header .mix-toggle.solo").first().isVisible()), "the focus layout shows the names and controls");
+await page.click('#layout-switch [data-layout="desk"]');
+await page.waitForTimeout(500);
 await page.click("#view-menu-button");
 await page.click('[data-action="track-headers"]');
 await page.waitForTimeout(200);

@@ -119,6 +119,10 @@ pub struct Options {
     /// get no staves. Indices that don't exist are ignored; if none of them exists, all
     /// tracks are shown.
     pub tracks: Option<Vec<usize>>,
+    /// The least height of each track, in staff spaces, from where its first lane or staff
+    /// begins to where the next track's begins: a shorter track gets empty room below it. The
+    /// UI asks for it so the controls beside a track's name fit (#571); 0 for none.
+    pub track_room: u16,
 }
 
 impl Options {

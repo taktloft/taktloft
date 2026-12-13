@@ -11,11 +11,12 @@
 //!
 //! ```text
 //! GET  /api/atlas                  glyph atlas
-//! GET  /api/view?width=W[&page=1][&keep=G]  first page: system, offsets, columns to fill W
-//!                                  staff spaces; with `keep`, the UI still holds view G of
+//! GET  /api/view?width=W[&page=1][&keep=G][&room=R]  first page: system, offsets, columns to
+//!                                  fill W staff spaces, every track at least R staff spaces
+//!                                  tall; with `keep`, the UI still holds view G of
 //!                                  this song: no reset if it is current (`Engine::resume`)
 //! GET  /api/columns?from=A&to=B    columns A..B
-//! POST /api/tracks?width=W[&tracks=0,2]   show only these tracks (all without the
+//! POST /api/tracks?width=W[&tracks=0,2][&room=R]   show only these tracks (all without the
 //!                                  parameter), then a new view as /api/view
 //! GET  /api/start                  the song opened at start: {"name": …, "error": null,
 //!                                  "restored": bool, "restored_songs": n,

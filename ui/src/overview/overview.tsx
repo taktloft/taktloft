@@ -3,8 +3,8 @@
 
 // The track overview, like the track panel at the bottom of Guitar Pro: every track in a row,
 // with a grid of the song's bars coloured where the track plays, the sections above it, the
-// cursor's bar and the bar that plays marked. Each row has a little mixer: mute, solo, a
-// volume slider, a pan knob and an eye that shows or hides the track in the score. The column
+// cursor's bar and the bar that plays marked. Each row has a little mixer (widgets/trackmix.tsx,
+// as under the track names beside the score): mute, solo, a volume slider, a pan knob and an eye that shows or hides the track in the score. The column
 // of these heads (left of the grid) is as wide as the user drags it (#529). A click on a bar puts
 // the cursor there, on that track (the score scrolls to it); dragging, or a Shift+click, selects
 // bars across tracks: the same selection the score uses.
@@ -23,16 +23,13 @@ import { m } from "../i18n";
 import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { Icon as Glyph } from "../icon";
-import { dbText, Icon, instrumentType, panText } from "../tracks";
-import { Knob } from "../widgets/knob";
-import { createMixEditor } from "../widgets/mixeditor";
+import { Icon, instrumentType } from "../tracks";
+import { TrackMix } from "../widgets/trackmix";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
 
 /** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
 const CELL = 20;
-const MIN_DB = -60;
-const MAX_DB = 6;
 
 function rgb(color: [number, number, number], alpha = 1): string {
   return `rgb(${color[0]} ${color[1]} ${color[2]} / ${alpha})`;
@@ -51,31 +48,12 @@ function toggleShown(app: AppStore, track: number): void {
 function TrackHead(props: { app: AppStore; track: number; color: [number, number, number] }) {
   const app = props.app;
   const info = () => app.state.song.tracks[props.track];
-  const mix = () => app.state.mixer.tracks[props.track];
   const name = () => info()?.name || m.trackUnnamed({ number: props.track + 1 });
-  const volume = () => mix()?.volume ?? 0;
   const shown = () => info()?.shown ?? true;
   const onlyShown = () => app.state.song.tracks.filter((t) => t.shown).length <= 1;
-  /** The level meter: the peak since the last poll, as a fraction of the meter's −60…+6 dB. */
-  const level = () => {
-    const peak = app.state.meters?.tracks[props.track] ?? 0;
-    if (peak <= 0) return 0;
-    const db = 20 * Math.log10(peak);
-    return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
-  };
-  const set = (change: Parameters<typeof app.actions.setMix>[1]) => app.actions.setMix(props.track, change);
-  /** The window to type an exact volume or pan (a right-click on the slider or the knob). */
-  const editor = createMixEditor({
-    name,
-    volume,
-    pan: () => mix()?.pan ?? 0,
-    onVolume: (volume) => set({ volume }),
-    onPan: (pan) => set({ pan }),
-    onLeave: app.actions.focusScore,
-  });
   return (
     <div
-      class="ov-head"
+      class="ov-head track-mix"
       classList={{ selected: app.state.selection.track === props.track }}
       style={{ "--track-color": rgb(props.color) }}
       role="group"
@@ -108,58 +86,7 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         <Show when={info()}>{(track) => <Icon type={instrumentType(track())} />}</Show>
         <span>{name()}</span>
       </button>
-      <button
-        type="button"
-        class="mix-toggle mute"
-        aria-pressed={mix()?.mute ?? false}
-        aria-label={m.mixMute()}
-        title={m.mixMuteTooltip()}
-        onClick={() => set({ mute: !mix()?.mute })}
-      >
-        {m.mixMuteShort()}
-      </button>
-      <button
-        type="button"
-        class="mix-toggle solo"
-        aria-pressed={mix()?.solo ?? false}
-        aria-label={m.mixSolo()}
-        title={m.mixSoloTooltip()}
-        onClick={() => set({ solo: !mix()?.solo })}
-      >
-        {m.mixSoloShort()}
-      </button>
-      <input
-        type="range"
-        class="ov-volume"
-        style={{ "--fill": `${((volume() - MIN_DB) / (MAX_DB - MIN_DB)) * 100}%` }}
-        min={MIN_DB}
-        max={MAX_DB}
-        step={0.5}
-        value={volume()}
-        aria-label={m.mixFader()}
-        aria-valuetext={dbText(volume())}
-        title={`${m.mixFader()}: ${dbText(volume())} (${m.overviewVolumeReset()}; ${m.overviewEditValueTooltip()})`}
-        onContextMenu={editor.open("volume")}
-        onInput={(event) => set({ volume: Number(event.currentTarget.value) })}
-        onDblClick={() => set({ volume: 0 })}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            app.actions.focusScore();
-          }
-        }}
-      />
-      <Knob
-        value={mix()?.pan ?? 0}
-        label={m.mixPanKnob()}
-        valueText={panText(mix()?.pan ?? 0)}
-        onChange={(pan) => set({ pan })}
-        onLeave={app.actions.focusScore}
-        onContextMenu={editor.open("pan")}
-      />
-      {editor.view()}
-      <span class="ov-meter" aria-hidden="true" style={{ "--level": `${level() * 100}%` }} />
+      <TrackMix app={app} track={props.track} />
     </div>
   );
 }
