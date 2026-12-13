@@ -14,6 +14,10 @@ description: Changes in each version of Taktloft.
   start right after the clef, key and time signature, also for a bar with its own meter in the
   middle of a system ([Enter tab](/how-to/enter-tab/)).
 
+- **The logo brings back the start page:** click the logo at the top left of the window to see
+  the start page again, even with songs open. They stay open in their tabs; click a tab, or open
+  or start a song, to go back.
+
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
   without saying what they act on. Every command name now says what it does, for example "Show the

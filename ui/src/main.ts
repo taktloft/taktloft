@@ -329,7 +329,7 @@ const songs = installSongs({
   setDefaultZoom: (zoom) => (defaultZoom = zoom),
   isReady: () => harness.ready,
 });
-const { songTabs, setTabsKnown, noSong, frontSong, memory, showDirty, retitle, saved, showTitle } = songs;
+const { songTabs, setTabsKnown, startShown, frontSong, memory, showDirty, retitle, saved, showTitle } = songs;
 const { refreshTabs, ensureCursor, chooseSong, newSong, closeSong, switchStep, confirmAll } = songs;
 
 // ---- Track list and mixer state ----------------------------------------------------------
@@ -369,7 +369,7 @@ const editor = installEditor(view, transport, {
   enterLyrics: () => lyricsEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
   exportAudio: () => void audioExport.open(),
-  noSong,
+  startShown,
   chordFromNotes: () => {
     editorApi()
       .set({ chordFromNotes: true }, true)
