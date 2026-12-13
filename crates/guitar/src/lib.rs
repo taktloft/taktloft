@@ -44,6 +44,13 @@ pub struct Setup {
     /// MIDI pitch of each open string, lowest string first (as in the score), capo included.
     pub tuning: Vec<u8>,
     pub pickup: Pickup,
+    /// Which instrument of its kind this is. No two guitars are alike: each string is tuned a
+    /// few cents off, decays and sounds a little differently, and has its own pick noise.
+    /// Without that, two tracks playing the same part are near-copies of each other and
+    /// comb-filter when mixed ([`Variation`]). 0 is the reference instrument, exactly as
+    /// specified (the calibration and the tests); the player gives each track its own seed
+    /// from the track's identity, so a track always sounds the same.
+    pub seed: u32,
 }
 
 impl Setup {
@@ -57,6 +64,23 @@ impl Setup {
             kind,
             tuning,
             pickup,
+            seed: 0,
+        }
+    }
+
+    /// How this instrument's string `string` differs from the reference one.
+    pub fn variation(&self, string: usize) -> Variation {
+        if self.seed == 0 {
+            return Variation::NONE;
+        }
+        let draw = |what: u32| hand::hash(self.seed, what, string as i64);
+        Variation {
+            cents: VARIATION.cents * draw(1),
+            t60: 1.0 + VARIATION.t60 * draw(2),
+            t60_high: 1.0 + VARIATION.t60_high * draw(3),
+            inharmonicity: 1.0 + VARIATION.inharmonicity * draw(4),
+            pluck_position: 1.0 + VARIATION.pluck_position * draw(5),
+            noise_seed: ((draw(6) + 1.0) * f64::from(u32::MAX / 2)) as u32 | 1,
         }
     }
 
@@ -85,9 +109,11 @@ impl Setup {
         };
         self.tuning
             .iter()
-            .map(|&open| {
+            .enumerate()
+            .map(|(string, &open)| {
                 let open = f64::from(open);
-                match self.kind {
+                let v = self.variation(string);
+                let spec = match self.kind {
                     Kind::Guitar => {
                         // Below G3 the strings are wound: darker and stiffer.
                         let wound = open < 54.0;
@@ -110,11 +136,53 @@ impl Setup {
                         pluck_position: 0.12,
                         pickup_positions,
                     },
+                };
+                StringSpec {
+                    t60: spec.t60 * v.t60,
+                    t60_high: spec.t60_high * v.t60_high,
+                    inharmonicity: spec.inharmonicity * v.inharmonicity,
+                    pluck_position: spec.pluck_position * v.pluck_position,
+                    ..spec
                 }
             })
             .collect()
     }
 }
+
+/// How one string of an instrument differs from the reference instrument: factors on its
+/// [`StringSpec`], its tuning, and the seed of its noise.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct Variation {
+    /// Tuning offset in cents (a tuner's accuracy plus the string's intonation).
+    pub cents: f64,
+    pub t60: f64,
+    pub t60_high: f64,
+    pub inharmonicity: f64,
+    /// The player's habit: where they usually pick, as a factor.
+    pub pluck_position: f64,
+    pub noise_seed: u32,
+}
+
+impl Variation {
+    const NONE: Variation = Variation {
+        cents: 0.0,
+        t60: 1.0,
+        t60_high: 1.0,
+        inharmonicity: 1.0,
+        pluck_position: 1.0,
+        noise_seed: 0,
+    };
+}
+
+/// The largest variation of each kind ([`Variation`]; cents, the rest as shares).
+const VARIATION: Variation = Variation {
+    cents: 3.0,
+    t60: 0.12,
+    t60_high: 0.15,
+    inharmonicity: 0.15,
+    pluck_position: 0.08,
+    noise_seed: 0,
+};
 
 /// How a note starts.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -210,6 +278,8 @@ pub struct Event {
 /// The strings of one instrument plus its pickup: events in, mono DI out.
 pub struct Guitar {
     strings: Vec<StringVoice>,
+    /// Each string's tuning offset, in semitones.
+    detune: Vec<f32>,
     /// Pickup inductance against the capacitance of the coil and a short cable into a DI or
     /// interface: a resonant lowpass.
     tone: Biquad,
@@ -223,7 +293,16 @@ impl Guitar {
             .strings()
             .into_iter()
             .enumerate()
-            .map(|(i, spec)| StringVoice::new(spec, fs, 0x9E37_79B9 ^ ((i as u32 + 1) * 7919)))
+            .map(|(i, spec)| {
+                let seed = match setup.variation(i).noise_seed {
+                    0 => 0x9E37_79B9 ^ ((i as u32 + 1) * 7919),
+                    seed => seed,
+                };
+                StringVoice::new(spec, fs, seed)
+            })
+            .collect();
+        let detune = (0..setup.tuning.len())
+            .map(|i| (setup.variation(i).cents / 100.0) as f32)
             .collect();
         // A humbucker has more inductance than a single coil, so it resonates lower; two
         // single coils in parallel halve the inductance and resonate √2 higher, with a little
@@ -236,6 +315,7 @@ impl Guitar {
         };
         Guitar {
             strings,
+            detune,
             tone: Biquad::lowpass(fs, resonance, q),
             dc: DcBlocker::new(fs, 10.0),
         }
@@ -281,6 +361,7 @@ impl Guitar {
         let Some(string) = self.strings.get_mut(usize::from(event.string)) else {
             return;
         };
+        let detune = self.detune[usize::from(event.string)];
         match event.action {
             Action::Pluck {
                 pitch,
@@ -291,7 +372,7 @@ impl Guitar {
                 upstroke,
                 touch,
             } => string.pluck(
-                f64::from(pitch),
+                f64::from(pitch + detune),
                 velocity,
                 attack,
                 mute,
@@ -303,18 +384,20 @@ impl Guitar {
                 pitch,
                 velocity,
                 attack,
-            } => string.legato(f64::from(pitch), velocity, attack),
+            } => string.legato(f64::from(pitch + detune), velocity, attack),
             Action::Glide {
                 to,
                 frames,
                 stepped,
-            } => string.glide(f64::from(to), frames, stepped),
+            } => string.glide(f64::from(to + detune), frames, stepped),
             Action::Vibrato { depth, rate } => string.vibrato(f64::from(depth), f64::from(rate)),
             Action::Release => string.release(),
         }
     }
 }
 
+#[cfg(test)]
+mod doubling;
 #[cfg(test)]
 mod testkit;
 #[cfg(test)]

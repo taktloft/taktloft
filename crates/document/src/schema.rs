@@ -4,7 +4,8 @@
 //! Where a score lives in the CRDT store, and how to write it there and read it back.
 //!
 //! ```text
-//! "meta"                       map    title, artist, … (text)
+//! "meta"                       map    title, artist, … (text); humanize (i64 percent,
+//!                                     absent: 100)
 //! "master_bars"                list   one value per master bar, with its section mark
 //! "tempo"                      map    tempo change ID → value (anchored to a master bar ID)
 //! "automation"                 map    lane ID → value (target, points anchored to master bar IDs)
@@ -276,6 +277,10 @@ fn meta_fields(meta: &mut Meta) -> [(&'static str, &mut String); 10] {
     ]
 }
 
+/// The key of the humanize amount in the `meta` map (#586): a whole percent, 0 to 100;
+/// absent means 100. Older versions don't read it and leave it alone.
+pub(crate) const HUMANIZE: &str = "humanize";
+
 pub(crate) fn read_meta(doc: &LoroDoc) -> Result<Meta, Error> {
     let map = doc.get_map(META);
     let mut meta = Meta::default();
@@ -284,7 +289,20 @@ pub(crate) fn read_meta(doc: &LoroDoc) -> Result<Meta, Error> {
             *field = text(&value, "song information")?;
         }
     }
+    if let Some(value) = map.get(HUMANIZE) {
+        meta.humanize = humanize(&value)?;
+    }
     Ok(meta)
+}
+
+/// A stored humanize amount.
+pub(crate) fn humanize(value: &ValueOrContainer) -> Result<model::Humanize, Error> {
+    match value {
+        ValueOrContainer::Value(LoroValue::I64(percent)) => {
+            Ok(model::Humanize::new((*percent).clamp(0, 100) as u8))
+        }
+        _ => Err(damaged("humanize amount")),
+    }
 }
 
 // ---- Master bars, sections, tempo -----------------------------------------------------------
@@ -891,6 +909,9 @@ pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
         if !field.is_empty() {
             meta_map.insert(key, field.as_str())?;
         }
+    }
+    if meta.humanize != model::Humanize::FULL {
+        meta_map.insert(HUMANIZE, i64::from(meta.humanize.percent()))?;
     }
 
     let master_bars = doc.get_movable_list(MASTER_BARS);

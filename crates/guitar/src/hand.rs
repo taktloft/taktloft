@@ -14,8 +14,14 @@
 //! depth, palm and timing. Fingers are separate: [`Hand::finger`] varies each plucked
 //! string around the beat's draw.
 //!
+//! On top of that, each player sits a little ahead of or behind the beat for the whole song
+//! ([`Hand::offset`]), so two tracks that play the same part are two players, a few
+//! milliseconds apart, not one guitar heard twice (#570).
+//!
 //! The sizes of the variations are judgement, not measurement
-//! (knowledge/guitar-physical-model.md, "Humanizing"): a tight, practised player.
+//! (knowledge/guitar-physical-model.md, "Humanizing"). All of them scale with the song's
+//! humanize amount (#586): at 1, the default, two tracks of one part land about 5 ms apart on
+//! average from the timing alone and sit about 5 ms apart; at 0 every stroke is exact.
 
 use crate::Touch;
 use crate::dsp::Rng;
@@ -48,6 +54,18 @@ impl Stroke {
     };
 }
 
+/// The most a fretting finger sharpens a note, in cents.
+const PRESSURE_CENTS: f64 = 4.0;
+
+/// How much looser the timing is than a tight, practised player (±3 ms drift, ±1.5 ms per
+/// stroke): with it two tracks' notes land about 5 ms apart on average (measured on a
+/// palm-muted riff, #570).
+const LOOSE: f64 = 2.9;
+
+/// How far, in seconds, a player sits at most ahead of or behind the beat. Drawn evenly, two
+/// players sit on average a third of twice that apart: 5 ms.
+const SITS: f64 = 0.0075;
+
 /// What drifts, each with its own random curve.
 #[derive(Clone, Copy)]
 enum Drift {
@@ -61,17 +79,19 @@ enum Drift {
 }
 
 pub struct Hand {
-    humanize: bool,
+    /// How much the hand varies: 0 (exact) to 1 (the default).
+    amount: f64,
     seed: u32,
     rng: Rng,
 }
 
 impl Hand {
-    /// With `humanize` off every stroke is [`Stroke::EXACT`] (apart from depth, which follows
-    /// the velocity).
-    pub fn new(humanize: bool, seed: u32) -> Hand {
+    /// `amount` scales every variation, from 0 to 1 (the default); at 0 every stroke is
+    /// [`Stroke::EXACT`] (apart from depth, which follows the velocity). The same `seed`
+    /// draws the same performance at every amount, only larger or smaller.
+    pub fn new(amount: f64, seed: u32) -> Hand {
         Hand {
-            humanize,
+            amount: amount.clamp(0.0, 1.0),
             seed,
             rng: Rng::new(seed ^ 0x5EED_4A2D),
         }
@@ -81,6 +101,17 @@ impl Hand {
     /// a triangular distribution).
     fn scatter(&mut self) -> f64 {
         f64::from(self.rng.bipolar() + self.rng.bipolar()) / 2.0
+    }
+
+    /// Whether the hand varies at all.
+    pub fn humanizes(&self) -> bool {
+        self.amount > 0.0
+    }
+
+    /// Seconds ahead (negative) of or behind the beat that this player sits, the same for
+    /// every stroke of the song: up to ±7.5 ms at the full amount.
+    pub fn offset(&self) -> f64 {
+        self.amount * SITS * hash(self.seed, 0x200, 0)
     }
 
     /// The drift of `what` at `seconds`, between −1 and 1.
@@ -98,25 +129,29 @@ impl Hand {
     pub fn stroke(&mut self, seconds: f64, velocity: f32) -> Stroke {
         // Harder strokes dig the pick in deeper.
         let base_depth = 0.5 + 0.6 * (f64::from(velocity) - 0.65);
-        if !self.humanize {
+        if !self.humanizes() {
             let mut exact = Stroke::EXACT;
             exact.touch.depth = base_depth.clamp(0.0, 1.0) as f32;
             return exact;
         }
-        let t = seconds;
-        // Timing: up to ±3 ms of drift (rushing, dragging) and ±1.5 ms per stroke.
-        let timing = 0.003 * self.drift(Drift::Timing, t) + 0.0015 * self.scatter();
+        let (t, a) = (seconds, self.amount);
+        // Timing (at the full amount): where the player sits, up to ±8.7 ms of drift (rushing,
+        // dragging) and ±4.35 ms per stroke.
+        let timing = self.offset()
+            + a * LOOSE * (0.003 * self.drift(Drift::Timing, t) + 0.0015 * self.scatter());
         // Strength: ±4 % drift, ±6 % per stroke.
-        let velocity = 1.0 + 0.04 * self.drift(Drift::Velocity, t) + 0.06 * self.scatter();
+        let velocity = 1.0 + a * (0.04 * self.drift(Drift::Velocity, t) + 0.06 * self.scatter());
         // The pick wanders up to ±7 % along the string and lands within ±6 % of that.
-        let position = 1.0 + 0.07 * self.drift(Drift::Position, t) + 0.06 * self.scatter();
+        let position = 1.0 + a * (0.07 * self.drift(Drift::Position, t) + 0.06 * self.scatter());
         // Turned 10° on average, 4–16° as the grip shifts, ±5° per stroke.
-        let angle = 10.0 + 6.0 * self.drift(Drift::Angle, t) + 5.0 * self.scatter();
-        let depth = base_depth + 0.1 * self.drift(Drift::Depth, t) + 0.12 * self.scatter();
+        let angle = 10.0 + a * (6.0 * self.drift(Drift::Angle, t) + 5.0 * self.scatter());
+        let depth = base_depth + a * (0.1 * self.drift(Drift::Depth, t) + 0.12 * self.scatter());
         // The palm creeps ±12 % along the string and presses ±12 % (each ±8–10 % per stroke).
-        let palm_position = 1.0 + 0.12 * self.drift(Drift::PalmPosition, t) + 0.08 * self.scatter();
-        let palm_pressure = 0.5 + 0.12 * self.drift(Drift::PalmPressure, t) + 0.1 * self.scatter();
-        let speed = 1.0 + 0.15 * self.scatter();
+        let palm_position =
+            1.0 + a * (0.12 * self.drift(Drift::PalmPosition, t) + 0.08 * self.scatter());
+        let palm_pressure =
+            0.5 + a * (0.12 * self.drift(Drift::PalmPressure, t) + 0.1 * self.scatter());
+        let speed = 1.0 + a * 0.15 * self.scatter();
         Stroke {
             timing,
             velocity: velocity as f32,
@@ -132,34 +167,51 @@ impl Hand {
     }
 
     /// One finger of a fingerpicked chord: the beat's stroke, with each finger a little
-    /// early or late (±4 ms), plucking a little nearer or further from the bridge and a
-    /// little harder or softer than the others.
+    /// early or late (±11.6 ms at the full amount), plucking a little nearer or further from
+    /// the bridge and a little harder or softer than the others.
     pub fn finger(&mut self, stroke: &Stroke) -> Stroke {
-        if !self.humanize {
+        if !self.humanizes() {
             return *stroke;
         }
+        let a = self.amount;
         let mut finger = *stroke;
-        finger.timing += 0.004 * self.scatter();
-        finger.velocity *= (1.0 + 0.06 * self.scatter()) as f32;
-        finger.touch.position *= (1.0 + 0.08 * self.scatter()) as f32;
+        finger.timing += a * LOOSE * 0.004 * self.scatter();
+        finger.velocity *= (1.0 + a * 0.06 * self.scatter()) as f32;
+        finger.touch.position *= (1.0 + a * 0.08 * self.scatter()) as f32;
         finger.touch.depth =
-            (f64::from(finger.touch.depth) + 0.1 * self.scatter()).clamp(0.0, 1.0) as f32;
+            (f64::from(finger.touch.depth) + a * 0.1 * self.scatter()).clamp(0.0, 1.0) as f32;
         finger
     }
 
     /// A variation of up to ±`share` around 1, for small things (note ends, vibrato).
     pub fn vary(&mut self, share: f64) -> f64 {
-        if self.humanize {
-            1.0 + share * self.scatter()
+        if self.humanizes() {
+            1.0 + self.amount * share * self.scatter()
         } else {
             1.0
         }
     }
 
+    /// How sharp, in semitones, the fretting finger pulls a note on `string` fretted at
+    /// `seconds`: pressing a string onto the fret stretches it, more when pressed harder,
+    /// and no two presses are alike (0–4 cents, 2 on average, at the full amount). It is keyed to the note's time
+    /// rather than drawn in order, so it doesn't depend on the order notes are compiled in.
+    pub fn pressure(&self, seconds: f64, string: u8) -> f64 {
+        if !self.humanizes() {
+            return 0.0;
+        }
+        let draw = hash(
+            self.seed,
+            0x100 + u32::from(string),
+            (seconds * 1000.0).round() as i64,
+        );
+        self.amount * (PRESSURE_CENTS * (1.0 + draw) / 2.0) / 100.0
+    }
+
     /// Up to ±`seconds`, for small timing differences.
     pub fn jitter(&mut self, seconds: f64) -> f64 {
-        if self.humanize {
-            seconds * self.scatter()
+        if self.humanizes() {
+            self.amount * seconds * self.scatter()
         } else {
             0.0
         }
@@ -178,7 +230,7 @@ fn smooth_noise(seed: u32, channel: u32, x: f64) -> f64 {
 }
 
 /// A random value in [−1, 1) for a knot (SplitMix64 finalizer).
-fn hash(seed: u32, channel: u32, i: i64) -> f64 {
+pub(crate) fn hash(seed: u32, channel: u32, i: i64) -> f64 {
     let mut z = (u64::from(seed) << 32 | u64::from(channel))
         .wrapping_mul(0x9E37_79B9_7F4A_7C15)
         .wrapping_add(i as u64);
@@ -208,12 +260,12 @@ mod tests {
 
     #[test]
     fn strokes_vary_within_bounds_and_exactly_without_humanizing() {
-        let mut hand = Hand::new(true, 3);
+        let mut hand = Hand::new(1.0, 3);
         let strokes: Vec<Stroke> = (0..500)
             .map(|i| hand.stroke(i as f64 * 0.25, 0.65))
             .collect();
         for s in &strokes {
-            assert!(s.timing.abs() <= 0.0045 + 1e-9);
+            assert!((s.timing - hand.offset()).abs() <= LOOSE * 0.0045 + 1e-9);
             assert!((0.89..=1.11).contains(&s.velocity));
             assert!((0.86..=1.14).contains(&s.touch.position));
             assert!((0.0..=1.0).contains(&s.touch.depth));
@@ -224,12 +276,36 @@ mod tests {
             (values.iter().map(|v| (v - mean).powi(2)).sum::<f64>() / values.len() as f64).sqrt()
         };
         // Things really vary.
-        assert!(spread(|s| s.timing) > 0.0008);
+        assert!(spread(|s| s.timing) > 0.0025);
         assert!(spread(|s| f64::from(s.touch.position)) > 0.02);
         assert!(spread(|s| f64::from(s.touch.angle)) > 1.5);
 
-        let mut exact = Hand::new(false, 3);
+        let mut exact = Hand::new(0.0, 3);
         assert_eq!(exact.stroke(1.0, 0.65), Stroke::EXACT);
         assert_eq!(exact.finger(&Stroke::EXACT), Stroke::EXACT);
+        assert_eq!(exact.offset(), 0.0);
+        assert_eq!(exact.pressure(1.0, 2), 0.0);
+    }
+
+    #[test]
+    fn the_amount_scales_the_same_performance() {
+        let strokes = |amount: f64| {
+            let mut hand = Hand::new(amount, 9);
+            (0..50)
+                .map(|i| hand.stroke(i as f64 * 0.3, 0.65))
+                .collect::<Vec<_>>()
+        };
+        let (full, half) = (strokes(1.0), strokes(0.5));
+        for (f, h) in full.iter().zip(&half) {
+            assert!((h.timing - f.timing / 2.0).abs() < 1e-12);
+            let half_way = 1.0 + (f64::from(f.velocity) - 1.0) / 2.0;
+            assert!((f64::from(h.velocity) - half_way).abs() < 1e-5);
+        }
+        // Each player sits somewhere of their own, within ±7.5 ms, for the whole song.
+        let offsets: Vec<f64> = (1..200).map(|seed| Hand::new(1.0, seed).offset()).collect();
+        assert!(offsets.iter().all(|o| o.abs() <= SITS));
+        let apart = offsets.windows(2).map(|w| (w[0] - w[1]).abs()).sum::<f64>()
+            / (offsets.len() - 1) as f64;
+        assert!((0.004..0.006).contains(&apart), "{apart}");
     }
 }

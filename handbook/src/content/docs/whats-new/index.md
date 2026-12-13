@@ -43,6 +43,11 @@ description: Changes in each version of Taktloft.
   that an earlier Taktloft installed stays where it is ([Install free
   instruments](/how-to/install-free-instruments/)).
 
+- Guitar and bass tracks on **Taktloft DI** play looser, like separate players: each sits a few
+  milliseconds off the beat, so doubled parts are about 5 ms apart. The new **Humanize** slider in
+  the **Song** tab's information sets how much, from 100 % down to 0 % (exact), and the song's
+  file keeps it ([Choose a sound](/how-to/choose-a-sound/)).
+
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
   without saying what they act on. Every command name now says what it does, for example "Show the
@@ -61,6 +66,10 @@ description: Changes in each version of Taktloft.
   guitar strings for the right hand and bass strings for the left. **Change instrument…**
   gives the track the new instrument's strings the same way. Drums stay in the drum grid
   ([Strings and tab for every instrument](/how-to/add-a-track/#strings-and-tab-for-every-instrument)).
+
+- Two guitar tracks playing the same part no longer sound phasey: every track on **Taktloft DI** is
+  its own guitar and its own guitarist, and keeps that sound in every playback and export
+  ([Choose a sound](/how-to/choose-a-sound/)).
 
 - **Red by default:** Taktloft's [accent colour](/getting-started/settings/#accent-colour) is now red until you pick another one, and the logo is red too: the app's icon (taskbar, desktop shortcut, the file in Explorer), the handbook and the browser tab's icon. If you already chose an accent colour, it stays.
 

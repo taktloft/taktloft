@@ -58,8 +58,10 @@ impl std::fmt::Display for Error {
 /// How to perform.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// Random variation of timing (±1.5 ms) and velocity (±5 %).
-    pub humanize: bool,
+    /// How much the player varies ([`crate::hand`]): 0 is machine-exact, 1 (the default) a
+    /// player who sits a few milliseconds off the beat and varies timing, strength and touch
+    /// from stroke to stroke. The song's humanize amount (#586).
+    pub humanize: f64,
     pub seed: u32,
     /// Seconds of silence rendered after the last bar, so notes ring out.
     pub tail: f64,
@@ -68,7 +70,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Options {
         Options {
-            humanize: true,
+            humanize: 1.0,
             seed: 1,
             tail: 2.0,
         }
@@ -293,7 +295,23 @@ pub fn setup(track: &model::Track) -> Option<Setup> {
     if let Some(pickup) = track.instrument.pickup {
         setup.pickup = pickup;
     }
+    setup.seed = seed(track);
     Some(setup)
+}
+
+/// The seed of everything random about how a track sounds: its instrument
+/// ([`Setup::seed`]) and its player ([`Options::seed`]). Taken from the track's identity, not
+/// its place in the score, so a track sounds the same in every export, after it is moved,
+/// and when other tracks are added or removed; and two tracks playing the same part are two
+/// different guitarists on two different guitars. Never 0 (the reference instrument).
+pub fn seed(track: &model::Track) -> u32 {
+    let id = track.id;
+    let mixed = crate::hand::hash(
+        id.origin as u32 ^ (id.origin >> 32) as u32,
+        id.counter,
+        0x7A11,
+    );
+    ((mixed + 1.0) * f64::from(u32::MAX / 2)) as u32 | 1
 }
 
 /// Is this track a bass? General MIDI programs 33–40, or Guitar Pro calls it one.
@@ -372,18 +390,17 @@ pub fn compile_slots(
             None => on_grid.den() == 1 && on_grid.num() % 2 == 0,
         };
         // Players lean on the bar's first beat and on the beats, lightly on what is
-        // between.
-        let accent = if !options.humanize {
-            1.0
-        } else if in_bar == Rational::ZERO {
-            1.05
+        // between (as much as they humanize).
+        let lean: f32 = if in_bar == Rational::ZERO {
+            0.05
         } else if ratio(in_bar, beat_unit).den() == 1 {
-            1.02
+            0.02
         } else if down {
-            1.0
+            0.0
         } else {
-            0.96
+            -0.04
         };
+        let accent = 1.0 + lean * options.humanize.clamp(0.0, 1.0) as f32;
         let written = velocity(beat.dynamic) * accent * f32::from(slot.gain) / 100.0;
         let mut stroke = hand.stroke(start, written);
         // Nothing can be played before the performance starts.
@@ -477,13 +494,21 @@ pub fn compile_slots(
             if fx.dead {
                 end = end.min(start + 0.06);
             }
-            let pitch = open + f64::from(*fret);
+            // An open string isn't pressed; a fretted one goes a little sharp.
+            let pressed = |fret: u8| {
+                if fret > 0 {
+                    hand.pressure(start, *string)
+                } else {
+                    0.0
+                }
+            };
+            let pitch = open + f64::from(*fret) + pressed(*fret);
             // A trill alternates with its fret by hammering on and pulling off;
             // tremolo picking strikes the note again and again. Neither on a tied or
             // dead note.
             let trill = fx
                 .trill
-                .map(|t| open + f64::from(t))
+                .map(|t| open + f64::from(t) + pressed(t))
                 .filter(|&t| t != pitch && !note.tied && !fx.dead);
             let slices = if note.tied || fx.dead {
                 repeat::slices(length, false, 0)
