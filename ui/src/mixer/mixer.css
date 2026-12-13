@@ -40,6 +40,25 @@
   box-shadow: inset 1px 0 0 var(--strip-highlight);
 }
 
+/* Everything above the level field: it gives up height when the panel is short (the fader
+   first, then it is cut at its foot), so the level field and the scribble strip always show. */
+.strip-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  gap: 5px;
+  overflow: hidden;
+}
+
+.strip-body > :not(.fader-row),
+.channel-strip > .db-readout,
+.channel-strip > .db-input,
+.channel-strip > .scribble {
+  flex: none;
+}
+
 .channel-strip.master-strip {
   width: var(--master-width);
   border-left: 2px solid var(--strip-edge);
@@ -164,7 +183,7 @@
 .fader-row {
   display: flex;
   flex: 1;
-  min-height: 90px;
+  min-height: 0;
   justify-content: center;
   gap: 4px;
 }
@@ -392,12 +411,16 @@
   padding: 0;
   list-style: none;
   overflow-y: auto;
+  /* As many rows as the strip with the most inserts has (--rack-rows, set by mixer.tsx). */
+  height: max(0px, calc(var(--rack-rows, 0) * 17px - 1px));
   max-height: 120px;
 }
 
 .rack-slot {
   display: flex;
+  flex: none;
   align-items: center;
+  height: 16px;
   border-radius: 2px;
   background: rgb(255 255 255 / 0.06);
   cursor: grab;
@@ -445,15 +468,25 @@
   opacity: 1;
 }
 
+/* Over the foot of the rack, so that it does not push this strip's controls out of line. */
 .rack-status {
+  position: absolute;
+  right: 2px;
+  bottom: 2px;
+  left: 2px;
   margin: 0;
   padding: 0 2px;
+  overflow: hidden;
+  background: var(--insert-slot-bg);
+  white-space: nowrap;
+  text-overflow: ellipsis;
   color: var(--insert-slot-bypass);
   font-size: 9px;
 }
 
 /* DI / Amp, at the top of a guitar or bass strip and in the inspector. */
 .insert-rack {
+  position: relative;
   flex-shrink: 0;
 }
 
