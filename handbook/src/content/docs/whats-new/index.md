@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Sound** (Track tab): what there is to know about the chosen option now stands directly under
+  that option, not below the last one: the SoundFont's variation or drum kit list under
+  **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button
+  under **Instrument plugin** ([Choose a sound for a track](/how-to/choose-a-sound/)).
+
 - **Track names beside the score:** each name has the track's mute, solo, volume, pan and level
   meter under it, as in the track overview (right-click to type a value, double-click to reset).
   A track too short for them gets room below it. The mouse wheel over the names scrolls the
