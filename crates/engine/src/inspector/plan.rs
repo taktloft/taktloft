@@ -475,6 +475,17 @@ pub(super) fn plan(
                 });
             }
         }
+        if let Some(percent) = song.humanize {
+            if percent > 100 {
+                return Err(Error::Request(format!(
+                    "humanize is a percent, 0 to 100, not {percent}"
+                )));
+            }
+            let humanize = model::Humanize::new(percent);
+            if humanize != score.meta.humanize {
+                ops.push(Op::SetHumanize { humanize });
+            }
+        }
     }
 
     // The stylesheet.

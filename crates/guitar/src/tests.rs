@@ -349,7 +349,7 @@ fn the_compiler_performs_techniques() {
         .find(|p| p.name == "lead")
         .unwrap();
     let options = Options {
-        humanize: false,
+        humanize: 0.0,
         ..Options::default()
     };
     let perf = compile(&score, lead.track, lead.bars, FS, &options).unwrap();
@@ -658,7 +658,7 @@ fn chords_that_skip_strings_are_fingerpicked() {
 #[test]
 fn marked_strokes_are_played_as_written() {
     let options = Options {
-        humanize: false,
+        humanize: 0.0,
         ..Options::default()
     };
     let notes = plucks("stroke-marks", &options);
@@ -725,7 +725,7 @@ fn bar_of(beats: Vec<model::Beat>) -> Performance {
 fn bar_in_section(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> Performance {
     let score = section_score(beats, groove);
     let options = Options {
-        humanize: false,
+        humanize: 0.0,
         ..Options::default()
     };
     compile(&score, 0, 0..1, FS, &options).unwrap()

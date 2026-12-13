@@ -104,12 +104,16 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
 string of a strum) as slow drift (a smooth random curve: timing over 2.5 s, strength over 4 s,
 pick and palm position over 3 s, angle, depth and palm pressure over 5 s) plus scatter per
 stroke (triangular distribution). No study measures these for guitarists
-([string-synthesis-research](string-synthesis-research.md), dead ends); the sizes aim at a
-tight, practised player and are for the ears to judge.
+([string-synthesis-research](string-synthesis-research.md), dead ends); the sizes aimed at a
+tight, practised player and are for the ears to judge. Since 2026-12-13 (#586, the owner's
+choice after listening, #570) the timing is 2.9× looser and each track's player sits at a
+constant offset, so doubled parts are ~5 ms apart; the song's humanize amount (0–100 %)
+scales every row below, and the values are those at 100 %.
 
 | What | Drift | Per stroke | Effect in the string |
 |---|---|---|---|
-| Timing | ±3 ms | ±1.5 ms | when the note starts |
+| Timing | ±8.7 ms (was ±3 ms) | ±4.35 ms (was ±1.5 ms) | when the note starts |
+| Where the player sits (#586) | constant per track, ±7.5 ms evenly: two tracks 5 ms apart on average | | when the note starts |
 | Strength | ±4 % | ±6 % | velocity |
 | Pick position | ±7 % | ±6 % | the pluck's comb (pulse width) |
 | Pick angle (from square) | 10° ± 6° | ±5° | contact width ×(1 + 0.8 sin), level ×(1 − 0.25 sin), scrape ×(1 + 3 sin), relative to 10° |
@@ -126,7 +130,7 @@ Strums: about 4.5 ms per string crossed (÷ (0.6 + 0.6 v), and ÷ the stroke's s
 downstroke, 20 % across an upstroke; unmarked strums start 30 % of their length before the
 beat. Marked brushes last as written (Guitar Pro stores the length in ticks,
 [gp-file-format](gp-file-format.md)); arpeggio marks 40 ms per string. Fingerstyle chords:
-each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat's draw.
+each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth around the beat's draw.
 
 ### Model techniques (sources from memory, **unverified**)
 
@@ -235,6 +239,10 @@ From outside (searched 2026-12-13):
   at faster tempi). **reported**: [Wing et al. 2014, Frontiers in Psychology](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.01115/pdf),
   citing Rasch 1979
 - Dead end: no measurement of the timing between double-tracked guitar takes found.
+- Listening (owner, 2026-12-13, #570): examples with the two tracks on average 5, 10, 25 and
+  40 ms apart (the humanizer's timing scaled 2.9, 5.8, 14.4 and 23.1×; maxima 9.1, 18.3,
+  45.7, 73.1 ms) and a constant 10 ms offset. Chosen: 5 ms of humanized timing plus a 5 ms
+  constant offset (#586). Judgement, **unverified** beyond one listener.
 
 ## Open questions
 
@@ -255,3 +263,4 @@ From outside (searched 2026-12-13):
   resonances; Elliott and Sound On Sound as sources)
 - 2026-11-16: wired into the player (guitar tracks play on the guitar engine); level and render cost measured
 - 2026-12-13: doubled parts (#569): coherence of two tracks measured, per-track instrument variation and fretting pressure, timing research for #570
+- 2026-12-13: humanizing looser by default and scaled by the song's humanize amount (#586): timing ×2.9, a constant offset per track; humanizing table updated

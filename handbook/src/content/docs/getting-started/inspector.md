@@ -156,7 +156,10 @@ it); Taktloft remembers which ones are open.
 ## The Song tab
 
 - **Information:** the song's title, subtitle, artist, album, copyright and who tabbed it. Edit
-  a field and press <kbd>Enter</kbd> or leave it; each change is one undo step.
+  a field and press <kbd>Enter</kbd> or leave it; each change is one undo step. Below them,
+  **Humanize** sets how much the players of the guitar and bass tracks on Taktloft DI vary,
+  from 100 % (the default) down to 0 % (every note exactly on the beat, every stroke alike); see
+  [Choose a sound](/how-to/choose-a-sound/). The song's file keeps it.
 - **Stylesheet** (folded): paper, margins, staff size, header and footer, and the notation
   switches, with your own default ([The stylesheet](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks. Click a track to show only that track; <kbd>Ctrl</kbd>+click

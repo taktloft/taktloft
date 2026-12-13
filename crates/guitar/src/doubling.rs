@@ -20,7 +20,7 @@ fn riff(seed: u32, instrument: Option<u32>) -> Vec<f32> {
         .find(|p| p.name == "palm-muted-riff")
         .unwrap();
     let options = Options {
-        humanize: true,
+        humanize: 1.0,
         seed,
         tail: 0.5,
     };

@@ -3,7 +3,7 @@
 
 // The fields the Edit panel's sections are made of.
 
-import { createEffect, For, type JSX, Show } from "solid-js";
+import { createEffect, createSignal, For, type JSX, Show } from "solid-js";
 import { m } from "../../i18n";
 
 export function Row(props: { label: string; children: JSX.Element }) {
@@ -27,6 +27,60 @@ export function TextField(props: { label: string; value: string; placeholder?: s
           if (event.key === "Enter") event.currentTarget.blur();
         }}
       />
+    </Row>
+  );
+}
+
+/**
+ * A slider with a number input next to it. The slider commits when it is let go (a drag is
+ * one undo step), the number when it is confirmed; both show the value while it moves.
+ */
+export function SliderField(props: {
+  field: string;
+  label: string;
+  sliderLabel: string;
+  min: number;
+  max: number;
+  /** The slider's and the number's step, in the displayed unit. */
+  step: number;
+  value: number;
+  disabled?: boolean;
+  onCommit: (value: number) => void;
+}) {
+  const [shown, setShown] = createSignal<number | null>(null);
+  const value = () => shown() ?? props.value;
+  const commit = (raw: number) => {
+    setShown(null);
+    if (!Number.isFinite(raw)) return;
+    const clamped = Math.min(props.max, Math.max(props.min, raw));
+    props.onCommit(Math.round(clamped / props.step) * props.step);
+  };
+  return (
+    <Row label={props.label}>
+      <span class="edit-pair">
+        <input
+          type="range"
+          data-field={`${props.field}-slider`}
+          aria-label={props.sliderLabel}
+          min={props.min}
+          max={props.max}
+          step={props.step}
+          value={value()}
+          disabled={props.disabled}
+          onInput={(event) => setShown(Number(event.currentTarget.value))}
+          onChange={(event) => commit(Number(event.currentTarget.value))}
+        />
+        <input
+          type="number"
+          data-field={props.field}
+          min={props.min}
+          max={props.max}
+          step={props.step}
+          value={Number(value().toFixed(2))}
+          disabled={props.disabled}
+          onChange={(event) => commit(Number(event.currentTarget.value))}
+        />
+      </span>
     </Row>
   );
 }

@@ -409,7 +409,7 @@ impl Timeline {
         let origin = *p.bar_seconds.get(back)?;
         let clock = |position: Rational| (p.tempo.seconds(position) - origin) / self.speed;
         let options = ::guitar::score::Options {
-            humanize: true,
+            humanize: score.meta.humanize.amount(),
             seed: ::guitar::score::seed(score.tracks.get(track)?),
             tail: 0.0,
         };

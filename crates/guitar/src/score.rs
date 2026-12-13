@@ -58,8 +58,10 @@ impl std::fmt::Display for Error {
 /// How to perform.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// Random variation of timing (±1.5 ms) and velocity (±5 %).
-    pub humanize: bool,
+    /// How much the player varies ([`crate::hand`]): 0 is machine-exact, 1 (the default) a
+    /// player who sits a few milliseconds off the beat and varies timing, strength and touch
+    /// from stroke to stroke. The song's humanize amount (#586).
+    pub humanize: f64,
     pub seed: u32,
     /// Seconds of silence rendered after the last bar, so notes ring out.
     pub tail: f64,
@@ -68,7 +70,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Options {
         Options {
-            humanize: true,
+            humanize: 1.0,
             seed: 1,
             tail: 2.0,
         }
@@ -388,18 +390,17 @@ pub fn compile_slots(
             None => on_grid.den() == 1 && on_grid.num() % 2 == 0,
         };
         // Players lean on the bar's first beat and on the beats, lightly on what is
-        // between.
-        let accent = if !options.humanize {
-            1.0
-        } else if in_bar == Rational::ZERO {
-            1.05
+        // between (as much as they humanize).
+        let lean: f32 = if in_bar == Rational::ZERO {
+            0.05
         } else if ratio(in_bar, beat_unit).den() == 1 {
-            1.02
+            0.02
         } else if down {
-            1.0
+            0.0
         } else {
-            0.96
+            -0.04
         };
+        let accent = 1.0 + lean * options.humanize.clamp(0.0, 1.0) as f32;
         let written = velocity(beat.dynamic) * accent * f32::from(slot.gain) / 100.0;
         let mut stroke = hand.stroke(start, written);
         // Nothing can be played before the performance starts.
