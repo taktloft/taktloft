@@ -293,7 +293,23 @@ pub fn setup(track: &model::Track) -> Option<Setup> {
     if let Some(pickup) = track.instrument.pickup {
         setup.pickup = pickup;
     }
+    setup.seed = seed(track);
     Some(setup)
+}
+
+/// The seed of everything random about how a track sounds: its instrument
+/// ([`Setup::seed`]) and its player ([`Options::seed`]). Taken from the track's identity, not
+/// its place in the score, so a track sounds the same in every export, after it is moved,
+/// and when other tracks are added or removed; and two tracks playing the same part are two
+/// different guitarists on two different guitars. Never 0 (the reference instrument).
+pub fn seed(track: &model::Track) -> u32 {
+    let id = track.id;
+    let mixed = crate::hand::hash(
+        id.origin as u32 ^ (id.origin >> 32) as u32,
+        id.counter,
+        0x7A11,
+    );
+    ((mixed + 1.0) * f64::from(u32::MAX / 2)) as u32 | 1
 }
 
 /// Is this track a bass? General MIDI programs 33–40, or Guitar Pro calls it one.
@@ -477,13 +493,21 @@ pub fn compile_slots(
             if fx.dead {
                 end = end.min(start + 0.06);
             }
-            let pitch = open + f64::from(*fret);
+            // An open string isn't pressed; a fretted one goes a little sharp.
+            let pressed = |fret: u8| {
+                if fret > 0 {
+                    hand.pressure(start, *string)
+                } else {
+                    0.0
+                }
+            };
+            let pitch = open + f64::from(*fret) + pressed(*fret);
             // A trill alternates with its fret by hammering on and pulling off;
             // tremolo picking strikes the note again and again. Neither on a tied or
             // dead note.
             let trill = fx
                 .trill
-                .map(|t| open + f64::from(t))
+                .map(|t| open + f64::from(t) + pressed(t))
                 .filter(|&t| t != pitch && !note.tied && !fx.dead);
             let slices = if note.tied || fx.dead {
                 repeat::slices(length, false, 0)

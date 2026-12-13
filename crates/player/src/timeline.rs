@@ -410,7 +410,7 @@ impl Timeline {
         let clock = |position: Rational| (p.tempo.seconds(position) - origin) / self.speed;
         let options = ::guitar::score::Options {
             humanize: true,
-            seed: track as u32 + 1,
+            seed: ::guitar::score::seed(score.tracks.get(track)?),
             tail: 0.0,
         };
         let slots = guitar_score::bar_slots(score, track, p.bars.get(back..occurrences.end)?);

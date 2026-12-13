@@ -48,6 +48,9 @@ impl Stroke {
     };
 }
 
+/// The most a fretting finger sharpens a note, in cents.
+const PRESSURE_CENTS: f64 = 4.0;
+
 /// What drifts, each with its own random curve.
 #[derive(Clone, Copy)]
 enum Drift {
@@ -156,6 +159,22 @@ impl Hand {
         }
     }
 
+    /// How sharp, in semitones, the fretting finger pulls a note on `string` fretted at
+    /// `seconds`: pressing a string onto the fret stretches it, more when pressed harder,
+    /// and no two presses are alike (0–4 cents, 2 on average). It is keyed to the note's time
+    /// rather than drawn in order, so a passage sounds the same wherever playback starts.
+    pub fn pressure(&self, seconds: f64, string: u8) -> f64 {
+        if !self.humanize {
+            return 0.0;
+        }
+        let draw = hash(
+            self.seed,
+            0x100 + u32::from(string),
+            (seconds * 1000.0).round() as i64,
+        );
+        (PRESSURE_CENTS * (1.0 + draw) / 2.0) / 100.0
+    }
+
     /// Up to ±`seconds`, for small timing differences.
     pub fn jitter(&mut self, seconds: f64) -> f64 {
         if self.humanize {
@@ -178,7 +197,7 @@ fn smooth_noise(seed: u32, channel: u32, x: f64) -> f64 {
 }
 
 /// A random value in [−1, 1) for a knot (SplitMix64 finalizer).
-fn hash(seed: u32, channel: u32, i: i64) -> f64 {
+pub(crate) fn hash(seed: u32, channel: u32, i: i64) -> f64 {
     let mut z = (u64::from(seed) << 32 | u64::from(channel))
         .wrapping_mul(0x9E37_79B9_7F4A_7C15)
         .wrapping_add(i as u64);
