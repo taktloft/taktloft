@@ -26,10 +26,11 @@ import { installAudioExport } from "./exportaudio";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./widgets/bendeditor";
+import { TRACK_COMMANDS, runTrackAction } from "./widgets/edit/trackactions";
 import { registerEditInspector } from "./widgets/edit-sections";
 import { registerEditPalette } from "./widgets/edit-tiles";
 import { nextFrame } from "./latency";
-import { decodeAtlas, EditCode } from "./bridge/protocol";
+import { decodeAtlas, EditCode, type Id, idText } from "./bridge/protocol";
 import { scoreRenderer } from "./nowebgl";
 import { benchIpc, benchKeys, startKeyboardTest } from "./bench";
 import { createInsertsController } from "./inserts";
@@ -186,7 +187,7 @@ installScoreScrolling(view);
 // Desk or focus layout (focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
-installTrackHeaders(view, {
+installTrackHeaders(view, app, {
   onSelect: (track) => {
     // The cursor moves to that track, in the bar it is in now (as in the track overview);
     // the Track tab and edits follow the cursor, not only the selected track (#511).
@@ -195,7 +196,6 @@ installTrackHeaders(view, {
     showEditTab("track");
     canvas.focus();
   },
-  narrow: () => layout.mode() === "focus",
   resize: () => view.resize(),
 });
 render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);
@@ -335,10 +335,17 @@ const { refreshTabs, ensureCursor, chooseSong, newSong, closeSong, switchStep, c
 // ---- Track list and mixer state ----------------------------------------------------------
 
 view.onTitle = () => showTitle();
+/** The tracks in order, by their first staff: tells a track that moved from one that stayed. */
+const trackOrder = (tracks: readonly { staves: readonly Id[] }[]): string => tracks.map((t) => (t.staves[0] ? idText(t.staves[0]) : "")).join(",");
 view.onSystem = (system) => {
+  const moved = trackOrder(app.state.song.tracks) !== trackOrder(system.tracks);
   app.set("song", "tracks", reconcile(system.tracks));
-  // Tracks were added or removed: the mixer follows.
-  if (system.tracks.length !== app.state.mixer.tracks.length && harness.ready) void refreshMixer();
+  // Tracks were added, removed or moved: the mixer, the inserts and the sounds follow them
+  // (the player keeps each track's settings with the track, #579).
+  if ((system.tracks.length !== app.state.mixer.tracks.length || moved) && harness.ready) {
+    void refreshMixer();
+    if (moved) void refreshInserts();
+  }
 };
 
 installMetronomeVolume();
@@ -369,6 +376,10 @@ const editor = installEditor(view, transport, {
   enterLyrics: () => lyricsEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
   exportAudio: () => void audioExport.open(),
+  trackCommand: (id) => {
+    const action = TRACK_COMMANDS[id];
+    if (action) void runTrackAction(app, action);
+  },
   startShown,
   chordFromNotes: () => {
     editorApi()

@@ -169,6 +169,7 @@ fn hidden_tracks_get_no_staves() {
 
     let only = |tracks: Vec<usize>| Options {
         tracks: Some(tracks),
+        ..Options::default()
     };
     let mut second_only = Layout::new(&score, only(vec![1]));
     assert_eq!(second_only.model_staves().len(), 1);
@@ -185,4 +186,39 @@ fn hidden_tracks_get_no_staves() {
     assert_eq!(Layout::new(&score, only(vec![0, 7])).staves().len(), 2);
     assert_eq!(Layout::new(&score, only(vec![7])).staves().len(), 3);
     assert_eq!(Layout::new(&score, only(vec![])).staves().len(), 3);
+}
+
+#[test]
+fn a_short_track_gets_the_room_asked_for() {
+    let mut score = guitar_score(2);
+    score.tracks.push(score.tracks[0].clone());
+    let plain = Layout::new(&score, Options::default());
+    let gap = plain.staves()[2].top - plain.staves()[0].top;
+    // Less than the tracks have already: nothing moves.
+    let small = Layout::new(
+        &score,
+        Options {
+            track_room: 4,
+            ..Options::default()
+        },
+    );
+    assert_eq!(small.staves(), plain.staves());
+    assert_eq!(small.height(), plain.height());
+    // More: every track is that tall, the second one starts lower, the staves of a track
+    // keep their distance.
+    let room = (gap + 10.0).ceil() as u16;
+    let tall = Layout::new(
+        &score,
+        Options {
+            track_room: room,
+            ..Options::default()
+        },
+    );
+    let moved = tall.staves()[2].top - plain.staves()[2].top;
+    assert!(moved > 9.0, "{moved}");
+    assert_eq!(
+        tall.staves()[1].top - tall.staves()[0].top,
+        plain.staves()[1].top - plain.staves()[0].top
+    );
+    assert!(tall.height() >= plain.height() + 2.0 * 9.0);
 }

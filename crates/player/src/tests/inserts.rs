@@ -97,3 +97,55 @@ fn inserts_change_while_playing_without_allocating() {
     render(&mut graph, 4_800, vec![remove(1), remove(2)]);
     assert_eq!(count(&graph), 1);
 }
+
+#[test]
+fn the_inserts_go_with_their_tracks_when_tracks_change_places() {
+    use crate::AmpSettings;
+    use crate::inserts::Inserts;
+
+    let mut inserts = Inserts::new();
+    // An amp on each of three tracks and the master, each with its own preset.
+    let presets = [
+        amp::Preset::Clean,
+        amp::Preset::Crunch,
+        amp::Preset::HighGain,
+    ];
+    for (track, preset) in presets.into_iter().enumerate() {
+        let insert = inserts
+            .load_amp(track, usize::MAX, AmpSettings::preset(preset), 48_000)
+            .unwrap();
+        inserts.park(insert);
+    }
+    let insert = inserts
+        .load_amp(
+            audio::MASTER,
+            usize::MAX,
+            AmpSettings::preset(amp::Preset::Bass),
+            48_000,
+        )
+        .unwrap();
+    inserts.park(insert);
+    let preset_of = |inserts: &Inserts, track: usize| -> Option<AmpSettings> {
+        inserts.amps(track).first().map(|(_, s)| *s)
+    };
+    let clean = AmpSettings::preset(amp::Preset::Clean);
+    let crunch = AmpSettings::preset(amp::Preset::Crunch);
+    let high = AmpSettings::preset(amp::Preset::HighGain);
+    // Track 1 goes to the front, a new track comes in at 2, track 0 is gone:
+    // old 0 -> gone, old 1 -> 0, old 2 -> 3.
+    inserts.remap_tracks(&[None, Some(0), Some(3)]);
+    assert_eq!(preset_of(&inserts, 0), Some(crunch));
+    assert_eq!(preset_of(&inserts, 1), None);
+    assert_eq!(preset_of(&inserts, 2), None);
+    assert_eq!(preset_of(&inserts, 3), Some(high));
+    assert!(
+        preset_of(&inserts, audio::MASTER).is_some(),
+        "the master stays"
+    );
+    assert_ne!(
+        preset_of(&inserts, 0),
+        Some(clean),
+        "the amp of the removed track is gone"
+    );
+    assert_eq!(inserts.export().len(), 3);
+}

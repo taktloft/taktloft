@@ -22,6 +22,7 @@ import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
 import type { SoundKind, SoundState, TrackSound, Transport } from "../bridge/transport";
 import { registerSection } from "../shell/registry";
+import { idText } from "../bridge/protocol";
 import { editorApi } from "../editor-api";
 import { change } from "./edit/inspection";
 
@@ -163,7 +164,13 @@ export function SoundSection(props: { app: AppStore }) {
 
   // The state is read when the section appears, when another song is open and after what the
   // other panels may have changed.
-  createEffect(on(() => [props.app.state.song.title, props.app.state.song.tracks.length], () => void ctl.refresh()));
+  createEffect(
+    on(
+      // Also when the tracks change places: each keeps its sound with it (#579).
+      () => [props.app.state.song.title, props.app.state.song.tracks.map((t) => (t.staves[0] ? idText(t.staves[0]) : "")).join(",")],
+      () => void ctl.refresh(),
+    ),
+  );
   onCleanup(ctl.dispose);
   // Another track: the picker is for the one it was opened on.
   createEffect(on(track, () => setPicking(false), { defer: true }));
@@ -250,135 +257,165 @@ export function SoundSection(props: { app: AppStore }) {
           <legend>{m.soundGroupLabel({ track: info()?.name || m.trackUnnamed({ number: track() + 1 }) })}</legend>
           <For each={current().options}>
             {(kind) => (
-              <label class="sound-option">
-                <input
-                  type="radio"
-                  name={`sound-${track()}`}
-                  value={kind}
-                  checked={(redraw(), current().choice === kind)}
-                  disabled={busy()}
-                  onChange={() => choose(kind)}
-                />
-                <span>{optionText(kind, current())}</span>
-              </label>
+              <div class="sound-choice">
+                <label class="sound-option">
+                  <input
+                    type="radio"
+                    name={`sound-${track()}`}
+                    value={kind}
+                    checked={(redraw(), current().choice === kind)}
+                    disabled={busy()}
+                    onChange={() => choose(kind)}
+                  />
+                  <span>{optionText(kind, current())}</span>
+                </label>
+                {/* What more there is to say about an option stands directly under it, and only
+                    while it is the chosen one (#572). */}
+                <div class="sound-details">
+                  <Show when={kind === "guitar" && current().choice === "guitar" && current().plays === "guitar"}>
+                    <p class="sound-note">{m.soundGuitarAmpHint()}</p>
+                  </Show>
+                  <Show when={kind === "kit" && current().choice === "kit"}>
+                    <Show when={kitProblem()}>{(text) => <p class="sound-status">{text()}</p>}</Show>
+                    <Show when={current().plays === "kit"}>
+                      <p class="sound-note">{m.soundKitCredit()}</p>
+                    </Show>
+                    <Show when={current().coverage !== null && (current().coverage ?? 1) < 0.995}>
+                      <p class="sound-note">{m.soundKitCoverage({ percent: Math.round((current().coverage ?? 0) * 100) })}</p>
+                    </Show>
+                  </Show>
+                  <Show when={kind === "soundfont" && current().choice === "soundfont" && current().presets.length > 0}>
+                    <label class="sound-preset">
+                      <span>{isDrums() ? m.soundPresetKit() : m.soundPresetVariation()}</span>
+                      <select
+                        value={String(presetValue())}
+                        disabled={busy()}
+                        title={m.soundPresetHint()}
+                        onChange={(event) => void choosePreset(Number(event.currentTarget.value))}
+                      >
+                        <For each={current().presets}>
+                          {(preset) => (
+                            <option value={String(isDrums() ? preset.program : preset.bank)} selected={(isDrums() ? preset.program : preset.bank) === presetValue()}>
+                              {preset.name}
+                            </option>
+                          )}
+                        </For>
+                      </select>
+                    </label>
+                  </Show>
+                  <Show when={kind === "plugin"}>
+                    <Show when={current().plugin}>
+                      {(plugin) => (
+                        <div class="sound-plugin">
+                          <span class="sound-plugin-name">
+                            {plugin().name}
+                            <span class="insert-format">{plugin().format}</span>
+                          </span>
+                          <button
+                            type="button"
+                            disabled={!plugin().editor}
+                            aria-pressed={plugin().editorOpen}
+                            aria-label={m.soundEditorNamed({ name: plugin().name })}
+                            title={plugin().editor ? m.soundEditorTooltip() : m.soundNoEditor()}
+                            onClick={() => void ctl.editor(track(), !plugin().editorOpen)}
+                          >
+                            {m.soundEditorShow()}
+                          </button>
+                          <button type="button" ref={chooser} disabled={busy()} onClick={openPicker}>
+                            {m.soundChoosePlugin()}
+                          </button>
+                        </div>
+                      )}
+                    </Show>
+
+                    <Show when={picking()}>
+                      <div class="sound-picker">
+                        <input
+                          type="search"
+                          ref={search}
+                          class="picker-search"
+                          value={query()}
+                          placeholder={m.soundPluginSearchPlaceholder()}
+                          aria-label={m.soundPluginSearch()}
+                          onInput={(event) => setQuery(event.currentTarget.value)}
+                          onKeyDown={(event) => {
+                            if (event.key === "Enter") {
+                              const first = matches()[0];
+                              if (first) void pick(first);
+                            } else if (event.key === "ArrowDown") {
+                              event.preventDefault();
+                              (event.currentTarget.parentElement?.querySelector(".picker-item") as HTMLElement | null)?.focus();
+                            }
+                          }}
+                        />
+                        <ul class="picker-list" aria-label={m.soundPluginResults()}>
+                          <For each={matches()}>
+                            {(plugin) => (
+                              <li>
+                                <button
+                                  type="button"
+                                  class="picker-item"
+                                  onClick={() => void pick(plugin)}
+                                  onKeyDown={(event) => {
+                                    const move = (next: Element | null) => {
+                                      event.preventDefault();
+                                      (next as HTMLElement | null)?.focus();
+                                    };
+                                    const item = event.currentTarget.parentElement;
+                                    if (event.key === "ArrowDown") move(item?.nextElementSibling?.firstElementChild ?? null);
+                                    else if (event.key === "ArrowUp") move(item?.previousElementSibling?.firstElementChild ?? search ?? null);
+                                  }}
+                                >
+                                  <span class="picker-name">{plugin.name}</span>
+                                  <span class="picker-vendor">{plugin.vendor}</span>
+                                  <span class="insert-format">{plugin.format}</span>
+                                  <Show when={plugin.drum}>
+                                    <span class="insert-format">{m.soundPluginDrumTag()}</span>
+                                  </Show>
+                                </button>
+                              </li>
+                            )}
+                          </For>
+                          <DownloadEntries query={query()} onInstalled={(plugin) => void pick(plugin)} />
+                        </ul>
+                        <p class="sound-status" role="status">
+                          {ctl.state().scanning
+                            ? m.soundScanning()
+                            : matches().length === 0 && !offeredInPicker(query())
+                              ? ctl.state().instruments.length === 0
+                                ? m.soundPluginNone()
+                                : m.soundPluginNoMatch()
+                              : ""}
+                        </p>
+                        <div class="picker-buttons">
+                          <button type="button" disabled={ctl.state().scanning} onClick={() => void ctl.rescan()}>
+                            {m.soundRescan()}
+                          </button>
+                          <button type="button" onClick={closePicker}>
+                            {m.soundCancel()}
+                          </button>
+                        </div>
+                      </div>
+                    </Show>
+
+                    <Show when={current().missing}>
+                      {(name) => (
+                        <>
+                          <p class="sound-status" role="status">
+                            {m.soundMissing({ name: name(), plays: playsText(current()) })}
+                          </p>
+                          <MissingDownload name={name()} onInstalled={() => void ctl.restore()} />
+                        </>
+                      )}
+                    </Show>
+                    <Show when={current().choice === "plugin" && isDrums()}>
+                      <p class="sound-note">{m.soundDrumPluginHint()}</p>
+                    </Show>
+                  </Show>
+                </div>
+              </div>
             )}
           </For>
-          <Show when={current().choice === "soundfont" && current().presets.length > 0}>
-            <label class="sound-preset">
-              <span>{isDrums() ? m.soundPresetKit() : m.soundPresetVariation()}</span>
-              <select
-                value={String(presetValue())}
-                disabled={busy()}
-                title={m.soundPresetHint()}
-                onChange={(event) => void choosePreset(Number(event.currentTarget.value))}
-              >
-                <For each={current().presets}>
-                  {(preset) => (
-                    <option value={String(isDrums() ? preset.program : preset.bank)} selected={(isDrums() ? preset.program : preset.bank) === presetValue()}>
-                      {preset.name}
-                    </option>
-                  )}
-                </For>
-              </select>
-            </label>
-          </Show>
-          <Show when={current().plays === "guitar"}>
-            <p class="sound-note">{m.soundGuitarAmpHint()}</p>
-          </Show>
-
-          <Show when={current().plugin}>
-            {(plugin) => (
-              <div class="sound-plugin">
-                <span class="sound-plugin-name">
-                  {plugin().name}
-                  <span class="insert-format">{plugin().format}</span>
-                </span>
-                <button
-                  type="button"
-                  disabled={!plugin().editor}
-                  aria-pressed={plugin().editorOpen}
-                  aria-label={m.soundEditorNamed({ name: plugin().name })}
-                  title={plugin().editor ? m.soundEditorTooltip() : m.soundNoEditor()}
-                  onClick={() => void ctl.editor(track(), !plugin().editorOpen)}
-                >
-                  {m.soundEditorShow()}
-                </button>
-                <button type="button" ref={chooser} disabled={busy()} onClick={openPicker}>
-                  {m.soundChoosePlugin()}
-                </button>
-              </div>
-            )}
-          </Show>
-
-          <Show when={picking()}>
-            <div class="sound-picker">
-              <input
-                type="search"
-                ref={search}
-                class="picker-search"
-                value={query()}
-                placeholder={m.soundPluginSearchPlaceholder()}
-                aria-label={m.soundPluginSearch()}
-                onInput={(event) => setQuery(event.currentTarget.value)}
-                onKeyDown={(event) => {
-                  if (event.key === "Enter") {
-                    const first = matches()[0];
-                    if (first) void pick(first);
-                  } else if (event.key === "ArrowDown") {
-                    event.preventDefault();
-                    (event.currentTarget.parentElement?.querySelector(".picker-item") as HTMLElement | null)?.focus();
-                  }
-                }}
-              />
-              <ul class="picker-list" aria-label={m.soundPluginResults()}>
-                <For each={matches()}>
-                  {(plugin) => (
-                    <li>
-                      <button
-                        type="button"
-                        class="picker-item"
-                        onClick={() => void pick(plugin)}
-                        onKeyDown={(event) => {
-                          const move = (next: Element | null) => {
-                            event.preventDefault();
-                            (next as HTMLElement | null)?.focus();
-                          };
-                          const item = event.currentTarget.parentElement;
-                          if (event.key === "ArrowDown") move(item?.nextElementSibling?.firstElementChild ?? null);
-                          else if (event.key === "ArrowUp") move(item?.previousElementSibling?.firstElementChild ?? search ?? null);
-                        }}
-                      >
-                        <span class="picker-name">{plugin.name}</span>
-                        <span class="picker-vendor">{plugin.vendor}</span>
-                        <span class="insert-format">{plugin.format}</span>
-                        <Show when={plugin.drum}>
-                          <span class="insert-format">{m.soundPluginDrumTag()}</span>
-                        </Show>
-                      </button>
-                    </li>
-                  )}
-                </For>
-                <DownloadEntries query={query()} onInstalled={(plugin) => void pick(plugin)} />
-              </ul>
-              <p class="sound-status" role="status">
-                {ctl.state().scanning
-                  ? m.soundScanning()
-                  : matches().length === 0 && !offeredInPicker(query())
-                    ? ctl.state().instruments.length === 0
-                      ? m.soundPluginNone()
-                      : m.soundPluginNoMatch()
-                    : ""}
-              </p>
-              <div class="picker-buttons">
-                <button type="button" disabled={ctl.state().scanning} onClick={() => void ctl.rescan()}>
-                  {m.soundRescan()}
-                </button>
-                <button type="button" onClick={closePicker}>
-                  {m.soundCancel()}
-                </button>
-              </div>
-            </div>
-          </Show>
 
           <Show when={ctl.loading()}>
             {(name) => (
@@ -393,28 +430,6 @@ export function SoundSection(props: { app: AppStore }) {
                 {problem()}
               </p>
             )}
-          </Show>
-          <Show when={current().missing}>
-            {(name) => (
-              <>
-                <p class="sound-status" role="status">
-                  {m.soundMissing({ name: name(), plays: playsText(current()) })}
-                </p>
-                <MissingDownload name={name()} onInstalled={() => void ctl.restore()} />
-              </>
-            )}
-          </Show>
-          <Show when={kitProblem()}>
-            {(text) => <p class="sound-status">{text()}</p>}
-          </Show>
-          <Show when={current().plays === "kit"}>
-            <p class="sound-note">{m.soundKitCredit()}</p>
-          </Show>
-          <Show when={current().choice === "kit" && current().coverage !== null && (current().coverage ?? 1) < 0.995}>
-            <p class="sound-note">{m.soundKitCoverage({ percent: Math.round((current().coverage ?? 0) * 100) })}</p>
-          </Show>
-          <Show when={current().choice === "plugin" && isDrums()}>
-            <p class="sound-note">{m.soundDrumPluginHint()}</p>
           </Show>
         </fieldset>
       )}

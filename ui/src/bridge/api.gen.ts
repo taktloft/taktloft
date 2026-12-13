@@ -354,9 +354,21 @@ export type AddTrackJson = {
    * and "piano"), also under the old name `preset`, still work (`crate::tracks`).
    */
   instrument: InstrumentId;
+  /** The track the new one goes after. Without `after` and `before`, it is the last track. */
   after?: IdText | null;
+  /**
+   * The track the new one goes before (#575: "add track above this track"); not together
+   * with `after`.
+   */
+  before?: IdText | null;
   /** The track's name (the UI words it; empty: shown as "Track n"). */
   name: string;
+  /**
+   * The track's short name, the abbreviation shown beside the staves after the first system
+   * (#573; the UI words it from the instrument). Default: the first four characters of the
+   * name.
+   */
+  shortName?: string | null;
   /**
    * The SoundFont bank the track starts with, 0 to 127 (#484): a variation of the
    * instrument's program from the SoundFont's other banks, or on the drum kit the kit
@@ -905,6 +917,11 @@ export type OverviewSection = {
 
 /** A track's row of the overview. */
 export type OverviewTrack = {
+  /**
+   * The track's ID, as the JSON API names it (`IdText`): what `moveTrack`, `removeTrack`
+   * and `addTrack.before` take (#575).
+   */
+  id: string;
   name: string;
   /** Red, green and blue. */
   color: [number, number, number];

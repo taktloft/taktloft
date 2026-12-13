@@ -268,6 +268,32 @@ fn a_bank_beyond_127_is_refused() {
     assert_eq!(score(&engine), before);
 }
 
+/// The dialog sends the abbreviation of the instrument as the track's short name (#573); a
+/// caller that sends none gets the first four characters of the name.
+#[test]
+fn a_new_track_takes_the_short_name_it_is_given() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"instrument": "cello", "name": "Cello", "shortName": "Vc."}}),
+    )
+    .unwrap();
+    set(
+        &mut engine,
+        target,
+        json!({"addTrack": {"instrument": "cello", "name": "Cello solo"}}),
+    )
+    .unwrap();
+    let tracks = score(&engine).tracks;
+    let [.., given, fallback] = tracks.as_slice() else {
+        panic!("two new tracks")
+    };
+    assert_eq!(given.short_name, "Vc.");
+    assert_eq!(fallback.short_name, "Cell");
+}
+
 /// The UI words every entry and family from its message catalog: its keys can't drift from the
 /// catalogue, and no `gm…` key is left over for an entry that is gone.
 #[test]
@@ -277,6 +303,8 @@ fn the_message_catalog_names_every_instrument_and_family() {
     let catalog: serde_json::Map<String, Value> = serde_json::from_str(&text).unwrap();
     let mut expected: Vec<String> = instruments::entries().map(|e| e.message_key()).collect();
     expected.extend(Family::ALL.iter().map(|f| f.message_key()));
+    // …and abbreviates every entry for the track's short name (#573).
+    expected.extend(instruments::entries().map(|e| e.short_message_key()));
     for key in &expected {
         let name = catalog.get(key).and_then(Value::as_str);
         assert!(

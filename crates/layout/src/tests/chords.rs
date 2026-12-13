@@ -139,6 +139,7 @@ fn only_a_shown_track_writes_its_chords() {
     score.tracks[1].staves[0].bars[0].voices[0].beats[0].chord = Some(id);
     let only = |track: usize| Options {
         tracks: Some(vec![track]),
+        ..Options::default()
     };
     assert!(
         Layout::new(&score, only(0))

@@ -352,6 +352,33 @@ impl App {
         let _ = self.with_song(|song| song.take_player_changes(&changed));
     }
 
+    /// After an edit, an undo or a redo: if the tracks changed places (one was added above
+    /// others, moved or removed, #579), the player's settings follow their tracks, and the
+    /// music stops (its graph is for the old order). Then they are written into the song in
+    /// the new order.
+    fn follow_tracks(&self) {
+        let Ok(ids) = self.with_engine(|engine| {
+            engine
+                .document()
+                .score()
+                .tracks
+                .iter()
+                .map(|t| t.id)
+                .collect::<Vec<_>>()
+        }) else {
+            return;
+        };
+        if !lock(&self.player).tracks_changed(&ids) {
+            return;
+        }
+        let Ok((score, saved)) = self.with_song(|song| song.for_player()) else {
+            return;
+        };
+        self.playing.store(false, Ordering::Relaxed);
+        lock(&self.player).follow_tracks(&score, saved);
+        self.sync_song();
+    }
+
     /// An undo or redo changed the song's mixer (an amp's settings, #382; the sound and amp of
     /// a track whose instrument changed, #523): the player takes the song's sounds and amps.
     fn sync_amps(&self) {

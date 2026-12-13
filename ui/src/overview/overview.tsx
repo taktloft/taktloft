@@ -3,11 +3,13 @@
 
 // The track overview, like the track panel at the bottom of Guitar Pro: every track in a row,
 // with a grid of the song's bars coloured where the track plays, the sections above it, the
-// cursor's bar and the bar that plays marked. Each row has a little mixer: mute, solo, a
-// volume slider, a pan knob and an eye that shows or hides the track in the score. The column
+// cursor's bar and the bar that plays marked. Each row has a little mixer (widgets/trackmix.tsx,
+// as under the track names beside the score): mute, solo, a volume slider, a pan knob and an eye that shows or hides the track in the score. The column
 // of these heads (left of the grid) is as wide as the user drags it (#529). A click on a bar puts
 // the cursor there, on that track (the score scrolls to it); dragging, or a Shift+click, selects
-// bars across tracks: the same selection the score uses.
+// bars across tracks: the same selection the score uses. A bar says its number when the pointer
+// rests on it. The button in the corner above the heads adds a track, and a right-click on a
+// track's name opens a menu of what can be done to the track (#575).
 //
 // Drawn as in the Studio mockup (docs/design/ui-redesign): the grid fills the panel's width
 // (every bar CELL wide, so a long song scrolls and a short one leaves room), each bar a rounded tile in the track's own colour, empty
@@ -23,16 +25,16 @@ import { m } from "../i18n";
 import { whenIdle } from "../widgets/edit-sections";
 import type { PanelDefinition, PanelProps } from "../shell/registry";
 import { Icon as Glyph } from "../icon";
-import { dbText, Icon, instrumentType, panText } from "../tracks";
-import { Knob } from "../widgets/knob";
-import { createMixEditor } from "../widgets/mixeditor";
+import { Icon, instrumentType } from "../tracks";
+import { openAddTrack } from "../widgets/edit/addtrack";
+import { runTrackAction, type TrackAction } from "../widgets/edit/trackactions";
+import { TrackMix } from "../widgets/trackmix";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
+import { TrackMenu } from "./trackmenu";
 
 /** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
 const CELL = 20;
-const MIN_DB = -60;
-const MAX_DB = 6;
 
 function rgb(color: [number, number, number], alpha = 1): string {
   return `rgb(${color[0]} ${color[1]} ${color[2]} / ${alpha})`;
@@ -50,32 +52,15 @@ function toggleShown(app: AppStore, track: number): void {
 
 function TrackHead(props: { app: AppStore; track: number; color: [number, number, number] }) {
   const app = props.app;
+  /** Where the context menu of the track's name is open (px of the window), if it is. */
+  const [menuAt, setMenuAt] = createSignal<{ x: number; y: number; doc: Document } | null>(null);
   const info = () => app.state.song.tracks[props.track];
-  const mix = () => app.state.mixer.tracks[props.track];
   const name = () => info()?.name || m.trackUnnamed({ number: props.track + 1 });
-  const volume = () => mix()?.volume ?? 0;
   const shown = () => info()?.shown ?? true;
   const onlyShown = () => app.state.song.tracks.filter((t) => t.shown).length <= 1;
-  /** The level meter: the peak since the last poll, as a fraction of the meter's −60…+6 dB. */
-  const level = () => {
-    const peak = app.state.meters?.tracks[props.track] ?? 0;
-    if (peak <= 0) return 0;
-    const db = 20 * Math.log10(peak);
-    return Math.max(0, Math.min(1, (db - MIN_DB) / (MAX_DB - MIN_DB)));
-  };
-  const set = (change: Parameters<typeof app.actions.setMix>[1]) => app.actions.setMix(props.track, change);
-  /** The window to type an exact volume or pan (a right-click on the slider or the knob). */
-  const editor = createMixEditor({
-    name,
-    volume,
-    pan: () => mix()?.pan ?? 0,
-    onVolume: (volume) => set({ volume }),
-    onPan: (pan) => set({ pan }),
-    onLeave: app.actions.focusScore,
-  });
   return (
     <div
-      class="ov-head"
+      class="ov-head track-mix"
       classList={{ selected: app.state.selection.track === props.track }}
       style={{ "--track-color": rgb(props.color) }}
       role="group"
@@ -96,6 +81,18 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         type="button"
         class="ov-name"
         title={`${name()}: ${m.overviewSelectTrack()}`}
+        onContextMenu={(event) => {
+          event.preventDefault();
+          const box = event.currentTarget.getBoundingClientRect();
+          // From the keyboard (the menu key, Shift+F10) the event has no pointer: the menu opens
+          // under the name.
+          const keyboard = !event.clientX && !event.clientY;
+          setMenuAt({
+            x: keyboard ? box.left : event.clientX,
+            y: keyboard ? box.bottom : event.clientY,
+            doc: event.currentTarget.ownerDocument,
+          });
+        }}
         onClick={() => {
           // As a click on a track name beside the score: the cursor goes to the track and the
           // Edit panel shows its Track tab (#526).
@@ -108,58 +105,24 @@ function TrackHead(props: { app: AppStore; track: number; color: [number, number
         <Show when={info()}>{(track) => <Icon type={instrumentType(track())} />}</Show>
         <span>{name()}</span>
       </button>
-      <button
-        type="button"
-        class="mix-toggle mute"
-        aria-pressed={mix()?.mute ?? false}
-        aria-label={m.mixMute()}
-        title={m.mixMuteTooltip()}
-        onClick={() => set({ mute: !mix()?.mute })}
-      >
-        {m.mixMuteShort()}
-      </button>
-      <button
-        type="button"
-        class="mix-toggle solo"
-        aria-pressed={mix()?.solo ?? false}
-        aria-label={m.mixSolo()}
-        title={m.mixSoloTooltip()}
-        onClick={() => set({ solo: !mix()?.solo })}
-      >
-        {m.mixSoloShort()}
-      </button>
-      <input
-        type="range"
-        class="ov-volume"
-        style={{ "--fill": `${((volume() - MIN_DB) / (MAX_DB - MIN_DB)) * 100}%` }}
-        min={MIN_DB}
-        max={MAX_DB}
-        step={0.5}
-        value={volume()}
-        aria-label={m.mixFader()}
-        aria-valuetext={dbText(volume())}
-        title={`${m.mixFader()}: ${dbText(volume())} (${m.overviewVolumeReset()}; ${m.overviewEditValueTooltip()})`}
-        onContextMenu={editor.open("volume")}
-        onInput={(event) => set({ volume: Number(event.currentTarget.value) })}
-        onDblClick={() => set({ volume: 0 })}
-        onKeyDown={(event) => {
-          if (event.key === "Escape") {
-            event.preventDefault();
-            event.stopPropagation();
-            app.actions.focusScore();
-          }
-        }}
-      />
-      <Knob
-        value={mix()?.pan ?? 0}
-        label={m.mixPanKnob()}
-        valueText={panText(mix()?.pan ?? 0)}
-        onChange={(pan) => set({ pan })}
-        onLeave={app.actions.focusScore}
-        onContextMenu={editor.open("pan")}
-      />
-      {editor.view()}
-      <span class="ov-meter" aria-hidden="true" style={{ "--level": `${level() * 100}%` }} />
+      <TrackMix app={app} track={props.track} />
+      <Show when={menuAt()} keyed>
+        {(at) => (
+          <TrackMenu
+            doc={at.doc}
+            at={at}
+            track={props.track}
+            count={app.state.song.tracks.length}
+            name={name()}
+            onClose={() => setMenuAt(null)}
+            onPick={(action: TrackAction) => {
+              setMenuAt(null);
+              // The actions work on the track at the cursor: put it there first.
+              void goToTrack(app, props.track).then(() => runTrackAction(app, action));
+            }}
+          />
+        )}
+      </Show>
     </div>
   );
 }
@@ -378,6 +341,9 @@ function OverviewPanel(props: PanelProps) {
           >
             <div class="ov-row ov-sections">
               <div class="ov-head ov-corner">
+                <button type="button" class="ov-add-track" title={m.overviewAddTrackTooltip()} onClick={() => openAddTrack(app)}>
+                  {m.overviewAddTrack()}
+                </button>
                 <HeadResizer app={app} />
               </div>
               <div class="ov-cells" aria-label={m.overviewSections()}>
@@ -425,6 +391,7 @@ function OverviewPanel(props: PanelProps) {
                       {(on, bar) => (
                         <span
                           class="ov-cell"
+                          title={m.overviewBarTooltip({ n: bar + 1 })}
                           classList={{
                             filled: on() === "1",
                             "section-start": overview().sections.some((s) => s.firstBar === bar),

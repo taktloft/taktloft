@@ -159,6 +159,7 @@ impl Engine {
     fn rebuild_layout(&mut self) {
         let options = Options {
             tracks: self.shown_indices(),
+            track_room: self.layout.options().track_room,
         };
         self.layout = Layout::new(self.document.score(), options);
         if self.mode == ViewMode::Page {

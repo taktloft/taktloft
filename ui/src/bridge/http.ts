@@ -65,15 +65,15 @@ export class HttpTransport implements Transport {
   atlas() {
     return this.bytes("api/atlas");
   }
-  view(width: number, page: boolean, keep?: number) {
-    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}${keep === undefined ? "" : `&keep=${keep}`}`);
+  view(width: number, page: boolean, room: number, keep?: number) {
+    return this.bytes(`api/view?width=${width}&page=${page ? 1 : 0}&room=${room}${keep === undefined ? "" : `&keep=${keep}`}`);
   }
   columns(from: number, to: number) {
     return this.bytes(`api/columns?from=${from}&to=${to}`);
   }
-  async showTracks(tracks: number[] | null, width: number, page: boolean) {
+  async showTracks(tracks: number[] | null, width: number, page: boolean, room: number) {
     const list = tracks === null ? "" : `&tracks=${tracks.join(",")}`;
-    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}${list}`, { method: "POST" });
+    const response = await fetch(`api/tracks?width=${width}&page=${page ? 1 : 0}&room=${room}${list}`, { method: "POST" });
     if (!response.ok) throw new Error(`api/tracks: ${response.status} ${await response.text()}`);
     return response.arrayBuffer();
   }

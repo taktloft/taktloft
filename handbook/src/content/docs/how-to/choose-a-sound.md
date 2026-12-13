@@ -6,7 +6,9 @@ description: Play a track with Taktloft's own sounds or with an instrument plugi
 ---
 
 Every track has a sound, and you can change it for any track. Until you do, a track plays its
-default, and the **Sound** section shows that default as the chosen option.
+default, and the **Sound** section shows that default as the chosen option. Whatever more there
+is to know about the chosen option (the SoundFont's variation list, the drum kit's credit, a
+plugin's window) is shown directly under that option.
 
 ## Where
 
@@ -48,7 +50,7 @@ the track:
 
 ## Variations and drum kits of the SoundFont
 
-When a track plays the **SoundFont**, a list under the options names the sound that plays, as
+When a track plays the **SoundFont**, a list directly under the **SoundFont** option names the sound that plays, as
 the SoundFont names it:
 
 - **Variation**, on most tracks: the track's instrument and the variations of it that the
@@ -83,7 +85,7 @@ the rack to load a capture. The inserts are saved with the song.
 
 ## A plugin's window
 
-A chosen plugin is listed under the options with **Show window**, which opens the plugin's own
+A chosen plugin is listed directly under its option with **Show window**, which opens the plugin's own
 window with its knobs and presets, and closes it again. Plugin windows open separately from
 the Taktloft window, in front of it (on Windows also when you come back to Taktloft from
 another app).

@@ -452,12 +452,24 @@ pub struct AddTrackJson {
     #[serde(alias = "preset")]
     #[ts(type = "InstrumentId")]
     pub instrument: String,
+    /// The track the new one goes after. Without `after` and `before`, it is the last track.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub after: Option<IdText>,
+    /// The track the new one goes before (#575: "add track above this track"); not together
+    /// with `after`.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub before: Option<IdText>,
     /// The track's name (the UI words it; empty: shown as "Track n").
     #[serde(default)]
     pub name: String,
+    /// The track's short name, the abbreviation shown beside the staves after the first system
+    /// (#573; the UI words it from the instrument). Default: the first four characters of the
+    /// name.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub short_name: Option<String>,
     /// The SoundFont bank the track starts with, 0 to 127 (#484): a variation of the
     /// instrument's program from the SoundFont's other banks, or on the drum kit the kit
     /// (`model::Instrument::midi_bank`). Part of the same undo step as the track. Default: 0.

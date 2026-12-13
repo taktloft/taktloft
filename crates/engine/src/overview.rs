@@ -56,6 +56,9 @@ pub struct OverviewSection {
 /// A track's row of the overview.
 #[derive(Clone, Debug, Serialize, TS)]
 pub struct OverviewTrack {
+    /// The track's ID, as the JSON API names it (`IdText`): what `moveTrack`, `removeTrack`
+    /// and `addTrack.before` take (#575).
+    pub id: String,
     pub name: String,
     /// Red, green and blue.
     pub color: [u8; 3],
@@ -97,6 +100,7 @@ impl Engine {
             .tracks
             .iter()
             .map(|t| OverviewTrack {
+                id: t.id.to_string(),
                 name: t.name.clone(),
                 color: t.color,
                 filled: filled(score, t),
@@ -143,7 +147,11 @@ mod tests {
             keys(&json["sections"][0]),
             ["bars", "firstBar", "letter", "name"]
         );
-        assert_eq!(keys(&json["tracks"][0]), ["color", "filled", "name"]);
+        assert_eq!(keys(&json["tracks"][0]), ["color", "filled", "id", "name"]);
+        assert_eq!(
+            json["tracks"][0]["id"].as_str().unwrap(),
+            engine.document().score().tracks[0].id.to_string()
+        );
         assert_eq!(json["tracks"][0]["color"].as_array().unwrap().len(), 3);
 
         let blank = Engine::blank("Guitar");

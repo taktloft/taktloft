@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-25
+updated: 2026-12-13
 area: notation
 ---
 
@@ -13,7 +13,7 @@ word (Haltebogen, Volta, Punktierung, Notensystem).
 
 **Used by:** `ui/README.md` (translator glossary), issue #100
 
-**Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (English GP8 names)
+**Related:** [guitar-pro-8-interface](guitar-pro-8-interface.md) (English GP8 names); [instrument-abbreviations](instrument-abbreviations.md) (short names of instruments)
 
 ## Findings
 
@@ -83,3 +83,4 @@ word (Haltebogen, Volta, Punktierung, Notensystem).
 ## Changelog
 
 - 2026-11-25: created for issue #100 (glossary and sources).
+- 2026-12-13: linked to instrument-abbreviations (related note only; facts unchanged).
