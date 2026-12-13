@@ -85,8 +85,8 @@ pushes from the owner's.
   Otherwise leave it open and say why. Pull requests into `neural-sound` follow the same rule.
 - **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
   repository, so it replaces the local check of the private-repository time, #359).
-  `ci.yml` runs the checks on Linux (`./build.sh check`'s steps) and on Windows (clippy, tests,
-  browser tests), and builds a **Windows exe** (a folder with the sounds, artifact
+  `ci.yml` runs the checks on Linux (`./build.sh check`'s steps) and the tests on Windows (clippy
+  and the browser tests on Windows only in the nightly run: a cold Windows build is slow), and builds a **Windows exe** (a folder with the sounds, artifact
   `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
   for trying the change (#584). The nightly run on `main` stays, and runs the same when `main`
   has changed since the last run that tested it. Say in the pull request what you tried by

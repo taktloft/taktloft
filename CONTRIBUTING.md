@@ -35,8 +35,8 @@ matter.
 
 ## What CI does with your pull request
 
-- **Checks** on Linux and on Windows (the same steps as `./build.sh check`; on Windows the
-  system-dependent ones). Fix what fails with a new commit.
+- **Checks** on Linux (the steps of `./build.sh check`) and the tests on Windows. Windows
+  also runs clippy and the browser tests every night. Fix what fails with a new commit.
 - **Programs to try the change with:** the run's page lists the artifacts
   `taktloft-windows-exe` (unpack the folder, start `taktloft-desktop.exe`) and
   `taktloft-linux-appimage`. They aren't installers and aren't signed; Windows asks once

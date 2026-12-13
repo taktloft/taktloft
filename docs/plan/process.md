@@ -96,8 +96,8 @@ grooves, polymeter editing, copy/paste v2, automation; ADR 0008). Their owner ch
 - **macOS (later):** no Mac available; the code stays portable (#291).
 - **CI (public repository, #536):** GitHub-hosted runners are free for public repositories
   ([`github-actions`](../../knowledge/github-actions.md)), so CI is the gate. Every pull request
-  runs the checks on Linux (`./build.sh check`'s steps) and on Windows (clippy, tests, browser
-  tests), and builds a Windows exe (sounds in the folder) and a Linux AppImage, no installers,
+  runs the checks on Linux (`./build.sh check`'s steps) and the tests on Windows (clippy and
+  browser tests there only nightly: a cold Windows build takes 30+ minutes), and builds a Windows exe (sounds in the folder) and a Linux AppImage, no installers,
   to try the change (#584). The same runs happen nightly on `main`, when it has changed since
   the last run that tested it. Publishing a release in the web interface builds the installers
   and attaches them to it (#585). macOS later. A self-hosted runner (#173) isn't used: on a

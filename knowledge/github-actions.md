@@ -125,6 +125,16 @@ to `main`). We use `actions/upload-artifact` v7.
   and the nightly run builds every job (checks and both packages) to keep main's caches warm.
   The scope rule is **unverified** (from memory of the docs, not read); the effect is **unverified**
   until a few pull requests have run
+- **Windows is slow when cold (measured 2026-12-13, run 49165256142, pull request #588):** with
+  no build cache the `windows` job took 2083 s: clippy 11 m 50 s (about 426 crates), tests
+  14 m 23 s (about 391 crates compiled again: clippy builds check artifacts, tests build the
+  dev profile), browser tests about 5 min. The Linux job in the same run took 285 s for the same
+  steps because it restored a 1.3 GB cache (exact key match) saved by an earlier nightly run;
+  the Windows job reported "No cache found." because no run had ever saved one for the current
+  `Cargo.lock`. The windows-exe release build of the app took 8 to 9 min cold. **verified**: own
+  run logs. Hence a pull request runs only the tests on Windows; clippy and the browser tests
+  run there in nightly and manual runs, which also save the cache. How fast a warm Windows run is:
+  **unverified**, not measured yet
 - Concurrency: a push to a pull request cancels its running checks
   (`cancel-in-progress` only for `pull_request`); nightly and by-hand runs aren't cancelled.
 - The self-hosted runner (#173) must not be attached to a public repository: any pull request
@@ -205,6 +215,7 @@ to `main`). We use `actions/upload-artifact` v7.
   fix tried. Reviewed the whole note: nothing else outdated.
 - 2026-12-13: the repository is public; CI on pull requests, packages to try, release
   attachments (#536, #584, #585) with the facts they rest on (fork rules, approval setting,
-  release event types, retention, cache scope). Reviewed the whole note: the budget sections
-  are marked as the private-repository era, the nightly-only section condensed to what is
-  still used (the gate) and its dead end, the cost estimate dropped as obsolete.
+  release event types, retention, cache scope) and the cold-Windows measurement. Reviewed the
+  whole note: the budget sections are marked as the private-repository era, the nightly-only
+  section condensed to what is still used (the gate) and its dead end, the cost estimate
+  dropped as obsolete.

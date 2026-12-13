@@ -2,7 +2,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 
 # Plan §18, #536: the repository is public, so GitHub-hosted runners are free and CI is the
-# gate for every change. Every pull request runs the checks on Linux and on Windows and builds
+# gate for every change. Every pull request runs the checks on Linux, the tests on Windows and builds
 # the programs to try it with: a Windows exe in a folder with its sounds and an AppImage, no
 # installer (#584; the installers are built when a release is published, release.yml, #585).
 # The same runs happen every night on main, when main has changed since the last run that
@@ -168,9 +168,15 @@ jobs:
       # Every file has a copyright and a licence (REUSE.toml, plan §4.2, #254): `reuse lint`.
       - uses: fsfe/reuse-action@v5
 
-  # The same checks on Windows, where the code differs most: the audio drivers, the C++ build
-  # of crates/amp, the webview. What doesn't depend on the system (formatting, file sizes,
-  # the handbook, licences) is checked once, on Linux.
+  # The tests on Windows, where the code differs most: the audio drivers, the C++ build of
+  # crates/amp, paths. What doesn't depend on the system (formatting, file sizes, the handbook,
+  # licences, the browser tests) is checked once, on Linux.
+  #
+  # A pull request runs only the tests: with a cold build cache clippy (a pass over the whole
+  # workspace) took 12 minutes, the tests 14 and the browser tests 5 (2026-12-13), too long to
+  # wait for on every pull request. Clippy and the browser tests run here every night and in
+  # manual runs, which also save the build cache that pull requests restore. A pull request
+  # doesn't save one (it would push the cache of main out of the 10 GB).
   windows:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
@@ -190,7 +196,11 @@ jobs:
           node-version: 24
           cache: npm
           cache-dependency-path: ui/package-lock.json
+      - name: UI, then the tests
+        if: github.event_name == 'pull_request'
+        run: ./build.ps1 --ci test
       - name: UI, then clippy, the tests and the browser tests
+        if: github.event_name != 'pull_request'
         run: ./build.ps1 --ci clippy test uitest
       # Only for a manual run: the programs of the Windows test session
       # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of
