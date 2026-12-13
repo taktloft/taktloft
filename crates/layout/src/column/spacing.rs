@@ -101,15 +101,10 @@ impl<'a> Builder<'a, '_> {
                 .events
                 .binary_search(&(bar.start, EVENT_BAR_LINE))
                 .expect("local bar lines are events");
-            let time_width = if bar.show_time_signature {
-                time_signature_width(bar.time_signature, MUSIC) + 0.6
-            } else {
-                0.0
-            };
             for staff in self.drawn_staves(bar.model) {
                 let cell = staff * events + event;
                 lefts[cell] = max_or(lefts[cell], 0.6);
-                rights[cell] = max_or(rights[cell], THIN_BAR + time_width + 0.6);
+                rights[cell] = max_or(rights[cell], local_bar_reach(bar));
             }
         }
 

@@ -182,6 +182,9 @@ pub struct BarTarget {
     /// Bit `k` is set when voice `k` fills the bar: its beats add up to the bar's length or
     /// more. Moving to the next beat past the last one of a full bar leaves the bar.
     pub full: u8,
+    /// Where the bar's content starts, in the column: after the clef, key and time signature
+    /// of a column that has them. An empty bar's cursor sits here.
+    pub start: f32,
 }
 
 /// A beat of one staff, for hit-testing and the cursor. A beat shown on two staves (standard
@@ -214,7 +217,7 @@ pub struct NoteTarget {
     pub y_tab: f32,
 }
 
-pub const BAR_TARGET_BYTES: usize = 16;
+pub const BAR_TARGET_BYTES: usize = 20;
 pub const BEAT_TARGET_BYTES: usize = 36;
 pub const NOTE_TARGET_BYTES: usize = 24;
 
@@ -224,14 +227,15 @@ fn encode_id(id: Id, out: &mut Vec<u8>) {
     out.extend_from_slice(&id.counter.to_le_bytes());
 }
 
-/// `u16 staff; u16 flags (bit 0 = local bar, bits 1–4 = voice 0–3 is full); id` per bar. An ID is `u32 origin low, u32 origin
-/// high, u32 counter`.
+/// `u16 staff; u16 flags (bit 0 = local bar, bits 1–4 = voice 0–3 is full); id; f32 start` per
+/// bar. An ID is `u32 origin low, u32 origin high, u32 counter`.
 pub fn encode_bars(bars: &[BarTarget], out: &mut Vec<u8>) {
     for bar in bars {
         out.extend_from_slice(&bar.staff.to_le_bytes());
         let flags = u16::from(bar.local) | u16::from(bar.full & 15) << 1;
         out.extend_from_slice(&flags.to_le_bytes());
         encode_id(bar.bar, out);
+        out.extend_from_slice(&bar.start.to_le_bytes());
     }
 }
 
@@ -291,6 +295,7 @@ mod tests {
                 bar: id,
                 local: true,
                 full: 0b101,
+                start: 2.5,
             }],
             &mut out,
         );
@@ -298,6 +303,7 @@ mod tests {
         assert_eq!(&out[2..4], &(1u16 | 0b101 << 1).to_le_bytes());
         assert_eq!(&out[4..8], &0x9abc_def0u32.to_le_bytes());
         assert_eq!(&out[8..12], &0x1234_5678u32.to_le_bytes());
+        assert_eq!(&out[16..20], &2.5f32.to_le_bytes());
         out.clear();
         encode_beats(
             &[BeatTarget {

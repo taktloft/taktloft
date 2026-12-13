@@ -17,11 +17,13 @@ import { ViewGeometry } from "./geometry";
 
 export abstract class ViewLookup extends ViewGeometry {
   /** x (in the column) of the end slot of the cursor's voice: right of the last beat, or at
-   * the left of an empty bar. */
+   * the start of an empty bar (after its clef, key and time signature). */
   protected endSlotX(column: ColumnData, cursor: Pick<Cursor, "staff" | "bar" | "voice">): number {
     let right = 0;
     for (const beat of this.beatsOf(column, cursor.staff, cursor.bar, cursor.voice)) right = Math.max(right, beat.x1);
-    return right > 0 ? right + 1 : 1.5;
+    if (right > 0) return right + 1;
+    const bar = column.bars.find((b) => b.staff === cursor.staff && sameId(b.id, cursor.bar));
+    return bar ? bar.start : 1.5;
   }
 
   /** The beats of a voice in a bar of a model staff, left to right. */

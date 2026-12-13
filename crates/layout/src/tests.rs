@@ -28,6 +28,7 @@ mod regions;
 mod staves;
 mod strokes;
 mod stylesheet;
+mod targets;
 mod techniques;
 mod tempo;
 

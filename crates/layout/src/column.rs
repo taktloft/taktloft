@@ -90,6 +90,9 @@ const SECTION_SIZE: f32 = 1.5;
 const GAP: f32 = 0.5;
 /// From the bar line (or the signatures after it) to the first note.
 const PAD_LEFT: f32 = 1.2;
+/// How far left of its x the first beat of an empty local bar would reach: about a note head
+/// or a fret number, as the bar line's own `lefts` entry in `space`.
+const EMPTY_BAR_HALF_WIDTH: f32 = 0.6;
 /// From the last note to the bar line.
 const PAD_RIGHT: f32 = 1.0;
 /// Space a quarter note asks for; other durations get `(d / quarter) ^ SPACING_EXPONENT`
@@ -433,4 +436,15 @@ fn digits_of(number: u32) -> Vec<GlyphId> {
 fn time_signature_width(ts: TimeSignature, size: f32) -> f32 {
     let width = |n: u32| -> f32 { digits_of(n).iter().map(|d| d.width() * size).sum() };
     width(u32::from(ts.numerator)).max(width(u32::from(ts.denominator)))
+}
+
+/// How far a local bar's bar line event reaches to the right: the bar line, and the time
+/// signature the bar shows after it.
+fn local_bar_reach(bar: &ColumnBar) -> f32 {
+    let time_width = if bar.show_time_signature {
+        time_signature_width(bar.time_signature, MUSIC) + 0.6
+    } else {
+        0.0
+    };
+    THIN_BAR + time_width + 0.6
 }

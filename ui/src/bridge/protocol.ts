@@ -155,6 +155,8 @@ export interface Bar {
   local: boolean;
   /** Bit k set: voice k fills the bar, so moving on from its last beat leaves the bar. */
   full: number;
+  /** x in the column where the bar's content starts (after clef, key and time signature). */
+  start: number;
 }
 
 export interface ColumnData {
@@ -355,7 +357,8 @@ export function decodeUpdate(buffer: ArrayBuffer): Update {
     for (let k = 0; k < barCount; k++) {
       const staff = r.u16();
       const bits = r.u16();
-      bars.push({ staff, local: (bits & 1) !== 0, full: (bits >> 1) & 15, id: r.id() });
+      const id = r.id();
+      bars.push({ staff, local: (bits & 1) !== 0, full: (bits >> 1) & 15, id, start: r.f32() });
     }
     const beats: Beat[] = [];
     for (let k = 0; k < beatCount; k++) {
