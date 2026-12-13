@@ -340,6 +340,30 @@ fn surge_xt_is_pinned_for_windows_and_linux_only() {
     assert_eq!(megabytes(350_058_554), 350);
 }
 
+/// Nothing is asked at the start for now (#583): the app's downloads don't ask, the fake ones
+/// (browser tests) do, and a package asked about on purpose does.
+#[test]
+fn nothing_is_asked_at_the_start_unless_switched_on() {
+    assert!(OFFER_AT_START.is_empty());
+    let dir = temporary("start-offers");
+    let downloads = Downloads::new(dir.join("plugins"), None);
+    for package in downloads.packages() {
+        assert!(!downloads.ask(&package.id));
+    }
+    assert!(
+        !downloads
+            .to_json(false, |_, _| None)
+            .contains(r#""ask":true"#)
+    );
+    // Not asking doesn't take the offer away: it is still listed, for the picker and the
+    // settings, and a download can be started.
+    assert_eq!(downloads.packages().len(), offered().len());
+    let on = Downloads::new(dir.join("plugins"), None).with_start_offers(&["surge-xt"]);
+    assert_eq!(on.ask("surge-xt"), !offered().is_empty());
+    assert!(!on.ask("another"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 #[test]
 fn answers_are_remembered_and_not_now_only_for_this_run() {
     let dir = temporary("answers");

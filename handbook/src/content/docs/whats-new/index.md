@@ -36,6 +36,13 @@ description: Changes in each version of Taktloft.
 
 - The track overview has a **+ Add track** button, and a right-click on a track's name opens a menu: add a track below or above it, move it up or down, change its instrument or remove it. The search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds the same actions, and a bar in the overview shows its number when you rest the pointer on it.
 
+- **Surge XT is downloaded only when you ask.** The Windows setup program no longer has the box
+  **Download Surge XT**, and Taktloft no longer asks about it at its first start, until the Surge
+  team has said they are fine with it. You can still download it from the instrument picker, from
+  the song's **Download Surge XT** button or in **Settings** → **Free instruments**. A Surge XT
+  that an earlier Taktloft installed stays where it is ([Install free
+  instruments](/how-to/install-free-instruments/)).
+
 - Guitar and bass tracks on **Taktloft DI** play looser, like separate players: each sits a few
   milliseconds off the beat, so doubled parts are about 5 ms apart. The new **Humanize** slider in
   the **Song** tab's information sets how much, from 100 % down to 0 % (exact), and the song's

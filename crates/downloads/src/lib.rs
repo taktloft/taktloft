@@ -22,7 +22,7 @@
 //! the result into place. It reports progress, can be cancelled, and on any failure removes
 //! everything it wrote. [`remove`] takes an installed package away again. [`Downloads`] runs
 //! installs in the background for the app and the devserver and remembers whether the user
-//! wants to be asked.
+//! wants to be asked at the start ([`OFFER_AT_START`], none for now).
 
 use std::fs::File;
 use std::io::{Read, Write};
@@ -158,6 +158,14 @@ pub fn surge_xt() -> Option<Package> {
         assets: vec![plugin, data],
     })
 }
+
+/// The ids of the packages the app asks about by itself at its start (a dialog with Download,
+/// Not now and Don't ask again; [`Downloads::ask`]). **None for now (#583):** the Surge team
+/// hasn't been asked yet whether Taktloft may offer its download unprompted, in the installer
+/// or at the first start. Surge XT is still offered where the user looks for it: the
+/// instrument picker, a song that needs it, the settings. Add `"surge-xt"` here to switch
+/// the question back on.
+pub const OFFER_AT_START: &[&str] = &[];
 
 /// The packages this OS is offered (none on macOS).
 pub fn offered() -> Vec<Package> {

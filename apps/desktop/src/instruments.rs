@@ -7,8 +7,10 @@
 //! (`<app data>/plugins`) is moved over at start, or by `--fetch-instrument`, without
 //! downloading it again. If another copy of the plugin is installed, which Taktloft leaves as
 //! it is, the user is warned that the versions may differ. The UI offers it in the instrument
-//! picker, at the first start, for a song that uses it, and in the settings; the Windows
-//! installer runs the download with `--fetch-instrument` (`installer-hooks.nsh`).
+//! picker, for a song that uses it, and in the settings. It doesn't offer it by itself at the
+//! first start, and the Windows installer doesn't download it, until the Surge team has
+//! agreed (#583): `downloads::OFFER_AT_START` is empty and `installer-hooks.nsh` has no
+//! download step. The commands below remain for an installer that does.
 //!
 //! ```text
 //! taktloft-desktop --fetch-instrument surge-xt [--plugin-dir DIR]   download and install
