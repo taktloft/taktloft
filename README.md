@@ -19,7 +19,7 @@ GitHub theme). The screenshots are made by [`ui/scripts/screenshots.mjs`](ui/scr
 
 > **Status: early development, not released yet.** There is no public download; Windows and
 > Linux installers exist for testing. The roadmap, what is done and what is open are GitHub
-> [milestones](https://github.com/strassan/taktloft/milestones) and issues, the one place that
+> [milestones](https://github.com/taktloft/taktloft/milestones) and issues, the one place that
 > is always current. The [handbook](handbook/src/content/docs/index.mdx) describes exactly what
 > today's development version can do.
 
