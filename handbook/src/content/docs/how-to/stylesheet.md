@@ -26,8 +26,8 @@ one undo step (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).
 | **Staff size** | 7 mm | The height of a five-line staff on paper, 3 to 12 mm: smaller staves fit more bars on a line |
 
 The page settings are used once the page view shows real paper pages and the song can be
-printed ([#143](https://github.com/strassan/taktloft/issues/143),
-[#151](https://github.com/strassan/taktloft/issues/151)). Until then the page view fills the
+printed ([#143](https://github.com/taktloft/taktloft/issues/143),
+[#151](https://github.com/taktloft/taktloft/issues/151)). Until then the page view fills the
 width of the window, whatever the paper.
 
 ## Header and footer
@@ -58,7 +58,7 @@ The switches change the score at once, in both views.
 
 The rest of the stylesheet
 (systems and staff spacing, fonts, the other switches) follows in
-[#146](https://github.com/strassan/taktloft/issues/146).
+[#146](https://github.com/taktloft/taktloft/issues/146).
 
 ## Your default
 

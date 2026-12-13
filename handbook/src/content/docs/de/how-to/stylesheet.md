@@ -27,8 +27,8 @@ Taktloft oder mit [deinen eigenen](#deine-vorgabe).
 | **Notensystemgröße** | 7 mm | Die Höhe eines Fünfliniensystems auf Papier, 3 bis 12 mm: kleinere Systeme fassen mehr Takte pro Zeile |
 
 Die Seiteneinstellungen gelten, sobald die Seitenansicht echte Papierseiten zeigt und der Song
-gedruckt werden kann ([#143](https://github.com/strassan/taktloft/issues/143),
-[#151](https://github.com/strassan/taktloft/issues/151)). Bis dahin füllt die Seitenansicht
+gedruckt werden kann ([#143](https://github.com/taktloft/taktloft/issues/143),
+[#151](https://github.com/taktloft/taktloft/issues/151)). Bis dahin füllt die Seitenansicht
 die Breite des Fensters, egal welches Papier.
 
 ## Kopf- und Fußzeile
@@ -60,7 +60,7 @@ Die Schalter ändern die Partitur sofort, in beiden Ansichten.
 
 Der Rest des Stylesheets von Guitar
 Pro (Abstände von Systemen und Notenzeilen, Schriften, die übrigen Schalter) folgt in
-[#146](https://github.com/strassan/taktloft/issues/146).
+[#146](https://github.com/taktloft/taktloft/issues/146).
 
 ## Deine Vorgabe
 

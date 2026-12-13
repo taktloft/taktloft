@@ -11,7 +11,7 @@ review. [`README.md`](README.md) says what the project is; this file says how to
 ## Start with an issue
 
 Planning lives in GitHub **issues and milestones**, not in Markdown files. Before you write
-code, search the [issues](https://github.com/strassan/taktloft/issues) for your topic; if there
+code, search the [issues](https://github.com/taktloft/taktloft/issues) for your topic; if there
 is none, open one (the forms ask what you expect, what happens now and when it is done) and say
 that you would like to work on it. That avoids two people building the same thing, or
 something that doesn't fit the plan ([`docs/PLAN.md`](docs/PLAN.md), decisions in
