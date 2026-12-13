@@ -47,12 +47,17 @@ request which checks you ran.
 Taktloft uses the [Developer Certificate of Origin](https://developercertificate.org/), not a
 CLA. Add a `Signed-off-by` line to every commit with `git commit -s`; it says you wrote the
 change or have the right to submit it under the project's licence.
+If your tool commits for you in an environment that signs commits with its own identity (for
+example a cloud coding session), keep that committer, but make yourself the author and add the
+line yourself: `git commit --author="Name <email>" --trailer "Signed-off-by=Name <email>"`.
 
 ## What a change needs
 
 - **Licence header.** Every new source file starts with SPDX lines:
-  `SPDX-FileCopyrightText: 2026 <your name>` and `SPDX-License-Identifier: GPL-3.0-or-later`
-  (the handbook is `CC-BY-4.0`). Code you copy from elsewhere keeps its own licence and notice;
+  `SPDX-FileCopyrightText: 2026 Taktloft contributors` (use the year you create the file) and
+  `SPDX-License-Identifier: GPL-3.0-or-later` (the handbook is `CC-BY-4.0`). You keep the
+  copyright in your contribution; the shared line just means no one has to name individuals in
+  every file. Code you copy from elsewhere keeps its own licence and notice;
   only GPL-compatible code and content (no non-commercial or no-derivatives licences).
 - **Handbook.** A change users can see or feel (a command, shortcut, setting, behaviour, file
   format) is not done until the English handbook (`handbook/`) describes it, and it adds a
