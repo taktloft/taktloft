@@ -59,6 +59,7 @@ impl Layout {
                 continue;
             }
             let kind = track.instrument.kind;
+            let track_top = y;
             for (staff_index, staff) in track.staves.iter().enumerate() {
                 let model = model_staves.len() as u16;
                 let mut entry = ModelStaff {
@@ -190,6 +191,8 @@ impl Layout {
                 model_staves.push(entry);
             }
             y += BETWEEN_TRACKS;
+            // Room for the controls beside the track's name (#571).
+            y = y.max(track_top + f32::from(options.track_room));
         }
         let braces = grand_staves(&model_staves, &mut staves);
 

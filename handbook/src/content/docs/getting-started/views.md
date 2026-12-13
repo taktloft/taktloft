@@ -30,14 +30,25 @@ named only for guitars and basses), with a stripe in the track's colour.
 A thin line in the same colour runs across the score where a track begins, so the notation
 and tab staves of one track are easy to tell from the next.
 
-- The column doesn't scroll sideways: the names stay when you scroll right.
+- The column doesn't scroll sideways: the names stay when you scroll right. The mouse wheel
+  over the column scrolls the score, as it does over the score itself.
 - When you scroll down and a track's top leaves the window, its name stays at the top of the
   part of the track still in view, until the next track pushes it away.
 - In the page view every line has its own names.
-- In the [focus layout](/getting-started/panels/#the-focus-layout) the column shows only the
-  icons; point at one to see the name.
+- The [focus layout](/getting-started/panels/#the-focus-layout) shows the same column.
 - Click a name to go to that track: the cursor moves there, in the bar it was in, and the Edit
   panel's **Track** tab shows and changes that track.
+
+Under each name is the track's little mixer, the same as in the
+[track overview](/getting-started/panels/#the-track-overview): **M** (mute), **S** (solo), a
+volume slider (a double-click sets it to 0 dB), a pan knob (drag it up or down; a double-click
+centres it) and a level meter that moves while the song plays. Right-click the slider or the
+knob to type an exact value. They are the same settings as in the
+[mixer](/getting-started/play/#mix-the-tracks).
+
+A track whose staves are too short for its name and these controls (a bass shown as tab only,
+or any track when you zoom far out) gets empty room below it, so they always fit. Most tracks
+are tall enough and don't move.
 
 To hide the column, untick **Track names** in the **View** menu, or turn off **Track names
 beside the score** in the [settings](/getting-started/settings/#track-names-beside-the-score).

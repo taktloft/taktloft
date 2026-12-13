@@ -79,14 +79,14 @@ export class TauriTransport implements Transport {
   atlas() {
     return this.bytes("atlas");
   }
-  view(width: number, page: boolean, keep?: number) {
-    return this.bytes("view", keep === undefined ? { width, page } : { width, page, keep });
+  view(width: number, page: boolean, room: number, keep?: number) {
+    return this.bytes("view", keep === undefined ? { width, page, room } : { width, page, room, keep });
   }
   columns(from: number, to: number) {
     return this.bytes("columns", { from, to });
   }
-  showTracks(tracks: number[] | null, width: number, page: boolean) {
-    return this.bytes("tracks", { tracks, width, page });
+  showTracks(tracks: number[] | null, width: number, page: boolean, room: number) {
+    return this.bytes("tracks", { tracks, width, page, room });
   }
   async startFile(): Promise<StartFile> {
     return (await this.tauri.core.invoke("start_file")) as StartFile;

@@ -85,7 +85,7 @@ check("the head is wider than the old 268 px", start >= 340, start);
 check("every row has a pan knob", (await page.locator(".ov-track .ov-head .knob").count()) === names.length);
 const knob = page.locator('.ov-track[data-track="1"] .knob');
 const box = await knob.boundingBox();
-const volume = await page.locator('.ov-track[data-track="1"] .ov-volume').boundingBox();
+const volume = await page.locator('.ov-track[data-track="1"] .track-volume').boundingBox();
 check("the knob sits beside the volume slider, inside the head", box.x >= volume.x + volume.width - 1 && box.width >= 20, { box, volume });
 await knob.dblclick(); // (a devserver keeps the mixer between runs)
 check("it starts at the centre", (await pan(1)) === 0, await pan(1));
@@ -115,7 +115,7 @@ async function typeValue(text) {
   await field.fill(text);
   await field.press("Enter");
 }
-const slider = page.locator('.ov-track[data-track="1"] .ov-volume');
+const slider = page.locator('.ov-track[data-track="1"] .track-volume');
 await slider.click({ button: "right" });
 check("a right-click on the volume slider opens a small window", await editor.isVisible());
 check("... with the volume in dB, selected", (await field.inputValue()) === String(await level(1)) && (await field.evaluate((e) => document.activeElement === e)));
@@ -168,7 +168,7 @@ await typeValue("left");
 check("a word without a number is flagged", (await field.getAttribute("aria-invalid")) === "true" && (await pan(1)) === 1);
 await field.press("Escape");
 await knob.dblclick();
-await page.locator('.ov-track[data-track="1"] .ov-volume').fill("0");
+await page.locator('.ov-track[data-track="1"] .track-volume').fill("0");
 
 // ---- Double-click resets, and the same window in the mixer and the Edit panel --------------
 await slider.fill("-12");
