@@ -128,6 +128,13 @@ fn atlas(_: &Arc<App>, _: &Request) -> Answer {
     Ok(Reply::Bytes(engine::protocol::atlas()))
 }
 
+/// The room each track needs beside its name (`room`, staff spaces; #571): the layout
+/// starts again if it changed.
+fn track_room(engine: &mut engine::Engine, request: &Request) {
+    let room = request.number("room").unwrap_or(0.0).clamp(0.0, 200.0);
+    engine.set_track_room(room.ceil() as u16);
+}
+
 /// The page view with `page`, else the horizontal one.
 fn view_mode(request: &Request) -> engine::ViewMode {
     if request.flag("page") == Some(true) {
@@ -137,16 +144,19 @@ fn view_mode(request: &Request) -> engine::ViewMode {
     }
 }
 
-/// The first page of a view `width` staff spaces wide: the system, offsets and the columns
-/// to fill it. With `keep`, the UI still holds view `keep` of this song (it was in the back):
+/// The first page of a view `width` staff spaces wide, each track at least `room` staff
+/// spaces tall: the system, offsets and the columns to fill it. With `keep`, the UI still holds view `keep` of this song (it was in the back):
 /// no reset if it is current (`Engine::resume`).
 fn view(app: &Arc<App>, request: &Request) -> Answer {
     let width = request.number("width").unwrap_or(200.0) as f32;
     let mode = view_mode(request);
     let keep = request.number("keep").map(|g| g as u32);
-    Ok(Reply::Bytes(app.with_engine(|engine| match keep {
-        Some(generation) => engine.resume(generation, width, mode),
-        None => engine.view(width, mode),
+    Ok(Reply::Bytes(app.with_engine(|engine| {
+        track_room(engine, request);
+        match keep {
+            Some(generation) => engine.resume(generation, width, mode),
+            None => engine.view(width, mode),
+        }
     })?))
 }
 
@@ -166,6 +176,7 @@ fn tracks(app: &Arc<App>, request: &Request) -> Answer {
     let tracks = request.numbers("tracks");
     Ok(Reply::Bytes(app.with_engine(|engine| {
         engine.show_tracks(tracks);
+        track_room(engine, request);
         engine.view(width, mode)
     })?))
 }

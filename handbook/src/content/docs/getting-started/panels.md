@@ -204,7 +204,9 @@ the main window instead, as described above.
 For practising and quick edits, switch to **Focus**: the **Focus | Desk | Studio** switch in the title
 bar, **View** → **Focus layout**, or <kbd>F7</kbd>. The score fills the window and the
 transport keeps what practising needs: play, the display, **Loop**, **Metronome**,
-**Count-in**, the speed, undo, the view and the zoom. Two small bars float over the score:
+**Count-in**, the speed, undo, the view and the zoom. The
+[track names](/getting-started/views/#track-names) stay beside the score, with each track's
+mute, solo, volume and pan. Two small bars float over the score:
 
 - **Tracks**, at the top right: click a track to see only it, or **All tracks**.
 - At the bottom, the common note values (half to sixteenth), dot, triplet, rest and tie, and

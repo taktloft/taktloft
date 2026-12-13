@@ -270,7 +270,7 @@ await page.locator(".dv-tab", { hasText: "Mixer" }).click();
 check("the mixer's M follows", (await strip(1).locator(".mix-toggle.mute").getAttribute("aria-pressed")) === "true");
 await page.locator(".dv-tab", { hasText: "Track overview" }).click();
 await page.waitForSelector(".overview .ov-track");
-await page.locator('.ov-track[data-track="1"] .ov-volume').fill("-12");
+await page.locator('.ov-track[data-track="1"] .track-volume').fill("-12");
 await page.waitForTimeout(300);
 mixer = await json("api/mixer");
 check("the slider sets the volume", Math.abs(mixer.tracks[1].volume + 12) < 0.01, mixer.tracks[1]);

@@ -8,6 +8,16 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Sound** (Track tab): what there is to know about the chosen option now stands directly under
+  that option, not below the last one: the SoundFont's variation or drum kit list under
+  **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button
+  under **Instrument plugin** ([Choose a sound for a track](/how-to/choose-a-sound/)).
+
+- **Track names beside the score:** each name has the track's mute, solo, volume, pan and level
+  meter under it, as in the track overview (right-click to type a value, double-click to reset).
+  A track too short for them gets room below it. The mouse wheel over the names scrolls the
+  score, and the focus layout shows the names and controls too.
+
 - **The cursor of an empty bar is where its first note will appear:** in an empty first bar it
   used to sit over the clef and the "TAB" letters at the far left of the track, and the note jumped
   to the right of the time signature once you typed it. Now the cursor and the ghost rest
@@ -31,6 +41,11 @@ description: Changes in each version of Taktloft.
   without saying what they act on. Every command name now says what it does, for example "Show the
   mixer and focus it, or hide it if it has the focus", and the interface size and the count-in have
   a short description in the settings ([Search](/getting-started/search/)).
+
+- **A short name in the Add track dialog.** Next to the name, the dialog has a *Short name*. It
+  starts with the usual abbreviation of the instrument (*Vln.*, *Vc.*, *Tpt.*, *E.Gtr.*, *Pno.*)
+  instead of the first four letters of its name, and follows the instrument you choose until you
+  type your own. *Change instrument…* shows it too ([Add a track](/how-to/add-a-track/)).
 
 - **Strings and tab for every instrument:** as in Guitar Pro, a new piano, violin, trumpet or
   synthesizer track has strings and shows tab, so its notes can be typed as frets. Most

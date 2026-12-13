@@ -2,65 +2,45 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 // The track headers (issue #95, option 1): a column at the left edge of the score with one
-// cell per shown track (its instrument icon, name and kind, a stripe in the track's colour),
-// and a hairline in that colour across the score where a track begins. The column doesn't
-// scroll sideways, and a cell's label sticks to the top of the visible part of its track until
-// the next track pushes it away, so you can always tell which staves belong to which track.
-// In the page view every system has its cells. The focus layout narrows the column to the
-// icons. The "Track names" setting (View menu, settings) hides it all.
+// cell per shown track (its instrument icon, name and kind, a stripe in the track's colour, and
+// under the name the track's little mixer: mute, solo, volume, pan and a level meter, the same
+// as in the track overview, #571), and a hairline in that colour across the score where a track
+// begins. The column doesn't scroll sideways, and a cell's name and controls stick to the top of
+// the visible part of its track until the next track pushes them away, so you can always tell
+// which staves belong to which track. In the page view every system has its cells. The wheel
+// over the column scrolls the score as over the score itself. The focus layout shows the same
+// column. The "Track names" setting (View menu, settings) hides it all.
 //
 // The geometry comes from the engine's system (`System.staves`, each with its model staff and
 // so its track); it is placed again after every frame the view draws, from numbers only: no
-// layout is read, so a keystroke costs nothing extra.
+// layout is read, so a keystroke costs nothing extra. A track too short for its name and
+// controls gets room below it: the column tells the view how tall a track must be
+// (`setTrackRoom`), and the engine lays the staves out with that room.
 
 import "./trackheaders.css";
 import { createSignal, For, type JSX, onCleanup, Show } from "solid-js";
+import { createStore, reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
+import type { AppStore } from "./app/store";
 import { Icon, type IconName } from "./icon";
 import { m } from "./i18n";
-import type { System, TrackInfo } from "./bridge/protocol";
+import type { TrackInfo } from "./bridge/protocol";
 import { onSetting, settingValue } from "./app/settings";
 import { instrumentText, instrumentType } from "./tracks";
+import { trackBands } from "./view/bands";
+import { TrackMix } from "./widgets/trackmix";
 import type { ScoreView } from "./view";
 
-/** Width of the column in CSS px (Desk layout, focus layout). */
-export const HEADER_WIDTH = 132;
-export const HEADER_WIDTH_NARROW = 44;
+/** Width of the column in CSS px (trackheaders.css has it too). */
+export const HEADER_WIDTH = 156;
 /** The colours tracks take in turn (CSS tokens --track-0 … in trackheaders.css). */
 export const TRACK_COLORS = 6;
-/** Height of a cell's sticky label, and its distance from the band's edges (CSS px). */
-const LABEL_HEIGHT = 44;
+/** Height of a cell's sticky block (name and controls; trackheaders.css has it too), and its
+ * distance from the band's edges (CSS px). */
+const LABEL_HEIGHT = 66;
 const INSET = 6;
-
-/** A track's vertical extent in a system, in staff spaces from the system's top. */
-export interface TrackBand {
-  track: number;
-  /** Top and bottom of the band: halfway into the gaps to the neighbouring tracks. */
-  top: number;
-  bottom: number;
-}
-
-/** The shown tracks of a system, top to bottom, with their bands. */
-export function trackBands(system: System): TrackBand[] {
-  const ink = new Map<number, { top: number; bottom: number }>();
-  for (const staff of system.staves) {
-    const track = system.modelStaves[staff.model]?.track;
-    if (track === undefined) continue;
-    const top = staff.top;
-    const bottom = staff.top + Math.max(0, staff.lines - 1) * staff.lineSpacing;
-    const now = ink.get(track);
-    if (now) {
-      now.top = Math.min(now.top, top);
-      now.bottom = Math.max(now.bottom, bottom);
-    } else ink.set(track, { top, bottom });
-  }
-  const list = [...ink.entries()].map(([track, e]) => ({ track, ...e })).sort((a, b) => a.top - b.top);
-  return list.map((t, k) => ({
-    track: t.track,
-    top: k === 0 ? 0 : (list[k - 1].bottom + t.top) / 2,
-    bottom: k === list.length - 1 ? system.height : (t.bottom + list[k + 1].top) / 2,
-  }));
-}
+/** The height a track needs beside the score for its block. */
+const TRACK_ROOM = LABEL_HEIGHT + 2 * INSET;
 
 /** Where a sticky label sits in a band shown from `top` to `bottom` (CSS px of the view):
  *  `INSET` below the visible top, but never past the band's end. */
@@ -113,34 +93,40 @@ function cellsInView(view: ScoreView): Cell[] {
 }
 
 export interface TrackHeaderOptions {
-  /** A click on a cell: chooses that track. */
+  /** A click on a track's name: chooses that track. */
   onSelect: (track: number) => void;
-  /** Whether the focus layout is on (the column shows the icons only). */
-  narrow: () => boolean;
 }
 
-function TrackHeaders(props: { view: ScoreView; options: TrackHeaderOptions }): JSX.Element {
+function TrackHeaders(props: { view: ScoreView; app: AppStore; options: TrackHeaderOptions }): JSX.Element {
   const view = props.view;
-  const [cells, setCells] = createSignal<Cell[]>([]);
+  const app = props.app;
+  // Cells keep their element while they move (a key per system and track): a slider being
+  // dragged, or the window to type a value, stays while the score scrolls.
+  const [state, setState] = createStore<{ cells: Cell[] }>({ cells: [] });
   const [tracks, setTracks] = createSignal<TrackInfo[]>([]);
   let last = "";
   const update = () => {
     const next = cellsInView(view);
-    const key = next.map((c) => `${c.key}@${c.top.toFixed(1)}/${c.height.toFixed(1)}`).join(" ");
     if (view.system && view.system.tracks !== tracks()) setTracks(view.system.tracks);
+    const key = next.map((c) => `${c.key}@${c.top.toFixed(1)}/${c.height.toFixed(1)}`).join(" ");
     if (key === last) return;
     last = key;
-    setCells(next);
+    setState("cells", reconcile(next, { key: "key" }));
   };
   const stop = view.onCamera(update);
   onCleanup(stop);
   update();
-  const track = (index: number) => tracks()[index];
+  const track = (index: number): TrackInfo | undefined => tracks()[index];
   const name = (index: number) => track(index)?.name || m.trackUnnamed({ number: index + 1 });
+  /** The wheel over the column scrolls (or zooms) the score as over the score itself. */
+  const wheel = (event: WheelEvent) => {
+    event.preventDefault();
+    view.canvas.dispatchEvent(new WheelEvent("wheel", event));
+  };
   return (
     <>
-      <div class="track-headers" role="list" aria-label={m.trackHeaders()}>
-        <For each={cells()}>
+      <div class="track-headers" role="list" aria-label={m.trackHeaders()} onWheel={wheel}>
+        <For each={state.cells}>
           {(cell) => (
             <div
               role="listitem"
@@ -152,31 +138,33 @@ function TrackHeaders(props: { view: ScoreView; options: TrackHeaderOptions }): 
                 "--track-color": `var(--track-${cell.track % TRACK_COLORS})`,
               }}
             >
-              <button
-                type="button"
-                class="track-header-label"
-                tabindex="-1"
-                style={{ top: `${cell.labelTop}px` }}
-                title={m.trackHeaderTooltip({ track: name(cell.track) })}
-                aria-label={m.trackHeaderTooltip({ track: name(cell.track) })}
-                // The score keeps the focus (and the keys).
-                onMouseDown={(event) => event.preventDefault()}
-                onClick={() => props.options.onSelect(cell.track)}
-              >
-                <Icon name={track(cell.track) ? iconOf(track(cell.track)!) : "music"} />
-                <Show when={!props.options.narrow()}>
+              <div class="track-header-label" style={{ top: `${cell.labelTop}px` }}>
+                <button
+                  type="button"
+                  class="track-header-select"
+                  tabindex="-1"
+                  title={m.trackHeaderTooltip({ track: name(cell.track) })}
+                  aria-label={m.trackHeaderTooltip({ track: name(cell.track) })}
+                  // The score keeps the focus (and the keys).
+                  onMouseDown={(event) => event.preventDefault()}
+                  onClick={() => props.options.onSelect(cell.track)}
+                >
+                  <Icon name={track(cell.track) ? iconOf(track(cell.track)!) : "music"} />
                   <span class="track-header-text">
                     <span class="track-header-name">{name(cell.track)}</span>
                     <span class="track-header-kind">{track(cell.track) ? instrumentText(track(cell.track)!) : ""}</span>
                   </span>
-                </Show>
-              </button>
+                </button>
+                <div class="track-header-mix track-mix" role="group" aria-label={name(cell.track)}>
+                  <TrackMix app={app} track={cell.track} />
+                </div>
+              </div>
             </div>
           )}
         </For>
       </div>
       <div class="track-lines" aria-hidden="true">
-        <For each={cells().filter((c) => c.line)}>
+        <For each={state.cells.filter((c) => c.line)}>
           {(cell) => (
             <div
               class="track-line"
@@ -192,30 +180,32 @@ function TrackHeaders(props: { view: ScoreView; options: TrackHeaderOptions }): 
 /**
  * Fills the track headers' host (`#track-headers-host`; the dock puts it into the score panel,
  * again each time the layout is rebuilt and the panel is made anew) and keeps the headers in
- * step with the "trackHeaders" setting and the layout. The state goes on `<body>`, not on the
- * panel, so it survives a rebuilt panel. `resize` is called when the column appears, goes or
- * changes width (the canvas's width changes with it).
+ * step with the "trackHeaders" setting. The state goes on `<body>`, not on the panel, so it
+ * survives a rebuilt panel. `resize` is called when the column appears or goes (the canvas's
+ * width changes with it).
  */
-export function installTrackHeaders(view: ScoreView, options: TrackHeaderOptions & { resize: () => void }): void {
+export function installTrackHeaders(
+  view: ScoreView,
+  app: AppStore,
+  options: TrackHeaderOptions & { resize: () => void },
+): void {
   const host = document.getElementById("track-headers-host")!;
-  const [narrow, setNarrow] = createSignal(options.narrow());
   const apply = () => {
     const on = settingValue<boolean>("trackHeaders");
-    setNarrow(options.narrow());
-    document.body.dataset.trackHeaders = on ? (narrow() ? "narrow" : "on") : "off";
+    document.body.dataset.trackHeaders = on ? "on" : "off";
     host.hidden = !on;
+    // Every track gets the height its name and controls need (#571).
+    view.setTrackRoom(on ? TRACK_ROOM : 0);
     requestAnimationFrame(options.resize);
   };
   render(
     () => (
       <Show when={settingValue<boolean>("trackHeaders")}>
-        <TrackHeaders view={view} options={{ onSelect: options.onSelect, narrow }} />
+        <TrackHeaders view={view} app={app} options={{ onSelect: options.onSelect }} />
       </Show>
     ),
     host,
   );
   onSetting("trackHeaders", apply);
   apply();
-  // The focus layout narrows the column.
-  new MutationObserver(apply).observe(document.body, { attributes: true, attributeFilter: ["data-layout"] });
 }

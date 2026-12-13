@@ -25,9 +25,23 @@ import { ViewLoading } from "./loading";
 const PARKED_BYTES = 96 * 1024 * 1024;
 
 export abstract class ViewTabs extends ViewLoading {
+  /** The height every track needs beside the score for its name and controls, in CSS px (0:
+   * none; the track headers set it, #571), and what the engine was last asked for, in staff
+   * spaces. */
+  protected trackRoom = 0;
+  protected sentRoom = 0;
+
+  /** The room every track is asked to have, in staff spaces: `trackRoom` at the current zoom,
+   * with two spaces to spare (the headers' bands lie halfway between the tracks' lines, not
+   * where the engine starts a track). Remembered as sent. */
+  protected room(): number {
+    this.sentRoom = this.trackRoom > 0 ? Math.ceil(this.trackRoom / this.scale) + 2 : 0;
+    return this.sentRoom;
+  }
+
   /** The first page: the system and the columns that fill the screen. */
   async open(): Promise<void> {
-    const update = decodeUpdate(await this.transport.view(this.requestWidth(), this.isPage));
+    const update = decodeUpdate(await this.transport.view(this.requestWidth(), this.isPage, this.room()));
     this.pageWidth = this.requestWidth();
     this.apply(update);
     if (this.isPage) this.x = 0;
@@ -51,7 +65,7 @@ export abstract class ViewTabs extends ViewLoading {
     const kept = this.parked.get(to);
     this.parked.delete(to);
     // Until the answer is here, the song that leaves stays on the screen.
-    const answer = await this.transport.view(this.requestWidth(), this.isPage, kept?.generation);
+    const answer = await this.transport.view(this.requestWidth(), this.isPage, this.room(), kept?.generation);
     if (from !== null && from !== to) this.park(from);
     this.epoch++;
     this.pending.clear();
@@ -142,7 +156,7 @@ export abstract class ViewTabs extends ViewLoading {
     const cursor = this.cursor;
     const staffId = cursor && this.system ? this.system.modelStaves[cursor.staff]?.id : undefined;
     this.cursor = null;
-    const update = decodeUpdate(await this.transport.showTracks(tracks, this.requestWidth(), this.isPage));
+    const update = decodeUpdate(await this.transport.showTracks(tracks, this.requestWidth(), this.isPage, this.room()));
     this.pageWidth = this.requestWidth();
     this.apply(update);
     if (cursor && this.system) {

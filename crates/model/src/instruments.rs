@@ -411,6 +411,13 @@ impl Entry {
     pub fn message_key(self) -> String {
         format!("gm{}", pascal(self.id))
     }
+
+    /// The key of the entry's default short name in the UI's message catalog
+    /// (`gmShortAcousticGrandPiano`, "Pno."): what a new track of it is abbreviated to beside
+    /// the staves after the first system (#573).
+    pub fn short_message_key(self) -> String {
+        format!("gmShort{}", pascal(self.id))
+    }
 }
 
 /// `"lead-1-square"` as `"Lead1Square"`.

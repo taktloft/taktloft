@@ -38,6 +38,8 @@ const pascal = (id: string): string => id.split("-").map((w) => w.charAt(0).toUp
 const words = m as unknown as Record<string, (() => string) | undefined>;
 const instrumentName = (entry: InstrumentEntry): string => words[`gm${pascal(entry.id)}`]?.() ?? entry.id;
 const familyName = (family: string): string => words[`gmFamily${pascal(family)}`]?.() ?? family;
+/** The abbreviation a track of the instrument gets by default ("Vln.", "Gtr."; #573). */
+const instrumentShort = (entry: InstrumentEntry): string => words[`gmShort${pascal(entry.id)}`]?.() ?? instrumentName(entry);
 
 const ampName = (preset: AmpPreset | "none"): string =>
   ({ clean: m.ampPresetClean(), crunch: m.ampPresetCrunch(), "high-gain": m.ampPresetHighGain(), bass: m.ampPresetBass(), none: m.addTrackNoAmp() })[preset];
@@ -115,6 +117,8 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
   const [amp, setAmp] = createSignal<AmpPreset | "none">("clean");
   const [name, setName] = createSignal(old()?.name ?? "");
   const [nameEdited, setNameEdited] = createSignal(false);
+  const [shortName, setShortName] = createSignal(change?.shortName ?? "");
+  const [shortEdited, setShortEdited] = createSignal(false);
   // The entry the track to change has now; the dialog starts on it.
   const [own, setOwn] = createSignal<InstrumentEntry | undefined>(undefined);
   const [busy, setBusy] = createSignal(false);
@@ -132,6 +136,12 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
       // A name the user chose stays; a track still named after its instrument is renamed
       // after the one chosen.
       if (mine) setNameEdited(track?.name !== instrumentName(mine));
+      // Likewise a short name: the instrument's abbreviation, or the first letters of the name
+      // (what tracks had before #573), follows the instrument; anything else was chosen.
+      if (mine && change) {
+        const own = change.shortName;
+        setShortEdited(own !== "" && own !== instrumentShort(mine) && own !== Array.from(track?.name ?? "").slice(0, 4).join(""));
+      }
       // A new track is an electric guitar until another is chosen; a track starts on its own.
       const first = mine ?? list.find((e) => e.id === "clean-guitar");
       if (first) setFamily(first.family);
@@ -212,6 +222,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
           );
           setAmp(item.entry.amp ?? "clean");
           if (!nameEdited()) setName(instrumentName(item.entry));
+          if (!shortEdited()) setShortName(instrumentShort(item.entry));
         });
       },
     ),
@@ -264,6 +275,7 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     const count = app.state.song.tracks.length;
     const placed = props.place;
     const addTrack: NonNullable<Changes["addTrack"]> = { instrument: item.entry.id as InstrumentId, name: name().trim() };
+    if (shortName().trim() !== "") addTrack.shortName = shortName().trim();
     if (chosen !== null) addTrack.bank = chosen;
     if (placed) addTrack[placed.place === "above" ? "before" : "after"] = placed.id;
     if (!(await edit({ addTrack }))) return;
@@ -297,11 +309,9 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
     if (chosen !== null) track.bank = chosen;
     const was = old()?.name ?? "";
     const named = name().trim();
-    if (named !== "" && named !== was) {
-      track.name = named;
-      // The short name follows a name that was only its start.
-      if (target.shortName === Array.from(was).slice(0, 4).join("")) track.shortName = Array.from(named).slice(0, 4).join("");
-    }
+    if (named !== "" && named !== was) track.name = named;
+    // The field starts on the track's short name and follows the instrument until it is edited.
+    if (shortName().trim() !== target.shortName) track.shortName = shortName().trim();
     // Without the join (the song is gone, say) the sound and amp still change; undo then
     // leaves them as they are.
     await app.transport.joinMixer(true).catch(() => undefined);
@@ -512,6 +522,19 @@ function AddTrackDialog(props: { app: AppStore; close: () => void; change?: Chan
             onInput={(event) => {
               setName(event.currentTarget.value);
               setNameEdited(true);
+            }}
+          />
+        </label>
+        <label class="add-track-row">
+          <span>{m.inspectorTrackShortName()}</span>
+          <input
+            id="add-track-short-name"
+            type="text"
+            value={shortName()}
+            autocomplete="off"
+            onInput={(event) => {
+              setShortName(event.currentTarget.value);
+              setShortEdited(true);
             }}
           />
         </label>

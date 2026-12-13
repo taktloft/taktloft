@@ -96,6 +96,9 @@ check((await radio("auto").count()) === 0, "there is no Automatic");
 check(await radio("kit").isChecked(), "a drum track starts on its default, the kit");
 check((await section.innerText()).includes("Taktloft Rock Kit"), "the kit is named");
 check((await section.innerText()).includes("DrumGizmo.org"), "the kit's credit is shown");
+// What there is to say about the chosen option stands directly under it (#572).
+const choiceOf = (kind) => section.locator(".sound-choice", { has: page.locator(`input[value="${kind}"]`) });
+check((await choiceOf("kit").innerText()).includes("DrumGizmo.org"), "the kit's credit is under the kit option");
 check((await radio("kit").count()) === 1 && (await radio("soundfont").count()) === 1, "the kit and the SoundFont are offered");
 check((await radio("guitar").count()) === 0, "the guitar sounds are not offered on drums");
 
@@ -115,6 +118,7 @@ check((await poll(() => radio("soundfont").isChecked(), { timeout: 10000 })) !==
 const kitSelect = section.locator(".sound-preset select");
 check((await poll(async () => (await kitSelect.count()) === 1, { timeout: 30000 })) !== null, "the SoundFont offers its kits");
 const kitNames = await kitSelect.locator("option").allInnerTexts();
+check((await choiceOf("soundfont").locator(".sound-preset select").count()) === 1, "the kit dropdown is under the SoundFont option");
 check(kitNames.length >= 30 && kitNames.includes("Brush") && kitNames.includes("Jazz"), `the kits are listed (${kitNames.length})`);
 check(!kitNames.some((name) => name.endsWith("Expr.")), "no Expr. presets");
 check((await kitSelect.inputValue()) === "0", "the Standard kit plays at first");

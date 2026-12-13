@@ -4,6 +4,7 @@
 // The view mode, zoom and cutting the systems again when the width changes.
 
 import { decodeUpdate } from "../bridge/protocol";
+import { trackBands } from "./bands";
 import { ZOOM_MAX, ZOOM_MIN } from "./constants";
 import { ViewTabs } from "./tabs";
 
@@ -32,14 +33,31 @@ export abstract class ViewRelayout extends ViewTabs {
     const worldX = this.x + anchorCssX / this.scale;
     this.zoom = Math.max(ZOOM_MIN, Math.min(ZOOM_MAX, zoom));
     this.onZoom();
-    if (this.isPage) {
-      // The systems fill the width: a new zoom cuts them again, once it has settled.
-      this.x = 0;
-      this.scheduleRelayout();
-    } else {
-      this.x = worldX - anchorCssX / this.scale;
-    }
+    // The page view's systems fill the width: a new zoom cuts them again, once it has
+    // settled. In both views a track may need another height for its controls (#571).
+    if (this.isPage) this.x = 0;
+    else this.x = worldX - anchorCssX / this.scale;
+    this.scheduleRelayout();
     this.requestDraw();
+  }
+
+  /** The height every track needs beside the score for its name and controls, in CSS px (0:
+   * none). The track headers set it (#571); a track too short for it gets room below. */
+  setTrackRoom(px: number): void {
+    if (px === this.trackRoom) return;
+    this.trackRoom = px;
+    this.scheduleRelayout();
+  }
+
+  /** Whether a track would get another height than it has now: the room the tracks need at
+   * this zoom differs from what the engine was asked for, and some track is short enough to
+   * be padded, now or then. */
+  private roomChanged(): boolean {
+    const system = this.system;
+    const want = this.trackRoom > 0 ? Math.ceil(this.trackRoom / this.scale) + 2 : 0;
+    if (!system || want === this.sentRoom) return false;
+    const limit = Math.max(want, this.sentRoom) + 3;
+    return trackBands(system).some((band) => band.bottom - band.top < limit);
   }
 
   /** Switches between the horizontal and the page view, keeping the bar in view. */
@@ -59,17 +77,20 @@ export abstract class ViewRelayout extends ViewTabs {
     return cursor !== undefined && cursor >= first && cursor <= last ? cursor : Math.max(0, first);
   }
 
-  /** Starts a new view of the current mode and width, scrolled to `bar`. */
-  private restart(bar: number): Promise<void> {
+  /** Starts a new view of the current mode and width, scrolled to `bar`; with `keep`, the
+   * horizontal view stays where it is scrolled to. */
+  private restart(bar: number, keep = false): Promise<void> {
     clearTimeout(this.relayoutTimer);
     this.edits = this.edits.then(async () => {
       const width = this.requestWidth();
-      const update = decodeUpdate(await this.transport.view(width, this.isPage));
+      const [x, y] = [this.x, this.y];
+      const update = decodeUpdate(await this.transport.view(width, this.isPage, this.room()));
       this.pageWidth = width;
       this.apply(update);
       this.x = this.isPage ? 0 : -2;
       this.y = this.isPage ? this.systemTop(this.systemOf(bar)) - 1 : 0;
       if (!this.isPage) this.x = Math.max(-2, this.offsets[bar] - 2);
+      if (!this.isPage && keep) [this.x, this.y] = [x, y];
       this.clampScroll();
       this.drawNow();
       this.fetchMissing();
@@ -77,13 +98,14 @@ export abstract class ViewRelayout extends ViewTabs {
     return this.edits;
   }
 
-  /** The page view cuts its systems again when the view or the zoom changed the width. */
+  /** The page view cuts its systems again when the view or the zoom changed the width; both
+   * views start again when a track needs another height for its controls. */
   private scheduleRelayout(): void {
-    if (!this.isPage || !this.system) return;
+    if (!this.system) return;
     clearTimeout(this.relayoutTimer);
     this.relayoutTimer = setTimeout(() => {
-      if (Math.abs(this.systemWidth() - this.pageWidth) < 0.5) return;
-      void this.restart(this.anchorBar());
+      const width = this.isPage && Math.abs(this.systemWidth() - this.pageWidth) >= 0.5;
+      if (width || this.roomChanged()) void this.restart(this.anchorBar(), true);
     }, RELAYOUT_DELAY_MS);
   }
 }

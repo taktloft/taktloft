@@ -58,11 +58,12 @@ export interface Transport {
   atlas(): Promise<ArrayBuffer>;
   /** Starts a view `width` staff spaces wide: the page view (systems of that width) or the
    * horizontal one. With `keep`, the UI still holds view `keep` of this song (it was in the
-   * back): if that view is still current, the answer has no reset and the UI goes on with it. */
-  view(width: number, page: boolean, keep?: number): Promise<ArrayBuffer>;
+   * back): if that view is still current, the answer has no reset and the UI goes on with it.
+   * Every track is at least `room` staff spaces tall (room for the controls beside its name, #571). */
+  view(width: number, page: boolean, room: number, keep?: number): Promise<ArrayBuffer>;
   columns(from: number, to: number): Promise<ArrayBuffer>;
   /** Shows only `tracks` (all with null) and starts a new view, like `view`. */
-  showTracks(tracks: number[] | null, width: number, page: boolean): Promise<ArrayBuffer>;
+  showTracks(tracks: number[] | null, width: number, page: boolean, room: number): Promise<ArrayBuffer>;
   startFile(): Promise<StartFile>;
   /** Asks the user for a song (the open dialog); null when cancelled. */
   chooseSong(): Promise<SongSource | null>;
