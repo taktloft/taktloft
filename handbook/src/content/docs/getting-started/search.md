@@ -15,6 +15,10 @@ The song's title at the top of the window is also a search field. Click it, or p
 - **Lyrics:** the bars whose words match (`stairs`); Enter goes there.
 - **Commands,** with their keys: `loop` finds **Loop** and shows <kbd>L</kbd>. Enter runs the
   command, as its key would.
+  The track commands are here too, without a key of their own: **Add track below** and
+  **above the track at the cursor**, **Move the track at the cursor up** and **down**, and
+  **Remove the track at the cursor**
+  ([Add above or below, move and remove](/how-to/add-a-track/#add-above-or-below-move-and-remove)).
 - **Settings** of the [Edit panel](/getting-started/inspector/), with where they are
   (*Edit › Bar*): Enter shows that tab, opens the group the setting is in, puts the focus on it
   and highlights it for a moment.

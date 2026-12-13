@@ -279,10 +279,15 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
                 .as_array()
                 .or_else(|| command["keys"].as_array())
                 .expect("keymap.json: keys");
-            let keys: Vec<String> = keys
+            let mut keys: Vec<String> = keys
                 .iter()
                 .map(|k| shown_html(k.as_str().unwrap(), lang))
                 .collect();
+            // A command without keys by default (the search finds it; the user can give it
+            // one): a dash.
+            if keys.is_empty() {
+                keys.push("–".to_string());
+            }
             // German headings have German anchors: the German links go to the page.
             let link = if lang == Lang::De {
                 format!("/de{}", docs.split('#').next().unwrap_or(docs))
