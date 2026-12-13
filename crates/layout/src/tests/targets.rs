@@ -33,7 +33,10 @@ fn an_empty_first_bar_starts_where_its_first_beat_goes() {
     let filled = all_columns(&one_track(2, Some(0)));
     let start = empty.column(0).unwrap().bars[0].start;
     let first = filled.column(0).unwrap().beats[0].x;
-    assert_eq!(start, first, "an empty bar's cursor is where its first note appears");
+    assert_eq!(
+        start, first,
+        "an empty bar's cursor is where its first note appears"
+    );
     // It is behind the clef, key and time signature, not at the column's left edge.
     assert!(start > 4.0, "{start}");
 }
@@ -141,7 +144,13 @@ fn an_empty_local_bar_starts_where_its_first_beat_goes() {
     assert_eq!(locals.len(), 2);
     // The guitar's second local bar: its first beat is the fourth beat of the guitar's staff.
     // The empty bar has no shapes to measure, so its start is an estimate of that beat's x.
-    let first_beat = filled.beats.iter().filter(|b| b.staff == 0).nth(3).unwrap().x;
+    let first_beat = filled
+        .beats
+        .iter()
+        .filter(|b| b.staff == 0)
+        .nth(3)
+        .unwrap()
+        .x;
     assert!(
         (locals[1].start - first_beat).abs() < 0.3,
         "{} vs {first_beat}",
@@ -158,7 +167,11 @@ fn an_empty_local_bar_starts_where_its_first_beat_goes() {
         })
         .map(|g| g.x + g.glyph.width() * g.size)
         .fold(0.0, f32::max);
-    assert!(locals[1].start > digits_right, "{} vs {digits_right}", locals[1].start);
+    assert!(
+        locals[1].start > digits_right,
+        "{} vs {digits_right}",
+        locals[1].start
+    );
     // The first local bar opens the column, so it starts at the column's first beat.
     assert_eq!(locals[0].start, filled.beats[0].x);
     assert!(locals[1].start > locals[0].start);
