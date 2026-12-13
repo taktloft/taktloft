@@ -74,6 +74,8 @@ pub struct SongJson {
     pub tabber: String,
     pub instructions: String,
     pub notices: String,
+    /// How much the players humanize, in percent, 0 to 100 (#586).
+    pub humanize: u8,
 }
 
 #[derive(Clone, Debug, Serialize, TS)]

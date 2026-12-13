@@ -29,6 +29,7 @@ impl Gp5<'_> {
                 }
                 notices.join("\n")
             },
+            humanize: Default::default(),
         };
 
         // Lyrics: the track they belong to (1-based), then five lines with their first bar

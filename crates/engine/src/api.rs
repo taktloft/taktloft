@@ -438,6 +438,8 @@ pub struct PartialSongJson {
     pub tabber: Option<String>,
     pub instructions: Option<String>,
     pub notices: Option<String>,
+    /// How much the players humanize, in percent, 0 to 100 (#586).
+    pub humanize: Option<u8>,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]

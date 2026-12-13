@@ -242,6 +242,8 @@ nylon guitar, chords that mostly skip strings); picking direction follows the ba
 on even steps, up between. All sizes are judgement: no study we found measures strum timing
 ([`guitar-physical-model`](../../knowledge/guitar-physical-model.md), "Humanizing").
 
+**Per track (#569):** `Setup::seed` (track `Id`): own guitar, own hand.
+
 ### Brightness (2026-11-15)
 
 On the clean excerpt's DI, ours was 10–20 dB weaker than GP8's from 3 to 6.4 kHz and 20–25 dB

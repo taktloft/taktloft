@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-16
+updated: 2026-12-13
 area: sounds, audio
 ---
 
@@ -9,7 +9,8 @@ area: sounds, audio
 guitars and basses, and what we measured about it. The physical values (decay times,
 inharmonicity, pick and pickup positions, pickup resonance, DI level) are informed guesses
 from textbook physics, not measured on instruments; the blind listening test (ADR 0005) is
-where they get checked. Measured: tuning within 0.02 cents, ~0.12 % of a 128-frame block per
+where they get checked. Measured: tuning within 0.02 cents (the reference instrument; since
+#569 each track's guitar is a few cents off on purpose, see "Doubled parts"), ~0.12 % of a 128-frame block per
 sounding string, 135 KB as WebAssembly.
 
 **Used by:** [ADR 0005](../docs/adr/0005-guitar-sound.md), `docs/PLAN.md` §12.3,
@@ -103,12 +104,16 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
 string of a strum) as slow drift (a smooth random curve: timing over 2.5 s, strength over 4 s,
 pick and palm position over 3 s, angle, depth and palm pressure over 5 s) plus scatter per
 stroke (triangular distribution). No study measures these for guitarists
-([string-synthesis-research](string-synthesis-research.md), dead ends); the sizes aim at a
-tight, practised player and are for the ears to judge.
+([string-synthesis-research](string-synthesis-research.md), dead ends); the sizes aimed at a
+tight, practised player and are for the ears to judge. Since 2026-12-13 (#586, the owner's
+choice after listening, #570) the timing is 2.9× looser and each track's player sits at a
+constant offset, so doubled parts are ~5 ms apart; the song's humanize amount (0–100 %)
+scales every row below, and the values are those at 100 %.
 
 | What | Drift | Per stroke | Effect in the string |
 |---|---|---|---|
-| Timing | ±3 ms | ±1.5 ms | when the note starts |
+| Timing | ±8.7 ms (was ±3 ms) | ±4.35 ms (was ±1.5 ms) | when the note starts |
+| Where the player sits (#586) | constant per track, ±7.5 ms evenly: two tracks 5 ms apart on average | | when the note starts |
 | Strength | ±4 % | ±6 % | velocity |
 | Pick position | ±7 % | ±6 % | the pluck's comb (pulse width) |
 | Pick angle (from square) | 10° ± 6° | ±5° | contact width ×(1 + 0.8 sin), level ×(1 − 0.25 sin), scrape ×(1 + 3 sin), relative to 10° |
@@ -118,13 +123,14 @@ tight, practised player and are for the ears to judge.
 | Note end | | ±8 ms (at most 10 % of the note) | release |
 | Vibrato | | depth ±20 %, rate ±10 % | 0.3 semitones, 5.5 Hz on average |
 | Accent | | | bar's first beat +5 %, other beats +2 %, off-beat upstrokes −4 % |
+| Fretting pressure (since 2026-12-13, #569) | | 0–4 cents sharp, 2 on average; fretted notes only, keyed to the note's time | pitch |
 
 Strums: about 4.5 ms per string crossed (÷ (0.6 + 0.6 v), and ÷ the stroke's speed factor,
 ±15 %), at most 30 % of the time to the next stroke on the grid; strength falls 8 % across a
 downstroke, 20 % across an upstroke; unmarked strums start 30 % of their length before the
 beat. Marked brushes last as written (Guitar Pro stores the length in ticks,
 [gp-file-format](gp-file-format.md)); arpeggio marks 40 ms per string. Fingerstyle chords:
-each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat's draw.
+each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth around the beat's draw.
 
 ### Model techniques (sources from memory, **unverified**)
 
@@ -199,6 +205,45 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
 - Timing: guitar events and SoundFont notes come from the same performance, so they agree
   within a frame (tests in `crates/player/src/tests.rs`: repeats, speed, tempo ramps, loop).
 
+### Doubled parts: two tracks playing the same riff (2026-12-13, #569, #570)
+
+Measured on the étude's riffs rendered as two tracks (`crates/guitar/src/doubling.rs` keeps the
+regression test; the measuring harness was a throwaway). **verified** (own measurement):
+- Before #569, every track was the same instrument (exact equal temperament, same string
+  values, same pick-noise sequence, seeded by string number) and only the humanizer seed
+  differed. Two tracks' notes started 1.5–1.9 ms apart on average, at most ~4 ms.
+- Magnitude-squared coherence within a note (12 frames of 2048 at 48 kHz, ≈ 130 ms) was
+  0.9–0.99 from 60 Hz to 8 kHz: the sum is one guitar through a comb filter (first notch at
+  1/(2τ) ≈ 280 Hz for τ ≈ 1.8 ms), re-placed on every note: heard as phasing.
+- A constant delay (4.7 ms) or allpass on one track leaves coherence unchanged (as it must:
+  coherence is invariant under a linear time-invariant filter of one signal). Dead end for
+  "a random phase shift per track".
+- Fixes, palm-muted riff, 2–8 kHz: own pick noise alone changes nothing (the noise is too
+  quiet); per-track instrument variation (±3 cents per string, decay ±12 %, treble decay
+  ±15 %, inharmonicity ±15 %, pick position habit ±8 %) plus fretting pressure: 0.82 → 0.19–0.55
+  over six seed pairs (one instrument played twice: 0.60–0.70). The 0.4–2 kHz mids stay
+  ≈ 0.8: even ±10 cents (out of tune) leaves 0.85 there, because a short note doesn't last
+  long enough for a detune to drift; what's left is set by the timing (#570).
+- Variation amounts are judgement (a tuner's accuracy and a guitar's intonation), **unverified**.
+
+From outside (searched 2026-12-13):
+- Delays under ~10–15 ms summed with the original are heard as flanging or comb colouring;
+  chorus ~8–40 ms; electronic doubling ~0–35 ms, many prefer 20–30 ms; it is the notches
+  moving that makes flanging audible; doubled parts summed to mono flange almost whatever the
+  delay. **reported**: [Sweetwater InSync, ADT and doubling articles](https://www.sweetwater.com/insync/realistic-vintage-adt-effect-with-plug-ins/),
+  [Logic Pro manual, Modulation Delay](https://help.apple.com/logicpro/mac/10.4/en.lproj/lgsic0d2cc54.html),
+  [Sound On Sound, plug-in delay effects](https://www.soundonsound.com/techniques/using-your-plugin-delay-effects),
+  [Wikipedia, Flanger](https://wikipedia.com/wiki/Flanger)
+- Musicians playing one part together are 24–49 ms apart (SD of onset asynchrony; string
+  trio 49 ms at 79 bpm, wind trio 32 ms at 88 bpm; string quartets 24–28 ms at 157 bpm; less
+  at faster tempi). **reported**: [Wing et al. 2014, Frontiers in Psychology](https://www.frontiersin.org/journals/psychology/articles/10.3389/fpsyg.2014.01115/pdf),
+  citing Rasch 1979
+- Dead end: no measurement of the timing between double-tracked guitar takes found.
+- Listening (owner, 2026-12-13, #570): examples with the two tracks on average 5, 10, 25 and
+  40 ms apart (the humanizer's timing scaled 2.9, 5.8, 14.4 and 23.1×; maxima 9.1, 18.3,
+  45.7, 73.1 ms) and a constant 10 ms offset. Chosen: 5 ms of humanized timing plus a 5 ms
+  constant offset (#586). Judgement, **unverified** beyond one listener.
+
 ## Open questions
 
 - Which of the guesses above matter to the ear? (retest after the two fixes, then tuning by
@@ -217,3 +262,5 @@ each finger ±4 ms, ±6 % strength, ±8 % position, ±0.1 depth around the beat'
 - 2026-11-15: fourth listening test; pickups and brightness (Strat-style pickups, DI-like
   resonances; Elliott and Sound On Sound as sources)
 - 2026-11-16: wired into the player (guitar tracks play on the guitar engine); level and render cost measured
+- 2026-12-13: doubled parts (#569): coherence of two tracks measured, per-track instrument variation and fretting pressure, timing research for #570
+- 2026-12-13: humanizing looser by default and scaled by the song's humanize amount (#586): timing ×2.9, a constant offset per track; humanizing table updated

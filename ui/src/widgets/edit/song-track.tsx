@@ -1,14 +1,14 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Edit panel's sections for the song and the track: its information, adding and removing
-// tracks, notation and staves, tuning and capo.
+// The Edit panel's sections for the song and the track: its information and humanize amount,
+// adding and removing tracks, notation and staves, tuning and capo.
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
 import { m } from "../../i18n";
 import { openAddTrack, openChangeInstrument } from "./addtrack";
-import { Check, Row, SelectField, TextField } from "./fields";
+import { Check, Row, SelectField, SliderField, TextField } from "./fields";
 import { change, useInspection } from "./inspection";
 
 // ---- Song and track --------------------------------------------------------------------------
@@ -26,6 +26,17 @@ export function SongFields(props: { app: AppStore }) {
       {field("album", () => m.inspectorSongAlbum())}
       {field("copyright", () => m.inspectorSongCopyright())}
       {field("tabber", () => m.inspectorSongTabber())}
+      <SliderField
+        field="humanize"
+        label={m.inspectorSongHumanize()}
+        sliderLabel={m.inspectorSongHumanizeSlider()}
+        min={0}
+        max={100}
+        step={1}
+        value={data()?.song.humanize ?? 100}
+        onCommit={(humanize) => void change(props.app, { song: { humanize } })}
+      />
+      <p class="pending">{m.inspectorSongHumanizeHint()}</p>
     </div>
   );
 }

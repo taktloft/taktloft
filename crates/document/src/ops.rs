@@ -299,6 +299,10 @@ pub enum Op {
         field: MetaField,
         text: String,
     },
+    /// Sets how much the song's players humanize (#586).
+    SetHumanize {
+        humanize: model::Humanize,
+    },
     /// Adds a track in front of the track `before`, or at the end. Creates the track and
     /// its staves ([`Document::created`]: the track, then the staves).
     AddTrack {
@@ -798,7 +802,9 @@ impl Document {
             | Op::SetChain { .. }
             | Op::SetSound { .. }
             | Op::SetAmp { .. }) => self.perform_sound(op),
-            op @ (Op::SetStyle { .. } | Op::SetMeta { .. }) => self.perform_info(op),
+            op @ (Op::SetStyle { .. } | Op::SetMeta { .. } | Op::SetHumanize { .. }) => {
+                self.perform_info(op)
+            }
             op @ (Op::AddTrack { .. }
             | Op::RemoveTrack { .. }
             | Op::MoveTrack { .. }

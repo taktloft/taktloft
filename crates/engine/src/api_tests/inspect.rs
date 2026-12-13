@@ -112,3 +112,32 @@ fn the_inspector_sets_note_properties_only_on_the_selected_notes() {
         assert_eq!(note.effects.palm_mute, note.id == chosen);
     }
 }
+
+#[test]
+fn the_humanize_amount_is_read_set_and_undone() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    assert_eq!(inspect(&engine, target.clone())["song"]["humanize"], 100);
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"song": {"humanize": 35}}),
+    )
+    .unwrap();
+    assert_eq!(engine.document().score().meta.humanize.percent(), 35);
+    assert_eq!(inspect(&engine, target.clone())["song"]["humanize"], 35);
+    assert!(
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"song": {"humanize": 101}})
+        )
+        .is_err()
+    );
+    assert_eq!(engine.document().score().meta.humanize.percent(), 35);
+    undo(&mut engine);
+    assert_eq!(
+        engine.document().score().meta.humanize,
+        model::Humanize::FULL
+    );
+}
