@@ -8,6 +8,12 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Search and shortcut texts that stand on their own:** commands and settings in the
+  <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
+  without saying what they act on. Every command name now says what it does, for example "Show the
+  mixer and focus it, or hide it if it has the focus", and the interface size and the count-in have
+  a short description in the settings ([Search](/getting-started/search/)).
+
 - **Red by default:** Taktloft's [accent colour](/getting-started/settings/#accent-colour) is now red until you pick another one, and the logo is red too: the app's icon (taskbar, desktop shortcut, the file in Explorer), the handbook and the browser tab's icon. If you already chose an accent colour, it stays.
 
 - The layout with every panel around the score is now called the **Desk** (it was **Studio**),
