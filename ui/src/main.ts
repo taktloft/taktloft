@@ -186,7 +186,7 @@ installScoreScrolling(view);
 // Desk or focus layout (focus.tsx), and the rail of panel buttons.
 const layout = installLayoutMode(dock, () => view.resize());
 // The track names beside the score (issue #95).
-installTrackHeaders(view, {
+installTrackHeaders(view, app, {
   onSelect: (track) => {
     // The cursor moves to that track, in the bar it is in now (as in the track overview);
     // the Track tab and edits follow the cursor, not only the selected track (#511).
@@ -195,7 +195,6 @@ installTrackHeaders(view, {
     showEditTab("track");
     canvas.focus();
   },
-  narrow: () => layout.mode() === "focus",
   resize: () => view.resize(),
 });
 render(() => createComponent(LayoutSwitch, { layout, onChange: () => canvas.focus() }), document.getElementById("layout-switch")!);

@@ -10,7 +10,10 @@ use document::Document;
 use layout::{Layout, Options};
 use model::Score;
 
-use crate::{Engine, Error, NativeExtras, OpenTimings, Opened, ViewMode, demo, edit, stylesheet};
+use crate::{
+    Engine, Error, NativeExtras, OpenTimings, Opened, ViewMode, demo, edit, next_generation,
+    stylesheet,
+};
 
 impl Engine {
     pub fn from_score(score: Score) -> Result<Engine, Error> {
@@ -154,10 +157,30 @@ impl Engine {
                 .filter_map(|&i| score.tracks.get(i).map(|t| t.id))
                 .collect()
         });
-        let options = Options { tracks };
+        let options = Options {
+            tracks,
+            track_room: self.layout.options().track_room,
+        };
+        self.set_layout_options(options);
+    }
+
+    /// Gives every track at least `spaces` staff spaces of height ([`Options::track_room`]):
+    /// room for the controls beside the track names (#571). A change starts the layout again,
+    /// like [`Engine::show_tracks`]; the UI asks for a new [`Engine::view`].
+    pub fn set_track_room(&mut self, spaces: u16) {
+        let options = Options {
+            track_room: spaces,
+            ..self.layout.options().clone()
+        };
+        self.set_layout_options(options);
+    }
+
+    fn set_layout_options(&mut self, options: Options) {
         if &options != self.layout.options() {
             self.layout = Layout::new(self.document.score(), options);
             self.sent = vec![false; self.layout.column_count()];
+            // A view of the old layout can't be resumed.
+            self.generation = next_generation();
         }
     }
 }

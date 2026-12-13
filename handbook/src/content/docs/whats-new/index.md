@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Track names beside the score:** each name has the track's mute, solo, volume, pan and level
+  meter under it, as in the track overview (right-click to type a value, double-click to reset).
+  A track too short for them gets room below it. The mouse wheel over the names scrolls the
+  score, and the focus layout shows the names and controls too.
+
 - **The cursor of an empty bar is where its first note will appear:** in an empty first bar it
   used to sit over the clef and the "TAB" letters at the far left of the track, and the note jumped
   to the right of the time signature once you typed it. Now the cursor and the ghost rest
