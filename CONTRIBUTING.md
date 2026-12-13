@@ -74,4 +74,5 @@ Report vulnerabilities privately, see [`SECURITY.md`](SECURITY.md).
 ## Licence
 
 By contributing you agree that your contribution is licensed under the project's licence,
-GPL-3.0-or-later (the handbook: CC-BY-4.0); see [`LICENSE`](LICENSE).
+GPL-3.0-or-later (the handbook: CC-BY-4.0); see [`COPYING`](COPYING) and [`LICENSE`](LICENSE).
+The name and logo are not licensed: [`TRADEMARKS.md`](TRADEMARKS.md).

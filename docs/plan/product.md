@@ -119,7 +119,7 @@ Facts: [`knowledge/open-source-licences.md`](../../knowledge/open-source-licence
 | Sync server incl. billing and deployment | **AGPL-3.0-or-later** | Modified servers run for others must publish changes; GPLv3 §13 lets it share crates with the app |
 | Native format spec, user docs | **CC-BY-4.0** | Other tools may implement the format |
 | Bundled content (sounds, kits, IRs, models) | Its own licence | Must allow redistribution and commercial use: CC0, CC-BY, MIT, BSD, GPL, public domain. Never NC or ND; **not CC-BY-SA** for samples (not GPL-compatible, §12.7) |
-| Name and logo | Trademark, not licensed | Forks rename |
+| Name and logo | Trademark, not licensed ([`TRADEMARKS.md`](../../TRADEMARKS.md)) | Forks rename |
 
 - Files copied from MuseScore stay GPL-3.0-only; the whole is then GPL-3.0.
 - `COPYING` gets a plugin clarification like Ardour's: plugins of any licence may be loaded.

@@ -42,13 +42,15 @@ Targets (each builds what it needs first):
               since --base come with handbook changes or a Docs: trailer
   sizecheck   file size limits (size-limits.toml); files over a limit may only shrink
   deny        cargo deny check: licences and security advisories
+  reuse       reuse lint: every file has a copyright and licence (REUSE.toml; plan 4.2).
+              Needs the reuse tool: pipx install reuse (or pip install --user reuse)
   uitest      browser tests against tools\devserver: keyboard layouts, the
               page view and downloads (needs Chrome or Edge)                needs: ui
 
 Groups:
   all         ui handbook desktop
-  check       fmt sizecheck clippy test docgen deny uitest: what must pass before a merge
-  ci          what the Linux CI job runs: check and handbook, without deny
+  check       fmt sizecheck clippy test docgen deny reuse uitest: what must pass before a merge
+  ci          what the Linux CI job runs: check and handbook, without deny and reuse
 
 Options:
   --debug           debug instead of release build (desktop, installer, tools, sounds)
@@ -77,7 +79,7 @@ $base = 'origin/main'
 $targets = @()
 
 $known = @('ui', 'handbook', 'sounds', 'desktop', 'installer', 'tools', 'fmt', 'clippy', 'test',
-    'docgen', 'sizecheck', 'deny', 'uitest', 'all', 'check', 'ci')
+    'docgen', 'sizecheck', 'deny', 'reuse', 'uitest', 'all', 'check', 'ci')
 $groups = @('all', 'check', 'ci')
 
 function Get-OptionValue([int]$i, [string]$name) {
@@ -286,7 +288,7 @@ function Get-Deps([string]$t) {
         { @('clippy', 'test', 'uitest') -contains $_ } { return @('ui') }
         { @('desktop', 'installer') -contains $_ } { return @('ui', 'sounds') }
         'all' { return @('ui', 'handbook', 'desktop') }
-        'check' { return @('fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'deny', 'uitest') }
+        'check' { return @('fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'deny', 'reuse', 'uitest') }
         'ci' { return @('ui', 'handbook', 'fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'uitest') }
     }
     return @()
@@ -354,6 +356,12 @@ function Invoke-Target([string]$t) {
         }
         'sizecheck' { Invoke-Native 'cargo' @('run', '-q', '-p', 'sizecheck') }
         'deny' { Invoke-Native 'cargo' @('deny', 'check') }
+        'reuse' {
+            if (-not (Get-Command 'reuse' -ErrorAction SilentlyContinue)) {
+                throw 'reuse is not installed: pipx install reuse (or pip install --user reuse)'
+            }
+            Invoke-Native 'reuse' @('lint')
+        }
         'uitest' {
             $chromium = Find-Chromium
             Invoke-Native 'cargo' @('build', '-p', 'devserver')

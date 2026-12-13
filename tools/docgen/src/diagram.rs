@@ -63,6 +63,8 @@ pub fn svg(crates: &[Band], ui: &[Band]) -> String {
     let width = MARGIN * 2 + upper.width.max(lower.width);
     let height = lower_top + lower.height + MARGIN;
     let mut out = String::new();
+    // The SVG's own SPDX header, written as text: not this file's licence.
+    // REUSE-IgnoreStart
     let _ = write!(
         out,
         "<!--\nSPDX-FileCopyrightText: 2026 Andreas Strasser\n\
@@ -83,6 +85,7 @@ pub fn svg(crates: &[Band], ui: &[Band]) -> String {
          that may be used; where there is no arrow, it may not.</text>\n",
         MARGIN + 12
     );
+    // REUSE-IgnoreEnd
     out.push_str(&upper.svg);
     out.push_str(&lower.svg);
     out.push_str("</svg>\n");

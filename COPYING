@@ -1,0 +1,35 @@
+Taktloft: licence overview and plugin clarification
+===================================================
+
+Copyright 2026 Andreas Strasser and the Taktloft contributors.
+
+Which licence covers what (plan §4.2, docs/PLAN.md):
+
+  - The desktop app, engine, user interface and viewer: GNU General Public License,
+    version 3 or (at your option) any later version. The full text is in the file LICENSE.
+  - The sync server: GNU Affero General Public License, version 3 or later.
+  - The native format specification and the handbook: Creative Commons Attribution 4.0.
+  - Third-party code and bundled content (sounds, impulse responses, models, fonts, test files)
+    keep their own licences: apps/desktop/licenses/NOTICES.md.
+
+Every file carries its licence and copyright in SPDX lines (in the file, next to it as
+<file>.license, or in REUSE.toml); `reuse lint` checks it. The licence texts are in LICENSES/.
+
+The name "Taktloft" and the logo are trademarks and are not licensed by the GPL: see
+TRADEMARKS.md. Contributions are accepted under the DCO, without a CLA: see CONTRIBUTING.md.
+
+
+Plugin clarification
+--------------------
+
+(As in Ardour's COPYING, which is the model for this text.)
+
+Taktloft loads plugins (VST3, CLAP) and sounds (SoundFonts, amp models, impulse responses)
+through third-party interfaces and file formats. It is the authors' understanding that such
+plugins and sounds are separate works that have no derivative relationship with Taktloft: they
+are not linked into it, they are loaded through a documented interface, and they work with
+other hosts as well. So plugins and sounds of any licence, free or proprietary, may be loaded
+into and used with Taktloft.
+
+This is a statement of that understanding. It is neither an extra permission nor an extra
+condition of the GNU General Public License, and it is not a court ruling.

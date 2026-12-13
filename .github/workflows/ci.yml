@@ -147,6 +147,8 @@ jobs:
           du -sh target target/* 2>/dev/null || true
       # Licence policy and security advisories (deny.toml).
       - uses: EmbarkStudios/cargo-deny-action@v2
+      # Every file has a copyright and a licence (REUSE.toml, plan §4.2, #254): `reuse lint`.
+      - uses: fsfe/reuse-action@v5
 
   windows:
     # Only when started by hand (Actions → CI → Run workflow, on main or a branch): before a
