@@ -25,15 +25,23 @@ path = [
   "apps/desktop/tauri.conf.json",
   "apps/desktop/tauri.bundle.json",
   "apps/desktop/capabilities/*.json",
-  # Project documents without front matter room: same licence as their siblings in docs/.
+  # Instructions for the coding agent, without room for a header.
   "CLAUDE.md",
-  "docs/PLAN.md",
-  # The research vault: Markdown with front matter, like the other docs (plan §4.2).
-  "knowledge/**/*.md",
 ]
 precedence = "closest"
 SPDX-FileCopyrightText = "2026 Taktloft contributors"
 SPDX-License-Identifier = "GPL-3.0-or-later"
+
+# Documentation prose: the plan and the research vault are docs, so CC-BY-4.0 like the handbook
+# and the format specification (plan §4.2; owner, 2026-12-13, #254).
+[[annotations]]
+path = [
+  "docs/PLAN.md",
+  "knowledge/**/*.md",
+]
+precedence = "closest"
+SPDX-FileCopyrightText = "2026 Taktloft contributors"
+SPDX-License-Identifier = "CC-BY-4.0"
 
 # The logo (generated from ui/src/logo.ts; the SVG has its header), screenshots of the app and
 # design mock-ups. The name and logo are trademarks as well (TRADEMARKS.md): the licence covers
