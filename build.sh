@@ -41,13 +41,15 @@ Targets (each builds what it needs first):
               since --base come with handbook changes or a Docs: trailer
   sizecheck   file size limits (size-limits.toml); files over a limit may only shrink
   deny        cargo deny check: licences and security advisories
+  reuse       reuse lint: every file has a copyright and licence (REUSE.toml; plan §4.2).
+              Needs the reuse tool: pipx install reuse (or pip install --user reuse)
   uitest      browser tests against tools/devserver: keyboard layouts, the
               page view and downloads (needs Chromium or Chrome)            needs: ui
 
 Groups:
   all         ui handbook desktop
-  check       fmt sizecheck clippy test docgen deny uitest: what must pass before a merge
-  ci          what the Linux CI job runs: check and handbook, without deny
+  check       fmt sizecheck clippy test docgen deny reuse uitest: what must pass before a merge
+  ci          what the Linux CI job runs: check and handbook, without deny and reuse
 
 Options:
   --debug           debug instead of release build (desktop, installer, tools, sounds)
@@ -219,7 +221,7 @@ deps() {
     clippy | test | uitest) echo ui ;;
     desktop | installer) echo ui sounds ;;
     all) echo ui handbook desktop ;;
-    check) echo fmt sizecheck clippy test docgen deny uitest ;;
+    check) echo fmt sizecheck clippy test docgen deny reuse uitest ;;
     ci) echo ui handbook fmt sizecheck clippy test docgen uitest ;;
     esac
 }
@@ -275,6 +277,13 @@ run_target() {
         ;;
     sizecheck) cargo run -q -p sizecheck ;;
     deny) cargo deny check ;;
+    reuse)
+        command -v reuse >/dev/null || {
+            echo "reuse is not installed: pipx install reuse (or pip install --user reuse)" >&2
+            exit 1
+        }
+        reuse lint
+        ;;
     uitest)
         chromium="$(find_chromium)"
         cargo build -p devserver
@@ -334,7 +343,7 @@ visit() {
 # Unknown targets fail before anything is built.
 for t in "${targets[@]}"; do
     case "$t" in
-    ui | handbook | sounds | desktop | installer | tools | fmt | clippy | test | docgen | sizecheck | deny | uitest | all | check | ci) ;;
+    ui | handbook | sounds | desktop | installer | tools | fmt | clippy | test | docgen | sizecheck | deny | reuse | uitest | all | check | ci) ;;
     *) echo "build.sh: unknown target '$t' (see --help)" >&2; exit 2 ;;
     esac
 done

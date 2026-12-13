@@ -85,7 +85,7 @@ everything it needs first, each step once, from any folder. The nightly CI run c
 ./build.sh desktop        # UI, sounds (downloaded once), then the app in target/release/
 ./build.sh installer      # UI, sounds, then installers with the sounds inside (.deb, AppImage; NSIS on Windows)
 ./build.sh handbook       # the user handbook, links checked
-./build.sh check          # fmt, clippy, test, docgen, deny and the browser tests: before every merge
+./build.sh check          # fmt, clippy, test, docgen, deny, reuse and the browser tests: before every merge
 ./build.sh --help         # all targets (ui, sounds, tools, test, ...) and options (--debug, --verbose, ...)
 ./target/release/taktloft-desktop            # the demo song; or a .gp, .gpx or .gp5 file
 ```
@@ -100,7 +100,7 @@ The steps by hand, if you need one alone: the desktop app embeds the built UI, s
 ### Claude Code cloud sessions
 
 The cloud environment's setup script only runs `scripts/cloud-setup.sh`, which installs the
-system packages and cargo-deny, fetches the SoundFont and builds everything:
+system packages, cargo-deny and reuse, fetches the SoundFont and builds everything:
 
 ```sh
 #!/bin/bash
@@ -148,8 +148,7 @@ used, in [`LICENSES/`](LICENSES/GPL-3.0-or-later.txt)). The handbook and the for
 ([`LICENSES/OFL-1.1.txt`](LICENSES/OFL-1.1.txt)), with their own licence files. Bundled sounds
 and third-party code keep their own licences: [`apps/desktop/licenses/NOTICES.md`](apps/desktop/licenses/NOTICES.md).
 
-**Plugin clarification** (as in Ardour's `COPYING`; plan §4.2). Taktloft loads plugins (VST3,
-CLAP) and sounds (SoundFonts, amp models) through third-party interfaces and file formats. It is
-the authors' understanding that these are separate works that have no derivative relationship
-with Taktloft, so plugins and sounds of any licence may be loaded. This is a statement of that
-understanding, not an extra permission or condition of the GPL.
+The **plugin clarification** (plugins and sounds of any licence may be loaded; as in Ardour's
+`COPYING`) is in [`COPYING`](COPYING). The name "Taktloft" and the logo are trademarks, not
+licensed by the GPL: [`TRADEMARKS.md`](TRADEMARKS.md). `reuse lint` checks that every file has
+its licence ([`REUSE.toml`](REUSE.toml)).

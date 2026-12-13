@@ -53,12 +53,14 @@ line yourself: `git commit --author="Name <email>" --trailer "Signed-off-by=Name
 
 ## What a change needs
 
+<!-- REUSE-IgnoreStart -->
 - **Licence header.** Every new source file starts with SPDX lines:
   `SPDX-FileCopyrightText: 2026 Taktloft contributors` (use the year you create the file) and
   `SPDX-License-Identifier: GPL-3.0-or-later` (the handbook is `CC-BY-4.0`). You keep the
   copyright in your contribution; the shared line just means no one has to name individuals in
   every file. Code you copy from elsewhere keeps its own licence and notice;
   only GPL-compatible code and content (no non-commercial or no-derivatives licences).
+<!-- REUSE-IgnoreEnd -->
 - **Handbook.** A change users can see or feel (a command, shortcut, setting, behaviour, file
   format) is not done until the English handbook (`handbook/`) describes it, and it adds a
   small file `handbook/changes/<issue>-<slug>.md` for the What's new page; see
@@ -79,4 +81,5 @@ Report vulnerabilities privately, see [`SECURITY.md`](SECURITY.md).
 ## Licence
 
 By contributing you agree that your contribution is licensed under the project's licence,
-GPL-3.0-or-later (the handbook: CC-BY-4.0); see [`LICENSE`](LICENSE).
+GPL-3.0-or-later (the handbook: CC-BY-4.0); see [`COPYING`](COPYING) and [`LICENSE`](LICENSE).
+The name and logo are not licensed: [`TRADEMARKS.md`](TRADEMARKS.md).

@@ -1,5 +1,5 @@
 ---
-updated: 2026-11-11
+updated: 2026-12-13
 area: legal
 ---
 
@@ -11,7 +11,8 @@ AGPL server sharing the same crates is legal. MuseScore is **GPL-3.0-only**, Tux
 **LGPL**, alphaTab is **MPL-2.0**, so with a GPLv3 app all three can be reused. VST3, CLAP, clack
 and NAM core are MIT; ASIO has a GPLv3 option since Oct 2025. A GPL host may load proprietary
 plugins in the view of the Ardour developers. A CLA keeps the right to relicense but draws
-criticism (Element 2023); a DCO is the low-friction alternative.
+criticism (Element 2023); a DCO is the low-friction alternative. `reuse lint` (REUSE 3.3) checks
+that every file has a copyright and a licence; vendored code needs `REUSE.toml` rules.
 
 **Used by:** `docs/PLAN.md` §4 (licence decision), §3.7, §12.6
 
@@ -64,6 +65,29 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 - Ardour's old problem with VST was Steinberg's former SDK licence, not the GPL. **reported**:
   [Ardour manual, VST plugins](https://git.ardour.org/ardour/livetrax/raw/commit/04db4c788c8bf5070eb13b9165277ea81ab50070/manual/xml/vst_plugins.xml),
   2026-11-09. Since VST3 SDK 3.8 is MIT, this no longer applies.
+
+### REUSE: checking every file's licence
+
+All **verified** by running it in this repository, 2026-12-13.
+
+- The FSFE tool `reuse` 6.3.0 checks REUSE Specification 3.3: every file has copyright and
+  `SPDX-License-Identifier` information, and every licence used has its text in `LICENSES/`.
+  `reuse download <id>` fetches the texts from the SPDX list (works through the cloud proxy).
+- The information comes from the file's own header, a `<file>.license` next to it, or
+  `REUSE.toml` annotations. `precedence = "closest"` only fills gaps; `"override"` wins over the
+  file's own header (for the few files in a vendored tree that differ from the rest); the last
+  matching annotation counts. Files named `LICENSE*` or `COPYING*` and files ignored by git are
+  skipped.
+- Text that looks like a licence tag (a string literal in code that writes headers, or a note
+  quoting one: the tag name, a colon, then an identifier) is read as the file's licence and can
+  be an invalid expression; wrap it in `REUSE-IgnoreStart` and `REUSE-IgnoreEnd` comments, or
+  rephrase it.
+- Ubuntu 24.04's pip is externally managed: install with `pipx` (apt package, 1.4.3).
+- Eigen 3.5.0 as vendored (415 files kept): 348 name MPL-2.0 in the header, 45 (mostly
+  `InternalHeaderCheck.h`) have no header, 21 are Intel's LAPACKE/BLAS/MKL wrappers under
+  3-clause BSD, `Core/arch/Default/BFloat16.h` is Apache-2.0 (TensorFlow), and `Half.h` and
+  `Geometry/AlignedBox.h` are MPL-2.0 plus BSD-style code. Counted by grepping the headers.
+- The CI step uses `fsfe/reuse-action@v5`: **unverified**, not run yet.
 
 ### App stores
 
@@ -123,3 +147,4 @@ licences), [sound-content-licences](sound-content-licences.md) (content licences
 - 2026-11-11: links to the notes of spike S2
 - 2026-11-11: linked to nam-inference (spike S4)
 - 2026-11-11: Eigen's licence (spike S4)
+- 2026-12-13: REUSE section (#254); summary and `updated` brought current

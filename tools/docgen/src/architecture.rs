@@ -76,6 +76,8 @@ pub fn page(metadata: &Value, ui_layers: &Value) -> String {
         .collect();
 
     let mut out = String::new();
+    // The page's own SPDX header, written as text: not this file's licence.
+    // REUSE-IgnoreStart
     out.push_str(
         "<!--\nSPDX-FileCopyrightText: 2026 Andreas Strasser\n\
          SPDX-License-Identifier: GPL-3.0-or-later\n-->\n\n\
@@ -90,6 +92,7 @@ pub fn page(metadata: &Value, ui_layers: &Value) -> String {
          go to the layers its layer may use (dev dependencies are free: a test may use anything).\n\n\
          | Layer | May use | Crates |\n|---|---|---|\n",
     );
+    // REUSE-IgnoreEnd
     for layer in &order {
         let uses = allowed[layer]
             .iter()

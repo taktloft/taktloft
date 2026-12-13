@@ -59,9 +59,11 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   (`tools/sizecheck`) and a hook warns after each edit (#404). Split a file, don't raise a cap.
 - Screenshots and measurements of corpus songs stay on this machine: never commit or share
   them (`ui/scripts/screenshots.mjs` only takes the demo song).
+<!-- REUSE-IgnoreStart -->
 - Every new source file starts with SPDX lines (`SPDX-FileCopyrightText: <year> Taktloft
   contributors`, `SPDX-License-Identifier: GPL-3.0-or-later`), plan §4.2, #558. Never a
   personal name in the copyright line, and don't copy one from other files' headers.
+<!-- REUSE-IgnoreEnd -->
 
 ## Git: branches and pull requests, never `main`
 

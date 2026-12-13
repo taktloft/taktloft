@@ -3,7 +3,7 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 #
 # Sets up a Claude Code cloud session (Ubuntu 24.04, as root) to build, test and play
-# Taktloft: the same system libraries as CI (.github/workflows/ci.yml), cargo-deny, the UI
+# Taktloft: the same system libraries as CI (.github/workflows/ci.yml), cargo-deny, reuse, the UI
 # and handbook dependencies, the SoundFont and a first build. The cloud environment's own
 # setup script only calls this file, so changes here go through review like any code.
 #
@@ -27,12 +27,13 @@ fi
 
 export DEBIAN_FRONTEND=noninteractive
 cargo_deny=0.21.0
+reuse=6.3.0
 
 # ALSA for cpal (ADR 0002), D-Bus for rtkit (#321), WebKitGTK and GTK 3 for Tauri (ADR 0004),
 # PulseAudio and its ALSA plugin for the null sink.
 apt-get update -q
 apt-get install -y -q libasound2-dev libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev \
-    pulseaudio libasound2-plugins
+    pulseaudio libasound2-plugins pipx
 
 rustup component add rustfmt clippy
 # The prebuilt binary; versions before 0.19 can't fetch the advisory database through the
@@ -43,6 +44,11 @@ if ! cargo deny --version 2>/dev/null | grep -q " $cargo_deny\$"; then
     curl -fsSL "https://github.com/EmbarkStudios/cargo-deny/releases/download/$cargo_deny/$name.tar.gz" |
         tar xz -C "$dir"
     install -m 755 "$dir/$name/cargo-deny" "$HOME/.cargo/bin/cargo-deny"
+fi
+
+# `reuse lint` (build.sh reuse, REUSE.toml, plan §4.2): Ubuntu's Python is externally managed, so pipx.
+if ! reuse --version 2>/dev/null | grep -q "reuse, version $reuse\$"; then
+    PIPX_HOME=/opt/pipx PIPX_BIN_DIR=/usr/local/bin pipx install --force "reuse==$reuse"
 fi
 
 # ui/scripts/*.mjs look for /usr/bin/chromium unless CHROMIUM is set.

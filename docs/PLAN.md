@@ -96,9 +96,10 @@ Detail: [`plan/product.md`](plan/product.md).
 - **4.2 Licences** (2026-11-09): app, engine, UI, viewer **GPL-3.0-or-later**; server
   **AGPL-3.0-or-later**; spec and docs **CC-BY-4.0**; bundled content under its own
   redistributable licence (never NC/ND, not CC-BY-SA for samples); name and logo are
-  trademarks. Dependencies GPL-3.0-compatible only (`cargo-deny`, npm check); SPDX header in
-  every file, copyright line `Taktloft contributors` for new files ([#558](https://github.com/taktloft/taktloft/issues/558));
-  **DCO, no CLA**. Facts: [`open-source-licences`](../knowledge/open-source-licences.md).
+  trademarks ([`TRADEMARKS.md`](../TRADEMARKS.md)); plugin clarification:
+  [`COPYING`](../COPYING). Dependencies GPL-3.0-compatible only (`cargo-deny`, npm check);
+  SPDX header in every file (`reuse lint`, [`REUSE.toml`](../REUSE.toml)), `Taktloft
+  contributors` as copyright for new files (#558); **DCO, no CLA**. Facts: [`open-source-licences`](../knowledge/open-source-licences.md).
 - **4.3 Free and paid:** free: the app, the self-hostable server, read-only share links. Paid
   per band: hosted cloud songs, comments, versions, audio storage.
 - **4.4 EU service:** GDPR, EU data location, imprint, merchant of record for VAT (#272);

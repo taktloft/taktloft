@@ -20,8 +20,11 @@ const CHANGES: &str = "handbook/changes";
 /// Where `docgen release` puts them, relative to [`CHANGES`].
 const RELEASED: &str = "released";
 
+// The generated page's SPDX header, written as text: not this file's licence.
+// REUSE-IgnoreStart
 const HEADER: &str = "# SPDX-FileCopyrightText: 2026 Andreas Strasser\n\
                       # SPDX-License-Identifier: CC-BY-4.0\n";
+// REUSE-IgnoreEnd
 
 /// One change that is not released yet.
 #[derive(Debug, PartialEq, Eq)]
