@@ -37,6 +37,83 @@ fn adding_a_drum_track_resets_the_view_and_removing_it_can_be_undone() {
 }
 
 #[test]
+fn a_track_can_be_added_before_or_after_another_one() {
+    let mut engine = Engine::demo();
+    let target = cursor_on(&engine, 0);
+    let names = |engine: &Engine| -> Vec<String> {
+        engine
+            .document()
+            .score()
+            .tracks
+            .iter()
+            .map(|t| t.name.clone())
+            .collect()
+    };
+    let ids: Vec<String> = engine
+        .document()
+        .score()
+        .tracks
+        .iter()
+        .map(|t| t.id.to_string())
+        .collect();
+    let original = names(&engine);
+    assert!(original.len() >= 2);
+
+    // Before the first track: the new one is first.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"instrument": "bass", "name": "Top", "before": ids[0]}}),
+    )
+    .unwrap();
+    let now = names(&engine);
+    assert_eq!(now[0], "Top");
+    assert_eq!(now[1..], original[..]);
+
+    // After the first track (now the second): the new one is third.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"instrument": "bass", "name": "Below", "after": ids[0]}}),
+    )
+    .unwrap();
+    let now = names(&engine);
+    assert_eq!(
+        now[..3],
+        ["Top".to_string(), original[0].clone(), "Below".to_string()]
+    );
+
+    // Before the second original track: between "Below" and it.
+    set(
+        &mut engine,
+        target.clone(),
+        json!({"addTrack": {"instrument": "bass", "name": "Mid", "before": ids[1]}}),
+    )
+    .unwrap();
+    assert_eq!(names(&engine)[3], "Mid");
+
+    // Both at once, or an unknown track, change nothing.
+    let before = engine.document().score().clone();
+    assert!(
+        set(
+            &mut engine,
+            target.clone(),
+            json!({"addTrack": {"instrument": "bass", "before": ids[0], "after": ids[1]}}),
+        )
+        .is_err()
+    );
+    assert!(
+        set(
+            &mut engine,
+            target,
+            json!({"addTrack": {"instrument": "bass", "before": "99999999"}}),
+        )
+        .is_err()
+    );
+    assert_eq!(engine.document().score(), &before);
+}
+
+#[test]
 fn the_last_track_stays() {
     let mut engine = Engine::demo();
     let ids: Vec<String> = engine

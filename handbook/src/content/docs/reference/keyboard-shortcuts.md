@@ -24,6 +24,11 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>→</kbd> | Move the cursor to the next bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>↑</kbd> | Move the cursor to the previous track, at the same bar and beat ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>↓</kbd> | Move the cursor to the next track, at the same bar and beat ([More](/how-to/enter-tab/#move-the-cursor)) |
+| – | Add track below the track at the cursor: opens the Add track dialog ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Add track above the track at the cursor: opens the Add track dialog ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Move the track at the cursor up, one place ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Move the track at the cursor down, one place ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
+| – | Remove (delete) the track at the cursor (undo brings it back) ([More](/how-to/add-a-track/#add-above-or-below-move-and-remove)) |
 | <kbd>Home</kbd> | Move the cursor to the first beat of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>End</kbd> | Move the cursor to the end slot of the bar ([More](/how-to/enter-tab/#move-the-cursor)) |
 | <kbd>Ctrl</kbd>+<kbd>Home</kbd> | Move the cursor to the start of the song ([More](/how-to/enter-tab/#move-the-cursor)) |

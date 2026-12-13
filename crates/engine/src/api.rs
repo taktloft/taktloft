@@ -450,9 +450,15 @@ pub struct AddTrackJson {
     #[serde(alias = "preset")]
     #[ts(type = "InstrumentId")]
     pub instrument: String,
+    /// The track the new one goes after. Without `after` and `before`, it is the last track.
     #[serde(default)]
     #[ts(optional = nullable)]
     pub after: Option<IdText>,
+    /// The track the new one goes before (#575: "add track above this track"); not together
+    /// with `after`.
+    #[serde(default)]
+    #[ts(optional = nullable)]
+    pub before: Option<IdText>,
     /// The track's name (the UI words it; empty: shown as "Track n").
     #[serde(default)]
     pub name: String,

@@ -16,6 +16,23 @@ family.
 - Or press <kbd>Ctrl</kbd>+<kbd>K</kbd>, type *add track* and press <kbd>Enter</kbd>
   ([Search](/getting-started/search/)).
 
+## Add above or below, move and remove
+
+A new track goes to the end of the song, unless you ask for another place. Right-click the name
+of a track in the [track overview](/getting-started/panels/#the-track-overview) and choose **Add
+track below this track** or **Add track above this track**: the same dialog opens, and the new
+track goes right there. The overview's **+ Add track** button adds one at the end.
+
+The same menu moves a track (**Move track up**, **Move track down**, one place each), gives it
+another instrument (**Change instrument…**, see [below](#change-the-instrument-of-a-track)) and
+removes it (**Remove track**; the last track of a song stays). Each is one change that
+<kbd>Ctrl</kbd>+<kbd>Z</kbd> takes back.
+
+All of them are also in the search (<kbd>Ctrl</kbd>+<kbd>K</kbd>): type *add track below*, *move
+track up*, *remove track* and press <kbd>Enter</kbd>. There they act on the track at the cursor.
+They have no key of their own, but you can give each one in the
+[settings](/getting-started/settings/) (*Keyboard shortcuts*).
+
 ## Choose the instrument
 
 The families are on the left (*Piano*, *Guitar*, *Strings*, *Brass*, *Synth pad*, … and
@@ -46,7 +63,7 @@ Under the lists:
   ([The amp](/getting-started/play/#the-amp)); you can change it any time in the mixer.
 - **Name** starts with the instrument's name; type another.
 
-**Add** (or <kbd>Enter</kbd>) adds the track at the end of the song, puts the cursor on it and
+**Add** (or <kbd>Enter</kbd>) adds the track at the end of the song (or where you asked for it, see above), puts the cursor on it and
 shows it in the Edit panel. **Cancel** or <kbd>Esc</kbd> closes the dialog and changes nothing.
 
 ## Strings and tab for every instrument

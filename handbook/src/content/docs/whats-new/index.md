@@ -22,6 +22,8 @@ description: Changes in each version of Taktloft.
   shows its Track tab in the Edit panel. The strips stay in line however many effects a track
   has, and every track's name stays in view in a short panel.
 
+- The track overview has a **+ Add track** button, and a right-click on a track's name opens a menu: add a track below or above it, move it up or down, change its instrument or remove it. The search (<kbd>Ctrl</kbd>+<kbd>K</kbd>) finds the same actions, and a bar in the overview shows its number when you rest the pointer on it.
+
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"
   without saying what they act on. Every command name now says what it does, for example "Show the

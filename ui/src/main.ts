@@ -26,6 +26,7 @@ import { installAudioExport } from "./exportaudio";
 import { installLyricsEntry } from "./lyrics";
 import { createEditorApi, editorApi, setEditorApi } from "./editor-api";
 import { openCurveEditor } from "./widgets/bendeditor";
+import { TRACK_COMMANDS, runTrackAction } from "./widgets/edit/trackactions";
 import { registerEditInspector } from "./widgets/edit-sections";
 import { registerEditPalette } from "./widgets/edit-tiles";
 import { nextFrame } from "./latency";
@@ -369,6 +370,10 @@ const editor = installEditor(view, transport, {
   enterLyrics: () => lyricsEntry.open(),
   editBend: () => void openCurveEditor({ kind: "bend", showMessage }),
   exportAudio: () => void audioExport.open(),
+  trackCommand: (id) => {
+    const action = TRACK_COMMANDS[id];
+    if (action) void runTrackAction(app, action);
+  },
   startShown,
   chordFromNotes: () => {
     editorApi()

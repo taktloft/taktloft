@@ -82,6 +82,26 @@ double arrow); a double-click on the edge brings back the standard width. With t
 <kbd>Tab</kbd> to the edge and press <kbd>←</kbd> or <kbd>→</kbd> (with <kbd>Shift</kbd> in
 smaller steps). Taktloft remembers the width for every song.
 
+Rest the pointer on a bar to see its number (*Bar 12*).
+
+**Add a track:** the **+ Add track** button in the corner above the track names opens the
+[Add track](/how-to/add-a-track/) dialog; the new track goes to the end of the song.
+
+**The menu of a track:** right-click a track's name (or focus it and press the context-menu key
+or <kbd>Shift</kbd>+<kbd>F10</kbd>) to open a menu for that track:
+
+- **Add track below this track** and **Add track above this track** open the Add track dialog;
+  the new track goes where you said.
+- **Move track up** and **Move track down** move the track one place. They are dimmed for the
+  first and the last track.
+- **Change instrument…** opens the dialog that gives the track another instrument and keeps its
+  notes.
+- **Remove track** takes the track out of the song. It is dimmed while only one track is left;
+  undo brings the track back.
+
+<kbd>↑</kbd> and <kbd>↓</kbd> choose an entry, <kbd>Enter</kbd> does it and <kbd>Esc</kbd> closes
+the menu. More in [Add, move and remove tracks](/how-to/add-a-track/#add-above-or-below-move-and-remove).
+
 ## Show and hide
 
 Click a panel's button on the rail, or open the **View** menu in the transport. Each panel has a checkmark; choose it to show or hide

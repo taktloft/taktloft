@@ -490,17 +490,23 @@ pub(super) fn plan(
             score.tracks.len(),
             add.bank,
         )?;
-        let before = match &add.after {
-            Some(after) => {
-                let after = after.id()?;
-                let at = score
-                    .tracks
-                    .iter()
-                    .position(|t| t.id == after)
-                    .ok_or(crate::not_found("track", after))?;
-                score.tracks.get(at + 1).map(|t| t.id)
+        let position = |id: &api::IdText| -> Result<usize, Error> {
+            let id = id.id()?;
+            score
+                .tracks
+                .iter()
+                .position(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))
+        };
+        let before = match (&add.after, &add.before) {
+            (Some(_), Some(_)) => {
+                return Err(Error::Request(
+                    "addTrack takes `after` or `before`, not both".into(),
+                ));
             }
-            None => None,
+            (Some(after), None) => score.tracks.get(position(after)? + 1).map(|t| t.id),
+            (None, Some(before)) => Some(score.tracks[position(before)?].id),
+            (None, None) => None,
         };
         ops.push(Op::AddTrack { before, track: new });
     }
