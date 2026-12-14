@@ -7,6 +7,9 @@
 // and attaches it to the release; the app finds a release by this file (apps/desktop/src/
 // releases.rs), so a release without one is never offered as an update.
 //
+// The manifest itself is not signed, so each installer is signed for its version (`--app-version`)
+// and the app insists on that (#612); a signature for no or another version stops the run here.
+//
 //   node scripts/update-manifest.mjs <tag> <owner/repo> <folder with the installers and .sig> <output file>
 //
 // The format is Tauri's static update JSON. A platform is `<os>-<arch>-<bundle type>`, which is
@@ -16,6 +19,7 @@
 
 import fs from "node:fs";
 import path from "node:path";
+import { pathToFileURL } from "node:url";
 
 /** The installers an update can come from: file name pattern → platform key. */
 export const PLATFORMS = [
@@ -29,6 +33,17 @@ export function versionOfTag(tag) {
   const match = /^v(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)$/.exec(tag);
   if (!match) throw new Error(`'${tag}' is not a release tag (v1.2.3 or v1.2.3-rc.1)`);
   return match[1];
+}
+
+/** The version a signature was made for (`signer sign --app-version`), or null. A `.sig` file
+ *  is the minisign signature in base64. */
+export function signedVersion(signature) {
+  const comment = Buffer.from(signature, "base64")
+    .toString("utf8")
+    .split("\n")
+    .find((line) => line.startsWith("trusted comment: "));
+  const field = comment?.slice("trusted comment: ".length).trim().split("\t").find((f) => f.startsWith("version:"));
+  return field?.slice("version:".length) ?? null;
 }
 
 /**
@@ -46,8 +61,12 @@ export function manifest({ tag, repo, files, read, now = new Date() }) {
     if (!name.includes(`_${version}_`)) throw new Error(`${name} is not the installer of ${tag}`);
     const signature = files.find((f) => f === `${installer}.sig`);
     if (!signature) throw new Error(`${name} has no signature (${name}.sig)`);
+    const signed = read(signature).trim();
+    if (signedVersion(signed) !== version) {
+      throw new Error(`${name}.sig is not signed for ${version} (\`signer sign --app-version\`), so the app would refuse it`);
+    }
     platforms[key] = {
-      signature: read(signature).trim(),
+      signature: signed,
       url: `https://github.com/${repo}/releases/download/${encodeURIComponent(tag)}/${encodeURIComponent(name)}`,
     };
   }
@@ -67,7 +86,7 @@ function listFiles(folder) {
     .map((entry) => path.join(entry.parentPath, entry.name));
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [tag, repo, folder, output] = process.argv.slice(2);
   if (!output) {
     console.error("usage: update-manifest.mjs <tag> <owner/repo> <folder> <output file>");
