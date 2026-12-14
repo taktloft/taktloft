@@ -120,9 +120,9 @@ one task per page; reference (commands, shortcuts, settings, techniques, formats
 only, **generated from one file per change** in `handbook/changes/` (#408; format:
 `handbook/README.md`).
 
-**Tooling:** Starlight (Astro, MIT) in `handbook/`, content CC-BY-4.0. **Hosting:** a CI build
-artifact while private, GitHub Pages once public (#256); pricing and sign-up pages are on the
-service's own site.
+**Tooling:** Starlight (Astro, MIT) in `handbook/`, content CC-BY-4.0. **Hosting:** GitHub Pages at
+docs.taktloft.com (#256), one folder per release plus `/next/` for `main` (`handbook.yml`, #595);
+pricing and sign-up pages are on the service's own site.
 
 **Languages:** English first; **1.0 ships in English and German**, app and
 handbook. Every UI string goes through Paraglide (`ui/messages/<locale>.json`); Rust reports

@@ -1,0 +1,119 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# Publishes the handbook on GitHub Pages, https://docs.taktloft.com (#595, #256): `/next/` is
+# main, every release has its own folder `/vX.Y.Z/` (the `handbook-vX.Y.Z.zip` that release.yml
+# attaches to it, #594), and `/` is the latest stable version. How the versions and the
+# redirects are decided: scripts/assemble-handbook-site.mjs.
+#
+# Runs when handbook files change on main, when the Release workflow has finished (its run
+# attaches the handbook zip last, so a published release shows up once its run is done) and by
+# hand. A pull request that changes this workflow or the scripts builds and assembles the site
+# to try them, and deploys nothing.
+#
+# The repository setting Pages → Source must be "GitHub Actions"; the custom domain is set
+# there and by the CNAME file the assembly writes.
+
+name: Handbook
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "handbook/**"
+      - "scripts/assemble-handbook-site.*"
+      - "scripts/package-handbook.sh"
+      - ".github/workflows/handbook.yml"
+  pull_request:
+    paths:
+      - "scripts/assemble-handbook-site.*"
+      - "scripts/package-handbook.sh"
+      - ".github/workflows/handbook.yml"
+  workflow_run:
+    workflows: [Release]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# One deployment at a time, and a newer one waits instead of cancelling a running one: the
+# site is assembled from main and from every release at the time it runs.
+concurrency:
+  group: ${{ github.event_name == 'pull_request' && format('handbook-{0}', github.ref) || 'pages' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  DOMAIN: docs.taktloft.com
+
+jobs:
+  build:
+    name: Assemble the site
+    # A Release run that failed attached nothing new.
+    if: ${{ github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      # The default branch for a push to main, a finished Release run and a run by hand on main.
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            handbook/package-lock.json
+      - name: Test the assembly
+        run: node --test scripts/*.test.mjs
+      # main, unreleased: built for /next/ (the base is in every link, #594).
+      - name: Build /next/
+        run: |
+          HANDBOOK_BASE=/next ./build.sh --ci handbook
+          mv handbook/dist next-dist
+      # Every release (pre-releases too) that has a handbook zip; older ones don't.
+      - name: Download the handbook of every release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          mkdir zips
+          gh release list --limit 500 --exclude-drafts --json tagName --jq '.[].tagName' |
+            while read -r tag; do
+              gh release download "$tag" --pattern 'handbook-v*.zip' --dir zips ||
+                echo "No handbook zip on $tag"
+            done
+          ls -l zips
+      - name: Assemble the site
+        run: node scripts/assemble-handbook-site.mjs --zips zips --next next-dist --out site --domain "$DOMAIN"
+      - name: Size
+        run: |
+          {
+            echo '### Site'
+            echo '```'
+            du -sh site
+            du -sh site/*/ | sort -k2
+            echo '```'
+            echo '`versions.json`:'
+            echo '```json'
+            cat site/versions.json
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-pages-artifact@v4
+        if: ${{ github.event_name != 'pull_request' }}
+        with:
+          path: site
+
+  deploy:
+    name: Deploy to GitHub Pages
+    needs: build
+    if: ${{ github.event_name != 'pull_request' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
