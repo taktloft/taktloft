@@ -39,6 +39,11 @@ export default defineConfig({
             "if(m&&c&&/\\/404\\/$/.test(c.href))location.replace('/'+m[1]+location.search+location.hash);});",
         },
       ],
+      // The version dropdown (in the theme select's place) and the version notice (#596).
+      components: {
+        Banner: "./src/components/Banner.astro",
+        ThemeSelect: "./src/components/ThemeSelect.astro",
+      },
       defaultLocale: "root",
       locales: {
         root: { label: "English", lang: "en" },

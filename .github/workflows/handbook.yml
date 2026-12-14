@@ -22,11 +22,14 @@ on:
     paths:
       - "handbook/**"
       - "scripts/assemble-handbook-site.*"
+      - "scripts/*.test.mjs"
       - "scripts/package-handbook.sh"
       - ".github/workflows/handbook.yml"
   pull_request:
     paths:
+      - "handbook/src/lib/**"
       - "scripts/assemble-handbook-site.*"
+      - "scripts/*.test.mjs"
       - "scripts/package-handbook.sh"
       - ".github/workflows/handbook.yml"
   workflow_run:

@@ -1,0 +1,11 @@
+{
+  "version.label": "Version",
+  "version.latest": "Neueste stabile Version (v{version})",
+  "version.prerelease": "Release-Kandidat (v{version})",
+  "version.next": "Nächste Version (unveröffentlicht)",
+  "version.old": "v{version}",
+  "version.banner.old": "Dies ist das Handbuch von Taktloft v{version}, einer älteren Version.",
+  "version.banner.prerelease": "Dies ist das Handbuch des Release-Kandidaten v{version}. Er ist noch nicht endgültig.",
+  "version.banner.next": "Dies ist das Handbuch der nächsten Version, die noch nicht veröffentlicht ist. Es beschreibt Änderungen, die in noch keinem Release enthalten sind.",
+  "version.banner.link": "Zur neuesten Version (v{version})"
+}
