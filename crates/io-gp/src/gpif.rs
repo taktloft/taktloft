@@ -346,7 +346,6 @@ fn read_meta(node: Node) -> Meta {
         tabber: field("Tabber"),
         instructions: field("Instructions"),
         notices: field("Notices"),
-        humanize: Default::default(),
     }
     // The rest of <Score> is page layout (headers, footers, zoom, systems per line), which
     // belongs to printing (M4).

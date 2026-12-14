@@ -142,6 +142,7 @@ impl Importer {
         let mut track = Track {
             drum_lanes: None,
             notation: Default::default(),
+            humanize: Default::default(),
             id: self.ids.next_id(),
             name: String::new(),
             short_name: String::new(),

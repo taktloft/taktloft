@@ -209,6 +209,7 @@ fn track(ids: &mut IdGen, name: &str, tuning: &[u8]) -> Track {
     Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id: ids.next_id(),
         name: name.into(),
         short_name: name.into(),

@@ -19,6 +19,41 @@ pub struct Track {
     pub drum_lanes: Option<DrumLanes>,
     /// Which notation the track shows (issue #141).
     pub notation: Notation,
+    /// How much the track's player varies the notes from the page (#606).
+    pub humanize: Humanize,
+}
+
+/// How much a track's player humanizes, in percent: 0 is machine-exact, 100 the loosest. A
+/// track that doesn't say gets [`Humanize::DEFAULT`], half. What it varies depends on the
+/// instrument (`guitar::hand` for the guitar engine, `playback::humanize` for the rest).
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub struct Humanize(u8);
+
+impl Humanize {
+    pub const FULL: Humanize = Humanize(100);
+    pub const NONE: Humanize = Humanize(0);
+    /// What a track gets that doesn't say (#606).
+    pub const DEFAULT: Humanize = Humanize(50);
+
+    /// The amount in percent; above 100 counts as 100.
+    pub fn new(percent: u8) -> Humanize {
+        Humanize(percent.min(100))
+    }
+
+    pub fn percent(self) -> u8 {
+        self.0
+    }
+
+    /// The amount from 0 to 1.
+    pub fn amount(self) -> f64 {
+        f64::from(self.0) / 100.0
+    }
+}
+
+impl Default for Humanize {
+    fn default() -> Humanize {
+        Humanize::DEFAULT
+    }
 }
 
 /// Which notation a track shows: standard notation (five lines), tab, or both (Guitar Pro's
@@ -301,6 +336,14 @@ pub struct DrumPiece {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn humanize_is_half_unless_set() {
+        assert_eq!(Humanize::default(), Humanize::DEFAULT);
+        assert_eq!(Humanize::DEFAULT.percent(), 50);
+        assert_eq!(Humanize::new(250).percent(), 100);
+        assert_eq!(Humanize::new(40).amount(), 0.4);
+    }
 
     #[test]
     fn a_sound_belongs_to_its_drum_or_cymbal() {

@@ -4,8 +4,7 @@
 //! Where a score lives in the CRDT store, and how to write it there and read it back.
 //!
 //! ```text
-//! "meta"                       map    title, artist, … (text); humanize (i64 percent,
-//!                                     absent: 100)
+//! "meta"                       map    title, artist, … (text)
 //! "master_bars"                list   one value per master bar, with its section mark
 //! "tempo"                      map    tempo change ID → value (anchored to a master bar ID)
 //! "automation"                 map    lane ID → value (target, points anchored to master bar IDs)
@@ -13,7 +12,8 @@
 //! "format"                     map    level:<n> → true; the format level (see `crate::FORMAT_LEVEL`)
 //! "style"                      map    the stylesheet, one entry per setting (see `style.rs`)
 //! "track:<id>"                 map    name, short_name, color, instrument, staves (IDs),
-//!                                     notation (absent: standard notation and tab)
+//!                                     notation (absent: standard notation and tab),
+//!                                     humanize (i64 percent, absent: 50)
 //! "staff:<id>"                 map    tuning, capo,
 //!                                     clef             the clef of bars without a b:<bar> entry
 //!                                     b:<bar>          what the staff stores per bar (clef)
@@ -100,6 +100,20 @@ pub(crate) const DRUM_COLLAPSED_KEY: &str = "drum_collapsed";
 /// Which notation a track shows (issue #141), as bits: 1 standard notation, 2 tab. Absent:
 /// both (the default, and what a reader from before it shows).
 pub(crate) const NOTATION_KEY: &str = "notation";
+
+/// How much a track's player humanizes (#606): a whole percent, 0 to 100; absent means 50.
+/// Older versions don't read it and leave it alone.
+pub(crate) const HUMANIZE_KEY: &str = "humanize";
+
+/// A stored humanize amount.
+fn decode_humanize(value: &ValueOrContainer) -> Result<model::Humanize, Error> {
+    match value {
+        ValueOrContainer::Value(LoroValue::I64(percent)) => {
+            Ok(model::Humanize::new((*percent).clamp(0, 100) as u8))
+        }
+        _ => Err(damaged("humanize amount")),
+    }
+}
 
 pub(crate) fn encode_notation(notation: model::Notation) -> i64 {
     i64::from(notation.standard) | (i64::from(notation.tab) << 1)
@@ -277,10 +291,6 @@ fn meta_fields(meta: &mut Meta) -> [(&'static str, &mut String); 10] {
     ]
 }
 
-/// The key of the humanize amount in the `meta` map (#586): a whole percent, 0 to 100;
-/// absent means 100. Older versions don't read it and leave it alone.
-pub(crate) const HUMANIZE: &str = "humanize";
-
 pub(crate) fn read_meta(doc: &LoroDoc) -> Result<Meta, Error> {
     let map = doc.get_map(META);
     let mut meta = Meta::default();
@@ -289,20 +299,7 @@ pub(crate) fn read_meta(doc: &LoroDoc) -> Result<Meta, Error> {
             *field = text(&value, "song information")?;
         }
     }
-    if let Some(value) = map.get(HUMANIZE) {
-        meta.humanize = humanize(&value)?;
-    }
     Ok(meta)
-}
-
-/// A stored humanize amount.
-pub(crate) fn humanize(value: &ValueOrContainer) -> Result<model::Humanize, Error> {
-    match value {
-        ValueOrContainer::Value(LoroValue::I64(percent)) => {
-            Ok(model::Humanize::new((*percent).clamp(0, 100) as u8))
-        }
-        _ => Err(damaged("humanize amount")),
-    }
 }
 
 // ---- Master bars, sections, tempo -----------------------------------------------------------
@@ -553,6 +550,7 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
     let mut track = Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id,
         name: String::new(),
         short_name: String::new(),
@@ -590,6 +588,9 @@ pub(crate) fn read_track_properties(doc: &LoroDoc, id: Id) -> Result<(Track, Vec
     }
     if let Some(value) = map.get(NOTATION_KEY) {
         track.notation = decode_notation(&value)?;
+    }
+    if let Some(value) = map.get(HUMANIZE_KEY) {
+        track.humanize = decode_humanize(&value)?;
     }
     let staves = match map.get("staves") {
         Some(value) => codec::decode_ids(binary(&value, "staff list")?)?,
@@ -910,9 +911,6 @@ pub(crate) fn write_score(doc: &LoroDoc, score: &Score) -> Result<(), Error> {
             meta_map.insert(key, field.as_str())?;
         }
     }
-    if meta.humanize != model::Humanize::FULL {
-        meta_map.insert(HUMANIZE, i64::from(meta.humanize.percent()))?;
-    }
 
     let master_bars = doc.get_movable_list(MASTER_BARS);
     let mut sections = score.sections.iter().peekable();
@@ -981,6 +979,9 @@ fn write_track(doc: &LoroDoc, track: &Track, master_bars: &[MasterBar]) -> Resul
     }
     if track.notation != model::Notation::default() {
         map.insert(NOTATION_KEY, encode_notation(track.notation))?;
+    }
+    if track.humanize != model::Humanize::DEFAULT {
+        map.insert(HUMANIZE_KEY, i64::from(track.humanize.percent()))?;
     }
     let staff_ids: Vec<Id> = track.staves.iter().map(|staff| staff.id).collect();
     map.insert("staves", codec::encode_ids(&staff_ids))?;

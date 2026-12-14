@@ -19,12 +19,15 @@
 //! milliseconds apart, not one guitar heard twice (#570).
 //!
 //! The sizes of the variations are judgement, not measurement
-//! (knowledge/guitar-physical-model.md, "Humanizing"). All of them scale with the song's
-//! humanize amount (#586): at 1, the default, two tracks of one part land about 5 ms apart on
-//! average from the timing alone and sit about 5 ms apart; at 0 every stroke is exact.
+//! (knowledge/guitar-physical-model.md, "Humanizing"). All of them scale with the track's
+//! humanize amount (#586, #606): at 1, the most, two tracks of one part land about 5 ms apart
+//! on average from the timing alone and sit about 5 ms apart (half as far at the default,
+//! 0.5); at 0 every stroke is exact.
 
 use crate::Touch;
 use crate::dsp::Rng;
+pub(crate) use technique::noise::hash;
+use technique::noise::smooth_noise;
 
 /// One movement of the picking hand.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -79,14 +82,14 @@ enum Drift {
 }
 
 pub struct Hand {
-    /// How much the hand varies: 0 (exact) to 1 (the default).
+    /// How much the hand varies: 0 (exact) to 1 (the most).
     amount: f64,
     seed: u32,
     rng: Rng,
 }
 
 impl Hand {
-    /// `amount` scales every variation, from 0 to 1 (the default); at 0 every stroke is
+    /// `amount` scales every variation, from 0 to 1 (the most); at 0 every stroke is
     /// [`Stroke::EXACT`] (apart from depth, which follows the velocity). The same `seed`
     /// draws the same performance at every amount, only larger or smaller.
     pub fn new(amount: f64, seed: u32) -> Hand {
@@ -216,28 +219,6 @@ impl Hand {
             0.0
         }
     }
-}
-
-/// A smooth random curve between −1 and 1: random values at whole `x`, joined by cosine
-/// interpolation. The same `seed`, `channel` and `x` always give the same value.
-fn smooth_noise(seed: u32, channel: u32, x: f64) -> f64 {
-    let i = x.floor();
-    let f = x - i;
-    let a = hash(seed, channel, i as i64);
-    let b = hash(seed, channel, i as i64 + 1);
-    let w = 0.5 - 0.5 * (std::f64::consts::PI * f).cos();
-    a + (b - a) * w
-}
-
-/// A random value in [−1, 1) for a knot (SplitMix64 finalizer).
-pub(crate) fn hash(seed: u32, channel: u32, i: i64) -> f64 {
-    let mut z = (u64::from(seed) << 32 | u64::from(channel))
-        .wrapping_mul(0x9E37_79B9_7F4A_7C15)
-        .wrapping_add(i as u64);
-    z = (z ^ (z >> 30)).wrapping_mul(0xBF58_476D_1CE4_E5B9);
-    z = (z ^ (z >> 27)).wrapping_mul(0x94D0_49BB_1331_11EB);
-    z ^= z >> 31;
-    (z >> 11) as f64 / (1u64 << 52) as f64 - 1.0
 }
 
 #[cfg(test)]

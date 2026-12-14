@@ -208,6 +208,7 @@ fn a_notes_own_dynamic_sets_its_velocity() {
         tracks: vec![Track {
             drum_lanes: None,
             notation: Default::default(),
+            humanize: Default::default(),
             id: ids.next_id(),
             name: String::new(),
             short_name: String::new(),

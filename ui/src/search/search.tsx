@@ -141,7 +141,7 @@ const EDIT_SETTINGS: EditSetting[] = [
   { id: "capo", label: () => m.inspectorCapo(), tab: "track", section: "track.tuning" },
   { id: "songTitle", label: () => m.inspectorSongTitle(), synonyms: () => m.searchSynonymsSongInfo(), tab: "song", section: "song.info" },
   { id: "artist", label: () => m.inspectorSongArtist(), tab: "song", section: "song.info" },
-  { id: "humanize", label: () => m.inspectorSongHumanize(), synonyms: () => m.searchSynonymsHumanize(), tab: "song", section: "song.info" },
+  { id: "humanize", label: () => m.inspectorTrackHumanize(), synonyms: () => m.searchSynonymsHumanize(), tab: "track", section: "track.info" },
   { id: "tracks", label: () => m.inspectorTracks(), tab: "song", section: "song.tracks" },
   { id: "addTrack", label: () => m.inspectorAddTrack(), synonyms: () => m.searchSynonymsAddTrack(), tab: "song", section: "song.addTrack", run: (hooks) => hooks.addTrack() },
   { id: "master", label: () => m.inspectorMasterInserts(), tab: "song", section: "song.master" },

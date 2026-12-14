@@ -375,6 +375,9 @@ pub struct PartialTrackJson {
     pub drum_collapsed: Option<Vec<String>>,
     /// Which notation the track shows (issue #141).
     pub notation: Option<NotationJson>,
+    /// How much the track's player varies timing, strength and touch, in percent, 0 (exact)
+    /// to 100; a new track starts at 50 (#606).
+    pub humanize: Option<u8>,
     /// `true`: a grand staff (a second staff is added), `false`: a single staff (the notes of
     /// the other staves move onto the first). Issue #141.
     pub grand_staff: Option<bool>,
@@ -438,8 +441,6 @@ pub struct PartialSongJson {
     pub tabber: Option<String>,
     pub instructions: Option<String>,
     pub notices: Option<String>,
-    /// How much the players humanize, in percent, 0 to 100 (#586).
-    pub humanize: Option<u8>,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]

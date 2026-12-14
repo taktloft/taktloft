@@ -3,7 +3,7 @@
 
 //! Operations on tracks: adding, removing, moving and their properties.
 
-use model::{Id, Notation};
+use model::{Humanize, Id, Notation};
 
 use super::{Action, Op, TrackProperty};
 use crate::codec::{self};
@@ -106,6 +106,16 @@ impl Document {
                             map.insert(schema::NOTATION_KEY, schema::encode_notation(notation))?;
                         }
                         TrackProperty::Notation(old.notation)
+                    }
+                    TrackProperty::Humanize(humanize) => {
+                        if humanize == Humanize::DEFAULT {
+                            if map.get(schema::HUMANIZE_KEY).is_some() {
+                                map.delete(schema::HUMANIZE_KEY)?;
+                            }
+                        } else {
+                            map.insert(schema::HUMANIZE_KEY, i64::from(humanize.percent()))?;
+                        }
+                        TrackProperty::Humanize(old.humanize)
                     }
                     TrackProperty::DrumLanes(lanes) => {
                         match &lanes {

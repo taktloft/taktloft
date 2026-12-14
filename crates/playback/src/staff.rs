@@ -138,6 +138,7 @@ mod tests {
             tracks: vec![Track {
                 drum_lanes: None,
                 notation: Default::default(),
+                humanize: Default::default(),
                 id: ids.next_id(),
                 name: "Guitar".into(),
                 short_name: "Gtr".into(),

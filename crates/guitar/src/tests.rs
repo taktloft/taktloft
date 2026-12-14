@@ -765,6 +765,7 @@ fn section_score(beats: Vec<model::Beat>, groove: Option<model::Groove>) -> mode
         tracks: vec![Track {
             drum_lanes: None,
             notation: Default::default(),
+            humanize: Default::default(),
             id: ids.next_id(),
             name: String::new(),
             short_name: String::new(),

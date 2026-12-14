@@ -283,6 +283,11 @@ export type PartialTrackJson = {
   /** Which notation the track shows (issue #141). */
   notation?: NotationJson | null;
   /**
+   * How much the track's player varies timing, strength and touch, in percent, 0 (exact)
+   * to 100; a new track starts at 50 (#606).
+   */
+  humanize?: number | null;
+  /**
    * `true`: a grand staff (a second staff is added), `false`: a single staff (the notes of
    * the other staves move onto the first). Issue #141.
    */
@@ -342,8 +347,6 @@ export type PartialSongJson = {
   tabber?: string | null;
   instructions?: string | null;
   notices?: string | null;
-  /** How much the players humanize, in percent, 0 to 100 (#586). */
-  humanize?: number | null;
 };
 
 export type AddTrackJson = {
@@ -559,8 +562,6 @@ export type SongJson = {
   tabber: string;
   instructions: string;
   notices: string;
-  /** How much the players humanize, in percent, 0 to 100 (#586). */
-  humanize: number;
 };
 
 export type TrackJson = {
@@ -573,6 +574,11 @@ export type TrackJson = {
   instrument: InstrumentJson;
   /** Which notation the track shows (issue #141); only fretted tracks have tab. */
   notation: NotationJson;
+  /**
+   * How much the track's player varies timing, strength and touch, in percent, 0 to 100
+   * (#606).
+   */
+  humanize: number;
   staves: Array<StaffJson>;
   drumPieces: Array<PieceJson>;
 };

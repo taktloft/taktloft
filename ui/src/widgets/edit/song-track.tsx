@@ -1,8 +1,8 @@
 // SPDX-FileCopyrightText: 2026 Andreas Strasser
 // SPDX-License-Identifier: GPL-3.0-or-later
 
-// The Edit panel's sections for the song and the track: its information and humanize amount,
-// adding and removing tracks, notation and staves, tuning and capo.
+// The Edit panel's sections for the song and the track: the song's information, the track's
+// name, colour and humanize amount, adding and removing tracks, notation and staves, tuning and capo.
 
 import { createSignal, For, Show } from "solid-js";
 import type { AppStore } from "../../app/store";
@@ -26,17 +26,6 @@ export function SongFields(props: { app: AppStore }) {
       {field("album", () => m.inspectorSongAlbum())}
       {field("copyright", () => m.inspectorSongCopyright())}
       {field("tabber", () => m.inspectorSongTabber())}
-      <SliderField
-        field="humanize"
-        label={m.inspectorSongHumanize()}
-        sliderLabel={m.inspectorSongHumanizeSlider()}
-        min={0}
-        max={100}
-        step={1}
-        value={data()?.song.humanize ?? 100}
-        onCommit={(humanize) => void change(props.app, { song: { humanize } })}
-      />
-      <p class="pending">{m.inspectorSongHumanizeHint()}</p>
     </div>
   );
 }
@@ -68,6 +57,17 @@ export function TrackFields(props: { app: AppStore }) {
           <Row label={m.inspectorTrackColor()}>
             <input type="color" value={t().color} onChange={(event) => void change(props.app, { track: { color: event.currentTarget.value } }, true)} />
           </Row>
+          <SliderField
+            field="humanize"
+            label={m.inspectorTrackHumanize()}
+            sliderLabel={m.inspectorTrackHumanizeSlider()}
+            min={0}
+            max={100}
+            step={1}
+            value={t().humanize}
+            onCommit={(humanize) => void change(props.app, { track: { track: t().id, humanize } }, true)}
+          />
+          <p class="pending">{m.inspectorTrackHumanizeHint()}</p>
           <button type="button" id="change-instrument-open" onClick={() => void openChangeInstrument(props.app)} title={m.inspectorChangeInstrumentTooltip()}>
             {m.inspectorChangeInstrument()}
           </button>

@@ -395,6 +395,25 @@ pub(super) fn plan(
                 }),
             });
         }
+        if let Some(percent) = track.humanize {
+            if percent > 100 {
+                return Err(Error::Request(format!(
+                    "humanize is a percent, 0 to 100, not {percent}"
+                )));
+            }
+            let current = score
+                .tracks
+                .iter()
+                .find(|t| t.id == id)
+                .ok_or(crate::not_found("track", id))?;
+            let humanize = model::Humanize::new(percent);
+            if humanize != current.humanize {
+                ops.push(Op::SetTrackProperty {
+                    track: id,
+                    property: TrackProperty::Humanize(humanize),
+                });
+            }
+        }
         if let Some(grand) = track.grand_staff {
             let current = score
                 .tracks
@@ -473,17 +492,6 @@ pub(super) fn plan(
                     field,
                     text: text.clone(),
                 });
-            }
-        }
-        if let Some(percent) = song.humanize {
-            if percent > 100 {
-                return Err(Error::Request(format!(
-                    "humanize is a percent, 0 to 100, not {percent}"
-                )));
-            }
-            let humanize = model::Humanize::new(percent);
-            if humanize != score.meta.humanize {
-                ops.push(Op::SetHumanize { humanize });
             }
         }
     }

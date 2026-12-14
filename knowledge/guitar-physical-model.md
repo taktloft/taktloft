@@ -107,8 +107,11 @@ stroke (triangular distribution). No study measures these for guitarists
 ([string-synthesis-research](string-synthesis-research.md), dead ends); the sizes aimed at a
 tight, practised player and are for the ears to judge. Since 2026-12-13 (#586, the owner's
 choice after listening, #570) the timing is 2.9× looser and each track's player sits at a
-constant offset, so doubled parts are ~5 ms apart; the song's humanize amount (0–100 %)
-scales every row below, and the values are those at 100 %.
+constant offset, so doubled parts are ~5 ms apart at 100 %; each track's humanize amount
+(0–100 %, default 50 %; #606, first a song-wide setting, #586) scales every row below, and
+the values are those at 100 %. Every other instrument has a smaller humanizer with the same
+timing and strength sizes, plus chord strum or roll and note length
+(`crates/playback/src/humanize.rs`; same status: judgement, unverified).
 
 | What | Drift | Per stroke | Effect in the string |
 |---|---|---|---|
@@ -264,3 +267,4 @@ From outside (searched 2026-12-13):
 - 2026-11-16: wired into the player (guitar tracks play on the guitar engine); level and render cost measured
 - 2026-12-13: doubled parts (#569): coherence of two tracks measured, per-track instrument variation and fretting pressure, timing research for #570
 - 2026-12-13: humanizing looser by default and scaled by the song's humanize amount (#586): timing ×2.9, a constant offset per track; humanizing table updated
+- 2026-12-14: humanize amount per track, default 50 %, for every instrument (#606): the guitar rows above are unchanged at 100 %; other instruments humanize timing, strength, strum or roll and length with the same drift and scatter sizes

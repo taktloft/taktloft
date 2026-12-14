@@ -126,8 +126,11 @@ it); Taktloft remembers which ones are open.
 
 - **Track:** the track's name, short name and colour, **Change instrument…** (another
   instrument and sound for the track, its notes stay: [Change the instrument of a
-  track](/how-to/add-a-track/#change-the-instrument-of-a-track)) and a button to remove the
-  track (undo brings it back). The instrument is shown.
+  track](/how-to/add-a-track/#change-the-instrument-of-a-track)), a button to remove the
+  track (undo brings it back) and **Humanize**: how much this track's player varies what is
+  written, from 50 % (the default) down to 0 % (every note exactly as written) and up to 100 %
+  ([Humanize a track](/how-to/humanize/)). The instrument is shown, and the track's file keeps
+  the amount.
 - **Level and pan:** a fader, a pan knob, mute and solo for the track, the same controls as on
   its mixer strip.
 - **Sound:** what the track plays on: Taktloft DI (guitars and basses), the Taktloft Rock Kit
@@ -156,10 +159,7 @@ it); Taktloft remembers which ones are open.
 ## The Song tab
 
 - **Information:** the song's title, subtitle, artist, album, copyright and who tabbed it. Edit
-  a field and press <kbd>Enter</kbd> or leave it; each change is one undo step. Below them,
-  **Humanize** sets how much the players of the guitar and bass tracks on Taktloft DI vary,
-  from 100 % (the default) down to 0 % (every note exactly on the beat, every stroke alike); see
-  [Choose a sound](/how-to/choose-a-sound/). The song's file keeps it.
+  a field and press <kbd>Enter</kbd> or leave it; each change is one undo step.
 - **Stylesheet** (folded): paper, margins, staff size, header and footer, and the notation
   switches, with your own default ([The stylesheet](/how-to/stylesheet/)).
 - **Tracks:** the list of tracks. Click a track to show only that track; <kbd>Ctrl</kbd>+click

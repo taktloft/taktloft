@@ -58,9 +58,9 @@ impl std::fmt::Display for Error {
 /// How to perform.
 #[derive(Clone, Copy, Debug)]
 pub struct Options {
-    /// How much the player varies ([`crate::hand`]): 0 is machine-exact, 1 (the default) a
-    /// player who sits a few milliseconds off the beat and varies timing, strength and touch
-    /// from stroke to stroke. The song's humanize amount (#586).
+    /// How much the player varies ([`crate::hand`]): 0 is machine-exact, 1 a player who sits
+    /// a few milliseconds off the beat and varies timing, strength and touch from stroke to
+    /// stroke; 0.5 is the default. The track's humanize amount (#606).
     pub humanize: f64,
     pub seed: u32,
     /// Seconds of silence rendered after the last bar, so notes ring out.
@@ -70,7 +70,7 @@ pub struct Options {
 impl Default for Options {
     fn default() -> Options {
         Options {
-            humanize: 1.0,
+            humanize: 0.5,
             seed: 1,
             tail: 2.0,
         }
@@ -305,13 +305,7 @@ pub fn setup(track: &model::Track) -> Option<Setup> {
 /// and when other tracks are added or removed; and two tracks playing the same part are two
 /// different guitarists on two different guitars. Never 0 (the reference instrument).
 pub fn seed(track: &model::Track) -> u32 {
-    let id = track.id;
-    let mixed = crate::hand::hash(
-        id.origin as u32 ^ (id.origin >> 32) as u32,
-        id.counter,
-        0x7A11,
-    );
-    ((mixed + 1.0) * f64::from(u32::MAX / 2)) as u32 | 1
+    technique::noise::track_seed(track.id.origin, track.id.counter)
 }
 
 /// Is this track a bass? General MIDI programs 33–40, or Guitar Pro calls it one.
