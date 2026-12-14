@@ -45,6 +45,8 @@ impl Mode {
 const CURRENT: &str = "0.9.0";
 const SIZE: u64 = 70_000_000;
 const DOWNLOAD: Duration = Duration::from_secs(2);
+/// How long a download runs before the server "says" how large it is.
+const UNKNOWN_SIZE: Duration = Duration::from_millis(600);
 
 #[derive(PartialEq)]
 enum Phase {
@@ -78,16 +80,21 @@ impl FakeUpdates {
             guard.0 = Phase::Ready;
         }
         let (phase, version, error) = &*guard;
-        let (name, done) = match phase {
-            Phase::Idle => ("idle", 0),
-            Phase::UpToDate => ("upToDate", 0),
-            Phase::Available => ("available", 0),
+        let (name, done, total) = match phase {
+            Phase::Idle => ("idle", 0, 0),
+            Phase::UpToDate => ("upToDate", 0, 0),
+            Phase::Available => ("available", 0, 0),
+            // Like the app: until the first chunk arrives, the size is unknown (0).
+            Phase::Downloading(started) if started.elapsed() < UNKNOWN_SIZE => {
+                ("downloading", 0, 0)
+            }
             Phase::Downloading(started) => (
                 "downloading",
                 (SIZE as f64 * started.elapsed().as_secs_f64() / DOWNLOAD.as_secs_f64()) as u64,
+                SIZE,
             ),
-            Phase::Ready => ("ready", SIZE),
-            Phase::Installing => ("installing", SIZE),
+            Phase::Ready => ("ready", SIZE, SIZE),
+            Phase::Installing => ("installing", SIZE, SIZE),
         };
         json!({
             "phase": name,
@@ -95,7 +102,7 @@ impl FakeUpdates {
             "version": version,
             "prerelease": version.is_some_and(|v| v.contains('-')),
             "done": done,
-            "total": if done > 0 || matches!(phase, Phase::Downloading(_)) { SIZE } else { 0 },
+            "total": total,
             "error": error,
             "unsupported": null,
         })

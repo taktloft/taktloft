@@ -42,8 +42,14 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
 - A manifest made by `scripts/update-manifest.mjs` from installers signed that way is accepted by
   the plugin (check, version comparison, download, signature check), and a download with one
   flipped byte is refused ("The signature verification failed"). **verified**: own measurement,
-  a throwaway program with Tauri's mock app against a local server, 2026-12-14. Not tried: the
-  install itself on Windows and Linux (needs two signed releases).
+  a throwaway program with Tauri's mock app against a local server, 2026-12-14.
+- On Windows the install works with two signed pre-releases: `v0.1.0-pre2` downloaded
+  `v0.1.0-pre3`, ran its setup and pre3 started by itself. **verified**: own run over DevTools,
+  2026-12-14 (#607). Not tried: the install on Linux (AppImage, .deb).
+- Until the first chunk of a download arrives, the app's `total` is 0. A `<progress>` element
+  throws when its `value` or `max` is set to `undefined`, and in Solid that stops the whole UI
+  from reacting; a fake updater for tests has to start with an unknown size too. **verified**:
+  own reproduction, 2026-12-14 (#607)
 - GitHub's `/releases/latest/download/<file>` points at the newest release that is neither a
   draft nor flagged "pre-release", so it can't serve a pre-release channel; the API list
   (`/repos/<owner>/<repo>/releases`) is public and unauthenticated reads are limited to 60 an
@@ -61,10 +67,12 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
 
 ## Open questions
 
-- The real install on each platform: the first two signed pre-releases will show it (#252).
+- The real install on Linux, AppImage and .deb (#602).
 - Whether pkexec's prompt is acceptable for .deb users, or whether to point them to the AppImage.
 
 ## Changelog
 
 - 2026-12-14: created while building in-app updates (#252): the plugin's source, the manifest
   format, signing with the CLI, and a compatibility run against our manifest.
+- 2026-12-14: the first real update on Windows (#607): the install works; added the unknown-size
+  trap. The open question about the real install now means Linux only.

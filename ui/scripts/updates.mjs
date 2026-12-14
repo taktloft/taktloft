@@ -99,7 +99,9 @@ await page.click("#settings");
 await button.click();
 await popover.locator("#update-install").click();
 check("the download shows progress", await waitFor(() => popover.locator("progress").isVisible(), 5000));
-check("with a percentage and sizes", /Downloading Taktloft 1\.0\.0: \d+ % \(\d+ of 70 MB\)/.test(await popover.innerText()), await popover.innerText());
+// The size is unknown until the first chunk (#607): a bar without a value, no percentage.
+check("an unknown size shows no percentage", !(await popover.innerText()).includes("%") && (await popover.locator("progress").getAttribute("value")) === null, await popover.innerText());
+check("then a percentage and sizes", await waitFor(async () => /Downloading Taktloft 1\.0\.0: \d+ % \(\d+ of 70 MB\)/.test(await popover.innerText()), 5000), await popover.innerText());
 await popover.locator("#update-cancel").click();
 check("Cancel stops it and the update stays on offer", await waitFor(async () => (await state()).phase === "available", 5000), await state());
 check("and offers it again", await waitFor(() => popover.locator("#update-install").isVisible(), 5000));
