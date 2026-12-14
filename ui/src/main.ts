@@ -18,6 +18,7 @@ import { initDownloads, offerAtStart } from "./downloads";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore } from "./app/store";
+import { setAppVersion } from "./help";
 import { m, startLanguage } from "./i18n";
 import { drumGridPanel, setDrumGridApi } from "./drumgrid/drumgrid";
 import { ProblemError } from "./bridge/api";
@@ -466,6 +467,7 @@ async function start(): Promise<void> {
   marks.script = performance.now();
   view.resize();
   const config = await transport.config();
+  setAppVersion(config.version);
   marks.config = performance.now();
   const atlasLoaded = transport.atlas().then((buffer) => {
     marks.atlasReceived = performance.now();

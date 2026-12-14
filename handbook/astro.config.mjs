@@ -26,6 +26,19 @@ export default defineConfig({
       logo: { src: "./src/assets/logo.svg" },
       favicon: "/favicon.svg",
       customCss: ["./src/styles/theme.css"],
+      // A link into a version that hasn't the page (the app opens `/v1.2.3/<page>/`, #597; a
+      // page that was renamed since) goes on to the same page of the latest version, which is
+      // the site root. Pages serves the root's 404 page for every missing path; only that page
+      // acts on it (its canonical link ends in /404/), and only for a path in a version folder,
+      // so a page the root lacks too ends on the 404 page, not in a loop.
+      head: [
+        {
+          tag: "script",
+          content:
+            "addEventListener('DOMContentLoaded',()=>{const m=/^\\/v\\d[^/]*\\/(.+)$/.exec(location.pathname);const c=document.querySelector('link[rel=canonical]');" +
+            "if(m&&c&&/\\/404\\/$/.test(c.href))location.replace('/'+m[1]+location.search+location.hash);});",
+        },
+      ],
       // The version dropdown (in the theme select's place) and the version notice (#596).
       components: {
         Banner: "./src/components/Banner.astro",

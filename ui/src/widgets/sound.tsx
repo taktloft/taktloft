@@ -17,6 +17,7 @@ import "./sound.css";
 import { createEffect, createMemo, createSignal, For, on, onCleanup, Show } from "solid-js";
 import type { AppStore } from "../app/store";
 import { DownloadEntries, MissingDownload, offeredInPicker } from "../downloads";
+import { openHandbook } from "../help";
 import { m } from "../i18n";
 import { watchPluginWindows } from "../pluginwindows";
 import { instrumentType } from "../tracks";
@@ -386,6 +387,12 @@ export function SoundSection(props: { app: AppStore }) {
                                 ? m.soundPluginNone()
                                 : m.soundPluginNoMatch()
                               : ""}
+                          <Show when={!ctl.state().scanning && matches().length === 0 && !offeredInPicker(query()) && ctl.state().instruments.length === 0}>
+                            {" "}
+                            <button type="button" class="help-link" onClick={() => openHandbook("how-to/install-free-instruments")}>
+                              {m.soundPluginHelp()}
+                            </button>
+                          </Show>
                         </p>
                         <div class="picker-buttons">
                           <button type="button" disabled={ctl.state().scanning} onClick={() => void ctl.rescan()}>

@@ -105,6 +105,17 @@
   color: var(--muted);
 }
 
+/* A link into the handbook (src/help.ts): text, not a button. */
+.help-link {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .sound-status:empty {
   display: none;
 }

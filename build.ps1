@@ -373,6 +373,7 @@ function Invoke-Target([string]$t) {
             Invoke-BrowserTest 'audioexport.mjs' 8328 $chromium @('--demo')
             Invoke-BrowserTest 'nowebgl.mjs' 8329 $chromium
             Invoke-BrowserTest 'blankscore.mjs' 8330 $chromium
+            Invoke-BrowserTest 'help.mjs' 8331 $chromium @('--demo')
         }
     }
 }

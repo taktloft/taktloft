@@ -37,6 +37,9 @@ export interface Config {
   benchIpc: boolean;
   /** Put the cursor on the first note and report every key and what it did. */
   keyboardTest: boolean;
+  /** The app's version (`1.2.3`), which picks the handbook its help links open (#597); `0.0.0`
+   *  or empty for a build that is no release. */
+  version: string;
 }
 
 /** A write to a lane (`engine::automation::AutomationSet`). A point with an `id` keeps it. */

@@ -294,6 +294,7 @@ run_target() {
         browser_test audioexport.mjs 8328 --demo
         browser_test nowebgl.mjs 8329
         browser_test blankscore.mjs 8330
+        browser_test help.mjs 8331 --demo
         ;;
     all | check | ci) ;;
     *)
