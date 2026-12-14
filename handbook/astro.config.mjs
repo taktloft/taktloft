@@ -60,6 +60,7 @@ export default defineConfig({
         { label: "Reference", translations: { de: "Referenz" }, items: [{ autogenerate: { directory: "reference" } }] },
         { label: "Self-hosting", translations: { de: "Selbst betreiben" }, items: [{ autogenerate: { directory: "self-hosting" } }] },
         { label: "Developers", translations: { de: "Entwicklung" }, items: [{ autogenerate: { directory: "developers" } }] },
+        { label: "About", translations: { de: "Über Taktloft" }, items: [{ autogenerate: { directory: "about" } }] },
         { label: "What's new", translations: { de: "Neuigkeiten" }, items: [{ autogenerate: { directory: "whats-new" } }] },
       ],
     }),
