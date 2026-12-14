@@ -9,6 +9,10 @@
 # installers as workflow artifacts, to try the build without a release. Nothing is signed yet
 # (#251). Pull requests build the programs to try, not installers (ci.yml, #584).
 #
+# The handbook of the release is built from the same tag and attached as handbook-v<version>.zip
+# (scripts/package-handbook.sh, #594): the Pages deployment takes the versions of the handbook
+# from these files (#595, #256). A pre-release (v1.3.0-rc1) gets one too.
+#
 # No `push: tags` trigger: a release made in the web interface also creates its tag, and that
 # would build twice.
 
@@ -139,6 +143,35 @@ jobs:
           # Already compressed.
           compression-level: 0
 
+  # The handbook of this version, packed for the Pages deployment (#594). Its own job, so a
+  # handbook problem never keeps the installers from the release (`attach` waits for it, but
+  # attaches the installers whatever its result).
+  handbook:
+    name: Handbook
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: |
+            handbook/package-lock.json
+      # By hand there is no release: a throwaway version, so the packing is tried and nothing
+      # is attached.
+      - name: Build and pack
+        env:
+          TAG: ${{ github.event.release.tag_name || 'v0.0.0' }}
+          PRERELEASE: ${{ github.event.release.prerelease && 'prerelease' || 'stable' }}
+        run: scripts/package-handbook.sh "$TAG" "$PRERELEASE" handbook-zip
+      - uses: actions/upload-artifact@v7
+        with:
+          name: handbook
+          path: handbook-zip/*.zip
+          # Already compressed.
+          compression-level: 0
+
   # The only job that may write to the repository: it adds the files to the release. The
   # build jobs above run the repository's build scripts and npm packages with a read-only
   # token. `--clobber` replaces a file of the same name, so re-running a failed run is safe.
@@ -146,8 +179,9 @@ jobs:
   # a person publishing it in the web interface does.)
   attach:
     name: Attach to the release
-    needs: installers
-    if: github.event_name == 'release'
+    needs: [installers, handbook]
+    # The handbook job may fail without keeping the installers from the release.
+    if: ${{ !cancelled() && github.event_name == 'release' && needs.installers.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -158,7 +192,7 @@ jobs:
       GH_REPO: ${{ github.repository }}
       TAG: ${{ github.event.release.tag_name }}
     steps:
-      - name: Download the installers of this run
+      - name: Download the installers and the handbook of this run
         run: gh run download "$GITHUB_RUN_ID" --dir installers
       - name: Attach them to the release
         run: |

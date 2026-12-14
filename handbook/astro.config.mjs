@@ -6,10 +6,17 @@
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 import starlightLinksValidator from "starlight-links-validator";
+import baseLinks from "./src/plugins/base-links.mjs";
+
+// Where this build is served (#594, #595): "" for the site root (the latest stable version),
+// "/next" for main, "/v1.2.3" for a release. The deploy workflow and the release workflow set it.
+const base = (process.env.HANDBOOK_BASE ?? "").replace(/\/+$/, "");
 
 export default defineConfig({
+  base: base || undefined,
   // No site URL yet: the handbook is published only once the repository is public.
   integrations: [
+    baseLinks(base),
     starlight({
       title: "Taktloft",
       description: "The Taktloft handbook",
@@ -22,8 +29,10 @@ export default defineConfig({
         root: { label: "English", lang: "en" },
         de: { label: "Deutsch", lang: "de" },
       },
-      // Fails the build on a broken internal link or anchor (check 1 of plan §18.1).
-      plugins: [starlightLinksValidator()],
+      // Fails the build on a broken internal link or anchor (check 1 of plan §18.1). Relative
+      // links are allowed (and then not checked): the two buttons of the home pages are relative
+      // because Starlight doesn't put the base in front of a link in the front matter (#594).
+      plugins: [starlightLinksValidator({ errorOnRelativeLinks: false })],
       sidebar: [
         { label: "Getting started", translations: { de: "Erste Schritte" }, items: [{ autogenerate: { directory: "getting-started" } }] },
         { label: "Coming from Guitar Pro", translations: { de: "Umstieg von Guitar Pro" }, items: [{ autogenerate: { directory: "coming-from-guitar-pro" } }] },
