@@ -50,6 +50,13 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
   throws when its `value` or `max` is set to `undefined`, and in Solid that stops the whole UI
   from reacting; a fake updater for tests has to start with an unknown size too. **verified**:
   own reproduction, 2026-12-14 (#607)
+- The signature check covers the whole installer and runs after the download and again before
+  the install. The app reads no SHA-256 file. The manifest itself is unsigned: a signature only
+  binds its version when signed with `tauri signer sign --app-version <v>`, and the app only
+  insists on that with `plugins.updater.requireSignedVersion` (default off). Our releases up to
+  `v0.1.0-pre3` do neither, so a changed manifest could offer an older signed installer as a
+  newer version. **verified**: crate source `updater.rs` and `config.rs`, CLI 2.12.4 help and
+  the signature of `v0.1.0-pre3`, 2026-12-14
 - GitHub's `/releases/latest/download/<file>` points at the newest release that is neither a
   draft nor flagged "pre-release", so it can't serve a pre-release channel; the API list
   (`/repos/<owner>/<repo>/releases`) is public and unauthenticated reads are limited to 60 an
@@ -76,3 +83,4 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
   format, signing with the CLI, and a compatibility run against our manifest.
 - 2026-12-14: the first real update on Windows (#607): the install works; added the unknown-size
   trap. The open question about the real install now means Linux only.
+- 2026-12-14: added what the signature does and doesn't cover (signed version).
