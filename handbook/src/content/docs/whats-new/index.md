@@ -8,6 +8,8 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Fixed: **Update and restart** no longer freezes the app when the download starts. Versions `0.1.0-pre1` to `0.1.0-pre3` still do, so install the next release once from its installer.
+
 - **Taktloft updates itself.** It looks for a new version when it starts and every few hours; an
   **Update available** button in the title bar then downloads, installs and restarts into it,
   after asking about unsaved changes. Nothing to download or open by hand. **Settings → Updates**

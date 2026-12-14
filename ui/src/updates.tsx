@@ -187,7 +187,11 @@ export function UpdatePanel(): JSX.Element {
           <Show when={state().phase === "installing"}>{m.updateInstalling({ version: versionText(state()) })}</Show>
         </p>
         <Show when={state().phase === "downloading"}>
-          <progress max={state().total > 0 ? 100 : undefined} value={state().total > 0 ? percent() : undefined} aria-label={m.updateProgressLabel()} />
+          {/* Two bars: one without `value` is indeterminate, and setting `value` or `max` to
+              `undefined` throws, which stops the whole UI from reacting (#607). */}
+          <Show when={state().total > 0} fallback={<progress aria-label={m.updateProgressLabel()} />}>
+            <progress max={100} value={percent()} aria-label={m.updateProgressLabel()} />
+          </Show>
         </Show>
         <div class="update-row">
           <Show when={state().phase === "available"}>
