@@ -139,4 +139,20 @@ HANDBOOK_BASE=/next ./build.sh handbook
 `scripts/package-handbook.sh <tag> <prerelease|stable>` builds the handbook of a release for its
 folder (and, for a stable release, once more for the root) and packs both with a `manifest.json`
 into `handbook-v<version>.zip`. The release workflow attaches that file to every release, a
-pre-release (`v1.3.0-rc1`) included (#594); the deployment to GitHub Pages is #595.
+pre-release (`v1.3.0-rc1`) included (#594).
+
+The workflow `.github/workflows/handbook.yml` publishes the site on GitHub Pages at
+https://docs.taktloft.com (#595). `scripts/assemble-handbook-site.mjs` puts it together from
+`/next/` (built from `main`) and the zip of every release (`node --test scripts/*.test.mjs`
+tries its rules):
+
+- `/` is the latest stable version, a redirect to `/next/` before the first stable release;
+- `/vX.Y.Z/` is every stable version, kept for good;
+- `/vX.Y.Z-rcN/` is the newest pre-release, while it is newer than the latest stable version;
+  any other pre-release redirects to its final version (or the newest pre-release);
+- `/versions.json` is what the version dropdown reads (#596): `latest` and `prerelease`
+  (`{version, path}` or `null`), `next` (`{path}`) and `stable`, one entry per minor series
+  (the newest patch version, `{version, series, path}`), newest first.
+
+The site is rebuilt on a change to `handbook/` on `main`, when a Release run finishes, and by
+hand (Actions → Handbook → Run workflow).

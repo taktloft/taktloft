@@ -136,7 +136,8 @@ jobs:
             ui/package-lock.json
             handbook/package-lock.json
       # The handbook (plan §18.1): it builds with every internal link and anchor valid
-      # (check 1), and its artifact is the readable handbook while nothing is published.
+      # (check 1); its artifact is the handbook of this run to read. handbook.yml publishes the
+      # handbook on GitHub Pages (#595).
       - name: Handbook
         run: ./build.sh --ci handbook
       - uses: actions/upload-artifact@v7

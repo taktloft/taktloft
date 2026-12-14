@@ -14,7 +14,9 @@ const base = (process.env.HANDBOOK_BASE ?? "").replace(/\/+$/, "");
 
 export default defineConfig({
   base: base || undefined,
-  // No site URL yet: the handbook is published only once the repository is public.
+  // Where the handbook is published (GitHub Pages with a custom domain, #595); canonical links
+  // and the sitemap use it.
+  site: "https://docs.taktloft.com",
   integrations: [
     baseLinks(base),
     starlight({
