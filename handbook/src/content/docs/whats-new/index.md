@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Help links in the app:** the list of instruments says **How to install free instruments**
+  when Taktloft finds no plugin, and the link opens that handbook page in your web browser: the
+  page of the version of Taktloft you run, or of the next version in a development build
+  ([Where to find help](/getting-started/install/#where-to-find-help)).
+
 - **Sound** (Track tab): what there is to know about the chosen option now stands directly under
   that option, not below the last one: the SoundFont's variation or drum kit list under
   **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button

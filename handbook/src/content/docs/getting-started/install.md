@@ -96,6 +96,19 @@ large songs is slower. You can start it that way yourself:
 Taktloft still works and the score area says that it can't draw the score; updating the
 graphics driver usually helps.
 
+## Where to find help
+
+This handbook is at [docs.taktloft.com](https://docs.taktloft.com), with a copy for every
+version of Taktloft: the version menu at the top of a page switches between the latest
+version, the release candidate that is about to become the next one (while there is one), the
+next version that isn't released yet, and the older ones. The pages of a version describe what
+that version does and nothing newer.
+
+A help link in Taktloft, such as **How to install free instruments** in the list of
+instruments when none is found, opens the page of the version you run, in your web browser. A
+development build that isn't a release opens the pages of the next version. If the version you
+run has no such page, you land on the page of the same name in the latest version.
+
 ## Check the sounds
 
 Start Taktloft with `--check-sounds` to see which SoundFont and which drum kit it uses and

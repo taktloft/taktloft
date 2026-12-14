@@ -60,6 +60,8 @@ export class HttpTransport implements Transport {
       benchKeys: Number(params.get("bench") ?? 0),
       benchIpc: params.has("ipc"),
       keyboardTest: params.has("keyboard"),
+      // The development server is no release; `?version=1.2.3` tries the links of a release.
+      version: params.get("version") ?? "",
     };
   }
   atlas() {

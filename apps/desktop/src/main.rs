@@ -57,6 +57,7 @@ use tauri_plugin_dialog::DialogExt as _;
 use workspace::app::{App, Failure, Host, NATIVE_EXTENSION, Reply, Request, SaveAsk};
 use workspace::{RecentFiles, SessionDir};
 
+mod browser;
 mod instruments;
 mod software_rendering;
 
@@ -98,6 +99,9 @@ struct Config {
     bench_keys: u32,
     bench_ipc: bool,
     keyboard_test: bool,
+    /// The app's version; the UI's help links open the handbook of it (#597). `0.0.0` in a
+    /// build that is no release.
+    version: String,
 }
 
 /// What the commands need of the app: the save dialog, and the report.
@@ -175,11 +179,12 @@ fn dispatch(invoke: Invoke<Wry>, command: &'static workspace::app::Command) {
 }
 
 #[tauri::command]
-fn config(state: State<'_, AppState>) -> Config {
+fn config(app: AppHandle, state: State<'_, AppState>) -> Config {
     Config {
         bench_keys: state.options.bench_keys,
         bench_ipc: state.options.bench_ipc,
         keyboard_test: state.options.keyboard_test,
+        version: app.package_info().version.to_string(),
     }
 }
 
@@ -220,14 +225,26 @@ fn read_clipboard() -> Option<String> {
 }
 
 /// Decides what `window.open` in the UI does: a panel in its own window (the UI's
-/// `popout.html`, which dockview fills with the panel) is allowed; anything else is not, so a
-/// link can't open a window inside the app.
+/// `popout.html`, which dockview fills with the panel) is allowed; a page of the handbook
+/// (#597) opens in the system browser; anything else is refused, so a link can't open a window
+/// inside the app.
 fn popout_window(
     app: &AppHandle,
     url: tauri::Url,
     features: NewWindowFeatures,
 ) -> NewWindowResponse<Wry> {
     let state = app.state::<AppState>();
+    if browser::is_handbook(&url) {
+        match browser::open(url.as_str()) {
+            Ok(()) => state
+                .app
+                .print(&format!("handbook: opened {url} in the browser")),
+            Err(error) => state
+                .app
+                .print(&format!("handbook: couldn't open {url}: {error}")),
+        }
+        return NewWindowResponse::Deny;
+    }
     let same_origin = app
         .get_webview_window("main")
         .and_then(|main| main.url().ok())
