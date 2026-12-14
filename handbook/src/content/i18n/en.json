@@ -1,0 +1,11 @@
+{
+  "version.label": "Version",
+  "version.latest": "Latest stable (v{version})",
+  "version.prerelease": "Release candidate (v{version})",
+  "version.next": "Next (unreleased)",
+  "version.old": "v{version}",
+  "version.banner.old": "This is the handbook of Taktloft v{version}, an older version.",
+  "version.banner.prerelease": "This is the handbook of the release candidate v{version}. It isn't final.",
+  "version.banner.next": "This is the handbook of the next version, which isn't released yet. It describes changes that are in no release so far.",
+  "version.banner.link": "Go to the latest version (v{version})"
+}

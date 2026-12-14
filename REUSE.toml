@@ -17,6 +17,8 @@ version = 1
 path = [
   ".gitignore",
   "handbook/.gitignore",
+  # The texts of the handbook's version dropdown and banner (#596).
+  "handbook/src/content/i18n/*.json",
   ".claude/**",
   "Cargo.lock",
   "**/package.json",

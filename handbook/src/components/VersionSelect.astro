@@ -1,0 +1,90 @@
+---
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The version dropdown of the header (#596). It starts out hidden: the page doesn't know which
+// versions exist (each version is a frozen build), so the script reads /versions.json and fills
+// the list. Two versions or more, else it stays hidden. Switching goes to the same page of the
+// other version, or to its home page if the page isn't there.
+const t = Astro.locals.t;
+const labels = {
+  latest: t("version.latest"),
+  prerelease: t("version.prerelease"),
+  next: t("version.next"),
+  old: t("version.old"),
+};
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+---
+
+<handbook-version-select hidden data-base={base} data-labels={JSON.stringify(labels)}>
+  <label>
+    <span class="sr-only">{t("version.label")}</span>
+    <select autocomplete="off"></select>
+  </label>
+</handbook-version-select>
+
+<script>
+  import { candidates, currentVersion, entries, fill, firstThatExists, loadVersions, selected } from "../lib/versions.mjs";
+
+  class HandbookVersionSelect extends HTMLElement {
+    connectedCallback() {
+      const base = this.dataset.base ?? "";
+      const labels = JSON.parse(this.dataset.labels ?? "{}");
+      const select = this.querySelector("select");
+      if (!select) return;
+      loadVersions().then((versions) => {
+        const current = currentVersion(base, versions);
+        const list = entries(versions, current, base);
+        if (!list.length) return;
+        for (const entry of list) {
+          select.add(new Option(fill(labels[entry.id] ?? "", entry.version), entry.path));
+        }
+        const here = selected(list, current);
+        const show = () => {
+          select.selectedIndex = Math.max(0, list.indexOf(here));
+        };
+        show();
+        // Back from another version restores the earlier choice: show the real one again.
+        addEventListener("pageshow", show);
+        select.addEventListener("change", async () => {
+          const target = list[select.selectedIndex];
+          const path = await firstThatExists(candidates(location.pathname, base, target.path, location.hash));
+          location.assign(path);
+        });
+        this.hidden = false;
+      });
+    }
+  }
+  customElements.define("handbook-version-select", HandbookVersionSelect);
+</script>
+
+<style>
+  @layer starlight.components {
+    handbook-version-select {
+      display: block;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      color: var(--sl-color-gray-2);
+    }
+    label:hover {
+      color: var(--sl-color-white);
+    }
+    select {
+      border: 0;
+      padding-block: 0.625rem;
+      padding-inline: 0.25rem;
+      background-color: transparent;
+      text-overflow: ellipsis;
+      color: inherit;
+      cursor: pointer;
+      max-width: 14rem;
+      font-size: var(--sl-text-sm);
+    }
+    option {
+      background-color: var(--sl-color-bg-nav);
+      color: var(--sl-color-gray-1);
+    }
+  }
+</style>

@@ -156,3 +156,23 @@ tries its rules):
 
 The site is rebuilt on a change to `handbook/` on `main`, when a Release run finishes, and by
 hand (Actions → Handbook → Run workflow).
+
+### Version dropdown and notices
+
+Every version is a frozen build, so it can't know which versions came after it: the dropdown
+(`src/components/VersionSelect.astro`, in the place of the theme select) and the notice at the
+top of the page (`src/components/Banner.astro`) read `/versions.json` of the site when the page
+loads (the rules are in `src/lib/versions.mjs`, tried by `scripts/handbook-versions.test.mjs`).
+The dropdown lists the latest stable version, the release candidate while it is ahead, `next`
+and the older minor series; it stays hidden with fewer than two entries (before the first
+stable release) and on a local build, which has no `versions.json`. Switching goes to the same
+page of the other version, else to the home page of the language, else of the version. The
+notice appears on every version but the latest: "older version" with a link to the latest,
+"release candidate" and "next, not released yet". Their texts are in `src/content/i18n/`, English
+and German.
+
+Search is the version's own (Pagefind indexes each build), and the language switch stays in
+the version because the language folders (`/de/`) are inside each version. What a search engine
+sees is decided when the site is assembled, not in the build: `scripts/assemble-handbook-site.mjs`
+points the canonical link of every page of an older version and of the release candidate to the
+same page of the latest version and marks them `noindex`.

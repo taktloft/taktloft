@@ -1,0 +1,77 @@
+---
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Starlight's banner, plus the notice of the version being read (#596): on an older version it
+// says the latest one is another; on `next` and on a release candidate it says the pages
+// describe something that isn't released. Hidden until the script has read /versions.json, and
+// never on the latest stable version.
+import Default from "@astrojs/starlight/components/Banner.astro";
+
+const t = Astro.locals.t;
+const labels = {
+  old: t("version.banner.old"),
+  prerelease: t("version.banner.prerelease"),
+  next: t("version.banner.next"),
+  link: t("version.banner.link"),
+};
+const base = import.meta.env.BASE_URL.replace(/\/+$/, "");
+---
+
+<Default {...Astro.props}><slot /></Default>
+<handbook-version-banner hidden data-base={base} data-labels={JSON.stringify(labels)}>
+  <div class="version-banner" role="note" data-pagefind-ignore>
+    <span></span>
+    <a href="/"></a>
+  </div>
+</handbook-version-banner>
+
+<script>
+  import { banner, candidates, currentVersion, fill, firstThatExists, loadVersions } from "../lib/versions.mjs";
+
+  class HandbookVersionBanner extends HTMLElement {
+    connectedCallback() {
+      const base = this.dataset.base ?? "";
+      const labels = JSON.parse(this.dataset.labels ?? "{}");
+      const text = this.querySelector("span");
+      const link = this.querySelector("a");
+      if (!text || !link) return;
+      loadVersions().then(async (versions) => {
+        const notice = banner(versions, currentVersion(base, versions));
+        if (!notice) return;
+        text.textContent = fill(labels[notice.kind], notice.version);
+        if (notice.latest) {
+          link.textContent = fill(labels.link, notice.latest);
+          link.href = await firstThatExists(candidates(location.pathname, base, versions.latest.path, location.hash));
+        } else {
+          link.remove();
+        }
+        this.hidden = false;
+      });
+    }
+  }
+  customElements.define("handbook-version-banner", HandbookVersionBanner);
+</script>
+
+<style>
+  @layer starlight.core {
+    handbook-version-banner {
+      display: block;
+    }
+    .version-banner {
+      padding: var(--sl-nav-pad-y) var(--sl-nav-pad-x);
+      background-color: var(--sl-color-banner-bg, var(--sl-color-bg-accent));
+      color: var(--sl-color-banner-text, var(--sl-color-text-invert));
+      line-height: var(--sl-line-height-headings);
+      text-align: center;
+      text-wrap: balance;
+      box-shadow: var(--sl-shadow-sm);
+    }
+    .version-banner a {
+      color: inherit;
+      font-weight: 600;
+      margin-inline-start: 0.5em;
+      white-space: nowrap;
+    }
+  }
+</style>
