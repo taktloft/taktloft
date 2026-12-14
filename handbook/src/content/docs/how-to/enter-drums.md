@@ -121,8 +121,8 @@ choose *Drums* ([Add a track](/how-to/add-a-track/)).
   hit, as one change. The score changes at once, and each hit set or cleared is one undo step.
 - **Shift+click on the focused tile** (or <kbd>Shift</kbd>+<kbd>Enter</kbd>) sets a loud hit
   (f) with an accent; an accent shows as a small mark.
-- The **mouse wheel** scrolls as in the score: sideways through the song, with
-  <kbd>Shift</kbd> up and down through the lanes.
+- The **mouse wheel** scrolls as in the score: over the bars sideways through the song, over the
+  lane names up and down through the lanes. <kbd>Shift</kbd> inverts it.
 - <kbd>Alt</kbd>+**wheel** over a set tile, or <kbd>Page up</kbd> and <kbd>Page down</kbd> on a
   focused one, change its velocity from ppp to fff; the strength of the colour shows it.
 - The arrow keys move between the tiles, also across bar lines, <kbd>Enter</kbd> presses one,

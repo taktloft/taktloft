@@ -6,6 +6,7 @@
 //
 //   node scripts/drumgrid-selection.mjs [URL]
 
+import { wheelMoves } from "./browser.mjs";
 import { startDrumGrid } from "./drumgrid-common.mjs";
 
 const { page, check, drum, scroller, kitSize, finish } = await startDrumGrid();
@@ -25,6 +26,20 @@ await page.evaluate(() => {
 await page.waitForTimeout(150);
 const down = await scroller.evaluate((e) => [e.scrollLeft, e.scrollTop, e.scrollHeight - e.clientHeight]);
 check("Shift+wheel scrolls up and down", down[0] === sideways[0] && (down[1] > 0 || down[2] <= 0), down);
+// The same rule as in the score and the other panels (#604): over the lane names up and down,
+// over the bars sideways, and Shift inverts it.
+const wheelGrid = async (selector, shiftKey) => {
+  await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
+  return wheelMoves(page, selector, ".drumgrid-scroll", { deltaY: 60, shiftKey });
+};
+let moved = await wheelGrid(".drumgrid-cell", false);
+check("the wheel over the bars scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
+moved = await wheelGrid(".drumgrid-lane-name", false);
+check("the wheel over the lane names scrolls up and down (when there is room)", moved[0] === 0 && (moved[1] > 0 || down[2] <= 0), moved);
+moved = await wheelGrid(".drumgrid-cell", true);
+check("Shift+wheel over the bars scrolls up and down (when there is room)", moved[0] === 0 && (moved[1] > 0 || down[2] <= 0), moved);
+moved = await wheelGrid(".drumgrid-lane-name", true);
+check("Shift+wheel over the lane names scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
 // ---- Selection, copy and paste ----
 const hitsOf = () => page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;

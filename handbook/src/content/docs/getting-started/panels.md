@@ -42,7 +42,7 @@ song](#your-own-default-and-a-layout-for-each-song).
 
 The **Track overview** lists every track in a row, with a
 grid of the song's bars: a bar is a tile in the track's colour where the track plays, and a
-plain grey tile where it rests. Every bar has the same size, whatever the song's length or the panel's width: a long song scrolls sideways. The sections
+plain grey tile where it rests. Every bar has the same size, whatever the song's length or the panel's width: a long song scrolls sideways: with the mouse wheel over the bars, while the wheel over the track names scrolls up and down (<kbd>Shift</kbd> inverts it). The sections
 (Intro, Verse, …) are named above it, with the bar numbers. The cursor is an outline around
 one tile: its track's bar. While the song plays an amber line marks the bar that sounds.
 

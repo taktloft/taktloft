@@ -13,7 +13,7 @@ import { EDIT_AFTER, EDIT_KEEP_FRET, EditCode, encodeSelection, type PasteOption
 import { popoutCaptureHandlers, popoutKeyHandlers } from "./popoutkeys";
 import type { CopyResult, Transport } from "./bridge/transport";
 import { DIGIT_WINDOW_MS, type Pos, type ScoreView, type SelectedNote } from "./view";
-import { wheelDeltaY } from "./wheel";
+import { wheelDeltaY, wheelFromNames, wheelPixels, wheelScroll } from "./wheel";
 
 export interface EditorHooks {
   /** Space: plays from the cursor, or pauses (the cursor stays where the music was). */
@@ -751,17 +751,19 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     "wheel",
     (event) => {
       event.preventDefault();
-      const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? canvas.clientWidth : 1;
       if (event.ctrlKey) {
+        const pixels = wheelPixels(event, canvas.clientWidth);
         const rect = canvas.getBoundingClientRect();
         view.setZoom(view.zoom * Math.exp(-event.deltaY * pixels * 0.002), event.clientX - rect.left);
-      } else if (event.shiftKey || view.isPage) {
-        view.scrollBy(0, (wheelDeltaY(event) * pixels) / view.scale);
-        view.userScrolled();
-      } else {
-        view.scrollBy(((event.deltaX + event.deltaY) * pixels) / view.scale, 0);
-        view.userScrolled();
+        return;
       }
+      // Over the score the wheel scrolls sideways, over the track names up and down; Shift
+      // inverts it. The page view only scrolls up and down (#604).
+      const { dx, dy } = view.isPage
+        ? { dx: 0, dy: wheelDeltaY(event) * wheelPixels(event, canvas.clientWidth) }
+        : wheelScroll(event, wheelFromNames.has(event), canvas.clientWidth);
+      view.scrollBy(dx / view.scale, dy / view.scale);
+      view.userScrolled();
     },
     { passive: false },
   );

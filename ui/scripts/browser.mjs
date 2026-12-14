@@ -78,3 +78,18 @@ export async function needPlayer(url, browser, failures = 0) {
   await browser.close();
   process.exit(failures ? 1 : 0);
 }
+
+/** Dispatches a wheel event on the first element matching `selector` and returns how much
+ * `scroller` (a selector) moved: [sideways, down] in CSS pixels (#604). `init` is the event's
+ * deltaX, deltaY and shiftKey. */
+export async function wheelMoves(page, selector, scroller, init) {
+  return await page.evaluate(
+    ([selector, scroller, init]) => {
+      const box = document.querySelector(scroller);
+      const [left, top] = [box.scrollLeft, box.scrollTop];
+      document.querySelector(selector).dispatchEvent(new WheelEvent("wheel", { bubbles: true, cancelable: true, ...init }));
+      return [box.scrollLeft - left, box.scrollTop - top];
+    },
+    [selector, scroller, init],
+  );
+}

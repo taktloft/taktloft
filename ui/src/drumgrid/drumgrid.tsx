@@ -16,7 +16,8 @@
 // step where one of its sounds has a hit. Groups stand in the order of their first saved lane,
 // else in the order of a drum set; they move by dragging the header (or Alt+Up/Down on it),
 // lanes only within their group. Which groups are collapsed is saved with the lanes.
-// The wheel scrolls as in the score: sideways, with Shift up and down; Alt+wheel: velocity.
+// The wheel scrolls as in the score: over the bars sideways, over the lane names up and down,
+// Shift inverts it (#604); Alt+wheel: velocity.
 //
 // Triplet beats (issue #338, point 8; the mock-ups' "triplet" pages): a beat (a quarter note)
 // is divided in 3 or 6 cells instead of the straight ones, keeping its width, so beats stay

@@ -10,7 +10,7 @@
 //
 //   node scripts/overview.mjs [URL]
 
-import { launchBrowser } from "./browser.mjs";
+import { launchBrowser, wheelMoves } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
 const browser = await launchBrowser({
@@ -304,6 +304,30 @@ await page.evaluate(() => window.taktloft.view.selectBars(4, 6));
 await settle();
 sel = await page.evaluate(() => window.taktloft.editorApi.selectedTrackBars());
 check("Select bars in the score: the overview shows it on every track", JSON.stringify(sel) === '{"bars":[4,6],"tracks":[0,3]}', sel);
+
+// The wheel (#604): over the bars sideways, over the track heads up and down; Shift inverts it.
+await page.evaluate(() => {
+  const e = document.querySelector(".overview");
+  e.style.maxHeight = "90px"; // short and narrow enough to scroll in both directions
+  e.style.maxWidth = "400px";
+  e.scrollLeft = 0;
+  e.scrollTop = 0;
+});
+const wheelAt = async (selector, shiftKey) => {
+  await page.evaluate(() => Object.assign(document.querySelector(".overview"), { scrollLeft: 0, scrollTop: 0 }));
+  return wheelMoves(page, selector, ".overview", { deltaY: 40, shiftKey });
+};
+const overBars = ".ov-track .ov-cell";
+const overHeads = ".ov-track .ov-head";
+let moved = await wheelAt(overBars, false);
+check("overview: the wheel over the bars scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
+moved = await wheelAt(overHeads, false);
+check("overview: the wheel over the track heads scrolls up and down", moved[1] > 0 && moved[0] === 0, moved);
+moved = await wheelAt(overBars, true);
+check("overview: Shift+wheel over the bars scrolls up and down", moved[1] > 0 && moved[0] === 0, moved);
+moved = await wheelAt(overHeads, true);
+check("overview: Shift+wheel over the heads scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
+await page.evaluate(() => { document.querySelector(".overview").style.removeProperty("max-height"); document.querySelector(".overview").style.removeProperty("max-width"); });
 check("no page errors", errors.length === 0, errors);
 
 await browser.close();

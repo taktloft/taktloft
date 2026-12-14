@@ -13,8 +13,11 @@ stays in view when you switch.
 
 ## Scrolling
 
-Scroll with the mouse wheel: sideways in the horizontal view, up and down in the page view
-(<kbd>Shift</kbd>+wheel scrolls up and down in the horizontal view, <kbd>Ctrl</kbd>+wheel zooms).
+Scroll with the mouse wheel: over the score sideways in the horizontal view, up and down in the
+page view; over the [track names](#track-names) always up and down. <kbd>Shift</kbd> inverts it
+in the horizontal view (<kbd>Shift</kbd>+wheel over the score scrolls up and down, over the names
+sideways). <kbd>Ctrl</kbd>+wheel zooms. The track overview, the drum grid and the automation
+panel scroll by the same rule: over their names up and down, over their bars sideways.
 Scrollbars at the right and bottom edge of the score show where you are in the song; they
 appear only when the song doesn't fit the window. Drag a bar's handle, or click beside it to
 move by almost a screen. A scrollbar you have tabbed to also takes the arrow keys,
@@ -31,7 +34,8 @@ A thin line in the same colour runs across the score where a track begins, so th
 and tab staves of one track are easy to tell from the next.
 
 - The column doesn't scroll sideways: the names stay when you scroll right. The mouse wheel
-  over the column scrolls the score, as it does over the score itself.
+  over the column scrolls the score up and down, also in the horizontal view, where the wheel
+  over the score scrolls sideways (<kbd>Shift</kbd>+wheel over the column scrolls sideways).
 - When you scroll down and a track's top leaves the window, its name stays at the top of the
   part of the track still in view, until the next track pushes it away.
 - In the page view every line has its own names.

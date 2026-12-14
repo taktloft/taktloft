@@ -20,6 +20,7 @@ import { dbText, panText } from "../tracks";
 import type { AutomationPointSet, Overview } from "../bridge/transport";
 import { curvePath, type Grid, GRIDS, type Knot, SHAPES, snap, Timeline, toPlace, valueAt } from "../widgets/curve";
 import type { AutomationData, LaneTarget, Rat, Shape } from "../bridge/automation";
+import { wheelScrollPanel } from "../wheel";
 
 const ROW_H = 76;
 const PAD = 9;
@@ -596,10 +597,13 @@ function AutomationPanel(props: PanelProps) {
     scroller.scrollLeft = bars * next - x;
   }
 
+  /** Ctrl+wheel zooms; otherwise over the bars sideways, over the lane names up and down, and
+   * Shift inverts it (#604). */
   function wheel(event: WheelEvent): void {
-    if (!event.ctrlKey) return;
+    if (!scroller) return;
+    if (!event.ctrlKey) return wheelScrollPanel(event, scroller, ".au-head");
     event.preventDefault();
-    const box = scroller!.getBoundingClientRect();
+    const box = scroller.getBoundingClientRect();
     zoom(event.deltaY < 0 ? 1.15 : 1 / 1.15, event.clientX - box.left - HEAD);
   }
 

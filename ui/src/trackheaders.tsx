@@ -28,6 +28,7 @@ import type { TrackInfo } from "./bridge/protocol";
 import { onSetting, settingValue } from "./app/settings";
 import { instrumentText, instrumentType } from "./tracks";
 import { trackBands } from "./view/bands";
+import { wheelFromNames } from "./wheel";
 import { TrackMix } from "./widgets/trackmix";
 import type { ScoreView } from "./view";
 
@@ -118,10 +119,13 @@ function TrackHeaders(props: { view: ScoreView; app: AppStore; options: TrackHea
   update();
   const track = (index: number): TrackInfo | undefined => tracks()[index];
   const name = (index: number) => track(index)?.name || m.trackUnnamed({ number: index + 1 });
-  /** The wheel over the column scrolls (or zooms) the score as over the score itself. */
+  /** The wheel over the column goes to the score, marked as coming from the names: they scroll
+   * up and down where the score scrolls sideways, and Shift inverts it (#604). */
   const wheel = (event: WheelEvent) => {
     event.preventDefault();
-    view.canvas.dispatchEvent(new WheelEvent("wheel", event));
+    const forwarded = new WheelEvent("wheel", event);
+    wheelFromNames.add(forwarded);
+    view.canvas.dispatchEvent(forwarded);
   };
   return (
     <>

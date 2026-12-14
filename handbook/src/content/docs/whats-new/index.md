@@ -19,6 +19,12 @@ description: Changes in each version of Taktloft.
   page of the version of Taktloft you run, or of the next version in a development build
   ([Where to find help](/getting-started/install/#where-to-find-help)).
 
+- The mouse wheel scrolls the same way everywhere: over the bars sideways, over the names up and
+  down, and <kbd>Shift</kbd> inverts it. That holds for the score (over the track names beside it
+  the wheel now scrolls up and down in the horizontal view too), the track overview, the drum grid
+  and the automation panel, which scrolled the other way round
+  ([Views](/getting-started/views/#scrolling)).
+
 - **Sound** (Track tab): what there is to know about the chosen option now stands directly under
   that option, not below the last one: the SoundFont's variation or drum kit list under
   **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button
