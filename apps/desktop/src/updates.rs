@@ -12,7 +12,8 @@
 //!   workflow) names the installer per platform with its signature; Tauri's updater plugin
 //!   (`tauri-plugin-updater`, Rust API only) picks the entry of the running bundle (NSIS on
 //!   Windows, AppImage or .deb on Linux), downloads it and refuses it unless the signature
-//!   matches. An installer that isn't signed with our key is never run.
+//!   matches, and names the version the manifest offers (`requireSignedVersion`, #612: the
+//!   manifest itself isn't signed). An installer that isn't signed with our key is never run.
 //! - **The steps** are the UI's: `update_check`, `update_download` (in the background, the UI
 //!   polls `update_state`), `update_cancel`, and `update_install` once the UI has asked about
 //!   unsaved changes. Installing closes the songs the way closing the window does (the
@@ -374,6 +375,15 @@ mod tests {
         assert!(!is_release(&semver::Version::new(0, 0, 0)));
         assert!(is_release(&semver::Version::new(0, 1, 0)));
         assert!(is_release(&semver::Version::parse("0.1.0-pre2").unwrap()));
+    }
+
+    /// The manifest isn't signed: without this, an old signed installer could be offered as a
+    /// newer version (#612). The Release workflow signs with `--app-version` to match.
+    #[test]
+    fn a_signature_has_to_name_the_offered_version() {
+        let config: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(config["plugins"]["updater"]["requireSignedVersion"], true);
     }
 
     #[test]

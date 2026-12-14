@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- Fixed on Windows: updates no longer leave their downloaded installer in the temp folder.
+
+- Taktloft now also refuses an update that is not signed for the version it is offered as, so an
+  older installer can't pass for a newer one.
+
 - Fixed: **Update and restart** no longer freezes the app when the download starts. Versions `0.1.0-pre1` to `0.1.0-pre3` still do, so install the next release once from its installer.
 
 - **Taktloft updates itself.** It looks for a new version when it starts and every few hours; an

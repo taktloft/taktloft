@@ -5,8 +5,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
 
 # ADR 0011: In-app updates (#252)
 
-- **Status:** built, 2026-12-14. The real install is not tried yet: it needs two releases
-  signed with the update key (the owner makes it once, `scripts/setup-updater-key.sh`).
+- **Status:** built, 2026-12-14. Tried on Windows with two signed pre-releases (#607); not yet on
+  Linux (#602).
 - **Code:** `apps/desktop/src/updates.rs`, `apps/desktop/src/releases.rs`,
   `ui/src/updates.tsx`, `scripts/update-manifest.mjs`, the `updates` job of
   `.github/workflows/release.yml`
@@ -55,6 +55,13 @@ app, and an option to follow pre-releases.
 6. **Only an installed release updates.** Not a build from source or from CI (version
    `0.0.0`), not a program that isn't one of our bundles (no bundle type), not a build without
    the public key. Elsewhere (a browser) nothing shows.
+7. **A signature names its version** (#612). The manifest isn't signed, so the Release workflow
+   signs each installer for its tag's version (`signer sign --app-version`, checked by
+   `update-manifest.mjs`) and the app insists on it (`requireSignedVersion`): an old signed
+   installer can't be offered as a newer version. Releases up to `v0.1.0-pre3` have no version
+   in their signatures; no app that requires one is offered them.
+8. **The downloaded installer is removed** (#610). The plugin leaves it in the temp folder on
+   Windows; the next start deletes it (`leftovers.rs`).
 
 ## Consequences and open points
 
@@ -68,5 +75,5 @@ app, and an option to follow pre-releases.
   replaces itself where it lies and needs write access to its folder.
 - Windows code signing (#251) is independent: the updater also works unsigned, but SmartScreen
   may still warn when it starts the new installer.
-- Not tried yet: the install itself on Windows, the AppImage and the `.deb`, and an update
-  with unsaved songs on real systems. The first two signed pre-releases show it (#252).
+- Not tried yet: the install of the AppImage and the `.deb`, and an update with unsaved songs on
+  real systems (#602).

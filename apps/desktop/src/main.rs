@@ -36,7 +36,8 @@
 //! `--plugin-dir` names the folder where free instruments are downloaded (default: the user's
 //! standard plugin folder, #510); `--fetch-instrument` and the others download, remove or
 //! decline one without opening a window (`instruments.rs`, #383). The app updates itself from
-//! GitHub's releases (`updates.rs`, `releases.rs`, #252).
+//! GitHub's releases (`updates.rs`, `releases.rs`, #252), and removes what an update left in the
+//! temp folder (`leftovers.rs`).
 
 // No console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -60,6 +61,7 @@ use workspace::{RecentFiles, SessionDir};
 
 mod browser;
 mod instruments;
+mod leftovers;
 mod releases;
 mod software_rendering;
 mod updates;
@@ -513,6 +515,7 @@ fn main() -> ExitCode {
         .setup(move |app| {
             let _ = handle.set(app.handle().clone());
             app.manage(updates::Updates::new(app.handle()));
+            leftovers::start(app.package_info().name.clone());
             // The main window is made here, not from the config, to attach the handler that
             // opens panels in windows of their own (`window.open` in the UI).
             let config = app

@@ -46,6 +46,9 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
 - On Windows the install works with two signed pre-releases: `v0.1.0-pre2` downloaded
   `v0.1.0-pre3`, ran its setup and pre3 started by itself. **verified**: own run over DevTools,
   2026-12-14 (#607). Not tried: the install on Linux (AppImage, .deb).
+- On Windows the plugin writes the installer to `%TEMP%\<name>-<version>-updater-<random>\` and
+  never removes it (about 55 MB per update); Taktloft's next start does (#610). **verified**:
+  crate source and own run, 2026-12-14
 - Until the first chunk of a download arrives, the app's `total` is 0. A `<progress>` element
   throws when its `value` or `max` is set to `undefined`, and in Solid that stops the whole UI
   from reacting; a fake updater for tests has to start with an unknown size too. **verified**:
@@ -53,9 +56,8 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
 - The signature check covers the whole installer and runs after the download and again before
   the install. The app reads no SHA-256 file. The manifest itself is unsigned: a signature only
   binds its version when signed with `tauri signer sign --app-version <v>`, and the app only
-  insists on that with `plugins.updater.requireSignedVersion` (default off). Our releases up to
-  `v0.1.0-pre3` do neither, so a changed manifest could offer an older signed installer as a
-  newer version. **verified**: crate source `updater.rs` and `config.rs`, CLI 2.12.4 help and
+  insists on that with `plugins.updater.requireSignedVersion` (default off). Taktloft does both
+  since #612; releases up to `v0.1.0-pre3` carry no version. **verified**: crate source `updater.rs` and `config.rs`, CLI 2.12.4 help and
   the signature of `v0.1.0-pre3`, 2026-12-14
 - GitHub's `/releases/latest/download/<file>` points at the newest release that is neither a
   draft nor flagged "pre-release", so it can't serve a pre-release channel; the API list
@@ -84,3 +86,5 @@ the update signature works without it), [tauri-webview](tauri-webview.md) (the s
 - 2026-12-14: the first real update on Windows (#607): the install works; added the unknown-size
   trap. The open question about the real install now means Linux only.
 - 2026-12-14: added what the signature does and doesn't cover (signed version).
+- 2026-12-14: we now sign with the version and require it (#612); added the installer left in
+  the temp folder (#610).

@@ -111,9 +111,9 @@ button appears in the title bar, left of the gear. Click it to see the version a
 - **What's new** opens the handbook page of that version in your web browser.
 
 Taktloft never installs anything without that click. Before it runs an update it checks the
-download against a key that is built into the app, and refuses a file that isn't ours or was
-changed on the way. On Windows the setup program runs by itself, shows its progress and starts
-Taktloft again. The Linux AppImage replaces itself where it lies (it needs write access to its
+download against a key that is built into the app, and refuses a file that isn't ours, was
+changed on the way or is another version than the one offered. On Windows the setup program runs by itself, shows its progress and starts
+Taktloft again, which then removes the downloaded installer. The Linux AppImage replaces itself where it lies (it needs write access to its
 folder); the `.deb` package asks for your password in the system's dialog.
 
 **Settings → Updates** shows the version you run, has **Check for updates** and these two
