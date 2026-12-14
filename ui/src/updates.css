@@ -1,0 +1,86 @@
+/* SPDX-FileCopyrightText: 2026 Taktloft contributors */
+/* SPDX-License-Identifier: GPL-3.0-or-later */
+
+/* In-app updates (updates.tsx): the title bar's button, its panel and the settings' Updates
+   section. Colours come from style.css. */
+
+#update-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: auto;
+  padding: 0 8px;
+  color: var(--primary);
+  font-weight: 600;
+}
+
+/* The toolbar's quiet buttons turn to the text colour on hover; this one stays the accent. */
+#toolbar #update-button:hover:not(:disabled) {
+  color: var(--primary);
+}
+
+#update-popover {
+  position: fixed;
+  z-index: 10;
+  width: 22em;
+  max-width: calc(100vw - 24px);
+  overflow-y: auto;
+  padding: 12px 14px;
+  background: var(--bg1);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  box-shadow: 0 12px 32px -8px rgb(0 0 0 / 0.35);
+}
+
+.update-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.update-panel progress {
+  width: 100%;
+  height: 6px;
+  accent-color: var(--primary);
+}
+
+.update-text {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.update-text.update-problem {
+  color: var(--danger);
+  font-size: 12px;
+}
+
+.update-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+/* Also inside the toolbar, whose quiet buttons would turn these quiet too (`#toolbar button`). */
+.update-primary,
+#update-popover button.update-primary,
+#update-popover button.update-primary:hover:not(:disabled) {
+  background: var(--primary);
+  border-color: var(--primary);
+  color: #fff;
+}
+
+.update-link,
+#update-popover button.update-link,
+#update-popover button.update-link:hover:not(:disabled) {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--primary);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.settings-section[data-section="updates"] .update-panel {
+  margin-top: 6px;
+}

@@ -16,7 +16,7 @@ Otherwise a standard individual OV certificate costs about €130–210/year.
 
 **Used by:** #251 (Windows code signing), #250 (Release workflow)
 
-**Related:** [tauri-webview](tauri-webview.md) (installers, NSIS), [github-actions](github-actions.md)
+**Related:** [tauri-webview](tauri-webview.md) (installers, NSIS), [github-actions](github-actions.md), [tauri-updater](tauri-updater.md) (the separate update signature)
 (Release workflow)
 
 ## Findings
@@ -96,3 +96,4 @@ Otherwise a standard individual OV certificate costs about €130–210/year.
   Microsoft Store MSIX), confirmed Artifact Signing is closed to EU individuals, SignPath ruled
   out by the owner; restructured
 - 2026-12-12: removed links to notes deleted in #547 (vault is public, #546)
+- 2026-12-14: linked [tauri-updater](tauri-updater.md) (in-app updates, #252); the note itself was not changed.

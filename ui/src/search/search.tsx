@@ -24,6 +24,7 @@ import { m } from "../i18n";
 import { type EditTab, showEditTab } from "../app/edit-tab";
 import type { SectionInfo } from "../bridge/protocol";
 import { SETTING_SECTIONS, SETTINGS } from "../app/settings";
+import { hasUpdates } from "../updates";
 import { panelDefinitions } from "../shell/registry";
 import { commandName, matchesCommand, shortcutCommands, shortcutLabel } from "../shortcuts";
 
@@ -217,7 +218,8 @@ function settingResults(hooks: SearchHooks): SearchResult[] {
       run: () => (s.run ? s.run(hooks) : openEditSetting(hooks, s)),
     };
   });
-  const preferences = SETTINGS.map((s) => {
+  // The Updates settings only exist where the app updates itself (updates.tsx).
+  const preferences = SETTINGS.filter((s) => s.section !== "updates" || hasUpdates()).map((s) => {
     const section = SETTING_SECTIONS.find((x) => x.id === s.section)?.title() ?? "";
     const detail = `${m.settings()} › ${section}`;
     return {

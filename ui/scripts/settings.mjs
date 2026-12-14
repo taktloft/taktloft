@@ -256,7 +256,7 @@ await page.evaluate(() => window.taktloft.dock.hide("settings"));
 await page.evaluate(() => window.taktloft.settings.focusSetting("scoreSize"));
 await page.waitForFunction(() => document.activeElement?.id === "setting-scoreSize", null, { timeout: 3000 }).catch(() => undefined);
 check("focusSetting opens the settings at a setting", (await page.evaluate(() => document.activeElement?.id)) === "setting-scoreSize");
-check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,theme,accent,uiSize,scoreSize,trackHeaders,metronomeVolume,countIn,speed");
+check("every setting is listed for the search", (await page.evaluate(() => window.taktloft.settings.SETTINGS.map((s) => s.id).join(","))) === "language,theme,accent,uiSize,scoreSize,trackHeaders,metronomeVolume,countIn,speed,checkUpdates,prereleases");
 
 // ---- Language (#93) -------------------------------------------------------------------------
 

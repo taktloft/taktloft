@@ -27,7 +27,7 @@ Shift+wheel as `deltaX`; on the VM it composites with llvmpipe at ~0.4 cores (20
 **Used by:** [ADR 0004](../docs/adr/0004-layout-and-rendering.md), `docs/PLAN.md` §8, §16,
 §18, §20, `apps/desktop`, `.github/workflows/ci.yml`, `.github/workflows/release.yml`
 
-**Related:** [windows-code-signing](windows-code-signing.md) (signing the installers), [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
+**Related:** [windows-code-signing](windows-code-signing.md) (signing the installers), [tauri-updater](tauri-updater.md) (updating the installed app), [ui-tooling](ui-tooling.md) (Node, Vite, TypeScript, Playwright),
 [keyboard-layouts](keyboard-layouts.md) (key events in the webviews),
 [msdf-glyph-atlas](msdf-glyph-atlas.md) (what is drawn), [rust-crates](rust-crates.md),
 [soundfont-sf3](soundfont-sf3.md) (the bundled SoundFont), [github-actions](github-actions.md), [audio-devices-and-latency](audio-devices-and-latency.md), [docking-layout-and-windows](docking-layout-and-windows.md) (extra windows and pop-out panels)
@@ -340,3 +340,4 @@ wasn't available.
   which Mesa variables bring software rendering back (the 2026-11-28 finding about
   `LIBGL_ALWAYS_SOFTWARE` holds only without 3D); summary updated
 - 2026-12-11: the `desynchronized` canvas hint and the playback flicker in WebView2 (#516)
+- 2026-12-14: linked [tauri-updater](tauri-updater.md) (in-app updates, #252); the note itself was not changed.

@@ -35,7 +35,8 @@
 //! also appends every measurement to a file (handy on Windows, where the app has no console).
 //! `--plugin-dir` names the folder where free instruments are downloaded (default: the user's
 //! standard plugin folder, #510); `--fetch-instrument` and the others download, remove or
-//! decline one without opening a window (`instruments.rs`, #383).
+//! decline one without opening a window (`instruments.rs`, #383). The app updates itself from
+//! GitHub's releases (`updates.rs`, `releases.rs`, #252).
 
 // No console window on Windows release builds.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
@@ -59,7 +60,9 @@ use workspace::{RecentFiles, SessionDir};
 
 mod browser;
 mod instruments;
+mod releases;
 mod software_rendering;
+mod updates;
 
 /// The file types the open dialog offers besides our own: what `io_gp` imports (Guitar Pro
 /// 5–8).
@@ -495,13 +498,21 @@ fn main() -> ExitCode {
         read_clipboard,
         close_popout,
         report,
-        software_rendering::software_rendering
+        software_rendering::software_rendering,
+        updates::update_state,
+        updates::update_check,
+        updates::update_download,
+        updates::update_cancel,
+        updates::update_install
     ]);
     builder
         .plugin(tauri_plugin_dialog::init())
+        // In-app updates (updates.rs, #252): only its Rust API is used, no command of its own.
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(state)
         .setup(move |app| {
             let _ = handle.set(app.handle().clone());
+            app.manage(updates::Updates::new(app.handle()));
             // The main window is made here, not from the config, to attach the handler that
             // opens panels in windows of their own (`window.open` in the UI).
             let config = app

@@ -324,6 +324,25 @@ fn a_redirect_is_followed() {
 }
 
 #[test]
+fn a_small_text_is_fetched_up_to_its_limit() {
+    let base = serve(HashMap::from([(
+        "/releases".to_string(),
+        b"[1, 2, 3]".to_vec(),
+    )]));
+    let installer = Installer::direct();
+    let url = format!("{base}/releases");
+    assert_eq!(
+        installer.get_text(&url, "application/json", 100).unwrap(),
+        "[1, 2, 3]"
+    );
+    assert!(installer.get_text(&url, "application/json", 4).is_err());
+    let error = installer
+        .get_text(&format!("{base}/missing"), "application/json", 100)
+        .unwrap_err();
+    assert!(matches!(error, Error::Http { .. }), "{error}");
+}
+
+#[test]
 fn surge_xt_is_pinned_for_windows_and_linux_only() {
     match surge_xt() {
         Some(p) => {

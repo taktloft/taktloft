@@ -96,6 +96,44 @@ large songs is slower. You can start it that way yourself:
 Taktloft still works and the score area says that it can't draw the score; updating the
 graphics driver usually helps.
 
+## Update Taktloft
+
+Taktloft updates itself; you don't download or open anything. When it starts, and every few
+hours while it runs, it looks for a newer version. If there is one, an **Update available**
+button appears in the title bar, left of the gear. Click it to see the version and choose:
+
+- **Update and restart** downloads the new version (a progress bar shows how far it is, with
+  **Cancel**), asks about unsaved changes the way closing the window does
+  ([Save and restore](/how-to/save-and-restore/#closing-with-unsaved-changes)), installs it and
+  starts it. If you answer **Cancel** to the question, the update stays downloaded, and the
+  button, now **Restart to update**, offers it again when you are ready. Your songs wait on the
+  start page: **Restore last session** brings them back, unsaved changes included.
+- **What's new** opens the handbook page of that version in your web browser.
+
+Taktloft never installs anything without that click. Before it runs an update it checks the
+download against a key that is built into the app, and refuses a file that isn't ours or was
+changed on the way. On Windows the setup program runs by itself, shows its progress and starts
+Taktloft again. The Linux AppImage replaces itself where it lies (it needs write access to its
+folder); the `.deb` package asks for your password in the system's dialog.
+
+**Settings → Updates** shows the version you run, has **Check for updates** and these two
+switches ([Settings](/getting-started/settings/#updates)):
+
+- **Check for updates automatically** (on): whether Taktloft looks by itself.
+- **Also offer pre-releases** (off): see below.
+
+**Official releases and pre-releases.** An official release has a version like `1.2.0`. Before
+it, there can be pre-releases such as `1.2.0-rc.1` (the part after the hyphen says what it is),
+which bring new features early and may still have rough edges. Taktloft offers official releases
+only, unless you switch **Also offer pre-releases** on; then it offers whichever is newest, and
+once the official release that follows is out, that one. Taktloft doesn't go back to an older
+version when you switch it off again: it waits for the next official release.
+
+Updating works for an installed version only (the setup program, the `.deb` or the AppImage),
+not for one you built from source. If Taktloft can't look for updates (no connection, or GitHub
+refuses too many requests from your network), **Settings → Updates** says so, and the next look
+tries again.
+
 ## Where to find help
 
 This handbook is at [docs.taktloft.com](https://docs.taktloft.com), with a copy for every

@@ -144,6 +144,8 @@
 //! GET  /api/playback               where playback is, with the peak levels since the last
 //!                                  poll while playing (JSON, `player::status_json`)
 //! POST /api/report?kind=K          JSON measurements from the UI, printed to stdout
+//! GET  /api/update, POST /api/update/{check,download,cancel,install}   in-app updates, pretended
+//!                                  with `--fake-updates` (updates.rs, #252), else not found
 //! ```
 //!
 //! Playback plays on this machine's default audio device, with the SoundFont from
@@ -158,6 +160,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use anyhow::Result;
+
+mod updates;
 use clap::Parser;
 use serde_json::{Map, Value};
 use workspace::app::{App, Failure, Host, Options, Reply, Request, SaveAsk, SaveKind};
@@ -201,6 +205,10 @@ struct Args {
     /// counts as installed, without files and without a plugin to load
     #[arg(long)]
     fake_downloads: bool,
+    /// Pretend to update (browser tests, #252): `available` (the default: 1.0.0, or 1.1.0-rc.1
+    /// with the pre-release channel), `none` (always up to date) or `fail` (looking fails)
+    #[arg(long, num_args = 0..=1, default_missing_value = "available", value_parser = parse_fake_updates)]
+    fake_updates: Option<updates::Mode>,
     /// Where the autosave journal and the session (open song, view) are kept; without it,
     /// nothing is restored after a restart
     #[arg(long)]
@@ -267,8 +275,18 @@ impl Host for DevHost {
     }
 }
 
+fn parse_fake_updates(text: &str) -> Result<updates::Mode, String> {
+    updates::Mode::parse(text).ok_or_else(|| "one of available, none, fail".to_string())
+}
+
+/// The pretend updates, when asked for.
+static FAKE_UPDATES: std::sync::OnceLock<updates::FakeUpdates> = std::sync::OnceLock::new();
+
 fn main() -> Result<()> {
     let args = Args::parse();
+    if let Some(mode) = args.fake_updates {
+        let _ = FAKE_UPDATES.set(updates::FakeUpdates::new(mode));
+    }
     let session_dir = args.session_dir.clone().map(SessionDir::new);
     let save_dir = args.save_dir.clone().unwrap_or_else(|| {
         session_dir
@@ -451,6 +469,32 @@ fn answer(app: &Arc<App>, ui: &Path, method: &str, target: &str, body: &[u8]) ->
                     ..(200, "application/octet-stream", bytes).into()
                 },
                 _ => (404, "text/plain", b"no such file".to_vec()).into(),
+            };
+        }
+        (
+            "GET" | "POST",
+            "/api/update"
+            | "/api/update/check"
+            | "/api/update/download"
+            | "/api/update/cancel"
+            | "/api/update/install",
+        ) => {
+            let Some(fake) = FAKE_UPDATES.get() else {
+                return (404, "text/plain", b"no updates".to_vec()).into();
+            };
+            let json =
+                |value: Value| (200, "application/json", value.to_string().into_bytes()).into();
+            return match path {
+                "/api/update" => json(fake.state()),
+                "/api/update/check" => {
+                    json(fake.check(args.get("prereleases").and_then(|v| v.as_str()) == Some("1")))
+                }
+                "/api/update/download" => json(fake.download()),
+                "/api/update/cancel" => json(fake.cancel()),
+                _ => match fake.install() {
+                    Ok(_) => (204, "text/plain", Vec::new()).into(),
+                    Err(message) => (400, "text/plain", message.into_bytes()).into(),
+                },
             };
         }
         ("POST", "/api/report") => {

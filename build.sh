@@ -295,6 +295,7 @@ run_target() {
         browser_test nowebgl.mjs 8329
         browser_test blankscore.mjs 8330
         browser_test help.mjs 8331 --demo
+        browser_test updates.mjs 8332 --demo --fake-updates
         ;;
     all | check | ci) ;;
     *)

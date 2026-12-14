@@ -102,13 +102,14 @@ export function applyUiSize(percent: number): void {
 
 // ---- The settings -----------------------------------------------------------------------------
 
-export type SettingSection = "general" | "appearance" | "playback" | "instruments" | "shortcuts";
+export type SettingSection = "general" | "appearance" | "playback" | "instruments" | "updates" | "shortcuts";
 
 export const SETTING_SECTIONS: ReadonlyArray<{ id: SettingSection; title: () => string }> = [
   { id: "general", title: () => m.settingsGeneral() },
   { id: "appearance", title: () => m.settingsAppearance() },
   { id: "playback", title: () => m.settingsPlayback() },
   { id: "instruments", title: () => m.settingsInstruments() },
+  { id: "updates", title: () => m.settingsUpdates() },
   { id: "shortcuts", title: () => m.settingsShortcuts() },
 ];
 
@@ -250,6 +251,27 @@ export const SETTINGS: readonly SettingDefinition[] = [
     options: () => SPEEDS.map((n) => ({ value: n, label: () => percent(n) })),
     load: () => storedNumber("speed", (n) => SPEEDS.includes(n), 100),
     save: (value) => store("speed", value === 100 ? null : String(value)),
+  },
+  {
+    id: "checkUpdates",
+    section: "updates",
+    type: "toggle",
+    label: () => m.settingsCheckUpdates(),
+    description: () => m.settingsCheckUpdatesHint(),
+    default: true,
+    load: () => stored("checkUpdates") !== "false",
+    save: (value) => store("checkUpdates", value ? null : "false"),
+  },
+  {
+    // Official releases only, or the releases with a hyphen in the tag too (#252).
+    id: "prereleases",
+    section: "updates",
+    type: "toggle",
+    label: () => m.settingsPrereleases(),
+    description: () => m.settingsPrereleasesHint(),
+    default: false,
+    load: () => stored("prereleases") === "true",
+    save: (value) => store("prereleases", value ? "true" : null),
   },
 ];
 

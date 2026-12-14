@@ -140,7 +140,7 @@ comments, versions and notifications; audio storage in a higher tier.
 ### 4.4 Running a paid service from the EU
 GDPR privacy policy and data-processing agreements, EU data location, imprint, EU VAT through
 a merchant-of-record payment provider (e.g. Paddle) (#272). Distribution: direct downloads with
-auto-update (#251); no app stores.
+auto-update from inside the app (#252, [ADR 0011](../adr/0011-in-app-updates.md); Windows code signing #251); no app stores.
 
 ### 4.5 Name: Taktloft (decided 2026-11-09)
 

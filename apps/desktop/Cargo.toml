@@ -29,6 +29,11 @@ arboard = { version = "3.6", default-features = false }
 tauri-plugin-dialog = "2.7"
 workspace.workspace = true
 tauri-plugin-single-instance = "2"
+# In-app updates (#252): checks a release's signed manifest, downloads and verifies the installer
+# and runs it (NSIS on Windows, AppImage or .deb on Linux). We use its Rust API only.
+tauri-plugin-updater = "2.14"
+# Which release is the newest of a channel (updates.rs). Already in the tree through Tauri.
+semver = "1"
 
 # Switches off WebView2's browser keys (reload, find, print, …; #101), which Tauri has no
 # option for. Both are already in the tree through Tauri (wry).

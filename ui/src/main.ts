@@ -15,6 +15,7 @@ import "./browserkeys";
 import "./style.css";
 import { createComponent, createSignal } from "solid-js";
 import { initDownloads, offerAtStart } from "./downloads";
+import { initUpdates, UpdateButton } from "./updates";
 import { reconcile } from "solid-js/store";
 import { render } from "solid-js/web";
 import { type AppActions, createAppStore } from "./app/store";
@@ -102,6 +103,8 @@ labelControls();
 const transport = connect();
 // Free instruments to download (#383): the picker, the settings and the first start use it.
 initDownloads(transport);
+// Updating from inside the app (#252): looks by itself, asks about unsaved changes before installing.
+initUpdates(transport, () => confirmAll());
 saveButton.addEventListener("click", () => {
   void session.save(false);
   canvas.focus();
@@ -243,7 +246,10 @@ setSettingsOpener(() => {
     dock.show("settings", false);
   }
 });
-render(() => createComponent(SettingsButton, { open: settingsShown, onToggle: toggleSettings }), document.getElementById("settings-controls")!);
+render(
+  () => [createComponent(UpdateButton, {}), createComponent(SettingsButton, { open: settingsShown, onToggle: toggleSettings })],
+  document.getElementById("settings-controls")!,
+);
 
 let defaultZoom = loadScoreSize() / 100;
 view.zoom = defaultZoom;

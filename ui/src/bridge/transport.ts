@@ -15,6 +15,7 @@ import { type TauriGlobal, TauriTransport } from "./tauri";
 export * from "./contract";
 export * from "./songs";
 export * from "./sound";
+export * from "./updates";
 
 export function connect(): Transport {
   const tauri = (window as unknown as { __TAURI__?: TauriGlobal }).__TAURI__;

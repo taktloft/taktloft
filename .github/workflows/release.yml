@@ -6,8 +6,15 @@
 # this workflow; it builds the installers from the release's tag and attaches them, with a
 # SHA-256 checksum file each (#549), to that release (#585). The tag is the version: v1.2.3
 # builds version 1.2.3. Started by hand (Actions → Release → Run workflow) it only builds the
-# installers as workflow artifacts, to try the build without a release. Nothing is signed yet
-# (#251). Pull requests build the programs to try, not installers (ci.yml, #584).
+# installers as workflow artifacts, to try the build without a release. The installers are not
+# code-signed yet (#251). Pull requests build the programs to try, not installers (ci.yml, #584).
+#
+# The app updates itself from these releases (#252): the `updates` job signs the installers with
+# the update key (the repository secret TAURI_SIGNING_PRIVATE_KEY, made once by
+# scripts/setup-updater-key.sh; not the Windows code signing of #251) and writes `latest.json`,
+# the update manifest the app looks for (scripts/update-manifest.mjs); `attach` adds it last, so
+# the app never sees a manifest before the installers it names. Without the secret the release
+# is made as before and has no manifest: the app doesn't offer it as an update.
 #
 # The handbook of the release is built from the same tag and attached as handbook-v<version>.zip
 # (scripts/package-handbook.sh, #594): the Pages deployment takes the versions of the handbook
@@ -172,6 +179,53 @@ jobs:
           # Already compressed.
           compression-level: 0
 
+  # Signs the installers for the app's updater and writes the update manifest (#252). The one
+  # job that holds the update key: read-only token, no build, and the Tauri CLI is installed
+  # without running any install script. The key reaches only the signing step.
+  updates:
+    name: Sign the updates
+    needs: [installers]
+    if: ${{ !cancelled() && github.event_name == 'release' && needs.installers.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: apps/desktop/package-lock.json
+      - name: The Tauri CLI, which signs
+        run: npm ci --ignore-scripts --prefix apps/desktop
+      - name: The installers of this run
+        run: gh run download "$GITHUB_RUN_ID" --dir installers -n taktloft-linux -n taktloft-windows
+      - name: Sign them
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+        run: |
+          if [ -z "$TAURI_SIGNING_PRIVATE_KEY" ]; then
+            echo "::warning::The secret TAURI_SIGNING_PRIVATE_KEY is not set: $TAG gets no update manifest, so the app does not offer it as an update. Run scripts/setup-updater-key.sh once."
+            exit 0
+          fi
+          find installers -type f \( -name '*.exe' -o -name '*.AppImage' -o -name '*.deb' \) -print0 |
+            xargs -0 -n1 apps/desktop/node_modules/.bin/tauri signer sign
+          mkdir updates
+          node scripts/update-manifest.mjs "$TAG" "$GITHUB_REPOSITORY" installers updates/latest.json
+          find installers -type f -name '*.sig' -exec cp {} updates/ \;
+          ls -l updates
+      - uses: actions/upload-artifact@v7
+        with:
+          name: updates
+          path: updates/*
+          if-no-files-found: ignore
+
   # The only job that may write to the repository: it adds the files to the release. The
   # build jobs above run the repository's build scripts and npm packages with a read-only
   # token. `--clobber` replaces a file of the same name, so re-running a failed run is safe.
@@ -179,8 +233,8 @@ jobs:
   # a person publishing it in the web interface does.)
   attach:
     name: Attach to the release
-    needs: [installers, handbook]
-    # The handbook job may fail without keeping the installers from the release.
+    needs: [installers, handbook, updates]
+    # The handbook and updates jobs may fail without keeping the installers from the release.
     if: ${{ !cancelled() && github.event_name == 'release' && needs.installers.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -194,7 +248,10 @@ jobs:
     steps:
       - name: Download the installers and the handbook of this run
         run: gh run download "$GITHUB_RUN_ID" --dir installers
+      # The update manifest last: the app looks for a release by it, so it must not appear
+      # before the installers it names.
       - name: Attach them to the release
         run: |
           find installers -type f | sort
-          find installers -type f -print0 | xargs -0 gh release upload "$TAG" --clobber
+          find installers -type f ! -name latest.json -print0 | xargs -0 gh release upload "$TAG" --clobber
+          find installers -type f -name latest.json -print0 | xargs -0 -r gh release upload "$TAG" --clobber

@@ -7,6 +7,7 @@
 import type { DrumGrid, DrumGridRequest, DrumGridSet, DrumGridWrite, Inspection, InspectorSet, LyricText, Overview, SectionList, Target } from "./api";
 import type { AutomationData, LaneTarget, Rat, Shape } from "./automation";
 import type { Id } from "./protocol";
+import type { UpdateState } from "./updates";
 import type { LastSessionSong, RecentFile, SaveResult, SessionState, SongInfo, SongSource, SongTabs, StartFile, ViewState } from "./songs";
 import type {
   AmpPreset,
@@ -169,6 +170,17 @@ export interface Transport {
   downloadRemove(id: string): Promise<DownloadState>;
   /** What the user said when asked at start. */
   downloadAnswer(id: string, answer: DownloadAnswer): Promise<DownloadState>;
+  /** In-app updates (#252): where they are. Without a host that updates, `unsupported` says so. */
+  updateState(): Promise<UpdateState>;
+  /** Looks for a newer release; `prereleases`: in the pre-release channel too. Never throws:
+   * a failed look is the state's `error`. */
+  updateCheck(prereleases: boolean): Promise<UpdateState>;
+  /** Starts downloading the update on offer in the background; poll `updateState`. */
+  updateDownload(): Promise<UpdateState>;
+  updateCancel(): Promise<UpdateState>;
+  /** Installs the downloaded update and starts the new version; the songs are closed as when
+   * the window closes, so ask about unsaved changes first. Returns only by throwing why not. */
+  updateInstall(): Promise<void>;
   /** Starts exporting the song as audio, after asking where to save it (the desktop app); the
    * music stops. "cancelled" if the user didn't choose a file. Throws with the reason. */
   exportAudio(request: AudioExportRequest): Promise<"started" | "cancelled">;

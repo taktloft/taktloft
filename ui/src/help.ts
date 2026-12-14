@@ -31,7 +31,8 @@ export function handbookUrl(page = "", version = appVersion): string {
 }
 
 /** Opens a handbook page: in a tab of the browser, in the desktop app in the system browser
- *  (the app lets nothing else open a window, `popout_window` in apps/desktop). */
-export function openHandbook(page = ""): void {
-  window.open(handbookUrl(page), "_blank", "noopener");
+ *  (the app lets nothing else open a window, `popout_window` in apps/desktop). `version`: the
+ *  handbook of another version (the update's "What's new"). */
+export function openHandbook(page = "", version = appVersion): void {
+  window.open(handbookUrl(page, version), "_blank", "noopener");
 }
