@@ -4,6 +4,7 @@
 // The canvas: the ruler's beats and menu, the wheel, and measuring the scroll area.
 
 import { createEffect, createSignal, on, onCleanup, onMount } from "solid-js";
+import { wheelDeltaY, wheelScrollPanel } from "../wheel";
 import { QUARTER, TICKS, cellAt } from "./model";
 import type { StatePart } from "./state";
 import type { CursorPart } from "./cursor";
@@ -68,23 +69,20 @@ export function createCanvas(ctx: StatePart & CursorPart & LanesPart & Selection
     setMenuAt({ x: event.clientX, y: event.clientY });
   }
 
-  /** The wheel as in the score: sideways through the song, with Shift up and down. Alt+wheel
-   * over a hit makes it louder or softer; Ctrl+wheel is left to the app (zoom). */
+  /** The wheel as in the score: over the bars sideways through the song, over the lane names
+   * up and down, and Shift inverts it (#604). Alt+wheel over a hit makes it louder or softer;
+   * Ctrl+wheel is left to the app (zoom). */
   function onWheel(event: WheelEvent): void {
     if (event.ctrlKey) return;
-    event.preventDefault();
-    const pixels = event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? dom.scroller.clientWidth : 1;
-    // Some systems turn Shift+wheel into a sideways delta.
-    const delta = (event.deltaY || event.deltaX) * pixels;
     if (event.altKey) {
+      event.preventDefault();
+      const delta = wheelDeltaY(event) || event.deltaX;
       const cell = (event.target as Element | null)?.closest?.<HTMLElement>(".drumgrid-cell");
       const lane = cell && lanes().find((l) => l.key === cell.dataset.lane);
       if (cell && lane) louderBy(lane, Number(cell.dataset.bar), Number(cell.dataset.step), delta < 0 ? 1 : -1);
-    } else if (event.shiftKey) {
-      dom.scroller.scrollTop += delta;
-    } else {
-      dom.scroller.scrollLeft += (event.deltaX + event.deltaY) * pixels;
+      return;
     }
+    wheelScrollPanel(event, dom.scroller, ".drumgrid-heads");
   }
 
   onMount(() => {

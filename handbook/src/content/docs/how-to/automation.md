@@ -17,7 +17,8 @@ along the bottom ([the panels](/getting-started/panels/)). Along the top of it t
 song are numbered, with the section names above; the bar with the cursor is outlined and,
 while the song plays, a line marks the bar that sounds. The panel has its own timeline and its
 own zoom: use the **+** and **−** buttons or <kbd>Ctrl</kbd>+mouse wheel. It scrolls to follow the
-cursor. (Its bars are not lined up with the columns of the score.)
+cursor. The mouse wheel scrolls it sideways over the bars and up and down over the lane names
+(<kbd>Shift</kbd> inverts it). (Its bars are not lined up with the columns of the score.)
 
 ## The lanes
 

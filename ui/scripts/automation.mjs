@@ -10,7 +10,7 @@
 //   node scripts/automation.mjs [URL]
 
 import { readFileSync } from "node:fs";
-import { launchBrowser, playerProblem, poll } from "./browser.mjs";
+import { launchBrowser, playerProblem, poll, wheelMoves } from "./browser.mjs";
 import { ease } from "../src/widgets/curve.ts";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
@@ -66,6 +66,25 @@ await page.locator(".au-tools select").nth(1).evaluate((el) => {
 });
 await settle();
 check((await page.locator('.au-lane[data-lane="trackVolume:0"]').count()) === 1, "the lane appears after choosing it");
+
+// The wheel (#604): over the bars sideways, over the lane names up and down; Shift inverts it;
+// Ctrl+wheel zooms and doesn't scroll.
+{
+  await page.evaluate(() => { document.querySelector(".au-scroll").style.maxHeight = "120px"; document.querySelector(".au-scroll").style.maxWidth = "500px"; });
+  const wheelAt = async (selector, init) => {
+    await page.evaluate(() => Object.assign(document.querySelector(".au-scroll"), { scrollLeft: 0, scrollTop: 0 }));
+    return wheelMoves(page, selector, ".au-scroll", { deltaY: 40, ...init });
+  };
+  let moved = await wheelAt(".au-lane .au-svg", {});
+  check(moved[0] > 0 && moved[1] === 0, `the wheel over the bars scrolls sideways (${moved})`);
+  moved = await wheelAt(".au-lane .au-head", {});
+  check(moved[1] > 0 && moved[0] === 0, `the wheel over the lane names scrolls up and down (${moved})`);
+  moved = await wheelAt(".au-lane .au-svg", { shiftKey: true });
+  check(moved[1] > 0 && moved[0] === 0, `Shift+wheel over the bars scrolls up and down (${moved})`);
+  moved = await wheelAt(".au-lane .au-head", { shiftKey: true });
+  check(moved[0] > 0 && moved[1] === 0, `Shift+wheel over the lane names scrolls sideways (${moved})`);
+  await page.evaluate(() => { const e = document.querySelector(".au-scroll"); e.style.removeProperty("max-height"); e.style.removeProperty("max-width"); });
+}
 check((await lanes()).length === 0, "an empty lane is not stored");
 
 const svg = page.locator('.au-lane[data-lane="trackVolume:0"] .au-svg');

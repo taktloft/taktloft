@@ -32,6 +32,7 @@ import { TrackMix } from "../widgets/trackmix";
 import type { Overview } from "../bridge/transport";
 import { HEAD_DEFAULT, HEAD_MAX, HEAD_MIN, headWidth, setHeadWidth } from "./headwidth";
 import { TrackMenu } from "./trackmenu";
+import { wheelScrollPanel } from "../wheel";
 
 /** The width of a bar in the grid, in CSS px: the same for every song and panel width (#529). */
 const CELL = 20;
@@ -325,6 +326,11 @@ function OverviewPanel(props: PanelProps) {
     <div
       class="overview"
       style={{ "--head": `${headWidth()}px` }}
+      // Over the bars sideways, over the track heads up and down, Shift inverts it (#604);
+      // Ctrl+wheel is the app's zoom.
+      onWheel={(event) => {
+        if (!event.ctrlKey) wheelScrollPanel(event, event.currentTarget, ".ov-head");
+      }}
       onKeyDown={(event) => {
         if (event.key === "Escape" && (event.target as Element).tagName !== "INPUT") {
           event.preventDefault();

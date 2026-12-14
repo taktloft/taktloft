@@ -289,19 +289,30 @@ await page.waitForTimeout(200);
 check((await page.locator(".value-editor").count()) === 1, "a right-click on the volume opens the window to type it");
 await page.keyboard.press("Escape");
 await page.waitForTimeout(200);
-// The wheel over the names scrolls the score: down in the page view, sideways in the horizontal one.
-const wheelOver = async () => {
+// The wheel over the names scrolls the score up and down, also in the horizontal view where
+// the wheel over the score scrolls sideways; Shift inverts it (#604).
+const wheelOver = async (shift = false) => {
   const box = await page.locator(".track-headers").boundingBox();
   await page.mouse.move(box.x + 20, box.y + box.height / 2);
   const before = await page.evaluate(() => [window.taktloft.view.x, window.taktloft.view.y]);
+  if (shift) await page.keyboard.down("Shift");
   await page.mouse.wheel(0, 300);
+  if (shift) await page.keyboard.up("Shift");
   await page.waitForTimeout(300);
   const after = await page.evaluate(() => [window.taktloft.view.x, window.taktloft.view.y]);
   return [after[0] - before[0], after[1] - before[1]];
 };
+// A low window, so that the horizontal view has room to scroll down.
+await page.setViewportSize({ width: 1440, height: 420 });
+await page.waitForTimeout(400);
 await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(0, 0); v.requestDraw(); });
-const [sideways] = await wheelOver();
-check(sideways > 0, `the wheel over the names scrolls the horizontal view (${sideways})`);
+const [noSideways, downHere] = await wheelOver();
+check(downHere > 0 && noSideways === 0, `the wheel over the names scrolls the horizontal view up and down (${noSideways}, ${downHere})`);
+await page.evaluate(() => { const v = window.taktloft.view; v.scrollTo(0, 0); v.requestDraw(); });
+const [sideways, noDown] = await wheelOver(true);
+check(sideways > 0 && noDown === 0, `Shift+wheel over the names scrolls it sideways (${sideways}, ${noDown})`);
+await page.setViewportSize({ width: 1440, height: 900 });
+await page.waitForTimeout(400);
 await page.evaluate(() => window.taktloft.view.setMode("page"));
 await page.waitForTimeout(600);
 const [, down] = await wheelOver();
