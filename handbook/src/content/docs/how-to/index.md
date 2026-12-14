@@ -22,6 +22,7 @@ Each guide here explains one task from start to finish.
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Add a track](/how-to/add-a-track/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
+- [Humanize a track](/how-to/humanize/)
 - [Save and restore](/how-to/save-and-restore/)
 - [Export audio](/how-to/export-audio/)
 - [Work on several songs](/how-to/several-songs/)

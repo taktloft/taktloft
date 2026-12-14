@@ -39,6 +39,7 @@ fn sample_track(entry: Entry) -> Track {
             .collect(),
         drum_lanes: None,
         notation: Notation::default(),
+        humanize: Default::default(),
     }
 }
 

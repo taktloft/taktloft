@@ -18,6 +18,25 @@ use timing::Rational;
 use crate::{CONTROL_STEP, EFFECT_CHANNELS, EFFECT_RELEASE, Status};
 use crate::{guitar, guitar_score};
 
+/// Lets a note end before the next one on its key starts (a player who is late with one note
+/// and early with the next would otherwise play the second into the first's release, which a
+/// synth takes for the end of the second).
+fn end_overlaps(notes: &mut [Placed]) {
+    let mut order: Vec<usize> = (0..notes.len()).collect();
+    order.sort_by(|&a, &b| notes[a].note.start.total_cmp(&notes[b].note.start));
+    let mut last: [Option<usize>; 128] = [None; 128];
+    for i in order {
+        let key = usize::from(notes[i].note.key & 0x7F);
+        let start = notes[i].note.start;
+        if let Some(before) = last[key].replace(i) {
+            let before = &mut notes[before].note;
+            if before.start + before.length > start {
+                before.length = (start - before.start - 0.0005).max(0.001);
+            }
+        }
+    }
+}
+
 /// A note on the timeline with where it came from.
 struct Placed {
     note: Note,
@@ -178,12 +197,19 @@ impl Timeline {
     /// the end of the loop, and the section after the loop's end if playback starts inside
     /// the loop. Also the loop (start, end) and where the section's repeat is (clock
     /// second, performance seconds it lasts).
+    ///
+    /// With `vary` (one [`playback::Variation`] for each of `notes`, the player's), each note
+    /// sounds a little earlier or later, harder or softer, shorter or longer than written
+    /// (#606). Which notes play is decided by the written times, so the variations don't
+    /// depend on where playback starts; a note stays inside the section it is placed in, so
+    /// a loop's first note is still in the loop.
     #[allow(clippy::type_complexity)]
     fn place_notes(
         &self,
         notes: &[playback::PlayedNote],
         channel: u8,
         clicks: bool,
+        vary: Option<&[playback::Variation]>,
     ) -> (Vec<Placed>, Option<(f64, f64)>, Option<(f64, f64)>) {
         let lower = self.from
             - if clicks {
@@ -197,17 +223,34 @@ impl Timeline {
             None => (self.stop.unwrap_or(f64::INFINITY), None),
         };
         // A note placed where performance second `lo` is at clock second `base`, cut at `hi`.
-        let place = |n: &playback::PlayedNote, lo: f64, hi: f64, base: f64| {
+        let place = |(i, n): (usize, &playback::PlayedNote), lo: f64, hi: f64, base: f64| {
             let start_p = if clicks { n.start } else { n.start.max(lo) };
             let end_p = (n.start + n.length).min(hi);
-            let start = base + (start_p - lo) / self.speed;
+            let mut start = base + (start_p - lo) / self.speed;
+            let mut end = base + (end_p - lo) / self.speed;
+            let mut velocity = n.velocity;
+            // A note picked up while it sounds starts where playback does, as written.
+            if let Some(v) = vary.and_then(|v| v.get(i)).filter(|_| n.start >= lo - 1e-9) {
+                let last = base + (hi - lo) / self.speed;
+                let latest = if last.is_finite() {
+                    (last - 0.002).max(base)
+                } else {
+                    f64::INFINITY
+                };
+                let written = end - start;
+                // Ends stay where the player lets go of the note: the start moves, not the end
+                // (apart from the player's own scatter of the length).
+                end = (end + written * (v.length - 1.0)).min(last);
+                start = (start + v.shift).clamp(base, latest);
+                velocity = (velocity * v.velocity).clamp(0.01, 1.0);
+            }
             Placed {
                 note: Note {
                     start,
-                    length: (base + (end_p - lo) / self.speed - start).max(0.001),
+                    length: (end - start).max(0.001),
                     channel,
                     key: n.key,
-                    velocity: n.velocity,
+                    velocity,
                 },
                 source: *n,
                 // The part of the note that sounds, in seconds from its start.
@@ -222,7 +265,8 @@ impl Timeline {
         };
         let mut mapped: Vec<Placed> = notes
             .iter()
-            .filter(|n| n.start < upto && (early(n) || (!clicks && chased(n, self.from))))
+            .enumerate()
+            .filter(|(_, n)| n.start < upto && (early(n) || (!clicks && chased(n, self.from))))
             .map(|n| place(n, self.from, upto, base))
             .collect();
         let mut section_end = None;
@@ -234,12 +278,16 @@ impl Timeline {
             mapped.extend(
                 notes
                     .iter()
-                    .filter(|n| {
+                    .enumerate()
+                    .filter(|(_, n)| {
                         n.start < end && (n.start >= start || (!clicks && chased(n, start)))
                     })
                     .map(|n| place(n, start, end, base_b)),
             );
             section_end = Some((base_b, end - start));
+        }
+        if vary.is_some() {
+            end_overlaps(&mut mapped);
         }
         (mapped, section, section_end)
     }
@@ -259,9 +307,10 @@ impl Timeline {
         curves: &[playback::NoteCurve],
         channel: u8,
         clicks: bool,
+        vary: Option<&[playback::Variation]>,
         sample_rate: f64,
     ) -> Sequence {
-        let (mut mapped, section, section_end) = self.place_notes(notes, channel, clicks);
+        let (mut mapped, section, section_end) = self.place_notes(notes, channel, clicks, vary);
         let mut controls = Vec::new();
         if !curves.is_empty() {
             self.control_curves(&mut mapped, curves, &mut controls);
@@ -357,7 +406,7 @@ impl Timeline {
         if !curves.iter().any(playback::NoteCurve::fades) {
             return Vec::new();
         }
-        let (mapped, _, _) = self.place_notes(notes, 0, false);
+        let (mapped, _, _) = self.place_notes(notes, 0, false, None);
         let mut levels: Vec<(f64, f32)> = Vec::new();
         for placed in &mapped {
             let Some(curve) = placed
@@ -408,9 +457,10 @@ impl Timeline {
         let back = occurrences.start.saturating_sub(CHASE_BARS);
         let origin = *p.bar_seconds.get(back)?;
         let clock = |position: Rational| (p.tempo.seconds(position) - origin) / self.speed;
+        let this = score.tracks.get(track)?;
         let options = ::guitar::score::Options {
-            humanize: score.meta.humanize.amount(),
-            seed: ::guitar::score::seed(score.tracks.get(track)?),
+            humanize: this.humanize.amount(),
+            seed: ::guitar::score::seed(this),
             tail: 0.0,
         };
         let slots = guitar_score::bar_slots(score, track, p.bars.get(back..occurrences.end)?);

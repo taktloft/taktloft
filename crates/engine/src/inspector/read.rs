@@ -47,6 +47,7 @@ pub(super) fn track_json(index: usize, track: &Track) -> TrackJson {
             standard: track.notation.standard,
             tab: track.notation.tab,
         },
+        humanize: track.humanize.percent(),
         staves: track
             .staves
             .iter()

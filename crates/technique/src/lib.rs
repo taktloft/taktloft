@@ -8,8 +8,10 @@
 //! - [`repeat`]: trills and tremolo picking, one written note performed as many short ones;
 //! - [`curve`]: per-note curves of pitch and loudness (bends, whammy bar, slides, vibrato,
 //!   fades);
-//! - [`harmonic`]: which partial a harmonic sounds.
+//! - [`harmonic`]: which partial a harmonic sounds;
+//! - [`noise`]: the deterministic noise players' variations are drawn from (#606).
 
 pub mod curve;
 pub mod harmonic;
+pub mod noise;
 pub mod repeat;

@@ -74,14 +74,14 @@ pub use master::{
     DirectionJump, DirectionTarget, KeySignature, MasterBar, MasterBarProperties, Section, Tempo,
     TempoChange, TripletFeel,
 };
-pub use meta::{Humanize, Meta, MetaField};
+pub use meta::{Meta, MetaField};
 pub use mix::{AmpSpec, BlobHash, ChannelMix, InsertSpec, Mixer, SoundSpec};
 pub use note::{
     Bend, Dynamic, Grace, Harmonic, Note, NoteEffects, NotePitch, articulation, drums, slide,
 };
 pub use track::{
-    DrumGroup, DrumLane, DrumLanes, DrumPiece, GpSound, Instrument, InstrumentKind, Notation,
-    Pickup, Track,
+    DrumGroup, DrumLane, DrumLanes, DrumPiece, GpSound, Humanize, Instrument, InstrumentKind,
+    Notation, Pickup, Track,
 };
 
 #[derive(Clone, Debug, Default, PartialEq)]

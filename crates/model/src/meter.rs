@@ -272,6 +272,7 @@ mod tests {
         let track = Track {
             drum_lanes: None,
             notation: Default::default(),
+            humanize: Default::default(),
             id: ids.next_id(),
             name: "Guitar".to_string(),
             short_name: "Gtr.".to_string(),

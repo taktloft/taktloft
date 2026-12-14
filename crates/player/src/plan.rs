@@ -398,45 +398,67 @@ impl Plan {
             .iter()
             .zip(&self.instruments)
             .enumerate()
-            .map(|(i, (p, sound))| match sound {
-                Sound::Guitar(..) => {
-                    let lead = latencies.get(i).copied().unwrap_or(0);
-                    t.guitar_sequence(score, p.track, &p.notes, &p.curves, sample_rate, lead)
-                }
-                // General MIDI keys: the SoundFont and plugins know no chokes.
-                Sound::SoundFont { .. } | Sound::Plugin { .. } => {
-                    let channel = if p.drums { DRUM_CHANNEL } else { 0 };
-                    if p.drums {
+            .map(|(i, (p, sound))| {
+                // How the track's player varies what is written (#606); the guitar engine
+                // has its own.
+                let humanizer = score.tracks.get(p.track).and_then(playback::Humanizer::new);
+                match sound {
+                    Sound::Guitar(..) => {
+                        let lead = latencies.get(i).copied().unwrap_or(0);
+                        t.guitar_sequence(score, p.track, &p.notes, &p.curves, sample_rate, lead)
+                    }
+                    // General MIDI keys: the SoundFont and plugins know no chokes.
+                    Sound::SoundFont { .. } | Sound::Plugin { .. } => {
+                        let channel = if p.drums { DRUM_CHANNEL } else { 0 };
+                        if p.drums {
+                            let notes: Vec<playback::PlayedNote> = p
+                                .notes
+                                .iter()
+                                .filter(|n| !n.articulation.is_some_and(playback::drums::is_choke))
+                                .copied()
+                                .collect();
+                            let vary = humanizer.map(|h| h.variations(&notes));
+                            t.sequence(&notes, &[], channel, false, vary.as_deref(), sample_rate)
+                        } else {
+                            // The SoundFont and instrument plugins get the bends and fades as
+                            // pitch-bend and expression events (a plugin applies them if it takes
+                            // MIDI, or maps them as VST3 parameters).
+                            let curves = &p.curves[..];
+                            let vary = humanizer.map(|h| h.variations(&p.notes));
+                            t.sequence(
+                                &p.notes,
+                                curves,
+                                channel,
+                                false,
+                                vary.as_deref(),
+                                sample_rate,
+                            )
+                        }
+                    }
+                    // Kit keys: the articulations, chokes included.
+                    Sound::Kit => {
                         let notes: Vec<playback::PlayedNote> = p
                             .notes
                             .iter()
-                            .filter(|n| !n.articulation.is_some_and(playback::drums::is_choke))
-                            .copied()
+                            .map(|n| playback::PlayedNote {
+                                key: n.articulation.unwrap_or(n.key),
+                                ..*n
+                            })
                             .collect();
-                        t.sequence(&notes, &[], channel, false, sample_rate)
-                    } else {
-                        // The SoundFont and instrument plugins get the bends and fades as
-                        // pitch-bend and expression events (a plugin applies them if it takes
-                        // MIDI, or maps them as VST3 parameters).
-                        let curves = &p.curves[..];
-                        t.sequence(&p.notes, curves, channel, false, sample_rate)
+                        let vary = humanizer.map(|h| h.variations(&p.notes));
+                        t.sequence(
+                            &notes,
+                            &[],
+                            DRUM_CHANNEL,
+                            false,
+                            vary.as_deref(),
+                            sample_rate,
+                        )
                     }
-                }
-                // Kit keys: the articulations, chokes included.
-                Sound::Kit => {
-                    let notes: Vec<playback::PlayedNote> = p
-                        .notes
-                        .iter()
-                        .map(|n| playback::PlayedNote {
-                            key: n.articulation.unwrap_or(n.key),
-                            ..*n
-                        })
-                        .collect();
-                    t.sequence(&notes, &[], DRUM_CHANNEL, false, sample_rate)
                 }
             })
             .collect();
-        sequences.push(t.sequence(&self.clicks, &[], DRUM_CHANNEL, true, sample_rate));
+        sequences.push(t.sequence(&self.clicks, &[], DRUM_CHANNEL, true, None, sample_rate));
         sequences
     }
 }

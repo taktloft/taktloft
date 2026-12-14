@@ -395,33 +395,43 @@ fn tempo_changes_and_song_information() {
     assert_read_model_is_current(&d);
 }
 
+/// #606: each track has its own humanize amount, saved with the track; a track that doesn't
+/// say plays at half.
 #[test]
-fn humanize_amount() {
+fn humanize_amount_of_a_track() {
     let mut d = document();
-    assert_eq!(d.score().meta.humanize, Humanize::FULL);
-    let (changes, score) = round_trip(
+    let track = d.score().tracks[0].id;
+    assert_eq!(d.score().tracks[0].humanize, Humanize::DEFAULT);
+    let (_, score) = round_trip(
         &mut d,
-        Op::SetHumanize {
-            humanize: Humanize::new(40),
+        Op::SetTrackProperty {
+            track,
+            property: TrackProperty::Humanize(Humanize::new(40)),
         },
     );
-    assert_eq!(changes, vec![Change::Meta]);
-    assert_eq!(score.meta.humanize.percent(), 40);
-    // Saved and opened again; a song that doesn't say plays at the full amount.
+    assert_eq!(score.tracks[0].humanize.percent(), 40);
+    // Saved and opened again; the other tracks keep the default.
     let opened = Document::open(&d.snapshot().unwrap()).unwrap();
-    assert_eq!(opened.score().meta.humanize.percent(), 40);
+    assert_eq!(opened.score().tracks[0].humanize.percent(), 40);
+    assert!(
+        opened.score().tracks[1..]
+            .iter()
+            .all(|t| t.humanize == Humanize::DEFAULT)
+    );
     let mut fresh = fixture();
-    fresh.meta.humanize = Humanize::NONE;
+    fresh.tracks[0].humanize = Humanize::NONE;
     let written = Document::from_score(fresh).unwrap();
     let opened = Document::open(&written.snapshot().unwrap()).unwrap();
-    assert_eq!(opened.score().meta.humanize, Humanize::NONE);
+    assert_eq!(opened.score().tracks[0].humanize, Humanize::NONE);
+    // Back to the default takes the entry out of the store.
     round_trip(
         &mut d,
-        Op::SetHumanize {
-            humanize: Humanize::FULL,
+        Op::SetTrackProperty {
+            track,
+            property: TrackProperty::Humanize(Humanize::DEFAULT),
         },
     );
-    assert_eq!(d.score().meta.humanize, Humanize::FULL);
+    assert_eq!(d.score().tracks[0].humanize, Humanize::DEFAULT);
 }
 
 #[test]

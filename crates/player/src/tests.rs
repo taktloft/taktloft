@@ -23,6 +23,7 @@ mod automation;
 mod cost;
 mod gp_sounds;
 mod guitar_engine;
+mod humanize;
 mod inserts;
 mod kit;
 mod mixer;
@@ -38,11 +39,17 @@ static ALLOC: audio::CountingAllocator = audio::CountingAllocator;
 
 const RATE: f64 = 1000.0;
 
+/// A fixture, machine-exact (humanize 0, #606): the tests of the timeline count on notes
+/// sounding where they are written. The humanizing has tests of its own (`tests/humanize.rs`).
 fn score(file: &str) -> Score {
     let path = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../io-gp/tests/alphatab")
         .join(file);
-    io_gp::import(&std::fs::read(path).unwrap()).unwrap().score
+    let mut score = io_gp::import(&std::fs::read(path).unwrap()).unwrap().score;
+    for track in &mut score.tracks {
+        track.humanize = model::Humanize::NONE;
+    }
+    score
 }
 
 /// Every track on the SoundFont, as before the guitar engine: for the tests of the timeline

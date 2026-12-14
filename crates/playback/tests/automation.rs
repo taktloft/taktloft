@@ -39,6 +39,7 @@ fn track(counter: u32, bars: usize) -> Track {
     Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id: id(counter),
         name: String::new(),
         short_name: String::new(),

@@ -73,6 +73,7 @@ impl Gp5<'_> {
         };
         let track = Track {
             drum_lanes: None,
+            humanize: Default::default(),
             notation: Notation {
                 // Neither: standard notation, which every track can show.
                 standard: staff_flags & 0x02 != 0 || staff_flags & 0x01 == 0,

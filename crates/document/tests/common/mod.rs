@@ -169,6 +169,7 @@ pub fn fixture() -> Score {
     let guitar = Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id: ids.next_id(),
         name: "Guitar".to_string(),
         short_name: "Gtr.".to_string(),
@@ -212,6 +213,7 @@ pub fn fixture() -> Score {
     let drums = Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id: ids.next_id(),
         name: "Drums".to_string(),
         short_name: "Dr.".to_string(),

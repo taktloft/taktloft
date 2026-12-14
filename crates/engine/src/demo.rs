@@ -219,6 +219,7 @@ fn fretted_track<const N: usize>(ids: &mut IdGen, name: &str, tuning: [u8; N]) -
     Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id: ids.next_id(),
         name: name.into(),
         short_name: name.into(),
@@ -256,6 +257,7 @@ fn drum_track(ids: &mut IdGen) -> Track {
     Track {
         drum_lanes: None,
         notation: Default::default(),
+        humanize: Default::default(),
         id: ids.next_id(),
         name: "Drums".into(),
         short_name: "Drums".into(),

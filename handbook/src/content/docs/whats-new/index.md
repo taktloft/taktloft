@@ -21,6 +21,13 @@ description: Changes in each version of Taktloft.
   has **Also offer pre-releases** for new features before the official release
   ([Update Taktloft](/getting-started/install/#update-taktloft)).
 
+- Every track plays with a person's variation, not only guitars and basses on Taktloft DI. Each
+  track has its own **Humanize** slider in the **Track** tab, from 100 % down to 0 % (exactly as
+  written); a new track starts at 50 %. Every instrument varies its timing and strength, plucked
+  and keyboard instruments strum or roll their chords, and notes end a little earlier or later.
+  The song-wide slider is gone, and the song's file keeps each track's amount ([Humanize a
+  track](/how-to/humanize/)).
+
 - **Help links in the app:** the list of instruments says **How to install free instruments**
   when Taktloft finds no plugin, and the link opens that handbook page in your web browser: the
   page of the version of Taktloft you run, or of the next version in a development build
@@ -66,11 +73,6 @@ description: Changes in each version of Taktloft.
   the song's **Download Surge XT** button or in **Settings** → **Free instruments**. A Surge XT
   that an earlier Taktloft installed stays where it is ([Install free
   instruments](/how-to/install-free-instruments/)).
-
-- Guitar and bass tracks on **Taktloft DI** play looser, like separate players: each sits a few
-  milliseconds off the beat, so doubled parts are about 5 ms apart. The new **Humanize** slider in
-  the **Song** tab's information sets how much, from 100 % down to 0 % (exact), and the song's
-  file keeps it ([Choose a sound](/how-to/choose-a-sound/)).
 
 - **Search and shortcut texts that stand on their own:** commands and settings in the
   <kbd>Ctrl</kbd>+<kbd>K</kbd> search no longer say "the same for the mixer" or "back to the score"

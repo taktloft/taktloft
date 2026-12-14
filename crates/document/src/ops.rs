@@ -42,7 +42,7 @@ mod tracks;
 use model::{AmpSpec, ChannelMix, InsertSpec, SoundSpec, StyleField, StyleValue};
 use model::{AutomationTarget, CurveShape};
 use model::{
-    Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Id, Instrument,
+    Beat, BeatProperties, Chord, Clef, DrumLanes, Duration, Groove, Humanize, Id, Instrument,
     MasterBarProperties, MetaField, MeterRegion, Notation, Note, NoteEffects, NotePitch, Tempo,
 };
 use timing::TimeSignature;
@@ -104,6 +104,8 @@ pub enum TrackProperty {
     DrumLanes(Option<DrumLanes>),
     /// Which notation the track shows (issue #141).
     Notation(Notation),
+    /// How much the track's player humanizes (#606).
+    Humanize(Humanize),
 }
 
 /// A track to add: its staves start empty.
@@ -298,10 +300,6 @@ pub enum Op {
     SetMeta {
         field: MetaField,
         text: String,
-    },
-    /// Sets how much the song's players humanize (#586).
-    SetHumanize {
-        humanize: model::Humanize,
     },
     /// Adds a track in front of the track `before`, or at the end. Creates the track and
     /// its staves ([`Document::created`]: the track, then the staves).
@@ -802,9 +800,7 @@ impl Document {
             | Op::SetChain { .. }
             | Op::SetSound { .. }
             | Op::SetAmp { .. }) => self.perform_sound(op),
-            op @ (Op::SetStyle { .. } | Op::SetMeta { .. } | Op::SetHumanize { .. }) => {
-                self.perform_info(op)
-            }
+            op @ (Op::SetStyle { .. } | Op::SetMeta { .. }) => self.perform_info(op),
             op @ (Op::AddTrack { .. }
             | Op::RemoveTrack { .. }
             | Op::MoveTrack { .. }

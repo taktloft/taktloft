@@ -90,6 +90,7 @@ mod tests {
             staves: Vec::new(),
             drum_lanes: None,
             notation: Notation::default(),
+            humanize: Default::default(),
         };
         Score {
             tracks: vec![track; tracks],
