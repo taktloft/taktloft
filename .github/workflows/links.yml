@@ -21,9 +21,10 @@ jobs:
       - uses: actions/checkout@v5
       - uses: lycheeverse/lychee-action@v2.9.0
         with:
-          # The Markdown sources; internal links are the build's job.
+          # The Markdown sources; internal links are the build's job (they are root-relative,
+          # which lychee cannot resolve in local files), so only http(s) links are checked.
           args: >-
-            --no-progress --exclude-path handbook/node_modules
+            --no-progress --scheme http --scheme https --exclude-path handbook/node_modules
             --exclude '^https://github\.com/strassan/'
             'handbook/src/**/*.md' 'handbook/src/**/*.mdx'
           fail: true
