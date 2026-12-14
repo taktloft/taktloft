@@ -26,6 +26,11 @@ export default defineConfig({
       logo: { src: "./src/assets/logo.svg" },
       favicon: "/favicon.svg",
       customCss: ["./src/styles/theme.css"],
+      // The version dropdown (in the theme select's place) and the version notice (#596).
+      components: {
+        Banner: "./src/components/Banner.astro",
+        ThemeSelect: "./src/components/ThemeSelect.astro",
+      },
       defaultLocale: "root",
       locales: {
         root: { label: "English", lang: "en" },

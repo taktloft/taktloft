@@ -1,0 +1,12 @@
+---
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Starlight's theme select, with the version dropdown (#596) in front of it. This slot shows in
+// the header on wide screens and in the menu on narrow ones.
+import Default from "@astrojs/starlight/components/ThemeSelect.astro";
+import VersionSelect from "./VersionSelect.astro";
+---
+
+<VersionSelect />
+<Default {...Astro.props}><slot /></Default>

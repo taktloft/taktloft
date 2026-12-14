@@ -9,7 +9,9 @@
 //   /                 the latest stable version (its `root/` build); a redirect to /next/ while
 //                     there is no stable release
 //   /next/            main, unreleased
-//   /vX.Y.Z/          every stable version, kept for good (older patch versions by URL only)
+//   /vX.Y.Z/          every stable version, kept for good (older patch versions by URL only);
+//                     the pages of all but the latest tell search engines the latest one's page
+//                     is the real one (`pointToLatest`, #596)
 //   /vX.Y.Z-rcN/      the newest pre-release, while it is newer than the latest stable version;
 //                     every other pre-release is a redirect to its final version, to the newest
 //                     pre-release, or to the latest stable version
@@ -137,6 +139,50 @@ export function redirectPage(target, domain) {
 `;
 }
 
+/**
+ * A page of a version that isn't the latest stable one (#596): its canonical link goes to the
+ * same page at the site root (only if the root has that page), and unless it is the latest
+ * version's own folder (the same pages as the root) it is `noindex`. A frozen build can't know
+ * that a newer version came after it, so this happens when the site is assembled.
+ * `exists(path)` says whether the root has the page; the canonical link is that of Starlight,
+ * `https://<host>/<folder>/<page>/`.
+ */
+export function pointToLatest(html, folder, { noindex, exists }) {
+  let result = html.replace(/<link rel="canonical" href="([^"]*)"\s*\/?>/, (whole, href) => {
+    let url;
+    try {
+      url = new URL(href);
+    } catch {
+      return whole;
+    }
+    if (!url.pathname.startsWith(`/${folder}/`)) return whole;
+    const page = url.pathname.slice(folder.length + 1);
+    if (!exists(page)) return whole;
+    url.pathname = page;
+    return whole.replace(href, url.href);
+  });
+  if (noindex && !/<meta name="robots"/.test(result)) {
+    result = result.replace("</head>", '<meta name="robots" content="noindex"></head>');
+  }
+  return result;
+}
+
+function pointFolderToLatest(out, folder, noindex) {
+  const exists = (page) => fs.existsSync(path.join(out, page, "index.html"));
+  const visit = (dir) => {
+    for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+      const file = path.join(dir, entry.name);
+      if (entry.isDirectory()) visit(file);
+      else if (entry.name.endsWith(".html")) {
+        const html = fs.readFileSync(file, "utf8");
+        const changed = pointToLatest(html, folder, { noindex, exists });
+        if (changed !== html) fs.writeFileSync(file, changed);
+      }
+    }
+  };
+  visit(path.join(out, folder));
+}
+
 function writeRedirect(dir, target, domain) {
   fs.mkdirSync(dir, { recursive: true });
   fs.writeFileSync(path.join(dir, "index.html"), redirectPage(target, domain));
@@ -176,6 +222,10 @@ export function assemble({ zips, next, out, domain }) {
     const r = release(versions.latest);
     if (!r.root) throw new Error(`${r.folder}: the zip of a stable release has no root build`);
     fs.cpSync(path.join(r.dir, "root"), out, { recursive: true });
+    // Every other version's pages point to the latest one's.
+    for (const version of [...versions.stable, ...(versions.shownPre ? [versions.shownPre] : [])]) {
+      pointFolderToLatest(out, folderOf(version), version !== versions.latest);
+    }
   } else {
     writeRedirect(out, "/next/", domain);
     fs.copyFileSync(path.join(next, "404.html"), path.join(out, "404.html"));
