@@ -6,7 +6,8 @@
 // any panel. On the start page, where the dock is out of sight, the same view opens as a
 // dialog. Sections: General (the language), Appearance (theme, accent colour, sizes),
 // Playback (metronome volume, count-in, speed), Free instruments (downloads.tsx: Surge XT
-// installed or not, Download and Remove) and Keyboard shortcuts (shortcut-editor.tsx).
+// installed or not, Download and Remove), Updates (updates.tsx; only in the desktop app) and
+// Keyboard shortcuts (shortcut-editor.tsx).
 //
 // Every setting is one entry of `SETTINGS`: id, section, label and description (message
 // functions), type, default, how it is stored and how it is applied. The list is exported so
@@ -28,6 +29,7 @@ import {
   settingValue,
 } from "../app/settings";
 import { Icon } from "../icon";
+import { hasUpdates, UpdatePanel } from "../updates";
 import { m, runningLanguage, systemLanguage } from "../i18n";
 import { ShortcutEditor } from "../shortcut-editor";
 import type { PanelDefinition } from "../shell/registry";
@@ -231,7 +233,8 @@ export function SettingsView(): JSX.Element {
       <For each={SETTING_SECTIONS}>
         {(section) => (
           // Free instruments to download (#383): only where there are any (not on macOS).
-          <Show when={section.id !== "instruments" || hasDownloadOffers()}>
+          // Updates (#252): only where the host updates itself (not in a browser).
+          <Show when={(section.id !== "instruments" || hasDownloadOffers()) && (section.id !== "updates" || hasUpdates())}>
             <section class="settings-section" data-section={section.id} aria-labelledby={`settings-${section.id}`}>
               <h2 id={`settings-${section.id}`}>{section.title()}</h2>
               <Switch fallback={<For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>}>
@@ -240,6 +243,10 @@ export function SettingsView(): JSX.Element {
                 </Match>
                 <Match when={section.id === "instruments"}>
                   <InstrumentDownloads />
+                </Match>
+                <Match when={section.id === "updates"}>
+                  <For each={SETTINGS.filter((s) => s.section === section.id)}>{(def) => <SettingRow def={def} />}</For>
+                  <UpdatePanel />
                 </Match>
               </Switch>
             </section>

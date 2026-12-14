@@ -103,7 +103,7 @@ Detail: [`plan/product.md`](plan/product.md).
 - **4.3 Free and paid:** free: the app, the self-hostable server, read-only share links. Paid
   per band: hosted cloud songs, comments, versions, audio storage.
 - **4.4 EU service:** GDPR, EU data location, imprint, merchant of record for VAT (#272);
-  direct downloads with auto-update (#251), no app stores.
+  direct downloads, auto-update in the app (#252), no app stores.
 - **4.5 Name** (2026-11-09): **Taktloft**, capital T only; extension **`.tlft`**
   (`application/x-taktloft`); register the word alone; no "GP", "Guitar", "Pro"; #252.
 

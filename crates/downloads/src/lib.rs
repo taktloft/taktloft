@@ -320,6 +320,27 @@ impl Installer {
         }
     }
 
+    /// Fetches a small text (a list of releases, #252) with the same proxy and certificates as
+    /// the downloads; more than `limit` bytes is an error. `accept` is the `Accept` header.
+    pub fn get_text(&self, url: &str, accept: &str, limit: u64) -> Result<String, Error> {
+        let http = |detail: String| Error::Http {
+            url: url.into(),
+            detail,
+        };
+        let response = self
+            .agent
+            .get(url)
+            .header("Accept", accept)
+            .call()
+            .map_err(|e| http(e.to_string()))?;
+        response
+            .into_body()
+            .into_with_config()
+            .limit(limit)
+            .read_to_string()
+            .map_err(|e| http(e.to_string()))
+    }
+
     /// Downloads `package` and installs it into `plugin_dir`; returns its plugin file.
     /// `progress` hears how far it is; setting `cancel` stops it. On any error, nothing it
     /// wrote is left (an earlier install of the package stays as it was).

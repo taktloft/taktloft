@@ -10,6 +10,7 @@ import type { AutomationData } from "./automation";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
+import { NO_UPDATES, type UpdateState } from "./updates";
 import {
   fixTabs,
   IMPORT_EXTENSIONS,
@@ -334,6 +335,30 @@ export class HttpTransport implements Transport {
   }
   async joinMixer(on: boolean): Promise<void> {
     const response = await fetch(`api/mixer/join?on=${on ? 1 : 0}`, { method: "POST" });
+    if (!response.ok) throw new Error(await response.text());
+  }
+  private async updateRequest(path: string, method = "POST"): Promise<UpdateState> {
+    try {
+      const response = await fetch(path, { method });
+      return response.ok ? ((await response.json()) as UpdateState) : NO_UPDATES;
+    } catch {
+      return NO_UPDATES;
+    }
+  }
+  updateState(): Promise<UpdateState> {
+    return this.updateRequest("api/update", "GET");
+  }
+  updateCheck(prereleases: boolean): Promise<UpdateState> {
+    return this.updateRequest(`api/update/check?prereleases=${prereleases ? 1 : 0}`);
+  }
+  updateDownload(): Promise<UpdateState> {
+    return this.updateRequest("api/update/download");
+  }
+  updateCancel(): Promise<UpdateState> {
+    return this.updateRequest("api/update/cancel");
+  }
+  async updateInstall(): Promise<void> {
+    const response = await fetch("api/update/install", { method: "POST" });
     if (!response.ok) throw new Error(await response.text());
   }
   async downloads(): Promise<DownloadState> {

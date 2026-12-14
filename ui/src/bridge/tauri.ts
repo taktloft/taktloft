@@ -9,6 +9,7 @@ import type { AutomationData } from "./automation";
 import type { AutomationSet, Config, CopyResult, EditorInfo, Overview, Transport } from "./contract";
 import { listenForFileDrops } from "./filedrops";
 import { type Id, idText, parseIdText } from "./protocol";
+import type { UpdateState } from "./updates";
 import {
   fixTabs,
   type LastSessionSong,
@@ -262,6 +263,25 @@ export class TauriTransport implements Transport {
   }
   private async downloadCommand(command: string, args?: Record<string, unknown>): Promise<DownloadState> {
     return JSON.parse((await this.tauri.core.invoke(command, args)) as string) as DownloadState;
+  }
+  async updateState(): Promise<UpdateState> {
+    return (await this.tauri.core.invoke("update_state")) as UpdateState;
+  }
+  async updateCheck(prereleases: boolean): Promise<UpdateState> {
+    return (await this.tauri.core.invoke("update_check", { prereleases })) as UpdateState;
+  }
+  async updateDownload(): Promise<UpdateState> {
+    return (await this.tauri.core.invoke("update_download")) as UpdateState;
+  }
+  async updateCancel(): Promise<UpdateState> {
+    return (await this.tauri.core.invoke("update_cancel")) as UpdateState;
+  }
+  async updateInstall(): Promise<void> {
+    try {
+      await this.tauri.core.invoke("update_install");
+    } catch (error) {
+      throw new Error(typeof error === "string" ? error : error instanceof Error ? error.message : String(error));
+    }
   }
   async downloads(): Promise<DownloadState> {
     return this.downloadCommand("downloads_state");

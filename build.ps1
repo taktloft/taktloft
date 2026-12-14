@@ -374,6 +374,7 @@ function Invoke-Target([string]$t) {
             Invoke-BrowserTest 'nowebgl.mjs' 8329 $chromium
             Invoke-BrowserTest 'blankscore.mjs' 8330 $chromium
             Invoke-BrowserTest 'help.mjs' 8331 $chromium @('--demo')
+            Invoke-BrowserTest 'updates.mjs' 8332 $chromium @('--demo', '--fake-updates')
         }
     }
 }

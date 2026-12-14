@@ -52,7 +52,7 @@ Linux `.deb` and AppImage, with the SoundFont, from the release's tag with the s
 script, and attaches them, each with a `.sha256` file, to the release. The tag is the version:
 `v1.2.3` builds version 1.2.3, and a tag that isn't a version number fails the run at once.
 Run by hand (Actions → Release → Run workflow), it only keeps the installers as the artifacts
-`taktloft-windows` and `taktloft-linux`. They aren't signed yet. Locally:
+`taktloft-windows` and `taktloft-linux`. They aren't code-signed yet (#251). Locally:
 
 ```sh
 ./build.sh installer      # Linux: .deb and AppImage; --bundles deb for one
@@ -95,6 +95,27 @@ reinstalls. The app downloads Surge XT only when the user asks (instrument picke
 needs it, settings), from the Surge team's release, pinned by size and SHA-256
 (`crates/downloads`); `downloads::OFFER_AT_START` says which packages it also asks about at
 its start (none). The commands below stay for the installer to use again.
+
+## Updates
+
+The installed app updates itself from the releases (#252, [ADR 0011](../../docs/adr/0011-in-app-updates.md);
+the UI is `ui/src/updates.tsx`): `src/releases.rs` picks the newest release of the user's channel
+from GitHub's list (a tag `v1.2.3` is official, `v1.2.3-rc.1` a pre-release; the pre-release channel
+is a setting), `src/updates.rs` uses `tauri-plugin-updater` to read that release's `latest.json`,
+download the installer for the running bundle (NSIS, AppImage or `.deb`), check its signature
+against `plugins.updater.pubkey` in `tauri.conf.json`, install it and restart. Only a release
+build does it: not a build from source or from CI (version `0.0.0`), not a program that isn't one
+of our bundles, not a build without the key.
+
+**Once, as the owner**, before the first release that can be updated from:
+`scripts/setup-updater-key.sh` makes the key pair, stores the private key as the repository secret
+`TAURI_SIGNING_PRIVATE_KEY` and writes the public key into `tauri.conf.json`; commit that in a pull
+request, and keep a copy of the private key file (GitHub never shows a secret again, and without
+the key no installed app can be updated). The Release workflow's `updates` job then signs the
+installers and attaches `latest.json` (`scripts/update-manifest.mjs`), last, to every release it
+publishes. Without the secret a release is made as before and just isn't offered as an update.
+A debug build can read another list of releases from `TAKTLOFT_UPDATE_RELEASES_URL`; the browser
+tests go through the UI against `tools/devserver --fake-updates` (`ui/scripts/updates.mjs`).
 
 Why NSIS and not MSI: NSIS installs per user without administrator rights, builds without
 the WiX toolset and can install WebView2 when it's missing; MSI mainly helps company-wide

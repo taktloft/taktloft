@@ -18,8 +18,9 @@ On the start page, where no panels are shown, they open as a dialog instead.
 Use <kbd>Tab</kbd> and the arrow keys to move between the settings. Every change applies at
 once, and Taktloft remembers it for the next time.
 
-The settings come in five groups: **General**, **Appearance**, **Playback**, **Free
-instruments** (on Windows and Linux) and **Keyboard shortcuts**.
+The settings come in six groups: **General**, **Appearance**, **Playback**, **Free
+instruments** and **Updates** (both on Windows and Linux, in the installed app), and **Keyboard
+shortcuts**.
 
 ## Language
 
@@ -102,6 +103,20 @@ installed (and which version), with **Download** (with a progress bar and **Canc
 **Remove**, which removes only what Taktloft installed. If another Surge XT is on the computer,
 a note says where, because its version may differ ([Install free
 instruments](/how-to/install-free-instruments/)).
+
+## Updates
+
+How Taktloft updates itself ([Update Taktloft](/getting-started/install/#update-taktloft)):
+
+- **Check for updates automatically** (on): Taktloft looks for a new version when it starts and
+  every few hours, and only tells you with a button in the title bar. Nothing is installed
+  until you click **Update and restart**.
+- **Also offer pre-releases** (off): versions such as `1.2.0-rc.1`, with new features early and
+  maybe rough edges, count as updates too. Switching it on or off looks again at once.
+
+Below the switches, the panel says which version you run, and whether an update is available,
+downloading or ready. **Check for updates** looks now. The section only exists in an installed
+Taktloft, not in a build from source and not in a browser.
 
 ## Keyboard shortcuts
 
