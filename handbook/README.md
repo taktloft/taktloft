@@ -123,6 +123,20 @@ and deletes them.
 
 ## Publishing
 
-The handbook isn't published yet. `dist/` is a plain static site that any static host can
-serve. The plan is to publish it on GitHub Pages once the repository is public (plan §18.1).
-At that point, set `site` in `astro.config.mjs` to the handbook's public URL.
+`dist/` is a plain static site that any static host can serve. Every version of the handbook is
+served under its own path (`/v1.2.3/`, `/next/`, and the latest stable version also at the site
+root, #256), so a build has to know where it will live: `HANDBOOK_BASE` is that path (`/v1.2.3`;
+empty or unset for the root). It sets Astro's `base`, and `src/plugins/base-links.mjs` puts it in
+front of the pages' root-absolute links (`/how-to/lyrics/`), which Astro leaves alone in
+Markdown. The two buttons of the home pages are relative links (`./getting-started/install/`),
+because Starlight doesn't add the base to a link in the front matter; the link check doesn't
+check relative links.
+
+```bash
+HANDBOOK_BASE=/next ./build.sh handbook
+```
+
+`scripts/package-handbook.sh <tag> <prerelease|stable>` builds the handbook of a release for its
+folder (and, for a stable release, once more for the root) and packs both with a `manifest.json`
+into `handbook-v<version>.zip`. The release workflow attaches that file to every release, a
+pre-release (`v1.3.0-rc1`) included (#594); the deployment to GitHub Pages is #595.
