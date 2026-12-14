@@ -34,7 +34,7 @@ fn ons(score: &Score, from: usize, settings: &Settings) -> (Vec<(u32, u8, f32)>,
 }
 
 fn sorted(mut ons: Vec<(u32, u8, f32)>) -> Vec<(u32, u8, f32)> {
-    ons.sort_by(|a, b| (a.1, a.0).cmp(&(b.1, b.0)));
+    ons.sort_by_key(|a| (a.1, a.0));
     ons
 }
 
