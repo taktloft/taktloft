@@ -102,13 +102,13 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   }
 
   /** Where Space plays from: the selection's first beat, else the cursor's beat (looping: the
-   * cursor's beat if it is in the loop, else the loop's first bar), else the first bar in view. */
+   * cursor's beat if it is in the loop, else the loop's start), else the first bar in view. */
   function playStart(): { bar: number; beat: Id | null } {
-    const loop = view.looping ? view.loopRange() : null;
+    const loop = view.looping ? view.loopSpan() : null;
     const cursor = view.cursor ? { bar: view.cursor.column, beat: view.cursor.beat } : null;
     if (loop) {
-      if (cursor && cursor.bar >= loop[0] && cursor.bar <= loop[1]) return cursor;
-      return { bar: loop[0], beat: null };
+      if (cursor && cursor.bar >= loop.from.bar && cursor.bar <= loop.to.bar) return cursor;
+      return loop.from;
     }
     const selected = view.selectionStart();
     if (selected) return { bar: selected.column, beat: selected.beat };
@@ -117,7 +117,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
 
   /** Starts playing at beat `beat` of master bar `bar` (null: the bar's start). */
   async function play(bar: number, beat: Id | null): Promise<boolean> {
-    const loop = view.looping ? view.loopRange() : null;
+    const loop = view.looping ? view.loopSpan() : null;
     try {
       await transport.play(
         bar,
@@ -226,11 +226,6 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
   /** Turns looping on or off. While playing, playback starts again with the new setting. */
   async function toggleLoop(): Promise<void> {
     view.looping = !view.looping;
-    // Looping without a selection loops the cursor's bar: show it.
-    if (view.looping && !view.selection) {
-      const range = view.loopRange();
-      if (range) view.selectBars(range[0], range[1]);
-    }
     loopButton.setAttribute("aria-pressed", String(view.looping));
     view.requestDraw();
     if (playing) {

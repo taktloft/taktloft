@@ -251,7 +251,7 @@ impl Plan {
         until: Option<usize>,
     ) -> Result<Plan, Error> {
         let performance = Performance::compile(score);
-        let (mut from_occurrence, mut start_offset, resumed) = match origin {
+        let (mut from_occurrence, start_offset, resumed) = match origin {
             Origin::Start(PlayFrom {
                 bar,
                 offset,
@@ -291,19 +291,36 @@ impl Plan {
                 .unwrap_or(performance.bars.len() - 1);
             Some(first..last + 1)
         });
+        // Where the loop starts and ends in performance seconds: whole bars unless the
+        // settings name places inside its first and last bar (#614).
+        let loop_seconds = looping.as_ref().map(|r| {
+            let at = |occurrence: usize, offset: f64| {
+                let bar = &performance.bars[occurrence];
+                let offset = Rational::new(
+                    (offset.clamp(0.0, bar.length.to_f64()) * 7680.0).round() as i64,
+                    7680,
+                );
+                performance.tempo.seconds(bar.start + offset)
+            };
+            let start = at(r.start, settings.loop_start);
+            let end = settings
+                .loop_end
+                .map_or(performance.bar_seconds[r.end], |offset| {
+                    at(r.end - 1, offset)
+                });
+            // A loop that would be empty plays to the end of its last bar.
+            if end > start + 1e-6 {
+                (start, end)
+            } else {
+                (start, performance.bar_seconds[r.end])
+            }
+        });
         // The occurrence the music stops at (exclusive), when it stops before the end.
         let stop = until.filter(|_| looping.is_none()).map(|end| {
             (from_occurrence..performance.bars.len())
                 .find(|&i| performance.bars[i].bar + 1 >= end)
                 .map_or(performance.bars.len(), |last| last + 1)
         });
-        // Playing from outside the loop starts at the loop.
-        if let Some(range) = &looping
-            && !range.contains(&from_occurrence)
-        {
-            from_occurrence = range.start;
-            start_offset = 0.0;
-        }
         let mut from = performance.bar_seconds[from_occurrence];
         if start_offset > 0.0 {
             let occurrence = &performance.bars[from_occurrence];
@@ -312,6 +329,13 @@ impl Plan {
                 7680,
             );
             from = performance.tempo.seconds(occurrence.start + offset);
+        }
+        // Playing from outside the loop starts at the loop.
+        if let (Some(range), Some((start, end))) = (&looping, loop_seconds)
+            && (!range.contains(&from_occurrence) || from < start - 1e-9 || from >= end - 1e-9)
+        {
+            from_occurrence = range.start;
+            from = start;
         }
         let (count_in, count_in_length) = if settings.count_in && resumed.is_none() {
             let (clicks, length) = performance.count_in(from_occurrence);
@@ -355,12 +379,7 @@ impl Plan {
             loop_occurrences,
             origin,
             count_in_beats: count_in.len() as u32,
-            looping: looping.map(|r| {
-                (
-                    performance.bar_seconds[r.start],
-                    performance.bar_seconds[r.end],
-                )
-            }),
+            looping: loop_seconds,
             end: origin
                 + count_in_length
                 + (stop.unwrap_or(performance.seconds()) - from) / speed

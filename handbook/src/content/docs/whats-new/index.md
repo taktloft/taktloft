@@ -39,6 +39,11 @@ description: Changes in each version of Taktloft.
   and the automation panel, which scrolled the other way round
   ([Views](/getting-started/views/#scrolling)).
 
+- **Loop from note to note:** with **Loop** on, playback repeats from the first selected note to
+  the end of the last selected note, not only whole bars. With nothing selected, **Loop** repeats
+  the whole song instead of the cursor's bar ([Loop a
+  passage](/getting-started/play/#loop-a-passage)).
+
 - **Sound** (Track tab): what there is to know about the chosen option now stands directly under
   that option, not below the last one: the SoundFont's variation or drum kit list under
   **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button

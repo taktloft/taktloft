@@ -192,8 +192,10 @@ export class TauriTransport implements Transport {
       speed: settings.speed,
       metronome: settings.metronome,
       countIn: settings.countIn,
-      loopFrom: settings.loop?.[0] ?? null,
-      loopTo: settings.loop?.[1] ?? null,
+      loopFrom: settings.loop?.from.bar ?? null,
+      loopFromBeat: settings.loop?.from.beat ? idText(settings.loop.from.beat) : null,
+      loopTo: settings.loop?.to.bar ?? null,
+      loopToBeat: settings.loop?.to.beat ? idText(settings.loop.to.beat) : null,
     });
   }
   async pause() {

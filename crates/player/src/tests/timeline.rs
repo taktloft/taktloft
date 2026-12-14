@@ -133,6 +133,47 @@ fn loop_repeats_its_bars() {
 }
 
 #[test]
+fn loop_can_start_and_end_inside_bars() {
+    let score = score("gp5/repeat-close.gp5");
+    let whole = Plan::new(
+        &score,
+        0,
+        &Settings {
+            looping: Some(1..3),
+            ..soundfont()
+        },
+    )
+    .unwrap();
+    let (bar_start, bar_end) = whole.timeline.looping.unwrap();
+    // From a quarter into bar 1 to a quarter into bar 2.
+    let inside = Settings {
+        looping: Some(1..3),
+        loop_start: 0.25,
+        loop_end: Some(0.25),
+        ..soundfont()
+    };
+    let plan = Plan::new(&score, 0, &inside).unwrap();
+    let t = &plan.timeline;
+    let (start, end) = t.looping.unwrap();
+    assert!(start > bar_start && end < bar_end && end > start);
+    // Playing from before the loop starts at the loop's first place, not at its bar.
+    assert_eq!(t.from, start);
+    // The playhead wraps from the end back to the start.
+    let length = end - start;
+    for k in 0..3 {
+        let at = f64::from(k) * length;
+        match t.status(at + 0.01) {
+            Status::Playing(cursor) => assert_eq!(cursor.bar, 1),
+            other => panic!("{other:?}"),
+        }
+    }
+    // Playing from the start of the loop's first bar, before the loop's start, goes to the
+    // start too.
+    let again = Plan::new(&score, 1, &inside).unwrap();
+    assert_eq!(again.timeline.from, start);
+}
+
+#[test]
 fn the_end_stops() {
     let score = score("gp5/repeat-close.gp5");
     let plan = Plan::new(&score, 0, &Settings::default()).unwrap();

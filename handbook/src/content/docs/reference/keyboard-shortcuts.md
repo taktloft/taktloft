@@ -41,7 +41,7 @@ Shortcuts are matched on the character a key types, so they work on every keyboa
 | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>→</kbd> | Extend the selection to the end of the bar, then by a bar to the right ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Ctrl</kbd>+<kbd>A</kbd> | Select the whole song, all staves ([More](/how-to/copy-and-paste/#select)) |
 | <kbd>Esc</kbd> | Clear the selection ([More](/how-to/copy-and-paste/#select)) |
-| <kbd>L</kbd> | Loop the selected bars, or the cursor's bar; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |
+| <kbd>L</kbd> | Loop from the first to the last selected note, or the whole song; again to stop looping ([More](/getting-started/play/#loop-a-passage)) |
 | <kbd>V</kbd> | Switch between the horizontal and the page view ([More](/getting-started/views/)) |
 | <kbd>F</kbd> | While the song plays: jump back to the play cursor and scroll along with it again ([More](/getting-started/play/#scroll-while-it-plays)) |
 | <kbd>Ctrl</kbd>+<kbd>O</kbd> | Open a song ([More](/getting-started/first-song/)) |

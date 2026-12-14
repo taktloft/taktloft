@@ -284,18 +284,42 @@ impl App {
 
 /// Starts playback at master bar `bar` (0-based): at beat `beat` of it (its text ID) if
 /// given, else `offset` whole notes into it; `speed`, `metronome`, `countIn`, and
-/// `loopFrom..=loopTo` to loop those bars.
+/// `loopFrom..=loopTo` to loop those bars, from the beat `loopFromBeat` to the end of the
+/// beat `loopToBeat` if given (#614).
 pub fn play(app: &Arc<App>, request: &Request) -> Answer {
     let pressed = Instant::now();
     let bar = request.number("bar").unwrap_or(0.0) as usize;
     let beat = request.text("beat");
     // A copy, so the document stays free for edits while the SoundFont may still be loading.
-    let (score, onset) = app.with_engine(|engine| {
+    // The loop's first and last beat (`loopFromBeat`, `loopToBeat`, text IDs): it starts
+    // where the first starts and ends where the last ends; without, at the bar's start/end.
+    let loop_from = request.number("loopFrom").map(|bar| bar as usize);
+    let loop_to = request.number("loopTo").map(|bar| bar as usize);
+    let loop_from_beat = request
+        .text("loopFromBeat")
+        .and_then(|t| model::Id::parse(&t));
+    let loop_to_beat = request
+        .text("loopToBeat")
+        .and_then(|t| model::Id::parse(&t));
+    let (score, onset, loop_start, loop_end) = app.with_engine(|engine| {
         let onset = beat
             .as_deref()
             .and_then(model::Id::parse)
             .and_then(|beat| engine.beat_onset(bar, beat));
-        (engine.document().score().clone(), onset)
+        let loop_start = loop_from
+            .zip(loop_from_beat)
+            .and_then(|(bar, beat)| engine.beat_span(bar, beat))
+            .map(|(start, _)| start);
+        let loop_end = loop_to
+            .zip(loop_to_beat)
+            .and_then(|(bar, beat)| engine.beat_span(bar, beat))
+            .map(|(_, end)| end);
+        (
+            engine.document().score().clone(),
+            onset,
+            loop_start,
+            loop_end,
+        )
     })?;
     let from = player::PlayFrom {
         bar,
@@ -303,7 +327,9 @@ pub fn play(app: &Arc<App>, request: &Request) -> Answer {
         occurrence: None,
     };
     let copied = pressed.elapsed();
-    let settings = player::settings_from(|name| request.number(name));
+    let mut settings = player::settings_from(|name| request.number(name));
+    settings.loop_start = loop_start.unwrap_or(0.0);
+    settings.loop_end = loop_end;
     let locking = Instant::now();
     let mut session = lock(&app.player);
     let locked = locking.elapsed();

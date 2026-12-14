@@ -12,6 +12,7 @@ import {
   type SelectionRef,
 } from "../bridge/protocol";
 import { ROLE_CURSOR_EDGE, ROLE_LOOP, ROLE_SELECTION } from "../renderer";
+import type { LoopSpan } from "../bridge/sound";
 import type { BandArea, Pos, RubberBand, SelectedNote, SelectionState } from "./types";
 import { PAGE_MARGIN } from "./constants";
 import { ViewPlayhead } from "./playhead";
@@ -135,6 +136,22 @@ export abstract class ViewSelection extends ViewPlayhead {
     if (bars) return bars;
     const bar = this.cursor?.column;
     return bar === undefined ? null : [bar, bar];
+  }
+
+  /**
+   * The span to loop while playing: from the selection's first beat to the end of its last beat
+   * (a bar end of the selection without a beat: that bar's start or end), else the whole song
+   * when nothing is selected. Or null when there is no song.
+   */
+  loopSpan(): LoopSpan | null {
+    const system = this.system;
+    if (!system || system.masterBars.length === 0) return null;
+    if (!this.selection) return { from: { bar: 0, beat: null }, to: { bar: system.masterBars.length - 1, beat: null } };
+    const [first, last] = this.selectionOrder(this.selection);
+    return {
+      from: { bar: first.column, beat: first.beat },
+      to: { bar: last.column, beat: last.beat },
+    };
   }
 
   /** Selects whole master bars `first` to `last` (0-based, inclusive) on every staff shown. */

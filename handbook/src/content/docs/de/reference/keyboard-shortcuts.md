@@ -41,7 +41,7 @@ Tastenkürzel richten sich nach dem Zeichen, das eine Taste tippt, und funktioni
 | <kbd>Strg</kbd>+<kbd>Umschalt</kbd>+<kbd>→</kbd> | Auswahl bis zum Taktende, dann um einen Takt nach rechts erweitern ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Strg</kbd>+<kbd>A</kbd> | Den ganzen Song auswählen, alle Notensysteme ([Mehr](/de/how-to/copy-and-paste/)) |
 | <kbd>Esc</kbd> | Auswahl aufheben ([Mehr](/de/how-to/copy-and-paste/)) |
-| <kbd>L</kbd> | Die ausgewählten Takte wiederholen, sonst den Takt des Cursors; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
+| <kbd>L</kbd> | Vom ersten bis zum letzten gewählten Ton wiederholen, sonst das ganze Stück; nochmal zum Beenden ([Mehr](/de/getting-started/play/)) |
 | <kbd>V</kbd> | Zwischen horizontaler Ansicht und Seitenansicht wechseln ([Mehr](/de/getting-started/views/)) |
 | <kbd>F</kbd> | Während der Wiedergabe: zurück zum Wiedergabe-Cursor springen und wieder mitscrollen ([Mehr](/de/getting-started/play/)) |
 | <kbd>Strg</kbd>+<kbd>O</kbd> | Einen Song öffnen ([Mehr](/de/getting-started/first-song/)) |

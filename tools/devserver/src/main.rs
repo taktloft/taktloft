@@ -69,7 +69,7 @@
 //! POST /api/automation/set         {"op": "add"|"set"|"put"|"remove", …} → update (one undo
 //!                                  step; 422 as above); music that plays is cued again
 //! GET  /api/sections               the song's sections: JSON
-//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A&loopTo=B]
+//! POST /api/play?bar=B[&beat=ID|&offset=O]&speed=S&metronome=0|1&countIn=0|1[&loopFrom=A[&loopFromBeat=ID]&loopTo=B[&loopToBeat=ID]]
 //!                                  plays from master bar B (0-based): from beat ID of it
 //!                                  (its first pass), or O whole notes into it
 //! POST /api/pause

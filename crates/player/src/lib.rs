@@ -158,6 +158,10 @@ pub struct Settings {
     pub count_in: bool,
     /// Repeat these master bars (first..=last as a range of indices) until stopped.
     pub looping: Option<Range<usize>>,
+    /// Where the loop starts: whole notes into its first bar (0: at the bar's start).
+    pub loop_start: f64,
+    /// Where the loop ends: whole notes into its last bar (`None`: at the bar's end).
+    pub loop_end: Option<f64>,
     /// Guitar and bass tracks that an offline render ([`render`]) plays without the built-in
     /// amp insert (the player's own tracks have the amps their chains have).
     pub no_amp_tracks: Vec<usize>,
@@ -175,6 +179,8 @@ impl Default for Settings {
             metronome: false,
             count_in: false,
             looping: None,
+            loop_start: 0.0,
+            loop_end: None,
             no_amp_tracks: Vec::new(),
             sounds: Vec::new(),
             mix: None,
