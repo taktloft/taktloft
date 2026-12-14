@@ -56,7 +56,7 @@ affiliated with or endorsed by them, and the name is used only to say what Taktl
 
 ## Where to start
 
-- **Use it:** the [user handbook](handbook/src/content/docs/index.mdx), built by the nightly CI run
+- **Use it:** the [user handbook](handbook/src/content/docs/index.mdx), built by every CI run
   as the `handbook` artifact. Preview it with `cd handbook && npm ci && npm run dev`.
 - **Understand it:** the [plan](docs/PLAN.md) holds the lasting decisions, architecture and
   budgets; [`docs/adr/`](docs/adr/README.md) the architecture decision records;
@@ -79,7 +79,7 @@ libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev`; Fedora:
 sounds).
 
 `build.sh` (Linux) and `build.ps1` (Windows, same targets and options) build what you name and
-everything it needs first, each step once, from any folder. The nightly CI run calls them too.
+everything it needs first, each step once, from any folder. CI calls them too.
 
 ```sh
 ./build.sh desktop        # UI, sounds (downloaded once), then the app in target/release/

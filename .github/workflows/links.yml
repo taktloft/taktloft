@@ -1,10 +1,10 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: GPL-3.0-or-later
 
-# External links in the handbook, weekly (plan §18.1, check 1): kept out of the nightly CI so a
-# flaky website never blocks work, and weekly rather than nightly to save CI minutes. Unlike
-# the nightly CI it runs whether or not the repository changed: websites change on their own.
-# Internal links are checked by every handbook build (`build.sh check`, the nightly CI run).
+# External links in the handbook, weekly (plan §18.1, check 1): kept out of CI so a flaky
+# website never blocks a pull request. Unlike CI it runs whether or not the repository
+# changed: websites change on their own.
+# Internal links are checked by every handbook build (`build.sh check`, every CI run).
 
 name: Links
 

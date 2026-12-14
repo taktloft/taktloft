@@ -270,7 +270,8 @@ run_target() {
         if [ "$ci" = 1 ]; then cargo fmt --all --check; else cargo fmt --all; fi
         ;;
     clippy) cargo clippy --workspace --all-targets -- -D warnings ;;
-    test) cargo test --workspace ;;
+    # --no-fail-fast: one run lists every failing test, not just those of the first binary.
+    test) cargo test --workspace --no-fail-fast ;;
     docgen)
         cargo run -q -p docgen -- check
         cargo run -q -p docgen -- trailers "$base" HEAD

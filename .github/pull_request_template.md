@@ -9,9 +9,9 @@ Closes #
 
 <!-- What changes, and why. Link the issue it belongs to. -->
 
-## Checks run locally
+## Tried by hand
 
-<!-- `./build.sh check` (Windows: `.\build.ps1 check`) passes? CI doesn't run on pull requests yet. Say what you ran and what you tried by hand. -->
+<!-- CI runs the checks on Linux and Windows and builds a Windows exe and a Linux AppImage to try (artifacts on the run's page). Say what you tried by hand, with which program. -->
 
 ## Handbook
 

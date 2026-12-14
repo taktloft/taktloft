@@ -43,7 +43,7 @@ npm run build
 
 This writes the finished static site to `dist/`, which git ignores. The build fails on a
 broken internal link or anchor (`starlight-links-validator`), so a successful build also means
-the links are valid. The nightly CI run on `main` does the same build and uploads `dist/` as the `handbook` artifact.
+the links are valid. Every CI run (each pull request, and nightly on `main`) does the same build and uploads `dist/` as the `handbook` artifact.
 
 Don't open `dist/index.html` directly: browsers block the site's JavaScript modules when loaded
 from `file://`. Serve the built site over HTTP instead:
@@ -70,7 +70,7 @@ repository root:
 
 ```sh
 cargo run -p docgen -- write   # rewrite the generated pages
-cargo run -p docgen -- check   # also part of `./build.sh check` and the nightly CI run: fails if a generated page is out of date
+cargo run -p docgen -- check   # also part of `./build.sh check` and every CI run: fails if a generated page is out of date
 ```
 
 ## German pages: one batch before 1.0

@@ -55,8 +55,9 @@ audio results depend entirely on the interface's driver.
 
 ### 0.2 Download the test programs
 
-GitHub Actions builds the programs, but only when the CI workflow is started by hand
-(Windows runner time is the most expensive part of our free allowance).
+GitHub Actions builds the programs when the CI workflow is started by hand (the measuring
+tools and `audiocheck` are built only then). To try just the app, the run of any pull request
+has it as the artifact `taktloft-windows-exe`: unpack the folder and start `taktloft-desktop.exe`.
 
 1. On github.com, open the repository `taktloft/taktloft` → tab **Actions**.
 2. Click **CI** in the list on the left, then **Run workflow**, keep branch `main` and click the

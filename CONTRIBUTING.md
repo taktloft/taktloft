@@ -21,8 +21,9 @@ If an issue has comments, read them all: later decisions there overrule the firs
 
 ## Build and check
 
-Setup and commands are in the [README](README.md#building). Before you open a pull request,
-run the whole check locally:
+Setup and commands are in the [README](README.md#building). CI runs all checks on every pull
+request, so you don't have to run everything first; to get the answer sooner, or to reproduce
+a failure, run the whole check locally:
 
 ```sh
 ./build.sh check        # Windows: .\build.ps1 check
@@ -30,8 +31,20 @@ run the whole check locally:
 
 It formats, lints, runs the Rust tests and the browser tests, and checks the handbook and
 licences. Its output goes to `target/check/<step>.log`; a failing step prints the lines that
-matter. At the moment CI runs nightly on `main` and not on pull requests, so say in your pull
-request which checks you ran.
+matter.
+
+## What CI does with your pull request
+
+- **Checks** on Linux (the steps of `./build.sh check`) and the tests on Windows. Windows
+  also runs clippy and the browser tests every night. Fix what fails with a new commit.
+- **Programs to try the change with:** the run's page lists the artifacts
+  `taktloft-windows-exe` (unpack the folder, start `taktloft-desktop.exe`) and
+  `taktloft-linux-appimage`. They aren't installers and aren't signed; Windows asks once
+  before it starts an unknown program.
+- The first run of a pull request from a fork, if you haven't contributed before, waits until
+  a maintainer approves it. It runs with a read-only token and no secrets.
+- Releases (with installers) are made by the maintainer; you don't need to do anything for
+  them.
 
 ## Pull requests
 
