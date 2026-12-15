@@ -7,6 +7,7 @@
 // and run `cargo run -p docgen -- write`; this file adds only what is the UI's own.
 
 import type { TrackMix } from "./sound.gen";
+import type { Id } from "./protocol";
 
 export type {
   AmpKnobs,
@@ -37,8 +38,20 @@ export interface PlaySettings {
   speed: number;
   metronome: boolean;
   countIn: boolean;
-  /** Loop these master bars, first and last (0-based). */
-  loop?: [number, number];
+  /** Loop this span (see [`LoopSpan`]). */
+  loop?: LoopSpan;
+  /** Music that plays goes on where it is, with these settings' loop (turning the loop on or
+   * off while playing); otherwise a play starts at the bar as usual. */
+  keep?: boolean;
+}
+
+/**
+ * What to loop: from the start of `from.beat` (the start of the bar without one) to the end of
+ * `to.beat` (the end of the bar without one); bars are master bars, 0-based.
+ */
+export interface LoopSpan {
+  from: { bar: number; beat: Id | null };
+  to: { bar: number; beat: Id | null };
 }
 
 /** The file formats of the audio export. */

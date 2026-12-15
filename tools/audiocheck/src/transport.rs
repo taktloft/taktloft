@@ -246,6 +246,8 @@ pub(crate) fn transport(args: TransportArgs) -> Result<()> {
         metronome: args.metronome,
         count_in: args.count_in,
         looping,
+        loop_start: 0.0,
+        loop_end: None,
         no_amp_tracks,
         sounds,
         mix: Some(mix),

@@ -101,23 +101,19 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     }
   }
 
-  /** Where Space plays from: the selection's first beat, else the cursor's beat (looping: the
-   * cursor's beat if it is in the loop, else the loop's first bar), else the first bar in view. */
+  /** Where Space plays from: the selection's first beat, else the cursor's beat, else the first
+   * bar in view. A selection is the cursor on all of its beats at once (a click or a move
+   * takes it away), so the cursor is never outside a selection or its loop. */
   function playStart(): { bar: number; beat: Id | null } {
-    const loop = view.looping ? view.loopRange() : null;
-    const cursor = view.cursor ? { bar: view.cursor.column, beat: view.cursor.beat } : null;
-    if (loop) {
-      if (cursor && cursor.bar >= loop[0] && cursor.bar <= loop[1]) return cursor;
-      return { bar: loop[0], beat: null };
-    }
     const selected = view.selectionStart();
     if (selected) return { bar: selected.column, beat: selected.beat };
-    return cursor ?? { bar: view.visibleColumns()[0], beat: null };
+    const cursor = view.cursor;
+    return cursor ? { bar: cursor.column, beat: cursor.beat } : { bar: view.visibleColumns()[0], beat: null };
   }
 
   /** Starts playing at beat `beat` of master bar `bar` (null: the bar's start). */
-  async function play(bar: number, beat: Id | null): Promise<boolean> {
-    const loop = view.looping ? view.loopRange() : null;
+  async function play(bar: number, beat: Id | null, keep = false): Promise<boolean> {
+    const loop = view.looping ? view.loopSpan() : null;
     try {
       await transport.play(
         bar,
@@ -126,6 +122,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
           metronome: metronomeBox.checked,
           countIn: countInBox.checked,
           loop: loop ?? undefined,
+          keep,
         },
         beat,
       );
@@ -169,6 +166,13 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     if (await play(0, null)) startPlace = "song";
   }
 
+  /** Whether a selection stays when the cursor goes to master bar `bar` without a click: only
+   * the loop's, and only if the cursor is in it (the cursor is never outside the selection). */
+  function keepsSelection(bar: number): boolean {
+    const loop = view.looping && view.selection ? view.loopSpan() : null;
+    return !!loop && bar >= loop.from.bar && bar <= loop.to.bar;
+  }
+
   /** Pause: the music stops, and the cursor goes to the beat that was playing (in its staff and
    * voice), so the next Space goes on from there. The selection goes (but not a loop's). */
   async function pausePlay(): Promise<void> {
@@ -179,7 +183,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     const model = view.system?.modelStaves[view.cursor?.staff ?? 0];
     const beat = model ? await transport.beatAt(at.bar, at.offset, model.id, view.cursor?.voice ?? 0).catch(() => null) : null;
     await view.ensureColumn(at.bar);
-    if (!view.looping) view.clearSelection();
+    if (!keepsSelection(at.bar)) view.clearSelection();
     view.placeCursor(at.bar, beat);
   }
 
@@ -196,7 +200,7 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
    * unless it is the loop. */
   async function toSongStart(): Promise<void> {
     await view.ensureColumn(0);
-    if (!view.looping) view.clearSelection();
+    if (!keepsSelection(0)) view.clearSelection();
     view.placeCursor(0, null);
   }
 
@@ -223,21 +227,17 @@ export function installPlayback(transport: Transport, view: ScoreView, app: AppS
     canvas.focus();
   });
 
-  /** Turns looping on or off. While playing, playback starts again with the new setting. */
+  /** Turns looping on or off. While playing, the music goes on where it is, now with or without
+   * the loop (a loop that lies ahead is entered when the music gets there). */
   async function toggleLoop(): Promise<void> {
     view.looping = !view.looping;
-    // Looping without a selection loops the cursor's bar: show it.
-    if (view.looping && !view.selection) {
-      const range = view.loopRange();
-      if (range) view.selectBars(range[0], range[1]);
-    }
     loopButton.setAttribute("aria-pressed", String(view.looping));
     view.requestDraw();
     if (playing) {
-      // Starts again with the new setting, from where Space would; Stop still goes back to
-      // where the play started.
-      const start = playStart();
-      await play(start.bar, start.beat);
+      // Where the music is, if the engine can't go on from there (it was counting in).
+      const at = lastPosition;
+      const start = at ? { bar: at.bar, beat: null } : playStart();
+      await play(start.bar, start.beat, true);
     }
   }
 

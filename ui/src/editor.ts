@@ -274,7 +274,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     clearTimeout(drumDigit.timer);
     const { value, time } = drumDigit;
     drumDigit = null;
-    void view.edit(EditCode.SetFret, time, { a: value });
+    void view.edit(EditCode.SetFret, time, { a: value, selection: true });
   }
 
   function typeDigit(digit: number, time: number): void {
@@ -287,7 +287,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       const value = drumDigit.value * 10 + digit;
       clearTimeout(drumDigit.timer);
       drumDigit = null;
-      void view.edit(EditCode.SetFret, time, { a: value });
+      void view.edit(EditCode.SetFret, time, { a: value, selection: true });
       return;
     }
     flushDrumDigit();
@@ -343,7 +343,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
         const before = view.cursor;
         const pastEnd = view.move(action.dx, action.dy, action.bar, action.extend);
         if (action.extend && anchor) view.extendSelection(anchor);
-        else if (!view.looping) view.clearSelection();
+        else view.clearSelection();
         // → or Ctrl+→ past the end of the song appends a bar; the engine puts the cursor at its
         // end slot (#467). Not from a held key: that would add bars as long as it is held.
         if (pastEnd && !repeat) {
@@ -362,13 +362,13 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
       case "track":
         // Ctrl+↑/↓: the previous or next track. During playback the music goes on where it is.
         flushDrumDigit();
-        if (view.moveByTrack(action.step) && !view.looping) view.clearSelection();
+        if (view.moveByTrack(action.step)) view.clearSelection();
         break;
       case "home":
       case "end":
         flushDrumDigit();
         view.moveToEdge(action.kind === "end", action.song);
-        if (!view.looping) view.clearSelection();
+        view.clearSelection();
         break;
       case "voice":
         view.setVoice(action.voice);
@@ -572,7 +572,7 @@ export function installEditor(view: ScoreView, transport: Transport, hooks: Edit
     }
     const add = free && event.shiftKey;
     if (hit) view.setCursor(hit.cursor);
-    if (!view.looping && !add) view.clearSelection();
+    if (!add) view.clearSelection();
     view.requestDraw();
     // A drag selects, wherever it starts (also on a note); Ctrl+drag on a note moves it.
     gesture = hit?.note && moveHeld(event) ? { ...start, kind: "note", hit } : { ...start, kind: "band", free, add, hit };

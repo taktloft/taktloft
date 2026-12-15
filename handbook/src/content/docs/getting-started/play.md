@@ -82,19 +82,29 @@ same goes for the start of a loop and for the end of the count-in.
 
 ## Loop a passage
 
-To practise a few bars again and again:
+To practise a passage again and again:
 
-1. Click the first bar, then hold <kbd>Shift</kbd> and click the last bar. Or hold
-   <kbd>Shift</kbd> and move with the arrow keys. The selected bars take on the [accent
-   colour](/getting-started/settings/#accent-colour).
-2. Press **Loop** or <kbd>L</kbd>. The bars turn amber.
-3. Press <kbd>Space</kbd>. Taktloft plays the bars and starts again at the first one until you
-   stop.
+1. Click the first note, then hold <kbd>Shift</kbd> and click the last note. Or hold
+   <kbd>Shift</kbd> and move with the arrow keys. Selecting bars works too. The selection
+   takes on the [accent colour](/getting-started/settings/#accent-colour).
+2. Press **Loop** or <kbd>L</kbd>. The selection turns amber.
+3. Press <kbd>Space</kbd>. Taktloft plays from the first selected note to the end of the last
+   selected note and starts again at the first one until you stop. The loop does not have to
+   begin or end at a bar line.
 
-Without a selection, **Loop** repeats the bar the cursor is in. Press **Loop** again to play on
-normally; <kbd>Esc</kbd> clears the selection. While looping, <kbd>Space</kbd> plays from the
-cursor if it is in the loop, else from the loop's first bar, and Pause keeps the loop selected.
-Turning the loop on or off while the song plays starts it again from there.
+Without a selection, **Loop** repeats the whole song: it plays to the last bar and starts
+again at the first at once. Press **Loop** again to play on normally; <kbd>Esc</kbd> clears the
+selection.
+
+A selection is the cursor on all of its notes at once, so the cursor is never outside the loop:
+a click or a key that moves the cursor clears the selection, and the loop becomes the whole
+song again. <kbd>Space</kbd> plays from the loop's first note when something is selected, and
+from the cursor otherwise. Start before a loop (for example with **Back**) and the music plays
+on from there, then repeats the loop once it gets there; start after its end and the music
+simply plays to the end of the song.
+
+Turning **Loop** on or off while the song plays does not interrupt it: the music goes on where
+it is, and the loop takes effect from there.
 
 ## Techniques you hear
 

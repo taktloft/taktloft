@@ -69,7 +69,7 @@ export abstract class ViewCore {
   /** When the last column arrived (performance.now()), 0 until then. */
   allColumnsAt = 0;
   protected edits: Promise<void> = Promise.resolve();
-  protected lastDigit: { time: number; value: number; beat: Id | null; string: number } | null = null;
+  protected lastDigit: { time: number; value: number; beat: Id | null; string: number; selection: string | null } | null = null;
   /** The fret typed last: a double click on a string adds this one. */
   lastFret = 0;
   /** The rubber band being dragged, in CSS pixels of the canvas. */

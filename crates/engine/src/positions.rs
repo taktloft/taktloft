@@ -88,6 +88,13 @@ impl Engine {
     /// play from that beat). None if no staff that follows the master bars has the beat there
     /// (a staff with its own bar lines, a beat that is gone).
     pub fn beat_onset(&self, bar: usize, beat: model::Id) -> Option<f64> {
+        self.beat_span(bar, beat).map(|(start, _)| start)
+    }
+
+    /// Where beat `beat` starts and where it ends in master bar `bar`: whole notes from the
+    /// bar's start (the end of a loop that stops with that beat). Otherwise like
+    /// [`Engine::beat_onset`].
+    pub fn beat_span(&self, bar: usize, beat: model::Id) -> Option<(f64, f64)> {
         let score = self.document.score();
         for staff in score.tracks.iter().flat_map(|t| &t.staves) {
             if !staff.regions.is_empty() {
@@ -96,10 +103,11 @@ impl Engine {
             for voice in &staff.bars.get(bar)?.voices {
                 let mut at = timing::Rational::ZERO;
                 for b in &voice.beats {
+                    let end = at + b.bar_fill();
                     if b.id == beat {
-                        return Some(at.to_f64());
+                        return Some((at.to_f64(), end.to_f64()));
                     }
-                    at += b.bar_fill();
+                    at = end;
                 }
             }
         }

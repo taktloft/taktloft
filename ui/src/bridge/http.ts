@@ -231,9 +231,12 @@ export class HttpTransport implements Transport {
       metronome: settings.metronome ? "1" : "0",
       countIn: settings.countIn ? "1" : "0",
     });
+    if (settings.keep) params.set("keep", "1");
     if (settings.loop) {
-      params.set("loopFrom", String(settings.loop[0]));
-      params.set("loopTo", String(settings.loop[1]));
+      params.set("loopFrom", String(settings.loop.from.bar));
+      if (settings.loop.from.beat) params.set("loopFromBeat", idText(settings.loop.from.beat));
+      params.set("loopTo", String(settings.loop.to.bar));
+      if (settings.loop.to.beat) params.set("loopToBeat", idText(settings.loop.to.beat));
     }
     const response = await fetch(`api/play?${params}`, { method: "POST" });
     if (!response.ok) throw new Error(await response.text());

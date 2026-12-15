@@ -411,6 +411,17 @@ impl Session {
         }
     }
 
+    /// The loop changed while the music plays: it goes on where it is (see
+    /// [`Player::change_loop`]). Returns whether it did.
+    pub fn change_loop(&mut self, score: &Score, settings: &Settings) -> Result<bool, String> {
+        match &mut self.player {
+            Some(player) => player
+                .change_loop(score, settings)
+                .map_err(|e| e.to_string()),
+            None => Ok(false),
+        }
+    }
+
     pub fn status(&mut self) -> Status {
         self.player.as_mut().map_or(Status::Stopped, Player::status)
     }

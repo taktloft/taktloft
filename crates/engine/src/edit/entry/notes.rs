@@ -23,6 +23,9 @@ pub(super) fn set_fret(
     entry: &mut EntryState,
     command: &EditCommand,
 ) -> Result<Outcome, Error> {
+    if command.selection.is_some() {
+        return set_fret_selected(doc, command);
+    }
     let cursor = command.cursor;
     let score = doc.score();
     let here = locate(score, cursor.staff, cursor.bar).ok_or_else(|| missing(command))?;
@@ -117,6 +120,98 @@ pub(super) fn set_fret(
             }))
         }
     }
+}
+
+/// A typed fret (or MIDI note, or drum number) with a selection: it is as if the cursor were
+/// on every selected note at once, so each of them becomes that number (a fretted note stays
+/// on its string; a drum hit changes its piece, unless the beat has that piece already).
+fn set_fret_selected(doc: &mut Document, command: &EditCommand) -> Result<Outcome, Error> {
+    let cursor = command.cursor;
+    let score = doc.score();
+    let Some(resolved) = command
+        .selection
+        .as_ref()
+        .and_then(|s| selection::resolve(score, s))
+    else {
+        return Ok(nothing_selected(command));
+    };
+    let mut ops = Vec::new();
+    let mut refused = None;
+    for hit in selection::beats_in(score, &resolved) {
+        let Some((track, _)) = crate::edit::cursor::staff_of(score, hit.staff) else {
+            continue;
+        };
+        let target = BeatRef {
+            voice: VoiceRef {
+                staff: hit.staff,
+                bar: hit.bar,
+                voice: hit.voice,
+            },
+            beat: hit.beat.id,
+        };
+        for note in hit.beat.notes.iter().filter(|n| resolved.takes(n)) {
+            let pitch = match (track.instrument.kind, note.pitch) {
+                (InstrumentKind::Fretted, NotePitch::Fretted { string, .. }) => {
+                    if command.a > MAX_FRET {
+                        refused = Some(Problem::NoteOutOfRange);
+                        continue;
+                    }
+                    NotePitch::Fretted {
+                        string,
+                        fret: command.a,
+                    }
+                }
+                (InstrumentKind::Pitched, NotePitch::Pitched { .. }) => {
+                    if command.a > 127 {
+                        refused = Some(Problem::NoteOutOfRange);
+                        continue;
+                    }
+                    NotePitch::Pitched { midi: command.a }
+                }
+                (InstrumentKind::Drums, NotePitch::Drum { .. }) => {
+                    let Some(piece) = track
+                        .instrument
+                        .drum_pieces
+                        .iter()
+                        .position(|p| p.midi_note == command.a)
+                    else {
+                        refused = Some(Problem::NotInKit);
+                        continue;
+                    };
+                    let pitch = NotePitch::Drum {
+                        piece: piece as u16,
+                    };
+                    if hit
+                        .beat
+                        .notes
+                        .iter()
+                        .any(|n| n.id != note.id && same_place(n.pitch, pitch))
+                    {
+                        continue;
+                    }
+                    pitch
+                }
+                _ => continue,
+            };
+            ops.push(Op::SetPitch {
+                note: NoteRef {
+                    beat: target,
+                    note: note.id,
+                },
+                pitch,
+            });
+        }
+    }
+    if ops.is_empty() {
+        return Ok(match refused {
+            Some(problem) => Outcome::stopped(problem, command.a.to_string(), cursor),
+            None => nothing_selected(command),
+        });
+    }
+    for op in ops {
+        doc.apply(op)?;
+    }
+    Ok(Outcome::at(cursor))
 }
 
 /// Removes the note on the cursor's string, or the selected notes; `ClearSelection` turns

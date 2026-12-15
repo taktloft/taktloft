@@ -110,8 +110,8 @@ fn loop_repeats_its_bars() {
         looping: Some(2..3),
         ..soundfont()
     };
-    // Starting before the loop starts at the loop.
-    let plan = Plan::new(&score, 0, &settings).unwrap();
+    // Starting at the loop's first bar.
+    let plan = Plan::new(&score, 2, &settings).unwrap();
     let t = &plan.timeline;
     let (start, end) = t.looping.unwrap();
     assert_eq!(t.from, start);
@@ -130,6 +130,56 @@ fn loop_repeats_its_bars() {
     let per_pass = ons.iter().filter(|o| o.0 < span).count();
     assert!(per_pass > 0);
     assert_eq!(ons.len(), 3 * per_pass);
+}
+
+#[test]
+fn loop_can_start_and_end_inside_bars() {
+    let score = score("gp5/repeat-close.gp5");
+    let whole = Plan::new(
+        &score,
+        0,
+        &Settings {
+            looping: Some(1..3),
+            ..soundfont()
+        },
+    )
+    .unwrap();
+    let (bar_start, bar_end) = whole.timeline.looping.unwrap();
+    // From a quarter into bar 1 to a quarter into bar 2.
+    let inside = Settings {
+        looping: Some(1..3),
+        loop_start: 0.25,
+        loop_end: Some(0.25),
+        ..soundfont()
+    };
+    let plan = Plan::new(&score, 0, &inside).unwrap();
+    let t = &plan.timeline;
+    let (start, end) = t.looping.unwrap();
+    assert!(start > bar_start && end < bar_end && end > start);
+    // Playing from before the loop plays on to the loop's first place (not its bar), and the
+    // loop starts there.
+    assert!(t.from < start);
+    // The playhead wraps from the end back to the start.
+    let length = end - start;
+    let intro = (start - t.from) / t.speed;
+    for k in 0..3 {
+        let at = intro + f64::from(k) * length;
+        match t.status(at + 0.01) {
+            Status::Playing(cursor) => assert_eq!(cursor.bar, 1),
+            other => panic!("{other:?}"),
+        }
+    }
+    // Playing from the start of the loop's first bar, before the loop's start, plays on to it.
+    let again = Plan::new(&score, 1, &inside).unwrap();
+    assert!(again.timeline.from < start);
+    // Playing from after the loop's end is no loop: the music goes to the end of the song.
+    let early = Settings {
+        looping: Some(0..1),
+        loop_end: Some(0.25),
+        ..soundfont()
+    };
+    let after = Plan::new(&score, 1, &early).unwrap();
+    assert!(after.timeline.looping.is_none() && after.timeline.loop_occurrences.is_none());
 }
 
 #[test]
@@ -280,7 +330,8 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
         occurrence: Some(wrong),
     });
     assert_eq!(fallback.occurrences.start, first);
-    // Looping elsewhere: a start outside the loop goes to the loop's start.
+    // Looping elsewhere: a start before the loop plays from there, on to the loop; after it,
+    // there is no loop.
     let elsewhere = if bar == 0 { 1 } else { 0 };
     let looping = Settings {
         looping: Some(elsewhere..elsewhere + 1),
@@ -298,6 +349,6 @@ fn a_play_starts_at_a_beat_inside_a_bar_in_its_first_pass() {
     )
     .unwrap()
     .timeline;
-    let loop_start = performance.first_occurrence(elsewhere).unwrap();
-    assert!((t.from - performance.bar_seconds[loop_start]).abs() < 1e-9);
+    assert!((t.from - seconds(first, length / 2.0)).abs() < 1e-9);
+    assert_eq!(t.looping.is_some(), elsewhere > bar);
 }
