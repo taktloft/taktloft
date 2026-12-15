@@ -304,7 +304,7 @@ const emptySelect = await barState();
 results.push({ name: "Ctrl+Shift+→ in an empty bar selects the next bar", ok: is(emptySelect.anchor, 3, "end") && is(emptySelect.focus, 4, "end"), now: emptySelect });
 
 // A selection is the cursor on all of its notes at once (#614): a digit sets every selected
-// note, two digits typed in a row make one number for all of them, and a plain move clears it.
+// note, two digits typedAll in a row make one number for all of them, and a plain move clears it.
 const selectedFrets = () =>
   page.evaluate(() => {
     const v = window.taktloft.view;
@@ -317,11 +317,11 @@ await barKey(RIGHT, SHIFT);
 await barKey(RIGHT, SHIFT);
 const beforeType = await selectedFrets();
 await press("7", "Digit7", 0, 55);
-const typed = await selectedFrets();
+const typedAll = await selectedFrets();
 results.push({
   name: "a digit with a selection sets every selected note",
-  ok: beforeType.length >= 3 && typed.length === beforeType.length && typed.every((f) => f === 7),
-  now: { beforeType, typed },
+  ok: beforeType.length >= 3 && typedAll.length === beforeType.length && typedAll.every((f) => f === 7),
+  now: { beforeType, typedAll },
 });
 await press("1", "Digit1", 0, 49);
 await press("2", "Digit2", 0, 50);
@@ -333,7 +333,7 @@ const afterMove = await page.evaluate(() => window.taktloft.view.selection === n
 results.push({ name: "the selection stays while typing, a plain move clears it", ok: stillSelected && afterMove, now: { stillSelected, afterMove } });
 for (let k = 0; k < 3; k++) await press("z", "KeyZ", CTRL, 90);
 const restored = await selectedFrets();
-results.push({ name: "undo takes the typed frets back", ok: restored.join() === beforeType.join(), now: { restored, beforeType } });
+results.push({ name: "undo takes the typedAll frets back", ok: restored.join() === beforeType.join(), now: { restored, beforeType } });
 
 // #334, as in Guitar Pro 8: Insert and Ctrl+Insert put a rest and an empty bar before the
 // cursor, Alt+Insert and Ctrl+Alt+Insert after it; Ctrl+↑/↓ go to the previous and next track.
