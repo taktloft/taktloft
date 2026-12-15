@@ -333,7 +333,7 @@ const afterMove = await page.evaluate(() => window.taktloft.view.selection === n
 results.push({ name: "the selection stays while typing, a plain move clears it", ok: stillSelected && afterMove, now: { stillSelected, afterMove } });
 for (let k = 0; k < 3; k++) await press("z", "KeyZ", CTRL, 90);
 const restored = await selectedFrets();
-results.push({ name: "undo takes the typedAll frets back", ok: restored.join() === beforeType.join(), now: { restored, beforeType } });
+results.push({ name: "undo takes the typed frets back", ok: restored.join() === beforeType.join(), now: { restored, beforeType } });
 
 // #334, as in Guitar Pro 8: Insert and Ctrl+Insert put a rest and an empty bar before the
 // cursor, Alt+Insert and Ctrl+Alt+Insert after it; Ctrl+↑/↓ go to the previous and next track.
