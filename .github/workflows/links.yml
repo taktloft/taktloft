@@ -21,9 +21,13 @@ jobs:
       - uses: actions/checkout@v5
       - uses: lycheeverse/lychee-action@v2.9.0
         with:
-          # The Markdown sources; internal links are the build's job.
+          # The Markdown sources; internal links are the build's job. They are root-relative,
+          # which lychee can only resolve with a root dir; once resolved they are excluded
+          # (`file:`), so only external links are checked.
           args: >-
             --no-progress --exclude-path handbook/node_modules
+            --root-dir ${{ github.workspace }}/handbook/src/content/docs
+            --exclude '^file:'
             --exclude '^https://github\.com/strassan/'
             'handbook/src/**/*.md' 'handbook/src/**/*.mdx'
           fail: true

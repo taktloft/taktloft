@@ -12,6 +12,8 @@ hero:
       icon: right-arrow
 ---
 
+import { CardGrid, LinkCard } from '@astrojs/starlight/components';
+
 :::caution[Early development]
 Taktloft is not released yet. This handbook grows with every feature, so it describes exactly
 what the current development version can do, and no more.
@@ -23,6 +25,27 @@ parts, arrange the sections, and end with a demo you can send to the others
 ([export audio](/how-to/export-audio/)). Sharing songs with the band and recording come step
 by step: this handbook only describes what exists today.
 
-- **[Getting started](/getting-started/install/):** install Taktloft, open a song, make a first edit.
-- **[Coming from Guitar Pro](/coming-from-guitar-pro/):** your files, and what works differently.
-- **[Reference](/reference/file-formats/):** every file format and keyboard shortcut.
+## Start here
+
+<CardGrid>
+  <LinkCard title="Install Taktloft" description="For Windows and Linux, or build it from source." href="/getting-started/install/" />
+  <LinkCard title="Open a song and edit it" description="Open a Guitar Pro file, move around, change a note." href="/getting-started/first-song/" />
+  <LinkCard title="Coming from Guitar Pro" description="Your files, and what works differently." href="/coming-from-guitar-pro/" />
+  <LinkCard title="Enter tab with the keyboard" description="Type a riff as fast as you play it." href="/how-to/enter-tab/" />
+</CardGrid>
+
+## Find your way around
+
+- **[Getting started](/getting-started/install/):** install Taktloft, open a song, make a first edit, play it.
+- **[How-to guides](/how-to/):** one task per page, from entering drums to exporting audio.
+- **[Reference](/reference/file-formats/):** every file format and [keyboard shortcut](/reference/keyboard-shortcuts/).
+- **[Self-hosting](/self-hosting/):** run the server for your band yourself.
+- **[Developers](/developers/):** how Taktloft is built, and how to contribute.
+- **[What's new](/whats-new/):** what changed, newest first.
+- **[About Taktloft](/about/):** what the project is, where it stands, and how to join in.
+
+## Support Taktloft
+
+Taktloft is free software and stays free. If it is useful to you and you would like to chip in,
+you can [donate via PayPal](https://paypal.me/AndreasStr). Thank you, it is much appreciated;
+using Taktloft and telling me what doesn't work for you helps just as much.

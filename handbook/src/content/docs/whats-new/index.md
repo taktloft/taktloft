@@ -48,6 +48,9 @@ description: Changes in each version of Taktloft.
   typing a fret sets every selected note, a click clears the selection, and the selection's
   edges can be dragged while **Loop** is on, too ([Type frets](/how-to/enter-tab/#type-frets)).
 
+- The handbook's home page points to the places a newcomer needs, and a new About page tells what
+  Taktloft is, where it stands and how to help, with a link to support the project by donating.
+
 - **Sound** (Track tab): what there is to know about the chosen option now stands directly under
   that option, not below the last one: the SoundFont's variation or drum kit list under
   **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button
