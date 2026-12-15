@@ -1,0 +1,135 @@
+---
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: CC-BY-4.0
+title: About Taktloft
+description: What Taktloft is, why it exists, who makes it, and how to follow along, help or say hello.
+sidebar:
+  order: 1
+---
+
+import ObfuscatedEmail from '../../../components/ObfuscatedEmail.astro';
+
+## What Taktloft is
+
+Taktloft is a tab-first notation editor that goes with a band from the first note of a new song
+to a finished demo. A song usually starts as a riff on a guitar and, if all goes well, ends as
+a recording the whole band can hear. On the way it passes through a tab editor, a recording
+program, chat and file shares. Taktloft wants to be the one place for that whole way.
+
+What it is built around:
+
+- **Fast.** Big songs open at once and every keystroke answers without lag, so typing a riff
+  feels instant.
+- **Made for bands.** Drums and bass are tracks like any other, sections can be rearranged
+  across all tracks, and every track can have its own meter.
+- **Real sound.** Songs play through built-in sounds or your own plugins (VST and CLAP). The
+  guitar is a simulated DI signal, and any plugin chain after it shapes the sound. The plan is
+  that you can later record your own DI onto the same track, so the plugins keep working
+  unchanged and a song moves from notes to a demo without extra work.
+- **Your files.** Taktloft opens your Guitar Pro files ([Coming from Guitar Pro](/coming-from-guitar-pro/)).
+
+## Where it stands, and where it is going
+
+Taktloft is in early development and not released yet. This handbook describes what today's
+development version can do, and nothing more; [What's new](/whats-new/) lists what changed.
+
+The goal is to get through the whole roadmap: songwriting and notation like Guitar Pro, then
+comments and a way of working that doesn't need everyone in the same room at the same time
+(you can host the server yourself, [Self-hosting](/self-hosting/)), maybe editing one song
+together live, and at the far end a basic demo recorder with simple editing. It is not meant to
+replace a professional recording program. It is meant to make the step from notation to a demo
+as smooth as possible. What is planned, what is done and what is still open is public: it lives
+in the [issues and milestones](https://github.com/taktloft/taktloft/milestones) on GitHub.
+
+## Free software
+
+Taktloft is free software under the GNU General Public License, version 3 or later, and its
+source code is public at [github.com/taktloft/taktloft](https://github.com/taktloft/taktloft).
+The sounds and other works that come with it are by others, under their own licences:
+[Credits and licences](/reference/credits/).
+
+Taktloft is built with the help of AI coding agents, and I say so openly.
+
+## Join in
+
+Anything is welcome: good feedback, bad feedback, ideas. I read all of it.
+
+- **Bug reports matter most**, above all those where a song could be lost. I have tried hard to
+  build Taktloft so that this can't happen, and I want to hear about it if it does. Open an
+  issue on [GitHub](https://github.com/taktloft/taktloft/issues) and tell me what you tried,
+  what you expected and what happened.
+- **Ideas and questions** are welcome in the
+  [GitHub discussions](https://github.com/taktloft/taktloft/discussions).
+- **Want to help with the code?** [Developers](/developers/) explains how Taktloft is built and
+  how to contribute.
+- **Something you'd rather not say in public?** Write to me: <ObfuscatedEmail address="hello@taktloft.com" />.
+- **Want to chip in?** Taktloft costs some money (AI subscriptions, domain names) and a lot of
+  time, and I'd be glad to get a little of that back. If you like Taktloft and want to, you can
+  [donate via PayPal](https://paypal.me/AndreasStr). Nobody has to. Taking part and telling me
+  what you think helps more.
+
+## About me
+
+Hi, I'm Andi, with an *i*, the German spelling. I'm a software engineer in autonomous driving,
+married, and a very new dad: our son is only a few months old. When I'm not at the computer I
+like to climb and boulder, and I make a lot of music.
+
+I started on the acoustic guitar at seven, in second grade, switched to electric around ten,
+and had guitar lessons all through school. I was singing before that. At university I added
+drums, and I play a bit of harmonica too. In my metal band, **Kaifeck**, I'm the main vocalist
+(the screaming kind), I play some acoustic guitar in a few songs, and I've recorded bass for
+us. At home I sing the melodic kind, for example to my son. I also play in a very inactive indie
+rock band, Sorry Fits, and I listen to all sorts of things. No guilty pleasures, only
+pleasures: right now I can't stop playing "Keep on Talking to Yourself" by Brothers Moving.
+More about the band at [kaifek.de](https://kaifek.de).
+
+### How our songs happen
+
+We write together, mostly without being in the same place: some of us live far apart, and
+everyone has a lot going on. Usually Lucas, our guitarist, or I come up with a riff, a rough
+idea, and show it to the others. Everyone gives feedback, a lot of it asynchronously. We write
+the tab in Guitar Pro, listen to it there, export the audio and upload it to Samply, where you
+can leave comments on a part of a song.
+
+For our second album, *Zeit im Sterben*, a concept album based on a local true-crime story, we
+worked differently. Instead of gluing riffs together and hoping for a song, we attached the
+feeling a riff gave us to the riff, linked those feelings to parts of the story, and built the
+songs from there. Riffs come back in other songs where the story connects. We wanted a work of
+art on its own, not a collection of singles.
+
+### Why I built Taktloft
+
+We used Guitar Pro for years. It barely changes, and what annoyed me stayed. The biggest thing
+is speed: our last album has a trilogy, *Irrlicht*, that lives in one Guitar Pro file, almost
+15 minutes with about ten tracks. When I measured it, it took almost a second between typing
+a fret number and seeing it on screen. You can't write like that, every key press annoys you.
+And Guitar Pro stops at songwriting. We'd like comments, a feel for the finished sound and a
+demo recording in the same program.
+
+I'd had this idea for years, but as the only software engineer in the band, without money to
+start a company, it never happened. What made it possible is agentic engineering: with AI
+agents, one person can now take on a project like this.
+
+I have mixed feelings about that. I love what AI lets anyone do, and I'm not sure I can call
+myself the author anymore; I'm more the project manager and designer who decides where it goes.
+So I'm not exactly proud yet. Maybe that comes once other people use it, since in the end I'm
+the one who started it.
+
+Taktloft is designed by how our band works. We're both its users and its developers, and the
+rest of the band gives a lot of input. The first time I showed it to Lucas, I expected
+grumbling. We once had to move from TuxGuitar to Guitar Pro (a real upgrade, though I love
+TuxGuitar for being open source), and he was the one who'd have stayed. This time he started
+playing with it right away, had fun and gave great feedback. That was the moment it felt like
+it works.
+
+My favourite thing so far is the plugin support, because it lets even the computer-played
+version sound close to the final song.
+
+The name? *Takt* is German for bar, the thing that holds a song's ideas together, from writing
+to feedback to a demo. I wanted a name nobody else used, and Taktloft sounded good.
+
+I made it free because I believe proprietary software has had its time: one person can now
+build what used to cost a fortune, shaped exactly to their needs. I'd had the idea of
+open-sourcing it for years, and it was never about money. The first goal is a program that
+works perfectly for my band. But since I've put in the work, why not share it, so that others
+get the same joy out of it as we do?
