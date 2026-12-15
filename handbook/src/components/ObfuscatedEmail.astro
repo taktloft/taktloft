@@ -1,0 +1,24 @@
+---
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// An email address that isn't in the page's HTML: spam bots that read the HTML don't find it.
+// The address is stored reversed and base64-encoded, and a script turns it into a mailto link
+// when the page loads. Without JavaScript the reader sees a short note instead.
+const { address } = Astro.props;
+const hidden = Buffer.from([...address].reverse().join("")).toString("base64");
+---
+
+<span class="obfuscated-email" data-hidden={hidden}>
+  <noscript>(the address needs JavaScript to show)</noscript>
+</span>
+
+<script>
+  for (const el of document.querySelectorAll<HTMLElement>(".obfuscated-email")) {
+    const address = [...atob(el.dataset.hidden ?? "")].reverse().join("");
+    const link = document.createElement("a");
+    link.href = `mailto:${address}`;
+    link.textContent = address;
+    el.replaceChildren(link);
+  }
+</script>

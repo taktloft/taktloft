@@ -39,6 +39,9 @@ description: Changes in each version of Taktloft.
   and the automation panel, which scrolled the other way round
   ([Views](/getting-started/views/#scrolling)).
 
+- The handbook's home page points to the places a newcomer needs, and a new About page tells what
+  Taktloft is, where it stands and how to help, with a link to support the project by donating.
+
 - **Sound** (Track tab): what there is to know about the chosen option now stands directly under
   that option, not below the last one: the SoundFont's variation or drum kit list under
   **SoundFont**, the drum samples' credit under **Taktloft Rock Kit**, a plugin's window button
