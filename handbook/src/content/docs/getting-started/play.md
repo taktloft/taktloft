@@ -94,9 +94,17 @@ To practise a passage again and again:
 
 Without a selection, **Loop** repeats the whole song: it plays to the last bar and starts
 again at the first at once. Press **Loop** again to play on normally; <kbd>Esc</kbd> clears the
-selection. While looping, <kbd>Space</kbd> plays from the cursor if it is in the loop, else from
-the loop's start, and Pause keeps the loop selected. Turning the loop on or off while the song
-plays starts it again from there.
+selection.
+
+A selection is the cursor on all of its notes at once, so the cursor is never outside the loop:
+a click or a key that moves the cursor clears the selection, and the loop becomes the whole
+song again. <kbd>Space</kbd> plays from the loop's first note when something is selected, and
+from the cursor otherwise. Start before a loop (for example with **Back**) and the music plays
+on from there, then repeats the loop once it gets there; start after its end and the music
+simply plays to the end of the song.
+
+Turning **Loop** on or off while the song plays does not interrupt it: the music goes on where
+it is, and the loop takes effect from there.
 
 ## Techniques you hear
 

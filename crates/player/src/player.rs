@@ -522,6 +522,26 @@ impl Player {
         }
     }
 
+    /// The loop was turned on, off or changed while the music plays: the music goes on where
+    /// it is, with the new loop from there (#614). False when nothing plays or the count-in
+    /// is still on (the caller then plays again).
+    pub fn change_loop(&mut self, score: &Score, loop_of: &Settings) -> Result<bool, Error> {
+        let Some((from, settings)) = self.active.clone() else {
+            return Ok(false);
+        };
+        let settings = Settings {
+            looping: loop_of.looping.clone(),
+            loop_start: loop_of.loop_start,
+            loop_end: loop_of.loop_end,
+            ..settings
+        };
+        let changed = self.cue_again(score, &settings, false)? == Recued::Yes;
+        if changed {
+            self.active = Some((from, settings));
+        }
+        Ok(changed)
+    }
+
     /// The sounds of the tracks changed while the music plays (`sounds`, by track: the amp
     /// switched on or off, the SoundFont chosen instead of the guitar engine, ...): the new
     /// instruments take over in the running graph at the play position, together with the

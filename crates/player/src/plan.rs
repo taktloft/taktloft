@@ -251,7 +251,7 @@ impl Plan {
         until: Option<usize>,
     ) -> Result<Plan, Error> {
         let performance = Performance::compile(score);
-        let (mut from_occurrence, start_offset, resumed) = match origin {
+        let (from_occurrence, start_offset, resumed) = match origin {
             Origin::Start(PlayFrom {
                 bar,
                 offset,
@@ -330,13 +330,13 @@ impl Plan {
             );
             from = performance.tempo.seconds(occurrence.start + offset);
         }
-        // Playing from outside the loop starts at the loop.
-        if let (Some(range), Some((start, end))) = (&looping, loop_seconds)
-            && (!range.contains(&from_occurrence) || from < start - 1e-9 || from >= end - 1e-9)
-        {
-            from_occurrence = range.start;
-            from = start;
-        }
+        // Playing from before the loop plays on to it, and the loop starts when the music gets
+        // there; playing from after its end is no loop at all: the music plays to the end
+        // of the song (#614).
+        let (looping, loop_seconds) = match (looping, loop_seconds) {
+            (Some(_), Some((_, end))) if from >= end - 1e-9 => (None, None),
+            other => other,
+        };
         let (count_in, count_in_length) = if settings.count_in && resumed.is_none() {
             let (clicks, length) = performance.count_in(from_occurrence);
             let clicks: Vec<Click> = clicks

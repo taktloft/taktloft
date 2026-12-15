@@ -48,8 +48,9 @@ move that end. With bars selected, the bar under the pointer becomes the first o
 with beats, the beat nearest to the pointer does. Drag an edge past the other end and the
 selection grows on the other side instead. The score scrolls along at its edge as it does
 when you draw a rectangle. <kbd>Shift</kbd>+click and the keyboard still extend a selection as
-before, and a click anywhere else clears it. Single notes
-([below](#select-single-notes)) and a selection that is being looped have no handles.
+before, and a click anywhere else, inside the selection or outside, clears it. Single notes
+([below](#select-single-notes)) have no handles. The handles are there while **Loop** is on
+too: dragging one changes the loop.
 
 ### Select single notes
 

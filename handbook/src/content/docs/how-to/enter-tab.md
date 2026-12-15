@@ -49,6 +49,13 @@ Type a digit to set the fret of the note on the cursor's string, or to add a not
 the end slot the digit adds a new beat. Two digits typed within about half a second make a
 two-digit fret (<kbd>1</kbd> <kbd>2</kbd> is fret 12); frets go up to 30. A fret the
 instrument can't play (the string doesn't exist) is refused with a message.
+
+A selection works as if the cursor were on all of its notes at once: with beats, bars or
+single notes selected, a digit sets **every selected note** to that fret (each stays on its
+string), and two digits typed in a row make the two-digit fret for all of them. A click, or
+moving the cursor without <kbd>Shift</kbd>, clears the selection and the cursor is back on a
+single beat.
+
 <kbd>Delete</kbd> or <kbd>Backspace</kbd> removes the note on the cursor's string, or the notes
 of the selection. On a [rest](#rests-and-ties) it deletes the beat, so pressing it twice on a
 note first makes a rest and then removes the beat.

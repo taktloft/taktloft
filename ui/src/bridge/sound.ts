@@ -40,6 +40,9 @@ export interface PlaySettings {
   countIn: boolean;
   /** Loop this span (see [`LoopSpan`]). */
   loop?: LoopSpan;
+  /** Music that plays goes on where it is, with these settings' loop (turning the loop on or
+   * off while playing); otherwise a play starts at the bar as usual. */
+  keep?: boolean;
 }
 
 /**

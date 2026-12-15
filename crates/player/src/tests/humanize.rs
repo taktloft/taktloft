@@ -117,7 +117,7 @@ fn a_loop_keeps_its_first_note_and_repeats_every_note() {
         looping: Some(2..3),
         ..soundfont()
     };
-    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let plan = Plan::new(&score, 2, &settings).unwrap();
     let (start, end) = plan.timeline.looping.unwrap();
     let mut sequence = plan.sequences(&score, GUITAR_RATE, &[])[0].clone();
     let span = ((end - start) * GUITAR_RATE).round() as u32;

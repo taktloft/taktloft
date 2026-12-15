@@ -134,7 +134,7 @@ fn guitar_loops_with_the_other_tracks() {
         count_in: true,
         ..di()
     };
-    let plan = Plan::new(&score, 0, &settings).unwrap();
+    let plan = Plan::new(&score, 2, &settings).unwrap();
     let t = &plan.timeline;
     let (start, end) = t.looping.unwrap();
     let sequences = plan.sequences(&score, GUITAR_RATE, &[]);

@@ -117,7 +117,7 @@ saveAsButton.addEventListener("click", () => {
 const audioExport = installAudioExport({
   transport,
   selectedBars: () => view.selectedBars(),
-  loopBars: () => (view.looping ? view.loopRange() : null),
+  loopBars: () => (view.looping ? view.selectedBars() : null),
   songName: () => view.system?.title ?? "",
   stopMusic: async () => {
     if (playback.isPlaying()) await stopPlay();

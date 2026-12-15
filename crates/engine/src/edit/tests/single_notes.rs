@@ -248,3 +248,53 @@ fn del_on_a_drum_rest_deletes_the_beat() {
     run(&mut engine, &del);
     assert_eq!(beats(&engine, 3, 0, 0).len(), count - 1);
 }
+
+#[test]
+fn a_typed_fret_with_a_selection_sets_every_selected_note() {
+    let mut engine = engine();
+    let all: Vec<Id> = beats(&engine, 0, 0, 0)
+        .iter()
+        .flat_map(|b| &b.notes)
+        .map(|n| n.id)
+        .collect();
+    let strings = |engine: &Engine| -> Vec<(Id, u8)> {
+        beats(engine, 0, 0, 0)
+            .iter()
+            .flat_map(|b| &b.notes)
+            .filter_map(|n| match n.pitch {
+                NotePitch::Fretted { string, .. } => Some((n.id, string)),
+                _ => None,
+            })
+            .collect()
+    };
+    let before = strings(&engine);
+    let on = cursor(&engine, 0, 0, 0, Some(0), 0);
+    // Some notes: only those change, each on its own string.
+    let chosen = vec![all[0], all[all.len() - 1]];
+    let mut command = fret_command(on, 7);
+    command.selection = Some(note_selection(&engine, chosen.clone()));
+    run(&mut engine, &command);
+    assert_eq!(strings(&engine), before, "the notes stay on their strings");
+    for note in beats(&engine, 0, 0, 0).iter().flat_map(|b| &b.notes) {
+        let fret = match note.pitch {
+            NotePitch::Fretted { fret, .. } => fret,
+            _ => continue,
+        };
+        if chosen.contains(&note.id) {
+            assert_eq!(fret, 7);
+        }
+    }
+    // The whole bar: every note.
+    let mut bar_wide = fret_command(on, 3);
+    bar_wide.selection = Some(selection(&engine, &[0], 0, 0, 15));
+    run(&mut engine, &bar_wide);
+    for note in beats(&engine, 0, 0, 0).iter().flat_map(|b| &b.notes) {
+        if let NotePitch::Fretted { fret, .. } = note.pitch {
+            assert_eq!(fret, 3);
+        }
+    }
+    // Too high: nothing changes.
+    let mut high = fret_command(on, 200);
+    high.selection = Some(selection(&engine, &[0], 0, 0, 15));
+    assert!(!run(&mut engine, &high).problems.is_empty());
+}

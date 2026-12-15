@@ -303,6 +303,38 @@ await barKey(RIGHT, CTRL | SHIFT);
 const emptySelect = await barState();
 results.push({ name: "Ctrl+Shift+→ in an empty bar selects the next bar", ok: is(emptySelect.anchor, 3, "end") && is(emptySelect.focus, 4, "end"), now: emptySelect });
 
+// A selection is the cursor on all of its notes at once (#614): a digit sets every selected
+// note, two digits typed in a row make one number for all of them, and a plain move clears it.
+const selectedFrets = () =>
+  page.evaluate(() => {
+    const v = window.taktloft.view;
+    const column = v.columns.get(2);
+    const bar = column.bars.find((b) => b.staff === 0).id;
+    return v.beatsOf(column, 0, bar, 0).slice(0, 3).flatMap((beat) => column.notes.slice(beat.firstNote, beat.firstNote + beat.noteCount).map((n) => n.fret));
+  });
+await putCursor(0, 2, 0);
+await barKey(RIGHT, SHIFT);
+await barKey(RIGHT, SHIFT);
+const beforeType = await selectedFrets();
+await press("7", "Digit7", 0, 55);
+const typed = await selectedFrets();
+results.push({
+  name: "a digit with a selection sets every selected note",
+  ok: beforeType.length >= 3 && typed.length === beforeType.length && typed.every((f) => f === 7),
+  now: { beforeType, typed },
+});
+await press("1", "Digit1", 0, 49);
+await press("2", "Digit2", 0, 50);
+const twoDigits = await selectedFrets();
+results.push({ name: "two digits in a row make one fret for the whole selection", ok: twoDigits.every((f) => f === 12), now: twoDigits });
+const stillSelected = await page.evaluate(() => window.taktloft.view.selection !== null);
+await barKey(RIGHT, 0);
+const afterMove = await page.evaluate(() => window.taktloft.view.selection === null);
+results.push({ name: "the selection stays while typing, a plain move clears it", ok: stillSelected && afterMove, now: { stillSelected, afterMove } });
+for (let k = 0; k < 3; k++) await press("z", "KeyZ", CTRL, 90);
+const restored = await selectedFrets();
+results.push({ name: "undo takes the typed frets back", ok: restored.join() === beforeType.join(), now: { restored, beforeType } });
+
 // #334, as in Guitar Pro 8: Insert and Ctrl+Insert put a rest and an empty bar before the
 // cursor, Alt+Insert and Ctrl+Alt+Insert after it; Ctrl+↑/↓ go to the previous and next track.
 const INSERT = [45, "Insert"];

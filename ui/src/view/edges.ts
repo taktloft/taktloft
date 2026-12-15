@@ -26,11 +26,10 @@ const samePos = (a: Pos, b: Pos): boolean =>
   a.column === b.column && sameId(a.bar, b.bar) && (a.beat === null || b.beat === null ? a.beat === b.beat : sameId(a.beat, b.beat));
 
 export abstract class ViewSelectionEdges extends ViewSelection {
-  /** The selection, if it has edges to drag: beats or bars (not single notes), and not while
-   * looping (the loop is the selection). */
+  /** The selection, if it has edges to drag: beats or bars (not single notes). */
   private edgeSelection(): SelectionState | null {
     const s = this.selection;
-    return s && !s.notes && !this.looping && this.system ? s : null;
+    return s && !s.notes && this.system ? s : null;
   }
 
   /** The two edges as drawn now; an edge outside the systems in view (page view) is null. */

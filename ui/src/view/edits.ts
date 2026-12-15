@@ -10,6 +10,7 @@ import {
   type EditCommand,
   encodeEdit,
   type Id,
+  idText,
   type PasteOptions,
   sameId,
 } from "../bridge/protocol";
@@ -94,6 +95,14 @@ export abstract class ViewEdits extends ViewDraw {
   /** A digit key: a fret on a fretted staff, a General MIDI drum number on a drum staff. Two
    * digits typed within `DIGIT_WINDOW_MS` on the same beat and string make one number. */
   type(digit: number, eventTime: number): Promise<void> {
+    // With a selection the cursor is on all of its notes at once: the number goes to each of
+    // them. The selection is the one at the time of the key.
+    const selection = this.selectionRef();
+    const selected = selection
+      ? [selection.startBar, selection.startBeat, selection.endBar, selection.endBeat, ...(selection.notes ?? [])]
+          .map((id) => (id ? idText(id) : "-"))
+          .join("|")
+      : null;
     return this.enqueue(
       () => {
         const cursor = this.cursorRef();
@@ -103,19 +112,17 @@ export abstract class ViewEdits extends ViewDraw {
         const max = model.instrument === 1 ? 127 : this.maxFret;
         const last = this.lastDigit;
         let value = digit;
-        if (
-          last?.beat &&
-          eventTime - last.time < DIGIT_WINDOW_MS &&
-          c.beat &&
-          sameId(last.beat, c.beat) &&
-          last.string === c.string &&
-          last.value * 10 + digit <= max
-        ) {
+        const together = selected
+          ? last?.selection === selected
+          : last?.beat && c.beat && sameId(last.beat, c.beat) && last.string === c.string && last.selection === null;
+        if (last && together && eventTime - last.time < DIGIT_WINDOW_MS && last.value * 10 + digit <= max) {
           value = last.value * 10 + digit;
         }
-        this.lastDigit = { time: eventTime, value, beat: c.beat, string: c.string };
+        this.lastDigit = { time: eventTime, value, beat: c.beat, string: c.string, selection: selected };
         if (model.instrument === 0) this.lastFret = value;
-        return { code: EditCode.SetFret, cursor, a: value };
+        const command: EditCommand = { code: EditCode.SetFret, cursor, a: value };
+        if (selection) command.selection = selection;
+        return command;
       },
       eventTime,
       // The beat to combine with is the one after the update: at an end slot the first digit

@@ -231,6 +231,7 @@ export class HttpTransport implements Transport {
       metronome: settings.metronome ? "1" : "0",
       countIn: settings.countIn ? "1" : "0",
     });
+    if (settings.keep) params.set("keep", "1");
     if (settings.loop) {
       params.set("loopFrom", String(settings.loop.from.bar));
       if (settings.loop.from.beat) params.set("loopFromBeat", idText(settings.loop.from.beat));
