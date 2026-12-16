@@ -512,7 +512,8 @@
   filter: brightness(0.96);
 }
 
-[data-theme="dark"] .drumgrid-group-head.hover {
+[data-theme="dark"] .drumgrid-group-head.hover,
+[data-theme="paper"] .drumgrid-group-head.hover {
   filter: brightness(1.15);
 }
 

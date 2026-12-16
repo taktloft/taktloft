@@ -8,6 +8,7 @@
 
 import { createStore, type SetStoreFunction } from "solid-js/store";
 import type { InsertsController } from "../inserts";
+import type { ThemeName } from "../theme";
 import type { TrackInfo } from "../bridge/protocol";
 import type { MeterFrame, MixChange, MixState, PlaybackStatus, Transport } from "../bridge/transport";
 
@@ -41,7 +42,7 @@ export interface AppState {
   selection: SelectionState;
   /** The editor core's JSON inspector data for the selection. Opaque to the shell. */
   inspector: Record<string, unknown> | null;
-  ui: { theme: "light" | "dark"; uiSize: number; scoreSize: number };
+  ui: { theme: ThemeName; uiSize: number; scoreSize: number };
 }
 export interface AppActions {
   /** Clamps, updates the store and sends the change to the engine. Track null: the master. */

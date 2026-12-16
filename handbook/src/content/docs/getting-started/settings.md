@@ -35,8 +35,9 @@ is drawn again.
 ## Theme
 
 **Like the system** (the default) follows your system's light or dark setting; **Light** and
-**Dark** keep that theme. The sun or moon button in the title bar switches between light and
-dark too, and the settings show what it chose.
+**Dark** keep that theme. **Dark, light score** has a dark interface around a score that stays
+light, like a printed page. The button in the title bar cycles through the three (Light, Dark,
+Dark with a light score) and shows the one it switches to next; the settings show what it chose.
 
 ## Accent colour
 

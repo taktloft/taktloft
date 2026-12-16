@@ -102,6 +102,20 @@ check("remembered", (await page.evaluate(() => localStorage.getItem("theme"))) =
 if (shots) {
   await page.locator(".dv-resize-container").first().screenshot({ path: `${shots}/96/settings-dark.png` });
 }
+await page.selectOption("#setting-theme", "paper");
+check("the theme: paper", (await page.evaluate(() => window.taktloft.app.state.ui.theme)) === "paper");
+check(
+  "paper: dark interface, light score panel",
+  await page.evaluate(() => {
+    const lum = (el) => {
+      const [r, g, b] = getComputedStyle(el).backgroundColor.match(/\d+/g).map(Number);
+      return (r + g + b) / 3;
+    };
+    return lum(document.body) < 80 && lum(document.querySelector('.tl-panel[data-panel="score"]')) > 200;
+  }),
+);
+await page.evaluate(() => document.getElementById("theme").click());
+check("the button goes on to light", (await page.evaluate(() => window.taktloft.app.state.ui.theme)) === "light");
 await page.selectOption("#setting-theme", "light");
 check("the theme: light", (await page.evaluate(() => window.taktloft.app.state.ui.theme)) === "light");
 if (shots) {
