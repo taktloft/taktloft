@@ -8,6 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- A third theme, "Dark, light score": the interface is dark, the score stays light like a
+  printed page. The theme button in the title bar now cycles through light, dark and this one,
+  and the settings list all of them.
+
 - Fixed on Windows: updates no longer leave their downloaded installer in the temp folder.
 
 - Taktloft now also refuses an update that is not signed for the version it is offered as, so an

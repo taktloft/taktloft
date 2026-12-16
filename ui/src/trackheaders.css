@@ -17,7 +17,8 @@ SPDX-License-Identifier: GPL-3.0-or-later
   --track-5: #4f7a1c;
 }
 
-:root[data-theme="dark"] {
+:root[data-theme="dark"],
+:root[data-theme="paper"] {
   --track-0: #6f9fea;
   --track-1: #3fb8b0;
   --track-2: #e0a040;

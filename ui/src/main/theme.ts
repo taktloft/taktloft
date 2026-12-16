@@ -11,14 +11,22 @@ import { logoSvg } from "../logo";
 import type { scoreRenderer } from "../nowebgl";
 import type { createDock } from "../shell/dock";
 import { syncWindows } from "../shell/popout";
-import { type Accent, applyTheme as applyColours, scoreTheme, type ThemeName } from "../theme";
+import {
+  type Accent,
+  applyTheme as applyColours,
+  scoreScheme,
+  scoreTheme,
+  THEME_CYCLE,
+  type ThemeName,
+  tokens as themeTokens,
+} from "../theme";
 import type { ScoreView } from "../view";
 import { themeButton } from "./elements";
 
-export /** The theme the settings ask for: light, dark, or the system's. */
-function loadTheme(): "light" | "dark" {
+export /** The theme the settings ask for: light, dark, paper, or the system's. */
+function loadTheme(): ThemeName {
   const chosen = settingValue<ThemeSetting>("theme");
-  if (chosen === "dark" || chosen === "light") return chosen;
+  if (chosen === "dark" || chosen === "light" || chosen === "paper") return chosen;
   return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
 }
 
@@ -26,6 +34,16 @@ function loadTheme(): "light" | "dark" {
 function setFavicon(svg: string): void {
   const link = document.querySelector<HTMLLinkElement>('link[rel="icon"]');
   if (link) link.href = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+}
+
+const THEME_ICONS = { light: "sun", dark: "moon", paper: "file-text" } as const;
+
+const themeLabel = (name: ThemeName) =>
+  name === "light" ? m.themeLight() : name === "dark" ? m.themeDark() : m.themePaper();
+
+/** The theme after `name` in the title bar button's cycle. */
+function nextTheme(name: ThemeName): ThemeName {
+  return THEME_CYCLE[(THEME_CYCLE.indexOf(name) + 1) % THEME_CYCLE.length];
 }
 
 export function installTheme(
@@ -42,9 +60,12 @@ export function installTheme(
   function applyTheme(name: ThemeName): void {
     const tokens = applyColours(document.documentElement, accent, name);
     setFavicon(logoSvg(tokens.primary, tokens.onPrimary, "favicon-logo"));
-    renderer.theme = scoreTheme(tokens, name);
-    // The button offers the other theme.
-    setIconButton(themeButton, name === "dark" ? "sun" : "moon", name === "dark" ? m.themeLight() : m.themeDark());
+    // In the paper theme the score has the light colours, the interface the dark ones.
+    const scheme = scoreScheme(name);
+    renderer.theme = scoreTheme(scheme === "dark" ? tokens : themeTokens(accent, scheme), scheme);
+    // The button offers the next theme.
+    const next = nextTheme(name);
+    setIconButton(themeButton, THEME_ICONS[next], themeLabel(next));
     app.set("ui", "theme", name);
     syncWindows(dock);
     view.requestDraw();
@@ -58,5 +79,5 @@ export function installTheme(
     accent = value;
     applyTheme(app.state.ui.theme);
   });
-  themeButton.addEventListener("click", () => setSetting("theme", renderer.theme.name === "dark" ? "light" : "dark"));
+  themeButton.addEventListener("click", () => setSetting("theme", nextTheme(app.state.ui.theme)));
 }

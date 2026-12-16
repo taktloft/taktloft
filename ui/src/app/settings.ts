@@ -113,7 +113,7 @@ export const SETTING_SECTIONS: ReadonlyArray<{ id: SettingSection; title: () => 
   { id: "shortcuts", title: () => m.settingsShortcuts() },
 ];
 
-export type ThemeSetting = "system" | "light" | "dark";
+export type ThemeSetting = "system" | "light" | "dark" | "paper";
 export type LanguageSetting = "system" | "en" | "de";
 
 interface Option<T> {
@@ -169,10 +169,11 @@ export const SETTINGS: readonly SettingDefinition[] = [
       { value: "system", label: () => m.themeSystem() },
       { value: "light", label: () => m.themeLight() },
       { value: "dark", label: () => m.themeDark() },
+      { value: "paper", label: () => m.themePaper() },
     ],
     load: () => {
       const value = stored("theme");
-      return value === "light" || value === "dark" ? value : "system";
+      return value === "light" || value === "dark" || value === "paper" ? value : "system";
     },
     save: (value) => store("theme", value === "system" ? null : value),
   },

@@ -13,7 +13,16 @@
 
 import type { Theme } from "./renderer";
 
-export type ThemeName = "light" | "dark";
+/** The colour scheme of a set of tokens. */
+export type Scheme = "light" | "dark";
+/** The themes: "paper" is a dark interface around a light score view (#620). */
+export type ThemeName = Scheme | "paper";
+/** The order of the title bar's button. */
+export const THEME_CYCLE: readonly ThemeName[] = ["light", "dark", "paper"];
+
+/** The scheme of the interface, and of the score view, in a theme. */
+export const interfaceScheme = (theme: ThemeName): Scheme => (theme === "light" ? "light" : "dark");
+export const scoreScheme = (theme: ThemeName): Scheme => (theme === "dark" ? "dark" : "light");
 
 export interface Oklch {
   l: number;
@@ -153,7 +162,7 @@ export function accentColor(accent: Accent): Oklch {
 }
 
 /** Every token for an accent and a theme. */
-export function tokens(accent: Accent, theme: ThemeName): Tokens {
+export function tokens(accent: Accent, theme: Scheme): Tokens {
   const primary = accentColor(accent);
   const h = primary.c < 0.005 ? 260 : primary.h;
   // A grey pick gives a graphite theme.
@@ -246,7 +255,7 @@ const kebab = (name: string) => name.replace(/[A-Z]/g, (x) => `-${x.toLowerCase(
 
 /** The custom properties for the stylesheets: the tokens, plus the names the panels used
  *  before the redesign (style.css, mixer.css, ...), mapped onto them. */
-export function cssVariables(t: Tokens, theme: ThemeName): Record<string, string> {
+export function cssVariables(t: Tokens, theme: Scheme): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [name, value] of Object.entries(t)) vars[`--${kebab(name)}`] = value;
   Object.assign(vars, {
@@ -306,7 +315,7 @@ const DRUM_GROUP_COLORS: Record<string, { h: number; c: number; light: number; d
 };
 
 /** The drum grid's group colours as custom properties, for a theme. */
-export function drumGroupVariables(theme: ThemeName): Record<string, string> {
+export function drumGroupVariables(theme: Scheme): Record<string, string> {
   const vars: Record<string, string> = {};
   for (const [name, g] of Object.entries(DRUM_GROUP_COLORS)) {
     vars[`--drum-${name}`] = oklchHex(theme === "dark" ? g.dark : g.light, g.c, g.h);
@@ -315,12 +324,39 @@ export function drumGroupVariables(theme: ThemeName): Record<string, string> {
   return vars;
 }
 
-/** Sets the theme on a document (the main window, and each pop-out window). */
+/** The track colours of the CSS (trackheaders.css) that the light score view of the paper theme
+ *  needs back, because the root has the dark ones. */
+const PAPER_TRACKS = ["#2f68c4", "#0f7f7a", "#a8650a", "#7a4fc2", "#b8406a", "#4f7a1c"];
+
+/** The paper theme: the light colours, for the score view only. Everything inside the score
+ *  panel reads these custom properties, so the panel gets its own set. */
+export function paperCss(accent: Accent): string {
+  const light = { ...cssVariables(tokens(accent, "light"), "light") };
+  PAPER_TRACKS.forEach((c, i) => {
+    light[`--track-${i}`] = c;
+  });
+  const body = Object.entries(light)
+    .map(([name, value]) => `${name}:${value}`)
+    .join(";");
+  return `:root[data-theme="paper"] .tl-panel[data-panel="score"]{${body};color-scheme:light}`;
+}
+
+/** Sets the theme on a document (the main window, and each pop-out window). Returns the tokens
+ *  of the interface. */
 export function applyTheme(root: HTMLElement, accent: Accent, theme: ThemeName): Tokens {
-  const t = tokens(accent, theme);
-  for (const [name, value] of Object.entries(cssVariables(t, theme))) root.style.setProperty(name, value);
+  const scheme = interfaceScheme(theme);
+  const t = tokens(accent, scheme);
+  for (const [name, value] of Object.entries(cssVariables(t, scheme))) root.style.setProperty(name, value);
   root.dataset.theme = theme;
-  root.style.colorScheme = theme;
+  root.style.colorScheme = scheme;
+  const doc = root.ownerDocument;
+  let style = doc.getElementById("paper-theme");
+  if (!style) {
+    style = doc.createElement("style");
+    style.id = "paper-theme";
+    doc.head.append(style);
+  }
+  style.textContent = theme === "paper" ? paperCss(accent) : "";
   return t;
 }
 
@@ -331,7 +367,7 @@ function rgba(hex: string, alpha = 1): [number, number, number, number] {
 }
 
 /** The score renderer's colour roles (renderer.ts) from the tokens. */
-export function scoreTheme(t: Tokens, theme: ThemeName): Theme {
+export function scoreTheme(t: Tokens, theme: Scheme): Theme {
   const dark = theme === "dark";
   return {
     name: theme,

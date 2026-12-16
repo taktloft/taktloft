@@ -67,6 +67,15 @@ export function syncWindow(popup: Window): void {
     if (name.startsWith("--")) to.style.setProperty(name, from.style.getPropertyValue(name));
   }
   to.style.colorScheme = from.style.colorScheme;
+  // The paper theme's light score view (theme.ts) is a style rule, not a root property.
+  const paper = from.ownerDocument.getElementById("paper-theme")?.textContent ?? "";
+  let style = popup.document.getElementById("paper-theme");
+  if (!style) {
+    style = popup.document.createElement("style");
+    style.id = "paper-theme";
+    popup.document.head.append(style);
+  }
+  style.textContent = paper;
   if (!to.style.getPropertyValue("--ui-zoom")) to.style.setProperty("--ui-zoom", "1");
 }
 
