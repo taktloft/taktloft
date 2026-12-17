@@ -344,3 +344,70 @@ jobs:
           path: target/release/bundle/appimage/*.AppImage
           retention-days: 14
           compression-level: 0
+
+  # A comment on the pull request with the links to the two programs above (#638): one comment,
+  # edited by every later run, so a push doesn't add another. Not for a fork's pull request (its
+  # token is read-only; the run page lists the artifacts) nor for the nightly and manual runs
+  # (no pull request). If one build failed, the comment links the other.
+  artifact-comment:
+    needs: [windows-exe, appimage]
+    if: >-
+      ${{ !cancelled() && github.event_name == 'pull_request'
+      && github.event.pull_request.head.repo.full_name == github.repository
+      && (needs.windows-exe.result == 'success' || needs.appimage.result == 'success') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      pull-requests: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      RUN_ID: ${{ github.run_id }}
+      PR: ${{ github.event.pull_request.number }}
+      SHA: ${{ github.event.pull_request.head.sha }}
+    steps:
+      - name: Comment with the links to the artifacts
+        shell: bash
+        run: |
+          set -euo pipefail
+          marker='<!-- taktloft-ci-artifacts -->'
+          run_url="https://github.com/$REPO/actions/runs/$RUN_ID"
+          gh api "repos/$REPO/actions/runs/$RUN_ID/artifacts?per_page=100" > artifacts.json
+
+          # "- **label:** [name](link to the artifact), expires <date>: <hint>", or a note if it is missing.
+          line() {
+            local label=$1 name=$2 hint=$3 found id expires
+            found=$(jq -r --arg n "$name" \
+              '.artifacts[] | select(.name == $n and (.expired | not)) | "\(.id) \(.expires_at)"' \
+              artifacts.json | head -n 1)
+            if [ -z "$found" ]; then
+              echo "- **$label:** not built in this run, see [the run]($run_url)."
+              return
+            fi
+            read -r id expires <<<"$found"
+            echo "- **$label:** [\`$name\`]($run_url/artifacts/$id) (until ${expires:0:10}). $hint"
+          }
+
+          {
+            echo "$marker"
+            echo "### Programs to try this change"
+            echo
+            echo "Built from \`${SHA:0:7}\`, updated with every push. Not installers, not signed;"
+            echo "downloading an artifact needs a GitHub sign-in."
+            echo
+            line Windows taktloft-windows-exe \
+              "Unpack the folder, start \`taktloft-desktop.exe\` (Windows asks once)."
+            line Linux taktloft-linux-appimage \
+              "\`chmod +x\` the AppImage and start it."
+          } > comment.md
+
+          # Edit our earlier comment if there is one (the marker, written by the Actions bot).
+          id=$(gh api --paginate "repos/$REPO/issues/$PR/comments?per_page=100" \
+            --jq ".[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\"))) | .id" \
+            | head -n 1)
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$REPO/issues/comments/$id" -F body=@comment.md > /dev/null
+          else
+            gh api -X POST "repos/$REPO/issues/$PR/comments" -F body=@comment.md > /dev/null
+          fi
