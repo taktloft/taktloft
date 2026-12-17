@@ -213,6 +213,16 @@ to `main`). We use `actions/upload-artifact` v7.
   read 2026-12-17; that the policy is the cause here is the best-supported explanation, the
   run's annotation is not readable through the API (**unverified**). The guard runs on
   `pull_request` now, its script from the base branch.
+- Why GitHub blocks it: the event runs with "elevated trust" (the base repository's token and
+  its secrets), while `pull_request` runs with a read-only token and no secrets. The named
+  attack is the "pwn request": a `pull_request_target` workflow checks out the pull request's
+  head (or fetches it with `git fetch`, `gh pr checkout`, a fork's artifact) and then builds,
+  tests or runs it. Safe use: never run the pull request's code, only read it as data (labels,
+  triage, status checks); `actions/checkout` has `allow-unsafe-pr-checkout: true` for the rare
+  deliberate case. For anything that needs no secrets GitHub recommends `pull_request`.
+  **reported**: [Securely using pull_request_target](https://docs.github.com/en/actions/reference/security/securely-using-pull_request_target),
+  read 2026-12-17 (page shows no date); the exact steps to allow the event are on the linked
+  "Governing execution of GitHub Actions workflows" page, not read (**unverified**).
 - `pull_request_target` runs the workflow file of the base branch, so a pull request can't
   change it; that was the reason for choosing it. **unverified**: from memory of GitHub's docs,
   not re-read.
