@@ -29,7 +29,9 @@
 use std::f64::consts::PI;
 
 use crate::dispersion::{self, Dispersion, MAX_SECTIONS, Section};
-use crate::dsp::{DelayLine, LossFilter, Rng, loss_coefficients, loss_phase_delay, pitch_to_hz};
+use crate::dsp::{
+    DelayLine, LossFilter, Rng, lagrange_gain, loss_coefficients, loss_phase_delay, pitch_to_hz,
+};
 use crate::{Attack, Mute, Touch};
 
 /// Samples between control updates (pitch, loss filter).
@@ -50,8 +52,12 @@ pub struct StringSpec {
     /// Decay to −60 dB of the fundamental at the open string's pitch, in seconds; higher
     /// notes decay faster (∝ f^−0.6).
     pub t60: f64,
-    /// Decay at 4 kHz, in seconds (wound strings lose their highs sooner).
+    /// Decay at [`StringSpec::f_high`], in seconds (wound strings lose their highs sooner).
     pub t60_high: f64,
+    /// The frequency `t60_high` is given at (Hz). The loss filter is a one-pole lowpass, so
+    /// above it the decay keeps shortening; giving the point higher up keeps more of the
+    /// highest treble ringing.
+    pub f_high: f64,
     /// Where the string is plucked, in metres from the bridge.
     pub pluck_position: f64,
     /// The two coils of the pickup (equal for a single coil), in metres from the bridge.
@@ -514,19 +520,46 @@ impl StringVoice {
             .loss_for
             .is_none_or(|(p, d)| (pitch - p).abs() > 0.25 || d != self.damping);
         if stale {
-            let (g, a) = loss_for(&self.spec, f0, self.damping, self.palm_pressure, self.fs);
-            self.loss.set(g, a);
-            self.loss_a = a;
             let fret = (self.fret_pitch - self.spec.open_pitch)
                 .round()
                 .clamp(0.0, (FRETS - 1) as f64);
             self.dispersion_fret = fret as usize;
             let (n, sections) = &self.dispersion_table[self.dispersion_fret];
             self.dispersion.set(&sections[..*n]);
+            let loss = |interpolation: f64, voice: &StringVoice| {
+                loss_for(
+                    &voice.spec,
+                    f0,
+                    voice.damping,
+                    voice.palm_pressure,
+                    interpolation,
+                    voice.fs,
+                )
+            };
+            let (g, a) = loss(1.0, self);
+            self.loss_a = a;
+            // An acoustic string's top treble would otherwise die by the interpolator's loss
+            // (`lagrange_gain`), not by the string's: make up for it where the decay is given.
+            // The electric DI's treble decays were tuned by ear with that loss in (ADR 0005),
+            // so they keep it.
+            let (g, a) = if self.spec.bridge_output && self.damping == Damping::Ringing {
+                let fraction = f64::from(self.delay_for(f0)).fract();
+                let w_high = 2.0 * PI * self.spec.f_high.min(0.45 * self.fs) / self.fs;
+                loss(lagrange_gain(fraction, w_high), self)
+            } else {
+                (g, a)
+            };
+            self.loss.set(g, a);
+            self.loss_a = a;
             self.loss_for = Some((pitch, self.damping));
         }
+        self.set_pickup(self.fs / f0);
+        self.delay_for(f0)
+    }
+
+    /// The delay line's length for a loop at `f0`: one period minus the filters' delay.
+    fn delay_for(&self, f0: f64) -> f32 {
         let period = self.fs / f0;
-        self.set_pickup(period);
         let w = 2.0 * PI * f0 / self.fs;
         let (n, sections) = &self.dispersion_table[self.dispersion_fret];
         let mut filters =
@@ -681,17 +714,22 @@ fn loss_for(
     f0: f64,
     damping: Damping,
     palm_pressure: f64,
+    interpolation: f64,
     fs: f64,
 ) -> (f64, f64) {
     let open = pitch_to_hz(spec.open_pitch);
-    let (t60, t60_high) = match damping {
-        Damping::Ringing => ((spec.t60 * (open / f0).powf(0.6)).max(0.3), spec.t60_high),
+    let (t60, t60_high, f_high) = match damping {
+        Damping::Ringing => (
+            (spec.t60 * (open / f0).powf(0.6)).max(0.3),
+            spec.t60_high,
+            spec.f_high,
+        ),
         Damping::Palm => {
             let firm = 1.5 - palm_pressure.clamp(0.0, 1.0);
-            (4.0 * firm, 0.4 * firm)
+            (4.0 * firm, 0.4 * firm, 4000.0)
         }
-        Damping::Released => (0.08, 0.02),
-        Damping::Dead => (0.025, 0.008),
+        Damping::Released => (0.08, 0.02, 4000.0),
+        Damping::Dead => (0.025, 0.008, 4000.0),
     };
-    loss_coefficients(f0, t60, 4000.0, t60_high, fs)
+    loss_coefficients(f0, t60, f_high, t60_high, interpolation, fs)
 }

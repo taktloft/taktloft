@@ -87,8 +87,8 @@ impl BodyFilter {
         let (bands, highpass, lowpass, gain) = match body {
             // Below the air mode the box radiates little (12 dB per octave); the top's
             // response falls above a few kHz, a steel-string top later than a classical one.
-            Body::Steel => (&STEEL, 80.0, 11000.0f64, STEEL_GAIN),
-            Body::Nylon => (&NYLON, 75.0, 7000.0, NYLON_GAIN),
+            Body::Steel => (&STEEL, 80.0, 16000.0f64, STEEL_GAIN),
+            Body::Nylon => (&NYLON, 75.0, 8000.0, NYLON_GAIN),
         };
         let nyquist = 0.45 * fs;
         BodyFilter {
@@ -146,7 +146,7 @@ struct Dense {
 const DENSE_MS: [f64; 8] = [1.31, 1.73, 2.29, 2.83, 3.41, 4.07, 4.69, 5.37];
 /// Decay (s, to −60 dB) at low and at high frequencies.
 const DENSE_T60_LOW: f64 = 0.06;
-const DENSE_T60_HIGH: f64 = 0.02;
+const DENSE_T60_HIGH: f64 = 0.03;
 
 impl Dense {
     fn new(fs: f64) -> Dense {
@@ -200,5 +200,5 @@ impl Dense {
 
 /// Output levels, so that an acoustic part comes out about as loud as the same part on the
 /// electric DI (measured with `the_bodies_are_about_as_loud_as_the_electric_di`).
-const STEEL_GAIN: f32 = 0.77;
-const NYLON_GAIN: f32 = 0.98;
+const STEEL_GAIN: f32 = 0.61;
+const NYLON_GAIN: f32 = 0.71;

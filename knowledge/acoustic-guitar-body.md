@@ -59,6 +59,20 @@ electric guitar's values), [string-synthesis-research](string-synthesis-research
   ast 44(3) E2244) and string patents, 2026-12-17
 
 
+### Decay against a sampled guitar (own measurement, 2026-12-17, **verified**)
+
+One strummed open G chord, model vs MuseScore General's steel-string guitar (GM 25), band
+levels relative to their peak. Before the change the model's 6–16 kHz band was −19 dB at
+150 ms and −34 dB at 300 ms against the sample's −7 and −14: the "spike that dies fast" the
+owner heard on every strum. Two causes: a treble decay given at 4 kHz, below which a one-pole
+loss filter falls ever steeper, and the loop's Lagrange interpolator, which loses up to
+0.23 dB at 8 kHz and 1.1 dB at 12 kHz per period (own computation; it is a lowpass strongest
+at half-sample fractions), i.e. up to ~75 dB/s at 8 kHz on a high E. The acoustic strings now
+give their treble decay at 8 kHz and the loss filter makes up for the interpolator there
+(the electric DI keeps both, as tuned by ear; its output is unchanged, checked bit for bit).
+After: 6–16 kHz −9 / −15 / −28 dB at 150 / 300 / 600 ms (sample −7 / −14 / −28); 3–6 kHz
+a little longer than the sample (−9 vs −11 dB at 300 ms).
+
 ### Our model
 
 `crates/guitar/src/body.rs`: steel-string and nylon guitars read each string at the bridge (its
@@ -82,18 +96,19 @@ Our values (judgement, **unverified**, for the owner's ears):
 | Value | Steel-string | Nylon |
 |---|---|---|
 | Scale | 0.645 m | 0.650 m |
-| Fundamental T60, open E2, ∝ f^−0.4 across strings | 7 s (the body takes energy; electric 12 s) | 5 s |
-| T60 at 4 kHz | 0.45 s wound, 0.9 s plain | 0.18 s wound, 0.14 s plain |
+| Fundamental T60, open E2, ∝ f^−0.4 across strings | 10 s (was 7 s until the owner heard the decay as too fast, 2026-12-17; electric 12 s) | 7 s (was 5 s) |
+| Treble T60, given at 8 kHz (electric: at 4 kHz) | 0.6 s wound, 1.0 s plain (was 0.45 / 0.9 s at 4 kHz) | 0.4 s (was 0.18 / 0.14 s at 4 kHz) |
 | Inharmonicity B | 1.2e-4 wound, 2e-5 plain (12–53 set: heavier, tighter) | 2e-5 wound (soft core), 4e-5 plain (thick trebles) |
 | Pluck position | 0.12 m | 0.14 m, fingers with nails (narrower contact, a little click) |
 | Body peaks (Hz, Q, dB) | 102/18/+9, 190/22/+10, 225/26/+5, 262, 315, 385, 481, 580, 749 (Q 24–30, +2–4 dB); broad 1.2 kHz +3, 2.5 kHz +6, 4.5 kHz +5 | 98/16/+9, 200/20/+9, 245/22/+4, 290, 390, 460, 540, 680, 850 (Q 18–24, +1.5–3 dB); broad 1.4 kHz +2, 2.6 kHz +3 |
-| Highpass, lowpass | 80 Hz, 11 kHz | 75 Hz, 7 kHz |
-| Level | RMS of a demo equal to the same notes on the electric DI (±0.1 dB; gain 0.77) | same (gain 0.98) |
+| Highpass, lowpass | 80 Hz, 16 kHz (was 11 kHz) | 75 Hz, 8 kHz (was 7 kHz) |
+| Level | RMS of the demo equal to the same notes on the electric DI (gain 0.61) | same (gain 0.71) |
 
 Own measurement (`tonecheck acoustic`, third-octave long-term spectra, 2026-12-17,
-**verified**): relative to its loudest band, the steel-string demo is −13 dB at 2–2.5 kHz and
-−22 dB at 4 kHz (electric DI of the same notes −9.5 and −23); the nylon demo −20 to −22 dB at
-2–2.5 kHz and −31 dB at 4 kHz.
+**verified**): relative to its loudest band, the steel-string demo is −10 to −13 dB at
+2–2.5 kHz, −18 dB at 4 kHz and −37 dB at 8 kHz (electric DI of the same notes −10, −24,
+−43); the nylon demo −15 to −16 dB at 2–2.5 kHz, −23 dB at 4 kHz, −44 dB at 8 kHz. That is
+3–6 dB brighter above 2.5 kHz than the first version, as the owner asked.
 
 ## Dead ends
 
@@ -111,6 +126,7 @@ Own measurement (`tonecheck acoustic`, third-octave long-term spectra, 2026-12-1
 
 ## Changelog
 
+- 2026-12-17: longer decays, treble decay at 8 kHz, interpolator loss made up for, brighter (owner: strums spike and die too fast); decay measured against a sampled guitar
 - 2026-12-17: dense part of the body (FDN above 900 Hz) after the owner heard a "snarl"
 - 2026-12-17: created for #344 (body modes, method, string values; split from
   guitar-physical-model)

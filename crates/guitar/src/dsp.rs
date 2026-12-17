@@ -27,12 +27,20 @@ pub struct LossFilter {
 }
 
 /// Coefficients `(g, a)` of a [`LossFilter`] for a loop of frequency `f0`: a partial at `f0`
-/// decays by 60 dB in `t60` seconds, one at `f_high` in `t60_high` seconds.
-pub fn loss_coefficients(f0: f64, t60: f64, f_high: f64, t60_high: f64, fs: f64) -> (f64, f64) {
+/// decays by 60 dB in `t60` seconds, one at `f_high` in `t60_high` seconds. `other_high` is
+/// the gain the rest of the loop has at `f_high` (1 for none): the loss filter makes up for it.
+pub fn loss_coefficients(
+    f0: f64,
+    t60: f64,
+    f_high: f64,
+    t60_high: f64,
+    other_high: f64,
+    fs: f64,
+) -> (f64, f64) {
     let w0 = 2.0 * PI * f0 / fs;
     let wh = 2.0 * PI * f_high.clamp(f0 * 1.01, 0.45 * fs) / fs;
     let g0 = period_gain(f0, t60);
-    let gh = period_gain(f0, t60_high.min(t60));
+    let gh = (period_gain(f0, t60_high.min(t60)) / other_high.clamp(0.1, 1.0)).min(g0);
     // |H(w)|² = g²(1−a)² / (1 − 2a·cos w + a²). With r = |H(wh)| / |H(w0)| the condition
     // r²(1 − 2a·cos wh + a²) = 1 − 2a·cos w0 + a² is a quadratic in a whose roots multiply
     // to 1; the one inside (0, 1) is the filter.
@@ -73,6 +81,28 @@ impl LossFilter {
     pub fn reset(&mut self) {
         self.z = 0.0;
     }
+}
+
+/// Gain of [`DelayLine::read_lagrange`] at angular frequency `w` (rad/sample) for a delay
+/// whose fractional part is `fraction`: Lagrange interpolation is a gentle lowpass, strongest
+/// halfway between samples (−0.23 dB at 8 kHz, −1.1 dB at 12 kHz at 48 kHz). In a string's
+/// loop that loss is taken once per period, so on a high string it would make the top treble
+/// die fast, more on some notes than others.
+pub fn lagrange_gain(fraction: f64, w: f64) -> f64 {
+    let d = 1.0 + fraction.clamp(0.0, 1.0);
+    let (dm1, dm2, dm3) = (d - 1.0, d - 2.0, d - 3.0);
+    let h = [
+        -dm1 * dm2 * dm3 / 6.0,
+        d * dm2 * dm3 / 2.0,
+        -d * dm1 * dm3 / 2.0,
+        d * dm1 * dm2 / 6.0,
+    ];
+    let (mut re, mut im) = (0.0, 0.0);
+    for (k, hk) in h.iter().enumerate() {
+        re += hk * (w * k as f64).cos();
+        im -= hk * (w * k as f64).sin();
+    }
+    (re * re + im * im).sqrt()
 }
 
 /// RBJ biquad, transposed direct form II.
@@ -271,7 +301,7 @@ mod tests {
         let fs = 48000.0;
         for &(f0, t60, t60h) in &[(82.4, 10.0, 0.4), (329.6, 4.0, 0.8), (1318.5, 1.5, 0.6)] {
             let fh = 4000.0;
-            let (g, a) = loss_coefficients(f0, t60, fh, t60h, fs);
+            let (g, a) = loss_coefficients(f0, t60, fh, t60h, 1.0, fs);
             let mag = |f: f64| {
                 let w = 2.0 * PI * f / fs;
                 g * (1.0 - a) / (1.0 - 2.0 * a * w.cos() + a * a).sqrt()
