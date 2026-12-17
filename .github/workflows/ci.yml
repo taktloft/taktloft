@@ -178,6 +178,10 @@ jobs:
   # tests on that build in parallel, balanced by time (uitests.mjs --shard), so they take about
   # as long as the linux job (all of them in a row: about 17 minutes). A shard needs no Rust:
   # Node, Chrome (on the runner image), the sounds and a PulseAudio null sink for playback.
+  # The devserver is a release build: the engine's own crates unoptimized couldn't keep up
+  # with playback on a runner, and the playback tests failed there (they pass locally). A test
+  # that fails runs once more; if it passes then, it is reported as flaky (a warning on the
+  # run) instead of failing the pull request.
   uitest-build:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
@@ -203,7 +207,7 @@ jobs:
       - name: Build the UI, the devserver and the test plugin
         run: |
           ./build.sh --ci ui
-          cargo build -p devserver -p testplugin
+          cargo build --release -p devserver -p testplugin
       # Every script in ui/scripts is a test, a helper or a tool, and no test was added to the
       # quarantine since the base.
       - name: Check the list of browser tests
@@ -217,8 +221,8 @@ jobs:
           name: uitest-build
           path: |
             ui/dist
-            target/debug/devserver
-            target/debug/libtestplugin.so
+            target/release/devserver
+            target/release/libtestplugin.so
           retention-days: 1
 
   uitest:
@@ -245,7 +249,7 @@ jobs:
         with:
           name: uitest-build
       # The artifact doesn't keep the executable bit.
-      - run: chmod +x target/debug/devserver
+      - run: chmod +x target/release/devserver
       # The SoundFont and the drum kit, as for the programs below (the kit needs the token).
       - uses: actions/cache@v6
         with:
@@ -265,9 +269,12 @@ jobs:
           pactl set-default-sink null
       - name: Browser tests
         working-directory: ui
+        env:
+          DEVSERVER: ${{ github.workspace }}/target/release/devserver
+          TESTPLUGIN: ${{ github.workspace }}/target/release/libtestplugin.so
         run: |
           CHROMIUM="$(command -v google-chrome || command -v chromium)" \
-            node scripts/uitests.mjs --shard ${{ matrix.shard }}/4
+            node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 1
 
   # The tests on Windows, where the code differs most: the audio drivers, the C++ build of
   # crates/amp, paths. What doesn't depend on the system (formatting, file sizes, the handbook,

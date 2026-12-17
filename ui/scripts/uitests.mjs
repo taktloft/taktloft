@@ -12,11 +12,14 @@
 //   node scripts/uitests.mjs --shard 2/4        # the second of four shards (by time)
 //   node scripts/uitests.mjs --jobs 2           # two at a time (each with its own devserver)
 //   node scripts/uitests.mjs --quarantined      # only the quarantined ones (to see if they pass)
-//   node scripts/uitests.mjs --strict           # a test that skips a part fails (CI)
+//   node scripts/uitests.mjs --retries 1        # a failed test runs once more; if it passes
+//                                               # then, it counts as flaky (reported, not failed)
+//   node scripts/uitests.mjs --strict           # a test that skips a part fails
 //   node scripts/uitests.mjs --check [--base REF]  # the lists only: every script is listed,
 //                                               # the quarantine didn't grow since REF
 //
-// Environment: CHROMIUM (the browser), DEVSERVER (default: target/debug/devserver),
+// Environment: CHROMIUM (the browser), DEVSERVER (default: target/debug/devserver; CI uses a
+// release build, which keeps up with playback on a slow runner), TESTPLUGIN (for mixer.mjs),
 // TAKTLOFT_SOUNDFONT and TAKTLOFT_KIT (default: apps/desktop/sounds/, when there), PORT (the
 // first port, default 8340).
 
@@ -232,7 +235,7 @@ async function runOne(name, port, timeoutSeconds) {
 const argv = process.argv.slice(2);
 const flag = (f) => argv.includes(f);
 const value = (f) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
-const names = argv.filter((a, i) => !a.startsWith("--") && !["--shard", "--jobs", "--base", "--timeout"].includes(argv[i - 1]));
+const names = argv.filter((a, i) => !a.startsWith("--") && !["--shard", "--jobs", "--base", "--timeout", "--retries"].includes(argv[i - 1]));
 
 const quarantine = parseQuarantine(existsSync(join(root, QUARANTINE_FILE)) ? readFileSync(join(root, QUARANTINE_FILE), "utf8") : "");
 const problems = checkLists(quarantine, value("--base"));
@@ -267,6 +270,7 @@ if (shardArg) {
 }
 const jobs = Math.max(1, Number(value("--jobs") ?? 1));
 const timeout = Number(value("--timeout") ?? 300);
+const retries = Math.max(0, Number(value("--retries") ?? 0));
 const strict = flag("--strict");
 if (!existsSync(devserverPath())) {
   console.log(`uitests: no devserver at ${devserverPath()}: cargo build -p devserver (or set DEVSERVER)`);
@@ -283,11 +287,22 @@ const results = [];
 await Promise.all(
   Array.from({ length: Math.min(jobs, tests.length) }, async (_, worker) => {
     for (let name = queue.shift(); name; name = queue.shift()) {
-      const result = await runOne(name, firstPort + worker, timeout);
+      let result = await runOne(name, firstPort + worker, timeout);
+      // A retry after a failure: passing then makes the test flaky. Its first output is kept
+      // (and shown), so the failure is seen even when the retry passes.
+      for (let attempt = 1; attempt <= retries && result.status === "failed"; attempt++) {
+        const first = result;
+        console.log(`retry   ${name} (failed after ${first.seconds.toFixed(0)} s; attempt ${attempt + 1})`);
+        result = await runOne(name, firstPort + worker, timeout);
+        if (result.status !== "failed") {
+          result = { ...result, status: "flaky", output: `${first.output}\n-- passed on attempt ${attempt + 1}:\n${result.output}` };
+          if (process.env.GITHUB_ACTIONS) console.log(`::warning title=Flaky browser test::${name} failed, then passed on attempt ${attempt + 1}`);
+        }
+      }
       results.push(result);
       // The header is what build.sh and build.ps1 look for to show a failing test's lines.
       const failed = result.status === "failed" || (strict && result.status === "skipped");
-      if (failed || jobs === 1 || flag("--verbose")) {
+      if (failed || result.status === "flaky" || jobs === 1 || flag("--verbose")) {
         console.log(`-- browser test ${name}`);
         process.stdout.write(result.output.endsWith("\n") || result.output === "" ? result.output : `${result.output}\n`);
       }
@@ -308,10 +323,12 @@ if (failures.length > 0) {
 }
 const failed = results.filter((r) => r.status === "failed").map((r) => r.name);
 const skipped = results.filter((r) => r.status === "skipped").map((r) => r.name);
+const flaky = results.filter((r) => r.status === "flaky").map((r) => r.name);
 console.log(
-  `uitests: ${results.length - failed.length - skipped.length} passed, ${skipped.length} skipped a part, ${failed.length} failed` +
-    `${failed.length ? `: ${failed.join(" ")}` : ""}`,
+  `uitests: ${results.length - failed.length - skipped.length - flaky.length} passed, ${flaky.length} flaky, ${skipped.length} skipped a part, ` +
+    `${failed.length} failed${failed.length ? `: ${failed.join(" ")}` : ""}`,
 );
+if (flaky.length > 0) console.log(`uitests: flaky (failed, then passed): ${flaky.join(" ")}`);
 if (skipped.length > 0) {
   console.log(`uitests: skipped a part (see their "skip" lines): ${skipped.join(" ")}${strict ? " (--strict: counts as failed)" : ""}`);
 }
