@@ -9,9 +9,9 @@ Drum tracks play the *Taktloft Rock Kit*: a sampled acoustic rock kit, mixed to 
 the microphones of *MuldjordKit3* by Lars Muldjord (CC BY 4.0, see [Credits and
 licences](/reference/credits/)). Every drum has several strengths and alternating hits.
 
-A drum track plays the kit when the kit is loaded and has the drums the track uses (at least
-90 % of its notes). Tracks with many other percussion sounds (congas, cowbells, shakers…) keep
-the General MIDI sounds of the SoundFont, as do all drums if the kit isn't installed.
+A drum track plays the kit when the kit has the drums the track uses (at least 90 % of its
+notes). Tracks with many other percussion sounds (congas, cowbells, shakers…) play the General
+MIDI sounds of the SoundFont ([Choose a sound for a track](/how-to/choose-a-sound/)).
 
 ## Guitar Pro articulations
 
@@ -53,7 +53,7 @@ A change you make while the song plays swaps in the new notes at the play positi
 ringing notes are faded out over a short moment. A long cymbal that rings at that moment is
 therefore cut short.
 
-## Using another drum plugin
+## Using a drum plugin
 
-Taktloft sends General MIDI drum notes on channel 10 to instrument plugins; the table above
-lists them (the "General MIDI note" column).
+Drum plugins get the notes in the "General MIDI note" column, on channel 10
+([Drum plugins](/how-to/choose-a-sound/#drum-plugins)).

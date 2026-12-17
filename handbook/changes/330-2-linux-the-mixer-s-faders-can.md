@@ -6,4 +6,4 @@ added: 2026-11-28T16:03
 ---
 
 **Linux: the mixer's faders can be dragged again**; before, a click set them to −∞ and they
-didn't follow the mouse ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
+didn't follow the mouse ([Mix the tracks](/getting-started/mixer/)).

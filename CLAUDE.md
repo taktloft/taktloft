@@ -172,6 +172,20 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
 
 - A change that users can see or feel (command, shortcut, setting, behaviour, file format,
   server API, self-hosting) is not done until the handbook describes it, in the same commit.
+- **How a handbook page is written** (owner, 2026-12-17, #644). Every time you edit a page,
+  check the whole page against these rules, not just your change, and rework it if it breaks
+  one:
+  - **Answers first.** The page opens with what most readers came for (what it is, the
+    common task, the key to press); details, special cases and options come after.
+  - **Say each thing once.** A feature is explained on one page; other pages link there
+    instead of repeating it.
+  - **Only what is.** Describe Taktloft as it is now: no history ("now", "no longer", "since
+    version …", "older versions", "a new version changed …") and nothing it doesn't do. The one
+    exception is a feature on the roadmap: name it briefly and link its issue. History belongs
+    in *What's new* alone.
+  - **Users and developers apart.** User pages are for people who install and use Taktloft;
+    building from source, the code, architecture and how the handbook is made go in the
+    *Developers* section.
 - Reference pages are generated (`tools/docgen`); change the code's metadata, not the
   generated page.
 - **What's new: one small file per change** (#408). Add `handbook/changes/<issue>-<slug>.md`

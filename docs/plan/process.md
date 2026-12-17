@@ -120,6 +120,12 @@ one task per page; reference (commands, shortcuts, settings, techniques, formats
 only, **generated from one file per change** in `handbook/changes/` (#408; format:
 `handbook/README.md`).
 
+**How a page is written** (owner, 2026-12-17, #644; the working rule is in `CLAUDE.md`): answers
+first, details after; each thing explained once and linked from elsewhere; only what Taktloft
+does now (history only in what's new; missing features only as a link to their roadmap issue);
+user and developer content apart. Guitar Pro parity gaps are collected on one page that links
+to the open `gp-parity` issues, so users can vote and comment.
+
 **Tooling:** Starlight (Astro, MIT) in `handbook/`, content CC-BY-4.0. **Hosting:** GitHub Pages at
 docs.taktloft.com (#256), one folder per release plus `/next/` for `main` (`handbook.yml`, #595);
 pricing and sign-up pages are on the service's own site.
