@@ -11,6 +11,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
+use crate::answers::{DownloadOffer, DownloadState, OfferStage, OfferState};
 use crate::{Installer, Package, Progress, Stage};
 
 /// What the user said when asked whether to download a package.
@@ -365,70 +366,76 @@ impl Downloads {
             .map_err(|e| format!("{}: {e}", file.display()))
     }
 
-    /// The offers as JSON for the UI:
-    ///
-    /// ```text
-    /// {"scanning":false,"offers":[{"id":"surge-xt","name":"Surge XT","version":"1.3.4","size":302000000,
-    ///   "megabytes":300,"installed":false,"key":null,"ask":true,"state":"idle",
-    ///   "stage":null,"done":0,"total":0,"cancelling":false,"error":null,"others":[]}]}
-    /// ```
+    /// The offers for the UI (`DownloadState`, its TypeScript type is generated from it:
+    /// `crate::typescript`).
     ///
     /// `key` is the plugin's catalog key once the scan has found it (from `key`, which the
     /// host answers from its catalog); `state` is `idle`, `running`, `done`, `cancelled` or
     /// `failed` (with `error`); `scanning` (from the host) says a plugin scan runs. `others`
     /// lists the paths of copies of the plugin that Taktloft didn't install (see
     /// [`Downloads::others`]), for a version warning; empty unless it is installed.
-    pub fn to_json(
+    pub fn state(
         &self,
         scanning: bool,
         mut key: impl FnMut(&Package, &Path) -> Option<String>,
-    ) -> String {
-        let offers: Vec<String> = self
+    ) -> DownloadState {
+        let offers = self
             .packages
             .iter()
             .map(|p| {
                 let job = self.job(&p.id);
                 let (state, stage, done, total, cancelling, error) = match &job {
-                    None => ("idle", None, 0, 0, false, None),
+                    None => (OfferState::Idle, None, 0, 0, false, None),
                     Some(Job::Running { progress, cancel }) => (
-                        "running",
+                        OfferState::Running,
                         Some(match progress.stage {
-                            Stage::Download => "download",
-                            Stage::Unpack => "unpack",
+                            Stage::Download => OfferStage::Download,
+                            Stage::Unpack => OfferStage::Unpack,
                         }),
                         progress.done,
                         progress.total,
                         cancel.load(Ordering::Relaxed),
                         None,
                     ),
-                    Some(Job::Done) => ("done", None, 0, 0, false, None),
-                    Some(Job::Cancelled) => ("cancelled", None, 0, 0, false, None),
-                    Some(Job::Failed(e)) => ("failed", None, 0, 0, false, Some(e.as_str())),
+                    Some(Job::Done) => (OfferState::Done, None, 0, 0, false, None),
+                    Some(Job::Cancelled) => (OfferState::Cancelled, None, 0, 0, false, None),
+                    Some(Job::Failed(e)) => {
+                        (OfferState::Failed, None, 0, 0, false, Some(e.clone()))
+                    }
                 };
-                format!(
-                    r#"{{"id":{},"name":{},"version":{},"size":{},"megabytes":{},"installed":{},"key":{},"ask":{},"state":"{state}","stage":{},"done":{done},"total":{total},"cancelling":{cancelling},"error":{},"others":[{}]}}"#,
-                    json(&p.id),
-                    json(&p.name),
-                    json(&p.version),
-                    p.size(),
-                    crate::megabytes(p.size()),
-                    self.is_installed(p),
-                    key(p, &self.plugin_dir).map_or("null".into(), |k| json(&k)),
-                    self.ask(&p.id),
-                    stage.map_or("null".into(), json),
-                    error.map_or("null".into(), json),
-                    self.others(p)
+                DownloadOffer {
+                    id: p.id.clone(),
+                    name: p.name.clone(),
+                    version: p.version.clone(),
+                    size: p.size(),
+                    megabytes: crate::megabytes(p.size()),
+                    installed: self.is_installed(p),
+                    key: key(p, &self.plugin_dir),
+                    ask: self.ask(&p.id),
+                    state,
+                    stage,
+                    done,
+                    total,
+                    cancelling,
+                    error,
+                    others: self
+                        .others(p)
                         .iter()
-                        .map(|path| json(&path.to_string_lossy()))
-                        .collect::<Vec<_>>()
-                        .join(","),
-                )
+                        .map(|path| path.to_string_lossy().into_owned())
+                        .collect(),
+                }
             })
             .collect();
-        format!(
-            r#"{{"scanning":{scanning},"offers":[{}]}}"#,
-            offers.join(",")
-        )
+        DownloadState { scanning, offers }
+    }
+
+    /// [`Downloads::state`] as the JSON text the hosts pass on.
+    pub fn to_json(
+        &self,
+        scanning: bool,
+        key: impl FnMut(&Package, &Path) -> Option<String>,
+    ) -> String {
+        serde_json::to_string(&self.state(scanning, key)).expect("the offers serialize")
     }
 }
 
@@ -457,19 +464,4 @@ fn fake_install(
     }
     fake.installed.lock().unwrap().insert(package.id.clone());
     Ok(())
-}
-
-fn json(text: &str) -> String {
-    let mut out = String::with_capacity(text.len() + 2);
-    out.push('"');
-    for c in text.chars() {
-        match c {
-            '"' => out.push_str("\\\""),
-            '\\' => out.push_str("\\\\"),
-            c if (c as u32) < 0x20 => out.push_str(&format!("\\u{:04x}", c as u32)),
-            c => out.push(c),
-        }
-    }
-    out.push('"');
-    out
 }

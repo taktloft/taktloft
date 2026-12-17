@@ -33,12 +33,17 @@ use engine::native::{self, journal};
 use engine::{Engine, JournalEvent, Opened};
 use serde::{Deserialize, Serialize};
 
+mod answers;
 pub mod app;
 mod player_glue;
 mod recent;
 mod tabs;
+pub mod typescript;
 mod worker;
 
+pub use answers::{
+    LastSessionKind, LastSessionSong, LastSessionSongs, RecentFileEntry, SongInfo, SongTabs,
+};
 pub use recent::{RecentFile, RecentFiles};
 pub use tabs::Tabs;
 pub use worker::SaveInfo;
@@ -246,27 +251,27 @@ impl LastSession {
         self.songs.len()
     }
 
-    /// The songs for the start page, in tab order: `[{"name","kind","unsaved"}]`. `kind` is
-    /// `file`, `imported`, `demo` or `new`; a new song without a title has an empty name.
-    pub fn json(&self, session: &SessionDir) -> serde_json::Value {
-        let songs: Vec<serde_json::Value> = self
+    /// The songs for the start page, in tab order. A new song without a title has an empty
+    /// name.
+    pub fn songs(&self, session: &SessionDir) -> LastSessionSongs {
+        let songs = self
             .songs
             .iter()
             .map(|song| {
                 let (kind, name) = match (&song.file, &song.imported) {
-                    (Some(path), _) => ("file", file_name(path)),
-                    (None, Some(path)) => ("imported", file_name(path)),
-                    _ if song.demo => ("demo", song.title.clone()),
-                    _ => ("new", song.title.clone()),
+                    (Some(path), _) => (LastSessionKind::File, file_name(path)),
+                    (None, Some(path)) => (LastSessionKind::Imported, file_name(path)),
+                    _ if song.demo => (LastSessionKind::Demo, song.title.clone()),
+                    _ => (LastSessionKind::New, song.title.clone()),
                 };
-                serde_json::json!({
-                    "name": name,
-                    "kind": kind,
-                    "unsaved": session.has_unsaved(&song.id),
-                })
+                LastSessionSong {
+                    name,
+                    kind,
+                    unsaved: session.has_unsaved(&song.id),
+                }
             })
             .collect();
-        serde_json::Value::Array(songs)
+        LastSessionSongs { songs }
     }
 
     /// Brings the songs back, like [`Workspace::restore`]; afterwards there is nothing left to
@@ -510,23 +515,23 @@ impl Workspace {
         }
     }
 
-    /// The song as JSON for the UI: `{"id","name","file","imported","dirty"}`; a new song
-    /// that has no title yet has an empty name (the UI calls it "Untitled").
+    /// The song as JSON for the UI (a [`SongInfo`]); a new song that has no title yet has an
+    /// empty name (the UI calls it "Untitled").
     pub fn info_json(&self) -> String {
-        self.info().to_string()
+        serde_json::to_string(&self.info()).expect("the song's info serializes")
     }
 
-    pub(crate) fn info(&self) -> serde_json::Value {
-        serde_json::json!({
-            "id": self.id,
-            "name": self.name(),
-            "file": self.file().map(|p| p.to_string_lossy().into_owned()),
-            "imported": match &self.source {
+    pub(crate) fn info(&self) -> SongInfo {
+        SongInfo {
+            id: self.id.clone(),
+            name: self.name(),
+            file: self.file().map(|p| p.to_string_lossy().into_owned()),
+            imported: match &self.source {
                 Source::Imported(p) => Some(p.to_string_lossy().into_owned()),
                 _ => None,
             },
-            "dirty": self.engine.is_dirty(),
-        })
+            dirty: self.engine.is_dirty(),
+        }
     }
 
     /// Whether the song is a new one or the demo that nobody has changed: opening a file

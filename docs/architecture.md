@@ -43,7 +43,7 @@ Every crate with the crates of ours that it uses.
 |---|---|---|
 | [`audiocheck`](../tools/audiocheck) | Audio devices, SoundFont playback and plugin hosting checks (spike S3) | `audio`, `engine`, `io-gp`, `model`, `playback`, `player`, `plugins`, `sampler`, `synth` |
 | [`docbench`](../tools/docbench) | Times the document store on Guitar Pro files: building, saving, opening, editing, undo and sync | `document`, `io-gp`, `model` |
-| [`docgen`](../tools/docgen) | Writes the handbook's generated reference pages and the UI's generated TypeScript and runs its CI checks (plan §18.1) and the crate layer check (ADR 0009) | `engine`, `io-gp`, `io-native`, `player` |
+| [`docgen`](../tools/docgen) | Writes the handbook's generated reference pages and the UI's generated TypeScript and runs its CI checks (plan §18.1) and the crate layer check (ADR 0009) | `downloads`, `engine`, `io-gp`, `io-native`, `player`, `workspace` |
 | [`gpstat`](../tools/gpstat) | Statistics, import timing and the monster benchmark generator for Guitar Pro files | `io-gp`, `model`, `timing` |
 | [`kitbuild`](../tools/kitbuild) | Builds the Taktloft Rock Kit (SFZ + FLAC in a zip) from MuldjordKit3 (ADR 0006) | – |
 | [`layoutbench`](../tools/layoutbench) | Times layout and the engine on Guitar Pro files: first view, full layout, edits (spike S2) | `engine`, `layout`, `model` |

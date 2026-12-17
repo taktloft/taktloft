@@ -24,6 +24,7 @@ import {
   type StartFile,
   type ViewState,
 } from "./songs";
+import type { LastSessionSongs, SongTabs as SongTabsAnswer } from "./songs.gen";
 import {
   type AudioExportRequest,
   type AmpPreset,
@@ -97,7 +98,7 @@ export class TauriTransport implements Transport {
     return path === null ? null : { path };
   }
   private async tabs(command: string, args?: Record<string, unknown>): Promise<SongTabs> {
-    return fixTabs(JSON.parse((await this.tauri.core.invoke(command, args)) as string) as SongTabs);
+    return fixTabs(JSON.parse((await this.tauri.core.invoke(command, args)) as string) as SongTabsAnswer);
   }
   songs(): Promise<SongTabs> {
     return this.tabs("songs");
@@ -109,7 +110,7 @@ export class TauriTransport implements Transport {
     return this.tabs("demo_song");
   }
   async lastSession(): Promise<LastSessionSong[]> {
-    return (JSON.parse((await this.tauri.core.invoke("last_session")) as string) as { songs: LastSessionSong[] }).songs;
+    return (JSON.parse((await this.tauri.core.invoke("last_session")) as string) as LastSessionSongs).songs;
   }
   restoreSession(): Promise<SongTabs> {
     return this.tabs("restore_session");

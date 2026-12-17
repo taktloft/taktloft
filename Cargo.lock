@@ -1392,11 +1392,13 @@ version = "0.0.0"
 dependencies = [
  "anyhow",
  "clap",
+ "downloads",
  "engine",
  "io-gp",
  "io-native",
  "player",
  "serde_json",
+ "workspace",
 ]
 
 [[package]]
@@ -1447,9 +1449,12 @@ dependencies = [
  "flate2",
  "plugins",
  "rustls",
+ "serde",
+ "serde_json",
  "sha2",
  "tar",
  "thiserror 2.0.21",
+ "ts-rs",
  "ureq",
  "zip",
 ]
@@ -7484,6 +7489,7 @@ dependencies = [
  "serde",
  "serde_json",
  "thiserror 2.0.21",
+ "ts-rs",
 ]
 
 [[package]]

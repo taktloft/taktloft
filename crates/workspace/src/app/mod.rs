@@ -503,10 +503,7 @@ impl App {
         let Some(tabs) = tabs.as_ref() else {
             return active.engine.is_dirty();
         };
-        let json: Value = serde_json::from_str(&tabs.json(active)).unwrap_or_default();
-        json["songs"]
-            .as_array()
-            .is_some_and(|songs| songs.iter().any(|s| s["dirty"] == true))
+        tabs.answer(active).songs.iter().any(|s| s.dirty)
     }
 
     /// Closes every song as the app quits: the journals go (a new song's stays), the session
