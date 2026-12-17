@@ -5,14 +5,15 @@ title: Different meters per track (polymeter)
 description: Let one track play in its own time signature while the others stay in the song's.
 ---
 
-Most songs have one time signature at a time, shared by all tracks. Some don't: a guitar riff in
-7/8 can circle over drums that stay in 4/4, and the two only meet again after a few bars. Guitar
-Pro can't write that. Taktloft can: a track gets its **own meter** for a range of bars.
+A track can have its **own meter** for a range of bars: a guitar riff in 7/8 circles over drums
+that stay in 4/4, and the two meet again after a few bars. Select the bars, open **Meter of this
+track** in the Edit panel's **Bar** tab, choose the time signature and press **Own meter over
+bars … to …** ([step by step](#give-a-track-its-own-meter)).
 
 ## How it works
 
-- The song's bars (the *master bars*) stay the shared grid. Sections, repeats, tempo changes and
-  the arranger all work on them, as always.
+- The song's bars (the *master bars*) stay the shared grid. Sections, repeats and tempo changes
+  work on them.
 - Over a range of master bars, one track can have **local bars** of its own, in a time signature
   of your choice. Its bar lines then fall between the others' bar lines, and everything is lined
   up by time: a note that sounds together with a drum hit is drawn above it.
@@ -59,8 +60,8 @@ and the ones after it, up to the next change.
 ## Back to the shared meter
 
 With the cursor in a local bar, press **Back to the shared meter**. The notes are put back on
-the master bars, split with ties where they cross the master bar lines. Notes that an earlier
-change of the meter had split come together again where the result fits in one bar, and so do
+the master bars, split with ties where they cross the master bar lines. Notes that a change of
+the meter had split come together again where the result fits in one bar, and so do
 plain rests that follow each other (where the joined rest still starts on a multiple of its length): a half note cut by a 3/4 bar line is a half note again in 4/4.
 Two tied notes inside one bar also become one longer note, and a tied note with a lyric, a chord
 or its own technique is left alone, as are tuplets. The same happens when you change a signature
@@ -68,9 +69,8 @@ back. It is one undo step.
 
 ## When the bars don't add up
 
-If the master bars change under a region (you changed the time signature of a master bar, or a
-band mate inserted a bar into it while you both worked on the song), the local bars no longer
-add up to the bars they replace. Taktloft doesn't change your notes: it draws the bar lines of
+If the master bars change under a region (you changed the time signature of a master bar, say),
+the local bars don't add up to the bars they replace. Taktloft doesn't change your notes: it draws the bar lines of
 that track in the warning colour and the **Meter of this track** group says by how much the
 totals differ. Press **Make the bars add up** to fill the region again: the last, short bar is
 made again, or more bars are added.
@@ -83,7 +83,8 @@ meter back to the shared one first, or delete all of its bars (the region goes w
 
 ## Limits
 
-- Other programs expect the same bar lines in all tracks. Taktloft can't export to Guitar Pro or
-  MusicXML yet; when it can, local bars will be written on the shared grid, with ties, and
-  Taktloft will warn that the own meter is lost.
-- The tempo can't differ between tracks.
+- All tracks share one tempo.
+- Other programs expect the same bar lines in all tracks. Export to Guitar Pro and MusicXML is
+  on the roadmap ([#161](https://github.com/taktloft/taktloft/issues/161),
+  [#155](https://github.com/taktloft/taktloft/issues/155)); it will write local bars on the shared
+  grid, with ties.

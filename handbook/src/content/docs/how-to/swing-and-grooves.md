@@ -77,7 +77,7 @@ Guitar Pro stores a fixed *triplet feel* on a bar (triplet eighths, dotted sixte
 on), and Taktloft keeps it when it opens such a file. **A groove replaces the triplet feel of
 the bars of its section** when the song plays. The Edit panel says so when it happens: the
 **Bar** tab shows a note under **Triplet feel**. A section without a groove plays the triplet
-feel of its bars as before.
+feel of its bars.
 
 Guitar Pro files have no swing amount, so imported songs come in without grooves; give a
 section one and set the bars' triplet feel back to *None* if you like.
@@ -88,10 +88,4 @@ A groove is part of its section: when you duplicate or move a section, the groov
 Taking a section away (emptying **Section name** at its first bar) takes its groove with it;
 the bars then belong to the section before.
 
-A song with a groove can only be opened by a version of Taktloft that knows grooves: an older
-one refuses it instead of playing it without the groove.
-
-## See also
-
-- [The Edit panel](/getting-started/inspector/#the-bar-tab)
-- [Arrange sections](/how-to/arrange-sections/)
+See also: [Arrange sections](/how-to/arrange-sections/).

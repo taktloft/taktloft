@@ -6,4 +6,4 @@ added: 2026-12-04T07:20
 ---
 
 **Whammy bars from Guitar Pro 6.** `.gpx` files now bring their whammy bar dives and dips;
-they were skipped before ([Bends and whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
+they were skipped before ([Bends and whammy bar](/how-to/edit-bends/#choose-a-preset)).
