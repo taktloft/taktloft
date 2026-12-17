@@ -109,6 +109,18 @@ await page.locator(".ov-track").nth(1).waitFor({ timeout: 5000 });
 const fieldName = () => page.evaluate(() => document.querySelector(".edit-fields input")?.value ?? "");
 const trackTip = () => page.evaluate(() => document.querySelector('.edit-tabs [data-tab="track"]')?.title ?? "");
 /** Waits (at most `ms`) until the Track tab's name field shows a name; how long it took, or null. */
+/** "At once" is under 100 ms, below the 120 ms after which the inspection catches up when
+ * typing pauses (INSPECT_DELAY_MS): a wall-clock limit. A loaded CI runner takes longer even
+ * for what happens at once (#651), so with UITEST_TIMING=lenient (the CI shards) a slower
+ * answer is a skip line, not a failure; it still must come. */
+function atOnce(ms, what) {
+  if (ms !== null && ms >= 100 && process.env.UITEST_TIMING === "lenient") {
+    console.log(`skip the time limit of "${what}": ${ms.toFixed(0)} ms on this machine (UITEST_TIMING=lenient)`);
+    return;
+  }
+  check(ms !== null && ms < 100, what, ms);
+}
+
 const fieldShows = (name, ms) =>
   page
     .evaluate(
@@ -130,7 +142,7 @@ check((await fieldShows("Guitar 1", 4000)) !== null, "the Track tab starts on th
 await page.locator(".ov-track").nth(1).locator(".ov-cell").nth(3).click();
 const cellMs = await fieldShows("Guitar 2", 4000);
 check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 1, "a click on a bar of another track in the overview moves the cursor there");
-check(cellMs !== null && cellMs < 100, "and the Track tab's name field follows at once, not when typing pauses", cellMs);
+atOnce(cellMs, "and the Track tab's name field follows at once, not when typing pauses");
 check((await trackTip()) === "Track: Guitar 2", "with its title on the same track", await trackTip());
 check((await tab()) === "track", "a click on a bar leaves the Edit panel's tab alone");
 await page.locator('.edit-tabs [data-tab="note"]').click();
@@ -139,7 +151,7 @@ const nameMs = await fieldShows("Bass", 4000);
 check((await tab()) === "track", "a click on a track's name in the overview opens the Track tab", await tab());
 check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.track === 2, "and moves the cursor to that track");
 check((await page.evaluate(() => window.taktloft.editorApi.cursorAt()))?.bar === 3, "in the bar it was in");
-check(nameMs !== null && nameMs < 100, "the Track tab's name field is on that track at once", nameMs);
+atOnce(nameMs, "the Track tab's name field is on that track at once");
 check((await trackTip()) === "Track: Bass" && (await fieldName()) === "Bass", "title and fields agree", [await trackTip(), await fieldName()]);
 await page.evaluate(() => window.taktloft.editorApi.goTo(0, 0));
 await page.locator('.edit-tabs [data-tab="note"]').click();

@@ -69,6 +69,15 @@ const tabs = (page) =>
     })),
   );
 
+/** Clicks + for a new song and returns the tabs once its tab is there (the click doesn't wait
+ * for it: reading the tabs at once can miss it on a slow machine). */
+async function newSongTabs(page) {
+  const before = (await tabs(page)).length;
+  await page.locator("#new-song").click();
+  await page.waitForFunction((n) => document.querySelectorAll("#song-tabs [role=tab]").length > n, before, { timeout: 10000 });
+  return tabs(page);
+}
+
 /** Waits until the song `id` is in front with its first page drawn, and the layout is settled. */
 async function inFront(page, id) {
   await page.waitForFunction(
@@ -193,8 +202,7 @@ async function viewMenu(page, action) {
   await page.evaluate(() => window.taktloft.dock.reset());
   await setSize(100);
   await page.waitForTimeout(300);
-  await page.locator("#new-song").click();
-  const list = await tabs(page);
+  const list = await newSongTabs(page);
   await inFront(page, list[list.length - 1].id);
   check((await place(page, "inspector")) === "right", "a new song starts with the panels of the default");
   check((await uiZoom(page)) === "0.99" && (await zoomText(page)).trim() === "150 %", `and its interface size and zoom (${await uiZoom(page)}, ${await zoomText(page)})`);
@@ -203,8 +211,7 @@ async function viewMenu(page, action) {
   await viewMenu(page, "forget-default");
   check((await stored(page, "layoutDefault")) === null, "forgetting removes the default");
   check((await place(page, "inspector")) === "left" && (await uiZoom(page)) === "0.9" && (await zoomText(page)).trim() === "100 %", "and brings back the panels, size and zoom Taktloft starts with");
-  await page.locator("#new-song").click();
-  const more = await tabs(page);
+  const more = await newSongTabs(page);
   await inFront(page, more[more.length - 1].id);
   check((await place(page, "inspector")) === "left", "a new song stays with them");
   await page.context().close();

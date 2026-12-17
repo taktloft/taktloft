@@ -148,8 +148,8 @@ jobs:
       # build.sh builds the UI first (the workspace embeds it), then: cargo fmt, the file size
       # limits, clippy and test; the generated handbook pages are current (check 2), untranslated
       # pages reported (check 6), app changes come with handbook changes or a Docs: trailer
-      # (check 4); and the browser tests against tools/devserver (keyboard layouts, page view;
-      # ui/scripts). With the two actions below, this is `./build.sh check`.
+      # (check 4). With the two actions below and the browser tests (the uitest jobs), this is
+      # `./build.sh check`.
       - name: Build and check
         env:
           BASE: ${{ needs.changes.outputs.base }}
@@ -157,7 +157,11 @@ jobs:
           # A pull request: its commits since its base. Nightly: the commits since the last
           # tested one. By hand: this branch against main.
           git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
-          ./build.sh --ci --base "$BASE" ui fmt sizecheck clippy test docgen uitest
+          ./build.sh --ci --base "$BASE" ui fmt sizecheck clippy test docgen
+      # The tests of the Node scripts in scripts/ (the merge guard, the update manifest, the
+      # handbook site); a few seconds.
+      - name: Script tests
+        run: node --test scripts/*.test.mjs
       # Even when the build failed: what is left on the disk, and what the build wrote (#432).
       - name: Disk space
         if: ${{ !cancelled() }}
@@ -168,6 +172,113 @@ jobs:
       - uses: EmbarkStudios/cargo-deny-action@v2
       # Every file has a copyright and a licence (REUSE.toml, plan §4.2, #254): `reuse lint`.
       - uses: fsfe/reuse-action@v5
+
+  # The browser tests (ui/scripts, #628): every one on every pull request, except those in
+  # ui/scripts/quarantine.txt. One job builds the UI and the devserver once; the shards run the
+  # tests on that build in parallel, balanced by time (uitests.mjs --shard), so they take about
+  # as long as the linux job (all of them in a row: about 17 minutes). A shard needs no Rust:
+  # Node, Chrome (on the runner image), the sounds and a PulseAudio null sink for playback.
+  # The devserver is a release build: the engine's own crates unoptimized couldn't keep up
+  # with playback on a runner, and the playback tests failed there (they pass locally). A test
+  # that fails runs up to twice more; if it passes then, it is reported as flaky (a warning on
+  # the run, #651) instead of failing the pull request. Twice: a loaded runner failed a timing
+  # check two times in a row.
+  uitest-build:
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          # The quarantine may only shrink: compared with the base (git show BASE:...).
+          fetch-depth: 0
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          shared-key: uitest
+          save-if: ${{ github.event_name != 'pull_request' }}
+      # cpal links ALSA, the devserver D-Bus (ADR 0002).
+      - run: sudo apt-get update && sudo apt-get install -y libasound2-dev libdbus-1-dev
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - name: Build the UI, the devserver and the test plugin
+        run: |
+          ./build.sh --ci ui
+          cargo build --release -p devserver -p testplugin
+      # Every script in ui/scripts is a test, a helper or a tool, and no test was added to the
+      # quarantine since the base.
+      - name: Check the list of browser tests
+        env:
+          BASE: ${{ needs.changes.outputs.base }}
+        run: |
+          git cat-file -e "$BASE^{commit}" 2>/dev/null || BASE=origin/main
+          node ui/scripts/uitests.mjs --check --base "$BASE"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: uitest-build
+          path: |
+            ui/dist
+            target/release/devserver
+            target/release/libtestplugin.so
+          retention-days: 1
+
+  uitest:
+    needs: [changes, uitest-build]
+    if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' && needs.uitest-build.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      # Every shard finishes: one failing test doesn't hide the others.
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
+    name: uitest (${{ matrix.shard }}/4)
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm ci --no-audit --no-fund
+        working-directory: ui
+      - uses: actions/download-artifact@v5
+        with:
+          name: uitest-build
+      # The artifact doesn't keep the executable bit.
+      - run: chmod +x target/release/devserver
+      # The SoundFont and the drum kit, as for the programs below (the kit needs the token).
+      - uses: actions/cache@v6
+        with:
+          path: apps/desktop/sounds
+          key: sounds-${{ runner.os }}-${{ hashFiles('apps/desktop/scripts/fetch-sounds.sh') }}
+      - name: Sounds
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash apps/desktop/scripts/fetch-sounds.sh
+      # Playback needs an audio device: a PulseAudio null sink, which ALSA's default device
+      # reaches through the pulse plugin.
+      - name: Audio device (null sink)
+        run: |
+          sudo apt-get update && sudo apt-get install -y pulseaudio libasound2-plugins
+          pulseaudio -D --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=null
+          pactl set-default-sink null
+      - name: Browser tests
+        working-directory: ui
+        env:
+          DEVSERVER: ${{ github.workspace }}/target/release/devserver
+          TESTPLUGIN: ${{ github.workspace }}/target/release/libtestplugin.so
+          # Wall-clock limits that measure the machine (editpanel.mjs) skip instead of failing:
+          # a shared runner is no measure of speed (#651).
+          UITEST_TIMING: lenient
+        run: |
+          CHROMIUM="$(command -v google-chrome || command -v chromium)" \
+            node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 2
 
   # The tests on Windows, where the code differs most: the audio drivers, the C++ build of
   # crates/amp, paths. What doesn't depend on the system (formatting, file sizes, the handbook,
@@ -200,8 +311,12 @@ jobs:
       - name: UI, then the tests
         if: github.event_name == 'pull_request'
         run: ./build.ps1 --ci test
+      # The browser tests that fail only on Windows are quarantined for it (#652); a failed
+      # test runs once more, as in the uitest jobs.
       - name: UI, then clippy, the tests and the browser tests
         if: github.event_name != 'pull_request'
+        env:
+          UITEST_RETRIES: "1"
         run: ./build.ps1 --ci clippy test uitest
       # Only for a manual run: the programs of the Windows test session
       # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of

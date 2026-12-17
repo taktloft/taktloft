@@ -1,5 +1,5 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-17
 area: tooling
 ---
 
@@ -10,6 +10,8 @@ runners are free and the budget rules below no longer apply to it. On 2026-12-13
 decided: **CI runs on every pull request** (Linux and Windows checks, plus a Windows exe and a
 Linux AppImage to try, no installers; #536, #584), the **nightly run on `main` stays**, and a
 **release published in the web interface builds the installers and attaches them** (#585).
+Since 2026-12-17 every browser test runs on every pull request, in four parallel shards on one
+shared build (#628): about 4 minutes a shard, so a pull request's run stays at about 9–10 minutes.
 Until then (private repository, Free plan: $12 of runner time a month, Linux $0.006/min) CI ran
 only nightly on `main`, and only if `main` changed (#359); November's allowance had run out on
 2026-11-17 (`ci.yml` ran the Linux job on every commit of a pull request and again on every push
@@ -178,13 +180,40 @@ to `main`). We use `actions/upload-artifact` v7.
   the step failed after about 10.5 minutes. Re-running the failed job is the fix. **verified**: own
   observation, CI run 43094799370, 2026-11-11
 
+**Browser tests on hosted runners (#628, 2026-12-17)**
+
+- `ubuntu-latest`'s `google-chrome` is "Google Chrome for Testing 158.0.8127.88"; the browser
+  tests run on it (local sessions use Chromium). **verified**: run 50020630159, 2026-12-17.
+- With a **debug** devserver (our engine crates unoptimized), 4 to 8 of 46 tests failed on the
+  Linux runner and passed locally, different ones in each run. `playback.mjs` and `transport.mjs`
+  failed in both runs (the music didn't get ahead of the cursor in time). With a **release**
+  devserver all passed but one, which passed on its retry. **verified**: runs 50020626398,
+  50020630159 (debug), 50023071527 (release), 2026-12-17.
+- Time: building the UI, the release devserver and the test plugin with no cache for that key
+  took 4 min 40 s (`uitest-build`). Each of four shards with 11 tests took 3.5–4.3 min, including
+  about 1 min of set-up (npm ci, the artifact, the sounds, PulseAudio). All 46 tests in a row are
+  about 17 min. **verified**: run 50023071527.
+- A PulseAudio null sink (`pulseaudio -D`, `pactl load-module module-null-sink`, plus
+  `libasound2-plugins` so that ALSA's default device reaches it) is enough for cpal's ALSA output:
+  the playback tests play. **verified**: same runs.
+- `actions/download-artifact@v5` downloads what `upload-artifact@v7` uploaded. It targets Node 20
+  and runs on Node 24 with a deprecation warning. The downloaded devserver had lost its
+  executable bit, so the job runs `chmod +x`. **verified**: same runs.
+- The Windows runner (Edge, debug devserver, no audio device, no sounds): 44 tests in 21.5 min;
+  26 passed, 12 skipped a part, 6 failed that pass on Linux (#652). **verified**: run
+  50020630159.
+- `pull_request_target` runs the workflow file of the base branch, with a token that can write
+  unless `permissions` says otherwise. So a guard that must not be changed by the pull request
+  it judges goes there, and it runs only once it is on `main`. **unverified**: from memory of
+  GitHub's docs, not re-read; the merge guard (#632) relies on it.
+
 ## Dead ends
 
 - The workflow-syntax and usage-limits pages: `usage-limits-billing-and-administration` was a
   404 on 2026-12-13, so the maximum artifact retention a public repository may set is unknown.
 - `actions/download-artifact`: its release list can't be read from this session (GitHub access
-  is scoped to this repository), so the major version that pairs with upload-artifact v7 is
-  not known; `gh run download` is used instead (2026-12-13).
+  is scoped to this repository), so its latest major version is not known. v5 works with
+  upload-artifact v7 (see above; 2026-12-17).
 
 - The GitHub MCP tools can't list releases of `actions/upload-artifact`: this session is scoped
   to `strassan/taktloft`. The release pages were read on the web instead (2026-11-12).
@@ -219,3 +248,7 @@ to `main`). We use `actions/upload-artifact` v7.
   whole note: the budget sections are marked as the private-repository era, the nightly-only
   section condensed to what is still used (the gate) and its dead end, the cost estimate
   dropped as obsolete.
+- 2026-12-17: browser tests on hosted runners (#628): Chrome version, debug versus release
+  devserver, shard times, the null sink, download-artifact v5, the Windows results;
+  pull_request_target for the merge guard (#632). Reviewed the whole note: the download-artifact
+  dead end corrected (v5 is in use), the summary says how pull requests run the browser tests.

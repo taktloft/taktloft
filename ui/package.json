@@ -10,6 +10,8 @@
     "check": "npm run i18n && tsc --noEmit && node scripts/importrules.mjs",
     "measure": "node scripts/measure.mjs",
     "frames": "node scripts/frames.mjs",
+    "test": "node scripts/uitests.mjs",
+    "test:edges": "node scripts/edges.mjs",
     "test:keyboard": "node scripts/keyboard.mjs",
     "test:blankscore": "node scripts/blankscore.mjs",
     "test:audioexport": "node scripts/audioexport.mjs",
