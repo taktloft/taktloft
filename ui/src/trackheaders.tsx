@@ -28,7 +28,7 @@ import type { TrackInfo } from "./bridge/protocol";
 import { onSetting, settingValue } from "./app/settings";
 import { instrumentText, instrumentType } from "./tracks";
 import { trackBands } from "./view/bands";
-import { wheelFromNames } from "./wheel";
+import { copyWheelClass, wheelFromNames } from "./wheel";
 import { TrackMix } from "./widgets/trackmix";
 import type { ScoreView } from "./view";
 
@@ -125,6 +125,7 @@ function TrackHeaders(props: { view: ScoreView; app: AppStore; options: TrackHea
     event.preventDefault();
     const forwarded = new WheelEvent("wheel", event);
     wheelFromNames.add(forwarded);
+    copyWheelClass(event, forwarded);
     view.canvas.dispatchEvent(forwarded);
   };
   return (

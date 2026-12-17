@@ -18,6 +18,14 @@ page view; over the [track names](#track-names) always up and down. <kbd>Shift</
 in the horizontal view (<kbd>Shift</kbd>+wheel over the score scrolls up and down, over the names
 sideways). <kbd>Ctrl</kbd>+wheel zooms. The track overview, the drum grid and the automation
 panel scroll by the same rule: over their names up and down, over their bars sideways.
+
+**On a touchpad** (two fingers on a laptop) scrolling always follows your fingers: moving them
+sideways scrolls sideways and moving them up and down scrolls up and down, over the score and
+the names alike, in the score, the track overview, the drum grid and the automation panel
+(<kbd>Shift</kbd> changes nothing there; in the page view the score still only scrolls up and
+down). The rules above are for a mouse wheel. Taktloft tells the two apart by the size and
+direction of the steps, so a mouse with very fine steps may be taken for a touchpad.
+
 Scrollbars at the right and bottom edge of the score show where you are in the song; they
 appear only when the song doesn't fit the window. Drag a bar's handle, or click beside it to
 move by almost a screen. A scrollbar you have tabbed to also takes the arrow keys,

@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Touchpad scrolling follows your fingers:** moving two fingers sideways scrolls sideways and
+  moving them up and down scrolls up and down, in the score, the track overview, the drum grid and
+  the automation panel, over the names and over the bars. The mouse wheel keeps its rules
+  ([Scrolling](/getting-started/views/#scrolling)).
+
 - A third theme, "Dark, light score": the interface is dark, the score stays light like a
   printed page. The theme button in the title bar now cycles through light, dark and this one,
   and the settings list all of them.

@@ -28,9 +28,9 @@ const down = await scroller.evaluate((e) => [e.scrollLeft, e.scrollTop, e.scroll
 check("Shift+wheel scrolls up and down", down[0] === sideways[0] && (down[1] > 0 || down[2] <= 0), down);
 // The same rule as in the score and the other panels (#604): over the lane names up and down,
 // over the bars sideways, and Shift inverts it.
-const wheelGrid = async (selector, shiftKey) => {
+const wheelGrid = async (selector, shiftKey, init = { deltaY: 60 }) => {
   await scroller.evaluate((e) => { e.scrollLeft = 0; e.scrollTop = 0; });
-  return wheelMoves(page, selector, ".drumgrid-scroll", { deltaY: 60, shiftKey });
+  return wheelMoves(page, selector, ".drumgrid-scroll", { ...init, shiftKey });
 };
 let moved = await wheelGrid(".drumgrid-cell", false);
 check("the wheel over the bars scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
@@ -40,6 +40,14 @@ moved = await wheelGrid(".drumgrid-cell", true);
 check("Shift+wheel over the bars scrolls up and down (when there is room)", moved[0] === 0 && (moved[1] > 0 || down[2] <= 0), moved);
 moved = await wheelGrid(".drumgrid-lane-name", true);
 check("Shift+wheel over the lane names scrolls sideways", moved[0] > 0 && moved[1] === 0, moved);
+// A touchpad follows the fingers (#623): sideways is sideways, up and down is up and down.
+for (const selector of [".drumgrid-cell", ".drumgrid-lane-name"]) {
+  moved = await wheelGrid(selector, false, { deltaX: 12 });
+  check(`touchpad: fingers sideways over ${selector} scroll sideways`, moved[0] > 0 && moved[1] === 0, moved);
+  moved = await wheelGrid(selector, false, { deltaY: 12 });
+  check(`touchpad: fingers down over ${selector} scroll down (when there is room)`, moved[0] === 0 && (moved[1] > 0 || down[2] <= 0), moved);
+}
+await page.waitForTimeout(300); // the touchpad gesture is over
 // ---- Selection, copy and paste ----
 const hitsOf = () => page.evaluate(async (t) => {
   const api = window.taktloft.editorApi;
