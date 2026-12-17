@@ -37,9 +37,10 @@ matter.
 
 - **Checks** on Linux (the steps of `./build.sh check`) and the tests on Windows. Windows
   also runs clippy and the browser tests every night. Fix what fails with a new commit.
-- **Programs to try the change with:** the run's page lists the artifacts
-  `taktloft-windows-exe` (unpack the folder, start `taktloft-desktop.exe`) and
-  `taktloft-linux-appimage`. They aren't installers and aren't signed; Windows asks once
+- **Programs to try the change with:** CI comments on the pull request with links to the
+  artifacts `taktloft-windows-exe` (unpack the folder, start `taktloft-desktop.exe`) and
+  `taktloft-linux-appimage`, and edits that comment with every push (#638). The run's page
+  lists them too; for a pull request from a fork that is the only place. They aren't installers and aren't signed; Windows asks once
   before it starts an unknown program.
 - The first run of a pull request from a fork, if you haven't contributed before, waits until
   a maintainer approves it. It runs with a read-only token and no secrets.

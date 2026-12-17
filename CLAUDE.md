@@ -109,7 +109,8 @@ pushes from the owner's.
   `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
   for trying the change (#584). The nightly run on `main` stays, and runs the same when `main`
   has changed since the last run that tested it. Say in the pull request what you tried by
-  hand, and point at the artifacts for what the owner can try. A push to a pull request
+  hand. CI itself comments with the links to the artifacts (one comment, edited with every
+  push, #638), so say what the owner can try there, but don't paste links. A push to a pull request
   cancels its running checks.
 - **Releases are made by the owner** in GitHub's web interface: publishing one (the tag is
   its version, `v1.2.3`) builds the installers and attaches them (`release.yml`, #585).

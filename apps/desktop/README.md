@@ -31,7 +31,8 @@ Windows 10 and 11.
 ## Programs to try, from CI
 
 Every pull request's CI run (`.github/workflows/ci.yml`) builds the app without an installer,
-so a change can be tried without building it (#584). On the run's page, under **Artifacts**:
+so a change can be tried without building it (#584). CI comments the links on the pull
+request (#638); they are also on the run's page, under **Artifacts**:
 
 - `taktloft-windows-exe`: a folder with `taktloft-desktop.exe`, the sounds and the licences.
   Unpack all of it and start the exe; the sounds must stay in `sounds/` next to it. Not signed:
