@@ -77,8 +77,19 @@ async function finish(expected) {
 /** From the dialog's search: types `text`, then moves down to the row whose text is `row`. */
 async function find(text, row) {
   await page.keyboard.type(text);
-  await poll(async () => (await items.count()) > 0, { timeout: 5000 });
-  const rows = await items.allTextContents();
+  // The list filters as the letters arrive: wait until it has the row and has stopped changing
+  // (read too early, a later update moved the selection and reset the dialog's choices).
+  let previous = null;
+  const rows =
+    (await poll(
+      async () => {
+        const now = (await items.allTextContents()).join("\n");
+        const stable = now === previous && now.split("\n").includes(row);
+        previous = now;
+        return stable ? now.split("\n") : null;
+      },
+      { timeout: 5000, every: 150 },
+    )) ?? (await items.allTextContents());
   const at = rows.indexOf(row);
   check(at >= 0, `the search "${text}" lists ${row}`, rows);
   for (let k = 0; k < at; k++) await page.keyboard.press("ArrowDown");

@@ -9,6 +9,7 @@
 //   node scripts/drumgrid-song.mjs [URL]
 
 import { startDrumGrid } from "./drumgrid-common.mjs";
+import { poll } from "./browser.mjs";
 
 const {
   page, check, settle, goTo, picker, drums, drum, laneNames, standard, scroller, kitSize, finish,
@@ -38,8 +39,11 @@ check("no other lanes without hits", names.length === standard.length, names);
 }
 const barNumbers = () => page.locator(".drumgrid-bar-number").allTextContents();
 await scroller.evaluate((e) => (e.scrollLeft = e.scrollWidth));
-await page.waitForTimeout(200);
-const last = await barNumbers();
+// The bars scrolled in are drawn on the next frames: on a slow machine that takes longer.
+const last = (await poll(async () => {
+  const shown = await barNumbers();
+  return shown.includes(String(bars)) ? shown : null;
+}, { timeout: 3000 })) ?? (await barNumbers());
 check("scrolled to the end, the grid shows the song's last bar", last.includes(String(bars)), { bars, last });
 check("only the bars near the view are made", last.length < bars || bars < 12, last.length);
 // The score's cursor moves: the grid's cursor line follows and comes into view.
