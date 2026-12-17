@@ -1,14 +1,14 @@
-name: tmp guard a
+name: tmp guard e
 
 on:
-  push:
-    branches: [claude/charming-allen-swfxt5]
+  pull_request:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:
   contents: read
 
 concurrency:
-  group: merge-guard-${{ github.event.pull_request.number }}
+  group: tmp-e-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
