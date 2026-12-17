@@ -8,15 +8,18 @@
 # again without running CI. It becomes a required check once the "Protect main" ruleset lists
 # it.
 #
-# `pull_request_target`, unlike ci.yml: a pull request must not be able to change the guard
-# that judges it. This workflow and the guard's script come from the base branch; the pull
-# request's commits are only read by git (diff, merge-base), never run, and the token can only
-# read. So it runs from the first pull request after the one that adds it.
+# `pull_request`, like ci.yml (#657). It used to be `pull_request_target`, so that a pull request
+# could not change the workflow that judges it, but GitHub blocks that event by default in
+# public repositories since 2026-12-02: every run ended as `startup_failure` and the required
+# check `guard` was never reported. The script still comes from the base branch (it is checked
+# out, and the pull request's commits are only read by git: diff, merge-base, never run). The
+# workflow file itself now comes from the pull request: a change to it shows in the diff as a
+# change under `.github/`, which the guard sends to the owner.
 
 name: Merge guard
 
 on:
-  pull_request_target:
+  pull_request:
     types: [opened, synchronize, reopened, edited, labeled, unlabeled]
 
 permissions:

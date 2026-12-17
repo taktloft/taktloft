@@ -202,10 +202,20 @@ to `main`). We use `actions/upload-artifact` v7.
 - The Windows runner (Edge, debug devserver, no audio device, no sounds): 44 tests in 21.5 min;
   26 passed, 12 skipped a part, 6 failed that pass on Linux (#652). **verified**: run
   50020630159.
-- `pull_request_target` runs the workflow file of the base branch, with a token that can write
-  unless `permissions` says otherwise. So a guard that must not be changed by the pull request
-  it judges goes there, and it runs only once it is on `main`. **unverified**: from memory of
-  GitHub's docs, not re-read; the merge guard (#632) relies on it.
+- **`pull_request_target` is blocked by default in public repositories since 2026-12-02**
+  (GitHub Free, Team and Enterprise Cloud; private and internal repositories are not affected),
+  "unless an applicable Actions event policy explicitly allows them". The merge guard (#632)
+  used it and every run ended as `startup_failure` after 0 s, with no jobs, so the required
+  check `guard` was never reported and no pull request could be merged (#657). Its copies with
+  `push` and `pull_request` triggers started and ran. An owner can allow the event again in
+  Settings → Actions → Policies (an event policy, targeted at a workflow file); the session's
+  token cannot read or change it. **reported**: [GitHub changelog, 2026-11-02](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2),
+  read 2026-12-17; that the policy is the cause here is the best-supported explanation, the
+  run's annotation is not readable through the API (**unverified**). The guard runs on
+  `pull_request` now, its script from the base branch.
+- `pull_request_target` runs the workflow file of the base branch, so a pull request can't
+  change it; that was the reason for choosing it. **unverified**: from memory of GitHub's docs,
+  not re-read.
 
 ## Dead ends
 
@@ -252,3 +262,5 @@ to `main`). We use `actions/upload-artifact` v7.
   devserver, shard times, the null sink, download-artifact v5, the Windows results;
   pull_request_target for the merge guard (#632). Reviewed the whole note: the download-artifact
   dead end corrected (v5 is in use), the summary says how pull requests run the browser tests.
+- 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); the
+  merge guard moved to `pull_request`.
