@@ -226,13 +226,31 @@ fn ui_layers(root: &Path) -> Result<serde_json::Value> {
 }
 
 /// The generated files outside the handbook, as (path relative to `root`, text): the UI's
-/// TypeScript (#376, #444), the architecture map (#380) and its diagram for the developers page (#456).
+/// TypeScript (#376, #444, #458), the architecture map (#380) and its diagram for the developers page (#456).
 fn repository_files(root: &Path, metadata: &serde_json::Value) -> Result<Vec<(String, String)>> {
     let mut files: Vec<(String, String)> = engine::typescript::files()
         .into_iter()
         .map(|(path, text)| (path.to_string(), text))
         .collect();
     files.push((player::typescript::PATH.to_string(), sound_types::file()));
+    files.push((
+        downloads::typescript::PATH.to_string(),
+        sound_types::decls_file(
+            downloads::typescript::SOURCE,
+            downloads::typescript::decls()
+                .into_iter()
+                .map(|d| (d.docs, d.decl)),
+        ),
+    ));
+    files.push((
+        workspace::typescript::PATH.to_string(),
+        sound_types::decls_file(
+            workspace::typescript::SOURCE,
+            workspace::typescript::decls()
+                .into_iter()
+                .map(|d| (d.docs, d.decl)),
+        ),
+    ));
     let ui_layers = ui_layers(root)?;
     files.push((
         architecture::PATH.to_string(),

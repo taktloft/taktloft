@@ -18,6 +18,7 @@ use std::sync::Mutex;
 use serde::{Deserialize, Serialize};
 
 use crate::Error;
+use crate::answers::RecentFileEntry;
 
 /// One song in the list.
 #[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -120,26 +121,30 @@ impl RecentFiles {
         self.list().iter().any(|f| f.path == path)
     }
 
-    /// The list for the UI: `[{"path","name","folder","opened","exists"}, ...]`, the last
-    /// opened first.
-    pub fn json(&self) -> String {
-        let files: Vec<serde_json::Value> = self
-            .list()
+    /// The list for the UI, the last opened first.
+    pub fn entries(&self) -> Vec<RecentFileEntry> {
+        self.list()
             .into_iter()
-            .map(|f| {
-                serde_json::json!({
-                    "name": f.path.file_name().map_or_else(
-                        || f.path.to_string_lossy().into_owned(),
-                        |n| n.to_string_lossy().into_owned(),
-                    ),
-                    "folder": f.path.parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default(),
-                    "exists": f.path.is_file(),
-                    "path": f.path.to_string_lossy(),
-                    "opened": f.opened,
-                })
+            .map(|f| RecentFileEntry {
+                name: f.path.file_name().map_or_else(
+                    || f.path.to_string_lossy().into_owned(),
+                    |n| n.to_string_lossy().into_owned(),
+                ),
+                folder: f
+                    .path
+                    .parent()
+                    .map(|p| p.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                exists: f.path.is_file(),
+                path: f.path.to_string_lossy().into_owned(),
+                opened: f.opened,
             })
-            .collect();
-        serde_json::Value::Array(files).to_string()
+            .collect()
+    }
+
+    /// [`RecentFiles::entries`] as the JSON text the hosts pass on.
+    pub fn json(&self) -> String {
+        serde_json::to_string(&self.entries()).expect("the recent files serialize")
     }
 
     fn write(&self, files: Vec<RecentFile>) -> Result<(), Error> {

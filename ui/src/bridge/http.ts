@@ -26,6 +26,7 @@ import {
   type StartFile,
   type ViewState,
 } from "./songs";
+import type { LastSessionSongs, SongTabs as SongTabsAnswer } from "./songs.gen";
 import {
   type AudioExportRequest,
   type AmpPreset,
@@ -101,7 +102,7 @@ export class HttpTransport implements Transport {
     const response = await fetch(path, path.startsWith("api/songs/") ? { method: "POST", body } : undefined);
     if (response.status === 409) throw new Error("unsaved");
     if (!response.ok) throw new Error(`${path}: ${response.status} ${await response.text()}`);
-    return fixTabs((await response.json()) as SongTabs);
+    return fixTabs((await response.json()) as SongTabsAnswer);
   }
   songs(): Promise<SongTabs> {
     return this.tabs("api/songs");
@@ -113,7 +114,7 @@ export class HttpTransport implements Transport {
     return this.tabs("api/songs/demo");
   }
   async lastSession(): Promise<LastSessionSong[]> {
-    return ((await (await fetch("api/last-session")).json()) as { songs: LastSessionSong[] }).songs;
+    return ((await (await fetch("api/last-session")).json()) as LastSessionSongs).songs;
   }
   restoreSession(): Promise<SongTabs> {
     return this.tabs("api/songs/restore");

@@ -10,7 +10,7 @@ use std::sync::atomic::Ordering;
 use serde_json::Value;
 
 use super::{App, Failure, OpenError, Reply, Request, SaveAsk, SaveKind, file_name, lock};
-use crate::{SessionDir, Tabs, Workspace};
+use crate::{LastSessionSongs, SessionDir, Tabs, Workspace};
 
 type Answer = Result<Reply, Failure>;
 
@@ -121,12 +121,12 @@ pub fn demo_song(app: &Arc<App>, _: &Request) -> Answer {
 /// The songs of the last session that the start page can restore:
 /// `{"songs": [{"name","kind","unsaved"}]}`.
 pub fn last_session(app: &Arc<App>, _: &Request) -> Answer {
-    let songs = match app.session.get() {
-        Some(dir) => lock(&app.last).json(dir),
-        None => Value::Array(Vec::new()),
+    let answer = match app.session.get() {
+        Some(dir) => lock(&app.last).songs(dir),
+        None => LastSessionSongs { songs: Vec::new() },
     };
     Ok(Reply::JsonText(
-        serde_json::json!({ "songs": songs }).to_string(),
+        serde_json::to_string(&answer).map_err(|e| Failure::Internal(e.to_string()))?,
     ))
 }
 
@@ -146,10 +146,11 @@ pub fn restore_session(app: &Arc<App>, _: &Request) -> Answer {
             }
             app.enter_song();
         }
-        let json = app.with_song(|front| tabs.json(front))?;
-        let mut json: Value = serde_json::from_str(&json).unwrap_or_default();
-        json["missing"] = missing.into();
-        Ok(Reply::JsonText(json.to_string()))
+        let mut answer = app.with_song(|front| tabs.answer(front))?;
+        answer.missing = Some(missing);
+        Ok(Reply::JsonText(
+            serde_json::to_string(&answer).map_err(|e| Failure::Internal(e.to_string()))?,
+        ))
     })
 }
 
