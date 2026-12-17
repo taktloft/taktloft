@@ -1432,14 +1432,19 @@ body[data-landing="true"] #workspace {
   }
 
   /* The time cell (#645) needs room: below 1400 px the Page view button keeps its icon (its
-   * name is the tooltip) and the display's cells sit closer, so the transport stays on one
-   * row at 1280 px. */
+   * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
+   * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
+   * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
   #page-view .button-label {
     display: none;
   }
 
   #transport {
-    column-gap: 8px;
+    column-gap: 6px;
+  }
+
+  #metronome-volume {
+    width: 3.5em;
   }
 
   .lcd > div {
