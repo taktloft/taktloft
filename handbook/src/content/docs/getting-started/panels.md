@@ -35,9 +35,11 @@ buttons on the **rail** along the left edge (lit while their panel is shown) do 
   Studio** switch, the theme button and the settings (gear). **Studio**, the layout for
   recording, is dimmed: recording is on the roadmap
   ([M13](https://github.com/taktloft/taktloft/milestone/10)).
-- **The transport:** open and save, undo and redo, **Play**, a display with the bar, tempo,
-  time signature and key at the cursor, **Loop**, **Metronome**, **Count-in** and the speed, and
-  on the right the **View** menu, **Page view** and the zoom.
+- **The transport:** open and save, undo and redo, **Play**, a display with the bar, the time in
+  the song and its length, and the tempo, time signature and key at the cursor, **Loop**,
+  **Metronome**, **Count-in** and the speed, and on the right the **View** menu, **Page view**
+  and the zoom. In a window narrower than 1400 pixels, **Page view** shows only its icon (its
+  name appears when you hover it) to keep the transport on one row.
 - **The rail** along the left edge, with a button for each panel. In a narrow window it makes
   room for the score; the View menu and the keys still reach every panel.
 - **The panels:** by default the Edit panel on the left, the track overview along the bottom

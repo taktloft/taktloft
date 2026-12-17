@@ -14,6 +14,10 @@ description: Changes in each version of Taktloft.
   first, the mixer on a page of its own ([Mix the tracks](/getting-started/mixer/)), and building
   from source in the [Developers](/developers/build-from-source/) section.
 
+- The display next to the Play button shows the **time** in the song and how long the song
+  plays, like `0:28 / 1:09`: the playhead's time while it plays, the cursor's time when it is
+  stopped. Repeats are played out and tempo changes count ([Play a song](/getting-started/play/)).
+
 - A third theme, "Dark, light score": the interface is dark, the score stays light like a
   printed page. The theme button in the title bar now cycles through light, dark and this one,
   and the settings list all of them.

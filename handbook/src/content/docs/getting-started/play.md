@@ -29,6 +29,11 @@ Press <kbd>Space</kbd> or the round **Play** button: Taktloft plays from the cur
   changes, gradual ones too.
 - **The display** next to the Play button shows the bar that plays (and the beats of the
   count-in); stopped, it shows the cursor's bar with its tempo, time signature and key.
+- **Its Time cell** reads like `0:28 / 1:09`: the time at the playhead (stopped: at the
+  cursor's beat) and how long the whole song plays. That is the time of the song as written:
+  repeats are played out and tempo changes count, so a new repeat or a slower tempo makes the
+  song longer. The count-in and the speed don't change it. Hover the cell for a short
+  explanation.
 - **Edits are heard at once,** from where the music is, without stopping it. Notes that ring at
   that moment start again from there.
 

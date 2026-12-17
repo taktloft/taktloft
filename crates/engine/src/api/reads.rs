@@ -60,6 +60,20 @@ pub struct Inspection {
     pub notes: Option<NotesJson>,
     /// The duration the next typed beat gets.
     pub entry: DurationJson,
+    /// How long the song plays and when the cursor is.
+    pub timing: TimingJson,
+}
+
+/// Playing time in seconds, repeats and jumps unrolled and tempo changes included (the
+/// count-in is not part of it).
+#[derive(Clone, Debug, Serialize, TS)]
+#[serde(rename_all = "camelCase")]
+pub struct TimingJson {
+    /// The whole song.
+    pub song_seconds: f64,
+    /// Where the cursor's beat starts (the bar's start at the end slot), the first time the
+    /// song plays its bar; null if the cursor has no such bar or the song never plays it.
+    pub cursor_seconds: Option<f64>,
 }
 
 #[derive(Clone, Debug, Serialize, TS)]

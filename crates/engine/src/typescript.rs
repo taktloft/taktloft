@@ -376,6 +376,7 @@ fn api() -> String {
     decl::<Tri<()>>(&mut out, &cfg);
     decl::<Mixed>(&mut out, &cfg);
     decl::<Inspection>(&mut out, &cfg);
+    decl::<TimingJson>(&mut out, &cfg);
     decl::<SongJson>(&mut out, &cfg);
     decl::<TrackJson>(&mut out, &cfg);
     decl::<InstrumentJson>(&mut out, &cfg);

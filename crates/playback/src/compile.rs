@@ -88,6 +88,8 @@ pub struct Cursor {
     pub bar: usize,
     /// Whole notes from the start of the bar.
     pub offset: f64,
+    /// Seconds from the start of the performance (the song's own time, whatever the speed).
+    pub seconds: f64,
 }
 
 /// One written note's share of a span: the techniques that shape its sound.
@@ -228,8 +230,19 @@ fn let_ring_tail() -> Rational {
     Rational::integer(2)
 }
 
-impl Performance {
-    pub fn compile(score: &Score) -> Performance {
+/// When the bars play, without compiling any notes: the bars in the order they are played
+/// (repeats and jumps unrolled), the tempo map and the start of each occurrence in seconds.
+#[derive(Clone, Debug)]
+pub struct BarTimes {
+    /// The bars in the order they are played.
+    pub bars: Vec<Occurrence>,
+    pub tempo: TempoMap,
+    /// Start of each occurrence in seconds, plus the end of the last.
+    pub bar_seconds: Vec<f64>,
+}
+
+impl BarTimes {
+    pub fn of(score: &Score) -> BarTimes {
         let bars = unroll(&score.master_bars);
         let mut points = Vec::new();
         for occurrence in &bars {
@@ -248,6 +261,36 @@ impl Performance {
         let tempo = TempoMap::new(&points);
         let mut bar_seconds: Vec<f64> = bars.iter().map(|o| tempo.seconds(o.start)).collect();
         bar_seconds.push(tempo.seconds(bars.last().map_or(Rational::ZERO, |o| o.end())));
+        BarTimes {
+            bars,
+            tempo,
+            bar_seconds,
+        }
+    }
+
+    /// The playing time of the whole song in seconds.
+    pub fn seconds(&self) -> f64 {
+        self.bar_seconds.last().copied().unwrap_or(0.0)
+    }
+
+    /// Seconds at `offset` whole notes into master bar `bar`, the first time it is played; `None`
+    /// if the song never plays that bar.
+    pub fn first_seconds_at(&self, bar: usize, offset: Rational) -> Option<f64> {
+        let occurrence = self.bars.iter().find(|o| o.bar == bar)?;
+        Some(
+            self.tempo
+                .seconds(occurrence.start + offset.min(occurrence.length)),
+        )
+    }
+}
+
+impl Performance {
+    pub fn compile(score: &Score) -> Performance {
+        let BarTimes {
+            bars,
+            tempo,
+            bar_seconds,
+        } = BarTimes::of(score);
         let parts = score
             .tracks
             .iter()
@@ -301,6 +344,7 @@ impl Performance {
             occurrence: i,
             bar: occurrence.bar,
             offset: offset.clamp(0.0, occurrence.length.to_f64()),
+            seconds,
         })
     }
 
