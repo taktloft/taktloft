@@ -92,7 +92,11 @@ const first = await api("api/export/status");
 if (first.state === "failed" && /SoundFont/.test(first.error)) {
   // CI has no sounds (build.sh passes the SoundFont when apps/desktop/sounds has it).
   console.log("skip the exports: the devserver has no SoundFont");
-  check("the dialog says why", /SoundFont/.test(await dialog.locator("#audio-export-state").innerText()));
+  // The dialog polls the status on its own clock: wait for it to show the error.
+  check(
+    "the dialog says why",
+    await waitFor(async () => /SoundFont/.test(await dialog.locator("#audio-export-state").innerText()), 10000),
+  );
 } else {
   check("the progress shows", await dialog.locator("#audio-export-progress").isVisible());
   check("it finishes", await waitFor(async () => /Done/.test(await dialog.locator("#audio-export-state").innerText())));
