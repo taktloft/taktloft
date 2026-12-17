@@ -8,6 +8,10 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **A cleaner Taktloft DI.** The wound strings' treble no longer buzzes in time with the note:
+  the model's strings are as stiff in the treble as real ones, so the pick's attack spreads out
+  the way it does on a guitar.
+
 - **Acoustic guitars on Taktloft DI.** Steel-string and nylon-string guitars play Taktloft's own
   guitar with a simulated body instead of a pickup, and no amp: bronze strings on a bright, full
   body, or nylon strings played with fingers and nails on a softer one. They are the default for

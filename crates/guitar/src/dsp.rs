@@ -75,85 +75,6 @@ impl LossFilter {
     }
 }
 
-/// A chain of identical first-order allpasses `(c + z⁻¹) / (1 + c·z⁻¹)`: with `c < 0`,
-/// low frequencies are delayed more than high ones, so the upper partials of the loop come
-/// out sharp, like on a stiff string (inharmonicity).
-#[derive(Clone, Copy, Debug, Default)]
-pub struct Dispersion {
-    c: f32,
-    /// Per stage: previous input and previous output.
-    state: [(f32, f32); DISPERSION_STAGES],
-}
-
-pub const DISPERSION_STAGES: usize = 2;
-
-/// Phase delay in samples of one allpass stage with coefficient `c` at angular frequency `w`.
-pub fn allpass_phase_delay(c: f64, w: f64) -> f64 {
-    let (s, co) = w.sin_cos();
-    // arg((c + e^{−jw}) / (1 + c·e^{−jw}))
-    let phase = (-s).atan2(c + co) - (-c * s).atan2(1.0 + c * co);
-    -phase / w
-}
-
-impl Dispersion {
-    pub fn set(&mut self, c: f64) {
-        self.c = c as f32;
-    }
-
-    pub fn reset(&mut self) {
-        self.state = Default::default();
-    }
-
-    #[inline]
-    pub fn process(&mut self, mut x: f32) -> f32 {
-        let c = self.c;
-        for (x1, y1) in &mut self.state {
-            let y = c * x + *x1 - c * *y1;
-            *x1 = x;
-            *y1 = y;
-            x = y;
-        }
-        x
-    }
-}
-
-/// Fits the dispersion coefficient so that partial `k` of a loop at `f0` lands where a stiff
-/// string with inharmonicity `b` puts it: `f_k = k·f0·√(1 + b·k²) / √(1 + b)`. `fixed` is
-/// the loop's delay excluding the allpasses, as a function of angular frequency.
-pub fn fit_dispersion(f0: f64, b: f64, fs: f64, loop_delay: impl Fn(f64) -> f64) -> f64 {
-    if b <= 0.0 {
-        return 0.0;
-    }
-    let w0 = 2.0 * PI * f0 / fs;
-    // The partial to match: around 2.5 kHz, where inharmonicity is audible, below 0.4·fs.
-    let k = ((2500.0 / f0).round()).clamp(2.0, 40.0);
-    let wk = w0 * k * ((1.0 + b * k * k) / (1.0 + b)).sqrt();
-    if wk >= 0.8 * PI {
-        return 0.0;
-    }
-    let stages = DISPERSION_STAGES as f64;
-    // Phase error at partial k for coefficient c, with the loop tuned to f0.
-    let error = |c: f64| {
-        let d = 2.0 * PI / w0 - loop_delay(w0) - stages * allpass_phase_delay(c, w0);
-        wk * (d + loop_delay(wk) + stages * allpass_phase_delay(c, wk)) - 2.0 * PI * k
-    };
-    // error(0) > 0 for a sharpened partial target (it needs less delay); more negative c
-    // lowers it. Bisection on c in (−0.9, 0].
-    let (mut lo, mut hi) = (-0.9, 0.0);
-    if error(lo) > 0.0 {
-        return lo;
-    }
-    for _ in 0..40 {
-        let mid = 0.5 * (lo + hi);
-        if error(mid) > 0.0 {
-            hi = mid;
-        } else {
-            lo = mid;
-        }
-    }
-    0.5 * (lo + hi)
-}
-
 /// RBJ biquad, transposed direct form II.
 #[derive(Clone, Copy, Debug, Default)]
 pub struct Biquad {
@@ -359,14 +280,6 @@ mod tests {
             assert!((t(f0) - t60).abs() / t60 < 0.01, "{f0}: {}", t(f0));
             assert!((t(fh) - t60h).abs() / t60h < 0.02, "{f0}: {}", t(fh));
         }
-    }
-
-    #[test]
-    fn allpass_phase_delay_at_dc_is_known() {
-        let c: f64 = -0.5;
-        let expected = (1.0 - c) / (1.0 + c);
-        assert!((allpass_phase_delay(c, 1e-4) - expected).abs() < 1e-3);
-        assert!((allpass_phase_delay(0.0, 1.0) - 1.0).abs() < 1e-9);
     }
 
     #[test]

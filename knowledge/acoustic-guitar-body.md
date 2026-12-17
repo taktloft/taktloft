@@ -68,6 +68,15 @@ the air mode, broad treble bands and a lowpass. Chosen over a convolved body res
 recorded body, i.e. licensed content) and commuted synthesis (folds the body into the
 excitation, which our parametric pick doesn't have).
 
+Above ~900 Hz most of the force (70 %) goes through a **dense part** instead of straight
+through: a small feedback delay network (eight lines of 1.3–5.4 ms, Hadamard mix, damping to
+T60 60 ms at low and 20 ms at high frequencies), a statistical stand-in for the hundreds of
+overlapping body modes there. Reasoning: a body mode with Q ≈ 40 rings T60 ≈ 2.2·Q/(π·f), about
+45 ms at 2 kHz and 15–20 ms at 6 kHz (own arithmetic, **unverified** Q). Without it the click a
+plain string's corner makes at the bridge each period reached the output unblurred, one cause
+of the "snarl" (measurements in [guitar-physical-model](guitar-physical-model.md), "Snarl").
+Cost: tiny next to the strings.
+
 Our values (judgement, **unverified**, for the owner's ears):
 
 | Value | Steel-string | Nylon |
@@ -102,5 +111,6 @@ Own measurement (`tonecheck acoustic`, third-octave long-term spectra, 2026-12-1
 
 ## Changelog
 
+- 2026-12-17: dense part of the body (FDN above 900 Hz) after the owner heard a "snarl"
 - 2026-12-17: created for #344 (body modes, method, string values; split from
   guitar-physical-model)

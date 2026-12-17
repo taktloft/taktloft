@@ -22,6 +22,7 @@
 //!   ([`score::compile_slots`]; the engine doesn't depend on the playback compiler, #465).
 
 pub mod body;
+pub mod dispersion;
 pub mod dsp;
 pub mod etude;
 pub mod hand;

@@ -74,6 +74,11 @@ pub struct BodyFilter {
     bands: [Biquad; 12],
     highpass: Biquad,
     lowpass: Biquad,
+    /// The force above ~1 kHz, which the dense part of the body takes.
+    split: Biquad,
+    dense: Dense,
+    /// How much of the force above the split still reaches the output directly.
+    direct: f32,
     gain: f32,
 }
 
@@ -90,17 +95,106 @@ impl BodyFilter {
             bands: bands.map(|(f, q, db)| Biquad::peak(fs, f.min(nyquist), q, db)),
             highpass: Biquad::highpass(fs, highpass, 0.8),
             lowpass: Biquad::lowpass(fs, lowpass.min(nyquist), 0.7),
+            split: Biquad::highpass(fs, SPLIT, 0.7),
+            dense: Dense::new(fs),
+            direct: DIRECT,
             gain,
         }
     }
 
     #[inline]
     pub fn process(&mut self, x: f32) -> f32 {
+        // Above about 1 kHz a body has hundreds of modes, a few tens of hertz apart and
+        // overlapping: each pluck's sharp corner sets them all ringing for a few tens of
+        // milliseconds, which blurs the click it makes once per period at the bridge into a
+        // steady treble. Most of the treble goes through that dense part; the separate low
+        // modes and the treble bands shape all of it.
+        let high = self.split.process(x);
+        let x = x - (1.0 - self.direct) * high + DENSE_LEVEL * self.dense.process(high);
         let mut y = self.highpass.process(x);
         for band in &mut self.bands {
             y = band.process(y);
         }
         self.gain * self.lowpass.process(y)
+    }
+}
+
+/// Where the dense part of the body takes over (Hz).
+const SPLIT: f64 = 900.0;
+/// Share of the treble that reaches the output without the dense modes.
+const DIRECT: f32 = 0.3;
+/// Level of the dense part, so the treble keeps about its level (measured on the
+/// `tonecheck acoustic` demo, 2026-12-17: long-term spectrum within ~2 dB of the body
+/// without it from 1 to 5 kHz, 3–5 dB lower above 6 kHz).
+const DENSE_LEVEL: f32 = 0.55;
+
+/// The dense, overlapping modes of the body above ~1 kHz, as their sum behaves: a small
+/// feedback delay network (eight delay lines, a Hadamard mix, damping in each line) whose
+/// echo density is that of a mode every ~30 Hz, decaying in ~45 ms at 2 kHz and ~20 ms at
+/// 6 kHz (a body mode's Q of about 40: T60 ≈ 2.2·Q / (π·f)). A statistical model of the
+/// body's treble, not its measured modes (knowledge/acoustic-guitar-body.md).
+#[derive(Clone, Debug)]
+struct Dense {
+    lines: [Vec<f32>; 8],
+    pos: [usize; 8],
+    /// Per line: one-pole damping `y = b·x + a·y[n-1]` and its state.
+    damping: [(f32, f32, f32); 8],
+}
+
+/// Delay lengths in milliseconds: mutually prime in samples at the usual rates, spread so
+/// their echoes don't line up.
+const DENSE_MS: [f64; 8] = [1.31, 1.73, 2.29, 2.83, 3.41, 4.07, 4.69, 5.37];
+/// Decay (s, to −60 dB) at low and at high frequencies.
+const DENSE_T60_LOW: f64 = 0.06;
+const DENSE_T60_HIGH: f64 = 0.02;
+
+impl Dense {
+    fn new(fs: f64) -> Dense {
+        let lines = DENSE_MS.map(|ms| vec![0.0f32; ((ms * 0.001 * fs) as usize).max(2)]);
+        let damping = DENSE_MS.map(|ms| {
+            let seconds = ms * 0.001;
+            let low = 10f64.powf(-3.0 * seconds / DENSE_T60_LOW);
+            let high = 10f64.powf(-3.0 * seconds / DENSE_T60_HIGH);
+            // DC gain `low`, Nyquist gain `high`.
+            let a = (low - high) / (low + high);
+            ((low * (1.0 - a)) as f32, a as f32, 0.0f32)
+        });
+        Dense {
+            lines,
+            pos: [0; 8],
+            damping,
+        }
+    }
+
+    #[inline]
+    fn process(&mut self, x: f32) -> f32 {
+        let mut out = [0.0f32; 8];
+        for (o, (line, &p)) in out.iter_mut().zip(self.lines.iter().zip(&self.pos)) {
+            *o = line[p];
+        }
+        let sum = out.iter().sum::<f32>();
+        // Hadamard mix of eight (unnormalized butterflies, then 1/√8).
+        let mut h = out;
+        let mut span = 1;
+        while span < 8 {
+            for i in (0..8).step_by(2 * span) {
+                for j in i..i + span {
+                    let (a, b) = (h[j], h[j + span]);
+                    h[j] = a + b;
+                    h[j + span] = a - b;
+                }
+            }
+            span *= 2;
+        }
+        let norm = 1.0 / 8f32.sqrt();
+        for i in 0..8 {
+            let (b, a, z) = &mut self.damping[i];
+            *z = *b * h[i] * norm + *a * *z;
+            let line = &mut self.lines[i];
+            line[self.pos[i]] = x + *z;
+            self.pos[i] = (self.pos[i] + 1) % line.len();
+        }
+        sum * norm
     }
 }
 

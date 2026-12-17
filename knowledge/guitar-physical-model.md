@@ -10,8 +10,8 @@ guitars and basses (acoustic guitars' bodies: [acoustic-guitar-body](acoustic-gu
 inharmonicity, pick and pickup positions, pickup resonance, DI level) are informed guesses
 from textbook physics, not measured on instruments; the blind listening test (ADR 0005) is
 where they get checked. Measured: tuning within 0.02 cents (the reference instrument; since
-#569 each track's guitar is a few cents off on purpose, see "Doubled parts"), ~0.12 % of a 128-frame block per
-sounding string, 135 KB as WebAssembly.
+#569 each track's guitar is a few cents off on purpose, see "Doubled parts"), ~0.24 % of a 128-frame block per
+sounding string (0.12 % before the high-order dispersion filter of 2026-12-17), 135 KB as WebAssembly.
 
 **Used by:** [ADR 0005](../docs/adr/0005-guitar-sound.md), `docs/PLAN.md` §12.3,
 `crates/guitar/src/lib.rs` (`Setup::strings`), `crates/guitar/src/string.rs`, `crates/guitar/src/hand.rs`
@@ -103,6 +103,24 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
 Steel-string and nylon guitars (#344): the body, the string values and their sources are in
 [acoustic-guitar-body](acoustic-guitar-body.md).
 
+### Snarl: the treble pulsed once per period (2026-12-17, #344, #213)
+
+The owner heard the acoustic demos (and the electric DI before, #213) as "snarly", like an
+acoustic recorded with a clipping mic. Own measurement (single open strings, 2–8 kHz band,
+2 ms frames; sampled reference: MuseScore General's steel-string guitar), **verified**:
+- Model, wound low E: the treble came in bursts once per period, 15–20 dB between burst and
+  gap, still at 200 ms. Sample: steady within ±2 dB from 10 ms on. Kurtosis of the 2–8 kHz
+  band, 0.05–0.5 s: model 177, sample 7.7 (G3 10 vs 5.5, E4 7.3 vs 3.6).
+- Cause: the treble stayed locked to the fundamental. A wound E string's treble at ~5 kHz
+  should make its round trip ~240 samples (5 ms) faster than the fundamental (own computation
+  from B = 1.2e-4), smearing the pick's corner over the period within a few round trips; the
+  two-stage dispersion filter left it nearly harmonic above ~3 kHz. On plain strings
+  (little stiffness) a real acoustic's dense body modes do the smearing.
+- After the high-order dispersion filter: low E kurtosis 19, steady (±3 dB) after ~30 ms;
+  with the body's dense part as well ([acoustic-guitar-body](acoustic-guitar-body.md)):
+  10 / 5.2 / 3.9 for E2 / G3 / E4, about the sample's. The electric DI gets the dispersion
+  fix too; whether that answers #213 is for the owner's ears.
+
 ### Humanizing (since 2026-11-15; all values judgement, **unverified**)
 
 `crates/guitar/src/hand.rs`: each stroke of the picking hand is drawn once (shared by every
@@ -145,9 +163,18 @@ each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth 
 - Single-delay-loop waveguide / extended Karplus–Strong (Jaffe & Smith 1983; Karjalainen,
   Välimäki & Tolonen 1998): loss filter in the loop, fractional delay for tuning, pluck and
   pickup position as comb filters.
-- Dispersion with a cascade of first-order allpasses (the "tunable dispersion filter" idea of
-  Rauhala & Välimäki); we fit the coefficient numerically per fret instead of using their
-  closed-form design.
+- Dispersion: since 2026-12-17 a cascade of second-order allpasses designed from the stiff
+  string's group delay, one section per 2π of phase, up to 7 kHz (Abel & Smith, "Robust design
+  of very high-order allpass dispersion filters", DAFx-06: a pole-zero pair in allpass form
+  adds exactly 2π to the integral of group delay, so the band is split into sections, giving a
+  cascaded-biquad filter; **verified** that the paper and the principle exist:
+  [DAFx archive](https://dafx.de/paper-archive/details/FxpIAYIVGkUKoqVYzYCHQg),
+  [PASP, Dispersion filter design](https://ccrma.stanford.edu/~jos/pasp/Dispersion_Filter_Design.html),
+  search 2026-12-17; the section bandwidths are our own choice). A wound low E needs ~18
+  sections, plain trebles 0–1. Before: two identical first-order allpasses fitted at one
+  partial near 2.5 kHz (the Rauhala & Välimäki idea), which left the partials above ~3 kHz
+  hundreds of cents too flat (−128 cents at the 51st partial of a wound E, −385 at the 81st,
+  own computation), i.e. nearly harmonic: see "Snarl" below.
 - Lagrange interpolation for time-varying delays (smooth under modulation, unlike a Thiran
   allpass, which has transients when its delay changes).
 
@@ -158,7 +185,10 @@ each finger ±11.6 ms (was ±4 ms), ±6 % strength, ±8 % position, ±0.1 depth 
   **verified**: own measurement (the estimator finds sines detuned by −23 and +17.5 cents to
   within 0.1)
 - Cost: median 0.14 % of a 128-frame block for the étude's parts; 1.0 % with all 8 strings of
-  an 8-string sounding (≈ 0.12 % per string); 0 allocations. **verified**: own measurement
+  an 8-string sounding (≈ 0.12 % per string); 0 allocations. **verified**: own measurement.
+  With the high-order dispersion filter (2026-12-17): median 0.43 %, 1.95 % with 8 strings
+  (≈ 0.24 % per string), 0 allocations; tuning still within 0.02 cents (`tonecheck tuning`).
+  **verified**: own measurement, one run on a shared container
 - WebAssembly (`opt-level = "s"`, LTO, stripped): engine + score compiler + étude 135 KB
   (59 KB gzipped). **verified**: own measurement
 - Loudness for the listening test: ITU-R BS.1770 K-weighting at 48 kHz with the standard's
@@ -274,3 +304,4 @@ From outside (searched 2026-12-13):
 - 2026-12-13: humanizing looser by default and scaled by the song's humanize amount (#586): timing ×2.9, a constant offset per track; humanizing table updated
 - 2026-12-14: humanize amount per track, default 50 %, for every instrument (#606): the guitar rows above are unchanged at 100 %; other instruments humanize timing, strength, strum or roll and length with the same drift and scatter sizes
 - 2026-12-17: acoustic guitars (#344) moved to their own note, [acoustic-guitar-body](acoustic-guitar-body.md); "Not modelled" corrected (acoustic bodies are)
+- 2026-12-17: snarl measured and explained (treble locked to the fundamental); dispersion filter replaced by a high-order design (Abel & Smith); cost updated

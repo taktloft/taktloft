@@ -14,7 +14,7 @@
 //!
 //! The loop is a delay line of one period, read with Lagrange interpolation so its length can
 //! change smoothly (bends, slides, vibrato), followed by a loss filter (frequency-dependent
-//! decay) and a dispersion allpass (inharmonicity of a stiff string). A pluck adds a short
+//! decay) and a dispersion allpass cascade (inharmonicity of a stiff string, [`dispersion`]). A pluck adds a short
 //! excitation into the loop: a pulse whose width is the pick's distance from the bridge
 //! (this gives the comb-shaped spectrum of a plucked string), rounded by the width of the
 //! pick's contact, which varies a little from stroke to stroke, plus a little noise. The
@@ -28,16 +28,14 @@
 
 use std::f64::consts::PI;
 
-use crate::dsp::{
-    DISPERSION_STAGES, DelayLine, Dispersion, LossFilter, Rng, allpass_phase_delay, fit_dispersion,
-    loss_coefficients, loss_phase_delay, pitch_to_hz,
-};
+use crate::dispersion::{self, Dispersion, MAX_SECTIONS, Section};
+use crate::dsp::{DelayLine, LossFilter, Rng, loss_coefficients, loss_phase_delay, pitch_to_hz};
 use crate::{Attack, Mute, Touch};
 
 /// Samples between control updates (pitch, loss filter).
 pub const CONTROL: usize = 16;
 
-/// Frets with a precomputed dispersion coefficient; higher pitches use the last one.
+/// Frets with a precomputed dispersion filter; higher pitches use the last one.
 const FRETS: usize = 49;
 
 /// Physical description of one string.
@@ -80,8 +78,8 @@ pub struct StringVoice {
     line: DelayLine,
     loss: LossFilter,
     dispersion: Dispersion,
-    /// Dispersion coefficient per fret.
-    dispersion_table: [f32; FRETS],
+    /// Dispersion filter per fret: how many sections, and the sections.
+    dispersion_table: Vec<(usize, [Section; MAX_SECTIONS])>,
     excitation: Vec<f32>,
     excitation_len: usize,
     excitation_pos: usize,
@@ -105,7 +103,8 @@ pub struct StringVoice {
     /// Pitch and damping the loss filter was computed for.
     loss_for: Option<(f64, Damping)>,
     loss_a: f64,
-    dispersion_c: f64,
+    /// Which fret's dispersion filter is in use.
+    dispersion_fret: usize,
 
     /// Current and per-sample change of the loop delay.
     delay: f32,
@@ -161,14 +160,17 @@ impl StringVoice {
         // 20 Hz.
         let lowest = pitch_to_hz(spec.open_pitch - 12.0).max(20.0);
         let line = DelayLine::new((fs / lowest).ceil() as usize + 8);
-        let mut dispersion_table = [0.0f32; FRETS];
-        for (fret, c) in dispersion_table.iter_mut().enumerate() {
-            let pitch = spec.open_pitch + fret as f64;
-            let f0 = pitch_to_hz(pitch);
-            let b = spec.inharmonicity * (2.0 * fret as f64 / 12.0).exp2();
-            let (_, a) = loss_for(&spec, f0, Damping::Ringing, 0.5, fs);
-            *c = fit_dispersion(f0, b, fs, |w| loss_phase_delay(a, w)) as f32;
-        }
+        let dispersion_table = (0..FRETS)
+            .map(|fret| {
+                let pitch = spec.open_pitch + fret as f64;
+                let f0 = pitch_to_hz(pitch);
+                let b = spec.inharmonicity * (2.0 * fret as f64 / 12.0).exp2();
+                let mut sections = [(0.0, 0.0); MAX_SECTIONS];
+                // The delay line keeps at least a third of the period.
+                let n = dispersion::design(f0, b, fs, 0.65 * fs / f0, &mut sections);
+                (n, sections)
+            })
+            .collect();
         let excitation = vec![0.0; (fs * 0.08) as usize];
         StringVoice {
             spec,
@@ -193,7 +195,7 @@ impl StringVoice {
             damping: Damping::Ringing,
             loss_for: None,
             loss_a: 0.0,
-            dispersion_c: 0.0,
+            dispersion_fret: 0,
             delay: 2.0,
             delay_step: 0.0,
             pickup: [1.0; 2],
@@ -518,15 +520,17 @@ impl StringVoice {
             let fret = (self.fret_pitch - self.spec.open_pitch)
                 .round()
                 .clamp(0.0, (FRETS - 1) as f64);
-            self.dispersion_c = f64::from(self.dispersion_table[fret as usize]);
-            self.dispersion.set(self.dispersion_c);
+            self.dispersion_fret = fret as usize;
+            let (n, sections) = &self.dispersion_table[self.dispersion_fret];
+            self.dispersion.set(&sections[..*n]);
             self.loss_for = Some((pitch, self.damping));
         }
         let period = self.fs / f0;
         self.set_pickup(period);
         let w = 2.0 * PI * f0 / self.fs;
-        let mut filters = loss_phase_delay(self.loss_a, w)
-            + DISPERSION_STAGES as f64 * allpass_phase_delay(self.dispersion_c, w);
+        let (n, sections) = &self.dispersion_table[self.dispersion_fret];
+        let mut filters =
+            loss_phase_delay(self.loss_a, w) + dispersion::phase_delay(&sections[..*n], w);
         if self.palm_mix > 0.0 {
             filters += palm_phase_delay(f64::from(self.palm_pole), f64::from(self.palm_mix), w);
         }
