@@ -10,6 +10,9 @@
 /** What can play a track. */
 export type SoundKind = "soundfont" | "guitar" | "kit" | "plugin";
 
+/** What Taktloft's own guitar sound plays a track as. */
+export type GuitarModel = "electric" | "bass" | "steel" | "nylon";
+
 /** The built-in amp's presets. */
 export type AmpPreset = "clean" | "crunch" | "high-gain" | "bass";
 
@@ -161,13 +164,18 @@ export type SoundFontPresets = {
 export type TrackSound = {
   /**
    * The sound chosen for the track; until the user picks one, the track's default (the
-   * DI for guitars and basses, the kit for drums, else the SoundFont; #482).
+   * guitar sound for guitars and basses, the kit for drums, else the SoundFont; #482).
    */
   choice: SoundKind;
   /** What plays after any fallback (the kit isn't loaded, a plugin isn't installed). */
   plays: SoundKind;
   /** The choices this kind of track allows. */
   options: Array<SoundKind>;
+  /**
+   * What Taktloft's own guitar sound plays the track as (the UI names the option and
+   * explains it by this, #344); null for tracks it can't play.
+   */
+  model: GuitarModel | null;
   /** Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks. */
   coverage: number | null;
   /** Name of a saved instrument plugin that isn't installed (the track plays its default). */
@@ -215,7 +223,7 @@ export type InstrumentEntry = {
   /** The General MIDI program, 0 to 127 (0 for the drum kit). */
   program: number;
   /**
-   * Whether a new track of it plays the Taktloft DI (guitars and electric basses): its sound
+   * Whether a new track of it plays Taktloft Guitar or Bass (guitars, electric basses): its sound
    * choice is then "guitar" first. Acoustic guitars play it through their body (#344); the
    * acoustic bass can play the DI but starts on the SoundFont (#512).
    */

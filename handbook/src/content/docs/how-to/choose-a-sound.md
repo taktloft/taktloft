@@ -13,21 +13,26 @@ The choice is heard at once and saved with the song; <kbd>Ctrl</kbd>+<kbd>Z</kbd
 
 | Option | For | Default of |
 |---|---|---|
-| **Taktloft DI** | Guitars and basses | Guitars and electric basses |
+| **Taktloft Guitar** | Guitars | Guitars |
+| **Taktloft Bass** | Basses | Electric basses |
 | **Taktloft Rock Kit** | Drum tracks | Drum tracks |
 | **SoundFont** | Every track | Everything else |
 | **Instrument plugin…** | Every track | – |
 
-- **Taktloft DI** is Taktloft's own simulated guitar or bass: every string is modelled, the
-  pickup follows the Guitar Pro file, and it plays a plain DI signal into the track's amp,
-  [**Taktloft Amp**](/getting-started/mixer/#the-amp). Every track is its own guitar and its own
-  player, tuned and timed a little differently, so two tracks playing the same part sound like a
-  part recorded twice, not like one guitar copied. The track's
-  [Humanize](/how-to/humanize/) amount scales how much the player varies. Steel-string and
-  nylon-string guitars have no pickup and no amp: their strings drive a simulated wooden body,
-  the steel-string guitar's bright and full, the nylon-string guitar's softer and darker,
-  played with fingers and nails. The acoustic bass starts on the SoundFont but can play the
-  DI.
+- **Taktloft Guitar** and **Taktloft Bass** are Taktloft's own modelled guitar and bass: every
+  string is simulated. What you hear depends on the instrument, and the Sound section says which
+  it is:
+  - An **electric guitar** or a **bass** plays from its pickup, which follows the Guitar Pro
+    file: a plain DI signal into the track's amp,
+    [**Taktloft Amp**](/getting-started/mixer/#the-amp).
+  - A **steel-string** or **nylon-string guitar** has no pickup and no amp: its strings drive a
+    simulated wooden body, the steel-string guitar's bright and full, the nylon-string guitar's
+    softer and darker, played with fingers and nails.
+
+  Every track is its own instrument and its own player, tuned and timed a little differently, so
+  two tracks playing the same part sound like a part recorded twice, not like one guitar copied.
+  The track's [Humanize](/how-to/humanize/) amount scales how much the player varies. The
+  acoustic bass starts on the SoundFont but can play Taktloft Bass.
 - **Taktloft Rock Kit** is a sampled acoustic rock kit with several strengths and alternating
   hits per drum ([The drum kit](/reference/drum-kit/)). If the kit lacks some of the track's
   drums, the section says how many it has; the others are silent. Percussion tracks (congas,

@@ -173,7 +173,10 @@ inspected = await inspect(0);
 check(now[0].program === 33 && inspected.staves[0].tuning.join() === "28,33,38,43", "the track is a four-string bass", inspected.staves[0].tuning);
 check((await noteCount(0)) === notes, "the notes are still all there (moved by octaves where needed)", await noteCount(0));
 sound = await engine(0);
-check(sound.choice === "guitar" && sound.plays === "guitar", "it plays the Taktloft DI", sound);
+check(sound.choice === "guitar" && sound.plays === "guitar", "it plays Taktloft Bass", sound);
+// The Sound section follows the new instrument at once (#344).
+const named = await poll(async () => (await page.locator("fieldset.sound").innerText()).includes("Taktloft Bass"), { timeout: 5000 }).catch(() => null);
+check(named !== null, "the Sound section names it Taktloft Bass", await page.locator("fieldset.sound").innerText());
 check(sound.inserts.length === 1 || sound.inserts.length === 2, "and has an amp", sound.inserts);
 
 // ---- Then a violin on the SoundFont, with its variation -------------------------------------

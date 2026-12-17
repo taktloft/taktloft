@@ -88,24 +88,31 @@ fn guitars_and_electric_basses_default_to_the_di() {
 }
 
 #[test]
-fn only_guitars_and_basses_offer_the_di() {
+fn only_guitars_and_basses_offer_taktlofts_own_sound() {
     let (score, named) = from_guitar_pro();
     let mut session = Session::new(None, Default::default());
     let json = session.sounds_json(&score);
     let entries = sound_entries(&json);
     for &(name, track) in &named {
         let entry = entries[track];
+        // The UI names and explains the option by the model (#344).
+        let guitar = |model: &str| {
+            format!(
+                r#""guitar","plays":"guitar","options":["guitar","soundfont","plugin"],"model":"{model}""#
+            )
+        };
         let expected = match name {
-            "electric guitar" | "electric bass" | "steel guitar" | "nylon guitar" => {
-                r#""guitar","plays":"guitar","options":["guitar","soundfont","plugin"]"#
-            }
+            "electric guitar" => guitar("electric"),
+            "electric bass" => guitar("bass"),
+            "steel guitar" => guitar("steel"),
+            "nylon guitar" => guitar("nylon"),
             // The acoustic bass: the DI can play it, but it starts on the SoundFont.
             "acoustic bass" => {
-                r#""soundfont","plays":"soundfont","options":["guitar","soundfont","plugin"]"#
+                r#""soundfont","plays":"soundfont","options":["guitar","soundfont","plugin"],"model":"bass""#.into()
             }
-            _ => r#""soundfont","plays":"soundfont","options":["soundfont","plugin"]"#,
+            _ => r#""soundfont","plays":"soundfont","options":["soundfont","plugin"],"model":null"#.into(),
         };
-        assert!(entry.starts_with(expected), "{name}: {entry}");
+        assert!(entry.starts_with(&expected), "{name}: {entry}");
     }
     // The acoustic bass can be put on the DI by hand; a piano can't.
     let find = |wanted: &str| named.iter().find(|(n, _)| *n == wanted).unwrap().1;

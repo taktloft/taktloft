@@ -199,10 +199,10 @@ await page.locator("#add-track-short-name").fill("Ld.");
 const lead = await finish("Lead");
 const leadSound = await engine(lead);
 check((await shortNameOf(lead)) === "Ld.", "a short name typed in the dialog is the track's", await shortNameOf(lead));
-check(leadSound.choice === "guitar" && leadSound.plays === "guitar" && leadSound.bank === 0, "it plays Taktloft's DI guitar", leadSound);
+check(leadSound.choice === "guitar" && leadSound.plays === "guitar" && leadSound.bank === 0, "it plays Taktloft Guitar", leadSound);
 check(leadSound.inserts.join() === "high-gain", "its first insert is the amp on High gain", leadSound.inserts);
 const leadUi = await soundSection("Lead");
-check(leadUi.choice === "guitar", "the Sound section has Taktloft DI chosen", leadUi);
+check(leadUi.choice === "guitar", "the Sound section has Taktloft Guitar chosen", leadUi);
 // One undo takes the track and its amp away; redo brings both back.
 await focusScore();
 await page.keyboard.press("Control+z");

@@ -117,14 +117,24 @@ pub(crate) fn drum_coverage(track: &Track, keys: &[bool; 128]) -> Option<f64> {
     })
 }
 
-/// The guitar engine's setup for `track` if it is a guitar or bass, the tracks the Taktloft DI
-/// can play: General MIDI programs 24–39, as in the instrument catalogue (#512). Having strings
+/// The guitar engine's setup for `track` if it is a guitar or bass, the tracks Taktloft's own
+/// guitar sound can play: General MIDI programs 24–39, as in the instrument catalogue (#512). Having strings
 /// isn't enough: Guitar Pro gives a tuning to pianos, violins and synths too.
 pub(crate) fn guitar_setup(track: &Track) -> Option<::guitar::Setup> {
     if !(24..=39).contains(&track.instrument.midi_program) {
         return None;
     }
     ::guitar::score::setup(track)
+}
+
+/// What the guitar engine plays a track with `setup` as: one of [`crate::api::GUITAR_MODELS`].
+pub(crate) fn guitar_model(setup: &::guitar::Setup) -> &'static str {
+    match (setup.kind, setup.body) {
+        (::guitar::Kind::Bass, _) => "bass",
+        (_, Some(::guitar::body::Body::Steel)) => "steel",
+        (_, Some(::guitar::body::Body::Nylon)) => "nylon",
+        (_, None) => "electric",
+    }
 }
 
 /// The acoustic bass: the DI can play it, but the SoundFont is its default (#512); the

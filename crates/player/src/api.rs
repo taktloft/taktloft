@@ -17,6 +17,11 @@ use ts_rs::TS;
 /// The words for what plays a track ([`crate::SoundChoice::kind`]), as the UI knows them.
 pub const SOUND_KINDS: [&str; 4] = ["soundfont", "guitar", "kit", "plugin"];
 
+/// The words for what Taktloft's own guitar sound plays a track as ([`TrackSound::model`]):
+/// an electric guitar or a bass played from its pickup (a DI into the track's inserts), or an
+/// acoustic guitar whose strings drive a wooden body (#344).
+pub const GUITAR_MODELS: [&str; 4] = ["electric", "bass", "steel", "nylon"];
+
 /// `value` rounded to `digits` decimals, as the answers print their levels.
 pub(crate) fn rounded(value: impl Into<f64>, digits: i32) -> f64 {
     let scale = 10f64.powi(digits);
@@ -195,7 +200,7 @@ pub struct TrackPlugin {
 #[derive(Clone, Debug, PartialEq, Serialize, TS)]
 pub struct TrackSound {
     /// The sound chosen for the track; until the user picks one, the track's default (the
-    /// DI for guitars and basses, the kit for drums, else the SoundFont; #482).
+    /// guitar sound for guitars and basses, the kit for drums, else the SoundFont; #482).
     #[ts(type = "SoundKind")]
     pub choice: &'static str,
     /// What plays after any fallback (the kit isn't loaded, a plugin isn't installed).
@@ -204,6 +209,10 @@ pub struct TrackSound {
     /// The choices this kind of track allows.
     #[ts(type = "Array<SoundKind>")]
     pub options: Vec<&'static str>,
+    /// What Taktloft's own guitar sound plays the track as (the UI names the option and
+    /// explains it by this, #344); null for tracks it can't play.
+    #[ts(type = "GuitarModel | null")]
+    pub model: Option<&'static str>,
     /// Share (0 to 1) of a drum track's notes the kit has sounds for; null for other tracks.
     pub coverage: Option<f64>,
     /// Name of a saved instrument plugin that isn't installed (the track plays its default).
@@ -262,7 +271,7 @@ pub struct InstrumentEntry {
     pub family: &'static str,
     /// The General MIDI program, 0 to 127 (0 for the drum kit).
     pub program: u8,
-    /// Whether a new track of it plays the Taktloft DI (guitars and electric basses): its sound
+    /// Whether a new track of it plays Taktloft Guitar or Bass (guitars, electric basses): its sound
     /// choice is then "guitar" first. Acoustic guitars play it through their body (#344); the
     /// acoustic bass can play the DI but starts on the SoundFont (#512).
     pub di: bool,
