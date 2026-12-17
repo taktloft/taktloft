@@ -549,6 +549,22 @@ export type Inspection = {
   notes: NotesJson | null;
   /** The duration the next typed beat gets. */
   entry: DurationJson;
+  /** How long the song plays and when the cursor is. */
+  timing: TimingJson;
+};
+
+/**
+ * Playing time in seconds, repeats and jumps unrolled and tempo changes included (the
+ * count-in is not part of it).
+ */
+export type TimingJson = {
+  /** The whole song. */
+  songSeconds: number;
+  /**
+   * Where the cursor's beat starts (the bar's start at the end slot), the first time the
+   * song plays its bar; null if the cursor has no such bar or the song never plays it.
+   */
+  cursorSeconds: number | null;
 };
 
 export type SongJson = {

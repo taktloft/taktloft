@@ -2,78 +2,68 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Edit bends
-description: Shape a bend or the whammy bar point by point in the bend editor.
+description: Give a note a bend or the beat a whammy bar, from a preset or shaped point by point.
 ---
 
-The <kbd>B</kbd> key and the **Bend** list in the Edit panel's Note tab give a note one of the common bends. For
-any other shape, a bend that goes up, comes back and goes up again, a slow quarter-tone bend at
-the end of a long note, use the **bend editor**. It shows the bend as a curve you can drag.
+Press <kbd>B</kbd> to bend the note under the cursor (or every selected note) by a whole tone.
+For any other bend, choose a preset in the Edit panel or shape the curve in the bend editor.
 
-## Open the editor
+## Choose a preset
 
-Put the cursor on a note, or select several notes, then:
+In the Edit panel's Note tab (<kbd>F2</kbd>), the **Bend** list in the **Details** sets a bend
+with one choice:
 
-- press <kbd>Shift</kbd>+<kbd>B</kbd>, or
-- click **Edit bend…** beside the **Bend** list in the **Details** of the Edit panel's Note tab.
+- *Bend:* up and held.
+- *Bend and release:* up, held, back down.
+- *Pre-bend:* struck already bent.
+- *Pre-bend and release:* struck bent, held, then let down.
+- *Release:* struck bent and let down at once.
+- *None* removes the bend.
 
-The editor opens with the note's bend; a note without one starts with a plain bend of one
-whole tone. If the selected notes have different bends, the editor says so, and **Apply** gives
-all of them the one you make.
+**Bend size (tones)** sets how far: ¼, ½, 1, 1½, 2 or 3 tones. A curve that matches no preset
+(from a Guitar Pro file, say) reads *Custom* and keeps its shape until you choose a preset.
+<kbd>B</kbd> leaves a bend that is there alone.
 
-## The graph
+## Shape it in the bend editor
 
-The curve shows how far the string is bent while the note sounds:
+Press <kbd>Shift</kbd>+<kbd>B</kbd>, or click **Edit bend…** beside the **Bend** list. The
+editor shows the note's bend as a curve (a note without one starts with a whole-tone bend):
 
-- **Across:** the note's length from its start (0) to its end (1), in twelfths. Points snap to
-  the twelfths.
-- **Up:** the pitch in quarter tones, from 0 (not bent) to 3 tones: ¼, ½, ¾, **full** (a whole
-  tone), 1¼, 1½ and so on, the labels the score writes over the bend arrow.
+- **Across:** the note's length, from its start to its end, in twelfths; points snap to them.
+- **Up:** the pitch in quarter tones, from 0 to 3 tones, labelled as the score writes them (¼,
+  ½, **full**, 1½ …).
 
-A curve has 2 to 4 points (a start, up to two points in the middle, an end).
-Before its first point the note holds the first point's pitch, after its last point it holds the
-last one (the dashed line).
+A curve has 2 to 4 points; before the first and after the last the note holds their pitch.
 
-- **Add a point:** click an empty spot in the graph (while there are fewer than 4).
-- **Move a point:** drag it. A point stays between its neighbours.
-- **Remove a point:** double-click it (a curve keeps at least 2).
+- **Add a point:** click an empty spot.
+- **Move a point:** drag it; it stays between its neighbours.
+- **Remove a point:** double-click it.
 
-The selected point is filled. Below the graph, **Time** and **Pitch** show its values and change
-them from a list; **Add point** and **Remove point** do the same as the mouse.
+**Time** and **Pitch** below the graph show and change the selected point. The preset buttons on
+top replace the curve with a common shape (also *Bend, release, bend* and *Pre-bend and bend*);
+**Size of the preset (tones)** scales them and the curve you have.
 
-## Presets
+**Apply** writes the curve to the note, or every selected note, as one undo step. **Cancel**,
+<kbd>Esc</kbd> or a click outside changes nothing; **No bend** removes the bend. If the selected
+notes have different bends, the editor says so, and **Apply** gives all of them the new one.
 
-The buttons on top replace the curve with a common shape: *Bend*, *Bend and release*, *Bend,
-release, bend*, *Pre-bend* (struck already bent), *Pre-bend and bend* (struck bent, then further
-up), *Pre-bend and release* and *Release*. **Size of the preset (tones)** sets how far they go,
-¼ to 3 tones; changing it also scales the curve you have.
+The score draws the bend as arrows with their labels, and the song plays it as drawn.
 
-## Apply or cancel
-
-**Apply** writes the curve to the note, or to every selected note, as one step:
-<kbd>Ctrl</kbd>+<kbd>Z</kbd> takes it back. **Cancel**, <kbd>Esc</kbd> or a click outside the
-editor closes it and changes nothing. **No bend** removes the bend.
-
-The score draws the new bend as arrows with their labels (a curve that goes up, down and up
-again gets three arrows), and the song plays it as drawn
-([Techniques you hear](/getting-started/play/#techniques-you-hear)).
-
-## With the keyboard
-
-The graph has the focus when the editor opens.
+### With the keyboard
 
 | Key | What it does |
 |---|---|
 | <kbd>↑</kbd> <kbd>↓</kbd> | Selected point a quarter tone higher or lower |
 | <kbd>←</kbd> <kbd>→</kbd> | Selected point a twelfth earlier or later |
 | <kbd>Page Up</kbd> <kbd>Page Down</kbd> | Select the point before or after |
-| <kbd>+</kbd> or <kbd>Insert</kbd> | Add a point between the selected one and the next |
+| <kbd>+</kbd> or <kbd>Insert</kbd> | Add a point after the selected one |
 | <kbd>Delete</kbd> | Remove the selected point |
 | <kbd>Enter</kbd> | Apply |
 | <kbd>Esc</kbd> | Cancel |
-| <kbd>Tab</kbd> | Next button or list (stays in the editor) |
 
 ## The whammy bar
 
-The whammy bar belongs to a beat and moves all its notes. **Edit whammy bar…** in the
-folded **Whammy bar** row of the Note tab opens the same editor for it. Its graph goes from 3 tones down to
-one tone up, and its presets are *Dive*, *Dip*, *Hold* and *Release*.
+The whammy bar belongs to the beat and moves all its notes. Open the folded **Whammy bar** row
+in the Note tab's details: *Dive* (down and held), *Dip* (down and back up), *Hold* (held down)
+and *Release* (from down back to rest), with a size from ½ to 2½ tones. **Edit whammy bar…**
+opens the same editor, with a graph from 3 tones down to one tone up.

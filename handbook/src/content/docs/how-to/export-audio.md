@@ -45,15 +45,14 @@ Muted tracks, and tracks that a solo silences, get no file.
 
 Each track's file is the track as it goes into the mix: its sound, its inserts, its volume, pan
 and automation, and the master volume. The master's inserts only shape the mix, so with plugins
-on the master the track files no longer add up to the mix exactly.
+on the master the track files don't add up to the mix exactly.
 
 ## Good to know
 
 - The sample rate is the one your audio device runs at (usually 44.1 or 48 kHz), so that every
-  plugin keeps its settings. MP3 has no rate above 48 kHz: a faster device's audio is converted
-  to 48 kHz.
+  plugin keeps its settings; MP3 goes up to 48 kHz. Choosing the rate is on the roadmap
+  ([#396](https://github.com/taktloft/taktloft/issues/396)).
 - A 16-bit file gets a little dither, the usual noise that keeps quiet passages clean.
 - The playback speed of the transport is not used: the export plays at the written tempo.
-- In a browser (the developer server), the files are downloaded when they are done instead.
 - MP3 files are made with LAME and Ogg Vorbis files with libvorbis (aoTuV); WAV and FLAC with
   Taktloft's own Rust libraries ([credits](/reference/credits/)).

@@ -1,0 +1,81 @@
+---
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: CC-BY-4.0
+title: Build from source
+description: Build Taktloft and its installers from the source code, with the sounds.
+sidebar:
+  order: 2
+---
+
+To use Taktloft, [install it](/getting-started/install/). Build it yourself to work on its code.
+
+## Build the app
+
+```sh
+./build.sh desktop          # Linux
+.\build.ps1 desktop         # Windows (PowerShell)
+```
+
+Run it in the folder with Taktloft's source code. The script builds the user interface,
+downloads the SoundFont and the drum kit if they are missing, then builds the app:
+`target/release/taktloft-desktop` (`taktloft-desktop.exe` on Windows), with its sounds in
+`target/release/sounds/`.
+
+`./build.sh --help` lists the other targets, for example `installer` and `handbook`, and the
+options. If Windows refuses to run the script, start it with
+`powershell -ExecutionPolicy Bypass -File build.ps1 desktop`.
+
+## What you need
+
+- A current stable [Rust](https://rustup.rs/) toolchain.
+- [Node.js](https://nodejs.org/) 22.12 or newer, with npm.
+- **Windows:** the C++ build tools of Visual Studio (Rust's installer offers them), and Git for
+  Windows, whose Git Bash fetches the sounds.
+- **Linux:** the development packages for ALSA, D-Bus, WebKitGTK and GTK 3. On Debian and
+  Ubuntu:
+
+  ```sh
+  sudo apt install libasound2-dev libdbus-1-dev libwebkit2gtk-4.1-dev libxdo-dev libssl-dev librsvg2-dev
+  ```
+
+## Sounds
+
+The script downloads the SoundFont (about 38 MB) from MuseScore's server and the drum kit
+(about 16 MB) from the project's releases with the GitHub CLI `gh`, checks both, and keeps them
+in `apps/desktop/sounds/` for the next builds.
+
+- **Without `gh`:** download *MuldjordKit3* from
+  [DrumGizmo.org](https://drumgizmo.org/wiki/doku.php?id=kits:muldjordkit), build the kit with
+  `cargo run --release -p kitbuild -- --zip MuldjordKit3.zip --out Taktloft_Rock_Kit.zip` and
+  set `TAKTLOFT_KIT_SOURCE` to the result before running the build script. `--no-kit` skips the
+  kit; the app then runs without it.
+- **The SoundFont by hand:** download `MuseScore_General.sf3` from
+  [MuseScore's download server](https://ftp.osuosl.org/pub/musescore/soundfont/MuseScore_General/)
+  and put it into a folder `sounds` next to the app.
+
+## Run with other sounds
+
+| Sound | Option | Environment variable |
+|---|---|---|
+| SoundFont | `--soundfont path/to/file.sf3` | `TAKTLOFT_SOUNDFONT` |
+| Drum kit | `--kit path/to/kit.zip` | `TAKTLOFT_KIT` |
+
+Without either, Taktloft looks in the folder `sounds` next to the program.
+`taktloft-desktop --check-sounds` prints which SoundFont and kit it uses, whether they load and
+how long that takes, then quits (on Windows, add `--report sounds.txt` and read that file).
+
+## Installers
+
+`./build.sh installer` (Linux: `.deb` and AppImage) or `.\build.ps1 installer` (Windows: setup
+program) builds installers with the app and its sounds, in `target/release/bundle/`. More in
+`apps/desktop/README.md`.
+
+A build from source doesn't update itself; [updates](/getting-started/install/#update-taktloft)
+are for the installed app.
+
+## Checks and browser tests
+
+`./build.sh check` runs the checks that CI runs on every pull request: formatting, clippy,
+tests, the handbook's generated pages, licences and the browser tests. The browser tests run
+the user interface in a browser against `tools/devserver`, which serves the engine over HTTP;
+see `tools/devserver/README.md`.

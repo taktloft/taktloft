@@ -25,10 +25,10 @@ one undo step (<kbd>Ctrl</kbd>+<kbd>Z</kbd>).
 | **Margins** (top, bottom, left, right) | 15 mm | 0 to 100 mm |
 | **Staff size** | 7 mm | The height of a five-line staff on paper, 3 to 12 mm: smaller staves fit more bars on a line |
 
-The page settings are used once the page view shows real paper pages and the song can be
-printed ([#143](https://github.com/taktloft/taktloft/issues/143),
-[#151](https://github.com/taktloft/taktloft/issues/151)). Until then the page view fills the
-width of the window, whatever the paper.
+The page settings are stored with the song for paper pages and printing, which are on the
+roadmap ([#143](https://github.com/taktloft/taktloft/issues/143),
+[#151](https://github.com/taktloft/taktloft/issues/151)); the page view fills the width of the
+window, whatever the paper.
 
 ## Header and footer
 
@@ -42,7 +42,7 @@ A text can hold fields that are filled in for each page:
 | `%PAGE%`, `%PAGES%` | The page's number and how many pages there are |
 
 By default the footer shows the copyright on the left and "page/pages" in the centre; the
-header is empty. Like the page settings, header and footer show on paper pages and in print.
+header is empty. Like the page settings, header and footer are for paper pages and print.
 
 ## Notation
 
@@ -56,9 +56,8 @@ header is empty. Like the page settings, header and footer show on paper pages a
 
 The switches change the score at once, in both views.
 
-The rest of the stylesheet
-(systems and staff spacing, fonts, the other switches) follows in
-[#146](https://github.com/taktloft/taktloft/issues/146).
+The rest of the stylesheet (systems and staff spacing, fonts, the other switches) is on the
+roadmap ([#146](https://github.com/taktloft/taktloft/issues/146)).
 
 ## Your default
 

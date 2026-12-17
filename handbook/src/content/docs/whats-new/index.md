@@ -8,6 +8,16 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Vote for the Guitar Pro features you need.** A new handbook page lists what Guitar Pro has and
+  Taktloft doesn't yet, as roadmap issues you can vote and comment on
+  ([Guitar Pro parity](/coming-from-guitar-pro/parity/)). The handbook is reorganised: answers
+  first, the mixer on a page of its own ([Mix the tracks](/getting-started/mixer/)), and building
+  from source in the [Developers](/developers/build-from-source/) section.
+
+- The display next to the Play button shows the **time** in the song and how long the song
+  plays, like `0:28 / 1:09`: the playhead's time while it plays, the cursor's time when it is
+  stopped. Repeats are played out and tempo changes count ([Play a song](/getting-started/play/)).
+
 - A third theme, "Dark, light score": the interface is dark, the score stays light like a
   printed page. The theme button in the title bar now cycles through light, dark and this one,
   and the settings list all of them.
@@ -35,7 +45,7 @@ description: Changes in each version of Taktloft.
 - **Help links in the app:** the list of instruments says **How to install free instruments**
   when Taktloft finds no plugin, and the link opens that handbook page in your web browser: the
   page of the version of Taktloft you run, or of the next version in a development build
-  ([Where to find help](/getting-started/install/#where-to-find-help)).
+  ([Where to find help](/#this-handbook)).
 
 - The mouse wheel scrolls the same way everywhere: over the bars sideways, over the names up and
   down, and <kbd>Shift</kbd> inverts it. That holds for the score (over the track names beside it
@@ -281,7 +291,7 @@ description: Changes in each version of Taktloft.
   ([Install Taktloft](/getting-started/install/#linux)).
 
 - **Whammy bars from Guitar Pro 6.** `.gpx` files now bring their whammy bar dives and dips;
-  they were skipped before ([Bends and whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
+  they were skipped before ([Bends and whammy bar](/how-to/edit-bends/#choose-a-preset)).
 
 - **Audio export:** **Export audio** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>E</kbd>)
   saves the song as WAV, FLAC, MP3 or Ogg Vorbis, rendered faster than it plays with the mixer,
@@ -316,7 +326,7 @@ description: Changes in each version of Taktloft.
   A click on its name opens its settings beside the rack: the preset, **Gain**, **Volume**,
   **Bass**, **Middle** and **Treble**, heard at once and each change one undo step. The DI | Amp
   switch is gone; songs saved with it open with the same sound
-  ([The amp](/getting-started/play/#the-amp)).
+  ([The amp](/getting-started/mixer/#the-amp)).
 
 - **Surge XT, downloaded for you.** Taktloft can download the free synthesizer Surge XT
   (GPL-3.0, by the Surge Synth Team) from the Surge team's release into its own plugin folder,
@@ -378,7 +388,7 @@ description: Changes in each version of Taktloft.
   and zoom with **View** → **Save layout as my default** for new songs, and every song comes
   back in the layout you left it in, kept for you and not in the file. A profile that already
   has a saved layout keeps it: **View** → **Reset layout** shows the new default
-  ([Your own default](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)).
+  ([Your own default](/getting-started/panels/#your-default-and-a-layout-for-each-song)).
 
 - **A ghost rest at the end slot:** after the last beat of a bar that isn't
   full, and in an empty bar, a faint rest of the next beat's note value shows in the notation
@@ -397,7 +407,7 @@ description: Changes in each version of Taktloft.
   stuttered ([Sound on Linux](/getting-started/install/#linux)).
 
 - **Linux: the mixer's faders can be dragged again**; before, a click set them to −∞ and they
-  didn't follow the mouse ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
+  didn't follow the mouse ([Mix the tracks](/getting-started/mixer/)).
 
 - **Linux: <kbd>Shift</kbd>+wheel scrolls the score up and down** in the horizontal view, as on
   Windows ([Scrolling](/getting-started/views/#scrolling)).
@@ -510,7 +520,7 @@ description: Changes in each version of Taktloft.
   group ([enter tab](/how-to/enter-tab/#move-and-transpose-notes)).
 
 - <kbd>+</kbd> and <kbd>-</kbd> change the note value: <kbd>+</kbd> makes the note
-  value shorter, <kbd>-</kbd> longer ([note values](/how-to/enter-tab/#note-values-and-dots)).
+  value shorter, <kbd>-</kbd> longer ([note values](/how-to/enter-tab/#note-values-dots-and-tuplets)).
 
 - The desktop app is no longer a browser: right-clicking the score no longer opens the
   webview's menu (Back, Reload, Print, …), and browser keys such as <kbd>F5</kbd>,
@@ -532,7 +542,7 @@ description: Changes in each version of Taktloft.
 
 - The mixer's faders and pan knobs follow the automation: they move with the lane while the
   song plays and show its value at the cursor when it is stopped, marked **A**; the control
-  itself still sets the trim ([mixer](/getting-started/play/#mix-the-tracks)).
+  itself still sets the trim ([mixer](/getting-started/mixer/)).
 
 - In the Automation panel the tempo lane selects, moves and deletes several points together
   (<kbd>Shift</kbd>/<kbd>Ctrl</kbd>+click), as one undo step.
@@ -575,7 +585,7 @@ description: Changes in each version of Taktloft.
 
 - Bend presets in the inspector (bend, bend and release, pre-bend, pre-bend and release,
   release; ¼ to 3 tones) and whammy-bar presets (dive, dip, hold, release; ½ to 2½ tones)
-  ([Bends and the whammy bar](/getting-started/inspector/#bends-and-the-whammy-bar)).
+  ([Bends and the whammy bar](/how-to/edit-bends/#choose-a-preset)).
 
 - All guitar techniques are played: bends and the whammy bar, slides (shift and legato, in and
   out), vibrato, trills, tremolo picking, harmonics, and fades, on the guitar sound and on
@@ -627,7 +637,7 @@ description: Changes in each version of Taktloft.
 
 - The mixer's strips have an **Inserts** rack, like Studio One's console: **+** adds an effect
   plugin, the power button bypasses it, a click on its name shows its window, and rows can be
-  dragged into another order ([Add plugins](/getting-started/play/#add-plugins-effects)).
+  dragged into another order ([Add plugins](/getting-started/mixer/#add-effect-plugins)).
 
 - The **Track overview** panel (<kbd>F9</kbd>), next to the mixer: every track with a grid of
   the bars it plays in, the sections above, and mute, solo and volume per track
@@ -681,7 +691,7 @@ description: Changes in each version of Taktloft.
 
 - A console mixer: a panel along the bottom with a channel strip per track (insert slots, pan
   knob, mute, solo, a long fader with a scale, the level as a number you can type, a name tape)
-  and a master strip ([Mix the tracks](/getting-started/play/#mix-the-tracks)). It replaces the
+  and a master strip ([Mix the tracks](/getting-started/mixer/)). It replaces the
   small sliders in the track list. While the song plays, every strip has a level meter with
   peak hold and a clip light.
 
@@ -705,7 +715,7 @@ description: Changes in each version of Taktloft.
 
 - VST3 and CLAP effect plugins on every track and on the master, added, reordered and
   bypassed while the song plays, with their own windows
-  ([Add plugins](/getting-started/play/#add-plugins-effects)).
+  ([Add plugins](/getting-started/mixer/#add-effect-plugins)).
 
 - Settings: make the interface (90 % to 200 %) and the score (the zoom a song opens with, which
   <kbd>Ctrl</kbd>+<kbd>0</kbd> returns to) bigger or smaller, for 4K screens
@@ -713,7 +723,7 @@ description: Changes in each version of Taktloft.
 
 - A mixer for every track: mute, solo, volume and pan, and a master volume, in the track list.
   Songs start with the volume and pan from their Guitar Pro file
-  ([Mix the tracks](/getting-started/play/#mix-the-tracks)).
+  ([Mix the tracks](/getting-started/mixer/)).
 
 - The page view: the song in lines that fill the window, one below the other, next to the
   horizontal view; switch with <kbd>V</kbd> ([The two views](/getting-started/views/)).
@@ -736,11 +746,11 @@ description: Changes in each version of Taktloft.
   ([Play a song](/getting-started/play/)).
 
 - Guitars and basses play with Taktloft's own guitar sound instead of the General MIDI
-  SoundFont ([Sound](/getting-started/play/#sound)).
+  SoundFont ([Sound](/how-to/choose-a-sound/)).
 
 - Distorted guitars no longer play clean: electric guitars and basses play through a built-in
   amp and cabinet (clean, crunch, high gain or bass) chosen from the sound in the Guitar Pro
-  file ([Sound](/getting-started/play/#sound)).
+  file ([Sound](/how-to/choose-a-sound/)).
 
 - The handbook itself.
 

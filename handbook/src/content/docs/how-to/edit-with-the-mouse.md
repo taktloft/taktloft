@@ -5,7 +5,9 @@ title: Edit with the mouse
 description: Click, drag, double-click, triple-click and select with the mouse.
 ---
 
-The mouse and the [keyboard](/how-to/enter-tab/) edit the same cursor and selection.
+Click to put the cursor on a note, drag to select, double-click to select a bar or add a note,
+and <kbd>Ctrl</kbd>+drag to move a note. The mouse and the [keyboard](/how-to/enter-tab/) edit
+the same cursor and selection.
 
 ## Click
 
@@ -47,8 +49,8 @@ grip in the middle. Point at it and the pointer turns into a double arrow; **dra
 move that end. With bars selected, the bar under the pointer becomes the first or last bar;
 with beats, the beat nearest to the pointer does. Drag an edge past the other end and the
 selection grows on the other side instead. The score scrolls along at its edge as it does
-when you draw a rectangle. <kbd>Shift</kbd>+click and the keyboard still extend a selection as
-before, and a click anywhere else, inside the selection or outside, clears it. Single notes
+when you draw a rectangle. <kbd>Shift</kbd>+click and the keyboard extend a selection too, and a
+click anywhere else, inside the selection or outside, clears it. Single notes
 ([below](#select-single-notes)) have no handles. The handles are there while **Loop** is on
 too: dragging one changes the loop.
 

@@ -61,7 +61,7 @@ Every crate with the crates of ours that it uses.
 
 | Crate | What it is | Uses |
 |---|---|---|
-| [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `io-gp`, `io-native`, `layout`, `model`, `timing` |
+| [`engine`](../crates/engine) | The engine behind the UI: document, layout and the binary command protocol (spike S2) | `document`, `io-gp`, `io-native`, `layout`, `model`, `playback`, `timing` |
 | [`player`](../crates/player) | The transport: plays a score on the audio device and reports the play position | `amp`, `audio`, `guitar`, `io-audio`, `model`, `playback`, `plugins`, `sampler`, `synth`, `timing` |
 
 ### sound

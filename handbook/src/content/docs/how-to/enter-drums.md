@@ -5,6 +5,9 @@ title: Enter drums
 description: Type drum notes with their General MIDI numbers.
 ---
 
+Open the **Drum grid** (<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd>) and click tiles to set
+hits, or type General MIDI drum numbers in the drum staff: <kbd>3</kbd> <kbd>6</kbd> is the kick.
+
 ## Type drum numbers
 
 On a drum staff the digits are General MIDI drum numbers, not frets: <kbd>3</kbd>
@@ -36,7 +39,7 @@ puts the score's cursor on that beat of the drum track and scrolls the score the
 beat number in the ruler also selects that beat (Shift+click: several beats). While the
 song plays, an orange line shows the playhead and the grid keeps it in view.
 
-**Lanes.** A song whose drum track has no lanes set up yet (a new song, or one imported from
+**Lanes.** A drum track whose lanes you haven't set up (a new song, or one imported from
 Guitar Pro) shows a standard kit, each sound in its plain form (no rim shot or side stick), top
 to bottom as you see a drum set: crash 1 and 2, ride and ride bell, hi-hat (closed), high, mid
 and floor tom, snare, kick.
@@ -84,7 +87,7 @@ piece's full name.
 Set the lanes up the way you like; the setup (the order of the groups and lanes, the hidden
 lanes and which groups are collapsed) is saved with the drum track in the song, so it opens the
 same way next time, and bandmates see it too. Every change is one undo step, collapsing and
-expanding a group too. Songs saved before the groups open with every group expanded.
+expanding a group too.
 
 - **Drag** a group's header up or down to move the group with its lanes; or focus the header
   and press <kbd>Alt</kbd>+<kbd>Up</kbd> or <kbd>Alt</kbd>+<kbd>Down</kbd>. A line in the accent
@@ -148,8 +151,7 @@ before it over the gap, and a cleared first hit of a bar leaves rests up to the 
 the gap is one plain or dotted value that fits the beat, the hit gets that value (beat 1 to the
 "and" of 2 is a dotted quarter); where it isn't (beat 1 to the "e" of 3), the hit lasts to a
 beat and rests fill the rest, because drum notes aren't tied. Only the part between the hit
-before and the hit after the one you change is rewritten, so a bandmate's edits elsewhere in the
-same bar survive. The same holds inside a triplet beat (below). Every hit has its own velocity, shown in the
+before and the hit after the one you change is rewritten. The same holds inside a triplet beat (below). Every hit has its own velocity, shown in the
 [Edit panel's Note tab](/getting-started/inspector/#the-note-tab) as the note's dynamic.
 
 ### Triplet beats

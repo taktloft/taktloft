@@ -108,9 +108,11 @@ fn file_formats(lang: Lang) -> Page {
         let support = match (format.support, lang) {
             (Support::Opens, Lang::En) => "**Opens**",
             (Support::Opens, Lang::De) => "**Öffnet**",
-            (Support::Planned, Lang::En) => "Coming soon",
+            (Support::Planned, Lang::En) => {
+                "[On the roadmap](/coming-from-guitar-pro/parity/), soon"
+            }
             (Support::Planned, Lang::De) => "Kommt bald",
-            (Support::Later, Lang::En) => "Later",
+            (Support::Later, Lang::En) => "[On the roadmap](/coming-from-guitar-pro/parity/)",
             (Support::Later, Lang::De) => "Später",
         };
         writeln!(text, "| {name} | {} | {support} |", extensions.join(", ")).unwrap();
@@ -124,7 +126,10 @@ fn file_formats(lang: Lang) -> Page {
     }
     if !gaps.is_empty() {
         let heading = match lang {
-            Lang::En => "## Not read yet\n\nThese parts of a file are skipped for now:",
+            Lang::En => {
+                "## Not read yet\n\nThese parts of a file are skipped; reading them is on the roadmap \
+                 ([Guitar Pro parity](/coming-from-guitar-pro/parity/)):"
+            }
             Lang::De => {
                 "## Noch nicht gelesen\n\nDiese Teile einer Datei werden vorerst übersprungen:"
             }
@@ -218,7 +223,7 @@ fn keyboard_shortcuts(lang: Lang) -> Page {
             "Keyboard shortcuts",
             "Every keyboard shortcut in Taktloft.",
             "Shortcuts are matched on the character a key types, so they work on every keyboard \
-             layout ([why](/coming-from-guitar-pro/#what-works-differently)). On a Mac, \
+             layout ([why](/coming-from-guitar-pro/#keys-that-work-differently)). On a Mac, \
              <kbd>Cmd</kbd> works wherever <kbd>Ctrl</kbd> is shown. These are the default keys: you \
              can change them in the [settings](/getting-started/settings/#keyboard-shortcuts).",
             "| Keys | What it does |\n|---|---|\n",
@@ -423,7 +428,7 @@ mod tests {
         );
         assert!(
             page.text
-                .contains("| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | Later |")
+                .contains("| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | [On the roadmap](/coming-from-guitar-pro/parity/) |")
         );
         assert_eq!(page.text.matches("\n| Guitar Pro").count(), FORMATS.len());
     }

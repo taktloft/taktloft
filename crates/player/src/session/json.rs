@@ -10,7 +10,7 @@ use crate::{Settings, Status};
 
 /// The status as JSON for the UI (a [`PlaybackStatus`]): `{"state":"stopped"}`,
 /// `{"state":"countIn","beat":1,"beats":4}` or
-/// `{"state":"playing","bar":3,"offset":0.25,"x":123.5}`, with `x` from `playhead_x`
+/// `{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":123.5}`, with `x` from `playhead_x`
 /// (staff spaces from the system start). While playing or counting in, `meters` (if any) adds
 /// `,"meters":{"tracks":[0.1234,...],"master":[0.5,0.4]}`: the peak levels since the last poll.
 pub fn status_json(
@@ -32,6 +32,7 @@ pub fn status_json(
         Status::Playing(cursor) => PlaybackStatus::Playing {
             bar: cursor.bar,
             offset: (cursor.offset * 1e6).round() / 1e6,
+            seconds: rounded(cursor.seconds, 3).max(0.0),
             x: playhead_x(cursor.bar, cursor.offset)
                 .filter(|x| x.is_finite())
                 .map(|x| rounded(x, 3)),
@@ -96,6 +97,7 @@ mod tests {
             occurrence: 2,
             bar: 3,
             offset: 0.25,
+            seconds: 7.5,
         };
         assert_eq!(
             status_json(
@@ -103,12 +105,12 @@ mod tests {
                 |bar, _| Some(bar as f32 * 10.5),
                 None
             ),
-            r#"{"state":"playing","bar":3,"offset":0.25,"x":31.5}"#
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":31.5}"#
         );
         // A bar the layout doesn't have: no x, but the key stays (the UI reads null).
         assert_eq!(
             status_json(Status::Playing(cursor), |_, _| None, Some(&meters())),
-            r#"{"state":"playing","bar":3,"offset":0.25,"x":null,"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
+            r#"{"state":"playing","bar":3,"offset":0.25,"seconds":7.5,"x":null,"meters":{"tracks":[0.1,0.5],"master":[0.25,1.0]}}"#
         );
     }
 }

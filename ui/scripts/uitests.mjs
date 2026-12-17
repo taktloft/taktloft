@@ -75,6 +75,7 @@ const TESTS = {
   "selection.mjs": { args: ["--demo"], seconds: 30 },
   "session.mjs": { own: true, seconds: 25 },
   "settings.mjs": { args: ["--demo"], seconds: 25 },
+  "songtime.mjs": { args: ["--demo"], seconds: 15 },
   "sound.mjs": { args: ["--demo"], seconds: 20 },
   "stylesheet.mjs": { args: ["--demo"], seconds: 15 },
   "tabs.mjs": { own: true, seconds: 25 },

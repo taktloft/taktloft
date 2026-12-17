@@ -24,7 +24,7 @@ cursor. The mouse wheel scrolls it sideways over the bars and up and down over t
 
 The panel shows a lane only when it has something to show:
 
-- **Tempo**, as soon as the song has a tempo (it does, unless you removed it).
+- **Tempo**, when the song has a tempo.
 - **Master volume**, the volume of the whole song.
 - **Volume** and **Pan** of each track.
 
@@ -118,7 +118,7 @@ one moves them. Deleting bars hides the points in them; undo brings them back.
 - While the song plays, the volume and pan change about every 20 milliseconds, which sounds
   smooth; a step takes about 10 milliseconds. It is not sample-accurate, which a fader does not
   need.
-- The faders and pan knobs in the [mixer](/getting-started/play/#mix-the-tracks) follow the
+- The faders and pan knobs in the [mixer](/getting-started/mixer/) follow the
   lanes (marked **A**). A bar that plays twice (a repeat) shows the lane's value at its place,
   which differs from what you hear only in the stretch where a fade runs from one pass into the
   next.
@@ -126,4 +126,5 @@ one moves them. Deleting bars hides the points in them; undo brings them back.
   fader it shows your trim; when you let go, it shows the lane added to the new trim again. The
   pan knob sets the track's own pan, which counts again once the pan lane is removed. The lane
   itself stays as it is.
-- Plugin parameters can't be automated yet.
+- Automating plugin parameters is on the roadmap
+  ([#243](https://github.com/taktloft/taktloft/issues/243)).

@@ -95,6 +95,16 @@ impl Engine {
     /// bar's start (the end of a loop that stops with that beat). Otherwise like
     /// [`Engine::beat_onset`].
     pub fn beat_span(&self, bar: usize, beat: model::Id) -> Option<(f64, f64)> {
+        self.beat_span_exact(bar, beat)
+            .map(|(start, end)| (start.to_f64(), end.to_f64()))
+    }
+
+    /// [`Engine::beat_span`] in exact fractions of a whole note.
+    pub(crate) fn beat_span_exact(
+        &self,
+        bar: usize,
+        beat: model::Id,
+    ) -> Option<(timing::Rational, timing::Rational)> {
         let score = self.document.score();
         for staff in score.tracks.iter().flat_map(|t| &t.staves) {
             if !staff.regions.is_empty() {
@@ -105,7 +115,7 @@ impl Engine {
                 for b in &voice.beats {
                     let end = at + b.bar_fill();
                     if b.id == beat {
-                        return Some((at.to_f64(), end.to_f64()));
+                        return Some((at, end));
                     }
                     at = end;
                 }
