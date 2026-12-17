@@ -58,6 +58,22 @@ export function excludedFromSize(path) {
   );
 }
 
+/**
+ * The files of a `git diff --numstat -z --no-renames`: NUL-separated, so paths come unquoted.
+ * Without -z git quotes a path with a tab, a newline or a non-ASCII byte (`".github/\303\244.yml"`),
+ * and the quoted path would escape OWNER_PATHS (#657).
+ */
+export function parseNumstat(text) {
+  return text
+    .split("\0")
+    .filter(Boolean)
+    .map((record) => {
+      const [added, deleted, ...rest] = record.split("\t");
+      const path = rest.join("\t");
+      return { path, added: added === "-" ? null : Number(added), deleted: deleted === "-" ? null : Number(deleted) };
+    });
+}
+
 export function ownerPath(path) {
   for (const [prefix, why] of OWNER_PATHS) {
     if (prefix.endsWith("/") ? path.startsWith(prefix) : path === prefix) return why;
@@ -144,13 +160,7 @@ function main(argv) {
     return 2;
   }
   const mergeBase = git("merge-base", base, head).trim();
-  const files = git("diff", "--numstat", "--no-renames", `${mergeBase}`, head)
-    .split("\n")
-    .filter(Boolean)
-    .map((line) => {
-      const [added, deleted, path] = line.split("\t");
-      return { path, added: added === "-" ? null : Number(added), deleted: deleted === "-" ? null : Number(deleted) };
-    });
+  const files = parseNumstat(git("diff", "--numstat", "-z", "--no-renames", `${mergeBase}`, head));
   let upToDate = true;
   try {
     git("merge-base", "--is-ancestor", base, head);
