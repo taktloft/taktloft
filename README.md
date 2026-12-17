@@ -20,7 +20,7 @@ GitHub theme). The screenshots are made by [`ui/scripts/screenshots.mjs`](ui/scr
 > **Status: early development, not released yet.** There is no public download; Windows and
 > Linux installers exist for testing. The roadmap, what is done and what is open are GitHub
 > [milestones](https://github.com/taktloft/taktloft/milestones) and issues, the one place that
-> is always current. The [handbook](handbook/src/content/docs/index.mdx) describes exactly what
+> is always current. The [handbook](https://docs.taktloft.com) describes exactly what
 > today's development version can do.
 
 ## Why Taktloft
@@ -45,7 +45,8 @@ for that whole way, written for bands:
   versions, plus a free viewer for band mates who only want to read and listen. The code is open
   source; people pay for the hosting, not for features.
 - **Opens your files.** Guitar Pro 5 to 8 (`.gp5`, `.gpx`, `.gp`) are imported; Taktloft never
-  changes the original ([coming from Guitar Pro](handbook/src/content/docs/coming-from-guitar-pro/index.md)).
+  changes the original ([coming from Guitar Pro](https://docs.taktloft.com/next/coming-from-guitar-pro/);
+  what is still to come: [Guitar Pro parity](https://docs.taktloft.com/next/coming-from-guitar-pro/parity/)).
   Songs are saved in Taktloft's own format, `.tlft`.
 
 Windows comes first, then Linux; macOS later. The first release waits until Taktloft can take
@@ -56,8 +57,9 @@ affiliated with or endorsed by them, and the name is used only to say what Taktl
 
 ## Where to start
 
-- **Use it:** the [user handbook](handbook/src/content/docs/index.mdx), built by every CI run
-  as the `handbook` artifact. Preview it with `cd handbook && npm ci && npm run dev`.
+- **Use it:** the user handbook at **[docs.taktloft.com](https://docs.taktloft.com)** (its
+  source is in [`handbook/`](handbook/README.md); every CI run builds it as the `handbook`
+  artifact).
 - **Understand it:** the [plan](docs/PLAN.md) holds the lasting decisions, architecture and
   budgets; [`docs/adr/`](docs/adr/README.md) the architecture decision records;
   [`knowledge/`](knowledge/README.md) the research behind them.

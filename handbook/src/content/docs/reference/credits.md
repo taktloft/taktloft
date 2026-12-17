@@ -13,13 +13,13 @@ file `licenses/NOTICES.md` with the same information as this page.
 
 | Work | By | Licence | What it is in Taktloft |
 |---|---|---|---|
-| *MuseScore General*, version 0.2 | S. Christian Collins, based on FluidR3 by Frank Wen and Michael Cowgill, with instruments by Ethan Winer and Michael Schorsch | MIT | The SoundFont that plays every instrument except guitars, basses and (from the next version) drums. Unchanged. |
+| *MuseScore General*, version 0.2 | S. Christian Collins, based on FluidR3 by Frank Wen and Michael Cowgill, with instruments by Ethan Winer and Michael Schorsch | MIT | The SoundFont that plays every instrument except electric guitars and basses and the drums. Unchanged. |
 | *Taktloft Rock Kit*, made from *MuldjordKit3*, version 3.0 | Lars Muldjord ([muldjord.com](https://www.muldjord.com)); samples provided by [DrumGizmo.org](https://drumgizmo.org) | [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) | The sampled drum kit that comes with the installers. Changed, see below. |
 
 ### The Taktloft Rock Kit: what was changed
 
 *MuldjordKit3* is a recording of a rock and metal drum kit with 16 microphones, made for the
-DrumGizmo drum sampler. For Taktloft, the tool `tools/kitbuild` made a smaller kit from it:
+DrumGizmo drum sampler. Taktloft's kit is a smaller kit made from it:
 
 - the 16 microphone channels were mixed to stereo (the snare's bottom microphone with its
   polarity inverted, the kick triggers left out);

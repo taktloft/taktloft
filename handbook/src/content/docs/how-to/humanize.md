@@ -12,8 +12,7 @@ back when the song *plays*. It changes how the song sounds, not how it is writte
 stay where you put them, and the score never shows it.
 
 Every track has its own **Humanize** amount, from **0 %** (exactly as written) to **100 %** (the
-loosest). A new track starts at **50 %**. Songs from older versions open with every track at
-50 %.
+loosest). A new track starts at **50 %**.
 
 ## Set the amount
 

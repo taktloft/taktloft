@@ -14,10 +14,10 @@ Taktloft saves songs in its own format and opens it again with everything in it.
 | Guitar Pro 7 and 8 | `.gp` | **Opens** |
 | Guitar Pro 6 | `.gpx` | **Opens** |
 | Guitar Pro 5 | `.gp5` | **Opens** |
-| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | Later |
+| Guitar Pro 3 and 4 | `.gp3`, `.gp4` | [On the roadmap](/coming-from-guitar-pro/parity/) |
 
 ## Not read yet
 
-These parts of a file are skipped for now:
+These parts of a file are skipped; reading them is on the roadmap ([Guitar Pro parity](/coming-from-guitar-pro/parity/)):
 
 - Guitar Pro 6 (`.gpx`): drum parts stay empty.

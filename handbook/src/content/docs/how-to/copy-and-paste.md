@@ -5,6 +5,10 @@ title: Copy and paste
 description: Select, copy, cut, paste over, insert or merge, paste special (rhythm, pitches, effects, dynamics, drum pieces, several tracks, other tunings), fill bars, and duplicate bars.
 ---
 
+Select, then <kbd>Ctrl</kbd>+<kbd>C</kbd> to copy, <kbd>Ctrl</kbd>+<kbd>X</kbd> to cut and
+<kbd>Ctrl</kbd>+<kbd>V</kbd> to paste at the cursor. <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>C</kbd>
+copies the bars on all tracks, <kbd>Ctrl</kbd>+<kbd>D</kbd> duplicates them.
+
 ## Select
 
 - <kbd>Shift</kbd>+<kbd>←</kbd> <kbd>→</kbd> extend the selection by a beat,
@@ -61,10 +65,9 @@ make in the score itself, with the keys or the mouse, copies the staves it shows
 of it goes onto the staves you see below the cursor.
 
 Taktloft also puts the notes on the system clipboard as ASCII tab, so you can paste them into
-a text. Pasting back into Taktloft uses the exact copy. If you have copied something else
-since (a text in another program), the clipboard holds that, and
-<kbd>Ctrl</kbd>+<kbd>V</kbd> says there is nothing to paste: Taktloft doesn't read ASCII tab
-yet.
+a text. Pasting back into Taktloft uses the exact copy; if you copied a text in another program
+since, <kbd>Ctrl</kbd>+<kbd>V</kbd> says there is nothing to paste. Reading ASCII tab is on the
+roadmap ([#156](https://github.com/taktloft/taktloft/issues/156)).
 
 ## Paste modes
 
@@ -79,13 +82,7 @@ yet.
   places. If the rhythms can't be written together, the pasted beats go into a free voice and
   Taktloft says so.
 
-Whole bars also carry the [automation](/how-to/automation/#copy-paste-and-arrange) points inside
-them (volume and pan of the copied tracks, and the master volume). Overwrite replaces the points
-in the pasted bars of the lanes the copy has points for, insert adds them (the points after the
-inserted bars move along with their bars), merge keeps the points there and adds the new ones.
-When you paste into other tracks, each lane goes to the track its notes go to. Part of a bar
-carries no automation.
-
+Whole bars carry their [automation](/how-to/automation/#copy-paste-and-arrange) points along.
 A paste is one undo step.
 
 ## Paste special

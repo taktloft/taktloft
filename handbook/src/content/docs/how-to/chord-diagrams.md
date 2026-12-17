@@ -5,6 +5,9 @@ title: Chord diagrams
 description: Write a chord name above a beat, with a small fretboard diagram if you like.
 ---
 
+Press <kbd>C</kbd> on a beat with notes to name its chord and draw its diagram
+([From the notes](#from-the-notes)).
+
 A beat can show a **chord**: its name (for example "Am7") above the staff, and, if you want, a
 small fretboard diagram with the dots, the strings that are not played (x) or open (o), the
 number of the first fret and a bar across the strings of a barre. Chords belong to a track's
@@ -18,7 +21,7 @@ less than a diagram), so the staves below move down a little.
 
 ## Put a chord on a beat
 
-1. Put the cursor on the beat and open the [Edit panel](/getting-started/inspector/#chord-and-lyrics) (<kbd>F2</kbd>).
+1. Put the cursor on the beat and open the [Edit panel](/getting-started/inspector/#the-note-tab) (<kbd>F2</kbd>).
 2. In the Note tab, open the folded **Chord** row: **Chord** lists the chords of the track. Choose one, or *No chord*
    to take it off.
 
@@ -69,11 +72,7 @@ into another song works the same way. Pasting takes the chords back with undo.
 
 ## Guitar Pro files
 
-Chord names and diagrams of Guitar Pro 5 and of Guitar Pro 6, 7 and 8 files are imported. A chord
-that has a name but no diagram in the file shows only its name. Guitar Pro 5 repeats the diagram
-on every beat that shows it; Taktloft keeps one chord per different diagram. The fingering is
-imported and drawn under the diagram; Guitar Pro's switches to hide all diagrams or all fingers
-are not used.
-
-Songs with chords are saved in a newer file level: older versions of Taktloft refuse to open
-them rather than lose the chords.
+Chord names, diagrams and fingering of Guitar Pro 5 to 8 files are imported. A chord with a name
+but no diagram in the file shows only its name. Guitar Pro 5 repeats the diagram on every beat
+that shows it; Taktloft keeps one chord per different diagram. To hide all diagrams, use the
+[stylesheet](/how-to/stylesheet/#notation).

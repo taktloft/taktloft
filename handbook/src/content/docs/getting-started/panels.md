@@ -2,245 +2,136 @@
 # SPDX-FileCopyrightText: 2026 Andreas Strasser
 # SPDX-License-Identifier: CC-BY-4.0
 title: Arrange the panels
-description: Show, hide, move and tear off the panels around the score.
+description: The parts of the window, the track overview, and how to show, hide, move and tear off the panels.
 sidebar:
-  order: 4
+  order: 6
 ---
 
-Taktloft's window has two layouts: the **Desk**, with every panel around the score for writing
-and editing, and **Focus**, with only the score (see [the focus layout](#the-focus-layout)
-below). A third button, **Studio**, is already in the title bar but dimmed: that name is kept
-for recording your own playing onto the tracks, which comes later. In the Desk:
-
-- The **title bar** at the top holds the tabs of your open songs, the song's name (also the
-  [search field](/getting-started/search/), <kbd>Ctrl</kbd>+<kbd>K</kbd>), the
-  **Focus | Desk | Studio** switch, the theme button (sun or moon) and the settings (gear).
-- The **transport** below it: open and save, undo and redo, the round **Play** button, a
-  display with the bar, tempo, time signature and key at the cursor, **Loop**, **Metronome**,
-  **Count-in** and the speed, and on the right the **View** menu, **Page view** and the zoom.
-- The **rail** along the left edge has a button for each panel: it is lit while the panel is
-  shown. Click it to show the panel (or bring its tab to the front), click a lit one to hide
-  it. In a narrow window the rail makes room for the score; the View menu and the keys below
-  still reach every panel.
-- The score is in the middle, with the **panels** around it. By default:
-
-- The **Edit** panel is on the left (<kbd>F6</kbd>, or <kbd>F2</kbd> for its Note tab): what the
-  selected notes have, the bar, the chosen track and the song, in four tabs
-  ([the Edit panel](/getting-started/inspector/)), including the track list. The track names are
-  at the left of the score ([Track names](/getting-started/views/#track-names)).
-- The **Track overview** is along the bottom (<kbd>F9</kbd>), see below, with the
-  [**Mixer**](/getting-started/play/#mix-the-tracks) as its second tab (<kbd>F8</kbd>).
-- The **Drum grid** and the **Automation** panel (<kbd>F4</kbd>) are not shown at first; open
-  them with their keys or the View menu and they are tabbed with the mixer too
-  ([enter drums](/how-to/enter-drums/#the-drum-grid), [automation](/how-to/automation/)).
-
-The score is always in the middle and always in the main window. Everything else you can
-arrange to suit you; Taktloft remembers the arrangement, and [keeps one for each
-song](#your-own-default-and-a-layout-for-each-song).
-
-## The track overview
-
-The **Track overview** lists every track in a row, with a
-grid of the song's bars: a bar is a tile in the track's colour where the track plays, and a
-plain grey tile where it rests. Every bar has the same size, whatever the song's length or the panel's width: a long song scrolls sideways: with the mouse wheel over the bars, while the wheel over the track names scrolls up and down (<kbd>Shift</kbd> inverts it). The sections
-(Intro, Verse, …) are named above it, with the bar numbers. The cursor is an outline around
-one tile: its track's bar. While the song plays an amber line marks the bar that sounds.
-
-Click a bar to put the cursor there, on that track: the score scrolls to that bar and that
-track's staff. Click a track's name to go to that track in the bar the cursor is in, and to open
-the Edit panel's **Track** tab for it. Either click moves the cursor completely: the tab's title
-and all its fields are on that track at once. If the track is hidden in the score, it is shown again. While
-the song plays, a click on a bar goes on playing from there
-([Jump while it plays](/getting-started/play/#jump-while-it-plays)).
-
-To select bars, double-click a bar to select it on its track, drag over bars, across tracks too,
-or click a bar and then <kbd>Shift</kbd>+click another. The selection is the one the score uses
-(it is drawn there as well), so <kbd>L</kbd> loops it, <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it and
-so on. A click without <kbd>Shift</kbd> clears it. Copy and cut take every track you dragged
-over, hidden ones too, and a paste puts them back track for track
-([Copy all tracks](/how-to/copy-and-paste/#copy-all-tracks)).
-
-The eye at the left of each row shows or hides the track in the score, like the track list in
-the Edit panel. At least one track stays visible. Hidden tracks are dimmed in the overview.
-
-Each row also has a small mixer: **M** (mute), **S** (solo), a volume slider (a double-click
-sets it to 0 dB), a pan knob (drag it up or down, or use the arrow keys; a double-click centres
-it) and, while the song plays, a level meter (green, amber at loud levels, red near clipping).
-They are the same settings as in the [mixer](/getting-started/play/#mix-the-tracks).
-
-To set the volume or the pan exactly, right-click the slider or the knob (or focus it and press
-the context-menu key or <kbd>Shift</kbd>+<kbd>F10</kbd>). A small window opens with the current
-value: type a level in dB (`-6.5`, `-inf` for silence; −60 to +6) or a pan position (`30 L`,
-`45 R`, `0` or `centre`), then press <kbd>Enter</kbd> to apply it or <kbd>Esc</kbd> to leave
-it as it was. A text that isn't a value is marked and nothing changes.
-A double-click on the slider or the knob sets it back to 0 dB or to the centre. The mixer's
-fader and pan knob and the Edit panel's Track tab work the same way.
-
-The column left of the grid, with the track names and these controls, is wide enough to read
-a track's name. To give it more room or less, drag its right edge (the pointer turns into a
-double arrow); a double-click on the edge brings back the standard width. With the keyboard,
-<kbd>Tab</kbd> to the edge and press <kbd>←</kbd> or <kbd>→</kbd> (with <kbd>Shift</kbd> in
-smaller steps). Taktloft remembers the width for every song.
-
-Rest the pointer on a bar to see its number (*Bar 12*).
-
-**Add a track:** the **+ Add track** button in the corner above the track names opens the
-[Add track](/how-to/add-a-track/) dialog; the new track goes to the end of the song.
-
-**The menu of a track:** right-click a track's name (or focus it and press the context-menu key
-or <kbd>Shift</kbd>+<kbd>F10</kbd>) to open a menu for that track:
-
-- **Add track below this track** and **Add track above this track** open the Add track dialog;
-  the new track goes where you said.
-- **Move track up** and **Move track down** move the track one place. They are dimmed for the
-  first and the last track.
-- **Change instrument…** opens the dialog that gives the track another instrument and keeps its
-  notes.
-- **Remove track** takes the track out of the song. It is dimmed while only one track is left;
-  undo brings the track back.
-
-<kbd>↑</kbd> and <kbd>↓</kbd> choose an entry, <kbd>Enter</kbd> does it and <kbd>Esc</kbd> closes
-the menu. More in [Add, move and remove tracks](/how-to/add-a-track/#add-above-or-below-move-and-remove).
+The score is in the middle; the panels around it show and hide with a key, and you can put them
+wherever you like. Taktloft remembers the arrangement, [for each
+song](#your-default-and-a-layout-for-each-song).
 
 ## Show and hide
 
-Click a panel's button on the rail, or open the **View** menu in the transport. Each panel has a checkmark; choose it to show or hide
-the panel. Panels also have a key (function keys, so they work on every keyboard layout):
-
 | Panel | Key |
 |---|---|
-| Edit | <kbd>F6</kbd>; <kbd>F2</kbd> shows its Note tab |
-| Mixer | <kbd>F8</kbd> |
-| Track overview | <kbd>F9</kbd> |
-| Automation | <kbd>F4</kbd> |
-| Settings | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
+| Edit ([The Edit panel](/getting-started/inspector/)) | <kbd>F6</kbd>; <kbd>F2</kbd> shows its Note tab |
+| Mixer ([Mix the tracks](/getting-started/mixer/)) | <kbd>F8</kbd> |
+| Track overview ([below](#the-track-overview)) | <kbd>F9</kbd> |
+| Automation ([Automation](/how-to/automation/)) | <kbd>F4</kbd> |
+| Drum grid ([Enter drums](/how-to/enter-drums/#the-drum-grid)) | <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>D</kbd> |
+| Settings ([Settings](/getting-started/settings/)) | <kbd>Ctrl</kbd>+<kbd>,</kbd> |
 
-Press a key to show the panel and move the focus into it. If the panel is shown but the
-focus is elsewhere, the key moves the focus there. Press it once more, while the focus is in
-the panel, to hide it again; the focus returns to the score. In a panel, <kbd>Esc</kbd> also
-returns to the score. <kbd>Ctrl</kbd>+<kbd>F6</kbd> moves the focus on from the score to each
-panel that is shown, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> goes back. You can give the
-panels other keys in the [settings](/getting-started/settings/#keyboard-shortcuts).
+A key shows its panel and moves the focus into it; pressed again in the panel, it hides the
+panel and the focus returns to the score. <kbd>Esc</kbd> in a panel also returns to the score.
+<kbd>Ctrl</kbd>+<kbd>F6</kbd> moves the focus on from panel to panel,
+<kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>F6</kbd> back. The **View** menu in the transport and the
+buttons on the **rail** along the left edge (lit while their panel is shown) do the same.
 
-## Move a panel
+## The window
 
-With the mouse, drag a panel's tab. A coloured area shows where it will go; where nothing is
-shown, the panel can't go and nothing happens when you let go.
-
-- **At the score:** drop it near the left, right, top or bottom edge of the score to dock it on
-  that side. If panels are there already, it joins them as a tab.
-- **As a tab:** drop it on another panel's tab strip, next to its title, or on its middle: the
-  two share the space as tabs (for example the Edit panel and the track overview in one place).
-- **Split a panel:** drop it near an edge of another panel to give each half of the space. The
-  sides of the score hold at most two panels, one **above** the other; the top and bottom hold
-  at most two, **side by side**. A third panel goes in as a tab.
-- **Into a window of its own:** drag the tab out of Taktloft's window and let go there: the panel
-  opens in a separate window at that place, on its own (the panels it was tabbed with stay).
-  Dragging the empty part of a tab strip takes all its tabs along.
-
-The score itself can't be moved, and nothing can be dropped onto its middle.
-
-**Resize:** drag the line between two areas. Where two lines meet (a T or a cross), a small
-square lights up under the pointer and the pointer becomes a four-way arrow: drag it to change
-the sizes in both directions at once. When a panel moves, the others keep their size and the
-score takes the room that is left.
-
-With the keyboard, use the **View** menu. Below the panel list, **Move *panel* to** applies to
-the panel you used last:
-
-- **Left**, **Right**, **Bottom**, **Top** dock it at that edge of the score.
-- **Floating in the window** lifts it above the score as a small window you can drag and resize.
-- **Separate window** opens it in a window of its own (see below).
-- **Window with *panels***, one for each separate window that is open, moves it into that
-  window as a tab.
-
-Right-click a panel's tab, or the empty part of its tab strip, for the same choices, **Use whole
-width** or **Use whole height** (see below) and **Hide**.
-
-## Where the areas meet
-
-The four areas around the score (left, right, top and bottom) fit together the same way
-whichever panels are open and in whatever order you opened or closed them. By default:
-
-- the **bottom** area runs across the whole width of the window,
-- the **left** and **right** areas take the rest of the height, above it,
-- the **top** area counts least: it sits above the score, between the left and the right area.
-
-Each area can take the whole room in its direction instead. Right-click a panel's tab (or the empty part of its tab strip) in that
-area and choose **Use whole height** (left and right areas) or **Use whole width** (top and
-bottom areas): the area then runs past the others to the edge of the window. For example, with
-**Use whole height** on the Edit panel at the left, it reaches down to the bottom of the window
-and the track overview starts beside it. A check mark shows that it is on (the bottom area has
-it by default); choose it again to go back to the default. When two areas ask for the same
-corner of the window, the one you chose last gets it.
-
-With the keyboard, **View** → **Use whole width** / **Use whole height** below **Move *panel* to**
-does the same for the area of the panel you used last. The choice is part of the layout:
-Taktloft remembers it, [keeps one for each song](#your-own-default-and-a-layout-for-each-song) and
-saves it in your default layout.
-
-## Separate windows
-
-A separate window can hold several panels: drag another panel's tab from the main window into
-it and drop it on a panel's title or middle (a tab) or near one of its edges (a split), up to
-two by two panels. To bring a panel back, use **Move *panel* to** (**Left**, **Right**, ...) or close the window. With the
-keyboard, **View** → **Move *panel* to** → **Window with *panels*** does the same.
-
-A panel in a separate window stays part of Taktloft: it works as before, follows the light or
-dark theme and the interface size, and the function keys work in it. Close the window and the
-panel returns to where it came from. If a window can't be opened (a pop-up blocker, say), the
-panel floats in the main window instead and a message says so.
-
-When you start Taktloft again, panels that were in separate windows come back to where they
-were docked before, as if you had closed their windows; open them in their windows again if you
-want them there. Closing the main window closes the panel windows too.
-
-Separate windows work in the browser and in the desktop app on Windows and Linux, dragging
-panels in and out of them included. If the system can't create the window, the panel floats in
-the main window instead, as described above.
+- **The title bar:** the tabs of your open songs, the song's name (also the
+  [search](/getting-started/search/), <kbd>Ctrl</kbd>+<kbd>K</kbd>), the **Focus | Desk |
+  Studio** switch, the theme button and the settings (gear). **Studio**, the layout for
+  recording, is dimmed: recording is on the roadmap
+  ([M13](https://github.com/taktloft/taktloft/milestone/10)).
+- **The transport:** open and save, undo and redo, **Play**, a display with the bar, tempo,
+  time signature and key at the cursor, **Loop**, **Metronome**, **Count-in** and the speed, and
+  on the right the **View** menu, **Page view** and the zoom.
+- **The rail** along the left edge, with a button for each panel. In a narrow window it makes
+  room for the score; the View menu and the keys still reach every panel.
+- **The panels:** by default the Edit panel on the left, the track overview along the bottom
+  with the mixer as its second tab. The drum grid and the automation panel join the mixer's tabs
+  when you open them.
 
 ## The focus layout
 
-For practising and quick edits, switch to **Focus**: the **Focus | Desk | Studio** switch in the title
-bar, **View** → **Focus layout**, or <kbd>F7</kbd>. The score fills the window and the
-transport keeps what practising needs: play, the display, **Loop**, **Metronome**,
-**Count-in**, the speed, undo, the view and the zoom. The
-[track names](/getting-started/views/#track-names) stay beside the score, with each track's
-mute, solo, volume and pan. Two small bars float over the score:
+For practising and quick edits, press <kbd>F7</kbd> (or **Focus** in the title bar): the score
+fills the window. The transport keeps play, the display, **Loop**, **Metronome**, **Count-in**,
+the speed, undo, the view and the zoom, and the [track names](/getting-started/views/#track-names)
+stay beside the score. Two small bars float over it:
 
 - **Tracks**, at the top right: click a track to see only it, or **All tracks**.
-- At the bottom, the common note values (half to sixteenth), dot, triplet, rest and tie, and
-  palm mute, let ring, hammer-on/pull-off, slide, bend and vibrato. They work like the
-  [Edit panel's Note tab](/getting-started/inspector/#the-note-tab), highlight what the note has,
-  and the keys keep working in the score. **More…** opens the whole Note tab over the score;
-  <kbd>Esc</kbd> closes it.
+- At the bottom, the common note values, dot, triplet, rest and tie, and palm mute, let ring,
+  hammer-on/pull-off, slide, bend and vibrato, as on the
+  [Note tab](/getting-started/inspector/#the-note-tab). **More…** opens the whole Note tab over
+  the score; <kbd>Esc</kbd> closes it.
 
-The panels keep their places. Press <kbd>F7</kbd> or choose **Desk** to bring them back.
-Showing a panel (its key, such as <kbd>F8</kbd> for the mixer, or the View menu) goes back to
-the Desk by itself. Taktloft remembers the layout for the next time.
+<kbd>F7</kbd> or **Desk** brings the panels back; so does showing any panel with its key.
 
-## Your own default, and a layout for each song
+## The track overview
 
-A layout is the arrangement of the panels, the [interface size](/getting-started/settings/#interface-size)
-and the zoom of the score. Taktloft keeps these in three places:
+Every track is a row of tiles, one per bar: in the track's colour where it plays, grey where it
+rests. The sections are named above, with the bar numbers; the cursor is an outline around one
+tile, and while the song plays an amber line marks the bar that sounds. Rest the pointer on a
+tile to see its bar number.
 
-- **Taktloft's own default** is what a new profile starts with: the Edit panel on the left, the
-  track overview and the mixer along the bottom, the interface and the score at 100 %.
-- **Your default.** Arrange the panels, set the size and the zoom, then choose **View** →
-  **Save layout as my default**. Every song that has no layout of its own yet (a new song, a
-  file you open for the first time) starts like this. **View** → **Forget my default layout**
-  (shown while you have one) takes it back and returns to Taktloft's own default.
-- **Each song's own layout.** Taktloft remembers the layout a song was in when you left it
-  (switched to another song, closed its tab or closed Taktloft) and brings it back when you
-  switch back to the song or open the same file again. It is kept for you on this computer, by
-  the file's name, and is not part of the song: sharing a file shares no layout. Only songs
-  with a file are remembered across restarts; a new song keeps its layout while its tab is
-  open. Switching between open songs rebuilds the panels only if they are arranged differently,
-  and leaves the focus layout and separate windows alone (the panels of the song come back when
-  the focus layout ends); a song's panel sizes come back when you open it.
+- **Click a bar** to put the cursor there; the score scrolls to it. While the song plays, the
+  music goes on from there.
+- **Click a track's name** to go to that track in the cursor's bar and show its
+  [Track tab](/getting-started/inspector/#the-track-tab).
+- **Select bars:** double-click a bar, drag over bars (across tracks too), or click and
+  <kbd>Shift</kbd>+click. It is the score's selection: <kbd>L</kbd> loops it,
+  <kbd>Ctrl</kbd>+<kbd>C</kbd> copies it, with every track you dragged over, hidden ones too
+  ([Copy all tracks](/how-to/copy-and-paste/#copy-all-tracks)).
+- **The eye** shows or hides the track in the score; at least one stays visible.
+- **The row's mixer:** **M**, **S**, volume, pan and a level meter
+  ([Faders and pan knobs](/getting-started/mixer/#faders-and-pan-knobs)).
+- **Right-click a track's name** (or the context-menu key) for **Add track below** or
+  **above**, **Move track up** or **down**, **Change instrument…** and **Remove track**
+  ([Add, move and remove tracks](/how-to/add-a-track/#add-above-or-below-move-and-remove)).
+- **+ Add track**, above the names, adds a track at the end ([Add a track](/how-to/add-a-track/)).
 
-## Reset
+The bars keep their size; a long song scrolls sideways. To widen the name column, drag its right
+edge (or focus it and press <kbd>←</kbd> <kbd>→</kbd>); a double-click restores the standard
+width.
 
-**View** → **Reset layout** puts the panels, the interface size and the zoom back to your default,
-or to Taktloft's own if you have not saved one. Taktloft also does this by itself once if a new
-version changes the default layout so much that your saved arrangement no longer fits.
+## Move a panel
+
+**Drag a panel's tab.** A coloured area shows where it will go:
+
+- **Near an edge of the score:** docks it on that side, or joins the panels there as a tab.
+- **On another panel's tab strip or middle:** the two share the space as tabs.
+- **Near an edge of another panel:** splits the space. The sides of the score hold at most two
+  panels one above the other, the top and bottom two side by side.
+- **Outside Taktloft's window:** opens the panel in a separate window. Dragging the empty part
+  of a tab strip takes all its tabs along.
+
+The score can't be moved. **Resize** by dragging the line between two areas; where lines meet, a
+small square lets you drag both ways at once.
+
+With the keyboard, use **View** → **Move *panel* to**, which applies to the panel you used last:
+**Left**, **Right**, **Bottom**, **Top**, **Floating in the window**, **Separate window**, or
+**Window with *panels*** for a separate window that is open. Right-clicking a tab offers the same,
+and **Hide**.
+
+### Where the areas meet
+
+By default the bottom area runs across the whole window, the left and right areas take the
+height above it, and the top area sits above the score between them. To let an area reach to the
+edge of the window, right-click a tab in it and choose **Use whole height** (left and right) or
+**Use whole width** (top and bottom); choose it again to go back. When two areas ask for the
+same corner, the one you chose last gets it.
+
+### Separate windows
+
+A separate window can hold up to two by two panels: drag more tabs into it. Panels there work as
+in the main window, with the same theme, size and keys. Close the window, or use **Move *panel*
+to**, and its panels go back. When Taktloft starts again, they are back in their docked places.
+If the system can't open a window, the panel floats in the main window and a message says so.
+
+## Your default, and a layout for each song
+
+A layout is the arrangement of the panels, the
+[interface size](/getting-started/settings/#interface-size) and the zoom of the score.
+
+- **Each song keeps its layout.** Leave a song (switch away, close it, or close Taktloft) and
+  its layout comes back when you return to it or open the file again. It is kept on this
+  computer by the file's name, not in the song, so sharing a file shares no layout.
+- **Your default:** arrange the panels, then **View** → **Save layout as my default**. Songs
+  without a layout of their own (a new song, a file opened for the first time) start with it.
+  **View** → **Forget my default layout** takes it back.
+- **Reset:** **View** → **Reset layout** returns to your default, or to Taktloft's own (the
+  Edit panel on the left, the track overview and the mixer at the bottom, everything at 100 %).
+  If an update changes the default layout so much that your saved one no longer fits, Taktloft
+  resets it once by itself.

@@ -9,4 +9,4 @@ area: sound
 **Help links in the app:** the list of instruments says **How to install free instruments**
 when Taktloft finds no plugin, and the link opens that handbook page in your web browser: the
 page of the version of Taktloft you run, or of the next version in a development build
-([Where to find help](/getting-started/install/#where-to-find-help)).
+([Where to find help](/#this-handbook)).
