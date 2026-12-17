@@ -46,7 +46,8 @@ Targets (each builds what it needs first):
               Needs the reuse tool: pipx install reuse (or pip install --user reuse)
   uitest      every browser test in ui\scripts against tools\devserver, but those in
               ui\scripts\quarantine.txt (ui\scripts\uitests.mjs; needs Chrome or
-              Edge; UITEST_JOBS=2 runs two at a time)                       needs: ui
+              Edge; UITEST_JOBS=2 runs two at a time, UITEST_RETRIES=1
+              runs a failed test once more)                                needs: ui
 
 Groups:
   all         ui handbook desktop
@@ -319,7 +320,8 @@ function Invoke-Target([string]$t) {
             $env:CHROMIUM = Find-Chromium
             Invoke-Native 'cargo' @('build', '-p', 'devserver', '-p', 'testplugin')
             $jobs = if ($env:UITEST_JOBS) { $env:UITEST_JOBS } else { '1' }
-            Invoke-NativeIn 'ui' 'node' @('scripts/uitests.mjs', '--base', $base, '--jobs', $jobs)
+            $retries = if ($env:UITEST_RETRIES) { $env:UITEST_RETRIES } else { '0' }
+            Invoke-NativeIn 'ui' 'node' @('scripts/uitests.mjs', '--base', $base, '--jobs', $jobs, '--retries', $retries)
         }
     }
 }

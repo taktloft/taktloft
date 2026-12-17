@@ -98,14 +98,20 @@ const NOT_TESTS = {
 
 const QUARANTINE_FILE = "ui/scripts/quarantine.txt";
 
-/** The quarantine: script → "#issue reason". Lines: `script.mjs #123 reason`; # starts a comment. */
+// The platform of this machine, as quarantine lines name it.
+const PLATFORM = { win32: "windows", darwin: "macos" }[process.platform] ?? process.platform;
+
+/** The quarantine lines: `script.mjs #123 reason`, or `script.mjs #123 [windows] reason` for a
+ * test that fails on one platform only; # starts a comment. Returns { key, name, issue, platform, why }. */
 function parseQuarantine(text) {
-  const list = new Map();
+  const list = [];
   for (const raw of text.split("\n")) {
     const line = raw.trim();
     if (line === "" || line.startsWith("#")) continue;
-    const [name, ...rest] = line.split(/\s+/);
-    list.set(name, rest.join(" "));
+    const [name, issue = "", ...rest] = line.split(/\s+/);
+    const platform = /^\[(\w+)\]$/.exec(rest[0] ?? "")?.[1] ?? null;
+    const why = (platform ? rest.slice(1) : rest).join(" ");
+    list.push({ key: `${name} ${platform ?? "all"}`, name, issue, platform, why });
   }
   return list;
 }
@@ -122,9 +128,14 @@ function checkLists(quarantine, base) {
   for (const f of [...Object.keys(TESTS), ...Object.keys(NOT_TESTS)]) {
     if (!scripts.includes(f)) problems.push(`${f} is listed in uitests.mjs but isn't in ui/scripts/`);
   }
-  for (const [f, why] of quarantine) {
-    if (!(f in TESTS)) problems.push(`${QUARANTINE_FILE}: ${f} is not a test`);
-    if (!/^#\d+\s+\S/.test(why)) problems.push(`${QUARANTINE_FILE}: ${f} needs an issue and a reason (\`${f} #123 why\`)`);
+  for (const q of quarantine) {
+    if (!(q.name in TESTS)) problems.push(`${QUARANTINE_FILE}: ${q.name} is not a test`);
+    if (!/^#\d+$/.test(q.issue) || q.why === "") {
+      problems.push(`${QUARANTINE_FILE}: ${q.name} needs an issue and a reason (\`${q.name} #123 why\`)`);
+    }
+    if (q.platform && !["linux", "windows", "macos"].includes(q.platform)) {
+      problems.push(`${QUARANTINE_FILE}: ${q.name}: [${q.platform}] is not a platform (linux, windows, macos)`);
+    }
   }
   if (base) {
     let old = "";
@@ -134,10 +145,10 @@ function checkLists(quarantine, base) {
       old = null; // no list there yet: nothing to compare with
     }
     if (old !== null) {
-      const before = parseQuarantine(old);
-      for (const f of quarantine.keys()) {
-        if (!before.has(f)) {
-          problems.push(`${QUARANTINE_FILE}: ${f} is new since ${base}; the quarantine may only shrink (fix the test, or ask the owner)`);
+      const before = new Set(parseQuarantine(old).map((q) => q.key));
+      for (const q of quarantine) {
+        if (!before.has(q.key)) {
+          problems.push(`${QUARANTINE_FILE}: ${q.name}${q.platform ? ` [${q.platform}]` : ""} is new since ${base}; the quarantine may only shrink (fix the test, or ask the owner)`);
         }
       }
     }
@@ -238,11 +249,13 @@ const value = (f) => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : undefined);
 const names = argv.filter((a, i) => !a.startsWith("--") && !["--shard", "--jobs", "--base", "--timeout", "--retries"].includes(argv[i - 1]));
 
 const quarantine = parseQuarantine(existsSync(join(root, QUARANTINE_FILE)) ? readFileSync(join(root, QUARANTINE_FILE), "utf8") : "");
+// The tests quarantined here: everywhere, or on this platform.
+const quarantinedHere = new Set(quarantine.filter((q) => q.platform === null || q.platform === PLATFORM).map((q) => q.name));
 const problems = checkLists(quarantine, value("--base"));
 for (const p of problems) console.log(`uitests: ${p}`);
 if (problems.length > 0) process.exit(1);
 if (flag("--check")) {
-  console.log(`uitests: ${Object.keys(TESTS).length} tests (${quarantine.size} quarantined), ${Object.keys(NOT_TESTS).length} other scripts: the lists are complete`);
+  console.log(`uitests: ${Object.keys(TESTS).length} tests (${quarantinedHere.size} quarantined on ${PLATFORM}), ${Object.keys(NOT_TESTS).length} other scripts: the lists are complete`);
   process.exit(0);
 }
 
@@ -255,9 +268,9 @@ if (names.length > 0) {
     process.exit(2);
   }
 } else if (flag("--quarantined")) {
-  tests = [...quarantine.keys()];
+  tests = [...quarantinedHere];
 } else {
-  tests = Object.keys(TESTS).filter((t) => !quarantine.has(t));
+  tests = Object.keys(TESTS).filter((t) => !quarantinedHere.has(t));
 }
 const shardArg = value("--shard");
 if (shardArg) {
@@ -278,8 +291,8 @@ if (!existsSync(devserverPath())) {
 }
 
 console.log(`uitests: ${tests.length} tests${shardArg ? ` (shard ${shardArg})` : ""}: ${tests.join(" ")}`);
-if (quarantine.size > 0 && !flag("--quarantined") && names.length === 0) {
-  console.log(`uitests: quarantined (${QUARANTINE_FILE}): ${[...quarantine.keys()].join(" ")}`);
+if (quarantinedHere.size > 0 && !flag("--quarantined") && names.length === 0) {
+  console.log(`uitests: quarantined on ${PLATFORM} (${QUARANTINE_FILE}): ${[...quarantinedHere].join(" ")}`);
 }
 const firstPort = Number(process.env.PORT ?? 8340);
 const queue = [...tests];

@@ -45,7 +45,8 @@ Targets (each builds what it needs first):
               Needs the reuse tool: pipx install reuse (or pip install --user reuse)
   uitest      every browser test in ui/scripts against tools/devserver, but those in
               ui/scripts/quarantine.txt (ui/scripts/uitests.mjs; needs Chromium
-              or Chrome; UITEST_JOBS=2 runs two at a time)                  needs: ui
+              or Chrome; UITEST_JOBS=2 runs two at a time, UITEST_RETRIES=1
+              runs a failed test once more)                                needs: ui
 
 Groups:
   all         ui handbook desktop
@@ -264,7 +265,8 @@ run_target() {
         local chromium
         chromium="$(find_chromium)"
         cargo build -p devserver -p testplugin
-        (cd ui && CHROMIUM="$chromium" node scripts/uitests.mjs --base "$base" --jobs "${UITEST_JOBS:-1}")
+        (cd ui && CHROMIUM="$chromium" node scripts/uitests.mjs --base "$base" \
+            --jobs "${UITEST_JOBS:-1}" --retries "${UITEST_RETRIES:-0}")
         ;;
     all | check | ci) ;;
     *)

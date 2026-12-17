@@ -307,8 +307,12 @@ jobs:
       - name: UI, then the tests
         if: github.event_name == 'pull_request'
         run: ./build.ps1 --ci test
+      # The browser tests that fail only on Windows are quarantined for it (#652); a failed
+      # test runs once more, as in the uitest jobs.
       - name: UI, then clippy, the tests and the browser tests
         if: github.event_name != 'pull_request'
+        env:
+          UITEST_RETRIES: "1"
         run: ./build.ps1 --ci clippy test uitest
       # Only for a manual run: the programs of the Windows test session
       # (docs/windows-test-session.md): the desktop app (needs the WebView2 runtime, part of
