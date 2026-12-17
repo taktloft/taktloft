@@ -180,8 +180,9 @@ jobs:
   # Node, Chrome (on the runner image), the sounds and a PulseAudio null sink for playback.
   # The devserver is a release build: the engine's own crates unoptimized couldn't keep up
   # with playback on a runner, and the playback tests failed there (they pass locally). A test
-  # that fails runs once more; if it passes then, it is reported as flaky (a warning on the
-  # run) instead of failing the pull request.
+  # that fails runs up to twice more; if it passes then, it is reported as flaky (a warning on
+  # the run, #651) instead of failing the pull request. Twice: a loaded runner failed a timing
+  # check two times in a row.
   uitest-build:
     needs: changes
     if: ${{ !cancelled() && needs.changes.outputs.changed != 'false' }}
@@ -274,7 +275,7 @@ jobs:
           TESTPLUGIN: ${{ github.workspace }}/target/release/libtestplugin.so
         run: |
           CHROMIUM="$(command -v google-chrome || command -v chromium)" \
-            node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 1
+            node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 2
 
   # The tests on Windows, where the code differs most: the audio drivers, the C++ build of
   # crates/amp, paths. What doesn't depend on the system (formatting, file sizes, the handbook,
