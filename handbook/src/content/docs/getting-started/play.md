@@ -33,6 +33,16 @@ The display next to the Play button shows which bar is playing (and the beats of
 count-in); when the song stops it shows the cursor's bar again, with the tempo, time signature
 and key there.
 
+### How long the song is, and where you are
+
+The **Time** cell of the display reads like `0:28 / 1:09`: the time at the playhead while the
+song plays, or at the cursor's beat while it is stopped, and how long the whole song plays. It
+is the time the song takes when played as written: repeats and jumps are played out and tempo
+changes count, so editing the tempo or adding a repeat changes the length. The count-in isn't
+part of it, and neither is the **speed**: at half speed the music takes twice as long, but the
+cell still shows the song's own time. A song of an hour or more reads `1:02:03`. Hover the cell
+for a short explanation.
+
 ### Jump while it plays
 
 While the song plays, click a note or a beat in the score, or a bar in the

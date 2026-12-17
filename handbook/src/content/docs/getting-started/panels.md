@@ -16,8 +16,11 @@ for recording your own playing onto the tracks, which comes later. In the Desk:
   [search field](/getting-started/search/), <kbd>Ctrl</kbd>+<kbd>K</kbd>), the
   **Focus | Desk | Studio** switch, the theme button (sun or moon) and the settings (gear).
 - The **transport** below it: open and save, undo and redo, the round **Play** button, a
-  display with the bar, tempo, time signature and key at the cursor, **Loop**, **Metronome**,
-  **Count-in** and the speed, and on the right the **View** menu, **Page view** and the zoom.
+  display with the bar, the time in the song and its length, and the tempo, time signature and
+  key at the cursor, **Loop**, **Metronome**,
+  **Count-in** and the speed, and on the right the **View** menu, **Page view** and the zoom. In a
+  window narrower than 1400 pixels the **View** and **Page view** buttons show only their icons
+  (their names appear when you hover them), to keep the transport on one row.
 - The **rail** along the left edge has a button for each panel: it is lit while the panel is
   shown. Click it to show the panel (or bring its tab to the front), click a lit one to hide
   it. In a narrow window the rail makes room for the score; the View menu and the keys below

@@ -296,6 +296,7 @@ run_target() {
         browser_test blankscore.mjs 8330
         browser_test help.mjs 8331 --demo
         browser_test updates.mjs 8332 --demo --fake-updates
+        browser_test songtime.mjs 8333 --demo
         ;;
     all | check | ci) ;;
     *)

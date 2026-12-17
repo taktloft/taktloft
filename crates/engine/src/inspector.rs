@@ -15,7 +15,7 @@ use model::{Beat, DirectionJump, DirectionTarget, Note, TripletFeel};
 
 use crate::api::{
     BeatsJson, FEEL_NAMES, Inspection, InspectorSet, JUMP_NAMES, LyricText, SongJson, TARGET_NAMES,
-    Target, duration_json, parse,
+    Target, TimingJson, duration_json, parse,
 };
 use crate::edit::{self, CursorRef, Problem};
 use crate::protocol::Extras;
@@ -160,8 +160,27 @@ impl Engine {
             beats,
             notes: (!notes.is_empty()).then(|| notes_json(&notes)),
             entry: duration_json(entry),
+            timing: self.timing_json(&cursor),
         };
         Ok(to_json(&inspection))
+    }
+
+    /// How long the song plays and when the cursor's beat starts, in seconds.
+    fn timing_json(&self, cursor: &CursorRef) -> TimingJson {
+        let score = self.document.score();
+        let times = playback::BarTimes::of(score);
+        let cursor_seconds = edit::master_index(score, cursor.bar).and_then(|bar| {
+            let start = cursor
+                .beat
+                .and_then(|beat| self.beat_span_exact(bar, beat))
+                .map_or(timing::Rational::ZERO, |(start, _)| start);
+            times.first_seconds_at(bar, start)
+        });
+        let ms = |seconds: f64| (seconds * 1e3).round() / 1e3;
+        TimingJson {
+            song_seconds: ms(times.seconds()),
+            cursor_seconds: cursor_seconds.map(ms),
+        }
     }
 
     /// Applies the changes of a request (`{"target": …, "set": {…}}`) as one undo step and

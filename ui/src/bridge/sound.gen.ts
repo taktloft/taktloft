@@ -26,7 +26,11 @@ export type MeterFrame = {
  * Where playback is; `x` is in staff spaces from the system start (null where the bar has
  * none). While playing or counting in, `meters` (if the player reports any) adds the levels.
  */
-export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", beat: number, beats: number, meters?: MeterFrame, } | { "state": "playing", bar: number, offset: number, x: number | null, meters?: MeterFrame, };
+export type PlaybackStatus = { "state": "stopped" } | { "state": "countIn", beat: number, beats: number, meters?: MeterFrame, } | { "state": "playing", bar: number, offset: number, 
+/**
+ * Seconds from the start of the song (its own time, whatever the speed).
+ */
+seconds: number, x: number | null, meters?: MeterFrame, };
 
 /** How the audio export goes. */
 export type AudioExportStatus = { "state": "idle" } | { "state": "running", progress: number, } | { "state": "done", files: Array<string>, } | { "state": "failed", error: string, } | { "state": "cancelled" };
