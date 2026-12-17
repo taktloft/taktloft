@@ -7,6 +7,25 @@ Songs in `bench/corpus/` are private and git-ignored: never commit, quote or upl
 That includes their file names, track names and section names; `gpstat` hides track names
 unless given `--names`.
 
+If this file (or any other Markdown file) describes the code differently from how the code is,
+the code is right: follow the code, and correct the file in the same pull request (#634). The
+rules for how to work stay rules.
+
+## Before you start: say it back, and mock up UI changes (owner, 2026-12-17)
+
+- **Say the request back first.** Before acting on a request, describe it back to the owner in
+  your own words, then list your **top three assumptions** (the ones that would change the
+  result most if wrong). Put both into the issue the work starts from, so the pull request can
+  be checked against them. If an assumption is doubtful, ask before building (#626).
+- **A UI change starts with at least three mock-ups**, genuinely different, and at least one
+  of them thinks outside the box: rethink the task for the best experience (fewer steps,
+  direct manipulation, no dialog at all) instead of rearranging the obvious layout. Put them
+  into the issue (images under `docs/design/issues/<n>/`), say which you recommend and why, and
+  build only once the owner's choice is in the issue. Every mock-up, and the built UI, must
+  work in edge cases: the smallest and largest interface size, browser zoom and small windows
+  (nothing cut off without a way to reach it, no overlap, controls still clickable); show
+  those cases in the mock-ups and check them in the browser tests (#627, #629).
+
 ## GitHub issues are the ground truth (owner, 2026-11-28)
 
 **Planning and project documentation live in GitHub issues and milestones**: what is to be
