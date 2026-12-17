@@ -21,6 +21,7 @@ Each guide here explains one task from start to finish.
 - [Different meters per track (polymeter)](/how-to/polymeter/)
 - [Repeats, endings and jumps](/how-to/repeats-and-jumps/)
 - [Add a track](/how-to/add-a-track/)
+- [Change the strings and the tuning](/how-to/change-the-tuning/)
 - [Choose a sound for a track](/how-to/choose-a-sound/)
 - [Humanize a track](/how-to/humanize/)
 - [Save and restore](/how-to/save-and-restore/)

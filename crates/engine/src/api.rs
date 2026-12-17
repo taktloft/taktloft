@@ -410,6 +410,7 @@ pub struct DrumLaneJson {
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]
+#[ts(optional_fields = nullable)]
 pub struct TuningChange {
     pub staff: IdText,
     /// MIDI pitch of each open string, lowest first.
@@ -417,6 +418,12 @@ pub struct TuningChange {
     /// "frets": the notes keep their frets; "pitches": they are fingered again.
     #[ts(type = r#""frets" | "pitches""#)]
     pub keep: String,
+    /// Where the old strings sit among the new ones: old string `i` becomes string
+    /// `i + shift`. 1 is a string added below, -1 the lowest string removed; 0 a string added
+    /// or removed above, or none. Every note stays on its own string, notes on a string that
+    /// is gone are deleted, and the staff's chord diagrams follow (#655). Absent: the notes
+    /// keep their string numbers (and with "pitches" are fingered again, dropping none).
+    pub shift: Option<i8>,
 }
 
 #[derive(Clone, Debug, Deserialize, TS)]
