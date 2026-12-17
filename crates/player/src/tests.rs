@@ -61,8 +61,7 @@ fn soundfont() -> Settings {
     }
 }
 
-/// Every track that can on the guitar engine (Taktloft DI). The guitar fixtures are mostly
-/// Guitar Pro's default steel-string guitars, which default to the SoundFont (#512).
+/// Every track that can on the guitar engine (Taktloft DI).
 fn di() -> Settings {
     Settings {
         sounds: vec![SoundChoice::Guitar; 64],

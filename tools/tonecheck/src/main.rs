@@ -12,10 +12,12 @@
 //! tonecheck ampcheck [--out DIR]                             # levels, aliasing, CPU of the built-in amp
 //! tonecheck bench [--amp M.nam]…                             # CPU of engine, NAM, cabinet
 //! tonecheck tuning                                           # pitch accuracy of the model
+//! tonecheck acoustic [--out DIR]                             # demo of the acoustic guitars (#344)
 //! tonecheck abtest --out DIR --name lead --source ours=a.wav --source gp8=b.wav …
 //! ```
 
 mod abtest;
+mod acoustic;
 mod ampcheck;
 mod tab;
 mod wav;
@@ -34,8 +36,8 @@ use player::guitar_score::compile_once as compile;
 #[global_allocator]
 static ALLOCATOR: audio::CountingAllocator = audio::CountingAllocator;
 
-const RATE: u32 = 48000;
-const BLOCK: usize = 128;
+pub(crate) const RATE: u32 = 48000;
+pub(crate) const BLOCK: usize = 128;
 
 #[derive(Parser)]
 #[command(about = "Guitar sound checks (spike S4): renders, amp models, CPU, listening test")]
@@ -92,6 +94,12 @@ enum Command {
     },
     /// Measure how well the string model plays in tune
     Tuning,
+    /// Render a demo of the acoustic guitars, steel-string and nylon (#344)
+    Acoustic {
+        /// Folder for the WAV files
+        #[arg(long, default_value = "acoustic")]
+        out: PathBuf,
+    },
     /// Check the built-in amp's presets: loudness, DC, aliasing, spectra, CPU, denormals
     Ampcheck {
         /// Also write each preset's étude render here (WAV)
@@ -313,6 +321,7 @@ fn main() -> Result<()> {
         Command::Amp { input, wav, chain } => amp_file(&input, &wav, &chain),
         Command::Bench { amp } => bench(&amp),
         Command::Tuning => tuning(),
+        Command::Acoustic { out } => acoustic::run(&out),
         Command::Ampcheck { out, quick } => ampcheck::run(out.as_deref(), quick),
         Command::Shape { out, string } => shape(&out, string),
         Command::Abtest {

@@ -60,6 +60,13 @@ Remaining tuning: #213. Fallback: a sampled DI through our sampler and the same 
 Amp") in the track's rack like any plugin, on by default with the preset from the file, with
 Gain, Volume and a 3-band EQ stored as structured values (#382).
 The learned DI model is paused (#294).
+**Acoustic guitars** (#344): steel-string and nylon tracks play the same strings, read at the
+bridge (the force on it) instead of through a pickup, into a **filter-bank body**: resonant
+peaks at measured mode frequencies (A0 ≈ 100 Hz, T(1,1) ≈ 190–230 Hz, plate modes to ~800 Hz)
+and broad treble bands. No amp. Chosen over a convolved body response (needs licensed recordings)
+and commuted synthesis (folds the body into a sampled excitation, which the parametric pick
+doesn't have). They are the default for GM 24/25 and the "Steel"/"Nylon" sound banks; the
+acoustic bass stays on the SoundFont (#512). Facts: [`acoustic-guitar-body`](../../knowledge/acoustic-guitar-body.md).
 
 **Drums:** our own SFZ-subset player (`crates/sampler`: velocity layers, round robins, hi-hat
 chokes) with the Taktloft Rock Kit ([ADR 0006](../adr/0006-virtual-instruments.md)); any CLAP or

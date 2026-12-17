@@ -19,7 +19,8 @@
 //! (this gives the comb-shaped spectrum of a plucked string), rounded by the width of the
 //! pick's contact, which varies a little from stroke to stroke, plus a little noise. The
 //! output is taken like a magnetic pickup sees it: the loop signal minus a copy delayed by
-//! the pickup's distance from the bridge.
+//! the pickup's distance from the bridge; on an acoustic guitar it is the loop signal itself,
+//! the string's slope at the bridge, i.e. the force that drives the body.
 //!
 //! Two of the player's hands act on the loop: a palm near the bridge (palm mute) is a
 //! lowpass shelf that stops the upper partials and leaves the body; a finger touching a node
@@ -57,6 +58,12 @@ pub struct StringSpec {
     pub pluck_position: f64,
     /// The two coils of the pickup (equal for a single coil), in metres from the bridge.
     pub pickup_positions: [f64; 2],
+    /// An acoustic guitar's string has no pickup: the output is the force it pulls the
+    /// bridge with (its slope there), which drives the body (#344, [`crate::body`]).
+    pub bridge_output: bool,
+    /// Fingers play with the nails as well as the flesh (classical guitar): a narrower,
+    /// brighter contact with a little click.
+    pub nails: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -397,7 +404,11 @@ impl StringVoice {
             self.line.push(y);
             let pickup = 0.5
                 * (self.line.read_linear(self.pickup[0]) + self.line.read_linear(self.pickup[1]));
-            let v = y - pickup;
+            let v = if self.spec.bridge_output {
+                y
+            } else {
+                y - pickup
+            };
             peak = peak.max(v.abs());
             *sample += v;
         }
@@ -589,6 +600,13 @@ impl StringVoice {
                 contact((0.06 - 0.035 * velocity) * width_factor),
                 0.06 * scrape_factor,
                 level_factor,
+            ),
+            // A nail is narrow and hard, and clicks a little as the string leaves it; the
+            // flesh before it rounds the stroke less than a bare fingertip does.
+            Attack::Finger if self.spec.nails => (
+                contact((0.045 - 0.015 * velocity) * width_factor),
+                0.03,
+                1.3 * level_factor,
             ),
             // A fingertip is wide and soft: the string rolls off it slowly.
             Attack::Finger => (

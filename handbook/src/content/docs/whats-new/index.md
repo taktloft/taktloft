@@ -8,6 +8,11 @@ description: Changes in each version of Taktloft.
 
 ## Not released yet
 
+- **Acoustic guitars on Taktloft DI.** Steel-string and nylon-string guitars play Taktloft's own
+  guitar with a simulated body instead of a pickup, and no amp: bronze strings on a bright, full
+  body, or nylon strings played with fingers and nails on a softer one. They are the default for
+  these guitars instead of the SoundFont ([Choose a sound](/how-to/choose-a-sound/#the-sounds)).
+
 - **Vote for the Guitar Pro features you need.** A new handbook page lists what Guitar Pro has and
   Taktloft doesn't yet, as roadmap issues you can vote and comment on
   ([Guitar Pro parity](/coming-from-guitar-pro/parity/)). The handbook is reorganised: answers

@@ -13,7 +13,7 @@ The choice is heard at once and saved with the song; <kbd>Ctrl</kbd>+<kbd>Z</kbd
 
 | Option | For | Default of |
 |---|---|---|
-| **Taktloft DI** | Guitars and basses | Electric guitars and basses |
+| **Taktloft DI** | Guitars and basses | Guitars and electric basses |
 | **Taktloft Rock Kit** | Drum tracks | Drum tracks |
 | **SoundFont** | Every track | Everything else |
 | **Instrument plugin…** | Every track | – |
@@ -23,8 +23,11 @@ The choice is heard at once and saved with the song; <kbd>Ctrl</kbd>+<kbd>Z</kbd
   [**Taktloft Amp**](/getting-started/mixer/#the-amp). Every track is its own guitar and its own
   player, tuned and timed a little differently, so two tracks playing the same part sound like a
   part recorded twice, not like one guitar copied. The track's
-  [Humanize](/how-to/humanize/) amount scales how much the player varies. Acoustic and
-  nylon-string guitars and the acoustic bass start on the SoundFont but can play the DI.
+  [Humanize](/how-to/humanize/) amount scales how much the player varies. Steel-string and
+  nylon-string guitars have no pickup and no amp: their strings drive a simulated wooden body,
+  the steel-string guitar's bright and full, the nylon-string guitar's softer and darker,
+  played with fingers and nails. The acoustic bass starts on the SoundFont but can play the
+  DI.
 - **Taktloft Rock Kit** is a sampled acoustic rock kit with several strengths and alternating
   hits per drum ([The drum kit](/reference/drum-kit/)). If the kit lacks some of the track's
   drums, the section says how many it has; the others are silent. Percussion tracks (congas,

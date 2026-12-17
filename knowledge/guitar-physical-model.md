@@ -1,12 +1,12 @@
 ---
-updated: 2026-12-13
+updated: 2026-12-17
 area: sounds, audio
 ---
 
 # Guitar physical model: parameters and measurements
 
 **Summary:** What the built-in string model (spike S4, `crates/guitar`) assumes about real
-guitars and basses, and what we measured about it. The physical values (decay times,
+guitars and basses (acoustic guitars' bodies: [acoustic-guitar-body](acoustic-guitar-body.md)), and what we measured about it. The physical values (decay times,
 inharmonicity, pick and pickup positions, pickup resonance, DI level) are informed guesses
 from textbook physics, not measured on instruments; the blind listening test (ADR 0005) is
 where they get checked. Measured: tuning within 0.02 cents (the reference instrument; since
@@ -16,7 +16,7 @@ sounding string, 135 KB as WebAssembly.
 **Used by:** [ADR 0005](../docs/adr/0005-guitar-sound.md), `docs/PLAN.md` §12.3,
 `crates/guitar/src/lib.rs` (`Setup::strings`), `crates/guitar/src/string.rs`, `crates/guitar/src/hand.rs`
 
-**Related:** [nam-inference](nam-inference.md) (the amp after the DI), [string-synthesis-research](string-synthesis-research.md) (literature and measured data behind the values),
+**Related:** [nam-inference](nam-inference.md) (the amp after the DI), [acoustic-guitar-body](acoustic-guitar-body.md) (steel-string and nylon guitars), [string-synthesis-research](string-synthesis-research.md) (literature and measured data behind the values),
 [gp-file-format](gp-file-format.md) (how techniques are encoded in the scores we play),
 [gp-rse-sound](gp-rse-sound.md) (the pickup settings and sound banks of GP files),
 [neural-guitar-synthesis](neural-guitar-synthesis.md) (the learned alternative; this engine can render synthetic training pairs)
@@ -97,6 +97,11 @@ as a calibration, not a measurement of a real instrument. The rest is reasoning
   as the bridge pickup and from the fit above. **unverified**
 - Open: the clean excerpt stays 10–17 dB above GP8 at 1–1.6 kHz with every pickup tried;
   a longer treble decay (× 1.6) overshoots the lead's attack by 6–9 dB.
+
+### Acoustic guitars
+
+Steel-string and nylon guitars (#344): the body, the string values and their sources are in
+[acoustic-guitar-body](acoustic-guitar-body.md).
 
 ### Humanizing (since 2026-11-15; all values judgement, **unverified**)
 
@@ -252,7 +257,7 @@ From outside (searched 2026-12-13):
 - Which of the guesses above matter to the ear? (retest after the two fixes, then tuning by
   ear: plan in ADR 0005)
 - Sampled pick excitation (plan §12.3): needs recordings of pick attacks.
-- Not modelled: second polarization (beating), neck and body resonance, fret buzz, finger and
+- Not modelled: second polarization (beating), neck resonance and an electric's body, fret buzz, finger and
   pick noise on slides, sympathetic strings, whammy bar, pickup nonlinearity, hum and noise.
 
 ## Changelog
@@ -268,3 +273,4 @@ From outside (searched 2026-12-13):
 - 2026-12-13: doubled parts (#569): coherence of two tracks measured, per-track instrument variation and fretting pressure, timing research for #570
 - 2026-12-13: humanizing looser by default and scaled by the song's humanize amount (#586): timing ×2.9, a constant offset per track; humanizing table updated
 - 2026-12-14: humanize amount per track, default 50 %, for every instrument (#606): the guitar rows above are unchanged at 100 %; other instruments humanize timing, strength, strum or roll and length with the same drift and scatter sizes
+- 2026-12-17: acoustic guitars (#344) moved to their own note, [acoustic-guitar-body](acoustic-guitar-body.md); "Not modelled" corrected (acoustic bodies are)

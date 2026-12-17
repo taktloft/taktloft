@@ -215,9 +215,9 @@ export type InstrumentEntry = {
   /** The General MIDI program, 0 to 127 (0 for the drum kit). */
   program: number;
   /**
-   * Whether a new track of it plays the Taktloft DI (electric guitars and basses): its sound
-   * choice is then "guitar" first. Acoustic guitars and the acoustic bass can play the DI
-   * but start on the SoundFont (#512).
+   * Whether a new track of it plays the Taktloft DI (guitars and electric basses): its sound
+   * choice is then "guitar" first. Acoustic guitars play it through their body (#344); the
+   * acoustic bass can play the DI but starts on the SoundFont (#512).
    */
   di: boolean;
   /**
