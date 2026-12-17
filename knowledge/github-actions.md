@@ -211,8 +211,13 @@ to `main`). We use `actions/upload-artifact` v7.
   Settings → Actions → Policies (an event policy, targeted at a workflow file); the session's
   token cannot read or change it. **reported**: [GitHub changelog, 2026-11-02](https://github.blog/changelog/2026-11-02-pull_request_target-blocked-by-default-december-2),
   read 2026-12-17; that the policy is the cause here is the best-supported explanation, the
-  run's annotation is not readable through the API (**unverified**). The guard runs on
-  `pull_request` now, its script from the base branch.
+  run's annotation is not readable through the API (**unverified**). The guard keeps
+  `pull_request_target`; the owner allows it for `merge-guard.yml` with an Actions policy.
+- A second check with the same name does not override a failing required one: on PR #658 a
+  workflow added by the pull request reported a passing `guard` 90 s after the real `guard`
+  failed; with every other check green the pull request stayed `blocked` (2026-12-17).
+  **verified** (once, by `mergeable_state` of the REST API). So a guard on `pull_request_target`
+  can't be faked by a pull request; one on `pull_request` can, by editing its workflow file.
 - Why GitHub blocks it: the event runs with "elevated trust" (the base repository's token and
   its secrets), while `pull_request` runs with a read-only token and no secrets. The named
   attack is the "pwn request": a `pull_request_target` workflow checks out the pull request's
@@ -272,5 +277,5 @@ to `main`). We use `actions/upload-artifact` v7.
   devserver, shard times, the null sink, download-artifact v5, the Windows results;
   pull_request_target for the merge guard (#632). Reviewed the whole note: the download-artifact
   dead end corrected (v5 is in use), the summary says how pull requests run the browser tests.
-- 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); the
-  merge guard moved to `pull_request`.
+- 2026-12-17: `pull_request_target` is blocked by default in public repositories (#657); why;
+  a duplicate `guard` check doesn't satisfy the ruleset.
