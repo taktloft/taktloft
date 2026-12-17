@@ -13,7 +13,7 @@ cannot edit, mutation testing instead of coverage, an independent verifier with 
 changes routed by risk, and prose rules backed by checks. **Freshness rule (owner, 2026-12-17):** in this
 field, sources older than three months count as background only; the date of each source is given.
 
-**Related:** [github-actions](github-actions.md) (CI setup), [ui-tooling](ui-tooling.md) (browser tests)
+**Related:** epic #625, [github-actions](github-actions.md) (CI setup), [ui-tooling](ui-tooling.md) (browser tests)
 
 ## Current findings (published after 2026-09-17)
 
@@ -61,6 +61,10 @@ field, sources older than three months count as background only; the date of eac
   tweaks didn't slow it). Repositories with committed AI configuration had smaller increases in complexity
   and warnings (arXiv 2608.25241, 2026-08). **reported**: [arXiv 2603.24755](https://arxiv.org/abs/2603.24755), [arXiv 2608.25241](https://arxiv.org/abs/2608.25241), checked 2026-12-17
 - Human-written context files gave ~4 % gain, generated ones hurt (arXiv 2602.11988, 2026-02). **reported**, checked 2026-12-17
+- Architecture for agents: formal architecture descriptors (module boundaries, signatures, constraints) cut agent
+  navigation effort by 33–44 % and behavioural variance by ~52 % (arXiv 2604.13108, 2026-04). **reported** (search
+  summary): [arXiv 2604.13108](https://arxiv.org/abs/2604.13108); a practitioner write-up cites a benchmark where 13.3 % of
+  test-passing patches were architecturally correct (no primary source found), checked 2026-12-17
 - Mutation-guided LLM test generation at Meta (ACH, 2025): 73 % of tests accepted by engineers. **verified**
   (abstract): [arXiv 2501.12862](https://arxiv.org/abs/2501.12862), checked 2026-12-17
 
@@ -70,6 +74,8 @@ field, sources older than three months count as background only; the date of eac
   found are vendor-run (2026-12-17).
 - No production case study of LLM-written Kani/Verus proofs (2026-12-17).
 - Search for property-based and differential testing as AI oracles found nothing specific (2026-12-17).
+- No Oct–Dec 2026 study on codebase architecture or API design for agents; the newest found is from April–August
+  2026 (2026-12-17).
 - Intercom's post was only partly visible in search results (2026-12-17).
 
 ## Open questions
@@ -81,3 +87,4 @@ field, sources older than three months count as background only; the date of eac
 - 2026-12-17: created (research for the trust-in-AI-code review of this repository)
 - 2026-12-17: rewritten around Oct–Dec 2026 primary sources; older sources moved to "Background" (owner's
   three-month freshness rule); METR 2025 and GitClear churn dropped as outdated secondary figures
+- 2026-12-17: architecture-for-agents background and dead end added (codebase level of the review, epic #625)
