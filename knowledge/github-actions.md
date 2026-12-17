@@ -15,7 +15,7 @@ only nightly on `main`, and only if `main` changed (#359); November's allowance 
 2026-11-17 (`ci.yml` ran the Linux job on every commit of a pull request and again on every push
 to `main`). We use `actions/upload-artifact` v7.
 
-**Related:** [documentation-tooling](documentation-tooling.md) (GitHub Pages, also GitHub-hosted)
+**Related:** [documentation-tooling](documentation-tooling.md) (GitHub Pages, also GitHub-hosted), [ai-code-trust](ai-code-trust.md) (CI as the merge gate for AI-written code)
 
 ## Findings
 
