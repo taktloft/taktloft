@@ -12,6 +12,7 @@
 // Needs `tools/devserver` with the demo song (a fresh one: the test edits the song). With
 // SHOTS=<dir> it also writes the screenshots of docs/design/issues/96 and 93 there.
 
+import { readFileSync } from "node:fs";
 import { launchBrowser } from "./browser.mjs";
 
 const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
@@ -284,11 +285,13 @@ if (shots) {
 await Promise.all([page.waitForEvent("load"), page.click("#language-apply")]);
 await ready();
 const german = await page.getAttribute("#loop", "title");
-check("German after switching", german.startsWith("Die ausgewählten Takte"), german);
+// The German tooltip from the catalogue, up to its key: the text may change (#615), the language stays.
+const germanLoop = JSON.parse(readFileSync(new URL("../messages/de.json", import.meta.url), "utf8")).loopTooltip.split("{")[0];
+check("German after switching", german.startsWith(germanLoop), german);
 check("the page says so", (await page.getAttribute("html", "lang")) === "de");
 await page.reload();
 await ready();
-check("remembered after a reload", (await page.getAttribute("#loop", "title")).startsWith("Die ausgewählten"));
+check("remembered after a reload", (await page.getAttribute("#loop", "title")).startsWith(germanLoop));
 await page.evaluate(() => window.taktloft.dock.show("settings", true));
 await page.waitForSelector(".settings");
 const germanSections = await page.$$eval(".settings-section h2", (hs) => hs.map((h) => h.textContent));

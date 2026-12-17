@@ -16,8 +16,7 @@ A Taktloft file holds everything: the notes with their history, the mixer, the p
 their settings and the sound of each track. Saving never stops you from typing.
 
 **A Guitar Pro file is never changed.** Saving a song you opened from one creates a `.tlft`
-file; the original stays as it is. Plugins and the mixer you set up for a Guitar Pro song
-before this version are taken over once when you open it again.
+file; the original stays as it is.
 
 A song with unsaved changes has a dot after its name in the title bar, on its tab and in the window
 title.
@@ -38,7 +37,7 @@ unexpectedly, shows the [start page](/getting-started/first-song/#the-start-page
 changes) and brings every one of them back, each in its tab and with its unsaved changes, and
 the view as you left it: page or horizontal view, zoom, scroll position, cursor and shown
 tracks (the panels come back in the layout of each song,
-[more](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)). A message names the songs whose changes came back. Save to keep the changes; the files
+[more](/getting-started/panels/#your-default-and-a-layout-for-each-song)). A message names the songs whose changes came back. Save to keep the changes; the files
 on disk stay as they were until you do.
 
 Songs without unsaved changes come back from their files; a new song that you never changed
@@ -57,10 +56,10 @@ on Windows `%APPDATA%\de.strassan.taktloft`, on Linux `~/.config/de.strassan.tak
 `~/Library/Application Support/de.strassan.taktloft`. It holds the last twelve songs you opened
 or saved.
 
-## Files from newer versions
+## Songs from a newer Taktloft
 
-A song saved by a newer version of Taktloft can use things this version doesn't know. Taktloft
-then says so and doesn't open it, rather than risk losing something. Update Taktloft to open
-it.
+A song saved by a newer version of Taktloft can hold things your version doesn't know. Taktloft
+then says so and doesn't open it, rather than lose them:
+[update Taktloft](/getting-started/install/#update-taktloft) to open it.
 
 Related: [file formats](/reference/file-formats/), [shortcuts](/reference/keyboard-shortcuts/).

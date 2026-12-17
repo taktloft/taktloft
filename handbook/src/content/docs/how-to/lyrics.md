@@ -5,6 +5,10 @@ title: Lyrics
 description: Write the words of a song under the notes, one syllable per note.
 ---
 
+Put the cursor on the first sung note, press <kbd>Shift</kbd>+<kbd>L</kbd> and type the words,
+syllable by syllable, with <kbd>Space</kbd> between them; or paste a whole text
+([Paste a whole text](#paste-a-whole-text)).
+
 A beat can carry a **syllable** of the song's words. Syllables are written under the staff, each
 one centred under its note. Up to five **lines** of lyrics are possible, for example the verses, one line each; they are written one below the other.
 
@@ -48,7 +52,7 @@ Typing syllable by syllable is slow for a long verse. Instead, paste the text:
 
 1. Put the cursor on the note where the text starts and choose the line.
 2. In the lyrics panel, press **Paste text…**, paste the words and press **Spread over the
-   notes**. (The [Edit panel](/getting-started/inspector/#chord-and-lyrics) has the same: **Text for the line** and
+   notes**. (The [Edit panel](/getting-started/inspector/#the-note-tab) has the same: **Text for the line** and
    **Spread from this beat**.)
 
 The text is cut into syllables like this:
@@ -84,6 +88,3 @@ The lyrics of Guitar Pro 5 files (one track, five lines, each starting in a bar)
 6, 7 and 8 files are imported and spread over the sung notes of that track the way described
 above. Guitar Pro 7 and 8 files that store the syllable on every beat are read as they are. Guitar
 Pro's own special characters are the ones listed above; anything else is kept as written.
-
-Songs with lyrics are saved in a newer file level of beats: older versions of Taktloft refuse to
-open them rather than lose the lyrics.

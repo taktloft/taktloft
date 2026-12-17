@@ -91,10 +91,10 @@ deny = [
     { crate = "tauri-plugin-single-instance", wrappers = ["taktloft-desktop"] },
     # In-app updates (#252): the updater plugin's Rust API, used by updates.rs.
     { crate = "tauri-plugin-updater", wrappers = ["taktloft-desktop"] },
-    # The TypeScript types of the JSON reads are derived in the engine (#376) and the player
-    # (#444) only; the UI's files are written by docgen from `engine::typescript` and
-    # `player::typescript`.
-    { crate = "ts-rs", wrappers = ["engine", "player"] },
+    # The TypeScript types of the JSON reads are derived in the engine (#376), the player (#444),
+    # the downloads and the workspace (#458) only; the UI's files are written by docgen from
+    # their `typescript` modules.
+    { crate = "ts-rs", wrappers = ["downloads", "engine", "player", "workspace"] },
 ]
 
 [sources]

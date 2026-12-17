@@ -1,0 +1,84 @@
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// Run: node --test scripts/*.test.mjs
+import assert from "node:assert/strict";
+import test from "node:test";
+import { APPROVAL_LABEL, SIZE_CAP, assess, excludedFromSize, ownerPath, unsafeAdditions } from "./mergeguard.mjs";
+
+const small = [{ path: "ui/src/main.ts", added: 10, deleted: 2 }];
+const ok = { files: small, body: "Closes #12", labels: [], upToDate: true };
+
+test("a small change that closes an issue and is up to date may be merged", () => {
+  const v = assess(ok);
+  assert.equal(v.ok, true, v.blocking.join("\n"));
+});
+
+test("the description must close an issue", () => {
+  assert.equal(assess({ ...ok, body: "Some change" }).ok, false);
+  assert.equal(assess({ ...ok, body: "Refs #12" }).ok, false);
+  for (const body of ["closes #3", "Fixes #3", "Resolves #3 and Closes #4", "fixed #3"]) {
+    assert.equal(assess({ ...ok, body }).ok, true, body);
+  }
+});
+
+test("a stale branch may not be merged, not even with the owner's label", () => {
+  const v = assess({ ...ok, upToDate: false, labels: [APPROVAL_LABEL] });
+  assert.equal(v.ok, false);
+  assert.match(v.blocking.join(), /merge `main`/);
+});
+
+test("risky paths need the owner's label", () => {
+  for (const path of [".github/workflows/ci.yml", "build.sh", "CLAUDE.md", ".claude/settings.json", "deny.toml", "crates/io-native/src/lib.rs", "crates/io-gp/src/gp5.rs", "crates/audio/src/graph.rs", "scripts/cloud-setup.sh"]) {
+    assert.ok(ownerPath(path), path);
+    const files = [{ path, added: 1, deleted: 0 }];
+    assert.equal(assess({ ...ok, files }).ok, false, path);
+    assert.equal(assess({ ...ok, files, labels: [APPROVAL_LABEL] }).ok, true, path);
+  }
+  for (const path of ["ui/src/main.ts", "crates/engine/src/lib.rs", "handbook/src/content/docs/index.md", "build.shx", "crates/io-audio/src/lib.rs"]) {
+    assert.equal(ownerPath(path), null, path);
+  }
+});
+
+test("the size cap counts code, not generated files, lockfiles, tests or change notes", () => {
+  const big = [{ path: "ui/src/a.ts", added: SIZE_CAP, deleted: 1 }];
+  assert.equal(assess({ ...ok, files: big }).ok, false);
+  assert.equal(assess({ ...ok, files: big, labels: [APPROVAL_LABEL] }).ok, true);
+  assert.equal(assess({ ...ok, files: [{ path: "ui/src/a.ts", added: SIZE_CAP, deleted: 0 }] }).ok, true);
+  const excluded = [
+    "Cargo.lock",
+    "ui/package-lock.json",
+    "ui/src/bridge/api.gen.ts",
+    "handbook/changes/12-thing.md",
+    "handbook/src/content/docs/whats-new/index.md",
+    "handbook/src/content/docs/reference/keyboard-shortcuts.md",
+    "crates/model/tests/roundtrip.rs",
+    "crates/model/src/tests.rs",
+    "scripts/update-manifest.test.mjs",
+    "ui/scripts/keyboard.mjs",
+    "docs/design/issues/12/a.png",
+  ];
+  for (const path of excluded) assert.ok(excludedFromSize(path), path);
+  const files = excluded.map((path) => ({ path, added: 1000, deleted: 0 }));
+  // Tests and the rest don't count; `scripts/` is an owner path, though.
+  assert.equal(assess({ ...ok, files: files.filter((f) => !f.path.startsWith("scripts/")) }).ok, true);
+  // Binary files have no line counts.
+  assert.equal(assess({ ...ok, files: [{ path: "ui/public/a.png", added: null, deleted: null }] }).ok, true);
+});
+
+test("new unsafe code needs the owner, comments don't count", () => {
+  const diff = [
+    "+++ b/crates/model/src/a.rs",
+    "@@ -1,0 +1,3 @@",
+    "+// unsafe is not used here",
+    "+    let x = unsafe { std::mem::zeroed() };",
+    "+unsafe impl Send for X {}",
+    "+++ b/crates/model/src/b.rs",
+    "-    unsafe { old() }",
+  ].join("\n");
+  const found = unsafeAdditions(diff);
+  assert.equal(found.length, 2);
+  assert.match(found[0], /^crates\/model\/src\/a\.rs: let x = unsafe/);
+  assert.equal(assess({ ...ok, unsafeLines: found }).ok, false);
+  assert.equal(assess({ ...ok, unsafeLines: found, labels: [APPROVAL_LABEL] }).ok, true);
+});

@@ -103,36 +103,8 @@ export type MixChange = Partial<TrackMix> & { master?: number; metronome?: numbe
 
 // Free instruments downloaded into the user's standard plugin folder (#383, #510)
 
-/** A free instrument Taktloft can download (`downloads::Downloads::to_json`). */
-export interface DownloadOffer {
-  id: string;
-  name: string;
-  version: string;
-  /** Bytes to download, and the same rounded for people. */
-  size: number;
-  megabytes: number;
-  /** Installed by Taktloft, in the user's standard plugin folder. */
-  installed: boolean;
-  /** Its catalog key once the plugin scan found it (also if the user installed it). */
-  key: string | null;
-  /** The user wants to be asked at start (not "Not now" this run, not "Don't ask again"). */
-  ask: boolean;
-  state: "idle" | "running" | "done" | "cancelled" | "failed";
-  stage: "download" | "unpack" | null;
-  done: number;
-  total: number;
-  cancelling: boolean;
-  error: string | null;
-  /** Paths of other copies of the plugin that Taktloft didn't install and left as they are: its
-   *  version may differ. Empty unless it is installed. */
-  others: string[];
-}
-
-export interface DownloadState {
-  /** A plugin scan is running (an install is found once it ends). */
-  scanning: boolean;
-  offers: DownloadOffer[];
-}
+// `DownloadOffer` and `DownloadState` come from the downloads crate (#458): downloads.gen.ts.
+export type { DownloadOffer, DownloadState, OfferStage, OfferState } from "./downloads.gen";
 
 export type DownloadAnswer = "ask" | "later" | "never";
 

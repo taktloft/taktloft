@@ -42,51 +42,16 @@ export interface StartFile {
   missing: string[];
 }
 
-/** The open song (`workspace::Workspace::info_json`). */
-export interface SongInfo {
-  id: string;
-  /** The file's name, else the song's title; empty for a new song without a title. */
-  name: string;
-  /** The Taktloft file it is saved in, if any. */
-  file: string | null;
-  /** The Guitar Pro file it was imported from, if it is an import. */
-  imported: string | null;
-  /** It has changes no file has. */
-  dirty: boolean;
-}
+// The answers about songs are generated from the workspace's Rust types (#458): songs.gen.ts.
+export type { LastSessionKind, LastSessionSong, RecentFile, SongInfo } from "./songs.gen";
+import type { SongInfo, SongTabs as SongTabsAnswer } from "./songs.gen";
 
-/** The songs of the window, one per tab, in tab order (`workspace::Tabs::json`). */
-export interface SongTabs {
-  /** The song in front: every other request is about it. Empty when there are no songs (the
-   * start page; the host sends null). */
-  active: string;
-  songs: SongInfo[];
-  /** After restoring the last session: the songs that couldn't come back. */
-  missing?: string[];
-}
-
-/** A song of the last session the start page offers (`workspace::LastSession::json`). */
-export interface LastSessionSong {
-  /** The file name, else the title (empty for a new song without one). */
-  name: string;
-  kind: "file" | "imported" | "demo" | "new";
-  /** Whether it has unsaved changes (they come back from the autosave journal). */
-  unsaved: boolean;
-}
-
-/** A song opened or saved recently (`workspace::RecentFiles::json`). */
-export interface RecentFile {
-  path: string;
-  name: string;
-  folder: string;
-  /** When it was opened or saved last, seconds since 1970 (0: not known). */
-  opened: number;
-  /** False when the file is gone. */
-  exists: boolean;
-}
+/** The songs of the window, one per tab, in tab order (`workspace::SongTabs`) with `active`
+ * made a string: the host sends null when there are no songs (the start page), which is "" here. */
+export type SongTabs = Omit<SongTabsAnswer, "active"> & { active: string };
 
 /** The host sends null for `active` when there are no songs. */
-export function fixTabs(tabs: SongTabs): SongTabs {
+export function fixTabs(tabs: SongTabsAnswer): SongTabs {
   return { ...tabs, active: tabs.active ?? "" };
 }
 

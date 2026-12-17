@@ -141,3 +141,60 @@ fn the_humanize_amount_of_a_track_is_read_set_and_undone() {
         model::Humanize::DEFAULT
     );
 }
+
+#[test]
+fn the_inspection_gives_the_songs_playing_time_and_the_cursors_time() {
+    let engine = Engine::demo();
+    let performance = playback::Performance::compile(engine.document().score());
+    let first = inspect(&engine, cursor_on(&engine, 0));
+    let song = first["timing"]["songSeconds"].as_f64().unwrap();
+    assert!(song > 1.0, "the demo plays for a while: {song}");
+    assert!((song - performance.seconds()).abs() < 1e-3);
+    assert_eq!(first["timing"]["cursorSeconds"], 0.0);
+    // Bar 3's first beat starts where the performance starts that bar.
+    let later = inspect(&engine, cursor_on(&engine, 2));
+    let at = later["timing"]["cursorSeconds"].as_f64().unwrap();
+    assert!((at - performance.bar_seconds[2]).abs() < 1e-3, "{at}");
+    assert_eq!(
+        later["timing"]["songSeconds"],
+        first["timing"]["songSeconds"]
+    );
+}
+
+#[test]
+fn the_cursor_time_follows_the_beat_and_the_end_slot_is_the_bars_start() {
+    let engine = Engine::demo();
+    let performance = playback::Performance::compile(engine.document().score());
+    let score = engine.document().score();
+    let staff = &score.tracks[0].staves[0];
+    let beats = &staff.bars[0].voices[0].beats;
+    let mut target = cursor_on(&engine, 0);
+    target["cursor"]["beat"] = json!(beats[2].id.to_string());
+    let info = inspect(&engine, target);
+    let at = info["timing"]["cursorSeconds"].as_f64().unwrap();
+    assert!(
+        at > 0.0 && at < performance.bar_seconds[1],
+        "beat 3 is inside bar 1: {at}"
+    );
+    let mut end = cursor_on(&engine, 0);
+    end["cursor"]["beat"] = Value::Null;
+    assert_eq!(inspect(&engine, end)["timing"]["cursorSeconds"], 0.0);
+}
+
+#[test]
+fn a_repeat_makes_the_song_longer_by_the_repeated_bars() {
+    let mut engine = Engine::demo();
+    let before = inspect(&engine, cursor_on(&engine, 0))["timing"]["songSeconds"]
+        .as_f64()
+        .unwrap();
+    let bar_one = playback::Performance::compile(engine.document().score()).bar_seconds[1];
+    // Bar 1 closes a repeat that plays it twice.
+    super::bars::set_bar(&mut engine, 0, json!({"bar": {"repeatEnd": 2}})).unwrap();
+    let after = inspect(&engine, cursor_on(&engine, 0))["timing"]["songSeconds"]
+        .as_f64()
+        .unwrap();
+    assert!(
+        (after - before - bar_one).abs() < 1e-2,
+        "{before} -> {after}, bar {bar_one}"
+    );
+}

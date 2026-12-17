@@ -32,10 +32,13 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use sha2::{Digest, Sha256};
 
+mod answers;
 mod folders;
 mod manager;
+pub mod typescript;
 mod unpack;
 
+pub use answers::{DownloadOffer, DownloadState, OfferStage, OfferState};
 pub use folders::{Migrated, migrate, others, standard_folder, standard_folders};
 pub use manager::{Answer, Downloads, Fake, Job};
 

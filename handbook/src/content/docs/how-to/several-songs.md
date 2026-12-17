@@ -36,7 +36,7 @@ keys move to its neighbours.
 
 Switching stops playback. Each song keeps its own view (page or horizontal view, zoom, scroll
 position, cursor, shown tracks), its own panel layout ([a layout for each
-song](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)), its undo history, its mixer, plugins and sounds. Plugins of
+song](/getting-started/panels/#your-default-and-a-layout-for-each-song)), its undo history, its mixer, plugins and sounds. Plugins of
 the song that comes to the front load again with their settings, which can take a moment.
 
 Taktloft keeps the drawn score of the songs you switched away from, so going back to one shows

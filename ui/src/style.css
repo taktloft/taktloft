@@ -421,7 +421,7 @@ button:disabled {
   color: var(--muted);
 }
 
-/* The display: bar, tempo, meter and key, like a desk's time display. */
+/* The display: bar, time, tempo, meter and key, like a desk's time display. */
 .lcd {
   display: flex;
   align-items: stretch;
@@ -458,6 +458,17 @@ button:disabled {
   line-height: 1.2;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The time in the song and its length (#645): a fixed minimum width, so the cell does not jump
+ * while the digits change. */
+.lcd-time {
+  min-width: 7.4em;
+}
+
+.lcd-of {
+  color: var(--faint);
+  font-weight: 500;
 }
 
 .lcd[data-playing="true"] .lcd-bar b {
@@ -1418,6 +1429,27 @@ body[data-landing="true"] #workspace {
 @media (max-width: 1399px) {
   #new .button-label {
     display: none;
+  }
+
+  /* The time cell (#645) needs room: below 1400 px the Page view button keeps its icon (its
+   * name is the tooltip), the display's cells sit closer, the gaps and the metronome's volume
+   * slider are smaller, so the transport stays on one row at 1280 px, also with a wide fallback
+   * font (the UI asks for Inter; a machine without it may fall back to DejaVu Sans). */
+  #page-view .button-label {
+    display: none;
+  }
+
+  #transport {
+    column-gap: 6px;
+  }
+
+  #metronome-volume {
+    width: 3.5em;
+  }
+
+  .lcd > div {
+    min-width: 0;
+    padding: 0 8px;
   }
 }
 

@@ -17,8 +17,11 @@ clap.workspace = true
 engine.workspace = true
 io-gp.workspace = true
 io-native.workspace = true
-# The UI's TypeScript types of the player's answers (#444).
+# The UI's TypeScript types of the player's answers (#444), the downloads' and the workspace's
+# (#458).
+downloads.workspace = true
 player.workspace = true
+workspace.workspace = true
 serde_json = "1"
 
 [lints]

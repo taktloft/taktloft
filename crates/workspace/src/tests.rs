@@ -697,12 +697,12 @@ fn the_last_session_waits_for_the_start_page() {
     let session = SessionDir::new(dir.join("session"));
     let mut last = session.last_session();
     assert_eq!(last.len(), 2);
-    let offered = last.json(&session);
-    assert_eq!(offered[0]["name"], "kept.tlft");
-    assert_eq!(offered[0]["kind"], "file");
-    assert_eq!(offered[0]["unsaved"], false);
-    assert_eq!(offered[1]["kind"], "new");
-    assert_eq!(offered[1]["unsaved"], true);
+    let offered = last.songs(&session).songs;
+    assert_eq!(offered[0].name, "kept.tlft");
+    assert_eq!(offered[0].kind, LastSessionKind::File);
+    assert!(!offered[0].unsaved);
+    assert_eq!(offered[1].kind, LastSessionKind::New);
+    assert!(offered[1].unsaved);
     let mut active = Workspace::blank("Guitar", None);
     let mut tabs = Tabs::empty();
     assert!(tabs.is_empty());

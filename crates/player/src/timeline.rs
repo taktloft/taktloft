@@ -119,6 +119,7 @@ impl Timeline {
                         occurrence: last,
                         bar: o.bar,
                         offset: o.length.to_f64(),
+                        seconds: self.performance.seconds(),
                     })
                 })
             }

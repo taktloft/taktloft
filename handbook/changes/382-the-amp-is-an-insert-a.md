@@ -11,4 +11,4 @@ own amp plugin such as Neural Amp Modeler, or add it to any track or the master 
 A click on its name opens its settings beside the rack: the preset, **Gain**, **Volume**,
 **Bass**, **Middle** and **Treble**, heard at once and each change one undo step. The DI | Amp
 switch is gone; songs saved with it open with the same sound
-([The amp](/getting-started/play/#the-amp)).
+([The amp](/getting-started/mixer/#the-amp)).

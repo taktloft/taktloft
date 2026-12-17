@@ -44,13 +44,16 @@ Targets (each builds what it needs first):
   deny        cargo deny check: licences and security advisories
   reuse       reuse lint: every file has a copyright and licence (REUSE.toml; plan 4.2).
               Needs the reuse tool: pipx install reuse (or pip install --user reuse)
-  uitest      browser tests against tools\devserver: keyboard layouts, the
-              page view and downloads (needs Chrome or Edge)                needs: ui
+  uitest      every browser test in ui\scripts against tools\devserver, but those in
+              ui\scripts\quarantine.txt (ui\scripts\uitests.mjs; needs Chrome or
+              Edge; UITEST_JOBS=2 runs two at a time, UITEST_RETRIES=1
+              runs a failed test once more)                                needs: ui
 
 Groups:
   all         ui handbook desktop
   check       fmt sizecheck clippy test docgen deny reuse uitest: what must pass before a merge
-  ci          what the Linux CI job runs: check and handbook, without deny and reuse
+  ci          what the Linux CI job runs: check and handbook, without deny, reuse and
+              uitest (CI runs the browser tests in jobs of their own)
 
 Options:
   --debug           debug instead of release build (desktop, installer, tools, sounds)
@@ -228,59 +231,6 @@ function Find-Chromium {
     throw 'No Chrome or Edge found; set CHROMIUM to its path'
 }
 
-# Starts a fresh devserver (each test changes the song), runs one browser test against it.
-# $extra goes to the devserver.
-function Invoke-BrowserTest([string]$script, [int]$port, [string]$chromium, [string[]]$extra = @()) {
-    $serverArgs = @('--port', "$port", '--ui', 'ui/dist') + $extra
-    if (Test-Path 'apps\desktop\sounds\MuseScore_General.sf3') {
-        $serverArgs += @('--soundfont', 'apps/desktop/sounds/MuseScore_General.sf3')
-    }
-    Write-Info "-- browser test $script"
-    $start = @{
-        FilePath = (Join-Path $root 'target\debug\devserver.exe')
-        ArgumentList = $serverArgs
-        WorkingDirectory = $root
-        NoNewWindow = $true
-        PassThru = $true
-    }
-    # Start-Process can't send both streams to one file; they go to the log afterwards.
-    $serverLogs = @()
-    if ($script:logFile) {
-        $serverLogs = @("$($script:logFile).devserver.out", "$($script:logFile).devserver.err")
-        $start.RedirectStandardOutput = $serverLogs[0]
-        $start.RedirectStandardError = $serverLogs[1]
-    }
-    $server = Start-Process @start
-    try {
-        $up = $false
-        for ($k = 0; $k -lt 60 -and -not $up; $k++) {
-            try {
-                Invoke-WebRequest "http://127.0.0.1:$port/" -UseBasicParsing -TimeoutSec 2 | Out-Null
-                $up = $true
-            } catch {
-                Start-Sleep -Milliseconds 500
-            }
-        }
-        if (-not $up) { throw "devserver did not start on port $port" }
-        $env:CHROMIUM = $chromium
-        try {
-            Invoke-NativeIn 'ui' 'node' @("scripts/$script", "http://127.0.0.1:$port/")
-        } catch {
-            Write-Info "build.ps1: browser test $script failed"
-            throw
-        }
-    } finally {
-        Stop-Process -Id $server.Id -Force -ErrorAction SilentlyContinue
-        $server.WaitForExit(5000) | Out-Null
-        foreach ($f in $serverLogs) {
-            if (Test-Path $f) {
-                Get-Content $f -Encoding UTF8 | ForEach-Object { Write-Info $_ }
-                Remove-Item $f -ErrorAction SilentlyContinue
-            }
-        }
-    }
-}
-
 # --- Targets -----------------------------------------------------------------------------
 
 function Get-Deps([string]$t) {
@@ -289,7 +239,7 @@ function Get-Deps([string]$t) {
         { @('desktop', 'installer') -contains $_ } { return @('ui', 'sounds') }
         'all' { return @('ui', 'handbook', 'desktop') }
         'check' { return @('fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'deny', 'reuse', 'uitest') }
-        'ci' { return @('ui', 'handbook', 'fmt', 'sizecheck', 'clippy', 'test', 'docgen', 'uitest') }
+        'ci' { return @('ui', 'handbook', 'fmt', 'sizecheck', 'clippy', 'test', 'docgen') }
     }
     return @()
 }
@@ -365,16 +315,13 @@ function Invoke-Target([string]$t) {
             Invoke-Native 'reuse' @('lint')
         }
         'uitest' {
-            $chromium = Find-Chromium
-            Invoke-Native 'cargo' @('build', '-p', 'devserver')
-            Invoke-BrowserTest 'keyboard.mjs' 8317 $chromium
-            Invoke-BrowserTest 'pageview.mjs' 8326 $chromium
-            Invoke-BrowserTest 'downloads.mjs' 8327 $chromium @('--demo', '--fake-downloads')
-            Invoke-BrowserTest 'audioexport.mjs' 8328 $chromium @('--demo')
-            Invoke-BrowserTest 'nowebgl.mjs' 8329 $chromium
-            Invoke-BrowserTest 'blankscore.mjs' 8330 $chromium
-            Invoke-BrowserTest 'help.mjs' 8331 $chromium @('--demo')
-            Invoke-BrowserTest 'updates.mjs' 8332 $chromium @('--demo', '--fake-updates')
+            # The devserver, and the CLAP test plugin that mixer.mjs loads. The runner checks
+            # that every script is listed and that the quarantine didn't grow since --base.
+            $env:CHROMIUM = Find-Chromium
+            Invoke-Native 'cargo' @('build', '-p', 'devserver', '-p', 'testplugin')
+            $jobs = if ($env:UITEST_JOBS) { $env:UITEST_JOBS } else { '1' }
+            $retries = if ($env:UITEST_RETRIES) { $env:UITEST_RETRIES } else { '0' }
+            Invoke-NativeIn 'ui' 'node' @('scripts/uitests.mjs', '--base', $base, '--jobs', $jobs, '--retries', $retries)
         }
     }
 }
@@ -423,14 +370,14 @@ function Show-Excerpt([string]$t, [string]$log) {
     $lines = @()
     $cargo = @('clippy', 'test', 'deny', 'desktop', 'tools') -contains $t
     if ($t -eq 'uitest') {
-        # From the last browser test's header on (the failing one), without its passed checks
-        # and the devserver's start-up chatter.
-        $last = -1
+        # The failing browser tests, which uitests.mjs repeats at the end, without their
+        # passed checks and the devserver's start-up chatter; then its summary.
+        $at = -1
         for ($k = 0; $k -lt $all.Count; $k++) {
-            if ($all[$k] -like '-- browser test *') { $last = $k }
+            if ($all[$k] -eq '== failed browser tests') { $at = $k; break }
         }
-        if ($last -ge 0) {
-            $lines = @($all[$last..($all.Count - 1)] | Where-Object { $_ -notmatch '^(ok |ALSA lib |report |serving |opened in )' })
+        if ($at -ge 0) {
+            $lines = @($all[($at + 1)..($all.Count - 1)] | Where-Object { $_ -notmatch '^(ok |ALSA lib |report |serving |opened in )' })
         } else {
             $cargo = $true
         }

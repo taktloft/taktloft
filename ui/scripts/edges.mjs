@@ -1,0 +1,302 @@
+// SPDX-FileCopyrightText: 2026 Taktloft contributors
+// SPDX-License-Identifier: GPL-3.0-or-later
+
+// The interface at its edges (#629, #627): every panel and the main dialogs, through a matrix of
+// window sizes × interface sizes, checked by bounding boxes (no pixel diffs). For each case:
+//   - the page doesn't scroll sideways or down (the score and the panels scroll inside);
+//   - no control (button, field, tab, link, slider) is cut off by a box that can't scroll to it,
+//     or lies outside the window with no way to scroll it in;
+//   - every control in view gets the click at its middle (nothing lies over it);
+//   - a dialog fits in the window, or scrolls inside.
+// Browser zoom is a smaller viewport in CSS px: Z % zoom of a W×H window is W/Z × H/Z. The
+// smallest case is the WCAG reflow case, 1280×1024 at 400 % = 320×256, a stress test for a
+// desktop app: there only reachability and overlap count, not the page's own scrolling.
+// Known problems are listed in KNOWN with their issue; anything else fails. Needs
+// `tools/devserver --demo`.
+//
+//   node scripts/edges.mjs [URL] [--only 800x600@200] [--shots DIR]
+
+import { mkdirSync } from "node:fs";
+import { launchBrowser } from "./browser.mjs";
+
+const url = process.argv.find((a) => a.startsWith("http")) ?? "http://127.0.0.1:8317/";
+const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.indexOf(name) + 1] : null);
+const shots = arg("--shots");
+const only = arg("--only");
+if (shots) mkdirSync(shots, { recursive: true });
+
+// [width, height, interface sizes, what it stands for, stress test]
+const WINDOWS = [
+  [320, 256, [80, 100], "1280×1024 at 400 % zoom (WCAG reflow)", true],
+  [640, 480, [80, 100, 200], "a small window, or 1280×960 at 200 % zoom", false],
+  [800, 600, [80, 100, 200], "a small window", false],
+  [1024, 614, [100, 200], "a 1280×768 laptop at 125 % OS scaling", false],
+  [1920, 1080, [80, 200], "full HD", false],
+  [2560, 1440, [200], "a large screen", false],
+];
+const PANELS = ["overview", "mixer", "automation", "inspector", "drumgrid", "settings"];
+
+// Known problems, each with its issue: { where: case and panel ("800x600@200 mixer"), what: the
+// failure message }, both regular expressions. They are reported as "known", not failed; one
+// that no longer happens is reported too, so the entry can go.
+// A whole case is listed while its layout is broken throughout; narrow the entry as it gets fixed.
+const KNOWN = [
+  { where: /^(640x480|800x600|1024x614)@200 /, what: /./, issue: "#647" },
+  { where: /^320x256@/, what: /./, issue: "#648" },
+];
+
+const browser = await launchBrowser({ args: ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"] });
+let failed = 0;
+let known = 0;
+const knownSeen = new Set();
+function check(ok, where, what) {
+  if (ok) {
+    console.log(`ok   ${where}: ${what}`);
+    return;
+  }
+  const k = KNOWN.findIndex((e) => e.where.test(where) && e.what.test(what));
+  if (k >= 0) {
+    known++;
+    knownSeen.add(k);
+    console.log(`known ${where}: ${what} (${KNOWN[k].issue})`);
+    return;
+  }
+  failed++;
+  console.log(`FAIL ${where}: ${what}`);
+}
+
+/** A fresh page with the demo song and nothing remembered but the interface size. */
+async function open(width, height, size) {
+  const context = await browser.newContext({ viewport: { width, height } });
+  await context.addInitScript((p) => {
+    if (!sessionStorage.getItem("edges-test")) {
+      localStorage.clear();
+      localStorage.setItem("uiSize", String(p));
+      localStorage.setItem("sizeUnit", "2");
+      sessionStorage.setItem("edges-test", "1");
+    }
+  }, size);
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  const address = new URL(url);
+  address.searchParams.set("demo", "");
+  await page.goto(address.href);
+  await page.waitForFunction(() => window.taktloft?.ready, null, { timeout: 30000 });
+  await page.waitForTimeout(300);
+  return { page, errors };
+}
+
+/** The controls under `root` (a selector; the whole page when null) that can't be reached or
+ * clicked, and how the page scrolls. Runs in the page. */
+function inspect(rootSelector) {
+  const SELECTOR =
+    'button, input:not([type="hidden"]), select, textarea, a[href], [role="tab"], [role="button"], [role="slider"], [role="menuitem"], [role="checkbox"], [role="radio"], [role="switch"]';
+  const root = rootSelector ? document.querySelector(rootSelector) : document.body;
+  const vw = document.documentElement.clientWidth;
+  const vh = document.documentElement.clientHeight;
+  const name = (el) => {
+    const label = el.getAttribute("aria-label") || el.getAttribute("title") || el.textContent?.trim().slice(0, 30) || "";
+    const id = el.id ? `#${el.id}` : "";
+    const cls = !id && typeof el.className === "string" && el.className ? `.${el.className.trim().split(/\s+/)[0]}` : "";
+    return `${el.tagName.toLowerCase()}${id}${cls}${label ? ` "${label.replace(/\s+/g, " ")}"` : ""}`;
+  };
+  const shown = (el) => {
+    if (el.getClientRects().length === 0) return false;
+    const style = getComputedStyle(el);
+    if (style.visibility === "hidden" || style.opacity === "0") return false;
+    if (el.closest('[aria-hidden="true"], [inert], dialog:not([open])')) return false;
+    // The content of a closed <details> is folded away (its summary stays).
+    const fold = el.closest("details:not([open])");
+    if (fold && !el.closest("summary")) return false;
+    return true;
+  };
+  // Floating panels lie over the dock by design (they can be moved): what they cover counts as
+  // reachable. The track names beside the score and the drum grid move with their own camera
+  // (a transform, no DOM scroll): they count as boxes that scroll.
+  const floating = window.taktloft.dock.api.groups
+    .filter((g) => g.api.location.type === "floating")
+    .map((g) => g.element.parentElement ?? g.element);
+  const SCROLLS_WITH_SCORE = ".track-headers, .drumgrid";
+  const problems = [];
+  let controls = 0;
+  for (const el of root ? root.querySelectorAll(SELECTOR) : []) {
+    if (!shown(el)) continue;
+    // Controls inside another control (a button in a tab) are checked with it.
+    if (el.parentElement?.closest(SELECTOR) && el.parentElement.closest(SELECTOR) !== el) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 1 || r.height < 1) continue;
+    controls++;
+    // Walk out through the ancestors that clip. One that scrolls on an axis can bring the
+    // control into its own box on that axis: from there on the control counts as being there
+    // (its start at the box's start). One that doesn't scroll and cuts the control cuts it off.
+    // [left, top, right, bottom] ends as the part that is visible now, for the click.
+    let [x0, y0, x1, y1] = [r.left, r.top, r.right, r.bottom];
+    let [left, top, right, bottom] = [r.left, r.top, r.right, r.bottom];
+    let reachable = true;
+    let cutBy = null;
+    let inCamera = false;
+    for (let a = el.parentElement; a && a !== document.documentElement; a = a.parentElement) {
+      const s = getComputedStyle(a);
+      const camera = a.matches(SCROLLS_WITH_SCORE);
+      inCamera ||= camera;
+      const clipX = camera || s.overflowX !== "visible";
+      const clipY = camera || s.overflowY !== "visible";
+      if (!clipX && !clipY) continue;
+      const ar = a.getBoundingClientRect();
+      const scrollsX = camera || (/auto|scroll/.test(s.overflowX) && a.scrollWidth > a.clientWidth + 1);
+      const scrollsY = camera || (/auto|scroll/.test(s.overflowY) && a.scrollHeight > a.clientHeight + 1);
+      // Cut means less than half of it shows: a handle half over an edge (an automation point
+      // at bar 1) can still be grabbed.
+      const showsX = Math.min(x1, ar.right) - Math.max(x0, ar.left);
+      const showsY = Math.min(y1, ar.bottom) - Math.max(y0, ar.top);
+      if (clipX && showsX < (x1 - x0) / 2) {
+        if (scrollsX) [x0, x1] = [ar.left, ar.left + Math.min(x1 - x0, ar.width)];
+        else {
+          reachable = false;
+          cutBy ??= name(a);
+        }
+      }
+      if (clipY && showsY < (y1 - y0) / 2) {
+        if (scrollsY) [y0, y1] = [ar.top, ar.top + Math.min(y1 - y0, ar.height)];
+        else {
+          reachable = false;
+          cutBy ??= name(a);
+        }
+      }
+      if (clipX) [left, right] = [Math.max(left, ar.left), Math.min(right, ar.right)];
+      if (clipY) [top, bottom] = [Math.max(top, ar.top), Math.min(bottom, ar.bottom)];
+    }
+    // The window: the page itself may scroll (checked on its own below).
+    const pageScrollsX = document.documentElement.scrollWidth > vw + 1;
+    const pageScrollsY = document.documentElement.scrollHeight > vh + 1;
+    if ((x1 > vw + 1 || x0 < -1) && !pageScrollsX && !inCamera) {
+      reachable = false;
+      cutBy ??= "the window";
+    }
+    if ((y1 > vh + 1 || y0 < -1) && !pageScrollsY && !inCamera) {
+      reachable = false;
+      cutBy ??= "the window";
+    }
+    [left, top, right, bottom] = [Math.max(left, 0), Math.max(top, 0), Math.min(right, vw), Math.min(bottom, vh)];
+    if (!reachable) {
+      problems.push(`${name(el)} is cut off by ${cutBy} with no way to scroll to it`);
+      continue;
+    }
+    // In view (at least 4 px of it): the click at the middle of the visible part reaches it.
+    if (right - left < 4 || bottom - top < 4) continue;
+    const x = (left + right) / 2;
+    const y = (top + bottom) / 2;
+    const hit = document.elementFromPoint(x, y);
+    // A label that belongs to the control counts as the control.
+    const label = hit?.closest("label");
+    if (hit && (el === hit || el.contains(hit) || hit.contains(el) || (label && (label.control === el || label.contains(el))))) continue;
+    // A sash (the strip that resizes two areas) lies a few pixels over their edges by design.
+    if (hit && (hit.closest(".dv-floating-titlebar, .dv-sash") || floating.some((f) => f.contains(hit) && !f.contains(el)))) continue;
+    problems.push(`${name(el)} is covered by ${hit ? name(hit) : "nothing"} at its middle (${Math.round(x)},${Math.round(y)})`);
+  }
+  return {
+    controls,
+    problems,
+    scrollWidth: document.documentElement.scrollWidth,
+    scrollHeight: document.documentElement.scrollHeight,
+    vw,
+    vh,
+  };
+}
+
+/** Checks `rootSelector` (null: the whole page) in this case and reports. */
+async function checkPart(page, where, rootSelector, stress) {
+  const m = await page.evaluate(inspect, rootSelector);
+  if (!stress) {
+    check(m.scrollWidth <= m.vw + 1, where, `the page doesn't scroll sideways (${m.scrollWidth} <= ${m.vw})`);
+    check(m.scrollHeight <= m.vh + 1, where, `the page doesn't scroll down (${m.scrollHeight} <= ${m.vh})`);
+  }
+  check(m.controls > 0, where, `has controls to check (${m.controls})`);
+  // One line per problem, at most ten, so a broken layout doesn't flood the log.
+  for (const p of m.problems.slice(0, 10)) check(false, where, p);
+  if (m.problems.length > 10) check(false, where, `and ${m.problems.length - 10} more problems like these`);
+  if (m.problems.length === 0) check(true, where, `every control can be reached and clicked (${m.controls})`);
+}
+
+/** Opens a dialog with `openIt`, checks it fits (or scrolls) and its controls, then closes it. */
+async function checkDialog(page, where, selector, openIt) {
+  try {
+    await openIt();
+    await page.locator(selector).waitFor({ state: "visible", timeout: 5000 });
+  } catch {
+    check(false, where, `the dialog ${selector} opens`);
+    return;
+  }
+  const fit = await page.evaluate((s) => {
+    const d = document.querySelector(s);
+    const r = d.getBoundingClientRect();
+    const scrolls = d.scrollHeight > d.clientHeight + 1 || d.scrollWidth > d.clientWidth + 1;
+    const style = getComputedStyle(d);
+    return {
+      inside: r.left >= -1 && r.top >= -1 && r.right <= innerWidth + 1 && r.bottom <= innerHeight + 1,
+      scrollable: scrolls && /auto|scroll/.test(style.overflowY + style.overflowX),
+      box: [r.left, r.top, r.right, r.bottom].map(Math.round).join(","),
+    };
+  }, selector);
+  check(fit.inside, where, `the dialog is inside the window (${fit.box})`);
+  if (shots) await page.screenshot({ path: `${shots}/${where.replace(/[^\w@-]+/g, "_")}.png` });
+  await checkPart(page, where, selector, true);
+  await page.keyboard.press("Escape");
+  await page.locator(selector).waitFor({ state: "hidden", timeout: 3000 }).catch(() => undefined);
+}
+
+let cases = 0;
+for (const [width, height, sizes, what, stress] of WINDOWS) {
+  for (const size of sizes) {
+    const label = `${width}x${height}@${size}`;
+    if (only && only !== label) continue;
+    cases++;
+    console.log(`-- ${label}: ${what}, interface size ${size} %${stress ? " (stress test: reach and overlap only)" : ""}`);
+    const { page, errors } = await open(width, height, size);
+    await checkPart(page, `${label} default layout`, null, stress);
+    if (shots) await page.screenshot({ path: `${shots}/${label}.png` });
+
+    for (const id of PANELS) {
+      const was = await page.evaluate((p) => window.taktloft.dock.isVisible(p), id);
+      await page.evaluate((p) => window.taktloft.dock.show(p, true), id);
+      await page.waitForTimeout(250);
+      const where = `${label} ${id}`;
+      const visible = await page.evaluate((p) => window.taktloft.dock.isVisible(p), id);
+      check(visible, where, "the panel shows");
+      if (visible) {
+        await checkPart(page, where, null, stress);
+        if (shots) await page.screenshot({ path: `${shots}/${label}-${id}.png` });
+      }
+      if (!was) await page.evaluate((p) => window.taktloft.dock.hide(p), id);
+      await page.waitForTimeout(100);
+    }
+
+    // The dialogs: the audio export (Ctrl+Shift+E) and the Add Track dialog (from the search).
+    await page.evaluate(() => document.getElementById("score").focus());
+    await checkDialog(page, `${label} audio export`, "dialog.audio-export", () => page.keyboard.press("Control+Shift+E"));
+    await page.evaluate(() => document.getElementById("score").focus());
+    await checkDialog(page, `${label} add track`, "dialog.add-track", async () => {
+      await page.keyboard.press("Shift+F4");
+      await page.locator("#add-track-open").click({ timeout: 3000 });
+    });
+    // The start page and its settings dialog (#settings-dialog).
+    await page.evaluate(() => {
+      document.body.dataset.landing = "true";
+    });
+    await checkDialog(page, `${label} settings dialog`, "#settings-dialog[open]", () => page.click("#settings", { timeout: 3000 }));
+    await page.evaluate(() => {
+      document.body.dataset.landing = "false";
+    });
+
+    check(errors.length === 0, label, `no script errors${errors.length ? `: ${errors.join("; ")}` : ""}`);
+    await page.context().close();
+  }
+}
+
+for (const [i, e] of KNOWN.entries()) {
+  if (!only && !knownSeen.has(i)) console.log(`note: the known problem ${e.issue} (${e.where} / ${e.what}) didn't happen: remove it from KNOWN`);
+}
+await browser.close();
+console.log(`${cases} cases: ${failed ? `${failed} check(s) failed` : "all checks passed"}${known ? `, ${known} known problems` : ""}`);
+process.exit(failed || cases === 0 ? 1 : 0);

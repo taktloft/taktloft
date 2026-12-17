@@ -12,4 +12,4 @@ smaller: what was 90 % is now the interface's 100 % and what was 80 % is now the
 and zoom with **View** → **Save layout as my default** for new songs, and every song comes
 back in the layout you left it in, kept for you and not in the file. A profile that already
 has a saved layout keeps it: **View** → **Reset layout** shows the new default
-([Your own default](/getting-started/panels/#your-own-default-and-a-layout-for-each-song)).
+([Your own default](/getting-started/panels/#your-default-and-a-layout-for-each-song)).

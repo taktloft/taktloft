@@ -35,11 +35,17 @@ matter.
 
 ## What CI does with your pull request
 
-- **Checks** on Linux (the steps of `./build.sh check`) and the tests on Windows. Windows
-  also runs clippy and the browser tests every night. Fix what fails with a new commit.
-- **Programs to try the change with:** the run's page lists the artifacts
-  `taktloft-windows-exe` (unpack the folder, start `taktloft-desktop.exe`) and
-  `taktloft-linux-appimage`. They aren't installers and aren't signed; Windows asks once
+- **Checks** on Linux (the steps of `./build.sh check`; every browser test of `ui/scripts/`,
+  in four shards that run in parallel) and the tests on Windows. Windows also runs clippy and
+  the browser tests every night. Fix what fails with a new commit.
+- **Merge guard** (`merge-guard.yml`): the description closes an issue (`Closes #n`), the
+  branch contains the latest `main`, and changes to CI, build scripts, licensing, the file
+  formats or the audio thread, new `unsafe` code or more than 800 changed lines wait for the
+  maintainer's approval.
+- **Programs to try the change with:** CI comments on the pull request with links to the
+  artifacts `taktloft-windows-exe` (unpack the folder, start `taktloft-desktop.exe`) and
+  `taktloft-linux-appimage`, and edits that comment with every push (#638). The run's page
+  lists them too; for a pull request from a fork that is the only place. They aren't installers and aren't signed; Windows asks once
   before it starts an unknown program.
 - The first run of a pull request from a fork, if you haven't contributed before, waits until
   a maintainer approves it. It runs with a read-only token and no secrets.
@@ -82,7 +88,8 @@ line yourself: `git commit --author="Name <email>" --trailer "Signed-off-by=Name
 - **Messages.** No hard-coded user-visible text: strings go through the message catalog in
   `ui/messages/` (English is the source).
 - **Tests.** New behaviour comes with a test (Rust unit tests, or a browser test in
-  `ui/scripts/` for the interface).
+  `ui/scripts/` for the interface, listed in `ui/scripts/uitests.mjs`). Interface changes
+  also hold up in `ui/scripts/edges.mjs` (small windows, browser zoom, interface sizes).
 - **No private material.** Never commit songs you don't have the right to share, recordings
   or screenshots of them. Screenshots in the repository show the built-in demo song only
   (`ui/scripts/screenshots.mjs`). `bench/corpus/` is git-ignored for that reason.

@@ -11,7 +11,7 @@
 
 use std::path::Path;
 
-use crate::{Restored, Source, Workspace};
+use crate::{Restored, SongTabs, Source, Workspace};
 
 /// The tabs of a window, apart from the song in front, which the host holds.
 pub struct Tabs {
@@ -221,17 +221,25 @@ impl Tabs {
         true
     }
 
-    /// The tabs as JSON for the UI: `{"active": id, "songs": [{"id","name","file","imported",
-    /// "dirty"}, ...]}` in tab order; `active` is null when there are no tabs.
-    pub fn json(&self, active: &Workspace) -> String {
-        let songs: Vec<serde_json::Value> = self
+    /// The tabs for the UI, in tab order; `active` is null when there are no tabs.
+    pub fn answer(&self, active: &Workspace) -> SongTabs {
+        let songs = self
             .order
             .iter()
             .filter_map(|id| self.song(active, id))
             .map(Workspace::info)
             .collect();
-        let front = (!self.order.is_empty()).then(|| active.id());
-        serde_json::json!({ "active": front, "songs": songs }).to_string()
+        let front = (!self.order.is_empty()).then(|| active.id().to_string());
+        SongTabs {
+            active: front,
+            songs,
+            missing: None,
+        }
+    }
+
+    /// [`Tabs::answer`] as the JSON text the hosts pass on.
+    pub fn json(&self, active: &Workspace) -> String {
+        serde_json::to_string(&self.answer(active)).expect("the tabs serialize")
     }
 
     /// The songs not in front, for what the host does with every song (writing the player's

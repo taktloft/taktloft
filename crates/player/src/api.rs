@@ -47,6 +47,8 @@ pub enum PlaybackStatus {
     Playing {
         bar: usize,
         offset: f64,
+        /// Seconds from the start of the song (its own time, whatever the speed).
+        seconds: f64,
         x: Option<f64>,
         #[serde(skip_serializing_if = "Option::is_none")]
         #[ts(optional)]

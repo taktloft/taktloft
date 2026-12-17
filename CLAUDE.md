@@ -7,6 +7,28 @@ Songs in `bench/corpus/` are private and git-ignored: never commit, quote or upl
 That includes their file names, track names and section names; `gpstat` hides track names
 unless given `--names`.
 
+If this file (or any other Markdown file) describes the code differently from how the code is,
+the code is right: follow the code, and correct the file in the same pull request (#634). The
+rules for how to work stay rules.
+
+## Before you start: say it back, and mock up UI changes (owner, 2026-12-17)
+
+- **Say the request back first.** Before acting on a request, describe it back to the owner in
+  your own words, then list your **top three assumptions** (the ones that would change the
+  result most if wrong). Put both into the issue the work starts from, so the pull request can
+  be checked against them. If an assumption is doubtful, ask before building (#626).
+- **A UI change starts with at least three mock-ups**, genuinely different, and at least one
+  of them thinks outside the box: rethink the task for the best experience (fewer steps,
+  direct manipulation, no dialog at all) instead of rearranging the obvious layout. Put them
+  into the issue (images under `docs/design/issues/<n>/`), say which you recommend and why, and
+  build only once the owner's choice is in the issue. Every mock-up, and the built UI, must
+  work in edge cases: the smallest and largest interface size, browser zoom and small windows
+  (nothing cut off without a way to reach it, no overlap, controls still clickable); show
+  those cases in the mock-ups and check them in the browser tests (#627, #629):
+  `ui/scripts/edges.mjs` drives every panel and the main dialogs through window sizes ×
+  interface sizes (320×256 up to 2560×1440, 80–200 %) and fails on controls that are cut off
+  or covered; a new panel or dialog is added to it.
+
 ## GitHub issues are the ground truth (owner, 2026-11-28)
 
 **Planning and project documentation live in GitHub issues and milestones**: what is to be
@@ -50,9 +72,14 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   (`ui/scripts/importrules.mjs`), then runs `cargo fmt --all`,
   `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace` (also
   imports every file in `bench/corpus/`), the docgen checks (also the crate layer rules of
-  ADR 0009), `cargo deny check` and the browser tests against `tools/devserver`
-  (`keyboard.mjs`, `pageview.mjs`; ADR 0004). CI runs the same through the same scripts; keep
-  `build.sh` and `build.ps1` in step.
+  ADR 0009), `cargo deny check` and the browser tests against `tools/devserver` (ADR 0004).
+  CI runs the same through the same scripts; keep `build.sh` and `build.ps1` in step.
+- **Browser tests** (#628): `ui/scripts/uitests.mjs` runs them all, each against a fresh
+  devserver (`./build.sh uitest`, or `node scripts/uitests.mjs keyboard panels` in `ui/` for a
+  few). It lists every script in `ui/scripts/` as a test (with its devserver arguments) or as a
+  helper or tool; a new script goes into that list, and a new test runs on every pull request.
+  A test that fails on `main` and can't be fixed at once goes into `ui/scripts/quarantine.txt`
+  with its issue; that list may only shrink (CI fails when a pull request adds a line).
 - `build.sh` prints one line per step; each step's full output is in `target/check/<step>.log`.
   When a step fails it prints the lines that matter (errors, failed tests, the failing browser
   test) and the log's path: read that summary, then the log if you need more (`grep`, `tail`);
@@ -80,17 +107,36 @@ pushes from the owner's.
 
 - Never commit to or push to `main`. Work on a branch, push it and open a pull request; once
   checks pass, it is merged (see the next rule).
-- You may merge your own pull requests (owner, 2026-11-16), but only when CI on the pull
-  request has passed (below) and the change does what it should (tried, not assumed).
-  Otherwise leave it open and say why. Pull requests into `neural-sound` follow the same rule.
+- **When you may merge your own pull request** (owner, 2026-11-16; risk-routed since
+  2026-12-17, #632): only when all of these hold. Otherwise leave it open and say why. Pull
+  requests into `neural-sound` follow the same rule.
+  - CI on the pull request has passed (below), and the change does what it should (tried, not
+    assumed).
+  - The **merge guard** passed (`merge-guard.yml`, `scripts/mergeguard.mjs`): the description
+    closes an issue, the branch contains the latest `main`, and the pull request is low-risk.
+    It routes to the owner a pull request that touches CI, build or release scripts, `deny.toml`,
+    `size-limits.toml`, licensing, `CLAUDE.md` or `.claude/`, the file formats (`io-native`,
+    `io-gp`) or the audio thread (`crates/audio`), adds `unsafe` code, or changes more than 800
+    lines (without generated files, lockfiles, tests and change notes). Those wait for the
+    owner's label `owner-approved`. **Never set, or ask a tool to set, that label yourself**:
+    you push with the owner's token, so GitHub can't tell your label from theirs; that is why
+    this rule holds. A pull request too large for the cap is better split.
+  - An **independent verifier** has checked it: a fresh session (preferably another model)
+    runs the `verify-pr` skill (`.claude/skills/verify-pr/`), which checks the pull request
+    against its issue's "Done when" and the restated assumptions without editing the branch,
+    and comments its verdict. The verdict is advice, not a gate: weigh what it finds, fix
+    what is right, and say in the pull request why you merge despite a finding.
 - **CI runs on every pull request** (owner, 2026-12-13, #536; it is free for a public
   repository, so it replaces the local check of the private-repository time, #359).
-  `ci.yml` runs the checks on Linux (`./build.sh check`'s steps) and the tests on Windows (clippy
-  and the browser tests on Windows only in the nightly run: a cold Windows build is slow), and builds a **Windows exe** (a folder with the sounds, artifact
+  `ci.yml` runs the checks on Linux (`./build.sh check`'s steps; the browser tests in jobs of
+  their own, `uitest-build` and four `uitest` shards running in parallel) and the tests on
+  Windows (clippy and the browser tests on Windows only in the nightly run: a cold Windows
+  build is slow), and builds a **Windows exe** (a folder with the sounds, artifact
   `taktloft-windows-exe`) and a **Linux AppImage** (`taktloft-linux-appimage`), no installers,
   for trying the change (#584). The nightly run on `main` stays, and runs the same when `main`
   has changed since the last run that tested it. Say in the pull request what you tried by
-  hand, and point at the artifacts for what the owner can try. A push to a pull request
+  hand. CI itself comments with the links to the artifacts (one comment, edited with every
+  push, #638), so say what the owner can try there, but don't paste links. A push to a pull request
   cancels its running checks.
 - **Releases are made by the owner** in GitHub's web interface: publishing one (the tag is
   its version, `v1.2.3`) builds the installers and attaches them (`release.yml`, #585).
@@ -152,6 +198,20 @@ start of M01) is part of every feature. Details in `docs/PLAN.md` §18.1.
 
 - A change that users can see or feel (command, shortcut, setting, behaviour, file format,
   server API, self-hosting) is not done until the handbook describes it, in the same commit.
+- **How a handbook page is written** (owner, 2026-12-17, #644). Every time you edit a page,
+  check the whole page against these rules, not just your change, and rework it if it breaks
+  one:
+  - **Answers first.** The page opens with what most readers came for (what it is, the
+    common task, the key to press); details, special cases and options come after.
+  - **Say each thing once.** A feature is explained on one page; other pages link there
+    instead of repeating it.
+  - **Only what is.** Describe Taktloft as it is now: no history ("now", "no longer", "since
+    version …", "older versions", "a new version changed …") and nothing it doesn't do. The one
+    exception is a feature on the roadmap: name it briefly and link its issue. History belongs
+    in *What's new* alone.
+  - **Users and developers apart.** User pages are for people who install and use Taktloft;
+    building from source, the code, architecture and how the handbook is made go in the
+    *Developers* section.
 - Reference pages are generated (`tools/docgen`); change the code's metadata, not the
   generated page.
 - **What's new: one small file per change** (#408). Add `handbook/changes/<issue>-<slug>.md`

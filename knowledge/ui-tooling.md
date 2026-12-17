@@ -18,7 +18,7 @@ test scripts are plain JavaScript modules.
 **Related:** [tauri-webview](tauri-webview.md) (the app that embeds the UI),
 [rust-typescript-types](rust-typescript-types.md) (the API types generated from Rust),
 [documentation-tooling](documentation-tooling.md) (Starlight, same npm toolchain later),
-[open-source-licences](open-source-licences.md)
+[open-source-licences](open-source-licences.md), [ai-code-trust](ai-code-trust.md) (reflow and zoom testing)
 
 ## Findings
 

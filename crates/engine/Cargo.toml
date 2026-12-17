@@ -16,14 +16,12 @@ io-gp.workspace = true
 io-native.workspace = true
 layout.workspace = true
 model.workspace = true
+playback.workspace = true
 serde.workspace = true
 serde_json.workspace = true
 thiserror.workspace = true
 timing.workspace = true
 ts-rs.workspace = true
-
-[dev-dependencies]
-playback.workspace = true
 
 [lints]
 workspace = true
