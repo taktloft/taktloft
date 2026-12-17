@@ -43,13 +43,15 @@ Targets (each builds what it needs first):
   deny        cargo deny check: licences and security advisories
   reuse       reuse lint: every file has a copyright and licence (REUSE.toml; plan §4.2).
               Needs the reuse tool: pipx install reuse (or pip install --user reuse)
-  uitest      browser tests against tools/devserver: keyboard layouts, the
-              page view and downloads (needs Chromium or Chrome)            needs: ui
+  uitest      every browser test in ui/scripts against tools/devserver, but those in
+              ui/scripts/quarantine.txt (ui/scripts/uitests.mjs; needs Chromium
+              or Chrome; UITEST_JOBS=2 runs two at a time)                  needs: ui
 
 Groups:
   all         ui handbook desktop
   check       fmt sizecheck clippy test docgen deny reuse uitest: what must pass before a merge
-  ci          what the Linux CI job runs: check and handbook, without deny and reuse
+  ci          what the Linux CI job runs: check and handbook, without deny, reuse and
+              uitest (CI runs the browser tests in jobs of their own)
 
 Options:
   --debug           debug instead of release build (desktop, installer, tools, sounds)
@@ -138,11 +140,11 @@ excerpt() { # step log
     local step=$1 log=$2 lines
     case "$step" in
     uitest)
-        # From the last browser test's header on (the failing one), without its passed checks
-        # and the devserver's start-up chatter.
-        if grep -q '^-- browser test ' "$log"; then
-            lines=$(awk '/^-- browser test / { buf = "" } { buf = buf $0 "\n" } END { printf "%s", buf }' \
-                "$log" | grep -Ev '^(ok |ALSA lib |report |serving |opened in )' || true)
+        # The failing browser tests, which uitests.mjs repeats at the end, without their passed
+        # checks and the devserver's start-up chatter; then its summary.
+        if grep -q '^== failed browser tests' "$log"; then
+            lines=$(sed -n '/^== failed browser tests/,$p' "$log" |
+                grep -Ev '^(== failed browser tests|ok |ALSA lib |report |serving |opened in )' || true)
         else
             lines=$(excerpt_cargo "$log")
         fi
@@ -185,35 +187,6 @@ find_chromium() {
     return 1
 }
 
-# Starts a fresh devserver (each test changes the song), runs one browser test against it.
-# Arguments after the port go to the devserver.
-browser_test() { # script port [devserver arguments...]
-    local script=$1 port=$2
-    shift 2
-    local server_args=(--port "$port" --ui ui/dist "$@")
-    [ -f apps/desktop/sounds/MuseScore_General.sf3 ] &&
-        server_args+=(--soundfont apps/desktop/sounds/MuseScore_General.sf3)
-    echo "-- browser test $script"
-    ./target/debug/devserver "${server_args[@]}" &
-    local pid=$!
-    local ok=0 i
-    for i in $(seq 1 60); do
-        if curl -fs "http://127.0.0.1:$port/" >/dev/null 2>&1; then ok=1; break; fi
-        sleep 0.5
-    done
-    local status=0
-    if [ "$ok" = 1 ]; then
-        (cd ui && CHROMIUM="$chromium" node "scripts/$script" "http://127.0.0.1:$port/") || status=$?
-    else
-        echo "build.sh: devserver did not start on port $port" >&2
-        status=1
-    fi
-    kill "$pid" 2>/dev/null || true
-    wait "$pid" 2>/dev/null || true
-    [ "$status" = 0 ] || echo "build.sh: browser test $script failed (exit code $status)" >&2
-    return "$status"
-}
-
 # --- Targets -----------------------------------------------------------------------------
 
 deps() {
@@ -222,7 +195,7 @@ deps() {
     desktop | installer) echo ui sounds ;;
     all) echo ui handbook desktop ;;
     check) echo fmt sizecheck clippy test docgen deny reuse uitest ;;
-    ci) echo ui handbook fmt sizecheck clippy test docgen uitest ;;
+    ci) echo ui handbook fmt sizecheck clippy test docgen ;;
     esac
 }
 
@@ -286,16 +259,12 @@ run_target() {
         reuse lint
         ;;
     uitest)
+        # The devserver, and the CLAP test plugin that mixer.mjs loads. The runner checks that
+        # every script is listed and that the quarantine didn't grow since --base.
+        local chromium
         chromium="$(find_chromium)"
-        cargo build -p devserver
-        browser_test keyboard.mjs 8317
-        browser_test pageview.mjs 8326
-        browser_test downloads.mjs 8327 --demo --fake-downloads
-        browser_test audioexport.mjs 8328 --demo
-        browser_test nowebgl.mjs 8329
-        browser_test blankscore.mjs 8330
-        browser_test help.mjs 8331 --demo
-        browser_test updates.mjs 8332 --demo --fake-updates
+        cargo build -p devserver -p testplugin
+        (cd ui && CHROMIUM="$chromium" node scripts/uitests.mjs --base "$base" --jobs "${UITEST_JOBS:-1}")
         ;;
     all | check | ci) ;;
     *)

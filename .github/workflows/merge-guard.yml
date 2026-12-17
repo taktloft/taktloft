@@ -1,0 +1,55 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+
+# The merge guard (#632, scripts/mergeguard.mjs): whether a pull request may be merged without
+# the owner. Risky paths, new `unsafe` code and pull requests over the size cap need the label
+# `owner-approved`, which only the owner sets (CLAUDE.md); every pull request closes an issue
+# and contains the latest base. Its own workflow, so a change of labels or description checks
+# again without running CI. It becomes a required check once the "Protect main" ruleset lists
+# it.
+#
+# `pull_request_target`, unlike ci.yml: a pull request must not be able to change the guard
+# that judges it. This workflow and the guard's script come from the base branch; the pull
+# request's commits are only read by git (diff, merge-base), never run, and the token can only
+# read. So it runs from the first pull request after the one that adds it.
+
+name: Merge guard
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited, labeled, unlabeled]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: merge-guard-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  guard:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # The base branch, with the pull request's commits fetched next to it (not checked out).
+      - uses: actions/checkout@v5
+        with:
+          ref: ${{ github.event.pull_request.base.ref }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Check
+        env:
+          PR: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BODY: ${{ github.event.pull_request.body }}
+          LABELS: ${{ join(github.event.pull_request.labels.*.name, ',') }}
+        run: |
+          set -euo pipefail
+          git fetch --no-tags origin "refs/pull/$PR/head"
+          git cat-file -e "$HEAD_SHA^{commit}"
+          printf '%s' "$BODY" > "$RUNNER_TEMP/body.md"
+          node scripts/mergeguard.mjs --base HEAD --head "$HEAD_SHA" \
+            --body-file "$RUNNER_TEMP/body.md" --labels "$LABELS" --summary "$GITHUB_STEP_SUMMARY"

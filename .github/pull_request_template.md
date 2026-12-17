@@ -22,3 +22,4 @@ Closes #
 - [ ] Every commit is signed off (`git commit -s`)
 - [ ] New source files start with the SPDX lines
 - [ ] No private songs, recordings or screenshots of them
+- [ ] A UI change: the issue has three mock-ups and the owner's choice, and `ui/scripts/edges.mjs` covers it (or: no UI change)

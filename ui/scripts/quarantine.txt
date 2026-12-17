@@ -1,0 +1,11 @@
+# SPDX-FileCopyrightText: 2026 Taktloft contributors
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+# Browser tests that fail on main and don't run in CI until they are fixed (#628). One line each:
+# the script, its issue, why. The list may only shrink: `uitests.mjs --check --base REF` fails
+# when a pull request adds a line. Fix the test (or the bug it found) and delete its line.
+# `node scripts/uitests.mjs --quarantined` runs them.
+
+layout.mjs #541 "the grid stretches to the panel" fails since the overview's bars have a fixed size
+tabs.mjs #641 "its view comes back as it was kept" fails
+drumgrid-triplets.mjs #642 the 1/8 refusal step waits for a cell that doesn't appear
