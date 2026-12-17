@@ -273,6 +273,9 @@ jobs:
         env:
           DEVSERVER: ${{ github.workspace }}/target/release/devserver
           TESTPLUGIN: ${{ github.workspace }}/target/release/libtestplugin.so
+          # Wall-clock limits that measure the machine (editpanel.mjs) skip instead of failing:
+          # a shared runner is no measure of speed (#651).
+          UITEST_TIMING: lenient
         run: |
           CHROMIUM="$(command -v google-chrome || command -v chromium)" \
             node scripts/uitests.mjs --shard ${{ matrix.shard }}/4 --retries 2

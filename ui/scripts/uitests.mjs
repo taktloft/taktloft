@@ -21,7 +21,8 @@
 // Environment: CHROMIUM (the browser), DEVSERVER (default: target/debug/devserver; CI uses a
 // release build, which keeps up with playback on a slow runner), TESTPLUGIN (for mixer.mjs),
 // TAKTLOFT_SOUNDFONT and TAKTLOFT_KIT (default: apps/desktop/sounds/, when there), PORT (the
-// first port, default 8340).
+// first port, default 8340), UITEST_TIMING=lenient (CI: a test's wall-clock limit that measures
+// the machine prints a skip line instead of failing, #651).
 
 import { execFileSync, spawn } from "node:child_process";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
