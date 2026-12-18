@@ -79,3 +79,8 @@ are for the installed app.
 tests, the handbook's generated pages, licences and the browser tests. The browser tests run
 the user interface in a browser against `tools/devserver`, which serves the engine over HTTP;
 see `tools/devserver/README.md`.
+
+CI also runs mutation testing on the code a pull request changes in `model`, `timing`,
+`playback`, `io-gp` and `document`: it changes that code one small bug at a time and fails
+when the tests still pass. `node scripts/mutants.mjs` runs it locally (it needs
+`cargo-mutants`); `CONTRIBUTING.md` says what to do with a survivor.

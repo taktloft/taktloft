@@ -38,6 +38,11 @@ matter.
 - **Checks** on Linux (the steps of `./build.sh check`; every browser test of `ui/scripts/`,
   in four shards that run in parallel) and the tests on Windows. Windows also runs clippy and
   the browser tests every night. Fix what fails with a new commit.
+- **Mutation testing** of the code you changed in `model`, `timing`, `playback`, `io-gp` and
+  `document` (`scripts/mutants.mjs`, #630): each surviving mutant (a change to your code the
+  tests still pass) is listed in the job summary and fails the job. Add a test that catches
+  it, or, if it makes no observable difference, exclude it in `.cargo/mutants.toml` with the
+  reason and say why in the pull request.
 - **Merge guard** (`merge-guard.yml`): the description closes an issue (`Closes #n`), the
   branch contains the latest `main`, and changes to CI, build scripts, licensing, the file
   formats or the audio thread, new `unsafe` code or more than 800 changed lines wait for the

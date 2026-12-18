@@ -106,6 +106,12 @@ facts (`knowledge/`); the user handbook (`handbook/`); build and contributor ins
   helper or tool; a new script goes into that list, and a new test runs on every pull request.
   A test that fails on `main` and can't be fixed at once goes into `ui/scripts/quarantine.txt`
   with its issue; that list may only shrink (CI fails when a pull request adds a line).
+- **Mutation testing** (#630): the CI job `mutants` (`scripts/mutants.mjs`, runs locally too)
+  mutates the code a pull request changes in `model`, `timing`, `playback`, `io-gp` and
+  `document` and lists the survivors (mutants the tests still pass) in its job summary. A
+  survivor fails the job: fix it with a test that fails on it, or, if the mutant makes no
+  observable difference, exclude it in `.cargo/mutants.toml` with the reason and explain it in
+  the pull request.
 - `build.sh` prints one line per step; each step's full output is in `target/check/<step>.log`.
   When a step fails it prints the lines that matter (errors, failed tests, the failing browser
   test) and the log's path: read that summary, then the log if you need more (`grep`, `tail`);
